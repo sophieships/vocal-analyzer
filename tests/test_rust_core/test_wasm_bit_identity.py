@@ -10,9 +10,11 @@ clocks fixed at 0 ms: every live replay stream in mono and the 20 ms ones in ste
 every metric and an exercise (``run_config``) and the queue metadata cycling; each
 configuration of ``test_config_parity.py``'s table, normalized or rejected; and the
 session errors of ``test_session_parity.py``. One session keeps the loader's default
-``performance.now()`` clock. The memory test runs one session for 600 s of a voiced
-signal and requires the linear memory, which grows in 64 KiB pages and never shrinks, to
-stop growing by the 60 s mark.
+``performance.now()`` clock.
+
+A clock that frees or feeds its own session is refused, and the call goes on unharmed.
+The memory test runs one session for 600 s of a voiced signal and requires the linear
+memory, which grows in 64 KiB pages and never shrinks, to stop growing by the 60 s mark.
 """
 
 from __future__ import annotations
@@ -142,18 +144,24 @@ def _sessions() -> list[Session]:
 SESSIONS = _sessions()
 
 
-def _run_sessions(directory: Path, sessions: list[Session], *clock: str) -> list[dict[str, Any]]:
+def _run(mode: str, directory: Path, payload: str) -> Any:
+    input_path, output_path = directory / f"{mode}.in", directory / f"{mode}.out.json"
+    input_path.write_text(payload)
+    command = [_node(), str(ANALYZER_RUNNER), mode, str(WASM), str(input_path)]
+    subprocess.run([*command, str(output_path)], check=True, cwd=REPO, timeout=600)
+    return json.loads(output_path.read_text())
+
+
+def _run_sessions(
+    directory: Path, sessions: list[Session], clock: str = "fixed"
+) -> list[dict[str, Any]]:
     manifest = []
     for index, session in enumerate(sessions):
         pcm_path = directory / f"{index}.pcm"
         pcm_path.write_bytes(b"".join(pcm for pcm, _ in session.frames))
         frames = [{"bytes": len(pcm), "meta": meta} for pcm, meta in session.frames]
         manifest.append({"config": session.config, "pcm": str(pcm_path), "frames": frames})
-    (directory / "sessions.json").write_text(json.dumps(manifest))
-    command = [_node(), str(ANALYZER_RUNNER), "sessions", str(WASM)]
-    paths = [str(directory / "sessions.json"), str(directory / "out.json")]
-    subprocess.run([*command, *paths, *clock], check=True, cwd=REPO, timeout=600)
-    return json.loads((directory / "out.json").read_text())
+    return _run("sessions", directory, json.dumps({"clock": clock, "sessions": manifest}))
 
 
 def _native(session: Session) -> dict[str, Any]:
@@ -194,13 +202,41 @@ def test_the_sessions_cover_packets_and_both_outcomes() -> None:
 
 def test_the_default_clock_gives_a_finite_non_negative_latency(tmp_path: Path) -> None:
     stream = next(stream for stream in live_streams() if stream.name == "vowel-180-48000-20ms")
-    [output] = _run_sessions(tmp_path, [_stream_session(stream, 1)], "real-clock")
+    [output] = _run_sessions(tmp_path, [_stream_session(stream, 1)], "real")
     packets = [packet for frame in output["frames"] for packet in json.loads(frame["ok"])]
     assert len(packets) == 50
     latencies = [packet["status"]["analysis_latency_ms"] for packet in packets]
     assert all(math.isfinite(latency) and latency >= 0 for latency in latencies)
     # The fixed clock gives 0.0 everywhere; a packet takes milliseconds in WebAssembly.
     assert any(latency > 0 for latency in latencies)
+
+
+NO_METRICS = json.dumps(
+    {**test_config_parity.SCHEMA, "sample_rate_hz": 48_000, "enabled_metrics": []}
+)
+SILENCE = bytes(960 * 4)
+
+
+def test_a_clock_cannot_free_or_feed_its_own_session(tmp_path: Path) -> None:
+    report = _run("reentry", tmp_path, NO_METRICS)
+    native = vocal_analyzer_core.StreamingAnalyzer(NO_METRICS, clock=lambda: 0.0)
+    outer = native.accept_pcm_json(SILENCE, '{"timestamp_s": 0}')
+    following = native.accept_pcm_json(SILENCE, '{"timestamp_s": 0.02}')
+    refused = "This live session is inside acceptPcmJson; {} after that call returns."
+    assert report == {
+        "free": {
+            "inner": {"error": refused.format("free it")},
+            "outer": {"ok": outer},
+            "next": {"ok": following},
+            "freed": {"ok": "freed"},
+        },
+        "accept": {
+            "inner": {"error": refused.format("call acceptPcmJson again")},
+            "outer": {"ok": outer},
+            "next": {"ok": following},
+            "freed": {"ok": "freed"},
+        },
+    }
 
 
 def test_a_live_session_stops_growing_memory_by_60_seconds(tmp_path: Path) -> None:

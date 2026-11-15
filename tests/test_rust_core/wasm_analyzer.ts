@@ -1,21 +1,21 @@
 // Runs live sessions in the WebAssembly core, loaded through web/vocal-core/vocal-core.ts
 // as the browser loads it, for test_wasm_bit_identity.py.
 //
-// Usage:
-//   node wasm_analyzer.ts sessions <vocal_core_wasm.wasm> <manifest.json> <output.json> [real-clock]
-//   node wasm_analyzer.ts memory <vocal_core_wasm.wasm> <config.json> <output.json>
+// Usage: node wasm_analyzer.ts <mode> <vocal_core_wasm.wasm> <input> <output.json>
 //
-// sessions: each manifest entry gives a configuration JSON, a file of PCM frames
-// concatenated and each frame's byte length and metadata JSON. The output gives, per
-// entry, the session's normalized configuration or creation error and each frame's
-// packets JSON or error, as {"ok": text} or {"error": message}. The clock reads 0 ms
-// unless real-clock is given, which keeps the loader's default performance.now().
+// sessions: the input is {"clock", "sessions"}. Each session gives a configuration JSON, a
+// file of PCM frames concatenated and each frame's byte length and metadata JSON. The
+// output gives, per session, its normalized configuration or creation error and each
+// frame's packets JSON or error, as {"ok": text} or {"error": message}. The clock is
+// "fixed" (0 ms) or "real" (the loader's default performance.now()).
 //
-// memory: 600 s of a voiced 48 kHz signal in 20 ms frames through one session, and the
-// module's size and memory at the first packet and at 60, 300 and 600 s.
+// The other modes take a configuration JSON as input:
+// memory: 600 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
+//   module's size and memory at the first packet and at 60, 300 and 600 s.
+// reentry: a clock that frees its own session, and one that feeds it again.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-import { loadVocalCore, type VocalCore } from '../../web/vocal-core/vocal-core.ts';
+import { loadVocalCore, type LiveSession, type VocalCore } from '../../web/vocal-core/vocal-core.ts';
 
 interface Session {
   config: string;
@@ -33,9 +33,12 @@ function outcome(call: () => string): Outcome {
   }
 }
 
+/** A clock the runner can script: `next` gives each reading. */
+const clock = { next: (): number => 0 };
+
 function runSessions(core: VocalCore, sessions: Session[]): unknown[] {
   return sessions.map((entry) => {
-    let session;
+    let session: LiveSession;
     try {
       session = core.createLiveSession(entry.config);
     } catch (error) {
@@ -99,14 +102,50 @@ function runMemory(core: VocalCore, wasmBytes: number, config: string): unknown 
   return report;
 }
 
-const [mode, wasmPath, inputPath, outputPath, clock] = process.argv.slice(2);
+function runReentry(core: VocalCore, config: string): unknown {
+  const silence = new Uint8Array(FRAME * 4);
+  const report: Record<string, unknown> = {};
+  for (const nested of ['free', 'accept'] as const) {
+    const session = core.createLiveSession(config);
+    let inner: Outcome | undefined;
+    clock.next = () => {
+      inner ??= outcome(() => {
+        if (nested === 'free') {
+          session.free();
+          return 'freed';
+        }
+        return session.acceptPcmJson(silence, '{"timestamp_s": 0.02}');
+      });
+      return 0;
+    };
+    const outer = outcome(() => session.acceptPcmJson(silence, '{"timestamp_s": 0}'));
+    clock.next = () => 0;
+    const next = outcome(() => session.acceptPcmJson(silence, '{"timestamp_s": 0.02}'));
+    const freed = outcome(() => {
+      session.free();
+      return 'freed';
+    });
+    report[nested] = { inner, outer, next, freed };
+  }
+  return report;
+}
+
+const [mode, wasmPath, inputPath, outputPath] = process.argv.slice(2);
 if (wasmPath === undefined || inputPath === undefined || outputPath === undefined) {
-  throw new Error('usage: node wasm_analyzer.ts sessions|memory <wasm> <input.json> <output.json> [real-clock]');
+  throw new Error('usage: node wasm_analyzer.ts <mode> <wasm> <input> <output.json>');
 }
 const wasm = readFileSync(wasmPath);
-const module = new WebAssembly.Module(wasm);
-const core = await loadVocalCore(module, clock === 'real-clock' ? {} : { nowMs: () => 0 });
 const input = readFileSync(inputPath, 'utf8');
-const result =
-  mode === 'memory' ? runMemory(core, wasm.length, input) : runSessions(core, JSON.parse(input) as Session[]);
-writeFileSync(outputPath, JSON.stringify(result));
+const sessions = mode === 'sessions' ? (JSON.parse(input) as { clock: string; sessions: Session[] }) : undefined;
+const options = sessions?.clock === 'real' ? {} : { nowMs: () => clock.next() };
+const core = await loadVocalCore(new WebAssembly.Module(wasm), options);
+const runs: Record<string, () => unknown> = {
+  sessions: () => runSessions(core, sessions!.sessions),
+  memory: () => runMemory(core, wasm.length, input),
+  reentry: () => runReentry(core, input),
+};
+const run = runs[mode ?? ''];
+if (run === undefined) {
+  throw new Error(`unknown mode ${mode}`);
+}
+writeFileSync(outputPath, JSON.stringify(run()));

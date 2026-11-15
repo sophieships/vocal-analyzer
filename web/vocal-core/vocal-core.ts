@@ -8,7 +8,9 @@
  * can allocate and is copied out before the next one.
  *
  * It imports one function, `vocal_core.now_ms()`: a monotonic clock in milliseconds that
- * the live analyzer reads for each packet's `analysis_latency_ms`.
+ * the live analyzer reads for each packet's `analysis_latency_ms`. The clock runs inside
+ * a session's call, so the session refuses `free` and another `acceptPcmJson` until that
+ * call returns.
  */
 
 interface CoreExports {
@@ -181,6 +183,7 @@ class WasmLiveSession implements LiveSession {
   readonly config: string;
   readonly #core: CoreExports;
   #handle: number;
+  #active = false;
 
   constructor(core: CoreExports, handle: number) {
     this.#core = core;
@@ -189,26 +192,35 @@ class WasmLiveSession implements LiveSession {
   }
 
   acceptPcmJson(pcm: Uint8Array, metaJson: string): string {
-    const handle = this.#live();
+    const handle = this.#idle('call acceptPcmJson again');
     const core = this.#core;
-    write(core, (length) => core.analyzer_pcm_input(handle, length), pcm);
-    write(core, (length) => core.analyzer_meta_input(handle, length), encoder.encode(metaJson));
-    const failed = core.analyzer_accept_pcm_json(handle) !== 0;
-    const output = read(core, core.analyzer_output_ptr(handle), core.analyzer_output_len(handle));
-    if (failed) {
-      throw new Error(output);
+    this.#active = true;
+    try {
+      write(core, (length) => core.analyzer_pcm_input(handle, length), pcm);
+      write(core, (length) => core.analyzer_meta_input(handle, length), encoder.encode(metaJson));
+      const failed = core.analyzer_accept_pcm_json(handle) !== 0;
+      const output = read(core, core.analyzer_output_ptr(handle), core.analyzer_output_len(handle));
+      if (failed) {
+        throw new Error(output);
+      }
+      return output;
+    } finally {
+      this.#active = false;
     }
-    return output;
   }
 
   free(): void {
-    this.#core.analyzer_free(this.#live());
+    this.#core.analyzer_free(this.#idle('free it'));
     this.#handle = 0;
   }
 
-  #live(): number {
+  /** The handle, unless the session was freed or `what` would reenter an active call. */
+  #idle(what: string): number {
     if (this.#handle === 0) {
       throw new Error('This live session was freed.');
+    }
+    if (this.#active) {
+      throw new Error(`This live session is inside acceptPcmJson; ${what} after that call returns.`);
     }
     return this.#handle;
   }
