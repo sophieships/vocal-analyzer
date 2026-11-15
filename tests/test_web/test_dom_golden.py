@@ -128,6 +128,7 @@ def _run_harness() -> str:
     return proc.stdout
 
 
+@pytest.mark.requires_node
 def test_analyzer_dom_matches_golden() -> None:
     """Rendered analyzer DOM matches the committed snapshot.
 

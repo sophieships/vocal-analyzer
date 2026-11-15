@@ -99,6 +99,35 @@ BROWSER_RUNTIME_PATHS = (
     ".github/workflows/browser-runtime.yml",
 )
 
+# Paths whose change cannot alter what web/app does or what a `frontend`-marked test
+# asserts: the bundle's inputs (vite.config.ts) are all outside these, and a node test that
+# reads Python output computed during the test is marked `live_python` and stays in the
+# science lane. A diff made only of these runs no frontend lane.
+SCIENCE_PATHS = (
+    "src/vocal_analyzer/engine/**",
+    "src/vocal_analyzer/models/**",
+    "src/vocal_analyzer/perception/**",
+    "src/vocal_analyzer/summaries/**",
+    "src/vocal_analyzer/visualizations/**",
+    "src/vocal_analyzer/exercises/**",
+    "src/vocal_analyzer/realtime/**",
+    "benchmarks/**",
+    "tests/test_engine/**",
+    "tests/test_models/**",
+    "tests/test_perception/**",
+    "tests/test_summaries/**",
+    "tests/test_visualizations/**",
+    "tests/test_exercises/**",
+    "tests/test_realtime/**",
+    "tests/test_benchmarks/**",
+)
+
+
+def needs_ui_lane(paths):
+    return not paths or not all(
+        any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS) for path in paths
+    )
+
 
 def needs_full_suite(paths):
     return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in FULL_PATHS)
@@ -118,23 +147,38 @@ def needs_browser_runtime(paths):
     )
 
 
+def changed_paths(base, head):
+    """Paths changed since base's merge base: up to head, or without head in the working
+    tree, untracked files included (the local gate)."""
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).splitlines()
+
+    if head:
+        # Three dots compare the head with its merge base, so commits that landed
+        # on the base branch after the PR branched do not count as its changes.
+        return git("diff", "--name-only", f"{base}...{head}")
+    merge_base = git("merge-base", base, "HEAD")[0]
+    return git("diff", "--name-only", merge_base) + git(
+        "ls-files", "--others", "--exclude-standard"
+    )
+
+
 if __name__ == "__main__":
     full = True
     artifacts = True
     e2e = True
     runtime = True
+    ui = True
     if os.environ["EVENT_NAME"] == "pull_request":
-        paths = subprocess.check_output(
-            # Three dots compare the head with its merge base, so commits that landed
-            # on the base branch after the PR branched do not count as its changes.
-            ["git", "diff", "--name-only", f"{os.environ['BASE_SHA']}...{os.environ['HEAD_SHA']}"],
-            text=True,
-        ).splitlines()
+        paths = changed_paths(os.environ["BASE_SHA"], os.environ.get("HEAD_SHA"))
         full = needs_full_suite(paths)
         artifacts = needs_packaged_artifacts(paths)
         e2e = needs_browser_e2e(paths)
         runtime = needs_browser_runtime(paths)
+        ui = needs_ui_lane(paths)
     print(f"full={str(full).lower()}")
     print(f"artifacts={str(artifacts).lower()}")
     print(f"e2e={str(e2e).lower()}")
     print(f"runtime={str(runtime).lower()}")
+    print(f"ui={str(ui).lower()}")

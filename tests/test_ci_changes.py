@@ -10,6 +10,7 @@ from scripts.ci_changes import (
     needs_browser_runtime,
     needs_full_suite,
     needs_packaged_artifacts,
+    needs_ui_lane,
 )
 
 
@@ -178,4 +179,80 @@ def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path)
         [sys.executable, str(script)], cwd=tmp_path, env=env,
         check=True, capture_output=True, text=True,
     ).stdout.split()
-    assert output == ["full=false", "artifacts=false", "e2e=false", "runtime=false"]
+    assert output == ["full=false", "artifacts=false", "e2e=false", "runtime=false", "ui=true"]
+
+
+def test_science_only_changes_leave_out_the_frontend_lane() -> None:
+    assert not needs_ui_lane(
+        [
+            "src/vocal_analyzer/engine/pitch.py",
+            "src/vocal_analyzer/models/acoustics.py",
+            "src/vocal_analyzer/models/ranges.py",
+            "src/vocal_analyzer/summaries/metric_registry.py",
+            "src/vocal_analyzer/realtime/recorder.py",
+            "benchmarks/run.py",
+            "tests/test_engine/test_pitch.py",
+            "tests/test_benchmarks/test_compare.py",
+        ]
+    )
+
+
+# Anything a frontend test or the bundle can read, and any path the list does not name.
+@pytest.mark.parametrize(
+    "path",
+    [
+        "web/app/studio/timeline.ts",
+        "web/ui-src/input.css",
+        "src/vocal_analyzer/web/results_view.py",
+        "src/vocal_analyzer/pipeline.py",
+        "tests/helpers/streaming_audio.py",
+        "tests/fixtures/web/take_context.json",
+        "tests/conftest.py",
+        "tests/test_web/test_api.py",
+        "pyproject.toml",
+        "Makefile",
+        "docs/user/en/pitch.md",
+        "src/app.py",
+    ],
+)
+def test_a_change_outside_the_science_code_runs_the_frontend_lane(path: str) -> None:
+    assert needs_ui_lane([path])
+    assert needs_ui_lane(["src/vocal_analyzer/engine/pitch.py", path])
+
+
+def test_an_empty_change_runs_the_frontend_lane() -> None:
+    assert needs_ui_lane([])
+
+
+def test_the_local_gate_classifies_uncommitted_and_untracked_files(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tmp_path, check=True, capture_output=True,
+        )
+
+    def ui_output() -> str:
+        script = Path(__file__).resolve().parents[1] / "scripts/ci_changes.py"
+        env = {**os.environ, "EVENT_NAME": "pull_request", "BASE_SHA": "main"}
+        env.pop("HEAD_SHA", None)
+        output = subprocess.run(
+            [sys.executable, str(script)], cwd=tmp_path, env=env,
+            check=True, capture_output=True, text=True,
+        ).stdout.split()
+        return output[-1]
+
+    engine = tmp_path / "src/vocal_analyzer/engine"
+    engine.mkdir(parents=True)
+    (engine / "pitch.py").write_text("x = 1\n")
+    git("init", "-q", "-b", "main")
+    git("add", ".")
+    git("commit", "-q", "-m", "start")
+    git("checkout", "-q", "-b", "science")
+
+    (engine / "pitch.py").write_text("x = 2\n")
+    (engine / "formants.py").write_text("y = 1\n")
+    assert ui_output() == "ui=false"
+
+    (tmp_path / "web/app").mkdir(parents=True)
+    (tmp_path / "web/app/main.ts").write_text("export {};\n")
+    assert ui_output() == "ui=true"

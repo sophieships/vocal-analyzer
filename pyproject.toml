@@ -88,6 +88,8 @@ pythonpath = ["src", "."]
 addopts = "--strict-markers"
 markers = [
     "performance: sustained timing or scaling workload excluded from ordinary verification",
+    "frontend: runs web/app code in node against committed fixtures, so a science-only diff cannot change it; applied by tests/test_web/conftest.py, deselected for such a diff by `make verify` and CI (scripts/ci_changes.py)",
+    "live_python: node test that checks web/app against Python output computed during the test, so a science change can fail it; never `frontend`",
     "requires_node: frontend JS test that shells out to a `node` runtime; skips locally when node is absent, but fails when VOCAL_REQUIRE_GOLDEN=1 so CI cannot silently drop the coverage",
     "xdist_group(name): keep tests sharing an expensive module fixture on one worker under --dist loadgroup",
 ]

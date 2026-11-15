@@ -287,6 +287,7 @@ def _browser_report(tmp_path: Path, sound, speaker_unavailable_reason: str) -> P
     return report
 
 
+@pytest.mark.live_python
 def test_browser_report_lists_speaker_similarity_as_not_measured(
     tmp_path: Path, sine_200hz
 ) -> None:
@@ -308,6 +309,7 @@ def test_browser_report_lists_speaker_similarity_as_not_measured(
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_browser_report_loads_without_a_transcription_warning(tmp_path: Path, sine_200hz) -> None:
     """The browser version has no transcription, so its reports must not warn about it (#641)."""
     report = json.loads(

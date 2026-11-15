@@ -399,6 +399,7 @@ def test_refusing_duplicates_changes_nothing(setup) -> None:
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_a_browser_backup_restores_into_the_installed_app(tmp_path, monkeypatch) -> None:
     if shutil.which("node") is None:
         pytest.skip("node is required to make a backup with the browser's exporter")
