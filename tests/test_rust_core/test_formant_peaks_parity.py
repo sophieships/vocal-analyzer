@@ -41,7 +41,13 @@ in u = 2**-53:
   polynomial at z, and D the balancing scale: LAPACK's ``dgebal`` (``scipy.linalg.
   matrix_balance``) for the reference, EISPACK's for the port. Two roots whose bounds
   overlap are a "root cluster" tie: which root is which, and whether a near-real pair
-  is real, can then change.
+  is real, can then change. The coefficients' perturbation dominates each root's bound:
+  the port's eigensolver term is at most 17.7% of it on the replay set (median 0.09%).
+  An unbalanced port's term, n u ||C||_F kappa_C(z) on the companion matrix C itself, is
+  0.39 to 398 times the balanced one there, which would raise no root's bound by more
+  than 5%; a port with ``balance`` removed stays within 4.1% of these bounds (measured),
+  so this test cannot see the balancing. ``rust/crates/vocal-core/tests/roots.rs`` does:
+  roots from 1e-4 to 1e4 lose about seven digits without it.
 - Frequency and bandwidth: angle and log|z| move by the imaginary and real parts of
   dz / z, plus the eigensolver term over |z|; then 8u relative for ``atan2`` or ``log``
   (one ulp on each side) and the scalar steps, and 2u on log|z| for ``hypot``. A

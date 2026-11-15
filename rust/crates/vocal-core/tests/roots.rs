@@ -92,6 +92,23 @@ fn badly_scaled_coefficients_still_converge() {
 }
 
 #[test]
+fn roots_spanning_eight_decades_keep_their_relative_accuracy() {
+    // Roots 1e-4 to 1e4: without balancing, the smallest come back with relative errors
+    // near 1e-7; balanced, every root is within a few ulps.
+    let expected: Vec<(f64, f64)> = (-4..=4)
+        .map(|k| (libm::pow(10.0, f64::from(k)), 0.0))
+        .collect();
+    let found = sorted(roots(&polynomial(&expected)).unwrap());
+    assert_eq!(found.len(), expected.len());
+    for (root, &(re, _)) in found.iter().zip(&expected) {
+        assert!(
+            (root.re - re).abs() <= 1e-12 * re && root.im == 0.0,
+            "{found:?}"
+        );
+    }
+}
+
+#[test]
 fn autocorrelation_lags_are_the_lagged_products() {
     // 1*1 + 2*2 + 3*3, 2*1 + 3*2, 3*1.
     assert_eq!(autocorrelation(&[1.0, 2.0, 3.0], 2), vec![14.0, 8.0, 3.0]);
