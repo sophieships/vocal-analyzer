@@ -7,8 +7,8 @@ an unknown, repeated or missing key, a non-numeric timestamp and a non-numeric c
 raise ``TypeError`` there; the binding raises ``ValueError`` with the same message. The
 checks run in the reference's order in both: the metadata's keys as Python binds them,
 then the frame, then the timestamp, and the queue values only when the frame produces a
-packet, after the analysis. One difference is asserted as such: an integer count beyond
-64 bits, which the reference accepts.
+packet, after the analysis. A frame may be any C-contiguous byte buffer. One difference
+is asserted as such: an integer count beyond 64 bits, which the reference accepts.
 """
 
 from __future__ import annotations
@@ -82,6 +82,9 @@ def _fixed_clock(monkeypatch: pytest.MonkeyPatch) -> None:
         (b"", "{}"),
         (b"", "[]"),
         (HOP, '{"timestamp_s": NaN}'),
+        (bytearray(HOP), '{"timestamp_s": 0}'),
+        (memoryview(HOP), '{"timestamp_s": 0, "queue_depth": 1}'),
+        (memoryview(b""), '{"timestamp_s": null}'),
     ],
 )
 def test_accept_pcm_json_matches_the_browser_session(pcm: bytes, meta: str) -> None:

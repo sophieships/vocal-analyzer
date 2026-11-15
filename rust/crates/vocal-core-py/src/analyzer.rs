@@ -15,7 +15,7 @@ use vocal_core::config::AnalyzerConfig;
 use vocal_core::packet::packets_json;
 use vocal_core::session;
 
-use crate::transport::wire_error;
+use crate::transport::{pcm_bytes, wire_error};
 use crate::value_error;
 
 /// The live analyzer over mono PCM, configured by a `RealtimeConfig` wire JSON.
@@ -99,10 +99,17 @@ impl StreamingAnalyzer {
     }
 
     /// `BrowserRealtimeSession.accept_pcm_json`: little-endian float32 PCM with the
-    /// session's channel count, and `accept_pcm`'s keyword arguments as JSON.
-    fn accept_pcm_json(&mut self, py: Python<'_>, pcm: &[u8], meta_json: &str) -> PyResult<String> {
+    /// session's channel count, in any C-contiguous byte buffer, and `accept_pcm`'s keyword
+    /// arguments as JSON.
+    fn accept_pcm_json(
+        &mut self,
+        py: Python<'_>,
+        pcm: &Bound<'_, PyAny>,
+        meta_json: &str,
+    ) -> PyResult<String> {
+        let pcm = pcm_bytes(pcm)?;
         self.with_clock(py, |inner, clock| {
-            session::accept_pcm_json(inner, pcm, meta_json, clock).map_err(wire_error)
+            session::accept_pcm_json(inner, &pcm, meta_json, clock).map_err(wire_error)
         })
     }
 }
