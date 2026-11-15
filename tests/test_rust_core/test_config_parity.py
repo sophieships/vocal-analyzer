@@ -1,0 +1,308 @@
+"""The Rust wire config reproduces ``RealtimeConfig.from_dict`` and ``to_dict``.
+
+Each case is a JSON text a host could send. The reference is
+``json.dumps(RealtimeConfig.from_dict(json.loads(text)).to_dict())``; the binding's
+``normalize_realtime_config(text)`` must accept exactly what the reference accepts, write
+the same normalized JSON byte for byte, and reject the rest with the reference's message.
+The cases cover every default, unknown keys, every type check (strings, booleans, floats
+where integers are required, null, arrays and objects where numbers are required, an
+integer beyond any float), every range and cross-field rule at and beyond its bounds, each
+exercise of ``build_exercise_library`` on two profiles, and each check of
+``ExerciseDefinition.from_dict``, ``Segment`` and ``SegmentSequence``.
+
+All exact: parsing is a decision on JSON tokens, the normalized floats are the parsed
+floats (``float()`` of an integer is the correctly rounded value on both sides), and the
+only arithmetic, ``separation_policy``'s ``2 ** (tol / 1200)``, lies 4.3 Hz or more from
+its threshold in the catalog. An integer too large for a float raises ``OverflowError``
+in the exercise parsers; the binding raises ``ValueError`` with the same message. A
+top-level value that is not an object is outside this table: the reference fails on it
+with whatever error the non-mapping raises first.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+import vocal_analyzer_core
+
+from tests.test_rust_core.analyzer_calls import ENABLED_METRICS, exercise_library
+from vocal_analyzer.realtime.models import RealtimeConfig
+
+SCHEMA = {"schema_version": "realtime-config-v1"}
+ALL_METRICS = list(ENABLED_METRICS)
+
+
+def _library_exercises() -> list[dict[str, Any]]:
+    wide = exercise_library(150.0, 180.0, 220.0).values()
+    narrow = exercise_library(168.0, 180.0, 192.0).values()
+    return [exercise.to_dict() for exercise in [*wide, *narrow]]
+
+
+def _exercise(**changes: Any) -> dict[str, Any]:
+    base = exercise_library(150.0, 180.0, 220.0)["constant-pitch"].to_dict()
+    del base["separation_policy"]
+    base.update(changes)
+    return {key: value for key, value in base.items() if value is not _MISSING}
+
+
+_MISSING = object()
+
+
+def _sequence(**changes: Any) -> dict[str, Any]:
+    sequence = {
+        "id": "chain-1",
+        "title": "ee",
+        "segments": [_segment()],
+        "end": "wrap",
+        "start": "first",
+    }
+    sequence.update(changes)
+    return {key: value for key, value in sequence.items() if value is not _MISSING}
+
+
+def _segment(**changes: Any) -> dict[str, Any]:
+    segment: dict[str, Any] = {"id": "s-1", "text": "see"}
+    segment.update(changes)
+    return {key: value for key, value in segment.items() if value is not _MISSING}
+
+
+def _with_sequences(*sequences: dict[str, Any], **changes: Any) -> dict[str, Any]:
+    return _exercise(sequences=list(sequences), **changes)
+
+
+def _rows(table: dict[str, list[Any]]) -> list[tuple[str, list[Any]]]:
+    return list(table.items())
+
+
+def _config(**changes: Any) -> str:
+    return json.dumps({**SCHEMA, **changes})
+
+
+TOP_LEVEL = [
+    _config(),
+    json.dumps({}),
+    json.dumps({"schema_version": 1}),
+    _config(schema_version="realtime-config-v0"),
+    _config(foo=1, bar=2, zed=3),
+    _config(
+        sample_rate_hz=48_000,
+        channel_count=2,
+        pitch_floor_hz=60,
+        pitch_ceiling_hz=900.5,
+        min_level_dbfs=-0.0,
+        enabled_metrics=ALL_METRICS,
+        rolling_window_s=30,
+        packet_duration_s=1,
+        exercise=None,
+    ),
+    '{"schema_version": "realtime-config-v1", "sample_rate_hz": 44100, "sample_rate_hz": 7}',
+    '  {"schema_version": "realtime-config-v1"}  \n',
+    '{"schema_version": "realtime-config-v1", "pitch_floor_hz": NaN}',
+    '{"schema_version": "realtime-config-v1", "pitch_floor_hz": -Infinity}',
+    '{"schema_version": "realtime-config-v1", "pitch_floor_hz": 1e400}',
+    '{"schema_version": "realtime-config-v1", "pitch_ceiling_hz": ' + "9" * 400 + "}",
+    '{"schema_version": "realtime-config-v1", "sample_rate_hz": ' + "4" * 40 + "}",
+    '{"schema_version": "realtime-config-v1", "sample_rate_hz": -' + "4" * 40 + "}",
+    *[
+        _config(**{key: value})
+        for key, values in _rows(
+            {
+                "sample_rate_hz": [16_000.0, True, "48000", None, 7_999, 8_000, 192_000, 192_001],
+                "channel_count": [0, 1, 2, 3, True, 1.0],
+                "pitch_floor_hz": ["75", True, None, [75], {"hz": 75}, 0, -1, 1e-300, 599.9, 600],
+                "pitch_ceiling_hz": [0, -0.0, 75, 75.5, False],
+                "min_level_dbfs": [-120, -120.0000001, 0, 0.0000001, -50, "x", None],
+                "enabled_metrics": [
+                    [],
+                    ["levels", "levels"],
+                    "levels",
+                    None,
+                    [1],
+                    ["foo"],
+                    {},
+                    ["pitch", None],
+                    ["resonance", "rolling_pitch"],
+                ],
+                "rolling_window_s": [0.1, 30.0, 0.0999, 30.0001, 2, True],
+                "packet_duration_s": [0.01, 1.0, 0.0099, 1.0001, 0.02, "0.02"],
+                "exercise": [None, [], "x", 1, False],
+            }
+        )
+        for value in values
+    ],
+    _config(rolling_window_s=0.1, packet_duration_s=0.2),
+    _config(rolling_window_s=0.5, packet_duration_s=0.5),
+]
+
+EXERCISES = [
+    *[_config(enabled_metrics=ALL_METRICS, exercise=item) for item in _library_exercises()],
+    *[_config(exercise=item) for item in _library_exercises()],
+    *[
+        _config(enabled_metrics=ALL_METRICS, exercise=_exercise(**{key: value}))
+        for key, values in _rows(
+            {
+                "targets": [
+                    _MISSING,
+                    None,
+                    {},
+                    [],
+                    [1],
+                    [{"time_s": 0.0}],
+                    [{"value": 180.0}],
+                    [{"time_s": 0.0, "value": 180.0, "zeta": 1, "alpha": 2}],
+                    [{"time_s": -0.0, "value": 180.0}],
+                    [{"time_s": -1.0, "value": 180.0}],
+                    [{"time_s": 0.0, "value": 0.0}],
+                    [{"time_s": 0.0, "value": "180"}],
+                    [{"time_s": True, "value": 180.0}],
+                    [{"time_s": 0.5, "value": 180.0}],
+                    [{"time_s": 0.0, "value": 180.0}, {"time_s": 99.0, "value": 190.0}],
+                    [
+                        {"time_s": 2.0, "value": 200.0},
+                        {"time_s": 0.0, "value": 180.0},
+                        {"time_s": 2.0, "value": 210.0},
+                        {"time_s": 1, "value": 190},
+                    ],
+                    [{"time_s": 0.0, "value": 180.0}, {"time_s": -0.0, "value": 170.0}],
+                ],
+                "schema_version": [_MISSING, "", 2, "exercise-definition-v1"],
+                "id": [_MISSING, "", None],
+                "title": [_MISSING, "", 3],
+                "kind": ["", "free_talk", None],
+                "metric": ["pitch", 1],
+                "duration_s": [_MISSING, "8", 0, -1.0, 8, True, None, 10**400],
+                "tolerance": [_MISSING, 0.0, -5, 25, [25]],
+                "tolerance_unit": [_MISSING, "hz", "Hz", 5, None, ["cents"]],
+                "scoring_enabled": [False, 1, None, "true"],
+                "summary": [
+                    _MISSING,
+                    None,
+                    1,
+                    -2.5,
+                    1e22,
+                    True,
+                    ["a", "b'c", 'd"e', "f'g\"h", "\\", "\n\t\x01", "é\u2003\U0001f600"],
+                    {"k": [None, 1.5], "x": {"y": False}},
+                ],
+                "cue": ["", "é", 0.1],
+                "stage_kind": [_MISSING, "warmup", "phrase", "carryover", "cooldown", None, 1],
+                "sequences": [_MISSING, None, {}, "x", [], [1]],
+                "syllable_points": [
+                    _MISSING,
+                    None,
+                    [{"time_s": 1.0, "value": 1.0}],
+                    [{"time_s": 99.0, "value": 1.0}],
+                    [{"time_s": 1.0, "value": -1.0}],
+                    [{"time_s": 1.0}],
+                    [{"time_s": 1.0, "value": 1.0, "extra": 0}],
+                ],
+                "zzz_unknown": [1],
+            }
+        )
+        for value in values
+    ],
+]
+
+SequenceCase = tuple[tuple[dict[str, Any], ...], dict[str, Any]]
+SEQUENCE_CASES: list[SequenceCase] = [
+    ((_sequence(),), {}),
+    ((_sequence(description="d", group="g"), _sequence(id="chain-2", group="g")), {}),
+    ((_sequence(id="a"), _sequence(id="a")), {}),
+    ((_sequence(extra=1, another=2),), {}),
+    ((_sequence(id=_MISSING),), {}),
+    ((_sequence(id=" \x1c\t"),), {}),
+    ((_sequence(id="\u3000"),), {}),
+    ((_sequence(title=""),), {}),
+    ((_sequence(end="loop"),), {}),
+    ((_sequence(end=None),), {}),
+    ((_sequence(start="last"),), {}),
+    ((_sequence(segments=[]),), {}),
+    ((_sequence(segments=None),), {}),
+    ((_sequence(segments=[1]),), {}),
+    ((_sequence(description=4),), {}),
+    ((_sequence(group=" "),), {}),
+    ((_sequence(group=3),), {}),
+    ((_sequence(supplied_group=""),), {}),
+    ((_sequence(supplied_group="g", group="g"),), {}),
+    ((_sequence(supplied_group="g", group="g"), _sequence(id="b", group="g")), {}),
+    ((_sequence(supplied_group="h"), _sequence(id="b", group="g")), {}),
+    ((_sequence(segments=[_segment(), _segment()]),), {}),
+    ((_sequence(segments=[_segment(), _segment(id="s-2", bogus=1)]),), {}),
+    ((_sequence(segments=[_segment(id="")]),), {}),
+    ((_sequence(segments=[_segment(id="x" * 32)]),), {}),
+    ((_sequence(segments=[_segment(id="é" * 33)]),), {}),
+    ((_sequence(segments=[_segment(id="  ")]),), {}),
+    ((_sequence(segments=[_segment(text=5)]),), {}),
+    ((_sequence(segments=[_segment(title=[], instruction="i")]),), {}),
+    ((_sequence(segments=[_segment(instruction=False)]),), {}),
+    ((_sequence(segments=[_segment(syllables="ab")]),), {}),
+    ((_sequence(segments=[_segment(syllables=["a", " "])]),), {}),
+    ((_sequence(segments=[_segment(syllables=["a", 1])]),), {}),
+    ((_sequence(segments=[_segment(syllables=["a"])]),), {}),
+    (
+        (_sequence(segments=[_segment(syllables=["a"])]),),
+        {"syllable_points": [{"time_s": 1.0, "value": 1.0}]},
+    ),
+    ((_sequence(segments=[_segment(shows_supplied_text="no")]),), {}),
+    ((_sequence(segments=[_segment(shows_supplied_text=True)]),), {}),
+    ((_sequence(segments=[_segment(text=None, shows_supplied_text=True)]),), {}),
+    (
+        (
+            _sequence(
+                supplied_group="g",
+                segments=[_segment(text=_MISSING, shows_supplied_text=True)],
+            ),
+            _sequence(id="b", group="g"),
+        ),
+        {},
+    ),
+    ((_sequence(segments=[_segment(feedback="shown", advance="loop")]),), {}),
+    ((_sequence(segments=[_segment(feedback="loud")]),), {}),
+    ((_sequence(segments=[_segment(feedback=None)]),), {}),
+    ((_sequence(segments=[_segment(advance="later")]),), {}),
+    ((_sequence(segments=[_segment(advance="steady")]),), {}),
+    ((_sequence(segments=[_segment(advance="steady")]),), {"scoring_enabled": False}),
+]
+SEQUENCES = [
+    _config(exercise=_with_sequences(*sequences, **changes))
+    for sequences, changes in SEQUENCE_CASES
+]
+
+
+def _reference(text: str) -> tuple[str, str]:
+    try:
+        config = RealtimeConfig.from_dict(json.loads(text))
+    except (ValueError, OverflowError) as error:
+        return "error", str(error)
+    return "ok", json.dumps(config.to_dict())
+
+
+def _rust(text: str) -> tuple[str, str]:
+    try:
+        return "ok", vocal_analyzer_core.normalize_realtime_config(text)
+    except ValueError as error:
+        return "error", str(error)
+
+
+@pytest.mark.parametrize("text", [*TOP_LEVEL, *EXERCISES, *SEQUENCES])
+def test_config_matches_the_reference(text: str) -> None:
+    assert _rust(text) == _reference(text)
+
+
+def test_the_table_covers_both_outcomes_of_each_part() -> None:
+    for cases in (TOP_LEVEL, EXERCISES, SEQUENCES):
+        outcomes = {_reference(text)[0] for text in cases}
+        assert outcomes == {"ok", "error"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "{", '{"schema_version": "realtime-config-v1",}', "{} {}", "[1, 2", '{"a" 1}', "'x'"],
+)
+def test_malformed_json_is_rejected(text: str) -> None:
+    with pytest.raises(ValueError):
+        json.loads(text)
+    with pytest.raises(ValueError):
+        vocal_analyzer_core.normalize_realtime_config(text)
