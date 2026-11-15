@@ -18,7 +18,7 @@ env:
 
 jobs:
   changes:
-    runs-on: ${{ vars.CI_RUNNER }}
+    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     outputs:
       runtime: ${{ steps.filter.outputs.runtime }}
     steps:
@@ -97,7 +97,7 @@ jobs:
         run: |
           clean=--clean
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then clean=; fi
-          python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$COMPILED_CACHE" $clean
+          scripts/ci_heavy.sh python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$COMPILED_CACHE" $clean
       - name: Save compiled runtime
         if: runner.environment == 'github-hosted' && steps.restore-compiled.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -131,7 +131,7 @@ jobs:
         run: |
           browsers=()
           for browser in $PARITY_BROWSERS; do browsers+=(--browser "$browser"); done
-          "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/matrix.py "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence" "${browsers[@]}"
+          scripts/ci_heavy.sh "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/matrix.py "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence" "${browsers[@]}"
       # PR evidence is diagnostic only; Pages requires the clean manual distribution.
       - name: Upload pull-request runtime evidence
         uses: actions/upload-artifact@v7
