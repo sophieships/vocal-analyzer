@@ -334,6 +334,10 @@ bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (N
 bench-ptdb-expansion: ## Score 400 PTDB-TUG rows with EGG screening; downloads about 600 MB (PTDB_EXPANSION_ARGS="--workers 3")
 	uv run python -m benchmarks.ptdb_expansion $(PTDB_EXPANSION_ARGS)
 
+.PHONY: bench-phone-aligner
+bench-phone-aligner: ## Score phone aligners on LibriSpeech test-clean; downloads about 1.2 GB (PHONE_ALIGNER_ARGS="--per-speaker 20")
+	uv run --extra transcribe --extra neural python -m benchmarks.phone_aligner.run $(PHONE_ALIGNER_ARGS)
+
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance
 	uv run python -m benchmarks.baseline_audit
