@@ -3,14 +3,16 @@
 Constructed inputs that the replay of ``test_sibilants_parity.py`` does not reach: the
 reference's argument errors; frames too short or flat for a spectrum; a frame whose
 NumPy spectrum has an exactly zero moment-band bin, and one whose bin lies just above its
-bound; the decision's ``voiced_times`` keyword; the trailing window's ``end < cutoff`` at
-equality for the frame window, the candidates and the peak queue; and each segment rule
-(gap, duration, median centre of gravity) with its input exactly at the limit. Bounds and
-ties are those of ``test_sibilants_parity.py`` (``sibilant_trace``).
+bound; the decision's ``voiced_times`` keyword; the candidate frame's constructor; the
+trailing window's ``end < cutoff`` at equality for the frame window, the candidates and
+the peak queue; and each segment rule (gap, duration, median centre of gravity) with its
+input exactly at the limit. Bounds and ties are those of ``test_sibilants_parity.py``
+(``sibilant_trace``).
 """
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import numpy as np
@@ -91,6 +93,21 @@ def test_trailing_window_limits_match_the_reference() -> None:
     # The limits were reached: both frames are in the window, the quiet one rejected.
     assert reference.frame_count == 2 and expected is None
     assert reference.metrics().segment_count == 1
+
+
+def test_candidate_frame_takes_each_field_where_the_reference_does() -> None:
+    """Ten distinct values, positional and by keyword: every field reads back as the
+    reference dataclass's does."""
+    values = (0.5, 0.525, 0.5125, 6_100.0, 640.0, -0.25, 2.75, 0.875, -3.5, 9_200.0)
+    names = [field.name for field in dataclasses.fields(engine.SibilantCandidateFrame)]
+    expected = engine.SibilantCandidateFrame(*values)
+    for actual in (
+        vocal_analyzer_core.SibilantCandidateFrame(*values),
+        vocal_analyzer_core.SibilantCandidateFrame(**dict(zip(names, values, strict=True))),
+    ):
+        assert [getattr(actual, name) for name in names] == [
+            getattr(expected, name) for name in names
+        ]
 
 
 def _candidate(start: float, end: float, cog: float = 6000.0) -> tuple[Any, Any]:
