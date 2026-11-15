@@ -7,6 +7,7 @@
 //! its last bits vary by platform.
 
 pub mod fft;
+pub mod levels;
 pub mod numeric;
 pub mod resampling;
 pub mod rounding;
