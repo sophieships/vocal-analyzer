@@ -18,7 +18,9 @@ A clock that frees or feeds its own session is refused, and the call goes on unh
 clock that throws, 3,000 times, leaves the session as the native binding leaves it, and a
 NaN reading fails the call with the native binding's message. A reading that throws counts
 as 0 ms on both sides, so a voiced call of five packets whose start or end reading throws
-stops at the same packet, and the calls after it give the same bytes. The memory test runs one
+stops at the same packet, and the calls after it give the same bytes. Each call rethrows
+the first exception its clock threw, also when that clock ran another session's failing
+call in between. The memory test runs one
 session for 300 s of a voiced signal and requires the linear memory, which grows in 64
 KiB pages and never shrinks, and the module's live heap allocations, counted by its
 allocator, to be the same at 60 s and 300 s, read between two successful calls of a run
@@ -387,6 +389,59 @@ def test_a_clock_cannot_free_or_feed_its_own_session(tmp_path: Path) -> None:
             "freed": {"ok": "freed"},
         },
     }
+
+
+def _native_clock_identity() -> dict[str, Any]:
+    """The runner's "clock-identity" mode on the binding."""
+    clocks: dict[str, Callable[[], float]] = {}
+
+    def session(name: str) -> vocal_analyzer_core.StreamingAnalyzer:
+        return vocal_analyzer_core.StreamingAnalyzer(NO_METRICS, clock=lambda: clocks[name]())
+
+    first_reads = itertools.count(1)
+
+    def twice() -> float:
+        raise RuntimeError("first" if next(first_reads) == 1 else "second")
+
+    clocks["first"] = twice
+    first = _outcome(session("first"), 0)
+    outer, inner = session("outer"), session("inner")
+    outer_reads = itertools.count(1)
+    nested: dict[str, Any] = {}
+
+    def outer_clock() -> float:
+        read = next(outer_reads)
+        if read == 1:
+            raise RuntimeError("outer")
+        if read == 2:
+            nested["inner"] = _outcome(inner, 0)
+        return 0.0
+
+    def inner_clock() -> float:
+        raise RuntimeError("inner")
+
+    clocks.update(outer=outer_clock, inner=inner_clock)
+    nested["outer"] = _outcome(outer, 0)
+    clocks.update(outer=lambda: 0.0, inner=lambda: 0.0)
+    nested["next"] = [_outcome(entry, 0.02) for entry in (outer, inner)]
+    return {"first": first, "nested": nested}
+
+
+def _outcome(session: vocal_analyzer_core.StreamingAnalyzer, timestamp_s: float) -> dict[str, str]:
+    try:
+        return {"ok": session.accept_pcm_json(SILENCE, json.dumps({"timestamp_s": timestamp_s}))}
+    except RuntimeError as error:
+        return {"error": str(error)}
+
+
+def test_each_call_rethrows_the_first_exception_of_its_own_clock(tmp_path: Path) -> None:
+    report = _run("clock-identity", tmp_path, NO_METRICS)
+    native = _native_clock_identity()
+    assert report == native
+    assert report["first"] == {"error": "first"}
+    assert report["nested"]["inner"] == {"error": "inner"}
+    assert report["nested"]["outer"] == {"error": "outer"}
+    assert [list(outcome) for outcome in report["nested"]["next"]] == [["ok"], ["ok"]]
 
 
 def test_a_live_session_stops_allocating_by_60_seconds(tmp_path: Path) -> None:

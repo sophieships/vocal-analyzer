@@ -20,6 +20,9 @@
 // clock-errors: 3,000 frames with a clock that throws, one with a working clock, and one
 //   with a clock that reads NaN.
 // reentry: a clock that frees its own session, and one that feeds it again.
+// clock-identity: a clock that throws "first" and then "second" in one call, and a clock
+//   whose call throws "outer" and then runs a second session's call, whose clock throws
+//   "inner"; then a call on each session with a working clock.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 import { loadVocalCore, type LiveSession, type VocalCore } from '../../web/vocal-core/vocal-core.ts';
@@ -233,6 +236,44 @@ function runReentry(core: VocalCore, config: string): unknown {
   return report;
 }
 
+function runClockIdentity(core: VocalCore, config: string): unknown {
+  const silence = new Uint8Array(FRAME * 4);
+  const session = core.createLiveSession(config);
+  let reads = 0;
+  clock.next = () => {
+    reads += 1;
+    throw new Error(reads === 1 ? 'first' : 'second');
+  };
+  const first = outcome(() => session.acceptPcmJson(silence, '{"timestamp_s": 0}'));
+  session.free();
+  const sessions = [core.createLiveSession(config), core.createLiveSession(config)] as const;
+  let outerReads = 0;
+  let nested = false;
+  let inner: Outcome | undefined;
+  clock.next = () => {
+    if (nested) {
+      throw new Error('inner');
+    }
+    outerReads += 1;
+    if (outerReads === 1) {
+      throw new Error('outer');
+    }
+    if (outerReads === 2) {
+      nested = true;
+      inner = outcome(() => sessions[1].acceptPcmJson(silence, '{"timestamp_s": 0}'));
+      nested = false;
+    }
+    return 0;
+  };
+  const outer = outcome(() => sessions[0].acceptPcmJson(silence, '{"timestamp_s": 0}'));
+  clock.next = () => 0;
+  const next = sessions.map((entry) => outcome(() => entry.acceptPcmJson(silence, '{"timestamp_s": 0.02}')));
+  for (const entry of sessions) {
+    entry.free();
+  }
+  return { first, nested: { inner, outer, next } };
+}
+
 const [mode, wasmPath, inputPath, outputPath] = process.argv.slice(2);
 if (wasmPath === undefined || inputPath === undefined || outputPath === undefined) {
   throw new Error('usage: node wasm_analyzer.ts <mode> <wasm> <input> <output.json>');
@@ -248,6 +289,7 @@ const runs: Record<string, () => unknown> = {
   cycles: () => runCycles(core, input),
   'clock-errors': () => runClockErrors(core, input),
   reentry: () => runReentry(core, input),
+  'clock-identity': () => runClockIdentity(core, input),
 };
 const run = runs[mode ?? ''];
 if (run === undefined) {
