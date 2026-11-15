@@ -14,3 +14,19 @@ license = "MIT"
 module-name = "vocal_analyzer_core"
 manifest-path = "Cargo.toml"
 profile = "release"
+locked = true
+
+# uv reuses a built wheel of this path dependency until one of these files changes; the
+# extension compiles vocal-core and the workspace's lockfile and toolchain pin too.
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "vocal_analyzer_core.pyi" },
+    { file = "src/**/*.rs" },
+    { file = "../vocal-core/Cargo.toml" },
+    { file = "../vocal-core/src/**/*.rs" },
+    { file = "../../Cargo.toml" },
+    { file = "../../Cargo.lock" },
+    { file = "../../rust-toolchain.toml" },
+]
