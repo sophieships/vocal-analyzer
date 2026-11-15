@@ -58,6 +58,7 @@ ARTIFACT_PATHS = (
     "tests/test_packaging.py",
     # The image builds the Rust binding.
     "rust/**",
+    "scripts/install_rustup.sh",
     *FRONTEND_PATHS,
 )
 
@@ -155,6 +156,7 @@ RUST_CORE_PATHS = (
     "package.json",
     "Makefile",
     "scripts/ci_rust_toolchain.sh",
+    "scripts/install_rustup.sh",
     "scripts/ci_changes.py",
     ".github/workflows/ci.yml",
 )
