@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 import shutil
 import tarfile
-import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
@@ -17,6 +16,7 @@ from typing import IO
 from benchmarks.models import ArchiveSpec
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR
 from benchmarks.transfer import download_with_retries
+from benchmarks.validation import svd
 from vocal_analyzer.engine.alignment import parse_mfa_textgrid_words
 from vocal_analyzer.models.transcription import TranscriptSegment
 
@@ -34,16 +34,20 @@ ARCHIVES = {
     ),
     "librispeech_alignments": ArchiveSpec(
         key="librispeech_alignments",
-        url="https://zenodo.org/records/2619474/files/librispeech_alignments.zip?download=1",
+        url="https://zenodo.org/api/records/2619474/files/librispeech_alignments.zip/content",
         format="zip",
         expected_digest="2bab567d0ace651a4ba254e813629f46",
         digest_algorithm="md5",
         license_spdx="CC-BY-4.0",
         commercial_use=True,
         redistribution="attribution",
-        note="MFA word and phone TextGrids for all of LibriSpeech (Lugosch 2019, 623 MB).",
+        note=(
+            "MFA word and phone TextGrids for all of LibriSpeech (Lugosch 2019, 623 MB); the "
+            "harness range-reads the 3.3 MB of test-clean members, checked by their CRC-32."
+        ),
     ),
 }
+ALIGNMENTS_ZIP_BYTES = 623_023_332
 
 ROOT = CORPUS_DIR / "phone-aligner"
 _WORD_TIER = ("words",)
@@ -86,7 +90,8 @@ def fetch(spec: ArchiveSpec, destination: Path) -> Path:
 
 
 def materialize() -> Path:
-    """Download both archives and extract test-clean audio and TextGrids under ``ROOT``.
+    """Download test-clean, read its TextGrids out of the remote alignments ZIP, and extract
+    both under ``ROOT``.
 
     Extraction writes into a temporary directory renamed into place, so a crash leaves nothing
     half-written and a rerun converges.
@@ -103,13 +108,18 @@ def materialize() -> Path:
         for member in tar.getmembers():
             if member.isfile() and member.name.startswith("LibriSpeech/test-clean/"):
                 _write(staging / "audio" / Path(member.name).name, tar.extractfile(member))
-    with zipfile.ZipFile(
-        fetch(ARCHIVES["librispeech_alignments"], archive_path("librispeech_alignments"))
-    ) as archive:
-        for name in archive.namelist():
-            if name.startswith("test-clean/") and name.endswith(".TextGrid"):
-                with archive.open(name) as handle:
-                    _write(staging / "alignments" / Path(name).name, handle)
+    with svd.open_remote_zip(
+        ARCHIVES["librispeech_alignments"].url, ALIGNMENTS_ZIP_BYTES
+    ) as zipped:
+        members = [
+            info
+            for info in zipped.infolist()
+            if info.filename.startswith("test-clean/") and info.filename.endswith(".TextGrid")
+        ]
+        # In archive order the members are contiguous, so the reader's buffer serves most reads.
+        for info in sorted(members, key=lambda member: member.header_offset):
+            with zipped.open(info) as handle:
+                _write(staging / "alignments" / Path(info.filename).name, handle)
     staging.rename(target)
     return target
 
