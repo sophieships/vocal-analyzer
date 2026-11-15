@@ -110,6 +110,7 @@ def _bundle_color_selectors(css: str) -> set[str]:
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_every_runtime_classification_class_is_styled(client: TestClient) -> None:
     """benchmarks.ts builds 'bench-class-' + label at runtime, which no class
     scan can see. Every class it emits for the runner's labels must have a
