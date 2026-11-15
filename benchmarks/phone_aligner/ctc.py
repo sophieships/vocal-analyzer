@@ -159,7 +159,7 @@ def ctc_viterbi(log_probs: np.ndarray, tokens: Sequence[int], blank: int) -> np.
     path = np.empty(frames, dtype=int)
     for t in range(frames - 1, -1, -1):
         path[t] = state
-        state -= back[t, state]
+        state -= int(back[t, state])
     return np.where(path % 2 == 1, (path - 1) // 2, -1)
 
 

@@ -28,6 +28,12 @@ def test_viterbi_puts_a_blank_between_a_repeated_token() -> None:
     assert ctc_viterbi(log_probs, [1, 1], blank=0).tolist() == [0, -1, 1]
 
 
+def test_viterbi_backtracks_through_more_states_than_an_int8_holds() -> None:
+    tokens = [1, 2] * 35
+    log_probs = _log_probs([[0.05, 0.9, 0.05] if t == 1 else [0.05, 0.05, 0.9] for t in tokens])
+    assert ctc_viterbi(log_probs, tokens, blank=0).tolist() == list(range(70))
+
+
 def test_viterbi_refuses_more_tokens_than_frames_can_hold() -> None:
     with pytest.raises(ValueError):
         ctc_viterbi(_log_probs([[0.1, 0.9], [0.1, 0.9]]), [1, 1], blank=0)
