@@ -38,19 +38,20 @@ Decisions and their ties (``sibilant_trace``, which derives each verdict and eac
 segment list in the reference's order and asserts them equal to the reference's): the
 view's band powers against zero; ``peak_high_power <= 0``; the moments being defined (T
 and the variance against their bounds); ``high_band_ratio < 0.5``, ``flatness > 0.45``
-and ``high_band_db_relative < -50`` within their bounds; the zero-crossing threshold, the
-gap and the duration rule, exact, so tied only at equality; ``median(cog) < 4500`` within
-the largest cog bound of the group; and the trailing-peak queue's ``<=`` within the two
-entries' bounds. Every threshold is checked, also those an early return skips. A verdict
-tie is a frame whose verdict a tied threshold can flip; it excludes that frame and every
-metrics call whose window holds it. A segment tie excludes its window's segment list and
-metrics. The published moments are ``round(x, 1)`` (centre, spread) and ``round(x, 3)``
-(skewness, kurtosis) of the median of segment medians, which moves by at most the largest
-bound in the window. Rust's values before rounding (the accumulator's
-``metrics_unrounded``, which ``metrics`` rounds in one place) are held to that bound and,
-away from rounding ties, round to the reference's published values; within the bound of
-a rounding boundary the published values may differ by one step. The unrounded total
-duration equals the reference's.
+and ``high_band_db_relative < -50`` within their bounds; each moment-band bin within its
+bound of zero, a tied ``bin <= 0`` in ``_band_flatness``, which makes the flatness a
+tie; the zero-crossing threshold, the gap and the duration rule, exact, so tied only at
+equality; ``median(cog) < 4500`` within the largest cog bound of the group; and the
+trailing-peak queue's ``<=`` within the two entries' bounds. Every threshold is checked,
+also those an early return skips. A verdict tie is a frame whose verdict a tied
+threshold can flip; it excludes that frame and every metrics call whose window holds it.
+A segment tie excludes its window's segment list and metrics. The published moments are
+``round(x, 1)`` (centre, spread) and ``round(x, 3)`` (skewness, kurtosis) of the median
+of segment medians, which moves by at most the largest bound in the window. Rust's
+values before rounding (the accumulator's ``metrics_unrounded``, which ``metrics``
+rounds in one place) are held to that bound and, away from rounding ties, round to the
+reference's published values; within the bound of a rounding boundary the published
+values may differ by one step. The unrounded total duration equals the reference's.
 
 Measured on macOS arm64 (NumPy 2.4.4) over 4,192 frames (4,080 views, 2,513 voiced, so
 1,567 decided):
@@ -60,12 +61,12 @@ Measured on macOS arm64 (NumPy 2.4.4) over 4,192 frames (4,080 views, 2,513 voic
   of their bound; high band power differs on 3,647 views, by at most 9.1e-13 (0.023% of
   its bound); total power on 2,386, by at most 1.5e-10 (0.11%). 0 band-power ties.
 - Verdicts: 253 candidates (fricative 100, alternating 94, cmu-slt 59; jfk.wav none);
-  ties: 0 peak sign, 0 moments, 0 ratio, 0 flatness, 0 level, 1 zero crossings (a rate
-  equal to 3,000 on cmu-slt-a0001-48000-awkward, rejected for other reasons); 0 verdict
-  ties; every verdict agrees. Candidate fields differ by at most: cog 3.6e-12 Hz on 144
-  of 253 (0.13% of bound), spread 4.5e-13 Hz on 98 (0.041%), skewness 1.3e-14 on 239
-  (0.062%), kurtosis 5.3e-14 on 210 (0.013%), ratio 4.4e-16 on 141 (0.0096%), level
-  2.7e-15 dB on 111 (0.016%).
+  ties: 0 peak sign, 0 moments, 0 ratio, 0 zero-power bins, 0 flatness, 0 level, 1 zero
+  crossings (a rate equal to 3,000 on cmu-slt-a0001-48000-awkward, rejected for other
+  reasons); 0 verdict ties; every verdict agrees. Candidate fields differ by at most:
+  cog 3.6e-12 Hz on 144 of 253 (0.13% of bound), spread 4.5e-13 Hz on 98 (0.041%),
+  skewness 1.3e-14 on 239 (0.062%), kurtosis 5.3e-14 on 210 (0.013%), ratio 4.4e-16 on
+  141 (0.0096%), level 2.7e-15 dB on 111 (0.016%).
 - Peak queue: 7,515 comparisons, 136 ties (stationary sines and vowels, whose high
   power repeats frame to frame); 0 changed a verdict.
 - Segments: 910 metrics calls with candidates; 5,458 gap, 1,765 duration and 1,040
@@ -86,7 +87,12 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.accumulator_calls import FrameCall, MetricsCall, SibilantRecording
+from tests.test_rust_core.accumulator_calls import (
+    FrameCall,
+    MetricsCall,
+    SibilantRecording,
+    sibilant_accumulator,
+)
 from tests.test_rust_core.analyzer_calls import recorded_calls
 from tests.test_rust_core.fft_bound import UNIT_ROUNDOFF
 from tests.test_rust_core.quality_trace import rounding_tie
@@ -98,7 +104,8 @@ from tests.test_rust_core.sibilant_trace import (
     trace_view,
 )
 from vocal_analyzer.engine import sibilants as engine
-from vocal_analyzer.realtime import sibilants
+from vocal_analyzer.realtime import analyzer, sibilants
+from vocal_analyzer.realtime.models import RealtimeConfig
 
 CANDIDATE_FIELDS = (*MOMENTS, "high_band_ratio", "high_band_db_relative", "zero_crossing_rate")
 EXACT_FIELDS = ("start_time", "end_time", "center_time", "zero_crossing_rate")
@@ -268,6 +275,55 @@ def test_accumulator_rejects_what_the_reference_rejects() -> None:
         assert low.add_samples(np.ones(200), start_time_s=0.0) is None
         assert low.metrics().reasons == ("insufficient_signal",)
         assert low.metrics().segment_count == 0
+
+
+def _zero_bin_frame() -> np.ndarray:
+    """A 25 ms, 48 kHz float32 frame of 1-8 kHz noise whose 8 kHz bin NumPy computes as
+    exactly zero: two samples cancel the bin in exact arithmetic, and the first two take
+    the float32 values that make NumPy's rounded sum exactly zero."""
+    n, rate, k = 1200, 48_000, 200
+    window = np.hamming(n)
+    freqs = np.fft.rfftfreq(n, d=1 / rate)
+    phases = np.random.default_rng(23).uniform(0, 2 * np.pi, len(freqs))
+    spectrum = np.where((freqs >= 1000) & (freqs < 8000), np.exp(phases * 1j), 0j)
+    frame = np.fft.irfft(spectrum, n=n) / window
+    frame = frame / np.max(np.abs(frame)) * 0.5
+    frame[:2] = 0
+    residual = np.fft.rfft(frame * window)[k]
+    positions = np.array([600, 601])
+    basis = window[positions] * np.exp(-2j * np.pi * k * positions / n)
+    frame[positions] += np.linalg.solve(
+        np.array([basis.real, basis.imag]), -np.array([residual.real, residual.imag])
+    )
+    frame = frame.astype(np.float32)
+    frame[:2] = np.float32(-1.5861694e-08), np.float32(-1.10939084e-07)
+    return frame
+
+
+def test_a_bin_within_its_bound_of_zero_ties_the_flatness() -> None:
+    """``_band_flatness`` returns 0 when a moment-band bin is <= 0. On this frame NumPy's
+    8 kHz bin power is exactly 0, so the reference accepts the candidate; Rust's is
+    4.0e-31 (bound 4.7e-24), its flatness 0.675 > 0.45, and it rejects it (macOS arm64).
+    The bin is within its bound of zero, so the flatness decision is a tie and the verdict
+    is excluded; every other decision of the replay still agrees."""
+    recording = SibilantRecording()
+    stream = np.concatenate([np.zeros(720, dtype=np.float32), _zero_bin_frame()])
+    with pytest.MonkeyPatch.context() as patch:
+        accumulator = sibilant_accumulator(recording, "zero-bin-48000")
+        patch.setattr(analyzer, "StreamingSibilantAccumulator", accumulator)
+        config = RealtimeConfig(
+            sample_rate_hz=48_000, enabled_metrics=("levels", "pitch", "sibilants")
+        )
+        live = analyzer.StreamingAnalyzer(config)
+        for start in (0, 960):
+            chunk = stream[start : start + 960]
+            live.accept_samples(chunk, sample_rate_hz=48_000, timestamp_s=start / 48_000)
+    decision = recording.frames[-1].decision
+    assert decision is not None and decision.zero_bin_ties == 1
+    assert "flatness" in decision.ties and decision.verdict_tie
+    for call in recording.frames:
+        if not (call.view_tied or (call.decision is not None and call.decision.verdict_tie)):
+            _assert_candidate_matches(call)
 
 
 def test_the_decision_takes_the_reference_keywords() -> None:

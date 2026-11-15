@@ -47,6 +47,9 @@ class DecisionTrace:
     # change with them.
     ties: set[str] = field(default_factory=set)
     verdict_tie: bool = False
+    # Moment-band bins within their bound of zero: each is a tied ``bin <= 0`` in
+    # ``_band_flatness``.
+    zero_bin_ties: int = 0
 
 
 def _band_bound(mask: np.ndarray, power: np.ndarray, bin_error: np.ndarray) -> float:
@@ -130,23 +133,31 @@ def _moment_bounds(
         + (2 * g + 2 * TWO_ULPS + 10 * UNIT_ROUNDOFF) * kurtosis
     )
 
-    # log P_k has no bound where P_k is within its bound of zero.
-    log_error = np.divide(e, p - e, out=np.full(len(p), math.inf), where=p > e)
-    log_error = log_error + TWO_ULPS * np.abs(np.log(p))
-    mean_log = float(np.mean(np.log(p)))
-    d_mean_log = float(np.mean(log_error)) + g * float(np.mean(np.abs(np.log(p))))
-    numerator = math.expm1(d_mean_log + UNIT_ROUNDOFF) + TWO_ULPS
-    mean_power = total / len(p)
-    mean_error = float(np.mean(e)) + g * mean_power
-    denominator = mean_error / (mean_power - mean_error) if mean_power > mean_error else math.inf
-    flatness = math.exp(mean_log) / mean_power
-    d_flatness = flatness * (numerator + denominator + numerator * denominator + 2 * UNIT_ROUNDOFF)
+    d_flatness = math.inf
+    # ``_band_flatness`` returns 0 when a bin is <= 0. A bin within its bound of zero
+    # leaves that comparison, and so the flatness, undetermined, and log P_k has no bound
+    # there.
+    if np.all(p > e):
+        log_error = e / (p - e) + TWO_ULPS * np.abs(np.log(p))
+        mean_log = float(np.mean(np.log(p)))
+        d_mean_log = float(np.mean(log_error)) + g * float(np.mean(np.abs(np.log(p))))
+        numerator = math.expm1(d_mean_log + UNIT_ROUNDOFF) + TWO_ULPS
+        mean_power = total / len(p)
+        mean_error = float(np.mean(e)) + g * mean_power
+        denominator = (
+            mean_error / (mean_power - mean_error) if mean_power > mean_error else math.inf
+        )
+        flatness = math.exp(mean_log) / mean_power
+        d_flatness = flatness * (
+            numerator + denominator + numerator * denominator + 2 * UNIT_ROUNDOFF
+        )
     bounds = dict(
         zip(MOMENTS, (d_cog, d_spread, d_skewness, d_kurtosis), strict=True),
         flatness=d_flatness,
         # Whether a moment can become undefined: T or the variance within its bound of 0.
         existence=0.0 if variance > d_variance else math.inf,
     )
+    assert not any(math.isnan(value) for value in bounds.values()), bounds
     return {name: SECOND_ORDER * value for name, value in bounds.items()}
 
 
@@ -195,6 +206,8 @@ def trace_decision(
         result.verdict_tie = True
         assert reference is None
         return result
+    band = (view.freqs >= engine.MOMENT_BAND_LOW_HZ) & (view.freqs <= engine.MOMENT_BAND_HIGH_HZ)
+    result.zero_bin_ties = int(np.count_nonzero(view.power[band] <= trace.bin_error[band]))
     d_high, d_total = trace.high_tolerance, trace.total_tolerance
     d_ratio = (d_high + high_ratio * d_total) * _quotient_bound(1.0, total, d_total)
     d_ratio += 2 * UNIT_ROUNDOFF * high_ratio
