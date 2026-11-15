@@ -9,10 +9,12 @@
   on 16 kHz synthetic signals with levels and pitch: the silence that drops the prior
   (more than 0.300 s), the override hold (more than 0.100 s), the spectral conflict
   (more than 1.0 s), the three trusted anchors a moderate frame needs, the context
-  margin of 1.4, with moderate frames on both sides of it, and the octave ratios that
-  keep a spectral conflict, exactly 1.8 and 2.2 (free F0s of 306.0 and 374.0 Hz against
-  a conflict F0 of 170.0 Hz, with lower-octave support). Each case asserts the
-  reference's reading where the limit decides, so the case is known to reach it.
+  margin of 1.4, with moderate frames on both sides of it, and the octave ratios of
+  exactly 1.8 and 2.2 at both places they decide, with lower-octave support: where a
+  spectral conflict is kept (free F0s of 306.0 and 374.0 Hz against a conflict F0 of
+  170.0 Hz) and where an expiring hold starts one (free F0s of 302.67 and 373.89 Hz
+  against held F0s of 168.15 and 169.95 Hz). Each case asserts the reference's reading
+  where the limit decides, so the case is known to reach it.
 - The standalone confidence of 0.75 on two float32 constructions: one at
   0.7500000000000001, within its call's tau of 1.15e-12, a counted tie the test asserts
   is marked (the binding's confidence falls below 0.75 there, and its frame reads
@@ -150,6 +152,36 @@ def _octave_bound(free_hz: float) -> np.ndarray:
     )
 
 
+def _release_bound(
+    base_hz: float, harmonics: dict[int, float], detuned: dict[int, float]
+) -> np.ndarray:
+    """A 170 Hz voice for 0.5 s, then 0.2 s of harmonics of ``base_hz`` (``detuned``
+    scales a harmonic's frequency), at a peak of 0.6. The prior holds onto the voice's
+    lag for three 0.05 s packets and releases at 0.65 s, where the held F0 and the free
+    F0 come out of the same window; the amplitudes come from a search that keeps the
+    free lag the global peak and a held peak inside the prior's window."""
+    t = np.arange(round(RATE * 0.2)) / RATE
+    mix = sum(
+        a * np.sin(2 * np.pi * base_hz * k * detuned.get(k, 1.0) * t) for k, a in harmonics.items()
+    )
+    peaked = 0.6 * mix / np.abs(mix).max()
+    return np.concatenate([_tone(170.0, RATE // 2, (0.8, 0.15)), np.asarray(peaked, np.float32)])
+
+
+# fmt: off
+_RELEASE_1_8 = {
+    2: 0.2, 3: 0.2, 5: 0.2, 7: 0.1, 9: 1.0, 10: 0.5, 12: 0.3, 13: 0.4, 17: 0.3, 20: 0.7,
+    23: 0.2, 25: 0.3, 26: 0.1, 27: 0.2, 28: 0.3, 29: 0.4, 32: 0.1, 33: 0.3, 34: 0.3,
+    35: 1.0, 36: 0.2, 38: 0.2, 39: 0.2,
+}
+_RELEASE_2_2 = {
+    1: 0.6, 2: 0.2, 4: 0.2, 10: 1.0, 11: 0.2, 12: 0.5, 13: 0.2, 16: 0.2, 18: 0.3, 19: 0.3,
+    20: 0.3, 21: 0.5, 22: 0.8, 23: 0.2, 24: 0.6, 29: 0.3, 30: 0.9, 31: 0.1, 32: 0.1,
+    33: 0.4, 35: 1.0, 36: 0.2, 39: 0.2, 40: 0.3, 41: 0.2,
+}
+# fmt: on
+
+
 AMBIGUOUS = ["live_preview", "pitch_ambiguous"]
 PLAIN = ["live_preview"]
 UNVOICED = ["live_preview", "insufficient_signal"]
@@ -190,6 +222,21 @@ LIMITS: dict[str, tuple[np.ndarray, float, tuple[float, ...], list[tuple[Any, ..
     # conflict holds, and the frame stays ambiguous.
     "octave ratio of 1.8": (_octave_bound(305.94140625), 0.125, (0.875,), [(306.0, AMBIGUOUS)]),
     "octave ratio of 2.2": (_octave_bound(373.765625), 0.125, (0.875,), [(374.0, AMBIGUOUS)]),
+    # Where the hold releases at 0.65 s, the free F0 is exactly 1.8 times the held 168.15
+    # Hz (302.67) and 2.2 times the held 169.95 Hz (373.89): a conflict starts, and the
+    # frame is ambiguous with no F0 instead of unvoiced.
+    "release ratio of 1.8": (
+        _release_bound(34.0, _RELEASE_1_8, {}),
+        0.05,
+        (0.60, 0.65),
+        [(168.13, AMBIGUOUS), (None, AMBIGUOUS)],
+    ),
+    "release ratio of 2.2": (
+        _release_bound(34.0 * 0.99925, _RELEASE_2_2, {11: 0.9897}),
+        0.05,
+        (0.60, 0.65),
+        [(169.95, AMBIGUOUS), (None, AMBIGUOUS)],
+    ),
     # Ratios to the anchors' median of 1.3999 at 0.54 s (accepted) and 1.4015 at 0.56 s.
     "context margin": (
         _seeded_breath(0.3, 236.0),
