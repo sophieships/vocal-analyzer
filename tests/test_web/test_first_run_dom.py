@@ -145,7 +145,7 @@ def test_tracking_only_reads_as_one_rail_and_dot(runs: dict[str, Any]) -> None:
     assert run["step4"]["startChoices"][0] == [
         "Practise live",
         "Speak and watch your pitch move as you go. "
-        "Uses your microphone; nothing is kept unless you save it.",
+        "Uses your microphone; each take is kept in this browser until you save or discard it.",
     ]
 
 

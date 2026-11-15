@@ -89,7 +89,7 @@ export function startStep(ctx: StepContext): Step {
   return { heading: 'Where would you like to start?', body: [
     el('p', { class: 'va-body', text: 'Either works, and you can do the other any time.' }),
     startChoice({ icon: 'mic', title: 'Practise live', onPress: () => ctx.start('practice'),
-      caption: live + ' Uses your microphone; nothing is kept unless you save it.' }),
+      caption: live + ' Uses your microphone; each take is kept in this browser until you save or discard it.' }),
     startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('recordings'),
       caption: 'Read a short passage into any recorder app, then add the file. Recordings gives you the full reading.' }),
     el('p', { class: 'va-caption', text: 'You can run this setup again from Settings.' }),
