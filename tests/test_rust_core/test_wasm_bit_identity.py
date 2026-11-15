@@ -22,8 +22,8 @@ stops at the same packet, and the calls after it give the same bytes. The memory
 session for 300 s of a voiced signal and requires the linear memory, which grows in 64
 KiB pages and never shrinks, and the module's live heap allocations, counted by its
 allocator, to be the same at 60 s and 300 s, read between two successful calls of a run
-that rejects none. A session created and freed 100 times leaves
-the allocations it left after one.
+that rejects none. A session created and freed once, and 100
+times, leaves the allocations the module held before the first one: none.
 """
 
 from __future__ import annotations
@@ -399,4 +399,9 @@ def test_a_live_session_stops_allocating_by_60_seconds(tmp_path: Path) -> None:
 def test_freeing_a_session_releases_its_allocations(tmp_path: Path) -> None:
     report = _run("cycles", tmp_path, json.dumps(run_config(48_000).to_dict()))
     print("cycles", report)
-    assert report["after_100"] == report["after_1"]
+    # The linear memory grows for the first session and never shrinks, so only the
+    # allocations compare with the reading before it.
+    none = {"allocations": 0, "allocated_bytes": 0}
+    for key in ("before", "after_1", "after_100"):
+        assert {name: report[key][name] for name in none} == none, key
+    assert report["after_100"]["memory"] == report["after_1"]["memory"]

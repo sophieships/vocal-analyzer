@@ -15,7 +15,8 @@
 // The other modes take a configuration JSON as input:
 // memory: 300 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
 //   module's size, memory and live allocations between two successful calls at 60 and 300 s.
-// cycles: the live allocations after one and after 100 sessions created and freed.
+// cycles: the live allocations before the first session, and after one and after 100
+//   sessions created and freed.
 // clock-errors: 3,000 frames with a clock that throws, one with a working clock, and one
 //   with a clock that reads NaN.
 // reentry: a clock that frees its own session, and one that feeds it again.
@@ -172,14 +173,13 @@ function runMemory(core: VocalCore, wasmBytes: number, config: string): unknown 
 }
 
 function runCycles(core: VocalCore, config: string): unknown {
-  const report: Record<string, unknown> = {};
+  const report: Record<string, unknown> = { before: reading(core) };
   for (let cycle = 1; cycle <= 100; cycle += 1) {
     const session = core.createLiveSession(config);
     session.acceptPcmJson(new Uint8Array(FRAME * 4), '{"timestamp_s": 0}');
     session.free();
     if (cycle === 1 || cycle === 100) {
-      const { count, bytes } = core.liveAllocations();
-      report[`after_${cycle}`] = { memory: core.memoryBytes(), allocations: count, allocated_bytes: bytes };
+      report[`after_${cycle}`] = reading(core);
     }
   }
   return report;
