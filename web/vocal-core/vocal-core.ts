@@ -19,6 +19,8 @@ interface CoreExports {
   readonly memory: WebAssembly.Memory;
   last_error_ptr(): number;
   last_error_len(): number;
+  live_allocation_bytes(): number;
+  live_allocation_count(): number;
   decimator_new(sourceRateHz: number, targetRateHz: number, numTaps: number): number;
   decimator_free(handle: number): void;
   decimator_output_rate_hz(handle: number): number;
@@ -40,6 +42,8 @@ interface CoreExports {
 const EXPORTED_FUNCTIONS = [
   'last_error_ptr',
   'last_error_len',
+  'live_allocation_bytes',
+  'live_allocation_count',
   'decimator_new',
   'decimator_free',
   'decimator_output_rate_hz',
@@ -87,6 +91,8 @@ export interface VocalCore {
   createLiveSession(configJson: string): LiveSession;
   /** The module's linear memory in bytes, which only grows. */
   memoryBytes(): number;
+  /** The heap allocations not yet freed: their number and their bytes. */
+  liveAllocations(): { count: number; bytes: number };
 }
 
 export interface VocalCoreOptions {
@@ -141,6 +147,9 @@ export async function loadVocalCore(
     },
     memoryBytes() {
       return core.memory.buffer.byteLength;
+    },
+    liveAllocations() {
+      return { count: core.live_allocation_count() >>> 0, bytes: core.live_allocation_bytes() >>> 0 };
     },
   };
 }

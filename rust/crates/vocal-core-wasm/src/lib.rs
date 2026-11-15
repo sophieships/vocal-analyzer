@@ -9,7 +9,11 @@
 //! The module imports one function, `vocal_core.now_ms() -> f64`: the host's monotonic
 //! clock in milliseconds, which the live analyzer reads for each packet's latency. A
 //! native build cannot link that import, so the analyzer exists only in WebAssembly builds.
+//!
+//! `live_allocation_count` and `live_allocation_bytes` count the heap allocations not yet
+//! freed, for the memory tests.
 
+mod allocations;
 #[cfg(target_family = "wasm")]
 mod analyzer;
 
