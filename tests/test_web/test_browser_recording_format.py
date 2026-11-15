@@ -68,6 +68,7 @@ def _native_wav(tmp_path: Path, samples: np.ndarray) -> Path:
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_browser_take_is_byte_identical_to_the_native_take(tmp_path: Path) -> None:
     rng = np.random.default_rng(599)
     edges = np.array(
@@ -95,6 +96,7 @@ def test_browser_take_is_byte_identical_to_the_native_take(tmp_path: Path) -> No
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_browser_take_analysis_matches_the_float_input(tmp_path: Path) -> None:
     vowel = vowel_like_harmonic(sample_rate_hz=SAMPLE_RATE_HZ, duration_s=3.0, f0_hz=190.0)
     int16_path = tmp_path / "take.wav"

@@ -174,6 +174,7 @@ def test_docs_router_placeholder_when_build_missing(tmp_path, monkeypatch) -> No
     assert "make docs" in response.text
 
 
+@pytest.mark.requires_node
 def test_settings_help_link_opens_the_user_guide(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
