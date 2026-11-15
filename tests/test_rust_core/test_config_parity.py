@@ -1,7 +1,8 @@
 """The Rust wire config reproduces ``RealtimeConfig.from_dict`` and ``to_dict``.
 
 Each case is a JSON text a host could send. The reference is
-``json.dumps(RealtimeConfig.from_dict(json.loads(text)).to_dict())``; the binding's
+``json.dumps(RealtimeConfig.from_dict(json.loads(text)).to_dict(), allow_nan=False)``, as
+the browser's worker echoes it; the binding's
 ``normalize_realtime_config(text)`` must accept exactly what the reference accepts, write
 the same normalized JSON byte for byte, and reject the rest with the reference's message.
 The cases cover every default, unknown keys, every type check (strings, booleans, floats
@@ -9,6 +10,12 @@ where integers are required, null, arrays and objects where numbers are required
 integer beyond any float), every range and cross-field rule at and beyond its bounds, each
 exercise of ``build_exercise_library`` on two profiles, and each check of
 ``ExerciseDefinition.from_dict``, ``Segment`` and ``SegmentSequence``.
+
+No accepted configuration holds a non-finite float, so the echo never needs ``NaN`` or
+``Infinity``: every float field, top-level and in the exercise, its targets and syllable
+points, goes through ``_validate_finite`` or ``exercises.parsing.finite``, and each takes
+``NaN``, ``Infinity`` and ``-Infinity`` in the table and rejects them. ``summary`` and ``cue``
+hold ``str()`` of the value, so a non-finite one is the text ``nan`` or ``inf``.
 
 All exact: parsing is a decision on JSON tokens, the normalized floats are the parsed
 floats (``float()`` of an integer is the correctly rounded value on both sides), and the
@@ -37,6 +44,7 @@ output, whose ``summary`` and ``cue`` are strings.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 import pytest
@@ -95,6 +103,15 @@ def _config(**changes: Any) -> str:
     return json.dumps({**SCHEMA, **changes})
 
 
+NON_FINITE = [math.nan, math.inf, -math.inf]
+FLOAT_FIELDS = [
+    "pitch_floor_hz",
+    "pitch_ceiling_hz",
+    "min_level_dbfs",
+    "rolling_window_s",
+    "packet_duration_s",
+]
+
 TOP_LEVEL = [
     _config(),
     json.dumps({}),
@@ -144,6 +161,7 @@ TOP_LEVEL = [
                 "packet_duration_s": [0.01, 1.0, 0.0099, 1.0001, 0.02, "0.02"],
                 "exercise": [None, [], "x", 1, False],
             }
+            | {key: NON_FINITE for key in FLOAT_FIELDS}
         )
         for value in values
     ],
@@ -181,14 +199,19 @@ EXERCISES = [
                         {"time_s": 1, "value": 190},
                     ],
                     [{"time_s": 0.0, "value": 180.0}, {"time_s": -0.0, "value": 170.0}],
+                    *([{"time_s": 0.0, "value": value}] for value in NON_FINITE),
+                    *(
+                        [{"time_s": 0.0, "value": 180.0}, {"time_s": t, "value": 1.0}]
+                        for t in NON_FINITE
+                    ),
                 ],
                 "schema_version": [_MISSING, "", 2, "exercise-definition-v1"],
                 "id": [_MISSING, "", None],
                 "title": [_MISSING, "", 3],
                 "kind": ["", "free_talk", None],
                 "metric": ["pitch", 1],
-                "duration_s": [_MISSING, "8", 0, -1.0, 8, True, None, 10**400],
-                "tolerance": [_MISSING, 0.0, -5, 25, [25]],
+                "duration_s": [_MISSING, "8", 0, -1.0, 8, True, None, 10**400, *NON_FINITE],
+                "tolerance": [_MISSING, 0.0, -5, 25, [25], *NON_FINITE],
                 "tolerance_unit": [_MISSING, "hz", "Hz", 5, None, ["cents"]],
                 "scoring_enabled": [False, 1, None, "true"],
                 "summary": [
@@ -200,8 +223,9 @@ EXERCISES = [
                     True,
                     ["a", "b'c", 'd"e', "f'g\"h", "\\", "\n\t\x01", "é\u2003\U0001f600"],
                     {"k": [None, 1.5], "x": {"y": False}},
+                    *NON_FINITE,
                 ],
-                "cue": ["", "é", 0.1],
+                "cue": ["", "é", 0.1, [math.inf]],
                 "stage_kind": [_MISSING, "warmup", "phrase", "carryover", "cooldown", None, 1],
                 "sequences": [_MISSING, None, {}, "x", [], [1]],
                 "syllable_points": [
@@ -212,6 +236,8 @@ EXERCISES = [
                     [{"time_s": 1.0, "value": -1.0}],
                     [{"time_s": 1.0}],
                     [{"time_s": 1.0, "value": 1.0, "extra": 0}],
+                    *([{"time_s": 1.0, "value": value}] for value in NON_FINITE),
+                    *([{"time_s": t, "value": 1.0}] for t in NON_FINITE),
                 ],
                 "zzz_unknown": [1],
             }
@@ -321,7 +347,7 @@ def _reference(text: str) -> tuple[str, str]:
         config = RealtimeConfig.from_dict(json.loads(text))
     except (TypeError, ValueError, OverflowError) as error:
         return "error", str(error)
-    return "ok", json.dumps(config.to_dict())
+    return "ok", json.dumps(config.to_dict(), allow_nan=False)
 
 
 def _rust(text: str) -> tuple[str, str]:
