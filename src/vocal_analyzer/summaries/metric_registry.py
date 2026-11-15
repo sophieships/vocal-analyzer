@@ -27,6 +27,7 @@ from vocal_analyzer.models.profiles import (
     get_profile,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
+from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIER_DEFINITIONS
 from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIERS as _DISPLAY_METRIC_EVIDENCE_TIERS
 from vocal_analyzer.summaries.tooltips import TOOLTIPS
 from vocal_analyzer.summaries.voice_quality_headline import (
@@ -267,43 +268,6 @@ EVIDENCE_VALIDATION_BOUNDARY: Final = (
     "voice-quality perception metrics only. These tiers do not claim perceived "
     "gender, listener-gender classification, clinical, or outcome validation."
 )
-EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
-    "externally anchored": {
-        "label": "Externally anchored",
-        "description": (
-            "Selected acoustic pitch/formant checks against external or "
-            "review-pinned references inside the gold-standard benchmark lane."
-        ),
-    },
-    "continuity-tested": {
-        "label": "Continuity-tested",
-        "description": (
-            "Tracked against blessed benchmark baselines to catch regression drift over time."
-        ),
-    },
-    "descriptive only": {
-        "label": "Descriptive only",
-        "description": (
-            "Reported as contextual acoustic data without an external anchor "
-            "or continuity classification."
-        ),
-    },
-    "experimental": {
-        "label": "Experimental",
-        "description": (
-            "Available as an opt-in or early-stage tracking cue with narrower "
-            "evidence than the acoustic baseline metrics."
-        ),
-    },
-    "externally validated perception": {
-        "label": "Externally validated perception",
-        "description": (
-            "Predicted human voice-quality ratings validated against PVQD "
-            "CAPE-V listener/SLP ratings with held-out uncertainty."
-        ),
-    },
-}
-
 # Import-time guard: every short label
 # must name a real display key — a typo'd key would silently fall back to the
 # truncating full label, re-introducing the bug the map exists to fix.

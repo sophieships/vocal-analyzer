@@ -79,11 +79,11 @@ Each cell has an **i** button that explains the measurement in a sentence, and a
 
 Each cell has a coloured dot that says how well the measurement itself has been checked. It says nothing about how listeners hear your voice.
 
-- **Externally anchored:** compared with reference measurements from outside the project (pitch, F1–F3, jitter, shimmer).
-- **Continuity-tested:** compared with the project's own saved benchmark results, so a software update can't change it without notice.
-- **Descriptive only:** reported for context, with neither check.
-- **Experimental:** an early-stage measurement with less evidence behind it.
-- **Externally validated perception:** a predicted listener rating, checked against expert ratings of recorded voices.
+- **Externally anchored:** {{ evidence_externally_anchored }} These are pitch, F1–F3, jitter and shimmer.
+- **Continuity-tested:** {{ evidence_continuity_tested }}
+- **Descriptive only:** {{ evidence_descriptive_only }}
+- **Experimental:** {{ evidence_experimental }}
+- **Externally validated perception:** {{ evidence_externally_validated_perception }}
 
 The last two share a colour, so the legend lists them together as **Experimental / Externally validated perception**.
 
