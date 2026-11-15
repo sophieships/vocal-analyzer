@@ -5,16 +5,23 @@
 //! handle (a pointer) that the caller frees. A call that allocates can grow the memory,
 //! which detaches every typed-array view of it, so the caller makes its views after the
 //! call that returns the pointer. `web/vocal-core/vocal-core.ts` wraps this ABI.
+//!
+//! The module imports one function, `vocal_core.now_ms() -> f64`: the host's monotonic
+//! clock in milliseconds, which the live analyzer reads for each packet's latency. A
+//! native build cannot link that import, so the analyzer exists only in WebAssembly builds.
+
+#[cfg(target_family = "wasm")]
+mod analyzer;
 
 use std::sync::{Mutex, PoisonError};
 
 use vocal_core::resampling::StreamingDecimator;
 
 /// The message of the last failed constructor call.
-static LAST_ERROR: Mutex<&'static str> = Mutex::new("");
+static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 
-fn fail<T>(message: &'static str) -> *mut T {
-    *LAST_ERROR.lock().unwrap_or_else(PoisonError::into_inner) = message;
+fn fail<T>(message: impl Into<String>) -> *mut T {
+    *LAST_ERROR.lock().unwrap_or_else(PoisonError::into_inner) = message.into();
     std::ptr::null_mut()
 }
 
