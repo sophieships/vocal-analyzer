@@ -6,6 +6,7 @@
 //! NumPy delegates dot products to BLAS and transcendental functions to the platform, so
 //! its last bits vary by platform.
 
+pub mod analyzer;
 pub mod config;
 pub mod exercise_config;
 mod exercise_parsing;
