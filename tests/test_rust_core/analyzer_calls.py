@@ -66,6 +66,8 @@ class EstimateCall:
     trace: EstimateTrace
     expected: PitchEstimate
     actual: Any
+    # The binding's estimate with the F0 before rounding.
+    unrounded: Any
 
 
 @dataclass(frozen=True)
@@ -104,7 +106,10 @@ def _wrappers(recording: Recording, stream: str) -> dict[str, Callable[..., Any]
             expected = pitch.estimate_f0(samples, **kwargs)
             trace = trace_estimate_f0(samples, **kwargs)
             actual = vocal_analyzer_core.estimate_f0(samples, **kwargs)
-            recording.estimates.append(EstimateCall(site, stream, kwargs, trace, expected, actual))
+            unrounded = vocal_analyzer_core.estimate_f0_unrounded(samples, **kwargs)
+            recording.estimates.append(
+                EstimateCall(site, stream, kwargs, trace, expected, actual, unrounded)
+            )
             return expected
 
         return estimate_f0
@@ -119,7 +124,7 @@ def _wrappers(recording: Recording, stream: str) -> dict[str, Callable[..., Any]
         trace = trace_lower_octave_support(samples, **kwargs)
         actual = vocal_analyzer_core.has_lower_octave_spectral_support(samples, **kwargs)
         recording.lower_octave.append(LowerOctaveCall(stream, trace, actual))
-        return trace.result
+        return trace.reference
 
     wrappers: dict[str, Callable[..., Any]] = {
         f"{site}.estimate_f0": estimate_at(site) for site in ESTIMATE_SITES
