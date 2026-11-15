@@ -61,7 +61,7 @@ Each line under **Recording quality** names a problem with the recording, and [R
 - **No resonance, Voice quality H1* or sibilant cells.** The sample rate is below 16 kHz, and the **Recording quality** note says so.
 - **No sibilant cells at a normal sample rate.** No /s/ or /z/ sounds were found, or **Sibilant analysis** is **Off** in Settings → **Analysis defaults**.
 - **No vowel charts.** **Formant mode** is **Whole recording**, or the analysis did not find enough different vowels. Read a longer passage with varied words.
-- **No Transcript.** Transcripts exist only in the installed app with transcription installed.
+- **No Transcript.** The installed app transcribes a recording when transcription is installed. The browser version doesn't transcribe; it shows the transcript of a recording restored from the installed app's backup.
 
 ## Pitch looks an octave off
 
