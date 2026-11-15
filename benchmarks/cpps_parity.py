@@ -3,19 +3,31 @@
 Each recording is loaded and preprocessed as the analyzer does before CPPS, then
 analysed twice: once by Praat's "To PowerCepstrogram" over the whole recording, and
 once by the chunked computation ``extract_cpps`` uses for recordings longer than one
-chunk. The chunked computation runs on every file, however short, and at each
-requested chunk size, so a corpus of short files still exercises its frame grid,
-window placement and chunk seams.
+chunk. The chunked computation runs on every file at least one analysis window
+(100 ms) long, however short, and at each requested chunk size, so a corpus of short
+files still exercises its frame grid, window placement and chunk seams. Shorter files
+are listed as skipped: Praat shortens its window to such a recording, the chunks do
+not, and production analyses them whole.
 
 The gate (``docs/design/measurement-methods.md``, "Chunked CPPS"): the frame count and
-first frame time equal Praat's, and the mean per-frame CPP is within a tolerance of
-Praat's that depends on the recording. When the 10 kHz resample has an odd sample
-count, every window sits on a whole sample and the tolerance is 0.005 dB. When it has
-an even count, every window start is a rounding tie that Praat decides per frame by
-floating-point noise, differently on different builds, while the chunked computation
-always takes the later sample (decided 2026-11-15); those recordings are held to a
-wider tolerance. The report summarises each class and lists the largest per-frame
-difference and how many frames differ by more than float noise.
+first frame time equal Praat's, the stored CPPS is missing in both or in neither (as
+for silence), and the mean per-frame CPP is within a tolerance of Praat's that depends
+on the recording's class:
+
+- No window ties: every window sits on a whole 10 kHz sample, and the chunks read the
+  samples Praat reads. Tolerance 0.005 dB.
+- Window ties: every window start falls halfway between two samples. Praat decides
+  each by floating-point rounding, differently on different builds, and the chunks
+  always take the later sample (decided 2026-11-15). On voice recordings the effect
+  varies from frame to frame and largely averages out. Tolerance 0.1 dB.
+- Tones: synthetic pure tones and constant input, generated on every run. Every frame
+  meets the tie with the same signal phase, so the effect does not average out and
+  these signals are the known exception to the voice bound. They are measured as a
+  class of their own with a bound just above their measured difference, so a change
+  that makes them worse fails.
+
+The report summarises each class and lists the largest per-frame difference and how
+many frames differ by more than float noise.
 """
 
 from __future__ import annotations
@@ -24,11 +36,11 @@ import argparse
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from functools import partial
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import parselmouth
 from parselmouth import praat
 
 from benchmarks.normalize import normalize_manifest
@@ -36,29 +48,71 @@ from benchmarks.suites import manifest_for_subset
 from vocal_analyzer.engine import voice_quality
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 
-MEAN_TOLERANCE_DB = 0.005
-# Recordings with window ties. Forced onto short corpus files, the later-sample rule
-# missed Mac Praat by up to 0.096 dB (synthetic 1.2 s vowels); Praat's own wasm build
-# missed its Mac build by up to 0.008 dB on the same files.
-TIE_MEAN_TOLERANCE_DB = 0.1
+NO_TIES = "no ties"
+TIES = "ties"
+TONES = "tones"
+SHORTER_THAN_WINDOW = "shorter than the window"
+MEAN_TOLERANCE_DB = {
+    NO_TIES: 0.005,
+    # Voice recordings with window ties. Forced onto short corpus files, the later-sample
+    # rule missed Mac Praat by up to 0.096 dB (synthetic 1.2 s vowels); Praat's own wasm
+    # build missed its Mac build by up to 0.008 dB on the same files.
+    TIES: 0.1,
+    # Measured on macOS arm64, 2026-11-15: 60 s sine at 255 Hz +0.573 dB, at 180 Hz
+    # +0.202 dB, 12 s of constant 0.2 +0.298 dB.
+    TONES: 0.6,
+}
 FLOAT_NOISE_DB = 1e-9
 DEFAULT_SUITES = ("public-seed", "gold-standard")
 DEFAULT_CHUNK_FRAMES = (voice_quality._CPPS_CHUNK_FRAMES, 300)
+TONE_SAMPLE_RATE = 16_000
+TONE_SIGNALS = ("sine-255hz-60s", "sine-180hz-60s", "constant-12s")
 
 
-def mean_tolerance_db(*, window_ties: bool) -> float:
-    """The largest mean per-frame CPP difference from Praat that passes the gate."""
-    return TIE_MEAN_TOLERANCE_DB if window_ties else MEAN_TOLERANCE_DB
-
-
-def passes_mean_gate(*, window_ties: bool, mean_delta_db: float) -> bool:
+def passes_mean_gate(*, signal_class: str, mean_delta_db: float) -> bool:
     """Whether a recording's chunked mean CPP is close enough to Praat's."""
-    return abs(mean_delta_db) <= mean_tolerance_db(window_ties=window_ties)
+    return abs(mean_delta_db) <= MEAN_TOLERANCE_DB[signal_class]
+
+
+def tone_sound(label: str) -> parselmouth.Sound:
+    """One of ``TONE_SIGNALS`` at amplitude 0.2."""
+    if label == "constant-12s":
+        return parselmouth.Sound(np.full(12 * TONE_SAMPLE_RATE, 0.2), TONE_SAMPLE_RATE)
+    frequency = {"sine-255hz-60s": 255.0, "sine-180hz-60s": 180.0}[label]
+    t = np.arange(60 * TONE_SAMPLE_RATE) / TONE_SAMPLE_RATE
+    return parselmouth.Sound(0.2 * np.sin(2 * np.pi * frequency * t), TONE_SAMPLE_RATE)
 
 
 def measure_file(label: str, path: Path, chunk_sizes: Sequence[int]) -> dict[str, object]:
     """Compare the chunked per-frame CPP of one recording with Praat's."""
-    sound = preprocess_audio(load_audio(path))
+    return measure_sound(label, preprocess_audio(load_audio(path)), chunk_sizes)
+
+
+def measure_tone(label: str, chunk_sizes: Sequence[int]) -> dict[str, object]:
+    """Compare the chunked per-frame CPP of one of ``TONE_SIGNALS`` with Praat's."""
+    return measure_sound(label, tone_sound(label), chunk_sizes, tone=True)
+
+
+def measure_sound(
+    label: str, sound: parselmouth.Sound, chunk_sizes: Sequence[int], *, tone: bool = False
+) -> dict[str, object]:
+    """Compare the chunked per-frame CPP of one sound with Praat's."""
+    resampled = sound.resample(voice_quality._CPPS_SAMPLING_FREQUENCY_HZ, 50)
+    frame_count, first_time = voice_quality._cpps_frame_grid(sound)
+    _, window_ties = voice_quality._cpps_first_window(sound, resampled, first_time)
+    row: dict[str, object] = {
+        "label": label,
+        "sample_rate": int(sound.sampling_frequency),
+        "duration_s": round(float(sound.get_total_duration()), 3),
+        "resample_samples": resampled.n_samples,
+        "window_ties": window_ties,
+        "frames": frame_count,
+    }
+    del resampled
+    if sound.dx * sound.n_samples < voice_quality._CPPS_WINDOW_DURATION:
+        return {**row, "class": SHORTER_THAN_WINDOW, "chunked": [], "passed": True}
+    signal_class = TONES if tone else TIES if window_ties else NO_TIES
+
     cepstrogram = praat.call(
         sound,
         "To PowerCepstrogram",
@@ -71,9 +125,7 @@ def measure_file(label: str, path: Path, chunk_sizes: Sequence[int]) -> dict[str
     praat_first_time = float(praat.call(cepstrogram, "Get time from frame number", 1))
     whole = voice_quality._cpps_frame_values(cepstrogram)
     del cepstrogram
-    frame_count, first_time = voice_quality._cpps_frame_grid(sound)
-    resample_samples = sound.resample(voice_quality._CPPS_SAMPLING_FREQUENCY_HZ, 50).n_samples
-    window_ties = resample_samples % 2 == 0
+    praat_stored = voice_quality._stored_cpps_db(whole)
 
     chunked_rows: list[dict[str, object]] = []
     for chunk_frames in chunk_sizes:
@@ -81,29 +133,32 @@ def measure_file(label: str, path: Path, chunk_sizes: Sequence[int]) -> dict[str
             sound, frame_count, first_time, chunk_frames
         )
         delta = np.abs(chunked - whole)
-        mean_delta = float(chunked.mean() - whole.mean())
+        stored = voice_quality._stored_cpps_db(chunked)
+        if stored is None or praat_stored is None:
+            # extract_cpps reports no value; the gate asks that both report none.
+            mean_delta = None
+            passed = stored is None and praat_stored is None
+        else:
+            mean_delta = float(chunked.mean() - whole.mean())
+            passed = passes_mean_gate(signal_class=signal_class, mean_delta_db=mean_delta)
         chunked_rows.append(
             {
                 "chunk_frames": chunk_frames,
-                "max_frame_delta_db": float(delta.max()),
+                "max_frame_delta_db": float(np.nanmax(delta)) if np.isfinite(delta).any() else None,
                 "frames_over_float_noise": int(np.count_nonzero(delta > FLOAT_NOISE_DB)),
                 "mean_delta_db": mean_delta,
-                "stored_cpps_db": round(float(chunked.mean()), 2),
-                "passed": passes_mean_gate(window_ties=window_ties, mean_delta_db=mean_delta),
+                "stored_cpps_db": stored,
+                "passed": passed,
             }
         )
     grid_equal = frame_count == praat_frames and first_time == praat_first_time
     return {
-        "label": label,
-        "sample_rate": int(sound.sampling_frequency),
-        "duration_s": round(float(sound.get_total_duration()), 3),
-        "resample_samples": resample_samples,
-        "window_ties": window_ties,
-        "frames": praat_frames,
+        **row,
+        "class": signal_class,
         "grid_equal": grid_equal,
-        "praat_stored_cpps_db": round(float(whole.mean()), 2),
+        "praat_stored_cpps_db": praat_stored,
         "chunked": chunked_rows,
-        "passed": grid_equal and all(row["passed"] for row in chunked_rows),
+        "passed": grid_equal and all(result["passed"] for result in chunked_rows),
     }
 
 
@@ -125,15 +180,14 @@ def _audio_targets(paths: Iterable[Path]) -> list[tuple[str, Path]]:
 
 
 def render_summary(rows: Sequence[Mapping[str, object]]) -> str:
-    """Render one line per window-tie class and chunk size, with that class's tolerance."""
+    """Render one line per class and chunk size, with that class's tolerance."""
     lines = [
-        "| Window ties | Chunk | Recordings | Tolerance (dB) | Largest mean Δ (dB) "
+        "| Class | Chunk | Recordings | Tolerance (dB) | Largest mean Δ (dB) "
         "| Stored values changed | Failing |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "|---|---|---:|---:|---:|---:|---:|",
     ]
-    for window_ties in (False, True):
-        members = [row for row in rows if row["window_ties"] is window_ties]
-        tolerance = mean_tolerance_db(window_ties=window_ties)
+    for signal_class, tolerance in MEAN_TOLERANCE_DB.items():
+        members = [row for row in rows if row["class"] == signal_class]
         sizes = sorted({result["chunk_frames"] for row in members for result in _results(row)})
         for chunk_frames in sizes:
             pairs = [
@@ -142,15 +196,19 @@ def render_summary(rows: Sequence[Mapping[str, object]]) -> str:
                 for result in _results(row)
                 if result["chunk_frames"] == chunk_frames
             ]
-            worst = max(abs(float(result["mean_delta_db"])) for _, result in pairs)
+            deltas = [abs(r["mean_delta_db"]) for _, r in pairs if r["mean_delta_db"] is not None]
+            worst = f"{max(deltas):.1e}" if deltas else "no value"
             changed = sum(
                 result["stored_cpps_db"] != row["praat_stored_cpps_db"] for row, result in pairs
             )
             failing = sum(not (result["passed"] and row["grid_equal"]) for row, result in pairs)
             lines.append(
-                f"| {'yes' if window_ties else 'no'} | {chunk_frames} | {len(pairs)} | {tolerance} "
-                f"| {worst:.1e} | {changed} | {failing} |"
+                f"| {signal_class} | {chunk_frames} | {len(pairs)} | {tolerance} "
+                f"| {worst} | {changed} | {failing} |"
             )
+    skipped = sum(row["class"] == SHORTER_THAN_WINDOW for row in rows)
+    if skipped:
+        lines.append(f"| {SHORTER_THAN_WINDOW} (skipped) | — | {skipped} | — | — | — | — |")
     return "\n".join(lines)
 
 
@@ -158,6 +216,10 @@ def _results(row: Mapping[str, object]) -> list[dict[str, Any]]:
     chunked = row["chunked"]
     assert isinstance(chunked, list)
     return chunked
+
+
+def _number(value: object, spec: str) -> str:
+    return "no value" if value is None else format(value, spec)
 
 
 def render_markdown(rows: Sequence[Mapping[str, object]]) -> str:
@@ -168,21 +230,31 @@ def render_markdown(rows: Sequence[Mapping[str, object]]) -> str:
         "|---|---:|---:|---:|---|---|---:|---:|---:|---:|---|---|",
     ]
     for row in sorted(rows, key=lambda row: (bool(row["passed"]), str(row["label"]))):
+        if row["class"] == SHORTER_THAN_WINDOW:
+            lines.append(
+                f"| {row['label']} | {row['sample_rate']} | {row['duration_s']} | {row['frames']} "
+                f"| {'yes' if row['window_ties'] else 'no'} | — | — | — | — | — | — "
+                f"| skipped: {SHORTER_THAN_WINDOW} |"
+            )
         for result in _results(row):
             lines.append(
                 f"| {row['label']} | {row['sample_rate']} | {row['duration_s']} | {row['frames']} "
                 f"| {'yes' if row['window_ties'] else 'no'} "
                 f"| {'equal' if row['grid_equal'] else 'DIFFERS'} | {result['chunk_frames']} "
-                f"| {result['max_frame_delta_db']:.1e} | {result['frames_over_float_noise']} "
-                f"| {result['mean_delta_db']:+.1e} "
-                f"| {row['praat_stored_cpps_db']} → {result['stored_cpps_db']} "
+                f"| {_number(result['max_frame_delta_db'], '.1e')} "
+                f"| {result['frames_over_float_noise']} "
+                f"| {_number(result['mean_delta_db'], '+.1e')} "
+                f"| {_number(row['praat_stored_cpps_db'], '')} → "
+                f"{_number(result['stored_cpps_db'], '')} "
                 f"| {'pass' if result['passed'] and row['grid_equal'] else 'FAIL'} |"
             )
     return "\n".join(lines)
 
 
 def _parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--suite",
         action="append",
@@ -212,13 +284,9 @@ def main() -> None:
     targets = _suite_targets(suites) + _audio_targets(args.audio)
     chunk_sizes = tuple(args.chunk_frames or DEFAULT_CHUNK_FRAMES)
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        rows = list(
-            pool.map(
-                partial(measure_file, chunk_sizes=chunk_sizes),
-                [label for label, _ in targets],
-                [path for _, path in targets],
-            )
-        )
+        futures = [pool.submit(measure_file, label, path, chunk_sizes) for label, path in targets]
+        futures += [pool.submit(measure_tone, label, chunk_sizes) for label in TONE_SIGNALS]
+        rows = [future.result() for future in futures]
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(rows, indent=2, allow_nan=False) + "\n")
