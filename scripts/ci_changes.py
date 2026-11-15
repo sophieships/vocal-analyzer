@@ -131,7 +131,8 @@ def needs_ui_lane(paths):
     )
 # The Rust job builds the core in its three hosts and compares it with the Python
 # reference on the replay set, so the selection is the core, its hosts, the reference
-# estimators and the replay signals.
+# estimators, the replay signals and the files that configure the job: pytest's packages
+# and root conftest, node's module type in package.json, and this selector.
 RUST_CORE_PATHS = (
     "rust/**",
     "web/vocal-core/**",
@@ -140,10 +141,15 @@ RUST_CORE_PATHS = (
     "tests/helpers/streaming_audio.py",
     "spikes/fixtures/**",
     "web/browser-speech/fixtures/**",
+    "tests/__init__.py",
+    "tests/helpers/__init__.py",
+    "tests/conftest.py",
     "pyproject.toml",
     "uv.lock",
+    "package.json",
     "Makefile",
     "scripts/ci_rust_toolchain.sh",
+    "scripts/ci_changes.py",
     ".github/workflows/ci.yml",
 )
 

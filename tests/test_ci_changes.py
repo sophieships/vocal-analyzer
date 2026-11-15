@@ -90,6 +90,9 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
         "src/vocal_analyzer/realtime/resampling.py",
         "spikes/fixtures/cmu-slt-a0001.wav",
         "scripts/ci_rust_toolchain.sh",
+        "scripts/ci_changes.py",
+        "package.json",
+        "tests/conftest.py",
     ],
 )
 def test_rust_core_and_its_python_reference_select_the_rust_job(path: str) -> None:
