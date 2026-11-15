@@ -12,9 +12,11 @@ configuration of ``test_config_parity.py``'s table, normalized or rejected; and 
 session errors of ``test_session_parity.py``. One session keeps the loader's default
 ``performance.now()`` clock.
 
-A clock that frees or feeds its own session is refused, and the call goes on unharmed.
-The memory test runs one session for 600 s of a voiced signal and requires the linear
-memory, which grows in 64 KiB pages and never shrinks, to stop growing by the 60 s mark.
+A clock that frees or feeds its own session is refused, and the call goes on unharmed. A
+clock that throws, 3,000 times, leaves the session as the native binding leaves it, and a
+NaN reading fails the call with the native binding's message. The memory test runs one
+session for 600 s of a voiced signal and requires the linear memory, which grows in 64
+KiB pages and never shrinks, to stop growing by the 60 s mark.
 """
 
 from __future__ import annotations
@@ -215,6 +217,42 @@ NO_METRICS = json.dumps(
     {**test_config_parity.SCHEMA, "sample_rate_hz": 48_000, "enabled_metrics": []}
 )
 SILENCE = bytes(960 * 4)
+
+
+def _native_clock_errors() -> tuple[int, str, str]:
+    reading: float | None = None
+
+    def clock() -> float:
+        if reading is None:
+            raise RuntimeError("clock stopped")
+        return reading
+
+    rust = vocal_analyzer_core.StreamingAnalyzer(NO_METRICS, clock=clock)
+    errors = 0
+    for index in range(3000):
+        with pytest.raises(RuntimeError, match=r"^clock stopped$"):
+            rust.accept_pcm_json(SILENCE, json.dumps({"timestamp_s": index * 0.02}))
+        errors += 1
+    reading = 0.0
+    recovered = rust.accept_pcm_json(SILENCE, '{"timestamp_s": 60}')
+    reading = math.nan
+    with pytest.raises(ValueError) as nan:
+        rust.accept_pcm_json(SILENCE, '{"timestamp_s": 60.02}')
+    return errors, recovered, str(nan.value)
+
+
+def test_a_throwing_clock_fails_each_call_and_the_session_recovers(tmp_path: Path) -> None:
+    report = _run("clock-errors", tmp_path, NO_METRICS)
+    errors, recovered, nan = _native_clock_errors()
+    assert report["errors"] == {"clock stopped": errors} == {"clock stopped": 3000}
+    assert report["recovered"] == {"ok": recovered}
+    assert [packet["packet_index"] for packet in json.loads(recovered)] == [3000]
+    # A NaN reading fails where the packet is written, as allow_nan=False does.
+    assert (
+        report["nan"]
+        == {"error": nan}
+        == {"error": "Out of range float values are not JSON compliant"}
+    )
 
 
 def test_a_clock_cannot_free_or_feed_its_own_session(tmp_path: Path) -> None:

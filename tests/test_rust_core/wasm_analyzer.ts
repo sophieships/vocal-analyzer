@@ -12,6 +12,8 @@
 // The other modes take a configuration JSON as input:
 // memory: 600 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
 //   module's size and memory at the first packet and at 60, 300 and 600 s.
+// clock-errors: 3,000 frames with a clock that throws, one with a working clock, and one
+//   with a clock that reads NaN.
 // reentry: a clock that frees its own session, and one that feeds it again.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -102,6 +104,26 @@ function runMemory(core: VocalCore, wasmBytes: number, config: string): unknown 
   return report;
 }
 
+function runClockErrors(core: VocalCore, config: string): unknown {
+  const session = core.createLiveSession(config);
+  const silence = new Uint8Array(FRAME * 4);
+  clock.next = () => {
+    throw new Error('clock stopped');
+  };
+  const errors: Record<string, number> = {};
+  for (let index = 0; index < 3000; index += 1) {
+    const result = outcome(() => session.acceptPcmJson(silence, JSON.stringify({ timestamp_s: index * 0.02 })));
+    const key = 'ok' in result ? 'returned' : result.error;
+    errors[key] = (errors[key] ?? 0) + 1;
+  }
+  clock.next = () => 0;
+  const recovered = outcome(() => session.acceptPcmJson(silence, '{"timestamp_s": 60}'));
+  clock.next = () => Number.NaN;
+  const nan = outcome(() => session.acceptPcmJson(silence, '{"timestamp_s": 60.02}'));
+  session.free();
+  return { errors, recovered, nan };
+}
+
 function runReentry(core: VocalCore, config: string): unknown {
   const silence = new Uint8Array(FRAME * 4);
   const report: Record<string, unknown> = {};
@@ -142,6 +164,7 @@ const core = await loadVocalCore(new WebAssembly.Module(wasm), options);
 const runs: Record<string, () => unknown> = {
   sessions: () => runSessions(core, sessions!.sessions),
   memory: () => runMemory(core, wasm.length, input),
+  'clock-errors': () => runClockErrors(core, input),
   reentry: () => runReentry(core, input),
 };
 const run = runs[mode ?? ''];

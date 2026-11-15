@@ -8,9 +8,11 @@
  * can allocate and is copied out before the next one.
  *
  * It imports one function, `vocal_core.now_ms()`: a monotonic clock in milliseconds that
- * the live analyzer reads for each packet's `analysis_latency_ms`. The clock runs inside
- * a session's call, so the session refuses `free` and another `acceptPcmJson` until that
- * call returns.
+ * the live analyzer reads for each packet's `analysis_latency_ms`. An exception thrown
+ * across WebAssembly frames skips Rust's cleanup and corrupts the module, so the loader
+ * catches the clock's exception, hands Rust NaN, lets the call finish and then rethrows
+ * it, as the native binding does with a failing `clock`. The clock runs inside a session's
+ * call, so the session refuses `free` and another `acceptPcmJson` until that call returns.
  */
 
 interface CoreExports {
@@ -92,11 +94,25 @@ export interface VocalCoreOptions {
   nowMs?: () => number;
 }
 
+/** The first exception the clock threw during the current `acceptPcmJson`. */
+interface ClockFailure {
+  thrown?: { error: unknown };
+}
+
 export async function loadVocalCore(
   module: WebAssembly.Module,
   { nowMs = () => performance.now() }: VocalCoreOptions = {},
 ): Promise<VocalCore> {
-  const instance = await WebAssembly.instantiate(module, { vocal_core: { now_ms: nowMs } });
+  const clock: ClockFailure = {};
+  const now_ms = (): number => {
+    try {
+      return nowMs();
+    } catch (error) {
+      clock.thrown ??= { error };
+      return Number.NaN;
+    }
+  };
+  const instance = await WebAssembly.instantiate(module, { vocal_core: { now_ms } });
   const exports = instance.exports;
   for (const name of EXPORTED_FUNCTIONS) {
     if (typeof exports[name] !== 'function') {
@@ -121,7 +137,7 @@ export async function loadVocalCore(
       if (handle === 0) {
         throw new Error(lastError(core));
       }
-      return new WasmLiveSession(core, handle);
+      return new WasmLiveSession(core, handle, clock);
     },
     memoryBytes() {
       return core.memory.buffer.byteLength;
@@ -182,11 +198,13 @@ class WasmDecimator implements Decimator {
 class WasmLiveSession implements LiveSession {
   readonly config: string;
   readonly #core: CoreExports;
+  readonly #clock: ClockFailure;
   #handle: number;
   #active = false;
 
-  constructor(core: CoreExports, handle: number) {
+  constructor(core: CoreExports, handle: number, clock: ClockFailure) {
     this.#core = core;
+    this.#clock = clock;
     this.#handle = handle;
     this.config = read(core, core.analyzer_config_ptr(handle), core.analyzer_config_len(handle));
   }
@@ -194,11 +212,19 @@ class WasmLiveSession implements LiveSession {
   acceptPcmJson(pcm: Uint8Array, metaJson: string): string {
     const handle = this.#idle('call acceptPcmJson again');
     const core = this.#core;
+    // The clock may run another session's call, so each call keeps its own failure.
+    const outer = this.#clock.thrown;
+    this.#clock.thrown = undefined;
     this.#active = true;
     try {
       write(core, (length) => core.analyzer_pcm_input(handle, length), pcm);
       write(core, (length) => core.analyzer_meta_input(handle, length), encoder.encode(metaJson));
       const failed = core.analyzer_accept_pcm_json(handle) !== 0;
+      // The clock set it during the call, which TypeScript's narrowing cannot see.
+      const thrown = this.#clock.thrown as ClockFailure['thrown'];
+      if (thrown !== undefined) {
+        throw thrown.error;
+      }
       const output = read(core, core.analyzer_output_ptr(handle), core.analyzer_output_len(handle));
       if (failed) {
         throw new Error(output);
@@ -206,6 +232,7 @@ class WasmLiveSession implements LiveSession {
       return output;
     } finally {
       this.#active = false;
+      this.#clock.thrown = outer;
     }
   }
 
