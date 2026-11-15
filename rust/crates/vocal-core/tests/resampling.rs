@@ -5,7 +5,7 @@ fn tone(rate_hz: u32, frequency_hz: f64, seconds: f64) -> Vec<f64> {
     (0..count)
         .map(|index| {
             let phase = 2.0 * core::f64::consts::PI * frequency_hz * index as f64;
-            0.5 * (phase / f64::from(rate_hz)).sin()
+            0.5 * libm::sin(phase / f64::from(rate_hz))
         })
         .collect()
 }
