@@ -1,0 +1,230 @@
+"""The Rust pitch estimator reproduces ``realtime/pitch.py`` on every call the analyzer makes.
+
+Inputs (``analyzer_calls.py``): every ``estimate_f0``, ``frame_periodicity_at`` and
+``has_lower_octave_spectral_support`` call the reference ``StreamingAnalyzer`` makes over
+the 40 replay streams and 8 octave-scenario streams with every live metric enabled:
+the analyzer's own 80 ms pitch windows with its priors, level gate and pitch bounds;
+``quality.py``'s 120 ms windows with ``min_confidence=0``; ``resonance.py``'s 16 kHz
+LPC frames. ``formant_peaks.py``'s call is wrapped too but the live path never makes it.
+Each call is repeated through the binding with the same arguments.
+
+``estimate_f0``. Exact by construction: the centring and the mean square (pairwise
+``np.mean``, as ``numeric::mean``), so the level gate ``rms <= min_rms`` and the lag
+range are exact, and ``window_duration_s`` and ``source``. To rounding: the normalized
+autocorrelation n_j. The Hann weights differ by < 2**-51 (``test_numeric_parity.py``),
+so windowed samples by < 2**-50 |x_i|. The zero-padded spectrum X (length M, a power of
+two) differs by at most E = sqrt(2) 14 log2(M) u ||X||_2 + sqrt(M) 2**-50 ||x||_2
+(``test_fft_parity.py``'s bound over the full Hermitian spectrum, plus the window term,
+with ||X||_2 = sqrt(M) ||w||_2). The power |X_k|**2 then differs by
+2 |X_k| |dX_k| + |dX_k|**2 + 6u |X_k|**2 per bin, so every autocorrelation lag, a 1/M
+sum over the full spectrum, by (2 ||X|| E + E**2 + 6u ||X||**2) / M plus the inverse
+transform's own 14 log2(M) u ||r||_2 (||r||_2 = ||P||_2 / sqrt(M)). Dividing by r_0 gives
+the tolerance tau = 2 dr / (r_0 - dr) + 2u on each n_j, computed per call from the
+reference's own window (``pitch_trace.autocorrelation_tolerance``). ``confidence`` is a
+clamped n_j and is held to tau.
+
+Each decision and its tie, found on the reference's values (``pitch_trace``):
+
+- local maxima (search range, shorter lags, prior window): a lag whose margin over a
+  neighbour is within 2 tau ("peak set");
+- the first-maximum argmax among peaks: a rival peak within 2 tau of the winner;
+- the shorter-lag rejection ``max > max(0.8, n[lag])``: within 2 tau;
+- the prior: its peak's ``< min_confidence`` (tau) and ``>= 0.75 n[lag]`` (2 tau);
+- the confidence clamp (n within tau of 0 or 1; the tolerance on ``confidence`` covers
+  it) and ``confidence < min_confidence`` (tau; never with a zero threshold);
+- the parabolic step's ``|den| > 1e-12``, den = a - 2b + c within 4 tau;
+- the pitch range, and the rounding ``round(f0, 2)``: the unrounded f0 within its bound
+  of a range end or of a rounding boundary. f0 = rate / (lag + 0.5 (a - c) / den), so
+  d_offset <= (tau + 4 tau |offset|) / (|den| - 4 tau) and d_f0 = f0 d_lag / lag_est,
+  plus 8u per scalar step.
+
+A tie on a lag decision excludes every field but ``window_duration_s`` and ``source``;
+a tie on the threshold, denominator or range excludes ``voiced`` and ``f0_hz``; a
+rounding tie lets ``f0_hz`` differ by one step of 0.01. Everything else must agree
+exactly (``f0_hz``, ``voiced``, ``prior_override``) or within tau (``confidence``).
+
+``frame_periodicity_at``: ``np.dot`` goes through BLAS and the port sums sequentially;
+each order is within gamma_n sum|terms| of the exact sum (Higham), so the cross term
+differs by 2 gamma_n sum|h t| and the norm product by 2 gamma_n + 2u relative; the
+tolerance is their effect on the ratio. The analyzer's decision is ``>= 0.25``
+(``FRAME_PERIODICITY_VOICED_THRESHOLD``); a value within the tolerance of it is a tie.
+
+``has_lower_octave_spectral_support`` (``rfft`` at the window length, Bluestein for
+most): the spectrum differs by E as above with C = 28 or 14; each band power by
+2 sqrt(H) E + E**2 + (6u + 2 gamma_b) H; the totals by their sums plus 2 gamma_8 T; the
+noise median lies between the medians of P - dP and P + dP. A tie is a verdict that an
+interval around the odd fraction (threshold 1e-3) or the prominence (threshold 20) can
+flip. Besides the analyzer's calls, every voiced 80 ms window of the 20 ms replay
+streams is checked with the reference F0 and its lower octave as candidates.
+
+Measured on macOS arm64 (NumPy 2.4.4):
+
+- ``estimate_f0``: 8,966 calls (3,100 analyzer, 3,024 resonance, 2,842 quality), 2,476
+  with a prior, 90 prior overrides, 7,108 voiced. 0 ties at every decision listed
+  above; ``voiced``, ``prior_override`` and ``f0_hz`` agree on every call.
+  ``confidence`` differs on 5,174 calls, by at most 5.6e-16, 0.18% of tau (tau from
+  1.4e-13 to 1.8e-12). The bound on the unrounded f0 is at most 2.9e-8 Hz. The level
+  gate is exact; the rms closest to its ``min_rms`` is 2.1% away.
+- ``frame_periodicity_at``: 2,105 calls; 1,835 values differ, by at most 5.4e-15, 1.4%
+  of the tolerance; 0 ties at 0.25 (1,927 at or above it).
+- ``has_lower_octave_spectral_support``: 18 analyzer calls (12 True) and 2,062 probe
+  calls (1,444 True); 0 ties, 0 disagreements.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+
+import numpy as np
+import pytest
+import vocal_analyzer_core
+
+from tests.test_rust_core.analyzer_calls import EstimateCall, recorded_calls
+from tests.test_rust_core.foundation_frames import analyzer_windows, twenty_ms_streams
+from tests.test_rust_core.pitch_trace import (
+    LAG_DECISIONS,
+    VOICING_DECISIONS,
+    trace_estimate_f0,
+    trace_frame_periodicity,
+    trace_lower_octave_support,
+)
+from tests.test_rust_core.replay import ReplayStream
+from vocal_analyzer.realtime import pitch
+from vocal_analyzer.realtime.analyzer import PITCH_WINDOW_S
+
+
+def _assert_estimate_matches(call: EstimateCall) -> None:
+    trace, expected, actual = call.trace, call.expected, call.actual
+    context = (call.site, call.stream, call.kwargs, expected)
+    assert trace.result == expected, context
+    assert actual.window_duration_s == expected.window_duration_s, context
+    assert actual.source == expected.source == "live_preview", context
+    if trace.ties & set(LAG_DECISIONS):
+        return
+    assert actual.prior_override == expected.prior_override, context
+    assert abs(actual.confidence - expected.confidence) <= trace.tolerance, context
+    if trace.ties & set(VOICING_DECISIONS):
+        return
+    assert actual.voiced == expected.voiced, context
+    if "rounding" in trace.ties and expected.f0_hz is not None:
+        assert abs(actual.f0_hz - expected.f0_hz) <= 0.01 + 1e-9, context
+    else:
+        assert actual.f0_hz == expected.f0_hz, context
+
+
+def test_estimate_f0_matches_every_call_the_analyzer_makes() -> None:
+    calls = recorded_calls().estimates
+    sites = Counter(call.site for call in calls)
+    assert {"analyzer", "quality", "resonance"} <= set(sites), sites
+    assert any(call.kwargs.get("previous_f0_hz") is not None for call in calls)
+    assert any(call.expected.prior_override for call in calls)
+    for call in calls:
+        _assert_estimate_matches(call)
+
+
+def test_frame_periodicity_matches_every_call_the_analyzer_makes() -> None:
+    calls = recorded_calls().periodicity
+    assert calls
+    for call in calls:
+        assert abs(call.actual - call.trace.value) <= call.trace.tolerance, call.stream
+        threshold = pitch.FRAME_PERIODICITY_VOICED_THRESHOLD
+        if not call.trace.threshold_tie:
+            assert (call.actual >= threshold) == (call.trace.value >= threshold), call.stream
+
+
+def test_lower_octave_support_matches_every_call_the_analyzer_makes() -> None:
+    calls = recorded_calls().lower_octave
+    assert {True, False} <= {call.trace.result for call in calls}
+    for call in calls:
+        if "verdict" not in call.trace.ties:
+            assert call.actual == call.trace.result, call.stream
+
+
+@pytest.mark.parametrize("stream", twenty_ms_streams(), ids=lambda stream: stream.name)
+def test_lower_octave_support_matches_on_every_voiced_pitch_window(stream: ReplayStream) -> None:
+    rate = stream.sample_rate_hz
+    for windows in analyzer_windows(stream, (PITCH_WINDOW_S,)):
+        window = windows[PITCH_WINDOW_S]
+        f0 = pitch.estimate_f0(window, sample_rate_hz=rate).f0_hz
+        if f0 is None:
+            continue
+        for candidate in (f0, f0 / 2):
+            trace = trace_lower_octave_support(window, sample_rate_hz=rate, lower_f0_hz=candidate)
+            actual = vocal_analyzer_core.has_lower_octave_spectral_support(
+                window, sample_rate_hz=rate, lower_f0_hz=candidate
+            )
+            if "verdict" not in trace.ties:
+                assert actual == trace.result, (stream.name, candidate)
+
+
+def _tone(f0_hz: float, partials: tuple[float, ...], length: int = 1280) -> np.ndarray:
+    t = np.arange(length) / 16_000
+    return np.sum(
+        [a * np.sin(2 * np.pi * (k + 1) * f0_hz * t) for k, a in enumerate(partials)], axis=0
+    )
+
+
+EDGE_CASES = [
+    (np.zeros(1280), {}),
+    (np.array([0.3, -0.2]), {}),
+    (np.full(1280, 0.25), {}),
+    (_tone(220.0, (0.5,), length=40), {}),
+    (_tone(700.0, (0.5,)), {"pitch_ceiling_hz": 300.0}),
+    (_tone(110.0, (0.1, 0.6)), {"previous_f0_hz": 110.0}),
+    (_tone(110.0, (0.1, 0.6)), {"previous_f0_hz": math.nan}),
+    (_tone(110.0, (0.1, 0.6)), {"previous_f0_hz": -110.0}),
+    (_tone(150.0, (0.5,)), {"previous_f0_hz": 370.0}),
+    (_tone(150.0, (0.5,)), {"min_confidence": 1.0}),
+    (_tone(150.0, (0.5,)), {"min_rms": 0.5}),
+    (_tone(90.0, (0.5, 0.3, 0.2)), {"pitch_floor_hz": 100.0}),
+]
+
+
+@pytest.mark.parametrize(("samples", "kwargs"), EDGE_CASES)
+def test_edge_inputs_match_the_reference(samples: np.ndarray, kwargs: dict[str, float]) -> None:
+    arguments = {"sample_rate_hz": 16_000, **kwargs}
+    trace = trace_estimate_f0(samples, **arguments)
+    assert not trace.ties
+    expected = pitch.estimate_f0(samples, **arguments)
+    actual = vocal_analyzer_core.estimate_f0(samples, **arguments)
+    _assert_estimate_matches(EstimateCall("edge", "edge", arguments, trace, expected, actual))
+
+
+@pytest.mark.parametrize(
+    ("samples", "kwargs", "message"),
+    [
+        ([0.1, 0.2, 0.3], {"sample_rate_hz": 0}, "sample_rate_hz must be positive"),
+        ([0.1, 0.2, 0.3], {"pitch_floor_hz": math.inf}, "pitch_floor_hz must be finite"),
+        ([0.1, 0.2, 0.3], {"pitch_ceiling_hz": math.nan}, "pitch_ceiling_hz must be finite"),
+        ([0.1, 0.2, 0.3], {"min_confidence": math.nan}, "min_confidence must be finite"),
+        ([0.1, 0.2, 0.3], {"min_rms": math.inf}, "min_rms must be finite"),
+        ([0.1, 0.2, 0.3], {"pitch_floor_hz": -1.0}, "pitch bounds must be positive"),
+        ([0.1], {"pitch_floor_hz": 600.0}, "pitch_floor_hz must be lower than pitch_ceiling_hz"),
+        ([0.1], {"min_confidence": -0.1}, "min_confidence must be between 0 and 1"),
+        ([0.1], {"min_rms": -1.0}, "min_rms must be non-negative"),
+        ([[0.1, 0.2]], {}, "samples must be a mono 1-D array"),
+        ([0.1, math.nan], {}, "samples must be finite"),
+    ],
+)
+def test_invalid_arguments_raise_the_reference_errors(
+    samples: list[float], kwargs: dict[str, float], message: str
+) -> None:
+    arguments = {"sample_rate_hz": 16_000, **kwargs}
+    for estimate in (pitch.estimate_f0, vocal_analyzer_core.estimate_f0):
+        with pytest.raises(ValueError, match=message):
+            estimate(np.asarray(samples), **arguments)
+
+
+def test_frame_periodicity_edge_inputs_match_the_reference() -> None:
+    frame = _tone(200.0, (0.5,), length=400)
+    for f0_hz in (200.0, 400.0, 30.0, -200.0, math.inf):
+        trace = trace_frame_periodicity(frame, sample_rate_hz=16_000, f0_hz=f0_hz)
+        actual = vocal_analyzer_core.frame_periodicity_at(frame, sample_rate_hz=16_000, f0_hz=f0_hz)
+        assert abs(actual - trace.value) <= trace.tolerance
+    for function in (pitch.frame_periodicity_at, vocal_analyzer_core.frame_periodicity_at):
+        assert function(np.zeros(400), sample_rate_hz=16_000, f0_hz=200.0) == 0.0
+        with pytest.raises(ZeroDivisionError):
+            function(frame, sample_rate_hz=16_000, f0_hz=0.0)
+        with pytest.raises(ValueError, match="cannot convert float NaN to integer"):
+            function(frame, sample_rate_hz=16_000, f0_hz=math.nan)
