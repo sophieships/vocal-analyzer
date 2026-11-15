@@ -5,7 +5,6 @@ from pathlib import Path
 import numpy as np
 import parselmouth
 import pytest
-import soundfile as sf
 
 from benchmarks.tube.corpus import Speaker, render_sentence
 from vocal_analyzer.engine.analyzer import analyze_file
@@ -187,7 +186,8 @@ def test_audio_below_16_khz_has_no_estimate() -> None:
 def _speaker_wav(path: Path, length_cm: float) -> Path:
     speaker = Speaker(f"tube-spk-{length_cm:g}cm-165hz-modal", length_cm, 165.0, "modal")
     renders = [render_sentence(speaker, index) for index in range(4)]
-    sf.write(path, np.concatenate([render.samples for render in renders]), 48_000)
+    samples = np.concatenate([render.samples for render in renders])
+    parselmouth.Sound(samples, 48_000.0).save(str(path), "WAV")
     return path
 
 
