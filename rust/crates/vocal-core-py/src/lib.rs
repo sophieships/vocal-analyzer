@@ -4,7 +4,16 @@
 use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLikeDyn};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use vocal_core::InvalidArgument;
 use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ};
+
+mod fft;
+mod numeric;
+
+/// The reference's `ValueError` for an argument the core rejects.
+fn value_error(error: InvalidArgument) -> PyErr {
+    PyValueError::new_err(error.0)
+}
 
 /// Anti-aliasing rational resampler with cross-chunk continuity; see
 /// `vocal_analyzer.realtime.resampling.StreamingDecimator`.
@@ -25,7 +34,7 @@ impl StreamingDecimator {
         let num_taps = usize::try_from(num_taps).unwrap_or(0);
         resampling::StreamingDecimator::new(rate(source_rate_hz)?, rate(target_rate_hz)?, num_taps)
             .map(|inner| Self { inner })
-            .map_err(|error| PyValueError::new_err(error.0))
+            .map_err(value_error)
     }
 
     #[getter]
@@ -57,5 +66,7 @@ impl StreamingDecimator {
 #[pymodule]
 fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<StreamingDecimator>()?;
+    numeric::register(module)?;
+    fft::register(module)?;
     Ok(())
 }
