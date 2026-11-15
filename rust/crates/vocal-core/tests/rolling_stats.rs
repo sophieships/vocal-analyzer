@@ -196,3 +196,32 @@ fn rounded_takes_the_even_step_at_each_exact_half_way_point() {
     assert_eq!(up.pitch_dynamism_quotient, Some(0.688));
     assert_eq!(up.percentage_voiced, Some(0.438));
 }
+
+// Each literal is a decimal half-way point that binary cannot hold. Python's round
+// rounds the stored value, which lies just above or below the half-way point; NumPy's
+// np.round scales by a power of ten, lands on the half-way point and takes the even
+// step, the other way.
+#[test]
+fn rounded_rounds_the_stored_value_where_numpy_rounds_the_other_way() {
+    let rounded = metrics_with([
+        200.05, // 200.05000000000001... -> 200.1 (NumPy 200.0)
+        110.35, // 110.34999999999999... -> 110.3 (NumPy 110.4)
+        150.35, // 150.34999999999999... -> 150.3 (NumPy 150.4)
+        300.15, // 300.14999999999997... -> 300.1 (NumPy 300.2)
+        380.05, // 380.05000000000001... -> 380.1 (NumPy 380.0)
+        149.95, // 149.94999999999998... -> 149.9 (NumPy 150.0)
+        9.795,  // 9.7949999999999999... -> 9.79 (NumPy 9.8)
+        0.5355, // 0.5354999999999999... -> 0.535 (NumPy 0.536)
+        0.6675, // 0.6674999999999999... -> 0.667 (NumPy 0.668)
+    ])
+    .rounded();
+    assert_eq!(rounded.median_f0_hz, Some(200.1));
+    assert_eq!(rounded.p5_f0_hz, Some(110.3));
+    assert_eq!(rounded.p25_f0_hz, Some(150.3));
+    assert_eq!(rounded.p75_f0_hz, Some(300.1));
+    assert_eq!(rounded.p95_f0_hz, Some(380.1));
+    assert_eq!(rounded.iqr_f0_hz, Some(149.9));
+    assert_eq!(rounded.std_dev_semitones, Some(9.79));
+    assert_eq!(rounded.pitch_dynamism_quotient, Some(0.535));
+    assert_eq!(rounded.percentage_voiced, Some(0.667));
+}
