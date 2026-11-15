@@ -7,6 +7,12 @@ Nothing is transcribed, so the timing follows the given words, not Whisper's. Th
 app's default, ``small``, at the app's int8 CPU setting, from ``Systran/faster-whisper-small``
 (MIT). One 30 s window is aligned, so utterances are capped at 29.5 s.
 
+The forced text is tokenized as openai-whisper tokenizes it. The pinned ``tokenizer.json`` lacks
+the first byte-pair merge, ``Ġ t``, so it encodes " the" as a bare space token plus "the";
+2,293 of the 2,620 test-clean transcripts then differ from openai-whisper's tiktoken encoding.
+Transcription never encodes text, so this only affects forced text. ``with_first_merge``
+restores the merge, and with it all 2,620 encodings match.
+
 Whisper gives word (and BPE token) times, not phones: each word's interval is split into equal
 shares, one per dictionary phone (``proportional_phones``). Each phone's confidence is the mean
 token probability of its word.
@@ -14,6 +20,7 @@ token probability of its word.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +43,7 @@ MODEL_FILES = {
     "vocabulary.txt": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
 }
 MAX_DURATION_S = 29.5
+FIRST_MERGE = "Ġ t"
 
 
 def model_dir() -> Path:
@@ -52,6 +60,17 @@ def fetch_model() -> Path:
         )
         fetch(spec, model_dir() / name)
     return model_dir()
+
+
+def with_first_merge(tokenizer_json: str) -> Any:
+    """A ``tokenizers.Tokenizer`` from ``tokenizer_json`` with ``Ġ t`` as the first merge."""
+    import tokenizers
+
+    spec = json.loads(tokenizer_json)
+    merges = spec["model"]["merges"]
+    if FIRST_MERGE not in merges:
+        spec["model"]["merges"] = [FIRST_MERGE, *merges]
+    return tokenizers.Tokenizer.from_str(json.dumps(spec))
 
 
 class WhisperForcedAligner:
@@ -77,7 +96,7 @@ class WhisperForcedAligner:
             str(directory), device="cpu", compute_type="int8", cpu_threads=self.threads or 0
         )
         self._tokenizer = Tokenizer(
-            self._model.hf_tokenizer,
+            with_first_merge((directory / "tokenizer.json").read_text(encoding="utf-8")),
             self._model.model.is_multilingual,
             task="transcribe",
             language="en",
