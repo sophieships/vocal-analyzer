@@ -41,6 +41,7 @@ jobs:
       full: ${{ steps.filter.outputs.full }}
       artifacts: ${{ steps.filter.outputs.artifacts }}
       e2e: ${{ steps.filter.outputs.e2e }}
+      rust: ${{ steps.filter.outputs.rust }}
       ui: ${{ steps.filter.outputs.ui }}
       draft: ${{ steps.draft.outputs.draft }}
     steps:
@@ -292,12 +293,35 @@ jobs:
       - if: always()
         run: docker compose down -v --rmi local
 
+  # The Rust estimator core (docs/adr/0012-rust-estimator-core.md): formatting, Clippy and
+  # the Rust tests; the Python wheel and the WebAssembly module; then the replay comparison
+  # with the Python reference and the native-against-WebAssembly bit-identity test.
+  rust:
+    name: Rust core
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.draft != 'true'
+    runs-on: ${{ vars.CI_RUNNER }}
+    # Covers the wait for a host slot (scripts/ci_heavy.sh).
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
+      - name: Check formatting, run Clippy and the Rust tests
+        run: scripts/ci_heavy.sh make rust-check
+      - name: Build the wheel and the WebAssembly module, then compare them with the Python reference
+        run: scripts/ci_heavy.sh make rust-parity
+
   ci-success:
     # The ruleset requires the check named "CI success". A draft's run skips the test
     # jobs, so it reports under another name and leaves the required check unreported:
     # no draft run can satisfy the ruleset for a head that is later marked ready.
     name: ${{ needs.changes.outputs.draft == 'true' && 'Draft checks' || 'CI success' }}
-    needs: [repo-gates, changes, metrics, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts]
+    needs: [repo-gates, changes, metrics, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts, rust]
     if: always()
     runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5

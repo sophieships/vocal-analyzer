@@ -35,6 +35,8 @@ FULL_PATHS = (
     "web/deploy/**",
     "web/browser-speech/**",
     "web/browser-runtime/**",
+    # Type-checked with web/app by `make web-typecheck`.
+    "web/vocal-core/**",
     *FRONTEND_PATHS,
 )
 
@@ -127,6 +129,23 @@ def needs_ui_lane(paths):
     return not paths or not all(
         any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS) for path in paths
     )
+# The Rust job builds the core in its three hosts and compares it with the Python
+# reference on the replay set, so the selection is the core, its hosts, the reference
+# estimators and the replay signals.
+RUST_CORE_PATHS = (
+    "rust/**",
+    "web/vocal-core/**",
+    "tests/test_rust_core/**",
+    "src/vocal_analyzer/realtime/**",
+    "tests/helpers/streaming_audio.py",
+    "spikes/fixtures/**",
+    "web/browser-speech/fixtures/**",
+    "pyproject.toml",
+    "uv.lock",
+    "Makefile",
+    "scripts/ci_rust_toolchain.sh",
+    ".github/workflows/ci.yml",
+)
 
 
 def needs_full_suite(paths):
@@ -162,6 +181,8 @@ def changed_paths(base, head):
     return git("diff", "--name-only", merge_base) + git(
         "ls-files", "--others", "--exclude-standard"
     )
+def needs_rust_core(paths):
+    return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in RUST_CORE_PATHS)
 
 
 if __name__ == "__main__":
@@ -169,6 +190,7 @@ if __name__ == "__main__":
     artifacts = True
     e2e = True
     runtime = True
+    rust = True
     ui = True
     if os.environ["EVENT_NAME"] == "pull_request":
         paths = changed_paths(os.environ["BASE_SHA"], os.environ.get("HEAD_SHA"))
@@ -176,9 +198,11 @@ if __name__ == "__main__":
         artifacts = needs_packaged_artifacts(paths)
         e2e = needs_browser_e2e(paths)
         runtime = needs_browser_runtime(paths)
+        rust = needs_rust_core(paths)
         ui = needs_ui_lane(paths)
     print(f"full={str(full).lower()}")
     print(f"artifacts={str(artifacts).lower()}")
     print(f"e2e={str(e2e).lower()}")
     print(f"runtime={str(runtime).lower()}")
+    print(f"rust={str(rust).lower()}")
     print(f"ui={str(ui).lower()}")
