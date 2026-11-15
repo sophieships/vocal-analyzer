@@ -19,12 +19,23 @@ env:
 jobs:
   changes:
     runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       runtime: ${{ steps.filter.outputs.runtime }}
+      draft: ${{ steps.draft.outputs.draft }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      # The draft flag as it is when this job runs (see the same step in ci.yml).
+      - id: draft
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: echo "draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" --jq .draft)" >> "$GITHUB_OUTPUT"
       - id: filter
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -37,7 +48,7 @@ jobs:
     # Drafts skip the build, as Benchmark Smoke does: the runtime build takes a runner for
     # 5-13 minutes, and a draft is pushed many times before it is marked ready. Marking a PR
     # ready starts the probe, so the parity matrix still runs before any merge.
-    if: needs.changes.outputs.runtime == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: needs.changes.outputs.runtime == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 90
     env:
