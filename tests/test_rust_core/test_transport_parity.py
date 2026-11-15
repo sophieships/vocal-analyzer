@@ -5,7 +5,9 @@ path copies the samples, and the stereo downmix is NumPy's float32 mean of two c
 one float32 addition and an exact halving, so no rounding can differ. The inputs are
 random float32 values over the full range (sums that overflow to infinity included),
 signed zeros, subnormals and a real stream; the errors are compared with the reference's
-messages. ``status_reasons`` is a decision on integers and strings, compared exactly.
+messages. A frame may be any C-contiguous byte buffer, as ``np.frombuffer`` reads it:
+``bytes``, ``bytearray`` or a ``memoryview``. ``status_reasons`` is a decision on integers
+and strings, compared exactly.
 """
 
 from __future__ import annotations
@@ -34,8 +36,11 @@ def _frames() -> list[bytes]:
 
 @pytest.mark.parametrize("channel_count", [1, 2])
 @pytest.mark.parametrize("index", range(4))
-def test_decoded_samples_are_bit_identical(channel_count: int, index: int) -> None:
-    frame = _frames()[index]
+@pytest.mark.parametrize("buffer", [bytes, bytearray, memoryview])
+def test_decoded_samples_are_bit_identical(
+    channel_count: int, index: int, buffer: type[Any]
+) -> None:
+    frame = buffer(_frames()[index])
     with np.errstate(over="ignore"):
         expected = decode_float32_pcm(frame, channel_count=channel_count)
     actual = vocal_analyzer_core.decode_float32_pcm(frame, channel_count=channel_count)
@@ -54,10 +59,19 @@ def test_decoded_samples_are_bit_identical(channel_count: int, index: int) -> No
     ],
 )
 def test_invalid_frames_raise_the_reference_message(frame: bytes, channel_count: int) -> None:
+    frame = memoryview(frame)
     with pytest.raises(ValueError) as expected:
         decode_float32_pcm(frame, channel_count=channel_count)
     with pytest.raises(ValueError, match=f"^{expected.value}$"):
         vocal_analyzer_core.decode_float32_pcm(frame, channel_count=channel_count)
+
+
+def test_a_non_contiguous_view_raises_the_reference_error() -> None:
+    frame = memoryview(np.zeros(8, dtype="<f4").tobytes())[::2]
+    with pytest.raises(BufferError) as expected:
+        decode_float32_pcm(frame, channel_count=1)
+    with pytest.raises(BufferError, match=f"^{expected.value}$"):
+        vocal_analyzer_core.decode_float32_pcm(frame, channel_count=1)
 
 
 @pytest.mark.parametrize(

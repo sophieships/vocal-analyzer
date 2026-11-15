@@ -2,7 +2,8 @@
 //! `vocal_core::{transport, json}`.
 
 use numpy::{IntoPyArray, PyArray1};
-use pyo3::exceptions::PyValueError;
+use pyo3::buffer::PyBuffer;
+use pyo3::exceptions::{PyBufferError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::wrap_pyfunction;
 use vocal_core::json::{self, WireError};
@@ -15,15 +16,33 @@ pub fn wire_error(error: WireError) -> PyErr {
     PyValueError::new_err(error.0)
 }
 
+/// The bytes of a PCM frame: any one-dimensional C-contiguous buffer of unsigned bytes
+/// (`bytes`, `bytearray`, a `memoryview` of either), as `np.frombuffer` reads them in
+/// the reference. A non-contiguous view raises the `BufferError` `np.frombuffer` raises.
+pub fn pcm_bytes(frame: &Bound<'_, PyAny>) -> PyResult<Vec<u8>> {
+    let buffer = PyBuffer::<u8>::get(frame)?;
+    if !buffer.is_c_contiguous() {
+        return Err(PyBufferError::new_err(
+            "memoryview: underlying buffer is not C-contiguous",
+        ));
+    }
+    if buffer.dimensions() != 1 {
+        return Err(PyTypeError::new_err(
+            "audio frame must be a one-dimensional byte buffer",
+        ));
+    }
+    buffer.to_vec(frame.py())
+}
+
 /// Decode interleaved little-endian float32 PCM and downmix to mono.
 #[pyfunction]
 #[pyo3(signature = (frame, *, channel_count))]
 fn decode_float32_pcm<'py>(
     py: Python<'py>,
-    frame: &[u8],
+    frame: &Bound<'py, PyAny>,
     channel_count: usize,
 ) -> PyResult<Bound<'py, PyArray1<f32>>> {
-    transport::decode_float32_pcm(frame, channel_count)
+    transport::decode_float32_pcm(&pcm_bytes(frame)?, channel_count)
         .map(|mono| mono.into_pyarray(py))
         .map_err(value_error)
 }
