@@ -8,6 +8,7 @@
 
 pub mod numeric;
 pub mod resampling;
+pub mod rounding;
 
 /// An argument the reference implementation rejects, with its `ValueError` message.
 #[derive(Debug, Clone, PartialEq, Eq)]
