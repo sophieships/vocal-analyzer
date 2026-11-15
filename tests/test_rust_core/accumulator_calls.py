@@ -87,6 +87,8 @@ class FrameCall:
     # (``_track_high_power``'s ``<=``), and how many lie within the two bounds.
     peak_comparisons: int = 0
     peak_ties: int = 0
+    # The reference's and Rust's public ``frame_count`` after the call.
+    frame_counts: tuple[int, int] = (0, 0)
 
 
 @dataclass
@@ -270,6 +272,7 @@ def sibilant_accumulator(
                     actual,
                     comparisons,
                     ties,
+                    (self.frame_count, self.rust.frame_count),
                 )
             )
             return expected

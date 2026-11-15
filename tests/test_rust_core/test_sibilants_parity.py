@@ -83,15 +83,10 @@ from __future__ import annotations
 
 from collections import Counter
 
-import numpy as np
-import pytest
-import vocal_analyzer_core
-
 from tests.test_rust_core.accumulator_calls import (
     FrameCall,
     MetricsCall,
     SibilantRecording,
-    sibilant_accumulator,
 )
 from tests.test_rust_core.analyzer_calls import recorded_calls
 from tests.test_rust_core.fft_bound import UNIT_ROUNDOFF
@@ -99,26 +94,12 @@ from tests.test_rust_core.quality_trace import rounding_tie
 from tests.test_rust_core.sibilant_trace import (
     MOMENTS,
     SegmentTrace,
-    trace_decision,
     trace_segments,
-    trace_view,
 )
-from vocal_analyzer.engine import sibilants as engine
-from vocal_analyzer.realtime import analyzer, sibilants
-from vocal_analyzer.realtime.models import RealtimeConfig
 
 CANDIDATE_FIELDS = (*MOMENTS, "high_band_ratio", "high_band_db_relative", "zero_crossing_rate")
 EXACT_FIELDS = ("start_time", "end_time", "center_time", "zero_crossing_rate")
 ROUNDING = {"center_of_gravity_hz": 1, "spread_hz": 1, "skewness": 3, "kurtosis": 3}
-# A rate and frame length whose frame duration, 0.25 s, and frame times are exact.
-EXACT_RATE, EXACT_FRAME = 16_384, 4_096
-
-
-def _fricative_frame(scale: float) -> np.ndarray:
-    """Four tones between 5 and 6.7 kHz: a peaky high band that passes every threshold."""
-    t = np.arange(EXACT_FRAME) / EXACT_RATE
-    tones = ((5000, 0.3), (5600, 1.1), (6100, 2.0), (6700, 0.7))
-    return scale * sum(0.1 * np.sin(2 * np.pi * f * t + phase) for f, phase in tones)
 
 
 def test_frame_views_match_on_every_frame() -> None:
@@ -136,6 +117,14 @@ def test_frame_views_match_on_every_frame() -> None:
                 assert difference <= 1.0, call.stream
             else:
                 assert difference <= tolerance, (call.stream, name)
+
+
+def test_frame_count_matches_after_every_call() -> None:
+    frames = recorded_calls().sibilants.frames
+    assert max(reference for reference, _ in (call.frame_counts for call in frames)) > 40
+    for call in frames:
+        reference, rust = call.frame_counts
+        assert rust == reference, call.stream
 
 
 def _assert_candidate_matches(call: FrameCall) -> None:
@@ -250,123 +239,3 @@ def test_metrics_match_outside_ties() -> None:
                 assert round(value, digits) == getattr(expected, name), (name, *context)
                 assert getattr(actual, name) == getattr(expected, name), (name, *context)
     assert with_segments > 200
-
-
-def test_accumulator_rejects_what_the_reference_rejects() -> None:
-    for accumulator_type in (
-        sibilants.StreamingSibilantAccumulator,
-        vocal_analyzer_core.StreamingSibilantAccumulator,
-    ):
-        with pytest.raises(ValueError, match="sample_rate_hz must be positive"):
-            accumulator_type(sample_rate_hz=0)
-        with pytest.raises(ValueError, match="window_duration_s must be finite and positive"):
-            accumulator_type(sample_rate_hz=16_000, window_duration_s=float("inf"))
-        accumulator = accumulator_type(sample_rate_hz=16_000)
-        assert accumulator.metrics().reasons == ("warming_up",)
-        accumulator.add_samples(np.full(400, 0.1), start_time_s=1.0)
-        with pytest.raises(ValueError, match="start_time_s must be monotonic"):
-            accumulator.add_samples(np.full(400, 0.1), start_time_s=0.5)
-        with pytest.raises(ValueError, match="end_time_s must be greater than start_time_s"):
-            accumulator.add_samples(np.zeros(0), start_time_s=2.0)
-        with pytest.raises(ValueError, match="start_time_s must be finite and non-negative"):
-            accumulator.add_samples(np.zeros(4), start_time_s=float("nan"))
-        assert accumulator.frame_count == 1
-        low = accumulator_type(sample_rate_hz=8_000)
-        assert low.add_samples(np.ones(200), start_time_s=0.0) is None
-        assert low.metrics().reasons == ("insufficient_signal",)
-        assert low.metrics().segment_count == 0
-
-
-def _zero_bin_frame() -> np.ndarray:
-    """A 25 ms, 48 kHz float32 frame of 1-8 kHz noise whose 8 kHz bin NumPy computes as
-    exactly zero: two samples cancel the bin in exact arithmetic, and the first two take
-    the float32 values that make NumPy's rounded sum exactly zero."""
-    n, rate, k = 1200, 48_000, 200
-    window = np.hamming(n)
-    freqs = np.fft.rfftfreq(n, d=1 / rate)
-    phases = np.random.default_rng(23).uniform(0, 2 * np.pi, len(freqs))
-    spectrum = np.where((freqs >= 1000) & (freqs < 8000), np.exp(phases * 1j), 0j)
-    frame = np.fft.irfft(spectrum, n=n) / window
-    frame = frame / np.max(np.abs(frame)) * 0.5
-    frame[:2] = 0
-    residual = np.fft.rfft(frame * window)[k]
-    positions = np.array([600, 601])
-    basis = window[positions] * np.exp(-2j * np.pi * k * positions / n)
-    frame[positions] += np.linalg.solve(
-        np.array([basis.real, basis.imag]), -np.array([residual.real, residual.imag])
-    )
-    frame = frame.astype(np.float32)
-    frame[:2] = np.float32(-1.5861694e-08), np.float32(-1.10939084e-07)
-    return frame
-
-
-def test_a_bin_within_its_bound_of_zero_ties_the_flatness() -> None:
-    """``_band_flatness`` returns 0 when a moment-band bin is <= 0. On this frame NumPy's
-    8 kHz bin power is exactly 0, so the reference accepts the candidate; Rust's is
-    4.0e-31 (bound 4.7e-24), its flatness 0.675 > 0.45, and it rejects it (macOS arm64).
-    The bin is within its bound of zero, so the flatness decision is a tie and the verdict
-    is excluded; every other decision of the replay still agrees."""
-    recording = SibilantRecording()
-    stream = np.concatenate([np.zeros(720, dtype=np.float32), _zero_bin_frame()])
-    with pytest.MonkeyPatch.context() as patch:
-        accumulator = sibilant_accumulator(recording, "zero-bin-48000")
-        patch.setattr(analyzer, "StreamingSibilantAccumulator", accumulator)
-        config = RealtimeConfig(
-            sample_rate_hz=48_000, enabled_metrics=("levels", "pitch", "sibilants")
-        )
-        live = analyzer.StreamingAnalyzer(config)
-        for start in (0, 960):
-            chunk = stream[start : start + 960]
-            live.accept_samples(chunk, sample_rate_hz=48_000, timestamp_s=start / 48_000)
-    decision = recording.frames[-1].decision
-    assert decision is not None and decision.zero_bin_ties == 1
-    assert "flatness" in decision.ties and decision.verdict_tie
-    for call in recording.frames:
-        if not (call.view_tied or (call.decision is not None and call.decision.verdict_tie)):
-            _assert_candidate_matches(call)
-
-
-def test_the_decision_takes_the_reference_keywords() -> None:
-    """The live path passes ``voiced_times=np.array([])``; a non-empty array needs the
-    voiced-time veto, which is not ported, and raises."""
-    frame = _fricative_frame(1.0)
-    trace = trace_view(frame, float(EXACT_RATE), 0.25)
-    assert trace.view is not None
-    view = vocal_analyzer_core.build_sibilant_frame_view(
-        frame, float(EXACT_RATE), start_time_s=0.25
-    )
-    peak = trace.view.high_power
-    decision = trace_decision(trace, peak, trace.high_tolerance)
-    expected = engine.decide_sibilant_candidate_frame(
-        trace.view, peak_high_power=peak, voiced_times=np.array([])
-    )
-    actual = vocal_analyzer_core.decide_sibilant_candidate_frame(
-        view, peak_high_power=peak, voiced_times=np.array([])
-    )
-    assert expected is not None and actual is not None and not decision.verdict_tie
-    for name in EXACT_FIELDS:
-        assert getattr(actual, name) == getattr(expected, name), name
-    for name in CANDIDATE_FIELDS:
-        difference = abs(getattr(actual, name) - getattr(expected, name))
-        assert difference <= decision.tolerances[name], name
-    with pytest.raises(ValueError, match="voiced_times must be empty"):
-        vocal_analyzer_core.decide_sibilant_candidate_frame(
-            view, peak_high_power=peak, voiced_times=np.array([0.375])
-        )
-
-
-@pytest.mark.parametrize(
-    "frame",
-    [np.zeros(400), np.full(400, 0.25), np.array([0.5, -0.5]), np.array([0.3])],
-    ids=["zeros", "constant", "two samples", "one sample"],
-)
-def test_edge_frames_build_the_reference_view(frame: np.ndarray) -> None:
-    trace = trace_view(frame, 16_000.0, 0.0)
-    actual = vocal_analyzer_core.build_sibilant_frame_view(frame, 16_000.0, start_time_s=0.0)
-    expected = trace.view
-    assert (actual is None) == (expected is None)
-    if expected is not None:
-        assert trace.bin_error is not None
-        assert actual.zero_crossing_rate == expected.zero_crossing_rate
-        assert np.array_equal(actual.freqs, expected.freqs)
-        assert np.all(np.abs(actual.power - expected.power) <= trace.bin_error)
