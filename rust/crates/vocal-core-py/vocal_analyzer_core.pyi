@@ -1,0 +1,16 @@
+"""Type stubs for the compiled binding; rust/crates/vocal-core-py/src/lib.rs defines it."""
+
+import numpy as np
+import numpy.typing as npt
+
+class StreamingDecimator:
+    def __init__(
+        self, *, source_rate_hz: int, target_rate_hz: int = 16000, num_taps: int = 201
+    ) -> None: ...
+    @property
+    def source_rate_hz(self) -> int: ...
+    @property
+    def output_rate_hz(self) -> int: ...
+    @property
+    def is_identity(self) -> bool: ...
+    def process(self, samples: npt.ArrayLike) -> npt.NDArray[np.float32]: ...

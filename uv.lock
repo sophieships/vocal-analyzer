@@ -3202,6 +3202,9 @@ pitch-bench = [
     { name = "pyworld-prebuilt" },
     { name = "swift-f0" },
 ]
+rust-core = [
+    { name = "vocal-analyzer-core" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -3256,6 +3259,18 @@ pitch-bench = [
     { name = "pyworld-prebuilt", specifier = "==0.3.6.post1" },
     { name = "swift-f0", specifier = "==0.3.0" },
 ]
+rust-core = [{ name = "vocal-analyzer-core", directory = "rust/crates/vocal-core-py" }]
+
+[[package]]
+name = "vocal-analyzer-core"
+version = "0.1.0"
+source = { directory = "rust/crates/vocal-core-py" }
+dependencies = [
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "numpy", specifier = ">=2" }]
 
 [[package]]
 name = "vulture"

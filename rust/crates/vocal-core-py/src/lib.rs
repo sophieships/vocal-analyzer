@@ -1,0 +1,61 @@
+//! The `vocal_analyzer_core` Python module: vocal-core for the server, the CLI and the
+//! benchmarks.
+
+use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLikeDyn};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ};
+
+/// Anti-aliasing rational resampler with cross-chunk continuity; see
+/// `vocal_analyzer.realtime.resampling.StreamingDecimator`.
+#[pyclass(module = "vocal_analyzer_core")]
+#[derive(Debug)]
+struct StreamingDecimator {
+    inner: resampling::StreamingDecimator,
+}
+
+#[pymethods]
+impl StreamingDecimator {
+    #[new]
+    #[pyo3(signature = (*, source_rate_hz, target_rate_hz = RESONANCE_ANALYSIS_RATE_HZ.into(), num_taps = DEFAULT_NUM_TAPS as i64))]
+    fn new(source_rate_hz: i64, target_rate_hz: i64, num_taps: i64) -> PyResult<Self> {
+        let rate = |hz: i64| {
+            u32::try_from(hz).map_err(|_| PyValueError::new_err("sample rates must be positive"))
+        };
+        let num_taps = usize::try_from(num_taps).unwrap_or(0);
+        resampling::StreamingDecimator::new(rate(source_rate_hz)?, rate(target_rate_hz)?, num_taps)
+            .map(|inner| Self { inner })
+            .map_err(|error| PyValueError::new_err(error.0))
+    }
+
+    #[getter]
+    fn source_rate_hz(&self) -> u32 {
+        self.inner.source_rate_hz()
+    }
+
+    #[getter]
+    fn output_rate_hz(&self) -> u32 {
+        self.inner.output_rate_hz()
+    }
+
+    #[getter]
+    fn is_identity(&self) -> bool {
+        self.inner.is_identity()
+    }
+
+    /// Decimate one chunk (any shape, flattened in C order) to float32 samples.
+    fn process<'py>(
+        &mut self,
+        py: Python<'py>,
+        samples: PyArrayLikeDyn<'py, f64, AllowTypeChange>,
+    ) -> Bound<'py, PyArray1<f32>> {
+        let samples: Vec<f64> = samples.as_array().iter().copied().collect();
+        self.inner.process(&samples).into_pyarray(py)
+    }
+}
+
+#[pymodule]
+fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<StreamingDecimator>()?;
+    Ok(())
+}
