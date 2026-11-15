@@ -4,6 +4,7 @@
 use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLikeDyn};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyTuple;
 use vocal_core::InvalidArgument;
 use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ};
 
@@ -19,6 +20,20 @@ mod voicing_gate;
 /// The reference's `ValueError` for an argument the core rejects.
 fn value_error(error: InvalidArgument) -> PyErr {
     PyValueError::new_err(error.0)
+}
+
+/// Reason codes, which the reference publishes as a tuple.
+#[derive(Debug, PartialEq)]
+struct Reasons(Vec<&'static str>);
+
+impl<'py> IntoPyObject<'py> for &Reasons {
+    type Target = PyTuple;
+    type Output = Bound<'py, PyTuple>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Self::Output> {
+        PyTuple::new(py, &self.0)
+    }
 }
 
 /// Anti-aliasing rational resampler with cross-chunk continuity; see

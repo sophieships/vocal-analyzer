@@ -156,10 +156,7 @@ def _assert_metrics_match(
 ) -> None:
     for name in EXACT_FIELDS:
         value = getattr(expected, name)
-        assert getattr(actual, name) == (list(value) if name == "reasons" else value), (
-            name,
-            context,
-        )
+        assert getattr(actual, name) == value, (name, context)
     if trace is None:
         assert actual.std_dev_semitones == expected.std_dev_semitones is None, context
         return

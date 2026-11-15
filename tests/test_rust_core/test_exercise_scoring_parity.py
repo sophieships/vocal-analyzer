@@ -190,7 +190,7 @@ def _assert_score_matches(exercise: ExerciseDefinition, expected: Any, actual: A
         assert actual.error is None, context
     else:
         assert abs(actual.error - expected.error) <= trace.tolerance, context
-    assert actual.reasons[:-1] == list(expected.reasons[:-1]), context
+    assert actual.reasons[:-1] == expected.reasons[:-1], context
     if "within_target" in trace.ties:
         return
     assert actual.within_target == expected.within_target, context

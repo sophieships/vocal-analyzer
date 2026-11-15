@@ -7,7 +7,7 @@ use vocal_core::exercise_scoring::{
     ExerciseTargetPoint,
 };
 
-use crate::value_error;
+use crate::{Reasons, value_error};
 
 /// Per-packet exercise target adherence.
 #[pyclass(module = "vocal_analyzer_core", frozen, eq, get_all)]
@@ -24,7 +24,7 @@ struct ExerciseFrameScore {
     reason: Option<&'static str>,
     within_target: bool,
     score: f64,
-    reasons: Vec<&'static str>,
+    reasons: Reasons,
 }
 
 impl From<exercise_scoring::ExerciseFrameScore> for ExerciseFrameScore {
@@ -41,7 +41,7 @@ impl From<exercise_scoring::ExerciseFrameScore> for ExerciseFrameScore {
             reason: score.reason,
             within_target: score.within_target,
             score: score.score,
-            reasons: score.reasons,
+            reasons: Reasons(score.reasons),
         }
     }
 }

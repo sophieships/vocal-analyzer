@@ -7,7 +7,7 @@ use pyo3::wrap_pyfunction;
 use vocal_core::pitch::{PITCH_PREVIEW_SOURCE, PitchEstimate};
 use vocal_core::rolling_stats::{self, DEFAULT_MIN_VOICED_FRAMES};
 
-use crate::value_error;
+use crate::{Reasons, value_error};
 
 /// Trailing-window pitch distribution and voicing statistics.
 #[pyclass(module = "vocal_analyzer_core", frozen, eq, get_all)]
@@ -15,7 +15,7 @@ use crate::value_error;
 struct RealtimeRollingMetrics {
     window_duration_s: f64,
     confidence: &'static str,
-    reasons: Vec<&'static str>,
+    reasons: Reasons,
     median_f0_hz: Option<f64>,
     p5_f0_hz: Option<f64>,
     p25_f0_hz: Option<f64>,
@@ -32,7 +32,7 @@ impl From<rolling_stats::RealtimeRollingMetrics> for RealtimeRollingMetrics {
         Self {
             window_duration_s: metrics.window_duration_s,
             confidence: metrics.confidence,
-            reasons: metrics.reasons,
+            reasons: Reasons(metrics.reasons),
             median_f0_hz: metrics.median_f0_hz,
             p5_f0_hz: metrics.p5_f0_hz,
             p25_f0_hz: metrics.p25_f0_hz,
