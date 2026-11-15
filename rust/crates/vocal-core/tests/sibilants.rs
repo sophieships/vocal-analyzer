@@ -2,7 +2,7 @@ use core::f64::consts::PI;
 
 use vocal_core::InvalidArgument;
 use vocal_core::sibilant_frames::{
-    SibilantCandidateFrame, aggregate_sibilant_segments, build_sibilant_frame_view,
+    SibilantCandidateFrame, SibilantResult, aggregate_sibilant_segments, build_sibilant_frame_view,
     decide_sibilant_candidate_frame, form_sibilant_segments,
 };
 use vocal_core::sibilants::StreamingSibilantAccumulator;
@@ -180,4 +180,42 @@ fn the_accumulator_rejects_bad_times_and_low_rates() {
         StreamingSibilantAccumulator::new(16_000, 0.0).unwrap_err(),
         InvalidArgument("window_duration_s must be finite and positive")
     );
+}
+
+fn result_with(values: [f64; 5]) -> SibilantResult {
+    SibilantResult {
+        center_of_gravity_hz: values[0],
+        spread_hz: values[1],
+        skewness: values[2],
+        kurtosis: values[3],
+        segment_count: 3,
+        total_duration_s: values[4],
+        method: "energy",
+    }
+}
+
+// Each value is a multiple of 1/16, so binary holds it exactly, and it lies half-way
+// between two tenths (centre, spread) or two thousandths (the rest); Python's round
+// takes the even one.
+#[test]
+fn rounded_takes_the_even_step_at_each_exact_half_way_point() {
+    let down = result_with([5_848.25, 1_116.25, 0.3125, 1.8125, 0.5625]).rounded();
+    assert_eq!(
+        down,
+        SibilantResult {
+            center_of_gravity_hz: 5_848.2,
+            spread_hz: 1_116.2,
+            skewness: 0.312,
+            kurtosis: 1.812,
+            segment_count: 3,
+            total_duration_s: 0.562,
+            method: "energy",
+        }
+    );
+    let up = result_with([5_848.75, 1_116.75, 0.6875, 1.9375, 0.4375]).rounded();
+    assert_eq!(up.center_of_gravity_hz, 5_848.8);
+    assert_eq!(up.spread_hz, 1_116.8);
+    assert_eq!(up.skewness, 0.688);
+    assert_eq!(up.kurtosis, 1.938);
+    assert_eq!(up.total_duration_s, 0.438);
 }
