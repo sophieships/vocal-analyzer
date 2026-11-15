@@ -28,6 +28,9 @@ pub struct PitchFrame {
 }
 
 /// `RealtimeRollingMetrics`: trailing-window pitch distribution and voicing statistics.
+///
+/// `summarize_frames_unrounded` returns the published floats before the reference's
+/// `round(..., 1/2/3)`; `rounded` applies those roundings, the only place they happen.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RealtimeRollingMetrics {
     pub window_duration_s: f64,
@@ -63,6 +66,23 @@ impl RealtimeRollingMetrics {
             std_dev_semitones: None,
             pitch_dynamism_quotient: None,
             percentage_voiced,
+        }
+    }
+
+    /// The published metrics: each float rounded as the reference rounds it.
+    pub fn rounded(self) -> Self {
+        let round = |digits| move |value| python_round(value, digits);
+        Self {
+            median_f0_hz: self.median_f0_hz.map(round(1)),
+            p5_f0_hz: self.p5_f0_hz.map(round(1)),
+            p25_f0_hz: self.p25_f0_hz.map(round(1)),
+            p75_f0_hz: self.p75_f0_hz.map(round(1)),
+            p95_f0_hz: self.p95_f0_hz.map(round(1)),
+            iqr_f0_hz: self.iqr_f0_hz.map(round(1)),
+            std_dev_semitones: self.std_dev_semitones.map(round(2)),
+            pitch_dynamism_quotient: self.pitch_dynamism_quotient.map(round(3)),
+            percentage_voiced: self.percentage_voiced.map(round(3)),
+            ..self
         }
     }
 }
@@ -130,8 +150,13 @@ impl RollingPitchStats {
 
     /// Stats for the frames inside the trailing window.
     pub fn rolling_metrics(&self) -> RealtimeRollingMetrics {
+        self.rolling_metrics_unrounded().rounded()
+    }
+
+    /// `rolling_metrics` before the reference's roundings of the published floats.
+    pub fn rolling_metrics_unrounded(&self) -> RealtimeRollingMetrics {
         let frames: Vec<PitchFrame> = self.frames.iter().copied().collect();
-        summarize_frames(
+        summarize_frames_unrounded(
             &frames,
             self.window_duration_s,
             self.min_voiced_frames,
@@ -195,6 +220,18 @@ pub fn summarize_frames(
     min_voiced_frames: usize,
     success_reason: &'static str,
 ) -> RealtimeRollingMetrics {
+    summarize_frames_unrounded(frames, window_duration_s, min_voiced_frames, success_reason)
+        .rounded()
+}
+
+/// `summarize_frames` before the roundings of the published floats. The rounded
+/// `eligible_voiced_fraction` the confidence label reads is an input, so it stays rounded.
+pub fn summarize_frames_unrounded(
+    frames: &[PitchFrame],
+    window_duration_s: f64,
+    min_voiced_frames: usize,
+    success_reason: &'static str,
+) -> RealtimeRollingMetrics {
     if frames.is_empty() {
         return RealtimeRollingMetrics::unavailable(window_duration_s, "warming_up", None);
     }
@@ -207,7 +244,7 @@ pub fn summarize_frames(
     let confidences: Vec<f64> = eligible.iter().map(|frame| frame.confidence).collect();
     let count = frames.len() as f64;
     let voiced_count = frames.iter().filter(|frame| frame.voiced).count() as f64;
-    let percentage_voiced = python_round(voiced_count / count, 3);
+    let percentage_voiced = voiced_count / count;
     let eligible_voiced_fraction = python_round(voiced_f0.len() as f64 / count, 3);
     if voiced_f0.len() < min_voiced_frames {
         return RealtimeRollingMetrics::unavailable(
@@ -230,14 +267,14 @@ pub fn summarize_frames(
         window_duration_s,
         confidence: confidence_label(eligible_voiced_fraction, &confidences),
         reasons: vec![success_reason],
-        median_f0_hz: Some(python_round(median_f0, 1)),
-        p5_f0_hz: Some(python_round(p5, 1)),
-        p25_f0_hz: Some(python_round(p25, 1)),
-        p75_f0_hz: Some(python_round(p75, 1)),
-        p95_f0_hz: Some(python_round(p95, 1)),
-        iqr_f0_hz: Some(python_round(p75 - p25, 1)),
-        std_dev_semitones: Some(python_round(std_dev_semitones(&voiced_f0), 2)),
-        pitch_dynamism_quotient: pitch_dynamism_quotient.map(|quotient| python_round(quotient, 3)),
+        median_f0_hz: Some(median_f0),
+        p5_f0_hz: Some(p5),
+        p25_f0_hz: Some(p25),
+        p75_f0_hz: Some(p75),
+        p95_f0_hz: Some(p95),
+        iqr_f0_hz: Some(p75 - p25),
+        std_dev_semitones: Some(std_dev_semitones(&voiced_f0)),
+        pitch_dynamism_quotient,
         percentage_voiced: Some(percentage_voiced),
     }
 }
