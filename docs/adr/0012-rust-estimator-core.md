@@ -75,10 +75,11 @@ the question this ADR answers is where the rules live and what judges a port.
    `src/vocal_analyzer/realtime/resonance.py:42`) and method versions as long as the tolerances hold. A module that
    cannot meet them stops the port for Sophie's decision; it is not renamed or re-versioned to fit.
 6. **Build and delivery.** CI installs the pinned toolchain inside the job
-   (`scripts/ci_rust_toolchain.sh`; on the fleet host it persists in the runner user's cache). Stage 3
-   ships the WebAssembly module with the browser release under a manifest hash, following the
-   browser runtime's pinned, lockfile-driven pattern, so `make web-build` needs no Rust toolchain; the
-   Docker image and the personal server build the binding and need the toolchain from then on.
+   (`scripts/ci_rust_toolchain.sh`; on the Linux fleet host it persists in the runner user's cache,
+   and on each Mac runner in its tool cache). Stage 3 ships the WebAssembly module with the browser
+   release under a manifest hash, following the browser runtime's pinned, lockfile-driven pattern,
+   so `make web-build` needs no Rust toolchain; the Docker image and the personal server build the
+   binding and need the toolchain from then on.
 
 ## Alternatives considered
 
@@ -139,7 +140,8 @@ build with fat LTO).
 ## Assumptions
 
 maturin keeps setting `PYO3_BUILD_EXTENSION_MODULE` for extension builds (PyO3 0.30 deprecates the
-`extension-module` feature). The fleet runner host keeps `flock`, `curl` and `sha256sum`.
+`extension-module` feature). The Linux fleet host keeps `flock`, `curl` and `sha256sum`, and the Mac
+runners keep `curl` and `sha256sum`.
 
 ## Falsifiable prediction
 
