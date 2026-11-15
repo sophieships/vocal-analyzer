@@ -9,12 +9,19 @@
   on 16 kHz synthetic signals with levels and pitch: the silence that drops the prior
   (more than 0.300 s), the override hold (more than 0.100 s), the spectral conflict
   (more than 1.0 s), the three trusted anchors a moderate frame needs, the context
-  margin of 1.4, with moderate frames on both sides of it, and the octave ratios of
+  margin against the anchors' median, with moderate frames on both sides of 1.4 and
+  exactly at 1.4 (238.56 Hz over 170.4 Hz) and 1/1.4 (121.5 Hz over 170.1 Hz), and the
+  octave ratios of
   exactly 1.8 and 2.2 at both places they decide, with lower-octave support: where a
   spectral conflict is kept (free F0s of 306.0 and 374.0 Hz against a conflict F0 of
   170.0 Hz) and where an expiring hold starts one (free F0s of 302.67 and 373.89 Hz
   against held F0s of 168.15 and 169.95 Hz). Each case asserts the reference's reading
   where the limit decides, so the case is known to reach it.
+
+  The same margin bounds ``free_agrees_with_lower`` inside a spectral conflict, and no
+  signal can decide there: a ratio inside [1/1.4, 1.4] is below 1.8, so the conflict
+  clears through "no longer octave related" whichever way the margin compares. Removing
+  the margin term from that test leaves every case here and in the parity suite passing.
 - The standalone confidence of 0.75 on two float32 constructions: one at
   0.7500000000000001, within its call's tau of 1.15e-12, a counted tie the test asserts
   is marked (the binding's confidence falls below 0.75 there, and its frame reads
@@ -116,9 +123,9 @@ def _octave_flip(duration_s: float) -> np.ndarray:
     )
 
 
-def _seeded_breath(seed_s: float, breath_hz: float) -> np.ndarray:
-    """A clear 170 Hz voice for ``seed_s``, then 0.3 s of a moderate-confidence breath."""
-    seed = harmonic_complex(duration_s=seed_s, amplitudes=(0.8, 0.15)).samples
+def _seeded_breath(seed_s: float, breath_hz: float, seed_hz: float = 170.0) -> np.ndarray:
+    """A clear ``seed_hz`` voice for ``seed_s``, then 0.3 s of a moderate-confidence breath."""
+    seed = harmonic_complex(frequency_hz=seed_hz, duration_s=seed_s, amplitudes=(0.8, 0.15)).samples
     return np.concatenate([seed, _breathy_mix(breath_hz, 0.3)])
 
 
@@ -243,6 +250,20 @@ LIMITS: dict[str, tuple[np.ndarray, float, tuple[float, ...], list[tuple[Any, ..
         0.02,
         (0.54, 0.56),
         [(238.37, AMBIGUOUS), (None, UNVOICED)],
+    ),
+    # Moderate breath frames exactly 1.4 times the anchors' median of 170.4 (238.56 at
+    # 0.48 s) and 1/1.4 times their median of 170.1 (121.5 at 0.46 s): both accepted.
+    "context margin of 1.4": (
+        _seeded_breath(0.3, 233.9, seed_hz=170.12),
+        0.02,
+        (0.48,),
+        [(238.56, PLAIN)],
+    ),
+    "context margin of 1/1.4": (
+        _seeded_breath(0.3, 120.0, seed_hz=169.6),
+        0.02,
+        (0.46,),
+        [(121.5, PLAIN)],
     ),
 }
 
