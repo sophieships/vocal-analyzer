@@ -318,6 +318,10 @@ bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling se
 bench-repeatability: ## Measure headline-metric spread across re-encodes of the public corpus (takes minutes)
 	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json $(REPEATABILITY_ARGS)
 
+.PHONY: bench-tube-truth
+bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)
+	uv run python -m benchmarks.tube.report --output benchmarks/.artifacts/tube-truth $(TUBE_TRUTH_ARGS)
+
 .PHONY: bench-neural-pitch
 bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
 	uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch $(NEURAL_PITCH_ARGS)
