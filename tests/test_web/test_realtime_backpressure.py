@@ -85,11 +85,17 @@ def _wait_for_active_count(manager: RealtimeSessionManager, expected: int) -> No
 
 
 def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> None:
+    """Nine 640-sample frames reach a one-chunk queue while the worker holds the first.
+
+    The second waits in the queue and each of the other seven evicts the one before it:
+    7 chunks and 7 * 640 = 4,480 samples dropped, which every packet after reports.
+    """
     started = Event()
     release = Event()
+    sessions: list[RealtimeSession] = []
 
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
-        return RealtimeSession(
+        session = RealtimeSession(
             config,
             analyzer_factory=lambda inner_config: _BlockingAnalyzer(
                 inner_config,
@@ -99,6 +105,8 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
             max_queue_chunks=1,
             **kwargs,
         )
+        sessions.append(session)
+        return session
 
     manager = RealtimeSessionManager(session_factory=factory)
     monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
@@ -123,6 +131,9 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
 
             for _ in range(8):
                 websocket.send_bytes(_pcm_frame())
+            deadline = time.monotonic() + 2.0
+            while sessions[0].stats().received_samples < 9 * 640 and time.monotonic() < deadline:
+                time.sleep(0.005)
             release.set()
 
             packet = None
@@ -138,7 +149,8 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
             assert _receive_until(websocket, "discarded")["type"] == "discarded"
 
         assert packet is not None
-        assert packet["status"]["dropped_packets"] >= 1
+        assert packet["status"]["dropped_packets"] == 7
+        assert packet["status"]["dropped_samples"] == 4480
         assert "dropped_packets" in packet["status"]["reasons"]
         _wait_for_active_count(manager, 0)
     finally:
