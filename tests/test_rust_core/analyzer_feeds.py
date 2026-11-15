@@ -2,14 +2,27 @@
 
 ``test_analyzer_parity.py`` waives a difference in a field only where a tie in the same
 packet feeds it, or a state-carrying tie in an earlier packet of the stream does (a flip).
-``FEEDS`` names, for each kind of tie, those two sets of fields; ``fed`` resolves them
-against the reference's and the binding's packets.
+``FEEDS`` names, for each tie, those two sets of fields; ``fed`` resolves them against
+the reference's and the binding's packets.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
+
+from tests.test_rust_core.pitch_trace import LAG_DECISIONS, VOICING_DECISIONS
+
+
+def _fields(section: str, *keys: str) -> tuple[str, ...]:
+    return tuple(f"{section}.{key}" for key in keys)
+
+
+def _scores(metric: str) -> tuple[str, ...]:
+    """The results of an exercise score on ``metric``; its identity and target never."""
+    keys = ("observed_value", "error", "within_target", "score", "reasons", "reason")
+    return tuple(f"exercise.{key} {metric}" for key in keys)
+
 
 # A pseudo-field: the estimate is unavailable on exactly one side, so every field of the
 # section differs; ``fed`` expands it to them only then.
@@ -18,25 +31,44 @@ QUALITY_FIELDS = (
     *("confidence", "reasons", "periodicity", "brightness"),
     "spectral_slope_db_per_octave",
 )
-QUALITY_PERIODICITY = ("quality.periodicity", "quality.confidence", AVAILABILITY)
-PITCH = (
-    *(f"frame.{key}" for key in ("voiced", "confidence", "reasons", "f0_hz")),
-    "rolling.*",
-    "sibilants.*",
-    "resonance.*",
-    "exercise.* pitch_hz",
+ROLLING_F0 = _fields(
+    "rolling",
+    *(f"{name}_f0_hz" for name in ("median", "p5", "p25", "p75", "p95", "iqr")),
+    "std_dev_semitones",
+    "pitch_dynamism_quotient",
 )
-SIBILANTS = ("sibilants.*",)
-RESONANCE = ("resonance.*", "exercise.* formant_dispersion_hz")
+SIBILANTS = _fields(
+    "sibilants",
+    *("confidence", "reasons", "center_of_gravity_hz", "spread_hz", "skewness", "kurtosis"),
+    *("segment_count", "total_duration_s"),
+)
+RESONANCE = (
+    *_fields("resonance", "confidence", "reasons", "f1_median_hz", "f2_median_hz"),
+    *_fields("resonance", "f3_median_hz", "formant_dispersion_hz"),
+    *_scores("formant_dispersion_hz"),
+)
+PITCH_DECISION = (
+    *_fields("frame", "voiced", "confidence", "reasons", "f0_hz"),
+    *_fields("rolling", "confidence", "reasons", "percentage_voiced"),
+    *ROLLING_F0,
+    *SIBILANTS,
+    *RESONANCE,
+    *_scores("pitch_hz"),
+)
+PITCH_ROUNDING = ("frame.f0_hz", *ROLLING_F0, *SIBILANTS, *_scores("pitch_hz"))
+QUALITY_PERIODICITY = ("quality.periodicity", "quality.confidence", AVAILABILITY)
+ESTIMATE_DECISIONS = (*LAG_DECISIONS, *VOICING_DECISIONS)
 FEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "analyzer pitch": (PITCH, PITCH),
-    "standalone confidence": (PITCH, PITCH),
-    "lower-octave support": (PITCH, PITCH),
+    **{f"analyzer pitch: {name}": (PITCH_DECISION, PITCH_DECISION) for name in ESTIMATE_DECISIONS},
+    "analyzer pitch: rounding": (PITCH_ROUNDING, PITCH_DECISION),
+    "standalone confidence": (PITCH_DECISION, PITCH_DECISION),
+    "lower-octave support": (PITCH_DECISION, PITCH_DECISION),
     "high confidence label": (("frame.confidence",), ()),
     "moderate confidence label": (("frame.confidence",), ()),
     "frame periodicity": (SIBILANTS, SIBILANTS),
     "sibilant frame": (SIBILANTS, SIBILANTS),
-    "quality pitch": (QUALITY_PERIODICITY, ()),
+    **{f"quality pitch: {name}": (QUALITY_PERIODICITY, ()) for name in LAG_DECISIONS},
+    **{f"quality pitch: {name}": ((), ()) for name in (*VOICING_DECISIONS, "rounding")},
     "quality pitch lag": (QUALITY_PERIODICITY, ()),
     "quality level gate": ((AVAILABILITY,), ()),
     "quality periodicity floor": ((AVAILABILITY,), ()),
@@ -47,44 +79,61 @@ FEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "quality total power": (("quality.brightness", AVAILABILITY), ()),
     "quality brightness rounding": (("quality.brightness",), ()),
     "quality slope rounding": (("quality.spectral_slope_db_per_octave",), ()),
-    "resonance pitch": (RESONANCE, RESONANCE),
-    "formant_peaks pitch": (RESONANCE, RESONANCE),
+    **{
+        f"{site} pitch: {name}": (RESONANCE, RESONANCE)
+        for site in ("resonance", "formant_peaks")
+        for name in (*ESTIMATE_DECISIONS, "rounding")
+    },
     "resonance row voicing": (RESONANCE, RESONANCE),
     "resonance row formants": (RESONANCE, RESONANCE),
     "exercise within target": (
-        tuple(f"exercise.{key}" for key in ("within_target", "score", "reasons", "reason")),
+        _fields("exercise", "within_target", "score", "reasons", "reason"),
         (),
     ),
 }
-"""Per kind of tie: the fields it feeds in its own packet, and in later packets.
+"""Per tie: the fields it feeds in its own packet, and in later packets of its stream.
 
-"section.*" is every field of the section, or the section itself where it is null;
-"exercise.*" with a metric applies only to an exercise scored on that metric, the only
-input of the score each one feeds. Line numbers are those of
-``src/vocal_analyzer/realtime/quality.py``.
+Line numbers are those of ``src/vocal_analyzer/realtime/``.
 
-- The analyzer's estimate sets the frame's pitch, which the rolling stats, the sibilant
-  voicing veto and a pitch score read, and its voicing reaches the gate, whose
-  ``min_voiced_rms`` the resonance rows read in the same packet. Its state (the prior,
-  the override and conflict timers, the trusted anchors, the gate and every accumulator
-  the pitch feeds) carries all of that into later packets.
-- The confidence labels feed ``frame.confidence`` alone.
+- ``analyzer pitch: <decision>``, a lag or voicing decision inside ``estimate_f0``
+  (``pitch_trace``), the standalone confidence (``analyzer.py:394``) and the lower-octave
+  support (``:322``, ``:372``) decide the frame's voicing, F0 and ambiguity
+  (``:405-422``, ``:460-477``). The rolling stats read the estimate (``:492``), the
+  sibilant veto its voicing and F0 (``:511-521``), the gate its voicing (``:255``), whose
+  ``min_voiced_rms`` the resonance rows read in the same packet (``:549``), and the score
+  the frame (``:561-570``): a score's results on either metric, never its exercise id,
+  timestamp, metric, target, unit or schema. The prior (``:425``), the anchors
+  (``:412``), the timers and every accumulator carry all of it into later packets.
+- ``analyzer pitch: rounding``: ``round(f0, 2)`` (``pitch.py:326-328``) is
+  ``frame.f0_hz`` and the value the rolling stats' F0 statistics
+  (``rolling_stats.py:83``, ``:141-158``), the sibilant veto's lag (``pitch.py:108``) and
+  a pitch score's results read. The frame's voicing, label and reasons, the rolling
+  counts and labels, the gate and the resonance read the voicing and the confidence
+  alone. The context margin (``analyzer.py:404``) and the octave ratios (``:297``,
+  ``:315``, ``:369``) compare rounded values and can move the voicing and the
+  ambiguity; they have no trace, so a flip there fails the test. The prior and the
+  anchors hold the rounded value (``:412``, ``:425``), so in later packets the tie feeds
+  what a decision does.
+- The confidence labels (``analyzer.py:595-598``) feed ``frame.confidence`` alone.
 - ``frame periodicity`` and ``sibilant frame`` feed the sibilants, and their state.
-- Quality: the lag decisions of its own ``estimate_f0`` call (``quality pitch``, and
-  counted again as ``quality pitch lag``) set the periodicity (``:47-48``), which the
-  floor (``:49-50``), the label (``:56``) and its rounding (``:58``) read. The level
-  gate (``:44-45``) and the floor decide availability. The valid-bin set (``:71``) feeds
-  brightness (``:74``, ``:77``) and the slope (``:79-86``), and availability through
-  ``not np.any(valid)`` (``:72-73``) and the slope's two bins (``:81-82``, ``:53-54``):
-  ``quality_trace`` marks a ``spectral availability`` tie when the bins it settles are
-  fewer than two and the tied ones could make up two. The total power (``:74``) feeds
-  brightness (``:77``) and availability (``:75-76``). Periodicity, the label and the
-  reasons read neither while both estimates are available; the estimate carries no
-  state.
+- Quality (``quality.py``): its own ``estimate_f0`` call's lag decisions
+  (``quality pitch: <lag decision>``, counted again as ``quality pitch lag``) set the
+  periodicity (``:47-48``), which the floor (``:49-50``), the label (``:56``) and its
+  rounding (``:58``) read; its voicing decisions and F0 rounding feed nothing, as
+  quality reads the confidence alone. The level gate (``:44-45``) and the floor decide
+  availability. The valid-bin set (``:71``) feeds brightness (``:74``, ``:77``) and the
+  slope (``:79-86``), and availability through ``not np.any(valid)`` (``:72-73``) and
+  the slope's two bins (``:81-82``, ``:53-54``): ``quality_trace`` marks a
+  ``spectral availability`` tie when the bins it settles are fewer than two and the tied
+  ones could make up two. The total power (``:74``) feeds brightness (``:77``) and
+  availability (``:75-76``). Periodicity, the label and the reasons read neither while
+  both estimates are available; the estimate carries no state.
 - The resonance site's and the formant peaks' ``estimate_f0`` calls and the resonance
   rows feed the resonance and a dispersion score, and the accumulator's state.
 - ``exercise within target``: a cents error within tau of the tolerance feeds the
   verdict, the score and its reasons.
+
+A field "exercise.<key> <metric>" applies only to a score on that metric.
 """
 
 
@@ -103,9 +152,3 @@ def fed(patterns: Iterable[str], reference: dict[str, Any], packet: dict[str, An
         if not scored_on or scored_on == metric:
             result.add(field_)
     return result
-
-
-def waived(item: str, fields: set[str]) -> bool:
-    """Whether ``item`` ("section.key", or the section) is among ``fields``."""
-    section = item.split(".")[0]
-    return item in fields or f"{section}.*" in fields

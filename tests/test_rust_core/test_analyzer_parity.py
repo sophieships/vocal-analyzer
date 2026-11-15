@@ -32,19 +32,24 @@ tau of its tolerance.
 
 A tie waives only the published fields its decision feeds, in its own packet;
 ``analyzer_feeds.FEEDS`` maps each decision to them once, with the reference lines that
-read them. The analyzer's pitch decisions feed the frame's pitch fields, the rolling
-stats, the sibilants, the resonance (through the voicing gate's level) and a pitch
-score; the confidence labels feed ``frame.confidence``; a quality tie the fields its
-decision reaches (a valid-bin tie brightness and the slope, and the estimate's presence
-only where the trace finds the bins could leave fewer than two); sibilant ties the
-sibilants; resonance ties the resonance and a dispersion score; a score tie the score.
+read them. A decision of the analyzer's pitch (a lag or voicing decision, the standalone
+confidence, the lower-octave support) feeds the frame's pitch fields, the rolling stats'
+results, the sibilants, the resonance (through the voicing gate's level) and a
+score's results; the F0's rounding feeds ``frame.f0_hz`` and what reads the rounded
+value: the rolling F0 statistics, the sibilants and a pitch score's results. No tie
+waives a configuration or identity field (``window_duration_s``, an exercise's id,
+timestamp, metric or target); the confidence labels feed ``frame.confidence``; a quality
+tie the fields its decision reaches (a valid-bin tie brightness and the slope, and the
+estimate's presence only where the trace finds the bins could leave fewer than two);
+sibilant ties the sibilants; resonance ties the resonance and a dispersion score; a
+score tie the score.
 Decisions that carry state (the analyzer's pitch through the prior, the timers, the
 anchors and the gate; the sibilant and resonance accumulators) may make later packets
 differ in the same fields: each such difference is a flip, counted per field, and the
 test requires none. Every packet must have the reference's keys in its order, at every
 level, tie or not, so the JSON can be equal; a list of reason codes is a value. The
-rolling stats' label thresholds on mean confidences have no trace here; a flip there
-fails the test.
+rolling stats' label thresholds on mean confidences, and the context margin and the
+octave ratios on rounded F0s, have no trace here; a flip there fails the test.
 
 Measured on macOS arm64, one run (the comparison is deterministic):
 
@@ -86,8 +91,9 @@ from tests.test_rust_core.analyzer_calls import (
     recorded_calls,
     run_config,
 )
-from tests.test_rust_core.analyzer_feeds import FEEDS, fed, waived
+from tests.test_rust_core.analyzer_feeds import FEEDS, fed
 from tests.test_rust_core.foundation_frames import chunk_timestamps
+from tests.test_rust_core.pitch_trace import EstimateTrace
 from tests.test_rust_core.replay import ReplayStream
 from vocal_analyzer.realtime import analyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
@@ -121,6 +127,17 @@ def _slices(recording: Recording, stream: str) -> list[dict[str, range]]:
     ]
 
 
+def estimate_ties(site: str, trace: EstimateTrace) -> set[str]:
+    """One ``estimate_f0`` call's unsettled decisions, and at the analyzer's site the
+    confidence comparisons within its tau."""
+    ties = {f"{site} pitch: {decision}" for decision in trace.unsettled}
+    if site == "analyzer" and trace.result.voiced:
+        for threshold, name in CONFIDENCE_THRESHOLDS.items():
+            if abs(trace.result.confidence - threshold) <= trace.tolerance:
+                ties.add(name)
+    return ties
+
+
 def packet_ties(recording: Recording, stream: str) -> list[set[str]]:
     """Per packet of ``stream``, the decisions the recorder marks as unsettled.
 
@@ -131,12 +148,7 @@ def packet_ties(recording: Recording, stream: str) -> list[set[str]]:
         ties: set[str] = set()
         for index in calls["estimates"]:
             call = recording.estimates[index]
-            ties.update(f"{call.site} pitch: {decision}" for decision in call.trace.unsettled)
-            result_ = call.trace.result
-            if call.site == "analyzer" and result_.voiced:
-                for threshold, name in CONFIDENCE_THRESHOLDS.items():
-                    if abs(result_.confidence - threshold) <= call.trace.tolerance:
-                        ties.add(name)
+            ties.update(estimate_ties(call.site, call.trace))
         if any(recording.periodicity[i].trace.threshold_tie for i in calls["periodicity"]):
             ties.add("frame periodicity")
         if any(recording.lower_octave[i].trace.unsettled for i in calls["lower_octave"]):
@@ -241,16 +253,15 @@ def compare_stream(
             tied.add("exercise within target")
         comparison.ties.update(tied)
         comparison.packets += 1
-        kinds = {tie.split(":")[0] for tie in tied}
-        own = fed((field_ for kind in kinds for field_ in FEEDS[kind][0]), reference, packet)
+        own = fed((field_ for tie in tied for field_ in FEEDS[tie][0]), reference, packet)
         later = fed(carried, reference, packet)
-        carried.update(field_ for kind in kinds for field_ in FEEDS[kind][1])
+        carried.update(field_ for tie in tied for field_ in FEEDS[tie][1])
         if packet == reference:
             continue
         differing = _differing(reference, packet, tolerance, comparison)
-        flipped = [item for item in differing if not waived(item, own)]
-        comparison.tied_differing.update(item for item in differing if waived(item, own))
-        unexplained = [item for item in flipped if not waived(item, later)]
+        flipped = [item for item in differing if item not in own]
+        comparison.tied_differing.update(item for item in differing if item in own)
+        unexplained = [item for item in flipped if item not in later]
         assert not unexplained, f"{name} packet {index} differs in {unexplained}"
         comparison.flips.update(flipped)
 

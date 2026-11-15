@@ -35,14 +35,16 @@ from tests.helpers.streaming_audio import harmonic_complex, sine_wave
 from tests.test_realtime.test_analyzer import _breathy_mix
 from tests.test_rust_core.analyzer_calls import run_config
 from tests.test_rust_core.foundation_frames import chunk_timestamps
+from tests.test_rust_core.pitch_trace import trace_estimate_f0
 from tests.test_rust_core.test_analyzer_parity import (
     STREAMS,
     Comparison,
     _take,
     _untied,
     compare_stream,
+    estimate_ties,
 )
-from vocal_analyzer.realtime import analyzer
+from vocal_analyzer.realtime import analyzer, pitch
 from vocal_analyzer.realtime.browser import BrowserRealtimeSession
 from vocal_analyzer.realtime.models import RealtimeConfig
 
@@ -163,22 +165,39 @@ LIMITS: dict[str, tuple[np.ndarray, float, tuple[float, ...], list[tuple[Any, ..
 }
 
 
-def _streams(
-    signal: np.ndarray, packet_duration_s: float, rust_clock: Any
-) -> Iterator[tuple[list[dict[str, Any]], str]]:
-    config = RealtimeConfig(
+def _pitch_config(packet_duration_s: float) -> RealtimeConfig:
+    return RealtimeConfig(
         sample_rate_hz=RATE,
         enabled_metrics=("levels", "pitch"),
         packet_duration_s=packet_duration_s,
     )
+
+
+def traced_streams(
+    signal: np.ndarray, config: RealtimeConfig, rust_clock: Any
+) -> Iterator[tuple[list[dict[str, Any]], str, set[str]]]:
+    """Per packet-long chunk: the reference's packets, the binding's text, and the ties
+    the reference's ``estimate_f0`` calls for it mark (``estimate_ties``)."""
+    ties: set[str] = set()
+
+    def estimate_f0(samples: np.ndarray, **kwargs: Any) -> pitch.PitchEstimate:
+        expected = pitch.estimate_f0(samples, **kwargs)
+        trace = trace_estimate_f0(samples, **kwargs)
+        assert trace.result == expected
+        ties.update(estimate_ties("analyzer", trace))
+        return expected
+
     reference = analyzer.StreamingAnalyzer(config)
     rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(config.to_dict()), clock=rust_clock)
-    hop = round(RATE * packet_duration_s)
-    for start in range(0, len(signal), hop):
-        chunk, timestamp_s = signal[start : start + hop], start / RATE
-        packets = reference.accept_samples(chunk, sample_rate_hz=RATE, timestamp_s=timestamp_s)
-        text = rust.accept_samples(chunk, sample_rate_hz=RATE, timestamp_s=timestamp_s)
-        yield [packet.to_dict() for packet in packets], text
+    hop = round(RATE * config.packet_duration_s)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(analyzer, "estimate_f0", estimate_f0)
+        for start in range(0, len(signal), hop):
+            chunk, timestamp_s = signal[start : start + hop], start / RATE
+            ties = set()
+            packets = reference.accept_samples(chunk, sample_rate_hz=RATE, timestamp_s=timestamp_s)
+            text = rust.accept_samples(chunk, sample_rate_hz=RATE, timestamp_s=timestamp_s)
+            yield [packet.to_dict() for packet in packets], text, ties
 
 
 @pytest.mark.parametrize("case", LIMITS)
@@ -189,7 +208,9 @@ def test_each_pitch_limit_matches_the_reference_where_it_decides(
     monkeypatch.setattr(analyzer.time, "perf_counter", lambda: 1.0)
     comparison = Comparison()
     expected, actual = [], []
-    for reference, text in _streams(signal, packet_duration_s, lambda: 0.0):
+    for reference, text, _ties in traced_streams(
+        signal, _pitch_config(packet_duration_s), lambda: 0.0
+    ):
         actual.extend(_take(comparison, text, reference))
         expected.extend(reference)
     assert _frames(expected, *times) == readings
@@ -204,7 +225,9 @@ def test_the_latency_clock_rounds_as_the_reference_does(
     milliseconds = iter([0.0, 1.2345, 0.0, 0.0625, 0.0, 0.1875, 0.0, 2.0005])
     monkeypatch.setattr(analyzer.time, "perf_counter", lambda: next(seconds))
     expected, actual = [], []
-    for reference, text in _streams(_silence(0.08), 0.02, lambda: next(milliseconds)):
+    for reference, text, _ties in traced_streams(
+        _silence(0.08), _pitch_config(0.02), lambda: next(milliseconds)
+    ):
         actual.extend(json.loads(text))
         expected.extend(reference)
     assert actual == expected
