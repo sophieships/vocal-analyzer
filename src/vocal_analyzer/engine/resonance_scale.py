@@ -266,16 +266,16 @@ def fit_resonance_scale(
     )
 
 
-def measure_resonance_scale(
-    sound: parselmouth.Sound, track: PitchFrameTrack
-) -> ResonanceScaleResult | str:
-    """Scale estimate of a sound, or the reason code when there is none.
+def voiced_harmonic_frames(
+    sound: parselmouth.Sound, track: PitchFrameTrack, *, max_frames: int | None = MAX_FRAMES
+) -> tuple[HarmonicFrames, float]:
+    """The usable voiced frames of a sound at 16 kHz or above and their duration in
+    seconds. Above ``max_frames`` usable frames, that many evenly spaced ones are read;
+    the duration still counts them all.
 
     ``track`` is reused when its frames are 10 ms apart; otherwise a 10 ms track is
     extracted with the same pitch bounds.
     """
-    if sound.sampling_frequency < PREPROCESS_TARGET_HZ:
-        return "sample_rate_below_16khz"
     sound = preprocess_audio(sound)
     if len(track.times_s) < 2 or not np.isclose(np.diff(track.times_s[:2])[0], HOP_S):
         track = extract_pitch_frame_track(
@@ -291,9 +291,18 @@ def measure_resonance_scale(
     times_s = np.asarray(track.times_s, dtype=float)
     usable = _usable_frames(samples, rate, f0_hz, times_s)
     voiced_s = len(usable) * HOP_S
-    if len(usable) > MAX_FRAMES:
-        usable = usable[np.round(np.linspace(0, len(usable) - 1, MAX_FRAMES)).astype(int)]
-    frames = harmonic_frames(samples, rate, f0_hz, times_s, usable)
+    if max_frames is not None and len(usable) > max_frames:
+        usable = usable[np.round(np.linspace(0, len(usable) - 1, max_frames)).astype(int)]
+    return harmonic_frames(samples, rate, f0_hz, times_s, usable), voiced_s
+
+
+def measure_resonance_scale(
+    sound: parselmouth.Sound, track: PitchFrameTrack
+) -> ResonanceScaleResult | str:
+    """Scale estimate of a sound, or the reason code when there is none."""
+    if sound.sampling_frequency < PREPROCESS_TARGET_HZ:
+        return "sample_rate_below_16khz"
+    frames, voiced_s = voiced_harmonic_frames(sound, track)
     return fit_resonance_scale(frames, packaged_templates(), voiced_s=voiced_s)
 
 
