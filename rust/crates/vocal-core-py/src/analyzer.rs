@@ -2,8 +2,9 @@
 //! `BrowserRealtimeSession.accept_pcm_json`, from `vocal_core::{analyzer, session}`.
 //!
 //! Packets cross as the JSON text `json.dumps([packet.to_dict(), ...], allow_nan=False)`
-//! writes. The latency clock is `time.perf_counter()`'s monotonic clock unless the
-//! caller passes `clock`, a callable returning milliseconds.
+//! writes. The latency clock is Rust's monotonic `Instant` unless the caller passes
+//! `clock`, a callable returning milliseconds. Each call analyzes detached from the
+//! interpreter, so other Python threads run while it does.
 
 use std::time::Instant;
 
@@ -28,33 +29,40 @@ pub struct StreamingAnalyzer {
 }
 
 impl StreamingAnalyzer {
-    /// Run `step` with the latency clock; an error the clock raises wins over the step's.
-    fn with_clock<T>(
+    /// Run `step` detached from the interpreter, so other Python threads run meanwhile,
+    /// with the latency clock; an error the clock raises wins over the step's. A Python
+    /// `clock` is called attached again, once per reading.
+    fn with_clock<T: Send>(
         &mut self,
         py: Python<'_>,
-        step: impl FnOnce(&mut analyzer::StreamingAnalyzer, &mut dyn FnMut() -> f64) -> PyResult<T>,
+        step: impl Send
+        + FnOnce(&mut analyzer::StreamingAnalyzer, &mut dyn FnMut() -> f64) -> PyResult<T>,
     ) -> PyResult<T> {
         let started = self.started;
-        let mut clock_error = None;
-        let result = match &self.clock {
-            None => step(&mut self.inner, &mut || {
-                started.elapsed().as_secs_f64() * 1000.0
-            }),
-            Some(clock) => {
-                let mut read = || match clock.call0(py).and_then(|value| value.extract::<f64>(py)) {
-                    Ok(value) => value,
-                    Err(error) => {
-                        clock_error.get_or_insert(error);
-                        0.0
-                    }
-                };
-                step(&mut self.inner, &mut read)
+        let inner = &mut self.inner;
+        let clock = self.clock.as_ref();
+        py.detach(move || {
+            let mut clock_error = None;
+            let result = match clock {
+                None => step(inner, &mut || started.elapsed().as_secs_f64() * 1000.0),
+                Some(clock) => {
+                    let mut read = || {
+                        Python::attach(|py| {
+                            clock.call0(py).and_then(|value| value.extract::<f64>(py))
+                        })
+                        .unwrap_or_else(|error| {
+                            clock_error.get_or_insert(error);
+                            0.0
+                        })
+                    };
+                    step(inner, &mut read)
+                }
+            };
+            match clock_error {
+                Some(error) => Err(error),
+                None => result,
             }
-        };
-        match clock_error {
-            Some(error) => Err(error),
-            None => result,
-        }
+        })
     }
 }
 
