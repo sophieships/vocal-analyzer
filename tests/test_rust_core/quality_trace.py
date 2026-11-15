@@ -1,15 +1,16 @@
 """The reference live-quality estimate's decisions, their tolerances and their ties.
 
 ``trace_live_quality`` follows ``realtime/quality.py`` ``estimate_live_quality`` on the
-reference's own values and records, for each decision and each rounding, whether a
-difference within the tolerance could flip it. The bounds are derived in
-``test_quality_parity.py``; the parity test checks that the trace reaches the
-reference's result before trusting it.
+reference's own values, its spectral proxies included, and counts, per decision, every
+comparison and rounding a difference within the tolerance could flip. It asserts that
+its own spectral proxies and estimate equal the reference's. The bounds are derived in
+``test_quality_parity.py``.
 """
 
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -24,12 +25,16 @@ from vocal_analyzer.realtime.models import RealtimeQualityEstimate
 LOG_ULPS = 2 * 2 * UNIT_ROUNDOFF
 # Safety factor for the second-order terms the first-order bounds drop.
 SECOND_ORDER = 1 + 1e-6
+# Ties on the spectral availability decisions (a bin's ``power > 0``, the total's
+# ``<= 0``): brightness and the slope may then differ, or exist on one side only.
+SPECTRAL_TIES = ("valid bins", "total power")
 
 
 @dataclass
 class QualityTrace:
     result: RealtimeQualityEstimate
-    ties: set[str] = field(default_factory=set)
+    # Tied comparisons per decision.
+    ties: Counter[str] = field(default_factory=Counter)
     # The reference's unrounded values, where it reached them.
     periodicity: float | None = None
     brightness: float | None = None
@@ -40,6 +45,9 @@ class QualityTrace:
     slope_tolerance: float = 0.0
     level_gate_margin: float = math.inf
 
+    def tied(self, *decisions: str) -> bool:
+        return any(self.ties[decision] for decision in decisions)
+
 
 def rounding_tie(value: float, tolerance: float, ndigits: int) -> bool:
     """Whether ``round(value, ndigits)`` can change within ``tolerance`` of ``value``."""
@@ -48,8 +56,10 @@ def rounding_tie(value: float, tolerance: float, ndigits: int) -> bool:
     return abs(value - boundary) <= tolerance + 8 * UNIT_ROUNDOFF * abs(value)
 
 
-def _spectral_bounds(centered: np.ndarray, rate: int, trace: QualityTrace) -> None:
-    """Tolerances on brightness and slope, and the bins whose validity could flip."""
+def _spectral_proxies(
+    centered: np.ndarray, rate: int, trace: QualityTrace
+) -> tuple[float | None, float | None]:
+    """``quality._spectral_proxies`` in its order, with the bounds and the ties."""
     n = len(centered)
     windowed = centered * np.hanning(n)
     power = np.square(np.abs(np.fft.rfft(windowed)))
@@ -58,29 +68,44 @@ def _spectral_bounds(centered: np.ndarray, rate: int, trace: QualityTrace) -> No
     error += math.sqrt(n) * WINDOWED_SAMPLE * float(np.linalg.norm(centered))
     bin_error = 2 * np.sqrt(power) * error + error**2 + 6 * UNIT_ROUNDOFF * power
     valid = (freqs > 80.0) & np.isfinite(power) & (power > 0)
-    if np.any((freqs > 80.0) & (power <= bin_error)):
-        trace.ties.add("valid bins")
-    if np.count_nonzero(valid) < 2:
-        # Below two bins the reference has no slope: the trace stops where it does.
-        return
+    # One ``power > 0`` per bin above 80 Hz, tied where the power is within its bound
+    # of zero.
+    trace.ties["valid bins"] += int(np.count_nonzero((freqs > 80.0) & (power <= bin_error)))
+    if not np.any(valid):
+        return None, None
     p, e = power[valid], bin_error[valid]
     bright = freqs[valid] >= quality.BRIGHTNESS_SPLIT_HZ
-    total = float(np.sum(p))
-    total_error = float(np.sum(e)) + 2 * gamma(len(p)) * total
-    upper = float(np.sum(p[bright]))
-    upper_error = float(np.sum(e[bright])) + 2 * gamma(len(p)) * upper
-    brightness = upper / total
-    if total <= total_error:
-        # The ratio's bound needs T > dT: undetermined, a tie on the valid bins.
-        trace.ties.add("valid bins")
-        trace.brightness_tolerance = trace.slope_tolerance = math.inf
-        return
-    trace.brightness_tolerance = SECOND_ORDER * (
-        (upper_error + brightness * total_error) / (total - total_error)
-        + 2 * UNIT_ROUNDOFF * brightness
-    )
+    total_power = float(np.sum(power[valid]))
+    total_error = float(np.sum(e)) + 2 * gamma(len(p)) * total_power
+    # ``total_power <= 0`` is undetermined when T <= dT, and so is the ratio's bound.
+    bounded = total_power > total_error
+    if not bounded:
+        trace.ties["total power"] += 1
+    if total_power <= 0 or not math.isfinite(total_power):
+        return None, None
+    upper = float(np.sum(power[valid & (freqs >= quality.BRIGHTNESS_SPLIT_HZ)]))
+    brightness = float(upper / total_power)
+    trace.brightness_tolerance = math.inf
+    if bounded:
+        upper_error = float(np.sum(e[bright])) + 2 * gamma(len(p)) * upper
+        trace.brightness_tolerance = SECOND_ORDER * (
+            (upper_error + brightness * total_error) / (total_power - total_error)
+            + 2 * UNIT_ROUNDOFF * brightness
+        )
+    fit_freqs = freqs[valid]
+    fit_power_db = 10.0 * np.log10(power[valid])
+    if len(fit_freqs) < 2:
+        return brightness, None
+    slope, _intercept = np.polyfit(np.log2(fit_freqs), fit_power_db, deg=1)
+    if not math.isfinite(float(slope)):
+        return brightness, None
+    trace.slope_tolerance = _slope_tolerance(fit_freqs, p, e) if bounded else math.inf
+    return brightness, float(slope)
 
-    x, y = np.log2(freqs[valid]), 10.0 * np.log10(p)
+
+def _slope_tolerance(fit_freqs: np.ndarray, p: np.ndarray, e: np.ndarray) -> float:
+    """Bound on the least-squares slope's difference, from the bins' power bounds."""
+    x, y = np.log2(fit_freqs), 10.0 * np.log10(p)
     # A bin within its bound of zero has no bound on its log: a valid-bin tie.
     relative = np.divide(e, p - e, out=np.full(len(p), math.inf), where=p > e)
     dy = (10.0 / math.log(10.0)) * relative + 10.0 * LOG_ULPS * np.abs(np.log10(p))
@@ -92,7 +117,7 @@ def _spectral_bounds(centered: np.ndarray, rate: int, trace: QualityTrace) -> No
     from_y = float(np.sum(np.abs(dx_centered) * dy)) / sxx
     from_x = float(np.sum(np.abs(dy_centered - 2 * slope * dx_centered) * dx)) / sxx
     solver = float(_polyfit_bounds(x, y)[0])
-    trace.slope_tolerance = SECOND_ORDER * (from_y + from_x + solver)
+    return SECOND_ORDER * (from_y + from_x + solver)
 
 
 def _derive(trace: QualityTrace, samples: np.ndarray, rate: int) -> RealtimeQualityEstimate:
@@ -106,31 +131,30 @@ def _derive(trace: QualityTrace, samples: np.ndarray, rate: int) -> RealtimeQual
     if rms == 1e-4:
         # Centring and the mean square run in the reference's order: exact, so a tie is
         # only an rms equal to the threshold.
-        trace.ties.add("level gate")
+        trace.ties["level gate"] += 1
     if rms <= 1e-4:
         return RealtimeQualityEstimate(confidence="unavailable", reasons=("insufficient_signal",))
     pitch = trace_estimate_f0(centered, sample_rate_hz=rate, min_confidence=0.0)
     periodicity = trace.periodicity = pitch.result.confidence
     tolerance = trace.periodicity_tolerance = pitch.tolerance
-    if pitch.unsettled & set(LAG_DECISIONS):
-        trace.ties.add("pitch lag")
+    trace.ties["pitch lag"] += len(pitch.unsettled & set(LAG_DECISIONS))
     if abs(periodicity - quality.DEFAULT_PERIODICITY_FLOOR) <= tolerance:
-        trace.ties.add("periodicity floor")
+        trace.ties["periodicity floor"] += 1
     if periodicity < quality.DEFAULT_PERIODICITY_FLOOR:
         return RealtimeQualityEstimate(confidence="unavailable", reasons=("low_snr",))
     if abs(periodicity - 0.60) <= tolerance:
-        trace.ties.add("confidence label")
+        trace.ties["confidence label"] += 1
     if rounding_tie(periodicity, tolerance, 3):
-        trace.ties.add("periodicity rounding")
-    _spectral_bounds(centered, rate, trace)
-    brightness, slope = quality._spectral_proxies(centered, rate)
+        trace.ties["periodicity rounding"] += 1
+    brightness, slope = _spectral_proxies(centered, rate, trace)
+    assert (brightness, slope) == quality._spectral_proxies(centered, rate)
     trace.brightness, trace.slope = brightness, slope
     if brightness is None or slope is None:
         return RealtimeQualityEstimate(confidence="unavailable", reasons=("insufficient_signal",))
     if rounding_tie(brightness, trace.brightness_tolerance, 3):
-        trace.ties.add("brightness rounding")
+        trace.ties["brightness rounding"] += 1
     if rounding_tie(slope, trace.slope_tolerance, 3):
-        trace.ties.add("slope rounding")
+        trace.ties["slope rounding"] += 1
     return RealtimeQualityEstimate(
         confidence="moderate" if periodicity >= 0.60 else "low",
         reasons=("live_preview", "experimental"),
