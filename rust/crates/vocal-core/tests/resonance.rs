@@ -182,3 +182,45 @@ fn arguments_the_reference_rejects_are_rejected() {
         Err(InvalidArgument("min_rms must be finite and non-negative"))
     );
 }
+
+fn estimate_with_medians(values: [f64; 4]) -> RealtimeResonanceEstimate {
+    RealtimeResonanceEstimate {
+        confidence: "moderate",
+        reasons: vec!["experimental", "trailing_window"],
+        f1_median_hz: Some(values[0]),
+        f2_median_hz: Some(values[1]),
+        f3_median_hz: Some(values[2]),
+        formant_dispersion_hz: Some(values[3]),
+    }
+}
+
+// Each value is a multiple of 0.25, so binary holds it exactly, and it lies half-way
+// between two tenths; Python's round(x, 1) takes the even tenth.
+#[test]
+fn rounded_takes_the_even_tenth_at_each_exact_half_way_point() {
+    let down = estimate_with_medians([512.25, 1_503.25, 2_500.25, 1_007.25]).rounded();
+    assert_eq!(
+        down,
+        RealtimeResonanceEstimate {
+            confidence: "moderate",
+            reasons: vec!["experimental", "trailing_window"],
+            f1_median_hz: Some(512.2),
+            f2_median_hz: Some(1_503.2),
+            f3_median_hz: Some(2_500.2),
+            formant_dispersion_hz: Some(1_007.2),
+        }
+    );
+    let up = estimate_with_medians([512.75, 1_503.75, 2_500.75, 1_007.75]).rounded();
+    assert_eq!(up.f1_median_hz, Some(512.8));
+    assert_eq!(up.f2_median_hz, Some(1_503.8));
+    assert_eq!(up.f3_median_hz, Some(2_500.8));
+    assert_eq!(up.formant_dispersion_hz, Some(1_007.8));
+}
+
+#[test]
+fn rounded_keeps_an_unavailable_estimate() {
+    assert_eq!(
+        unavailable("warming_up").rounded(),
+        unavailable("warming_up")
+    );
+}
