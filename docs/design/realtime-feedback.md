@@ -60,8 +60,9 @@ agreement; it is diagnostic, not a public benchmark or a general accuracy claim.
 Neither build has a cloud service, accounts or cross-device sync in the realtime path.
 
 - **Installed:** the browser streams PCM packets over a same-origin WebSocket
-  (`/api/v1/realtime/ws`) to the local FastAPI server. Analysis runs in `vocal_analyzer.realtime`
-  off the receive loop, behind a bounded input queue (`web/realtime_sessions.py`).
+  (`/api/v1/realtime/ws`) to the local FastAPI server. Analysis runs in the Rust core through its
+  binding (`vocal_analyzer.realtime.core_analyzer`), off the receive loop, behind a bounded input
+  queue (`web/realtime_sessions.py`).
 - **Browser:** live audio goes to the Pyodide acoustic worker (`web/app/worker/live-capture.ts`),
   which runs the same analyzer through `vocal_analyzer.realtime.browser.BrowserRealtimeSession`
   (`web/app/worker/live-worker.ts`). Worker ownership and the live lease are described in

@@ -160,13 +160,11 @@ class StreamingAnalyzer:
     an instance. Concurrent calls would corrupt that state and are a programming
     error, not a supported mode.
 
-    In the web integration this contract is satisfied by the per-session worker
-    thread in ``vocal_analyzer.web.realtime_sessions``: each
-    ``RealtimeSession`` constructs one ``StreamingAnalyzer`` and only its single
-    ``_worker_loop`` thread ever touches it (``self._analyzer.accept_samples``).
-    The transport thread communicates with the worker exclusively through the
-    bounded queues — it never calls into the analyzer directly. See
-    ``RealtimeSession``'s class docstring for the matching lock discipline.
+    The server runs the Rust core's port of this class
+    (``vocal_analyzer.realtime.core_analyzer``); this one is the reference the
+    port is compared with and the browser's Pyodide path. ``RealtimeSession``
+    gives either analyzer to its single ``_worker_loop`` thread; see its class
+    docstring for the matching lock discipline.
     """
 
     def __init__(self, config: RealtimeConfig | None = None) -> None:

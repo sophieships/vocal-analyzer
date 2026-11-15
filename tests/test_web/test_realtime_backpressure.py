@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from tests.helpers.streaming_audio import sine_wave
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.storage.jobs import JobStore
@@ -26,7 +26,7 @@ from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessio
 
 class _BlockingAnalyzer:
     def __init__(self, config: RealtimeConfig, *, started: Event, release: Event) -> None:
-        self._inner = StreamingAnalyzer(config)
+        self._inner = CoreStreamingAnalyzer(config)
         self._started = started
         self._release = release
 
