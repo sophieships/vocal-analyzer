@@ -104,13 +104,6 @@ def _config(**changes: Any) -> str:
 
 
 NON_FINITE = [math.nan, math.inf, -math.inf]
-FLOAT_FIELDS = [
-    "pitch_floor_hz",
-    "pitch_ceiling_hz",
-    "min_level_dbfs",
-    "rolling_window_s",
-    "packet_duration_s",
-]
 
 TOP_LEVEL = [
     _config(),
@@ -143,9 +136,21 @@ TOP_LEVEL = [
             {
                 "sample_rate_hz": [16_000.0, True, "48000", None, 7_999, 8_000, 192_000, 192_001],
                 "channel_count": [0, 1, 2, 3, True, 1.0],
-                "pitch_floor_hz": ["75", True, None, [75], {"hz": 75}, 0, -1, 1e-300, 599.9, 600],
-                "pitch_ceiling_hz": [0, -0.0, 75, 75.5, False],
-                "min_level_dbfs": [-120, -120.0000001, 0, 0.0000001, -50, "x", None],
+                "pitch_floor_hz": [
+                    "75",
+                    True,
+                    None,
+                    [75],
+                    {"hz": 75},
+                    0,
+                    -1,
+                    1e-300,
+                    599.9,
+                    600,
+                    *NON_FINITE,
+                ],
+                "pitch_ceiling_hz": [0, -0.0, 75, 75.5, False, *NON_FINITE],
+                "min_level_dbfs": [-120, -120.0000001, 0, 0.0000001, -50, "x", None, *NON_FINITE],
                 "enabled_metrics": [
                     [],
                     ["levels", "levels"],
@@ -157,11 +162,10 @@ TOP_LEVEL = [
                     ["pitch", None],
                     ["resonance", "rolling_pitch"],
                 ],
-                "rolling_window_s": [0.1, 30.0, 0.0999, 30.0001, 2, True],
-                "packet_duration_s": [0.01, 1.0, 0.0099, 1.0001, 0.02, "0.02"],
+                "rolling_window_s": [0.1, 30.0, 0.0999, 30.0001, 2, True, *NON_FINITE],
+                "packet_duration_s": [0.01, 1.0, 0.0099, 1.0001, 0.02, "0.02", *NON_FINITE],
                 "exercise": [None, [], "x", 1, False],
             }
-            | {key: NON_FINITE for key in FLOAT_FIELDS}
         )
         for value in values
     ],
