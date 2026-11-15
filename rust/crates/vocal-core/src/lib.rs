@@ -15,6 +15,7 @@ pub mod formant_peaks;
 pub mod json;
 pub mod levels;
 pub mod numeric;
+pub mod packet;
 pub mod pitch;
 pub mod quality;
 pub mod resampling;
