@@ -7,7 +7,8 @@
 // file of PCM frames concatenated and each frame's byte length and metadata JSON. The
 // output gives, per session, its normalized configuration or creation error and each
 // frame's packets JSON or error, as {"ok": text} or {"error": message}. The clock is
-// "fixed" (0 ms) or "real" (the loader's default performance.now()).
+// "fixed" (0 ms), "real" (the loader's default performance.now()) or "squares" (the nth
+// reading of a session is n * n ms).
 //
 // The other modes take a configuration JSON as input:
 // memory: 300 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
@@ -39,8 +40,16 @@ function outcome(call: () => string): Outcome {
 /** A clock the runner can script: `next` gives each reading. */
 const clock = { next: (): number => 0 };
 
-function runSessions(core: VocalCore, sessions: Session[]): unknown[] {
+function runSessions(core: VocalCore, sessions: Session[], squares: boolean): unknown[] {
   return sessions.map((entry) => {
+    let reads = 0;
+    if (squares) {
+      clock.next = () => {
+        const n = reads;
+        reads += 1;
+        return n * n;
+      };
+    }
     let session: LiveSession;
     try {
       session = core.createLiveSession(entry.config);
@@ -207,7 +216,7 @@ const sessions = mode === 'sessions' ? (JSON.parse(input) as { clock: string; se
 const options = sessions?.clock === 'real' ? {} : { nowMs: () => clock.next() };
 const core = await loadVocalCore(new WebAssembly.Module(wasm), options);
 const runs: Record<string, () => unknown> = {
-  sessions: () => runSessions(core, sessions!.sessions),
+  sessions: () => runSessions(core, sessions!.sessions, sessions!.clock === 'squares'),
   memory: () => runMemory(core, wasm.length, input),
   cycles: () => runCycles(core, input),
   'clock-errors': () => runClockErrors(core, input),

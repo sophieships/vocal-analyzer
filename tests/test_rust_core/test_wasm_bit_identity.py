@@ -9,8 +9,9 @@ The live sessions compare ``accept_pcm_json``'s text, byte for byte, with both l
 clocks fixed at 0 ms: every live replay stream in mono and the 20 ms ones in stereo, with
 every metric and an exercise (``run_config``) and the queue metadata cycling; each
 configuration of ``test_config_parity.py``'s table, normalized or rejected; and the
-session errors of ``test_session_parity.py``. One session keeps the loader's default
-``performance.now()`` clock.
+session errors of ``test_session_parity.py``. Chunks of five packets compare again with a
+clock whose nth reading is n * n ms on both sides, so each packet's latency comes from
+its own two readings. One session keeps the loader's default ``performance.now()`` clock.
 
 A clock that frees or feeds its own session is refused, and the call goes on unharmed. A
 clock that throws, 3,000 times, leaves the session as the native binding leaves it, and a
@@ -23,11 +24,13 @@ the allocations it left after one.
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -168,10 +171,16 @@ def _run_sessions(
     return _run("sessions", directory, json.dumps({"clock": clock, "sessions": manifest}))
 
 
-def _native(session: Session) -> dict[str, Any]:
+def _squares() -> Callable[[], float]:
+    """The runner's "squares" clock: the nth reading is n * n ms."""
+    readings = itertools.count()
+    return lambda: float(next(readings) ** 2)
+
+
+def _native(session: Session, clock: Callable[[], float] = lambda: 0.0) -> dict[str, Any]:
     """What the binding gives for ``session``, in the runner's form."""
     try:
-        rust = vocal_analyzer_core.StreamingAnalyzer(session.config, clock=lambda: 0.0)
+        rust = vocal_analyzer_core.StreamingAnalyzer(session.config, clock=clock)
     except ValueError as error:
         return {"config": {"error": str(error)}, "frames": []}
     frames = []
@@ -213,6 +222,33 @@ def test_the_default_clock_gives_a_finite_non_negative_latency(tmp_path: Path) -
     assert all(math.isfinite(latency) and latency >= 0 for latency in latencies)
     # The fixed clock gives 0.0 everywhere; a packet takes milliseconds in WebAssembly.
     assert any(latency > 0 for latency in latencies)
+
+
+def _multi_packet_session(stream: ReplayStream, channel_count: int) -> Session:
+    """``stream`` in chunks of five packets (100 ms), so one call reads the clock ten times."""
+    config = run_config(stream.sample_rate_hz).to_dict() | {"channel_count": channel_count}
+    size = stream.sample_rate_hz // 10
+    frames = []
+    for index, start in enumerate(range(0, len(stream.samples), size)):
+        chunk = stream.samples[start : start + size]
+        pcm = _stereo(chunk) if channel_count == 2 else chunk.astype("<f4").tobytes()
+        frames.append((pcm, _meta(index, start / stream.sample_rate_hz)))
+    return Session(f"{stream.name}-{channel_count}ch-100ms", json.dumps(config), frames)
+
+
+def test_each_packet_of_a_call_reads_its_own_clock_pair(tmp_path: Path) -> None:
+    names = {"vowel-180-48000-20ms", "cmu-slt-a0001-44100-20ms", "jfk-48000-20ms"}
+    streams = [stream for stream in live_streams() if stream.name in names]
+    sessions = [
+        _multi_packet_session(stream, channels) for stream in streams for channels in (1, 2)
+    ]
+    outputs = _run_sessions(tmp_path, sessions, "squares")
+    for session, output in zip(sessions, outputs, strict=True):
+        assert output == _native(session, _squares()), session.name
+    # Readings 2k and 2k + 1 give packet k a latency of 4k + 1 ms, counted across calls.
+    first = [json.loads(frame["ok"]) for frame in outputs[0]["frames"][:2]]
+    latencies = [packet["status"]["analysis_latency_ms"] for call in first for packet in call]
+    assert latencies == [1.0, 5.0, 9.0, 13.0, 17.0, 21.0, 25.0, 29.0, 33.0, 37.0]
 
 
 NO_METRICS = json.dumps(
