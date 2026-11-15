@@ -1,7 +1,9 @@
 use core::f64::consts::PI;
 
 use vocal_core::InvalidArgument;
-use vocal_core::quality::{DEFAULT_PERIODICITY_FLOOR, MIN_QUALITY_WINDOW_S, estimate_live_quality};
+use vocal_core::quality::{
+    DEFAULT_PERIODICITY_FLOOR, MIN_QUALITY_WINDOW_S, RealtimeQualityEstimate, estimate_live_quality,
+};
 
 const RATE: u32 = 16_000;
 
@@ -105,4 +107,35 @@ fn arguments_are_checked_in_the_reference_order() {
         estimate_live_quality(&[0.1, f64::INFINITY], RATE, 0.08, 0.25),
         Err(InvalidArgument("samples must be finite"))
     );
+}
+
+fn estimate_with(values: [f64; 3]) -> RealtimeQualityEstimate {
+    RealtimeQualityEstimate {
+        confidence: "moderate",
+        reasons: &["experimental"],
+        periodicity: Some(values[0]),
+        brightness: Some(values[1]),
+        spectral_slope_db_per_octave: Some(values[2]),
+    }
+}
+
+// Each value is a multiple of 1/16, so binary holds it exactly, and it lies half-way
+// between two thousandths; Python's round(x, 3) takes the even thousandth.
+#[test]
+fn rounded_takes_the_even_thousandth_at_each_exact_half_way_point() {
+    let down = estimate_with([0.3125, 0.8125, -9.0625]).rounded();
+    assert_eq!(
+        down,
+        RealtimeQualityEstimate {
+            confidence: "moderate",
+            reasons: &["experimental"],
+            periodicity: Some(0.312),
+            brightness: Some(0.812),
+            spectral_slope_db_per_octave: Some(-9.062),
+        }
+    );
+    let up = estimate_with([0.6875, 0.4375, -9.1875]).rounded();
+    assert_eq!(up.periodicity, Some(0.688));
+    assert_eq!(up.brightness, Some(0.438));
+    assert_eq!(up.spectral_slope_db_per_octave, Some(-9.188));
 }
