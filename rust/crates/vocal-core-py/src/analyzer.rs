@@ -98,10 +98,13 @@ impl StreamingAnalyzer {
         if samples.ndim() != 1 {
             return Err(PyValueError::new_err("samples must be a mono 1-D array"));
         }
-        let samples: Vec<f32> = samples.as_array().iter().copied().collect();
+        let copied: Vec<f32> = samples.as_array().iter().copied().collect();
+        // Release the NumPy borrow while attached: its release reads the array's shape and
+        // dtype, which another thread may change while the call runs detached.
+        drop(samples);
         self.with_clock(py, |inner, clock| {
             let packets = inner
-                .accept_samples(&samples, configured, timestamp_s, clock)
+                .accept_samples(&copied, configured, timestamp_s, clock)
                 .map_err(value_error)?;
             packets_json(&packets).map_err(wire_error)
         })
@@ -116,6 +119,7 @@ impl StreamingAnalyzer {
         pcm: &Bound<'_, PyAny>,
         meta_json: &str,
     ) -> PyResult<String> {
+        // `pcm_bytes` copies the buffer and releases it before the call detaches.
         let pcm = pcm_bytes(pcm)?;
         self.with_clock(py, |inner, clock| {
             session::accept_pcm_json(inner, &pcm, meta_json, clock).map_err(wire_error)
