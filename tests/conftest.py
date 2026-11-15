@@ -67,10 +67,10 @@ def _refuse_live_data_root() -> None:
 def hf_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]:
     """Point the Hugging Face cache at an empty folder; the returned function caches a
     snapshot of ``repo_id`` holding ``files`` and returns the snapshot folder."""
-    import huggingface_hub.constants
+    constants = pytest.importorskip("huggingface_hub.constants")
 
     cache = tmp_path / "hf-hub"
-    monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_CACHE", str(cache))
+    monkeypatch.setattr(constants, "HF_HUB_CACHE", str(cache))
 
     def add(repo_id: str, files: tuple[str, ...]) -> Path:
         repo = cache / ("models--" + repo_id.replace("/", "--"))

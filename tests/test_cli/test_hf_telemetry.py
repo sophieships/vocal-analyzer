@@ -6,6 +6,11 @@ import os
 import subprocess
 import sys
 
+import pytest
+
+# Without huggingface_hub installed there is no telemetry to turn off.
+pytest.importorskip("huggingface_hub")
+
 
 def _telemetry_disabled(env: dict[str, str]) -> str:
     code = (
