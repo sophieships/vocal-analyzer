@@ -10,6 +10,13 @@ data and the templates, so source tilt and channel slope do not move the estimat
 scale is the shift, within a factor of 2**0.5 either way, that minimises the summed
 best-template residual over frames; its interval comes from resampling blocks of frames.
 
+Every harmonic of a frame sits at log F0 + log k, so the template values a frame needs at
+a shift depend on one number, the frame's pitch in grid bins minus the shift. Pitch is
+rounded to 1/``PITCH_STEPS_PER_BIN`` of a bin (0.36 %), and frames of equal rounded pitch
+and equal harmonic range share their template samples, gain and tilt vectors and template
+energies. The per-frame work is one small product, which keeps the fit under a second in
+the browser runtime, where NumPy has no fast matrix product.
+
 Frames are 10 ms apart. A recording with more than ``MAX_FRAMES`` usable frames is fitted
 on that many of them, evenly spaced in time, which bounds the cost of long recordings.
 """
@@ -46,6 +53,8 @@ FLOOR_DB = -70.0
 MIN_HARMONICS = 6
 MAX_HARMONICS = 64
 HOP_S = 0.01
+PITCH_STEPS_PER_BIN = 4
+HARMONIC_BINS = BINS_PER_OCTAVE * np.log2(np.arange(1, MAX_HARMONICS + 1))
 
 MIN_FRAMES = 300
 MAX_FRAMES = 6000
@@ -89,10 +98,11 @@ def packaged_templates() -> np.ndarray:
 
 @dataclass(frozen=True)
 class HarmonicFrames:
-    """Per frame [T, MAX_HARMONICS]: the log frequency of each harmonic, its level in dB
-    relative to the frame's loudest harmonic, and which slots hold a harmonic."""
+    """Per frame: F0 in Hz [T], and per harmonic k = slot + 1 [T, MAX_HARMONICS] its level
+    in dB relative to the frame's loudest harmonic and whether it lies in the band. The
+    harmonics in the band are consecutive."""
 
-    log_hz: np.ndarray
+    f0_hz: np.ndarray
     level_db: np.ndarray
     mask: np.ndarray
 
@@ -127,7 +137,6 @@ def harmonic_frames(
     (clamped to 25-50 ms), each harmonic's peak within 0.2 F0 of k*F0."""
     step = rate / N_FFT
     k = np.arange(1, MAX_HARMONICS + 1)
-    log_hz = np.zeros((len(index), MAX_HARMONICS), dtype=np.float32)
     level_db = np.zeros((len(index), MAX_HARMONICS), dtype=np.float32)
     mask = np.zeros((len(index), MAX_HARMONICS), dtype=bool)
     windows: dict[int, np.ndarray] = {}
@@ -142,96 +151,64 @@ def harmonic_frames(
         width = max(1, round(0.2 * f0 / step))
         bins = np.round(fk[keep] / step).astype(int)[:, None] + np.arange(-width, width + 1)
         db = 20.0 * np.log10(np.maximum(spectrum[bins].max(1), 1e-12))
-        log_hz[row, keep] = np.log(fk[keep])
         level_db[row, keep] = np.maximum(db - db.max(), FLOOR_DB)
         mask[row] = keep
-    return HarmonicFrames(log_hz, level_db, mask)
+    return HarmonicFrames(f0_hz[index].astype(np.float64), level_db, mask)
 
 
-def _basis(log_hz: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Orthonormal per-frame gain and tilt vectors over each frame's harmonics."""
-    m = mask.astype(np.float32)
-    n = m.sum(1, keepdims=True)
-    q1 = m / np.sqrt(n)
-    centred = (log_hz - (log_hz * m).sum(1, keepdims=True) / n) * m
-    q2 = centred / np.sqrt((centred**2).sum(1, keepdims=True))
-    return q1, q2
-
-
-def _project(v: np.ndarray, q1: np.ndarray, q2: np.ndarray) -> np.ndarray:
-    projected: np.ndarray = (
-        v - q1 * (v * q1).sum(-1, keepdims=True) - q2 * (v * q2).sum(-1, keepdims=True)
-    )
-    return projected
-
-
-def _combs(frames: HarmonicFrames) -> tuple[np.ndarray, ...]:
-    """Grid-side vectors that turn template inner products into matrix products."""
-    log_hz, mask = frames.log_hz, frames.mask
-    q1, q2 = _basis(log_hz, mask)
-    projected = _project(frames.level_db * mask, q1, q2)
-    count = log_hz.shape[0]
-    pos = (log_hz - U0) / DU
-    base = np.floor(pos).astype(np.int64)
-    frac = (pos - base).astype(np.float64)
-    lo = (np.arange(count)[:, None] * N_BINS + base)[mask]
-    f = frac[mask]
-
-    def scatter(w_lo: np.ndarray, w_hi: np.ndarray | None) -> np.ndarray:
-        out = np.bincount(lo, weights=w_lo, minlength=count * N_BINS)
-        if w_hi is not None:
-            out += np.bincount(lo + 1, weights=w_hi, minlength=count * N_BINS)
-        return out.reshape(count, N_BINS).astype(np.float32)
-
-    def comb(v: np.ndarray) -> np.ndarray:
-        y = v[mask].astype(np.float64)
-        return scatter((1 - f) * y, f * y)
-
-    square = scatter((1 - f) ** 2, f**2)
-    cross = scatter(2 * f * (1 - f), None)
-    return (
-        comb(projected),
-        comb(q1),
-        comb(q2),
-        square,
-        cross,
-        (projected**2).sum(1),
-        mask.sum(1),
-    )
+def _sampled_templates(templates: np.ndarray, first: int, last: int) -> np.ndarray:
+    """Templates read by linear interpolation at the harmonics of every rounded pitch
+    from ``first`` to ``last`` (in 1/``PITCH_STEPS_PER_BIN`` bins): [K, last - first + 1,
+    MAX_HARMONICS]."""
+    position = np.arange(first, last + 1)[:, None] / PITCH_STEPS_PER_BIN + HARMONIC_BINS
+    base = np.clip(np.floor(position).astype(int), 0, N_BINS - 2)
+    frac = np.clip(position - base, 0.0, 1.0).astype(np.float32)
+    sampled: np.ndarray = templates[:, base] * (1.0 - frac) + templates[:, base + 1] * frac
+    return sampled
 
 
 def frame_costs(
     frames: HarmonicFrames, templates: np.ndarray, shifts: np.ndarray = SHIFTS
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Best-template residual per harmonic, in dB squared, for each frame and integer
+    """Best-template residual per harmonic, in dB squared, for each frame and whole-bin
     shift [T, S], and the winning template [T, S].
 
-    A template is read at a frame's harmonics by linear interpolation on the grid, then
-    its projection onto the frame's gain and tilt is removed. With whole-bin shifts that
-    reading is a product of the frame's grid vectors with the shifted template, exactly.
+    A template shifted by s is read at a frame's harmonics from its rounded pitch minus s;
+    the least-squares gain and tilt are removed from the levels and from the template.
     """
+    templates = templates.astype(np.float32)
+    shifts = np.asarray(shifts, dtype=int)
     cost = np.empty((len(frames), len(shifts)), dtype=np.float32)
     best = np.empty((len(frames), len(shifts)), dtype=np.int16)
-    mu = templates.astype(np.float32)
-    data, gain, tilt, square, cross, energy, count = _combs(frames)
-    for column, shift in enumerate(int(s) for s in shifts):
-        m = np.roll(mu, shift, axis=1)
-        if shift > 0:
-            m[:, :shift] = 0.0
-        elif shift < 0:
-            m[:, shift:] = 0.0
-        m_next = np.concatenate([m[:, 1:], np.zeros((m.shape[0], 1), np.float32)], axis=1)
-        template_energy = square @ (m * m).T + cross @ (m * m_next).T
+    pitch = np.rint(PITCH_STEPS_PER_BIN * (np.log(frames.f0_hz) - U0) / DU).astype(int)
+    first_harmonic = frames.mask.argmax(1)
+    harmonics = frames.mask.sum(1)
+    origin = int(pitch.min() - PITCH_STEPS_PER_BIN * shifts.max())
+    table = _sampled_templates(
+        templates, origin, int(pitch.max() - PITCH_STEPS_PER_BIN * shifts.min())
+    )
+    key = (pitch - pitch.min()) * (MAX_HARMONICS + 1) ** 2
+    key += first_harmonic * (MAX_HARMONICS + 1) + harmonics
+    order = np.argsort(key, kind="stable")
+    for group in np.split(order, np.flatnonzero(np.diff(key[order])) + 1):
+        lo, n = int(first_harmonic[group[0]]), int(harmonics[group[0]])
+        gain = np.full(n, 1.0 / np.sqrt(n), dtype=np.float32)
+        log_k = np.log(np.arange(lo + 1, lo + n + 1))
+        tilt = (log_k - log_k.mean()).astype(np.float32)
+        tilt /= np.sqrt((tilt * tilt).sum())
+        level = frames.level_db[group, lo : lo + n]
+        level = level - np.outer(level @ gain, gain) - np.outer(level @ tilt, tilt)
+        column = pitch[group[0]] - PITCH_STEPS_PER_BIN * shifts - origin
+        sampled = table[:, column, lo : lo + n]  # [K, S, n]
+        sampled = sampled - (sampled @ gain)[..., None] * gain - (sampled @ tilt)[..., None] * tilt
         residual = (
-            energy[:, None]
-            - 2.0 * (data @ m.T)
-            + template_energy
-            - (gain @ m.T) ** 2
-            - (tilt @ m.T) ** 2
+            (level * level).sum(1)[:, None, None]
+            - 2.0 * (level @ sampled.reshape(-1, n).T).reshape(len(group), *sampled.shape[:2])
+            + (sampled * sampled).sum(-1)[None]
         )
-        best[:, column] = residual.argmin(1)
+        best[group] = residual.argmin(1)
         # The expanded form can round a perfect fit to just below zero.
-        cost[:, column] = np.maximum(residual.min(1), 0.0) / count
+        cost[group] = np.maximum(residual.min(1), 0.0) / n
     return cost, best
 
 

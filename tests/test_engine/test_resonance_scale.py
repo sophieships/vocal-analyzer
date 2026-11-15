@@ -24,6 +24,12 @@ ORIGIN = np.log(80.0)
 STEP = np.log(2.0) / 48
 
 
+def _lattice_pitch(steps: int) -> float:
+    """A pitch the estimator represents exactly: a whole number of quarter grid bins
+    above 80 Hz."""
+    return float(80.0 * 2 ** (steps / 192))
+
+
 def _templates() -> np.ndarray:
     """Three smooth made-up envelopes: peaks in dB at different grid bins."""
     grid = np.arange(BINS)
@@ -56,24 +62,35 @@ def _frames(
         tilt = rng.uniform(-12.0, 4.0) + tilt_db
         levels.append(np.where(keep, envelope + gain + tilt * (log_hz - np.log(1000.0)), 0.0))
     return HarmonicFrames(
-        np.tile(log_hz, (count, 1)).astype(np.float32),
+        np.full(count, f0_hz),
         np.array(levels, dtype=np.float32),
         np.tile(keep, (count, 1)),
     )
 
 
-@pytest.mark.parametrize("f0_hz", [110.0, 230.0])
+@pytest.mark.parametrize("pitch_steps", [88, 292])  # 109.9 Hz and 229.6 Hz
 @pytest.mark.parametrize("shift_bins", [5, -7])
-def test_recovers_a_known_shift_at_two_pitches(f0_hz: float, shift_bins: int) -> None:
-    measured = fit_resonance_scale(
-        _frames(_templates(), shift_bins, f0_hz, 600), _templates(), voiced_s=6.0
-    )
+def test_recovers_a_known_shift_at_two_pitches(pitch_steps: int, shift_bins: int) -> None:
+    frames = _frames(_templates(), shift_bins, _lattice_pitch(pitch_steps), 600)
+
+    measured = fit_resonance_scale(frames, _templates(), voiced_s=6.0)
 
     assert not isinstance(measured, str)
     assert measured.scale == pytest.approx(2 ** (shift_bins / 48), rel=0.002)
     assert measured.interval_low <= measured.scale <= measured.interval_high
     assert measured.fit_rms_db == pytest.approx(0.0, abs=0.05)
     assert measured.voiced_s == 6.0
+
+
+@pytest.mark.parametrize("f0_hz", [110.0, 230.0])
+def test_a_pitch_between_lattice_points_moves_the_estimate_under_a_quarter_bin(
+    f0_hz: float,
+) -> None:
+    measured = fit_resonance_scale(_frames(_templates(), 5, f0_hz, 600), _templates(), voiced_s=6.0)
+
+    assert not isinstance(measured, str)
+    # 2 ** (5 / 48) = 1.0749; a quarter of a bin is 0.36 %.
+    assert measured.scale == pytest.approx(1.0749, rel=0.0036)
 
 
 def test_common_gain_and_tilt_leave_the_estimate_unchanged() -> None:
@@ -104,7 +121,7 @@ def _direct_costs(frames: HarmonicFrames, templates: np.ndarray, shifts: np.ndar
     out = np.empty((len(frames), len(shifts)))
     for t in range(len(frames)):
         keep = frames.mask[t]
-        u = frames.log_hz[t][keep].astype(float)
+        u = np.log(frames.f0_hz[t]) + np.log(np.arange(1, 65)[keep])
         a = frames.level_db[t][keep].astype(float)
         design = np.stack([np.ones_like(u), u], axis=1)
         for s, shift in enumerate(shifts):
@@ -130,8 +147,13 @@ def test_fast_costs_equal_the_direct_computation() -> None:
     templates = rng.normal(0.0, 10.0, (4, BINS)).astype(np.float32)
     frames = HarmonicFrames(
         *(
-            np.concatenate([getattr(_frames(_templates(), 2, f0, 3), name) for f0 in (95.0, 310.0)])
-            for name in ("log_hz", "level_db", "mask")
+            np.concatenate(
+                [
+                    getattr(_frames(_templates(), 2, _lattice_pitch(steps), 3), name)
+                    for steps in (48, 375)  # 95.1 Hz and 309.8 Hz
+                ]
+            )
+            for name in ("f0_hz", "level_db", "mask")
         )
     )
     shifts = np.array([-24, -3, 0, 4, 24])
