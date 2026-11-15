@@ -1,26 +1,32 @@
 // A new device downloads the analysis runtime only for an action that needs it: Practice
 // show their targets and exercises from the release's catalog, and starting a take or opening a
-// saved report downloads it once the user agrees to the download.
+// saved report downloads it once the user agrees to the download. The take itself reads no
+// runtime file: the live analyzer is the application's WebAssembly module, which hears a steady
+// 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, site } from './releases.mjs';
 import { restoreBackup, reportBackup } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
-// The runtime files `context` requests, each path once in request order. The context sees
-// requests from the page, its workers and the service worker, so a page request that the
-// service worker forwards is seen twice.
+// The runtime files `context` requests: `list` gives each path once in request order and `count`
+// every request. The context sees requests from the page, its workers and the service worker, so
+// a page request that the service worker forwards is seen twice.
 function watchRuntimeRequests(context, release) {
   const runtimeBase = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
   const paths = new Set();
+  let count = 0;
   context.on('request', request => {
     const { pathname } = new URL(request.url());
-    if (pathname.startsWith(runtimeBase) || pathname.startsWith('/runtime-packages/')) paths.add(pathname);
+    if (pathname.startsWith(runtimeBase) || pathname.startsWith('/runtime-packages/')) {
+      paths.add(pathname);
+      count += 1;
+    }
   });
-  return { list: () => [...paths] };
+  return { list: () => [...paths], count: () => count };
 }
 
 // Assembling a release takes as long as the runner's load makes it, so it runs before the tests'
@@ -36,6 +42,7 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
   const { release, dir } = assembled;
   const server = await site({ dir });
   const runtimeRequests = watchRuntimeRequests(context, release);
+  await playTone(context, [[200, 1]]);
   try {
     await page.goto(server.url);
     await expect(page.locator('#practice-view')).toBeVisible();
@@ -70,9 +77,13 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
+    const downloaded = runtimeRequests.count();
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect(sheet).toHaveCount(0);
+    // The take's analyzer hears the tone without reading a runtime file.
+    await expect(page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value')).toHaveText('200');
+    expect(runtimeRequests.count()).toBe(downloaded);
   } finally {
     await server.close();
   }

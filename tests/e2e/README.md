@@ -39,7 +39,8 @@ removes it once it is downloaded and removed. It runs only in Chromium, which ha
 
 `runtime-on-demand.spec.mjs` opens Practice in a new profile and checks that no runtime
 file is requested, that Start shows the download with the size from the runtime manifest while
-only the manifest has been requested, and that the runtime downloads once the user agrees.
+only the manifest has been requested, that the runtime downloads once the user agrees, and that
+the take then runs the live analyzer without requesting a runtime file.
 
 `package-quota.spec.mjs` installs a 24 MiB fixture runtime from Settings in a profile whose
 storage quota cannot hold it, after importing a saved recording. The install must fail with
