@@ -20,6 +20,9 @@ const PREVIEW_REASONS: &[&str] = &["live_preview", "experimental"];
 
 /// Live voice-quality proxy values, not final voice-quality fields; the fields are
 /// `RealtimeQualityEstimate.to_dict`'s keys.
+///
+/// `estimate_live_quality_unrounded` returns the values before the reference's
+/// `round(x, 3)`; `rounded` applies it, the only place it happens.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RealtimeQualityEstimate {
     pub confidence: &'static str,
@@ -37,6 +40,17 @@ impl RealtimeQualityEstimate {
             periodicity: None,
             brightness: None,
             spectral_slope_db_per_octave: None,
+        }
+    }
+
+    /// The published estimate: each value rounded to three decimals.
+    pub fn rounded(self) -> Self {
+        let round = |value| python_round(value, 3);
+        Self {
+            periodicity: self.periodicity.map(round),
+            brightness: self.brightness.map(round),
+            spectral_slope_db_per_octave: self.spectral_slope_db_per_octave.map(round),
+            ..self
         }
     }
 }
@@ -68,6 +82,17 @@ pub fn validate_quality_arguments(
 
 /// Return live proxy values, not final voice-quality measurements.
 pub fn estimate_live_quality(
+    samples: &[f64],
+    sample_rate_hz: u32,
+    min_window_s: f64,
+    periodicity_floor: f64,
+) -> Result<RealtimeQualityEstimate, InvalidArgument> {
+    estimate_live_quality_unrounded(samples, sample_rate_hz, min_window_s, periodicity_floor)
+        .map(RealtimeQualityEstimate::rounded)
+}
+
+/// `estimate_live_quality` before the rounding of its values.
+pub fn estimate_live_quality_unrounded(
     samples: &[f64],
     sample_rate_hz: u32,
     min_window_s: f64,
@@ -109,15 +134,14 @@ pub fn estimate_live_quality(
             "low"
         },
         reasons: PREVIEW_REASONS,
-        periodicity: Some(python_round(periodicity, 3)),
-        brightness: Some(python_round(brightness, 3)),
-        spectral_slope_db_per_octave: Some(python_round(slope, 3)),
+        periodicity: Some(periodicity),
+        brightness: Some(brightness),
+        spectral_slope_db_per_octave: Some(slope),
     })
 }
 
 /// `_spectral_proxies`: the share of power at or above 2 kHz and the least-squares slope
-/// of power in dB against log2 frequency, over the finite, positive bins above 80 Hz;
-/// `estimate_live_quality` publishes both rounded.
+/// of power in dB against log2 frequency, over the finite, positive bins above 80 Hz.
 pub fn spectral_proxies(
     samples: &[f64],
     rate: f64,
