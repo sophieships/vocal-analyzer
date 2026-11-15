@@ -8,6 +8,7 @@ use pyo3::types::PyTuple;
 use vocal_core::InvalidArgument;
 use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ};
 
+mod config;
 mod exercise_scoring;
 mod fft;
 mod formant_peaks;
@@ -107,5 +108,6 @@ fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     sibilant_frames::register(module)?;
     sibilants::register(module)?;
     transport::register(module)?;
+    config::register(module)?;
     Ok(())
 }
