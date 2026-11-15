@@ -394,6 +394,9 @@ check-hooks: ## Warn if repo git hooks are not enabled
 		echo "Warning: repo hooks are not enabled. Run 'make hooks' to enable .githooks."; \
 	fi
 
+# The Rust estimator core's targets.
+include rust/rust.mk
+
 ## Help
 
 .PHONY: help
