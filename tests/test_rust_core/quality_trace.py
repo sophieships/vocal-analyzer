@@ -25,9 +25,10 @@ from vocal_analyzer.realtime.models import RealtimeQualityEstimate
 LOG_ULPS = 2 * 2 * UNIT_ROUNDOFF
 # Safety factor for the second-order terms the first-order bounds drop.
 SECOND_ORDER = 1 + 1e-6
-# Ties on the spectral availability decisions (a bin's ``power > 0``, the total's
-# ``<= 0``): brightness and the slope may then differ, or exist on one side only.
-SPECTRAL_TIES = ("valid bins", "total power")
+# Ties on the spectral decisions (a bin's ``power > 0``, the total's ``<= 0``):
+# brightness and the slope may then differ, and, with a spectral availability tie or a
+# total-power tie, exist on one side only.
+SPECTRAL_TIES = ("valid bins", "spectral availability", "total power")
 
 
 @dataclass
@@ -70,7 +71,12 @@ def _spectral_proxies(
     valid = (freqs > 80.0) & np.isfinite(power) & (power > 0)
     # One ``power > 0`` per bin above 80 Hz, tied where the power is within its bound
     # of zero.
-    trace.ties["valid bins"] += int(np.count_nonzero((freqs > 80.0) & (power <= bin_error)))
+    tied = (freqs > 80.0) & (power <= bin_error)
+    trace.ties["valid bins"] += int(np.count_nonzero(tied))
+    # The estimate needs two valid bins for the slope; Rust's count lies between the
+    # untied valid bins and the valid or tied ones.
+    if np.count_nonzero(valid & ~tied) < 2 <= np.count_nonzero(valid | tied):
+        trace.ties["spectral availability"] += 1
     if not np.any(valid):
         return None, None
     p, e = power[valid], bin_error[valid]
