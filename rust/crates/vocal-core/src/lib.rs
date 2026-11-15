@@ -26,6 +26,7 @@ pub mod rolling_stats;
 pub mod roots;
 pub mod rounding;
 pub mod segments;
+pub mod session;
 pub mod sibilant_frames;
 pub mod sibilants;
 pub mod transport;
