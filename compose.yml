@@ -7,6 +7,7 @@ services:
         VOCAL_ANALYZER_REVISION: ${VOCAL_ANALYZER_REVISION:-}
     environment:
       - VOCAL_WEB_SECRET=${VOCAL_WEB_SECRET:-}
+      - VOCAL_ALLOWED_HOSTS=${VOCAL_ALLOWED_HOSTS:-}
     image: vocal-analyzer:local
     container_name: vocal-analyzer
     ports:
