@@ -64,7 +64,7 @@ def fetch_model() -> Path:
 
 def with_first_merge(tokenizer_json: str) -> Any:
     """A ``tokenizers.Tokenizer`` from ``tokenizer_json`` with ``Ġ t`` as the first merge."""
-    import tokenizers
+    import tokenizers  # type: ignore[import-untyped]
 
     spec = json.loads(tokenizer_json)
     merges = spec["model"]["merges"]
