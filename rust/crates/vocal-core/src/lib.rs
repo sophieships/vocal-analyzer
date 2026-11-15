@@ -22,6 +22,7 @@ pub mod roots;
 pub mod rounding;
 pub mod sibilant_frames;
 pub mod sibilants;
+pub mod transport;
 pub mod voicing_gate;
 
 /// An argument the reference implementation rejects, with its `ValueError` message.
