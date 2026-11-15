@@ -5,7 +5,6 @@ use numpy::{AllowTypeChange, PyArrayLikeDyn};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
-use pyo3::wrap_pyfunction;
 use vocal_core::formant_peaks::DEFAULT_FORMANT_CEILING_HZ;
 use vocal_core::resonance::{self, LIVE_RESONANCE_ESTIMATOR, RESONANCE_WINDOW_S, ResonanceConfig};
 
@@ -130,19 +129,18 @@ impl StreamingResonanceAccumulator {
             inner: self.inner.metrics(),
         }
     }
-}
 
-/// The unrounded slope of F1 to F3 against 1, 2, 3.
-#[pyfunction]
-#[pyo3(name = "_formant_dispersion")]
-fn formant_dispersion(f1: f64, f2: f64, f3: f64) -> f64 {
-    resonance::formant_dispersion(f1, f2, f3)
+    /// `metrics` before the reference's `round(x, 1)`, for the parity test.
+    fn metrics_unrounded(&self) -> RealtimeResonanceEstimate {
+        RealtimeResonanceEstimate {
+            inner: self.inner.metrics_unrounded(),
+        }
+    }
 }
 
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("LIVE_RESONANCE_ESTIMATOR", LIVE_RESONANCE_ESTIMATOR)?;
     module.add_class::<RealtimeResonanceEstimate>()?;
     module.add_class::<StreamingResonanceAccumulator>()?;
-    module.add_function(wrap_pyfunction!(formant_dispersion, module)?)?;
     Ok(())
 }

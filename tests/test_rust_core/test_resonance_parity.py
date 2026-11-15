@@ -29,16 +29,16 @@ counted. Elsewhere:
 - Medians (``np.median`` along axis 0 against ``numeric::median``, both a sort and the
   mean of the middle pair): a median of values each within b_i moves by at most max b_i,
   so median k is held to m_k = max over the window's rows of row k's bound, unrounded
-  (the Rust medians of the exposed rows).
+  (``metrics_unrounded``, the values ``metrics`` rounds).
 - ``90 < f1 < f2 < f3 < ceiling``: an "ordering" tie when an operand is within m_k of
   the threshold or two medians within m_j + m_k of each other.
 - Dispersion: the slope is (f3 - f1) / 2 in exact arithmetic, so the medians move it by
   (m_1 + m_3) / 2, plus the two least-squares solvers' difference on the same input
-  (``test_numeric_parity._polyfit_bounds``); compared unrounded through the binding's
-  ``_formant_dispersion``.
+  (``test_numeric_parity._polyfit_bounds``); compared unrounded, as
+  ``metrics_unrounded`` returns it.
 - ``round(x, 1)`` on every published value: a "rounding" tie when x - b and x + b round
-  differently; the published values then may differ by one step of 0.1, and are equal
-  everywhere else.
+  differently; the published values then may differ by one step of 0.1. Everywhere else
+  they are equal, and rounding Rust's unrounded value gives the reference's.
 
 Measured on macOS arm64 (NumPy 2.4.4): 40 accumulators, 2,804 rows (1,889 fitted),
 2,864 metrics calls (2,302 ``low``, 502 ``insufficient_voiced_frames``, 60
@@ -111,11 +111,10 @@ def _compare_metrics(
         bounds[index] = recording.formant_calls[row.formant_call].trace.formant_tolerances()
         assert np.all(np.abs(np.subtract(rust_row, row.result)) <= bounds[index]), row
     tied_fields: set[str] = set()
+    unrounded = accumulator.metrics_unrounded()
     if len(rows) >= 3:
         medians = np.median(np.asarray([row.result for row in rows]), axis=0)
         median_bounds = bounds.max(axis=0)
-        rust_medians = [vocal_analyzer_core.median([r[k] for r in rust_rows]) for k in range(3)]
-        assert np.all(np.abs(np.subtract(rust_medians, medians)) <= median_bounds)
         operands = [90.0, *medians, 5_500.0]
         operand_bounds = [0.0, *median_bounds, 0.0]
         for (low, d_low), (high, d_high) in pairwise(zip(operands, operand_bounds, strict=True)):
@@ -128,15 +127,19 @@ def _compare_metrics(
             dispersion_bound = (median_bounds[0] + median_bounds[2]) / 2 + _polyfit_bounds(
                 np.array([1.0, 2.0, 3.0]), medians
             )[0]
-            rust_dispersion = vocal_analyzer_core._formant_dispersion(*rust_medians)
-            assert abs(rust_dispersion - dispersion) <= dispersion_bound
-            unrounded = (f1, f2, f3, dispersion)
             for name, value, bound in zip(
-                PUBLISHED, unrounded, (*median_bounds, dispersion_bound), strict=True
+                PUBLISHED, (f1, f2, f3, dispersion), (*median_bounds, dispersion_bound), strict=True
             ):
+                assert round(value, 1) == getattr(expected, name), name
+                operand = getattr(unrounded, name)
+                assert abs(operand - value) <= bound, name
                 if _rounding_tie(value, bound):
                     ties["rounding"] += 1
                     tied_fields.add(name)
+                else:
+                    assert round(operand, 1) == getattr(expected, name), name
+    if expected.f1_median_hz is None:
+        assert unrounded.to_dict() == expected.to_dict()
     expected_dict, actual_dict = expected.to_dict(), actual.to_dict()
     for name in tied_fields:
         assert abs(actual_dict.pop(name) - expected_dict.pop(name)) <= 0.1 + 1e-9

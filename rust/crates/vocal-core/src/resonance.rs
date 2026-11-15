@@ -128,7 +128,7 @@ pub fn median_resonance_estimate_unrounded(
 }
 
 /// The slope of F1 to F3 against 1, 2, 3 (`np.polyfit(..., deg=1)`).
-pub fn formant_dispersion(f1: f64, f2: f64, f3: f64) -> f64 {
+fn formant_dispersion(f1: f64, f2: f64, f3: f64) -> f64 {
     // Two distinct x values, so the fit cannot fail.
     polyfit_linear(&[1.0, 2.0, 3.0], &[f1, f2, f3]).map_or(f64::NAN, |(slope, _)| slope)
 }
