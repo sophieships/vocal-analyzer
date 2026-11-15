@@ -4,21 +4,22 @@ import { summaryLink, type SummaryRow } from './components/summary-row';
 
 export interface SettingsLayout {
   root: HTMLElement;
-  /** Words the Help row with whether the guide can open now. */
+  /** Words the Help and Privacy rows with whether the guide can open now. */
   showOnline(online: boolean): void;
 }
 
 // The More settings layout (SETTINGS.md "More settings"): on a phone, Profile and bands, then
-// each section behind its Summary row, then Help and Benchmarks; on a desktop every section open
-// beside an index that ends with Help and Benchmarks. `rows` are the sections' Summary rows.
+// each section behind its Summary row, then Help, Privacy and Benchmarks; on a desktop every section
+// open beside an index that ends with Help, Privacy and Benchmarks. `rows` are the sections' Summary rows.
 export function settingsLayout(profile: HTMLElement, rows: SummaryRow[]): SettingsLayout {
   const sections = rows.map(row => row.root);
   // The guide opens in a new tab, so leaving for it never ends a take, a recap waiting for Save
   // or an analysis running in this page. Benchmarks needs the installed build's history.
   const help = summaryLink({ title: "Help", summary: "", href: "/docs/", newTab: true });
+  const privacy = summaryLink({ title: "Privacy", summary: "", href: "/docs/privacy", newTab: true });
   const benchmarks = el("li", { attrs: { "data-native-settings": "", hidden: true }, children: [summaryLink({ title: "Benchmarks",
     summary: "How the analyzer's measurements compare with recordings whose values are known.", href: "#benchmarks" })] });
-  const links = el("ul", { class: "va-settings__links", children: [el("li", { children: [help] }), benchmarks] });
+  const links = el("ul", { class: "va-settings__links", children: [el("li", { children: [help] }), el("li", { children: [privacy] }), benchmarks] });
   const column = el("div", { class: "va-settings__sections", children: [
     profile, el("h2", { class: "va-section va-settings__more", text: "More settings" }), ...sections,
   ] });
@@ -52,6 +53,9 @@ export function settingsLayout(profile: HTMLElement, rows: SummaryRow[]): Settin
     showOnline(online) {
       help.querySelector(".va-summary__line")!.textContent = online
         ? "Recording tips, what each measurement means, and your data."
+        : "The user guide opens once you're back online.";
+      privacy.querySelector(".va-summary__line")!.textContent = online
+        ? "Where your recordings are kept, what the app downloads, and who can open them."
         : "The user guide opens once you're back online.";
     },
   };

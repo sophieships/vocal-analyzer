@@ -422,6 +422,9 @@
   .va-first-run__body > .va-card {
     padding-block: var(--space-2);
   }
+  .va-first-run__body > .va-btn {
+    justify-self: start;
+  }
   .va-first-run__examples,
   .va-first-run__facts {
     display: grid;

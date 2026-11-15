@@ -2,7 +2,7 @@
 
 These tests boot settings.ts under jsdom with a stubbed application, as a desktop (jsdom has no
 matchMedia) or as a phone (a stubbed matchMedia), and read the desktop index, the sections, the
-Summary rows' sentences and the Help and Benchmarks rows for each build.
+Summary rows' sentences and the Help, Privacy and Benchmarks rows for each build.
 """
 
 from __future__ import annotations
@@ -73,6 +73,7 @@ def test_the_desktop_index_lists_the_sections_each_build_has(more: dict[str, dic
         "Remote access",
         "Layout and setup",
         "Help",
+        "Privacy",
         "Benchmarks",
     ]
     assert more["desktop_browser"]["index"] == [
@@ -83,8 +84,12 @@ def test_the_desktop_index_lists_the_sections_each_build_has(more: dict[str, dic
         "Analysis runtime",
         "Layout and setup",
         "Help",
+        "Privacy",
     ]
-    assert more["desktop_server"]["helpLinks"] == ["/docs/"]
+    assert more["desktop_server"]["guideLinks"] == [
+        ["Help", "/docs/"],
+        ["Privacy", "/docs/privacy"],
+    ]
 
 
 def test_on_a_desktop_every_section_is_open_under_a_plain_heading(more: dict[str, dict]) -> None:
@@ -114,6 +119,9 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
         "Remote access": "This server needs no key.",
         "Layout and setup": "Every page uses its standard layout.",
         "Help": "Recording tips, what each measurement means, and your data.",
+        "Privacy": (
+            "Where your recordings are kept, what the app downloads, and who can open them."
+        ),
         "Benchmarks": (
             "How the analyzer's measurements compare with recordings whose values are known."
         ),
@@ -127,7 +135,7 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
     assert {(s["heading"], s["expanded"], s["bodyHidden"]) for s in rendered["sections"]} == {
         ("row", "false", True)
     }
-    assert rendered["trailingLinks"] == ["Help", "Benchmarks"]
+    assert rendered["trailingLinks"] == ["Help", "Privacy", "Benchmarks"]
 
 
 def test_an_opened_row_shows_its_section_and_pressing_it_again_closes_it(
@@ -167,7 +175,7 @@ def test_the_browser_summaries_name_storage_use_and_the_runtime(more: dict[str, 
         "42 MB used. Not yet protected from clean-up. 2 stored files without an entry."
     )
     assert loaded["Analysis runtime"] == "Downloaded, 25 MB on this device."
-    assert rendered["trailingLinks"] == ["Help"]
+    assert rendered["trailingLinks"] == ["Help", "Privacy"]
     # The device steps then deleted the stray files and removed the runtime; the last storage
     # reading, after the import, is best-effort again.
     assert rendered["summaries"]["Storage and backup"] == (
@@ -178,9 +186,9 @@ def test_the_browser_summaries_name_storage_use_and_the_runtime(more: dict[str, 
     )
 
 
-def test_offline_the_help_row_says_the_guide_waits_for_a_connection(
+def test_offline_the_help_and_privacy_rows_say_the_guide_waits_for_a_connection(
     more: dict[str, dict],
 ) -> None:
-    assert more["phone_browser_offline"]["summaries"]["Help"] == (
-        "The user guide opens once you're back online."
-    )
+    summaries = more["phone_browser_offline"]["summaries"]
+    assert summaries["Help"] == "The user guide opens once you're back online."
+    assert summaries["Privacy"] == "The user guide opens once you're back online."
