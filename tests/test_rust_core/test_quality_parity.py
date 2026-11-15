@@ -36,9 +36,11 @@ within tau; a bin above 80 Hz within its bound of zero (the valid-bin mask). The
 fields are published as ``round(x, 3)`` of a Python float (``python_round``); a value
 within its bound of a rounding boundary is a rounding tie and may differ by one step of
 0.001. A lag or floor tie excludes every field but the warming-up and level gates; a
-label tie excludes ``confidence``; a valid-bin tie excludes the slope. The unrounded
-Rust values (``estimate_f0`` and ``_spectral_proxies`` on the centred window) are held
-to the same bounds.
+label tie excludes ``confidence``; a valid-bin tie excludes the slope. Rust's values
+before rounding (``estimate_live_quality_unrounded``, which ``estimate_live_quality``
+rounds in one place) are held to the same bounds and, away from rounding ties, round to
+the reference's published values; ``estimate_f0``'s confidence on the centred window,
+the operand of the periodicity decisions, is held to tau on every call that reaches it.
 
 Measured on macOS arm64 (NumPy 2.4.4) over 4,192 calls (2,311 moderate, 1,031 low, 850
 unavailable: 170 warming up, 86 insufficient signal, 594 low SNR):
@@ -111,23 +113,35 @@ def test_live_quality_matches_every_call_the_analyzer_makes() -> None:
 
 
 def test_unrounded_values_are_within_their_bounds() -> None:
-    compared = 0
+    """Rust's values before rounding, from ``estimate_live_quality_unrounded``, lie within
+    their bounds of the reference's and round to its published values away from ties."""
+    compared = published = 0
     for call in recorded_calls().quality:
-        trace = call.trace
-        if call.unrounded is None or trace.ties & {"pitch lag", "periodicity floor"}:
+        trace, unrounded, expected = call.trace, call.unrounded, call.trace.result
+        if trace.periodicity is None or trace.ties & {"pitch lag", "periodicity floor"}:
             continue
         compared += 1
-        periodicity, brightness, slope = call.unrounded
-        assert trace.periodicity is not None
-        assert abs(periodicity - trace.periodicity) <= trace.periodicity_tolerance, call.stream
-        if trace.brightness is None or "valid bins" in trace.ties:
+        assert call.periodicity is not None
+        assert abs(call.periodicity - trace.periodicity) <= trace.periodicity_tolerance
+        if expected.periodicity is None:
+            assert unrounded.periodicity is None, call.stream
             continue
-        assert brightness is not None
-        assert abs(brightness - trace.brightness) <= trace.brightness_tolerance, call.stream
-        if trace.slope is not None:
-            assert slope is not None
-            assert abs(slope - trace.slope) <= trace.slope_tolerance, call.stream
+        published += 1
+        operands = {
+            "periodicity": (trace.periodicity, trace.periodicity_tolerance),
+            "brightness": (trace.brightness, trace.brightness_tolerance),
+            "spectral_slope_db_per_octave": (trace.slope, trace.slope_tolerance),
+        }
+        for name, (reference, tolerance) in operands.items():
+            if name != "periodicity" and "valid bins" in trace.ties:
+                continue
+            value = getattr(unrounded, name)
+            assert reference is not None and value is not None, (name, call.stream)
+            assert abs(value - reference) <= tolerance, (name, call.stream)
+            if ROUNDING_TIES[name] not in trace.ties:
+                assert round(value, 3) == getattr(expected, name), (name, call.stream)
     assert compared > 3000
+    assert published > 3000
 
 
 def test_bounds_hold_where_the_rounded_value_differs() -> None:

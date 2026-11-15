@@ -37,9 +37,11 @@ class QualityCall:
     stream: str
     trace: QualityTrace
     actual: Any
-    # Rust's periodicity, brightness and slope before rounding, on the centred window,
-    # where the reference reaches them.
-    unrounded: tuple[float, float | None, float | None] | None = None
+    # Rust's estimate before rounding, through the path that publishes ``actual``.
+    unrounded: Any
+    # Rust's ``estimate_f0`` confidence on the centred window, the operand of the
+    # periodicity decisions, where the reference reaches it.
+    periodicity: float | None = None
 
 
 @dataclass
@@ -62,18 +64,18 @@ def _quality(recording: Recording, stream: str) -> Any:
     def estimate_live_quality(samples: np.ndarray, *, sample_rate_hz: int) -> Any:
         trace = trace_live_quality(samples, sample_rate_hz=sample_rate_hz)
         actual = vocal_analyzer_core.estimate_live_quality(samples, sample_rate_hz=sample_rate_hz)
-        unrounded = None
+        unrounded = vocal_analyzer_core.estimate_live_quality_unrounded(
+            samples, sample_rate_hz=sample_rate_hz
+        )
+        periodicity = None
         if trace.periodicity is not None:
             mono = np.asarray(samples, dtype=np.float64)
             centered = mono - float(np.mean(mono))
             pitch = vocal_analyzer_core.estimate_f0(
                 centered, sample_rate_hz=sample_rate_hz, min_confidence=0.0
             )
-            proxies = (None, None)
-            if trace.brightness is not None:
-                proxies = vocal_analyzer_core._spectral_proxies(centered, sample_rate_hz)
-            unrounded = (pitch.confidence, *proxies)
-        recording.quality.append(QualityCall(stream, trace, actual, unrounded))
+            periodicity = pitch.confidence
+        recording.quality.append(QualityCall(stream, trace, actual, unrounded, periodicity))
         return trace.result
 
     return estimate_live_quality

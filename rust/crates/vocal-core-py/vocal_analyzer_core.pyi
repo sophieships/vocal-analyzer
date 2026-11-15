@@ -347,6 +347,10 @@ def estimate_live_quality(
     min_window_s: float = 0.080,
     periodicity_floor: float = 0.25,
 ) -> RealtimeQualityEstimate: ...
-def _spectral_proxies(
-    samples: npt.ArrayLike, sample_rate_hz: int
-) -> tuple[float | None, float | None]: ...
+def estimate_live_quality_unrounded(
+    samples: npt.ArrayLike,
+    *,
+    sample_rate_hz: int,
+    min_window_s: float = 0.080,
+    periodicity_floor: float = 0.25,
+) -> RealtimeQualityEstimate: ...
