@@ -74,18 +74,18 @@ jobs:
 
       # GitHub's cache is visible only to the branch that saved it and to main, and this
       # workflow never runs on main, so on the fleet every pull request downloaded the
-      # archives again. The fleet runners share one host: there the archives and the
-      # files extracted from them live under the runner user's cache. The downloader
-      # verifies each archive against its pinned digest on every run, and writes a new
-      # file under a temporary name before renaming it, so runners can share the
-      # directory. Hosted runners keep GitHub's cache.
-      - name: Use the runner host's corpus directory
+      # archives again. The fleet runners share one host: there the archives live under
+      # the runner user's cache. The downloader verifies each archive against its pinned
+      # digest on every run, and writes a new file under a temporary name before renaming
+      # it, so runners can share the directory. Each run extracts the files it analyzes
+      # into its own workspace, because extracted files carry no digest. Hosted runners
+      # keep GitHub's cache.
+      - name: Use the runner host's archive directory
         if: runner.environment == 'self-hosted'
         run: |
-          host_cache="$HOME/.cache/vocal-analyzer/benchmarks"
-          mkdir -p "$host_cache/downloads" "$host_cache/corpus" benchmarks/.cache
-          ln -sfn "$host_cache/downloads" benchmarks/.cache/downloads
-          ln -sfn "$host_cache/corpus" benchmarks/.cache/corpus
+          host_downloads="$HOME/.cache/vocal-analyzer/benchmarks/downloads"
+          mkdir -p "$host_downloads" benchmarks/.cache
+          ln -sfn "$host_downloads" benchmarks/.cache/downloads
 
       - name: Compute benchmark cache keys
         run: |
