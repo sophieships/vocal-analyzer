@@ -1,5 +1,5 @@
 use vocal_core::pitch::{PITCH_PREVIEW_SOURCE, PitchEstimate};
-use vocal_core::rolling_stats::{RollingPitchStats, confidence_label};
+use vocal_core::rolling_stats::{RealtimeRollingMetrics, RollingPitchStats, confidence_label};
 
 fn estimate(f0_hz: Option<f64>, voiced: bool, prior_override: bool) -> PitchEstimate {
     PitchEstimate {
@@ -49,6 +49,22 @@ fn three_octave_steps_summarize_by_hand() {
     // std 124.72 over mean 233.33.
     assert_eq!(metrics.pitch_dynamism_quotient, Some(0.535));
     assert_eq!(metrics.percentage_voiced, Some(1.0));
+}
+
+// Two frames at 110 Hz and two at 210 Hz: mean 160, population std 50, so the quotient
+// is 50 / 160 = 0.3125 exactly, half-way between two thousandths. Python's round(x, 3)
+// takes the even one.
+#[test]
+fn pitch_dynamism_publishes_an_exact_half_way_quotient_at_the_even_thousandth() {
+    let mut stats = stats();
+    for (index, f0) in [110.0, 110.0, 210.0, 210.0].into_iter().enumerate() {
+        stats.add(index as f64 * 0.02, &voiced(f0)).unwrap();
+    }
+    assert_eq!(
+        stats.rolling_metrics_unrounded().pitch_dynamism_quotient,
+        Some(0.3125)
+    );
+    assert_eq!(stats.rolling_metrics().pitch_dynamism_quotient, Some(0.312));
 }
 
 #[test]
