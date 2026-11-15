@@ -134,3 +134,20 @@ test('a start whose reply cannot be posted frees its session, and the next start
   assert.deepEqual((await core()).liveAllocations(), idle);
   assert.equal((await call(start('next'))).type, 'started');
 });
+
+test('a trap discards the core, and the next start loads a new one whose session works', async () => {
+  const { handle, call, core } = await liveWorker();
+  await call(start('take'));
+  const trapped = await core();
+  // A WebAssembly.RuntimeError is what a Rust panic surfaces as; the post function raises it here.
+  const replies: LiveResponse[] = [];
+  await handle({ kind: 'live', version: LIVE_PROTOCOL, ...feed('take', 0) }, reply => {
+    if (reply.type === 'packets') throw new WebAssembly.RuntimeError('unreachable');
+    replies.push(reply);
+  });
+  assert.deepEqual(replies.map(errorOf), [{ code: 'ENGINE_ERROR', message: 'unreachable' }]);
+  assert.equal((await call(start('next'))).type, 'started');
+  assert.equal(served.fetches, 2);
+  assert.notEqual(await core(), trapped);
+  assert.equal((await call(feed('next', 0))).type, 'packets');
+});
