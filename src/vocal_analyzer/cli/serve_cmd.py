@@ -59,6 +59,16 @@ def serve(
         bool,
         typer.Option("--no-open", help="Don't open the browser automatically."),
     ] = False,
+    allow_host: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--allow-host",
+            help=(
+                "Another name requests may use, such as a tailnet name. Repeatable; "
+                "added to VOCAL_ALLOWED_HOSTS. Loopback names are always allowed."
+            ),
+        ),
+    ] = None,
 ) -> None:
     """Start the web interface for interactive voice analysis.
 
@@ -81,12 +91,25 @@ def serve(
         )
         raise typer.Exit(1) from None
 
-    app = create_app()
+    from vocal_analyzer.web.security import (
+        SHARED_SECRET_ENV_VAR,
+        is_loopback_address,
+        load_allowed_hosts,
+    )
+
+    app = create_app(allowed_hosts=[*load_allowed_hosts(), *(allow_host or [])], bind_host=host)
 
     console.print(
         f"[bold]Vocal Analyzer[/bold] web interface starting at [cyan]http://{host}:{port}[/cyan]"
     )
     _print_capability_banner()
+    if app.state.shared_secret is None and not is_loopback_address(host):
+        console.print(
+            f"[yellow]Warning:[/yellow] {host} is reachable from other devices and "
+            f"{SHARED_SECRET_ENV_VAR} is not set, so anyone who can reach this port can read, "
+            "change and delete your recordings. Bind 127.0.0.1 and use Tailscale, or set "
+            f"{SHARED_SECRET_ENV_VAR} (see /docs/remote-access)."
+        )
 
     if not no_open:
         import threading
