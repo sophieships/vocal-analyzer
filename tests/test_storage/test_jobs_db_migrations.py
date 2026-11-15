@@ -15,8 +15,8 @@ from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.migrations import UnsupportedDatabaseVersionError
 
 PRE_ALTER_SCHEMA = Path(__file__).parents[1] / "fixtures" / "storage" / "jobs-db-12-columns.sql"
-SNAPSHOT_DB = Path(
-    "<agent notes>"
+SNAPSHOT_DB = (
+    Path.home() / "agents/vocal-analyzer/2026-10-23-architecture-design/data-snapshot/jobs.db"
 )
 
 COLUMNS_AFTER_MIGRATION_1 = [
