@@ -12,6 +12,7 @@ pub mod numeric;
 pub mod pitch;
 pub mod resampling;
 pub mod ring_buffer;
+pub mod rolling_stats;
 pub mod rounding;
 pub mod voicing_gate;
 
