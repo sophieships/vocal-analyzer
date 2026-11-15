@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- The installed app answers only requests addressed to `localhost`, `127.0.0.1`, `[::1]`, the address given to `serve --host`, and names you allow with `VOCAL_ALLOWED_HOSTS` or `serve --allow-host`. A tailnet install must allow its tailnet name once: `VOCAL_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net make service-install`. Before, a web page on another site could read every recording, including a full backup, by pointing its own name at your computer. `serve --host` with an address other devices can reach now warns when no access key is set.
 - On a phone, a recording without a transcript, as every recording you make in the browser version is, shows the **Timeline** in the page under your three numbers. Before, a phone showed no timeline for it ([Timeline](/docs/first-result#timeline)).
 - Practice and Progress compare an exercise take only with takes saved after this update. From now on, rewording an exercise no longer stops its takes from being compared ([The recap](/docs/practice#the-recap)).
 - **All measurements** opens a page of its own in the reading's place, and **Back** returns to the reading where you left it. It replaces the **Everything measured** card and its family buttons. Each family starts with its main number, and each measurement says how well it has been checked in words under its name instead of a colored dot. The vowel charts have values and units on both axes ([All measurements](/docs/first-result#all-measurements)).

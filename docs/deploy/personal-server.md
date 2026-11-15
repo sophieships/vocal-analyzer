@@ -34,10 +34,14 @@ git clone https://github.com/sophieships/vocal-analyzer.git ~/services/vocal-ana
 cd ~/services/vocal-analyzer/slot-a
 (cd rust && ~/.cargo/bin/rustup toolchain install)
 make sync
-make service-install
+VOCAL_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net make service-install
 ln -s slot-a ../current
 make tailnet-on
 ```
+
+The service answers only loopback names and the names in `VOCAL_ALLOWED_HOSTS`, which the
+installer saves in `~/.config/vocal-analyzer/service.env` and every later deploy keeps.
+`make tailnet-on` warns when the service does not answer the tailnet name.
 
 `make tailnet-on` serves the app on the tailnet's port 443. When another service holds
 443, serve it on its own port instead:
