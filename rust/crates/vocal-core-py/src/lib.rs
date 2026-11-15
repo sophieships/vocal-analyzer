@@ -14,6 +14,7 @@ mod formant_peaks;
 mod levels;
 mod numeric;
 mod pitch;
+mod quality;
 mod resonance;
 mod ring_buffer;
 mod rolling_stats;
@@ -99,5 +100,6 @@ fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     exercise_scoring::register(module)?;
     formant_peaks::register(module)?;
     resonance::register(module)?;
+    quality::register(module)?;
     Ok(())
 }
