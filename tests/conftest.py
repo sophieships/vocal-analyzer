@@ -21,6 +21,15 @@ if not all(os.environ.get(name, "").strip() for name in _ISOLATION_ENV_VARS):
 # told to (web.security), so tests name it the way an operator names a tailnet host.
 os.environ.setdefault("VOCAL_ALLOWED_HOSTS", "testserver")
 
+# Whisper loaders and doctor read cached models from the Hugging Face cache; an empty
+# cache per process keeps the developer's downloaded models out of every test.
+_hf_cache_root = Path(tempfile.mkdtemp(prefix="vocal-analyzer-tests-hf-"))
+atexit.register(shutil.rmtree, _hf_cache_root, ignore_errors=True)
+os.environ["HF_HUB_CACHE"] = str(_hf_cache_root)
+
+import socket  # noqa: E402
+from collections.abc import Callable  # noqa: E402
+
 import numpy as np  # noqa: E402
 import parselmouth  # noqa: E402
 import pytest  # noqa: E402
@@ -52,6 +61,39 @@ def _refuse_live_data_root() -> None:
                     "the isolation environment.",
                     returncode=3,
                 )
+
+
+@pytest.fixture
+def hf_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]:
+    """Point the Hugging Face cache at an empty folder; the returned function caches a
+    snapshot of ``repo_id`` holding ``files`` and returns the snapshot folder."""
+    import huggingface_hub.constants
+
+    cache = tmp_path / "hf-hub"
+    monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_CACHE", str(cache))
+
+    def add(repo_id: str, files: tuple[str, ...]) -> Path:
+        repo = cache / ("models--" + repo_id.replace("/", "--"))
+        (repo / "refs").mkdir(parents=True)
+        (repo / "refs" / "main").write_text("abc123")
+        snapshot = repo / "snapshots" / "abc123"
+        snapshot.mkdir(parents=True)
+        for name in files:
+            (snapshot / name).write_text("{}")
+        return snapshot
+
+    return add
+
+
+@pytest.fixture
+def network_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make any attempt to open a network connection fail the test."""
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("the test opened a network connection")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
 
 
 @pytest.fixture

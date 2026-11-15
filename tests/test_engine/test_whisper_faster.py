@@ -322,3 +322,34 @@ def test_words_out_of_order_are_a_payload_error():
         pytest.raises(TranscriptionPayloadError, match="faster-whisper returned Word 'two'"),
     ):
         transcribe_audio(Path("test.wav"), "tiny", backend="faster-whisper")
+
+
+@pytest.mark.usefixtures("network_blocked")
+def test_a_cached_model_loads_from_its_cache_folder_without_the_network(hf_cache):
+    snapshot = hf_cache(
+        "Systran/faster-whisper-small", ("config.json", "model.bin", "tokenizer.json")
+    )
+    mock_module = _make_mock_faster_whisper([])
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        transcribe_faster_whisper(Path("test.wav"), "small")
+
+    mock_module.WhisperModel.assert_called_once_with(
+        str(snapshot), device="cpu", compute_type="int8"
+    )
+
+
+def test_a_cache_folder_without_the_tokenizer_is_downloaded_by_size_name(hf_cache):
+    hf_cache("Systran/faster-whisper-small", ("config.json", "model.bin"))
+    mock_module = _make_mock_faster_whisper([])
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        transcribe_faster_whisper(Path("test.wav"), "small")
+
+    mock_module.WhisperModel.assert_called_once_with("small", device="cpu", compute_type="int8")
