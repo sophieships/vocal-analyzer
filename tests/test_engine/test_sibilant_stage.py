@@ -11,7 +11,7 @@ from vocal_analyzer.engine.analyzer import (
     analyze_workspace,
     prepare_analysis_workspace,
 )
-from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
+from vocal_analyzer.engine.sibilant_stage import WordGatedSibilantOutcome
 from vocal_analyzer.models.results import SibilantResult
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
