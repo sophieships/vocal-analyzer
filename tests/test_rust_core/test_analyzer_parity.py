@@ -14,11 +14,10 @@ Cases:
   streams: the exercise only scores, and resonance never feeds back, so every estimator
   sees the recorded run's inputs and the recorded ties apply packet for packet;
 - packets of 0.5 s (2 s window) and of 1.0 s (1 s window), which share no calls with the
-  recorded run, so nothing in them may tie;
-- stereo through ``accept_pcm_json`` against ``BrowserRealtimeSession``, over the 20 ms
-  streams with the recorded run's settings: a second channel
-  at half the first's amplitude, the queue metadata cycling through backpressure and
-  drops.
+  recorded run, so nothing in them may tie.
+
+``test_analyzer_edge_parity.py`` adds stereo through ``accept_pcm_json`` under these
+rules.
 
 Fields that are unrounded transcendentals differ by their rounding, as the part tests
 bound them: ``rms_dbfs`` and ``peak_dbfs`` by 20 * 2 ulp(log10 x) + ulp(dBFS)
@@ -33,8 +32,7 @@ tau of its tolerance. A quality or score tie lets only the fields it decides dif
 its own packet, since neither keeps state. Any other tie lets its packet differ in any
 field; a difference in a later packet means the tie flipped a state, and that stream's
 packets from the tie on are left out and counted. The rolling stats' label thresholds on
-mean confidences have no trace here; a flip there fails the test. The stereo signals are
-not the recorded ones, so that case allows no tie.
+mean confidences have no trace here; a flip there fails the test.
 
 Measured on macOS arm64, one run (the comparison is deterministic):
 
@@ -45,7 +43,6 @@ Measured on macOS arm64, one run (the comparison is deterministic):
 | 0.5 s packets | 174 | 0 | 0 | none |
 | 1.0 s packets | 94 | 0 | 0 | none |
 | each of the 9 exercises | 1,380 | 0 | 0 | 0-19 error, 0-5 score, 1 peak_dbfs |
-| stereo | 2,760 | 0 | 0 | 10 rms_dbfs, 3 peak_dbfs, 30 error, 2 score |
 
 The recorded run marks 970 packets with a quality slope rounding tie, 141 with a quality
 valid-bins tie and 103 with a sibilant frame tie, and no other tie. One tied packet
@@ -79,7 +76,6 @@ from tests.test_rust_core.analyzer_calls import (
 from tests.test_rust_core.foundation_frames import chunk_timestamps
 from tests.test_rust_core.replay import ReplayStream
 from vocal_analyzer.realtime import analyzer
-from vocal_analyzer.realtime.browser import BrowserRealtimeSession
 from vocal_analyzer.realtime.models import RealtimeConfig
 
 U = 2.0**-53
@@ -344,45 +340,3 @@ def test_packets_match_the_reference(case: str) -> None:
     assert comparison.packets > 0
     assert comparison.byte_equal_chunks > 0
     assert comparison.flipped_packets == 0
-
-
-def _meta(index: int, timestamp_s: float) -> str:
-    return json.dumps(
-        {
-            "timestamp_s": timestamp_s,
-            "queue_depth": index % 3,
-            "dropped_packets": index // 3 % 2,
-            "dropped_samples": index % 5 * 160,
-        }
-    )
-
-
-def _stereo(chunk: np.ndarray) -> bytes:
-    left = np.asarray(chunk, dtype=np.float32)
-    frames = np.stack([left, left * np.float32(0.5)], axis=1)
-    return frames.astype("<f4").tobytes()
-
-
-def test_stereo_pcm_matches_the_browser_session(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(analyzer.time, "perf_counter", lambda: 1.0)
-    comparison = Comparison()
-    for stream in [stream for stream in STREAMS if stream.name.endswith("-20ms")]:
-        config = run_config(stream.sample_rate_hz).to_dict() | {"channel_count": 2}
-        reference = BrowserRealtimeSession(config)
-        rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(config), clock=lambda: 0.0)
-        expected, actual = [], []
-        chunks = zip(stream.chunks(), chunk_timestamps(stream), strict=True)
-        for index, (chunk, timestamp_s) in enumerate(chunks):
-            pcm, meta = _stereo(chunk), _meta(index, timestamp_s)
-            packets = json.loads(reference.accept_pcm_json(pcm, meta))
-            actual.extend(_take(comparison, rust.accept_pcm_json(pcm, meta), packets))
-            expected.extend(packets)
-        exercise = reference.config.exercise
-        assert exercise is not None
-        tolerance = exercise.tolerance
-        compare_stream(stream.name, expected, actual, _untied(stream.name), tolerance, comparison)
-    print("stereo", comparison)
-    assert comparison.byte_equal_chunks > 0
-    assert {"queue_backpressure", "dropped_packets"} <= {
-        reason for packet in expected for reason in packet["status"]["reasons"]
-    }
