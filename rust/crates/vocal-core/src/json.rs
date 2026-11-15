@@ -208,9 +208,22 @@ struct Parser<'a> {
 
 impl Parser<'_> {
     fn error(&self, message: &str) -> WireError {
+        self.error_at(self.at, message)
+    }
+
+    /// `JSONDecodeError`'s text for the byte offset `at`: the position is counted in
+    /// characters, the line and column from 1.
+    fn error_at(&self, at: usize, message: &str) -> WireError {
+        let before = &self.text[..at];
+        let line = before.matches('\n').count() + 1;
+        let column = before
+            .rsplit('\n')
+            .next()
+            .map_or(0, |last| last.chars().count())
+            + 1;
+        let char = before.chars().count();
         WireError(format!(
-            "{message}: char {}",
-            self.text[..self.at].chars().count()
+            "{message}: line {line} column {column} (char {char})"
         ))
     }
 
@@ -265,7 +278,7 @@ impl Parser<'_> {
         self.eat("-");
         if self.eat("0") {
         } else if self.digits() == 0 {
-            return Err(self.error("Expecting value"));
+            return Err(self.error_at(start, "Expecting value"));
         }
         let integer_end = self.at;
         if self.bytes.get(self.at) == Some(&b'.') {
@@ -294,6 +307,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Four hex digits after a `\\u`; an error points at the `u`.
     fn hex4(&mut self) -> Result<u32, WireError> {
         let hex = self.text.get(self.at..self.at + 4).unwrap_or("");
         match u32::from_str_radix(hex, 16) {
@@ -301,23 +315,31 @@ impl Parser<'_> {
                 self.at += 4;
                 Ok(unit)
             }
-            _ => Err(self.error("Invalid \\uXXXX escape")),
+            _ => Err(self.error_at(self.at - 1, "Invalid \\uXXXX escape")),
         }
     }
 
+    /// A string from its opening quote; each error points where `json.decoder` points.
     fn string(&mut self) -> Result<String, WireError> {
+        let quote = self.at;
+        let unterminated =
+            |parser: &Self| parser.error_at(quote, "Unterminated string starting at");
         self.at += 1;
         let mut out = String::new();
         loop {
             let Some(c) = self.text[self.at..].chars().next() else {
-                return Err(self.error("Unterminated string starting at"));
+                return Err(unterminated(self));
             };
+            let at = self.at;
             self.at += c.len_utf8();
             match c {
                 '"' => return Ok(out),
-                '\0'..='\u{1f}' => return Err(self.error("Invalid control character at")),
+                '\0'..='\u{1f}' => return Err(self.error_at(at, "Invalid control character at")),
                 '\\' => {
                     let escape = self.bytes.get(self.at).copied();
+                    if escape.is_none() {
+                        return Err(unterminated(self));
+                    }
                     self.at += 1;
                     let decoded = match escape {
                         Some(b'"') => '"',
@@ -336,9 +358,10 @@ impl Parser<'_> {
                                     unit = 0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00);
                                 }
                             }
-                            char::from_u32(unit).ok_or_else(|| self.error("Lone surrogate"))?
+                            char::from_u32(unit)
+                                .ok_or_else(|| self.error_at(at, "Lone surrogate"))?
                         }
-                        _ => return Err(self.error("Invalid \\escape")),
+                        _ => return Err(self.error_at(at, "Invalid \\escape")),
                     };
                     out.push(decoded);
                 }

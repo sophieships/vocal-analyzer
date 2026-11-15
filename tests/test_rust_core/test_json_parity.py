@@ -106,8 +106,21 @@ def test_a_non_finite_float_is_refused_without_allow_nan() -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["", " ", "[1,]", "[01]", "nul", '"\\x"', '"a\nb"', '"\\ud800"', "1 2", "-", "1."]
+    "text",
+    [
+        *("", " ", "[1,]", "[01]", "nul", '"\\x"', '"a\nb"', "1 2", "-", "1.", "{"),
+        *("[1,\n  2,\n  x]", '{"\u00e9": 1, }', "\n\n  ]", '"\\u12"', '"ab\\uZZZZ"'),
+        *('"\\ud800\\u12"', '"abc', '["x', '"\\', "-a", "[-]", '"\u00e9\\q"'),
+    ],
 )
-def test_malformed_text_is_rejected(text: str) -> None:
-    with pytest.raises(ValueError):
-        vocal_analyzer_core._json_roundtrip(text)
+def test_malformed_text_is_rejected_as_json_loads_rejects_it(text: str) -> None:
+    with pytest.raises(json.JSONDecodeError) as expected:
+        json.loads(text)
+    with pytest.raises(ValueError) as actual:
+        _roundtrip(text)
+    assert str(actual.value) == str(expected.value)
+
+
+def test_a_lone_surrogate_is_rejected() -> None:
+    with pytest.raises(ValueError, match=r"^Lone surrogate: line 1 column 2 \(char 1\)$"):
+        _roundtrip('"\\ud800"')
