@@ -23,6 +23,8 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
   `history.py`, `baseline_audit.py` (`make bench-audit`), `baseline_delta.py`.
 - `repeatability.py`: headline-metric spread across re-encodes of the public corpus, the evidence
   for [the band-edge tolerance](docs/design/band-edge-tolerance.md) (`make bench-repeatability`).
+- `no_change.py`: SEM and MDC95 per displayed metric from recordings of unchanged voices, by
+  stratum ([benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md), `make bench-no-change`).
 - `neural_pitch.py`: SwiftF0 pitch candidate ([benchmarks/NEURAL_PITCH.md](benchmarks/NEURAL_PITCH.md)).
 - `ptdb_expansion.py`: 400-row PTDB-TUG pitch study with EGG screening and speaker-bootstrap
   thresholds ([benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md)).

@@ -318,6 +318,10 @@ bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling se
 bench-repeatability: ## Measure headline-metric spread across re-encodes of the public corpus (takes minutes)
 	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json $(REPEATABILITY_ARGS)
 
+.PHONY: bench-no-change
+bench-no-change: ## SEM and MDC95 per displayed metric from unchanged-voice recordings (NO_CHANGE_ARGS="--workers 6")
+	uv run python -m benchmarks.no_change --output benchmarks/.artifacts/no-change.json $(NO_CHANGE_ARGS)
+
 .PHONY: bench-neural-pitch
 bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
 	uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch $(NEURAL_PITCH_ARGS)
