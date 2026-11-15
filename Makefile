@@ -318,6 +318,10 @@ bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling se
 bench-repeatability: ## Measure headline-metric spread across re-encodes of the public corpus (takes minutes)
 	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json $(REPEATABILITY_ARGS)
 
+.PHONY: bench-no-change
+bench-no-change: ## SEM and MDC95 per displayed metric from unchanged-voice recordings (NO_CHANGE_ARGS="--workers 6")
+	uv run python -m benchmarks.no_change --output benchmarks/.artifacts/no-change.json $(NO_CHANGE_ARGS)
+
 .PHONY: bench-tube-truth
 bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)
 	uv run python -m benchmarks.tube.report --output benchmarks/.artifacts/tube-truth $(TUBE_TRUTH_ARGS)

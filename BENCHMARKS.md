@@ -23,6 +23,8 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
   `history.py`, `baseline_audit.py` (`make bench-audit`), `baseline_delta.py`.
 - `repeatability.py`: headline-metric spread across re-encodes of the public corpus, the evidence
   for [the band-edge tolerance](docs/design/band-edge-tolerance.md) (`make bench-repeatability`).
+- `no_change.py`: SEM and MDC95 per displayed metric from recordings of unchanged voices, by
+  stratum ([benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md), `make bench-no-change`).
 - `neural_pitch.py`: SwiftF0 pitch candidate ([benchmarks/NEURAL_PITCH.md](benchmarks/NEURAL_PITCH.md)).
 - `tube/`: tube-model voices with known resonances and the saved-analysis error against them
   ([benchmarks/TUBE_TRUTH.md](benchmarks/TUBE_TRUTH.md), `make bench-tube-truth`).
