@@ -1,0 +1,91 @@
+import math
+
+from benchmarks.phone_aligner.contract import proportional_phones
+from benchmarks.phone_aligner.edits import variants
+from benchmarks.phone_aligner.lexicon import parse
+from benchmarks.phone_aligner.scoring import BoundaryTally, Token, Vowel, spread
+from vocal_analyzer.models.transcription import TranscriptSegment
+
+
+def test_proportional_phones_share_each_word_equally() -> None:
+    words = [TranscriptSegment("cat", 1.0, 1.3), TranscriptSegment("zzz", 1.3, 1.5)]
+    phones = proportional_phones(words, [("K", "AE1", "T"), ()], [0.5, None])
+    assert [(p.label, p.start, p.end, p.word_index, p.confidence) for p in phones] == [
+        ("K", 1.0, 1.1, 0, 0.5),
+        ("AE1", 1.1, 1.2, 0, 0.5),
+        ("T", 1.2, 1.3, 0, 0.5),
+    ]
+
+
+def test_lexicon_keeps_the_first_pronunciation_and_drops_comments() -> None:
+    text = "the DH AH0\nthe(2) DH AH1\nzoo Z UW1 # a comment\n"
+    assert parse(text) == {"the": ("DH", "AH0"), "zoo": ("Z", "UW1")}
+
+
+def test_variants_edit_one_word_at_the_hashed_position() -> None:
+    words = ("w0", "w1", "w2", "w3", "w4")
+    found = {v.kind: (v.words, v.reference_index, v.edit_at) for v in variants("x", words)}
+    assert found == {
+        "clean": (words, (0, 1, 2, 3, 4), None),
+        "substitute": (("w0", "w1", "w2", "garden", "w4"), (0, 1, 2, None, 4), 3),
+        "delete": (("w0", "w1", "w2", "w4"), (0, 1, 2, 4), 3),
+        "insert": (("w0", "w1", "w2", "garden", "w3", "w4"), (0, 1, 2, None, 3, 4), 3),
+    }
+
+
+def test_short_transcripts_are_not_edited() -> None:
+    assert [v.kind for v in variants("x", ("a", "b", "c"))] == ["clean"]
+
+
+def test_boundary_tally_counts_errors_merges_and_pronunciation_mismatches() -> None:
+    reference = [
+        Vowel(0, 0, "AH0", 0.10, 0.20),
+        Vowel(1, 0, "IY1", 0.30, 0.40),
+        Vowel(1, 1, "EH1", 0.40, 0.50),
+        Vowel(2, 0, "AA1", 0.60, 0.70),
+        Vowel(3, 0, "UW1", 0.70, 0.80),
+    ]
+    candidate = [
+        Vowel(0, 0, "AH0", 0.11, 0.22),
+        Vowel(1, 0, "IY1", 0.30, 0.48),
+        Vowel(1, 1, "EH1", 0.48, 0.50),
+        Vowel(2, 0, "AA1", 0.60, 0.65),
+        Vowel(2, 1, "AH0", 0.65, 0.70),
+        Vowel(3, 0, "UW1", 0.90, 1.00),
+    ]
+    tally = BoundaryTally.empty()
+    tally.add(reference, candidate, {0, 1, 2, 3})
+    summary = tally.summary()
+    assert summary["vowels"] == 4
+    assert summary["pronunciation_mismatch_words"] == 1
+    assert summary["missed_share"] == 0.25
+    assert summary["merged_share"] == 0.5
+    assert summary["onset"] == {
+        "within_10ms": 0.5,
+        "within_20ms": 0.5,
+        "within_25ms": 0.5,
+        "within_50ms": 0.5,
+        "median_abs_ms": 45.0,
+    }
+    assert summary["offset"]["within_20ms"] == 0.5
+    assert summary["offset"]["median_abs_ms"] == 50.0
+
+
+def _token(vowel: str, log_f1: float, log_f2: float) -> Token:
+    return Token("s1", vowel, 1, 0.08, math.exp(log_f1 / 100), math.exp(log_f2 / 100))
+
+
+def test_spread_compares_rows_on_groups_every_row_fills() -> None:
+    rows = {
+        "a": [_token("IY", 0, 0), _token("IY", 2, 0), *[_token("AE", k, k) for k in range(3)]],
+        "b": [_token("IY", 1, 1), _token("IY", 1, 1)],
+    }
+    result = spread(rows, min_tokens=2)
+    assert result["a"]["all"] == {
+        "groups": 1,
+        "tokens": 2,
+        "f1_sd_pct": 1.41,
+        "f2_sd_pct": 0.0,
+        "joint_sd_pct": 0.71,
+    }
+    assert result["b"]["stressed_60ms"]["joint_sd_pct"] == 0.0
