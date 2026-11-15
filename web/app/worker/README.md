@@ -76,6 +76,9 @@ and fails unless the committed module and pin are that build. The build is repro
 across checkout, target and Cargo home directories: workspace paths are relative, the
 standard library's are `/rustc/<commit>/`, and the Makefile remaps `CARGO_HOME` to `/cargo`.
 
+`scripts/live-worker-bench.mjs` measures the live handler in a real browser worker
+(`docs/deploy/live-worker-measurement.md`).
+
 ## Browser verification
 
 On 2026-09-22, Chromium 153.0.8010.53 on macOS executed this worker against the
