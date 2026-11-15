@@ -32,7 +32,8 @@ tau of its tolerance. A quality or score tie lets only the fields it decides dif
 its own packet, since neither keeps state. Any other tie lets its packet differ in any
 field; a difference in a later packet means the tie flipped a state, and that stream's
 packets from the tie on are left out and counted. The rolling stats' label thresholds on
-mean confidences have no trace here; a flip there fails the test.
+mean confidences have no trace here; a flip there fails the test. Every packet must have
+the reference's keys in its order, at every level, tie or not, so the JSON can be equal.
 
 Measured on macOS arm64, one run (the comparison is deterministic):
 
@@ -193,6 +194,15 @@ def _score_tie(packet: dict[str, Any], tolerance: float) -> bool:
     return abs(abs(score["error"]) - tolerance) <= 8 * U * abs(score["error"])
 
 
+def _keys(value: Any) -> Any:
+    """Every object's keys, in order, at every level."""
+    if isinstance(value, dict):
+        return [(key, _keys(item)) for key, item in value.items()]
+    if isinstance(value, list):
+        return [_keys(item) for item in value]
+    return None
+
+
 def _differing(
     reference: dict[str, Any], packet: dict[str, Any], tolerance: float, comparison: Comparison
 ) -> list[str]:
@@ -221,10 +231,14 @@ def compare_stream(
     tolerance: float,
     comparison: Comparison,
 ) -> None:
-    """Hold ``actual`` to ``expected`` packet by packet, under the module's rules."""
+    """Hold ``actual`` to ``expected`` packet by packet, under the module's rules.
+
+    Every packet must have the reference's keys in the reference's order, tie or not.
+    """
     assert len(actual) == len(expected), name
     state_tie_at = None
     for index, (reference, packet) in enumerate(zip(expected, actual, strict=True)):
+        assert _keys(packet) == _keys(reference), f"{name} packet {index} keys differ"
         tied = set(ties[index])
         if _score_tie(reference, tolerance):
             tied.add("exercise within target")
