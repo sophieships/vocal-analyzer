@@ -5,6 +5,8 @@ import pytest
 from benchmarks.perf.realtime import (
     measure_exercise_scoring_latency,
     measure_realtime_stream,
+    measure_session_peak_rss,
+    run_spread,
 )
 from benchmarks.perf.run import _build_history_record
 
@@ -21,6 +23,36 @@ def test_measure_realtime_stream_reports_latency_percentiles() -> None:
     assert isinstance(cadence, dict)
     assert cadence["budget_ms"] == 20.0
     assert cadence["over_budget_packets"] >= 0
+
+
+@pytest.mark.parametrize("analyzer", ["rust", "python"])
+def test_each_analyzer_reports_every_runs_packet_times(analyzer: str) -> None:
+    result = measure_realtime_stream(runs=2, duration_s=0.120, analyzer=analyzer)
+
+    assert result["analyzer"] == analyzer
+    assert result["packet_count"] == 12
+    for timing in (result["compute_ms"], result["call_ms"]):
+        assert len(timing["per_run"]) == 2
+        spread = timing["across_runs"]["max_ms"]
+        assert spread["min"] <= spread["median"] <= spread["max"]
+
+
+def test_run_spread_summarizes_each_run_then_ranges_across_runs() -> None:
+    spread = run_spread([[1.0, 2.0, 3.0], [4.0, 6.0, 8.0], []])
+
+    assert spread["per_run"] == [
+        {"median_ms": 2.0, "p95_ms": 2.9, "max_ms": 3.0},
+        {"median_ms": 6.0, "p95_ms": 7.8, "max_ms": 8.0},
+    ]
+    assert spread["across_runs"]["median_ms"] == {"median": 4.0, "min": 2.0, "max": 6.0}
+    assert spread["across_runs"]["max_ms"] == {"median": 5.5, "min": 3.0, "max": 8.0}
+
+
+def test_session_peak_rss_runs_one_session_in_a_fresh_process() -> None:
+    result = measure_session_peak_rss(analyzer="rust", sample_rate_hz=16_000, duration_s=1)
+
+    assert result["packet_count"] == 50
+    assert result["peak_rss_after_mib"] >= result["peak_rss_before_mib"] > 0
 
 
 def test_measure_realtime_stream_rejects_invalid_runs() -> None:
