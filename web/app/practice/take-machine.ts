@@ -34,7 +34,7 @@ export type TakeEvent =
   | { type: 'timeout' } | { type: 'decided'; outcome: 'saved' | 'discarded' };
 
 export const TAKE_CANCELLED = 'Practice take cancelled.';
-const FINALIZE_TIMED_OUT = 'Final analysis did not finish. Check History before recording again.';
+const FINALIZE_TIMED_OUT = 'Final analysis did not finish. Check Recordings before recording again.';
 /** How long a stopped take waits for its save before the recap opens without it. */
 const FINALIZE_LIMIT_MS = 120000;
 
