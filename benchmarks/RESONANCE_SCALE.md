@@ -53,23 +53,27 @@ make bench-resonance-scale-heldout HELDOUT_ARGS="--workers 6" NO_CHANGE_ARGS="--
   as a percentage. Output: `benchmarks/.artifacts/resonance-scale/heldout.json` and
   `heldout.md` beside it.
 
-## First result
+## Result
 
-One run with the engine at fa79c7518, on the same 840 runs the held-out step builds. The
-statistics came from the #1477 prototype scripts: the within-speaker SD is the root mean of
-each speaker's variance, which equals the harness's SEM when every speaker has the same
-number of runs (4 and 8 utterances). At 2 utterances 21 of 480 runs have no estimate, so
-speakers have unequal run counts and the harness's df-weighted SEM differs from it.
+One run of `make bench-resonance-scale-heldout` with the packaged templates of b85a4eb77 (the
+file `make bench-resonance-scale-train` writes), macOS arm64. At 2 utterances 21 of 480 runs
+have no estimate, so 459 enter the scale's row. The intervals are the harness's 95 % speaker
+bootstrap.
 
 | Utterances | Median usable voiced | Scale SEM | Scale MDC95 | Dispersion SEM | Dispersion MDC95 |
 |---|---|---|---|---|---|
-| 2 | 7.6 s | 2.28 % | 6.3 % | 6.29 % | 17.4 % |
-| 4 | 15.1 s | 1.39 % | 3.9 % | 4.85 % | 13.4 % |
-| 8 | 31.6 s | 0.94 % | 2.6 % | 3.78 % | 10.5 % |
+| 2 | 7.6 s | 2.30 % (1.76 to 2.88) | 6.4 % | 6.27 % | 17.4 % |
+| 4 | 15.1 s | 1.40 % (1.15 to 1.64) | 3.9 % | 4.85 % | 13.4 % |
+| 8 | 31.6 s | 0.95 % (0.74 to 1.13) | 2.6 % | 3.78 % | 10.5 % |
+
+The same run on the file the #1477 prototype trained gave 2.29 %, 1.39 % and 0.94 %. Between
+the two files a recording's scale moves by 0.03 % in the median and 0.15 % at the 95th
+percentile (819 single utterances); 3 utterances with about 4 s of voiced speech move by more
+than 1 %, the largest by 5.2 %, each inside its own reported interval.
 
 MDC95 = 1.96 · √2 · SEM is the difference that two recordings of an unchanged voice exceed
 5 % of the time. A true change equal to MDC95 is detected, that is gives a pair difference
 beyond MDC95, only about half the time. To be detected with 80 % probability a change must be
-(1.96 + 0.84) · √2 · SEM, which is 1.43 × MDC95: for the scale 9.0 %, 5.5 % and 3.7 % at 8, 15
-and 32 s voiced. A true 5 % change in the scale is detected with probability about 34 %, 72 %
+(1.96 + 0.84) · √2 · SEM, which is 1.43 × MDC95: for the scale 9.1 %, 5.5 % and 3.7 % at 8, 15
+and 32 s voiced. A true 5 % change in the scale is detected with probability about 34 %, 71 %
 and 96 % at those lengths.
