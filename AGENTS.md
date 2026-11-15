@@ -21,15 +21,26 @@ needs fixing.
 ## Pull requests
 
 - Open PRs as drafts, push after the local gate passes, and mark a PR ready only when
-  it should merge. Benchmark Smoke skips drafts, so marking a PR ready starts it. In a
-  stack of PRs, only the integration PR is marked ready.
-- Merge with `gh pr merge --merge`, never squash or rebase.
+  it should merge. A draft runs only the gate, metrics and docs jobs and reports them as
+  `Draft checks`. Marking the PR ready starts the test jobs, Benchmark Smoke and the
+  required `CI success` check. In a stack of PRs, only the integration PR is marked ready.
+- Merge with `gh pr merge --auto --merge`, which merges when `CI success` passes; never
+  squash or rebase.
 - Commits are conventional (`type(scope): subject`) and atomic, one logical change each.
 
 ## CI
 
-- Every workflow runs on the self-hosted fleet runner named by the `CI_RUNNER`
-  repository variable, with no hosted fallback. It is the only CI environment.
+- Every workflow runs on self-hosted runners, with no hosted fallback. Three repository
+  variables route the jobs: `CI_RUNNER` names the Linux x86_64 runners on the runner host,
+  `CI_RUNNER_LIGHT` the runner there kept for sub-minute jobs, and `CI_RUNNER_MAC` the
+  arm64 runners on Sophie's Mac, which run a pull request's `lint-and-test` and
+  `browser-e2e`. With `CI_RUNNER_LIGHT` or `CI_RUNNER_MAC` deleted, its jobs run on
+  `CI_RUNNER`.
+- A pull request tests Python 3.11 and Chromium. The nightly run of `main` on Linux adds
+  coverage, Python 3.12 and 3.13, Firefox and WebKit, and reports a failure in the open
+  issue "Nightly CI failed on main".
+- A CPU-heavy step starts through `scripts/ci_heavy.sh`. On the runner host it waits for
+  one of the host's two heavy-job slots, which the other repositories' runners share.
 - Agents never dispatch workflows on `main` or any other branch to confirm hosted
   behaviour, and never add temporary diagnostic workflows.
 - Moving CI to GitHub-hosted runners is a human-only kill switch:
