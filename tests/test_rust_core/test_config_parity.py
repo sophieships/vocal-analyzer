@@ -23,6 +23,15 @@ unknown-key check (``sorted(set(data) - keys)`` and ``", ".join``) or its
 Where that message depends on the set's iteration order (a list whose unknown items are
 not all strings, not all of one type and not all numbers in a total order) the binding
 says "RealtimeConfig must be an object" instead, asserted as a difference.
+
+One difference is asserted as such: the reference writes a non-string ``summary`` or
+``cue`` with ``str()``, whose ``repr`` escapes the characters ``str.isprintable()``
+rejects. That set comes from the running Python's Unicode database, which differs between
+the server's Python and Pyodide's, so the binding escapes only ASCII controls, Python's
+whitespace and controls, and a fixed list of invisible format characters, and passes other
+non-printable characters (private use, unassigned, most format characters) through. No
+app path sends such a value: the page's exercises are ``ExerciseDefinition.to_dict``
+output, whose ``summary`` and ``cue`` are strings.
 """
 
 from __future__ import annotations
@@ -339,6 +348,12 @@ def test_an_order_dependent_failure_is_a_plain_rejection(text: str) -> None:
         RealtimeConfig.from_dict(json.loads(text))
     with pytest.raises(ValueError, match=r"^RealtimeConfig must be an object$"):
         vocal_analyzer_core.normalize_realtime_config(text)
+
+
+def test_a_non_printable_character_in_a_repr_summary_is_kept() -> None:
+    text = _config(exercise=_exercise(summary=["\ue000"]))
+    assert json.loads(_reference(text)[1])["exercise"]["summary"] == "['\\ue000']"
+    assert json.loads(_rust(text)[1])["exercise"]["summary"] == "['\ue000']"
 
 
 @pytest.mark.parametrize(

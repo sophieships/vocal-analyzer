@@ -2,8 +2,9 @@
 //! it rejects, and Python's `str()` of a JSON value, which the exercise contracts apply to
 //! free-text fields. `str()` is reproduced for every JSON value except that a nested
 //! string's `repr` escapes fewer non-ASCII code points (only control, whitespace and a
-//! few format characters count as unprintable). An integer too large for a float is the
-//! reference's `OverflowError`, reported with its message.
+//! few format characters count as unprintable): Python takes the set from its Unicode
+//! database, which differs between the server's Python and Pyodide's. An integer too
+//! large for a float is the reference's `OverflowError`, reported with its message.
 
 use std::fmt::Write;
 
