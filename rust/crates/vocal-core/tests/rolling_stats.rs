@@ -138,3 +138,61 @@ fn confidence_labels_switch_at_their_thresholds() {
     assert_eq!(confidence_label(0.39, &[0.90]), "low");
     assert_eq!(confidence_label(1.0, &[]), "low");
 }
+
+fn metrics_with(values: [f64; 9]) -> RealtimeRollingMetrics {
+    RealtimeRollingMetrics {
+        window_duration_s: 2.0,
+        confidence: "high",
+        reasons: vec!["trailing_window"],
+        median_f0_hz: Some(values[0]),
+        p5_f0_hz: Some(values[1]),
+        p25_f0_hz: Some(values[2]),
+        p75_f0_hz: Some(values[3]),
+        p95_f0_hz: Some(values[4]),
+        iqr_f0_hz: Some(values[5]),
+        std_dev_semitones: Some(values[6]),
+        pitch_dynamism_quotient: Some(values[7]),
+        percentage_voiced: Some(values[8]),
+    }
+}
+
+// Each value is a multiple of 1/16, so binary holds it exactly, and it lies half-way
+// between two tenths (the frequencies), two hundredths (std_dev_semitones) or two
+// thousandths (the rest); Python's round takes the even one.
+#[test]
+fn rounded_takes_the_even_step_at_each_exact_half_way_point() {
+    let down = metrics_with([
+        200.25, 110.25, 150.25, 300.25, 380.25, 149.25, 9.125, 0.3125, 0.5625,
+    ])
+    .rounded();
+    assert_eq!(
+        down,
+        RealtimeRollingMetrics {
+            window_duration_s: 2.0,
+            confidence: "high",
+            reasons: vec!["trailing_window"],
+            median_f0_hz: Some(200.2),
+            p5_f0_hz: Some(110.2),
+            p25_f0_hz: Some(150.2),
+            p75_f0_hz: Some(300.2),
+            p95_f0_hz: Some(380.2),
+            iqr_f0_hz: Some(149.2),
+            std_dev_semitones: Some(9.12),
+            pitch_dynamism_quotient: Some(0.312),
+            percentage_voiced: Some(0.562),
+        }
+    );
+    let up = metrics_with([
+        200.75, 110.75, 150.75, 300.75, 380.75, 149.75, 9.375, 0.6875, 0.4375,
+    ])
+    .rounded();
+    assert_eq!(up.median_f0_hz, Some(200.8));
+    assert_eq!(up.p5_f0_hz, Some(110.8));
+    assert_eq!(up.p25_f0_hz, Some(150.8));
+    assert_eq!(up.p75_f0_hz, Some(300.8));
+    assert_eq!(up.p95_f0_hz, Some(380.8));
+    assert_eq!(up.iqr_f0_hz, Some(149.8));
+    assert_eq!(up.std_dev_semitones, Some(9.38));
+    assert_eq!(up.pitch_dynamism_quotient, Some(0.688));
+    assert_eq!(up.percentage_voiced, Some(0.438));
+}
