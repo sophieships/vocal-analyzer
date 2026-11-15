@@ -6,6 +6,9 @@
  * The module exports a C ABI over its linear memory. A call that allocates can grow that
  * memory, which detaches every view of it, so each view is made after the last call that
  * can allocate and is copied out before the next one.
+ *
+ * It imports one function, `vocal_core.now_ms()`: a monotonic clock in milliseconds that
+ * the live analyzer reads for each packet's `analysis_latency_ms`.
  */
 
 interface CoreExports {
@@ -18,6 +21,16 @@ interface CoreExports {
   decimator_input(handle: number, length: number): number;
   decimator_process(handle: number): number;
   decimator_output(handle: number): number;
+  analyzer_config_input(length: number): number;
+  analyzer_new(): number;
+  analyzer_free(handle: number): void;
+  analyzer_config_ptr(handle: number): number;
+  analyzer_config_len(handle: number): number;
+  analyzer_pcm_input(handle: number, length: number): number;
+  analyzer_meta_input(handle: number, length: number): number;
+  analyzer_accept_pcm_json(handle: number): number;
+  analyzer_output_ptr(handle: number): number;
+  analyzer_output_len(handle: number): number;
 }
 
 const EXPORTED_FUNCTIONS = [
@@ -29,6 +42,16 @@ const EXPORTED_FUNCTIONS = [
   'decimator_input',
   'decimator_process',
   'decimator_output',
+  'analyzer_config_input',
+  'analyzer_new',
+  'analyzer_free',
+  'analyzer_config_ptr',
+  'analyzer_config_len',
+  'analyzer_pcm_input',
+  'analyzer_meta_input',
+  'analyzer_accept_pcm_json',
+  'analyzer_output_ptr',
+  'analyzer_output_len',
 ] as const;
 
 /** Streaming anti-alias decimator; see `vocal_analyzer.realtime.resampling`. */
@@ -40,13 +63,38 @@ export interface Decimator {
   free(): void;
 }
 
+/** A live analysis session; see `vocal_analyzer.realtime.browser.BrowserRealtimeSession`. */
+export interface LiveSession {
+  /** The normalized configuration, `json.dumps(RealtimeConfig.to_dict())`. */
+  readonly config: string;
+  /**
+   * `accept_pcm_json`: interleaved little-endian float32 PCM and its metadata JSON in,
+   * the packets' JSON array out. Throws an `Error` with the core's message.
+   */
+  acceptPcmJson(pcm: Uint8Array, metaJson: string): string;
+  /** Release the session's memory; later calls throw. */
+  free(): void;
+}
+
 export interface VocalCore {
   /** Throws a `RangeError` with the core's message for an invalid configuration. */
   createDecimator(sourceRateHz: number, targetRateHz: number, numTaps: number): Decimator;
+  /** Throws an `Error` with the core's message for an invalid configuration. */
+  createLiveSession(configJson: string): LiveSession;
+  /** The module's linear memory in bytes, which only grows. */
+  memoryBytes(): number;
 }
 
-export async function loadVocalCore(module: WebAssembly.Module): Promise<VocalCore> {
-  const instance = await WebAssembly.instantiate(module, {});
+export interface VocalCoreOptions {
+  /** The live analyzer's latency clock in milliseconds; defaults to `performance.now()`. */
+  nowMs?: () => number;
+}
+
+export async function loadVocalCore(
+  module: WebAssembly.Module,
+  { nowMs = () => performance.now() }: VocalCoreOptions = {},
+): Promise<VocalCore> {
+  const instance = await WebAssembly.instantiate(module, { vocal_core: { now_ms: nowMs } });
   const exports = instance.exports;
   for (const name of EXPORTED_FUNCTIONS) {
     if (typeof exports[name] !== 'function') {
@@ -65,12 +113,35 @@ export async function loadVocalCore(module: WebAssembly.Module): Promise<VocalCo
       }
       return new WasmDecimator(core, handle);
     },
+    createLiveSession(configJson) {
+      write(core, (length) => core.analyzer_config_input(length), encoder.encode(configJson));
+      const handle = core.analyzer_new() >>> 0;
+      if (handle === 0) {
+        throw new Error(lastError(core));
+      }
+      return new WasmLiveSession(core, handle);
+    },
+    memoryBytes() {
+      return core.memory.buffer.byteLength;
+    },
   };
 }
 
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/** Copy `bytes` into the buffer `input(length)` returns, viewing it after that call. */
+function write(core: CoreExports, input: (length: number) => number, bytes: Uint8Array): void {
+  const pointer = input(bytes.length) >>> 0;
+  new Uint8Array(core.memory.buffer, pointer, bytes.length).set(bytes);
+}
+
+function read(core: CoreExports, pointer: number, length: number): string {
+  return decoder.decode(new Uint8Array(core.memory.buffer, pointer >>> 0, length >>> 0));
+}
+
 function lastError(core: CoreExports): string {
-  const bytes = new Uint8Array(core.memory.buffer, core.last_error_ptr() >>> 0, core.last_error_len() >>> 0);
-  return new TextDecoder().decode(bytes);
+  return read(core, core.last_error_ptr(), core.last_error_len());
 }
 
 class WasmDecimator implements Decimator {
@@ -101,6 +172,43 @@ class WasmDecimator implements Decimator {
   #live(): number {
     if (this.#handle === 0) {
       throw new Error('This decimator was freed.');
+    }
+    return this.#handle;
+  }
+}
+
+class WasmLiveSession implements LiveSession {
+  readonly config: string;
+  readonly #core: CoreExports;
+  #handle: number;
+
+  constructor(core: CoreExports, handle: number) {
+    this.#core = core;
+    this.#handle = handle;
+    this.config = read(core, core.analyzer_config_ptr(handle), core.analyzer_config_len(handle));
+  }
+
+  acceptPcmJson(pcm: Uint8Array, metaJson: string): string {
+    const handle = this.#live();
+    const core = this.#core;
+    write(core, (length) => core.analyzer_pcm_input(handle, length), pcm);
+    write(core, (length) => core.analyzer_meta_input(handle, length), encoder.encode(metaJson));
+    const failed = core.analyzer_accept_pcm_json(handle) !== 0;
+    const output = read(core, core.analyzer_output_ptr(handle), core.analyzer_output_len(handle));
+    if (failed) {
+      throw new Error(output);
+    }
+    return output;
+  }
+
+  free(): void {
+    this.#core.analyzer_free(this.#live());
+    this.#handle = 0;
+  }
+
+  #live(): number {
+    if (this.#handle === 0) {
+      throw new Error('This live session was freed.');
     }
     return this.#handle;
   }
