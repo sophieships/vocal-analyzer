@@ -11,7 +11,8 @@
 //!
 //! The live path always passes `voiced_times=np.array([])`, for which
 //! `is_near_voiced_time` returns `False` before it reads anything, so the voiced-time
-//! veto is not ported and `decide_sibilant_candidate_frame` takes no `voiced_times`.
+//! veto is not ported and `decide_sibilant_candidate_frame` takes no `voiced_times`; the
+//! binding accepts the keyword and raises on a non-empty array.
 //!
 //! Band sums are NumPy's pairwise sums over the masked bins, in bin order; `np.power`,
 //! `np.log`, `np.exp` and `np.log10` call the platform's `pow`, `log`, `exp` and `log10`,

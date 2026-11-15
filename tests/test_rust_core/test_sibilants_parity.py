@@ -90,12 +90,28 @@ from tests.test_rust_core.accumulator_calls import FrameCall, MetricsCall, Sibil
 from tests.test_rust_core.analyzer_calls import recorded_calls
 from tests.test_rust_core.fft_bound import UNIT_ROUNDOFF
 from tests.test_rust_core.quality_trace import rounding_tie
-from tests.test_rust_core.sibilant_trace import MOMENTS, SegmentTrace, trace_segments, trace_view
+from tests.test_rust_core.sibilant_trace import (
+    MOMENTS,
+    SegmentTrace,
+    trace_decision,
+    trace_segments,
+    trace_view,
+)
+from vocal_analyzer.engine import sibilants as engine
 from vocal_analyzer.realtime import sibilants
 
 CANDIDATE_FIELDS = (*MOMENTS, "high_band_ratio", "high_band_db_relative", "zero_crossing_rate")
 EXACT_FIELDS = ("start_time", "end_time", "center_time", "zero_crossing_rate")
 ROUNDING = {"center_of_gravity_hz": 1, "spread_hz": 1, "skewness": 3, "kurtosis": 3}
+# A rate and frame length whose frame duration, 0.25 s, and frame times are exact.
+EXACT_RATE, EXACT_FRAME = 16_384, 4_096
+
+
+def _fricative_frame(scale: float) -> np.ndarray:
+    """Four tones between 5 and 6.7 kHz: a peaky high band that passes every threshold."""
+    t = np.arange(EXACT_FRAME) / EXACT_RATE
+    tones = ((5000, 0.3), (5600, 1.1), (6100, 2.0), (6700, 0.7))
+    return scale * sum(0.1 * np.sin(2 * np.pi * f * t + phase) for f, phase in tones)
 
 
 def test_frame_views_match_on_every_frame() -> None:
@@ -252,6 +268,35 @@ def test_accumulator_rejects_what_the_reference_rejects() -> None:
         assert low.add_samples(np.ones(200), start_time_s=0.0) is None
         assert low.metrics().reasons == ("insufficient_signal",)
         assert low.metrics().segment_count == 0
+
+
+def test_the_decision_takes_the_reference_keywords() -> None:
+    """The live path passes ``voiced_times=np.array([])``; a non-empty array needs the
+    voiced-time veto, which is not ported, and raises."""
+    frame = _fricative_frame(1.0)
+    trace = trace_view(frame, float(EXACT_RATE), 0.25)
+    assert trace.view is not None
+    view = vocal_analyzer_core.build_sibilant_frame_view(
+        frame, float(EXACT_RATE), start_time_s=0.25
+    )
+    peak = trace.view.high_power
+    decision = trace_decision(trace, peak, trace.high_tolerance)
+    expected = engine.decide_sibilant_candidate_frame(
+        trace.view, peak_high_power=peak, voiced_times=np.array([])
+    )
+    actual = vocal_analyzer_core.decide_sibilant_candidate_frame(
+        view, peak_high_power=peak, voiced_times=np.array([])
+    )
+    assert expected is not None and actual is not None and not decision.verdict_tie
+    for name in EXACT_FIELDS:
+        assert getattr(actual, name) == getattr(expected, name), name
+    for name in CANDIDATE_FIELDS:
+        difference = abs(getattr(actual, name) - getattr(expected, name))
+        assert difference <= decision.tolerances[name], name
+    with pytest.raises(ValueError, match="voiced_times must be empty"):
+        vocal_analyzer_core.decide_sibilant_candidate_frame(
+            view, peak_high_power=peak, voiced_times=np.array([0.375])
+        )
 
 
 @pytest.mark.parametrize(

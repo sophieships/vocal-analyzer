@@ -1,7 +1,8 @@
 //! The `vocal_analyzer.engine.sibilants` frame and segment decisions the live path uses,
 //! from `vocal_core::sibilant_frames`.
 
-use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLike1};
+use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLike1, PyUntypedArrayMethods};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use pyo3::wrap_pyfunction;
@@ -146,16 +147,26 @@ fn build_sibilant_frame_view(
         .map(|inner| SibilantFrameSpectralView { inner })
 }
 
-/// Apply the heuristic candidate decision to one frame spectral view, with the live
-/// path's empty `voiced_times`.
+/// Apply the heuristic candidate decision to one frame spectral view.
+///
+/// `voiced_times` must be empty, as the live path passes it: the voiced-time veto
+/// (`is_near_voiced_time`) serves only saved analysis and is not ported.
 #[pyfunction]
-#[pyo3(signature = (view, *, peak_high_power))]
+#[pyo3(signature = (view, *, peak_high_power, voiced_times))]
 fn decide_sibilant_candidate_frame(
     view: &SibilantFrameSpectralView,
     peak_high_power: f64,
-) -> Option<SibilantCandidateFrame> {
-    sibilant_frames::decide_sibilant_candidate_frame(&view.inner, peak_high_power)
-        .map(|inner| SibilantCandidateFrame { inner })
+    voiced_times: PyArrayLike1<'_, f64, AllowTypeChange>,
+) -> PyResult<Option<SibilantCandidateFrame>> {
+    if voiced_times.len() != 0 {
+        return Err(PyValueError::new_err(
+            "voiced_times must be empty: the voiced-time veto is not ported",
+        ));
+    }
+    Ok(
+        sibilant_frames::decide_sibilant_candidate_frame(&view.inner, peak_high_power)
+            .map(|inner| SibilantCandidateFrame { inner }),
+    )
 }
 
 /// Form accepted sibilant segments from candidate frames.
