@@ -6284,6 +6284,45 @@
       ],
       "type": "object"
     },
+    "SibilantBandMoments": {
+      "description": "The accepted sibilant frames' moments over ``band_low_hz`` to ``band_high_hz``.\n\n``SibilantResult.wide_band`` holds these for the frames measured again from the\nrecording at its own sample rate. The 1-8 kHz moments on ``SibilantResult`` stay\nthe canonical sibilant values.",
+      "properties": {
+        "band_high_hz": {
+          "title": "Band High Hz",
+          "type": "number"
+        },
+        "band_low_hz": {
+          "title": "Band Low Hz",
+          "type": "number"
+        },
+        "center_of_gravity_hz": {
+          "title": "Center Of Gravity Hz",
+          "type": "number"
+        },
+        "kurtosis": {
+          "title": "Kurtosis",
+          "type": "number"
+        },
+        "skewness": {
+          "title": "Skewness",
+          "type": "number"
+        },
+        "spread_hz": {
+          "title": "Spread Hz",
+          "type": "number"
+        }
+      },
+      "required": [
+        "center_of_gravity_hz",
+        "spread_hz",
+        "skewness",
+        "kurtosis",
+        "band_low_hz",
+        "band_high_hz"
+      ],
+      "title": "SibilantBandMoments",
+      "type": "object"
+    },
     "SibilantResult": {
       "description": "Heuristic sibilant-like fricative spectral moments.\n\nValues are descriptive only. The default method comes from an energy-based\ndetector; optional word/phone-gated methods still use the same acoustic\ndetector inside narrower timing windows. Renderers should surface the\nmethod and confidence metadata instead of treating the measurements as\nclassified targets.",
       "properties": {
@@ -6320,6 +6359,17 @@
         "total_duration_s": {
           "title": "Total Duration S",
           "type": "number"
+        },
+        "wide_band": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SibilantBandMoments"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
