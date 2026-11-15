@@ -36,7 +36,7 @@ impl From<pitch::PitchEstimate> for PitchEstimate {
     }
 }
 
-fn sample_rate(sample_rate_hz: i64) -> PyResult<u32> {
+pub(crate) fn sample_rate(sample_rate_hz: i64) -> PyResult<u32> {
     u32::try_from(sample_rate_hz)
         .ok()
         .filter(|&rate| rate > 0)
@@ -44,7 +44,7 @@ fn sample_rate(sample_rate_hz: i64) -> PyResult<u32> {
 }
 
 /// A mono float64 copy of `samples`, as `np.asarray(samples, dtype=np.float64)` reads it.
-fn mono(samples: &PyArrayLikeDyn<'_, f64, AllowTypeChange>) -> PyResult<Vec<f64>> {
+pub(crate) fn mono(samples: &PyArrayLikeDyn<'_, f64, AllowTypeChange>) -> PyResult<Vec<f64>> {
     if samples.ndim() != 1 {
         return Err(PyValueError::new_err("samples must be a mono 1-D array"));
     }

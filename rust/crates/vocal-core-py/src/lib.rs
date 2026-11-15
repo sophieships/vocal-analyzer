@@ -10,9 +10,11 @@ use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ}
 
 mod exercise_scoring;
 mod fft;
+mod formant_peaks;
 mod levels;
 mod numeric;
 mod pitch;
+mod resonance;
 mod ring_buffer;
 mod rolling_stats;
 mod voicing_gate;
@@ -95,5 +97,7 @@ fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     voicing_gate::register(module)?;
     rolling_stats::register(module)?;
     exercise_scoring::register(module)?;
+    formant_peaks::register(module)?;
+    resonance::register(module)?;
     Ok(())
 }
