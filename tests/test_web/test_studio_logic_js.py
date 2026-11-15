@@ -292,11 +292,8 @@ assert.deepStrictEqual(
     key: 'voice_quality_perception',
     extras: { severity: 100.04, uncertainty_mae: 11.52 },
   }),
-  {
-    main: [{ text: 'severity 100 / 100' }],
-    caption: 'CAPE-V VAS (predicted) · not a gender score' +
-      ' · typical held-out error (MAE) on PVQD: 11.5',
-  }
+  { main: [{ text: 'severity 100 / 100' }] },
+  'the rating cell has no caption; its explain sheet says what it is'
 );
 assert.deepStrictEqual(
   L.compactCell({

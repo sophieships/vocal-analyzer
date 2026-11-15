@@ -78,7 +78,7 @@ window.addEventListener('hashchange', syncHeader);
 export function metricExplain(metric: Metric, docsLinks: DocsLinks, docsKey = metric.key, conditions: string[] = []) {
   if (!metric.tooltip) return null;
   return explainControl({ metric: metric.label, onPress: opener => openExplainSheet({
-    key: metric.key, name: metric.label, explanation: metric.tooltip!, evidence, conditions,
+    key: metric.key, name: metric.label, explanation: L.explanationOf(metric), evidence, conditions,
     hue: HUES[L.familyOf(metric)],
     readMore: Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null,
   }, opener) });

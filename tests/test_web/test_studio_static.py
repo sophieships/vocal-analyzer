@@ -236,6 +236,27 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
     assert no_page["links"] == []
 
 
+def test_rating_cell_shows_its_value_and_its_sheet_says_what_it_is(studio_runs: dict) -> None:
+    """The voice-quality rating's cell is its label and value with no caption under it
+    (STUDIO.md revision 2); the explain sheet carries the explanation and the evidence
+    tier's plain sentence."""
+    cells = {cell["explain"]: cell for cell in studio_runs["readMore"]}
+
+    rating = cells["Explain Voice-quality perception (PVQD)"]
+    assert rating["cell"] == ["Voice quality, estimated", "severity 23.4 / 100"]
+    assert rating["text"] == (
+        "Voice-quality perception (PVQD) explained. Typically off by about 9 points."
+    )
+    assert rating["evidence"] == "Evidence: Externally validated perception"
+    assert rating["evidenceSentence"] == (
+        "A predicted listener rating, checked against expert ratings of recorded voices."
+    )
+    pitch = cells["Explain Median pitch"]
+    assert pitch["evidenceSentence"] == (
+        "Compared with reference measurements from outside the project."
+    )
+
+
 def test_studio_shows_only_recording_quality_warnings(studio_runs: dict) -> None:
     """Studio's recording-quality note lists each tagged warning and nothing else.
 

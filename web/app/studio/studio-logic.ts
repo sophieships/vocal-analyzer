@@ -63,6 +63,14 @@ export function shortLabelOf(m: Metric) {
     return m.short_label || FALLBACK_SHORT_LABEL[m.key] || m.label || m.key;
   }
 
+// The explain sheet's text: the metric's tooltip, and for the voice-quality rating the model's
+// typical error, which the cell no longer carries (STUDIO.md, Everything measured).
+export function explanationOf(m: Metric) {
+    var mae = m.extras && m.extras.uncertainty_mae;
+    if (m.key !== "voice_quality_perception" || mae == null) return m.tooltip || "";
+    return m.tooltip + " Typically off by about " + Math.round(mae) + " points.";
+  }
+
   // Evidence tier -> dot class. The labels come from the evidence catalog, so
   // the dots, the legend and the catalog name each tier the same way.
 const EVIDENCE_CLASS: Record<string, string> = {
@@ -246,12 +254,9 @@ export function compactCell(metric: Metric) {
       };
     }
     if (metric.key === "voice_quality_perception" && x.severity != null) {
-      var main = [{ text: "severity " + Math.round(x.severity * 10) / 10 + " / 100" }];
-      var pvqdCaption = "CAPE-V VAS (predicted) · not a gender score";
-      if (x.uncertainty_mae != null) {
-        pvqdCaption += " · typical held-out error (MAE) on PVQD: " + Math.round(x.uncertainty_mae * 10) / 10;
-      }
-      return { main: main, caption: pvqdCaption };
+      // No caption (STUDIO.md revision 2): what the rating is and is not lives in its explain sheet.
+      var main: { text: string; dim?: boolean }[] = [{ text: "severity " + Math.round(x.severity * 10) / 10 + " / 100" }];
+      return { main: main };
     }
 
     if (metric.key === "per_vowel_coverage" && x.segment_count != null && x.vowel_class_count != null) {
