@@ -20,15 +20,23 @@ operand, which is within the same tolerance, so the value comparison already cov
 The gate's output is the ``min_rms`` that ``estimate_f0`` compares the window's rms
 with; ``test_pitch_parity.py`` reports how close those rms values come to it.
 
+The replay set never sends an exact zero after the gate has learned a room, so three
+seeded sequences of 2,000 packets each mix exact zeros, values at and one ulp either side
+of the digital-silence threshold 1e-5, room levels and voiced packets, and compare
+``min_voiced_rms`` after every packet.
+
 Measured on macOS arm64: 48 gates, 3,092 ``observe`` calls and 6,184 ``min_voiced_rms``
 values (1,852 at the absolute floor, 3,004 at the ceiling, the rest adaptive), every one
-bit-identical; 0 branch ties.
+bit-identical; 0 branch ties. The seeded sequences: 6,000 values, every one
+bit-identical, 462 of them after an exact zero that followed a learned room.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
+import numpy as np
 import pytest
 import vocal_analyzer_core
 
@@ -37,6 +45,7 @@ from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.voicing_gate import (
     ADAPTIVE_GATE_CEILING_DBFS,
     NOISE_FLOOR_MARGIN_DB,
+    NOISE_FLOOR_MIN_RMS,
     VoicingGate,
 )
 
@@ -99,6 +108,40 @@ def test_a_hand_built_sequence_matches_the_reference(min_level_dbfs: float) -> N
         events.append(
             ("min_voiced_rms", reference.min_voiced_rms(), quietest, reference._absolute_min_rms)
         )
+    _replay(config, 0.080, events)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_a_seeded_sequence_with_digital_silence_matches_the_reference(seed: int) -> None:
+    """Exact zeros, values at and beside the digital-silence threshold, room levels and
+    voiced packets in random order, after the take-start seed has learned a room."""
+    config = RealtimeConfig(sample_rate_hz=16_000)
+    reference = VoicingGate(config, seed_duration_s=0.080)
+    rng = np.random.default_rng(seed)
+    levels = [
+        0.0,
+        NOISE_FLOOR_MIN_RMS,
+        math.nextafter(NOISE_FLOOR_MIN_RMS, 0.0),
+        math.nextafter(NOISE_FLOOR_MIN_RMS, 1.0),
+    ]
+    events: list[tuple[Any, ...]] = []
+    for index in range(2_000):
+        draw = rng.random()
+        if draw < 0.3:
+            rms = levels[int(rng.integers(len(levels)))]
+        elif draw < 0.8:
+            rms = float(10.0 ** rng.uniform(-4.5, -1.0))
+        else:
+            rms = float(rng.uniform(0.0, 0.5))
+        voiced = bool(rng.random() < 0.3)
+        end_sample = 320 * (index + 1)
+        reference.observe(rms, voiced=voiced, end_sample=end_sample)
+        events.append(("observe", rms, voiced, end_sample))
+        quietest = min(reference._room_rms) if reference._room_rms else None
+        events.append(
+            ("min_voiced_rms", reference.min_voiced_rms(), quietest, reference._absolute_min_rms)
+        )
+    assert any(event[1] == 0.0 and event[2] is False for event in events if event[0] == "observe")
     _replay(config, 0.080, events)
 
 
