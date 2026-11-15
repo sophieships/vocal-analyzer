@@ -8,6 +8,7 @@
 
 pub mod exercise_scoring;
 pub mod fft;
+pub mod formant_peaks;
 pub mod levels;
 pub mod numeric;
 pub mod pitch;
