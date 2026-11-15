@@ -31,8 +31,8 @@ the question this ADR answers is where the rules live and what judges a port.
 1. **Location.** A Cargo workspace at `rust/` with three crates:
    `rust/crates/vocal-core` holds the estimators, with no I/O, no Python and no JavaScript;
    `rust/crates/vocal-core-py` is the PyO3 binding, imported as `vocal_analyzer_core` (abi3 for
-   CPython 3.11 and later, built by maturin through uv's `rust-core` dependency group, `make
-   rust-develop`); `rust/crates/vocal-core-wasm` exports a C ABI over linear memory for
+   CPython 3.11 and later, built by maturin as a path dependency of the package, so every
+   `uv sync` builds it); `rust/crates/vocal-core-wasm` exports a C ABI over linear memory for
    `wasm32-unknown-unknown`, which `web/vocal-core/vocal-core.ts` instantiates with
    `WebAssembly.instantiate` (no wasm-bindgen, no generated glue). `rust/rust-toolchain.toml` pins
    the toolchain, `rust/Cargo.lock` is committed and CI builds with `--locked`. Build output

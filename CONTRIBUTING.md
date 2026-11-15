@@ -8,6 +8,11 @@ rules for agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENT
 
 - Python 3.11 or later (`requires-python` in `pyproject.toml`)
 - [uv](https://docs.astral.sh/uv/)
+- The Rust toolchain `rust/rust-toolchain.toml` pins, and a C compiler for linking it:
+  `make sync` builds the live analyzer's binding (`rust/crates/vocal-core-py`) with it.
+  Install rustup, then the pinned toolchain from `rust/`:
+  `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none`, then `cd rust && ~/.cargo/bin/rustup toolchain install`.
+  Make targets find cargo in `$CARGO_HOME/bin` (default `~/.cargo/bin`).
 - Node.js 24 and npm (the front-end build, TypeScript checks, node tests and DOM goldens)
 - ffmpeg, for the benchmark codec controls (`benchmarks/controls.py`), `make bench-smoke`
   and `make bench-repeatability`; the unit tests mock it
@@ -20,7 +25,8 @@ rules for agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENT
 ## Set up
 
 ```bash
-make sync          # uv sync with the web, transcribe and neural extras and the docs and anchors groups
+make sync          # uv sync with the web, transcribe and neural extras and the docs and anchors groups;
+                   # builds the Rust binding, and rebuilds it whenever rust/ changes
 make web-install   # npm ci for the front-end toolchain
 make hooks         # once per clone: enable .githooks/
 ```

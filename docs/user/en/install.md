@@ -27,12 +27,14 @@ The container runs as an unprivileged user on a read-only file system, and its p
 
 ## Without Docker
 
-You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 24 and npm.
+You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 24, npm and a C compiler, and [rustup](https://rustup.rs/) for the Rust toolchain the live analysis is built with. Below, the `curl` line installs rustup and the `rustup toolchain install` line installs the toolchain version the app pins.
 
 ```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
 git clone https://github.com/sophieships/vocal-analyzer.git
 cd vocal-analyzer
-make sync          # Python dependencies with every extra
+(cd rust && ~/.cargo/bin/rustup toolchain install)
+make sync          # Python dependencies with every extra, and the live analyzer
 make web-install   # front-end build tools
 make dev-serve     # builds the interface and starts the server
 ```
@@ -41,7 +43,7 @@ make dev-serve     # builds the interface and starts the server
 
 Install the Python dependencies with `make sync`. Never run `uv sync --extra <one extra>`: uv installs exactly the extras you name and removes the others, so the app still starts but transcription or speaker similarity silently stops working. Without `make`, name every extra: `uv sync --extra web --extra transcribe --extra neural`.
 
-After a `git pull`, run `make sync` and `make dev-serve` again. The server refuses to start when the interface was built from older source files. To keep the server running whenever you are logged in, see [Use it from another device](/docs/remote-access#run-it-at-login).
+After a `git pull`, run `make sync` and `make dev-serve` again; `make sync` rebuilds the live analyzer when its sources changed. The server refuses to start when the interface was built from older source files. To keep the server running whenever you are logged in, see [Use it from another device](/docs/remote-access#run-it-at-login).
 
 ## Check what is installed
 
