@@ -12,7 +12,7 @@ from typing import Final
 from vocal_analyzer.engine.analysis_types import SibilantAnalysisMethod
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.quality import CLIPPING_WARNING_FRACTION, SNR_WARNING_THRESHOLD_DB
-from vocal_analyzer.engine.sibilants import WordGatedReason
+from vocal_analyzer.engine.sibilant_stage import WordGatedReason
 from vocal_analyzer.engine.voice_quality_correction import HarmonicSkipReason
 from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.results import ConfidenceLevel, F0TiltCoherence, MetricEvidence

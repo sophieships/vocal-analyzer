@@ -1,17 +1,16 @@
 """Heuristic sibilant-like fricative detection and spectral moments.
 
 This module deliberately avoids required phone-recognition dependencies.
-The default detector is an energy/ZCR heuristic for /s/-like high-frequency
-frication. Optional gated variants run the same spectral detector inside
-transcript word windows or aligned /s z/ phone windows.
+The detector is an energy/ZCR heuristic for /s/-like high-frequency
+frication. ``engine/sibilant_stage.py`` runs it over the whole recording or
+inside transcript word windows or aligned /s z/ phone windows.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
-from typing import Final, Literal, NamedTuple, cast
+from typing import Final, cast
 
 import numpy as np
 import parselmouth
@@ -20,8 +19,7 @@ from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.voicing import is_near_voiced_time
 from vocal_analyzer.models.results import SibilantMethodName, SibilantResult
-from vocal_analyzer.models.timeline import PhoneSegment
-from vocal_analyzer.models.transcription import TranscriptSegment
+from vocal_analyzer.models.sibilant_moments import SibilantBandMoments
 
 # Detector thresholds. Provenance for each is stated below: a literature
 # anchor where the acoustics genuinely ground it, otherwise an explicit
@@ -57,6 +55,12 @@ HIGH_BAND_HIGH_HZ: Final[float] = 8_000.0
 # FFT grid and detector are comparable even with --no-preprocess.
 MOMENT_BAND_LOW_HZ: Final[float] = 1_000.0
 MOMENT_BAND_HIGH_HZ: Final[float] = 8_000.0
+# Wide-band moments (#1467). The 16 kHz analysis rate stops the moments at 8 kHz,
+# inside the range a fronted /s/ moves into (/s/ energy reaches about 10 kHz), so the
+# accepted frames are measured again over 1-11 kHz from the recording at its own rate.
+# 11 kHz needs a rate of at least 22.05 kHz (Nyquist 11.025 kHz).
+WIDE_MOMENT_BAND_HIGH_HZ: Final[float] = 11_000.0
+WIDE_BAND_MIN_SAMPLE_RATE_HZ: Final[int] = 22_050
 # Minimum share of frame power that must fall in the 4-8 kHz high band for
 # the frame to read as frication rather than voicing. Empirically tuned; the
 # gate is exercised by
@@ -405,153 +409,91 @@ def _segment_median(segment: SibilantSegment, attr: str) -> float:
     return float(np.median([getattr(frame, attr) for frame in segment.frames]))
 
 
+def _median_moments(segments: list[SibilantSegment]) -> tuple[float, float, float, float] | None:
+    """Median over segments of each segment's median frame moments, rounded for storage."""
+    if not segments:
+        return None
+    cog, spread, skewness, kurtosis = (
+        float(np.median([_segment_median(segment, attr) for segment in segments]))
+        for attr in ("center_of_gravity_hz", "spread_hz", "skewness", "kurtosis")
+    )
+    if not all(isfinite(v) for v in (cog, spread, skewness, kurtosis)):
+        return None
+    return round(cog, 1), round(spread, 1), round(skewness, 3), round(kurtosis, 3)
+
+
 def aggregate_sibilant_segments(
     segments: list[SibilantSegment],
     *,
     method: SibilantMethodName,
 ) -> SibilantResult | None:
     """Aggregate per-segment spectral moments into a ``SibilantResult``."""
-    if not segments:
-        return None
-
-    center_of_gravity_hz = float(
-        np.median([_segment_median(segment, "center_of_gravity_hz") for segment in segments])
-    )
-    spread_hz = float(np.median([_segment_median(segment, "spread_hz") for segment in segments]))
-    skewness = float(np.median([_segment_median(segment, "skewness") for segment in segments]))
-    kurtosis = float(np.median([_segment_median(segment, "kurtosis") for segment in segments]))
+    moments = _median_moments(segments)
     total_duration_s = float(sum(segment.duration for segment in segments))
-    if not all(
-        isfinite(v)
-        for v in (
-            center_of_gravity_hz,
-            spread_hz,
-            skewness,
-            kurtosis,
-            total_duration_s,
-        )
-    ):
+    if moments is None or not isfinite(total_duration_s):
         return None
-
+    cog, spread, skewness, kurtosis = moments
     return SibilantResult(
-        center_of_gravity_hz=round(center_of_gravity_hz, 1),
-        spread_hz=round(spread_hz, 1),
-        skewness=round(skewness, 3),
-        kurtosis=round(kurtosis, 3),
+        center_of_gravity_hz=cog,
+        spread_hz=spread,
+        skewness=skewness,
+        kurtosis=kurtosis,
         segment_count=len(segments),
         total_duration_s=round(total_duration_s, 3),
         method=method,
     )
 
 
-def extract_sibilant_moments(
-    sound: parselmouth.Sound,
-    voiced_info: VoicedFrameInfo,
-) -> SibilantResult | None:
-    """Return aggregate heuristic sibilant-like fricative moments."""
-    segments = form_sibilant_segments(detect_sibilant_candidate_frames(sound, voiced_info))
-    return aggregate_sibilant_segments(segments, method="energy")
+def remeasure_sibilant_segments(
+    segments: list[SibilantSegment], sound: parselmouth.Sound, *, high_hz: float
+) -> list[SibilantSegment]:
+    """Measure each frame's moments again from *sound* at its own rate.
 
-
-# When a transcript is available, we raise confidence above the
-# heuristic's moderate cap by running the same spectral detector only
-# inside words whose orthography suggests an /s/ or /z/ phone. This is
-# a cheaper stand-in for phone-level forced alignment, not a replacement.
-
-_SIBILANT_LETTERS: Final[frozenset[str]] = frozenset("sz")
-_PALATAL_DIGRAPH: Final[str] = "sh"
-
-WordGatedReason = Literal[
-    "ok",
-    "no_sibilant_words",
-    "no_sibilant_phones",
-    "no_frames_detected",
-    "no_sibilant_frames_in_phones",
-    "transcript_unavailable",
-]
-
-
-class WordGatedSibilantOutcome(NamedTuple):
-    """Result plus a reason hint so the analyzer can map to evidence codes."""
-
-    result: SibilantResult | None
-    reason: WordGatedReason
-
-
-def _is_sibilant_word(text: str) -> bool:
-    """Return True when *text*'s orthography suggests /s/ or /z/.
-
-    Narrow on purpose: accepts alphabetic words containing ``s`` or ``z``
-    and rejects any word containing ``sh`` (conservatively covering
-    English /ʃ/, including edge cases like "mishap"). Known false
-    positives include words like "measure" (/ʒ/); known false negatives
-    include soft ``c`` ("city" → /s/). The word-gated pipeline tolerates
-    both because the spectral detector must still agree for a frame to
-    contribute.
+    The band runs from ``MOMENT_BAND_LOW_HZ`` to *high_hz*. A frame with no power in
+    it is left out, and so is a segment left with no frames.
     """
-    cleaned = "".join(ch for ch in text.lower() if ch.isalpha())
-    if not cleaned or _PALATAL_DIGRAPH in cleaned:
-        return False
-    return any(ch in _SIBILANT_LETTERS for ch in cleaned)
+    rate = float(sound.sampling_frequency)
+    samples = _mono_samples(sound)
+    frame_size = round(FRAME_DURATION_S * rate)
+    remeasured: list[SibilantSegment] = []
+    for segment in segments:
+        frames = []
+        for frame in segment.frames:
+            start = round(frame.start_time * rate)
+            view = sibilant_frame_frequency_view(samples[start : start + frame_size], rate)
+            band = (
+                None
+                if view is None
+                else sibilant_spectral_moments(*view, MOMENT_BAND_LOW_HZ, high_hz)
+            )
+            if band is not None:
+                cog, spread, skewness, kurtosis = band
+                frames.append(
+                    replace(
+                        frame,
+                        center_of_gravity_hz=cog,
+                        spread_hz=spread,
+                        skewness=skewness,
+                        kurtosis=kurtosis,
+                    )
+                )
+        if frames:
+            remeasured.append(replace(segment, frames=tuple(frames)))
+    return remeasured
 
 
-def extract_sibilant_moments_word_gated(
-    sound: parselmouth.Sound,
-    voiced_info: VoicedFrameInfo,
-    word_intervals: Sequence[TranscriptSegment],
-) -> WordGatedSibilantOutcome:
-    """Return sibilant moments computed only within candidate-word windows."""
-    windows = [
-        (segment.start, segment.end)
-        for segment in word_intervals
-        if segment.end > segment.start and _is_sibilant_word(segment.text)
-    ]
-    if not windows:
-        return WordGatedSibilantOutcome(None, "no_sibilant_words")
+def wide_band_sibilant_moments(
+    segments: list[SibilantSegment], source_sound: parselmouth.Sound
+) -> SibilantBandMoments | None:
+    """The 1-11 kHz moments of the segments' frames, measured from *source_sound*.
 
-    candidates = detect_sibilant_candidate_frames(sound, voiced_info)
-    in_window = [
-        frame
-        for frame in candidates
-        if any(start <= frame.center_time <= end for start, end in windows)
-    ]
-    segments = form_sibilant_segments(in_window)
-    result = aggregate_sibilant_segments(segments, method="word_gated")
-    if result is None:
-        return WordGatedSibilantOutcome(None, "no_frames_detected")
-    return WordGatedSibilantOutcome(result, "ok")
-
-
-_SIBILANT_PHONE_LABELS: Final[frozenset[str]] = frozenset({"s", "z"})
-
-
-def _is_sibilant_phone(label: str) -> bool:
-    normalized = "".join(ch for ch in label.lower() if ch.isalpha())
-    return normalized in _SIBILANT_PHONE_LABELS
-
-
-def extract_sibilant_moments_phone_gated(
-    sound: parselmouth.Sound,
-    voiced_info: VoicedFrameInfo,
-    phone_intervals: Sequence[PhoneSegment],
-) -> WordGatedSibilantOutcome:
-    """Return sibilant moments computed only within aligned /s z/ phones."""
-    windows = [
-        (segment.start, segment.end)
-        for segment in phone_intervals
-        if segment.end > segment.start and _is_sibilant_phone(segment.label)
-    ]
-    if not windows:
-        return WordGatedSibilantOutcome(None, "no_sibilant_phones")
-
-    candidates = detect_sibilant_candidate_frames(sound, voiced_info)
-    in_window = [
-        frame
-        for frame in candidates
-        if any(start <= frame.center_time <= end for start, end in windows)
-    ]
-    segments = form_sibilant_segments(in_window)
-    result = aggregate_sibilant_segments(segments, method="phone_gated")
-    if result is None:
-        return WordGatedSibilantOutcome(None, "no_sibilant_frames_in_phones")
-    return WordGatedSibilantOutcome(result, "ok")
+    ``None`` when its rate is below ``WIDE_BAND_MIN_SAMPLE_RATE_HZ``.
+    """
+    if source_sound.sampling_frequency < WIDE_BAND_MIN_SAMPLE_RATE_HZ:
+        return None
+    moments = _median_moments(
+        remeasure_sibilant_segments(segments, source_sound, high_hz=WIDE_MOMENT_BAND_HIGH_HZ)
+    )
+    if moments is None:
+        return None
+    return SibilantBandMoments(*moments, MOMENT_BAND_LOW_HZ, WIDE_MOMENT_BAND_HIGH_HZ)

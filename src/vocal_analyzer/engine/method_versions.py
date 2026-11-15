@@ -5,6 +5,11 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "spread_hz": "4",
     "skewness": "4",
     "kurtosis": "4",
+    # Exact paths, so the leaf keys above do not apply to the wide-band moments (#1467).
+    "sibilants.wide_band.center_of_gravity_hz": "1",
+    "sibilants.wide_band.spread_hz": "1",
+    "sibilants.wide_band.skewness": "1",
+    "sibilants.wide_band.kurtosis": "1",
 
     "corrected_h1_h2_db": "2",
     "h1_a3_db": "2",

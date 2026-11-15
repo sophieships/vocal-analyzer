@@ -11,7 +11,7 @@ from vocal_analyzer.engine.analyzer import (
     analyze_workspace,
     prepare_analysis_workspace,
 )
-from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
+from vocal_analyzer.engine.sibilant_stage import WordGatedSibilantOutcome
 from vocal_analyzer.models.results import SibilantResult
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
@@ -120,7 +120,7 @@ def test_analyze_sound_wires_default_sibilant_extraction(
         total_duration_s=0.2,
     )
 
-    def fake_extract(sound, voiced_info):
+    def fake_extract(sound, voiced_info, **_kwargs):
         captured["sample_rate"] = sound.sampling_frequency
         captured["voiced_count"] = len(voiced_info.voiced_times)
         return expected
@@ -153,7 +153,7 @@ def test_analyze_sound_word_gated_dispatches_when_transcript_present(
 ) -> None:
     captured: dict = {}
 
-    def fake_word_gated(sound, voiced_info, word_intervals):
+    def fake_word_gated(sound, voiced_info, word_intervals, **_kwargs):
         captured["words"] = [seg.text for seg in word_intervals]
         return WordGatedSibilantOutcome(
             result=SibilantResult(

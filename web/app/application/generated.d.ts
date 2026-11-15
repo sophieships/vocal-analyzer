@@ -103,6 +103,12 @@ export type SegmentCount1 = number;
 export type Skewness = number;
 export type SpreadHz = number;
 export type TotalDurationS = number;
+export type BandHighHz = number;
+export type BandLowHz = number;
+export type CenterOfGravityHz1 = number;
+export type Kurtosis1 = number;
+export type Skewness1 = number;
+export type SpreadHz1 = number;
 export type CosineSimilarity = number;
 export type EmbeddingModelName = string;
 export type EmbeddingModelVersion = string;
@@ -688,9 +694,9 @@ export type Reasons5 = (
 )[];
 export type StdDevSemitones1 = number | null;
 export type WindowDurationS = number;
-export type CenterOfGravityHz1 = number | null;
+export type CenterOfGravityHz2 = number | null;
 export type Confidence5 = "high" | "moderate" | "low" | "unavailable";
-export type Kurtosis1 = number | null;
+export type Kurtosis2 = number | null;
 export type Reasons6 = (
   | "live_preview"
   | "pitch_ambiguous"
@@ -706,8 +712,8 @@ export type Reasons6 = (
   | "experimental"
 )[];
 export type SegmentCount2 = number;
-export type Skewness1 = number | null;
-export type SpreadHz1 = number | null;
+export type Skewness2 = number | null;
+export type SpreadHz2 = number | null;
 export type TotalDurationS1 = number;
 export type AnalysisLatencyMs = number;
 export type DroppedPackets = number;
@@ -1850,6 +1856,22 @@ export interface SibilantResult {
   skewness: Skewness;
   spread_hz: SpreadHz;
   total_duration_s: TotalDurationS;
+  wide_band?: SibilantBandMoments | null;
+}
+/**
+ * The accepted sibilant frames' moments over ``band_low_hz`` to ``band_high_hz``.
+ *
+ * ``SibilantResult.wide_band`` holds these for the frames measured again from the
+ * recording at its own sample rate. The 1-8 kHz moments on ``SibilantResult`` stay
+ * the canonical sibilant values.
+ */
+export interface SibilantBandMoments {
+  band_high_hz: BandHighHz;
+  band_low_hz: BandLowHz;
+  center_of_gravity_hz: CenterOfGravityHz1;
+  kurtosis: Kurtosis1;
+  skewness: Skewness1;
+  spread_hz: SpreadHz1;
 }
 /**
  * Cosine similarity between the current recording and an enrolled reference.
@@ -2720,13 +2742,13 @@ export interface RealtimeRollingMetrics {
  * Rolling aggregate for heuristic sibilant-like fricative candidates.
  */
 export interface RealtimeSibilantEstimate {
-  center_of_gravity_hz?: CenterOfGravityHz1;
+  center_of_gravity_hz?: CenterOfGravityHz2;
   confidence: Confidence5;
-  kurtosis?: Kurtosis1;
+  kurtosis?: Kurtosis2;
   reasons?: Reasons6;
   segment_count?: SegmentCount2;
-  skewness?: Skewness1;
-  spread_hz?: SpreadHz1;
+  skewness?: Skewness2;
+  spread_hz?: SpreadHz2;
   total_duration_s?: TotalDurationS1;
 }
 /**
