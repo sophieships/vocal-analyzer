@@ -8,22 +8,28 @@
 - Each limit of the analyzer's pitch state at the packet where the reference reaches it,
   on 16 kHz synthetic signals with levels and pitch: the silence that drops the prior
   (more than 0.300 s), the override hold (more than 0.100 s), the spectral conflict
-  (more than 1.0 s), the three trusted anchors a moderate frame needs, and the context
-  margin of 1.4, with moderate frames on both sides of it. Each case asserts the
+  (more than 1.0 s), the three trusted anchors a moderate frame needs, the context
+  margin of 1.4, with moderate frames on both sides of it, and the octave ratios that
+  keep a spectral conflict, exactly 1.8 and 2.2 (free F0s of 306.0 and 374.0 Hz against
+  a conflict F0 of 170.0 Hz, with lower-octave support). Each case asserts the
   reference's reading where the limit decides, so the case is known to reach it.
+- The standalone confidence of 0.75 on two float32 constructions: one at
+  0.7500000000000001, within its call's tau of 1.15e-12, a counted tie the test asserts
+  is marked (the binding's confidence falls below 0.75 there, and its frame reads
+  unvoiced); one at 0.7499999999389595, 6.1e-11 below, outside tau, which the reference
+  rejects and the binding must too.
 - The latency clock, scripted on both sides with differences whose rounding to three
   decimals is observable, two of them exact halves.
 
-The octave ratio bounds (1.8 and 2.2) and the standalone confidence (0.75) compare
-estimates no synthetic signal places exactly on them; the recorded run's ties
-(``test_analyzer_parity.py``) cover the confidence. Packets are held to the reference
-under ``test_analyzer_parity.py``'s rules; none of these signals is recorded, so no tie
-is allowed.
+Packets are held to the reference under ``test_analyzer_parity.py``'s rules, with the
+ties the reference's own ``estimate_f0`` calls mark (``traced_streams``); only the
+standalone confidence's first case has one.
 """
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Iterator
 from typing import Any
 
@@ -119,6 +125,31 @@ def _frames(packets: list[dict[str, Any]], *times: float) -> list[tuple[Any, ...
     return [(by_time[t]["f0_hz"], by_time[t]["reasons"]) for t in times]
 
 
+def _tone(frequency_hz: float, samples: int, amplitudes: tuple[float, ...]) -> np.ndarray:
+    t = np.arange(samples) / RATE
+    harmonics = (
+        a * np.sin(2 * np.pi * frequency_hz * (k + 1) * t) for k, a in enumerate(amplitudes)
+    )
+    return np.asarray(sum(harmonics), dtype=np.float32)
+
+
+def _octave_bound(free_hz: float) -> np.ndarray:
+    """A 169.92 Hz voice whose dominant second harmonic releases its hold at 0.5 s into a
+    spectral conflict at 170.0 Hz, then 0.125 s of a ``free_hz`` tone over weak first and
+    third harmonics of the voice, which keep its lower-octave support."""
+    voice, hop = 169.92, round(RATE * 0.125)
+    t = np.arange(hop) / RATE
+    free = 0.65 * np.sin(2 * np.pi * free_hz * t) + 0.025 * np.sin(2 * np.pi * voice * t)
+    free += 0.025 * np.sin(6 * np.pi * voice * t)
+    return np.concatenate(
+        [
+            _tone(voice, 8 * RATE // 16, (0.8, 0.15)),
+            _tone(voice, 6 * RATE // 16, (0.05, 0.8)),
+            np.asarray(free, dtype=np.float32),
+        ]
+    )
+
+
 AMBIGUOUS = ["live_preview", "pitch_ambiguous"]
 PLAIN = ["live_preview"]
 UNVOICED = ["live_preview", "insufficient_signal"]
@@ -155,6 +186,10 @@ LIMITS: dict[str, tuple[np.ndarray, float, tuple[float, ...], list[tuple[Any, ..
     "two anchors": (_seeded_breath(0.08, 178.0), 0.04, (0.12,), [(None, UNVOICED)]),
     # Three anchors: the same breath agrees with their median and is accepted.
     "three anchors": (_seeded_breath(0.12, 178.0), 0.04, (0.16,), [(172.38, PLAIN)]),
+    # The free F0 is exactly 1.8 and 2.2 times the conflict's 170.0 Hz at 0.875 s: the
+    # conflict holds, and the frame stays ambiguous.
+    "octave ratio of 1.8": (_octave_bound(305.94140625), 0.125, (0.875,), [(306.0, AMBIGUOUS)]),
+    "octave ratio of 2.2": (_octave_bound(373.765625), 0.125, (0.875,), [(374.0, AMBIGUOUS)]),
     # Ratios to the anchors' median of 1.3999 at 0.54 s (accepted) and 1.4015 at 0.56 s.
     "context margin": (
         _seeded_breath(0.3, 236.0),
@@ -215,6 +250,38 @@ def test_each_pitch_limit_matches_the_reference_where_it_decides(
         expected.extend(reference)
     assert _frames(expected, *times) == readings
     compare_stream(case, expected, actual, _untied(case), 1.0, comparison)
+
+
+def _standalone(below: bool) -> np.ndarray:
+    """An 80 ms float32 220 Hz sine in noise, with samples set where a bisection on the
+    reference's confidence left them: 0.7500000000000001, or 0.7499999999389595 below."""
+    t = np.arange(1280) / RATE
+    noise = np.random.default_rng(0).normal(size=1280)
+    signal = np.asarray(0.25 * np.sin(2 * np.pi * 220 * t) + 0.10115731835649747 * noise)
+    signal = signal.astype(np.float32)
+    signal[[507, 1262, 1273]] = [
+        -0.0002845404960680753,
+        0.001664795563556254,
+        3.0653071007691324e-4,
+    ]
+    if below:
+        signal[500] = -0.04599109664559364
+    return signal
+
+
+@pytest.mark.parametrize(("below", "ties"), [(False, {"standalone confidence"}), (True, set())])
+def test_the_standalone_confidence_matches_the_reference_at_its_threshold(
+    below: bool, ties: set[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(analyzer.time, "perf_counter", lambda: 1.0)
+    streams = traced_streams(_standalone(below), _pitch_config(0.08), lambda: 0.0)
+    [(expected, text, marked)] = streams
+    assert marked == ties
+    reading = (None, UNVOICED) if below else (219.49, PLAIN)
+    assert _frames(expected, 0.0) == [reading]
+    comparison = Comparison()
+    compare_stream("standalone", expected, json.loads(text), [marked], 1.0, comparison)
+    assert comparison.ties == Counter(ties)
 
 
 def test_the_latency_clock_rounds_as_the_reference_does(
