@@ -13,6 +13,7 @@ pub mod pitch;
 pub mod resampling;
 pub mod ring_buffer;
 pub mod rounding;
+pub mod voicing_gate;
 
 /// An argument the reference implementation rejects, with its `ValueError` message.
 #[derive(Debug, Clone, PartialEq, Eq)]
