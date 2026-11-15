@@ -1,4 +1,5 @@
-use vocal_core::resampling::{DEFAULT_NUM_TAPS, InvalidDecimator, StreamingDecimator};
+use vocal_core::InvalidArgument;
+use vocal_core::resampling::{DEFAULT_NUM_TAPS, StreamingDecimator};
 
 fn tone(rate_hz: u32, frequency_hz: f64, seconds: f64) -> Vec<f64> {
     let count = (f64::from(rate_hz) * seconds) as usize;
@@ -113,10 +114,10 @@ fn an_empty_chunk_yields_nothing_and_keeps_the_state() {
 fn invalid_configurations_are_rejected() {
     assert_eq!(
         StreamingDecimator::new(0, 16_000, 201).unwrap_err(),
-        InvalidDecimator("sample rates must be positive")
+        InvalidArgument("sample rates must be positive")
     );
     assert_eq!(
         StreamingDecimator::new(48_000, 16_000, 2).unwrap_err(),
-        InvalidDecimator("num_taps must be at least 3")
+        InvalidArgument("num_taps must be at least 3")
     );
 }

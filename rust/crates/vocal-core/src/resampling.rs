@@ -6,6 +6,7 @@
 //! position across calls, so decimating a stream chunk by chunk yields the same samples
 //! as decimating it whole.
 
+use crate::InvalidArgument;
 use crate::numeric::{blackman, sinc, sum};
 
 pub const RESONANCE_ANALYSIS_RATE_HZ: u32 = 16_000;
@@ -13,10 +14,6 @@ pub const DEFAULT_NUM_TAPS: usize = 201;
 
 /// Passband edge as a fraction of the target Nyquist.
 const PASSBAND_FRACTION: f64 = 0.85;
-
-/// A rejected decimator configuration, with the reference implementation's message.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InvalidDecimator(pub &'static str);
 
 /// Anti-aliasing rational resampler with cross-chunk continuity.
 ///
@@ -46,12 +43,12 @@ impl StreamingDecimator {
         source_rate_hz: u32,
         target_rate_hz: u32,
         num_taps: usize,
-    ) -> Result<Self, InvalidDecimator> {
+    ) -> Result<Self, InvalidArgument> {
         if source_rate_hz == 0 || target_rate_hz == 0 {
-            return Err(InvalidDecimator("sample rates must be positive"));
+            return Err(InvalidArgument("sample rates must be positive"));
         }
         if num_taps < 3 {
-            return Err(InvalidDecimator("num_taps must be at least 3"));
+            return Err(InvalidArgument("num_taps must be at least 3"));
         }
         let target_rate_hz = target_rate_hz.min(source_rate_hz);
         let resampler = (target_rate_hz != source_rate_hz).then(|| {

@@ -8,3 +8,7 @@
 
 pub mod numeric;
 pub mod resampling;
+
+/// An argument the reference implementation rejects, with its `ValueError` message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidArgument(pub &'static str);
