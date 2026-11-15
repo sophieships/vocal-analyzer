@@ -71,6 +71,7 @@ def test_installed_a_saved_report_re_presents_under_the_current_band(client):
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_browser_a_saved_report_re_presents_under_the_current_band(client, tmp_path):
     """The browser build stores the installed server's report and presents it as the worker does."""
     analysed, _, presented = _represented(client)

@@ -204,6 +204,7 @@ def test_timeline_math(tmp_path: Path) -> None:
     assert "OK" in result.stdout
 
 
+@pytest.mark.live_python
 def test_three_four_and_two_formant_estimators_share_fixture():
     import json
 

@@ -34,6 +34,7 @@ def test_application_schema_matches_python_models(script, export, artifact):
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_http_operations_accept_actual_api_payloads(client, tmp_path, monkeypatch):
     job_id = test_api._upload_with_analysis(client)
     paths = [
@@ -110,6 +111,7 @@ def _contract_errors(*payloads: tuple[str, object]) -> dict[str, list[str]]:
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_a_result_saved_with_residual_h1_opens_in_the_client_contract(client):
     job_id = test_api._upload_with_analysis(client)
     legacy = copy.deepcopy(analysis_runtime._get_job_store().get(job_id).result)
@@ -132,6 +134,7 @@ def test_a_result_saved_with_residual_h1_opens_in_the_client_contract(client):
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_an_entry_saved_without_an_analysis_opens_in_the_client_contract(client):
     job_id = test_api._upload_with_analysis(client)
     _seed_job("unanalyzed", status="done", filename="april.wav", result=None)
