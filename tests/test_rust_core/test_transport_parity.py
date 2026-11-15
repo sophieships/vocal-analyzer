@@ -7,7 +7,7 @@ random float32 values over the full range (sums that overflow to infinity includ
 signed zeros, subnormals and a real stream; the errors are compared with the reference's
 messages. A frame may be any C-contiguous byte buffer, as ``np.frombuffer`` reads it:
 ``bytes``, ``bytearray`` or a ``memoryview``. ``status_reasons`` is a decision on integers
-and strings, compared exactly.
+and strings, compared exactly, tuple for tuple.
 """
 
 from __future__ import annotations
@@ -85,6 +85,6 @@ def test_status_reasons_match(
 ) -> None:
     expected = status_reasons(existing, queue_depth=queue_depth, dropped_packets=dropped_packets)
     actual = vocal_analyzer_core.status_reasons(
-        list(existing), queue_depth=queue_depth, dropped_packets=dropped_packets
+        existing, queue_depth=queue_depth, dropped_packets=dropped_packets
     )
-    assert tuple(actual) == expected
+    assert actual == expected

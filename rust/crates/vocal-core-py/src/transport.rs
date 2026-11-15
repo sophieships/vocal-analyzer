@@ -5,6 +5,7 @@ use numpy::{IntoPyArray, PyArray1};
 use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::{PyBufferError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::PyTuple;
 use pyo3::wrap_pyfunction;
 use vocal_core::json::{self, WireError};
 use vocal_core::transport;
@@ -50,12 +51,17 @@ fn decode_float32_pcm<'py>(
 /// The transport reasons a packet's status gains from its queue state.
 #[pyfunction]
 #[pyo3(signature = (existing, *, queue_depth, dropped_packets))]
-fn status_reasons(existing: Vec<String>, queue_depth: i64, dropped_packets: i64) -> Vec<String> {
+fn status_reasons(
+    py: Python<'_>,
+    existing: Vec<String>,
+    queue_depth: i64,
+    dropped_packets: i64,
+) -> PyResult<Bound<'_, PyTuple>> {
     let existing: Vec<&str> = existing.iter().map(String::as_str).collect();
-    transport::status_reasons(&existing, queue_depth, dropped_packets)
-        .into_iter()
-        .map(str::to_owned)
-        .collect()
+    PyTuple::new(
+        py,
+        transport::status_reasons(&existing, queue_depth, dropped_packets),
+    )
 }
 
 /// `json.dumps(json.loads(text), allow_nan=allow_nan)`, for testing the reader and writer.

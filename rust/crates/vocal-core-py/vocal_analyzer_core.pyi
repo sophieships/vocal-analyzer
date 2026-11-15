@@ -1,5 +1,6 @@
 """Type stubs for the compiled binding; rust/crates/vocal-core-py/src/ defines it."""
 
+from collections.abc import Sequence
 from typing import Protocol, overload
 
 import numpy as np
@@ -472,6 +473,6 @@ def decode_float32_pcm(
     frame: bytes | bytearray | memoryview, *, channel_count: int
 ) -> npt.NDArray[np.float32]: ...
 def status_reasons(
-    existing: list[str], *, queue_depth: int, dropped_packets: int
-) -> list[str]: ...
+    existing: Sequence[str], *, queue_depth: int, dropped_packets: int
+) -> tuple[str, ...]: ...
 def _json_roundtrip(text: str, *, allow_nan: bool = True) -> str: ...
