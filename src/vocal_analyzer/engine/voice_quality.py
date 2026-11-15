@@ -210,8 +210,10 @@ def _chunked_cpps_frame_values(
     first sample, except when the resample has an even sample count: then
     every window start falls exactly halfway between two samples, and
     Praat's whole-recording choice between them is decided per frame by
-    floating-point rounding. Here the tie always goes to the later sample,
-    the direction of Praat's own rounding rule.
+    floating-point rounding, which differs between Praat builds. Here the tie
+    always goes to the later sample, the direction of Praat's own rounding
+    rule, so the mean can differ slightly from Praat's on those recordings
+    (``docs/design/measurement-methods.md``, "Chunked CPPS").
     """
     resampled = sound.resample(_CPPS_SAMPLING_FREQUENCY_HZ, 50)
     samples = resampled.values[0]

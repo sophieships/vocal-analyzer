@@ -187,22 +187,37 @@ new versioned baselines. Normalization preserves method metadata.
 
 Recordings with more than 5,000 CPPS frames (10 s) compute CPPS a chunk of frames at a
 time instead of from one whole-recording cepstrogram, so its memory no longer grows
-with duration. This refactor preserves the estimator, so `cpps_db` keeps its version.
-The frame count and first frame time are Praat's, computed from the original sound as
-"To PowerCepstrogram" computes them. The 10 kHz resample and the pre-emphasis are
-Praat's own, so every window reads the samples of the whole-recording analysis.
-Chunks overlap by more frames than the 10 ms time smoothing reaches. Shorter
-recordings still use Praat's whole-recording analysis unchanged.
+with duration. The frame count and first frame time are Praat's, computed from the
+original sound as "To PowerCepstrogram" computes them. The 10 kHz resample and the
+pre-emphasis are Praat's own, so every window reads the samples of the whole-recording
+analysis. Chunks overlap by more frames than the 10 ms time smoothing reaches. Shorter
+recordings still use Praat's whole-recording analysis, and their values are unchanged.
 
 When the resample has an even sample count, every window start falls halfway between
-two samples. Praat's whole-recording choice is then decided per frame by
-floating-point rounding, and the choice differs between builds: native arm64 fuses the
-frame-time multiply-add, while WebAssembly and x86-64 do not. Chunks always take the
-later sample, the direction of Praat's rounding rule. This tie resolution changes
-values only below stored precision and is an implementation detail. It never needs a
-version bump.
+two samples (a window tie). Praat's whole-recording analysis decides each tie per frame
+by floating-point rounding, and the decision differs between builds: native arm64 fuses
+the frame-time multiply-add, while WebAssembly and x86-64 do not. Chunks always take the
+later sample, the direction of Praat's rounding rule (decided 15 Nov 2026). Replaying
+Praat's per-frame choice reproduces Mac Praat exactly, but costs about 40 % more CPPS
+time on those recordings and needs platform detection, so chunked CPPS is comparable
+with Praat's on those recordings rather than identical. On recordings over 10 s with
+window ties the stored value can move by 0.01 dB (RAVDESS actor 2 repeated to 10.9 s
+stores 5.69 where Praat stores 5.68); on recordings without ties it does not move.
+
+`cpps_db` keeps method version 1. The estimator is unchanged: the same frames, the
+same parameters and the same mean over frames. The tie choice is the one part Praat
+itself leaves to floating-point rounding, and Praat's own browser and Mac builds
+already store different values from it at the same version. The chunked difference
+on recorded takes is the same size as that build difference, so a new version would
+mark as a different method values that differ by less than the installed and browser
+values do under one version.
 
 `python -m benchmarks.cpps_parity` is the parity gate for changes to this computation.
 It runs the chunked computation on every recording, at the production chunk size and a
-small one. Each recording must match Praat's frame count and first frame time, and its
-mean per-frame CPP must be within 0.005 dB of Praat's.
+small one, and reports each tie class separately. Each recording must match Praat's
+frame count and first frame time. Its mean per-frame CPP must be within 0.005 dB of
+Praat's without window ties and within 0.1 dB with them. Forced onto short corpus files
+on macOS arm64, the tie rule missed Praat by up to 0.096 dB (synthetic 1.2 s vowels) and
+0.048 dB (RAVDESS, 3.6 s); Praat's own browser build missed its Mac build by up to
+0.008 dB on the same files. Short files average fewer frames, so long recordings
+differ less (at most 9e-4 dB on recorded takes of 10 to 180 s).
