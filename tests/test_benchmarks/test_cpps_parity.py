@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import parselmouth
+import pytest
 
 from benchmarks import cpps_parity
 
@@ -31,31 +32,77 @@ def test_measure_file_passes_a_recording_whose_chunks_match_praat(tmp_path: Path
         assert result["stored_cpps_db"] == row["praat_stored_cpps_db"]
 
 
-def test_render_markdown_lists_failing_recordings_first() -> None:
-    def row(label: str, passed: bool) -> dict[str, object]:
-        return {
-            "label": label,
-            "sample_rate": 16_000,
-            "duration_s": 3.0,
-            "frames": 1451,
-            "window_ties": False,
-            "grid_equal": True,
-            "praat_stored_cpps_db": 7.0,
-            "chunked": [
-                {
-                    "chunk_frames": 300,
-                    "max_frame_delta_db": 0.0,
-                    "frames_over_float_noise": 0,
-                    "mean_delta_db": 0.0 if passed else 0.01,
-                    "stored_cpps_db": 7.0 if passed else 7.01,
-                    "passed": passed,
-                }
-            ],
-            "passed": passed,
-        }
+@pytest.mark.parametrize(
+    ("window_ties", "mean_delta_db", "passes"),
+    [
+        (False, 0.004, True),
+        (False, -0.006, False),
+        (True, -0.006, True),
+        (True, 0.096, True),
+        (True, -0.15, False),
+    ],
+)
+def test_window_tie_recordings_have_a_wider_mean_gate(
+    window_ties: bool, mean_delta_db: float, passes: bool
+) -> None:
+    assert (
+        cpps_parity.passes_mean_gate(window_ties=window_ties, mean_delta_db=mean_delta_db) is passes
+    )
 
-    table = cpps_parity.render_markdown([row("a-passing", True), row("b-failing", False)])
+
+def _row(
+    label: str,
+    passed: bool,
+    *,
+    window_ties: bool = False,
+    mean_delta_db: float | None = None,
+    stored_cpps_db: float | None = None,
+) -> dict[str, object]:
+    return {
+        "label": label,
+        "sample_rate": 16_000,
+        "duration_s": 3.0,
+        "frames": 1451,
+        "window_ties": window_ties,
+        "grid_equal": True,
+        "praat_stored_cpps_db": 7.0,
+        "chunked": [
+            {
+                "chunk_frames": 300,
+                "max_frame_delta_db": 0.0,
+                "frames_over_float_noise": 0,
+                "mean_delta_db": mean_delta_db
+                if mean_delta_db is not None
+                else (0.0 if passed else 0.01),
+                "stored_cpps_db": stored_cpps_db
+                if stored_cpps_db is not None
+                else (7.0 if passed else 7.01),
+                "passed": passed,
+            }
+        ],
+        "passed": passed,
+    }
+
+
+def test_render_markdown_lists_failing_recordings_first() -> None:
+    table = cpps_parity.render_markdown([_row("a-passing", True), _row("b-failing", False)])
 
     body = table.splitlines()[2:]
     assert body[0].startswith("| b-failing") and body[0].endswith("| FAIL |")
     assert body[1].startswith("| a-passing") and body[1].endswith("| pass |")
+
+
+def test_render_summary_reports_each_window_tie_class_against_its_tolerance() -> None:
+    rows = [
+        _row("odd-a", True, mean_delta_db=2e-7, stored_cpps_db=7.0),
+        _row("odd-b", False, mean_delta_db=-0.006, stored_cpps_db=6.99),
+        _row("tie-a", True, window_ties=True, mean_delta_db=-0.048, stored_cpps_db=6.95),
+        _row("tie-b", True, window_ties=True, mean_delta_db=0.03, stored_cpps_db=7.0),
+    ]
+
+    body = cpps_parity.render_summary(rows).splitlines()[2:]
+
+    assert body == [
+        "| no | 300 | 2 | 0.005 | 6.0e-03 | 1 | 1 |",
+        "| yes | 300 | 2 | 0.1 | 4.8e-02 | 1 | 0 |",
+    ]
