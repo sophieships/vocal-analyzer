@@ -1,7 +1,7 @@
 # The live estimator core (docs/adr/0012-rust-estimator-core.md).
 [workspace]
 resolver = "3"
-members = ["crates/vocal-core", "crates/vocal-core-py"]
+members = ["crates/vocal-core", "crates/vocal-core-py", "crates/vocal-core-wasm"]
 
 [workspace.package]
 version = "0.1.0"

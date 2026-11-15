@@ -240,3 +240,10 @@ dependencies = [
  "pyo3",
  "vocal-core",
 ]
+
+[[package]]
+name = "vocal-core-wasm"
+version = "0.1.0"
+dependencies = [
+ "vocal-core",
+]

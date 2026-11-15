@@ -20,6 +20,7 @@
   },
   "include": [
     "web/app/**/*.ts",
+    "web/vocal-core/**/*.ts",
     "vite.config.ts"
   ]
 }
