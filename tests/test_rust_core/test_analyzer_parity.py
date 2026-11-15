@@ -23,21 +23,29 @@ Fields that are unrounded transcendentals differ by their rounding, as the part 
 bound them: ``rms_dbfs`` and ``peak_dbfs`` by 20 * 2 ulp(log10 x) + ulp(dBFS)
 (``test_levels_parity.py``), a cents ``error`` by tau = 8u |error| and ``score`` by
 tau / (2 tol) + 4u (``test_exercise_scoring_parity.py``). Every other field is exact,
-except in a packet where the recorder marks an unsettled tie: a tied decision of any
-``estimate_f0`` call (``pitch_trace``), the analyzer's own confidence comparisons with
-0.75, 0.70 and 0.40 within that call's tau, the sibilant voicing veto's periodicity, the
-lower-octave support, any live-quality tie (``quality_trace``), a sibilant frame's view,
-verdict, zero-bin or peak tie, a resonance row's voicing or formant tie, and a cents score within
-tau of its tolerance. A quality or score tie lets only the fields it decides differ in
-its own packet, since neither keeps state. Any other tie lets its packet differ in any
-field; a difference in a later packet means the tie flipped a state, and that stream's
-packets from the tie on are left out and counted. The rolling stats' label thresholds on
-mean confidences have no trace here; a flip there fails the test. Every packet must have
-the reference's keys in its order, at every level, tie or not, so the JSON can be equal.
+except where the recorder marks an unsettled tie: a tied decision of any ``estimate_f0``
+call (``pitch_trace``), the analyzer's own confidence comparisons with 0.75, 0.70 and
+0.40 within that call's tau, the sibilant voicing veto's periodicity, the lower-octave
+support, any live-quality tie (``quality_trace``), a sibilant frame's view, verdict,
+zero-bin or peak tie, a resonance row's voicing or formant tie, and a cents score within
+tau of its tolerance.
+
+A tie waives only the published fields its decision feeds, in its own packet; ``FEEDS``
+maps each decision to them once. The analyzer's pitch decisions feed the frame's pitch
+fields, the rolling stats, the sibilants, the resonance (through the voicing gate's
+level) and a pitch score; the confidence labels feed ``frame.confidence``; quality ties
+the quality fields they decide; sibilant ties the sibilants; resonance ties the
+resonance and a dispersion score; a score tie the score. Decisions that carry state (the
+analyzer's pitch through the prior, the timers, the anchors and the gate; the sibilant
+and resonance accumulators) may make later packets differ in the same fields: each such
+difference is a flip, counted per field, and the test requires none. Every packet must
+have the reference's keys in its order, at every level, tie or not, so the JSON can be
+equal. The rolling stats' label thresholds on mean confidences have no trace here; a
+flip there fails the test.
 
 Measured on macOS arm64, one run (the comparison is deterministic):
 
-| case | packets | beyond rounding, untied | flipped | within rounding |
+| case | packets | beyond rounding, unwaived | flips | within rounding |
 | --- | --- | --- | --- | --- |
 | recorded run | 4,192 | 0 | 0 | 13 rms_dbfs, 5 peak_dbfs, 34 error, 2 score |
 | resonance off | 4,192 | 0 | 0 | 13 rms_dbfs, 5 peak_dbfs |
@@ -47,9 +55,9 @@ Measured on macOS arm64, one run (the comparison is deterministic):
 
 The recorded run marks 970 packets with a quality slope rounding tie, 141 with a quality
 valid-bins tie and 103 with a sibilant frame tie, and no other tie. One tied packet
-differs: sine-220-48000-awkward packet 9, whose spectral slope rounds to -16.934 in the
-reference and -16.935 here, a slope rounding tie (``test_quality_parity.py``); it differs
-in the recorded run and with resonance off.
+differs, in its one waived field: sine-220-48000-awkward packet 9, whose spectral slope
+rounds to -16.934 in the reference and -16.935 here, a slope rounding tie
+(``test_quality_parity.py``); it differs in the recorded run and with resonance off.
 """
 
 from __future__ import annotations
@@ -93,9 +101,11 @@ class Comparison:
     packets: int = 0
     byte_equal_chunks: int = 0
     within_rounding: Counter[str] = field(default_factory=Counter)
+    # Per field, the packets where a tie in that packet waived a difference.
     tied_differing: Counter[str] = field(default_factory=Counter)
     ties: Counter[str] = field(default_factory=Counter)
-    flipped_packets: int = 0
+    # Per field, the packets after a state-carrying tie that differ there.
+    flips: Counter[str] = field(default_factory=Counter)
 
 
 def _slices(recording: Recording, stream: str) -> list[dict[str, range]]:
@@ -107,13 +117,16 @@ def _slices(recording: Recording, stream: str) -> list[dict[str, range]]:
 
 
 def packet_ties(recording: Recording, stream: str) -> list[set[str]]:
-    """Per packet of ``stream``, the decisions the recorder marks as unsettled."""
+    """Per packet of ``stream``, the decisions the recorder marks as unsettled.
+
+    Each is named "<kind>" or "<kind>: <decision>", the kind being a key of ``FEEDS``.
+    """
     result = []
     for calls in _slices(recording, stream):
         ties: set[str] = set()
         for index in calls["estimates"]:
             call = recording.estimates[index]
-            ties.update(f"{call.site} {decision}" for decision in call.trace.unsettled)
+            ties.update(f"{call.site} pitch: {decision}" for decision in call.trace.unsettled)
             result_ = call.trace.result
             if call.site == "analyzer" and result_.voiced:
                 for threshold, name in CONFIDENCE_THRESHOLDS.items():
@@ -164,27 +177,72 @@ def _within_rounding(
     return key == "score" and abs(other - value) <= tau / (2 * tolerance) + 4 * U
 
 
-QUALITY_FIELDS = (
-    "confidence",
-    "reasons",
-    "periodicity",
-    "brightness",
-    "spectral_slope_db_per_octave",
+# The published fields each tied decision feeds: in its own packet, and (for a decision
+# that carries state) in later packets of its stream. "section.*" is every field of the
+# section, or the section itself where it is null; "exercise.*" with a metric applies
+# only to an exercise scored on that metric, the only input of the score each one feeds.
+QUALITY = tuple(
+    f"quality.{key}"
+    for key in ("periodicity", "brightness", "spectral_slope_db_per_octave", "confidence")
 )
-# Ties that can change only these fields of their own packet: quality and scoring keep no
-# state, so they cannot reach later packets.
-LOCAL_TIES = {
-    "quality slope rounding": ("quality", ("spectral_slope_db_per_octave",)),
-    "quality valid bins": ("quality", QUALITY_FIELDS),
-    "quality total power": ("quality", QUALITY_FIELDS),
-    "quality brightness rounding": ("quality", ("brightness",)),
-    "quality periodicity rounding": ("quality", ("periodicity",)),
-    "quality confidence label": ("quality", ("confidence",)),
-    "quality pitch lag": ("quality", QUALITY_FIELDS),
-    "quality periodicity floor": ("quality", QUALITY_FIELDS),
-    "quality level gate": ("quality", QUALITY_FIELDS),
-    "exercise within target": ("exercise", ("within_target", "score", "reasons", "reason")),
+# The analyzer's estimate sets the frame's pitch, which the rolling stats, the sibilant
+# voicing veto and a pitch score read, and its voicing reaches the gate, whose
+# min_voiced_rms the resonance rows read in the same packet. Its state (the prior, the
+# override and conflict timers, the trusted anchors, the gate and every accumulator the
+# pitch feeds) carries all of that into later packets.
+PITCH = (
+    *(f"frame.{key}" for key in ("voiced", "confidence", "reasons", "f0_hz")),
+    "rolling.*",
+    "sibilants.*",
+    "resonance.*",
+    "exercise.* pitch_hz",
+)
+SIBILANTS = ("sibilants.*",)
+RESONANCE = ("resonance.*", "exercise.* formant_dispersion_hz")
+FEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "analyzer pitch": (PITCH, PITCH),
+    "standalone confidence": (PITCH, PITCH),
+    "lower-octave support": (PITCH, PITCH),
+    "high confidence label": (("frame.confidence",), ()),
+    "moderate confidence label": (("frame.confidence",), ()),
+    "frame periodicity": (SIBILANTS, SIBILANTS),
+    "sibilant frame": (SIBILANTS, SIBILANTS),
+    "quality pitch": ((*QUALITY, "quality.reasons"), ()),
+    "quality pitch lag": ((*QUALITY, "quality.reasons"), ()),
+    "quality periodicity floor": ((*QUALITY, "quality.reasons"), ()),
+    "quality level gate": ((*QUALITY, "quality.reasons"), ()),
+    "quality slope rounding": (("quality.spectral_slope_db_per_octave",), ()),
+    "quality valid bins": ((*QUALITY, "quality.reasons"), ()),
+    "quality total power": ((*QUALITY, "quality.reasons"), ()),
+    "quality brightness rounding": (("quality.brightness",), ()),
+    "quality periodicity rounding": (("quality.periodicity",), ()),
+    "quality confidence label": (("quality.confidence",), ()),
+    "resonance pitch": (RESONANCE, RESONANCE),
+    "formant_peaks pitch": (RESONANCE, RESONANCE),
+    "resonance row voicing": (RESONANCE, RESONANCE),
+    "resonance row formants": (RESONANCE, RESONANCE),
+    "exercise within target": (
+        tuple(f"exercise.{key}" for key in ("within_target", "score", "reasons", "reason")),
+        (),
+    ),
 }
+
+
+def _fed(patterns: Iterable[str], reference: dict[str, Any]) -> set[str]:
+    """The patterns that apply to ``reference``, without their metric."""
+    score = reference.get("exercise")
+    metric = score["metric"] if isinstance(score, dict) else None
+    fed = set()
+    for pattern in patterns:
+        field_, _, scored_on = pattern.partition(" ")
+        if not scored_on or scored_on == metric:
+            fed.add(field_)
+    return fed
+
+
+def _matches(item: str, patterns: set[str]) -> bool:
+    section = item.split(".")[0]
+    return item in patterns or f"{section}.*" in patterns
 
 
 def _score_tie(packet: dict[str, Any], tolerance: float) -> bool:
@@ -233,10 +291,12 @@ def compare_stream(
 ) -> None:
     """Hold ``actual`` to ``expected`` packet by packet, under the module's rules.
 
-    Every packet must have the reference's keys in the reference's order, tie or not.
+    Every packet must have the reference's keys in the reference's order. A field may
+    differ beyond rounding only where ``FEEDS`` lets one of its packet's ties reach it,
+    or a state-carrying tie in an earlier packet; the latter is a flip, and counted.
     """
     assert len(actual) == len(expected), name
-    state_tie_at = None
+    carried: set[str] = set()
     for index, (reference, packet) in enumerate(zip(expected, actual, strict=True)):
         assert _keys(packet) == _keys(reference), f"{name} packet {index} keys differ"
         tied = set(ties[index])
@@ -244,26 +304,18 @@ def compare_stream(
             tied.add("exercise within target")
         comparison.ties.update(tied)
         comparison.packets += 1
-        if tied - LOCAL_TIES.keys():
-            state_tie_at = index
+        kinds = {tie.split(":")[0] for tie in tied}
+        own = _fed((field_ for kind in kinds for field_ in FEEDS[kind][0]), reference)
+        later = _fed(carried, reference)
+        carried.update(field_ for kind in kinds for field_ in FEEDS[kind][1])
         if packet == reference:
             continue
-        local = {
-            f"{section}.{key}"
-            for tie in tied & LOCAL_TIES.keys()
-            for key in LOCAL_TIES[tie][1]
-            for section in [LOCAL_TIES[tie][0]]
-        }
         differing = _differing(reference, packet, tolerance, comparison)
-        comparison.tied_differing.update(item for item in differing if item in local)
-        unexplained = [item for item in differing if item not in local]
-        if not unexplained:
-            continue
-        assert state_tie_at is not None, f"{name} packet {index} differs in {unexplained}"
-        if state_tie_at < index:
-            comparison.flipped_packets += len(expected) - state_tie_at
-            return
-        comparison.tied_differing.update(unexplained)
+        flipped = [item for item in differing if not _matches(item, own)]
+        comparison.tied_differing.update(item for item in differing if _matches(item, own))
+        unexplained = [item for item in flipped if not _matches(item, later)]
+        assert not unexplained, f"{name} packet {index} differs in {unexplained}"
+        comparison.flips.update(flipped)
 
 
 def _reference_chunks(
@@ -353,4 +405,4 @@ def test_packets_match_the_reference(case: str) -> None:
     print(case, comparison)
     assert comparison.packets > 0
     assert comparison.byte_equal_chunks > 0
-    assert comparison.flipped_packets == 0
+    assert comparison.flips == Counter(), "a state-carrying tie flipped later packets"
