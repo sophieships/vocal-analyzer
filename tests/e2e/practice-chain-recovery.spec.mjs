@@ -117,7 +117,7 @@ for (const [pin, vowel, saved] of [['Pin matching take', 'oo', PINNED], ['Pin an
   });
 }
 
-test('switching chain, stair, phrase, chant and carryover shows only the chosen task\'s chain text', async ({ page, browserName }) => {
+test('switching chain, stair, chant and carryover shows only the chosen task\'s chain text', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   await page.goto(`${server.url}#practice`);
   await chooseFeminineReference(page);
@@ -126,7 +126,7 @@ test('switching chain, stair, phrase, chant and carryover shows only the chosen 
   await exercise.selectOption('resonance-target');
   await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await expect(prompt).toContainText('moon');
-  for (const id of ['pitch-stair', 'phrase-read', 'chant', 'carryover-prompt']) {
+  for (const id of ['pitch-stair', 'chant', 'carryover-prompt']) {
     await exercise.selectOption(id);
     await expect(prompt).toBeHidden();
     await expect(exercise).toHaveValue(id);

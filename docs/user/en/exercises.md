@@ -22,7 +22,6 @@ A moment counts as within the target when your pitch is no more than the toleran
 | **Pitch Stair** | ±155 cents |
 | **Chant** | ±95 cents |
 | **Intonation Arc** | ±155 cents |
-| **Phrase, read a line** | ±175 cents |
 | **Carryover, say it like you'd say it** | ±230 cents |
 
 At 180 Hz each tolerance is as wide as the hertz tolerance the exercise used before. **Resonance Target** is not scored.
