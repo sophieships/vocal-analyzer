@@ -139,3 +139,20 @@ fn rounded_takes_the_even_thousandth_at_each_exact_half_way_point() {
     assert_eq!(up.brightness, Some(0.438));
     assert_eq!(up.spectral_slope_db_per_octave, Some(-9.188));
 }
+
+// Each literal is a decimal half-way point that binary cannot hold. Python's round
+// rounds the stored value, which lies just above or below the half-way point; NumPy's
+// np.round scales by a power of ten, lands on the half-way point and takes the even
+// step, the other way.
+#[test]
+fn rounded_rounds_the_stored_value_where_numpy_rounds_the_other_way() {
+    let rounded = estimate_with([
+        0.3115,  // 0.3114999999999999... -> 0.311 (NumPy 0.312)
+        0.8145,  // 0.81450000000000000177... -> 0.815 (NumPy 0.814)
+        -9.0005, // -9.0005000000000006... -> -9.001 (NumPy -9.0)
+    ])
+    .rounded();
+    assert_eq!(rounded.periodicity, Some(0.311));
+    assert_eq!(rounded.brightness, Some(0.815));
+    assert_eq!(rounded.spectral_slope_db_per_octave, Some(-9.001));
+}
