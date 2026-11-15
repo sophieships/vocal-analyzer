@@ -151,3 +151,16 @@ test('a trap discards the core, and the next start loads a new one whose session
   assert.notEqual(await core(), trapped);
   assert.equal((await call(feed('next', 0))).type, 'packets');
 });
+
+test('a module whose bytes differ from the pin is never compiled', async t => {
+  const { call } = await liveWorker();
+  const compile = t.mock.method(WebAssembly, 'compile');
+  const tampered = Uint8Array.from(MODULE);
+  tampered[tampered.length - 1] ^= 1;
+  served.bytes = tampered;
+  assert.equal(errorOf(await call(start('take')))?.code, 'ENGINE_ERROR');
+  assert.equal(compile.mock.callCount(), 0);
+  served.bytes = MODULE;
+  assert.equal((await call(start('take'))).type, 'started');
+  assert.equal(compile.mock.callCount(), 1);
+});
