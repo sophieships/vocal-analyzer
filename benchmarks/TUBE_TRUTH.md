@@ -22,7 +22,9 @@ minutes; `TUBE_TRUTH_ARGS="--workers 6"` sets the worker count. Output goes to
 - `tube/shapes.py`: six parametric area functions (schwa, i, e, a, o, u) on a 17.5 cm
   tract. They are built from a back cavity, a front cavity, one constriction and a lip
   section; they are placed in each vowel's formant region and are not measured area
-  functions. Scaling the section lengths scales every resonance.
+  functions. Shortening the tract from 17.5 to 12.5 cm (a factor of 1.40) raises F2–F4 by
+  1.36–1.40 and F1 by 1.23–1.33: wall losses and the radiation load do not scale with
+  length, and they act most on F1.
 - `tube/render.py`: the source is generated at four times the output rate and filtered
   frame by frame in the frequency domain, so a static tract is filtered exactly and no
   resonance is warped by a digital filter design.
