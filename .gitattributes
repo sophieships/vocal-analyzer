@@ -24,7 +24,7 @@ web/browser-runtime/build-requirements.txt linguist-generated
 # uv run python -m benchmarks.perception.pvqd_voice_quality <run_dir>
 benchmarks/perception/pvqd_voice_quality_v3_report.json linguist-generated
 src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json linguist-generated
-# uv run --no-sync python -m benchmarks.resonance_scale.export <model.npz> --corpus ... (see its docstring)
+# make bench-resonance-scale-train (benchmarks/resonance_scale/train.py)
 src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json linguist-generated
 # uv run python -m benchmarks.validation.arctic_egg_derive --out <dir>
 benchmarks/validation/arctic_egg_reference_v1.json linguist-generated
