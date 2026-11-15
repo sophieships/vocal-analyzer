@@ -9,6 +9,7 @@
 pub mod fft;
 pub mod levels;
 pub mod numeric;
+pub mod pitch;
 pub mod resampling;
 pub mod ring_buffer;
 pub mod rounding;
