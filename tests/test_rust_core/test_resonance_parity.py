@@ -1,6 +1,6 @@
 """The Rust resonance accumulator reproduces ``realtime/resonance.py`` on the analyzer's calls.
 
-Inputs (``resonance_calls.py``): the reference ``StreamingAnalyzer`` over the 40 replay
+Inputs (``analyzer_calls.py``): the reference ``StreamingAnalyzer`` over the 40 replay
 streams with every live metric enabled logs its accumulator's constructor arguments and
 every ``add_samples`` (the decimated 16 kHz hop, the voicing gate's ``min_rms``) and
 ``metrics`` call. Each log is replayed into a fresh binding
@@ -61,14 +61,11 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
+from tests.test_rust_core.accumulator_calls import AccumulatorLog, ResonanceRecording
+from tests.test_rust_core.analyzer_calls import on_streams, recorded_calls, replay_names
 from tests.test_rust_core.formant_trace import FIT_DECISIONS, VERDICT_DECISIONS
 from tests.test_rust_core.foundation_frames import decimated, twenty_ms_streams
 from tests.test_rust_core.pitch_trace import LAG_DECISIONS, VOICING_DECISIONS
-from tests.test_rust_core.resonance_calls import (
-    AccumulatorLog,
-    ResonanceRecording,
-    recorded_resonance,
-)
 from tests.test_rust_core.test_numeric_parity import _polyfit_bounds
 from vocal_analyzer.realtime import formant_peaks, resonance
 
@@ -160,11 +157,12 @@ def _replay(recording: ResonanceRecording, log: AccumulatorLog, ties: Counter[st
 
 
 def test_every_accumulator_call_the_analyzer_makes_matches() -> None:
-    recording = recorded_resonance()
-    assert len(recording.accumulators) == 40
+    recording = recorded_calls().resonance
+    logs = on_streams(recording.accumulators, replay_names())
+    assert len(logs) == 40
     labels = Counter(
         (event[1].confidence, event[1].reasons)
-        for log in recording.accumulators
+        for log in logs
         for event in log.events
         if event[0] == "metrics"
     )
@@ -174,7 +172,7 @@ def test_every_accumulator_call_the_analyzer_makes_matches() -> None:
         ("unavailable", ("warming_up",)),
     }
     ties: Counter[str] = Counter()
-    for log in recording.accumulators:
+    for log in logs:
         _replay(recording, log, ties)
 
 

@@ -40,7 +40,7 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_calls import recorded_calls
+from tests.test_rust_core.analyzer_calls import analyzer_names, on_streams, recorded_calls
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.voicing_gate import (
     ADAPTIVE_GATE_CEILING_DBFS,
@@ -79,7 +79,7 @@ def _replay(config: Any, seed_duration_s: float, events: list[tuple[Any, ...]]) 
 
 
 def test_min_voiced_rms_matches_every_call_the_analyzer_makes() -> None:
-    gates = recorded_calls().gates
+    gates = on_streams(recorded_calls().gates, analyzer_names())
     assert gates
     for log in gates:
         assert any(event[0] == "observe" for event in log.events)

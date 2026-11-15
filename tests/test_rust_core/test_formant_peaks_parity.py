@@ -1,6 +1,6 @@
 """The Rust LPC formant pick reproduces ``realtime/formant_peaks.py`` on every live call.
 
-Inputs (``resonance_calls.py``): every ``estimate_frame_formants`` call the reference
+Inputs (``analyzer_calls.py``): every ``estimate_frame_formants`` call the reference
 resonance accumulator makes inside ``StreamingAnalyzer`` over the 40 replay streams with
 every live metric enabled, which is every voiced 30 ms frame of the decimated 16 kHz
 stream (order-18 fit, ceiling 5,500 Hz, the voicing gate's ``min_rms``, the shipped peak
@@ -79,13 +79,13 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
+from tests.test_rust_core.analyzer_calls import on_streams, recorded_calls, replay_names
 from tests.test_rust_core.formant_trace import (
     FIT_DECISIONS,
     VERDICT_DECISIONS,
     FormantTrace,
     trace_frame_formants,
 )
-from tests.test_rust_core.resonance_calls import recorded_resonance
 from vocal_analyzer.realtime import formant_peaks
 
 
@@ -117,7 +117,7 @@ def _assert_frame_matches(
 
 
 def test_every_frame_the_accumulator_fits_matches() -> None:
-    calls = recorded_resonance().formant_calls
+    calls = on_streams(recorded_calls().resonance.formant_calls, replay_names())
     assert len(calls) > 1_000
     assert {call.trace.outcome for call in calls} >= {"formants", "too_few_candidates"}
     assert {call.kwargs["peak_filter"] for call in calls} == {formant_peaks.SHIPPED_PEAK_FILTER}

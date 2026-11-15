@@ -1,6 +1,6 @@
 """The Rust sibilant accumulator reproduces ``realtime/sibilants.py`` on every analyzer call.
 
-Inputs (``live_calls.py``): every ``add_samples`` and ``metrics`` call the reference
+Inputs (``analyzer_calls.py``): every ``add_samples`` and ``metrics`` call the reference
 ``StreamingAnalyzer`` makes on its ``StreamingSibilantAccumulator`` over the 40 replay
 streams, the 8 octave-scenario streams and the 2 full-length jfk.wav streams (2 s
 trailing window, the analyzer's 25 ms frames and voicing veto), repeated in lockstep on a
@@ -82,8 +82,9 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
+from tests.test_rust_core.accumulator_calls import FrameCall, MetricsCall, SibilantRecording
+from tests.test_rust_core.analyzer_calls import recorded_calls
 from tests.test_rust_core.fft_bound import UNIT_ROUNDOFF
-from tests.test_rust_core.live_calls import FrameCall, MetricsCall, Recording, recorded_calls
 from tests.test_rust_core.quality_trace import rounding_tie
 from tests.test_rust_core.sibilant_trace import MOMENTS, SegmentTrace, trace_segments, trace_view
 from vocal_analyzer.realtime import sibilants
@@ -94,7 +95,7 @@ ROUNDING = {"center_of_gravity_hz": 1, "spread_hz": 1, "skewness": 3, "kurtosis"
 
 
 def test_frame_views_match_on_every_frame() -> None:
-    frames = recorded_calls().frames
+    frames = recorded_calls().sibilants.frames
     assert sum(call.views[0] for call in frames) > 1000
     for call in frames:
         if call.view_tied:
@@ -124,7 +125,7 @@ def _assert_candidate_matches(call: FrameCall) -> None:
 
 
 def test_candidate_verdicts_match_outside_ties() -> None:
-    frames = recorded_calls().frames
+    frames = recorded_calls().sibilants.frames
     candidates = Counter(call.stream.split("-")[0] for call in frames if call.expected)
     # Synthetic frication, the alternating signal and real recorded /s/ all reach it.
     assert {"fricative", "alternating", "cmu"} <= set(candidates), candidates
@@ -136,7 +137,7 @@ def test_candidate_verdicts_match_outside_ties() -> None:
         _assert_candidate_matches(call)
 
 
-def _window_tied(recording: Recording, call: MetricsCall) -> bool:
+def _window_tied(recording: SibilantRecording, call: MetricsCall) -> bool:
     frames = [recording.frames[index] for index in call.frames]
     return any(
         frame.view_tied or (frame.decision is not None and frame.decision.verdict_tie)
@@ -144,11 +145,11 @@ def _window_tied(recording: Recording, call: MetricsCall) -> bool:
     )
 
 
-def _largest_bound(recording: Recording, call: MetricsCall, name: str) -> float:
+def _largest_bound(recording: SibilantRecording, call: MetricsCall, name: str) -> float:
     return max(recording.frames[index].decision.tolerances[name] for index in call.window)
 
 
-def _segment_trace(recording: Recording, call: MetricsCall) -> SegmentTrace:
+def _segment_trace(recording: SibilantRecording, call: MetricsCall) -> SegmentTrace:
     frames = [recording.frames[index] for index in call.window]
     return trace_segments(
         [(frame.expected, frame.decision.tolerances["center_of_gravity_hz"]) for frame in frames]
@@ -160,7 +161,7 @@ def test_peak_queue_ties_change_no_verdict() -> None:
     side. The front is still the largest high power in the window, which differs from the
     reference's by at most the largest bound there (each decision's peak tolerance), so the
     tie reaches no output except through the level threshold, which is traced as a tie."""
-    frames = recorded_calls().frames
+    frames = recorded_calls().sibilants.frames
     assert sum(call.peak_comparisons for call in frames) > 1000
     tied_streams = {call.stream for call in frames if call.peak_ties}
     assert tied_streams
@@ -170,7 +171,7 @@ def test_peak_queue_ties_change_no_verdict() -> None:
 
 
 def test_segments_match_outside_ties() -> None:
-    recording = recorded_calls()
+    recording = recorded_calls().sibilants
     compared = 0
     for call in recording.metrics:
         if not call.window or _window_tied(recording, call):
@@ -188,7 +189,7 @@ def test_segments_match_outside_ties() -> None:
 
 
 def test_metrics_match_outside_ties() -> None:
-    recording = recorded_calls()
+    recording = recorded_calls().sibilants
     with_segments = 0
     for call in recording.metrics:
         expected, actual = call.expected, call.actual

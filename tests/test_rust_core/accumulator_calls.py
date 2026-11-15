@@ -1,37 +1,28 @@
-"""Every live-quality and sibilant call ``StreamingAnalyzer`` makes, traced and repeated.
+"""The resonance and sibilant accumulator recorders that ``analyzer_calls`` installs.
 
-The reference analyzer runs with every live metric enabled on the 40 replay streams, the
-8 octave-scenario streams (``analyzer_calls.octave_streams``) and the sibilant streams
-below. ``estimate_live_quality`` is wrapped where ``realtime/analyzer.py`` imports it:
-each call is answered by the reference, traced (``quality_trace``) and repeated through
-the binding. ``StreamingSibilantAccumulator`` is replaced by a subclass that drives a
-Rust accumulator in lockstep: each ``add_samples`` is traced (``sibilant_trace``) and
+``StreamingResonanceAccumulator`` is replaced by a subclass that logs the constructor
+arguments, every ``add_samples`` call (samples and ``min_rms``) with the ``frame_count``
+after it, and every ``metrics`` result with the rows in its trailing window.
+``resonance._voiced_frame_formants`` and ``resonance.estimate_frame_formants`` are
+wrapped where the accumulator calls them: each frame keeps the unsettled decisions of
+its pitch gate's call (traced by ``analyzer_calls``) and, when voiced, the LPC frame and
+its formant trace (``formant_trace``).
+
+``StreamingSibilantAccumulator`` is replaced by a subclass that drives a Rust
+accumulator in lockstep: each ``add_samples`` is traced (``sibilant_trace``) and
 repeated, with the Rust frame view built from the same frame, and each ``metrics`` call
 keeps both results with the reference's unrounded aggregate and both segment lists.
-
-The replay set's recordings stop at 4 s. cmu-slt-a0001.wav is 3.4 s long, so the replay
-set already holds all of its /s/ ("Steels", "etc."); jfk.wav runs 11 s, and
-``sibilant_streams`` adds it in full at both microphone rates. None of its frames reaches
-the detector (no frame has half its power in 4-8 kHz), so it adds 11 s of real speech
-on the rejecting side. The repo holds no other recorded speech.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from functools import cache
 from typing import Any
 
 import numpy as np
-import pytest
 import vocal_analyzer_core
 
-from tests.helpers import streaming_audio as audio
-from tests.test_rust_core import replay
-from tests.test_rust_core.analyzer_calls import ENABLED_METRICS, octave_streams
-from tests.test_rust_core.foundation_frames import chunk_timestamps, streams
-from tests.test_rust_core.quality_trace import QualityTrace, trace_live_quality
-from tests.test_rust_core.replay import MICROPHONE_RATES, RECORDINGS, ReplayStream
+from tests.test_rust_core.formant_trace import FormantTrace, trace_frame_formants
 from tests.test_rust_core.sibilant_trace import (
     MOMENTS,
     DecisionTrace,
@@ -40,20 +31,41 @@ from tests.test_rust_core.sibilant_trace import (
     trace_view,
 )
 from vocal_analyzer.engine import sibilants as engine
-from vocal_analyzer.realtime import analyzer, sibilants
-from vocal_analyzer.realtime.models import RealtimeConfig
+from vocal_analyzer.realtime import resonance, sibilants
+from vocal_analyzer.realtime.models import RealtimeResonanceEstimate
 
 
 @dataclass(frozen=True)
-class QualityCall:
+class FormantCall:
     stream: str
-    trace: QualityTrace
-    actual: Any
-    # Rust's estimate before rounding, through the path that publishes ``actual``.
-    unrounded: Any
-    # Rust's ``estimate_f0`` confidence on the centred window, the operand of the
-    # periodicity decisions, where the reference reaches it.
-    periodicity: float | None = None
+    frame: np.ndarray
+    kwargs: dict[str, Any]
+    result: tuple[float, float, float] | None
+    trace: FormantTrace
+
+
+@dataclass(frozen=True)
+class FrameRow:
+    """One ``_voiced_frame_formants`` call: the row it added to the accumulator."""
+
+    pitch_unsettled: frozenset[str]
+    formant_call: int | None
+    result: tuple[float, float, float] | None
+
+
+@dataclass
+class AccumulatorLog:
+    stream: str
+    kwargs: dict[str, Any]
+    # ("add", samples, min_rms, frame_count) or ("metrics", estimate, window row ids).
+    events: list[tuple[Any, ...]] = field(default_factory=list)
+
+
+@dataclass
+class ResonanceRecording:
+    formant_calls: list[FormantCall] = field(default_factory=list)
+    rows: list[FrameRow] = field(default_factory=list)
+    accumulators: list[AccumulatorLog] = field(default_factory=list)
 
 
 @dataclass
@@ -79,8 +91,8 @@ class FrameCall:
 @dataclass
 class MetricsCall:
     stream: str
-    # Indices into ``Recording.frames`` of the reference's trailing frame window, and of
-    # the frames whose candidates it holds.
+    # Indices into ``SibilantRecording.frames`` of the reference's trailing frame window,
+    # and of the frames whose candidates it holds.
     frames: range
     window: list[int]
     expected: Any
@@ -94,21 +106,72 @@ class MetricsCall:
 
 
 @dataclass
-class Recording:
-    quality: list[QualityCall] = field(default_factory=list)
+class SibilantRecording:
     frames: list[FrameCall] = field(default_factory=list)
     metrics: list[MetricsCall] = field(default_factory=list)
 
 
-def sibilant_streams() -> list[ReplayStream]:
-    result = []
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(replay, "RECORDING_SECONDS", 60.0)
-        for rate in MICROPHONE_RATES:
-            samples = np.asarray(replay._recording(RECORDINGS["jfk"], rate), dtype=np.float32)
-            sizes = tuple(len(chunk) for chunk in audio.chunk_20ms(samples, rate))
-            result.append(ReplayStream(f"jfk-full-{rate}-20ms", samples, rate, sizes))
-    return result
+def resonance_frame_wrappers(
+    recording: ResonanceRecording, stream: str, estimates: list[Any]
+) -> dict[str, Any]:
+    """``estimates``: the analyzer recorder's pitch calls, which hold each gate's trace."""
+    original_frame = resonance._voiced_frame_formants
+    original_formants = resonance.estimate_frame_formants
+
+    def estimate_frame_formants(frame: np.ndarray, **kwargs: Any) -> Any:
+        result = original_formants(frame, **kwargs)
+        trace_kwargs = {key: kwargs[key] for key in ("sample_rate_hz", "formant_ceiling_hz")}
+        trace = trace_frame_formants(
+            frame,
+            min_rms=kwargs.get("min_rms", 1e-4),
+            peak_filter=kwargs["peak_filter"],
+            **trace_kwargs,
+        )
+        recording.formant_calls.append(
+            FormantCall(stream, np.array(frame, copy=True), kwargs, result, trace)
+        )
+        return result
+
+    def voiced_frame_formants(frame: np.ndarray, **kwargs: Any) -> Any:
+        before, pitch_call = len(recording.formant_calls), len(estimates)
+        result = original_frame(frame, **kwargs)
+        # The gate's estimate_f0 is the first pitch call inside the frame.
+        gate = estimates[pitch_call]
+        assert gate.site == "resonance", gate.site
+        call = before if len(recording.formant_calls) > before else None
+        recording.rows.append(FrameRow(frozenset(gate.trace.unsettled), call, result))
+        return result
+
+    return {
+        "_voiced_frame_formants": voiced_frame_formants,
+        "estimate_frame_formants": estimate_frame_formants,
+    }
+
+
+def resonance_accumulator(
+    recording: ResonanceRecording, stream: str
+) -> type[resonance.StreamingResonanceAccumulator]:
+    class RecordingAccumulator(resonance.StreamingResonanceAccumulator):
+        def __init__(self, **kwargs: Any) -> None:
+            super().__init__(**kwargs)
+            self.log = AccumulatorLog(stream, kwargs)
+            self.row_ids: list[int] = []
+            recording.accumulators.append(self.log)
+
+        def add_samples(self, samples: np.ndarray, *, min_rms: float = 1e-4) -> None:
+            before = len(recording.rows)
+            super().add_samples(samples, min_rms=min_rms)
+            self.row_ids.extend(range(before, len(recording.rows)))
+            copied = np.array(samples, dtype=np.float32, copy=True)
+            self.log.events.append(("add", copied, min_rms, self.frame_count))
+
+        def metrics(self) -> RealtimeResonanceEstimate:
+            estimate = super().metrics()
+            window = tuple(self.row_ids[len(self.row_ids) - self.frame_count :])
+            self.log.events.append(("metrics", estimate, window if self.frame_count else ()))
+            return estimate
+
+    return RecordingAccumulator
 
 
 def _view_errors(trace: ViewTrace, rust_view: Any) -> dict[str, tuple[float, float]]:
@@ -130,7 +193,9 @@ def _unrounded(segments: list[engine.SibilantSegment]) -> dict[str, float]:
     }
 
 
-def _accumulator(recording: Recording, stream: str) -> type[sibilants.StreamingSibilantAccumulator]:
+def sibilant_accumulator(
+    recording: SibilantRecording, stream: str
+) -> type[sibilants.StreamingSibilantAccumulator]:
     class LockstepAccumulator(sibilants.StreamingSibilantAccumulator):
         def __init__(self, *, sample_rate_hz: int, window_duration_s: float = 1.0) -> None:
             super().__init__(sample_rate_hz=sample_rate_hz, window_duration_s=window_duration_s)
@@ -232,47 +297,3 @@ def _accumulator(recording: Recording, stream: str) -> type[sibilants.StreamingS
             return expected
 
     return LockstepAccumulator
-
-
-def _quality(recording: Recording, stream: str) -> Any:
-    def estimate_live_quality(samples: np.ndarray, *, sample_rate_hz: int) -> Any:
-        trace = trace_live_quality(samples, sample_rate_hz=sample_rate_hz)
-        actual = vocal_analyzer_core.estimate_live_quality(samples, sample_rate_hz=sample_rate_hz)
-        unrounded = vocal_analyzer_core.estimate_live_quality_unrounded(
-            samples, sample_rate_hz=sample_rate_hz
-        )
-        periodicity = None
-        if trace.periodicity is not None:
-            mono = np.asarray(samples, dtype=np.float64)
-            centered = mono - float(np.mean(mono))
-            pitch = vocal_analyzer_core.estimate_f0(
-                centered, sample_rate_hz=sample_rate_hz, min_confidence=0.0
-            )
-            periodicity = pitch.confidence
-        recording.quality.append(QualityCall(stream, trace, actual, unrounded, periodicity))
-        return trace.result
-
-    return estimate_live_quality
-
-
-def live_streams() -> list[ReplayStream]:
-    return [*streams(), *octave_streams(), *sibilant_streams()]
-
-
-@cache
-def recorded_calls() -> Recording:
-    recording = Recording()
-    for stream in live_streams():
-        name = stream.name
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(analyzer, "estimate_live_quality", _quality(recording, name))
-            patch.setattr(analyzer, "StreamingSibilantAccumulator", _accumulator(recording, name))
-            config = RealtimeConfig(
-                sample_rate_hz=stream.sample_rate_hz, enabled_metrics=ENABLED_METRICS
-            )
-            live = analyzer.StreamingAnalyzer(config)
-            for chunk, timestamp_s in zip(stream.chunks(), chunk_timestamps(stream), strict=True):
-                live.accept_samples(
-                    chunk, sample_rate_hz=stream.sample_rate_hz, timestamp_s=timestamp_s
-                )
-    return recording

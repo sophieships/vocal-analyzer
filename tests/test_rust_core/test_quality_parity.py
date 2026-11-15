@@ -1,6 +1,6 @@
 """The Rust live-quality estimate reproduces ``realtime/quality.py`` on every analyzer call.
 
-Inputs (``live_calls.py``): every ``estimate_live_quality`` call the reference
+Inputs (``analyzer_calls.py``): every ``estimate_live_quality`` call the reference
 ``StreamingAnalyzer`` makes over the 40 replay streams, the 8 octave-scenario streams and
 the 2 full-length jfk.wav streams, each repeated through the binding.
 
@@ -77,7 +77,7 @@ from collections import Counter
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.live_calls import QualityCall, recorded_calls
+from tests.test_rust_core.analyzer_calls import QualityCall, recorded_calls
 from tests.test_rust_core.quality_trace import SPECTRAL_TIES
 from vocal_analyzer.realtime import quality
 

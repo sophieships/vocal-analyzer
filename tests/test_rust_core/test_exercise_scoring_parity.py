@@ -12,10 +12,12 @@ The replay set carries no exercise, so the definitions come from the repo's own 
   (``formant_dispersion_hz`` in Hz);
 - ``intonation-arc`` squeezed to 1 s, so its target loops several times in each stream.
 
-The reference ``StreamingAnalyzer`` runs each definition (``RealtimeConfig(exercise=...)``,
-levels, pitch and resonance enabled) over the 40 replay streams and the 8 octave-scenario
-streams; every ``score_exercise_frame`` call is recorded with its arguments and result
-and repeated through the binding, comparing every ``ExerciseFrameScore`` field.
+Inputs (``analyzer_calls.py``): the arguments of every ``score_exercise_frame`` call the
+reference ``StreamingAnalyzer`` makes over the 40 replay streams and the 8 octave-scenario
+streams. None depends on the exercise (timestamp, voicing, pitch ambiguity, F0,
+dispersion), so the reference scores each definition on every call's arguments, as an
+analyzer configured with it would, and the binding repeats the call, comparing every
+``ExerciseFrameScore`` field.
 
 Exact by construction: the branch taken before the error (scoring disabled, voicing,
 pitch ambiguity, missing metric) reads the same flags and values; ``target_value_at`` is
@@ -59,19 +61,14 @@ from typing import Any
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_calls import octave_streams
-from tests.test_rust_core.foundation_frames import chunk_timestamps, streams
+from tests.test_rust_core import analyzer_calls
+from tests.test_rust_core.analyzer_calls import analyzer_names, exercise_library, on_streams
 from vocal_analyzer.exercises import scoring
-from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.models import (
     MOVING_PITCH_KINDS,
     ExerciseDefinition,
     ExerciseFrameScore,
 )
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
-from vocal_analyzer.models.profiles import FEMININE_REFERENCE
-from vocal_analyzer.realtime import analyzer
-from vocal_analyzer.realtime.models import RealtimeConfig
 
 U = 2.0**-53
 EXACT_FIELDS = (
@@ -86,17 +83,6 @@ EXACT_FIELDS = (
 )
 
 
-def _library(low: float, anchor: float, high: float) -> dict[str, ExerciseDefinition]:
-    profile = ExerciseTargetProfile(
-        pitch_anchor_hz=anchor,
-        pitch_low_hz=low,
-        pitch_high_hz=high,
-        resonance_anchor_hz=1120.0,
-        history_count=2,
-    )
-    return {item.id: item for item in build_exercise_library(profile, FEMININE_REFERENCE)}
-
-
 def _looping(exercise: ExerciseDefinition, duration_s: float) -> ExerciseDefinition:
     scale = duration_s / exercise.duration_s
     targets = tuple(replace(point, time_s=point.time_s * scale) for point in exercise.targets)
@@ -105,13 +91,13 @@ def _looping(exercise: ExerciseDefinition, duration_s: float) -> ExerciseDefinit
 
 @cache
 def exercises() -> tuple[ExerciseDefinition, ...]:
-    library = _library(150.0, 180.0, 220.0)
+    library = exercise_library(150.0, 180.0, 220.0)
     resonance = library["resonance-target"]
     return (
         library["constant-pitch"],
         library["chant"],
         library["pitch-stair"],
-        _library(168.0, 180.0, 192.0)["pitch-glide"],
+        exercise_library(168.0, 180.0, 192.0)["pitch-glide"],
         library["phrase-read"],
         resonance,
         replace(resonance, id="resonance-target-scored", scoring_enabled=True),
@@ -129,32 +115,18 @@ class ScoreCall:
 
 @cache
 def recorded_calls() -> tuple[ScoreCall, ...]:
-    calls: list[ScoreCall] = []
-    for exercise in exercises():
-        for stream in [*streams(), *octave_streams()]:
-
-            def score_exercise_frame(
-                definition: ExerciseDefinition, *, _stream: str = stream.name, **kwargs: Any
-            ) -> ExerciseFrameScore:
-                expected = scoring.score_exercise_frame(definition, **kwargs)
-                calls.append(ScoreCall(_stream, definition, kwargs, expected))
-                return expected
-
-            with pytest.MonkeyPatch.context() as patch:
-                patch.setattr(analyzer, "score_exercise_frame", score_exercise_frame)
-                config = RealtimeConfig(
-                    sample_rate_hz=stream.sample_rate_hz,
-                    enabled_metrics=("levels", "pitch", "resonance"),
-                    exercise=exercise,
-                )
-                live = analyzer.StreamingAnalyzer(config)
-                for chunk, timestamp_s in zip(
-                    stream.chunks(), chunk_timestamps(stream), strict=True
-                ):
-                    live.accept_samples(
-                        chunk, sample_rate_hz=stream.sample_rate_hz, timestamp_s=timestamp_s
-                    )
-    return tuple(calls)
+    """Each definition scored on every call's arguments, as the analyzer would score it."""
+    inputs = on_streams(analyzer_calls.recorded_calls().scores, analyzer_names())
+    return tuple(
+        ScoreCall(
+            call.stream,
+            exercise,
+            call.kwargs,
+            scoring.score_exercise_frame(exercise, **call.kwargs),
+        )
+        for exercise in exercises()
+        for call in inputs
+    )
 
 
 @dataclass(frozen=True)

@@ -101,7 +101,12 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_calls import EstimateCall, recorded_calls
+from tests.test_rust_core.analyzer_calls import (
+    EstimateCall,
+    analyzer_names,
+    on_streams,
+    recorded_calls,
+)
 from tests.test_rust_core.foundation_frames import analyzer_windows, twenty_ms_streams
 from tests.test_rust_core.pitch_trace import (
     LAG_DECISIONS,
@@ -139,7 +144,7 @@ def _assert_estimate_matches(call: EstimateCall) -> None:
 
 
 def test_estimate_f0_matches_every_call_the_analyzer_makes() -> None:
-    calls = recorded_calls().estimates
+    calls = on_streams(recorded_calls().estimates, analyzer_names())
     sites = Counter(call.site for call in calls)
     assert {"analyzer", "quality", "resonance"} <= set(sites), sites
     assert any(call.kwargs.get("previous_f0_hz") is not None for call in calls)
@@ -149,7 +154,7 @@ def test_estimate_f0_matches_every_call_the_analyzer_makes() -> None:
 
 
 def test_frame_periodicity_matches_every_call_the_analyzer_makes() -> None:
-    calls = recorded_calls().periodicity
+    calls = on_streams(recorded_calls().periodicity, analyzer_names())
     assert calls
     for call in calls:
         assert abs(call.actual - call.trace.value) <= call.trace.tolerance, call.stream
@@ -159,7 +164,7 @@ def test_frame_periodicity_matches_every_call_the_analyzer_makes() -> None:
 
 
 def test_lower_octave_support_matches_every_call_the_analyzer_makes() -> None:
-    calls = recorded_calls().lower_octave
+    calls = on_streams(recorded_calls().lower_octave, analyzer_names())
     assert {True, False} <= {call.trace.result for call in calls}
     for call in calls:
         assert call.trace.result == call.trace.reference, call.stream

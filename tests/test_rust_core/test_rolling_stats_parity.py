@@ -1,9 +1,9 @@
 """The Rust rolling pitch statistics reproduce ``realtime/rolling_stats.py`` over the analyzer.
 
-Inputs: the ``RollingPitchStats`` of each reference ``StreamingAnalyzer`` over the 40
-replay streams and the 8 octave-scenario streams (``analyzer_calls.octave_streams``),
-every live metric enabled, logs its constructor arguments and every ``add`` (timestamp
-and the reference's ``PitchEstimate``) and ``rolling_metrics`` call in order. Each log is
+Inputs (``analyzer_calls.py``): the ``RollingPitchStats`` of each reference
+``StreamingAnalyzer`` over the 40 replay streams and the 8 octave-scenario streams, every
+live metric enabled, logs its constructor arguments and every ``add`` (timestamp and the
+reference's ``PitchEstimate``) and ``rolling_metrics`` call in order. Each log is
 replayed into a fresh Rust instance, comparing every ``RealtimeRollingMetrics`` field and
 ``rolling_frame_count`` after each call.
 
@@ -46,18 +46,16 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from dataclasses import dataclass, field
-from functools import cache
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_calls import ENABLED_METRICS, octave_streams
-from tests.test_rust_core.foundation_frames import chunk_timestamps, streams
-from vocal_analyzer.realtime import analyzer, rolling_stats
-from vocal_analyzer.realtime.models import RealtimeConfig, RealtimeRollingMetrics
+from tests.test_rust_core.analyzer_calls import analyzer_names, on_streams, recorded_calls
+from vocal_analyzer.realtime import rolling_stats
+from vocal_analyzer.realtime.models import RealtimeRollingMetrics
 from vocal_analyzer.realtime.pitch import PitchEstimate
 
 U = 2.0**-53
@@ -145,9 +143,9 @@ def _rolling_trace(frames: tuple[Any, ...], min_voiced_frames: int) -> RollingTr
     return RollingTrace(exact, _semitone_trace(voiced_f0))
 
 
-def _checked_trace(stats: rolling_stats.RollingPitchStats, expected: Any) -> RollingTrace:
-    """The trace of ``stats``' window, after checking it rounds to the reference's output."""
-    trace = _rolling_trace(tuple(stats._frames), stats.min_voiced_frames)
+def _checked_trace(frames: tuple[Any, ...], min_voiced_frames: int, expected: Any) -> RollingTrace:
+    """The trace of a window, after checking it rounds to the reference's output."""
+    trace = _rolling_trace(frames, min_voiced_frames)
     for name, digits in ROUNDED_EXACT_FIELDS.items():
         operand = trace.exact[name]
         assert (None if operand is None else round(operand, digits)) == getattr(expected, name)
@@ -156,52 +154,6 @@ def _checked_trace(stats: rolling_stats.RollingPitchStats, expected: Any) -> Rol
     else:
         assert round(trace.semitones.value, 2) == expected.std_dev_semitones
     return trace
-
-
-@dataclass
-class StatsLog:
-    stream: str
-    window_duration_s: float
-    min_voiced_frames: int
-    events: list[tuple[Any, ...]] = field(default_factory=list)
-
-
-def _recording_stats(logs: list[StatsLog], stream: str) -> type[rolling_stats.RollingPitchStats]:
-    class RecordingStats(rolling_stats.RollingPitchStats):
-        def __init__(self, *, window_duration_s: float, min_voiced_frames: int = 3) -> None:
-            super().__init__(
-                window_duration_s=window_duration_s, min_voiced_frames=min_voiced_frames
-            )
-            self.log = StatsLog(stream, window_duration_s, min_voiced_frames)
-            logs.append(self.log)
-
-        def add(self, timestamp_s: float, estimate: PitchEstimate) -> None:
-            super().add(timestamp_s, estimate)
-            self.log.events.append(("add", timestamp_s, estimate, self.rolling_frame_count))
-
-        def rolling_metrics(self) -> RealtimeRollingMetrics:
-            result = super().rolling_metrics()
-            self.log.events.append(("rolling_metrics", result, _checked_trace(self, result)))
-            return result
-
-    return RecordingStats
-
-
-@cache
-def recorded_logs() -> tuple[StatsLog, ...]:
-    logs: list[StatsLog] = []
-    for stream in [*streams(), *octave_streams()]:
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(analyzer, "RollingPitchStats", _recording_stats(logs, stream.name))
-            config = RealtimeConfig(
-                sample_rate_hz=stream.sample_rate_hz, enabled_metrics=ENABLED_METRICS
-            )
-            live = analyzer.StreamingAnalyzer(config)
-            for chunk, timestamp_s in zip(stream.chunks(), chunk_timestamps(stream), strict=True):
-                live.accept_samples(
-                    chunk, sample_rate_hz=stream.sample_rate_hz, timestamp_s=timestamp_s
-                )
-    return tuple(logs)
 
 
 def _assert_metrics_match(
@@ -228,7 +180,7 @@ def _assert_metrics_match(
 
 
 def test_rolling_stats_match_every_call_the_analyzer_makes() -> None:
-    logs = recorded_logs()
+    logs = on_streams(recorded_calls().rolling, analyzer_names())
     assert len(logs) == 48
     reasons: Counter[str] = Counter()
     for log in logs:
@@ -242,7 +194,8 @@ def test_rolling_stats_match_every_call_the_analyzer_makes() -> None:
                 rust.add(timestamp_s, estimate)
                 assert rust.rolling_frame_count == frame_count, context
             else:
-                _, expected, trace = event
+                _, expected, frames = event
+                trace = _checked_trace(frames, log.min_voiced_frames, expected)
                 reasons.update(expected.reasons)
                 reasons[expected.confidence] += 1
                 _assert_metrics_match(expected, rust, trace, context)
@@ -297,7 +250,12 @@ def test_edge_sequences_match_the_reference(events: list[tuple[float, PitchEstim
         rust.add(timestamp_s, estimate)
         assert rust.rolling_frame_count == reference.rolling_frame_count
         expected = reference.rolling_metrics()
-        _assert_metrics_match(expected, rust, _checked_trace(reference, expected), timestamp_s)
+        _assert_metrics_match(
+            expected,
+            rust,
+            _checked_trace(tuple(reference._frames), reference.min_voiced_frames, expected),
+            timestamp_s,
+        )
 
 
 def test_an_empty_window_is_warming_up_in_both() -> None:
@@ -305,7 +263,12 @@ def test_an_empty_window_is_warming_up_in_both() -> None:
     rust = vocal_analyzer_core.RollingPitchStats(window_duration_s=2.0)
     expected = reference.rolling_metrics()
     assert expected.reasons == ("warming_up",)
-    _assert_metrics_match(expected, rust, _checked_trace(reference, expected), "empty")
+    _assert_metrics_match(
+        expected,
+        rust,
+        _checked_trace(tuple(reference._frames), reference.min_voiced_frames, expected),
+        "empty",
+    )
 
 
 def test_an_exact_decimal_tie_rounds_half_to_even() -> None:
