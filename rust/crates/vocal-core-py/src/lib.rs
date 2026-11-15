@@ -18,6 +18,8 @@ mod quality;
 mod resonance;
 mod ring_buffer;
 mod rolling_stats;
+mod sibilant_frames;
+mod sibilants;
 mod voicing_gate;
 
 /// The reference's `ValueError` for an argument the core rejects.
@@ -101,5 +103,7 @@ fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     formant_peaks::register(module)?;
     resonance::register(module)?;
     quality::register(module)?;
+    sibilant_frames::register(module)?;
+    sibilants::register(module)?;
     Ok(())
 }
