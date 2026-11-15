@@ -13,10 +13,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from tests.test_rust_core.fft_bound import UNIT_ROUNDOFF, fft_difference_bound, gamma
 from vocal_analyzer.realtime import pitch
 from vocal_analyzer.realtime.pitch import PitchEstimate
 
-UNIT_ROUNDOFF = 2.0**-53
 # Two NumPy windows differ by at most 2**-51 per weight (test_numeric_parity.py); with
 # the product's rounding on each side a windowed sample differs by < 2**-50 * |sample|.
 WINDOWED_SAMPLE = 2.0**-50
@@ -35,19 +35,6 @@ LAG_DECISIONS = (
 )
 # Decisions whose tie flips voicing and the published F0 but not the lag.
 VOICING_DECISIONS = ("confidence threshold", "parabolic denominator", "pitch range")
-
-
-def gamma(n: int) -> float:
-    return n * UNIT_ROUNDOFF / (1 - n * UNIT_ROUNDOFF)
-
-
-def fft_difference_bound(n: int, output_norm: float) -> float:
-    """Two FFT implementations' normwise difference (``test_fft_parity.py``)."""
-    if n & (n - 1) == 0:
-        constant, size = 14.0, n
-    else:
-        constant, size = 28.0, 1 << (2 * n - 1).bit_length()
-    return constant * max(math.log2(size), 1.0) * UNIT_ROUNDOFF * output_norm
 
 
 @dataclass
@@ -77,7 +64,8 @@ def autocorrelation_tolerance(mono: np.ndarray, windowed: np.ndarray, fft_size: 
     full_power_norm = math.sqrt(
         max(0.0, 2 * float(np.sum(power**2)) - power[0] ** 2 - power[-1] ** 2)
     )
-    lag_error = power_error + fft_difference_bound(fft_size, full_power_norm / math.sqrt(fft_size))
+    inverse = fft_difference_bound(fft_size, full_power_norm / math.sqrt(fft_size), inverse=True)
+    lag_error = power_error + inverse
     energy = window_norm**2
     return 2 * lag_error / (energy - lag_error) + 2 * UNIT_ROUNDOFF
 

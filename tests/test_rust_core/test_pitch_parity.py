@@ -13,12 +13,13 @@ Each call is repeated through the binding with the same arguments.
 range are exact, and ``window_duration_s`` and ``source``. To rounding: the normalized
 autocorrelation n_j. The Hann weights differ by < 2**-51 (``test_numeric_parity.py``),
 so windowed samples by < 2**-50 |x_i|. The zero-padded spectrum X (length M, a power of
-two) differs by at most E = sqrt(2) 14 log2(M) u ||X||_2 + sqrt(M) 2**-50 ||x||_2
-(``test_fft_parity.py``'s bound over the full Hermitian spectrum, plus the window term,
+two) differs by at most E = sqrt(2) B(M) ||X||_2 + sqrt(M) 2**-50 ||x||_2
+(B(M) of ``fft_bound.py``, 26.32u per log2 M, over the full Hermitian spectrum, plus
+the window term,
 with ||X||_2 = sqrt(M) ||w||_2). The power |X_k|**2 then differs by
 2 |X_k| |dX_k| + |dX_k|**2 + 6u |X_k|**2 per bin, so every autocorrelation lag, a 1/M
 sum over the full spectrum, by (2 ||X|| E + E**2 + 6u ||X||**2) / M plus the inverse
-transform's own 14 log2(M) u ||r||_2 (||r||_2 = ||P||_2 / sqrt(M)). Dividing by r_0 gives
+transform's own bound on ||r||_2 (||r||_2 = ||P||_2 / sqrt(M)). Dividing by r_0 gives
 the tolerance tau = 2 dr / (r_0 - dr) + 2u on each n_j, computed per call from the
 reference's own window (``pitch_trace.autocorrelation_tolerance``). ``confidence`` is a
 clamped n_j and is held to tau.
@@ -50,7 +51,7 @@ tolerance is their effect on the ratio. The analyzer's decision is ``>= 0.25``
 (``FRAME_PERIODICITY_VOICED_THRESHOLD``); a value within the tolerance of it is a tie.
 
 ``has_lower_octave_spectral_support`` (``rfft`` at the window length, Bluestein for
-most): the spectrum differs by E as above with C = 28 or 14; each band power by
+most): the spectrum differs by E as above, ``fft_bound.py`` at the window length; each band power by
 2 sqrt(H) E + E**2 + (6u + 2 gamma_b) H; the totals by their sums plus 2 gamma_8 T; the
 noise median lies between the medians of P - dP and P + dP. A tie is a verdict that an
 interval around the odd fraction (threshold 1e-3) or the prominence (threshold 20) can
