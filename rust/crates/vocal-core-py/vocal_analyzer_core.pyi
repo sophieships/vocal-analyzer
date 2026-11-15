@@ -1,6 +1,6 @@
 """Type stubs for the compiled binding; rust/crates/vocal-core-py/src/ defines it."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Protocol, overload
 
 import numpy as np
@@ -479,3 +479,13 @@ def _json_roundtrip(text: str, *, allow_nan: bool = True) -> str: ...
 
 # config.rs
 def normalize_realtime_config(config_json: str) -> str: ...
+
+# analyzer.rs
+class StreamingAnalyzer:
+    def __init__(
+        self, config_json: str, *, clock: Callable[[], float] | None = None
+    ) -> None: ...
+    def accept_samples(
+        self, samples: npt.ArrayLike, *, sample_rate_hz: int, timestamp_s: float
+    ) -> str: ...
+    def accept_pcm_json(self, pcm: bytes, meta_json: str) -> str: ...
