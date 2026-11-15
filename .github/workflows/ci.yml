@@ -42,10 +42,20 @@ jobs:
       artifacts: ${{ steps.filter.outputs.artifacts }}
       e2e: ${{ steps.filter.outputs.e2e }}
       ui: ${{ steps.filter.outputs.ui }}
+      draft: ${{ steps.draft.outputs.draft }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      # The event's copy of the draft flag is as old as the event: a push followed at once
+      # by marking the pull request ready can leave the push's run as the only one, still
+      # carrying draft=true. The jobs below use the flag as it is when this job runs.
+      - id: draft
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: echo "draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" --jq .draft)" >> "$GITHUB_OUTPUT"
       - id: filter
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -101,7 +111,7 @@ jobs:
 
   lint-and-test:
     needs: changes
-    if: needs.changes.outputs.full == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the Linux runners.
     timeout-minutes: 60
@@ -235,7 +245,7 @@ jobs:
 
   browser-e2e:
     needs: changes
-    if: needs.changes.outputs.e2e == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: needs.changes.outputs.e2e == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the Linux runners.
     timeout-minutes: 60
@@ -262,7 +272,7 @@ jobs:
 
   packaged-artifacts:
     needs: changes
-    if: needs.changes.outputs.artifacts == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: needs.changes.outputs.artifacts == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: ${{ vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh).
     timeout-minutes: 30
@@ -286,7 +296,7 @@ jobs:
     # The ruleset requires the check named "CI success". A draft's run skips the test
     # jobs, so it reports under another name and leaves the required check unreported:
     # no draft run can satisfy the ruleset for a head that is later marked ready.
-    name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Draft checks' || 'CI success' }}
+    name: ${{ needs.changes.outputs.draft == 'true' && 'Draft checks' || 'CI success' }}
     needs: [repo-gates, changes, metrics, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts]
     if: always()
     runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
