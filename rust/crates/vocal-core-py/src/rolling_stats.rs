@@ -1,9 +1,7 @@
 //! `vocal_analyzer.realtime.rolling_stats` from `vocal_core::rolling_stats`.
 
-use numpy::{AllowTypeChange, PyArrayLike1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::wrap_pyfunction;
 use vocal_core::pitch::{PITCH_PREVIEW_SOURCE, PitchEstimate};
 use vocal_core::rolling_stats::{self, DEFAULT_MIN_VOICED_FRAMES};
 
@@ -98,17 +96,15 @@ impl RollingPitchStats {
     fn rolling_metrics(&self) -> RealtimeRollingMetrics {
         self.inner.rolling_metrics().into()
     }
-}
 
-/// `_std_dev_semitones`: the unrounded standard deviation in semitones from the median.
-#[pyfunction]
-fn std_dev_semitones(voiced_values: PyArrayLike1<'_, f64, AllowTypeChange>) -> PyResult<f64> {
-    Ok(rolling_stats::std_dev_semitones(voiced_values.as_slice()?))
+    /// `rolling_metrics` before the reference's roundings, for the parity test.
+    fn rolling_metrics_unrounded(&self) -> RealtimeRollingMetrics {
+        self.inner.rolling_metrics_unrounded().into()
+    }
 }
 
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<RealtimeRollingMetrics>()?;
     module.add_class::<RollingPitchStats>()?;
-    module.add_function(wrap_pyfunction!(std_dev_semitones, module)?)?;
     Ok(())
 }

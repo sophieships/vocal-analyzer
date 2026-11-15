@@ -281,7 +281,7 @@ pub fn summarize_frames_unrounded(
 
 /// `_std_dev_semitones`: the population standard deviation of the voiced values in
 /// semitones from their median.
-pub fn std_dev_semitones(voiced_values: &[f64]) -> f64 {
+fn std_dev_semitones(voiced_values: &[f64]) -> f64 {
     if voiced_values.is_empty() {
         return 0.0;
     }
