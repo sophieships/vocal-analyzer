@@ -12,19 +12,18 @@ analysis dependencies.
 from typing import Final
 
 TOOLTIPS: Final[dict[str, str]] = {
+    # The three band metrics' sentences are also Settings' and Practice's explain sheets
+    # (catalog.json ``tooltips``), so they speak to the person practising.
     "f0": (
-        "Median fundamental frequency. One of the strongest acoustic "
-        "correlates of gender perception, shown here as a descriptive cue "
-        "rather than a verdict."
+        "How high or low your voice sits, as the middle of your speaking pitch across a recording."
     ),
     "formant_dispersion": (
-        "Whole-recording proxy for apparent vocal-tract size and resonance. "
-        "Lower dispersion reflects a longer apparent vocal tract; higher "
-        "dispersion reflects a shorter one. Useful for trend tracking, but "
-        "less directly validated for perception than speaking F0."
+        "How bright or dark your voice sounds, as one number for a whole recording. Higher "
+        "is brighter. You can show it in centimetres of vocal tract instead, under Display; "
+        "it is the same measurement."
     ),
     "pitch_expressiveness": (
-        "Standard deviation of F0 in semitones. A measure of how much pitch varies during speech."
+        "How much your pitch moves while you speak, in semitones. It has no reference ranges."
     ),
     "pitch_range": (
         "Lowest and highest voiced F0 detected in the recording. Sensitive "
@@ -44,8 +43,9 @@ TOOLTIPS: Final[dict[str, str]] = {
         "correlation cue, not a perception verdict."
     ),
     "pitch_dynamism_quotient": (
-        "Pitch Dynamism Quotient (SD / mean). A scale-invariant measure "
-        "of pitch variability shown as a descriptive cue."
+        "How much your pitch varies, as its standard deviation divided by its mean. Like "
+        "Expressiveness it measures variation, on a scale that doesn't depend on how high "
+        "your voice is."
     ),
     "percentage_voiced": (
         "Fraction of the recording that contained voiced speech. Long pauses "
@@ -116,17 +116,17 @@ TOOLTIPS: Final[dict[str, str]] = {
         "measure loses some gender-discrimination power."
     ),
     "voice_quality_perception": (
-        "PVQD-validated model prediction of CAPE-V voice-quality ratings. "
-        "Typical held-out error (MAE) on PVQD describes population performance, "
-        "not a per-recording interval. This is "
-        "not a perceived-gender score."
+        "How a clinician might rate the overall quality of your voice from 0 to 100, "
+        "estimated by a model; 0 is a voice with nothing unusual to hear. It is not about "
+        "gender, and it is not a diagnosis."
     ),
     "f1_median": "Median first-formant frequency across voiced frames.",
     "f2_median": "Median second-formant frequency across voiced frames.",
     "f3_median": "Median third-formant frequency across voiced frames.",
     "f4_median": "Median fourth-formant frequency across voiced frames.",
     "formant_ceiling_hz": (
-        "Upper frequency limit used for formant tracking. Adapted to the speaker when possible."
+        "The highest formant frequency the tracker looked for in this recording. The app "
+        "chose it for you; it is not a measurement of your voice."
     ),
     "num_voiced_frames": (
         "Number of analysis frames with detected voicing used for the "
