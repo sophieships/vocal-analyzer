@@ -10,11 +10,8 @@ from vocal_analyzer.engine.pitch import (
     extract_pitch_frame_track,
     summarize_pitch_frame_track,
 )
-from vocal_analyzer.engine.sibilants import (
-    FRAME_DURATION_S,
-    HOP_DURATION_S,
-    extract_sibilant_moments,
-)
+from vocal_analyzer.engine.sibilant_stage import extract_sibilant_moments
+from vocal_analyzer.engine.sibilants import FRAME_DURATION_S, HOP_DURATION_S
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.resonance import estimate_live_resonance

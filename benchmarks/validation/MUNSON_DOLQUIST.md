@@ -50,8 +50,9 @@ holds everything that compares against the workbook or the listeners:
   comparator tier, like the openSMILE export;
 - perturbation: per-token ratios between two conditions of one speaker's sentence that differ
   in F0 alone or in the formants alone, for pitch, formant dispersion, F1–F3 and VTL;
-- /s/ band: sibilant moments at 16 kHz through our path and at full band (1 kHz to Nyquist)
-  on the 44.1 kHz source, over the same accepted frames;
+- /s/ band: sibilant moments at 16 kHz through our path, the engine's wide-band moments
+  (1–11 kHz, `sibilants.wide_band`) and full band (1 kHz to Nyquist) on the 44.1 kHz source,
+  over the same accepted frames;
 - listener association: Spearman rank correlation of our readings and the workbook's with
   each listener group's share, with 95 % intervals from a bootstrap over speakers.
 

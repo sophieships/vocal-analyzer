@@ -21,6 +21,7 @@ from vocal_analyzer.models.coercion import (
     deserialize_optional_positive,
 )
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, LEGACY_RESULT_PROFILE_KEY
+from vocal_analyzer.models.sibilant_moments import SibilantBandMoments, check_spectral_moments
 
 logger = logging.getLogger(__name__)
 
@@ -910,23 +911,16 @@ class SibilantResult:
     segment_count: int
     total_duration_s: float
     method: SibilantMethodName = "energy"
+    wide_band: SibilantBandMoments | None = None
 
     def __post_init__(self) -> None:
-        positive_metrics = {
-            "center_of_gravity_hz": self.center_of_gravity_hz,
-            "spread_hz": self.spread_hz,
-            "total_duration_s": self.total_duration_s,
-        }
-        for name, value in positive_metrics.items():
-            if not isfinite(value) or value <= 0:
-                raise ValueError(f"{name} must be finite and positive, got {value!r}")
-        finite_metrics = {
-            "skewness": self.skewness,
-            "kurtosis": self.kurtosis,
-        }
-        for name, value in finite_metrics.items():
-            if not isfinite(value):
-                raise ValueError(f"{name} must be finite, got {value!r}")
+        check_spectral_moments(
+            self.center_of_gravity_hz, self.spread_hz, self.skewness, self.kurtosis
+        )
+        if not isfinite(self.total_duration_s) or self.total_duration_s <= 0:
+            raise ValueError(
+                f"total_duration_s must be finite and positive, got {self.total_duration_s!r}"
+            )
         if self.segment_count <= 0:
             raise ValueError(f"segment_count must be positive, got {self.segment_count!r}")
         if self.method not in VALID_SIBILANT_METHODS:
@@ -943,7 +937,7 @@ class SibilantResult:
             "segment_count": self.segment_count,
             "total_duration_s": self.total_duration_s,
             "method": self.method,
-        }
+        } | ({} if self.wide_band is None else {"wide_band": self.wide_band.to_dict()})
 
     @classmethod
     def from_dict(cls, data: dict) -> SibilantResult | None:
@@ -965,6 +959,7 @@ class SibilantResult:
                 segment_count=segment_count,
                 total_duration_s=float(data["total_duration_s"]),
                 method=method,
+                wide_band=SibilantBandMoments.from_dict(data.get("wide_band")),
             )
         except (KeyError, TypeError, ValueError):
             logger.warning(

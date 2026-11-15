@@ -248,11 +248,15 @@ def sibilant_table(
             [_f(r["spread_full_hz"]) - _f(r["spread_16k_hz"]) for r in full]
         ),
         "cog_16k_hz": spread([_f(r["cog_16k_hz"]) for r in full]),
+        "cog_wide_hz": spread([_f(r["cog_wide_hz"]) for r in full]),
         "cog_full_hz": spread([_f(r["cog_full_hz"]) for r in full]),
         "workbook_m1_hz": spread([float(v) for v in m1_values if v is not None]),
         "workbook_m1_above_8k": sum(1 for v in m1_values if v is not None and v > 8000.0),
         "16k_minus_workbook_m1_hz": spread(
             [_f(r["cog_16k_hz"]) - _f(r["workbook_m1_hz"]) for r in with_m1]
+        ),
+        "wide_minus_workbook_m1_hz": spread(
+            [_f(r["cog_wide_hz"]) - _f(r["workbook_m1_hz"]) for r in with_m1]
         ),
         "full_minus_workbook_m1_hz": spread(
             [_f(r["cog_full_hz"]) - _f(r["workbook_m1_hz"]) for r in with_m1]
