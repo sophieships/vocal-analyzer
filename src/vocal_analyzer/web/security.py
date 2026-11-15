@@ -1,4 +1,13 @@
-"""Request guards: same-origin writes always, and a shared secret for remote exposure.
+"""Request guards: an allowed Host and same-origin writes always, and a shared secret.
+
+Every HTTP request and WebSocket handshake must name an allowed host in its ``Host`` header,
+or it is refused with ``400 host_not_allowed`` (a handshake closes with 1008 before it is
+accepted). The allowed names are the loopback names (``localhost``, ``127.0.0.1``, ``::1``),
+the address ``serve --host`` bound when it is a specific address, ``serve --allow-host`` and
+the comma-separated ``VOCAL_ALLOWED_HOSTS`` variable, on any port. A page on another domain
+that its owner re-resolves to ``127.0.0.1`` (DNS rebinding) sends its own name as the Host,
+so this check is what stops it from reading the API; the Origin checks below cannot, because
+such a page's Origin matches its Host.
 
 The localhost server has no authentication, so its one always-on guard is about browsers:
 a page on another site can send a ``multipart/form-data`` or bodyless ``POST`` to
@@ -34,24 +43,28 @@ from __future__ import annotations
 
 import base64
 import hmac
+import ipaddress
 import logging
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import TYPE_CHECKING, Final
 from urllib.parse import urlsplit
 
+from starlette.datastructures import Headers
 from starlette.responses import Response
 
 from vocal_analyzer.web.errors import (
     CODE_AUTH_INVALID,
     CODE_AUTH_REQUIRED,
     CODE_CROSS_SITE_REQUEST,
+    CODE_HOST_NOT_ALLOWED,
     ApiError,
     api_error_response,
 )
 
 if TYPE_CHECKING:
     from fastapi import FastAPI, Request
+    from starlette.types import ASGIApp, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +72,9 @@ SHARED_SECRET_ENV_VAR: Final[str] = "VOCAL_WEB_SECRET"
 AUTH_HEADER: Final[str] = "X-Vocal-Auth"
 API_PATH_PREFIX: Final[str] = "/api/"
 MUTATING_METHODS: Final[frozenset[str]] = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+ALLOWED_HOSTS_ENV_VAR: Final[str] = "VOCAL_ALLOWED_HOSTS"
+LOOPBACK_HOST_NAMES: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
+WILDCARD_BIND_ADDRESSES: Final[frozenset[str]] = frozenset({"", "0.0.0.0", "::"})
 
 
 def load_shared_secret() -> str | None:
@@ -207,3 +223,70 @@ def websocket_secret_matches(protocols: list[str], expected: str) -> bool:
     token = base64.urlsafe_b64encode(expected.encode("utf-8")).decode("ascii").rstrip("=")
     expected_protocol = "vocal-auth." + token
     return any(secret_matches(protocol, expected_protocol) for protocol in protocols)
+
+
+def host_name(host: str) -> str:
+    """Return the lower-case name in a ``Host`` value, without its port or trailing dot."""
+    value = host.strip().lower()
+    if value.startswith("["):
+        return value[1:].partition("]")[0]
+    if value.count(":") == 1:
+        value = value.partition(":")[0]
+    return value.rstrip(".")
+
+
+def is_loopback_address(host: str) -> bool:
+    """Whether ``serve --host`` names this machine only (``localhost`` or a loopback IP)."""
+    name = host_name(host)
+    if name == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(name).is_loopback
+    except ValueError:
+        return False
+
+
+def load_allowed_hosts() -> list[str]:
+    """Return the names in ``VOCAL_ALLOWED_HOSTS``, split on commas and whitespace."""
+    return os.environ.get(ALLOWED_HOSTS_ENV_VAR, "").replace(",", " ").split()
+
+
+def served_host_names(allowed_hosts: Iterable[str], bind_host: str | None = None) -> frozenset[str]:
+    """The names a request's Host may carry: loopback, the bound address, and ``allowed_hosts``."""
+    names = set(LOOPBACK_HOST_NAMES)
+    names.update(host_name(entry) for entry in allowed_hosts)
+    if bind_host is not None and bind_host.strip() not in WILDCARD_BIND_ADDRESSES:
+        names.add(host_name(bind_host))
+    names.discard("")
+    return frozenset(names)
+
+
+class HostAllowlistMiddleware:
+    """Refuse HTTP requests and WebSocket handshakes whose ``Host`` is not an allowed name."""
+
+    def __init__(self, app: ASGIApp, allowed: frozenset[str]) -> None:
+        self.app = app
+        self.allowed = allowed
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        host = Headers(scope=scope).get("host", "")
+        if host_name(host) in self.allowed:
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        response = api_error_response(
+            ApiError(
+                code=CODE_HOST_NOT_ALLOWED,
+                message=(
+                    f"This server does not answer requests for {host_name(host) or 'no host'!r}. "
+                    f"Add the name to {ALLOWED_HOSTS_ENV_VAR} or pass serve --allow-host."
+                ),
+                status=400,
+            )
+        )
+        await response(scope, receive, send)
