@@ -26,6 +26,9 @@ pub const HOP_DURATION_S: f64 = 0.020;
 pub const RESONANCE_WINDOW_S: f64 = 0.300;
 
 /// `RealtimeResonanceEstimate`, with the fields of its `to_dict`.
+///
+/// The `_unrounded` functions return the values before the reference's `round(x, 1)`;
+/// `rounded` applies it, the only place it happens.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RealtimeResonanceEstimate {
     pub confidence: &'static str,
@@ -34,6 +37,20 @@ pub struct RealtimeResonanceEstimate {
     pub f2_median_hz: Option<f64>,
     pub f3_median_hz: Option<f64>,
     pub formant_dispersion_hz: Option<f64>,
+}
+
+impl RealtimeResonanceEstimate {
+    /// The published estimate: each value rounded to 0.1 Hz.
+    pub fn rounded(self) -> Self {
+        let round = |value| python_round(value, 1);
+        Self {
+            f1_median_hz: self.f1_median_hz.map(round),
+            f2_median_hz: self.f2_median_hz.map(round),
+            f3_median_hz: self.f3_median_hz.map(round),
+            formant_dispersion_hz: self.formant_dispersion_hz.map(round),
+            ..self
+        }
+    }
 }
 
 fn unavailable(reason: &'static str) -> RealtimeResonanceEstimate {
@@ -79,6 +96,16 @@ pub fn median_resonance_estimate(
     formant_ceiling_hz: f64,
     min_voiced_frames: usize,
 ) -> RealtimeResonanceEstimate {
+    median_resonance_estimate_unrounded(formant_rows, formant_ceiling_hz, min_voiced_frames)
+        .rounded()
+}
+
+/// `median_resonance_estimate` before the rounding of its values.
+pub fn median_resonance_estimate_unrounded(
+    formant_rows: &[[f64; 3]],
+    formant_ceiling_hz: f64,
+    min_voiced_frames: usize,
+) -> RealtimeResonanceEstimate {
     if formant_rows.len() < min_voiced_frames {
         return unavailable("insufficient_voiced_frames");
     }
@@ -93,10 +120,10 @@ pub fn median_resonance_estimate(
     RealtimeResonanceEstimate {
         confidence: "low",
         reasons: vec!["experimental", "trailing_window"],
-        f1_median_hz: Some(python_round(f1, 1)),
-        f2_median_hz: Some(python_round(f2, 1)),
-        f3_median_hz: Some(python_round(f3, 1)),
-        formant_dispersion_hz: Some(python_round(dispersion, 1)),
+        f1_median_hz: Some(f1),
+        f2_median_hz: Some(f2),
+        f3_median_hz: Some(f3),
+        formant_dispersion_hz: Some(dispersion),
     }
 }
 
@@ -213,10 +240,15 @@ impl StreamingResonanceAccumulator {
 
     /// Median the voiced sub-frames in the trailing window into an estimate.
     pub fn metrics(&self) -> RealtimeResonanceEstimate {
+        self.metrics_unrounded().rounded()
+    }
+
+    /// `metrics` before the rounding of its values.
+    pub fn metrics_unrounded(&self) -> RealtimeResonanceEstimate {
         if self.rows.is_empty() {
             return unavailable("warming_up");
         }
-        median_resonance_estimate(
+        median_resonance_estimate_unrounded(
             &self.voiced_rows(),
             self.config.formant_ceiling_hz,
             self.config.min_voiced_frames,
