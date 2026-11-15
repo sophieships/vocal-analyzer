@@ -8,6 +8,7 @@
 use core::f64::consts::PI;
 
 use crate::InvalidArgument;
+use crate::memo::cached;
 
 /// `np.sum` of a contiguous float64 array: the reduction starts at `0.0` and adds NumPy's
 /// pairwise sum (`pairwise_sum_DOUBLE`), which keeps eight partial sums up to 128
@@ -185,16 +186,30 @@ pub fn blackman(m: usize) -> Vec<f64> {
 
 /// `np.hanning(m)`.
 pub fn hanning(m: usize) -> Vec<f64> {
-    cosine_window(m, |n, denominator| {
-        0.5 + 0.5 * libm::cos(PI * n / denominator)
-    })
+    cached(
+        |caches| &mut caches.hanning,
+        m,
+        || {
+            cosine_window(m, |n, denominator| {
+                0.5 + 0.5 * libm::cos(PI * n / denominator)
+            })
+        },
+    )
+    .to_vec()
 }
 
 /// `np.hamming(m)`.
 pub fn hamming(m: usize) -> Vec<f64> {
-    cosine_window(m, |n, denominator| {
-        0.54 + 0.46 * libm::cos(PI * n / denominator)
-    })
+    cached(
+        |caches| &mut caches.hamming,
+        m,
+        || {
+            cosine_window(m, |n, denominator| {
+                0.54 + 0.46 * libm::cos(PI * n / denominator)
+            })
+        },
+    )
+    .to_vec()
 }
 
 /// `np.arange(1 - m, m, 2)` mapped through `term(n, m - 1)`, the shape every NumPy

@@ -20,6 +20,7 @@ use crate::exercise_scoring::{ExerciseFrame, ExerciseFrameScore, score_exercise_
 use crate::levels::{
     DEFAULT_CLIPPING_THRESHOLD, DEFAULT_SILENCE_RMS, LevelMetrics, compute_level_metrics,
 };
+use crate::memo::{Caches, with_caches};
 use crate::numeric::median;
 use crate::packet::{FrameMetrics, InputMetrics, Packet, Status};
 use crate::pitch::{
@@ -88,6 +89,7 @@ pub struct StreamingAnalyzer {
     pitch_trusted_f0s: VecDeque<f64>,
     sibilants: StreamingSibilantAccumulator,
     resonance: Option<(StreamingDecimator, StreamingResonanceAccumulator)>,
+    caches: Caches,
 }
 
 impl StreamingAnalyzer {
@@ -129,6 +131,7 @@ impl StreamingAnalyzer {
             sibilants: StreamingSibilantAccumulator::new(rate, config.rolling_window_s)?,
             resonance,
             config,
+            caches: Caches::default(),
         })
     }
 
@@ -153,6 +156,21 @@ impl StreamingAnalyzer {
         if !samples.iter().all(|sample| sample.is_finite()) {
             return Err(InvalidArgument("samples must be finite"));
         }
+        let mut caches = core::mem::take(&mut self.caches);
+        let packets = with_caches(&mut caches, || {
+            self.analyze(samples, sample_rate_hz, timestamp_s, clock)
+        });
+        self.caches = caches;
+        packets
+    }
+
+    fn analyze(
+        &mut self,
+        samples: &[f32],
+        sample_rate_hz: u32,
+        timestamp_s: f64,
+        clock: &mut dyn FnMut() -> f64,
+    ) -> Result<Vec<Packet>, InvalidArgument> {
         self.buffer.append(samples, timestamp_s)?;
         let positions = self.scheduler.accept(samples.len() as u64, timestamp_s)?;
 

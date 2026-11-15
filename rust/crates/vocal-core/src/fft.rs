@@ -29,6 +29,14 @@ use core::f64::consts::PI;
 use core::ops::{Add, Mul, Sub};
 
 use crate::InvalidArgument;
+use crate::memo::cached;
+
+/// The chirp and the kernel's spectrum of one Bluestein length and direction.
+#[derive(Debug)]
+pub(crate) struct BluesteinPlan {
+    chirp: Vec<Complex>,
+    kernel_spectrum: Vec<Complex>,
+}
 
 /// A complex float64 value; `*` is NumPy's complex multiplication.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -149,9 +157,15 @@ fn radix2(data: &mut [Complex], sign: f64) {
             data.swap(index, reversed);
         }
     }
-    let twiddles: Vec<Complex> = (0..n / 2)
-        .map(|index| Complex::unit(sign * (2.0 * PI * index as f64 / n as f64)))
-        .collect();
+    let twiddles = cached(
+        |caches| &mut caches.twiddles,
+        (n, sign > 0.0),
+        || {
+            (0..n / 2)
+                .map(|index| Complex::unit(sign * (2.0 * PI * index as f64 / n as f64)))
+                .collect()
+        },
+    );
     let mut size = 2;
     while size <= n {
         let half = size / 2;
@@ -173,6 +187,29 @@ fn radix2(data: &mut [Complex], sign: f64) {
 fn bluestein(data: &mut [Complex], sign: f64) {
     let n = data.len();
     let m = (2 * n - 1).next_power_of_two();
+    let plan = cached(
+        |caches| &mut caches.bluestein,
+        (n, sign > 0.0),
+        || bluestein_plan(n, m, sign),
+    );
+    let mut signal = vec![Complex::default(); m];
+    for ((slot, value), weight) in signal.iter_mut().zip(data.iter()).zip(&plan.chirp) {
+        *slot = *value * *weight;
+    }
+    radix2(&mut signal, -1.0);
+    for (value, weight) in signal.iter_mut().zip(&plan.kernel_spectrum) {
+        *value = *value * *weight;
+    }
+    radix2(&mut signal, 1.0);
+    let scale = 1.0 / m as f64;
+    for ((slot, value), weight) in data.iter_mut().zip(&signal).zip(&plan.chirp) {
+        *slot = *weight * value.scale(scale);
+    }
+}
+
+/// The chirp `w_k` for `k < n` and the spectrum of the kernel `conj(w_|k|)`, wrapped to
+/// `m` points.
+fn bluestein_plan(n: usize, m: usize, sign: f64) -> BluesteinPlan {
     // k^2 mod 2n keeps the chirp's angle within [0, 2 pi), where it is accurate.
     let period = 2 * n as u64;
     let chirp: Vec<Complex> = (0..n as u64)
@@ -181,24 +218,15 @@ fn bluestein(data: &mut [Complex], sign: f64) {
             Complex::unit(sign * (PI * phase as f64 / n as f64))
         })
         .collect();
-    let mut signal = vec![Complex::default(); m];
-    for ((slot, value), weight) in signal.iter_mut().zip(data.iter()).zip(&chirp) {
-        *slot = *value * *weight;
-    }
     let mut kernel = vec![Complex::default(); m];
     kernel[0] = chirp[0].conj();
     for index in 1..n {
         kernel[index] = chirp[index].conj();
         kernel[m - index] = kernel[index];
     }
-    radix2(&mut signal, -1.0);
     radix2(&mut kernel, -1.0);
-    for (value, weight) in signal.iter_mut().zip(&kernel) {
-        *value = *value * *weight;
-    }
-    radix2(&mut signal, 1.0);
-    let scale = 1.0 / m as f64;
-    for ((slot, value), weight) in data.iter_mut().zip(&signal).zip(&chirp) {
-        *slot = *weight * value.scale(scale);
+    BluesteinPlan {
+        chirp,
+        kernel_spectrum: kernel,
     }
 }

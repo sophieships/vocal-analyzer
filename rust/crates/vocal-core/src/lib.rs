@@ -15,6 +15,7 @@ pub mod fft;
 pub mod formant_peaks;
 pub mod json;
 pub mod levels;
+mod memo;
 pub mod numeric;
 pub mod packet;
 pub mod pitch;
