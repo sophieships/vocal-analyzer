@@ -52,6 +52,16 @@ impl<K: Copy + PartialEq, V> Lru<K, V> {
 /// three lengths forwards (the sibilant frame and the pitch and quality windows), the Hann
 /// window at two lengths and the Hamming window at two (the sibilant and formant frames).
 /// The spare entries hold warm-up's shorter lengths.
+///
+/// The bytes held grow with the configured rate. The longest transformed window is the
+/// 120 ms quality window, `L` samples, so every radix-2 size is at most `M`, the power of
+/// two at or above `2L - 1`, and the longest Hamming frame is the 25 ms sibilant frame, `H`
+/// samples. Full caches of the longest distinct keys hold at most `2 * 8 * (M + M/2 + M/4 +
+/// M/8)` bytes of twiddles, `4 * 16 * (L + M)` of Bluestein plans, `4 * 8 * L` of Hann and
+/// `4 * 8 * H` of Hamming windows: `94 M + 96 L + 32 H` bytes of vectors, before their
+/// `Arc` and entry headers. At 48 kHz (`L` = 5,760, `M` = 16,384, `H` = 1,200) that is
+/// 2,131,456 bytes; at 192 kHz, the highest rate the config accepts (`L` = 23,040, `M` =
+/// 65,536, `H` = 4,800), 8,525,824 bytes.
 #[derive(Debug)]
 pub struct Caches {
     pub(crate) twiddles: Lru<(usize, bool), Vec<Complex>>,
