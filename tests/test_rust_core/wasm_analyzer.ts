@@ -12,6 +12,7 @@
 // The other modes take a configuration JSON as input:
 // memory: 300 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
 //   module's size, memory and live allocations at the first packet and at 60 and 300 s.
+// cycles: the live allocations after one and after 100 sessions created and freed.
 // clock-errors: 3,000 frames with a clock that throws, one with a working clock, and one
 //   with a clock that reads NaN.
 // reentry: a clock that frees its own session, and one that feeds it again.
@@ -134,6 +135,20 @@ function runMemory(core: VocalCore, wasmBytes: number, config: string): unknown 
   return report;
 }
 
+function runCycles(core: VocalCore, config: string): unknown {
+  const report: Record<string, unknown> = {};
+  for (let cycle = 1; cycle <= 100; cycle += 1) {
+    const session = core.createLiveSession(config);
+    session.acceptPcmJson(new Uint8Array(FRAME * 4), '{"timestamp_s": 0}');
+    session.free();
+    if (cycle === 1 || cycle === 100) {
+      const { count, bytes } = core.liveAllocations();
+      report[`after_${cycle}`] = { memory: core.memoryBytes(), allocations: count, allocated_bytes: bytes };
+    }
+  }
+  return report;
+}
+
 function runClockErrors(core: VocalCore, config: string): unknown {
   const session = core.createLiveSession(config);
   const silence = new Uint8Array(FRAME * 4);
@@ -194,6 +209,7 @@ const core = await loadVocalCore(new WebAssembly.Module(wasm), options);
 const runs: Record<string, () => unknown> = {
   sessions: () => runSessions(core, sessions!.sessions),
   memory: () => runMemory(core, wasm.length, input),
+  cycles: () => runCycles(core, input),
   'clock-errors': () => runClockErrors(core, input),
   reentry: () => runReentry(core, input),
 };

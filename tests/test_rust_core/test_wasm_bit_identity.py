@@ -17,7 +17,8 @@ clock that throws, 3,000 times, leaves the session as the native binding leaves 
 NaN reading fails the call with the native binding's message. The memory test runs one
 session for 300 s of a voiced signal and requires the linear memory, which grows in 64
 KiB pages and never shrinks, and the module's live heap allocations, counted by its
-allocator, to be the same at 60 s and 300 s.
+allocator, to be the same at 60 s and 300 s. A session created and freed 100 times leaves
+the allocations it left after one.
 """
 
 from __future__ import annotations
@@ -283,3 +284,9 @@ def test_a_live_session_stops_allocating_by_60_seconds(tmp_path: Path) -> None:
     print("memory", report)
     assert report["packets"] == 15_000
     assert report["after_300_s"] == report["after_60_s"]
+
+
+def test_freeing_a_session_releases_its_allocations(tmp_path: Path) -> None:
+    report = _run("cycles", tmp_path, json.dumps(run_config(48_000).to_dict()))
+    print("cycles", report)
+    assert report["after_100"] == report["after_1"]
