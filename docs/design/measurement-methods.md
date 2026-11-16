@@ -178,6 +178,13 @@ others fails the transcription step and the report says so. The candidate's own 
 gate is stricter (positive length, no overlap, within the recording). Transcripts stored
 earlier, and the person's edited words, have no `method_version` or `language`.
 
+A phone alignment records its backend's entry in `ALIGNMENT_METHOD_VERSIONS`
+(`engine/method_versions.py`) as `AlignmentResult.metadata["method_version"]`. The CTC
+backend (`ctc_wav2vec2`) is at 2 from 15 Nov 2026: a take over 30 s, which version 1 read
+in one model call, is read in windows cut at the transcript's word times
+(`engine/ctc_windows.py`), so its phone times differ; a take of 30 s or less gets version
+1's numbers. No saved analysis ran this backend before version 2.
+
 ## Stored provenance
 
 The browser runtime runs the same Python engine, so its results carry the same

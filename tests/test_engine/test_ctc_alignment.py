@@ -132,7 +132,10 @@ def _ready_backend(
     """A backend whose model output is ``log_probs``, without onnxruntime or model files."""
     backend = CtcWav2Vec2AlignmentBackend(cache_dir=tmp_path)
     monkeypatch.setattr(backend, "unavailable_reason", lambda: None)
-    monkeypatch.setattr(backend, "log_probs", lambda path: log_probs)
+    # The samples a take of len(log_probs) frames has: 400 + 320 per further frame.
+    samples = np.zeros(400 + 320 * (len(log_probs) - 1), dtype=np.float32)
+    monkeypatch.setattr(backend, "load_samples", lambda path: samples)
+    monkeypatch.setattr(backend, "log_probs", lambda window: log_probs)
     backend._vocab = {"<pad>": 0, "k": 1, "æ": 2, "t": 3}
     return backend
 
@@ -187,7 +190,7 @@ def test_a_word_outside_the_dictionary_takes_time_and_yields_no_phones(
         )
     ]
     assert result.metadata["model_revision"] == "c69750f5043e5e1f8a71ab95dd3b98338c280c92"
-    assert result.metadata["method_version"] == "1"
+    assert result.metadata["method_version"] == "2"
 
 
 def test_without_onnxruntime_the_backend_is_unavailable_and_says_why(
