@@ -149,6 +149,30 @@ One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.
 |---|---|---|---|
 | 40 | 0.96 | 0.64 | 1.11 |
 
+**Competing minima of the cost curve, formant check**
+
+| Ratio | Curves | Competitor with margin under 0.5 | Median depth |
+|---|---|---|---|
+| original | 40 | 1 | 14.42 |
+| 1.00 | 40 | 1 | 15.25 |
+| 0.80 | 40 | 3 | 11.93 |
+| 0.90 | 40 | 1 | 13.09 |
+| 0.95 | 40 | 1 | 14.25 |
+| 1.05 | 40 | 0 | 15.23 |
+| 1.10 | 40 | 1 | 12.48 |
+| 1.20 | 40 | 3 | 11.73 |
+
+**Withholding a formant reading when its margin is under a threshold; wrong is an error over 5, good one of 2.5 or less**
+
+| Threshold | Withheld | Wrong removed | Good lost | Wrong left | Originals withheld | Slopes, n | Slope, median | Slope, min | Slopes under 0.80 |
+|---|---|---|---|---|---|---|---|---|---|
+| none | 0 | 0 | 0 | 6 | 0 | 40 | 0.96 | 0.64 | 2 |
+| 0.10 | 1 | 1 | 0 | 5 | 0 | 40 | 0.97 | 0.64 | 2 |
+| 0.20 | 1 | 1 | 0 | 5 | 0 | 40 | 0.97 | 0.64 | 2 |
+| 0.30 | 1 | 1 | 0 | 5 | 0 | 40 | 0.97 | 0.64 | 2 |
+| 0.40 | 1 | 1 | 0 | 5 | 0 | 40 | 0.97 | 0.64 | 2 |
+| 0.50 | 7 | 1 | 5 | 5 | 1 | 40 | 0.96 | 0.64 | 2 |
+
 **F0 scaled, envelope fixed, from the 1.00 resynthesis**
 
 | Factor | Imposed median F0, lowest | Highest | n | Median | SD | Largest | Interval excludes the baseline | Withheld |
@@ -220,6 +244,31 @@ One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.
 | 16 | 480 | 6 | 0 | 3 | 471 | 769 | 471 | 3.67 | 471 | 2.74 | 471 | 1.09 |
 | 32 | 480 | 0 | 0 | 0 | 480 | 1627 | 480 | 2.20 | 480 | 1.42 | 480 | 0.66 |
 
+**Local recordings of one speaker (`--recordings`, 23 files, not distributed; one run)**
+
+Seventeen of the 23 have a scale (0.75 to 0.96; median F0 120 to 183 Hz) and 21 a curve.
+
+| Ratio | True | n | Median | SD | Largest |
+|---|---|---|---|---|---|
+| 0.80 | -22.31 | 11 | -11.05 | 15.37 | 24.64 |
+| 0.90 | -10.54 | 16 | -10.12 | 10.04 | 20.94 |
+| 0.95 | -5.13 | 17 | -4.76 | 8.39 | 24.84 |
+| 1.05 | 4.88 | 17 | 4.59 | 1.20 | 6.93 |
+| 1.10 | 9.53 | 17 | 8.97 | 2.10 | 12.27 |
+| 1.20 | 18.23 | 16 | 18.10 | 2.19 | 21.87 |
+
+| Threshold | Withheld | Wrong removed | Good lost | Wrong left | Originals withheld | Slopes, n | Slope, median | Slope, min | Slopes under 0.80 |
+|---|---|---|---|---|---|---|---|---|---|
+| none | 0 | 0 | 0 | 14 | 0 | 17 | 0.79 | -0.06 | 9 |
+| 0.10 | 8 | 3 | 2 | 11 | 0 | 17 | 0.89 | 0.00 | 8 |
+| 0.20 | 15 | 6 | 4 | 8 | 1 | 16 | 0.97 | 0.00 | 6 |
+| 0.30 | 21 | 7 | 7 | 7 | 2 | 16 | 0.97 | 0.00 | 5 |
+| 0.40 | 28 | 7 | 11 | 7 | 2 | 16 | 0.97 | 0.00 | 5 |
+| 0.50 | 32 | 8 | 14 | 6 | 4 | 16 | 0.97 | -0.02 | 5 |
+
+A competitor with a margin under 0.5 is on 6 of the 21 unaltered curves, against 1 of 40 for
+the held-out speakers, and the median depth is 8.99 against 14.42.
+
 Reading:
 
 - A known formant change of real speech reads at a median 0.96 of its size. Ten of the 40
@@ -230,6 +279,14 @@ Reading:
   and a fit restricted to 4 kHz gives 0.85 and 1.14 (one run each).
   The two intervals hold the true ratio in all 80 readings at ±5 %, 72 of 80 at ±10 % and 60 of
   76 at ±20 %.
+- A second minimum decides few readings of the held-out speakers and many of the local
+  speaker's. For the 40 speakers a margin threshold from 0.1 to 0.4 withholds one reading of
+  236, a wrong one (+12.2), and no original. For the local speaker a threshold of 0.3 withholds
+  21 of 94 readings: 7 of the 14 wrong ones and 7 of the 61 good ones, and 2 of 17 originals.
+  The 7 wrong readings it leaves have margins of 0.43 to 1.00: a lowered envelope read 24 to
+  32 high in three readings of two recordings, and four readings are off by 5 to 11. A raised
+  envelope reads within 5 in 49 of the 50 local readings. No margin threshold separates the
+  wrong readings of this speaker; thresholds up to 0.4 lose no good reading of the 40.
 - With the envelope fixed, a pitch change moves the scale by at most 1.5 % when the imposed
   median F0 is 150 to 438 Hz, the highest tested, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
   source moves it by at most 1.5 %.
