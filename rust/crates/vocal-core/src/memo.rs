@@ -1,5 +1,5 @@
-//! A live session's caches of values that depend only on their key: FFT twiddles, Bluestein
-//! chirps and kernel spectra, and windows.
+//! A live session's caches of values that depend only on their key: FFT plans (twiddles,
+//! Bluestein chirps and kernel spectra), the real transforms' split twiddles, and windows.
 //!
 //! A cached value is computed on a miss by the same function, in the same order, as an
 //! uncached call computes it, so a hit returns the same bits. Each cache keeps a fixed
@@ -13,7 +13,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use crate::fft::{BluesteinPlan, Complex};
+use crate::fft::{Complex, Plan};
 
 /// At most `capacity` entries, the least recently used first.
 #[derive(Debug)]
@@ -46,26 +46,31 @@ impl<K: Copy + PartialEq, V> Lru<K, V> {
     }
 }
 
-/// One session's caches. Twiddles and Bluestein plans are keyed by length and whether the
-/// sign is positive, windows by length. In steady state the live path runs radix 2 at three
-/// sizes in both directions (4096, 8192 and 16384 points at 44.1 and 48 kHz), Bluestein at
-/// three lengths forwards (the sibilant frame and the pitch and quality windows), the Hann
-/// window at two lengths and the Hamming window at two (the sibilant and formant frames).
-/// The spare entries hold warm-up's shorter lengths.
+/// One session's caches, each keyed by length. A plan serves forward and inverse transforms.
+/// In steady state at 44.1 and 48 kHz the live path runs six complex transforms, the halves
+/// of its six even real lengths (the pitch transforms at 1024, 8192 and 16384 points, the
+/// quality window, the sibilant frame and the lower-octave window), each with a plan and
+/// split twiddles, the Hann window at two lengths and the Hamming window at two (the
+/// sibilant and formant frames). At a rate whose window half has a prime factor above 31
+/// that window's plan is Bluestein's, which uses a Stockham plan of its own. The spare
+/// entries hold warm-up's shorter lengths.
 ///
 /// The bytes held grow with the configured rate. The longest transformed window is the
-/// 120 ms quality window, `L` samples, so every radix-2 size is at most `M`, the power of
+/// 120 ms quality window, `L` samples, so every real length is at most `M`, the power of
 /// two at or above `2L - 1`, and the longest Hamming frame is the 25 ms sibilant frame, `H`
-/// samples. Full caches of the longest distinct keys hold at most `2 * 8 * (M + M/2 + M/4 +
-/// M/8)` bytes of twiddles, `4 * 16 * (L + M)` of Bluestein plans, `4 * 8 * L` of Hann and
-/// `4 * 8 * H` of Hamming windows: `94 M + 96 L + 32 H` bytes of vectors, before their
-/// `Arc` and entry headers. At 48 kHz (`L` = 5,760, `M` = 16,384, `H` = 1,200) that is
-/// 2,131,456 bytes; at 192 kHz, the highest rate the config accepts (`L` = 23,040, `M` =
-/// 65,536, `H` = 4,800), 8,525,824 bytes.
+/// samples. A plan holds at most `16 (L + M)` bytes (a Stockham plan of `k <= M` points 16
+/// `k`, a Bluestein plan of `k <= L` points `16 (k + M)`) and split twiddles of `n` points
+/// `16 (n / 4 + 1)`, so full caches hold at most `12 * 16 (L + M)` bytes of plans, `8 * 16
+/// (M / 4 + 1)` of split twiddles, `4 * 8 * L` of Hann and `4 * 8 * H` of Hamming windows:
+/// `224 L + 224 M + 32 H + 128` bytes of vectors, before their `Arc` and entry headers. At
+/// 48 kHz (`L` = 5,760, `M` = 16,384, `H` = 1,200) that is 4,998,784 bytes, of which the
+/// steady state's plans and split twiddles fill 436,896 (18,200 and 9,106 twiddles); at
+/// 192 kHz, the highest rate the config accepts (`L` = 23,040, `M` = 65,536, `H` = 4,800),
+/// 19,994,752 bytes.
 #[derive(Debug)]
 pub struct Caches {
-    pub(crate) twiddles: Lru<(usize, bool), Vec<Complex>>,
-    pub(crate) bluestein: Lru<(usize, bool), BluesteinPlan>,
+    pub(crate) fft_plans: Lru<usize, Plan>,
+    pub(crate) fft_splits: Lru<usize, Vec<Complex>>,
     pub(crate) hanning: Lru<usize, Vec<f64>>,
     pub(crate) hamming: Lru<usize, Vec<f64>>,
 }
@@ -73,8 +78,8 @@ pub struct Caches {
 impl Default for Caches {
     fn default() -> Self {
         Self {
-            twiddles: Lru::new(8),
-            bluestein: Lru::new(4),
+            fft_plans: Lru::new(12),
+            fft_splits: Lru::new(8),
             hanning: Lru::new(4),
             hamming: Lru::new(4),
         }
