@@ -200,7 +200,7 @@
       "category": "warning",
       "value": null,
       "unit": "",
-      "formatted_value": "Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively.",
+      "formatted_value": "With a median pitch above 175 Hz, voice-quality measures depend more on the vowel being spoken and are less certain.",
       "classification": "",
       "tooltip": "",
       "extras": {},

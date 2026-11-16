@@ -38,8 +38,8 @@ const chosenBand = (ctx: StepContext): Range | null => chosenProfile(ctx)?.targe
 
 export function chooseStep(ctx: StepContext): Step {
   return { heading: 'Choose a starting point', body: [
-    el('p', { class: 'va-body', text: 'A profile sets your bands, the ranges you practise toward. Each reference describes voices '
-      + 'listeners tend to hear that way, not you, and you can change it any time.' }),
+    el('p', { class: 'va-body', text: 'A profile sets your bands, the ranges you practise toward. A reference profile uses ranges '
+      + 'from published voice research. It describes those ranges, not you, and you can change it any time.' }),
     el('div', { class: 'va-card va-first-run__choices', children: [radioGroup({
       label: 'Starting point', rows: true, value: ctx.choice, onChange: ctx.choose, options: ctx.profiles.map(profileOption),
     })] }),
@@ -89,7 +89,7 @@ export function startStep(ctx: StepContext): Step {
   return { heading: 'Where would you like to start?', body: [
     el('p', { class: 'va-body', text: 'Either works, and you can do the other any time.' }),
     startChoice({ icon: 'mic', title: 'Practise live', onPress: () => ctx.start('practice'),
-      caption: live + ' Uses your microphone; nothing is kept unless you save it.' }),
+      caption: live + ' Uses your microphone; each take is kept in this browser until you save or discard it.' }),
     startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('recordings'),
       caption: 'Read a short passage into any recorder app, then add the file. Recordings gives you the full reading.' }),
     el('p', { class: 'va-caption', text: 'You can run this setup again from Settings.' }),

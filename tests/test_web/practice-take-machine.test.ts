@@ -67,7 +67,7 @@ test('a save that finishes after the limit gives its job to the open recap, and 
     for (const event of [{ type: 'start' }, { type: 'started', heard: true }, { type: 'stop', atMs: 30000 }] as const) machine.dispatch(event);
     timers.fire();
     assert.deepEqual(machine.get(), { kind: 'recap', stoppedAtMs: 30000, heldJobId: null, interruption: undefined,
-      message: 'Final analysis did not finish. Check History before recording again.' });
+      message: 'Final analysis did not finish. Check Recordings before recording again.' });
     machine.dispatch({ type: 'stopped', jobId: 'job-late' });
     assert.deepEqual(machine.get(), { kind: 'recap', stoppedAtMs: 30000, heldJobId: 'job-late', interruption: undefined, message: '', recording: undefined });
     machine.dispatch({ type: 'decided', outcome: 'saved' });
