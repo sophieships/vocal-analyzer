@@ -342,6 +342,15 @@ bench-repeatability: ## Measure headline-metric spread across re-encodes of the 
 bench-no-change: ## SEM and MDC95 per displayed metric from unchanged-voice recordings (NO_CHANGE_ARGS="--workers 6")
 	uv run python -m benchmarks.no_change --output benchmarks/.artifacts/no-change.json $(NO_CHANGE_ARGS)
 
+.PHONY: bench-resonance-scale-train
+bench-resonance-scale-train: ## Train the resonance scale templates on LibriSpeech dev-clean and rewrite the packaged artifact (RESONANCE_SCALE_ARGS="--workers 6 --out PATH")
+	uv run python -m benchmarks.resonance_scale.train $(RESONANCE_SCALE_ARGS)
+
+.PHONY: bench-resonance-scale-heldout
+bench-resonance-scale-heldout: ## No-change SEM and MDC95 of the resonance scale on held-out LibriSpeech test-clean runs of 2, 4 and 8 utterances (HELDOUT_ARGS="--workers 6" NO_CHANGE_ARGS="--workers 6")
+	uv run python -m benchmarks.resonance_scale.heldout --output benchmarks/.artifacts/resonance-scale/heldout-groups.json $(HELDOUT_ARGS)
+	uv run python -m benchmarks.no_change --groups-json benchmarks/.artifacts/resonance-scale/heldout-groups.json --output benchmarks/.artifacts/resonance-scale/heldout.json $(NO_CHANGE_ARGS)
+
 .PHONY: bench-tube-truth
 bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)
 	uv run python -m benchmarks.tube.report --output benchmarks/.artifacts/tube-truth $(TUBE_TRUTH_ARGS)

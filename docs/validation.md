@@ -303,8 +303,10 @@ Method changes that move stored numbers or an evidence tier are listed in
 
 `make bench-no-change` measures how far each displayed metric moves between recordings of a
 voice that did not change. The standard error of measurement (SEM) is the within-speaker SD;
-MDC95 = 1.96 · √2 · SEM is the smallest difference between two recordings that exceeds
-measurement variation at 95 %. The per-metric table is in
+MDC95 = 1.96 · √2 · SEM is the difference two recordings of an unchanged voice exceed 5 % of
+the time. A pair whose true change is MDC95 exceeds it only half the time, and exceeding it
+80 % of the time takes a true change of 1.43 × MDC95.
+The per-metric table is in
 [benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at 60bf23bea,
 MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant dispersion; for
 48 s of sentences it is 7.6 Hz and 94 Hz. Recordings made on different days or devices vary

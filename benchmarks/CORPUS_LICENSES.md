@@ -32,3 +32,5 @@
 | `world-resynth` | `world_resynth` | `LicenseRef-CMU-ARCTIC AND CC0-1.0 AND CC-BY-4.0` | true | `attribution` |
 | `vocadito` | `vocadito` | `CC-BY-4.0` | true | `attribution` |
 | `svd-egg` | `svd_healthy` | `CC-BY-4.0` | true | `attribution` |
+| `resonance-scale` | `librispeech_dev_clean` | `CC-BY-4.0` | true | `attribution` |
+| `resonance-scale` | `librispeech_test_clean` | `CC-BY-4.0` | true | `attribution` |
