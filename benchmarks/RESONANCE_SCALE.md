@@ -105,8 +105,8 @@ percentile of the absolute change from the speaker's full fit:
 
 | m | Median frames | Restricted | Random subset |
 |---|---|---|---|
-| 1 | 410 | 21.6 | 1.0 |
-| 2 | 451 | 14.5 | 1.4 |
+| 1 | 410 | 21.6 (12.3 without two fits the engine withholds as out of range) | 1.0 |
+| 2 | 451 | 14.4 | 1.4 |
 | 4 | 619 | 7.8 | 1.2 |
 | 8 | 1,133 | 5.8 | 0.9 |
 | 16 | 2,318 | 3.1 | 0.5 |
@@ -115,7 +115,21 @@ percentile of the absolute change from the speaker's full fit:
 The variety of a restricted fit does not follow this (fits with a variety of 10 to 20 have a
 95th percentile of 8), because a fit that moves reassigns its frames to other templates. A
 recording of a few speech sounds can therefore pass the variety limit and read several
-percent off.
+percent off. The restricted frames also come from fewer stretches of speech than a random
+subset of the same size, so the table shows the two effects together.
+
+**Above the limit, on synthetic voices.** A voice of 80 five-resonance filters with
+transitions, prosody and vibrato has a variety of 16 to 22. Its formant changes of −20, −10,
+−5, +5, +10 and +20 % read −17.4, −8.0, −3.6, +2.7, +7.8 and +17.6 %, each within the two
+recordings' intervals. Twelve static filters (variety 8 to 9) read a ratio of 1.50 as 1.44,
+outside the intervals. The breathy tube sentences (variety 7 to 11) read a 17 cm and a 14 cm
+tract in the wrong order. The interval is the spread of the fit over the recording's frames;
+it does not contain these errors, or those from noise and channel below.
+
+**Channel.** The suite's CMU ARCTIC sentence played twice (4.1 s voiced) reads 1.104
+[1.095, 1.129]; through an 8th-order low-pass at 4 kHz it reads 1.071 [1.068, 1.077] and at
+3.4 kHz 1.032 [0.896, 1.069]. Audio recorded at 8 kHz and resampled to 16 kHz reads 8 % low
+on the synthetic voice. Nothing withholds these.
 
 **Noise.** White noise added to one 8-utterance run per held-out speaker (median 32 s
 voiced), SNR against the whole file's RMS:
