@@ -124,3 +124,13 @@ def test_malformed_text_is_rejected_as_json_loads_rejects_it(text: str) -> None:
 def test_a_lone_surrogate_is_rejected() -> None:
     with pytest.raises(ValueError, match=r"^Lone surrogate: line 1 column 2 \(char 1\)$"):
         _roundtrip('"\\ud800"')
+
+
+def test_text_nested_past_the_depth_limit_is_refused_by_the_analyzer() -> None:
+    deep = "[" * 20_000 + "0" + "]" * 20_000
+    refused = r"^Nesting deeper than 128 levels: line 1 column {} \(char {}\)$"
+    with pytest.raises(ValueError, match=refused.format(129, 128)):
+        vocal_analyzer_core.StreamingAnalyzer(deep)
+    analyzer = vocal_analyzer_core.StreamingAnalyzer('{"schema_version": "realtime-config-v1"}')
+    with pytest.raises(ValueError, match=refused.format(158, 157)):
+        analyzer.accept_pcm_json(bytes(3840), '{"timestamp_s": 0, "unknown": ' + deep + "}")

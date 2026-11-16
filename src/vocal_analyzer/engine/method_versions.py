@@ -81,9 +81,12 @@ TRANSCRIPT_EDIT_METHOD_VERSION: str = "1"
 # How each phone-level alignment backend places dictionary phones, by ``AlignmentBackendName``;
 # an alignment records its backend's entry in ``AlignmentResult.metadata["method_version"]``.
 # ctc_wav2vec2: CTC Viterbi over CMUdict phones, wildcard for words outside the dictionary,
-# frame times from the encoder geometry (engine/ctc_alignment.py).
+# frame times from the encoder geometry (engine/ctc_alignment.py). 2: a take over 30 s is read
+# in overlapping model calls of at most 30 s, joined into one emission matrix that one trellis
+# aligns with the whole transcript, so its phones move; a take of 30 s or less gets the numbers
+# of version 1.
 ALIGNMENT_METHOD_VERSIONS: dict[str, str] = {
-    "ctc_wav2vec2": "1",
+    "ctc_wav2vec2": "2",
 }
 
 # How each transcription backend makes recording-relative words, by

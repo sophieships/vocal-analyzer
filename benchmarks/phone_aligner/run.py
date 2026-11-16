@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import resource
 import statistics
 import subprocess
 import sys
@@ -21,7 +20,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from benchmarks.paths import ARTIFACTS_DIR
-from benchmarks.phone_aligner import corpus, lexicon
+from benchmarks.phone_aligner import corpus, lexicon, long_takes
 from benchmarks.phone_aligner.contract import (
     AlignedPhone,
     PhoneAligner,
@@ -41,7 +40,7 @@ from benchmarks.phone_aligner.scoring import (
     tokens_for,
 )
 from benchmarks.phone_aligner.whisper_forced import MAX_DURATION_S, WhisperForcedAligner
-from benchmarks.reporting import git_metadata, timestamp_slug, write_json
+from benchmarks.reporting import git_metadata, peak_rss_bytes, timestamp_slug, write_json
 from vocal_analyzer.engine.analyzer import prepare_analysis_workspace
 from vocal_analyzer.engine.audio import load_audio
 from vocal_analyzer.engine.ctc_alignment import FRAME_ORIGIN_S
@@ -70,11 +69,6 @@ def selection(args: argparse.Namespace) -> tuple[list[corpus.Utterance], int]:
         usable, per_speaker=args.per_speaker, max_duration_s=MAX_DURATION_S, limit=args.limit
     )
     return chosen, len(loaded) - len(usable)
-
-
-def peak_rss_bytes() -> int:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return peak if sys.platform == "darwin" else peak * 1024
 
 
 def align_candidate(name: str, args: argparse.Namespace, out_dir: Path) -> None:
@@ -272,6 +266,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--min-tokens", type=int, default=10, help="tokens per speaker and vowel")
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--skip-align", action="store_true", help="rescore the JSONL in --out")
+    parser.add_argument(
+        "--long-takes",
+        action="store_true",
+        help="CTC chunked model calls on long takes against per-utterance alignment (#1530)",
+    )
     parser.add_argument("--align-only", choices=sorted(CANDIDATES), help=argparse.SUPPRESS)
     return parser.parse_args(argv)
 
@@ -282,6 +281,9 @@ def main(argv: list[str] | None = None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     if args.align_only:
         align_candidate(args.align_only, args, out_dir)
+        return
+    if args.long_takes:
+        print(long_takes.run(out_dir, args))
         return
     utterances, mismatched = selection(args)
     print(
