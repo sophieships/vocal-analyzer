@@ -30,7 +30,7 @@ group, which the target installs.
   cancel; the formant check also reports the change from the original recording to that
   resynthesis.
 - **Cache**: one JSON per speaker and condition under
-  `benchmarks/.cache/resonance_scale/checks-v2/<key>/`, where the key is the no-change harness's
+  `benchmarks/.cache/resonance_scale/checks-v3/<key>/`, where the key is the no-change harness's
   `analysis_method_key` (method versions and the bytes of every packaged artifact, so new
   templates start a fresh directory). A rerun or a run resumed after a crash measures only what
   is missing. A change to a check's own manipulation or measurement needs `CHECKS_DIR` in
@@ -89,7 +89,8 @@ reports how often that happens and what a rule withholding such a reading would 
 engine has no such rule yet. From each saved cost curve:
 
 - **Local minima**: shifts whose cost is lower than both neighbours'; an end point needs only
-  its one neighbour higher, and a run of equal costs is none.
+  its one neighbour higher. A run of equal costs lower than both sides is one minimum, at its
+  first shift.
 - **Competitor**: the lowest-cost local minimum at least 8 bins (a ratio of 1.12) from the
   arg-min. Its scale is kept per condition in `checks.json` under `curves`, with the margin and
   depth.
@@ -101,8 +102,8 @@ and each ratio, how many files have a curve, how many of those have a competitor
 under 0.5, and the median depth; it counts curves whose scale is withheld. The second applies
 the rule "withhold when the margin is under T" for T = 0.1, 0.2, 0.3, 0.4 and 0.5 (and no rule)
 to the formant readings at ratios other than 1.00. A reading's error is its change from the 1.00
-baseline minus the true change, in 100 × natural log; it is wrong above 5 and good at 2.5 or
-less. Per threshold: readings withheld, wrong ones removed, good ones lost, wrong ones left, how
+baseline minus the true change, in 100 × natural log; it is wrong when its absolute value is
+above 5 and good at 2.5 or less. Per threshold: readings withheld, wrong ones removed, good ones lost, wrong ones left, how
 many unaltered originals with a scale it would withhold (they have no known answer, so no
 error), and the per-speaker slope refitted on the readings it keeps (count, median, minimum,
 how many under 0.80). The rule leaves the 1.00 baseline in place, so every error keeps its
@@ -120,14 +121,16 @@ Each PATH is a WAV file or a directory searched recursively for `*.wav`. Each fi
 speaker, named after its parent directory, with the file stem added when two files have parents
 of the same name; two files that still share a name stop the run. `--output-dir` has no
 default here, so results of private recordings go only where the command names. Cached
-readings, here and for the held-out runs, are named by the speaker, the file stem and the first
-12 hex digits of the file's SHA-256, under the same `checks-v2/<key>/` directory, so an edited
-file is measured again. Any of `--checks` applies, `content` included; `--speakers N` takes the
+readings, here and for the held-out runs, are named by the speaker (percent-encoded), the file
+stem and the first 12 hex digits of the file's SHA-256, under the same `checks-v3/<key>/`
+directory, so an edited file is measured again. Any of `--checks` applies, `content` included; `--speakers N` takes the
 first N files in name order.
 
 ## Result
 
-One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.
+Two runs, on 15 and 16 Nov 2026, packaged templates of this branch, macOS arm64. The second
+kept each cost curve at full precision (the first saved four decimals) and gave the same
+tables, here and for the local recordings.
 
 40 speakers, the first 8-utterance run of each. Changes are 100 times the natural log of the ratio; Largest is the largest absolute value.
 
@@ -162,7 +165,7 @@ One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.
 | 1.10 | 40 | 1 | 12.48 |
 | 1.20 | 40 | 3 | 11.73 |
 
-**Withholding a formant reading when its margin is under a threshold; wrong is an error over 5, good one of 2.5 or less**
+**Withholding a formant reading when its margin is under a threshold; wrong is an absolute error over 5, good one of 2.5 or less**
 
 | Threshold | Withheld | Wrong removed | Good lost | Wrong left | Originals withheld | Slopes, n | Slope, median | Slope, min | Slopes under 0.80 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -244,7 +247,7 @@ One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.
 | 16 | 480 | 6 | 0 | 3 | 471 | 769 | 471 | 3.67 | 471 | 2.74 | 471 | 1.09 |
 | 32 | 480 | 0 | 0 | 0 | 480 | 1627 | 480 | 2.20 | 480 | 1.42 | 480 | 0.66 |
 
-**Local recordings of one speaker (`--recordings`, 23 files, not distributed; one run)**
+**Local recordings of one speaker (`--recordings`, 23 files, not distributed)**
 
 Seventeen of the 23 have a scale (0.75 to 0.96; median F0 120 to 183 Hz) and 21 a curve.
 
@@ -286,7 +289,12 @@ Reading:
   The 7 wrong readings it leaves have margins of 0.43 to 1.00: a lowered envelope read 24 to
   32 high in three readings of two recordings, and four readings are off by 5 to 11. A raised
   envelope reads within 5 in 49 of the 50 local readings. No margin threshold separates the
-  wrong readings of this speaker; thresholds up to 0.4 lose no good reading of the 40.
+  wrong readings of this speaker; thresholds up to 0.4 lose no good reading of the 40. The 40
+  speakers do not tell 0.1, 0.2, 0.3 and 0.4 apart (the one reading they withhold has a margin
+  of 0.004, and competitor distances of 6, 8 and 12 bins give the same table), so a threshold
+  in that range is shown to cost nothing on them and is not calibrated by them. The statistic
+  sees strict minima only: it keeps a curve whose second-best region is a shoulder, and one
+  very high cost elsewhere on the curve lowers every margin.
 - With the envelope fixed, a pitch change moves the scale by at most 1.5 % when the imposed
   median F0 is 150 to 438 Hz, the highest tested, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
   source moves it by at most 1.5 %.
