@@ -16,7 +16,8 @@ make bench-resonance-scale-train RESONANCE_SCALE_ARGS="--workers 6"
 - **Corpus**: LibriSpeech dev-clean (openslr.org/12, CC BY 4.0), 40 speakers. The archive is
   downloaded to `benchmarks/.cache/downloads/` and its FLAC files are extracted under
   `benchmarks/.cache/corpus/librispeech/dev-clean/`. Each speaker contributes at most 60
-  utterances, evenly spaced in file-name order (`benchmarks/resonance_scale/corpus.py`).
+  utterances: every ⌊n / 60⌋-th of its n files in file-name order, the first 60 of those, so a
+  speaker with fewer than 120 files gives its first 60 (`benchmarks/resonance_scale/corpus.py`).
 - **Frames** (`frames.py`): every usable voiced frame of each utterance, from a 10 ms pitch
   track with adaptive bounds, read by the engine's own `voiced_harmonic_frames` without its
   6,000-frame cap. Each speaker's frames are cached in
@@ -76,4 +77,55 @@ MDC95 = 1.96 · √2 · SEM is the difference that two recordings of an unchange
 beyond MDC95, only about half the time. To be detected with 80 % probability a change must be
 (1.96 + 0.84) · √2 · SEM, which is 1.43 × MDC95: for the scale 9.1 %, 5.5 % and 3.7 % at 8, 15
 and 32 s voiced. A true 5 % change in the scale is detected with probability about 34 %, 71 %
-and 96 % at those lengths.
+and 96 % at those lengths. These are two-sided normal approximations for a change of 5 in
+100 × natural log; a ratio of 1.05 is 4.88 and gives 32.3 %, 69.3 % and 95.5 %.
+
+## Limits measured on 15 Nov 2026
+
+One run each with one-off scripts on the templates of b85a4eb77; #1521 turns them into
+benchmarks here. Changes are in 100 × natural log.
+
+**Sound variety.** `template_variety` is the effective number of templates the frames use.
+
+| Material | Variety | What the scale does |
+|---|---|---|
+| Read speech, 819 held-out utterances | 16.6–53.8 | the result above |
+| Synthetic tube sentences, 7 voices | 8.0–11.8 | tract-length ratios read within 5 % |
+| Six static synthetic vowels in sequence | 2.2–5.2 | a ±20 % formant change reads +16.6 % and −9.5 %; F0 from 140 to 70 Hz moves the scale −2.9 %, to 550 Hz +14.2 %; a −6 dB per octave source tilt −3.1 % |
+| One sustained synthetic vowel | 1.0 | two vowels of one voice read 17.7 % apart, each with an interval of zero width |
+
+The engine gives no estimate under a variety of 6.5 (`too_little_sound_variety`), halfway
+between the highest value that read wrong and the lowest that read right. Between 6.5 and
+16.6 only the tube sentences have been tested.
+
+**Narrow content above the limit.** For each of the 40 held-out speakers, the fit was
+restricted to the frames whose best template is among m templates chosen at random (12 draws
+per m, 300 frames or more) and compared with random frame subsets of the same size. The 95th
+percentile of the absolute change from the speaker's full fit:
+
+| m | Median frames | Restricted | Random subset |
+|---|---|---|---|
+| 1 | 410 | 21.6 | 1.0 |
+| 2 | 451 | 14.5 | 1.4 |
+| 4 | 619 | 7.8 | 1.2 |
+| 8 | 1,133 | 5.8 | 0.9 |
+| 16 | 2,318 | 3.1 | 0.5 |
+| 32 | 4,777 | 1.8 | 0.3 |
+
+The variety of a restricted fit does not follow this (fits with a variety of 10 to 20 have a
+95th percentile of 8), because a fit that moves reassigns its frames to other templates. A
+recording of a few speech sounds can therefore pass the variety limit and read several
+percent off.
+
+**Noise.** White noise added to one 8-utterance run per held-out speaker (median 32 s
+voiced), SNR against the whole file's RMS:
+
+| SNR | Median change | SD | Largest | Interval excludes the clean value |
+|---|---|---|---|---|
+| 30 dB | −0.05 | 1.19 | 4.14 | 7 of 40 |
+| 20 dB | +0.70 | 2.49 | 7.58 | 20 of 40 |
+| 10 dB | +2.18 | 8.34 | 39.4 | 22 of 40 |
+
+`fit_rms_db` falls with noise (median 5.53 clean, 4.45 at 20 dB) and does not flag it. The
+saved analysis warns below an estimated SNR of 30 dB, on a different SNR definition (voiced
+frames against the noise floor).
