@@ -1,9 +1,12 @@
 import math
+from pathlib import Path
 
 from benchmarks.phone_aligner.contract import proportional_phones
+from benchmarks.phone_aligner.corpus import ReferencePhone, Utterance
 from benchmarks.phone_aligner.edits import TranscriptVariant, variants
-from benchmarks.phone_aligner.lexicon import parse
+from benchmarks.phone_aligner.lexicon import pronounce
 from benchmarks.phone_aligner.scoring import BoundaryTally, Token, Vowel, scored_words, spread
+from vocal_analyzer.engine.pronunciation import parse
 from vocal_analyzer.models.transcription import TranscriptSegment
 
 
@@ -20,6 +23,21 @@ def test_proportional_phones_share_each_word_equally() -> None:
 def test_lexicon_keeps_the_first_pronunciation_and_drops_comments() -> None:
     text = "the DH AH0\nthe(2) DH AH1\nzoo Z UW1 # a comment\n"
     assert parse(text) == {"the": ("DH", "AH0"), "zoo": ("Z", "UW1")}
+
+
+def _utterance(words: tuple[str, ...], phones: tuple[ReferencePhone, ...]) -> Utterance:
+    return Utterance("u", "s", Path("u.flac"), 1.0, words, (), phones)
+
+
+def test_a_word_outside_cmudict_borrows_the_reference_phones() -> None:
+    lexicon = {"the": ("DH", "AH0"), "zoo": ("Z", "UW1")}
+    reference = (ReferencePhone("K", 0.2, 0.3, 1), ReferencePhone("UW1", 0.3, 0.4, 1))
+    utterance = _utterance(("the", "qux", "zoo"), reference)
+    clean = TranscriptVariant("clean", utterance.words, (0, 1, 2))
+    assert pronounce(clean, lexicon, utterance) == (
+        (("DH", "AH0"), ("K", "UW1"), ("Z", "UW1")),
+        1,
+    )
 
 
 def test_variants_edit_one_word_at_the_hashed_position() -> None:

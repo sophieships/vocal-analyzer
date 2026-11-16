@@ -84,9 +84,7 @@ def align_candidate(name: str, args: argparse.Namespace, out_dir: Path) -> None:
     with (out_dir / f"{name}.jsonl").open("w") as output:
         for utterance in utterances:
             for variant in variants(utterance.utterance_id, utterance.words):
-                pronunciations, _ = lexicon.pronounce(
-                    variant.words, words_lexicon, utterance, variant.reference_index
-                )
+                pronunciations, _ = lexicon.pronounce(variant, words_lexicon, utterance)
                 record: dict[str, object] = {
                     "utterance": utterance.utterance_id,
                     "kind": variant.kind,
@@ -166,9 +164,7 @@ def score(
         reference = reference_vowels(utterance)
         rows_vowels = {REFERENCE_ROW: reference}
         for variant in variants(utterance.utterance_id, utterance.words):
-            pronunciations, borrowed = lexicon.pronounce(
-                variant.words, words_lexicon, utterance, variant.reference_index
-            )
+            pronunciations, borrowed = lexicon.pronounce(variant, words_lexicon, utterance)
             found: dict[str, list[AlignedPhone] | None] = {
                 name: None
                 if "error" in records[name][(utterance.utterance_id, variant.kind)]

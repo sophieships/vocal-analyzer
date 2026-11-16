@@ -1,87 +1,56 @@
-"""Pronunciations from CMUdict (BSD-2-Clause), the permissive replacement for an espeak phonemizer.
+"""Pronunciations from the engine's lexicon step (CMUdict, BSD-2-Clause) for each candidate.
 
-Every candidate is forced with the same pronunciation of each word: CMUdict's first entry, or,
-for a word CMUdict lacks, the reference alignment's phones for that word token (counted in the
-report as ``reference_pronunciations``). The vowel label of every interval therefore comes from
-the text, never from measured formants.
+Every candidate is forced with the same pronunciation of each word: the engine's
+``pronunciation.pronounce`` (CMUdict's first entry), or, for a word CMUdict lacks, the reference
+alignment's phones for that word token (counted in the report as ``reference_pronunciations``).
+The vowel label of every interval therefore comes from the text, never from measured formants.
 """
 
 from __future__ import annotations
 
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import DOWNLOADS_DIR
+from benchmarks.paths import CACHE_DIR
 from benchmarks.phone_aligner.corpus import Utterance, fetch
+from benchmarks.phone_aligner.edits import TranscriptVariant
+from vocal_analyzer.engine import pronunciation
+from vocal_analyzer.engine.pronunciation import CMUDICT_MANIFEST, CMUDICT_URL, Lexicon
+
+MODEL_CACHE = CACHE_DIR / "models"
 
 CMUDICT = ArchiveSpec(
     key="cmudict",
-    url=(
-        "https://raw.githubusercontent.com/cmusphinx/cmudict/"
-        "74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict"
-    ),
+    url=CMUDICT_URL,
     format="pinned_http_files",
-    expected_digest="81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22",
+    expected_digest=CMUDICT_MANIFEST.sha256,
     license_spdx="BSD-2-Clause",
     commercial_use=True,
     redistribution="attribution",
-    note="CMU Pronouncing Dictionary, 135k words, ARPAbet with stress (3.6 MB).",
+    note=CMUDICT_MANIFEST.description,
 )
-
-VOWELS = frozenset(
-    ("AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY", "OW", "OY", "UH", "UW")
-)
-
-Lexicon = dict[str, tuple[str, ...]]
-
-
-def base(label: str) -> str:
-    """ARPAbet label without its stress digit: ``AH0`` -> ``AH``."""
-    return label.rstrip("012")
-
-
-def stress(label: str) -> int | None:
-    """The stress digit of a vowel label, or None for a consonant."""
-    return int(label[-1]) if label[-1:].isdigit() else None
-
-
-def is_vowel(label: str) -> bool:
-    return base(label) in VOWELS
-
-
-def parse(text: str) -> Lexicon:
-    """First pronunciation of every word; ``word(2)`` alternatives and ``#`` comments dropped."""
-    lexicon: Lexicon = {}
-    for line in text.splitlines():
-        entry = line.split("#", 1)[0].split()
-        if len(entry) >= 2 and "(" not in entry[0]:
-            lexicon.setdefault(entry[0], tuple(entry[1:]))
-    return lexicon
 
 
 def load() -> Lexicon:
-    return parse(fetch(CMUDICT, DOWNLOADS_DIR / "cmudict.dict").read_text())
+    fetch(CMUDICT, pronunciation.lexicon_path(MODEL_CACHE))
+    return pronunciation.load_lexicon(MODEL_CACHE)
 
 
 def pronounce(
-    words: tuple[str, ...],
-    lexicon: Lexicon,
-    utterance: Utterance,
-    reference_index: tuple[int | None, ...],
+    variant: TranscriptVariant, lexicon: Lexicon, utterance: Utterance
 ) -> tuple[tuple[tuple[str, ...], ...], int]:
-    """Phones for each of ``words`` and how many came from the reference alignment.
+    """Phones for each of the variant's words and how many came from the reference alignment.
 
-    ``reference_index[i]`` is the reference word that transcript word ``i`` stands for, or None
-    for a word the edit simulation put in; an out-of-dictionary inserted word gets no phones.
+    A word the edit simulation put in (``reference_index`` None) that CMUdict lacks gets no
+    phones.
     """
-    result = []
+    result: list[tuple[str, ...]] = []
     from_reference = 0
-    for word, index in zip(words, reference_index, strict=True):
-        if word in lexicon:
-            result.append(lexicon[word])
-        elif index is not None:
+    found = pronunciation.pronounce(variant.words, lexicon)
+    for phones, index in zip(found, variant.reference_index, strict=True):
+        if phones or index is None:
+            result.append(phones)
+        else:
             from_reference += 1
             result.append(
                 tuple(p.label for p in utterance.reference_phones if p.word_index == index)
             )
-        else:
-            result.append(())
     return tuple(result), from_reference
