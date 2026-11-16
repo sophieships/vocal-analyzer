@@ -3,7 +3,9 @@
 Every candidate is forced with the same pronunciation of each word: the engine's
 ``pronunciation.pronounce`` (CMUdict's first entry), or, for a word CMUdict lacks, the reference
 alignment's phones for that word token (counted in the report as ``reference_pronunciations``).
-The vowel label of every interval therefore comes from the text, never from measured formants.
+The ``unknown`` transcript variant instead leaves one word without phones, as the app has no
+reference to borrow from. The vowel label of every interval therefore comes from the text,
+never from measured formants.
 """
 
 from __future__ import annotations
@@ -40,13 +42,15 @@ def pronounce(
     """Phones for each of the variant's words and how many came from the reference alignment.
 
     A word the edit simulation put in (``reference_index`` None) that CMUdict lacks gets no
-    phones.
+    phones, and so does the word at the edit of an ``unknown`` variant.
     """
     result: list[tuple[str, ...]] = []
     from_reference = 0
     found = pronunciation.pronounce(variant.words, lexicon)
-    for phones, index in zip(found, variant.reference_index, strict=True):
-        if phones or index is None:
+    for position, (phones, index) in enumerate(zip(found, variant.reference_index, strict=True)):
+        if variant.kind == "unknown" and position == variant.edit_at:
+            result.append(())
+        elif phones or index is None:
             result.append(phones)
         else:
             from_reference += 1
