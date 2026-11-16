@@ -16,7 +16,7 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
 
     # Exact paths: leaf names such as "scale" are too generic to version on their own (#1477).
     **{
-        f"resonance_scale.{field}": "1"
+        f"resonance_scale.{field}": "2"
         for field in (
             "scale", "interval_low", "interval_high", "voiced_s", "fit_rms_db",
             "template_variety",

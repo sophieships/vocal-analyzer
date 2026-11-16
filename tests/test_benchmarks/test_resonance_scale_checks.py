@@ -20,12 +20,12 @@ from benchmarks.resonance_scale.checks import (
     warp_envelope,
 )
 from benchmarks.resonance_scale.checks_report import (
-    curve_shape,
-    local_minima,
+    curve_shapes,
     separation,
     slope,
     summarize,
 )
+from benchmarks.tube.corpus import Speaker, render_sentence
 from vocal_analyzer.engine.resonance_scale import MAX_HARMONICS, HarmonicFrames
 
 RATE = 16000.0
@@ -117,7 +117,8 @@ def _curve(margin: float) -> list[float]:
 
 
 def _reading(scale: float, margin: float = 1.0) -> dict:
-    return {"scale": scale, "low": scale * 0.99, "high": scale * 1.01, "cost_curve": _curve(margin)}
+    fit = {"scale": scale, "low": scale * 0.99, "high": scale * 1.01}
+    return fit | {"cost_curve": _curve(margin), "frames": 1}
 
 
 def _formant_results(exponent: float) -> dict[str, dict]:
@@ -157,80 +158,6 @@ def test_formant_summary_counts_intervals_that_cover_the_true_ratio():
     assert summarize(_formant_results(1.0), ["formant"])["formant"]["tables"][0]["rows"][1][-1] == 2
 
 
-def test_local_minima_count_an_end_point_lower_than_its_one_neighbour():
-    # Index 0 is under its neighbour 3, index 2 under 3 and 4, index 5 under 4; the run of
-    # two 4s is no minimum.
-    assert local_minima([1.0, 3.0, 2.0, 4.0, 4.0, 0.0]) == [0, 2, 5]
-
-
-def test_a_run_of_equal_costs_under_both_sides_is_one_minimum_at_its_first_index():
-    assert local_minima([5.0, 2.0, 2.0, 2.0, 6.0, 1.0, 7.0]) == [1, 5]
-    assert local_minima([3.0, 3.0, 3.0]) == [0]
-
-
-def test_a_curve_with_one_minimum_has_no_competitor_and_a_margin_of_one():
-    assert curve_shape([5.0, 3.0, 1.0, 3.0, 5.0]) == {
-        "margin": 1.0,
-        "depth": 4.0,
-        "competitor_scale": None,
-    }
-
-
-def test_a_second_minimum_seven_bins_away_is_no_competitor():
-    curve = [10.0] * 49
-    curve[10], curve[17] = 0.0, 1.0
-
-    assert curve_shape(curve)["margin"] == 1.0
-
-
-def test_a_second_minimum_eight_bins_away_competes():
-    curve = [10.0] * 49
-    curve[10], curve[18] = 0.0, 1.0
-
-    assert curve_shape(curve)["margin"] == 0.1
-
-
-def test_a_distant_run_of_costs_equal_to_the_best_has_a_margin_of_zero():
-    curve = [10.0] * 49
-    curve[10], curve[30], curve[31] = 0.0, 0.0, 0.0
-
-    assert curve_shape(curve)["margin"] == 0.0
-
-
-def test_the_margin_keeps_its_full_precision():
-    # 2.9996 of a depth of 10 is under a threshold of 0.3; rounded to four places it is not.
-    curve = [10.0] * 49
-    curve[10], curve[30] = 0.0, 2.9996
-
-    assert curve_shape(curve)["margin"] < 0.3
-
-
-def test_an_end_point_minimum_competes():
-    # Index 0 is a shift of -24 bins, a scale of 2^(-24/48) = 0.7071; its cost of 2 sits 2/10
-    # of the depth above the best.
-    curve = [10.0] * 49
-    curve[0], curve[24] = 2.0, 0.0
-
-    assert curve_shape(curve) == {"margin": 0.2, "depth": 10.0, "competitor_scale": 0.7071}
-
-
-def test_the_lowest_of_several_distant_minima_competes():
-    # Index 40 is a shift of 16 bins, a scale of 2^(16/48) = 1.2599.
-    curve = [10.0] * 49
-    curve[5], curve[24], curve[40] = 6.0, 0.0, 3.0
-
-    assert curve_shape(curve) == {"margin": 0.3, "depth": 10.0, "competitor_scale": 1.2599}
-
-
-def test_two_equal_minima_have_a_margin_of_zero():
-    # The arg-min is the first, index 10; the other, index 30, is a shift of 6 bins, a scale
-    # of 2^(6/48) = 1.0905.
-    curve = [10.0] * 49
-    curve[10], curve[30] = 0.0, 0.0
-
-    assert curve_shape(curve) == {"margin": 0.0, "depth": 10.0, "competitor_scale": 1.0905}
-
-
 # Per speaker and ratio: the reading's error from the true change, and its curve's margin.
 # a 0.90 is wrong at margin 0.15, a 1.10 good at 0.05, a 1.20 wrong with no competitor;
 # b 0.90 is good at 0.45, b 1.10 neither (error 3) at 0.25, b 1.20 good with no competitor.
@@ -241,18 +168,35 @@ READINGS = {
 ORIGINAL_MARGINS = {"a": 0.35, "b": 1.0}
 
 
-def _competitor_tables(
-    all_readings: dict = READINGS, originals: dict = ORIGINAL_MARGINS, baseline: float = 1.0
-) -> list[dict]:
-    """``baseline`` is the margin of every speaker's 1.00 resynthesis."""
+def _withheld(reading: dict) -> dict:
+    """``reading`` as the engine stores one it withheld for a competing minimum."""
+    unruled = {k: reading[k] for k in ("scale", "low", "high")}
+    curve = {k: reading[k] for k in ("cost_curve", "frames")}
+    return {"withheld": "competing_scale_minimum", "unruled": unruled} | curve
+
+
+def _competitor_results(
+    all_readings: dict = READINGS,
+    originals: dict = ORIGINAL_MARGINS,
+    baseline: float = 1.0,
+    withheld: tuple[tuple[str, str], ...] = (),
+) -> dict:
+    """``baseline`` is the margin of every speaker's 1.00 resynthesis; the conditions in
+    ``withheld`` are stored as the engine stores a reading it withheld for a competitor."""
     results = {}
     for speaker, readings in all_readings.items():
         record = {"original": _reading(1.0, originals[speaker])}
         record["formant:1.00"] = _reading(1.0, baseline)
         for ratio, (error, margin) in readings.items():
             record[f"formant:{ratio}"] = _reading(float(ratio) * math.exp(error / 100), margin)
+        for name in (name for s, name in withheld if s == speaker):
+            record[name] = _withheld(record[name])
         results[speaker] = record
-    return summarize(results, ["formant"])["formant"]["tables"][2:]
+    return results
+
+
+def _competitor_tables(*args, **kwargs) -> list[dict]:
+    return summarize(_competitor_results(*args, **kwargs), ["formant"])["formant"]["tables"][2:]
 
 
 def test_competitor_counts_per_ratio():
@@ -279,6 +223,56 @@ def test_withholding_by_margin_counts_wrong_removed_good_lost_and_originals():
         [0.4, 3, 1, 1, 1, 1, 1],
         [0.5, 4, 1, 2, 1, 1, 0],
     ]
+
+
+def test_readings_the_engine_withheld_for_a_competitor_count_with_their_unruled_fit():
+    # a's 0.90 (margin 0.15) and the original of a (0.35) are stored withheld; the threshold
+    # table is the one above, and the formant table counts the 0.90 reading as withheld.
+    results = _competitor_results(withheld=(("a", "formant:0.90"), ("a", "original")))
+    tables = summarize(results, ["formant"])["formant"]["tables"]
+
+    assert [row[:7] for row in tables[3]["rows"]] == [
+        ["none", 0, 0, 0, 2, 0, 2],
+        [0.1, 1, 0, 1, 2, 0, 2],
+        [0.2, 2, 1, 1, 1, 0, 1],
+        [0.3, 3, 1, 1, 1, 0, 1],
+        [0.4, 3, 1, 1, 1, 1, 1],
+        [0.5, 4, 1, 2, 1, 1, 0],
+    ]
+    withheld = {row[0]: row[7] for row in tables[0]["rows"]}
+    assert (withheld["0.90"], withheld["1.10"]) == (1, 0)
+
+
+def test_curve_shapes_give_the_competitor_as_a_scale_and_the_depth_per_frame():
+    # Index 0 is a shift of -24 bins, a scale of 2^(-24/48) = 0.7071; index 40 is a shift of
+    # 16 bins, 2^(16/48) = 1.2599. A depth of 10 summed over 4 frames is 2.5 a frame. A record
+    # with no curve has no shape.
+    end, far = [10.0] * 49, [10.0] * 49
+    end[0], end[24] = 2.0, 0.0
+    far[24], far[40] = 0.0, 3.0
+    x, y = {"cost_curve": end, "frames": 1}, {"cost_curve": far, "frames": 4}
+    results = {"a": {"x": x, "y": y, "z": {"scale": 1.0}}}
+
+    assert curve_shapes(results) == {
+        "a": {
+            "x": {"margin": 0.2, "depth": 10.0, "competitor_scale": 0.7071},
+            "y": {"margin": 0.3, "depth": 2.5, "competitor_scale": 1.2599},
+        }
+    }
+
+
+def test_the_stored_curve_has_the_margin_of_the_sum_over_frames():
+    # 299 frames of no cost and one of 13 with the best at 3 and a second minimum at 6: the
+    # sum has a margin of (6 - 3) / (13 - 3) = 0.3. The mean over 300 frames in 32-bit floats
+    # rounds each cost and gives a margin just under 0.3.
+    cost = np.zeros((300, 49), dtype=np.float32)
+    cost[-1] = 13.0
+    cost[-1, 24], cost[-1, 40] = 3.0, 6.0
+
+    shape = curve_shapes({"a": {"x": checks.curve_fields(cost)}})["a"]["x"]
+
+    assert shape["margin"] == 0.3
+    assert shape["depth"] == 10.0 / 300
 
 
 def test_withholding_by_margin_refits_the_slopes_on_the_kept_readings():
@@ -381,6 +375,20 @@ def test_a_recordings_run_measures_each_file_and_caches_same_stems_apart(tmp_pat
     # A steady synthetic tone gives no scale, but its curve over the 49 shifts is kept.
     assert all(len(r["cost_curve"]) == 49 for s in speakers.values() for r in s.values())
     assert (out / "checks.md").read_text().startswith("2 recordings, each file whole.")
+
+
+def test_a_reading_withheld_for_a_competitor_keeps_the_fit_without_the_rule():
+    # The 17 cm modal tube voice at 165 Hz: its summed cost curve has a second minimum at a
+    # margin of 0.21.
+    speaker = Speaker("tube-spk-17cm-165hz-modal", 17.0, 165.0, "modal")
+    samples = np.concatenate([render_sentence(speaker, index).samples for index in range(4)])
+
+    record = checks.measure(parselmouth.Sound(samples, 48_000.0))
+
+    assert record["withheld"] == "competing_scale_minimum"
+    assert "scale" not in record
+    unruled = record["unruled"]
+    assert unruled["low"] <= unruled["scale"] <= unruled["high"]
 
 
 def test_two_names_that_differ_only_in_a_slash_are_cached_apart(tmp_path):

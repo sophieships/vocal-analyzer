@@ -17,16 +17,21 @@ import numpy as np
 
 from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB
 from vocal_analyzer.engine.resonance_scale import SHIFTS, scale_of
+from vocal_analyzer.engine.resonance_scale_curve import curve_shape
 
 Results = dict[str, dict[str, Any]]
 Table = dict[str, Any]
 BASELINE = "formant:1.00"
 F0_BANDS_HZ = (0.0, 150.0, 300.0, 450.0, math.inf)
 FILTERED_KINDS = ("lowpass", "narrowband")
-WITHHELD = ("too_few_voiced_frames", "scale_out_of_range", "too_little_sound_variety")
+WITHHELD = (
+    "too_few_voiced_frames",
+    "scale_out_of_range",
+    "too_little_sound_variety",
+    "competing_scale_minimum",
+)
 SPREAD = ["n", "Median", "SD", "Largest"]
 CHANGE = [*SPREAD, "Interval excludes the baseline", "Withheld"]
-COMPETITOR_MIN_BINS = 8
 MARGIN_THRESHOLDS = (0.1, 0.2, 0.3, 0.4, 0.5)
 WRONG_ABOVE = 5.0
 GOOD_WITHIN = 2.5
@@ -106,39 +111,33 @@ def _table(title: str, columns: Sequence[str], rows: list[list[Any]]) -> Table:
     return {"title": title, "columns": list(columns), "rows": rows}
 
 
-def local_minima(curve: Sequence[float]) -> list[int]:
-    """Indices lower than both neighbours; an end point needs only its one neighbour higher.
-    A run of equal values counts once, at its first index."""
-    values = np.asarray(curve, dtype=float)
-    starts = np.flatnonzero(np.concatenate(([True], values[1:] != values[:-1])))
-    runs = values[starts]
-    lower_left = np.concatenate(([True], runs[1:] < runs[:-1]))
-    lower_right = np.concatenate((runs[:-1] < runs[1:], [True]))
-    return [int(i) for i in starts[lower_left & lower_right]]
-
-
-def curve_shape(curve: Sequence[float]) -> dict[str, Any]:
-    """The curve's depth (maximum minus the arg-min's cost), its competitor (the lowest local
-    minimum at least ``COMPETITOR_MIN_BINS`` from the arg-min) as a scale, and the margin: the
-    competitor's cost above the arg-min's as a share of the depth, 1.0 with no competitor."""
-    values = np.asarray(curve, dtype=float)
-    best = int(np.argmin(values))
-    depth = float(values.max() - values[best])
-    rivals = [i for i in local_minima(values) if abs(i - best) >= COMPETITOR_MIN_BINS]
-    if not rivals:
-        return {"margin": 1.0, "depth": depth, "competitor_scale": None}
-    rival = min(rivals, key=lambda i: values[i])
-    return {
-        "margin": float(values[rival] - values[best]) / depth,
-        "depth": depth,
-        "competitor_scale": round(scale_of(float(SHIFTS[rival])), 4),
-    }
+def _shape(record: dict[str, Any]) -> dict[str, Any]:
+    shape = curve_shape(record["cost_curve"])
+    rival = shape.competitor
+    rival_scale = None if rival is None else round(scale_of(float(SHIFTS[rival])), 4)
+    depth = shape.depth / record["frames"]
+    return {"margin": shape.margin, "depth": depth, "competitor_scale": rival_scale}
 
 
 def curve_shapes(results: Results) -> dict[str, dict[str, dict[str, Any]]]:
-    """``curve_shape`` of every condition that kept a cost curve, by speaker and condition."""
+    """The margin, the depth per frame and the competitor as a scale (``curve_shape``) of
+    every condition that kept a cost curve, by speaker and condition."""
     return {
-        speaker: {n: curve_shape(r["cost_curve"]) for n, r in records.items() if "cost_curve" in r}
+        speaker: {n: _shape(r) for n, r in records.items() if "cost_curve" in r}
+        for speaker, records in results.items()
+    }
+
+
+def unruled(results: Results) -> Results:
+    """The results with each reading the engine withheld for a competing minimum replaced by
+    the fit it gave with that rule off (``unruled``)."""
+    return {
+        speaker: {
+            n: {k: v for k, v in r.items() if k not in ("withheld", "unruled")} | r["unruled"]
+            if "unruled" in r
+            else r
+            for n, r in records.items()
+        }
         for speaker, records in results.items()
     }
 
@@ -162,7 +161,9 @@ def _speaker_slopes(
 
 def _competitors(results: Results, names: Sequence[str]) -> list[Table]:
     """How often the formant conditions' curves have a close competing minimum, and what
-    withholding a reading whose margin is under a threshold would remove."""
+    withholding a reading whose margin is under a threshold would remove from the readings the
+    engine gives with its competing-minimum rule off."""
+    results = unruled(results)
     shapes = curve_shapes(results)
     limit = MARGIN_THRESHOLDS[-1]
     per_condition = []

@@ -33,6 +33,7 @@ import parselmouth
 
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
 from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
+from vocal_analyzer.engine.resonance_scale_curve import curve_shape
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 
@@ -62,6 +63,13 @@ MIN_FRAMES = 300
 # within 5 % (8.0, synthetic tube sentences). Read speech has 16.6 or more; one sustained vowel
 # has 1.0 and an interval of zero width (benchmarks/RESONANCE_SCALE.md).
 MIN_TEMPLATE_VARIETY = 6.5
+# Under this margin of the summed cost curve (``resonance_scale_curve.curve_shape``) a second
+# minimum 8 bins or more away is close enough to take the arg-min's place. On 40 held-out
+# speakers it withheld 1 of 236 readings of a known formant change, a wrong one; on 23
+# recordings of one speaker it withheld 7 of 14 wrong readings and 7 of 61 good ones
+# (benchmarks/RESONANCE_SCALE_CHECKS.md, #1526). Provisional: 0.1 to 0.4 gave the same
+# result on the held-out speakers.
+MIN_MARGIN = 0.3
 MAX_FRAMES = 6000
 BLOCK_FRAMES = 50
 RESAMPLES = 200
@@ -247,27 +255,59 @@ def shift_interval(cost: np.ndarray, shifts: np.ndarray = SHIFTS) -> tuple[float
 
 
 def fit_resonance_scale(
-    frames: HarmonicFrames, templates: np.ndarray, *, voiced_s: float
+    frames: HarmonicFrames,
+    templates: np.ndarray,
+    *,
+    voiced_s: float,
+    min_variety: float = MIN_TEMPLATE_VARIETY,
+    min_margin: float = MIN_MARGIN,
 ) -> ResonanceScaleResult | str:
     """The scale estimate of ``frames``, or the reason code when there is none."""
     if len(frames) < MIN_FRAMES:
         return "too_few_voiced_frames"
     cost, best = frame_costs(frames, templates)
+    return scale_from_costs(
+        cost,
+        best,
+        templates.shape[0],
+        voiced_s=voiced_s,
+        min_variety=min_variety,
+        min_margin=min_margin,
+    )
+
+
+def scale_from_costs(
+    cost: np.ndarray,
+    best: np.ndarray,
+    template_count: int,
+    *,
+    voiced_s: float,
+    min_variety: float = MIN_TEMPLATE_VARIETY,
+    min_margin: float = MIN_MARGIN,
+) -> ResonanceScaleResult | str:
+    """The scale estimate from the per-frame costs and winning templates of ``frame_costs``,
+    or the first reason that applies: the arg-min at an end of the range, a template variety
+    under ``min_variety``, a margin of the summed curve under ``min_margin``."""
     total = cost.sum(0)
     if int(np.argmin(total)) in (0, len(SHIFTS) - 1):
         return "scale_out_of_range"
     shift = estimate_shift(total)
-    low, high = shift_interval(cost)
     column = round(shift) + MAX_SHIFT
-    usage = np.bincount(best[:, column], minlength=templates.shape[0]) / len(frames)
+    usage = np.bincount(best[:, column], minlength=template_count) / len(cost)
     usage = usage[usage > 0]
+    variety = round(float(np.exp(-(usage * np.log(usage)).sum())), 2)
+    if variety < min_variety:
+        return "too_little_sound_variety"
+    if curve_shape(total).margin < min_margin:
+        return "competing_scale_minimum"
+    low, high = shift_interval(cost)
     return ResonanceScaleResult(
         scale=round(scale_of(shift), 4),
         interval_low=round(scale_of(low), 4),
         interval_high=round(scale_of(high), 4),
         voiced_s=round(voiced_s, 2),
         fit_rms_db=round(float(np.sqrt(cost[:, column].mean())), 2),
-        template_variety=round(float(np.exp(-(usage * np.log(usage)).sum())), 2),
+        template_variety=variety,
     )
 
 
@@ -308,10 +348,7 @@ def measure_resonance_scale(
     if sound.sampling_frequency < PREPROCESS_TARGET_HZ:
         return "sample_rate_below_16khz"
     frames, voiced_s = voiced_harmonic_frames(sound, track)
-    fitted = fit_resonance_scale(frames, packaged_templates(), voiced_s=voiced_s)
-    if not isinstance(fitted, str) and fitted.template_variety < MIN_TEMPLATE_VARIETY:
-        return "too_little_sound_variety"
-    return fitted
+    return fit_resonance_scale(frames, packaged_templates(), voiced_s=voiced_s)
 
 
 def attach_resonance_scale(
