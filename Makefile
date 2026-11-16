@@ -406,6 +406,7 @@ check-hooks: ## Warn if repo git hooks are not enabled
 
 # The Rust estimator core's targets.
 include rust/rust.mk
+include web/deploy/deploy.mk
 
 ## Help
 
