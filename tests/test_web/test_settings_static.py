@@ -86,15 +86,16 @@ _DOM_SCENARIOS = {
             {"waitMs": 600},
         ],
     },
-    # Settings loads again, by returning to #settings, while a save is in flight.
+    # Settings loads again, by returning to #settings, while a save is in flight: the save is
+    # answered only after the reloaded page is read.
     "reload_during_save": {
         "capabilities": _MLX,
         "steps": [
-            {"faults": {"slow_config_ms": 400}},
+            {"faults": {"hold_config": True}},
             {"change": "Formant mode", "value": "whole"},
             {"route": "practice"},
             {"route": "settings", "snap": "reloaded"},
-            {"untilSaved": True},
+            {"release": True, "untilSaved": True},
         ],
     },
     "unchosen_analysis_edited": {

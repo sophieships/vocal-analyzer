@@ -60,6 +60,29 @@ is present only when the source rate is at least 22,050 Hz. Its four moments are
 keys above do not apply to them. The field is additive: older results have no block and
 read as before, so the job storage `schema_version` is unchanged.
 
+From 15 Nov 2026 an analysis also carries `resonance_scale` (#1477), a second resonance
+estimate beside formant dispersion, which stays the canonical resonance field. Every
+10 ms voiced frame with at least six harmonics between 150 and 5,500 Hz contributes the
+harmonic levels from the 16 kHz sound. `engine/resonance_scale.py` fits them against the
+64 envelope templates in `engine/artifacts/resonance_scale_templates_v1.json` (LibriSpeech
+dev-clean, 40 speakers; `make bench-resonance-scale-train`) with each frame's gain and tilt free. Frame pitch is rounded to a
+quarter of a grid bin (0.36 %), so frames of equal pitch share their template samples; a
+constant-pitch recording can read up to 0.18 % off. `scale` is the ratio of the
+recording's resonances to the training speakers' geometric mean, found among shifts
+within a factor of 2**0.5 either way. `interval_low` and `interval_high` are its 95 %
+interval from resampling 50-frame blocks, `voiced_s` the usable voiced time,
+`fit_rms_db` the RMS residual at the estimate, and `template_variety` the effective
+number of templates used. Above 6,000 usable frames (60 s) the fit uses 6,000 evenly
+spaced frames; `voiced_s` still counts them all. The block is absent below 300 usable
+frames (`metric_evidence["resonance_scale"]` reason `too_few_voiced_frames`), when the
+best shift is the edge of the range (`scale_out_of_range`), when `template_variety` is
+under 6.5 (`too_little_sound_variety`: a sustained vowel or a few static sounds, where the
+scale follows the sound and not the speaker), and below 16 kHz (`sample_rate_below_16khz`). The six fields are version `"1"` under exact paths
+(`resonance_scale.scale` and so on). A new template set changes the numbers and bumps
+them. The scale is an estimate of that ratio: on synthetic tube sentences a change of
+tract length reads 0.82–0.93 of its size, and noise and narrow speech content move it
+([benchmarks/RESONANCE_SCALE.md](../../benchmarks/RESONANCE_SCALE.md)). The field is additive, so the job storage `schema_version` is unchanged.
+
 ## Reduced-order formant search
 
 The surplus-pole search (#878, #1129) evaluates one fewer Burg pole pair when
@@ -182,3 +205,58 @@ reports a method mismatch as a warning and still applies every tolerance check, 
 method change that moves a value past tolerance fails until the baseline is reblessed.
 Review scientific drift before generating and blessing
 new versioned baselines. Normalization preserves method metadata.
+
+## Chunked CPPS
+
+Recordings with more than 5,000 CPPS frames (10 s) compute CPPS a chunk of frames at a
+time instead of from one whole-recording cepstrogram, so cepstrogram memory no longer
+grows with duration. The whole-recording 10 kHz resample and the per-frame output
+array still do. Peak resident memory of a fresh process running `extract_cpps`
+(macOS arm64, one run each) fell from 820.9 to 343.7 MB for 120 s of audio and from
+1,273.6 to 575.3 MB for 300 s. The frame count and first frame time are Praat's,
+computed from the original sound as "To PowerCepstrogram" computes them. The 10 kHz
+resample and the pre-emphasis are Praat's own, so every window reads the samples of
+the whole-recording analysis. Chunks overlap by more frames than the 10 ms time
+smoothing reaches. Recordings up to one chunk still use Praat's whole-recording
+analysis, and their values are unchanged.
+
+When the resample has an even sample count, every window start falls halfway between
+two samples (a window tie). Praat's whole-recording analysis decides each tie per frame
+by floating-point rounding, and the decision differs between builds: native arm64 fuses
+the frame-time multiply-add, while WebAssembly and x86-64 do not. Chunks always take the
+later sample, the direction of Praat's rounding rule (decided 15 Nov 2026). Replaying
+Praat's per-frame choice reproduces Mac Praat exactly, but costs about 40 % more CPPS
+time on those recordings and needs platform detection.
+
+So on tie recordings longer than one chunk the stored value can change in the second
+decimal. Measured on macOS arm64: RAVDESS actor 2 repeated to 10.9 s, 5.68 → 5.69 dB;
+a 60 s synthetic Klatt vowel, 21.37 → 21.40 dB; pitch-shifted speech resynthesis at
+60 s, −0.006 dB in the mean. Recordings without ties do not change.
+
+On voice recordings the tie effect varies from frame to frame with the signal and
+mostly averages out. Pure tones and constant input are the known exception: every
+frame meets the tie at the same signal phase, so the difference does not average out.
+A 60 s sine at 255 Hz moves +0.573 dB (9.36 → 9.93), a 60 s sine at 180 Hz +0.202 dB
+(8.65 → 8.85), and 12 s of constant 0.2 +0.298 dB (9.24 → 9.54).
+
+`cpps_db` keeps method version 1. The estimator is unchanged: the same frames, the
+same parameters and the same mean over frames. The tie choice is the one part Praat
+itself leaves to floating-point rounding, and Praat's own browser and Mac builds
+already store different values from it at the same version. On recorded voice the
+chunked difference is the same size as that build difference, so a new version would
+mark as a different method values that differ by less than the installed and browser
+values do under one version.
+
+`python -m benchmarks.cpps_parity` is the parity gate for changes to this computation.
+It runs the chunked computation on every recording at least one 100 ms window long, at
+the production chunk size and a small one, and reports each class separately. Shorter
+recordings are listed as skipped, because Praat shortens its window to them and
+production analyses them whole. Each recording must match Praat's frame count and
+first frame time, and report no stored value exactly when Praat reports none. Its
+mean per-frame CPP must be within 0.005 dB of Praat's without window ties and within
+0.1 dB with them. Forced onto short corpus files, the tie rule missed Praat by up to
+0.096 dB (synthetic 1.2 s vowels) and 0.048 dB (RAVDESS, 3.6 s); Praat's own browser
+build missed its Mac build by up to 0.008 dB on the same files. The 0.1 dB bound holds
+for voice recordings only. The gate also generates the three tone and constant signals
+above on every run and holds them, as a class of their own, to 0.6 dB, so a change
+that makes them worse fails.

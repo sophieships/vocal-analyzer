@@ -47,6 +47,7 @@ def _bridge(client):
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_saving_a_recovered_take_whose_record_was_deleted_leaves_no_analysis(
     client, tmp_path, monkeypatch
 ):

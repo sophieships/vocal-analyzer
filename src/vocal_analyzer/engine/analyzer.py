@@ -66,6 +66,7 @@ from vocal_analyzer.engine.quality import (
     estimate_clipping_fraction,
     estimate_snr_db,
 )
+from vocal_analyzer.engine.resonance_scale import attach_resonance_scale
 from vocal_analyzer.engine.sibilant_stage import select_sibilants
 from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
 from vocal_analyzer.engine.voice_quality_complements import add_complement_measures
@@ -91,11 +92,6 @@ from vocal_analyzer.models.transcription import TranscriptSegment
 
 logger = logging.getLogger(__name__)
 
-# Sample-rate skip threshold lives in the leaf ``engine.constants`` module and
-# is re-exported at the top of this file so lightweight CLI renderers can read
-# it without dragging the acoustics stack. See engine/constants.py.
-
-# Stable, user-facing warning appended to ``measurement_warnings`` whenever the
 VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
     "energy",
@@ -425,6 +421,7 @@ def analyze_workspace(
         confidence="high" if hnr_result.mean_hnr_db is not None else "unavailable",
         reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
     )
+    attach_resonance_scale(result, sound, workspace.pitch_frame_track)
     attach_voice_quality_perception(
         result, enabled=config.enable_voice_quality_perception, file_path=audio_info.file_path
     )

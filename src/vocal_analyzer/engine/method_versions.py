@@ -14,6 +14,15 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "corrected_h1_h2_db": "2",
     "h1_a3_db": "2",
 
+    # Exact paths: leaf names such as "scale" are too generic to version on their own (#1477).
+    **{
+        f"resonance_scale.{field}": "1"
+        for field in (
+            "scale", "interval_low", "interval_high", "voiced_s", "fit_rms_db",
+            "template_variety",
+        )
+    },
+
     "formants.per_vowel.aggregate.f1_median": "4",
     "formants.per_vowel.aggregate.f2_median": "4",
     "formants.per_vowel.aggregate.f3_median": "4",
