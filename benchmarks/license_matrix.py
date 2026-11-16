@@ -11,6 +11,8 @@ from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCH
 from benchmarks.manifest_svd_egg import ARCHIVES as SVD_EGG_ARCHIVES
 from benchmarks.manifest_vocadito import ARCHIVES as VOCADITO_ARCHIVES
 from benchmarks.manifest_world_resynth import ARCHIVES as WORLD_RESYNTH_ARCHIVES
+from benchmarks.phone_aligner.corpus import ARCHIVES as PHONE_ALIGNER_ARCHIVES
+from benchmarks.phone_aligner.lexicon import CMUDICT
 from benchmarks.resonance_scale.corpus import ARCHIVES as RESONANCE_SCALE_ARCHIVES
 
 
@@ -27,6 +29,7 @@ def render_license_matrix() -> str:
         ("world-resynth", WORLD_RESYNTH_ARCHIVES),
         ("vocadito", VOCADITO_ARCHIVES),
         ("svd-egg", SVD_EGG_ARCHIVES),
+        ("phone-aligner", {**PHONE_ALIGNER_ARCHIVES, CMUDICT.key: CMUDICT}),
         ("resonance-scale", RESONANCE_SCALE_ARCHIVES),
     ):
         for key, spec in sorted(archives.items()):
