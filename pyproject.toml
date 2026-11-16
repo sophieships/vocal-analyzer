@@ -11,6 +11,8 @@ dependencies = [
     "typer>=0.15.0",
     "rich>=13.0.0",
     "platformdirs>=4.0.0",
+    # Bounds on model fields (``Annotated[float, Ge(0)]``) in models/ and exercises/.
+    "annotated-types>=0.7.0",
     # The Rust estimator core's binding, built from rust/ by maturin with the toolchain
     # rust/rust-toolchain.toml pins (docs/adr/0012-rust-estimator-core.md).
     "vocal-analyzer-core",
