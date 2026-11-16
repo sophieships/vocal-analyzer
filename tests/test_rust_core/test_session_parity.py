@@ -1,7 +1,7 @@
 """The binding's analyzer rejects what ``StreamingAnalyzer`` and ``BrowserRealtimeSession`` reject.
 
 Each case gives the binding an input on a fresh session and compares the outcome with
-the reference's, committed by ``generate_packet_fixtures.py`` under the input's key
+the reference's, committed in ``packet_fixture.FIXTURE`` under the input's key
 (``pcm_key``, ``samples_key``): the packets (with both clocks fixed) or the error
 message. The reference unpacks ``accept_pcm_json``'s metadata as keyword arguments, so a non-object,
 an unknown, repeated or missing key, a non-numeric timestamp and a non-numeric count

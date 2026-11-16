@@ -2,8 +2,7 @@
 
 Synthetic and recorded streams at the two microphone rates the live path sees, as the
 float32 samples the capture worklet sends, split into 20 ms chunks and into awkward
-chunks. The samples are committed data (``INPUTS``, written by ``fixture_signals.py``),
-so every host feeds the same bits.
+chunks. The samples are committed data (``INPUTS``), so every host feeds the same bits.
 
 - ``replay_streams``: the 40 replay streams, eight synthetic signals and the first 4 s
   of two 16 kHz recordings, upsampled, at each rate, in both chunkings;

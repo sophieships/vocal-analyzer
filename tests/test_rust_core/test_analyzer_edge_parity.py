@@ -30,7 +30,7 @@
 - The latency clock, scripted on both sides with differences whose rounding to three
   decimals is observable, two of them exact halves.
 
-The reference's packets and ties are committed (``generate_packet_fixtures.py``), and
+The reference's packets and ties are committed (``packet_fixture.FIXTURE``), and
 the binding's are held to them under ``packet_fixture.compare_stream``, each input
 checked against the SHA-256 the fixture records. The ties are those the reference's own
 analyzer ``estimate_f0`` calls mark; only the standalone confidence's first case has
@@ -120,7 +120,7 @@ AMBIGUOUS = ["live_preview", "pitch_ambiguous"]
 PLAIN = ["live_preview"]
 UNVOICED = ["live_preview", "insufficient_signal"]
 # name: (packet duration, packet times, the reference's (f0, reasons) there); the signal
-# is the committed input "limit: <name>" (``fixture_signals.py``).
+# is the committed input "limit: <name>".
 LIMITS: dict[str, tuple[float, tuple[float, ...], list[tuple[Any, ...]]]] = {
     # 0.05 s packets sum to exactly 0.300 s of silence at 0.70 s: the prior survives.
     "silence at the limit": (

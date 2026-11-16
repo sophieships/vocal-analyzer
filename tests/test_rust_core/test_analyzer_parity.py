@@ -1,6 +1,6 @@
 """The Rust analyzer's packets reproduce the committed ``StreamingAnalyzer`` packets.
 
-``generate_packet_fixtures.py`` ran the Python reference over the committed replay
+The Python reference, at the commit the fixture records, ran over the committed replay
 inputs with ``time.perf_counter`` fixed and stored every packet, chunk by chunk, in
 ``packet_fixture.FIXTURE``. Each case runs the binding's ``StreamingAnalyzer`` (its
 ``clock`` fixed to ``0.0``) over the same chunks and holds every packet to the
@@ -16,7 +16,7 @@ Cases:
 - each exercise of the catalog, and resonance off (the default metrics), on the same
   streams: the exercise only scores, and resonance never feeds back, so every estimator
   sees the recorded run's inputs and the recorded ties and their outcomes apply
-  packet for packet (the generator asserts the sections they reach are equal);
+  packet for packet (the generator asserted the sections they reach are equal);
 - packets of 0.5 s (2 s window) and of 1.0 s (1 s window), which share no calls with the
   recorded run, so no field may differ beyond rounding.
 
