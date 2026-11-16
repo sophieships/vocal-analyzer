@@ -59,6 +59,7 @@ successful_run() {
     run="$(manual_run "$workflow" "$sha")"
     read -r id status conclusion <<< "$run" || true
     if [[ -z "$run" || ("$status" == completed && "$conclusion" != success) ]]; then
+        git fetch --quiet origin main
         [[ "$(git rev-parse origin/main)" == "$sha" ]] || die "origin/main moved; run again."
         gh workflow run "$workflow" --ref main "$@" >&2
         id=""
