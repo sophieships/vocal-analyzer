@@ -21,7 +21,10 @@ run with `live_origin` set to the live site, and waits for both. It keeps the pa
 `~/.local/share/vocal-analyzer/browser-releases/<commit>/`, deploys it to the Pages branch
 `browser-preview` and runs the origin checker against
 `https://browser-preview.vocal-analyzer-2by.pages.dev`. Open the preview and try the change
-there; its storage is separate from the live site's.
+there; its storage is separate from the live site's. The first release, on 16 November
+2026, took 99 minutes with other jobs on the CI runners (one run): 59 for the runtime
+run, of which 24 compiled the runtime and 32 ran the parity gate in Chromium and WebKit,
+then 34 waiting for a runner for the package job, which ran for 90 seconds.
 
 `make browser-release-promote` deploys the package the preview serves, from the kept copy,
 to the production branch and runs the origin checker against the live site. An open tab
@@ -57,7 +60,8 @@ with a 302; both names have a proxied placeholder `AAAA 100::` record so the rul
 `https://vocal-analyzer.example.com` served the first release, from 23 September 2026.
 A redirect rule on the zone `example.com` now sends it to the app with a 302. A browser
 that installed that release keeps opening its cached copy and the recordings stored at the
-old address; they move with **Export backup** there and **Restore backup** here.
+old address. **Export backup** there and **Restore backup** here is the way to move them;
+a backup from that release has not been restored into a current one.
 
 Undo: delete the CNAME, remove the custom domain from the project, delete the rules
 (`DELETE /zones/<zone>/rulesets/<ruleset>/rules/<rule>`), then delete the project. The
