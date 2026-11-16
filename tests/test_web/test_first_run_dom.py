@@ -161,6 +161,14 @@ def test_step_three_states_where_the_voice_stays(runs: dict[str, Any]) -> None:
         ],
         ["Kept", "On this computer, in Vocal Analyzer's data folder, for your history"],
     ]
+    assert step["guideLinks"] == [
+        {
+            "text": "Read more",
+            "href": "/docs/privacy",
+            "target": "_blank",
+            "name": "Read more about where your voice goes in the user guide (opens in a new tab)",
+        }
+    ]
     assert step["configUpdates"] == []
 
 

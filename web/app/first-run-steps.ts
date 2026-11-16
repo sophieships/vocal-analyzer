@@ -6,6 +6,7 @@ import { bandReading } from './band-status';
 import { bandScale } from './components/band-scale';
 import { factList } from './components/fact-list';
 import { radioGroup } from './components/radio-option';
+import { readMoreLink } from './components/read-more';
 import { startChoice } from './components/start-choice';
 import type { Range } from './components/status-pill';
 import { profileOption } from './settings-logic';
@@ -78,10 +79,10 @@ export function bandStep(ctx: StepContext): Step {
   ] };
 }
 
-/** Where the voice stays in this build, with no controls of its own. */
+/** Where the voice stays in this build, and a link to the guide's privacy page. */
 export function privacyStep(): Step {
   const { heading, facts } = privacyFacts();
-  return { heading, body: [factList(facts, 'va-card va-first-run__facts')] };
+  return { heading, body: [factList(facts, 'va-card va-first-run__facts'), readMoreLink('/docs/privacy', 'where your voice goes')] };
 }
 
 export function startStep(ctx: StepContext): Step {
