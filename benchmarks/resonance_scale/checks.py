@@ -9,7 +9,7 @@ adaptive pitch track, ``measure_resonance_scale`` on that track and ``estimate_s
 voiced frames. One speaker is one process-pool job; each speaker's condition is cached as
 JSON under ``CHECKS_DIR/<analysis method key>/``, so a rerun measures only what is missing and
 a change of method versions or packaged templates starts afresh. The checks and their
-summaries are described in ``benchmarks/RESONANCE_SCALE.md``.
+summaries are described in ``benchmarks/RESONANCE_SCALE_CHECKS.md``.
 """
 
 from __future__ import annotations
