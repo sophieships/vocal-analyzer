@@ -479,3 +479,6 @@ impl StreamingAnalyzer {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests;
