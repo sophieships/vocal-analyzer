@@ -10,6 +10,7 @@ from scripts.ci_changes import (
     needs_browser_runtime,
     needs_full_suite,
     needs_packaged_artifacts,
+    needs_rust_core,
     needs_ui_lane,
 )
 
@@ -79,6 +80,46 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
     assert not needs_browser_runtime([path])
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "rust/crates/vocal-core/src/resampling.rs",
+        "rust/Cargo.lock",
+        "web/vocal-core/vocal-core.ts",
+        "web/vocal-core/vocal_core_wasm.wasm",
+        "web/app/worker/live-worker.ts",
+        "tests/test_rust_core/test_decimator_parity.py",
+        "src/vocal_analyzer/realtime/resampling.py",
+        "src/vocal_analyzer/realtime/core_analyzer.py",
+        "src/vocal_analyzer/web/realtime_sessions.py",
+        "spikes/fixtures/cmu-slt-a0001.wav",
+        "scripts/ci_rust_toolchain.sh",
+        "scripts/install_rustup.sh",
+        "scripts/ci_changes.py",
+        "package.json",
+        "tests/conftest.py",
+    ],
+)
+def test_rust_core_and_its_python_reference_select_the_rust_job(path: str) -> None:
+    assert needs_rust_core([path])
+
+
+def test_engine_and_frontend_changes_skip_the_rust_job() -> None:
+    paths = ("src/vocal_analyzer/engine/pitch.py", "web/app/practice.ts", "docs/user/en/pitch.md")
+    for path in paths:
+        assert not needs_rust_core([path]), path
+
+
+def test_the_rust_loader_runs_the_full_suite_for_its_type_check() -> None:
+    assert needs_full_suite(["web/vocal-core/vocal-core.ts"])
+
+
+def test_rust_core_changes_run_the_server_tests_and_the_image_build() -> None:
+    for path in ("rust/crates/vocal-core/src/analyzer.rs", "rust/Cargo.lock"):
+        assert needs_full_suite([path]), path
+        assert needs_packaged_artifacts([path]), path
+
+
 def test_practice_docs_only_skips_browser_runtime() -> None:
     assert not needs_browser_runtime(["docs/user/en/practice.md"])
 
@@ -113,6 +154,7 @@ def test_browser_release_changes_run_browser_tests() -> None:
         "tests/test_web/pages-release.test.mjs",
         "vite.config.ts",
         "package-lock.json",
+        "web/vocal-core/vocal_core_wasm.wasm",
         "docs/user/en/pitch.md",
         "scripts/build_docs.py",
     ):
@@ -141,6 +183,7 @@ def test_image_build_and_boot_inputs_run_packaged_smoke() -> None:
         "compose.yml",
         "compose.ci.yml",
         "docker/entrypoint.sh",
+        "scripts/install_rustup.sh",
         "uv.lock",
         "pyproject.toml",
         ".github/workflows/ci.yml",
@@ -179,7 +222,9 @@ def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path)
         [sys.executable, str(script)], cwd=tmp_path, env=env,
         check=True, capture_output=True, text=True,
     ).stdout.split()
-    assert output == ["full=false", "artifacts=false", "e2e=false", "runtime=false", "ui=true"]
+    assert output == [
+        "full=false", "artifacts=false", "e2e=false", "runtime=false", "rust=false", "ui=true",
+    ]
 
 
 def test_science_only_changes_leave_out_the_frontend_lane() -> None:

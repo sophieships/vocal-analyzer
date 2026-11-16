@@ -23,10 +23,16 @@ each successful deploy.
 
 ## Bootstrap
 
+Every build compiles the live analyzer's Rust binding, so the host needs a C compiler
+and the toolchain `rust/rust-toolchain.toml` pins. Install rustup once, then the pinned
+toolchain; a deploy whose commit changes the pin installs the new one the same way.
+
 ```sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
 mkdir -p ~/services/vocal-analyzer
 git clone https://github.com/sophieships/vocal-analyzer.git ~/services/vocal-analyzer/slot-a
 cd ~/services/vocal-analyzer/slot-a
+(cd rust && ~/.cargo/bin/rustup toolchain install)
 make sync
 make service-install
 ln -s slot-a ../current
@@ -52,7 +58,8 @@ make service-deploy REV=<commit>    # any commit, branch or tag origin has
 ```
 
 Over ssh, a non-interactive shell often lacks the PATH that finds Node.js 24, which the
-frontend build needs. Pass it explicitly:
+frontend build needs (the Makefile adds `~/.cargo/bin` for the Rust build itself). Pass it
+explicitly:
 
 ```sh
 ssh <host> 'PATH=<node bin dir>:$HOME/.local/bin:$PATH make -C ~/services/vocal-analyzer/current service-deploy'

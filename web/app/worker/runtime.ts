@@ -15,7 +15,6 @@ export interface Pyodide {
   loadPackage(name: string): Promise<void>;
   unpackArchive(bytes: Uint8Array, format: 'zip', options: { extractDir: string }): void;
   runPythonAsync(code: string): Promise<unknown>;
-  toPy(value: unknown): PyProxy;
   /** The Emscripten module; `HEAP8` views the whole WebAssembly memory, which only grows. */
   _module: { HEAP8: { length: number } };
 }

@@ -1,17 +1,17 @@
 // Practice on phones (#678): the live gauge is on the first screen while idle and while a take
 // runs, one button starts and stops the take, and the exercise picker folds away while it runs.
-// The running take uses a release whose fixture runtime has the stand-in Pyodide loader
-// (release-fixture.mjs) and a fake microphone.
+// The running take hears a microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, chooseChipOption, chooseFeminineReference, openTakeSettings, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
 // The first live gauge lies wholly inside the viewport and the page has not scrolled.
 async function expectGaugeOnFirstScreen(page) {

@@ -1,6 +1,5 @@
-// A live take whose tab is killed mid-capture is offered on the next load. The release's
-// fixture runtime has a stand-in Pyodide loader that is enough to start live capture
-// (release-fixture.mjs); Chromium supplies a fake microphone.
+// A live take whose tab is killed mid-capture is offered on the next load. Live capture runs the
+// application's WebAssembly analyzer; Chromium supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, chooseFeminineReference, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';

@@ -14,7 +14,7 @@ from typing import Final, NamedTuple
 
 import numpy as np
 
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer, PacketAnalyzer
 from vocal_analyzer.realtime.models import (
     RealtimeConfig,
     RealtimePacket,
@@ -30,7 +30,7 @@ DEFAULT_MAX_ACTIVE_SESSIONS: Final[int] = 2
 
 logger = logging.getLogger(__name__)
 
-AnalyzerFactory = Callable[[RealtimeConfig], StreamingAnalyzer]
+AnalyzerFactory = Callable[[RealtimeConfig], PacketAnalyzer]
 
 
 class RealtimeSessionError(RuntimeError):
@@ -93,16 +93,16 @@ class RealtimeSession:
     objects are internally synchronised and are deliberately not guarded by
     ``self._lock``; only the counters around them are.
 
-    The wrapped :class:`StreamingAnalyzer` is NOT thread-safe and is owned
-    by the worker thread alone — only ``_worker_loop`` calls
-    ``self._analyzer`` (see ``StreamingAnalyzer``'s single-owner contract).
+    The wrapped analyzer (:class:`CoreStreamingAnalyzer` by default) is NOT
+    thread-safe and is owned by the worker thread alone — only ``_worker_loop``
+    calls ``self._analyzer`` (see its single-owner contract).
     """
 
     def __init__(
         self,
         config: RealtimeConfig,
         *,
-        analyzer_factory: AnalyzerFactory = StreamingAnalyzer,
+        analyzer_factory: AnalyzerFactory = CoreStreamingAnalyzer,
         max_queue_chunks: int = DEFAULT_MAX_QUEUE_CHUNKS,
         max_output_packets: int = DEFAULT_MAX_OUTPUT_PACKETS,
         max_duration_s: float = DEFAULT_MAX_SESSION_DURATION_S,

@@ -1,9 +1,9 @@
 // Practice's transport and Take settings on the 29 Oct 2026 frames (PRACTICE-SCREENS.md): the
 // transport says each state at its left end, Settings opens Take settings, and a take started
-// into silence waits with "Ready when you are". The release's fixture runtime has the stand-in
-// Pyodide loader (release-fixture.mjs) and the fake microphone is silent, so the take stays armed.
+// into silence waits with "Ready when you are". The microphone is silent (playTone in
+// browsers.mjs), so the take stays armed.
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
@@ -12,6 +12,7 @@ test.use({ launchOptions: fakeMicrophone() });
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[0, 1]]); });
 
 const transport = page => page.locator('#practice-view .va-transport');
 const title = page => transport(page).locator('.va-transport__title');

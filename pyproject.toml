@@ -11,6 +11,9 @@ dependencies = [
     "typer>=0.15.0",
     "rich>=13.0.0",
     "platformdirs>=4.0.0",
+    # The Rust estimator core's binding, built from rust/ by maturin with the toolchain
+    # rust/rust-toolchain.toml pins (docs/adr/0012-rust-estimator-core.md).
+    "vocal-analyzer-core",
 ]
 
 [project.optional-dependencies]
@@ -178,6 +181,9 @@ pitch-bench = [
     "pyworld-prebuilt==0.3.6.post1",
     "swift-f0==0.3.0",
 ]
+
+[tool.uv.sources]
+vocal-analyzer-core = { path = "rust/crates/vocal-core-py" }
 
 [tool.coverage.run]
 source = ["vocal_analyzer", "benchmarks"]

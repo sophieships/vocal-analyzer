@@ -1,16 +1,17 @@
 // Practice's running view on a phone held sideways, and peek by keyboard in Glance (PRACTICE.md
-// decisions 5, 7 and 9), on the fixture runtime's stand-in Pyodide loader and a fake microphone:
-// ten voiced 200 Hz chunks, then silence, so the take keeps running after its voice.
+// decisions 5, 7 and 9), with the live analyzer hearing a microphone that plays a steady 200 Hz
+// tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, chooseTakeSetting, site, startPracticeTake } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
 const transport = page => page.locator('#practice-view .va-transport');
 const pitch = page => page.locator('#practice-view .va-gauge[data-metric="pitch"]');

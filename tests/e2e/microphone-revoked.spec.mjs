@@ -1,6 +1,5 @@
 // Practice when the microphone permission is revoked during a take (#582 row 6). The take runs
-// on a release whose fixture runtime has the stand-in Pyodide loader (release-fixture.mjs) and a
-// fake microphone, so WebKit skips it.
+// on a fake microphone, so WebKit skips it.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
@@ -22,7 +21,7 @@ const recordingSeconds = page => page.evaluate(async () => {
 });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
 
 test('revoking it during a take keeps the take recorded so far and releases the microphone', async ({ page, browserName }) => {

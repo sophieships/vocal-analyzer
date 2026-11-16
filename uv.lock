@@ -3145,6 +3145,7 @@ dependencies = [
     { name = "praat-parselmouth" },
     { name = "rich" },
     { name = "typer" },
+    { name = "vocal-analyzer-core" },
 ]
 
 [package.optional-dependencies]
@@ -3221,6 +3222,7 @@ requires-dist = [
     { name = "statsmodels", marker = "extra == 'perception'", specifier = ">=0.14.0" },
     { name = "typer", specifier = ">=0.15.0" },
     { name = "uvicorn", marker = "extra == 'web'", specifier = ">=0.34.0" },
+    { name = "vocal-analyzer-core", directory = "rust/crates/vocal-core-py" },
     { name = "websockets", marker = "extra == 'web'", specifier = ">=12" },
 ]
 provides-extras = ["transcribe", "web", "neural", "validation-comparators", "perception"]
@@ -3256,6 +3258,17 @@ pitch-bench = [
     { name = "pyworld-prebuilt", specifier = "==0.3.6.post1" },
     { name = "swift-f0", specifier = "==0.3.0" },
 ]
+
+[[package]]
+name = "vocal-analyzer-core"
+version = "0.1.0"
+source = { directory = "rust/crates/vocal-core-py" }
+dependencies = [
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "numpy", specifier = ">=2" }]
 
 [[package]]
 name = "vulture"

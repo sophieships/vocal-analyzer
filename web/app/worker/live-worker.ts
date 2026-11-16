@@ -1,16 +1,17 @@
 import { ApplicationError, validate } from '../application/contracts';
+import type { LiveSession } from '../../vocal-core/vocal-core';
+import { discardLiveCore, liveCore } from './live-core';
 import { LIVE_PROTOCOL, parseLiveRequest } from './live-protocol';
 import type { LiveResponse } from './live-protocol';
-import { getRuntime } from './runtime';
-import type { Pyodide, PyProxy } from './runtime';
 
-/** `accept` is the session's bound `accept_pcm_json`; it holds the Python session until destroyed. */
-let session: { id: string; py: Pyodide; accept: PyProxy } | undefined;
+/** The take's WebAssembly session; it holds the analyzer's memory until freed. */
+let session: { id: string; live: LiveSession } | undefined;
 let busy = false;
 
 function endSession(): void {
-  session?.accept.destroy();
+  const ending = session;
   session = undefined;
+  ending?.live.free();
 }
 
 /** The scheduler grants this handler exclusive acoustic-worker ownership. */
@@ -25,26 +26,10 @@ export async function handleLiveRequest(data: unknown, send: (message: LiveRespo
     const identity = { kind: 'live' as const, version: LIVE_PROTOCOL, id } as const;
     if (request.type === 'start') {
       if (session) throw new ApplicationError('JOB_CONFLICT', 'Live analysis is already active.');
-      const py = await getRuntime(request.manifestUrl, request.expectedApplicationSha256);
-      py.globals.set('_live_config_json', JSON.stringify(request.config));
-      let created: unknown;
+      // The core's message for a configuration it rejects is the reference's ValueError message.
+      session = { id, live: (await liveCore()).createLiveSession(JSON.stringify(request.config)) };
       try {
-        created = await py.runPythonAsync(`
-import json
-from vocal_analyzer.realtime.browser import BrowserRealtimeSession
-(lambda session: (json.dumps(session.config.to_dict(), allow_nan=False), session.accept_pcm_json))(
-    BrowserRealtimeSession(json.loads(_live_config_json)))
-`);
-      } finally {
-        py.globals.delete('_live_config_json');
-      }
-      const result = created as PyProxy;
-      session = { id, py, accept: result.get(1) as PyProxy };
-      const config = result.get(0);
-      result.destroy();
-      try {
-        if (typeof config !== 'string') throw new ApplicationError('ENGINE_ERROR', 'Invalid live configuration.');
-        send({ ...identity, type: 'started', config: validate('RealtimeConfig', JSON.parse(config)) });
+        send({ ...identity, type: 'started', config: validate('RealtimeConfig', JSON.parse(session.live.config)) });
       } catch (error) {
         endSession();
         throw error;
@@ -58,21 +43,20 @@ from vocal_analyzer.realtime.browser import BrowserRealtimeSession
         try {
           const meta = JSON.stringify({ timestamp_s: request.timestamp, queue_depth: request.queueDepth,
             dropped_packets: request.droppedPackets, dropped_samples: request.droppedSamples });
-          const pcm = session.py.toPy(new Uint8Array(request.samples));
-          let encoded: unknown;
-          try { encoded = session.accept(pcm, meta); } finally { pcm.destroy(); }
-          if (typeof encoded !== 'string') throw new ApplicationError('ENGINE_ERROR', 'Invalid live packet response.');
-          const packets: unknown = JSON.parse(encoded);
+          const packets: unknown = JSON.parse(session.live.acceptPcmJson(new Uint8Array(request.samples), meta));
           if (!Array.isArray(packets)) throw new ApplicationError('CONTRACT_INVALID', 'Invalid live packets.');
           send({ ...identity, type: 'packets', sequence: request.sequence, packets: packets.map(packet => validate('RealtimePacket', packet)) });
         } catch (error) {
-          // The capture abandons a preview after any error; release the Python session with it.
+          // The capture abandons a preview after any error; free the session with it.
           endSession();
           throw error;
         }
       }
     }
   } catch (error) {
+    // A trap (a Rust panic) leaves the module's memory in an unknown state, so the next
+    // start instantiates the module again.
+    if (typeof WebAssembly === 'object' && error instanceof WebAssembly.RuntimeError) { session = undefined; discardLiveCore(); }
     send({ kind: 'live', version: LIVE_PROTOCOL, id, type: 'error', error: {
       code: error instanceof ApplicationError ? error.code : 'ENGINE_ERROR',
       message: error instanceof Error ? error.message : String(error),

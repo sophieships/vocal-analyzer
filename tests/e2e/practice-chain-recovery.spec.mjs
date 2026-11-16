@@ -1,7 +1,6 @@
 // A vowel-chain take recovered after a reload saves the vowel, chain and step it started on, even
 // when the chain selection changed before Save (#925), and the saved take it was pinned against when
-// the pin matched that task (#1132). The release's fixture runtime has the
-// stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
+// the pin matched that task (#1132). Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
@@ -10,7 +9,7 @@ import { backupFile, confirmRestore } from './seed.mjs';
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
 
 const PINNED = '5c1d2e3f-0000-4000-8000-000000000001';
