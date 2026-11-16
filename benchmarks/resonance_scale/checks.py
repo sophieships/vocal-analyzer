@@ -9,7 +9,7 @@ adaptive pitch track, ``measure_resonance_scale`` on that track and ``estimate_s
 voiced frames. One speaker is one process-pool job; each speaker's condition is cached as
 JSON under ``CHECKS_DIR/<analysis method key>/``, so a rerun measures only what is missing and
 a change of method versions or packaged templates starts afresh. The checks and their
-summaries are described in ``benchmarks/RESONANCE_SCALE.md``.
+summaries are described in ``benchmarks/RESONANCE_SCALE_CHECKS.md``.
 """
 
 from __future__ import annotations
@@ -18,10 +18,12 @@ import argparse
 import json
 import os
 import zlib
+from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import numpy as np
 import parselmouth
@@ -30,7 +32,12 @@ from scipy import signal
 from benchmarks.no_change import analysis_method_key
 from benchmarks.paths import ARTIFACTS_DIR, CACHE_DIR
 from benchmarks.reporting import environment_metadata, git_metadata, now_utc, write_json
-from benchmarks.resonance_scale.checks_report import BASELINE, render_markdown, summarize
+from benchmarks.resonance_scale.checks_report import (
+    BASELINE,
+    curve_shapes,
+    render_markdown,
+    summarize,
+)
 from benchmarks.transfer import hash_file
 from benchmarks.validation.world_resynth import (
     require_pyworld,
@@ -46,6 +53,7 @@ from vocal_analyzer.engine.resonance_scale import (
     HOP_S,
     MAX_HARMONICS,
     MAX_SHIFT,
+    MIN_FRAMES,
     MIN_TEMPLATE_VARIETY,
     HarmonicFrames,
     estimate_shift,
@@ -57,7 +65,7 @@ from vocal_analyzer.engine.resonance_scale import (
 )
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 
-CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v1"
+CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v3"
 OUTPUT_DIR = ARTIFACTS_DIR / "resonance-scale" / "checks"
 GROUPS_JSON = ARTIFACTS_DIR / "resonance-scale" / "heldout-groups.json"
 RUN_STRATUM_SUFFIX = "_k8"
@@ -163,16 +171,22 @@ def _scale_fields(result: ResonanceScaleResult | str) -> dict[str, Any]:
 
 
 def measure(sound: parselmouth.Sound) -> dict[str, Any]:
-    """The scale, the saved SNR estimate, the median F0 and the high-band level of a sound."""
+    """The scale, the saved SNR estimate, the median F0 and the high-band level of a sound,
+    and, when it has ``MIN_FRAMES`` usable frames, the mean cost per frame at each of
+    ``SHIFTS`` (also when the scale is withheld for its range or variety)."""
     sound = preprocess_audio(sound)
     track = extract_pitch_frame_track(sound)
     pitch, voiced = summarize_pitch_frame_track(track)
     frames, _ = voiced_harmonic_frames(sound, track)
-    return {
+    record = {
         "snr_db": estimate_snr_db(sound, voiced.voiced_times),
         "median_f0_hz": pitch.median,
         "high_band_db": high_band_db(frames),
-    } | _scale_fields(measure_resonance_scale(sound, track))
+    }
+    if len(frames) >= MIN_FRAMES:
+        cost, _ = frame_costs(frames, packaged_templates())
+        record["cost_curve"] = [float(c) for c in cost.mean(0)]
+    return record | _scale_fields(measure_resonance_scale(sound, track))
 
 
 def condition_sound(name: str, run: Path, seed: int) -> tuple[parselmouth.Sound, dict[str, Any]]:
@@ -242,17 +256,18 @@ def content_record(run: Path, seed: int) -> dict[str, Any]:
     return {"full": _scale_fields(full), "frames": len(frames), "draws": draws}
 
 
-def _cache_path(method_key: str, speaker: str, run: Path, name: str) -> Path:
-    return CHECKS_DIR / method_key / f"{speaker}-{run.stem}-{name.replace(':', '_')}.json"
-
-
 def speaker_job(job: tuple[str, str, tuple[str, ...], str]) -> dict[str, Any]:
-    """Every named condition of one speaker's run, measuring only what is not cached."""
-    speaker, run_text, names, method_key = job
+    """Every named condition of one speaker's run, measuring only what is not cached. A cached
+    reading is named by the speaker (percent-encoded, so two names never share a key), the
+    file's stem and the start of its SHA-256, so a file whose content changes is measured
+    again."""
+    speaker, run_text, names, cache_dir = job
     run = Path(run_text)
+    encoded = quote(speaker, safe="").replace("-", "%2D")
+    stem = f"{encoded}-{run.stem}-{hash_file(run, 'sha256')[:12]}"
     out = {}
     for name in names:
-        target = _cache_path(method_key, speaker, run, name)
+        target = Path(cache_dir) / f"{stem}-{name.replace(':', '_')}.json"
         if not target.exists():
             seed = zlib.crc32(f"{speaker}/{name}".encode())
             if name == "content":
@@ -276,10 +291,41 @@ def first_runs(groups_json: Path) -> list[tuple[str, str]]:
     return sorted((g["speaker_id"], g["members"][0]) for g in stratum["groups"])
 
 
+def recording_runs(paths: Sequence[Path]) -> list[tuple[str, str]]:
+    """(name, WAV file) for every file in ``paths``, each a WAV file or a directory searched
+    recursively for ``*.wav``, in name order. A file is named after its parent directory, with
+    ``/`` and its stem added when two files have parents of that name."""
+    files = set()
+    for path in paths:
+        if path.is_dir():
+            files.update(p.resolve() for p in path.rglob("*.wav"))
+        elif path.is_file():
+            files.add(path.resolve())
+        else:
+            raise ValueError(f"{path} is neither a file nor a directory")
+    parents = Counter(f.parent.name for f in files)
+    named = [
+        (f.parent.name if parents[f.parent.name] == 1 else f"{f.parent.name}/{f.stem}", str(f))
+        for f in files
+    ]
+    clashes = sorted(n for n, count in Counter(n for n, _ in named).items() if count > 1)
+    if clashes:
+        raise ValueError(f"several recordings are named {clashes}; run them separately")
+    return sorted(named)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--groups", type=Path, default=GROUPS_JSON)
-    parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
+    parser.add_argument(
+        "--recordings",
+        type=Path,
+        nargs="+",
+        help="WAV files or directories searched for *.wav, measured in place of the groups.",
+    )
+    parser.add_argument(
+        "--output-dir", type=Path, help=f"Default {OUTPUT_DIR}; required with --recordings."
+    )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--speakers", type=int, help="Only the first N speakers (a smoke run).")
     parser.add_argument("--checks", default=",".join(CHECKS), help="Comma-separated subset.")
@@ -290,10 +336,24 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(f"unknown checks {unknown}; choose from {sorted(CHECKS)}")
     if set(checks) & {"formant", "pitch", "breathy"}:
         require_pyworld()
-    runs = first_runs(args.groups)[: args.speakers]
+    if args.recordings:
+        if args.output_dir is None:
+            parser.error("--output-dir is required with --recordings")
+        try:
+            runs = recording_runs(args.recordings)[: args.speakers]
+        except ValueError as error:
+            parser.error(str(error))
+        material = f"{len(runs)} recordings, each file whole."
+        source: dict[str, Any] = {"recordings": [str(p) for p in args.recordings]}
+    else:
+        runs = first_runs(args.groups)[: args.speakers]
+        material = f"{len(runs)} speakers, the first 8-utterance run of each."
+        source = {"groups": str(args.groups)}
+    output_dir = args.output_dir or OUTPUT_DIR
     names = tuple(dict.fromkeys(name for check in checks for name in CHECKS[check]))
     method_key = analysis_method_key(AnalysisConfig())
-    jobs = [(speaker, run, names, method_key) for speaker, run in runs]
+    cache_dir = str(CHECKS_DIR / method_key)
+    jobs = [(speaker, run, names, cache_dir) for speaker, run in runs]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         results = dict(zip((s for s, _ in runs), pool.map(speaker_job, jobs), strict=True))
     summary = summarize(results, checks)
@@ -302,16 +362,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         "git": git_metadata(),
         "environment": environment_metadata(),
         "analysis_method_key": method_key,
-        "groups": str(args.groups),
+        **source,
         "speakers": len(runs),
         "checks": checks,
     }
     write_json(
-        args.output_dir / "checks.json",
-        {"metadata": metadata, "summary": summary, "speakers": results},
+        output_dir / "checks.json",
+        {
+            "metadata": metadata,
+            "summary": summary,
+            "curves": curve_shapes(results),
+            "speakers": results,
+        },
     )
-    markdown = render_markdown(summary, speakers=len(runs))
-    (args.output_dir / "checks.md").write_text(markdown + "\n")
+    markdown = render_markdown(summary, material=material)
+    (output_dir / "checks.md").write_text(markdown + "\n")
     print(markdown)
 
 

@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 
 from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB
+from vocal_analyzer.engine.resonance_scale import SHIFTS, scale_of
 
 Results = dict[str, dict[str, Any]]
 Table = dict[str, Any]
@@ -25,6 +26,11 @@ FILTERED_KINDS = ("lowpass", "narrowband")
 WITHHELD = ("too_few_voiced_frames", "scale_out_of_range", "too_little_sound_variety")
 SPREAD = ["n", "Median", "SD", "Largest"]
 CHANGE = [*SPREAD, "Interval excludes the baseline", "Withheld"]
+COMPETITOR_MIN_BINS = 8
+MARGIN_THRESHOLDS = (0.1, 0.2, 0.3, 0.4, 0.5)
+WRONG_ABOVE = 5.0
+GOOD_WITHIN = 2.5
+LOW_SLOPE = 0.80
 
 
 def change(after: dict[str, Any], before: dict[str, Any]) -> float | None:
@@ -100,6 +106,130 @@ def _table(title: str, columns: Sequence[str], rows: list[list[Any]]) -> Table:
     return {"title": title, "columns": list(columns), "rows": rows}
 
 
+def local_minima(curve: Sequence[float]) -> list[int]:
+    """Indices lower than both neighbours; an end point needs only its one neighbour higher.
+    A run of equal values counts once, at its first index."""
+    values = np.asarray(curve, dtype=float)
+    starts = np.flatnonzero(np.concatenate(([True], values[1:] != values[:-1])))
+    runs = values[starts]
+    lower_left = np.concatenate(([True], runs[1:] < runs[:-1]))
+    lower_right = np.concatenate((runs[:-1] < runs[1:], [True]))
+    return [int(i) for i in starts[lower_left & lower_right]]
+
+
+def curve_shape(curve: Sequence[float]) -> dict[str, Any]:
+    """The curve's depth (maximum minus the arg-min's cost), its competitor (the lowest local
+    minimum at least ``COMPETITOR_MIN_BINS`` from the arg-min) as a scale, and the margin: the
+    competitor's cost above the arg-min's as a share of the depth, 1.0 with no competitor."""
+    values = np.asarray(curve, dtype=float)
+    best = int(np.argmin(values))
+    depth = float(values.max() - values[best])
+    rivals = [i for i in local_minima(values) if abs(i - best) >= COMPETITOR_MIN_BINS]
+    if not rivals:
+        return {"margin": 1.0, "depth": depth, "competitor_scale": None}
+    rival = min(rivals, key=lambda i: values[i])
+    return {
+        "margin": float(values[rival] - values[best]) / depth,
+        "depth": depth,
+        "competitor_scale": round(scale_of(float(SHIFTS[rival])), 4),
+    }
+
+
+def curve_shapes(results: Results) -> dict[str, dict[str, dict[str, Any]]]:
+    """``curve_shape`` of every condition that kept a cost curve, by speaker and condition."""
+    return {
+        speaker: {n: curve_shape(r["cost_curve"]) for n, r in records.items() if "cost_curve" in r}
+        for speaker, records in results.items()
+    }
+
+
+def _speaker_slopes(
+    results: Results, names: Sequence[str], kept: Callable[[str, str], bool] = lambda s, n: True
+) -> list[float]:
+    """Per speaker, the slope of measured on true formant change through the 1.00 baseline at
+    zero and each ratio in ``names`` that has a reading and is ``kept``; three points or more."""
+    slopes = []
+    for speaker, record in results.items():
+        points = [(0.0, 0.0)] if "scale" in record[BASELINE] else []
+        for name in names:
+            value = change(record[name], record[BASELINE])
+            if value is not None and kept(speaker, name):
+                points.append((100.0 * math.log(_value(name)), value))
+        if len(points) >= 3:
+            slopes.append(slope(*zip(*points, strict=True)))
+    return slopes
+
+
+def _competitors(results: Results, names: Sequence[str]) -> list[Table]:
+    """How often the formant conditions' curves have a close competing minimum, and what
+    withholding a reading whose margin is under a threshold would remove."""
+    shapes = curve_shapes(results)
+    limit = MARGIN_THRESHOLDS[-1]
+    per_condition = []
+    for name in ["original", BASELINE, *names]:
+        found = [s[name] for s in shapes.values() if name in s]
+        close = sum(shape["margin"] < limit for shape in found)
+        depth = float(np.median([shape["depth"] for shape in found])) if found else None
+        per_condition.append([name.partition(":")[2] or name, len(found), close, depth])
+    errors = [
+        (speaker, name, value - 100.0 * math.log(_value(name)))
+        for speaker, record in results.items()
+        for name in names
+        if (value := change(record[name], record[BASELINE])) is not None
+    ]
+    margins = {(s, n): shapes[s][n]["margin"] for s, n, _ in errors}
+    originals = [
+        shapes[s]["original"]["margin"] for s, r in results.items() if "scale" in r["original"]
+    ]
+    rows = []
+    for threshold in (None, *MARGIN_THRESHOLDS):
+
+        def kept(speaker: str, name: str, threshold: float | None = threshold) -> bool:
+            return threshold is None or margins[(speaker, name)] >= threshold
+
+        removed = [abs(e) for s, n, e in errors if not kept(s, n)]
+        left = [abs(e) for s, n, e in errors if kept(s, n)]
+        slopes = _speaker_slopes(results, names, kept)
+        rows.append(
+            [
+                "none" if threshold is None else threshold,
+                len(removed),
+                sum(e > WRONG_ABOVE for e in removed),
+                sum(e <= GOOD_WITHIN for e in removed),
+                sum(e > WRONG_ABOVE for e in left),
+                0 if threshold is None else sum(m < threshold for m in originals),
+                len(slopes),
+                float(np.median(slopes)) if slopes else None,
+                min(slopes, default=None),
+                sum(s < LOW_SLOPE for s in slopes),
+            ]
+        )
+    return [
+        _table(
+            "Competing minima of the cost curve, formant check",
+            ["Ratio", "Curves", f"Competitor with margin under {limit}", "Median depth"],
+            per_condition,
+        ),
+        _table(
+            f"Withholding a formant reading when its margin is under a threshold; wrong is an"
+            f" absolute error over {WRONG_ABOVE:g}, good one of {GOOD_WITHIN:g} or less",
+            [
+                "Threshold",
+                "Withheld",
+                "Wrong removed",
+                "Good lost",
+                "Wrong left",
+                "Originals withheld",
+                "Slopes, n",
+                "Slope, median",
+                "Slope, min",
+                f"Slopes under {LOW_SLOPE:.2f}",
+            ],
+            rows,
+        ),
+    ]
+
+
 def _formant(results: Results) -> dict[str, Any]:
     names = [n for n in _names(results, "formant") if n != BASELINE]
     rows = []
@@ -108,14 +238,7 @@ def _formant(results: Results) -> dict[str, Any]:
         covered = sum(covers(a, b, _value(name)) for a, b in pairs if change(a, b) is not None)
         true = 100.0 * math.log(_value(name))
         rows.append([_label(name), true, *_change_row(results, name, BASELINE), covered])
-    slopes = []
-    for record in results.values():
-        points = [(0.0, 0.0)] if "scale" in record[BASELINE] else []
-        for name in names:
-            if (value := change(record[name], record[BASELINE])) is not None:
-                points.append((100.0 * math.log(_value(name)), value))
-        if len(points) >= 3:
-            slopes.append(slope(*zip(*points, strict=True)))
+    slopes = _speaker_slopes(results, names)
     vocoder = [["original to 1.00", None, *_change_row(results, BASELINE, "original"), None]]
     return {
         "tables": [
@@ -131,6 +254,7 @@ def _formant(results: Results) -> dict[str, Any]:
                 if slopes
                 else [],
             ),
+            *_competitors(results, names),
         ]
     }
 
@@ -333,10 +457,11 @@ def _cell(value: object) -> str:
     return f"{value:.2f}" if isinstance(value, float) else str(value)
 
 
-def render_markdown(summary: dict[str, Any], *, speakers: int) -> str:
+def render_markdown(summary: dict[str, Any], *, material: str) -> str:
+    """``material`` is the opening sentence, naming what was measured."""
     lines = [
-        f"{speakers} speakers, the first 8-utterance run of each. Changes are 100 times "
-        "the natural log of the ratio; Largest is the largest absolute value."
+        f"{material} Changes are 100 times the natural log of the ratio; Largest is the "
+        "largest absolute value."
     ]
     for table in (t for check in summary.values() for t in check["tables"]):
         lines += [

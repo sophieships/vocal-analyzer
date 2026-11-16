@@ -1,6 +1,6 @@
 # Included by the top-level Makefile; run these targets from the repository root.
 
-## Resonance scale benchmarks (benchmarks/RESONANCE_SCALE.md)
+## Resonance scale benchmarks (benchmarks/RESONANCE_SCALE.md, RESONANCE_SCALE_CHECKS.md)
 
 .PHONY: bench-resonance-scale-train
 bench-resonance-scale-train: ## Train the resonance scale templates on LibriSpeech dev-clean and rewrite the packaged artifact (RESONANCE_SCALE_ARGS="--workers 6 --out PATH")
