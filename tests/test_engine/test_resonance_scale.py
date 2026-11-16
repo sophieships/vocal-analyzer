@@ -227,6 +227,14 @@ def test_a_second_minimum_eight_bins_away_withholds_below_a_margin_of_three_tent
     assert not isinstance(_from_curve(_curve({32: 3.1})), str)
 
 
+def test_a_margin_of_exactly_three_tenths_keeps_the_scale() -> None:
+    # 300 frames at 3 and at 10 sum to 900 and 3,000, and 900 / 3,000 is the float 0.3.
+    measured = _from_curve(_curve({32: 3.0}))
+
+    assert not isinstance(measured, str)
+    assert measured.scale == 1.0
+
+
 def test_a_second_minimum_seven_bins_away_does_not_compete() -> None:
     measured = _from_curve(_curve({31: 2.9}))
 
