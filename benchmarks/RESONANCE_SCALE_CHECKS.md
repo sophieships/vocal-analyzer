@@ -23,7 +23,9 @@ group, which the target installs.
   100 × the natural log of the scale after over the scale before. A recording with at least
   300 usable frames also keeps its cost curve: the mean over frames of the engine's
   `frame_costs` at each of the 49 shifts, whose arg-min the scale is. It is kept when the
-  scale is withheld for its range or sound variety too.
+  scale is withheld too. When the engine withholds the scale for a competing minimum
+  (`competing_scale_minimum`), the record also keeps `unruled`: the engine's fit of the same
+  frames with that rule off (`fit_resonance_scale(..., min_margin=0.0)`).
 - **WORLD**: Harvest F0 (60–600 Hz), CheapTrick envelope and D4C aperiodicity at 16 kHz with
   5 ms frames, through `benchmarks/validation/world_resynth.py`. The baseline of the formant,
   pitch and breathiness checks is the unchanged resynthesis, so effects of the vocoder itself
@@ -75,18 +77,22 @@ The checks:
    best template at the full fit is taken from `frame_costs`. For m = 1, 2, 4, 8, 16 and 32, 12
    times per speaker, m of the templates in use are drawn and the fit is restricted to the frames
    assigned to them. A draw is kept when the engine would give that restricted fit an estimate
-   (300 frames or more, minimum inside the shift range, variety at least 6.5). Each kept draw is
+   (300 frames or more, minimum inside the shift range, variety at least 6.5, margin at least
+   0.3). Each kept draw is
    compared with two controls of the same frame count: m runs of consecutive usable voiced frames
    of near-equal count placed at random, which matches the clustering of a few speech sounds into few
    stretches of time, and frames drawn at random. The table gives the 95th percentile of the
-   absolute change from the speaker's full fit in each column.
+   absolute change from the speaker's full fit in each column. A speaker whose full fit the
+   engine withholds, for any reason, has no draws.
 
 ### Competing minima of the cost curve
 
 The scale is the arg-min of one summed cost curve over 49 shifts, and on some recordings that
 curve has a second minimum of nearly equal cost some 20 bins away (#1526). The formant check
-reports how often that happens and what a rule withholding such a reading would remove; the
-engine has no such rule yet. From each saved cost curve:
+reports how often that happens and what a rule withholding such a reading would remove. Since
+#1526 the engine withholds a scale whose curve has a margin under 0.3
+(`competing_scale_minimum`), with the definitions below (`engine/resonance_scale_curve.py`, [docs/design/resonance-scale.md](../docs/design/resonance-scale.md)).
+From each saved cost curve:
 
 - **Local minima**: shifts whose cost is lower than both neighbours'; an end point needs only
   its one neighbour higher. A run of equal costs lower than both sides is one minimum, at its
@@ -107,7 +113,9 @@ above 5 and good at 2.5 or less. Per threshold: readings withheld, wrong ones re
 many unaltered originals with a scale it would withhold (they have no known answer, so no
 error), and the per-speaker slope refitted on the readings it keeps (count, median, minimum,
 how many under 0.80). The rule leaves the 1.00 baseline in place, so every error keeps its
-reference.
+reference. Both tables read each reading the engine withheld for a competing minimum as its
+`unruled` fit, so the "none" row is the engine without the rule and the 0.3 row the engine
+with it. The other tables count those readings as withheld.
 
 ### Local recordings
 
@@ -130,7 +138,8 @@ first N files in name order.
 
 Two runs, on 15 and 16 Nov 2026, packaged templates of this branch, macOS arm64. The second
 kept each cost curve at full precision (the first saved four decimals) and gave the same
-tables, here and for the local recordings.
+tables, here and for the local recordings. Both ran before the engine withheld competing
+minima: a rerun counts the readings of the 0.3 row below as withheld in the other tables.
 
 40 speakers, the first 8-utterance run of each. Changes are 100 times the natural log of the ratio; Largest is the largest absolute value.
 

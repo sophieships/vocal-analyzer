@@ -54,7 +54,6 @@ from vocal_analyzer.engine.resonance_scale import (
     MAX_HARMONICS,
     MAX_SHIFT,
     MIN_FRAMES,
-    MIN_TEMPLATE_VARIETY,
     HarmonicFrames,
     estimate_shift,
     fit_resonance_scale,
@@ -173,12 +172,13 @@ def _scale_fields(result: ResonanceScaleResult | str) -> dict[str, Any]:
 def measure(sound: parselmouth.Sound) -> dict[str, Any]:
     """The scale, the saved SNR estimate, the median F0 and the high-band level of a sound,
     and, when it has ``MIN_FRAMES`` usable frames, the mean cost per frame at each of
-    ``SHIFTS`` (also when the scale is withheld for its range or variety)."""
+    ``SHIFTS`` (also when the scale is withheld). When the engine withholds the scale for a
+    competing minimum, ``unruled`` holds the fit with that rule off."""
     sound = preprocess_audio(sound)
     track = extract_pitch_frame_track(sound)
     pitch, voiced = summarize_pitch_frame_track(track)
-    frames, _ = voiced_harmonic_frames(sound, track)
-    record = {
+    frames, voiced_s = voiced_harmonic_frames(sound, track)
+    record: dict[str, Any] = {
         "snr_db": estimate_snr_db(sound, voiced.voiced_times),
         "median_f0_hz": pitch.median,
         "high_band_db": high_band_db(frames),
@@ -186,7 +186,12 @@ def measure(sound: parselmouth.Sound) -> dict[str, Any]:
     if len(frames) >= MIN_FRAMES:
         cost, _ = frame_costs(frames, packaged_templates())
         record["cost_curve"] = [float(c) for c in cost.mean(0)]
-    return record | _scale_fields(measure_resonance_scale(sound, track))
+    fitted = measure_resonance_scale(sound, track)
+    if fitted == "competing_scale_minimum":
+        record["unruled"] = _scale_fields(
+            fit_resonance_scale(frames, packaged_templates(), voiced_s=voiced_s, min_margin=0.0)
+        )
+    return record | _scale_fields(fitted)
 
 
 def condition_sound(name: str, run: Path, seed: int) -> tuple[parselmouth.Sound, dict[str, Any]]:
@@ -217,13 +222,9 @@ def condition_sound(name: str, run: Path, seed: int) -> tuple[parselmouth.Sound,
 
 
 def _engine_fit(frames: HarmonicFrames, index: np.ndarray) -> ResonanceScaleResult | str:
-    """The engine's fit of the frames ``index``, withheld as ``measure_resonance_scale``
-    withholds it."""
+    """The engine's fit of the frames ``index``."""
     subset = HarmonicFrames(frames.f0_hz[index], frames.level_db[index], frames.mask[index])
-    fitted = fit_resonance_scale(subset, packaged_templates(), voiced_s=len(index) * HOP_S)
-    if not isinstance(fitted, str) and fitted.template_variety < MIN_TEMPLATE_VARIETY:
-        return "too_little_sound_variety"
-    return fitted
+    return fit_resonance_scale(subset, packaged_templates(), voiced_s=len(index) * HOP_S)
 
 
 def content_record(run: Path, seed: int) -> dict[str, Any]:

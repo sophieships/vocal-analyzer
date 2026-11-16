@@ -24,7 +24,12 @@ Table = dict[str, Any]
 BASELINE = "formant:1.00"
 F0_BANDS_HZ = (0.0, 150.0, 300.0, 450.0, math.inf)
 FILTERED_KINDS = ("lowpass", "narrowband")
-WITHHELD = ("too_few_voiced_frames", "scale_out_of_range", "too_little_sound_variety")
+WITHHELD = (
+    "too_few_voiced_frames",
+    "scale_out_of_range",
+    "too_little_sound_variety",
+    "competing_scale_minimum",
+)
 SPREAD = ["n", "Median", "SD", "Largest"]
 CHANGE = [*SPREAD, "Interval excludes the baseline", "Withheld"]
 MARGIN_THRESHOLDS = (0.1, 0.2, 0.3, 0.4, 0.5)
@@ -122,6 +127,20 @@ def curve_shapes(results: Results) -> dict[str, dict[str, dict[str, Any]]]:
     }
 
 
+def unruled(results: Results) -> Results:
+    """The results with each reading the engine withheld for a competing minimum replaced by
+    the fit it gave with that rule off (``unruled``)."""
+    return {
+        speaker: {
+            n: {k: v for k, v in r.items() if k not in ("withheld", "unruled")} | r["unruled"]
+            if "unruled" in r
+            else r
+            for n, r in records.items()
+        }
+        for speaker, records in results.items()
+    }
+
+
 def _speaker_slopes(
     results: Results, names: Sequence[str], kept: Callable[[str, str], bool] = lambda s, n: True
 ) -> list[float]:
@@ -141,7 +160,9 @@ def _speaker_slopes(
 
 def _competitors(results: Results, names: Sequence[str]) -> list[Table]:
     """How often the formant conditions' curves have a close competing minimum, and what
-    withholding a reading whose margin is under a threshold would remove."""
+    withholding a reading whose margin is under a threshold would remove from the readings the
+    engine gives with its competing-minimum rule off."""
+    results = unruled(results)
     shapes = curve_shapes(results)
     limit = MARGIN_THRESHOLDS[-1]
     per_condition = []

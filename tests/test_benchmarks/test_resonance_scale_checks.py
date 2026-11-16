@@ -25,6 +25,7 @@ from benchmarks.resonance_scale.checks_report import (
     slope,
     summarize,
 )
+from benchmarks.tube.corpus import Speaker, render_sentence
 from vocal_analyzer.engine.resonance_scale import MAX_HARMONICS, HarmonicFrames
 
 RATE = 16000.0
@@ -166,18 +167,35 @@ READINGS = {
 ORIGINAL_MARGINS = {"a": 0.35, "b": 1.0}
 
 
-def _competitor_tables(
-    all_readings: dict = READINGS, originals: dict = ORIGINAL_MARGINS, baseline: float = 1.0
-) -> list[dict]:
-    """``baseline`` is the margin of every speaker's 1.00 resynthesis."""
+def _withheld(reading: dict) -> dict:
+    """``reading`` as the engine stores one it withheld for a competing minimum."""
+    unruled = {k: reading[k] for k in ("scale", "low", "high")}
+    curve = reading["cost_curve"]
+    return {"withheld": "competing_scale_minimum", "cost_curve": curve, "unruled": unruled}
+
+
+def _competitor_results(
+    all_readings: dict = READINGS,
+    originals: dict = ORIGINAL_MARGINS,
+    baseline: float = 1.0,
+    withheld: tuple[tuple[str, str], ...] = (),
+) -> dict:
+    """``baseline`` is the margin of every speaker's 1.00 resynthesis; the conditions in
+    ``withheld`` are stored as the engine stores a reading it withheld for a competitor."""
     results = {}
     for speaker, readings in all_readings.items():
         record = {"original": _reading(1.0, originals[speaker])}
         record["formant:1.00"] = _reading(1.0, baseline)
         for ratio, (error, margin) in readings.items():
             record[f"formant:{ratio}"] = _reading(float(ratio) * math.exp(error / 100), margin)
+        for name in (name for s, name in withheld if s == speaker):
+            record[name] = _withheld(record[name])
         results[speaker] = record
-    return summarize(results, ["formant"])["formant"]["tables"][2:]
+    return results
+
+
+def _competitor_tables(*args, **kwargs) -> list[dict]:
+    return summarize(_competitor_results(*args, **kwargs), ["formant"])["formant"]["tables"][2:]
 
 
 def test_competitor_counts_per_ratio():
@@ -204,6 +222,24 @@ def test_withholding_by_margin_counts_wrong_removed_good_lost_and_originals():
         [0.4, 3, 1, 1, 1, 1, 1],
         [0.5, 4, 1, 2, 1, 1, 0],
     ]
+
+
+def test_readings_the_engine_withheld_for_a_competitor_count_with_their_unruled_fit():
+    # a's 0.90 (margin 0.15) and the original of a (0.35) are stored withheld; the threshold
+    # table is the one above, and the formant table counts the 0.90 reading as withheld.
+    results = _competitor_results(withheld=(("a", "formant:0.90"), ("a", "original")))
+    tables = summarize(results, ["formant"])["formant"]["tables"]
+
+    assert [row[:7] for row in tables[3]["rows"]] == [
+        ["none", 0, 0, 0, 2, 0, 2],
+        [0.1, 1, 0, 1, 2, 0, 2],
+        [0.2, 2, 1, 1, 1, 0, 1],
+        [0.3, 3, 1, 1, 1, 0, 1],
+        [0.4, 3, 1, 1, 1, 1, 1],
+        [0.5, 4, 1, 2, 1, 1, 0],
+    ]
+    withheld = {row[0]: row[7] for row in tables[0]["rows"]}
+    assert (withheld["0.90"], withheld["1.10"]) == (1, 0)
 
 
 def test_curve_shapes_give_the_competitor_as_a_scale():
@@ -322,6 +358,20 @@ def test_a_recordings_run_measures_each_file_and_caches_same_stems_apart(tmp_pat
     # A steady synthetic tone gives no scale, but its curve over the 49 shifts is kept.
     assert all(len(r["cost_curve"]) == 49 for s in speakers.values() for r in s.values())
     assert (out / "checks.md").read_text().startswith("2 recordings, each file whole.")
+
+
+def test_a_reading_withheld_for_a_competitor_keeps_the_fit_without_the_rule():
+    # The 17 cm modal tube voice at 165 Hz: its summed cost curve has a second minimum at a
+    # margin of 0.21.
+    speaker = Speaker("tube-spk-17cm-165hz-modal", 17.0, 165.0, "modal")
+    samples = np.concatenate([render_sentence(speaker, index).samples for index in range(4)])
+
+    record = checks.measure(parselmouth.Sound(samples, 48_000.0))
+
+    assert record["withheld"] == "competing_scale_minimum"
+    assert "scale" not in record
+    unruled = record["unruled"]
+    assert unruled["low"] <= unruled["scale"] <= unruled["high"]
 
 
 def test_two_names_that_differ_only_in_a_slash_are_cached_apart(tmp_path):
