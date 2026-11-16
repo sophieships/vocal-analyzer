@@ -101,6 +101,55 @@ Not run: MMS forced-alignment weights are CC BY-NC 4.0, which an MIT app cannot 
 `charsiu/en_w2v2_fc_10ms` (10 ms frame classifier) states no licence on its model card and was
 trained on LibriSpeech with MFA labels, which would inflate its agreement with this reference.
 
+## Result (15 Nov 2026, one run)
+
+`make bench-phone-aligner PHONE_ALIGNER_ARGS="--per-speaker 25 --workers 4"` at `8f30dd943`:
+1,000 test-clean utterances, 40 speakers, 7,917 s, 29,884 vowels. Agreement is with MFA's
+automatic alignments, which are another aligner's output and no hand labels. The floor row
+splits each of MFA's own word intervals into equal shares per phone, so it starts from word
+boundaries the app would not have.
+
+| Row | Transcript | Vowels | Onset within 20 / 50 ms | Onset median | Offset within 20 / 50 ms | Missed |
+| --- | --- | ---: | --- | ---: | --- | ---: |
+| floor | clean | 29,884 | 57.7 % / 84.0 % | 16.0 ms | 55.8 % / 82.5 % | 4.3 % |
+| ctc | clean | 29,884 | 68.2 % / 91.6 % | 13.4 ms | 55.5 % / 85.0 % | 1.0 % |
+| ctc | next to a substituted word | 2,718 | 66.8 % / 89.7 % | 13.9 ms | 53.6 % / 82.4 % | 3.1 % |
+| ctc | next to a deleted word | 2,718 | 64.5 % / 86.5 % | 14.4 ms | 51.1 % / 78.1 % | 5.6 % |
+| ctc | next to an inserted word | 2,747 | 56.4 % / 76.3 % | 16.9 ms | 42.4 % / 67.4 % | 23.2 % |
+| whisper | clean | 29,600 | 17.9 % / 37.0 % | 75.0 ms | 18.1 % / 35.3 % | 45.7 % |
+
+Spread of F1 and F2 within one speaker and vowel, measured at each row's own intervals (SD
+in percent; 486 groups, 385 for stressed vowels of 60 ms or more):
+
+| Row | All vowels, F1 / F2 / joint | Stressed, 60 ms or more, F1 / F2 / joint |
+| --- | --- | --- |
+| MFA | 14.31 / 14.41 / 10.25 | 13.05 / 12.53 / 9.42 |
+| ctc | 16.40 / 16.37 / 11.42 | 13.69 / 13.39 / 9.83 |
+| floor | 18.22 / 17.15 / 12.50 | 17.04 / 15.67 / 11.75 |
+| whisper | 25.82 / 22.31 / 16.75 | 25.26 / 22.14 / 17.29 |
+
+| Candidate | Model on disk | Peak RSS | Failed alignments |
+| --- | ---: | ---: | --- |
+| ctc | 318 MB | 1,327 MB | 0 |
+| whisper | 486 MB | 1,344 MB | 7 of 1,000 |
+
+Reading:
+
+- The CTC candidate places vowel onsets closer to MFA's than the floor does (68.2 % against
+  57.7 % within 20 ms) and misses 1.0 % of vowels. Its offsets match the floor within 20 ms and
+  beat it by 2.5 points within 50 ms.
+- On stressed vowels of 60 ms or more, the CTC intervals give a per-vowel spread 0.4 points
+  above MFA's (9.83 against 9.42), and 1.9 points under the floor's.
+- A wrong word in the transcript costs its neighbours little when it replaces or drops a
+  spoken word. A word in the text that was not spoken costs more: 23.2 % of the neighbouring
+  vowels are missed.
+- Whisper's cross-attention timing with equal shares per phone misses 45.7 % of vowels and
+  places the rest a median 75 ms from MFA's. It is not usable for vowel intervals.
+- Time per audio second was recorded (CTC 0.096, Whisper 0.193, medians) while other
+  benchmarks shared the machine, so the timing is inconclusive.
+- Unmeasured: a hand-labelled reference, voices outside read American English, and the
+  browser's memory with a 318 MB model.
+
 ## Proposed phone-interval contract
 
 `contract.py` is the harness form. For production:
