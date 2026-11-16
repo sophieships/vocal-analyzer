@@ -6,6 +6,7 @@ import { el, errorMessage } from './shared/dom-helpers';
 import { settingRow } from './settings-row';
 
 interface ReferenceControls {
+  group: HTMLDivElement;
   list: HTMLUListElement;
   form: HTMLFormElement;
   name: HTMLInputElement;
@@ -20,8 +21,8 @@ let shownReferences: References = [];
 const referenceKey = (name: string) => "reference:" + name;
 
 // Speaker references: the enrolled voices speaker similarity compares an analysis against.
-// Inside Analysis defaults, in both builds. Enrolling applies at once; a delete is sent when its
-// undo bar ends.
+// Inside Analysis defaults, unless the capability report says no control can use a reference yet
+// (showReferences). Enrolling applies at once; a delete is sent when its undo bar ends.
 export function buildReferencesSection(): HTMLElement {
   referenceUi.list = el("ul", { attrs: { id: "reference-list", "aria-label": "Enrolled references" } });
   referenceUi.name = el("input", { class: "sel", attrs: {
@@ -41,7 +42,7 @@ export function buildReferencesSection(): HTMLElement {
       el("button", { class: "va-btn va-btn--secondary va-btn--dense", text: "Enroll", attrs: { type: "submit" } }),
     ] });
   referenceUi.status = el("p", { class: "va-caption", attrs: { id: "reference-status", role: "status" } });
-  return el("div", { class: "va-settings__group", children: [
+  referenceUi.group = el("div", { class: "va-settings__group", children: [
     el("h3", { class: "va-setting__label", text: "Speaker references" }),
     el("p", { class: "va-caption", text:
       "A reference is an enrolled recording of a voice, which speaker similarity can compare your recordings against. "
@@ -50,6 +51,14 @@ export function buildReferencesSection(): HTMLElement {
     settingRow("Enroll a reference", "Name it and choose an audio file of the voice.", referenceUi.form),
     referenceUi.status,
   ] });
+  return referenceUi.group;
+}
+
+// Shows the section and reads the list when a control can use a reference; otherwise hides the
+// section and leaves the stored references as they are.
+export function showReferences(shown: boolean) {
+  referenceUi.group.hidden = !shown;
+  if (shown) void refreshReferences();
 }
 
 function showChosenFile() {
@@ -73,7 +82,7 @@ function renderReferences(references: References) {
   if (references.length === 0) setReferenceStatus("No references enrolled.");
 }
 
-export async function refreshReferences() {
+async function refreshReferences() {
   let payload;
   try {
     payload = await application.listReferences();

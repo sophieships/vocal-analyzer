@@ -186,6 +186,7 @@ function snapshotSettings(doc) {
       rails: Array.from(bands.querySelectorAll('.va-band-scale'), (scale) => scale.textContent),
     },
     undoBar: undo && !undo.hidden ? undo.querySelector('.va-undo__text').textContent : null,
+    referencesShown: !doc.getElementById('reference-form').closest('.va-settings__group').hidden,
     analysis: Object.fromEntries(['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
       .map((label) => [label, labelled(doc, label).value])),
     pitchError: textOf(pitchError),

@@ -34,8 +34,11 @@ Direction: TypeAlias = Literal["raise", "lower", "neutral"]
 # ``duration_s``: this is how long the ladder suggests spending on the stage.
 _WARMUP_STAGE_S: Final[float] = 120.0
 _DRILL_STAGE_S: Final[float] = 180.0
-_PHRASE_STAGE_S: Final[float] = 120.0
 _CARRYOVER_STAGE_S: Final[float] = 120.0
+
+# Exercises defined below that the picker and the guided ladder leave out until they can do
+# what they say: "phrase-read" asks for a line to read and supplies none (#923).
+_NOT_OFFERED: Final[frozenset[str]] = frozenset({"phrase-read"})
 
 
 _PITCH_GLIDE_CUES: Final[dict[Direction, str]] = {
@@ -271,7 +274,7 @@ class SessionStage:
 
 @dataclass(frozen=True)
 class SessionPlan:
-    """An ordered warmup → drill → phrase → carryover ladder for today.
+    """An ordered warmup → drill → carryover ladder for today.
 
     Deterministic given the same history profile: the same anchors always
     produce the same ``plan_id`` and stage order. (The profile itself can move
@@ -325,7 +328,6 @@ def build_session_plan(
     stage_specs = (
         ("sovte-warmup", _WARMUP_STAGE_S),
         (drill_id, _DRILL_STAGE_S),
-        ("phrase-read", _PHRASE_STAGE_S),
         ("carryover-prompt", _CARRYOVER_STAGE_S),
     )
     stages: list[SessionStage] = []
@@ -395,6 +397,13 @@ def _plan_story(
     )
 
 
+def offered_exercises(
+    exercises: tuple[ExerciseDefinition, ...],
+) -> tuple[ExerciseDefinition, ...]:
+    """Return the exercises the picker and the guided ladder offer, in library order."""
+    return tuple(exercise for exercise in exercises if exercise.id not in _NOT_OFFERED)
+
+
 def present_exercise_library(
     results: Iterable[AnalysisResult],
     goal: VoiceGoalProfile,
@@ -404,7 +413,7 @@ def present_exercise_library(
     """Materialize the public exercise library from saved history, the goal profile and the
     saved practice anchor (``target_overrides.pitch.anchor``)."""
     profile = derive_exercise_target_profile(results, saved_pitch_anchor_hz=pitch_anchor_hz)
-    exercises = build_exercise_library(profile, goal)
+    exercises = offered_exercises(build_exercise_library(profile, goal))
     return {
         "schema_version": EXERCISE_LIBRARY_SCHEMA_VERSION,
         "profile": profile.to_dict(),

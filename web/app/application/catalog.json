@@ -1476,41 +1476,6 @@
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
-          "duration_s": 9.0,
-          "id": "phrase-read",
-          "kind": "phrase_read",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "band-only",
-          "sequences": [],
-          "stage_kind": "phrase",
-          "summary": "Read a short line aloud, carrying what you built in the drill.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Phrase, read a line",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
           "duration_s": 8.0,
           "id": "carryover-prompt",
@@ -1563,12 +1528,6 @@
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
             "title": "Pitch Glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
@@ -2525,41 +2484,6 @@
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
-          "duration_s": 9.0,
-          "id": "phrase-read",
-          "kind": "phrase_read",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "band-only",
-          "sequences": [],
-          "stage_kind": "phrase",
-          "summary": "Read a short line aloud, carrying what you built in the drill.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Phrase, read a line",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
           "duration_s": 8.0,
           "id": "carryover-prompt",
@@ -2612,12 +2536,6 @@
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
             "title": "Pitch Glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
@@ -3574,41 +3492,6 @@
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the brightness riding along underneath the words.",
-          "duration_s": 9.0,
-          "id": "phrase-read",
-          "kind": "phrase_read",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "band-only",
-          "sequences": [],
-          "stage_kind": "phrase",
-          "summary": "Read a short line aloud, carrying what you built in the drill.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Phrase, read a line",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
           "duration_s": 8.0,
           "id": "carryover-prompt",
@@ -3661,12 +3544,6 @@
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
             "title": "Pitch Glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
@@ -4623,41 +4500,6 @@
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the warmth and depth riding along underneath the words.",
-          "duration_s": 9.0,
-          "id": "phrase-read",
-          "kind": "phrase_read",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "band-only",
-          "sequences": [],
-          "stage_kind": "phrase",
-          "summary": "Read a short line aloud, carrying what you built in the drill.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Phrase, read a line",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
           "duration_s": 8.0,
           "id": "carryover-prompt",
@@ -4710,12 +4552,6 @@
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
             "title": "Pitch Glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
