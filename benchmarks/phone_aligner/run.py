@@ -187,7 +187,7 @@ def score(
                 vowels = keyed_vowels(phones, variant.reference_index)
                 if variant.kind == "clean":
                     rows_vowels[row] = vowels
-                for group, words in scored_words(utterance, variant).items():
+                for group, words in scored_words(variant).items():
                     tallies[row][variant.kind].setdefault(group, BoundaryTally.empty()).add(
                         reference, vowels, words
                     )
