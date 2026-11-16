@@ -57,6 +57,11 @@ PITCH_STEPS_PER_BIN = 4
 HARMONIC_BINS = BINS_PER_OCTAVE * np.log2(np.arange(1, MAX_HARMONICS + 1))
 
 MIN_FRAMES = 300
+# Halfway between the highest template variety at which a known change read wrong (5.2,
+# sequences of six static synthetic vowels) and the lowest at which known tract ratios read
+# within 5 % (8.0, synthetic tube sentences). Read speech has 16.6 or more; one sustained vowel
+# has 1.0 and an interval of zero width (benchmarks/RESONANCE_SCALE.md).
+MIN_TEMPLATE_VARIETY = 6.5
 MAX_FRAMES = 6000
 BLOCK_FRAMES = 50
 RESAMPLES = 200
@@ -303,7 +308,10 @@ def measure_resonance_scale(
     if sound.sampling_frequency < PREPROCESS_TARGET_HZ:
         return "sample_rate_below_16khz"
     frames, voiced_s = voiced_harmonic_frames(sound, track)
-    return fit_resonance_scale(frames, packaged_templates(), voiced_s=voiced_s)
+    fitted = fit_resonance_scale(frames, packaged_templates(), voiced_s=voiced_s)
+    if not isinstance(fitted, str) and fitted.template_variety < MIN_TEMPLATE_VARIETY:
+        return "too_little_sound_variety"
+    return fitted
 
 
 def attach_resonance_scale(

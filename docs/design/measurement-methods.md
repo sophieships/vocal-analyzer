@@ -75,10 +75,13 @@ interval from resampling 50-frame blocks, `voiced_s` the usable voiced time,
 number of templates used. Above 6,000 usable frames (60 s) the fit uses 6,000 evenly
 spaced frames; `voiced_s` still counts them all. The block is absent below 300 usable
 frames (`metric_evidence["resonance_scale"]` reason `too_few_voiced_frames`), when the
-best shift is the edge of the range (`scale_out_of_range`), and below 16 kHz
-(`sample_rate_below_16khz`). The six fields are version `"1"` under exact paths
+best shift is the edge of the range (`scale_out_of_range`), when `template_variety` is
+under 6.5 (`too_little_sound_variety`: a sustained vowel or a few static sounds, where the
+scale follows the sound and not the speaker), and below 16 kHz (`sample_rate_below_16khz`). The six fields are version `"1"` under exact paths
 (`resonance_scale.scale` and so on). A new template set changes the numbers and bumps
-them. The field is additive, so the job storage `schema_version` is unchanged.
+them. The scale is an estimate of that ratio: on synthetic tube sentences a change of
+tract length reads 0.82–0.93 of its size, and noise and narrow speech content move it
+([benchmarks/RESONANCE_SCALE.md](../../benchmarks/RESONANCE_SCALE.md)). The field is additive, so the job storage `schema_version` is unchanged.
 
 ## Reduced-order formant search
 

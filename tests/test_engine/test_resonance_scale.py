@@ -183,6 +183,24 @@ def test_audio_below_16_khz_has_no_estimate() -> None:
     assert measure_resonance_scale(sound, track) == "sample_rate_below_16khz"
 
 
+def test_one_sustained_vowel_has_no_estimate() -> None:
+    # Six seconds of one fixed spectrum: 140 Hz harmonics with a 1/k source through three
+    # resonances at 730, 1,090 and 2,440 Hz.
+    seconds = np.arange(6 * 16_000) / 16_000
+    samples = np.zeros(len(seconds))
+    for k in range(1, 56):
+        hz = 140.0 * k
+        gain = 1.0 / k
+        for centre, width in ((730.0, 70.0), (1090.0, 90.0), (2440.0, 120.0)):
+            gain *= centre**2 / abs(centre**2 - hz**2 + 1j * width * hz)
+        samples += gain * np.sin(2 * np.pi * hz * seconds)
+    sound = parselmouth.Sound(0.1 * samples / np.abs(samples).max(), sampling_frequency=16_000.0)
+
+    measured = measure_resonance_scale(sound, extract_pitch_frame_track(sound))
+
+    assert measured == "too_little_sound_variety"
+
+
 def _speaker_wav(path: Path, length_cm: float) -> Path:
     speaker = Speaker(f"tube-spk-{length_cm:g}cm-165hz-modal", length_cm, 165.0, "modal")
     renders = [render_sentence(speaker, index) for index in range(4)]
