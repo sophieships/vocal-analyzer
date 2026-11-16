@@ -218,96 +218,115 @@ The checks:
 
 ### Result
 
-Smoke run of 3 speakers (1089, 1188, 121), one run, packaged templates of this branch,
-macOS arm64. Replace this subsection with `checks.md` of the full 40-speaker run.
+One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.
 
-3 speakers, the first 8-utterance run of each. Changes are 100 times the natural log of the ratio; Largest is the largest absolute value.
+40 speakers, the first 8-utterance run of each. Changes are 100 times the natural log of the ratio; Largest is the largest absolute value.
 
 **Known formant change, from the 1.00 resynthesis**
 
 | Ratio | True | n | Median | SD | Largest | Interval excludes the baseline | Withheld | Intervals cover the ratio |
 |---|---|---|---|---|---|---|---|---|
-| original to 1.00 | n/a | 3 | 0.30 | 0.22 | 0.31 | 0 | 0 | n/a |
-| 0.80 | -22.31 | 2 | -21.18 | 2.73 | 23.11 | 2 | 1 | 1 |
-| 0.90 | -10.54 | 3 | -10.62 | 1.18 | 11.12 | 3 | 0 | 2 |
-| 0.95 | -5.13 | 3 | -4.80 | 0.44 | 5.17 | 3 | 0 | 3 |
-| 1.05 | 4.88 | 3 | 4.58 | 0.36 | 5.07 | 3 | 0 | 3 |
-| 1.10 | 9.53 | 3 | 9.04 | 0.35 | 9.64 | 3 | 0 | 3 |
-| 1.20 | 18.23 | 3 | 17.91 | 1.63 | 20.67 | 3 | 0 | 3 |
+| original to 1.00 | n/a | 40 | 0.23 | 0.50 | 1.84 | 2 | 0 | n/a |
+| 0.80 | -22.31 | 36 | -21.12 | 2.88 | 24.82 | 35 | 4 | 25 |
+| 0.90 | -10.54 | 40 | -10.05 | 1.26 | 11.59 | 40 | 0 | 36 |
+| 0.95 | -5.13 | 40 | -4.79 | 0.63 | 5.62 | 40 | 0 | 40 |
+| 1.05 | 4.88 | 40 | 4.68 | 0.77 | 5.97 | 38 | 0 | 40 |
+| 1.10 | 9.53 | 40 | 9.16 | 1.30 | 12.23 | 40 | 0 | 36 |
+| 1.20 | 18.23 | 40 | 17.81 | 1.86 | 21.74 | 40 | 0 | 35 |
 
 **Slope of measured on true change, per speaker**
 
 | n | Median | Min | Max |
 |---|---|---|---|
-| 3 | 1.01 | 0.91 | 1.07 |
+| 40 | 0.96 | 0.64 | 1.11 |
 
 **F0 scaled, envelope fixed, from the 1.00 resynthesis**
 
 | Factor | Imposed median F0, lowest | Highest | n | Median | SD | Largest | Interval excludes the baseline | Withheld |
 |---|---|---|---|---|---|---|---|---|
-| 0.5 | 50.30 | 84.60 | 3 | 0.55 | 3.53 | 6.44 | 1 | 0 |
-| 0.75 | 75.40 | 126.90 | 3 | 0.44 | 0.58 | 0.94 | 0 | 0 |
-| 1.5 | 150.90 | 253.90 | 3 | 0.28 | 0.25 | 0.32 | 0 | 0 |
-| 2.0 | 201.10 | 338.50 | 3 | 0.11 | 0.34 | 0.53 | 0 | 0 |
+| 0.5 | 42.70 | 109.60 | 40 | -0.05 | 1.58 | 6.44 | 6 | 0 |
+| 0.75 | 64.10 | 164.40 | 40 | -0.13 | 0.58 | 2.07 | 4 | 0 |
+| 1.5 | 128.10 | 328.70 | 40 | 0.19 | 0.32 | 0.76 | 0 | 0 |
+| 2.0 | 170.90 | 438.30 | 40 | 0.00 | 0.56 | 1.51 | 3 | 0 |
 
 **The same changes by imposed median F0, all factors**
 
 | Imposed median F0 (Hz) | n | Median | SD | Largest | 95th percentile of the absolute change |
 |---|---|---|---|---|---|
-| 0 to under 150 | 6 | 0.50 | 2.51 | 6.44 | 5.06 |
-| 150 to under 300 | 5 | 0.11 | 0.22 | 0.32 | 0.31 |
-| 300 to under 450 | 1 | 0.53 | 0.00 | 0.53 | 0.53 |
+| 0 to under 150 | 78 | -0.08 | 1.20 | 6.44 | 3.02 |
+| 150 to under 300 | 59 | 0.14 | 0.29 | 0.76 | 0.62 |
+| 300 to under 450 | 23 | -0.23 | 0.68 | 1.51 | 1.44 |
 | 450 and above | 0 | n/a | n/a | n/a | n/a |
 
 **Aperiodicity raised, envelope fixed, from the 1.00 resynthesis**
 
 | Gain (dB) | n | Median | SD | Largest | Interval excludes the baseline | Withheld |
 |---|---|---|---|---|---|---|
-| 10 | 3 | -0.21 | 0.25 | 0.32 | 0 | 0 |
-| 20 | 3 | 0.08 | 0.26 | 0.47 | 0 | 0 |
+| 10 | 40 | 0.07 | 0.35 | 1.52 | 1 | 0 |
+| 20 | 40 | 0.33 | 0.37 | 1.47 | 0 | 0 |
 
 **White noise, from the original**
 
 | SNR (dB) | n | Median | SD | Largest | Interval excludes the baseline | Withheld | Estimated SNR, median | Warned (estimate under 30 dB) | Largest change unwarned |
 |---|---|---|---|---|---|---|---|---|---|
-| clean | 3 | 0.00 | 0.00 | 0.00 | 0 | 0 | 37.70 | 0 | 0.00 |
-| 30 | 3 | -0.20 | 1.02 | 1.34 | 1 | 0 | 31.20 | 1 | 0.60 |
-| 20 | 3 | -0.42 | 2.32 | 3.03 | 1 | 0 | 22.30 | 3 | n/a |
-| 10 | 3 | -0.24 | 2.69 | 4.37 | 0 | 0 | 13.10 | 3 | n/a |
+| clean | 40 | 0.00 | 0.00 | 0.00 | 0 | 0 | 40.85 | 6 | 0.00 |
+| 30 | 40 | -0.06 | 1.20 | 4.10 | 8 | 0 | 31.55 | 10 | 4.10 |
+| 20 | 40 | 0.81 | 2.35 | 7.60 | 19 | 0 | 22.10 | 40 | n/a |
+| 10 | 40 | 2.42 | 4.84 | 19.53 | 29 | 0 | 12.95 | 40 | n/a |
 
 **Channel, from the original**
 
 | Channel | n | Median | SD | Largest | Interval excludes the baseline | Withheld |
 |---|---|---|---|---|---|---|
-| lowpass:4000 | 3 | 0.88 | 6.09 | 7.94 | 3 | 0 |
-| lowpass:3400 | 3 | -4.62 | 3.87 | 9.65 | 3 | 0 |
-| narrowband:8000 | 2 | -0.59 | 2.75 | 2.53 | 2 | 1 |
+| lowpass:4000 | 39 | -2.07 | 3.82 | 9.03 | 33 | 1 |
+| lowpass:3400 | 39 | -8.21 | 4.72 | 19.46 | 39 | 1 |
+| narrowband:8000 | 34 | -6.93 | 6.04 | 18.74 | 32 | 6 |
 
 **High-band level (dB): harmonics at 3.6 to 5.5 kHz minus those at 1 to 3.4 kHz**
 
 | Recording | n | Min | Median | Max |
 |---|---|---|---|---|
-| original | 3 | -17.94 | -13.36 | -7.81 |
-| snr:30 | 3 | -11.34 | -9.12 | -5.79 |
-| snr:20 | 3 | -6.27 | -4.71 | -3.88 |
-| snr:10 | 3 | -2.76 | -2.10 | -1.81 |
-| lowpass:4000 | 3 | -27.15 | -25.69 | -21.21 |
-| lowpass:3400 | 3 | -32.61 | -31.17 | -30.60 |
-| narrowband:8000 | 3 | -36.78 | -32.67 | -30.40 |
+| original | 40 | -19.21 | -13.71 | -6.82 |
+| snr:30 | 40 | -14.57 | -8.71 | -3.97 |
+| snr:20 | 40 | -9.55 | -4.73 | -1.87 |
+| snr:10 | 40 | -4.80 | -2.25 | -1.17 |
+| lowpass:4000 | 40 | -31.55 | -24.39 | -19.97 |
+| lowpass:3400 | 40 | -38.55 | -31.14 | -26.22 |
+| narrowband:8000 | 40 | -39.97 | -31.65 | -26.38 |
 
 **Fewest-error threshold, filtered below it, against original and noise**
 
 | Threshold (dB) | Errors |
 |---|---|
-| -19.58 | 0 |
+| -19.59 | 0 |
 
 **Narrow content: absolute change from the speaker's full fit**
 
 | m | Draws | Withheld, too few voiced frames | Withheld, scale out of range | Withheld, too little sound variety | Kept | Median frames | Restricted, n | Restricted, 95th percentile | Contiguous, n | Contiguous, 95th percentile | Random, n | Random, 95th percentile |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 36 | 35 | 0 | 1 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
-| 2 | 36 | 31 | 0 | 5 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
-| 4 | 36 | 26 | 0 | 10 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
-| 8 | 36 | 5 | 0 | 16 | 15 | 446 | 15 | 10.62 | 15 | 2.03 | 15 | 0.66 |
-| 16 | 36 | 0 | 0 | 1 | 35 | 1024 | 35 | 2.68 | 35 | 1.05 | 35 | 0.35 |
-| 32 | 36 | 0 | 0 | 0 | 36 | 2044 | 36 | 1.04 | 36 | 0.58 | 36 | 0.21 |
+| 1 | 480 | 477 | 0 | 3 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
+| 2 | 480 | 460 | 1 | 19 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
+| 4 | 480 | 405 | 0 | 60 | 15 | 397 | 15 | 27.87 | 15 | 5.34 | 15 | 2.98 |
+| 8 | 480 | 148 | 0 | 105 | 227 | 446 | 227 | 7.73 | 227 | 3.21 | 227 | 1.64 |
+| 16 | 480 | 6 | 0 | 3 | 471 | 769 | 471 | 3.67 | 471 | 2.74 | 471 | 1.09 |
+| 32 | 480 | 0 | 0 | 0 | 480 | 1627 | 480 | 2.20 | 480 | 1.42 | 480 | 0.66 |
+
+Reading:
+
+- A known formant change of real speech reads at a median 0.96 of its size. Ten of the 40
+  speakers have a slope under 0.90 and two under 0.80; the lowest, 0.64, reads a 5 % change as
+  2.7 %.
+  The two intervals hold the true ratio in all 80 readings at ±5 %, 72 of 80 at ±10 % and 60 of
+  76 at ±20 %.
+- With the envelope fixed, a pitch change moves the scale by at most 1.5 % when the imposed
+  median F0 is 150 Hz or more, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
+  source moves it by at most 1.5 %.
+- The saved SNR estimate warns for every file at 20 and 10 dB and for 10 of 40 at 30 dB, where
+  an unwarned file changes by up to 4.1 %.
+- A low-pass at 3.4 kHz and 8 kHz audio read 8 % and 7 % low in the median. The high-band
+  level separates every filtered file from every original and noisy one, by 0.8 dB for the
+  4 kHz low-pass and by 7 dB for the other two. Noise raises the level, and a filtered
+  recording with added noise is untested.
+- Few speech sounds change the scale more than the same amount of speech in few stretches,
+  which changes it more than random frames. At m = 8 (median 4.5 s) the 95th percentiles are
+  7.7, 3.2 and 1.6 %.
