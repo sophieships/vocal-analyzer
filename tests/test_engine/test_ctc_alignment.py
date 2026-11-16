@@ -94,8 +94,25 @@ def test_frame_k_is_the_20_ms_cell_centred_on_its_25_ms_window() -> None:
 
 def test_spans_split_blanks_inside_a_word_and_leave_pauses_between_words() -> None:
     # Frame units (0, 2), (2, 4), (5, 6); each f is at 2.5 ms + 20 ms * f.
-    spans = spans_from_frames(np.array([0, -1, -1, 1, -1, 2]), [0, 0, 1])
+    spans = spans_from_frames(np.array([0, -1, -1, 1, -1, 2]), [0, 0, 1], [False] * 3)
     assert spans == [(0.0025, 0.0425), (0.0425, 0.0825), (0.1025, 0.1225)]
+
+
+def test_an_unknown_word_spans_the_time_between_the_phones_around_it() -> None:
+    # Tokens: a known phone (frame 0), two unknown words (frames 2 and 5), a known phone
+    # (frame 7). Frame units (0, 1), (1, 4), (4, 7), (7, 8): the first unknown word starts
+    # where the phone before it ends, the two meet midway between frames 3 and 5, and the
+    # second ends where the phone after it starts.
+    spans = spans_from_frames(
+        np.array([0, -1, 1, -1, -1, 2, -1, 3]), [0, 1, 2, 3], [False, True, True, False]
+    )
+    assert spans == [(0.0025, 0.0225), (0.0225, 0.0825), (0.0825, 0.1425), (0.1425, 0.1625)]
+
+
+def test_an_unknown_word_at_either_end_stops_at_its_own_frames() -> None:
+    # Frame units (1, 3), (3, 4), (4, 6): the pauses before frame 1 and after frame 5 stay out.
+    spans = spans_from_frames(np.array([-1, 0, -1, 1, -1, 2, -1]), [0, 1, 2], [True, False, True])
+    assert spans == [(0.0225, 0.0625), (0.0625, 0.0825), (0.0825, 0.1225)]
 
 
 def test_unstressed_ah_and_er_map_to_reduced_vowels() -> None:
@@ -123,13 +140,15 @@ def _ready_backend(
 def test_a_word_outside_the_dictionary_takes_time_and_yields_no_phones(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # columns: blank, k, æ, t. "cat" takes frames 0-3, a pause frame 4, the unknown word's
-    # wildcard frames 5-6 (best non-blank 0.6 and 0.5), and a closing pause frame 7.
+    # columns: blank, k, æ, t. "cat" takes frames 0-3, then a blank frame 4, the unknown
+    # word's wildcard frames 5-6 (best non-blank 0.6 and 0.5), and a closing pause frame 7.
+    # The unknown word runs from the end of "cat" to its own last frame. AE1's confidence is
+    # the mean of its two posteriors, (0.8 + 0.6) / 2.
     log_probs = _log_probs(
         [
             [0.1, 0.8, 0.05, 0.05],
             [0.1, 0.05, 0.8, 0.05],
-            [0.1, 0.05, 0.8, 0.05],
+            [0.1, 0.05, 0.6, 0.25],
             [0.1, 0.05, 0.05, 0.8],
             [0.8, 0.1, 0.05, 0.05],
             [0.1, 0.6, 0.15, 0.15],
@@ -148,11 +167,11 @@ def test_a_word_outside_the_dictionary_takes_time_and_yields_no_phones(
     )
     assert [(w.text, w.start, w.end) for w in result.word_segments] == [
         ("Cat", 0.0025, 0.0825),
-        ("Xyzzy", 0.1025, 0.1425),
+        ("Xyzzy", 0.0825, 0.1425),
     ]
     assert list(result.phone_segments) == [
         PhoneSegment("K", 0.0025, 0.0225, "Cat", word_index=0, confidence=0.8),
-        PhoneSegment("AE1", 0.0225, 0.0625, "Cat", word_index=0, confidence=0.8),
+        PhoneSegment("AE1", 0.0225, 0.0625, "Cat", word_index=0, confidence=0.7),
         PhoneSegment("T", 0.0625, 0.0825, "Cat", word_index=0, confidence=0.8),
     ]
     assert list(result.vowel_segments) == [
@@ -164,7 +183,7 @@ def test_a_word_outside_the_dictionary_takes_time_and_yields_no_phones(
             vowel_class="open",
             stress=1,
             word_index=0,
-            confidence=0.8,
+            confidence=0.7,
         )
     ]
     assert result.metadata["model_revision"] == "c69750f5043e5e1f8a71ab95dd3b98338c280c92"

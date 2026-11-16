@@ -120,16 +120,22 @@ def _lookup(word: str, lexicon: Lexicon) -> tuple[str, ...] | None:
         if candidate in lexicon:
             return lexicon[candidate]
     parts = [part for part in key.split("-") if part]
-    if len(parts) > 1 and all(part in lexicon for part in parts):
-        return tuple(phone for part in parts for phone in lexicon[part])
+    if len(parts) > 1:
+        # "re-enter" is "reenter"; its parts alone would give the note "re" (R EY1).
+        joined = "".join(parts)
+        if joined in lexicon:
+            return lexicon[joined]
+        if all(part in lexicon for part in parts):
+            return tuple(phone for part in parts for phone in lexicon[part])
     return None
 
 
 def pronounce(words: Sequence[str], lexicon: Lexicon) -> Pronunciations:
     """The dictionary phones of each word, ``()`` for a word the dictionary lacks.
 
-    Case, edge punctuation and curly apostrophes are ignored; a hyphenated word the dictionary
-    lacks is the concatenation of its parts when every part is in it.
+    Case, edge punctuation and curly apostrophes are ignored. A hyphenated word the dictionary
+    lacks takes the entry of the same letters without hyphens, and without one the
+    concatenation of its parts when every part is in the dictionary.
     """
     return tuple(_lookup(word, lexicon) or () for word in words)
 

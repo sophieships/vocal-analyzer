@@ -10,9 +10,10 @@ Libri-Light, fine-tuned on Common Voice to espeak phone labels) in the ONNX expo
 The trellis is the CTC Viterbi path (a blank between tokens, a blank skippable between two
 different tokens), the torchaudio forced-alignment method written in NumPy. A word without a
 pronunciation is one wildcard token whose emission in each frame is that frame's highest
-non-blank log-probability, so the word takes up its own frames and yields no phones. Each phone
-gets the frames its token is emitted on; blank frames between two phones of one word are split
-at their midpoint, and blank frames between words stay unassigned (pauses or word edges).
+non-blank log-probability; the word yields no phones and gets the time between the phones
+around it (``spans_from_frames``). Each phone gets the frames its token is emitted on; blank
+frames between two phones of one word are split at their midpoint, and blank frames between
+two known words stay unassigned (pauses or word edges).
 
 Frame times come from the feature encoder's geometry. Its seven convolutions have kernels
 (10, 3, 3, 3, 3, 2, 2) and strides (5, 2, 2, 2, 2, 2, 2) samples, with no padding:
@@ -195,16 +196,29 @@ def ctc_viterbi(log_probs: np.ndarray, tokens: Sequence[int], blank: int) -> np.
 
 
 def spans_from_frames(
-    assignment: np.ndarray, word_of_token: Sequence[int]
+    assignment: np.ndarray, word_of_token: Sequence[int], unknown: Sequence[bool]
 ) -> list[tuple[float, float]]:
-    """Start and end in seconds of every token, by the module's blank-frame rule."""
+    """Start and end in seconds of every token.
+
+    Blank frames between two phones of one word are split at their midpoint; blank frames
+    between words belong to neither. ``unknown`` marks the wildcard token of a word without a
+    pronunciation. The path gives that token only the few frames of one phone, so its span
+    runs from the end of the phone before it to the start of the phone after it; two unknown
+    words in a row meet at the midpoint between their frames, and at either end of the
+    recording the span stops at the token's own frames.
+    """
     count = len(word_of_token)
     first = [int(np.flatnonzero(assignment == k)[0]) for k in range(count)]
     last = [int(np.flatnonzero(assignment == k)[-1]) + 1 for k in range(count)]
     starts, ends = [float(f) for f in first], [float(f) for f in last]
     for k in range(count - 1):
-        if word_of_token[k] == word_of_token[k + 1]:
+        same_word = word_of_token[k] == word_of_token[k + 1]
+        if same_word or (unknown[k] and unknown[k + 1]):
             ends[k] = starts[k + 1] = (last[k] + first[k + 1]) / 2
+        elif unknown[k + 1]:
+            starts[k + 1] = float(last[k])
+        elif unknown[k]:
+            ends[k] = float(first[k + 1])
     return [
         (round(frame_time(s), 4), round(frame_time(e), 4))
         for s, e in zip(starts, ends, strict=True)
@@ -332,7 +346,7 @@ class CtcWav2Vec2AlignmentBackend:
             assignment = ctc_viterbi(emissions, tokens, blank)
         except ValueError as exc:
             raise AlignmentBackendError(f"{request.audio_path.name}: {exc}") from exc
-        spans = spans_from_frames(assignment, word_of_token)
+        spans = spans_from_frames(assignment, word_of_token, [label is None for label in labels])
         phones: list[PhoneSegment] = []
         vowels: list[AlignedVowelSegment] = []
         for k, label in enumerate(labels):

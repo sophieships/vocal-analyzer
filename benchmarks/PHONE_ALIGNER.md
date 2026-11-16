@@ -70,7 +70,7 @@ or, for a word CMUdict lacks, the reference's phones for that token (counted in 
 - **A word outside the dictionary**: the `unknown` transcript keeps the clean words and gives
   the word at the hashed edit position no phones, as the app has no reference to borrow from.
   The CTC backend gives such a word one wildcard token (each frame's highest non-blank
-  log-probability), so it takes its own frames and yields no phones. Its `next_to_edit` row
+  log-probability), so it takes time of its own and yields no phones. Its `next_to_edit` row
   reads beside the `delete` row.
 - **Frame origin**: the `ctc-cells-from-0ms` row is the CTC row's clean alignments with every
   boundary moved 2.5 ms earlier, so frame k covers [20k, 20k + 20) ms instead of the geometry's
@@ -152,9 +152,16 @@ at `49256a948`, the engine's `ctc_wav2vec2` backend with the geometry's frame ti
   of the model, and MFA's own 10 ms frames are no reference for it.
 - A word without a pronunciation, given the wildcard token, costs its neighbours about what a
   substituted word does (3.4 % missed against 3.1 %) and less than a deleted word (5.6 %).
-- The spread rows have 503 groups (402 stressed) against 486 (385) below, because this run has
-  no Whisper row: the tables count only the speaker-vowel groups that have 10 tokens in every
-  row, and Whisper's row had fewer. CTC's stressed-vowel spread is 9.48 against MFA's 9.31.
+- The spread rows have 503 groups (402 stressed) against 486 (385) below. The tables count only
+  the speaker-vowel groups that have 10 tokens in every row. Without the Whisper row the old
+  frame times give 504 groups (407 stressed); the geometry's frame times move some vowels
+  across the 60 ms limit and give 503 (402). CTC's stressed-vowel spread is 9.48 against
+  MFA's 9.31.
+- A word without a pronunciation gets the time between the phones around it. Its wildcard
+  token alone holds a median 13 % of MFA's length for the word, and the time between its
+  neighbours a median 129 % (start within 28 ms and end within 43 ms of MFA's in the median;
+  the full alignment's own word intervals are within 33 and 28 ms). Measured on the middle
+  word of 185 of the utterances, one run.
 - Peak RSS was 1,656 MB with five transcripts per utterance (1,327 MB with four on 15 Nov);
   the machine ran other jobs during both.
 
