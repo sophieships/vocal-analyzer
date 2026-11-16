@@ -15,20 +15,20 @@ test('a recording longer than the analysis cap is reported and refused before it
   const app = createBrowserApplication(context);
   const rate = 8000;
   const long = recordingFile([new Int16Array((ANALYSIS_MAX_SECONDS + 30) * rate).buffer], (ANALYSIS_MAX_SECONDS + 30) * rate, rate, 'long.wav');
-  assert.equal((await app.getCapabilities()).analysisMaxSeconds, ANALYSIS_MAX_SECONDS);
+  assert.equal((await app.getCapabilities()).analysisMaxSeconds, 300);
 
   await assert.rejects(app.startAnalysis(long, {}), (error: ApplicationError) =>
-    error.code === 'AUDIO_TOO_LONG' && /2 min 30 s long.*up to 2 minutes/.test(error.message));
+    error.code === 'AUDIO_TOO_LONG' && /5 min 30 s long.*up to 5 minutes/.test(error.message));
   await assert.rejects(app.finalizeRecording(long, {}, 'hold'), {code: 'AUDIO_TOO_LONG'});
   const questions: string[] = [];
   assert.equal(await startAnalysisWithinCap(app, long, {}, async message => { questions.push(message); return false; }), null);
   assert.deepEqual(await context.store.listJobs(), []);
-  assert.match(questions[0], /Analyze the first 2 minutes\?/);
+  assert.match(questions[0], /Analyze the first 5 minutes\?/);
 
   const accepted = await startAnalysisWithinCap(app, long, {}, async () => true);
   assert.equal(await terminal(app, accepted!.job_id), 'done');
-  assert.deepEqual(analyzed, [ANALYSIS_MAX_SECONDS]);
-  assert.equal(await audioDurationSeconds(await context.store.sessionAudio(accepted!.job_id)), ANALYSIS_MAX_SECONDS);
+  assert.deepEqual(analyzed, [300]);
+  assert.equal(await audioDurationSeconds(await context.store.sessionAudio(accepted!.job_id)), 300);
 
   // A take that reaches the cap exactly is kept whole.
   const take = recordingFile([new Int16Array(ANALYSIS_MAX_SECONDS * rate).buffer], ANALYSIS_MAX_SECONDS * rate, rate, 'take.wav');
@@ -38,7 +38,7 @@ test('a recording longer than the analysis cap is reported and refused before it
 });
 
 // Stands in for WebAudio's decoder: 'stereo' decodes to three stereo samples at the context's
-// rate, 'long' to 2 min 30 s of silence at 8 kHz, and anything else is unreadable.
+// rate, 'long' to 5 min 30 s of silence at 8 kHz, and anything else is unreadable.
 class FakeOfflineAudioContext {
   constructor(readonly channels: number, readonly length: number, readonly sampleRate: number) {}
   async decodeAudioData(bytes: ArrayBuffer) {
@@ -76,7 +76,7 @@ test('an M4A or FLAC upload is decoded to a mono WAV before it is stored and ana
 
     const cut = await startAnalysisWithinCap(app, new File(['long'], 'long.flac'), {}, async () => true);
     assert.equal(await terminal(app, cut!.job_id), 'done');
-    assert.equal(await audioDurationSeconds(await context.store.sessionAudio(cut!.job_id)), ANALYSIS_MAX_SECONDS);
+    assert.equal(await audioDurationSeconds(await context.store.sessionAudio(cut!.job_id)), 300);
     app.dispose(); context.store.close();
   } finally {
     Reflect.deleteProperty(globalThis, 'OfflineAudioContext');
