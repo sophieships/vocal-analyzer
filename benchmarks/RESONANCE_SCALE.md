@@ -169,7 +169,9 @@ group, which the target installs.
   `benchmarks/.cache/resonance_scale/checks-v1/<key>/`, where the key is the no-change harness's
   `analysis_method_key` (method versions and the bytes of every packaged artifact, so new
   templates start a fresh directory). A rerun or a run resumed after a crash measures only what
-  is missing. Each speaker is one process-pool job.
+  is missing. A change to a check's own manipulation or measurement needs `CHECKS_DIR` in
+  `checks.py` moved to a new version or the directory removed. Each speaker is one process-pool
+  job.
 - **Output**: `benchmarks/.artifacts/resonance-scale/checks/checks.json` (every reading and the
   summary tables) and `checks.md` beside it (the tables below).
 
