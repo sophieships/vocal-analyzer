@@ -23,14 +23,16 @@ group, which the target installs.
   100 × the natural log of the scale after over the scale before. A recording with at least
   300 usable frames also keeps its cost curve: the mean over frames of the engine's
   `frame_costs` at each of the 49 shifts, whose arg-min the scale is. It is kept when the
-  scale is withheld for its range or sound variety too.
+  scale is withheld too. When the engine withholds the scale for a competing minimum
+  (`competing_scale_minimum`), the record also keeps `unruled`: the engine's fit of the same
+  frames with that rule off (`fit_resonance_scale(..., min_margin=0.0)`).
 - **WORLD**: Harvest F0 (60–600 Hz), CheapTrick envelope and D4C aperiodicity at 16 kHz with
   5 ms frames, through `benchmarks/validation/world_resynth.py`. The baseline of the formant,
   pitch and breathiness checks is the unchanged resynthesis, so effects of the vocoder itself
   cancel; the formant check also reports the change from the original recording to that
   resynthesis.
 - **Cache**: one JSON per speaker and condition under
-  `benchmarks/.cache/resonance_scale/checks-v3/<key>/`, where the key is the no-change harness's
+  `benchmarks/.cache/resonance_scale/checks-v4/<key>/`, where the key is the no-change harness's
   `analysis_method_key` (method versions and the bytes of every packaged artifact, so new
   templates start a fresh directory). A rerun or a run resumed after a crash measures only what
   is missing. A change to a check's own manipulation or measurement needs `CHECKS_DIR` in
@@ -75,27 +77,29 @@ The checks:
    best template at the full fit is taken from `frame_costs`. For m = 1, 2, 4, 8, 16 and 32, 12
    times per speaker, m of the templates in use are drawn and the fit is restricted to the frames
    assigned to them. A draw is kept when the engine would give that restricted fit an estimate
-   (300 frames or more, minimum inside the shift range, variety at least 6.5). Each kept draw is
+   (300 frames or more, minimum inside the shift range, variety at least 6.5, margin at least
+   0.3). Each kept draw is
    compared with two controls of the same frame count: m runs of consecutive usable voiced frames
    of near-equal count placed at random, which matches the clustering of a few speech sounds into few
    stretches of time, and frames drawn at random. The table gives the 95th percentile of the
-   absolute change from the speaker's full fit in each column.
+   absolute change from the speaker's full fit in each column. A speaker whose full fit the
+   engine withholds, for any reason, has no draws.
 
 ### Competing minima of the cost curve
 
 The scale is the arg-min of one summed cost curve over 49 shifts, and on some recordings that
 curve has a second minimum of nearly equal cost some 20 bins away (#1526). The formant check
-reports how often that happens and what a rule withholding such a reading would remove; the
-engine has no such rule yet. From each saved cost curve:
+reports how often that happens and what a rule withholding such a reading would remove. Since
+#1526 the engine withholds a scale whose curve has a margin under 0.3
+(`competing_scale_minimum`). The local minima, the competitor, the depth and the margin are
+defined in [docs/design/resonance-scale.md](../docs/design/resonance-scale.md)
+(`engine/resonance_scale_curve.py`); the competitor's scale is kept per condition in
+`checks.json` under `curves`, with the margin and depth.
 
-- **Local minima**: shifts whose cost is lower than both neighbours'; an end point needs only
-  its one neighbour higher. A run of equal costs lower than both sides is one minimum, at its
-  first shift.
-- **Competitor**: the lowest-cost local minimum at least 8 bins (a ratio of 1.12) from the
-  arg-min. Its scale is kept per condition in `checks.json` under `curves`, with the margin and
-  depth.
-- **Depth**: the curve's maximum minus the arg-min's cost. **Margin**: the competitor's cost
-  above the arg-min's as a share of the depth; 1.0 when there is no competitor, 0 for a tie.
+- **Stored curve**: each cached reading keeps the cost summed over its frames in 32-bit floats,
+  which is the curve the engine decides on, and the frame count. The margin comes from that
+  sum, so a threshold of 0.3 keeps and withholds the readings the engine does. The depth in
+  the tables is the sum's depth divided by the frame count.
 
 Two tables follow the formant tables. The first gives, for the original, the 1.00 resynthesis
 and each ratio, how many files have a curve, how many of those have a competitor with a margin
@@ -107,7 +111,9 @@ above 5 and good at 2.5 or less. Per threshold: readings withheld, wrong ones re
 many unaltered originals with a scale it would withhold (they have no known answer, so no
 error), and the per-speaker slope refitted on the readings it keeps (count, median, minimum,
 how many under 0.80). The rule leaves the 1.00 baseline in place, so every error keeps its
-reference.
+reference. Both tables read each reading the engine withheld for a competing minimum as its
+`unruled` fit, so the "none" row is the engine without the rule and the 0.3 row the engine
+with it. The other tables count those readings as withheld.
 
 ### Local recordings
 
@@ -122,15 +128,17 @@ speaker, named after its parent directory, with the file stem added when two fil
 of the same name; two files that still share a name stop the run. `--output-dir` has no
 default here, so results of private recordings go only where the command names. Cached
 readings, here and for the held-out runs, are named by the speaker (percent-encoded), the file
-stem and the first 12 hex digits of the file's SHA-256, under the same `checks-v3/<key>/`
+stem and the first 12 hex digits of the file's SHA-256, under the same `checks-v4/<key>/`
 directory, so an edited file is measured again. Any of `--checks` applies, `content` included; `--speakers N` takes the
 first N files in name order.
 
 ## Result
 
-Two runs, on 15 and 16 Nov 2026, packaged templates of this branch, macOS arm64. The second
-kept each cost curve at full precision (the first saved four decimals) and gave the same
-tables, here and for the local recordings.
+One run on 16 Nov 2026 with the engine withholding competing minima, packaged templates of
+this branch, macOS arm64. Two runs before that rule (15 and 16 Nov 2026) gave the two
+competing-minima tables below unchanged, here and for the local recordings; in the other
+tables the rule's readings now count as withheld. The content check draws differ slightly
+from those runs because a withheld restricted fit draws no controls.
 
 40 speakers, the first 8-utterance run of each. Changes are 100 times the natural log of the ratio; Largest is the largest absolute value.
 
@@ -139,7 +147,7 @@ tables, here and for the local recordings.
 | Ratio | True | n | Median | SD | Largest | Interval excludes the baseline | Withheld | Intervals cover the ratio |
 |---|---|---|---|---|---|---|---|---|
 | original to 1.00 | n/a | 40 | 0.23 | 0.50 | 1.84 | 2 | 0 | n/a |
-| 0.80 | -22.31 | 36 | -21.12 | 2.88 | 24.82 | 35 | 4 | 25 |
+| 0.80 | -22.31 | 35 | -21.13 | 2.27 | 24.82 | 35 | 5 | 25 |
 | 0.90 | -10.54 | 40 | -10.05 | 1.26 | 11.59 | 40 | 0 | 36 |
 | 0.95 | -5.13 | 40 | -4.79 | 0.63 | 5.62 | 40 | 0 | 40 |
 | 1.05 | 4.88 | 40 | 4.68 | 0.77 | 5.97 | 38 | 0 | 40 |
@@ -150,7 +158,7 @@ tables, here and for the local recordings.
 
 | n | Median | Min | Max |
 |---|---|---|---|
-| 40 | 0.96 | 0.64 | 1.11 |
+| 40 | 0.97 | 0.64 | 1.11 |
 
 **Competing minima of the cost curve, formant check**
 
@@ -183,7 +191,7 @@ tables, here and for the local recordings.
 | 0.5 | 42.70 | 109.60 | 40 | -0.05 | 1.58 | 6.44 | 6 | 0 |
 | 0.75 | 64.10 | 164.40 | 40 | -0.13 | 0.58 | 2.07 | 4 | 0 |
 | 1.5 | 128.10 | 328.70 | 40 | 0.19 | 0.32 | 0.76 | 0 | 0 |
-| 2.0 | 170.90 | 438.30 | 40 | 0.00 | 0.56 | 1.51 | 3 | 0 |
+| 2.0 | 170.90 | 438.30 | 39 | 0.01 | 0.54 | 1.51 | 3 | 1 |
 
 **The same changes by imposed median F0, all factors**
 
@@ -191,7 +199,7 @@ tables, here and for the local recordings.
 |---|---|---|---|---|---|
 | 0 to under 150 | 78 | -0.08 | 1.20 | 6.44 | 3.02 |
 | 150 to under 300 | 59 | 0.14 | 0.29 | 0.76 | 0.62 |
-| 300 to under 450 | 23 | -0.23 | 0.68 | 1.51 | 1.44 |
+| 300 to under 450 | 22 | -0.21 | 0.67 | 1.51 | 1.44 |
 | 450 and above | 0 | n/a | n/a | n/a | n/a |
 
 **Aperiodicity raised, envelope fixed, from the 1.00 resynthesis**
@@ -207,8 +215,8 @@ tables, here and for the local recordings.
 |---|---|---|---|---|---|---|---|---|---|
 | clean | 40 | 0.00 | 0.00 | 0.00 | 0 | 0 | 40.85 | 6 | 0.00 |
 | 30 | 40 | -0.06 | 1.20 | 4.10 | 8 | 0 | 31.55 | 10 | 4.10 |
-| 20 | 40 | 0.81 | 2.35 | 7.60 | 19 | 0 | 22.10 | 40 | n/a |
-| 10 | 40 | 2.42 | 4.84 | 19.53 | 29 | 0 | 12.95 | 40 | n/a |
+| 20 | 38 | 0.71 | 2.36 | 7.60 | 19 | 2 | 22.10 | 40 | n/a |
+| 10 | 32 | 2.44 | 5.05 | 19.53 | 26 | 8 | 12.95 | 40 | n/a |
 
 **Channel, from the original**
 
@@ -238,27 +246,28 @@ tables, here and for the local recordings.
 
 **Narrow content: absolute change from the speaker's full fit**
 
-| m | Draws | Withheld, too few voiced frames | Withheld, scale out of range | Withheld, too little sound variety | Kept | Median frames | Restricted, n | Restricted, 95th percentile | Contiguous, n | Contiguous, 95th percentile | Random, n | Random, 95th percentile |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 480 | 477 | 0 | 3 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
-| 2 | 480 | 460 | 1 | 19 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
-| 4 | 480 | 405 | 0 | 60 | 15 | 397 | 15 | 27.87 | 15 | 5.34 | 15 | 2.98 |
-| 8 | 480 | 148 | 0 | 105 | 227 | 446 | 227 | 7.73 | 227 | 3.21 | 227 | 1.64 |
-| 16 | 480 | 6 | 0 | 3 | 471 | 769 | 471 | 3.67 | 471 | 2.74 | 471 | 1.09 |
-| 32 | 480 | 0 | 0 | 0 | 480 | 1627 | 480 | 2.20 | 480 | 1.42 | 480 | 0.66 |
+| m | Draws | Withheld, too few voiced frames | Withheld, scale out of range | Withheld, too little sound variety | Withheld, competing scale minimum | Kept | Median frames | Restricted, n | Restricted, 95th percentile | Contiguous, n | Contiguous, 95th percentile | Random, n | Random, 95th percentile |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 480 | 477 | 0 | 3 | 0 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
+| 2 | 480 | 460 | 1 | 19 | 0 | 0 | n/a | 0 | n/a | 0 | n/a | 0 | n/a |
+| 4 | 480 | 406 | 0 | 59 | 4 | 11 | 375 | 11 | 15.94 | 9 | 1.86 | 10 | 1.67 |
+| 8 | 480 | 145 | 0 | 108 | 23 | 204 | 444 | 204 | 4.77 | 203 | 3.26 | 203 | 1.35 |
+| 16 | 480 | 7 | 0 | 4 | 9 | 460 | 758 | 460 | 3.67 | 458 | 2.57 | 459 | 1.10 |
+| 32 | 480 | 0 | 0 | 0 | 1 | 479 | 1586 | 479 | 2.03 | 477 | 1.51 | 479 | 0.63 |
 
 **Local recordings of one speaker (`--recordings`, 23 files, not distributed)**
 
-Seventeen of the 23 have a scale (0.75 to 0.96; median F0 120 to 183 Hz) and 21 a curve.
+Twenty-one of the 23 have a curve; 17 have a scale without the rule (0.75 to 0.96; median F0
+120 to 183 Hz) and 15 with it. With the rule:
 
 | Ratio | True | n | Median | SD | Largest |
 |---|---|---|---|---|---|
-| 0.80 | -22.31 | 11 | -11.05 | 15.37 | 24.64 |
-| 0.90 | -10.54 | 16 | -10.12 | 10.04 | 20.94 |
-| 0.95 | -5.13 | 17 | -4.76 | 8.39 | 24.84 |
-| 1.05 | 4.88 | 17 | 4.59 | 1.20 | 6.93 |
-| 1.10 | 9.53 | 17 | 8.97 | 2.10 | 12.27 |
-| 1.20 | 18.23 | 16 | 18.10 | 2.19 | 21.87 |
+| 0.80 | -22.31 | 7 | -17.76 | 13.18 | 24.64 |
+| 0.90 | -10.54 | 12 | -10.12 | 9.92 | 20.94 |
+| 0.95 | -5.13 | 11 | -4.76 | 1.26 | 5.49 |
+| 1.05 | 4.88 | 13 | 4.55 | 0.84 | 5.53 |
+| 1.10 | 9.53 | 14 | 8.93 | 1.47 | 12.01 |
+| 1.20 | 18.23 | 12 | 18.01 | 1.80 | 19.73 |
 
 | Threshold | Withheld | Wrong removed | Good lost | Wrong left | Originals withheld | Slopes, n | Slope, median | Slope, min | Slopes under 0.80 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -274,14 +283,14 @@ the held-out speakers, and the median depth is 8.99 against 14.42.
 
 Reading:
 
-- A known formant change of real speech reads at a median 0.96 of its size. Ten of the 40
+- A known formant change of real speech reads at a median 0.97 of its size. Nine of the 40
   speakers have a slope under 0.90 and two under 0.80; the lowest, 0.64, reads −5 % as −2.9 %
-  and +5 % as +2.5 %. Four speakers have no reading at 0.80. The compression is in the fit:
+  and +5 % as +2.5 %. Five speakers have no reading at 0.80. The compression is in the fit:
   for the two lowest speakers the reviewer's LPC measurement of the stimuli gives slopes of
   0.94 and 1.00, warped envelope levels given to the fit without synthesis give 0.66 and 0.72,
   and a fit restricted to 4 kHz gives 0.85 and 1.14 (one run each).
   The two intervals hold the true ratio in all 80 readings at ±5 %, 72 of 80 at ±10 % and 60 of
-  76 at ±20 %.
+  75 at ±20 %.
 - A second minimum decides few readings of the held-out speakers and many of the local
   speaker's. For the 40 speakers a margin threshold from 0.1 to 0.4 withholds one reading of
   236, a wrong one (+12.2), and no original. For the local speaker a threshold of 0.3 withholds
@@ -299,7 +308,8 @@ Reading:
   median F0 is 150 to 438 Hz, the highest tested, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
   source moves it by at most 1.5 %.
 - The saved SNR estimate warns for every file at 20 and 10 dB and for 10 of 40 at 30 dB, where
-  an unwarned file changes by up to 4.1 %.
+  an unwarned file changes by up to 4.1 %. The second-minimum rule withholds 2 of the 40
+  readings at 20 dB and 8 at 10 dB.
 - A low-pass at 3.4 kHz and 8 kHz audio read 8 % and 7 % low in the median. The high-band
   level separates every filtered file from every original and noisy one, by 0.8 dB for the
   4 kHz low-pass and by 7 dB for the other two. It is not a withholding rule: with noise at 30
@@ -307,5 +317,6 @@ Reading:
   −19.6 dB with scale errors up to −12.7, four of them above the SNR warning at 30 dB, and one
   unaltered test-clean utterance reads −23.9 dB.
 - Few speech sounds change the scale more than the same amount of speech in few stretches,
-  which changes it more than random frames. At m = 8 (median 4.5 s) the 95th percentiles are
-  7.7, 3.2 and 1.6 %.
+  which changes it more than random frames. At m = 8 (median 4.4 s) the 95th percentiles are
+  4.8, 3.3 and 1.4 %. The rule withholds 23 of the 227 restricted fits at m = 8 that had a
+  scale without it, when the first of those percentiles was 7.7 %.

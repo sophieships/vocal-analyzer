@@ -15,7 +15,11 @@ from vocal_analyzer.engine.resonance_scale import (
     fit_resonance_scale,
     frame_costs,
     measure_resonance_scale,
+    packaged_templates,
+    scale_from_costs,
+    voiced_harmonic_frames,
 )
+from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 from vocal_analyzer.models.results import AnalysisResult
 
 BINS = 330
@@ -72,7 +76,7 @@ def _frames(
 def test_recovers_a_known_shift_at_two_pitches(pitch_steps: int, shift_bins: int) -> None:
     frames = _frames(_templates(), shift_bins, _lattice_pitch(pitch_steps), 600)
 
-    measured = fit_resonance_scale(frames, _templates(), voiced_s=6.0)
+    measured = fit_resonance_scale(frames, _templates(), voiced_s=6.0, min_variety=0.0)
 
     assert not isinstance(measured, str)
     assert measured.scale == pytest.approx(2 ** (shift_bins / 48), rel=0.002)
@@ -85,7 +89,9 @@ def test_recovers_a_known_shift_at_two_pitches(pitch_steps: int, shift_bins: int
 def test_a_pitch_between_lattice_points_moves_the_estimate_under_a_quarter_bin(
     f0_hz: float,
 ) -> None:
-    measured = fit_resonance_scale(_frames(_templates(), 5, f0_hz, 600), _templates(), voiced_s=6.0)
+    measured = fit_resonance_scale(
+        _frames(_templates(), 5, f0_hz, 600), _templates(), voiced_s=6.0, min_variety=0.0
+    )
 
     assert not isinstance(measured, str)
     # 2 ** (5 / 48) = 1.0749; a quarter of a bin is 0.36 %.
@@ -93,11 +99,14 @@ def test_a_pitch_between_lattice_points_moves_the_estimate_under_a_quarter_bin(
 
 
 def test_common_gain_and_tilt_leave_the_estimate_unchanged() -> None:
-    plain = fit_resonance_scale(_frames(_templates(), 5, 165.0, 600), _templates(), voiced_s=6.0)
+    plain = fit_resonance_scale(
+        _frames(_templates(), 5, 165.0, 600), _templates(), voiced_s=6.0, min_variety=0.0
+    )
     offset = fit_resonance_scale(
         _frames(_templates(), 5, 165.0, 600, gain_db=-17.0, tilt_db=-9.0),
         _templates(),
         voiced_s=6.0,
+        min_variety=0.0,
     )
 
     assert not isinstance(plain, str) and not isinstance(offset, str)
@@ -106,8 +115,12 @@ def test_common_gain_and_tilt_leave_the_estimate_unchanged() -> None:
 
 def test_one_template_gives_a_variety_of_one_and_three_give_three() -> None:
     templates = _templates()
-    single = fit_resonance_scale(_frames(templates[:1], 3, 165.0, 600), templates, voiced_s=6.0)
-    mixed = fit_resonance_scale(_frames(templates, 3, 165.0, 600), templates, voiced_s=6.0)
+    single = fit_resonance_scale(
+        _frames(templates[:1], 3, 165.0, 600), templates, voiced_s=6.0, min_variety=0.0
+    )
+    mixed = fit_resonance_scale(
+        _frames(templates, 3, 165.0, 600), templates, voiced_s=6.0, min_variety=0.0
+    )
 
     assert not isinstance(single, str) and not isinstance(mixed, str)
     assert single.template_variety == pytest.approx(1.0, abs=0.01)
@@ -176,6 +189,75 @@ def test_a_shift_beyond_the_search_range_has_no_estimate() -> None:
     )
 
 
+def _costs(curve: list[float], templates: int = 8) -> tuple[np.ndarray, np.ndarray]:
+    """300 frames that each cost ``curve`` over the 49 shifts, frame t won by template
+    t mod ``templates`` at every shift: a summed curve of 300 times ``curve`` and a template
+    variety of ``templates``."""
+    cost = np.tile(np.asarray(curve, dtype=np.float32), (300, 1))
+    best = np.tile((np.arange(300) % templates)[:, None], (1, 49)).astype(np.int16)
+    return cost, best
+
+
+def _curve(competitors: dict[int, float], best: int = 24) -> list[float]:
+    """A cost of 10 at each of the 49 shifts but the best, 0, and the competitors given."""
+    curve = [10.0] * 49
+    curve[best] = 0.0
+    for index, cost in competitors.items():
+        curve[index] = cost
+    return curve
+
+
+def _from_curve(curve: list[float], templates: int = 8) -> ResonanceScaleResult | str:
+    return scale_from_costs(*_costs(curve, templates), templates, voiced_s=3.0)
+
+
+def test_a_curve_with_one_minimum_gives_its_scale() -> None:
+    # The best is shift 0 with equal neighbours, so the scale is 1 and the fit exact.
+    measured = _from_curve(_curve({}))
+
+    assert not isinstance(measured, str)
+    assert (measured.scale, measured.interval_low, measured.interval_high) == (1.0, 1.0, 1.0)
+    assert (measured.fit_rms_db, measured.template_variety, measured.voiced_s) == (0.0, 8.0, 3.0)
+
+
+def test_a_second_minimum_eight_bins_away_withholds_below_a_margin_of_three_tenths() -> None:
+    # A cost of 2.9 against a depth of 10 is a margin of 0.29; 3.1 is 0.31.
+    assert _from_curve(_curve({32: 2.9})) == "competing_scale_minimum"
+    assert _from_curve(_curve({16: 2.9})) == "competing_scale_minimum"
+    assert not isinstance(_from_curve(_curve({32: 3.1})), str)
+
+
+def test_a_margin_of_exactly_three_tenths_keeps_the_scale() -> None:
+    # 300 frames at 3 and at 10 sum to 900 and 3,000, and 900 / 3,000 is the float 0.3.
+    measured = _from_curve(_curve({32: 3.0}))
+
+    assert not isinstance(measured, str)
+    assert measured.scale == 1.0
+
+
+def test_a_second_minimum_seven_bins_away_does_not_compete() -> None:
+    measured = _from_curve(_curve({31: 2.9}))
+
+    assert not isinstance(measured, str)
+    assert measured.scale == 1.0
+
+
+def test_a_run_of_equal_costs_competes_as_one_minimum() -> None:
+    assert _from_curve(_curve({34: 2.9, 35: 2.9, 36: 2.9})) == "competing_scale_minimum"
+
+
+def test_a_margin_that_rounds_to_three_tenths_but_is_below_withholds() -> None:
+    # 2.9996 of a depth of 10 is a margin of 0.29996.
+    assert _from_curve(_curve({32: 2.9996})) == "competing_scale_minimum"
+
+
+def test_the_range_and_variety_reasons_come_before_a_competing_minimum() -> None:
+    # Best at the lowest shift with a competitor at margin 0.1; then the best inside the range,
+    # the same competitor and every frame won by one template.
+    assert _from_curve(_curve({24: 1.0}, best=0)) == "scale_out_of_range"
+    assert _from_curve(_curve({32: 1.0}), templates=1) == "too_little_sound_variety"
+
+
 def test_audio_below_16_khz_has_no_estimate() -> None:
     sound = parselmouth.Sound(np.zeros((1, 8000)), sampling_frequency=8000.0)
     track = PitchFrameTrack(np.zeros(99), np.arange(99) * 0.01 + 0.01, 75.0, 600.0)
@@ -218,18 +300,37 @@ def speaker_files(tmp_path_factory: pytest.TempPathFactory) -> dict[float, Path]
 def test_shorter_tube_speaker_reads_higher_by_the_length_ratio(
     speaker_files: dict[float, Path],
 ) -> None:
+    # With the competing-minimum rule off: the 17 cm voice's curve has a second minimum at a
+    # margin of 0.21, which the next test is about.
     scales = {}
     for length, path in speaker_files.items():
         sound = preprocess_audio(parselmouth.Sound(str(path)))
-        measured = measure_resonance_scale(sound, extract_pitch_frame_track(sound))
+        frames, voiced_s = voiced_harmonic_frames(sound, extract_pitch_frame_track(sound))
+        measured = fit_resonance_scale(
+            frames, packaged_templates(), voiced_s=voiced_s, min_margin=0.0
+        )
         assert not isinstance(measured, str)
         scales[length] = measured.scale
 
     assert scales[14.0] / scales[17.0] == pytest.approx(17.0 / 14.0, rel=0.05)
 
 
-def test_analysis_carries_the_block_through_its_payload(speaker_files: dict[float, Path]) -> None:
+def test_a_tube_voice_whose_curve_has_a_close_second_minimum_has_no_estimate(
+    speaker_files: dict[float, Path],
+) -> None:
+    sound = preprocess_audio(parselmouth.Sound(str(speaker_files[17.0])))
+
+    assert (
+        measure_resonance_scale(sound, extract_pitch_frame_track(sound))
+        == "competing_scale_minimum"
+    )
     result = analyze_file(speaker_files[17.0])
+    assert result.resonance_scale is None
+    assert result.metric_evidence["resonance_scale"].reasons == ("competing_scale_minimum",)
+
+
+def test_analysis_carries_the_block_through_its_payload(speaker_files: dict[float, Path]) -> None:
+    result = analyze_file(speaker_files[14.0])
 
     block = result.to_dict()["resonance_scale"]
     assert set(block) == {
