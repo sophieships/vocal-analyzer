@@ -34,8 +34,9 @@ The reference's packets and ties are committed (``generate_packet_fixtures.py``)
 the binding's are held to them under ``packet_fixture.compare_stream``, each input
 checked against the SHA-256 the fixture records. The ties are those the reference's own
 analyzer ``estimate_f0`` calls mark; only the standalone confidence's first case has
-one, whose alternatives are the packet of a rerun with that call's confidence one ulp
-below 0.75.
+one, whose one outcome is the packet of a rerun with that call's confidence one ulp
+below 0.75: the binding's frame must match that packet's voicing, confidence, reasons
+and F0 together.
 """
 
 from __future__ import annotations

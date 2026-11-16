@@ -15,7 +15,7 @@ Cases:
   constant-pitch exercise, at 48 and 44.1 kHz, in 20 ms and awkward chunks;
 - each exercise of the catalog, and resonance off (the default metrics), on the same
   streams: the exercise only scores, and resonance never feeds back, so every estimator
-  sees the recorded run's inputs and the recorded ties and their alternatives apply
+  sees the recorded run's inputs and the recorded ties and their outcomes apply
   packet for packet (the generator asserts the sections they reach are equal);
 - packets of 0.5 s (2 s window) and of 1.0 s (1 s window), which share no calls with the
   recorded run, so no field may differ beyond rounding.
@@ -24,16 +24,19 @@ Measured on macOS arm64, one run (the comparison is deterministic):
 
 | case | packets | beyond rounding | flips | within rounding |
 | --- | --- | --- | --- | --- |
-| recorded run | 4,192 | 1 (an alternative) | 0 | 13 rms_dbfs, 5 peak_dbfs, 34 error, 2 score |
-| resonance off | 4,192 | 1 (an alternative) | 0 | 13 rms_dbfs, 5 peak_dbfs |
+| recorded run | 4,192 | 1 (a tie's outcome) | 0 | 13 rms_dbfs, 5 peak_dbfs, 34 error, 2 score |
+| resonance off | 4,192 | 1 (a tie's outcome) | 0 | 13 rms_dbfs, 5 peak_dbfs |
 | 0.5 s packets | 174 | 0 | 0 | none |
 | 1.0 s packets | 94 | 0 | 0 | none |
 | each of the 9 exercises | 1,380 | 0 | 0 | 0-19 error, 0-5 score, 1 peak_dbfs |
 
 The recorded run marks 970 packets with a quality slope rounding tie, 141 with a quality
 valid-bins tie and 103 with a sibilant frame tie (each a peak tie), and no other tie.
+202 packets carry more than one: 122 slope rounding and valid bins, 61 slope rounding
+and sibilant frame, 19 all three. Only slope rounding and valid bins set a common field;
+the valid-bin tie's outcomes include their joint ones.
 One tied packet differs: sine-220-48000-awkward packet 9, whose spectral slope rounds to
--16.934 in the reference and -16.935 here, the alternative its slope rounding tie gives.
+-16.934 in the reference and -16.935 here, the outcome its slope rounding tie records.
 """
 
 from __future__ import annotations
