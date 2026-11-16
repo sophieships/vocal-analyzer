@@ -78,6 +78,14 @@ CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_REDUCED_ORDER_METHOD_VERSION
 # provenance under "transcript_edit", and the edited transcript in its consumed_by.
 TRANSCRIPT_EDIT_METHOD_VERSION: str = "1"
 
+# How each phone-level alignment backend places dictionary phones, by ``AlignmentBackendName``;
+# an alignment records its backend's entry in ``AlignmentResult.metadata["method_version"]``.
+# ctc_wav2vec2: CTC Viterbi over CMUdict phones, wildcard for words outside the dictionary,
+# frame times from the encoder geometry (engine/ctc_alignment.py).
+ALIGNMENT_METHOD_VERSIONS: dict[str, str] = {
+    "ctc_wav2vec2": "1",
+}
+
 # How each transcription backend makes recording-relative words, by
 # ``TranscriptResult.backend_name``; a transcript records its backend's entry as its
 # ``method_version``. faster-whisper and mlx: the library's word timestamps, with hallucinated

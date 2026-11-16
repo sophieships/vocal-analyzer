@@ -5,6 +5,7 @@ timestamps already exposed as :class:`TranscriptSegment` values. The MFA
 backend is deliberately experimental and dependency-light: it shells out to a
 caller-installed ``mfa`` command and caller-supplied dictionary/acoustic model
 paths instead of adding forced-alignment packages to the base environment.
+The CTC phone aligner (``engine/ctc_alignment.py``) needs the ``neural`` extra.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import MappingProxyType
-from typing import ClassVar, Literal, Protocol, assert_never
+from typing import ClassVar, Literal, Protocol, assert_never, get_args
 
 from vocal_analyzer.models.timeline import (
     AlignedVowelSegment,
@@ -46,7 +47,7 @@ __all__ = [
     "parse_mfa_textgrid_words",
 ]
 
-AlignmentBackendName = Literal["transcript", "mfa"]
+AlignmentBackendName = Literal["transcript", "mfa", "ctc_wav2vec2"]
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 
 DEFAULT_ALIGNMENT_LANGUAGE = "en"
@@ -78,11 +79,16 @@ class AlignmentBackendError(RuntimeError):
 
 @dataclass(frozen=True)
 class AlignmentRequest:
-    """Inputs needed by an alignment backend."""
+    """Inputs needed by an alignment backend.
+
+    ``pronunciations`` holds the dictionary phones of each transcript word, from
+    ``engine.pronunciation.pronounce``; a phone-level backend needs it.
+    """
 
     audio_path: Path
     transcript: TranscriptResult
     language: str | None = None
+    pronunciations: tuple[tuple[str, ...], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -300,7 +306,7 @@ def build_alignment_data(
         for segment in alignment_result.word_segments
     ]
     requested = (requested_backend or alignment_result.backend_name).strip().lower()
-    if requested not in ("transcript", "mfa"):
+    if requested not in get_args(AlignmentBackendName):
         raise ValueError(f"Unsupported requested alignment backend: {requested!r}")
     word_reason = (
         "transcript_backend_fallback"
@@ -373,6 +379,11 @@ def get_alignment_backend(
         if mfa_config is None:
             raise AlignmentUnavailableError("MFA alignment requires MontrealForcedAlignerConfig.")
         return MontrealForcedAlignerBackend(mfa_config)
+    if backend == "ctc_wav2vec2":
+        # Imported here: ctc_alignment imports this module's request and result types.
+        from vocal_analyzer.engine.ctc_alignment import CtcWav2Vec2AlignmentBackend
+
+        return CtcWav2Vec2AlignmentBackend()
     assert_never(backend)
 
 
