@@ -119,9 +119,9 @@ percent off. The restricted frames also come from fewer stretches of speech than
 subset of the same size, so the table shows the two effects together.
 
 **Above the limit, on synthetic voices.** A voice of 80 five-resonance filters with
-transitions, prosody and vibrato has a variety of 16 to 22. Its formant changes of −20, −10,
-−5, +5, +10 and +20 % read −17.4, −8.0, −3.6, +2.7, +7.8 and +17.6 %, each within the two
-recordings' intervals. Twelve static filters (variety 8 to 9) read a ratio of 1.50 as 1.44,
+transitions, prosody and vibrato has a variety of 16 to 22. Its formant ratios of 0.80, 0.90,
+0.95, 1.05, 1.10 and 1.20 read 0.827, 0.920, 0.965, 1.028, 1.082 and 1.193, each within the
+two recordings' intervals. Twelve static filters (variety 8 to 9) read a ratio of 1.50 as 1.44,
 outside the intervals. The breathy tube sentences (variety 7 to 11) read a 17 cm and a 14 cm
 tract in the wrong order. The interval is the spread of the fit over the recording's frames;
 it does not contain these errors, or those from noise and channel below.
