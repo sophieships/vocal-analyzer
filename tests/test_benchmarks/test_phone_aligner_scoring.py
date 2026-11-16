@@ -1,9 +1,9 @@
 import math
 
 from benchmarks.phone_aligner.contract import proportional_phones
-from benchmarks.phone_aligner.edits import variants
+from benchmarks.phone_aligner.edits import TranscriptVariant, variants
 from benchmarks.phone_aligner.lexicon import parse
-from benchmarks.phone_aligner.scoring import BoundaryTally, Token, Vowel, spread
+from benchmarks.phone_aligner.scoring import BoundaryTally, Token, Vowel, scored_words, spread
 from vocal_analyzer.models.transcription import TranscriptSegment
 
 
@@ -69,6 +69,32 @@ def test_boundary_tally_counts_errors_merges_and_pronunciation_mismatches() -> N
     }
     assert summary["offset"]["within_20ms"] == 0.5
     assert summary["offset"]["median_abs_ms"] == 50.0
+
+
+def test_a_candidate_vowel_that_only_touches_its_reference_is_missed() -> None:
+    tally = BoundaryTally.empty()
+    tally.add([Vowel(0, 0, "IY1", 0.25, 0.5)], [Vowel(0, 0, "IY1", 0.5, 0.75)], {0})
+    assert tally.summary()["missed_share"] == 1.0
+
+
+def test_a_candidate_covering_exactly_half_of_two_reference_vowels_merges_them() -> None:
+    reference = [Vowel(0, 0, "IY1", 0.0, 0.5), Vowel(0, 1, "EH1", 0.5, 1.0)]
+    candidate = [Vowel(0, 0, "IY1", 0.25, 0.75), Vowel(0, 1, "EH1", 0.75, 1.0)]
+    tally = BoundaryTally.empty()
+    tally.add(reference, candidate, {0})
+    assert tally.summary()["merged_share"] == 1.0
+
+
+def test_the_words_next_to_an_edit_are_its_two_neighbours() -> None:
+    kept = (0, 1, 2, 3, 4, 5, 6)
+    substitute = TranscriptVariant("substitute", ("w",) * 7, (0, 1, 2, None, 4, 5, 6), 3)
+    delete = TranscriptVariant("delete", ("w",) * 6, (0, 1, 2, 4, 5, 6), 3)
+    insert = TranscriptVariant("insert", ("w",) * 8, (0, 1, 2, None, 3, 4, 5, 6), 3)
+    clean = TranscriptVariant("clean", ("w",) * 7, kept)
+    assert scored_words(substitute) == {"all": {0, 1, 2, 4, 5, 6}, "next_to_edit": {2, 4}}
+    assert scored_words(delete) == {"all": {0, 1, 2, 4, 5, 6}, "next_to_edit": {2, 4}}
+    assert scored_words(insert) == {"all": set(kept), "next_to_edit": {2, 3}}
+    assert scored_words(clean) == {"all": set(kept)}
 
 
 def _token(vowel: str, log_f1: float, log_f2: float) -> Token:
