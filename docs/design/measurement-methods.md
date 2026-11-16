@@ -165,9 +165,11 @@ earlier, and the person's edited words, have no `method_version` or `language`.
 A phone alignment records its backend's entry in `ALIGNMENT_METHOD_VERSIONS`
 (`engine/method_versions.py`) as `AlignmentResult.metadata["method_version"]`. The CTC
 backend (`ctc_wav2vec2`) is at 2 from 15 Nov 2026: a take over 30 s, which version 1 read
-in one model call, is read in windows cut at the transcript's word times
-(`engine/ctc_windows.py`), so its phone times differ; a take of 30 s or less gets version
-1's numbers. No saved analysis ran this backend before version 2.
+in one model call, is read in overlapping model calls of at most 30 s whose frames are joined
+into one emission matrix for the take, and one trellis aligns the whole transcript over it
+(`engine/ctc_alignment.py`), so its phone times differ. The transcript's word times are not
+read. A take of 30 s or less gets version 1's numbers. No saved analysis ran this backend
+before version 2.
 
 ## Stored provenance
 

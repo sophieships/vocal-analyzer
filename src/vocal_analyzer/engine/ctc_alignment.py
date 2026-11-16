@@ -7,13 +7,23 @@ Libri-Light, fine-tuned on Common Voice to espeak phone labels) in the ONNX expo
 (``engine/pronunciation.py``) maps to the espeak symbol in the model's vocabulary
 (``ARPABET_TO_ESPEAK``), so espeak-ng (GPL-3.0) is not a dependency.
 
-The trellis is the CTC Viterbi path (``engine/ctc_trellis.py``). A word without a
-pronunciation is one wildcard token whose emission in each frame is that frame's highest
-non-blank log-probability; the word yields no phones and gets the time between the phones
-around it (``spans_from_frames``). Each phone gets the frames its token is emitted on; blank
-frames between two phones of one word are split at their midpoint, and blank frames between
-two known words stay unassigned (pauses or word edges). A take over 30 s is aligned in
-windows cut at the transcript's word times (``engine/ctc_windows.py``).
+The trellis is the CTC Viterbi path over the whole take and the whole transcript
+(``engine/ctc_trellis.py``); the transcript's word times are not read. A word without a
+pronunciation is one wildcard token; the word yields no phones and gets the time between the
+phones around it (``spans_from_frames``). Each phone gets the frames its token is emitted on;
+blank frames between two phones of one word are split at their midpoint, and blank frames
+between two known words stay unassigned (pauses or word edges).
+
+The model's attention grows with the square of the frames in one call (measured once each:
+4.54 GB resident at 120 s, over 12 GB at 300 s). A take of ``CALL_LIMIT_SAMPLES`` (30 s) or
+less is one call. A longer take is read in calls of ``CHUNK_FRAMES`` frames that start on the
+frame grid, so a call's frame k is frame k of the whole take moved by the call's first frame.
+Neighbouring calls overlap by at least ``2 * CHUNK_MARGIN_FRAMES``, and each frame of an overlap
+comes from the call in which it lies farther from an inner edge (a tie goes to the later call);
+the take's own start and end have no margin. On the 310 s benchmark take (measured once), a
+frame within 5 frames of an inner edge had a different most likely token from the same frame
+read farther inside another call 11.8 % of the time, 5 to 9 frames in 5.4 %, 50 to 99 frames
+in 4.2 % and 400 or more 2.7 % (``benchmarks/PHONE_ALIGNER_LONG_TAKES.md``).
 
 Frame times come from the feature encoder's geometry. Its seven convolutions have kernels
 (10, 3, 3, 3, 3, 2, 2) and strides (5, 2, 2, 2, 2, 2, 2) samples, with no padding:
@@ -31,6 +41,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, ClassVar, Final
 
@@ -44,16 +55,9 @@ from vocal_analyzer.engine.alignment import (
     AlignmentRequest,
     AlignmentResult,
     AlignmentUnavailableError,
-    UnalignedWord,
 )
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, load_audio, preprocess_audio
 from vocal_analyzer.engine.ctc_trellis import ctc_viterbi, with_wildcard
-from vocal_analyzer.engine.ctc_windows import (
-    PAUSE_LIMIT_S,
-    Window,
-    plan_windows,
-    with_edge_filler,
-)
 from vocal_analyzer.engine.method_versions import ALIGNMENT_METHOD_VERSIONS
 from vocal_analyzer.engine.neural.cache import resolve_model_path
 from vocal_analyzer.engine.neural.manifest import NeuralModelManifest, verify_sha256
@@ -102,6 +106,11 @@ STRIDE_SAMPLES: Final = 320
 RECEPTIVE_FIELD_SAMPLES: Final = 400
 FRAME_STEP_S: Final = STRIDE_SAMPLES / SAMPLE_RATE
 FRAME_ORIGIN_S: Final = (RECEPTIVE_FIELD_SAMPLES - STRIDE_SAMPLES) / 2 / SAMPLE_RATE
+CALL_LIMIT_SAMPLES: Final = 30 * SAMPLE_RATE
+# 1,499 frames: the most that 30 s holds, in 479,760 samples.
+CHUNK_FRAMES: Final = (CALL_LIMIT_SAMPLES - RECEPTIVE_FIELD_SAMPLES) // STRIDE_SAMPLES + 1
+CHUNK_SAMPLES: Final = (CHUNK_FRAMES - 1) * STRIDE_SAMPLES + RECEPTIVE_FIELD_SAMPLES
+CHUNK_MARGIN_FRAMES: Final = 50
 
 # AH and ER are reduced (ə, ɚ) when unstressed; the other vowels ignore stress.
 ARPABET_TO_ESPEAK: Final = {
@@ -166,6 +175,16 @@ def frame_time(frame: float) -> float:
     return FRAME_ORIGIN_S + frame * FRAME_STEP_S
 
 
+def chunk_starts(frames: int) -> list[int]:
+    """The first frame of each model call over a take of ``frames`` frames (over one call).
+
+    Calls start ``CHUNK_FRAMES - 2 * CHUNK_MARGIN_FRAMES`` frames apart; the last one ends on
+    the take's last frame, so it overlaps the one before it by at least twice the margin.
+    """
+    starts = list(range(0, frames - CHUNK_FRAMES, CHUNK_FRAMES - 2 * CHUNK_MARGIN_FRAMES))
+    return [*starts, max(frames - CHUNK_FRAMES, 0)]
+
+
 def spans_from_frames(
     assignment: np.ndarray, word_of_token: Sequence[int], unknown: Sequence[bool]
 ) -> list[tuple[float, float]]:
@@ -200,8 +219,7 @@ class CtcWav2Vec2AlignmentBackend:
     """Align dictionary phones to a recording; needs the ``neural`` extra and the model files.
 
     ``cache_dir`` overrides the model cache root (the benchmark passes its own); ``threads``
-    sets ONNX Runtime's intra-op threads; ``pause_limit_s`` is the shortest gap between two
-    words that a long take is cut in without padding (``engine/ctc_windows.py``).
+    sets ONNX Runtime's intra-op threads.
     """
 
     name: ClassVar[AlignmentBackendName] = "ctc_wav2vec2"
@@ -212,11 +230,9 @@ class CtcWav2Vec2AlignmentBackend:
         variant: str = DEFAULT_VARIANT,
         cache_dir: Path | None = None,
         threads: int | None = None,
-        pause_limit_s: float = PAUSE_LIMIT_S,
     ) -> None:
         self.variant = variant
         self.threads = threads
-        self.pause_limit_s = pause_limit_s
         self._files = (MODEL_VARIANTS[variant][1], VOCAB[1])
         self.model_path, self.vocab_path = (
             resolve_model_path(m.name, m.version, m.filename, cache_dir=cache_dir)
@@ -274,7 +290,7 @@ class CtcWav2Vec2AlignmentBackend:
         return np.asarray(sound.values[0], dtype=np.float32)
 
     def log_probs(self, samples: np.ndarray) -> np.ndarray:
-        """Per-frame log posteriors of every vocabulary token, frames as the geometry gives."""
+        """One model call: per-frame log posteriors of every vocabulary token."""
         if len(samples) < RECEPTIVE_FIELD_SAMPLES:
             raise AlignmentBackendError("The audio is shorter than one model frame.")
         samples = (samples - samples.mean()) / np.sqrt(samples.var() + 1e-7)
@@ -292,9 +308,31 @@ class CtcWav2Vec2AlignmentBackend:
         normalized: np.ndarray = shifted - np.log(np.exp(shifted).sum(axis=1, keepdims=True))
         return normalized
 
+    def emissions(self, samples: np.ndarray, columns: Sequence[int]) -> np.ndarray:
+        """Log posteriors of the tokens ``columns`` and, last, the wildcard, per frame of the take.
+
+        One call over a take of ``CALL_LIMIT_SAMPLES`` or less; otherwise the calls of
+        ``chunk_starts``, joined (module docstring).
+        """
+        blank = self._vocab[_BLANK]
+
+        def call(part: np.ndarray) -> np.ndarray:
+            extended, wildcard = with_wildcard(self.log_probs(part), blank)
+            return extended[:, [*columns, wildcard]]
+
+        if len(samples) <= CALL_LIMIT_SAMPLES:
+            return call(samples)
+        frames = expected_frames(len(samples))
+        starts = chunk_starts(frames)
+        # Each overlap is split at its middle: frames before it from the earlier call.
+        joins = [(a + CHUNK_FRAMES + b) // 2 for a, b in pairwise(starts)]
+        joined = np.empty((frames, len(columns) + 1))
+        for first, lo, hi in zip(starts, [0, *joins], [*joins, frames], strict=True):
+            offset = first * STRIDE_SAMPLES
+            joined[lo:hi] = call(samples[offset : offset + CHUNK_SAMPLES])[lo - first : hi - first]
+        return joined
+
     def align(self, request: AlignmentRequest) -> AlignmentResult:
-        """Align the take in one model call, or in windows (``engine/ctc_windows.py``) when it
-        is longer than one window; every time is on the take's clock."""
         reason = self.unavailable_reason()
         if reason is not None:
             raise AlignmentUnavailableError(reason)
@@ -310,47 +348,67 @@ class CtcWav2Vec2AlignmentBackend:
             )
         if not words:
             raise AlignmentUnavailableError("The CTC aligner needs at least one word.")
-        samples = self.load_samples(request.audio_path)
-        plan = plan_windows(
-            len(samples) / SAMPLE_RATE,
-            [(segment.start, segment.end) for segment in request.transcript.segments],
-            grid_s=FRAME_STEP_S,
-            pause_s=self.pause_limit_s,
+        if not self._vocab:
+            self.load()
+        labels: list[str | None] = []
+        word_of_token: list[int] = []
+        for index, word_phones in enumerate(pronunciations):
+            labels.extend(word_phones or [None])
+            word_of_token.extend([index] * max(len(word_phones), 1))
+        # The emission matrix keeps only the blank, the transcript's phones and the wildcard.
+        columns = sorted(
+            {self._vocab[_BLANK], *(self._vocab[espeak_symbol(x)] for x in labels if x)}
         )
-        phones: list[PhoneSegment] = []
-        word_spans: dict[int, tuple[float, float]] = {}
-        for window in plan.windows:
-            first = round(window.start_s * SAMPLE_RATE)
-            stop = min(len(samples), round(window.end_s * SAMPLE_RATE))
-            log_probs = self.log_probs(samples[first:stop])
-            try:
-                phones += self._align_window(
-                    log_probs, window, words, pronunciations, first / SAMPLE_RATE, word_spans
-                )
-            except ValueError as exc:
-                where = f" ({first / SAMPLE_RATE:g} to {stop / SAMPLE_RATE:g} s)"
-                raise AlignmentBackendError(
-                    f"{request.audio_path.name}{where if len(plan.windows) > 1 else ''}: {exc}"
-                ) from exc
-        vowels = [
-            AlignedVowelSegment(
-                label=p.label,
-                start=p.start,
-                end=p.end,
-                word_text=p.word_text,
-                vowel_class=vowel_class(p.label),
-                stress=stress(p.label),
-                word_index=p.word_index,
-                confidence=p.confidence,
-            )
-            for p in phones
-            if is_vowel(p.label)
+        column_of = {token: k for k, token in enumerate(columns)}
+        log_probs = self.emissions(self.load_samples(request.audio_path), columns)
+        wildcard, blank = len(columns), column_of[self._vocab[_BLANK]]
+        tokens = [
+            wildcard if label is None else column_of[self._vocab[espeak_symbol(label)]]
+            for label in labels
         ]
+        try:
+            assignment = ctc_viterbi(log_probs, tokens, blank)
+        except ValueError as exc:
+            raise AlignmentBackendError(f"{request.audio_path.name}: {exc}") from exc
+        spans = spans_from_frames(assignment, word_of_token, [label is None for label in labels])
+        phones: list[PhoneSegment] = []
+        vowels: list[AlignedVowelSegment] = []
+        for k, label in enumerate(labels):
+            if label is None:
+                continue
+            (start, end), word = spans[k], word_of_token[k]
+            # Mean posterior of the phone's own token over the frames the path gave it.
+            confidence = round(float(np.exp(log_probs[assignment == k, tokens[k]]).mean()), 4)
+            phones.append(
+                PhoneSegment(
+                    label=label,
+                    start=start,
+                    end=end,
+                    word_text=words[word],
+                    word_index=word,
+                    confidence=confidence,
+                )
+            )
+            if is_vowel(label):
+                vowels.append(
+                    AlignedVowelSegment(
+                        label=label,
+                        start=start,
+                        end=end,
+                        word_text=words[word],
+                        vowel_class=vowel_class(label),
+                        stress=stress(label),
+                        word_index=word,
+                        confidence=confidence,
+                    )
+                )
+        word_segments = []
+        for index, word_text in enumerate(words):
+            own = [spans[k] for k, w in enumerate(word_of_token) if w == index]
+            word_segments.append(TranscriptSegment(word_text, own[0][0], own[-1][1]))
         return AlignmentResult(
             backend_name=self.name,
-            word_segments=tuple(
-                TranscriptSegment(words[index], *word_spans[index]) for index in sorted(word_spans)
-            ),
+            word_segments=tuple(word_segments),
             phone_segments=tuple(phones),
             vowel_segments=tuple(vowels),
             language=request.language,
@@ -360,66 +418,5 @@ class CtcWav2Vec2AlignmentBackend:
                 "model_revision": REVISION,
                 "model_variant": self.variant,
                 "method_version": ALIGNMENT_METHOD_VERSIONS[self.name],
-                "windows": str(len(plan.windows)),
             },
-            unaligned_words=tuple(
-                UnalignedWord(index, words[index], "longer_than_window") for index in plan.too_long
-            ),
         )
-
-    def _align_window(
-        self,
-        log_probs: np.ndarray,
-        window: Window,
-        words: Sequence[str],
-        pronunciations: Sequence[tuple[str, ...]],
-        offset_s: float,
-        word_spans: dict[int, tuple[float, float]],
-    ) -> list[PhoneSegment]:
-        """The phones of one window's words, ``offset_s`` later; adds each word's span.
-
-        A padded edge's filler token (``with_edge_filler``) belongs to no word (index -1) and is
-        no unknown word, so it takes speech of the neighbouring window without moving this
-        window's words.
-        """
-        blank = self._vocab[_BLANK]
-        emissions, wildcard = with_wildcard(log_probs, blank)
-        emissions, filler = with_edge_filler(emissions, log_probs)
-        labels: list[str | None] = [None] if window.lead_filler else []
-        word_of_token = [-1] * len(labels)
-        for index in range(window.first_word, window.stop_word):
-            labels.extend(pronunciations[index] or [None])
-            word_of_token.extend([index] * max(len(pronunciations[index]), 1))
-        if window.trail_filler:
-            labels.append(None)
-            word_of_token.append(-1)
-        tokens = [
-            (filler if w < 0 else wildcard) if label is None else self._vocab[espeak_symbol(label)]
-            for label, w in zip(labels, word_of_token, strict=True)
-        ]
-        assignment = ctc_viterbi(emissions, tokens, blank)
-        unknown = [label is None and w >= 0 for label, w in zip(labels, word_of_token, strict=True)]
-        spans = [
-            (round(start + offset_s, 4), round(end + offset_s, 4))
-            for start, end in spans_from_frames(assignment, word_of_token, unknown)
-        ]
-        for index in range(window.first_word, window.stop_word):
-            own = [spans[k] for k, w in enumerate(word_of_token) if w == index]
-            word_spans[index] = (own[0][0], own[-1][1])
-        phones = []
-        for k, label in enumerate(labels):
-            if label is None:
-                continue
-            # Mean posterior of the phone's own token over the frames the path gave it.
-            confidence = round(float(np.exp(log_probs[assignment == k, tokens[k]]).mean()), 4)
-            phones.append(
-                PhoneSegment(
-                    label=label,
-                    start=spans[k][0],
-                    end=spans[k][1],
-                    word_text=words[word_of_token[k]],
-                    word_index=word_of_token[k],
-                    confidence=confidence,
-                )
-            )
-        return phones

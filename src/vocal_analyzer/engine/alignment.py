@@ -42,7 +42,6 @@ __all__ = [
     "MontrealForcedAlignerBackend",
     "MontrealForcedAlignerConfig",
     "TranscriptSegmentAlignmentBackend",
-    "UnalignedWord",
     "build_alignment_data",
     "parse_mfa_textgrid_words",
 ]
@@ -92,25 +91,8 @@ class AlignmentRequest:
 
 
 @dataclass(frozen=True)
-class UnalignedWord:
-    """A transcript word the backend gave no time, and why.
-
-    ``longer_than_window``: the CTC aligner reads a long take in windows of at most 30 s, and the
-    word's transcript times leave no cut inside one window.
-    """
-
-    word_index: int
-    text: str
-    reason: Literal["longer_than_window"]
-
-
-@dataclass(frozen=True)
 class AlignmentResult:
-    """Word-level alignment output shared by current and future backends.
-
-    ``word_segments`` holds the aligned words in transcript order; a word listed in
-    ``unaligned_words`` has no entry there and no phones.
-    """
+    """Word-level alignment output shared by current and future backends."""
 
     backend_name: AlignmentBackendName
     word_segments: tuple[TranscriptSegment, ...]
@@ -118,7 +100,6 @@ class AlignmentResult:
     vowel_segments: tuple[AlignedVowelSegment, ...] = ()
     language: str | None = None
     metadata: Mapping[str, str] = field(default_factory=dict)
-    unaligned_words: tuple[UnalignedWord, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))

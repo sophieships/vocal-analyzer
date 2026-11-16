@@ -269,7 +269,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--long-takes",
         action="store_true",
-        help="CTC windows on a 60 s and a 300 s take against per-utterance alignment (#1530)",
+        help="CTC chunked model calls on long takes against per-utterance alignment (#1530)",
     )
     parser.add_argument("--align-only", choices=sorted(CANDIDATES), help=argparse.SUPPRESS)
     return parser.parse_args(argv)

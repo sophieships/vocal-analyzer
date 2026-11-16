@@ -19,7 +19,7 @@ existing `transcribe` and `neural` extras, with nothing added to the default ins
 `--per-speaker N` and `--limit N` (0 = all), `--candidates ctc whisper`, `--ctc-variant
 {int8,uint8,fp16,fp32}`, `--threads`, `--workers` (formant measurement processes), `--min-tokens`
 (per speaker and vowel, default 10), `--out DIR`, `--skip-align` to rescore the alignments
-already in `--out`, and `--long-takes` for the windowed alignment of long takes
+already in `--out`, and `--long-takes` for the chunked model calls on long takes
 (`benchmarks/PHONE_ALIGNER_LONG_TAKES.md`). Results land in `benchmarks/.artifacts/phone-aligner/<UTC timestamp>/`:
 `report.md`, `report.json`, one `<candidate>.jsonl` with every alignment and one
 `<candidate>.resources.json`.
