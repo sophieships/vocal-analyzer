@@ -61,7 +61,7 @@ Each line under **Recording quality** names a problem with the recording, and [R
 - **No resonance, Voice quality H1* or sibilant cells.** The sample rate is below 16 kHz, and the **Recording quality** note says so.
 - **No sibilant cells at a normal sample rate.** No /s/ or /z/ sounds were found, or **Sibilant analysis** is **Off** in Settings → **Analysis defaults**.
 - **No vowel charts.** **Formant mode** is **Whole recording**, or the analysis did not find enough different vowels. Read a longer passage with varied words.
-- **No Transcript.** Transcripts exist only in the installed app with transcription installed.
+- **No Transcript.** The installed app transcribes a recording when transcription is installed. The browser version doesn't transcribe; it shows the transcript of a recording restored from the installed app's backup.
 
 ## Pitch looks an octave off
 
@@ -86,7 +86,11 @@ Some variation between takes is normal. Large jumps usually come from a change i
 
 When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**
 
-A take is written to this browser's storage as you record it: every live take in the browser version, and each Practice take in the installed app. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use.
+A take is written to this browser's storage as you record it. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**.
+
+In the browser version, this covers every live take.
+
+In the installed app, it covers each Practice take. The browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use.
 
 ## Practice won't start or stops
 

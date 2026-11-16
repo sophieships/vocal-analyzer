@@ -47,7 +47,7 @@ A restore adds the recordings, practice records and speaker references that aren
 - **The speaker model:** **Remove package** under Settings → **Analysis runtime** → **Speaker similarity model**. Results and speaker references stay; new analyses go without speaker similarity until you install it again.
 - **Everything:** clear the site's data in your browser's settings. Export a backup first if you might want it back.
 
-A delete waits 8 seconds: the row turns into a bar with **Undo**, which puts it back. In the installed app a delete needs the app's server; while the browser is offline, **Delete recording** is unavailable and says it needs the server.
+A delete in **Recordings** asks first, naming the recording, or the number of recordings when you select several, and says it can't be undone; **Delete** then deletes at once. **Delete** on the notice for an analysis that failed, and **Delete recording** on a recording saved by an older version, don't ask: the recording goes from the list and a bar shows **Undo** for 8 seconds, and the delete happens when the bar ends. In the browser version a delete works offline. In the installed app a delete needs the app's server; while the browser is offline, the trash on each row is unavailable and says **Needs the server**.
 
 If the browser loses its database but keeps the recording files, Settings shows **Files without a database entry**. **Download files** saves them so you can analyze them again in **Recordings**; **Delete files** removes them, with **Undo** for 8 seconds.
 

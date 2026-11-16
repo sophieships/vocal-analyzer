@@ -36,7 +36,7 @@ Below are three scales, one per measurement. Each shows your band with its edge 
 
 When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about**, and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
 
-On a phone, the header shows **‹ Library** to go back, the recording's name and **Add recording**. On a wide screen the library stays on the left of the report, with the open recording marked.
+On a phone, the header shows **Recordings** to go back. On a wide screen the list of recordings stays on the left of the report, with the open recording marked.
 
 ### Recording quality
 
@@ -47,7 +47,7 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 - **Recording appears clipped**: part of the recording hit the maximum level. Read resonance and voice quality with caution.
 - **High pitch makes formant tracking less accurate**: your median pitch is above 200 Hz, so read resonance as approximate.
 
-[Record a good sample](/docs/recording) explains how to avoid the first three. A take analyzed by an older version keeps that version's wording and has no high-pitch line; **Re-analyze** in the player bar updates it. When the new analysis finishes it replaces the old result and keeps the take's name and date; if it fails, the take keeps its old result. If you start a second re-analysis before the first finishes, the take keeps the result of the one you started last. If you delete the take while it is being re-analyzed, it stays deleted.
+[Record a good sample](/docs/recording) explains how to avoid the first three. A take analyzed by an older version keeps that version's wording and has no high-pitch line; **Re-analyze** at the top of the reading (at the end of the page on a phone) updates it. When the new analysis finishes it replaces the old result and keeps the take's name and date; if it fails, the take keeps its old result. If you start a second re-analysis before the first finishes, the take keeps the result of the one you started last. If you delete the take while it is being re-analyzed, it stays deleted.
 
 ## Timeline
 
@@ -92,7 +92,7 @@ The last two share a colour, so the legend lists them together as **Experimental
 **Not measured** lists measurements the app can't produce for this take, each with its reason:
 
 - **Speaker similarity — speaker model not installed**, in the browser version until you install the model under Settings → **Analysis runtime** ([Speaker similarity](/docs/speaker-similarity)).
-- **PVQD perception — model trained on other measurement methods**, on a take analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** in the player bar to get a rating.
+- **PVQD perception — model trained on other measurement methods**, on a take analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** at the top of the reading to get a rating.
 
 ## Next
 
