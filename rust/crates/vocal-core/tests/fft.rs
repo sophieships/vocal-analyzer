@@ -4,26 +4,26 @@ use vocal_core::memo::{Caches, with_caches};
 const U: f64 = 1.0 / 9_007_199_254_740_992.0;
 
 /// Lengths that reach each path: the split over radix 2 (4, 16), radix 4 (32, 1024,
-/// 16384), radix 3 (18), radix 5 (50), the generic pass for 7, 11, 13, 29 and 31 (14, 22,
-/// 26, 58, 62), mixed radices (360, 1200, 5292, 5760), two generic passes (1102 = 2 * 19 *
-/// 29), the complex transform of odd lengths (1, 3, 5, 45, 105, 1155) and Bluestein for a
-/// prime factor above 31 (37, 74, 101, 1009, 2 * 3 * 37 = 222).
-const LENGTHS: [usize; 25] = [
-    1, 2, 3, 4, 5, 14, 16, 18, 22, 26, 32, 37, 45, 50, 58, 62, 74, 101, 105, 222, 360, 1009, 1102,
-    1155, 5292,
+/// 16384), radix 3 (18), radix 5 (50), the generic pass for 7, 11, 13, 17, 23, 29 and 31
+/// (14, 22, 26, 34, 46, 58, 62), mixed radices (360, 1200, 5292, 5760), two generic passes
+/// (1102 = 2 * 19 * 29), the complex transform of odd lengths (1, 3, 5, 45, 105, 1155) and
+/// Bluestein for a prime factor above 31 (37, 74, 101, 1009, 2 * 3 * 37 = 222).
+const LENGTHS: [usize; 27] = [
+    1, 2, 3, 4, 5, 14, 16, 18, 22, 26, 32, 34, 37, 45, 46, 50, 58, 62, 74, 101, 105, 222, 360,
+    1009, 1102, 1155, 5292,
 ];
 const LIVE_LENGTHS: [usize; 5] = [1024, 1200, 5760, 8192, 16384];
 const BLUESTEIN: [usize; 5] = [37, 74, 101, 222, 1009];
 
 /// `tests/test_rust_core/fft_bound.py`'s E_rust, rounded up over the lengths here: each
 /// rfft or irfft output is within it times `||y||_2` of the exact transform. Through the
-/// Stockham passes the largest is 123.9u (irfft at 62), through Bluestein 248.7u (irfft at
-/// 1009).
+/// Stockham passes the largest is 189.7u (irfft at 1102), through Bluestein 248.7u (irfft
+/// at 1009).
 fn bound(n: usize) -> f64 {
     if BLUESTEIN.contains(&n) {
         256.0 * U
     } else {
-        128.0 * U
+        192.0 * U
     }
 }
 
