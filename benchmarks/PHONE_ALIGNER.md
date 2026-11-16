@@ -124,27 +124,39 @@ Not run: MMS forced-alignment weights are CC BY-NC 4.0, which an MIT app cannot 
 `charsiu/en_w2v2_fc_10ms` (10 ms frame classifier) states no licence on its model card and was
 trained on LibriSpeech with MFA labels, which would inflate its agreement with this reference.
 
-## Result with the engine backend (#1529, pending)
+## Result with the engine backend (16 Nov 2026, one run)
 
-`make bench-phone-aligner PHONE_ALIGNER_ARGS="--per-speaker 25 --workers 4"` at `<commit>`, the
-engine's `ctc_wav2vec2` backend with the geometry's frame times. Cells marked `<run>` come from
-that run's `report.md`.
+`make bench-phone-aligner PHONE_ALIGNER_ARGS="--per-speaker 25 --workers 4 --candidates ctc"`
+at `49256a948`, the engine's `ctc_wav2vec2` backend with the geometry's frame times: the same
+1,000 utterances and 29,884 vowels as the run below.
 
 | Row | Transcript | Vowels | Onset within 20 / 50 ms | Onset median | Offset within 20 / 50 ms | Missed |
 | --- | --- | ---: | --- | ---: | --- | ---: |
-| floor | clean | `<run>` | `<run>` | `<run>` | `<run>` | `<run>` |
-| ctc | clean | `<run>` | `<run>` | `<run>` | `<run>` | `<run>` |
-| ctc, cells from 0 ms | clean | `<run>` | `<run>` | `<run>` | `<run>` | `<run>` |
-| ctc | next to a substituted word | `<run>` | `<run>` | `<run>` | `<run>` | `<run>` |
-| ctc | next to a deleted word | `<run>` | `<run>` | `<run>` | `<run>` | `<run>` |
-| ctc | next to an inserted word | `<run>` | `<run>` | `<run>` | `<run>` | `<run>` |
-| ctc | next to a word outside the dictionary | `<run>` | `<run>` | `<run>` | `<run>` | `<run>` |
+| floor | clean | 29,884 | 57.7 % / 84.0 % | 16.0 ms | 55.8 % / 82.5 % | 4.3 % |
+| ctc | clean | 29,884 | 70.3 % / 91.8 % | 12.5 ms | 56.6 % / 84.4 % | 0.9 % |
+| ctc, cells from 0 ms | clean | 29,884 | 76.7 % / 93.3 % | 10.0 ms | 62.0 % / 84.6 % | 2.0 % |
+| ctc | next to a substituted word | 2,718 | 68.8 % / 90.1 % | 12.5 ms | 54.5 % / 82.2 % | 3.1 % |
+| ctc | next to a deleted word | 2,718 | 66.3 % / 87.0 % | 12.5 ms | 51.9 % / 77.8 % | 5.6 % |
+| ctc | next to an inserted word | 2,747 | 56.9 % / 76.3 % | 17.5 ms | 42.9 % / 67.3 % | 23.1 % |
+| ctc | next to a word outside the dictionary | 2,718 | 68.3 % / 89.8 % | 12.5 ms | 53.9 % / 80.3 % | 3.4 % |
 
 | Row | All vowels, F1 / F2 / joint | Stressed, 60 ms or more, F1 / F2 / joint |
 | --- | --- | --- |
-| MFA | `<run>` | `<run>` |
-| ctc | `<run>` | `<run>` |
-| floor | `<run>` | `<run>` |
+| MFA | 14.29 / 14.48 / 10.31 | 12.96 / 12.45 / 9.31 |
+| ctc | 16.01 / 16.34 / 11.17 | 13.16 / 13.03 / 9.48 |
+| floor | 18.17 / 17.16 / 12.49 | 16.69 / 15.56 / 11.67 |
+
+- The geometry's frame times raise the onset agreement within 20 ms from 68.2 % to 70.3 % and
+  leave 0.9 % of vowels missed. Cells from 0 ms agree with MFA more often (76.7 %) and miss
+  twice as many vowels (2.0 %). The backend keeps the geometry: the 2.5 ms offset is a property
+  of the model, and MFA's own 10 ms frames are no reference for it.
+- A word without a pronunciation, given the wildcard token, costs its neighbours about what a
+  substituted word does (3.4 % missed against 3.1 %) and less than a deleted word (5.6 %).
+- The spread rows have 503 groups (402 stressed) against 486 (385) below, because this run has
+  no Whisper row: the tables count only the speaker-vowel groups that have 10 tokens in every
+  row, and Whisper's row had fewer. CTC's stressed-vowel spread is 9.48 against MFA's 9.31.
+- Peak RSS was 1,656 MB with five transcripts per utterance (1,327 MB with four on 15 Nov);
+  the machine ran other jobs during both.
 
 ## Result (15 Nov 2026, one run, the benchmark's own CTC copy)
 
