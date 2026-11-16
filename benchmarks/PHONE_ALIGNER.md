@@ -19,7 +19,9 @@ already in `--out`. Results land in `benchmarks/.artifacts/phone-aligner/<UTC ti
 `report.md`, `report.json`, one `<candidate>.jsonl` with every alignment and one
 `<candidate>.resources.json`.
 
-Downloads, into `benchmarks/.cache/` and fetched once, each checked against a pinned digest:
+Downloads, into `benchmarks/.cache/` and fetched once. Each is checked against a pinned digest,
+except the TextGrids: they are range-read from the ZIP and checked by each member's CRC-32, so
+the ZIP's pinned MD5 is never compared:
 
 | File | Size | Licence | Use |
 | --- | ---: | --- | --- |
@@ -86,9 +88,9 @@ or, for a word CMUdict lacks, the reference's phones for that token (counted in 
 
    On the five smoke utterances, these word times equal openai-whisper 20250625's own
    `find_alignment` (fp32, PyTorch) within one 20 ms step on all 125 words, median difference
-   0 ms. faster-whisper's transcription clean-up (clamping long words next to sentence-end
-   punctuation) has no punctuation to act on in forced text. Phones are equal shares of each
-   word.
+   0 ms. The harness takes `find_alignment`'s word times as they are; faster-whisper's
+   transcription clean-up, which shortens long words after a pause or next to sentence-end
+   punctuation, is not applied. Phones are equal shares of each word.
 
 For the full run, `--per-speaker 40` (1,576 utterances, 3.4 h of audio) gives every one of the
 40 speakers at least 14 reference tokens of each of /i ɪ ɛ æ aɪ eɪ ʌ~ə/ (IY IH EH AE AY EY AH).
@@ -137,18 +139,43 @@ Reading:
 
 - The CTC candidate places vowel onsets closer to MFA's than the floor does (68.2 % against
   57.7 % within 20 ms) and misses 1.0 % of vowels. Its offsets match the floor within 20 ms and
-  beat it by 2.5 points within 50 ms.
+  beat it by 2.4 points within 50 ms. Without the 255 word tokens outside CMUdict the clean row
+  reads 68.15 % and 0.99 %.
 - On stressed vowels of 60 ms or more, the CTC intervals give a per-vowel spread 0.4 points
   above MFA's (9.83 against 9.42), and 1.9 points under the floor's.
 - A wrong word in the transcript costs its neighbours little when it replaces or drops a
   spoken word. A word in the text that was not spoken costs more: 23.2 % of the neighbouring
   vowels are missed.
-- Whisper's cross-attention timing with equal shares per phone misses 45.7 % of vowels and
-  places the rest a median 75 ms from MFA's. It is not usable for vowel intervals.
+- Whisper's cross-attention timing with equal shares per phone misses 45.7 % of vowels. The
+  median onset distance from MFA is 75 ms over all paired vowels and 37 ms over those that
+  overlap. It is not usable for vowel intervals. All seven failed alignments are transcripts
+  with an apostrophe word (`o'clock`, `cap'n`) that Whisper's tokens split and the harness's
+  word grouping then rejects.
+- Every inserted word in this run is `garden`, and 17 of the 1,000 transcripts are too short to
+  edit, so each edit row holds 983 utterances.
 - Time per audio second was recorded (CTC 0.096, Whisper 0.193, medians) while other
   benchmarks shared the machine, so the timing is inconclusive.
 - Unmeasured: a hand-labelled reference, voices outside read American English, and the
   browser's memory with a 318 MB model.
+
+Review measurements (one run each, scripts outside the repo; the stored alignments and the
+recorded tables were recomputed first and every cell matched):
+
+- **Whisper's word boundaries are the cause, the harness is not.** On 50 utterances the
+  ordinary `transcribe(word_timestamps=True)` word boundaries sit a median 0 ms from the
+  harness's. On the same 1,498 vowels, equal shares of the harness's words miss 43.4 %, of the
+  ordinary transcription's words 41.3 %, and of MFA's words 3.4 %.
+- **The floor is given MFA's word boundaries.** The whole utterance split equally per phone
+  puts 3.9 % of onsets within 20 ms and misses 81.4 %.
+- **The CTC percentages depend on how frames map to time.** The harness spreads the
+  recording's duration over the emission count. The same paths with fixed 20 ms cells from 0
+  give 76.7 % of onsets within 20 ms, 62.0 % of offsets and 2.0 % missed; from 2.5 ms, 70.3 %,
+  56.6 % and 0.9 %. The production build has to calibrate this origin.
+- **The spread order holds on shared tokens.** On the stressed vowels of 60 ms or more that
+  every row measured (6,777 tokens, 371 groups) the joint spread is 8.70 for MFA, 9.11 for CTC,
+  10.51 for the floor and 16.45 for Whisper.
+- **CTC vowels can leave MFA's word.** 355 of the 29,884 clean vowels extend past their MFA
+  word interval; the trellis orders phones and has no word-time anchor.
 
 ## Proposed phone-interval contract
 
