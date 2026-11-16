@@ -10,3 +10,8 @@ bench-resonance-scale-train: ## Train the resonance scale templates on LibriSpee
 bench-resonance-scale-heldout: ## No-change SEM and MDC95 of the resonance scale on held-out LibriSpeech test-clean runs of 2, 4 and 8 utterances (HELDOUT_ARGS="--workers 6" NO_CHANGE_ARGS="--workers 6")
 	uv run python -m benchmarks.resonance_scale.heldout --output benchmarks/.artifacts/resonance-scale/heldout-groups.json $(HELDOUT_ARGS)
 	uv run python -m benchmarks.no_change --groups-json benchmarks/.artifacts/resonance-scale/heldout-groups.json --output benchmarks/.artifacts/resonance-scale/heldout.json $(NO_CHANGE_ARGS)
+
+.PHONY: bench-resonance-scale-checks
+bench-resonance-scale-checks: ## Resonance scale checks with known changes on held-out LibriSpeech runs: formant, pitch, breathiness, noise, channel, content (CHECKS_ARGS="--workers 4 --speakers N --checks a,b")
+	uv run python -m benchmarks.resonance_scale.heldout --output benchmarks/.artifacts/resonance-scale/heldout-groups.json $(HELDOUT_ARGS)
+	uv run --group pitch-bench python -m benchmarks.resonance_scale.checks $(CHECKS_ARGS)

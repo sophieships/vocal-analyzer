@@ -1,0 +1,319 @@
+"""Checks of the resonance scale on held-out speech with known changes (#1521).
+
+Material: each held-out speaker's first run of 8 utterances (``heldout.py``). A condition
+names one recording made from a run: ``original``, a WORLD resynthesis (``formant:<ratio>``,
+``f0:<factor>``, ``aperiodicity:<gain dB>``), added noise (``snr:<dB>``) or a channel
+(``lowpass:<Hz>``, ``narrowband:<Hz>``); ``content`` names the restricted-frame fits of the
+original. Each recording is measured the way the analyzer measures it: preprocessed, an
+adaptive pitch track, ``measure_resonance_scale`` on that track and ``estimate_snr_db`` on its
+voiced frames. One speaker is one process-pool job; each speaker's condition is cached as
+JSON under ``CHECKS_DIR/<analysis method key>/``, so a rerun measures only what is missing and
+a change of method versions or packaged templates starts afresh. The checks and their
+summaries are described in ``benchmarks/RESONANCE_SCALE.md``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import zlib
+from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import parselmouth
+from scipy import signal
+
+from benchmarks.no_change import analysis_method_key
+from benchmarks.paths import ARTIFACTS_DIR, CACHE_DIR
+from benchmarks.reporting import environment_metadata, git_metadata, now_utc, write_json
+from benchmarks.resonance_scale.checks_report import BASELINE, render_markdown, summarize
+from benchmarks.transfer import hash_file
+from benchmarks.validation.world_resynth import (
+    require_pyworld,
+    world_analysis,
+    world_synthesis,
+)
+from vocal_analyzer.engine.analyzer import AnalysisConfig
+from vocal_analyzer.engine.audio import preprocess_audio
+from vocal_analyzer.engine.pitch import extract_pitch_frame_track, summarize_pitch_frame_track
+from vocal_analyzer.engine.quality import estimate_snr_db
+from vocal_analyzer.engine.resonance_scale import (
+    F_HI_HZ,
+    HOP_S,
+    MAX_HARMONICS,
+    MAX_SHIFT,
+    MIN_TEMPLATE_VARIETY,
+    HarmonicFrames,
+    estimate_shift,
+    fit_resonance_scale,
+    frame_costs,
+    measure_resonance_scale,
+    packaged_templates,
+    voiced_harmonic_frames,
+)
+from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
+
+CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v1"
+OUTPUT_DIR = ARTIFACTS_DIR / "resonance-scale" / "checks"
+GROUPS_JSON = ARTIFACTS_DIR / "resonance-scale" / "heldout-groups.json"
+RUN_STRATUM_SUFFIX = "_k8"
+
+FORMANT_RATIOS = (0.80, 0.90, 0.95, 1.00, 1.05, 1.10, 1.20)
+F0_FACTORS = (0.5, 0.75, 1.5, 2.0)
+APERIODICITY_GAINS_DB = (10, 20)
+SNRS_DB = (30, 20, 10)
+LOWPASS_HZ = (4000, 3400)
+NARROWBAND_HZ = 8000
+LOWPASS_ORDER = 8
+HIGH_BAND_HZ = (3600.0, F_HI_HZ)
+MID_BAND_HZ = (1000.0, 3400.0)
+CONTENT_MS = (1, 2, 4, 8, 16, 32)
+CONTENT_DRAWS = 12
+
+_NOISE = tuple(f"snr:{snr}" for snr in SNRS_DB)
+CHECKS: dict[str, tuple[str, ...]] = {
+    "formant": ("original", *(f"formant:{r:.2f}" for r in FORMANT_RATIOS)),
+    "pitch": (BASELINE, *(f"f0:{f}" for f in F0_FACTORS)),
+    "breathy": (BASELINE, *(f"aperiodicity:{g}" for g in APERIODICITY_GAINS_DB)),
+    "noise": ("original", *_NOISE),
+    "channel": (
+        "original",
+        *(f"lowpass:{hz}" for hz in LOWPASS_HZ),
+        f"narrowband:{NARROWBAND_HZ}",
+        *_NOISE,
+    ),
+    "content": ("content",),
+}
+_WORLD_KINDS = ("formant", "f0", "aperiodicity")
+
+
+def warp_envelope(envelope: np.ndarray, ratio: float) -> np.ndarray:
+    """A spectral envelope [T, F] on F equally spaced bins from 0 Hz, resampled along
+    frequency so a peak at f moves to ``ratio``·f. Interpolation is linear in log power; for
+    a ratio below 1, frequencies that read past the top bin hold the top bin's value."""
+    bins = envelope.shape[1]
+    position = np.arange(bins) / ratio
+    base = np.clip(np.floor(position).astype(int), 0, bins - 2)
+    frac = np.clip(position - base, 0.0, 1.0)
+    log = np.log(envelope)
+    return np.exp(log[:, base] * (1.0 - frac) + log[:, base + 1] * frac)
+
+
+def raise_aperiodicity(aperiodicity: np.ndarray, gain_db: float) -> np.ndarray:
+    """D4C aperiodicity multiplied by 10^(gain/20) and capped at 1 (all noise)."""
+    return np.minimum(aperiodicity * 10.0 ** (gain_db / 20.0), 1.0)
+
+
+def add_noise(samples: np.ndarray, snr_db: float, rng: np.random.Generator) -> np.ndarray:
+    """``samples`` plus white Gaussian noise at ``snr_db`` below their mean power."""
+    noise = rng.normal(size=len(samples))
+    noise *= np.sqrt(np.mean(samples**2) / np.mean(noise**2)) / 10.0 ** (snr_db / 20.0)
+    return samples + noise
+
+
+def lowpass(samples: np.ndarray, rate: float, cutoff_hz: float) -> np.ndarray:
+    """A causal Butterworth low-pass of order ``LOWPASS_ORDER``."""
+    sos = signal.butter(LOWPASS_ORDER, cutoff_hz, fs=rate, output="sos")
+    return np.asarray(signal.sosfilt(sos, samples))
+
+
+def contiguous_segments(
+    n_frames: int, segments: int, total: int, rng: np.random.Generator
+) -> np.ndarray:
+    """Sorted indices of ``segments`` disjoint runs of consecutive frames out of
+    ``n_frames``, lengths as equal as possible and summing to ``total``, placed at random."""
+    lengths = np.full(segments, total // segments)
+    lengths[: total % segments] += 1
+    gaps = np.sort(rng.integers(0, n_frames - total + 1, segments))
+    starts = gaps + np.concatenate(([0], np.cumsum(lengths)[:-1]))
+    return np.concatenate([np.arange(s, s + n) for s, n in zip(starts, lengths, strict=True)])
+
+
+def high_band_db(frames: HarmonicFrames) -> float | None:
+    """Median over frames of the mean level of harmonics in ``HIGH_BAND_HZ`` minus the mean
+    level of those in ``MID_BAND_HZ``, in dB; frames lacking either band are left out."""
+    fk = frames.f0_hz[:, None] * np.arange(1, MAX_HARMONICS + 1)
+
+    def band(lo: float, hi: float) -> np.ndarray:
+        inside = frames.mask & (fk >= lo) & (fk <= hi)
+        count = inside.sum(1)
+        total = np.where(inside, frames.level_db, 0.0).sum(1)
+        return np.divide(total, count, out=np.full(len(count), np.nan), where=count > 0)
+
+    difference = band(*HIGH_BAND_HZ) - band(*MID_BAND_HZ)
+    difference = difference[np.isfinite(difference)]
+    return round(float(np.median(difference)), 2) if len(difference) else None
+
+
+def _scale_fields(result: ResonanceScaleResult | str) -> dict[str, Any]:
+    if isinstance(result, str):
+        return {"withheld": result}
+    return {
+        "scale": result.scale,
+        "low": result.interval_low,
+        "high": result.interval_high,
+        "fit_rms_db": result.fit_rms_db,
+        "variety": result.template_variety,
+        "voiced_s": result.voiced_s,
+    }
+
+
+def measure(sound: parselmouth.Sound) -> dict[str, Any]:
+    """The scale, the saved SNR estimate, the median F0 and the high-band level of a sound."""
+    sound = preprocess_audio(sound)
+    track = extract_pitch_frame_track(sound)
+    pitch, voiced = summarize_pitch_frame_track(track)
+    frames, _ = voiced_harmonic_frames(sound, track)
+    return {
+        "snr_db": estimate_snr_db(sound, voiced.voiced_times),
+        "median_f0_hz": pitch.median,
+        "high_band_db": high_band_db(frames),
+    } | _scale_fields(measure_resonance_scale(sound, track))
+
+
+def condition_sound(name: str, run: Path, seed: int) -> tuple[parselmouth.Sound, dict[str, Any]]:
+    """The recording a condition names, and what is known about it by construction."""
+    kind, _, value = name.partition(":")
+    original = preprocess_audio(parselmouth.Sound(str(run)))
+    samples, rate = original.values[0], original.sampling_frequency
+    if kind == "original":
+        return original, {}
+    if kind == "snr":
+        noisy = add_noise(samples, float(value), np.random.default_rng(seed))
+        return parselmouth.Sound(noisy, rate), {}
+    if kind == "lowpass":
+        return parselmouth.Sound(lowpass(samples, rate, float(value)), rate), {}
+    if kind == "narrowband":
+        return original.resample(float(value)).resample(rate), {}
+    if kind not in _WORLD_KINDS:
+        raise ValueError(f"Unknown condition {name!r}")
+    f0, _times, envelope, aperiodicity = world_analysis(str(run), hash_file(run, "sha256"))
+    if kind == "formant":
+        envelope = warp_envelope(envelope, float(value))
+    elif kind == "f0":
+        f0 = f0 * float(value)
+    else:
+        aperiodicity = raise_aperiodicity(aperiodicity, float(value))
+    imposed = round(float(np.median(f0[f0 > 0])), 1)
+    return world_synthesis(f0, envelope, aperiodicity), {"imposed_median_f0_hz": imposed}
+
+
+def _engine_fit(frames: HarmonicFrames, index: np.ndarray) -> ResonanceScaleResult | str:
+    """The engine's fit of the frames ``index``, withheld as ``measure_resonance_scale``
+    withholds it."""
+    subset = HarmonicFrames(frames.f0_hz[index], frames.level_db[index], frames.mask[index])
+    fitted = fit_resonance_scale(subset, packaged_templates(), voiced_s=len(index) * HOP_S)
+    if not isinstance(fitted, str) and fitted.template_variety < MIN_TEMPLATE_VARIETY:
+        return "too_little_sound_variety"
+    return fitted
+
+
+def content_record(run: Path, seed: int) -> dict[str, Any]:
+    """Fits restricted to the frames whose best template at the full fit is among m drawn
+    templates, with two controls of the same frame count: m contiguous segments and frames
+    drawn at random."""
+    sound = preprocess_audio(parselmouth.Sound(str(run)))
+    frames, _ = voiced_harmonic_frames(sound, extract_pitch_frame_track(sound), max_frames=None)
+    every = np.arange(len(frames))
+    full = _engine_fit(frames, every)
+    if isinstance(full, str):
+        return {"full": _scale_fields(full), "draws": []}
+    cost, best = frame_costs(frames, packaged_templates())
+    assigned = best[:, round(estimate_shift(cost.sum(0))) + MAX_SHIFT]
+    used = np.unique(assigned)
+    rng = np.random.default_rng(seed)
+    draws = []
+    for m in CONTENT_MS:
+        for _ in range(CONTENT_DRAWS):
+            chosen = rng.choice(used, size=min(m, len(used)), replace=False)
+            index = np.flatnonzero(np.isin(assigned, chosen))
+            row: dict[str, Any] = {"m": m, "frames": len(index)}
+            row["restricted"] = _scale_fields(_engine_fit(frames, index))
+            if "scale" in row["restricted"]:
+                segments = contiguous_segments(len(frames), m, len(index), rng)
+                row["contiguous"] = _scale_fields(_engine_fit(frames, segments))
+                drawn = np.sort(rng.choice(every, size=len(index), replace=False))
+                row["random"] = _scale_fields(_engine_fit(frames, drawn))
+            draws.append(row)
+    return {"full": _scale_fields(full), "frames": len(frames), "draws": draws}
+
+
+def _cache_path(method_key: str, speaker: str, run: Path, name: str) -> Path:
+    return CHECKS_DIR / method_key / f"{speaker}-{run.stem}-{name.replace(':', '_')}.json"
+
+
+def speaker_job(job: tuple[str, str, tuple[str, ...], str]) -> dict[str, Any]:
+    """Every named condition of one speaker's run, measuring only what is not cached."""
+    speaker, run_text, names, method_key = job
+    run = Path(run_text)
+    out = {}
+    for name in names:
+        target = _cache_path(method_key, speaker, run, name)
+        if not target.exists():
+            seed = zlib.crc32(f"{speaker}/{name}".encode())
+            if name == "content":
+                record = content_record(run, seed)
+            else:
+                sound, known = condition_sound(name, run, seed)
+                record = measure(sound) | known
+            target.parent.mkdir(parents=True, exist_ok=True)
+            partial = target.with_suffix(f".{os.getpid()}.tmp")
+            partial.write_text(json.dumps(record))
+            partial.replace(target)
+        out[name] = json.loads(target.read_text())
+    world_analysis.cache_clear()
+    return out
+
+
+def first_runs(groups_json: Path) -> list[tuple[str, str]]:
+    """(speaker, first 8-utterance run) per held-out speaker, in speaker order."""
+    strata = json.loads(groups_json.read_text())["strata"]
+    stratum = next(s for s in strata if s["name"].endswith(RUN_STRATUM_SUFFIX))
+    return sorted((g["speaker_id"], g["members"][0]) for g in stratum["groups"])
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--groups", type=Path, default=GROUPS_JSON)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--speakers", type=int, help="Only the first N speakers (a smoke run).")
+    parser.add_argument("--checks", default=",".join(CHECKS), help="Comma-separated subset.")
+    args = parser.parse_args(argv)
+    checks = args.checks.split(",")
+    unknown = sorted(set(checks) - set(CHECKS))
+    if unknown:
+        parser.error(f"unknown checks {unknown}; choose from {sorted(CHECKS)}")
+    if set(checks) & {"formant", "pitch", "breathy"}:
+        require_pyworld()
+    runs = first_runs(args.groups)[: args.speakers]
+    names = tuple(dict.fromkeys(name for check in checks for name in CHECKS[check]))
+    method_key = analysis_method_key(AnalysisConfig())
+    jobs = [(speaker, run, names, method_key) for speaker, run in runs]
+    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        results = dict(zip((s for s, _ in runs), pool.map(speaker_job, jobs), strict=True))
+    summary = summarize(results, checks)
+    metadata = {
+        "generated_at": now_utc().isoformat(),
+        "git": git_metadata(),
+        "environment": environment_metadata(),
+        "analysis_method_key": method_key,
+        "groups": str(args.groups),
+        "speakers": len(runs),
+        "checks": checks,
+    }
+    write_json(
+        args.output_dir / "checks.json",
+        {"metadata": metadata, "summary": summary, "speakers": results},
+    )
+    markdown = render_markdown(summary, speakers=len(runs))
+    (args.output_dir / "checks.md").write_text(markdown + "\n")
+    print(markdown)
+
+
+if __name__ == "__main__":
+    main()
