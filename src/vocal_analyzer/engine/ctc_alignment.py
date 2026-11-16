@@ -7,8 +7,7 @@ Libri-Light, fine-tuned on Common Voice to espeak phone labels) in the ONNX expo
 (``engine/pronunciation.py``) maps to the espeak symbol in the model's vocabulary
 (``ARPABET_TO_ESPEAK``), so espeak-ng (GPL-3.0) is not a dependency.
 
-The trellis is the CTC Viterbi path (a blank between tokens, a blank skippable between two
-different tokens), the torchaudio forced-alignment method written in NumPy. A word without a
+The trellis is the CTC Viterbi path (``engine/ctc_trellis.py``). A word without a
 pronunciation is one wildcard token whose emission in each frame is that frame's highest
 non-blank log-probability; the word yields no phones and gets the time between the phones
 around it (``spans_from_frames``). Each phone gets the frames its token is emitted on; blank
@@ -48,6 +47,7 @@ from vocal_analyzer.engine.alignment import (
     UnalignedWord,
 )
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, load_audio, preprocess_audio
+from vocal_analyzer.engine.ctc_trellis import ctc_viterbi, with_wildcard
 from vocal_analyzer.engine.ctc_windows import (
     PAUSE_LIMIT_S,
     Window,
@@ -164,43 +164,6 @@ def expected_frames(samples: int) -> int:
 def frame_time(frame: float) -> float:
     """Seconds at frame index ``frame``: the start of its cell, or inside it when fractional."""
     return FRAME_ORIGIN_S + frame * FRAME_STEP_S
-
-
-def with_wildcard(log_probs: np.ndarray, blank: int) -> tuple[np.ndarray, int]:
-    """``log_probs`` with one more column, each frame's highest non-blank log-probability.
-
-    Returns the extended matrix and the wildcard column's index.
-    """
-    wildcard = np.delete(log_probs, blank, axis=1).max(axis=1, keepdims=True)
-    return np.hstack([log_probs, wildcard]), log_probs.shape[1]
-
-
-def ctc_viterbi(log_probs: np.ndarray, tokens: Sequence[int], blank: int) -> np.ndarray:
-    """Per frame, the index into ``tokens`` of the token the best CTC path emits; -1 is blank."""
-    frames, length = log_probs.shape[0], len(tokens)
-    states = 2 * length + 1
-    extended = np.full(states, blank)
-    extended[1::2] = tokens
-    can_skip = np.zeros(states, dtype=bool)
-    can_skip[3::2] = extended[3::2] != extended[1:-2:2]
-    score = np.full(states, -np.inf)
-    score[0] = log_probs[0, blank]
-    score[1] = log_probs[0, extended[1]]
-    back = np.zeros((frames, states), dtype=np.int8)
-    for t in range(1, frames):
-        step = np.concatenate(([-np.inf], score[:-1]))
-        jump = np.where(can_skip, np.concatenate(([-np.inf, -np.inf], score[:-2])), -np.inf)
-        candidates = np.stack([score, step, jump])
-        back[t] = candidates.argmax(axis=0)
-        score = candidates[back[t], np.arange(states)] + log_probs[t, extended]
-    state = states - 1 if score[-1] >= score[-2] else states - 2
-    if not np.isfinite(score[state]):
-        raise ValueError(f"{frames} frames cannot hold {length} tokens")
-    path = np.empty(frames, dtype=int)
-    for t in range(frames - 1, -1, -1):
-        path[t] = state
-        state -= int(back[t, state])
-    return np.where(path % 2 == 1, (path - 1) // 2, -1)
 
 
 def spans_from_frames(
