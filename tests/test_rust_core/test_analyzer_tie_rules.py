@@ -1,20 +1,25 @@
-"""``packet_fixture.compare_stream`` accepts a tied field only at a value its tie allows.
+"""``packet_fixture.compare_stream`` accepts a tied packet only as one of its ties' outcomes.
 
-Each case takes committed reference packets, changes one field the way a port error
-would, and holds the result to the reference under the comparator's rules with the
-committed ties: a field passes at the reference's value or at an alternative the
-generator computed for a tie in its packet (``tie_alternatives``), and fails at any
-other value, as does any field no tie in the packet reaches. The packets are the
-recorded run's slope rounding and valid-bin ties and the constructed F0 rounding tie.
+Each case takes committed reference packets, changes fields the way a port error would,
+and holds the result to the reference under the comparator's rules with the committed
+ties: a tied packet passes at the reference's values or with one of a tie's recorded
+outcomes (``tie_alternatives``) applied whole, and fails with part of an outcome, with
+fields from different outcomes of one decision, at any other value, and where no tie
+in the packet reaches the field. The packets are the recorded run's slope rounding and
+valid-bin ties, the constructed F0 rounding tie and the standalone confidence tie; the
+last two also run the binding, with its packet corrupted, through the edge tests'
+comparison.
 """
 
 from __future__ import annotations
 
 import copy
+import json
 from collections import Counter
 from typing import Any
 
 import pytest
+import vocal_analyzer_core
 
 from tests.test_rust_core.packet_fixture import (
     Comparison,
@@ -43,15 +48,15 @@ def _edge(name: str) -> tuple[list[dict[str, Any]], list[Any], dict[str, Any]]:
 def _accepts(
     stream: tuple[list[dict[str, Any]], list[Any], dict[str, Any]],
     index: int,
-    name: str,
-    value: Any,
+    changes: dict[str, Any],
 ) -> bool:
-    """Whether the comparator accepts the stream with field ``name`` of packet ``index``
-    set to ``value``."""
+    """Whether the comparator accepts the stream with packet ``index``'s fields
+    ("section.key") set to the values in ``changes``."""
     packets, ties, carries = stream
     actual = copy.deepcopy(packets)
-    section, _, key = name.partition(".")
-    actual[index][section][key] = value
+    for name, value in changes.items():
+        section, _, key = name.partition(".")
+        actual[index][section][key] = value
     try:
         compare_stream("corrupted", packets, actual, ties, carries, 95.0, Comparison())
     except AssertionError:
@@ -59,10 +64,10 @@ def _accepts(
     return True
 
 
-def _alternatives(ties: list[Any], index: int, kind: str) -> dict[str, list[Any]]:
+def _outcomes(ties: list[Any], index: int, kind: str) -> list[dict[str, Any]]:
     [tie] = [tie for tie in ties[index] if tie["kind"] == kind]
-    alternatives: dict[str, list[Any]] = tie["alternatives"]
-    return alternatives
+    outcomes: list[dict[str, Any]] = tie["alternatives"]
+    return outcomes
 
 
 def test_the_slope_mutation_fails_and_the_tie_s_alternative_passes() -> None:
@@ -77,7 +82,7 @@ def test_the_slope_mutation_fails_and_the_tie_s_alternative_passes() -> None:
             "reasons": [],
         },
     }
-    tie = {"kind": "quality slope rounding", "alternatives": {SLOPE: [-10.001]}}
+    tie = {"kind": "quality slope rounding", "alternatives": [{SLOPE: -10.001}]}
     carries: dict[str, list[str]] = {"quality slope rounding": []}
 
     def accepts(slope: float) -> bool:
@@ -102,11 +107,12 @@ def test_the_recorded_slope_tie_allows_its_neighbouring_rounding_alone() -> None
     stream = _stream("recorded run", SLOPE_STREAM)
     packets, ties, _carries = stream
     assert packets[SLOPE_PACKET]["quality"]["spectral_slope_db_per_octave"] == -16.934
-    assert _alternatives(ties, SLOPE_PACKET, "quality slope rounding") == {SLOPE: [-16.935]}
-    assert _accepts(stream, SLOPE_PACKET, SLOPE, -16.935)
-    assert not _accepts(stream, SLOPE_PACKET, SLOPE, -16.933)
-    assert not _accepts(stream, SLOPE_PACKET, SLOPE, 999.0)
-    assert not _accepts(stream, SLOPE_PACKET, "quality.brightness", 0.999)
+    assert _outcomes(ties, SLOPE_PACKET, "quality slope rounding") == [{SLOPE: -16.935}]
+    assert _accepts(stream, SLOPE_PACKET, {SLOPE: -16.935})
+    assert not _accepts(stream, SLOPE_PACKET, {SLOPE: -16.933})
+    assert not _accepts(stream, SLOPE_PACKET, {SLOPE: 999.0})
+    assert not _accepts(stream, SLOPE_PACKET, {"quality.brightness": 0.999})
+    assert not _accepts(stream, SLOPE_PACKET, {SLOPE: -16.935, "quality.brightness": 0.999})
 
 
 VALID_BIN_STREAM, VALID_BIN_PACKET = "sine-220-48000-20ms", 6
@@ -116,15 +122,19 @@ def test_a_valid_bin_tie_allows_brightness_and_the_slope_without_the_tied_bins()
     stream = _stream("recorded run", VALID_BIN_STREAM)
     packets, ties, _carries = stream
     assert packets[VALID_BIN_PACKET]["quality"]["periodicity"] == 0.991
-    alternatives = _alternatives(ties, VALID_BIN_PACKET, "quality valid bins")
-    assert set(alternatives) <= {"quality.brightness", SLOPE}
-    for name, values in alternatives.items():
-        for value in values:
-            assert _accepts(stream, VALID_BIN_PACKET, name, value)
-    assert not _accepts(stream, VALID_BIN_PACKET, "quality.brightness", 0.999)
-    assert not _accepts(stream, VALID_BIN_PACKET, SLOPE, 999.0)
-    assert not _accepts(stream, VALID_BIN_PACKET, "quality.periodicity", 0.123)
-    assert not _accepts(stream, VALID_BIN_PACKET, "quality.confidence", "low")
+    outcomes = _outcomes(ties, VALID_BIN_PACKET, "quality valid bins")
+    assert outcomes
+    for outcome in outcomes:
+        assert set(outcome) <= {"quality.brightness", SLOPE}
+        assert _accepts(stream, VALID_BIN_PACKET, outcome)
+    for name, value in [
+        ("quality.brightness", 0.999),
+        (SLOPE, 999.0),
+        ("quality.periodicity", 0.123),
+        ("quality.confidence", "low"),
+        ("quality.reasons", ["low_snr", "experimental"]),
+    ]:
+        assert not _accepts(stream, VALID_BIN_PACKET, {name: value}), name
 
 
 def test_a_tie_without_alternatives_fails_where_it_appears() -> None:
@@ -151,19 +161,28 @@ def test_a_carried_field_differing_later_is_a_flip_and_any_other_fails() -> None
         compare_stream("flipped", packets, actual, ties, carries, 95.0, Comparison())
 
 
-def test_the_f0_rounding_tie_allows_the_other_rounded_f0_and_what_reads_it() -> None:
+F0_ROUNDING_OUTCOME = {
+    "frame.f0_hz": 220.0,
+    "exercise.observed_value": 220.0,
+    "exercise.error": 347.407940633982,
+}
+
+
+def test_the_f0_rounding_tie_allows_its_forced_packet_whole() -> None:
     stream = _edge("f0 rounding tie")
     packets, ties, _carries = stream
-    alternatives = _alternatives(ties, 0, "analyzer pitch: rounding")
-    (reference,), (other,) = [packets[0]["frame"]["f0_hz"]], alternatives["frame.f0_hz"]
-    assert {reference, other} == {220.0, 220.01}
-    assert _accepts(stream, 0, "frame.f0_hz", other)
-    assert not _accepts(stream, 0, "frame.f0_hz", 220.02)
-    for name, values in alternatives.items():
-        assert name.partition(".")[0] in ("frame", "rolling", "exercise")
-        for value in values:
-            assert _accepts(stream, 0, name, value)
+    assert packets[0]["frame"]["f0_hz"] == 220.01
+    assert packets[0]["exercise"]["observed_value"] == 220.01
+    assert packets[0]["exercise"]["error"] == 347.48663130234695
+    assert _outcomes(ties, 0, "analyzer pitch: rounding") == [F0_ROUNDING_OUTCOME]
+    assert _accepts(stream, 0, F0_ROUNDING_OUTCOME)
     for name, value in [
+        ("frame.f0_hz", 220.0),
+        ("exercise.observed_value", 220.0),
+        ("exercise.error", 347.407940633982),
+        ("frame.f0_hz", 220.02),
+        ("exercise.observed_value", 220.02),
+        ("exercise.score", 0.5),
         ("frame.voiced", False),
         ("frame.confidence", "low"),
         ("rolling.window_duration_s", 999.0),
@@ -172,7 +191,69 @@ def test_the_f0_rounding_tie_allows_the_other_rounded_f0_and_what_reads_it() -> 
         ("exercise.timestamp_s", 999.0),
         ("exercise.target_value", 999.0),
     ]:
-        assert not _accepts(stream, 0, name, value), name
+        assert not _accepts(stream, 0, {name: value}), name
+    assert not _accepts(stream, 0, {**F0_ROUNDING_OUTCOME, "exercise.score": 0.5})
+
+
+def test_the_standalone_tie_allows_the_rejected_frame_whole() -> None:
+    stream = _edge("standalone: at")
+    packets, ties, _carries = stream
+    frame = packets[0]["frame"]
+    assert (frame["voiced"], frame["confidence"], frame["f0_hz"]) == (True, "high", 219.49)
+    rejected = {
+        "frame.voiced": False,
+        "frame.confidence": "unavailable",
+        "frame.reasons": ["live_preview", "insufficient_signal"],
+        "frame.f0_hz": None,
+    }
+    assert _outcomes(ties, 0, "standalone confidence") == [rejected]
+    assert _accepts(stream, 0, rejected)
+    assert not _accepts(stream, 0, {**rejected, "frame.f0_hz": 219.49})
+    assert not _accepts(stream, 0, {"frame.f0_hz": None})
+
+
+def _corrupting_binding(
+    monkeypatch: pytest.MonkeyPatch, before: dict[str, Any], after: dict[str, Any]
+) -> None:
+    """Make the binding's first packet's frame read ``after`` where it reads ``before``."""
+    binding = vocal_analyzer_core.StreamingAnalyzer
+
+    class Corrupted:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            self.actual = binding(*args, **kwargs)
+            self.first = True
+
+        def accept_samples(self, *args: Any, **kwargs: Any) -> str:
+            packets = json.loads(self.actual.accept_samples(*args, **kwargs))
+            if self.first and packets:
+                self.first = False
+                frame = packets[0]["frame"]
+                assert {key: frame[key] for key in before} == before
+                frame.update(after)
+            return json.dumps(packets, allow_nan=False)
+
+    monkeypatch.setattr(vocal_analyzer_core, "StreamingAnalyzer", Corrupted)
+
+
+@pytest.mark.parametrize(
+    ("name", "before", "after"),
+    [
+        # The binding's rejected frame, with the accepted frame's F0.
+        (
+            "standalone: at",
+            {"voiced": False, "confidence": "unavailable", "f0_hz": None},
+            {"f0_hz": 219.49},
+        ),
+        # The forced F0, with the exercise still scoring the reference's.
+        ("f0 rounding tie", {"f0_hz": 220.01}, {"f0_hz": 220.0}),
+    ],
+)
+def test_the_binding_fails_with_fields_from_different_outcomes_of_one_tie(
+    monkeypatch: pytest.MonkeyPatch, name: str, before: dict[str, Any], after: dict[str, Any]
+) -> None:
+    _corrupting_binding(monkeypatch, before, after)
+    with pytest.raises(AssertionError, match=r"packet 0 differs in "):
+        compare_edge(name, committed_inputs()[name], Comparison())
 
 
 def test_the_binding_matches_the_f0_rounding_tie_s_packet() -> None:

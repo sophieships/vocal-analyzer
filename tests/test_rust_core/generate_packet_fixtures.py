@@ -9,11 +9,11 @@ ones::
 It runs ``StreamingAnalyzer`` and ``BrowserRealtimeSession`` over the committed inputs
 (``replay.INPUTS``) with ``time.perf_counter`` fixed, and writes ``packet_fixture.FIXTURE``:
 the commit and versions it ran on, each input's SHA-256, every case's configuration and
-packets chunk by chunk, and every tie the recorder marks with the values the fields it
-feeds may take (``tie_alternatives``). Ties come from the recorded run
-(``analyzer_calls.recorded_calls``), which the resonance-off and exercise cases share
-packet for packet, and from the reference's own ``estimate_f0`` calls on the 16 kHz edge
-signals.
+packets chunk by chunk, and every tie the recorder marks with its outcomes: the fields
+it changes, with their values, for each way it can go (``tie_alternatives``). Ties come
+from the recorded run (``analyzer_calls.recorded_calls``), which the resonance-off and
+exercise cases share packet for packet, and from the reference's own ``estimate_f0``
+calls on the 16 kHz edge signals.
 """
 
 from __future__ import annotations
@@ -60,6 +60,7 @@ from tests.test_rust_core.tie_alternatives import (
     estimate_ties,
     forced_packet,
     logging_sibilant_accumulator,
+    outcome_fields,
     peak_tie_estimates,
     quality_alternatives,
     score_tie,
@@ -138,7 +139,11 @@ def recorded_ties(
         octave = recording.lower_octave[start["lower_octave"] : stop["lower_octave"]]
         if any(item.trace.unsettled for item in octave):
             found["lower-octave support"].append(None)
-        for quality_call in recording.quality[start["quality"] : stop["quality"]]:
+        quality_calls = recording.quality[start["quality"] : stop["quality"]]
+        # ``tie_alternatives.JOINT`` pairs a quality rounding tie with the valid-bin tie
+        # of the same call.
+        assert sum(any(call.trace.ties.values()) for call in quality_calls) <= 1, index
+        for quality_call in quality_calls:
             for decision, count in quality_call.trace.ties.items():
                 if count:
                     kind = f"quality {decision}"
@@ -186,10 +191,10 @@ def _shares_fed_sections(
     ties: Ties, case: list[dict[str, Any]], base: list[dict[str, Any]]
 ) -> None:
     """A derived case's tied packets agree with the recorded run's in every section their
-    ties' alternatives reach, so the recorded alternatives hold for them."""
+    ties' outcomes reach, so the recorded outcomes hold for them."""
     for index, entries in ties.items():
         for tie in entries:
-            for name in tie["alternatives"] or {}:
+            for name in outcome_fields(tie["alternatives"]):
                 section = name.partition(".")[0]
                 assert case[index][section] == base[index][section], (index, name)
 

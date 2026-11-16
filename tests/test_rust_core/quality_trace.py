@@ -45,9 +45,10 @@ class QualityTrace:
     brightness_tolerance: float = 0.0
     slope_tolerance: float = 0.0
     level_gate_margin: float = math.inf
-    # Where a bin's ``power > 0`` ties: the frequencies, the powers, the reference's
-    # valid bins and the tied ones, for ``proxies_from_bins``.
-    tied_spectrum: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
+    # Where a bin's ``power > 0`` ties: the frequencies, the powers, their bounds, the
+    # reference's valid bins and the tied ones, for ``proxies_from_bins`` and
+    # ``proxy_tolerances``.
+    tied_spectrum: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
 
     def tied(self, *decisions: str) -> bool:
         return any(self.ties[decision] for decision in decisions)
@@ -77,32 +78,23 @@ def _spectral_proxies(
     tied = (freqs > 80.0) & (power <= bin_error)
     trace.ties["valid bins"] += int(np.count_nonzero(tied))
     if np.any(tied):
-        trace.tied_spectrum = (freqs, power, valid, tied)
+        trace.tied_spectrum = (freqs, power, bin_error, valid, tied)
     # The estimate needs two valid bins for the slope; Rust's count lies between the
     # untied valid bins and the valid or tied ones.
     if np.count_nonzero(valid & ~tied) < 2 <= np.count_nonzero(valid | tied):
         trace.ties["spectral availability"] += 1
     if not np.any(valid):
         return None, None
-    p, e = power[valid], bin_error[valid]
-    bright = freqs[valid] >= quality.BRIGHTNESS_SPLIT_HZ
     total_power = float(np.sum(power[valid]))
-    total_error = float(np.sum(e)) + 2 * gamma(len(p)) * total_power
+    brightness_tolerance, slope_tolerance = proxy_tolerances(freqs, power, bin_error, valid)
     # ``total_power <= 0`` is undetermined when T <= dT, and so is the ratio's bound.
-    bounded = total_power > total_error
-    if not bounded:
+    if math.isinf(brightness_tolerance):
         trace.ties["total power"] += 1
     if total_power <= 0 or not math.isfinite(total_power):
         return None, None
     upper = float(np.sum(power[valid & (freqs >= quality.BRIGHTNESS_SPLIT_HZ)]))
     brightness = float(upper / total_power)
-    trace.brightness_tolerance = math.inf
-    if bounded:
-        upper_error = float(np.sum(e[bright])) + 2 * gamma(len(p)) * upper
-        trace.brightness_tolerance = SECOND_ORDER * (
-            (upper_error + brightness * total_error) / (total_power - total_error)
-            + 2 * UNIT_ROUNDOFF * brightness
-        )
+    trace.brightness_tolerance = brightness_tolerance
     fit_freqs = freqs[valid]
     fit_power_db = 10.0 * np.log10(power[valid])
     if len(fit_freqs) < 2:
@@ -110,8 +102,32 @@ def _spectral_proxies(
     slope, _intercept = np.polyfit(np.log2(fit_freqs), fit_power_db, deg=1)
     if not math.isfinite(float(slope)):
         return brightness, None
-    trace.slope_tolerance = _slope_tolerance(fit_freqs, p, e) if bounded else math.inf
+    trace.slope_tolerance = slope_tolerance
     return brightness, float(slope)
+
+
+def proxy_tolerances(
+    freqs: np.ndarray, power: np.ndarray, bin_error: np.ndarray, valid: np.ndarray
+) -> tuple[float, float]:
+    """Bounds on |Rust - reference| for the unrounded brightness and slope the valid-bin
+    mask ``valid`` gives; both infinite when the total power's sign is undetermined
+    (T <= dT), and the slope's when fewer than two bins are valid."""
+    p, e = power[valid], bin_error[valid]
+    total_power = float(np.sum(p))
+    total_error = float(np.sum(e)) + 2 * gamma(len(p)) * total_power
+    if not total_power > total_error:
+        return math.inf, math.inf
+    bright = freqs[valid] >= quality.BRIGHTNESS_SPLIT_HZ
+    upper = float(np.sum(power[valid & (freqs >= quality.BRIGHTNESS_SPLIT_HZ)]))
+    brightness = float(upper / total_power)
+    upper_error = float(np.sum(e[bright])) + 2 * gamma(len(p)) * upper
+    brightness_tolerance = SECOND_ORDER * (
+        (upper_error + brightness * total_error) / (total_power - total_error)
+        + 2 * UNIT_ROUNDOFF * brightness
+    )
+    if len(p) < 2:
+        return brightness_tolerance, math.inf
+    return brightness_tolerance, _slope_tolerance(freqs[valid], p, e)
 
 
 def proxies_from_bins(
@@ -184,7 +200,7 @@ def _derive(trace: QualityTrace, samples: np.ndarray, rate: int) -> RealtimeQual
     brightness, slope = _spectral_proxies(centered, rate, trace)
     assert (brightness, slope) == quality._spectral_proxies(centered, rate)
     if trace.tied_spectrum is not None:
-        freqs, power, valid, _tied = trace.tied_spectrum
+        freqs, power, _bin_error, valid, _tied = trace.tied_spectrum
         assert proxies_from_bins(freqs, power, valid) == (brightness, slope)
     trace.brightness, trace.slope = brightness, slope
     if brightness is None or slope is None:

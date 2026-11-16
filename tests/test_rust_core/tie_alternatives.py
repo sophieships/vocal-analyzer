@@ -1,32 +1,40 @@
-"""The values a tied decision of the reference analyzer lets each field it feeds take.
+"""The outcomes a tied decision of the reference analyzer can give the packet it is in.
 
-``generate_packet_fixtures.py`` stores, with each tie in a committed packet, the values
-the fields it feeds take when the decision goes the other way, so the parity tests
-accept a field differing from the reference only when it equals one of them. Each value
-comes from the reference itself, with the decision forced:
+``generate_packet_fixtures.py`` stores, with each tie in a committed packet, its
+outcomes: for each way the decision can go other than the reference's, the published
+fields that then differ from the reference's packet and their values, as one
+``{"section.key": value}`` map. The parity tests accept a tied packet that differs from
+the reference only when one outcome per tie (or the reference's) explains every
+difference together (``packet_fixture.compare_stream``). Each outcome comes from the
+reference itself, with the decision forced:
 
 - a rounding tie (``round(x, n)`` with x within its bound of a half step): the
   neighbouring rounded value on the other side of that half step (``other_rounding``);
 - a quality valid-bin tie (a bin above 80 Hz whose power is within its bound of zero, so
   ``power > 0`` is undetermined): brightness and slope from the reference's expressions
-  with every non-empty subset of the tied bins left out (``valid_bin_values``). A tied
-  bin the reference already leaves out has power 0 and no value to put back, so its
-  call has no computed alternatives, and neither has one with more than
-  ``MAX_FLIPPED_BINS`` tied bins (the replay set's most is 12);
+  with every non-empty subset of the tied bins left out (``valid_bin_values``), rounded;
+  where the recomputed value is itself within its bound (``proxy_tolerances``) of a half
+  step, also its other rounding. These are the joint outcomes with the same call's
+  brightness or slope rounding tie, which can never be applied together with a valid-bin
+  outcome since both set the field. A tied bin the reference already leaves out has
+  power 0 and no value to put back, so its call has no computed outcomes, and neither
+  has one with more than ``MAX_FLIPPED_BINS`` tied bins (the replay set's most is 12);
 - a sibilant frame's peak tie (an entry of the trailing peak queue within the two power
   bounds of the new frame's high-band power, so ``_track_high_power``'s ``<=`` is
   undetermined): the estimate after replaying the stream's frames into a fresh
   accumulator that pops each other count of entries the tied comparisons allow at that
   frame (``peak_tie_estimates``). A view, verdict or zero-bin tie that can flip the
-  candidate has no computed alternatives;
+  candidate has no computed outcomes;
 - an analyzer pitch rounding tie and the standalone confidence: the packet of a rerun of
   the stream in which that ``estimate_f0`` call returns the other rounded F0, or a
   confidence one ulp across 0.75 (``forced_packet``).
 
-Any other tie has no computed alternatives (``None``), and the parity tests fail on it.
+Any other tie has no computed outcomes (``None``), and the parity tests fail on it.
 ``estimate_ties`` and ``score_tie`` name the ties the recorder marks outside the
 recorded traces; ``tie_entries`` merges a packet's ties per kind and asserts each
-alternative is for a field the kind feeds (``analyzer_feeds.FEEDS``).
+outcome sets only fields the kind feeds (``analyzer_feeds.FEEDS``), and that two ties
+whose outcomes set the same field are a quality rounding tie and the valid-bin tie whose
+outcomes are their joint ones.
 """
 
 from __future__ import annotations
@@ -42,7 +50,12 @@ import pytest
 
 from tests.test_rust_core.analyzer_feeds import FEEDS, fed
 from tests.test_rust_core.pitch_trace import EstimateTrace, trace_estimate_f0
-from tests.test_rust_core.quality_trace import QualityTrace, proxies_from_bins
+from tests.test_rust_core.quality_trace import (
+    QualityTrace,
+    proxies_from_bins,
+    proxy_tolerances,
+    rounding_tie,
+)
 from tests.test_rust_core.sibilant_trace import trace_view
 from vocal_analyzer.realtime import analyzer, pitch, sibilants
 from vocal_analyzer.realtime.models import RealtimeConfig
@@ -53,8 +66,11 @@ ROUNDING_FIELDS = {
     "quality brightness rounding": ("quality.brightness", "brightness"),
     "quality slope rounding": ("quality.spectral_slope_db_per_octave", "slope"),
 }
-# Alternatives: per published field ("section.key"), the values it may take instead.
-Alternatives = dict[str, list[Any]]
+# One way a tied decision can go: each published field ("section.key", or a section that
+# is not an object) that then differs from the reference's packet, with its value.
+Outcome = dict[str, Any]
+# A tie's outcomes other than the reference's, deduplicated; None where not computed.
+Alternatives = list[Outcome]
 # Per tied packet index, one entry per tie kind: its kind and alternatives.
 Ties = dict[int, list[dict[str, Any]]]
 U = 2.0**-53
@@ -84,18 +100,33 @@ def score_tie(packet: dict[str, Any], tolerance: float) -> bool:
     return abs(abs(score["error"]) - tolerance) <= 8 * U * abs(score["error"])
 
 
+# Ties whose outcomes may set a field another tie's outcomes set in the same packet: a
+# quality rounding tie and the valid-bin tie of the same call, whose outcomes include
+# the joint ones (``quality_alternatives``).
+JOINT = {
+    frozenset({rounding, "quality valid bins"})
+    for rounding in ("quality brightness rounding", "quality slope rounding")
+}
+
+
+def outcome_fields(alternatives: Alternatives | None) -> set[str]:
+    return {name for outcome in alternatives or [] for name in outcome}
+
+
 def tie_entries(
     found: dict[str, list[Alternatives | None]], packet: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """One entry per tie kind, its calls' alternatives merged; each field they give must
-    be one the kind feeds in its own packet."""
-    entries = []
-    for kind in sorted(found):
-        alternatives = merge(found[kind])
-        if alternatives is not None:
-            assert set(alternatives) <= fed(FEEDS[kind][0], packet, packet), (kind, alternatives)
-        entries.append({"kind": kind, "alternatives": alternatives})
-    return entries
+    """One entry per tie kind, its calls' outcomes merged. Each field an outcome sets
+    must be one the kind feeds in its own packet, and two kinds whose outcomes set the
+    same field must be a pair in ``JOINT``."""
+    merged = {kind: merge(found[kind]) for kind in sorted(found)}
+    for kind, alternatives in merged.items():
+        fields = outcome_fields(alternatives)
+        assert fields <= fed(FEEDS[kind][0], packet, packet), (kind, alternatives)
+        for other, other_alternatives in merged.items():
+            shared = fields & outcome_fields(other_alternatives)
+            assert other == kind or not shared or {kind, other} in JOINT, (kind, other, shared)
+    return [{"kind": kind, "alternatives": alternatives} for kind, alternatives in merged.items()]
 
 
 def carries(ties: Ties, packets: list[dict[str, Any]]) -> dict[str, list[str]]:
@@ -119,44 +150,60 @@ def other_rounding(value: float, ndigits: int) -> float:
     return other
 
 
-def merge(found: Iterable[Alternatives | None]) -> Alternatives | None:
-    """The union of several calls' alternatives; ``None`` when any call has none."""
-    merged: dict[str, list[Any]] = {}
-    for alternatives in found:
-        if alternatives is None:
-            return None
-        for name, values in alternatives.items():
-            merged.setdefault(name, [])
-            merged[name].extend(value for value in values if value not in merged[name])
-    return merged
+def _add(outcomes: Alternatives, outcome: Outcome) -> None:
+    if outcome and outcome not in outcomes:
+        outcomes.append(outcome)
+
+
+def merge(found: list[Alternatives | None]) -> Alternatives | None:
+    """One kind's outcomes in a packet; ``None`` when any call has none.
+
+    Two calls of one kind in a packet that both change it would need their joint
+    outcomes, which are not computed: the generator asserts there are none.
+    """
+    if any(alternatives is None for alternatives in found):
+        return None
+    changing = [alternatives for alternatives in found if alternatives]
+    assert len(changing) <= 1, f"several calls of one kind change one packet: {changing}"
+    return list(changing[0]) if changing else []
 
 
 def differing(reference: dict[str, Any], others: Iterable[dict[str, Any]]) -> Alternatives:
-    """Per field, the values ``others`` (whole packets) give where they differ."""
-    found: dict[str, list[Any]] = {}
+    """Each of ``others`` (whole packets) as an outcome: the fields where it differs from
+    ``reference``, with its values; outcomes equal to the reference are left out."""
+    outcomes: Alternatives = []
     for other in others:
+        outcome: Outcome = {}
         for section, value in reference.items():
             if not isinstance(value, dict) or not isinstance(other[section], dict):
                 if other[section] != value:
-                    found.setdefault(section, []).append(other[section])
+                    outcome[section] = other[section]
                 continue
             for key, item in value.items():
                 if other[section][key] != item:
-                    values = found.setdefault(f"{section}.{key}", [])
-                    if other[section][key] not in values:
-                        values.append(other[section][key])
-    return found
+                    outcome[f"{section}.{key}"] = other[section][key]
+        _add(outcomes, outcome)
+    return outcomes
 
 
-def valid_bin_values(trace: QualityTrace) -> list[tuple[float, float]] | None:
-    """(brightness, slope), unrounded, with each subset of the tied bins left out."""
+def valid_bin_values(trace: QualityTrace) -> list[tuple[list[float], list[float]]] | None:
+    """For each subset of the tied bins left out, the brightness and the slope it can
+    publish: each rounded, and also its other rounding where the unrounded value is
+    within its bound (``proxy_tolerances``) of a half step."""
     assert trace.tied_spectrum is not None
-    freqs, power, valid, tied = trace.tied_spectrum
+    freqs, power, bin_error, valid, tied = trace.tied_spectrum
     if np.any(tied & ~valid):
         return None
     flippable = np.flatnonzero(tied)
     if len(flippable) > MAX_FLIPPED_BINS:
         return None
+
+    def published(value: float, tolerance: float) -> list[float]:
+        rounded = [round(value, 3)]
+        if rounding_tie(value, tolerance, 3):
+            rounded.append(other_rounding(value, 3))
+        return rounded
+
     values = []
     for size in range(1, len(flippable) + 1):
         for subset in combinations(flippable, size):
@@ -164,27 +211,39 @@ def valid_bin_values(trace: QualityTrace) -> list[tuple[float, float]] | None:
             mask[list(subset)] = False
             brightness, slope = proxies_from_bins(freqs, power, mask)
             # Fewer than two bins left is an availability tie, which the trace marks
-            # and which has no computed alternatives.
+            # and which has no computed outcomes.
             if brightness is not None and slope is not None:
-                values.append((brightness, slope))
+                brightness_tolerance, slope_tolerance = proxy_tolerances(
+                    freqs, power, bin_error, mask
+                )
+                values.append(
+                    (published(brightness, brightness_tolerance), published(slope, slope_tolerance))
+                )
     return values
 
 
 def quality_alternatives(kind: str, trace: QualityTrace) -> Alternatives | None:
-    """The quality fields' other values for one tie of one ``estimate_live_quality`` call."""
+    """The quality outcomes of one tie of one ``estimate_live_quality`` call."""
     if kind in ROUNDING_FIELDS:
         name, attribute = ROUNDING_FIELDS[kind]
-        return {name: [other_rounding(getattr(trace, attribute), 3)]}
+        return [{name: other_rounding(getattr(trace, attribute), 3)}]
     if kind != "quality valid bins":
         return None
     values = valid_bin_values(trace)
     if values is None:
         return None
     result = trace.result
-    brightness = sorted({round(b, 3) for b, _ in values} - {result.brightness})
-    slope = sorted({round(s, 3) for _, s in values} - {result.spectral_slope_db_per_octave})
-    found = {"quality.brightness": brightness, "quality.spectral_slope_db_per_octave": slope}
-    return {name: values for name, values in found.items() if values}
+    outcomes: Alternatives = []
+    for brightnesses, slopes in values:
+        for brightness in brightnesses:
+            for slope in slopes:
+                outcome: Outcome = {}
+                if brightness != result.brightness:
+                    outcome["quality.brightness"] = brightness
+                if slope != result.spectral_slope_db_per_octave:
+                    outcome["quality.spectral_slope_db_per_octave"] = slope
+                _add(outcomes, outcome)
+    return outcomes
 
 
 @dataclass

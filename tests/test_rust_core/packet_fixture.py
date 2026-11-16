@@ -2,7 +2,8 @@
 
 ``generate_packet_fixtures.py`` writes ``FIXTURE`` from the Python reference. Each
 stream holds the reference's packets chunk by chunk, and each tied packet its ties: per
-tie kind, the values each field the tie feeds takes when the decision goes the other way
+tie kind, its outcomes other than the reference's, each a ``{"section.key": value}`` map
+of every field that differs from the reference's packet when the decision goes that way
 (``tie_alternatives``), or ``None`` where none were computed.
 
 ``compare_stream`` holds the binding's packets to the reference's:
@@ -13,12 +14,16 @@ tie kind, the values each field the tie feeds takes when the decision goes the o
   rounding: ``rms_dbfs`` and ``peak_dbfs`` by 20 * 2 ulp(log10 x) + ulp(dBFS)
   (``test_levels_parity.py``), a cents ``error`` by tau = 8u |error| and ``score`` by
   tau / (2 tol) + 4u (``test_exercise_scoring_parity.py``);
-- otherwise the field takes one of the values a tie in its own packet gives it (or such
-  a value within the same rounding); a tie whose alternatives were not computed fails
-  wherever it appears;
-- otherwise, where a tie of an earlier packet carries the field (the analyzer's pitch
-  state, the accumulators), the difference is a flip, counted per field; the tests
-  require none;
+- a tie whose outcomes were not computed fails wherever it appears;
+- a packet that differs beyond rounding passes if one choice explains it: for each tie
+  in the packet, the reference's outcome or one of its recorded outcomes, applied
+  together. No two chosen outcomes may set the same field (the generator records the
+  joint outcomes of ties that can, on one of them). A field a chosen outcome sets must
+  equal its value, or be within the rounding above around it, and every other field
+  must match the reference as above;
+- otherwise, under the choice that leaves fewest fields unexplained, a field a tie of an
+  earlier packet carries (the analyzer's pitch state, the accumulators) is a flip,
+  counted per field; the tests require none;
 - any other difference fails.
 """
 
@@ -30,6 +35,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import cache
+from itertools import product
 from typing import Any
 
 from tests.test_rust_core.replay import REPO
@@ -52,7 +58,7 @@ class Comparison:
     tied_differing: Counter[str] = field(default_factory=Counter)
     # Per tie kind, the packets it marks.
     ties: Counter[str] = field(default_factory=Counter)
-    # Per tie kind, the fields that took one of its alternatives.
+    # Per tie kind, the fields that took a value of one of its outcomes.
     alternatives_used: Counter[str] = field(default_factory=Counter)
     # Per field, the packets after a state-carrying tie that differ there.
     flips: Counter[str] = field(default_factory=Counter)
@@ -109,9 +115,13 @@ def _value(packet: dict[str, Any], name: str) -> Any:
     return packet[section][key] if key else packet[section]
 
 
-def _with(reference: dict[str, Any], name: str, value: Any) -> dict[str, Any]:
-    section, _, key = name.partition(".")
-    return {**reference, section: {**reference[section], key: value}}
+def _with(reference: dict[str, Any], outcome: dict[str, Any]) -> dict[str, Any]:
+    """``reference`` with the fields ``outcome`` sets taking its values."""
+    packet = {**reference}
+    for name, value in outcome.items():
+        section, _, key = name.partition(".")
+        packet[section] = {**packet[section], key: value} if key else value
+    return packet
 
 
 def _differing(
@@ -134,25 +144,48 @@ def _differing(
     return differing
 
 
-def _alternative_kind(
-    name: str,
+def _matches(name: str, expected: dict[str, Any], packet: dict[str, Any], tolerance: float) -> bool:
+    """Whether the field equals ``expected``'s, or is within its rounding bound of it."""
+    actual = _value(packet, name)
+    if actual == _value(expected, name):
+        return True
+    section, _, key = name.partition(".")
+    return bool(key) and _within_rounding(section, key, expected, actual, tolerance)
+
+
+def _explain(
+    differing: list[str],
     reference: dict[str, Any],
     packet: dict[str, Any],
     ties: list[dict[str, Any]],
     tolerance: float,
-) -> str | None:
-    """The kind of a tie in the packet whose alternatives give the field its value."""
-    actual = _value(packet, name)
-    for tie in ties:
-        for value in tie["alternatives"].get(name, []):
-            if actual == value:
-                return str(tie["kind"])
-            section, _, key = name.partition(".")
-            if key and _within_rounding(
-                section, key, _with(reference, name, value), actual, tolerance
-            ):
-                return str(tie["kind"])
-    return None
+) -> tuple[list[str], dict[str, str]]:
+    """The choice of one outcome per tie (the reference's or a recorded one) that leaves
+    fewest fields unexplained: those fields, in packet order, and the tie kind whose
+    outcome explains each other differing field."""
+    options = [[None, *tie["alternatives"]] for tie in ties]
+    best: tuple[list[str], dict[str, str]] | None = None
+    for choice in product(*options):
+        chosen: dict[str, list[str]] = {}
+        for tie, outcome in zip(ties, choice, strict=True):
+            for name in outcome or {}:
+                chosen.setdefault(name, []).append(tie["kind"])
+        if any(len(kinds) > 1 for kinds in chosen.values()):
+            continue
+        expected = _with(reference, {k: v for o in choice for k, v in (o or {}).items()})
+        names = differing + [name for name in chosen if name not in differing]
+        unexplained = [name for name in names if not _matches(name, expected, packet, tolerance)]
+        if best is None or len(unexplained) < len(best[0]):
+            explained = {
+                name: chosen[name][0]
+                for name in differing
+                if name in chosen and name not in unexplained
+            }
+            best = (unexplained, explained)
+            if not unexplained:
+                break
+    assert best is not None
+    return best
 
 
 def compare_stream(
@@ -178,11 +211,13 @@ def compare_stream(
         carried.update(item for tie in own for item in carries[tie["kind"]])
         if packet == reference:
             continue
-        for item in _differing(reference, packet, tolerance, comparison):
-            kind = _alternative_kind(item, reference, packet, own, tolerance)
-            if kind is not None:
-                comparison.tied_differing[item] += 1
-                comparison.alternatives_used[kind] += 1
-                continue
+        differing = _differing(reference, packet, tolerance, comparison)
+        if not differing:
+            continue
+        unexplained, explained = _explain(differing, reference, packet, own, tolerance)
+        for item, kind in explained.items():
+            comparison.tied_differing[item] += 1
+            comparison.alternatives_used[kind] += 1
+        for item in unexplained:
             assert item in later, f"{name} packet {index} differs in {item}"
             comparison.flips[item] += 1
