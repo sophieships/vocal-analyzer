@@ -81,6 +81,33 @@ The checks:
    stretches of time, and frames drawn at random. The table gives the 95th percentile of the
    absolute change from the speaker's full fit in each column.
 
+### Competing minima of the cost curve
+
+The scale is the arg-min of one summed cost curve over 49 shifts, and on some recordings that
+curve has a second minimum of nearly equal cost some 20 bins away (#1526). The formant check
+reports how often that happens and what a rule withholding such a reading would remove; the
+engine has no such rule yet. From each saved cost curve:
+
+- **Local minima**: shifts whose cost is lower than both neighbours'; an end point needs only
+  its one neighbour higher, and a run of equal costs is none.
+- **Competitor**: the lowest-cost local minimum at least 8 bins (a ratio of 1.12) from the
+  arg-min. Its scale is kept per condition in `checks.json` under `curves`, with the margin and
+  depth.
+- **Depth**: the curve's maximum minus the arg-min's cost. **Margin**: the competitor's cost
+  above the arg-min's as a share of the depth; 1.0 when there is no competitor, 0 for a tie.
+
+Two tables follow the formant tables. The first gives, for the original, the 1.00 resynthesis
+and each ratio, how many files have a curve, how many of those have a competitor with a margin
+under 0.5, and the median depth; it counts curves whose scale is withheld. The second applies
+the rule "withhold when the margin is under T" for T = 0.1, 0.2, 0.3, 0.4 and 0.5 (and no rule)
+to the formant readings at ratios other than 1.00. A reading's error is its change from the 1.00
+baseline minus the true change, in 100 × natural log; it is wrong above 5 and good at 2.5 or
+less. Per threshold: readings withheld, wrong ones removed, good ones lost, wrong ones left, how
+many unaltered originals with a scale it would withhold (they have no known answer, so no
+error), and the per-speaker slope refitted on the readings it keeps (count, median, minimum,
+how many under 0.80). The rule leaves the 1.00 baseline in place, so every error keeps its
+reference.
+
 ## Result
 
 One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.

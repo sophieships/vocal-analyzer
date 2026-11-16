@@ -14,7 +14,13 @@ from benchmarks.resonance_scale.checks import (
     raise_aperiodicity,
     warp_envelope,
 )
-from benchmarks.resonance_scale.checks_report import separation, slope, summarize
+from benchmarks.resonance_scale.checks_report import (
+    curve_shape,
+    local_minima,
+    separation,
+    slope,
+    summarize,
+)
 from vocal_analyzer.engine.resonance_scale import MAX_HARMONICS, HarmonicFrames
 
 RATE = 16000.0
@@ -95,8 +101,18 @@ def test_separation_counts_the_errors_of_the_best_threshold_when_they_overlap():
     assert errors == 1
 
 
-def _reading(scale: float) -> dict[str, float]:
-    return {"scale": scale, "low": scale * 0.99, "high": scale * 1.01}
+def _curve(margin: float) -> list[float]:
+    """49 shifts at a cost of 10 with the best, 0, at index 24 and, for a margin under 1, a
+    second minimum 16 bins away at 10 times the margin."""
+    curve = [10.0] * 49
+    curve[24] = 0.0
+    if margin < 1.0:
+        curve[40] = 10.0 * margin
+    return curve
+
+
+def _reading(scale: float, margin: float = 1.0) -> dict:
+    return {"scale": scale, "low": scale * 0.99, "high": scale * 1.01, "cost_curve": _curve(margin)}
 
 
 def _formant_results(exponent: float) -> dict[str, dict]:
@@ -134,3 +150,105 @@ def test_formant_summary_counts_intervals_that_cover_the_true_ratio():
     assert by_ratio["1.10"][1] == pytest.approx(100 * math.log(1.10))
     assert by_ratio["1.10"][3] == pytest.approx(50 * math.log(1.10))
     assert summarize(_formant_results(1.0), ["formant"])["formant"]["tables"][0]["rows"][1][-1] == 2
+
+
+def test_local_minima_count_an_end_point_lower_than_its_one_neighbour():
+    # Index 0 is under its neighbour 3, index 2 under 3 and 4, index 5 under 4; the run of
+    # two 4s is no minimum.
+    assert local_minima([1.0, 3.0, 2.0, 4.0, 4.0, 0.0]) == [0, 2, 5]
+
+
+def test_a_curve_with_one_minimum_has_no_competitor_and_a_margin_of_one():
+    assert curve_shape([5.0, 3.0, 1.0, 3.0, 5.0]) == {
+        "margin": 1.0,
+        "depth": 4.0,
+        "competitor_scale": None,
+    }
+
+
+def test_a_second_minimum_five_bins_away_is_no_competitor():
+    curve = [10.0] * 49
+    curve[10], curve[15] = 0.0, 1.0
+
+    assert curve_shape(curve)["margin"] == 1.0
+
+
+def test_an_end_point_minimum_competes():
+    # Index 0 is a shift of -24 bins, a scale of 2^(-24/48) = 0.7071; its cost of 2 sits 2/10
+    # of the depth above the best.
+    curve = [10.0] * 49
+    curve[0], curve[24] = 2.0, 0.0
+
+    assert curve_shape(curve) == {"margin": 0.2, "depth": 10.0, "competitor_scale": 0.7071}
+
+
+def test_the_lowest_of_several_distant_minima_competes():
+    # Index 40 is a shift of 16 bins, a scale of 2^(16/48) = 1.2599.
+    curve = [10.0] * 49
+    curve[5], curve[24], curve[40] = 6.0, 0.0, 3.0
+
+    assert curve_shape(curve) == {"margin": 0.3, "depth": 10.0, "competitor_scale": 1.2599}
+
+
+def test_two_equal_minima_have_a_margin_of_zero():
+    # The arg-min is the first, index 10; the other, index 30, is a shift of 6 bins, a scale
+    # of 2^(6/48) = 1.0905.
+    curve = [10.0] * 49
+    curve[10], curve[30] = 0.0, 0.0
+
+    assert curve_shape(curve) == {"margin": 0.0, "depth": 10.0, "competitor_scale": 1.0905}
+
+
+# Per speaker and ratio: the reading's error from the true change, and its curve's margin.
+# a 0.90 is wrong at margin 0.15, a 1.10 good at 0.05, a 1.20 wrong with no competitor;
+# b 0.90 is good at 0.45, b 1.10 neither (error 3) at 0.25, b 1.20 good with no competitor.
+READINGS = {
+    "a": {"0.90": (10.0, 0.15), "1.10": (1.0, 0.05), "1.20": (-6.0, 1.0)},
+    "b": {"0.90": (0.0, 0.45), "1.10": (3.0, 0.25), "1.20": (0.0, 1.0)},
+}
+ORIGINAL_MARGINS = {"a": 0.35, "b": 1.0}
+
+
+def _competitor_tables() -> list[dict]:
+    results = {}
+    for speaker, readings in READINGS.items():
+        record = {"original": _reading(1.0, ORIGINAL_MARGINS[speaker])}
+        record["formant:1.00"] = _reading(1.0)
+        for ratio, (error, margin) in readings.items():
+            record[f"formant:{ratio}"] = _reading(float(ratio) * math.exp(error / 100), margin)
+        results[speaker] = record
+    return summarize(results, ["formant"])["formant"]["tables"][2:]
+
+
+def test_competitor_counts_per_ratio():
+    rows = _competitor_tables()[0]["rows"]
+
+    assert rows == [
+        ["original", 2, 1, 10.0],
+        ["1.00", 2, 0, 10.0],
+        ["0.90", 2, 2, 10.0],
+        ["1.10", 2, 2, 10.0],
+        ["1.20", 2, 0, 10.0],
+    ]
+
+
+def test_withholding_by_margin_counts_wrong_removed_good_lost_and_originals():
+    rows = _competitor_tables()[1]["rows"]
+
+    # Threshold, withheld, wrong removed, good lost, wrong left, originals withheld, slopes.
+    assert [row[:7] for row in rows] == [
+        ["none", 0, 0, 0, 2, 0, 2],
+        [0.1, 1, 0, 1, 2, 0, 2],
+        [0.2, 2, 1, 1, 1, 0, 1],
+        [0.3, 3, 1, 1, 1, 0, 1],
+        [0.4, 3, 1, 1, 1, 1, 1],
+        [0.5, 4, 1, 2, 1, 1, 0],
+    ]
+
+
+def test_withholding_by_margin_refits_the_slopes_on_the_kept_readings():
+    rows = _competitor_tables()[1]["rows"]
+
+    # At 0.3 only b keeps three points, the baseline and its exact 0.90 and 1.20 readings.
+    assert rows[3][7:] == pytest.approx([1.0, 1.0, 0])
+    assert rows[5][7:] == [None, None, 0]

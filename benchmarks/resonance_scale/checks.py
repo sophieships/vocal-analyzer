@@ -30,7 +30,12 @@ from scipy import signal
 from benchmarks.no_change import analysis_method_key
 from benchmarks.paths import ARTIFACTS_DIR, CACHE_DIR
 from benchmarks.reporting import environment_metadata, git_metadata, now_utc, write_json
-from benchmarks.resonance_scale.checks_report import BASELINE, render_markdown, summarize
+from benchmarks.resonance_scale.checks_report import (
+    BASELINE,
+    curve_shapes,
+    render_markdown,
+    summarize,
+)
 from benchmarks.transfer import hash_file
 from benchmarks.validation.world_resynth import (
     require_pyworld,
@@ -315,7 +320,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     }
     write_json(
         args.output_dir / "checks.json",
-        {"metadata": metadata, "summary": summary, "speakers": results},
+        {
+            "metadata": metadata,
+            "summary": summary,
+            "curves": curve_shapes(results),
+            "speakers": results,
+        },
     )
     markdown = render_markdown(summary, speakers=len(runs))
     (args.output_dir / "checks.md").write_text(markdown + "\n")
