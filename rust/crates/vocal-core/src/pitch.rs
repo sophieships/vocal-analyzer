@@ -1,11 +1,11 @@
 //! Preview F0 and voicing from FFT-based normalized autocorrelation.
 //!
-//! Port of `src/vocal_analyzer/realtime/pitch.py`, which documents the continuity prior,
-//! the lower-octave check and every threshold. Samples are float64 (the reference casts
-//! its input with `np.asarray(samples, dtype=np.float64)`). The mean, the mean square and
-//! the band sums are NumPy's pairwise sums; `np.dot` goes through BLAS in the reference
-//! and is a sequential sum here, and the FFTs are `vocal_core::fft`, so the
-//! autocorrelation and the spectra agree with NumPy to rounding.
+//! The continuity prior, the lower-octave check and every threshold are those of the
+//! NumPy computation the committed reference packets were recorded from
+//! (`tests/fixtures/rust_core/`). Samples are float64. The mean, the mean square and the
+//! band sums are pairwise sums in NumPy's order; dot products, which NumPy hands to
+//! BLAS, are sequential sums here, and the FFTs are `vocal_core::fft`, so the
+//! autocorrelation and the spectra agree with NumPy's to rounding.
 
 use crate::InvalidArgument;
 use crate::fft::{self, Complex};

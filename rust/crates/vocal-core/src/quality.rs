@@ -1,10 +1,10 @@
 //! Live voice-quality proxy metrics for realtime previews.
 //!
-//! Port of `src/vocal_analyzer/realtime/quality.py`. Samples are float64 (the reference
-//! casts its input with `np.asarray(samples, dtype=np.float64)`). The mean, the mean
-//! square and the band sums are NumPy's pairwise sums; the spectrum is `vocal_core::fft`,
-//! `log2` and `log10` come from `libm`, and the slope is `polyfit_linear`, so the proxies
-//! agree with NumPy to rounding.
+//! Samples are float64. The mean, the mean square and the band sums are pairwise sums
+//! in NumPy's order; the spectrum is `vocal_core::fft`, `log2` and `log10` come from
+//! `libm`, and the slope is `polyfit_linear`, so the proxies agree to rounding with the
+//! NumPy computation the committed reference packets were recorded from
+//! (`tests/fixtures/rust_core/`).
 
 use crate::InvalidArgument;
 use crate::fft;

@@ -1,6 +1,6 @@
 //! Stateful streaming decimation for live formant analysis.
 //!
-//! Port of `src/vocal_analyzer/realtime/resampling.py`. The browser streams PCM at the
+//! The browser streams PCM at the
 //! microphone's rate (typically 48 kHz, some devices 44.1 kHz); formant analysis runs at
 //! 16 kHz. The decimator carries the FIR filter's input tail and the fractional read
 //! position across calls, so decimating a stream chunk by chunk yields the same samples

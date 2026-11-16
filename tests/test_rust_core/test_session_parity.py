@@ -1,4 +1,4 @@
-"""The binding's analyzer rejects what ``StreamingAnalyzer`` and ``BrowserRealtimeSession`` reject.
+"""The binding's analyzer rejects what the reference's analyzer and browser session rejected.
 
 Each case gives the binding an input on a fresh session and compares the outcome with
 the reference's, committed in ``packet_fixture.FIXTURE`` under the input's key

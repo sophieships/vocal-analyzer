@@ -1,12 +1,12 @@
 //! The live LPC pole fit and the peak filter that names three of its poles F1 to F3.
 //!
-//! Port of the live path of `src/vocal_analyzer/realtime/formant_peaks.py`, which
-//! documents the bandwidth unit and the filter. The frame's mean and mean square are
-//! NumPy's pairwise sums and the window is `np.hamming`; the autocorrelation and the
-//! Levinson dot products are sequential sums where the reference calls BLAS, and the roots
-//! come from `roots::roots`, so poles agree with the reference to rounding.
-//! `inspect_frame_formants` and `NARROW_PEAK_FILTER` serve only tests and diagnostics and
-//! are not ported.
+//! A pole's bandwidth is `B = -fs * ln(r) / pi`, approximately the -3 dB width of a narrow
+//! isolated peak. The frame's mean and mean square are pairwise sums in NumPy's order and
+//! the window is `np.hamming`'s; the autocorrelation and the Levinson dot products are
+//! sequential sums where NumPy calls BLAS, and the roots come from `roots::roots`, so
+//! poles agree with the committed reference packets to rounding. The binding's
+//! `inspect_frame_formants` and `NARROW_PEAK_FILTER`, built on `frame_candidates`, serve
+//! only tests and diagnostics.
 
 use core::f64::consts::PI;
 
@@ -20,7 +20,7 @@ pub const MIN_VOICED_CONFIDENCE: f64 = 0.30;
 pub const MIN_CANDIDATE_FREQUENCY_HZ: f64 = 90.0;
 
 /// Which LPC poles count as formant candidates; both bandwidth bounds are strict. The
-/// reference's filter also has a `name`, which only `inspect_frame_formants` reports.
+/// binding's filter also has a `name`, which only `inspect_frame_formants` reports.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PeakFilter {
     pub min_bandwidth_hz: f64,

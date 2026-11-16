@@ -1,8 +1,8 @@
-//! Live voice estimators, ported unchanged from `src/vocal_analyzer/realtime/`.
+//! Live voice estimators for the server's live sessions and the browser's live worker.
 //!
 //! Every floating-point operation runs in a fixed order with no fused multiply-add, and
 //! every transcendental function comes from the `libm` crate, so arm64, x86_64 and
-//! wasm32 builds compute the same bits. Parity with the Python reference is to rounding:
+//! wasm32 builds compute the same bits. Agreement with the reference packets is to rounding:
 //! NumPy delegates dot products to BLAS and transcendental functions to the platform, so
 //! its last bits vary by platform.
 
@@ -36,6 +36,6 @@ pub mod sibilants;
 pub mod transport;
 pub mod voicing_gate;
 
-/// An argument the reference implementation rejects, with its `ValueError` message.
+/// An argument the estimators reject, with its `ValueError` message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvalidArgument(pub &'static str);

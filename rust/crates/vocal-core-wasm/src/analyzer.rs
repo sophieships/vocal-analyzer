@@ -1,4 +1,4 @@
-//! The live analyzer: `BrowserRealtimeSession`, as the browser's live worker drives it.
+//! The live analyzer (`vocal_core::session`), as the browser's live worker drives it.
 //!
 //! The caller writes the configuration JSON into [`analyzer_config_input`] and calls
 //! [`analyzer_new`]; then, for each PCM frame, writes the frame into

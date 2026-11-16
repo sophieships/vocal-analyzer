@@ -1,16 +1,16 @@
 //! The live analyzer: one source chunk in, the packets for its crossed frame boundaries
 //! out.
 //!
-//! Port of `StreamingAnalyzer` (`src/vocal_analyzer/realtime/analyzer.py`): the ring
-//! buffer and scheduler, the voicing gate, the pitch continuity prior with its bounded
-//! override and spectral-conflict states, the two-tier voicing acceptance with its
-//! trusted anchors, and each metric in the reference's call order (the gate observes a
-//! packet after its frame metrics, before the rolling stats). The constants and their
-//! rationale are the reference's; the comments there explain them.
+//! The ring buffer and scheduler, the voicing gate, the pitch continuity prior with its
+//! bounded override and spectral-conflict states, the two-tier voicing acceptance with
+//! its trusted anchors, and each metric in a fixed call order (the gate observes a
+//! packet after its frame metrics, before the rolling stats). The constants and the call
+//! order are those of the `StreamingAnalyzer` the committed reference packets were
+//! recorded from (`tests/fixtures/rust_core/`).
 //!
-//! The reference times each packet with `time.perf_counter()`; here the host supplies the
-//! clock, in milliseconds, and a packet's latency is `round(end - start, 3)`. Its
-//! estimators read float32 windows that NumPy widens to float64, as `widen` does.
+//! The host supplies the clock, in milliseconds, and a packet's latency is
+//! `round(end - start, 3)`. The estimators read float32 windows widened to float64, as
+//! `widen` does.
 
 use std::collections::VecDeque;
 

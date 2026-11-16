@@ -1,6 +1,6 @@
 [package]
 name = "vocal-core"
-description = "Live voice estimators: the Rust port of src/vocal_analyzer/realtime"
+description = "Live voice estimators for the server's live sessions and the browser's live worker"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

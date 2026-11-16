@@ -64,7 +64,7 @@ const EXPORTED_FUNCTIONS = [
   'analyzer_output_len',
 ] as const;
 
-/** Streaming anti-alias decimator; see `vocal_analyzer.realtime.resampling`. */
+/** Streaming anti-alias decimator; see `rust/crates/vocal-core/src/resampling.rs`. */
 export interface Decimator {
   readonly outputRateHz: number;
   /** Decimate one chunk, continuing from the previous one. */
@@ -73,7 +73,7 @@ export interface Decimator {
   free(): void;
 }
 
-/** A live analysis session; see `vocal_analyzer.realtime.browser.BrowserRealtimeSession`. */
+/** A live analysis session; see `rust/crates/vocal-core/src/session.rs`. */
 export interface LiveSession {
   /** The normalized configuration, `json.dumps(RealtimeConfig.to_dict())`. */
   readonly config: string;

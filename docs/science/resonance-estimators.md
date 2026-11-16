@@ -12,7 +12,7 @@ and no whole-recording reference/target bands, including in the A/B overlay.
 For (400, 2000, 2800), both slopes are 1200 Hz; adding F4=3300 changes the
 whole-recording slope to 950 Hz while the contour stays 1200 Hz.
 
-Live `live_lpc_f1_f3_v1` is experimental **live F1–F3 spacing** from NumPy LPC,
+Live `live_lpc_f1_f3_v1` is experimental **live F1–F3 spacing** from LPC,
 30 ms frames, 20 ms hop, 5500 Hz ceiling, and median F1–F3. It must not inherit
 offline population bands. When a practice record is saved with a live median,
 the server (and the browser release's application layer) stamps this ID as its
@@ -23,7 +23,8 @@ unknown estimator.
 
 The live frame estimator fits an order-18 autocorrelation LPC to each 30 ms
 frame and calls the three lowest accepted poles F1–F3. A pole is accepted by a
-`PeakFilter` in `realtime/formant_peaks.py`: its frequency must sit strictly between
+`PeakFilter` (`rust/crates/vocal-core/src/formant_peaks.rs`, exposed by the
+`vocal_analyzer_core` binding): its frequency must sit strictly between
 90 Hz and the ceiling and its bandwidth strictly inside the filter's bounds.
 Bandwidth is the conventional pole bandwidth, `B = -fs ln|r| / π` for radius
 `r` at sample rate `fs`, approximately the −3 dB width of a narrow isolated

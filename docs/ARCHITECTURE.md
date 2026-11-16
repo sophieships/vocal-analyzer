@@ -110,7 +110,7 @@ a normal analysis job, so history, comparison and benchmarks stay anchored on th
 | `vocal_analyzer.engine` | Audio I/O, pitch, formants (whole-recording and per-vowel), voice quality, CPPS, LTAS, jitter and shimmer, HNR, intensity, F0–tilt coherence, sibilant moments, optional transcription and alignment. `analyzer.analyze_sound` / `analyze_file` are the main API |
 | `vocal_analyzer.engine.neural` | Optional ONNX infrastructure (model manifest, cache, session) and the WeSpeaker embedding and cosine similarity. Importing it never imports `onnxruntime`; `is_available()` defers that to call time. Model files are never bundled; they live under `platformdirs.user_cache_dir`, overridable with `VOCAL_ANALYZER_MODEL_CACHE` |
 | `vocal_analyzer.pipeline` | `run_analysis_pipeline`: one complete report (analysis, timeline, alignment, metric presentation, charts) from explicit adapter inputs, shared by the server and the browser worker |
-| `vocal_analyzer.realtime` | Live-preview packets and the streaming engine; `realtime/browser.py` is the browser worker's session |
+| `vocal_analyzer.realtime` | Live-preview packet models, PCM transport, the take recorder, and `core_analyzer.py`, the server's adapter to the Rust core |
 | `vocal_analyzer.models` | Dataclasses: `AnalysisResult` (mutable, like `AudioInfo`) and its parts, `ranges`, `profiles`, timeline and transcription payloads |
 | `vocal_analyzer.summaries` | `metric_registry.build_metric_displays`, the one profile-aware display contract every surface renders; each family has one canonical default field (`docs/design/presentation-policy.md`). `interpreter.generate_summary` writes the plain-English summary |
 | `vocal_analyzer.exercises` | Guided practice exercises: definitions, an adaptive library seeded from the user's history, target profiles, scoring |
@@ -321,11 +321,11 @@ time by `VITE_APPLICATION_MODE`:
 
 ## 9. Realtime live preview
 
-`vocal_analyzer.realtime` is a streaming engine with no batch or network dependencies.
-`realtime/analyzer.py:StreamingAnalyzer` takes PCM frames and, on a fixed hop, emits
-frozen `RealtimePacket`s (schema `realtime-packet-v2`) from `levels`, `pitch`,
-`rolling_stats` and the experimental `sibilants`, `quality` and `resonance` modules.
-`ring_buffer.py` schedules frames; `recorder.py:PcmRecorder` writes the take to a WAV.
+The live estimators are the Rust core `rust/crates/vocal-core` (ADR 0012), which the
+server runs through `realtime/core_analyzer.py` and the browser through WebAssembly. It
+takes PCM frames and, on a fixed hop, emits `RealtimePacket`s (`realtime-packet-v2`):
+levels, pitch, rolling stats and experimental sibilants, quality and resonance.
+`recorder.py:PcmRecorder` writes the take to a WAV.
 
 | Tier | Contents |
 |------|----------|

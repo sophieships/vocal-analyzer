@@ -1,13 +1,13 @@
 //! The sibilant frame and segment decisions the live accumulator reuses.
 //!
 //! Port of the parts of `src/vocal_analyzer/engine/sibilants.py` that
-//! `realtime/sibilants.py` imports: `MIN_SAMPLE_RATE_HZ`, `SibilantCandidateFrame`,
+//! the live accumulator uses: `MIN_SAMPLE_RATE_HZ`, `SibilantCandidateFrame`,
 //! `build_sibilant_frame_view` (with `sibilant_frame_frequency_view`, `_band_power` and
 //! `_zero_crossing_rate`), `decide_sibilant_candidate_frame` (with
 //! `sibilant_spectral_moments` and `_band_flatness`), `form_sibilant_segments` (with
 //! `merge_sibilant_candidate_frames`) and `aggregate_sibilant_segments` (with
 //! `_segment_median`). Saved analysis keeps calling the Python; this copy is held to it by
-//! `tests/test_rust_core/test_sibilants_parity.py` (ADR 0012, Risks).
+//! `tests/test_rust_core/test_sibilant_frames_parity.py` (ADR 0012, Risks).
 //!
 //! The live path always passes `voiced_times=np.array([])`, for which
 //! `is_near_voiced_time` returns `False` before it reads anything, so the voiced-time

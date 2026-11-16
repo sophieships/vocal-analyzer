@@ -1,6 +1,6 @@
 """The Rust analyzer reproduces the reference at its edges: stereo, limits, the clock.
 
-- Stereo through ``accept_pcm_json`` against ``BrowserRealtimeSession``, over the 20 ms
+- Stereo through ``accept_pcm_json`` against the reference session's packets, over the 20 ms
   streams with the recorded run's settings: a second channel at half the first's
   amplitude, the queue metadata cycling through backpressure and drops. Measured on
   macOS arm64, one run: 2,760 packets, none differing beyond rounding, within rounding

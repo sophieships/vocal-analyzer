@@ -1,9 +1,9 @@
 //! Experimental live resonance: per-frame LPC formants medianed over a trailing window.
 //!
-//! Port of the live path of `src/vocal_analyzer/realtime/resonance.py`: the streaming
-//! accumulator the analyzer feeds with the decimated 16 kHz stream, the voiced-frame
-//! gate and the median aggregation. The batch `estimate_live_resonance` is the
-//! reference's offline oracle, which nothing live calls, and is not ported.
+//! The streaming accumulator the analyzer feeds with the decimated 16 kHz stream, the
+//! voiced-frame gate and the median aggregation. The binding composes the batch
+//! `estimate_live_resonance`, an offline oracle that nothing live calls, from
+//! `voiced_frame_formants` and `median_resonance_estimate`.
 
 use std::collections::VecDeque;
 
