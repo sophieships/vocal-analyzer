@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import zlib
+from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -254,17 +255,16 @@ def content_record(run: Path, seed: int) -> dict[str, Any]:
     return {"full": _scale_fields(full), "frames": len(frames), "draws": draws}
 
 
-def _cache_path(method_key: str, speaker: str, run: Path, name: str) -> Path:
-    return CHECKS_DIR / method_key / f"{speaker}-{run.stem}-{name.replace(':', '_')}.json"
-
-
 def speaker_job(job: tuple[str, str, tuple[str, ...], str]) -> dict[str, Any]:
-    """Every named condition of one speaker's run, measuring only what is not cached."""
-    speaker, run_text, names, method_key = job
+    """Every named condition of one speaker's run, measuring only what is not cached. A cached
+    reading is named by the speaker, the file's stem and the start of its SHA-256, so a file
+    whose content changes is measured again."""
+    speaker, run_text, names, cache_dir = job
     run = Path(run_text)
+    stem = f"{speaker.replace('/', '_')}-{run.stem}-{hash_file(run, 'sha256')[:12]}"
     out = {}
     for name in names:
-        target = _cache_path(method_key, speaker, run, name)
+        target = Path(cache_dir) / f"{stem}-{name.replace(':', '_')}.json"
         if not target.exists():
             seed = zlib.crc32(f"{speaker}/{name}".encode())
             if name == "content":
@@ -288,10 +288,41 @@ def first_runs(groups_json: Path) -> list[tuple[str, str]]:
     return sorted((g["speaker_id"], g["members"][0]) for g in stratum["groups"])
 
 
+def recording_runs(paths: Sequence[Path]) -> list[tuple[str, str]]:
+    """(name, WAV file) for every file in ``paths``, each a WAV file or a directory searched
+    recursively for ``*.wav``, in name order. A file is named after its parent directory, with
+    ``/`` and its stem added when two files have parents of that name."""
+    files = set()
+    for path in paths:
+        if path.is_dir():
+            files.update(p.resolve() for p in path.rglob("*.wav"))
+        elif path.is_file():
+            files.add(path.resolve())
+        else:
+            raise ValueError(f"{path} is neither a file nor a directory")
+    parents = Counter(f.parent.name for f in files)
+    named = [
+        (f.parent.name if parents[f.parent.name] == 1 else f"{f.parent.name}/{f.stem}", str(f))
+        for f in files
+    ]
+    clashes = sorted(n for n, count in Counter(n for n, _ in named).items() if count > 1)
+    if clashes:
+        raise ValueError(f"several recordings are named {clashes}; run them separately")
+    return sorted(named)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--groups", type=Path, default=GROUPS_JSON)
-    parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
+    parser.add_argument(
+        "--recordings",
+        type=Path,
+        nargs="+",
+        help="WAV files or directories searched for *.wav, measured in place of the groups.",
+    )
+    parser.add_argument(
+        "--output-dir", type=Path, help=f"Default {OUTPUT_DIR}; required with --recordings."
+    )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--speakers", type=int, help="Only the first N speakers (a smoke run).")
     parser.add_argument("--checks", default=",".join(CHECKS), help="Comma-separated subset.")
@@ -302,10 +333,24 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(f"unknown checks {unknown}; choose from {sorted(CHECKS)}")
     if set(checks) & {"formant", "pitch", "breathy"}:
         require_pyworld()
-    runs = first_runs(args.groups)[: args.speakers]
+    if args.recordings:
+        if args.output_dir is None:
+            parser.error("--output-dir is required with --recordings")
+        try:
+            runs = recording_runs(args.recordings)[: args.speakers]
+        except ValueError as error:
+            parser.error(str(error))
+        material = f"{len(runs)} recordings, each file whole."
+        source: dict[str, Any] = {"recordings": [str(p) for p in args.recordings]}
+    else:
+        runs = first_runs(args.groups)[: args.speakers]
+        material = f"{len(runs)} speakers, the first 8-utterance run of each."
+        source = {"groups": str(args.groups)}
+    output_dir = args.output_dir or OUTPUT_DIR
     names = tuple(dict.fromkeys(name for check in checks for name in CHECKS[check]))
     method_key = analysis_method_key(AnalysisConfig())
-    jobs = [(speaker, run, names, method_key) for speaker, run in runs]
+    cache_dir = str(CHECKS_DIR / method_key)
+    jobs = [(speaker, run, names, cache_dir) for speaker, run in runs]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         results = dict(zip((s for s, _ in runs), pool.map(speaker_job, jobs), strict=True))
     summary = summarize(results, checks)
@@ -314,12 +359,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         "git": git_metadata(),
         "environment": environment_metadata(),
         "analysis_method_key": method_key,
-        "groups": str(args.groups),
+        **source,
         "speakers": len(runs),
         "checks": checks,
     }
     write_json(
-        args.output_dir / "checks.json",
+        output_dir / "checks.json",
         {
             "metadata": metadata,
             "summary": summary,
@@ -327,8 +372,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "speakers": results,
         },
     )
-    markdown = render_markdown(summary, speakers=len(runs))
-    (args.output_dir / "checks.md").write_text(markdown + "\n")
+    markdown = render_markdown(summary, material=material)
+    (output_dir / "checks.md").write_text(markdown + "\n")
     print(markdown)
 
 

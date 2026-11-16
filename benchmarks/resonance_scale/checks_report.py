@@ -455,10 +455,11 @@ def _cell(value: object) -> str:
     return f"{value:.2f}" if isinstance(value, float) else str(value)
 
 
-def render_markdown(summary: dict[str, Any], *, speakers: int) -> str:
+def render_markdown(summary: dict[str, Any], *, material: str) -> str:
+    """``material`` is the opening sentence, naming what was measured."""
     lines = [
-        f"{speakers} speakers, the first 8-utterance run of each. Changes are 100 times "
-        "the natural log of the ratio; Largest is the largest absolute value."
+        f"{material} Changes are 100 times the natural log of the ratio; Largest is the "
+        "largest absolute value."
     ]
     for table in (t for check in summary.values() for t in check["tables"]):
         lines += [

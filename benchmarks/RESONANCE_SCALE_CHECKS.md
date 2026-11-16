@@ -108,6 +108,23 @@ error), and the per-speaker slope refitted on the readings it keeps (count, medi
 how many under 0.80). The rule leaves the 1.00 baseline in place, so every error keeps its
 reference.
 
+### Local recordings
+
+```sh
+uv run --group pitch-bench python -m benchmarks.resonance_scale.checks \
+  --recordings PATH [PATH ...] --output-dir DIR --checks formant --workers 4
+```
+
+`--recordings` runs the checks on local WAV files in place of the held-out LibriSpeech runs.
+Each PATH is a WAV file or a directory searched recursively for `*.wav`. Each file is one
+speaker, named after its parent directory, with the file stem added when two files have parents
+of the same name; two files that still share a name stop the run. `--output-dir` has no
+default here, so results of private recordings go only where the command names. Cached
+readings, here and for the held-out runs, are named by the speaker, the file stem and the first
+12 hex digits of the file's SHA-256, under the same `checks-v2/<key>/` directory, so an edited
+file is measured again. Any of `--checks` applies, `content` included; `--speakers N` takes the
+first N files in name order.
+
 ## Result
 
 One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.

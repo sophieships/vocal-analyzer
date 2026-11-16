@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import numpy as np
+import parselmouth
 import pytest
 
+from benchmarks.resonance_scale import checks
 from benchmarks.resonance_scale.checks import (
     add_noise,
     contiguous_segments,
     high_band_db,
     raise_aperiodicity,
+    recording_runs,
     warp_envelope,
 )
 from benchmarks.resonance_scale.checks_report import (
@@ -252,3 +257,71 @@ def test_withholding_by_margin_refits_the_slopes_on_the_kept_readings():
     # At 0.3 only b keeps three points, the baseline and its exact 0.90 and 1.20 readings.
     assert rows[3][7:] == pytest.approx([1.0, 1.0, 0])
     assert rows[5][7:] == [None, None, 0]
+
+
+def _touch(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"")
+    return path
+
+
+def test_recordings_are_found_in_folders_and_named_after_their_parent(tmp_path):
+    take = _touch(tmp_path / "a" / "x" / "take.wav")
+    other = _touch(tmp_path / "b" / "y" / "other.wav")
+    second = _touch(tmp_path / "b" / "y" / "take.wav")
+    _touch(tmp_path / "b" / "y" / "notes.txt")
+    solo = _touch(tmp_path / "c" / "z" / "solo.wav")
+
+    runs = recording_runs([tmp_path / "a", tmp_path / "b", solo, take])
+
+    assert runs == [
+        ("x", str(take.resolve())),
+        ("y/other", str(other.resolve())),
+        ("y/take", str(second.resolve())),
+        ("z", str(solo.resolve())),
+    ]
+
+
+def test_recordings_whose_parent_and_stem_both_match_are_refused(tmp_path):
+    _touch(tmp_path / "a" / "x" / "take.wav")
+    _touch(tmp_path / "b" / "x" / "take.wav")
+
+    with pytest.raises(ValueError, match="x/take"):
+        recording_runs([tmp_path])
+
+
+def test_a_missing_recordings_path_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="neither a file nor a directory"):
+        recording_runs([tmp_path / "absent.wav"])
+
+
+def _harmonic_wav(path: Path, f0_hz: float) -> None:
+    rate = 16000
+    t = np.arange(4 * rate) / rate
+    phase = 2 * np.pi * np.cumsum(f0_hz * (1 + 0.03 * np.sin(2 * np.pi * 3 * t))) / rate
+    samples = sum(np.sin(k * phase) / k for k in range(1, 40))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    parselmouth.Sound(0.1 * samples / np.abs(samples).max(), rate).save(str(path), "WAV")
+
+
+def test_a_recordings_run_measures_each_file_and_caches_same_stems_apart(tmp_path, monkeypatch):
+    _harmonic_wav(tmp_path / "in" / "a" / "x" / "take.wav", 150.0)
+    _harmonic_wav(tmp_path / "in" / "b" / "y" / "take.wav", 200.0)
+    monkeypatch.setattr(checks, "CHECKS_DIR", tmp_path / "cache")
+    out = tmp_path / "out"
+
+    recordings = ["--recordings", str(tmp_path / "in"), "--checks", "noise"]
+    checks.main([*recordings, "--output-dir", str(out), "--workers", "1"])
+
+    speakers = json.loads((out / "checks.json").read_text())["speakers"]
+    assert sorted(speakers) == ["x", "y"]
+    # Four conditions (original and three noise levels) for each of the two files.
+    assert len(list((tmp_path / "cache").rglob("*.json"))) == 8
+    # A steady synthetic tone gives no scale, but its curve over the 49 shifts is kept.
+    assert all(len(r["cost_curve"]) == 49 for s in speakers.values() for r in s.values())
+    assert (out / "checks.md").read_text().startswith("2 recordings, each file whole.")
+
+
+def test_a_recordings_run_needs_an_output_directory(tmp_path):
+    with pytest.raises(SystemExit):
+        checks.main(["--recordings", str(tmp_path), "--checks", "noise"])
