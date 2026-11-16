@@ -9,9 +9,9 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter
 from starlette.responses import Response
+from vocal_analyzer_core import LIVE_RESONANCE_ESTIMATOR
 
 from vocal_analyzer.exercises.take_context import TakeContext
-from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
 from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.dto.practice import (

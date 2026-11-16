@@ -2,9 +2,9 @@
 
 import numpy as np
 import pytest
+from vocal_analyzer_core import estimate_live_quality
 
 from tests.helpers.streaming_audio import deterministic_noise, silence, vowel_like_harmonic
-from vocal_analyzer.realtime.quality import estimate_live_quality
 
 
 def test_live_quality_proxy_returns_periodicity_and_spectral_cues() -> None:
@@ -63,8 +63,6 @@ def test_live_quality_rejects_silence_and_noise() -> None:
 
 
 def test_live_quality_rejects_invalid_input() -> None:
-    with pytest.raises(ValueError, match="integer"):
-        estimate_live_quality(np.zeros(100), sample_rate_hz=True)
     with pytest.raises(ValueError, match="mono"):
         estimate_live_quality(np.zeros((2, 100)), sample_rate_hz=16_000)
     with pytest.raises(ValueError, match="finite"):

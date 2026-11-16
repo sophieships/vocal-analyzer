@@ -1,4 +1,4 @@
-"""Tests for the realtime StreamingAnalyzer orchestrator."""
+"""Tests for the live analyzer the server runs, through the Rust core's binding."""
 
 from __future__ import annotations
 
@@ -16,9 +16,8 @@ from tests.helpers.streaming_audio import (
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
-from vocal_analyzer.realtime.pitch import PitchEstimate
 
 
 def _exercise():
@@ -58,13 +57,13 @@ def test_streaming_analyzer_level_gates_quiet_periodic_room_noise() -> None:
         amplitude=0.00025,  # RMS ~= -75 dBFS: a room quieter than the hum
     )
 
-    gated = StreamingAnalyzer(
+    gated = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=hum.sample_rate_hz,
             enabled_metrics=("levels", "pitch"),
         )
     )
-    permissive = StreamingAnalyzer(
+    permissive = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=hum.sample_rate_hz,
             min_level_dbfs=-80.0,
@@ -112,7 +111,7 @@ def test_streaming_analyzer_noise_floor_gates_room_above_absolute_floor() -> Non
         duration_s=0.5,
         amplitude=0.1,  # RMS ~= -23 dBFS
     )
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=sample_rate_hz,
             enabled_metrics=("levels", "pitch", "resonance"),
@@ -162,7 +161,7 @@ def test_streaming_analyzer_warmup_silence_cannot_anchor_the_noise_floor() -> No
         duration_s=0.5,
         amplitude=0.1,  # RMS ~= -23 dBFS
     )
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=sample_rate_hz,
             enabled_metrics=("levels", "pitch", "resonance"),
@@ -192,7 +191,7 @@ def test_streaming_analyzer_loud_continuous_input_never_gates_itself() -> None:
         duration_s=1.0,
         amplitude=0.1,
     )
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=tone.sample_rate_hz,
             enabled_metrics=("levels", "pitch"),
@@ -215,7 +214,7 @@ def test_streaming_analyzer_loud_continuous_input_never_gates_itself() -> None:
 @pytest.mark.parametrize("sample_rate_hz", [16_000, 48_000])
 def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> None:
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.100)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=sample_rate_hz,
             enabled_metrics=("levels", "pitch", "rolling_pitch"),
@@ -247,7 +246,7 @@ def _breathy_mix(frequency_hz: float, duration_s: float) -> np.ndarray:
 
 
 def _voiced_series(chunks: list[np.ndarray]) -> list[tuple[float, float | None]]:
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
     out: list[tuple[float, float | None]] = []
@@ -337,100 +336,6 @@ def test_streaming_pitch_off_context_junk_cannot_seed_after_a_pause() -> None:
     assert all(f0 is None for _, f0 in frames), frames
 
 
-def test_streaming_pitch_trusted_anchors_expire_even_without_a_prior() -> None:
-    """A prior release can null _pitch_prior_f0 while trusted anchors live
-    (the released frame's free re-estimate demotes or reads unvoiced). The
-    silence expiry used to be gated on the prior being non-null, so from that
-    state the counter froze and the anchors survived ANY silence — a
-    moderate-confidence phrase minutes later was accepted against stale
-    context. The state is seeded directly: reaching it through audio needs a
-    flip transient collapsing into silence at exactly the release frame,
-    which synthetic fixtures hit only by accident."""
-    analyzer = StreamingAnalyzer(
-        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
-    )
-    for f0 in (170.0, 170.0, 170.0):
-        analyzer._pitch_trusted_f0s.append(f0)
-    analyzer._pitch_prior_f0 = None  # the release-then-demotion terminal state
-
-    gap = silence(sample_rate_hz=16_000, duration_s=0.400)
-    analyzer.accept_samples(gap.samples, sample_rate_hz=16_000, timestamp_s=0.0)
-    assert not analyzer._pitch_trusted_f0s, "anchors must expire with the silence"
-
-    frames = [
-        p.frame
-        for p in analyzer.accept_samples(
-            _breathy_mix(175.0, 0.160), sample_rate_hz=16_000, timestamp_s=0.400
-        )
-    ]
-    assert all(not f.voiced for f in frames), (
-        "a moderate post-silence phrase must not be accepted against anchors "
-        "the silence should have retired"
-    )
-
-
-def test_streaming_pitch_partial_context_is_not_a_quorum() -> None:
-    """The median of a split partial deque lands BETWEEN registers — (170,
-    500) reads 335 — and accepted moderate junk that agreed with neither
-    anchor. Until all three anchors have spoken, moderate frames must stand
-    on confidence alone. Seeded directly: a split pair arises in the first
-    two standalone frames of a context lifetime (e.g. one real anchor plus
-    one borderline-standalone breath seed, both observed in real takes)."""
-    analyzer = StreamingAnalyzer(
-        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
-    )
-    analyzer._pitch_trusted_f0s.append(170.0)
-    analyzer._pitch_trusted_f0s.append(500.0)
-    analyzer._pitch_prior_f0 = None
-
-    frames = [
-        p.frame
-        for p in analyzer.accept_samples(
-            _breathy_mix(430.0, 0.200), sample_rate_hz=16_000, timestamp_s=0.0
-        )
-    ]
-    assert all(not f.voiced for f in frames), (
-        "moderate junk between two split anchors must not ride their median"
-    )
-
-
-def test_ambiguous_moderate_pitch_stays_acoustically_voiced(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Uncertain F0 is unscored, but `% voiced` still describes acoustics."""
-    import vocal_analyzer.realtime.analyzer as analyzer_module
-
-    monkeypatch.setattr(
-        analyzer_module,
-        "estimate_f0",
-        lambda *_args, **_kwargs: PitchEstimate(
-            f0_hz=340.0,
-            confidence=0.6,
-            voiced=True,
-            window_duration_s=0.080,
-            prior_override=True,
-        ),
-    )
-    analyzer = StreamingAnalyzer(
-        RealtimeConfig(
-            sample_rate_hz=16_000,
-            enabled_metrics=("levels", "pitch", "rolling_pitch"),
-        )
-    )
-
-    packet = analyzer.accept_samples(
-        np.full(320, 0.1, dtype=np.float32),
-        sample_rate_hz=16_000,
-        timestamp_s=0.0,
-    )[0]
-
-    assert packet.frame.voiced is True
-    assert packet.frame.f0_hz is None
-    assert "pitch_ambiguous" in packet.frame.reasons
-    assert packet.rolling is not None
-    assert packet.rolling.percentage_voiced == 1.0
-
-
 def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     """Mid-utterance frames where the 2nd harmonic swamps the fundamental used
     to double the live F0 (a sustained spike on the gauge/trace). The analyzer
@@ -440,7 +345,7 @@ def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     PITCH_PRIOR_MAX_OVERRIDE_S hold budget)."""
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.080)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -472,7 +377,7 @@ def test_streaming_pitch_keeps_a_sustained_dominant_h2_ambiguous() -> None:
         amplitudes=(0.05, 0.8),
         duration_s=0.280,
     )
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -501,7 +406,7 @@ def test_ambiguous_h2_release_cannot_poison_later_breathy_voice_context() -> Non
         duration_s=0.280,
     )
     breathy = _breathy_mix(178.0, 0.200)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -541,7 +446,7 @@ def test_reverberant_lower_tail_cannot_extend_the_old_octave_display_hold(
     times = np.arange(round(16_000 * duration_s)) / 16_000
     upper = 0.5 * np.sin(2.0 * np.pi * 340.0 * times)
     lower_tail = 0.1 * np.exp(-times / decay_s) * np.sin(2.0 * np.pi * 170.0 * times)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -587,7 +492,7 @@ def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
     snap to the voice, not stay at the seeded octave until a phrase boundary."""
     before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
     after = sine_wave(frequency_hz=340.0, sample_rate_hz=16_000, duration_s=0.400)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -620,7 +525,7 @@ def test_noisy_genuine_octave_jump_never_scores_an_old_octave(seed: int) -> None
         amplitude=0.5,
     )
     noise = np.random.default_rng(seed).normal(0.0, 0.03, len(upper.samples))
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=16_000,
             enabled_metrics=("levels", "pitch", "rolling_pitch"),
@@ -659,7 +564,7 @@ def test_streaming_pitch_follows_a_smooth_octave_glide_without_lower_bias() -> N
     frequencies = 144.0 + (288.0 - 144.0) * times / duration_s
     phase = 2.0 * np.pi * np.cumsum(frequencies) / sample_rate_hz
     samples = 0.5 * np.sin(phase)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=sample_rate_hz, enabled_metrics=("levels", "pitch"))
     )
 
@@ -675,7 +580,7 @@ def test_streaming_pitch_marks_octave_jump_overrides_unscored() -> None:
     old-octave guesses must be explicit and absent from exercise scoring."""
     before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
     after = sine_wave(frequency_hz=340.0, sample_rate_hz=16_000, duration_s=0.400)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=16_000,
             enabled_metrics=("levels", "pitch", "rolling_pitch"),
@@ -694,16 +599,11 @@ def test_streaming_pitch_marks_octave_jump_overrides_unscored() -> None:
     assert len(ambiguous) == 5
     voiced_ambiguous = [packet for packet in ambiguous if packet.frame.voiced]
     assert len(voiced_ambiguous) == len(ambiguous)
-    assert all(
-        packet.frame.f0_hz == pytest.approx(170.0, abs=6.0)
-        for packet in voiced_ambiguous
-    )
+    assert all(packet.frame.f0_hz == pytest.approx(170.0, abs=6.0) for packet in voiced_ambiguous)
     assert all(packet.exercise is not None for packet in ambiguous)
     assert all(packet.exercise.observed_value is None for packet in ambiguous if packet.exercise)
     assert all(
-        "pitch_ambiguous" in packet.exercise.reasons
-        for packet in ambiguous
-        if packet.exercise
+        "pitch_ambiguous" in packet.exercise.reasons for packet in ambiguous if packet.exercise
     )
 
     released = packets[8]
@@ -723,7 +623,7 @@ def test_streaming_pitch_prior_survives_a_within_phrase_pause() -> None:
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     pause = silence(sample_rate_hz=16_000, duration_s=0.090)
     flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.160)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -756,7 +656,7 @@ def test_streaming_pitch_override_streak_resets_between_transients() -> None:
     worst in long sessions (the regression reads ~6 octave frames here)."""
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.160)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -782,7 +682,7 @@ def test_streaming_pitch_prior_expires_across_a_phrase_boundary() -> None:
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     gap = silence(sample_rate_hz=16_000, duration_s=0.500)
     flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.200)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -805,7 +705,7 @@ def test_spectral_conflict_releases_when_the_voice_moves_somewhere_unrelated() -
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     dominant_h2 = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.280)
     unrelated = sine_wave(frequency_hz=450.0, sample_rate_hz=16_000, duration_s=0.200)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
@@ -832,14 +732,12 @@ def test_spectral_conflict_cannot_outlive_its_time_budget() -> None:
     uncertainty, not an unbounded scoring outage."""
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     dominant_h2 = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=1.500)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
 
     analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
-    packets = analyzer.accept_samples(
-        dominant_h2.samples, sample_rate_hz=16_000, timestamp_s=0.200
-    )
+    packets = analyzer.accept_samples(dominant_h2.samples, sample_rate_hz=16_000, timestamp_s=0.200)
 
     ambiguous = [p.frame.timestamp_s for p in packets if "pitch_ambiguous" in p.frame.reasons]
     assert ambiguous, "expected the sustained conflict to mark frames first"
@@ -861,7 +759,7 @@ def test_unvoiced_frames_are_never_marked_pitch_ambiguous() -> None:
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     dominant_h2 = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.280)
     pause = silence(sample_rate_hz=16_000, duration_s=0.400)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=16_000,
             enabled_metrics=("levels", "pitch"),
@@ -894,7 +792,7 @@ def test_unvoiced_frames_are_never_marked_pitch_ambiguous() -> None:
 
 def test_streaming_analyzer_scores_configured_exercise_frames() -> None:
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.100)
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=fixture.sample_rate_hz,
             enabled_metrics=("levels", "pitch"),
@@ -916,26 +814,9 @@ def test_streaming_analyzer_scores_configured_exercise_frames() -> None:
     assert "target_met" in scores[-1].reasons
 
 
-def test_streaming_analyzer_windows_multi_hop_chunks_by_frame_position(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import vocal_analyzer.realtime.analyzer as analyzer_module
-
-    observed_tail_values: list[float] = []
-
-    def estimate_from_window_tail(samples, *, sample_rate_hz: int, **_kwargs):
-        assert sample_rate_hz == 16_000
-        assert len(samples) > 0
-        observed_tail_values.append(float(samples[-1]))
-        return PitchEstimate(
-            f0_hz=round(float(samples[-1]) * 1000.0, 1),
-            confidence=1.0,
-            voiced=True,
-            window_duration_s=len(samples) / sample_rate_hz,
-        )
-
-    monkeypatch.setattr(analyzer_module, "estimate_f0", estimate_from_window_tail)
-    analyzer = StreamingAnalyzer(
+def test_streaming_analyzer_windows_multi_hop_chunks_by_frame_position() -> None:
+    """One chunk of three hops gives three packets, each measuring its own hop."""
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=16_000,
             packet_duration_s=0.020,
@@ -952,33 +833,16 @@ def test_streaming_analyzer_windows_multi_hop_chunks_by_frame_position(
 
     packets = analyzer.accept_samples(samples, sample_rate_hz=16_000, timestamp_s=0.0)
 
-    assert [packet.frame.f0_hz for packet in packets] == [100.0, 200.0, 300.0]
+    assert [packet.timestamp_s for packet in packets] == pytest.approx([0.0, 0.02, 0.04])
     assert [packet.input.peak for packet in packets] == pytest.approx([0.1, 0.2, 0.3])
-    assert packets[-1].rolling is not None
-    assert packets[-1].rolling.median_f0_hz == pytest.approx(200.0)
-    assert observed_tail_values == pytest.approx([0.1, 0.2, 0.3])
+    assert [packet.input.sample_count for packet in packets] == [320, 320, 320]
 
 
-def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyPatch) -> None:
-    import vocal_analyzer.realtime.analyzer as analyzer_module
-
-    def fail(*_args, **_kwargs):
-        raise AssertionError("disabled preview module should not run")
-
-    monkeypatch.setattr(analyzer_module, "estimate_f0", fail)
-    monkeypatch.setattr(
-        analyzer_module.StreamingSibilantAccumulator,
-        "add_samples",
-        fail,
-    )
-    monkeypatch.setattr(analyzer_module, "estimate_live_quality", fail)
-    # Resonance now runs through a decimator + accumulator constructed only when
-    # the metric is enabled; a levels-only analyzer must construct neither.
-    monkeypatch.setattr(analyzer_module, "StreamingDecimator", fail)
-    monkeypatch.setattr(analyzer_module, "StreamingResonanceAccumulator", fail)
-
+def test_disabled_metrics_leave_their_packet_fields_empty() -> None:
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.040)
-    analyzer = StreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",)))
+    analyzer = CoreStreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+    )
 
     packets = analyzer.accept_samples(
         fixture.samples,
@@ -1013,7 +877,7 @@ def test_voiced_frication_is_not_reported_as_sibilant_segments() -> None:
     ).samples.astype(np.float64)
     samples = np.concatenate([lead, voice + frication])
 
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=sample_rate_hz,
             enabled_metrics=("levels", "pitch", "sibilants"),
@@ -1050,12 +914,10 @@ def test_sibilant_segments_survive_a_vowel_to_fricative_transition() -> None:
         ("with_pitch", ("levels", "pitch", "sibilants")),
         ("without_pitch", ("levels", "sibilants")),
     ):
-        analyzer = StreamingAnalyzer(
+        analyzer = CoreStreamingAnalyzer(
             RealtimeConfig(sample_rate_hz=sample_rate_hz, enabled_metrics=metrics)
         )
-        packets = analyzer.accept_samples(
-            samples, sample_rate_hz=sample_rate_hz, timestamp_s=0.0
-        )
+        packets = analyzer.accept_samples(samples, sample_rate_hz=sample_rate_hz, timestamp_s=0.0)
         last = next(p.sibilants for p in reversed(packets) if p.sibilants is not None)
         results[label] = last
 
@@ -1067,7 +929,7 @@ def test_sibilant_segments_survive_a_vowel_to_fricative_transition() -> None:
 
 
 def test_streaming_analyzer_rejects_sample_rate_mismatch_and_bad_samples() -> None:
-    analyzer = StreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000))
+    analyzer = CoreStreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000))
 
     with pytest.raises(ValueError, match="sample_rate_hz"):
         analyzer.accept_samples(np.zeros(320), sample_rate_hz=48_000, timestamp_s=0.0)

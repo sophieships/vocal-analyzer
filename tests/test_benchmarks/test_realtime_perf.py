@@ -25,11 +25,9 @@ def test_measure_realtime_stream_reports_latency_percentiles() -> None:
     assert cadence["over_budget_packets"] >= 0
 
 
-@pytest.mark.parametrize("analyzer", ["rust", "python"])
-def test_each_analyzer_reports_every_runs_packet_times(analyzer: str) -> None:
-    result = measure_realtime_stream(runs=2, duration_s=0.120, analyzer=analyzer)
+def test_stream_reports_every_runs_packet_times() -> None:
+    result = measure_realtime_stream(runs=2, duration_s=0.120)
 
-    assert result["analyzer"] == analyzer
     assert result["packet_count"] == 12
     for timing in (result["compute_ms"], result["call_ms"]):
         assert len(timing["per_run"]) == 2
@@ -49,7 +47,7 @@ def test_run_spread_summarizes_each_run_then_ranges_across_runs() -> None:
 
 
 def test_session_peak_rss_runs_one_session_in_a_fresh_process() -> None:
-    result = measure_session_peak_rss(analyzer="rust", sample_rate_hz=16_000, duration_s=1)
+    result = measure_session_peak_rss(sample_rate_hz=16_000, duration_s=1)
 
     assert result["packet_count"] == 50
     assert result["peak_rss_after_mib"] >= result["peak_rss_before_mib"] > 0
@@ -71,9 +69,9 @@ def test_measure_exercise_scoring_latency_reports_exercise_packets() -> None:
     from vocal_analyzer.exercises.targets import derive_exercise_target_profile
     from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 
-    expected_id = build_exercise_library(
-        derive_exercise_target_profile([]), FEMININE_REFERENCE
-    )[0].id
+    expected_id = build_exercise_library(derive_exercise_target_profile([]), FEMININE_REFERENCE)[
+        0
+    ].id
     assert result["exercise_id"] == expected_id
     assert result["packet_count"] == 6
     assert result["p95_ms"] >= 0

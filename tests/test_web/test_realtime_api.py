@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -361,12 +362,14 @@ def test_recorder_writer_surfaces_disk_failure_instead_of_dropping() -> None:
 def test_realtime_rejects_unbounded_config_before_allocation(
     monkeypatch: pytest.MonkeyPatch, field: str, values: list[object]
 ) -> None:
-    from vocal_analyzer.realtime import ring_buffer
+    from vocal_analyzer.realtime import core_analyzer
 
     def forbidden(*args: object, **kwargs: object) -> None:
-        pytest.fail("Allocated ring buffer for rejected configuration")
+        pytest.fail("Built an analyzer for a rejected configuration")
 
-    monkeypatch.setattr(ring_buffer.MonoRingBuffer, "__init__", forbidden)
+    monkeypatch.setattr(
+        core_analyzer, "vocal_analyzer_core", SimpleNamespace(StreamingAnalyzer=forbidden)
+    )
     with TestClient(create_app(shared_secret=None)) as client:
         for value in values:
             with client.websocket_connect("/api/v1/realtime/ws") as ws:

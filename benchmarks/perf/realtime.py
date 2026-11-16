@@ -1,8 +1,7 @@
 """Realtime engine performance measurements.
 
-Each measurement runs one live analyzer: ``rust``, the core the server runs, or ``python``,
-the reference it was ported from, on the same synthetic stream. ``python -m
-benchmarks.perf.realtime`` prints both as JSON.
+Each measurement runs the live analyzer the server runs, the Rust core through its binding,
+on a synthetic stream. ``python -m benchmarks.perf.realtime`` prints the results as JSON.
 """
 
 from __future__ import annotations
@@ -13,7 +12,6 @@ import resource
 import subprocess
 import sys
 import time
-from collections.abc import Callable
 
 import numpy as np
 
@@ -21,15 +19,10 @@ from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.models import ExerciseDefinition
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
-from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer, PacketAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 
 BROWSER_METRICS = ("levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance")
-ANALYZERS: dict[str, Callable[[RealtimeConfig], PacketAnalyzer]] = {
-    "rust": CoreStreamingAnalyzer,
-    "python": StreamingAnalyzer,
-}
 
 
 def measure_realtime_stream(
@@ -40,16 +33,14 @@ def measure_realtime_stream(
     packet_duration_s: float = 0.020,
     budget_ms: float = 20.0,
     exercise: ExerciseDefinition | None = None,
-    analyzer: str = "rust",
 ) -> dict[str, object]:
     """Measure synthetic realtime stream processing latency.
 
     ``compute_ms`` is the analyzer's own per-packet time (``status.analysis_latency_ms``);
     ``call_ms`` is the wall time of each ``accept_samples`` call that returned packets,
-    which adds the binding's JSON round trip for ``rust``. Each holds every run's median,
+    which adds the binding's JSON round trip. Each holds every run's median,
     p95 and max, and their median, minimum and maximum across runs.
     """
-    factory = ANALYZERS[analyzer]
     if runs < 1:
         raise ValueError("runs must be >= 1")
     if sample_rate_hz <= 0:
@@ -68,7 +59,7 @@ def measure_realtime_stream(
     over_budget = 0
 
     for _ in range(runs):
-        session = factory(
+        session = CoreStreamingAnalyzer(
             RealtimeConfig(
                 sample_rate_hz=sample_rate_hz,
                 enabled_metrics=BROWSER_METRICS,
@@ -104,7 +95,6 @@ def measure_realtime_stream(
 
     return {
         "status": "ok",
-        "analyzer": analyzer,
         "sample_rate_hz": sample_rate_hz,
         "enabled_metrics": list(BROWSER_METRICS),
         "duration_s": duration_s,
@@ -153,17 +143,16 @@ def run_spread(runs: list[list[float]]) -> dict[str, object]:
 
 
 def measure_session_peak_rss(
-    *, analyzer: str = "rust", sample_rate_hz: int = 48_000, duration_s: int = 60
+    *, sample_rate_hz: int = 48_000, duration_s: int = 60
 ) -> dict[str, object]:
     """Peak RSS of a fresh process before and after one session analyzes ``duration_s``.
 
     The child imports everything and builds the one-second stream first, so the growth
     between the two peaks is the session's: the analyzer and the packets it returns.
     """
-    ANALYZERS[analyzer]
     script = (
         "import benchmarks.perf.realtime as m; "
-        f"m._print_session_peak_rss({analyzer!r}, {sample_rate_hz}, {int(duration_s)})"
+        f"m._print_session_peak_rss({sample_rate_hz}, {int(duration_s)})"
     )
     output = subprocess.run(
         [sys.executable, "-c", script], check=True, capture_output=True, text=True
@@ -171,11 +160,11 @@ def measure_session_peak_rss(
     return dict(json.loads(output))
 
 
-def _print_session_peak_rss(analyzer: str, sample_rate_hz: int, duration_s: int) -> None:
+def _print_session_peak_rss(sample_rate_hz: int, duration_s: int) -> None:
     # Linux reports ru_maxrss in KiB, macOS in bytes.
     unit = 1 if sys.platform == "darwin" else 1024
     second = _synthetic_stream(sample_rate_hz=sample_rate_hz, duration_s=1.0)
-    session = ANALYZERS[analyzer](
+    session = CoreStreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=sample_rate_hz, enabled_metrics=BROWSER_METRICS)
     )
     before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
@@ -197,7 +186,6 @@ def _print_session_peak_rss(analyzer: str, sample_rate_hz: int, duration_s: int)
     print(
         json.dumps(
             {
-                "analyzer": analyzer,
                 "duration_s": duration_s,
                 "packet_count": packets,
                 "peak_rss_before_mib": round(before / mib, 1),
@@ -246,29 +234,18 @@ def measure_exercise_scoring_latency(
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--analyzer", choices=sorted(ANALYZERS), nargs="+", default=["rust", "python"]
-    )
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--duration-s", type=float, default=10.0)
     parser.add_argument("--sample-rate-hz", type=int, default=48_000)
     parser.add_argument("--rss-duration-s", type=int, default=60)
     args = parser.parse_args(argv)
     results = {
-        name: {
-            "stream": measure_realtime_stream(
-                runs=args.runs,
-                sample_rate_hz=args.sample_rate_hz,
-                duration_s=args.duration_s,
-                analyzer=name,
-            ),
-            "session_peak_rss": measure_session_peak_rss(
-                analyzer=name,
-                sample_rate_hz=args.sample_rate_hz,
-                duration_s=args.rss_duration_s,
-            ),
-        }
-        for name in args.analyzer
+        "stream": measure_realtime_stream(
+            runs=args.runs, sample_rate_hz=args.sample_rate_hz, duration_s=args.duration_s
+        ),
+        "session_peak_rss": measure_session_peak_rss(
+            sample_rate_hz=args.sample_rate_hz, duration_s=args.rss_duration_s
+        ),
     }
     print(json.dumps(results, indent=2))
 

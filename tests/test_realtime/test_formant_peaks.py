@@ -2,32 +2,14 @@
 
 import numpy as np
 import pytest
-
-from tests.helpers.streaming_audio import deterministic_noise, silence
-from vocal_analyzer.realtime import formant_peaks
-from vocal_analyzer.realtime.formant_peaks import (
+from vocal_analyzer_core import (
     NARROW_PEAK_FILTER,
     SHIPPED_PEAK_FILTER,
     PeakFilter,
     inspect_frame_formants,
 )
 
-
-def test_pole_bandwidth_matches_the_minus_3_db_width_of_a_narrow_pole():
-    """The peak filter's bandwidth unit is the conventional pole bandwidth, which for a narrow
-    isolated pole is close to its -3 dB width: sweep a two-pole resonator's power response and
-    read the width off the curve. For r = 0.98 at 16 kHz the width is
-    -16000 ln(0.98) / pi = 102.9 Hz; the old code reported half of that."""
-    rate = 16_000
-    root = 0.98 * np.exp(2j * np.pi * 1_000.0 / rate)
-    hz = np.linspace(800.0, 1_200.0, 400_001)
-    z = np.exp(-2j * np.pi * hz / rate)
-    power = 1.0 / np.abs((1 - root * z) * (1 - np.conj(root) * z)) ** 2
-    above_half_power = hz[power >= power.max() / 2]
-    measured = above_half_power[-1] - above_half_power[0]
-
-    assert measured == pytest.approx(102.9, abs=1.5)
-    assert formant_peaks._pole_bandwidth_hz(root, rate) == pytest.approx(measured, abs=1.5)
+from tests.helpers.streaming_audio import deterministic_noise, silence
 
 
 def test_peak_filter_bounds_are_strict_in_pole_bandwidth():

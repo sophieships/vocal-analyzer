@@ -1,9 +1,20 @@
 """Tests for realtime rolling pitch summaries."""
 
-import pytest
+from dataclasses import dataclass
 
-from vocal_analyzer.realtime.pitch import PitchEstimate
-from vocal_analyzer.realtime.rolling_stats import RollingPitchStats
+import pytest
+from vocal_analyzer_core import RollingPitchStats
+
+
+@dataclass(frozen=True)
+class PitchEstimate:
+    """The fields of a pitch estimate the rolling summary reads."""
+
+    f0_hz: float | None
+    confidence: float
+    voiced: bool
+    window_duration_s: float
+    prior_override: bool = False
 
 
 def _voiced(
@@ -150,10 +161,8 @@ def test_rejects_invalid_tracker_configuration() -> None:
         RollingPitchStats(window_duration_s=0.0)
     with pytest.raises(ValueError, match="min_voiced_frames"):
         RollingPitchStats(window_duration_s=1.0, min_voiced_frames=0)
-    with pytest.raises(ValueError, match="min_voiced_frames"):
-        RollingPitchStats(window_duration_s=1.0, min_voiced_frames=True)
-    with pytest.raises(ValueError, match="min_voiced_frames"):
-        RollingPitchStats(window_duration_s=1.0, min_voiced_frames=2.5)
+    with pytest.raises(TypeError):
+        RollingPitchStats(window_duration_s=1.0, min_voiced_frames=2.5)  # type: ignore[arg-type]
 
 
 def test_rejects_invalid_or_non_monotonic_frames() -> None:

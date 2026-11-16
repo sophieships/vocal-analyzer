@@ -6,6 +6,8 @@ import asyncio
 import json
 from pathlib import Path
 
+from vocal_analyzer_core import LIVE_RESONANCE_ESTIMATOR
+
 from vocal_analyzer.config import UserConfig
 from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
 from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
@@ -17,7 +19,6 @@ from vocal_analyzer.exercises.targets import (
 )
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, VoiceGoalProfile
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
-from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
 from vocal_analyzer.summaries.presentation import NEAR_MARGINS_ST
 from vocal_analyzer.web.api import config_view_response, get_profiles
