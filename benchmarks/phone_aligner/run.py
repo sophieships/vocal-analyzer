@@ -17,6 +17,7 @@ import sys
 import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 from benchmarks.paths import ARTIFACTS_DIR
@@ -43,6 +44,7 @@ from benchmarks.phone_aligner.whisper_forced import MAX_DURATION_S, WhisperForce
 from benchmarks.reporting import git_metadata, timestamp_slug, write_json
 from vocal_analyzer.engine.analyzer import prepare_analysis_workspace
 from vocal_analyzer.engine.audio import load_audio
+from vocal_analyzer.engine.ctc_alignment import FRAME_ORIGIN_S
 from vocal_analyzer.engine.vowel_segments import measure_aligned_vowel_segments
 from vocal_analyzer.models.timeline import AlignedVowelSegment
 
@@ -52,6 +54,10 @@ CANDIDATES: dict[str, Callable[[argparse.Namespace], PhoneAligner]] = {
 }
 REFERENCE_ROW = "reference-mfa"
 FLOOR_ROW = "floor-reference-words-equal-share"
+# The CTC row's clean alignments with frame k's cell moved from [20k + 2.5, 20k + 22.5) ms to
+# [20k, 20k + 20) ms: the same paths at the origin the review found closer to MFA. Every CTC
+# boundary is the origin plus a multiple of 10 ms, so a uniform shift gives exactly those times.
+CTC_ORIGIN_0_ROW = "ctc-cells-from-0ms"
 
 
 def selection(args: argparse.Namespace) -> tuple[list[corpus.Utterance], int]:
@@ -84,9 +90,7 @@ def align_candidate(name: str, args: argparse.Namespace, out_dir: Path) -> None:
     with (out_dir / f"{name}.jsonl").open("w") as output:
         for utterance in utterances:
             for variant in variants(utterance.utterance_id, utterance.words):
-                pronunciations, _ = lexicon.pronounce(
-                    variant.words, words_lexicon, utterance, variant.reference_index
-                )
+                pronunciations, _ = lexicon.pronounce(variant, words_lexicon, utterance)
                 record: dict[str, object] = {
                     "utterance": utterance.utterance_id,
                     "kind": variant.kind,
@@ -140,6 +144,13 @@ def measure_formants(
     return result
 
 
+def _shifted(phones: list[AlignedPhone], offset_s: float) -> list[AlignedPhone]:
+    return [
+        replace(p, start=round(p.start + offset_s, 4), end=round(p.end + offset_s, 4))
+        for p in phones
+    ]
+
+
 def _phones(record: dict[str, object]) -> list[AlignedPhone]:
     return [AlignedPhone(*row) for row in record["phones"]]  # type: ignore[attr-defined]
 
@@ -156,6 +167,8 @@ def score(
         for name in args.candidates
     }
     rows = [FLOOR_ROW, *args.candidates]
+    if "ctc" in args.candidates:
+        rows.append(CTC_ORIGIN_0_ROW)
     tallies: dict[str, dict[str, dict[str, BoundaryTally]]] = {
         row: {kind: {} for kind in KINDS} for row in rows
     }
@@ -166,26 +179,28 @@ def score(
         reference = reference_vowels(utterance)
         rows_vowels = {REFERENCE_ROW: reference}
         for variant in variants(utterance.utterance_id, utterance.words):
-            pronunciations, borrowed = lexicon.pronounce(
-                variant.words, words_lexicon, utterance, variant.reference_index
-            )
+            pronunciations, borrowed = lexicon.pronounce(variant, words_lexicon, utterance)
+            key = (utterance.utterance_id, variant.kind)
+            # A run aligned before a variant kind existed has no record of it; the kind is
+            # left out of that run's rows instead of counted as a failure.
             found: dict[str, list[AlignedPhone] | None] = {
-                name: None
-                if "error" in records[name][(utterance.utterance_id, variant.kind)]
-                else _phones(records[name][(utterance.utterance_id, variant.kind)])
+                name: None if "error" in records[name][key] else _phones(records[name][key])
                 for name in args.candidates
+                if key in records[name]
             }
             if variant.kind == "clean":
                 from_reference += borrowed
                 found[FLOOR_ROW] = list(
                     proportional_phones(utterance.reference_words, pronunciations)
                 )
+                if (ctc := found.get("ctc")) is not None:
+                    found[CTC_ORIGIN_0_ROW] = _shifted(ctc, -FRAME_ORIGIN_S)
             for row, phones in found.items():
                 if phones is None:
                     failures[row][variant.kind] += 1
                     continue
                 vowels = keyed_vowels(phones, variant.reference_index)
-                if variant.kind == "clean":
+                if variant.kind == "clean" and row != CTC_ORIGIN_0_ROW:
                     rows_vowels[row] = vowels
                 for group, words in scored_words(variant).items():
                     tallies[row][variant.kind].setdefault(group, BoundaryTally.empty()).add(

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from benchmarks.phone_aligner.contract import AlignedPhone
 from benchmarks.phone_aligner.corpus import Utterance
 from benchmarks.phone_aligner.edits import TranscriptVariant
-from benchmarks.phone_aligner.lexicon import base, is_vowel, stress
+from vocal_analyzer.engine.pronunciation import base, is_vowel, stress
 
 THRESHOLDS_MS = (10, 20, 25, 50)
 MERGE_COVER = 0.5
@@ -137,7 +137,7 @@ def boundary_summary(errors_ms: Sequence[float]) -> dict[str, float | None]:
 def scored_words(variant: TranscriptVariant) -> dict[str, set[int]]:
     """Reference words scored for a variant: all kept words, and for an edit its neighbours."""
     kept = {i for i in variant.reference_index if i is not None}
-    if variant.kind == "substitute":
+    if variant.kind in ("substitute", "unknown"):
         kept.discard(variant.edit_at)
     groups = {"all": kept}
     if variant.edit_at is not None:

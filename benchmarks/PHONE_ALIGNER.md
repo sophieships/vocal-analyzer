@@ -2,7 +2,11 @@
 
 `benchmarks/phone_aligner/` measures phone-level forced aligners for the installed app's
 per-vowel reading after a take, on supplied text and on an edited transcript. It is part of #585's
-gate (accuracy, resources, redistribution, method identity) and changes no production code.
+gate (accuracy, resources, redistribution, method identity). Since #1529 the CTC candidate is the
+engine's own backend (`src/vocal_analyzer/engine/ctc_alignment.py`, alignment backend
+`ctc_wav2vec2`) and its pronunciations come from the engine's lexicon step
+(`src/vocal_analyzer/engine/pronunciation.py`); the harness downloads their pinned files and
+adapts its request shape to theirs.
 
 ## Run
 
@@ -19,9 +23,10 @@ already in `--out`. Results land in `benchmarks/.artifacts/phone-aligner/<UTC ti
 `report.md`, `report.json`, one `<candidate>.jsonl` with every alignment and one
 `<candidate>.resources.json`.
 
-Downloads, into `benchmarks/.cache/` and fetched once. Each is checked against a pinned digest,
-except the TextGrids: they are range-read from the ZIP and checked by each member's CRC-32, so
-the ZIP's pinned MD5 is never compared:
+Downloads, into `benchmarks/.cache/` and fetched once; CMUdict and the CTC model go to
+`benchmarks/.cache/models/<name>/<revision>/`, the layout of the app's model cache. Each is
+checked against a pinned digest, except the TextGrids: they are range-read from the ZIP and
+checked by each member's CRC-32, so the ZIP's pinned MD5 is never compared:
 
 | File | Size | Licence | Use |
 | --- | ---: | --- | --- |
@@ -62,13 +67,29 @@ and three edits at one hashed word position: a wrong word, a missing word and an
 The vowel label of every interval comes from the text: CMUdict's first pronunciation of the word,
 or, for a word CMUdict lacks, the reference's phones for that token (counted in the report).
 
+- **A word outside the dictionary**: the `unknown` transcript keeps the clean words and gives
+  the word at the hashed edit position no phones, as the app has no reference to borrow from.
+  The CTC backend gives such a word one wildcard token (each frame's highest non-blank
+  log-probability), so it takes time of its own and yields no phones. Its `next_to_edit` row
+  reads beside the `delete` row.
+- **Frame origin**: the `ctc-cells-from-0ms` row is the CTC row's clean alignments with every
+  boundary moved 2.5 ms earlier, so frame k covers [20k, 20k + 20) ms instead of the geometry's
+  [20k + 2.5, 20k + 22.5) ms. It is boundary agreement only; it has no spread row.
+
 ## Candidates
 
-1. **CTC** (`ctc.py`): `facebook/wav2vec2-lv-60-espeak-cv-ft` in ONNX Runtime, Viterbi CTC
-   alignment of the dictionary phones. The model's tokenizer phonemizes with espeak-ng (GPL-3.0);
-   the harness maps CMUdict phones to the model's espeak symbols instead. Blank frames inside a
-   word are split between its neighbouring phones; blanks between words stay unassigned. 20 ms
-   frames.
+1. **CTC** (`ctc.py` over `engine/ctc_alignment.py`): `facebook/wav2vec2-lv-60-espeak-cv-ft`
+   in ONNX Runtime, Viterbi CTC alignment of the dictionary phones. The model's tokenizer
+   phonemizes with espeak-ng (GPL-3.0); the backend maps CMUdict phones to the model's espeak
+   symbols instead. Blank frames inside a word are split between its neighbouring phones;
+   blanks between words stay unassigned. Frame times come from the feature encoder's geometry:
+   a 320-sample (20 ms) stride and a 400-sample (25 ms) receptive field, so frame k reads
+   samples [320k, 320k + 400) and stands for the 20 ms cell centred on that window,
+   [20k + 2.5, 20k + 22.5) ms. A recording of N samples gives (N - 400) // 320 + 1 frames,
+   which the backend checks against the model's output. The 15 Nov run below spread the
+   recording's duration over the emission count instead: on a 10 s file (499 frames, 20.04 ms
+   each) that puts frame 0 at 0 ms, 2.5 ms before the geometry, and the last frame's end at
+   10,000 ms, 17.5 ms after the geometry's 9,982.5 ms.
 2. **Whisper forced** (`whisper_forced.py`): the app's faster-whisper runtime, `small` at int8,
    aligning the given text with `WhisperModel.find_alignment`. This is openai-whisper's
    word-timestamp method:
@@ -103,7 +124,48 @@ Not run: MMS forced-alignment weights are CC BY-NC 4.0, which an MIT app cannot 
 `charsiu/en_w2v2_fc_10ms` (10 ms frame classifier) states no licence on its model card and was
 trained on LibriSpeech with MFA labels, which would inflate its agreement with this reference.
 
-## Result (15 Nov 2026, one run)
+## Result with the engine backend (16 Nov 2026, one run)
+
+`make bench-phone-aligner PHONE_ALIGNER_ARGS="--per-speaker 25 --workers 4 --candidates ctc"`
+at `49256a948`, the engine's `ctc_wav2vec2` backend with the geometry's frame times: the same
+1,000 utterances and 29,884 vowels as the run below.
+
+| Row | Transcript | Vowels | Onset within 20 / 50 ms | Onset median | Offset within 20 / 50 ms | Missed |
+| --- | --- | ---: | --- | ---: | --- | ---: |
+| floor | clean | 29,884 | 57.7 % / 84.0 % | 16.0 ms | 55.8 % / 82.5 % | 4.3 % |
+| ctc | clean | 29,884 | 70.3 % / 91.8 % | 12.5 ms | 56.6 % / 84.4 % | 0.9 % |
+| ctc, cells from 0 ms | clean | 29,884 | 76.7 % / 93.3 % | 10.0 ms | 62.0 % / 84.6 % | 2.0 % |
+| ctc | next to a substituted word | 2,718 | 68.8 % / 90.1 % | 12.5 ms | 54.5 % / 82.2 % | 3.1 % |
+| ctc | next to a deleted word | 2,718 | 66.3 % / 87.0 % | 12.5 ms | 51.9 % / 77.8 % | 5.6 % |
+| ctc | next to an inserted word | 2,747 | 56.9 % / 76.3 % | 17.5 ms | 42.9 % / 67.3 % | 23.1 % |
+| ctc | next to a word outside the dictionary | 2,718 | 68.3 % / 89.8 % | 12.5 ms | 53.9 % / 80.3 % | 3.4 % |
+
+| Row | All vowels, F1 / F2 / joint | Stressed, 60 ms or more, F1 / F2 / joint |
+| --- | --- | --- |
+| MFA | 14.29 / 14.48 / 10.31 | 12.96 / 12.45 / 9.31 |
+| ctc | 16.01 / 16.34 / 11.17 | 13.16 / 13.03 / 9.48 |
+| floor | 18.17 / 17.16 / 12.49 | 16.69 / 15.56 / 11.67 |
+
+- The geometry's frame times raise the onset agreement within 20 ms from 68.2 % to 70.3 % and
+  leave 0.9 % of vowels missed. Cells from 0 ms agree with MFA more often (76.7 %) and miss
+  twice as many vowels (2.0 %). The backend keeps the geometry: the 2.5 ms offset is a property
+  of the model, and MFA's own 10 ms frames are no reference for it.
+- A word without a pronunciation, given the wildcard token, costs its neighbours about what a
+  substituted word does (3.4 % missed against 3.1 %) and less than a deleted word (5.6 %).
+- The spread rows have 503 groups (402 stressed) against 486 (385) below. The tables count only
+  the speaker-vowel groups that have 10 tokens in every row. Without the Whisper row the old
+  frame times give 504 groups (407 stressed); the geometry's frame times move some vowels
+  across the 60 ms limit and give 503 (402). CTC's stressed-vowel spread is 9.48 against
+  MFA's 9.31.
+- A word without a pronunciation gets the time between the phones around it. Its wildcard
+  token alone holds a median 13 % of MFA's length for the word, and the time between its
+  neighbours a median 129 % (start within 28 ms and end within 43 ms of MFA's in the median;
+  the full alignment's own word intervals are within 33 and 28 ms). Measured on the middle
+  word of 185 of the utterances, one run.
+- Peak RSS was 1,656 MB with five transcripts per utterance (1,327 MB with four on 15 Nov);
+  the machine ran other jobs during both.
+
+## Result (15 Nov 2026, one run, the benchmark's own CTC copy)
 
 `make bench-phone-aligner PHONE_ALIGNER_ARGS="--per-speaker 25 --workers 4"` at `8f30dd943`:
 1,000 test-clean utterances, 40 speakers, 7,917 s, 29,884 vowels. Agreement is with MFA's
@@ -170,21 +232,24 @@ recorded tables were recomputed first and every cell matched):
 - **The CTC percentages depend on how frames map to time.** The harness spreads the
   recording's duration over the emission count. The same paths with fixed 20 ms cells from 0
   give 76.7 % of onsets within 20 ms, 62.0 % of offsets and 2.0 % missed; from 2.5 ms, 70.3 %,
-  56.6 % and 0.9 %. The production build has to calibrate this origin.
+  56.6 % and 0.9 %. #1529 takes the origin from the model's geometry (2.5 ms) and reports the
+  0 ms origin beside it.
 - **The spread order holds on shared tokens.** On the stressed vowels of 60 ms or more that
   every row measured (6,777 tokens, 371 groups) the joint spread is 8.70 for MFA, 9.11 for CTC,
   10.51 for the floor and 16.45 for Whisper.
 - **CTC vowels can leave MFA's word.** 355 of the 29,884 clean vowels extend past their MFA
   word interval; the trellis orders phones and has no word-time anchor.
 
-## Proposed phone-interval contract
+## Phone-interval contract
 
-`contract.py` is the harness form. For production:
+`contract.py` is the harness form. The production form, built in #1529:
 
 - `AlignmentRequest` gains `pronunciations: tuple[tuple[str, ...], ...]`, one per transcript word,
   chosen by a shared lexicon step, so every backend labels vowels from the same text.
 - `PhoneSegment` gains `word_index: int` and `confidence: float | None`, and `AlignedVowelSegment`
   gains `stress: int | None`, `word_index` and `confidence`; `vowel_class` comes from the
   dictionary vowel, never from measured formants.
-- `AlignmentBackendName` gains one name per backend (for example `ctc_wav2vec2`), with the model
-  revision in `AlignmentResult.metadata` and a method version per backend.
+- `AlignmentBackendName` gains one name per backend (`ctc_wav2vec2`), with the model revision
+  in `AlignmentResult.metadata` and a method version per backend (`ALIGNMENT_METHOD_VERSIONS`).
+- A diphthong's `vowel_class` is the class of its first element: AY and AW are `open`, OY is
+  `mid-back`.

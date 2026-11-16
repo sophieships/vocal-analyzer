@@ -66,17 +66,28 @@ class WordSegment:
 
 @dataclass
 class PhoneSegment:
-    """A phone-level interval from an optional forced-alignment backend."""
+    """A phone-level interval from an optional forced-alignment backend.
+
+    ``word_index`` is the transcript word the phone belongs to and ``confidence`` the backend's
+    own 0..1 score for it; both are None for a backend that does not give them and for phones
+    stored before 15 Nov 2026, and ``to_dict`` leaves them out then.
+    """
 
     label: str
     start: float
     end: float
     word_text: str | None = None
+    word_index: int | None = None
+    confidence: float | None = None
 
     def to_dict(self) -> dict:
         result = {"label": self.label, "start": self.start, "end": self.end}
         if self.word_text is not None:
             result["word_text"] = self.word_text
+        if self.word_index is not None:
+            result["word_index"] = self.word_index
+        if self.confidence is not None:
+            result["confidence"] = self.confidence
         return result
 
     @classmethod
@@ -86,25 +97,39 @@ class PhoneSegment:
             start=data["start"],
             end=data["end"],
             word_text=data.get("word_text"),
+            word_index=data.get("word_index"),
+            confidence=data.get("confidence"),
         )
 
 
 @dataclass
 class AlignedVowelSegment:
-    """A vowel phone interval normalized for future per-vowel analysis."""
+    """A vowel phone interval normalized for future per-vowel analysis.
+
+    ``vowel_class`` comes from the dictionary vowel when a phone aligner made the interval.
+    ``stress`` is the dictionary stress digit (0, 1 or 2); ``word_index`` and ``confidence`` are
+    as on :class:`PhoneSegment`. The three are None when unknown and left out of ``to_dict``.
+    """
 
     label: str
     start: float
     end: float
     word_text: str | None = None
     vowel_class: str | None = None
+    stress: int | None = None
+    word_index: int | None = None
+    confidence: float | None = None
 
     def to_dict(self) -> dict:
         result = {"label": self.label, "start": self.start, "end": self.end}
-        if self.word_text is not None:
-            result["word_text"] = self.word_text
-        if self.vowel_class is not None:
-            result["vowel_class"] = self.vowel_class
+        optional = {
+            "word_text": self.word_text,
+            "vowel_class": self.vowel_class,
+            "stress": self.stress,
+            "word_index": self.word_index,
+            "confidence": self.confidence,
+        }
+        result.update({key: value for key, value in optional.items() if value is not None})
         return result
 
     @classmethod
@@ -115,6 +140,9 @@ class AlignedVowelSegment:
             end=data["end"],
             word_text=data.get("word_text"),
             vowel_class=data.get("vowel_class"),
+            stress=data.get("stress"),
+            word_index=data.get("word_index"),
+            confidence=data.get("confidence"),
         )
 
 
