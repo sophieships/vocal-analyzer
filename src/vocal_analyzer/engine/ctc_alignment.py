@@ -7,13 +7,23 @@ Libri-Light, fine-tuned on Common Voice to espeak phone labels) in the ONNX expo
 (``engine/pronunciation.py``) maps to the espeak symbol in the model's vocabulary
 (``ARPABET_TO_ESPEAK``), so espeak-ng (GPL-3.0) is not a dependency.
 
-The trellis is the CTC Viterbi path (a blank between tokens, a blank skippable between two
-different tokens), the torchaudio forced-alignment method written in NumPy. A word without a
-pronunciation is one wildcard token whose emission in each frame is that frame's highest
-non-blank log-probability; the word yields no phones and gets the time between the phones
-around it (``spans_from_frames``). Each phone gets the frames its token is emitted on; blank
-frames between two phones of one word are split at their midpoint, and blank frames between
-two known words stay unassigned (pauses or word edges).
+The trellis is the CTC Viterbi path over the whole take and the whole transcript
+(``engine/ctc_trellis.py``); the transcript's word times are not read. A word without a
+pronunciation is one wildcard token; the word yields no phones and gets the time between the
+phones around it (``spans_from_frames``). Each phone gets the frames its token is emitted on;
+blank frames between two phones of one word are split at their midpoint, and blank frames
+between two known words stay unassigned (pauses or word edges).
+
+The model's attention grows with the square of the frames in one call (measured once each:
+4.54 GB resident at 120 s, over 12 GB at 300 s). A take of ``CALL_LIMIT_SAMPLES`` (30 s) or
+less is one call. A longer take is read in calls of ``CHUNK_FRAMES`` frames that start on the
+frame grid, so a call's frame k is frame k of the whole take moved by the call's first frame.
+Neighbouring calls overlap by at least ``2 * CHUNK_MARGIN_FRAMES``, and each frame of an overlap
+comes from the call in which it lies farther from an inner edge (a tie goes to the later call);
+the take's own start and end have no margin. On the 310 s benchmark take (measured once), a
+frame within 5 frames of an inner edge had a different most likely token from the same frame
+read farther inside another call 11.8 % of the time, 5 to 9 frames in 5.4 %, 50 to 99 frames
+in 4.2 % and 400 or more 2.7 % (``benchmarks/PHONE_ALIGNER_LONG_TAKES.md``).
 
 Frame times come from the feature encoder's geometry. Its seven convolutions have kernels
 (10, 3, 3, 3, 3, 2, 2) and strides (5, 2, 2, 2, 2, 2, 2) samples, with no padding:
@@ -31,6 +41,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, ClassVar, Final
 
@@ -46,6 +57,7 @@ from vocal_analyzer.engine.alignment import (
     AlignmentUnavailableError,
 )
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, load_audio, preprocess_audio
+from vocal_analyzer.engine.ctc_trellis import ctc_viterbi, with_wildcard
 from vocal_analyzer.engine.method_versions import ALIGNMENT_METHOD_VERSIONS
 from vocal_analyzer.engine.neural.cache import resolve_model_path
 from vocal_analyzer.engine.neural.manifest import NeuralModelManifest, verify_sha256
@@ -94,6 +106,11 @@ STRIDE_SAMPLES: Final = 320
 RECEPTIVE_FIELD_SAMPLES: Final = 400
 FRAME_STEP_S: Final = STRIDE_SAMPLES / SAMPLE_RATE
 FRAME_ORIGIN_S: Final = (RECEPTIVE_FIELD_SAMPLES - STRIDE_SAMPLES) / 2 / SAMPLE_RATE
+CALL_LIMIT_SAMPLES: Final = 30 * SAMPLE_RATE
+# 1,499 frames: the most that 30 s holds, in 479,760 samples.
+CHUNK_FRAMES: Final = (CALL_LIMIT_SAMPLES - RECEPTIVE_FIELD_SAMPLES) // STRIDE_SAMPLES + 1
+CHUNK_SAMPLES: Final = (CHUNK_FRAMES - 1) * STRIDE_SAMPLES + RECEPTIVE_FIELD_SAMPLES
+CHUNK_MARGIN_FRAMES: Final = 50
 
 # AH and ER are reduced (ə, ɚ) when unstressed; the other vowels ignore stress.
 ARPABET_TO_ESPEAK: Final = {
@@ -158,41 +175,14 @@ def frame_time(frame: float) -> float:
     return FRAME_ORIGIN_S + frame * FRAME_STEP_S
 
 
-def with_wildcard(log_probs: np.ndarray, blank: int) -> tuple[np.ndarray, int]:
-    """``log_probs`` with one more column, each frame's highest non-blank log-probability.
+def chunk_starts(frames: int) -> list[int]:
+    """The first frame of each model call over a take of ``frames`` frames (over one call).
 
-    Returns the extended matrix and the wildcard column's index.
+    Calls start ``CHUNK_FRAMES - 2 * CHUNK_MARGIN_FRAMES`` frames apart; the last one ends on
+    the take's last frame, so it overlaps the one before it by at least twice the margin.
     """
-    wildcard = np.delete(log_probs, blank, axis=1).max(axis=1, keepdims=True)
-    return np.hstack([log_probs, wildcard]), log_probs.shape[1]
-
-
-def ctc_viterbi(log_probs: np.ndarray, tokens: Sequence[int], blank: int) -> np.ndarray:
-    """Per frame, the index into ``tokens`` of the token the best CTC path emits; -1 is blank."""
-    frames, length = log_probs.shape[0], len(tokens)
-    states = 2 * length + 1
-    extended = np.full(states, blank)
-    extended[1::2] = tokens
-    can_skip = np.zeros(states, dtype=bool)
-    can_skip[3::2] = extended[3::2] != extended[1:-2:2]
-    score = np.full(states, -np.inf)
-    score[0] = log_probs[0, blank]
-    score[1] = log_probs[0, extended[1]]
-    back = np.zeros((frames, states), dtype=np.int8)
-    for t in range(1, frames):
-        step = np.concatenate(([-np.inf], score[:-1]))
-        jump = np.where(can_skip, np.concatenate(([-np.inf, -np.inf], score[:-2])), -np.inf)
-        candidates = np.stack([score, step, jump])
-        back[t] = candidates.argmax(axis=0)
-        score = candidates[back[t], np.arange(states)] + log_probs[t, extended]
-    state = states - 1 if score[-1] >= score[-2] else states - 2
-    if not np.isfinite(score[state]):
-        raise ValueError(f"{frames} frames cannot hold {length} tokens")
-    path = np.empty(frames, dtype=int)
-    for t in range(frames - 1, -1, -1):
-        path[t] = state
-        state -= int(back[t, state])
-    return np.where(path % 2 == 1, (path - 1) // 2, -1)
+    starts = list(range(0, frames - CHUNK_FRAMES, CHUNK_FRAMES - 2 * CHUNK_MARGIN_FRAMES))
+    return [*starts, max(frames - CHUNK_FRAMES, 0)]
 
 
 def spans_from_frames(
@@ -289,17 +279,20 @@ class CtcWav2Vec2AlignmentBackend:
         )
         self._vocab = vocab
 
-    def log_probs(self, audio_path: Path) -> np.ndarray:
-        """Per-frame log posteriors of every vocabulary token, frames as the geometry gives."""
+    def load_samples(self, audio_path: Path) -> np.ndarray:
+        """The take at the model's 16 kHz, before the per-call normalisation."""
         sound = preprocess_audio(load_audio(audio_path))
         if int(sound.sampling_frequency) != SAMPLE_RATE:
             raise AlignmentUnavailableError(
                 f"The CTC aligner needs audio at {PREPROCESS_TARGET_HZ} Hz or more; "
                 f"{audio_path.name} is {sound.sampling_frequency:g} Hz."
             )
-        samples = np.asarray(sound.values[0], dtype=np.float32)
+        return np.asarray(sound.values[0], dtype=np.float32)
+
+    def log_probs(self, samples: np.ndarray) -> np.ndarray:
+        """One model call: per-frame log posteriors of every vocabulary token."""
         if len(samples) < RECEPTIVE_FIELD_SAMPLES:
-            raise AlignmentBackendError(f"{audio_path.name} is shorter than one model frame.")
+            raise AlignmentBackendError("The audio is shorter than one model frame.")
         samples = (samples - samples.mean()) / np.sqrt(samples.var() + 1e-7)
         if self._session is None:
             self.load()
@@ -314,6 +307,30 @@ class CtcWav2Vec2AlignmentBackend:
         shifted = logits - logits.max(axis=1, keepdims=True)
         normalized: np.ndarray = shifted - np.log(np.exp(shifted).sum(axis=1, keepdims=True))
         return normalized
+
+    def emissions(self, samples: np.ndarray, columns: Sequence[int]) -> np.ndarray:
+        """Log posteriors of the tokens ``columns`` and, last, the wildcard, per frame of the take.
+
+        One call over a take of ``CALL_LIMIT_SAMPLES`` or less; otherwise the calls of
+        ``chunk_starts``, joined (module docstring).
+        """
+        blank = self._vocab[_BLANK]
+
+        def call(part: np.ndarray) -> np.ndarray:
+            extended, wildcard = with_wildcard(self.log_probs(part), blank)
+            return extended[:, [*columns, wildcard]]
+
+        if len(samples) <= CALL_LIMIT_SAMPLES:
+            return call(samples)
+        frames = expected_frames(len(samples))
+        starts = chunk_starts(frames)
+        # Each overlap is split at its middle: frames before it from the earlier call.
+        joins = [(a + CHUNK_FRAMES + b) // 2 for a, b in pairwise(starts)]
+        joined = np.empty((frames, len(columns) + 1))
+        for first, lo, hi in zip(starts, [0, *joins], [*joins, frames], strict=True):
+            offset = first * STRIDE_SAMPLES
+            joined[lo:hi] = call(samples[offset : offset + CHUNK_SAMPLES])[lo - first : hi - first]
+        return joined
 
     def align(self, request: AlignmentRequest) -> AlignmentResult:
         reason = self.unavailable_reason()
@@ -331,19 +348,26 @@ class CtcWav2Vec2AlignmentBackend:
             )
         if not words:
             raise AlignmentUnavailableError("The CTC aligner needs at least one word.")
-        log_probs = self.log_probs(request.audio_path)
-        blank = self._vocab[_BLANK]
-        emissions, wildcard = with_wildcard(log_probs, blank)
+        if not self._vocab:
+            self.load()
         labels: list[str | None] = []
         word_of_token: list[int] = []
         for index, word_phones in enumerate(pronunciations):
             labels.extend(word_phones or [None])
             word_of_token.extend([index] * max(len(word_phones), 1))
+        # The emission matrix keeps only the blank, the transcript's phones and the wildcard.
+        columns = sorted(
+            {self._vocab[_BLANK], *(self._vocab[espeak_symbol(x)] for x in labels if x)}
+        )
+        column_of = {token: k for k, token in enumerate(columns)}
+        log_probs = self.emissions(self.load_samples(request.audio_path), columns)
+        wildcard, blank = len(columns), column_of[self._vocab[_BLANK]]
         tokens = [
-            wildcard if label is None else self._vocab[espeak_symbol(label)] for label in labels
+            wildcard if label is None else column_of[self._vocab[espeak_symbol(label)]]
+            for label in labels
         ]
         try:
-            assignment = ctc_viterbi(emissions, tokens, blank)
+            assignment = ctc_viterbi(log_probs, tokens, blank)
         except ValueError as exc:
             raise AlignmentBackendError(f"{request.audio_path.name}: {exc}") from exc
         spans = spans_from_frames(assignment, word_of_token, [label is None for label in labels])

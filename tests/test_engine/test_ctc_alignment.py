@@ -8,12 +8,10 @@ from vocal_analyzer.engine import ctc_alignment, neural
 from vocal_analyzer.engine.alignment import AlignmentRequest, AlignmentUnavailableError
 from vocal_analyzer.engine.ctc_alignment import (
     CtcWav2Vec2AlignmentBackend,
-    ctc_viterbi,
     espeak_symbol,
     expected_frames,
     frame_time,
     spans_from_frames,
-    with_wildcard,
 )
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
@@ -30,57 +28,6 @@ def _transcript(*words: str) -> TranscriptResult:
         model_name="test",
         vowel_formants=[],
     )
-
-
-def test_viterbi_follows_the_most_likely_frames_of_each_token() -> None:
-    # columns: blank, a, b
-    log_probs = _log_probs(
-        [
-            [0.1, 0.8, 0.1],
-            [0.8, 0.1, 0.1],
-            [0.1, 0.1, 0.8],
-            [0.1, 0.1, 0.8],
-            [0.8, 0.1, 0.1],
-        ]
-    )
-    assert ctc_viterbi(log_probs, [1, 2], blank=0).tolist() == [0, -1, 1, 1, -1]
-
-
-def test_viterbi_puts_a_blank_between_a_repeated_token() -> None:
-    log_probs = _log_probs([[0.1, 0.9], [0.1, 0.9], [0.1, 0.9]])
-    assert ctc_viterbi(log_probs, [1, 1], blank=0).tolist() == [0, -1, 1]
-
-
-def test_viterbi_backtracks_through_more_states_than_an_int8_holds() -> None:
-    tokens = [1, 2] * 35
-    log_probs = _log_probs([[0.05, 0.9, 0.05] if t == 1 else [0.05, 0.05, 0.9] for t in tokens])
-    assert ctc_viterbi(log_probs, tokens, blank=0).tolist() == list(range(70))
-
-
-def test_viterbi_refuses_more_tokens_than_frames_can_hold() -> None:
-    with pytest.raises(ValueError):
-        ctc_viterbi(_log_probs([[0.1, 0.9], [0.1, 0.9]]), [1, 1], blank=0)
-
-
-def test_the_wildcard_emits_each_frames_best_non_blank_token() -> None:
-    # columns: blank, a, b; the blank's 0.7 in the first frame is not the wildcard's.
-    extended, wildcard = with_wildcard(_log_probs([[0.7, 0.2, 0.1], [0.1, 0.3, 0.6]]), blank=0)
-    assert wildcard == 3
-    assert np.exp(extended[:, wildcard]).round(6).tolist() == [0.2, 0.6]
-
-
-def test_a_wildcard_token_takes_the_frames_between_two_known_words() -> None:
-    # columns: blank, a, b. Frames 1 and 2 favour b, which neither known word contains here.
-    log_probs = _log_probs(
-        [
-            [0.1, 0.8, 0.1],
-            [0.1, 0.2, 0.7],
-            [0.1, 0.2, 0.7],
-            [0.1, 0.8, 0.1],
-        ]
-    )
-    extended, wildcard = with_wildcard(log_probs, blank=0)
-    assert ctc_viterbi(extended, [1, wildcard, 1], blank=0).tolist() == [0, 1, 1, 2]
 
 
 def test_frame_k_is_the_20_ms_cell_centred_on_its_25_ms_window() -> None:
@@ -132,7 +79,10 @@ def _ready_backend(
     """A backend whose model output is ``log_probs``, without onnxruntime or model files."""
     backend = CtcWav2Vec2AlignmentBackend(cache_dir=tmp_path)
     monkeypatch.setattr(backend, "unavailable_reason", lambda: None)
-    monkeypatch.setattr(backend, "log_probs", lambda path: log_probs)
+    # The samples a take of len(log_probs) frames has: 400 + 320 per further frame.
+    samples = np.zeros(400 + 320 * (len(log_probs) - 1), dtype=np.float32)
+    monkeypatch.setattr(backend, "load_samples", lambda path: samples)
+    monkeypatch.setattr(backend, "log_probs", lambda window: log_probs)
     backend._vocab = {"<pad>": 0, "k": 1, "æ": 2, "t": 3}
     return backend
 
@@ -187,7 +137,18 @@ def test_a_word_outside_the_dictionary_takes_time_and_yields_no_phones(
         )
     ]
     assert result.metadata["model_revision"] == "c69750f5043e5e1f8a71ab95dd3b98338c280c92"
-    assert result.metadata["method_version"] == "1"
+    assert result.metadata["method_version"] == "2"
+
+
+def test_the_wildcard_takes_a_phone_outside_the_kept_columns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Kept columns: blank and k. In frame 0 the strongest non-blank token is t (0.8), which
+    # is not kept; the wildcard column holds it. In frame 1 it is k itself (0.2).
+    log_probs = _log_probs([[0.1, 0.05, 0.05, 0.8], [0.7, 0.2, 0.06, 0.04]])
+    backend = _ready_backend(monkeypatch, tmp_path, log_probs)
+    emissions = backend.emissions(np.zeros(720, dtype=np.float32), [0, 1])
+    assert np.exp(emissions) == pytest.approx(np.array([[0.1, 0.05, 0.8], [0.7, 0.2, 0.2]]))
 
 
 def test_without_onnxruntime_the_backend_is_unavailable_and_says_why(
