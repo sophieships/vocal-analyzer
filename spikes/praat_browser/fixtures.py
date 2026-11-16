@@ -99,7 +99,7 @@ def write_fixtures(output: Path, fixtures: Path) -> list[dict]:
         "short.wav": vowel_like_harmonic(duration_s=0.25),
         "silence.wav": silence(),
         "speech-60s.wav": repeated_speech(speech, duration_s=60),
-        "speech-120s.wav": repeated_speech(speech, duration_s=analysis_max_seconds()),
+        "speech-cap.wav": repeated_speech(speech, duration_s=analysis_max_seconds()),
     }
     for name, fixture in audio.items():
         samples = fixture.samples

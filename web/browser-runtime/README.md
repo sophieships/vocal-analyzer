@@ -119,7 +119,7 @@ from its pinned source on each clean build. A wheel with another ABI is rejected
 The CI fixture gate runs `browser_entry.analyze_json` in a real browser worker
 and compares its reports with a native oracle on the reference architecture
 declared in `runtime.lock.json`. Pull-request runs use Chromium; manual runs, which
-the Pages release requires, use Chromium, Firefox and WebKit.
+the Pages release requires, use Chromium and WebKit; Firefox is out until #1543.
 The operation inventory, missingness/error checks, timings, memory observations
 and acoustic comparison live in `spikes/praat_browser`. Physical-device support,
 mobile memory limits and broader acoustic parity remain release gates in #581.
