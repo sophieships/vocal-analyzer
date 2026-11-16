@@ -9,6 +9,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "high_f0_suppression",
             "incompatible_model",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-mp3-32k-cmu-slt-a0001": frozenset(
@@ -17,6 +18,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "high_f0_suppression",
             "incompatible_model",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-mp3-64k-cmu-slt-a0001": frozenset(
@@ -25,6 +27,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "high_f0_suppression",
             "incompatible_model",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-mp3-128k-cmu-slt-a0001": frozenset(
@@ -33,6 +36,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "high_f0_suppression",
             "incompatible_model",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-mulaw-cmu-slt-a0001": frozenset(
@@ -41,6 +45,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "high_f0_suppression",
             "incompatible_model",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-low-sr-cmu-clb-a0010": frozenset(
@@ -58,6 +63,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-22khz-cmu-clb-a0010": frozenset(
@@ -67,6 +73,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-noise-cmu-rms-a0010": frozenset(
@@ -76,6 +83,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "low_snr",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-noise-medium-cmu-rms-a0010": frozenset(
@@ -85,6 +93,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "low_snr",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     # The flatness gate rejects the added noise itself (#565), but at this level
@@ -96,6 +105,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "low_snr",
             "no_sibilant_detected",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-clipped-ravdess-actor01-neutral": frozenset(
@@ -105,6 +115,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-clipped-hard-ravdess-actor01-neutral": frozenset(
@@ -114,6 +125,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-clipped-soft-ravdess-actor01-neutral": frozenset(
@@ -123,6 +135,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-short-cmu-slt-a0030": frozenset(
@@ -132,6 +145,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-short-100s-cmu-slt-a0030": frozenset(
@@ -141,6 +155,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-boundary-cmu-bdl-a0001-165hz": frozenset(
@@ -149,10 +164,16 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "high_f0_suppression",
             "incompatible_model",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-boundary-cmu-slt-a0001-170hz": frozenset(
-        {"heuristic_detector", "incompatible_model", "speaker_similarity_disabled"}
+        {
+            "heuristic_detector",
+            "incompatible_model",
+            "speaker_similarity_disabled",
+            "too_few_voiced_frames",
+        }
     ),
     "control-high-f0-cmu-bdl-a0001-220hz": frozenset(
         {
@@ -161,6 +182,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "high_f0_suppression",
             "incompatible_model",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-stereo-cmu-bdl-a0010": frozenset(
@@ -169,6 +191,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-stereo-offset-cmu-bdl-a0010": frozenset(
@@ -177,6 +200,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-room-mild-cmu-rms-a0010": frozenset(
@@ -185,6 +209,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
     "control-room-heavy-cmu-rms-a0010": frozenset(
@@ -193,6 +218,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "incompatible_model",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",
+            "too_few_voiced_frames",
         }
     ),
 }
