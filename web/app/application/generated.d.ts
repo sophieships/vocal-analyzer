@@ -8,19 +8,24 @@ export type SessionId = string;
 export type Items = ActiveJobView[];
 export type BackendName = string | null;
 export type Language = string | null;
+export type Confidence = number | null;
 export type End = number;
 export type Label = string;
 export type Start = number;
+export type WordIndex = number | null;
 export type WordText = string | null;
 export type PhoneSegments = PhoneSegment[];
 export type Message = string | null;
 export type Reason = string;
 export type State = "available" | "unavailable" | "error";
 export type RequestedBackend = string | null;
+export type Confidence1 = number | null;
 export type End1 = number;
 export type Label1 = string;
 export type Start1 = number;
+export type Stress = number | null;
 export type VowelClass = string | null;
+export type WordIndex1 = number | null;
 export type WordText1 = string | null;
 export type VowelSegments = AlignedVowelSegment[];
 export type End2 = number;
@@ -78,7 +83,7 @@ export type GoalProfile = string;
 export type MeanHnrDb = number | null;
 export type MeanDb = number | null;
 export type MeasurementWarnings = string[];
-export type Confidence = "high" | "moderate" | "low" | "unavailable";
+export type Confidence2 = "high" | "moderate" | "low" | "unavailable";
 export type Reasons = string[];
 export type EffectiveCeilingHz = number | null;
 export type EffectiveFloorHz = number | null;
@@ -610,7 +615,7 @@ export type TargetValue = number;
 export type TimestampS = number;
 export type WithinTarget = boolean;
 export type ClippingFraction = number;
-export type Confidence1 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence3 = "high" | "moderate" | "low" | "unavailable";
 export type DurationS3 = number;
 export type F0Hz = number | null;
 export type PeakDbfs = number | null;
@@ -639,7 +644,7 @@ export type Rms = number;
 export type SampleCount = number;
 export type PacketIndex = number;
 export type Brightness = number | null;
-export type Confidence2 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence4 = "high" | "moderate" | "low" | "unavailable";
 export type Periodicity = number | null;
 export type Reasons3 = (
   | "live_preview"
@@ -656,7 +661,7 @@ export type Reasons3 = (
   | "experimental"
 )[];
 export type SpectralSlopeDbPerOctave = number | null;
-export type Confidence3 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence5 = "high" | "moderate" | "low" | "unavailable";
 export type F1MedianHz = number | null;
 export type F2MedianHz = number | null;
 export type F3MedianHz = number | null;
@@ -675,7 +680,7 @@ export type Reasons4 = (
   | "final_only"
   | "experimental"
 )[];
-export type Confidence4 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence6 = "high" | "moderate" | "low" | "unavailable";
 export type IqrF0Hz = number | null;
 export type MedianF0Hz = number | null;
 export type P25F0Hz = number | null;
@@ -701,7 +706,7 @@ export type Reasons5 = (
 export type StdDevSemitones1 = number | null;
 export type WindowDurationS = number;
 export type CenterOfGravityHz2 = number | null;
-export type Confidence5 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence7 = "high" | "moderate" | "low" | "unavailable";
 export type Kurtosis2 = number | null;
 export type Reasons6 = (
   | "live_preview"
@@ -1598,11 +1603,17 @@ export interface AlignmentData {
 }
 /**
  * A phone-level interval from an optional forced-alignment backend.
+ *
+ * ``word_index`` is the transcript word the phone belongs to and ``confidence`` the backend's
+ * own 0..1 score for it; both are None for a backend that does not give them and for phones
+ * stored before 15 Nov 2026, and ``to_dict`` leaves them out then.
  */
 export interface PhoneSegment {
+  confidence?: Confidence;
   end: End;
   label: Label;
   start: Start;
+  word_index?: WordIndex;
   word_text?: WordText;
 }
 /**
@@ -1615,12 +1626,19 @@ export interface SegmentLayerStatus {
 }
 /**
  * A vowel phone interval normalized for future per-vowel analysis.
+ *
+ * ``vowel_class`` comes from the dictionary vowel when a phone aligner made the interval.
+ * ``stress`` is the dictionary stress digit (0, 1 or 2); ``word_index`` and ``confidence`` are
+ * as on :class:`PhoneSegment`. The three are None when unknown and left out of ``to_dict``.
  */
 export interface AlignedVowelSegment {
+  confidence?: Confidence1;
   end: End1;
   label: Label1;
   start: Start1;
+  stress?: Stress;
   vowel_class?: VowelClass;
+  word_index?: WordIndex1;
   word_text?: WordText1;
 }
 /**
@@ -1822,7 +1840,7 @@ export interface MetricEvidence {
  * mapped to display strings by the renderer; they are not prose.
  */
 export interface MetricEvidence1 {
-  confidence: Confidence;
+  confidence: Confidence2;
   reasons?: Reasons;
 }
 /**
@@ -2707,7 +2725,7 @@ export interface ExerciseFrameScore {
  */
 export interface RealtimeFrameMetrics {
   clipping_fraction?: ClippingFraction;
-  confidence: Confidence1;
+  confidence: Confidence3;
   duration_s: DurationS3;
   f0_hz?: F0Hz;
   peak_dbfs?: PeakDbfs;
@@ -2732,7 +2750,7 @@ export interface RealtimeInputMetrics {
  */
 export interface RealtimeQualityEstimate {
   brightness?: Brightness;
-  confidence: Confidence2;
+  confidence: Confidence4;
   periodicity?: Periodicity;
   reasons?: Reasons3;
   spectral_slope_db_per_octave?: SpectralSlopeDbPerOctave;
@@ -2741,7 +2759,7 @@ export interface RealtimeQualityEstimate {
  * Experimental live resonance preview values.
  */
 export interface RealtimeResonanceEstimate {
-  confidence: Confidence3;
+  confidence: Confidence5;
   f1_median_hz?: F1MedianHz;
   f2_median_hz?: F2MedianHz;
   f3_median_hz?: F3MedianHz;
@@ -2752,7 +2770,7 @@ export interface RealtimeResonanceEstimate {
  * Trailing-window pitch distribution and voicing statistics.
  */
 export interface RealtimeRollingMetrics {
-  confidence: Confidence4;
+  confidence: Confidence6;
   iqr_f0_hz?: IqrF0Hz;
   median_f0_hz?: MedianF0Hz;
   p25_f0_hz?: P25F0Hz;
@@ -2770,7 +2788,7 @@ export interface RealtimeRollingMetrics {
  */
 export interface RealtimeSibilantEstimate {
   center_of_gravity_hz?: CenterOfGravityHz2;
-  confidence: Confidence5;
+  confidence: Confidence7;
   kurtosis?: Kurtosis2;
   reasons?: Reasons6;
   segment_count?: SegmentCount2;
