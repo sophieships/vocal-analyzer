@@ -33,7 +33,7 @@ the sound and not the speaker), and when the summed cost curve has a close secon
 is stored.
 
 The second-minimum rule (#1526, `engine/resonance_scale_curve.py`) reads the curve of summed
-costs over the 49 shifts at full precision. Its depth is the maximum minus the arg-min's cost;
+costs over the 49 shifts, as the engine sums them in 32-bit floats. Its depth is the maximum minus the arg-min's cost;
 its competitor is the lowest local minimum (lower than both neighbours, an end point lower
 than its one neighbour, a run of equal costs counted once) at least 8 bins (a ratio of 1.12)
 from the arg-min; its margin is the competitor's cost above the arg-min's as a share of the
@@ -41,7 +41,9 @@ depth, 1.0 with no competitor. The scale is withheld when the margin is under 0.
 formant changes of 40 held-out speakers this withheld 1 of 236 readings, a wrong one, and on
 23 recordings of one speaker 7 of 14 wrong readings and 7 of 61 good ones
 ([benchmarks/RESONANCE_SCALE_CHECKS.md](../../benchmarks/RESONANCE_SCALE_CHECKS.md)). The
-threshold is provisional: 0.1 to 0.4 gave the same result on the held-out speakers. On the
+threshold is provisional: 0.1 to 0.4 gave the same result on the held-out speakers. Of the
+unaltered held-out recordings with enough voiced frames it withholds 5 of 459 at two utterances
+(7.6 s voiced), 2 of 240 at four and none of 120 at eight. On the
 synthetic tube voices it also withholds modal long-tract voices whose readings were in order
 ([benchmarks/RESONANCE_SCALE.md](../../benchmarks/RESONANCE_SCALE.md)). The statistic sees
 strict minima only, so a second-best region without a strict minimum (a shoulder) reads 1.0,
