@@ -45,6 +45,7 @@ def _browser_entry():
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
     entry = _browser_entry()
     cases = []
@@ -156,6 +157,7 @@ def test_canonical_definition_formats_numbers_like_javascript():
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_definition_digest_matches_typescript_on_a_served_definition():
     from vocal_analyzer.exercises.models import ExerciseDefinition
     from vocal_analyzer.models.profiles import definition_digest

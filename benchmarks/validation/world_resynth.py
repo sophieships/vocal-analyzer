@@ -164,7 +164,7 @@ def require_pyworld() -> None:
 
 
 @lru_cache(maxsize=8)
-def _analyse(source_path: str, source_sha256: str) -> tuple[np.ndarray, ...]:
+def world_analysis(source_path: str, source_sha256: str) -> tuple[np.ndarray, ...]:
     """WORLD analysis of one source at 16 kHz; cached across the rows sharing a source."""
     import pyworld
 
@@ -185,6 +185,25 @@ def _analyse(source_path: str, source_sha256: str) -> tuple[np.ndarray, ...]:
     envelope = pyworld.cheaptrick(samples, f0, times, SAMPLE_RATE_HZ)
     aperiodicity = pyworld.d4c(samples, f0, times, SAMPLE_RATE_HZ)
     return f0, times, envelope, aperiodicity
+
+
+def world_synthesis(
+    f0: np.ndarray, envelope: np.ndarray, aperiodicity: np.ndarray
+) -> parselmouth.Sound:
+    """WORLD synthesis at 16 kHz, scaled to a peak of ``OUTPUT_PEAK``."""
+    import pyworld
+
+    samples = pyworld.synthesize(
+        np.ascontiguousarray(f0, dtype=np.float64),
+        np.ascontiguousarray(envelope, dtype=np.float64),
+        np.ascontiguousarray(aperiodicity, dtype=np.float64),
+        SAMPLE_RATE_HZ,
+        FRAME_PERIOD_MS,
+    )
+    peak = float(np.max(np.abs(samples)))
+    if not math.isfinite(peak) or peak <= 0.0:
+        raise ValueError("WORLD synthesised silent or non-finite audio")
+    return parselmouth.Sound(samples / peak * OUTPUT_PEAK, sampling_frequency=SAMPLE_RATE_HZ)
 
 
 def is_entry_materialized(path: Path) -> bool:
@@ -209,20 +228,14 @@ def materialize_entry(
     if not force and is_entry_materialized(destination):
         return
     require_pyworld()
-    import pyworld
-
     pair = next(((s, c) for s, c in rows() if entry_id(s, c) == entry.entry_id), None)
     if pair is None:
         raise FileNotFoundError(f"Undeclared WORLD row {entry.entry_id!r}")
     source, contour = pair
     source_sha256 = _hash_file(source_path)
-    source_f0, times, envelope, aperiodicity = _analyse(str(source_path), source_sha256)
+    source_f0, times, envelope, aperiodicity = world_analysis(str(source_path), source_sha256)
     f0 = imposed_f0(contour, times, source_f0)
-    samples = pyworld.synthesize(f0, envelope, aperiodicity, SAMPLE_RATE_HZ, FRAME_PERIOD_MS)
-    peak = float(np.max(np.abs(samples)))
-    if not math.isfinite(peak) or peak <= 0.0:
-        raise ValueError(f"WORLD row {entry.entry_id} synthesised silent or non-finite audio")
-    sound = parselmouth.Sound(samples / peak * OUTPUT_PEAK, sampling_frequency=SAMPLE_RATE_HZ)
+    sound = world_synthesis(f0, envelope, aperiodicity)
     destination.parent.mkdir(parents=True, exist_ok=True)
     sound.save(str(destination), parselmouth.SoundFileFormat.WAV)
     write_json(

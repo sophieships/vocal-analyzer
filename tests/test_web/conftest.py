@@ -17,7 +17,9 @@ also check for their jsdom node_modules), centralized so every
 from __future__ import annotations
 
 import os
+import re
 import shutil
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -33,6 +35,18 @@ from vocal_analyzer.web import analysis_runtime, job_maintenance, uploads
 from vocal_analyzer.web.app import create_app
 
 _NODE_REASON = "node is required for the frontend JS tests"
+_NODE_MODULE = re.compile(r"test_\w+_(dom|js|static)\.py")
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark ``frontend`` every node test here that is not ``live_python``: each test in a
+    ``*_dom``, ``*_js`` or ``*_static`` module, and each ``requires_node`` test elsewhere."""
+    here = Path(__file__).parent
+    for item in items:
+        if not item.path.is_relative_to(here) or item.get_closest_marker("live_python"):
+            continue
+        if _NODE_MODULE.fullmatch(item.path.name) or item.get_closest_marker("requires_node"):
+            item.add_marker(pytest.mark.frontend)
 
 
 @pytest.fixture(scope="module")

@@ -206,9 +206,10 @@ function snapshotSettings(doc) {
 // The application Settings talks to, backed by configDoc, localPrefs, deviceLog and
 // configUpdates (which the harness reads back), failing where the scenario asks.
 // `faults` names the writes that fail right now (config, prefs), `slow_config_ms` delays each
-// config write, which then fails or not as `config` said when it was sent, and
+// config write, which then fails or not as `config` said when it was sent, `hold_config` keeps
+// each config write unanswered until a step releases it (pushing its release onto `held`), and
 // `slow_first_prefs_patch_ms` delays the first preferences write; a step can change them.
-function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }) {
+function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults, held }) {
   let capabilityReads = 0;
   let references = (scenario.references || []).map((name) => ({ name }));
   return {
@@ -226,6 +227,7 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
       }
       const fails = faults.config;
       if (faults.slow_config_ms) await new Promise((resolve) => setTimeout(resolve, faults.slow_config_ms));
+      if (faults.hold_config) await new Promise((resolve) => held.push(resolve));
       if (fails) {
         throw new Error('config write failed');
       }

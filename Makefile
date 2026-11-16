@@ -17,6 +17,7 @@ RUNS ?= 10
 TIMING_OUTPUT ?= .timings/verify.ndjson
 CACHE_STATE ?= warm
 PYTEST_WORKERS ?= 8
+PYTEST_MARKERS ?= not performance
 # The source revision a Docker image stamps into its wheel (scripts/hatch_build.py).
 REVISION = $(shell git rev-parse HEAD 2>/dev/null)
 
@@ -169,7 +170,7 @@ fonts: $(NODE_DEPS) ## Re-copy self-hosted fonts from node_modules into static/f
 
 .PHONY: test
 test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist)
-	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
+	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "$(PYTEST_MARKERS)" -n $(PYTEST_WORKERS) --dist loadgroup
 
 .PHONY: test-serial
 test-serial: web-build $(GOLDEN_DEPS) ## Run the test suite serially (escape hatch for debugging)
@@ -242,8 +243,27 @@ fitness: $(NODE_DEPS) ## Check the Python import contracts against their known v
 	node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json \
 		--output-type err-long web/app
 
+# CI's lint-and-test installs no extras. Collecting the suite with that dependency set, in
+# its own environment, fails on a test module that imports a package only an extra brings.
+CI_ENV := .venv-ci
+
+.PHONY: check-ci-imports
+check-ci-imports: ## Collect the test suite with CI's dependency set (no extras) in .venv-ci
+	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv sync --quiet --dev --group docs
+	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv run --no-sync pytest --collect-only -qq -p no:cacheprovider \
+		> $(CI_ENV)/collect.log 2>&1 || { cat $(CI_ENV)/collect.log; exit 1; }
+	@echo "check-ci-imports: the suite collects with CI's dependency set"
+
+# The test lane is the one CI's lint-and-test picks for the diff since BASE_REF, uncommitted
+# and untracked files included: scripts/ci_changes.py prints ui=false for a science-only diff.
 .PHONY: verify
-verify: check-hooks gates lint typecheck fitness web-typecheck web-build web-test check-contracts test ## Run standard local verification
+verify: check-hooks gates lint typecheck fitness check-contracts check-ci-imports ## Run standard local verification
+	@if [ "$$(EVENT_NAME=pull_request BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py | sed -n 's/^ui=//p')" = false ]; then \
+		echo "verify: only science code changed since $(BASE_REF); skipping web-typecheck, web-test and the frontend tests"; \
+		$(MAKE) test PYTEST_MARKERS="not performance and not frontend"; \
+	else \
+		$(MAKE) web-typecheck web-test test; \
+	fi
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
@@ -321,6 +341,8 @@ bench-repeatability: ## Measure headline-metric spread across re-encodes of the 
 .PHONY: bench-no-change
 bench-no-change: ## SEM and MDC95 per displayed metric from unchanged-voice recordings (NO_CHANGE_ARGS="--workers 6")
 	uv run python -m benchmarks.no_change --output benchmarks/.artifacts/no-change.json $(NO_CHANGE_ARGS)
+
+include benchmarks/resonance_scale/resonance_scale.mk
 
 .PHONY: bench-tube-truth
 bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)

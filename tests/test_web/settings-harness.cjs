@@ -26,7 +26,7 @@ function buttonNamed(doc, text) {
   return found;
 }
 
-async function runStep(window, step, faults) {
+async function runStep(window, step, faults, held) {
   const doc = window.document;
   if (step.change || step.field) {
     const node = step.field ? field(doc, step.field) : control(doc, step.change);
@@ -64,6 +64,10 @@ async function runStep(window, step, faults) {
     window.dispatchEvent(new window.Event('offline'));
   } else if (step.faults) {
     Object.assign(faults, step.faults);
+  } else if (step.release) {
+    // Answers the config writes `hold_config` kept waiting; later writes are answered at once.
+    faults.hold_config = false;
+    held.splice(0).forEach((answer) => answer());
   }
   if (step.waitMs) await new Promise((r) => setTimeout(r, step.waitMs));
   // `untilSaved` then waits out any save still in flight: a loaded machine runs the timers late.
@@ -92,6 +96,7 @@ async function render(scenario) {
   if (scenario.resonance_unit) localPrefs.display.resonance_unit = scenario.resonance_unit;
   if (scenario.layout) localPrefs.layout = scenario.layout;
   const faults = { ...(scenario.faults || {}) };
+  const held = [];
   window.structuredClone = structuredClone;
   // jsdom has no matchMedia, so Settings lays out for a desktop unless a scenario is a phone.
   if (scenario.phone) window.matchMedia = () => ({ matches: true, addEventListener() {} });
@@ -102,7 +107,7 @@ async function render(scenario) {
     preferencePatches: [], referenceCalls: [],
   };
   window.fixture.installApplication(
-    stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }));
+    stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults, held }));
   let device = null;
   let openStore = null;
   if (scenario.device) {
@@ -125,7 +130,7 @@ async function render(scenario) {
   await settle(16);
   const snaps = {};
   for (const step of scenario.steps || []) {
-    await runStep(window, step, faults);
+    await runStep(window, step, faults, held);
     if (step.snap) {
       snaps[step.snap] = { ...snapshotSettings(doc), preferencePatches: JSON.parse(JSON.stringify(deviceLog.preferencePatches)) };
     }

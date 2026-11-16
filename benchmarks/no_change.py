@@ -19,6 +19,8 @@ from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, replace
 from functools import partial
+from importlib.resources import files
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from statistics import fmean
 from typing import Any
@@ -50,18 +52,22 @@ DURATION_KS = (1, 2, 4, 8)
 
 @dataclass(frozen=True)
 class Metric:
-    """One displayed metric: its result field path, unit and optional semitone view."""
+    """One displayed metric: its result field path, unit and optional log view (semitones,
+    or 100 times the natural log, so a difference reads as a percentage)."""
 
     key: str
     path: str
     unit: str
     semitones: bool = False
+    log_percent: bool = False
 
     def value(self, flat: dict[str, float]) -> float | None:
         value = flat.get(self.path)
-        if value is None or not self.semitones:
+        if value is None or not (self.semitones or self.log_percent):
             return value
-        return 12.0 * math.log2(value) if value > 0 else None
+        if value <= 0:
+            return None
+        return 12.0 * math.log2(value) if self.semitones else 100.0 * math.log(value)
 
 
 _WHOLE = "formants.whole_recording"
@@ -75,6 +81,8 @@ METRICS: tuple[Metric, ...] = (
     Metric("pitch_dynamism_quotient", "pitch.pitch_dynamism_quotient", ""),
     Metric("percentage_voiced", "pitch.percentage_voiced", "fraction"),
     Metric("formant_dispersion", f"{_WHOLE}.formant_dispersion_hz", "Hz"),
+    Metric("formant_dispersion_log", f"{_WHOLE}.formant_dispersion_hz", "log %", log_percent=True),
+    Metric("resonance_scale", "resonance_scale.scale", "log %", log_percent=True),
     Metric("vtl_cm", f"{_WHOLE}.vtl_cm", "cm"),
     *(Metric(f"f{i}_median", f"{_WHOLE}.f{i}_median", "Hz") for i in range(1, 5)),
     Metric("formant_ceiling_hz", f"{_WHOLE}.formant_ceiling_hz", "Hz"),
@@ -96,12 +104,27 @@ METRICS: tuple[Metric, ...] = (
 )
 
 
-def analysis_method_key(config: AnalysisConfig) -> str:
-    """Hash of the analysis configuration and every method version it can stamp."""
+def analysis_method_key(config: AnalysisConfig, package: Traversable | None = None) -> str:
+    """Hash of the analysis configuration, every method version it can stamp, and the content
+    of every trained file under an ``artifacts`` folder of *package* (default: the installed
+    ``vocal_analyzer``).
+
+    A method version names an algorithm; a retrained artifact changes results under the same
+    version, so its bytes are part of the key.
+    """
     versions = analysis_method_versions(
         ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False
     )
-    payload = json.dumps({"config": asdict(config), "versions": versions}, sort_keys=True)
+    digests = {
+        f"{part.name}/{item.name}": hashlib.sha256(item.read_bytes()).hexdigest()
+        for part in (package or files("vocal_analyzer")).iterdir()
+        if part.joinpath("artifacts").is_dir()
+        for item in part.joinpath("artifacts").iterdir()
+        if item.is_file()
+    }
+    payload = json.dumps(
+        {"config": asdict(config), "versions": versions, "artifacts": digests}, sort_keys=True
+    )
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 

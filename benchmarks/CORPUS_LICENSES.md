@@ -35,3 +35,5 @@
 | `phone-aligner` | `cmudict` | `BSD-2-Clause` | true | `attribution` |
 | `phone-aligner` | `librispeech_alignments` | `CC-BY-4.0` | true | `attribution` |
 | `phone-aligner` | `librispeech_test_clean` | `CC-BY-4.0` | true | `attribution` |
+| `resonance-scale` | `librispeech_dev_clean` | `CC-BY-4.0` | true | `attribution` |
+| `resonance-scale` | `librispeech_test_clean` | `CC-BY-4.0` | true | `attribution` |

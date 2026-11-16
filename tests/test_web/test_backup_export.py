@@ -16,6 +16,7 @@ from vocal_analyzer.web.app import create_app
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_an_exported_backup_restores_into_the_browser_version(tmp_path, monkeypatch) -> None:
     seed(isolate(monkeypatch, tmp_path))
     with TestClient(create_app()) as client:
@@ -85,6 +86,7 @@ def _export_with(tmp_path, monkeypatch, job_id: str, result: dict | None) -> dic
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_a_result_saved_with_residual_h1_restores_into_the_browser_version(
     tmp_path, monkeypatch
 ) -> None:
@@ -107,6 +109,7 @@ def test_a_result_saved_with_residual_h1_restores_into_the_browser_version(
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_an_entry_saved_without_an_analysis_restores_into_the_browser_version(
     tmp_path, monkeypatch
 ) -> None:
