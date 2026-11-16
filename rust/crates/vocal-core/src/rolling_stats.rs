@@ -1,10 +1,10 @@
 //! Rolling-window pitch statistics over the live pitch estimates.
 //!
-//! Port of `src/vocal_analyzer/realtime/rolling_stats.py`, which documents why
-//! continuity-prior overrides leave the pitch distribution but stay in the voiced
-//! fraction. The percentiles, the mean, the median and the standard deviations are
-//! NumPy's (`vocal_core::numeric`), bit for bit. `np.log2` is the platform's and
-//! `libm::log2` is the port's, so `std_dev_semitones` agrees to the rounding of `log2`.
+//! Continuity-prior overrides leave the pitch distribution but stay in the voiced
+//! fraction. The percentiles, the mean, the median and the standard deviations follow
+//! NumPy's algorithms (`vocal_core::numeric`), bit for bit. NumPy's `log2` is the
+//! platform's and this crate's is `libm::log2`, so `std_dev_semitones` agrees with the
+//! committed reference packets to the rounding of `log2`.
 
 use std::collections::VecDeque;
 

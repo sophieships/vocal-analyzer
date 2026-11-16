@@ -1,8 +1,8 @@
 //! A browser host's PCM frames through the analyzer, with the host's queue state in
 //! each packet's status.
 //!
-//! Port of `BrowserRealtimeSession.accept_pcm` and `accept_pcm_json`
-//! (`src/vocal_analyzer/realtime/browser.py`): decode, analyze, then give each packet the
+//! `accept_pcm` and `accept_pcm_json`, as the binding and the browser's live worker call
+//! them, and as the reference recorded them: decode, analyze, then give each packet the
 //! status `RealtimeStatus(analysis_latency_ms, queue_depth, dropped_packets,
 //! dropped_samples, status_reasons(...))`. The metadata's keys are bound first, as
 //! Python binds keyword arguments; the PCM is decoded and checked next; the timestamp is

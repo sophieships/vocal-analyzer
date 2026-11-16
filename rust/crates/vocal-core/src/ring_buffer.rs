@@ -1,9 +1,9 @@
 //! Bounded mono sample buffering and fixed-hop frame scheduling.
 //!
-//! Port of `src/vocal_analyzer/realtime/ring_buffer.py`. The buffer stores float32, as the
-//! reference's `np.zeros(capacity, dtype=np.float32)` does; every sample count derived
-//! from a duration is Python's `round()`, ties to even. Absolute sample counters are `u64`,
-//! so a session outlasts a 32-bit `usize` on wasm32.
+//! The buffer stores float32. Every sample count derived from a duration rounds half to
+//! even, as Python's `round()` does (`rounding::round_to_int`), because the configuration
+//! comes from Python's `RealtimeConfig`. Absolute sample counters are `u64`, so a session
+//! outlasts a 32-bit `usize` on wasm32.
 
 use crate::InvalidArgument;
 use crate::rounding::round_to_int;

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tests.helpers.streaming_audio import sine_wave
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.web.realtime_sessions import (
     RealtimeSession,
@@ -57,7 +57,7 @@ def test_long_running_session_limit_cleans_up_manager_slot() -> None:
 
 
 def test_streaming_analyzer_rejects_sample_rate_mismatch_under_load() -> None:
-    analyzer = StreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000))
+    analyzer = CoreStreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000))
     fixture = sine_wave(sample_rate_hz=48_000, duration_s=0.080)
 
     with pytest.raises(ValueError, match="sample_rate_hz"):

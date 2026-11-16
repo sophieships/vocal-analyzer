@@ -1,5 +1,5 @@
-//! `vocal_analyzer.realtime.analyzer.StreamingAnalyzer` and
-//! `BrowserRealtimeSession.accept_pcm_json`, from `vocal_core::{analyzer, session}`.
+//! The live analyzer, from `vocal_core::{analyzer, session}`: `accept_samples` for the
+//! server and `accept_pcm_json`, the browser worker's entry point.
 //!
 //! Packets cross as the JSON text `json.dumps([packet.to_dict(), ...], allow_nan=False)`
 //! writes. The latency clock is Rust's monotonic `Instant` unless the caller passes
@@ -80,7 +80,7 @@ impl StreamingAnalyzer {
     }
 
     /// `accept_samples`, its packets as a JSON array. The rate is compared with Python's
-    /// `!=`, as the reference compares it, so any value equal to the configured rate passes.
+    /// `!=`, so any value equal to the configured rate passes.
     #[pyo3(signature = (samples, *, sample_rate_hz, timestamp_s))]
     fn accept_samples(
         &mut self,
@@ -110,9 +110,9 @@ impl StreamingAnalyzer {
         })
     }
 
-    /// `BrowserRealtimeSession.accept_pcm_json`: little-endian float32 PCM with the
-    /// session's channel count, in any C-contiguous byte buffer, and `accept_pcm`'s keyword
-    /// arguments as JSON.
+    /// The browser worker's entry point: little-endian float32 PCM with the session's
+    /// channel count, in any C-contiguous byte buffer, and the packet's `timestamp_s` and
+    /// drop counters as JSON.
     fn accept_pcm_json(
         &mut self,
         py: Python<'_>,

@@ -151,3 +151,38 @@ fn a_low_ceiling_leaves_too_few_candidates() {
             .any(|c| c.verdict == "above_formant_ceiling")
     );
 }
+
+#[test]
+fn each_candidate_carries_its_fitted_bandwidth_unrounded() {
+    // The deleted Python reference (`_frame_candidates` at a5b5d25eb) on the same 480
+    // samples, read back bit for bit from `vowel(480)`. The native fit agrees to 3e-8 Hz
+    // on the narrow poles and 2e-5 Hz on the broad ones; a 1e-7 relative bound holds both
+    // and is under a tenth of each bandwidth's distance to its nearest 0.1 Hz.
+    let expected = [
+        (597.1994264385004, 97.60074144423466, "accepted"),
+        (860.3899103814007, 1973.7978892715469, "accepted"),
+        (1501.4579285393922, 130.50020226213212, "accepted"),
+        (2585.1856350591684, 2171.665017760454, "accepted"),
+        (2594.6453936374705, 214.22261761570334, "accepted"),
+        (3850.574781933794, 3777.557991650725, "bandwidth_above_cap"),
+        (
+            5660.042358962184,
+            1984.8325702124835,
+            "above_formant_ceiling",
+        ),
+        (
+            6944.341157483927,
+            2033.6327113700197,
+            "above_formant_ceiling",
+        ),
+    ];
+    let close = |actual: f64, expected: f64| (actual - expected).abs() <= 1e-7 * expected;
+    let found = frame_candidates(&vowel(480), RATE, CEILING, 1e-4, &SHIPPED_PEAK_FILTER).unwrap();
+    assert_eq!(found.candidates.len(), expected.len());
+    for (candidate, (frequency_hz, bandwidth_hz, verdict)) in found.candidates.iter().zip(expected)
+    {
+        assert!(close(candidate.frequency_hz, frequency_hz), "{candidate:?}");
+        assert!(close(candidate.bandwidth_hz, bandwidth_hz), "{candidate:?}");
+        assert_eq!(candidate.verdict, verdict);
+    }
+}

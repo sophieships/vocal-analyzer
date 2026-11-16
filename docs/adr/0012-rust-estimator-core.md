@@ -70,11 +70,13 @@ the question this ADR answers is where the rules live and what judges a port.
    module compares every output field of every packet, Rust against the Python reference, with a
    tolerance per field stated and justified in the test. Decisions on a strict threshold (pole
    verdicts, voicing, confidence labels) agree exactly except at documented ties, and the PR reports
-   the tie count. The comparison and the bit-identity test run in CI job "Rust core" for every PR that
-   touches the core, its hosts, the Python reference, the replay signals or the files that configure
-   the job (`scripts/ci_changes.py`, `RUST_CORE_PATHS`). After #1472 the reference is the committed fixture.
+   the tie count. After #1472 the reference is the committed fixture of the Python reference's packets
+   (`tests/fixtures/rust_core/`), and the Python live estimators are gone. The comparison and the
+   bit-identity test run in CI job "Rust core" for every PR that touches the core, its hosts, the
+   fixtures, a Python module the tests import or the files that configure the job
+   (`scripts/ci_changes.py`, `RUST_CORE_PATHS`).
 5. **Estimator identity.** The port keeps estimator IDs (`live_lpc_f1_f3_v1`,
-   `src/vocal_analyzer/realtime/resonance.py:42`) and method versions as long as the tolerances hold. A module that
+   `rust/crates/vocal-core/src/resonance.rs:21`) and method versions as long as the tolerances hold. A module that
    cannot meet them stops the port for Sophie's decision; it is not renamed or re-versioned to fit.
 6. **Build and delivery.** CI installs the pinned toolchain inside the job
    (`scripts/ci_rust_toolchain.sh`; on the Linux fleet host it persists in the runner user's cache,
@@ -123,16 +125,16 @@ longer running per packet in the browser.
 ## Risks and non-risks
 
 Risk: a tolerance hides a real port error. Mitigation: each tolerance is derived from the operation
-(for the decimator, Higham's bound on float64 summation plus one float32 step,
-`tests/test_rust_core/test_decimator_parity.py`), and the measured differences are reported against
-the bound.
+(for the decimator, Higham's bound on float64 summation plus one float32 step; for the FFT,
+`tests/test_rust_core/fft_bound.py`), and the measured differences are reported against the bound.
 Risk: the reference itself varies by platform (Accelerate on macOS arm64, OpenBLAS on Linux x86_64), so
 a tolerance measured on one platform can fail on the other. Mitigation: CI runs the comparison on
 Linux x86_64 and the stage 2 PRs report both platforms.
-Risk: the live sibilant detector calls frame decisions in `engine/sibilants.py`
-(`src/vocal_analyzer/realtime/sibilants.py:10–15, 94–102`), which saved analysis also uses. Porting the live path copies
-them into Rust while the engine keeps the Python for saved analysis: a lasting duplicate, held to the
-Python by the replay comparison, until saved analysis moves to the core. This needs Sophie's decision
+Risk: the live sibilant detector uses the frame decisions of `engine/sibilants.py`, which saved
+analysis also uses. Porting the live path copies them into Rust
+(`rust/crates/vocal-core/src/sibilant_frames.rs`) while the engine keeps the Python for saved
+analysis: a lasting duplicate, held to the Python on every frame of the replay streams
+(`tests/test_rust_core/test_sibilant_frames_parity.py`), until saved analysis moves to the core. This needs Sophie's decision
 on #1470.
 Risk: Sophie reviews through numbers more than Rust code. Mitigation: every port PR leads with its
 comparison table: fields, tolerances, differing counts, ties.
@@ -161,8 +163,8 @@ A module whose tolerance cannot hold without changing an estimator; saved analys
 
 ## Evidence
 
-`src/vocal_analyzer/realtime/resampling.py:45–130` and `rust/crates/vocal-core/src/resampling.rs`;
+`rust/crates/vocal-core/src/resampling.rs`; `tests/fixtures/rust_core/`;
 `rust/crates/vocal-core/src/numeric.rs` (NumPy's pairwise sum, `np.sinc`, `np.blackman`);
 `src/vocal_analyzer/web/realtime_sessions.py:33, 105`; `web/app/worker/live-worker.ts:34–36`;
-`src/vocal_analyzer/realtime/sibilants.py:10–15, 94–102`; `tests/test_rust_core/`; `scripts/ci_rust_toolchain.sh`; ADR 0005 point 4; ADR 0007
+`rust/crates/vocal-core/src/sibilant_frames.rs`; `tests/test_rust_core/`; `scripts/ci_rust_toolchain.sh`; ADR 0005 point 4; ADR 0007
 Decision point 3.

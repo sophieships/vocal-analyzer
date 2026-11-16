@@ -1,9 +1,9 @@
 //! Fast realtime level, clipping and silence helpers.
 //!
-//! Port of `src/vocal_analyzer/realtime/levels.py`. Samples arrive as float32 (the
-//! reference casts its input with `np.asarray(samples, dtype=np.float32)`); the mean
-//! square is summed in float64, and the clipping comparison runs in float32, because NumPy
-//! 2 compares a float32 array with a Python float in float32.
+//! Samples arrive as float32. The mean square is summed in float64, and the clipping
+//! comparison runs in float32: the committed reference packets come from NumPy 2, which
+//! compares a float32 array with a Python float in float32, and the clip counts must
+//! match theirs.
 
 use crate::InvalidArgument;
 use crate::numeric::mean;

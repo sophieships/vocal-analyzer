@@ -4,19 +4,19 @@
 //! (a chirp convolution through three radix-2 transforms of the next power of two at or
 //! above `2n - 1`) for every other length. Twiddles and chirps come from `libm`, each
 //! computed directly from its angle. pocketfft factors other lengths into radices 2 to 7
-//! and uses a real-input algorithm, so the two round differently; the parity test bounds
-//! the difference.
+//! and uses a real-input algorithm, so the two round differently;
+//! `tests/test_rust_core/fft_bound.py` bounds the difference.
 //!
-//! Lengths the live path transforms (`n` samples at 16, 44.1 and 48 kHz), each in
-//! `tests/test_rust_core/test_fft_parity.py`:
+//! Lengths the live path transforms (`n` samples; each list of L gives the 16, 44.1 and
+//! 48 kHz lengths in that order):
 //!
-//! - `realtime/pitch.py` `_autocorrelate_nonnegative`: `rfft` and `irfft` at the power of
+//! - `pitch::autocorrelate_nonnegative`: `rfft` and `irfft` at the power of
 //!   two above `2L - 1` for an 80 ms pitch window (L = 1280, 3528, 3840: n = 4096, 8192,
-//!   8192) and the 120 ms quality window that `quality.py` hands to `estimate_f0`
+//!   8192) and the 120 ms quality window that `quality.rs` hands to `estimate_f0`
 //!   (L = 1920, 5292, 5760: n = 4096, 16384, 16384).
-//! - `realtime/pitch.py` `has_lower_octave_spectral_support`: `rfft` at L = 1280, 3528,
+//! - `pitch::has_lower_octave_spectral_support`: `rfft` at L = 1280, 3528,
 //!   3840.
-//! - `realtime/quality.py` `_spectral_proxies`: `rfft` at L = 1920, 5292, 5760.
+//! - `quality::spectral_proxies`: `rfft` at L = 1920, 5292, 5760.
 //! - `engine/sibilants.py` `sibilant_frame_frequency_view` (25 ms frames): `rfft` at
 //!   L = 400, 1102, 1200.
 //!

@@ -1,4 +1,4 @@
-//! `vocal_analyzer.realtime.rolling_stats` from `vocal_core::rolling_stats`.
+//! The trailing-window pitch summary, from `vocal_core::rolling_stats`.
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -95,11 +95,6 @@ impl RollingPitchStats {
     /// Stats for the frames inside the trailing window.
     fn rolling_metrics(&self) -> RealtimeRollingMetrics {
         self.inner.rolling_metrics().into()
-    }
-
-    /// `rolling_metrics` before the reference's roundings, for the parity test.
-    fn rolling_metrics_unrounded(&self) -> RealtimeRollingMetrics {
-        self.inner.rolling_metrics_unrounded().into()
     }
 }
 

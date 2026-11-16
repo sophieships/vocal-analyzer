@@ -339,7 +339,8 @@ Some detector thresholds are tuned operating points with no literature source. T
 are documented where they are defined and covered by tests: the sibilant detector's
 high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
 centre-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
-(`realtime/analyzer.py`) and adaptive noise-floor gate (`realtime/voicing_gate.py`); the formant-ceiling search's
+(`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
+(`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
 plausibility bands and identity-continuity weight and tolerance
 (`engine/formant_analysis.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
 `FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction

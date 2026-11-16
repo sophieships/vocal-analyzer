@@ -1,8 +1,8 @@
 //! The adaptive voicing gate: the level a live frame must clear to read as voiced.
 //!
-//! Port of `src/vocal_analyzer/realtime/voicing_gate.py`, which documents the room
-//! history and its four constants. The reference takes a whole `RealtimeConfig`; the gate
-//! reads three of its fields, which `VoicingGateConfig` carries.
+//! The gate keeps a history of the room's level over `NOISE_FLOOR_WINDOW_S` and sets its
+//! threshold from it with the three constants that follow. It reads three fields of a
+//! `RealtimeConfig`, which `VoicingGateConfig` carries.
 
 use std::collections::VecDeque;
 

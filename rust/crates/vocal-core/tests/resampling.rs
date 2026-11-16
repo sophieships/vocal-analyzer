@@ -54,8 +54,8 @@ fn chunked_decimation_at_an_integer_ratio_equals_whole_stream_decimation_bit_for
 #[test]
 fn chunked_decimation_at_44_1_khz_stays_within_one_float32_step_of_whole_stream() {
     // The fractional read head restarts from each chunk's origin, so a position can round
-    // differently than in one pass, and its float32 sample then lands one step away. The
-    // Python reference shows the same steps (23 of 8000 samples here).
+    // differently than in one pass, and its float32 sample then lands one step away (23 of
+    // 8000 samples here).
     let samples = tone(44_100, 440.0, 0.5);
     let whole = decimate_in_chunks(44_100, &samples, &[samples.len()]);
     let chunked = decimate_in_chunks(44_100, &samples, &[960]);

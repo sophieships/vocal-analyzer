@@ -6,22 +6,20 @@ from itertools import product
 
 import numpy as np
 import pytest
-
-from tests.helpers.streaming_audio import deterministic_noise, silence, vowel_like_harmonic
-from vocal_analyzer.exercises.library import LIVE_RESONANCE_TOLERANCE_HZ
-from vocal_analyzer.realtime import resonance as resonance_module
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
-from vocal_analyzer.realtime.formant_peaks import (
+from vocal_analyzer_core import (
     NARROW_PEAK_FILTER,
     SHIPPED_PEAK_FILTER,
     PeakFilter,
-    inspect_frame_formants,
-)
-from vocal_analyzer.realtime.models import RealtimeConfig
-from vocal_analyzer.realtime.resonance import (
+    StreamingDecimator,
     StreamingResonanceAccumulator,
     estimate_live_resonance,
+    inspect_frame_formants,
 )
+
+from tests.helpers.streaming_audio import deterministic_noise, silence, vowel_like_harmonic
+from vocal_analyzer.exercises.library import LIVE_RESONANCE_TOLERANCE_HZ
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
+from vocal_analyzer.realtime.models import RealtimeConfig
 
 
 def _stream_resonance(sample_rate_hz: int, duration_s: float = 0.6):
@@ -35,18 +33,15 @@ def _stream_resonance(sample_rate_hz: int, duration_s: float = 0.6):
     return _streamed_estimates(vowel.samples, sample_rate_hz)
 
 
-def _streamed_estimates(
-    samples: np.ndarray, sample_rate_hz: int, peak_filter: PeakFilter = SHIPPED_PEAK_FILTER
-):
+def _streamed_estimates(samples: np.ndarray, sample_rate_hz: int):
     """Feed samples through the analyzer in ~20 ms wire packets; keep each
     packet's resonance estimate that carries a dispersion."""
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=sample_rate_hz,
             enabled_metrics=("levels", "pitch", "resonance"),
         )
     )
-    analyzer._resonance.peak_filter = peak_filter
     hop = round(sample_rate_hz * 0.02)
     estimates = []
     for start in range(0, len(samples), hop):
@@ -58,6 +53,24 @@ def _streamed_estimates(
             if packet.resonance is not None and packet.resonance.formant_dispersion_hz is not None:
                 estimates.append(packet.resonance)
     return estimates
+
+
+def _narrow_dispersions(samples: np.ndarray, sample_rate_hz: int) -> list[float]:
+    """The analyzer's resonance path under ``NARROW_PEAK_FILTER``: decimate ~20 ms packets
+    to 16 kHz, feed the accumulator behind its default level gate, and keep each reading
+    that carries a dispersion."""
+    decimator = StreamingDecimator(source_rate_hz=sample_rate_hz)
+    accumulator = StreamingResonanceAccumulator(
+        sample_rate_hz=decimator.output_rate_hz, peak_filter=NARROW_PEAK_FILTER
+    )
+    hop = round(sample_rate_hz * 0.02)
+    dispersions = []
+    for start in range(0, len(samples), hop):
+        accumulator.add_samples(decimator.process(samples[start : start + hop]))
+        dispersion = accumulator.metrics().formant_dispersion_hz
+        if dispersion is not None:
+            dispersions.append(dispersion)
+    return dispersions
 
 
 @pytest.mark.parametrize("sample_rate_hz", [48_000, 44_100])
@@ -80,41 +93,6 @@ def test_streamed_resonance_is_stable_and_plausible_at_native_rates(sample_rate_
     # Stability: the trailing-window medians of F1 barely move across the take.
     f1_values = [estimate.f1_median_hz for estimate in estimates]
     assert max(f1_values) - min(f1_values) < 120.0
-
-
-def test_streaming_accumulator_analyzes_each_subframe_only_once(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The whole point of the streaming rewrite: as the 300 ms window slides,
-    each new sub-frame is LPC-analyzed exactly once, not the entire window
-    re-analyzed every packet (~14 sub-frames, ~13 unchanged)."""
-    calls = 0
-    real_voiced_frame_formants = resonance_module._voiced_frame_formants
-
-    def _counting(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        return real_voiced_frame_formants(*args, **kwargs)
-
-    accumulator = StreamingResonanceAccumulator(sample_rate_hz=16_000)
-    vowel = vowel_like_harmonic(f0_hz=180.0, sample_rate_hz=16_000, duration_s=1.0)
-
-    hop = round(16_000 * 0.02)
-    packet_count = 0
-    monkeypatch.setattr(resonance_module, "_voiced_frame_formants", _counting)
-    for start in range(0, len(vowel.samples), hop):
-        chunk = vowel.samples[start : start + hop]
-        if chunk.size == 0:
-            continue
-        accumulator.add_samples(chunk, min_rms=1e-4)
-        packet_count += 1
-
-    # One LPC analysis per newly completed 20 ms sub-frame (a couple fewer than
-    # the packet count while the first frame warms up) — never packet_count x the
-    # ~14 sub-frames a 300 ms window holds, which the old re-scan would have cost.
-    assert calls <= packet_count
-    assert calls >= packet_count - 3
-    assert calls < packet_count * 3  # decisively sub-linear in window frames
 
 
 def test_live_resonance_returns_ordered_experimental_formants_for_vowel() -> None:
@@ -191,8 +169,6 @@ def test_live_resonance_honors_the_voicing_level_gate() -> None:
 
 
 def test_live_resonance_rejects_invalid_input() -> None:
-    with pytest.raises(ValueError, match="integer"):
-        estimate_live_resonance(np.zeros(100), sample_rate_hz=True)
     with pytest.raises(ValueError, match="mono"):
         estimate_live_resonance(np.zeros((2, 100)), sample_rate_hz=16_000)
     with pytest.raises(ValueError, match="finite"):
@@ -200,7 +176,7 @@ def test_live_resonance_rejects_invalid_input() -> None:
     with pytest.raises(ValueError, match="formant_ceiling_hz"):
         estimate_live_resonance(np.zeros(100), sample_rate_hz=16_000, formant_ceiling_hz=0.0)
     with pytest.raises(ValueError, match="min_voiced_frames"):
-        estimate_live_resonance(np.zeros(100), sample_rate_hz=16_000, min_voiced_frames=2.5)
+        estimate_live_resonance(np.zeros(100), sample_rate_hz=16_000, min_voiced_frames=0)
 
 
 @pytest.mark.parametrize("f0", [80, 95, 100, 120])
@@ -380,12 +356,5 @@ def test_narrow_filter_holds_dispersion_across_pitch_when_formants_are_fixed():
         with wave.open(io.BytesIO(render_sketch(replace(base, f0_hz=f0)))) as rendered:
             sample_rate_hz = rendered.getframerate()
             pcm = np.frombuffer(rendered.readframes(rendered.getnframes()), dtype="<i2")
-        medians[f0] = float(
-            np.median(
-                [
-                    e.formant_dispersion_hz
-                    for e in _streamed_estimates(pcm / 32768.0, sample_rate_hz, NARROW_PEAK_FILTER)
-                ]
-            )
-        )
+        medians[f0] = float(np.median(_narrow_dispersions(pcm / 32768.0, sample_rate_hz)))
     assert medians == pytest.approx({110: 982.5, 145: 982.5, 180: 982.5, 215: 982.5}, abs=30.0)

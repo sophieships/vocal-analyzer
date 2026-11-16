@@ -1,23 +1,22 @@
 """The adaptive voicing gate learns the room from unvoiced packets only (#1398).
 
-Each case runs through both builds: the server's ``StreamingAnalyzer`` and the
-browser build's ``BrowserRealtimeSession``, which wraps the same analyzer
-behind float32 PCM bytes and JSON-shaped packets.
+Each case runs through both entry points of the core's analyzer: the server's
+``CoreStreamingAnalyzer`` and the browser worker's ``accept_pcm_json``, which takes
+float32 PCM bytes and returns JSON packets.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 
 import numpy as np
 import pytest
+import vocal_analyzer_core
 
-import vocal_analyzer.realtime.analyzer as analyzer_module
 from tests.helpers.streaming_audio import chunk_20ms, deterministic_noise, sine_wave
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
-from vocal_analyzer.realtime.browser import BrowserRealtimeSession
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
-from vocal_analyzer.realtime.pitch import PitchEstimate
 
 SAMPLE_RATE_HZ = 16_000
 CONFIG = RealtimeConfig(sample_rate_hz=SAMPLE_RATE_HZ, enabled_metrics=("levels", "pitch"))
@@ -27,7 +26,7 @@ Packets = list[tuple[float, bool, float | None]]
 
 
 def _feed_server(samples: np.ndarray) -> Packets:
-    analyzer = StreamingAnalyzer(CONFIG)
+    analyzer = CoreStreamingAnalyzer(CONFIG)
     out: Packets = []
     offset = 0
     for chunk in chunk_20ms(samples, SAMPLE_RATE_HZ):
@@ -40,13 +39,12 @@ def _feed_server(samples: np.ndarray) -> Packets:
 
 
 def _feed_browser(samples: np.ndarray) -> Packets:
-    session = BrowserRealtimeSession(CONFIG.to_dict())
+    session = vocal_analyzer_core.StreamingAnalyzer(json.dumps(CONFIG.to_dict()))
     out: Packets = []
     offset = 0
     for chunk in chunk_20ms(samples, SAMPLE_RATE_HZ):
-        for packet in session.accept_pcm(
-            chunk.astype("<f4").tobytes(), timestamp_s=offset / SAMPLE_RATE_HZ
-        ):
+        meta = json.dumps({"timestamp_s": offset / SAMPLE_RATE_HZ})
+        for packet in json.loads(session.accept_pcm_json(chunk.astype("<f4").tobytes(), meta)):
             frame = packet["frame"]
             out.append((packet["timestamp_s"], frame["voiced"], frame.get("f0_hz")))
         offset += len(chunk)
@@ -112,27 +110,15 @@ def test_phrases_separated_by_breaths_stay_voiced(
 
 @BUILDS
 def test_take_start_seed_gates_a_room_the_estimator_calls_confident(
-    feed: Callable[[np.ndarray], Packets], monkeypatch: pytest.MonkeyPatch
+    feed: Callable[[np.ndarray], Packets],
 ) -> None:
     """The first PITCH_WINDOW_S of a take feeds the floor whatever its voicing.
 
-    The stub estimator reports a confident 95 Hz on every packet that clears the
-    level gate it is given, so voicing cannot keep the opening packets out of
-    the floor. A -46 dBFS room from the first sample must still be learned as
-    room and every packet after the 80 ms seed must read unvoiced.
+    A steady 95 Hz hum is periodic, so the estimator reads it as a confident pitch
+    on every packet that clears the level gate, and voicing cannot keep the opening
+    packets out of the floor. A -46 dBFS hum from the first sample must still be
+    learned as room and every packet after the 80 ms seed must read unvoiced.
     """
-
-    def confident_95_hz(window: np.ndarray, *, min_rms: float, **_: object) -> PitchEstimate:
-        rms = float(np.sqrt(np.mean(np.square(window))))
-        voiced = rms > min_rms
-        return PitchEstimate(
-            f0_hz=95.0 if voiced else None,
-            confidence=1.0 if voiced else 0.0,
-            voiced=voiced,
-            window_duration_s=0.08,
-        )
-
-    monkeypatch.setattr(analyzer_module, "estimate_f0", confident_95_hz)
     room = sine_wave(
         frequency_hz=95.0,
         sample_rate_hz=SAMPLE_RATE_HZ,

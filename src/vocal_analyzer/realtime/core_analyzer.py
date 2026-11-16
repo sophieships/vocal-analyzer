@@ -1,9 +1,8 @@
 """The live analyzer the server runs: the Rust core's ``StreamingAnalyzer`` through its binding.
 
-It takes and returns what ``vocal_analyzer.realtime.analyzer.StreamingAnalyzer`` does, so
-``RealtimeSession`` can run either; the replay comparison in ``tests/test_rust_core`` holds
-their packets equal (docs/adr/0012-rust-estimator-core.md). The same single-owner threading
-contract applies: one thread calls ``accept_samples`` over the life of an instance.
+It decodes the core's packet JSON into ``RealtimePacket`` objects; the committed packet
+fixtures in ``tests/test_rust_core`` hold those packets (docs/adr/0012-rust-estimator-core.md).
+One thread calls ``accept_samples`` over the life of an instance.
 """
 
 from __future__ import annotations

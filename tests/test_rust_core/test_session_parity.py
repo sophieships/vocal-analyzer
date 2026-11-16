@@ -1,8 +1,9 @@
-"""The binding's analyzer rejects what ``StreamingAnalyzer`` and ``BrowserRealtimeSession`` reject.
+"""The binding's analyzer rejects what the reference's analyzer and browser session rejected.
 
-Each case gives the reference and the binding the same input on a fresh session and
-compares the outcome: the packets (with both clocks fixed) or the error message. The
-reference unpacks ``accept_pcm_json``'s metadata as keyword arguments, so a non-object,
+Each case gives the binding an input on a fresh session and compares the outcome with
+the reference's, committed in ``packet_fixture.FIXTURE`` under the input's key
+(``pcm_key``, ``samples_key``): the packets (with both clocks fixed) or the error
+message. The reference unpacks ``accept_pcm_json``'s metadata as keyword arguments, so a non-object,
 an unknown, repeated or missing key, a non-numeric timestamp and a non-numeric count
 raise ``TypeError`` there; the binding raises ``ValueError`` with the same message. The
 checks run in the reference's order in both: the metadata's keys as Python binds them,
@@ -14,30 +15,50 @@ integer count beyond 64 bits, which the reference accepts.
 
 from __future__ import annotations
 
+import hashlib
 import json
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from vocal_analyzer.realtime import analyzer
-from vocal_analyzer.realtime.browser import BrowserRealtimeSession
+from tests.test_rust_core.packet_fixture import packet_fixtures
 
 CONFIG = {"schema_version": "realtime-config-v1", "channel_count": 2}
 HOP = np.zeros(640, dtype="<f4").tobytes()
+SAMPLES_CONFIG = {"schema_version": "realtime-config-v1"}
+NO_PACKET_META = '{"timestamp_s": 0.0001, "queue_depth": -1}'
+BEYOND_64_BITS_META = json.dumps({"timestamp_s": 0, "queue_depth": 10**23})
 
 
-def _outcome(call: object) -> tuple[str, str]:
+def pcm_key(pcm: Any, meta: str) -> str:
+    """A ``PCM_CASES`` input, by its buffer's type and bytes and the metadata."""
+    digest = hashlib.sha256(bytes(pcm)).hexdigest()
+    return f"pcm {type(pcm).__name__} {digest} {meta}"
+
+
+def samples_key(samples: Any, sample_rate_hz: Any, timestamp_s: Any) -> str:
+    """A ``SAMPLE_CASES`` input, by its samples' type, dtype, shape and bytes, and the
+    rate's and timestamp's reprs."""
+    array = np.asarray(samples)
+    digest = hashlib.sha256(array.tobytes()).hexdigest()
+    shape = "x".join(map(str, array.shape))
+    kind = f"{type(samples).__name__} {array.dtype} {shape} {digest}"
+    return f"samples {kind} {sample_rate_hz!r} {type(sample_rate_hz).__name__} {timestamp_s!r}"
+
+
+def _outcome(call: Callable[[], str]) -> list[str]:
     try:
-        return "ok", call()  # type: ignore[operator]
+        return ["ok", call()]
     except (TypeError, ValueError) as error:
-        return "error", str(error)
+        return ["error", str(error)]
 
 
-@pytest.fixture(autouse=True)
-def _fixed_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(analyzer.time, "perf_counter", lambda: 1.0)
+def _reference(key: str) -> list[str]:
+    outcome: list[str] = packet_fixtures()["sessions"][key]
+    return outcome
 
 
 # Each a frame and its metadata on a fresh session with CONFIG.
@@ -90,76 +111,63 @@ PCM_CASES = [
 
 @pytest.mark.parametrize(("pcm", "meta"), PCM_CASES)
 def test_accept_pcm_json_matches_the_browser_session(pcm: bytes, meta: str) -> None:
-    reference = BrowserRealtimeSession(CONFIG)
     rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(CONFIG), clock=lambda: 0.0)
-    assert _outcome(lambda: rust.accept_pcm_json(pcm, meta)) == _outcome(
-        lambda: reference.accept_pcm_json(pcm, meta)
-    )
+    actual = _outcome(lambda: rust.accept_pcm_json(pcm, meta))
+    assert actual == _reference(pcm_key(pcm, meta))
 
 
 def test_queue_values_are_not_checked_without_a_packet() -> None:
-    reference = BrowserRealtimeSession(CONFIG)
     rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(CONFIG), clock=lambda: 0.0)
     first, rest = HOP[:8], HOP[8:]
-    for session in (reference, rust):
-        session.accept_pcm_json(first, '{"timestamp_s": 0}')
-    meta = '{"timestamp_s": 0.0001, "queue_depth": -1}'
-    assert rust.accept_pcm_json(rest, meta) == reference.accept_pcm_json(rest, meta) == "[]"
+    rust.accept_pcm_json(first, '{"timestamp_s": 0}')
+    actual = _outcome(lambda: rust.accept_pcm_json(rest, NO_PACKET_META))
+    assert actual == _reference("queue values without a packet") == ["ok", "[]"]
 
 
 def test_a_count_beyond_64_bits_is_out_of_range() -> None:
-    meta = json.dumps({"timestamp_s": 0, "queue_depth": 10**23})
-    accepted = json.loads(BrowserRealtimeSession(CONFIG).accept_pcm_json(HOP, meta))
-    assert accepted[0]["status"]["queue_depth"] == 10**23
+    status, text = _reference("count beyond 64 bits")
+    assert status == "ok"
+    assert json.loads(text)[0]["status"]["queue_depth"] == 10**23
     rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(CONFIG))
     with pytest.raises(ValueError, match=r"^queue_depth is out of range$"):
-        rust.accept_pcm_json(HOP, meta)
+        rust.accept_pcm_json(HOP, BEYOND_64_BITS_META)
 
 
-@pytest.mark.parametrize(
-    ("samples", "sample_rate_hz", "timestamp_s"),
-    [
-        (np.zeros(320, dtype=np.float32), 44_100, 0.0),
-        (np.zeros(320, dtype=np.float32), -1, 0.0),
-        (np.zeros((2, 160), dtype=np.float32), 16_000, 0.0),
-        (np.array([0.1, np.nan], dtype=np.float32), 16_000, 0.0),
-        (np.array([np.inf], dtype=np.float64), 16_000, 0.0),
-        pytest.param(
-            np.array([1e39], dtype=np.float64),
-            16_000,
-            0.0,
-            marks=pytest.mark.filterwarnings("ignore:overflow encountered in cast"),
-            id="beyond-float32",
-        ),
-        (np.zeros(320, dtype=np.float32), 16_000, -0.5),
-        (np.zeros(320, dtype=np.float32), 16_000, float("nan")),
-        ([0.25] * 400, 16_000, 3.0),
-        (np.zeros(0, dtype=np.float32), 16_000, 0.0),
-        (np.zeros(320, dtype=np.float32), 16_000.0, 0.0),
-        (np.zeros(320, dtype=np.float32), np.float64(16_000), 0.0),
-        (np.zeros(320, dtype=np.float32), 16_000.5, 0.0),
-        (np.zeros(320, dtype=np.float32), True, 0.0),
-        (np.zeros(320, dtype=np.float32), "16000", 0.0),
-        (np.zeros(320, dtype=np.float32), None, 0.0),
-    ],
-)
+SAMPLE_CASES = [
+    (np.zeros(320, dtype=np.float32), 44_100, 0.0),
+    (np.zeros(320, dtype=np.float32), -1, 0.0),
+    (np.zeros((2, 160), dtype=np.float32), 16_000, 0.0),
+    (np.array([0.1, np.nan], dtype=np.float32), 16_000, 0.0),
+    (np.array([np.inf], dtype=np.float64), 16_000, 0.0),
+    pytest.param(
+        np.array([1e39], dtype=np.float64),
+        16_000,
+        0.0,
+        marks=pytest.mark.filterwarnings("ignore:overflow encountered in cast"),
+        id="beyond-float32",
+    ),
+    (np.zeros(320, dtype=np.float32), 16_000, -0.5),
+    (np.zeros(320, dtype=np.float32), 16_000, float("nan")),
+    ([0.25] * 400, 16_000, 3.0),
+    (np.zeros(0, dtype=np.float32), 16_000, 0.0),
+    (np.zeros(320, dtype=np.float32), 16_000.0, 0.0),
+    (np.zeros(320, dtype=np.float32), np.float64(16_000), 0.0),
+    (np.zeros(320, dtype=np.float32), 16_000.5, 0.0),
+    (np.zeros(320, dtype=np.float32), True, 0.0),
+    (np.zeros(320, dtype=np.float32), "16000", 0.0),
+    (np.zeros(320, dtype=np.float32), None, 0.0),
+]
+
+
+@pytest.mark.parametrize(("samples", "sample_rate_hz", "timestamp_s"), SAMPLE_CASES)
 def test_accept_samples_matches_the_analyzer(
     samples: Any, sample_rate_hz: Any, timestamp_s: float
 ) -> None:
-    config = {"schema_version": "realtime-config-v1"}
-    reference = analyzer.StreamingAnalyzer(analyzer.RealtimeConfig.from_dict(config))
-    rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(config), clock=lambda: 0.0)
-
-    def expected() -> str:
-        packets = reference.accept_samples(
-            samples, sample_rate_hz=sample_rate_hz, timestamp_s=timestamp_s
-        )
-        return json.dumps([packet.to_dict() for packet in packets], allow_nan=False)
-
+    rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(SAMPLES_CONFIG), clock=lambda: 0.0)
     actual = _outcome(
         lambda: rust.accept_samples(samples, sample_rate_hz=sample_rate_hz, timestamp_s=timestamp_s)
     )
-    assert actual == _outcome(expected)
+    assert actual == _reference(samples_key(samples, sample_rate_hz, timestamp_s))
 
 
 def test_an_error_from_the_clock_propagates() -> None:

@@ -1,14 +1,19 @@
-//! `vocal_analyzer.realtime.resonance` from `vocal_core::resonance`.
+//! Live resonance from `vocal_core::resonance`: the streaming accumulator the analyzer
+//! runs, and `estimate_live_resonance`, the same frames over one buffer.
 
 use numpy::{AllowTypeChange, PyArrayLikeDyn};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 use vocal_core::formant_peaks::DEFAULT_FORMANT_CEILING_HZ;
-use vocal_core::resonance::{self, LIVE_RESONANCE_ESTIMATOR, RESONANCE_WINDOW_S, ResonanceConfig};
+use vocal_core::resonance::{
+    self, FRAME_DURATION_S, HOP_DURATION_S, LIVE_RESONANCE_ESTIMATOR, MIN_RESONANCE_WINDOW_S,
+    RESONANCE_WINDOW_S, ResonanceConfig,
+};
+use vocal_core::rounding::round_to_int;
 
 use crate::formant_peaks;
-use crate::pitch::sample_rate;
+use crate::pitch::{mono, sample_rate};
 use crate::value_error;
 
 /// Experimental live resonance preview values.
@@ -50,7 +55,7 @@ impl RealtimeResonanceEstimate {
         self.inner.formant_dispersion_hz
     }
 
-    /// The reference's `to_dict`: the same keys, `reasons` as a list.
+    /// The packet's resonance fields: `reasons` as a list.
     fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let estimate = &self.inner;
         let dict = PyDict::new(py);
@@ -120,29 +125,104 @@ impl StreamingResonanceAccumulator {
             .map_err(value_error)
     }
 
-    /// The voiced rows `metrics` medians, unrounded, oldest first.
-    fn _voiced_rows(&self) -> Vec<(f64, f64, f64)> {
-        let rows = self.inner.voiced_rows();
-        rows.into_iter().map(|[f1, f2, f3]| (f1, f2, f3)).collect()
-    }
-
     fn metrics(&self) -> RealtimeResonanceEstimate {
         RealtimeResonanceEstimate {
             inner: self.inner.metrics(),
         }
     }
+}
 
-    /// `metrics` before the reference's `round(x, 1)`, for the parity test.
-    fn metrics_unrounded(&self) -> RealtimeResonanceEstimate {
-        RealtimeResonanceEstimate {
-            inner: self.inner.metrics_unrounded(),
-        }
+fn warming_up() -> RealtimeResonanceEstimate {
+    RealtimeResonanceEstimate {
+        inner: resonance::RealtimeResonanceEstimate {
+            confidence: "unavailable",
+            reasons: vec!["warming_up"],
+            f1_median_hz: None,
+            f2_median_hz: None,
+            f3_median_hz: None,
+            formant_dispersion_hz: None,
+        },
     }
+}
+
+/// Live resonance over one buffer: the medians of the voiced 30 ms frames at a 20 ms
+/// hop, as the accumulator takes them over its trailing window.
+///
+/// `min_rms` is the voicing level gate (linear RMS) shared with the pitch estimator, so
+/// low-level periodic room noise cannot produce formant rows. Under 120 ms of samples,
+/// or fewer than one frame, the estimate is unavailable with reason `warming_up`.
+#[pyfunction]
+#[pyo3(signature = (
+    samples,
+    *,
+    sample_rate_hz,
+    formant_ceiling_hz = DEFAULT_FORMANT_CEILING_HZ,
+    min_voiced_frames = 3,
+    min_rms = 1e-4,
+    peak_filter = None,
+))]
+fn estimate_live_resonance(
+    samples: PyArrayLikeDyn<'_, f64, AllowTypeChange>,
+    sample_rate_hz: i64,
+    formant_ceiling_hz: f64,
+    min_voiced_frames: i64,
+    min_rms: f64,
+    peak_filter: Option<&Bound<'_, PyAny>>,
+) -> PyResult<RealtimeResonanceEstimate> {
+    let rate = sample_rate(sample_rate_hz)?;
+    if !formant_ceiling_hz.is_finite() || formant_ceiling_hz <= 0.0 {
+        return Err(PyValueError::new_err(
+            "formant_ceiling_hz must be finite and positive",
+        ));
+    }
+    if !min_rms.is_finite() || min_rms < 0.0 {
+        return Err(PyValueError::new_err(
+            "min_rms must be finite and non-negative",
+        ));
+    }
+    let min_voiced_frames = usize::try_from(min_voiced_frames)
+        .ok()
+        .filter(|&frames| frames > 0)
+        .ok_or_else(|| PyValueError::new_err("min_voiced_frames must be a positive integer"))?;
+    let filter = formant_peaks::peak_filter(peak_filter)?;
+    let samples = mono(&samples)?;
+    if !samples.iter().all(|sample| sample.is_finite()) {
+        return Err(PyValueError::new_err("samples must be finite"));
+    }
+    let rate_hz = f64::from(rate);
+    if samples.len() as f64 / rate_hz < MIN_RESONANCE_WINDOW_S {
+        return Ok(warming_up());
+    }
+    let frame = round_to_int(FRAME_DURATION_S * rate_hz)
+        .map_err(value_error)?
+        .max(1) as usize;
+    let hop = round_to_int(HOP_DURATION_S * rate_hz)
+        .map_err(value_error)?
+        .max(1) as usize;
+    if samples.len() < frame {
+        return Ok(warming_up());
+    }
+    let mut rows = Vec::new();
+    for start in (0..=samples.len() - frame).step_by(hop) {
+        let row = resonance::voiced_frame_formants(
+            &samples[start..start + frame],
+            rate,
+            formant_ceiling_hz,
+            min_rms,
+            &filter,
+        )
+        .map_err(value_error)?;
+        rows.extend(row);
+    }
+    Ok(RealtimeResonanceEstimate {
+        inner: resonance::median_resonance_estimate(&rows, formant_ceiling_hz, min_voiced_frames),
+    })
 }
 
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("LIVE_RESONANCE_ESTIMATOR", LIVE_RESONANCE_ESTIMATOR)?;
     module.add_class::<RealtimeResonanceEstimate>()?;
     module.add_class::<StreamingResonanceAccumulator>()?;
+    module.add_function(pyo3::wrap_pyfunction!(estimate_live_resonance, module)?)?;
     Ok(())
 }

@@ -240,3 +240,35 @@ fn rounded_rounds_the_stored_value_where_numpy_rounds_the_other_way() {
     assert_eq!(rounded.kurtosis, 1.815);
     assert_eq!(rounded.total_duration_s, 0.561);
 }
+
+#[test]
+fn the_trailing_peak_stays_while_its_end_equals_the_cutoff() {
+    // 4,096 samples at 16,384 Hz last exactly 0.25 s. The loud frame ends at 0.5 s; the
+    // quiet one ends at 2.5 s, so the 2 s window's cutoff is 0.5 s and the loud frame's
+    // peak still sets the level threshold that the quiet frame, 60 dB down, fails.
+    let tone = |scale: f64| -> Vec<f64> {
+        (0..4_096)
+            .map(|index| scale * 0.5 * libm::sin(2.0 * PI * 6_000.0 * index as f64 / 16_384.0))
+            .collect()
+    };
+    let mut alone = StreamingSibilantAccumulator::new(16_384, 2.0).unwrap();
+    assert!(
+        alone
+            .add_samples(&tone(1e-3), 2.25, false)
+            .unwrap()
+            .is_some()
+    );
+
+    let mut accumulator = StreamingSibilantAccumulator::new(16_384, 2.0).unwrap();
+    assert!(
+        accumulator
+            .add_samples(&tone(1.0), 0.25, false)
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(
+        accumulator.add_samples(&tone(1e-3), 2.25, false).unwrap(),
+        None
+    );
+    assert_eq!(accumulator.frame_count(), 2);
+}

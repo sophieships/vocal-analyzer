@@ -36,5 +36,5 @@ rust-develop: ## Rebuild the Python binding into .venv after rust/ changed, keep
 	uv sync --inexact
 
 .PHONY: rust-parity
-rust-parity: rust-develop rust-wasm ## Compare the Rust core with the Python reference, and native with WebAssembly output
+rust-parity: rust-develop rust-wasm ## Hold the Rust core to the committed reference packets, and native to WebAssembly output
 	VOCAL_REQUIRE_RUST_CORE=1 VOCAL_CORE_WASM="$(VOCAL_CORE_WASM)" uv run pytest -q tests/test_rust_core

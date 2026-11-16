@@ -1,12 +1,12 @@
 //! The live LPC pole fit and the peak filter that names three of its poles F1 to F3.
 //!
-//! Port of the live path of `src/vocal_analyzer/realtime/formant_peaks.py`, which
-//! documents the bandwidth unit and the filter. The frame's mean and mean square are
-//! NumPy's pairwise sums and the window is `np.hamming`; the autocorrelation and the
-//! Levinson dot products are sequential sums where the reference calls BLAS, and the roots
-//! come from `roots::roots`, so poles agree with the reference to rounding.
-//! `inspect_frame_formants` and `NARROW_PEAK_FILTER` serve only tests and diagnostics and
-//! are not ported.
+//! A pole's bandwidth is `B = -fs * ln(r) / pi`, approximately the -3 dB width of a narrow
+//! isolated peak. The frame's mean and mean square are pairwise sums in NumPy's order and
+//! the window is `np.hamming`'s; the autocorrelation and the Levinson dot products are
+//! sequential sums where NumPy calls BLAS, and the roots come from `roots::roots`, so
+//! poles agree with the committed reference packets to rounding. The binding's
+//! `inspect_frame_formants` and `NARROW_PEAK_FILTER`, built on `frame_candidates`, serve
+//! only tests and diagnostics.
 
 use core::f64::consts::PI;
 
@@ -20,7 +20,7 @@ pub const MIN_VOICED_CONFIDENCE: f64 = 0.30;
 pub const MIN_CANDIDATE_FREQUENCY_HZ: f64 = 90.0;
 
 /// Which LPC poles count as formant candidates; both bandwidth bounds are strict. The
-/// reference's filter also has a `name`, which only `inspect_frame_formants` reports.
+/// binding's filter also has a `name`, which only `inspect_frame_formants` reports.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PeakFilter {
     pub min_bandwidth_hz: f64,
@@ -244,4 +244,44 @@ fn lpc_coefficients(samples: &[f64], order: usize) -> Option<Vec<f64>> {
         }
     }
     Some(coeffs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// For a narrow isolated pole the bandwidth is close to the -3 dB width of the
+    /// two-pole resonator's power response: for r = 0.98 at 1 kHz and 16 kHz,
+    /// -16000 ln(0.98) / pi = 102.9 Hz, and the swept power stays above half its peak over
+    /// a band within 1.5 Hz of that.
+    #[test]
+    fn pole_bandwidth_is_the_minus_3_db_width_of_a_narrow_pole() {
+        let rate = 16_000;
+        let theta = 2.0 * PI * 1_000.0 / f64::from(rate);
+        let root = Complex {
+            re: 0.98 * libm::cos(theta),
+            im: 0.98 * libm::sin(theta),
+        };
+        let power = |hz: f64| {
+            // 1 / |(1 - p z^-1)(1 - conj(p) z^-1)|^2 at z = exp(i 2 pi hz / rate).
+            let w = 2.0 * PI * hz / f64::from(rate);
+            let factor = |im: f64| {
+                let re = 1.0 - (root.re * libm::cos(w) + im * libm::sin(w));
+                let imag = root.re * libm::sin(w) - im * libm::cos(w);
+                re * re + imag * imag
+            };
+            1.0 / (factor(root.im) * factor(-root.im))
+        };
+        let hz: Vec<f64> = (0..=400_000).map(|i| 800.0 + f64::from(i) * 1e-3).collect();
+        let peak = hz.iter().map(|&f| power(f)).fold(0.0, f64::max);
+        let above: Vec<f64> = hz
+            .iter()
+            .copied()
+            .filter(|&f| power(f) >= peak / 2.0)
+            .collect();
+        let measured = above[above.len() - 1] - above[0];
+
+        assert!((measured - 102.9).abs() < 1.5, "{measured}");
+        assert!((pole_bandwidth_hz(root, rate) - measured).abs() < 1.5);
+    }
 }

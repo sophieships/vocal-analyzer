@@ -50,7 +50,7 @@ from typing import Any
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_calls import ENABLED_METRICS, exercise_library
+from tests.test_rust_core.analyzer_config import ENABLED_METRICS, exercise_library
 from vocal_analyzer.realtime.models import RealtimeConfig
 
 SCHEMA = {"schema_version": "realtime-config-v1"}

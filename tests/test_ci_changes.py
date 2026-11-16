@@ -88,11 +88,13 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
         "web/vocal-core/vocal-core.ts",
         "web/vocal-core/vocal_core_wasm.wasm",
         "web/app/worker/live-worker.ts",
-        "tests/test_rust_core/test_decimator_parity.py",
-        "src/vocal_analyzer/realtime/resampling.py",
+        "tests/test_rust_core/test_analyzer_parity.py",
+        "tests/fixtures/rust_core/analyzer_packets.json.xz",
         "src/vocal_analyzer/realtime/core_analyzer.py",
         "src/vocal_analyzer/web/realtime_sessions.py",
-        "spikes/fixtures/cmu-slt-a0001.wav",
+        "src/vocal_analyzer/engine/sibilants.py",
+        "src/vocal_analyzer/exercises/scoring.py",
+        "src/vocal_analyzer/models/profiles.py",
         "scripts/ci_rust_toolchain.sh",
         "scripts/install_rustup.sh",
         "scripts/ci_changes.py",
@@ -100,12 +102,12 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
         "tests/conftest.py",
     ],
 )
-def test_rust_core_and_its_python_reference_select_the_rust_job(path: str) -> None:
+def test_the_core_its_hosts_and_what_its_tests_import_select_the_rust_job(path: str) -> None:
     assert needs_rust_core([path])
 
 
 def test_engine_and_frontend_changes_skip_the_rust_job() -> None:
-    paths = ("src/vocal_analyzer/engine/pitch.py", "web/app/practice.ts", "docs/user/en/pitch.md")
+    paths = ("src/vocal_analyzer/engine/quality.py", "web/app/practice.ts", "docs/user/en/pitch.md")
     for path in paths:
         assert not needs_rust_core([path]), path
 

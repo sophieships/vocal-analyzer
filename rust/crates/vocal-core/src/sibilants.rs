@@ -1,8 +1,8 @@
 //! Streaming sibilant candidate accumulation for realtime previews.
 //!
-//! Port of `src/vocal_analyzer/realtime/sibilants.py`; the frame and segment decisions
-//! are `sibilant_frames`. Frame times are the reference's own float arithmetic, so the
-//! trailing-window bookkeeping is exact.
+//! The frame and segment decisions are `sibilant_frames`. Frame times use the float
+//! arithmetic the committed reference packets were recorded with, so the trailing-window
+//! bookkeeping matches them exactly.
 
 use std::collections::VecDeque;
 

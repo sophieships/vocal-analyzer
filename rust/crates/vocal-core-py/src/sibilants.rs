@@ -1,4 +1,4 @@
-//! `vocal_analyzer.realtime.sibilants` from `vocal_core::sibilants`.
+//! The streaming sibilant accumulator, from `vocal_core::sibilants`.
 
 use numpy::{AllowTypeChange, PyArrayLike1};
 use pyo3::exceptions::PyValueError;
@@ -120,14 +120,6 @@ impl StreamingSibilantAccumulator {
     fn metrics(&self) -> RealtimeSibilantEstimate {
         RealtimeSibilantEstimate {
             inner: self.inner.metrics(),
-        }
-    }
-
-    /// `metrics` before the reference's rounding of the moments and the total duration,
-    /// for the parity test.
-    fn metrics_unrounded(&self) -> RealtimeSibilantEstimate {
-        RealtimeSibilantEstimate {
-            inner: self.inner.metrics_unrounded(),
         }
     }
 }

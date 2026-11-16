@@ -1,4 +1,4 @@
-//! `vocal_analyzer.realtime.ring_buffer` from `vocal_core::ring_buffer`.
+//! The analyzer's sample ring buffer and hop scheduler, from `vocal_core::ring_buffer`.
 
 use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLikeDyn, PyUntypedArrayMethods};
 use pyo3::exceptions::PyValueError;

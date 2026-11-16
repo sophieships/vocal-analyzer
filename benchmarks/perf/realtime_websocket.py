@@ -1,13 +1,12 @@
 """Realtime WebSocket loopback performance measurement.
 
-``python -m benchmarks.perf.realtime_websocket`` runs the loopback once with each live
-analyzer behind the server's sessions, on the same stream, and prints both as JSON.
+``python -m benchmarks.perf.realtime_websocket`` runs the loopback once and prints the
+result as JSON.
 """
 
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import tempfile
 import time
@@ -22,12 +21,11 @@ from typing import Any
 import numpy as np
 from fastapi.testclient import TestClient
 
-from benchmarks.perf.realtime import ANALYZERS, BROWSER_METRICS, run_spread
+from benchmarks.perf.realtime import BROWSER_METRICS, run_spread
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, realtime_api
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
-from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
 
 REALTIME_WS_URL = "/api/v1/realtime/ws"
 DEFAULT_RECEIVE_TIMEOUT_S = 5.0
@@ -44,7 +42,6 @@ def measure_realtime_websocket_loopback(
     isolate_jobs: bool = True,
     receive_timeout_s: float = DEFAULT_RECEIVE_TIMEOUT_S,
     app_factory: Callable[[], Any] = create_app,
-    analyzer: str = "rust",
 ) -> dict[str, object]:
     """Measure synthetic PCM streaming through the local WebSocket endpoint.
 
@@ -82,10 +79,7 @@ def measure_realtime_websocket_loopback(
     dropped_packets = 0
     job_ids = 0
 
-    with (
-        _isolated_realtime_jobs(enabled=isolate_jobs and finalize),
-        _sessions_running(analyzer),
-    ):
+    with _isolated_realtime_jobs(enabled=isolate_jobs and finalize):
         for _ in range(runs):
             latency_runs.append([])
             compute_runs.append([])
@@ -137,7 +131,6 @@ def measure_realtime_websocket_loopback(
     max_queue_depth = max(queue_depths, default=0)
     return {
         "status": "ok",
-        "analyzer": analyzer,
         "runs": runs,
         "sample_rate_hz": sample_rate_hz,
         "enabled_metrics": list(BROWSER_METRICS),
@@ -263,18 +256,6 @@ def _receive_until_packet(websocket, *, timeout_s: float) -> dict[str, object]:
 
 
 @contextmanager
-def _sessions_running(analyzer: str):
-    """Give the server's realtime sessions the named analyzer for the measurement."""
-    factory = functools.partial(RealtimeSession, analyzer_factory=ANALYZERS[analyzer])
-    original = realtime_api.realtime_session_manager
-    realtime_api.realtime_session_manager = RealtimeSessionManager(session_factory=factory)
-    try:
-        yield
-    finally:
-        realtime_api.realtime_session_manager = original
-
-
-@contextmanager
 def _isolated_realtime_jobs(*, enabled: bool):
     if not enabled:
         yield
@@ -350,23 +331,14 @@ def _percentile(values: list[float], percentile: float) -> float:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--analyzer", choices=sorted(ANALYZERS), nargs="+", default=["rust", "python"]
-    )
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--duration-s", type=float, default=10.0)
     parser.add_argument("--sample-rate-hz", type=int, default=48_000)
     args = parser.parse_args(argv)
-    results = {
-        name: measure_realtime_websocket_loopback(
-            runs=args.runs,
-            sample_rate_hz=args.sample_rate_hz,
-            duration_s=args.duration_s,
-            analyzer=name,
-        )
-        for name in args.analyzer
-    }
-    print(json.dumps(results, indent=2))
+    result = measure_realtime_websocket_loopback(
+        runs=args.runs, sample_rate_hz=args.sample_rate_hz, duration_s=args.duration_s
+    )
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

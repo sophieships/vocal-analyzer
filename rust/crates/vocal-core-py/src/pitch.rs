@@ -1,4 +1,4 @@
-//! `vocal_analyzer.realtime.pitch` from `vocal_core::pitch`.
+//! The live pitch estimator, from `vocal_core::pitch`.
 
 use numpy::{AllowTypeChange, PyArrayLikeDyn, PyUntypedArrayMethods};
 use pyo3::exceptions::{PyValueError, PyZeroDivisionError};
@@ -51,37 +51,9 @@ pub(crate) fn mono(samples: &PyArrayLikeDyn<'_, f64, AllowTypeChange>) -> PyResu
     Ok(samples.as_array().iter().copied().collect())
 }
 
-type Estimator =
-    fn(&[f64], u32, &PitchOptions) -> Result<pitch::PitchEstimate, vocal_core::InvalidArgument>;
-
-#[allow(clippy::too_many_arguments)]
-fn estimate_with(
-    estimator: Estimator,
-    samples: &PyArrayLikeDyn<'_, f64, AllowTypeChange>,
-    sample_rate_hz: i64,
-    pitch_floor_hz: f64,
-    pitch_ceiling_hz: f64,
-    min_confidence: f64,
-    min_rms: f64,
-    previous_f0_hz: Option<f64>,
-) -> PyResult<PitchEstimate> {
-    let rate = sample_rate(sample_rate_hz)?;
-    let options = PitchOptions {
-        pitch_floor_hz,
-        pitch_ceiling_hz,
-        min_confidence,
-        min_rms,
-        previous_f0_hz,
-    };
-    pitch::validate_pitch_options(rate, &options).map_err(value_error)?;
-    let samples = mono(samples)?;
-    estimator(&samples, rate, &options)
-        .map(PitchEstimate::from)
-        .map_err(value_error)
-}
-
 /// Estimate preview F0 with FFT-based normalized autocorrelation.
 #[pyfunction]
+#[allow(clippy::too_many_arguments)]
 #[pyo3(signature = (
     samples,
     *,
@@ -101,49 +73,18 @@ fn estimate_f0(
     min_rms: f64,
     previous_f0_hz: Option<f64>,
 ) -> PyResult<PitchEstimate> {
-    estimate_with(
-        pitch::estimate_f0,
-        &samples,
-        sample_rate_hz,
+    let rate = sample_rate(sample_rate_hz)?;
+    let options = PitchOptions {
         pitch_floor_hz,
         pitch_ceiling_hz,
         min_confidence,
         min_rms,
         previous_f0_hz,
-    )
-}
-
-/// `estimate_f0` with `f0_hz` before `round(f0_hz, 2)`, for the parity test.
-#[pyfunction]
-#[pyo3(signature = (
-    samples,
-    *,
-    sample_rate_hz,
-    pitch_floor_hz = DEFAULT_PITCH_FLOOR_HZ,
-    pitch_ceiling_hz = DEFAULT_PITCH_CEILING_HZ,
-    min_confidence = DEFAULT_MIN_CONFIDENCE,
-    min_rms = DEFAULT_MIN_RMS,
-    previous_f0_hz = None,
-))]
-fn estimate_f0_unrounded(
-    samples: PyArrayLikeDyn<'_, f64, AllowTypeChange>,
-    sample_rate_hz: i64,
-    pitch_floor_hz: f64,
-    pitch_ceiling_hz: f64,
-    min_confidence: f64,
-    min_rms: f64,
-    previous_f0_hz: Option<f64>,
-) -> PyResult<PitchEstimate> {
-    estimate_with(
-        pitch::estimate_f0_unrounded,
-        &samples,
-        sample_rate_hz,
-        pitch_floor_hz,
-        pitch_ceiling_hz,
-        min_confidence,
-        min_rms,
-        previous_f0_hz,
-    )
+    };
+    pitch::validate_pitch_options(rate, &options).map_err(value_error)?;
+    pitch::estimate_f0(&mono(&samples)?, rate, &options)
+        .map(PitchEstimate::from)
+        .map_err(value_error)
 }
 
 /// Normalized autocorrelation of `frame` at the period of `f0_hz`.
@@ -180,7 +121,6 @@ fn has_lower_octave_spectral_support(
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PitchEstimate>()?;
     module.add_function(wrap_pyfunction!(estimate_f0, module)?)?;
-    module.add_function(wrap_pyfunction!(estimate_f0_unrounded, module)?)?;
     module.add_function(wrap_pyfunction!(frame_periodicity_at, module)?)?;
     module.add_function(wrap_pyfunction!(has_lower_octave_spectral_support, module)?)?;
     Ok(())

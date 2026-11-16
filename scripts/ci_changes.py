@@ -136,10 +136,13 @@ def needs_ui_lane(paths):
     return not paths or not all(
         any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS) for path in paths
     )
-# The Rust job builds the core in its three hosts and compares it with the Python
-# reference on the replay set, so the selection is the core, its hosts, the reference
-# estimators, the replay signals and the files that configure the job: pytest's packages
-# and root conftest, node's module type in package.json, and this selector.
+
+
+# The Rust job builds the core in its three hosts and holds its output to the committed
+# reference packets, so the selection is the core, its hosts, the fixtures, every Python
+# module tests/test_rust_core imports (the engine's sibilant decisions, exercise scoring,
+# the wire models and what they import), and the files that configure the job: pytest's
+# packages and root conftest, node's module type in package.json, and this selector.
 RUST_CORE_PATHS = (
     "rust/**",
     "web/vocal-core/**",
@@ -147,12 +150,27 @@ RUST_CORE_PATHS = (
     "web/app/worker/live-worker.ts",
     "web/app/worker/live-core.ts",
     "tests/test_rust_core/**",
-    "src/vocal_analyzer/realtime/**",
+    "tests/fixtures/rust_core/**",
     # The server's host of the core: the session and its adapter (realtime/core_analyzer.py).
+    "src/vocal_analyzer/realtime/**",
     "src/vocal_analyzer/web/realtime_sessions.py",
+    "src/vocal_analyzer/__init__.py",
+    "src/vocal_analyzer/engine/__init__.py",
+    "src/vocal_analyzer/engine/audio.py",
+    "src/vocal_analyzer/engine/mp3_probe.py",
+    "src/vocal_analyzer/engine/pitch.py",
+    "src/vocal_analyzer/engine/sibilants.py",
+    "src/vocal_analyzer/engine/voicing.py",
+    "src/vocal_analyzer/exercises/**",
+    "src/vocal_analyzer/models/__init__.py",
+    "src/vocal_analyzer/models/acoustics.py",
+    "src/vocal_analyzer/models/coercion.py",
+    "src/vocal_analyzer/models/profiles.py",
+    "src/vocal_analyzer/models/ranges.py",
+    "src/vocal_analyzer/models/resonance_scale.py",
+    "src/vocal_analyzer/models/results.py",
+    "src/vocal_analyzer/models/sibilant_moments.py",
     "tests/helpers/streaming_audio.py",
-    "spikes/fixtures/**",
-    "web/browser-speech/fixtures/**",
     "tests/__init__.py",
     "tests/helpers/__init__.py",
     "tests/conftest.py",
@@ -200,6 +218,8 @@ def changed_paths(base, head):
     return git("diff", "--name-only", merge_base) + git(
         "ls-files", "--others", "--exclude-standard"
     )
+
+
 def needs_rust_core(paths):
     return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in RUST_CORE_PATHS)
 

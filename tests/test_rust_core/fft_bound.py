@@ -78,6 +78,10 @@ import math
 import numpy as np
 
 UNIT_ROUNDOFF = 2.0**-53
+# The Hamming window's weights differ by at most 2**-51 between the port (libm's cos) and
+# NumPy (the platform's cos), each within one ulp of the true cosine; with the product's
+# rounding on each side a windowed sample differs by < 2**-50 * |sample|.
+WINDOWED_SAMPLE = 2.0**-50
 SQRT2 = math.sqrt(2.0)
 # |pi - fl(pi)| / pi, about 0.351u: sin(fl(pi)) is pi - fl(pi) to 1e-48.
 PI_RELATIVE_ERROR = math.sin(math.pi) / math.pi

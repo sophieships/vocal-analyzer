@@ -4,7 +4,7 @@
 reference's own frame and bounds every value the view carries; ``trace_decision``
 follows ``decide_sibilant_candidate_frame`` and records, per threshold, whether a
 difference within the tolerance could flip it, and whether that could flip the verdict.
-The bounds are derived in ``test_sibilants_parity.py``.
+The bounds are derived in ``test_sibilant_frames_parity.py``.
 """
 
 from __future__ import annotations
@@ -17,8 +17,12 @@ from itertools import product
 
 import numpy as np
 
-from tests.test_rust_core.fft_bound import UNIT_ROUNDOFF, fft_difference_bound, gamma
-from tests.test_rust_core.pitch_trace import WINDOWED_SAMPLE
+from tests.test_rust_core.fft_bound import (
+    UNIT_ROUNDOFF,
+    WINDOWED_SAMPLE,
+    fft_difference_bound,
+    gamma,
+)
 from vocal_analyzer.engine import sibilants as engine
 from vocal_analyzer.engine.sibilants import SibilantCandidateFrame, SibilantFrameSpectralView
 
