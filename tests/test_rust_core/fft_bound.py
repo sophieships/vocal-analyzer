@@ -15,6 +15,12 @@ with ||y||_2 the exact output's norm (sqrt(n) * ||x||_2 for rfft by Parseval,
 ||X||_2 / sqrt(n) for irfft of the full Hermitian spectrum X), u = 2**-53 and
 gamma_k = k*u / (1 - k*u).
 
+Both sides' bounds model each rounding as relative, |delta| <= u, which holds while every
+operation's exact result is zero or a finite normal float64 (magnitude at least 2**-1022).
+With subnormal values the error has an absolute part as well: rfft at n = 6 of
+x = [0, 2**-1074, 0, 0, 0, 0] is correctly rounded at bin 1 and still differs from the
+exact value by 2.6e-324, where E_rust * ||y||_2 is 1.7e-338.
+
 Twiddles. Every twiddle, chirp and generic-pass constant is ``plan::root``:
 exp(-2 pi i t / N) from cos and sin of pi/4 * (r / N) <= pi/4, with the octant and
 r < N exact in integers. fl(pi/4) = (pi/4)(1 + e_pi), |e_pi| = 0.351u, and the division
