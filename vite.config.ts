@@ -82,6 +82,7 @@ const bundleInputs = [
   "vite.config.ts",
   "web/app",
   "web/ui-src",
+  "web/vocal-core",
   "src/vocal_analyzer/web/static",
 ];
 

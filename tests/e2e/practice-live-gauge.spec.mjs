@@ -1,11 +1,10 @@
 // The Practice live gauge (#933) on a 390 x 844 phone, in light and dark, at 100 and 200% text:
 // the step text and the gauge's readout share the screen without clipping or overlap, Glance dims
 // the gauge to 30% until it is hovered, and Blind swaps it for the Blind card while the step text
-// stays on screen. The fixture's microphone is silent, so the readout shows its placeholder, idle
-// and armed: the number waits for a voice, and the plot shows from Start. The running take uses the release's fixture runtime
-// and a fake microphone.
+// stays on screen. The microphone is silent (playTone in browsers.mjs), so the readout shows its
+// placeholder, idle and armed: the number waits for a voice, and the plot shows from Start.
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, chooseFeminineReference, chooseTakeSetting, site, startAfterRuntimeDownload } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
@@ -13,6 +12,7 @@ test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[0, 1]]); });
 
 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 

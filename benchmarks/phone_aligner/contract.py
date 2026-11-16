@@ -2,8 +2,9 @@
 
 A candidate has the production backend's ``name``, ``is_available()`` and ``align(request)``.
 The request adds the pronunciation of each word, chosen once outside the aligner so every backend
-labels its vowels from the same text; the result adds per-phone word index and confidence.
-PHONE_ALIGNER.md proposes the production version of this contract.
+labels its vowels from the same text; the result adds per-phone word index and confidence. The
+production form is ``AlignmentRequest.pronunciations`` and the ``word_index`` and ``confidence``
+fields of ``PhoneSegment``; ``ctc.py`` adapts the engine backend to this shape.
 """
 
 from __future__ import annotations

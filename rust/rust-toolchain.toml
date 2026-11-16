@@ -1,0 +1,7 @@
+# Rust 1.99.0, released 2026-10-01. rustup reads this file for every cargo command run
+# under rust/, including the maturin build of crates/vocal-core-py.
+[toolchain]
+channel = "1.99.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]

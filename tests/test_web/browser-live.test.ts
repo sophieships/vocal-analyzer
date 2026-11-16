@@ -5,6 +5,7 @@ import { ARCHIVE_LIMITS } from '../../web/app/storage/archive-format';
 import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS, maxRecordingSamples } from '../../web/app/worker/live-capture';
 import { ANALYSIS_MAX_SECONDS } from '../../web/app/application/audio-length';
 import { FakeWorker, config, flush, recording, twoSeconds, wavReport } from './browser-live-fixture';
+import { liveWorker } from './live-worker-fixture';
 import { taskProvenance } from './browser-worker-fixture';
 import { LIVE_PROTOCOL, parseLiveRequest } from '../../web/app/worker/live-protocol';
 import type { LiveRequest } from '../../web/app/worker/live-protocol';
@@ -139,7 +140,7 @@ test('a take discarded while it is saved reports only the discard', async () => 
   twoSeconds(capture); capture.stop(); await flush();
   capture.discard();
   resolveSave({ job_id: 'held-late' }); await flush();
-  assert.deepEqual(events.map(event => event.type), ['started', 'discarded']);
+  assert.deepEqual(events.map(event => event.type).filter(type => type !== 'packet'), ['started', 'discarded']);
 });
 
 test('a save failure after a preview failure hands the take back for download', async () => {
@@ -151,40 +152,34 @@ test('a save failure after a preview failure hands the take back for download', 
 });
 
 /**
- * Answers both acoustic-worker protocols as the worker does: a live session per `start`,
- * one packets reply per feed, `closed` for `close`, and a report for each analysis.
+ * Answers both acoustic-worker protocols as the worker does: live requests through the live
+ * worker's handler on the WebAssembly core, and a report for each analysis.
  */
 class ProtocolWorker implements WorkerPort {
   onmessage: WorkerPort['onmessage'] = null;
   onerror: WorkerPort['onerror'] = null;
   onmessageerror: WorkerPort['onmessageerror'] = null;
   terminated = false;
-  session?: string;
   analyses = 0;
   /** WebAssembly memory reported after each analysis; the measured size after a 10 s take. */
   heapBytes = 286e6;
-  /** The answer to the next `close`; undefined answers `closed`. */
+  /** The answer to the next `close`, in place of `closed`; the session is closed either way. */
   closeError?: { code: string; message: string };
+  private readonly live = liveWorker();
   postMessage(message: unknown, transfer?: Transferable[]) {
     const data = structuredClone(message, { transfer }) as Record<string, unknown>;
-    queueMicrotask(() => this.onmessage?.({ data: this.answer(data) } as MessageEvent));
+    // Like the worker's onmessage, each request is handled as it arrives, without waiting for the last.
+    void this.answer(data).then(reply => this.onmessage?.({ data: reply } as MessageEvent));
   }
   terminate() { this.terminated = true; }
   send(data: object) { this.onmessage?.({ data } as MessageEvent); }
-  private answer(data: Record<string, unknown>): object {
+  private async answer(data: Record<string, unknown>): Promise<object> {
     if (data.kind === 'live') {
-      const request = parseLiveRequest(data);
-      const identity = { kind: 'live', version: LIVE_PROTOCOL, id: request.id };
-      if (request.type === 'start') {
-        if (this.session) return { ...identity, type: 'error', error: { code: 'JOB_CONFLICT', message: 'Live analysis is already active.' } };
-        this.session = request.id;
-        return { ...identity, type: 'started', config: request.config };
-      }
-      if (request.type === 'feed') return { ...identity, type: 'packets', sequence: request.sequence, packets: [] };
-      this.session = undefined;
-      const error = this.closeError;
-      this.closeError = undefined;
-      return error ? { ...identity, type: 'error', error } : { ...identity, type: 'closed' };
+      const replies: object[] = [];
+      await (await this.live).handle(data, reply => replies.push(reply));
+      const error = data.type === 'close' ? this.closeError : undefined;
+      if (data.type === 'close') this.closeError = undefined;
+      return error ? { ...replies[0], type: 'error', error } : replies[0];
     }
     const { request, bytes } = data as { request: { jobId: string; requestId: string; generation: number }; bytes: ArrayBuffer };
     this.analyses += 1;
@@ -219,8 +214,10 @@ function practice() {
   }
   return { workers, scheduler, analyses, live, take };
 }
+// A new worker bundles the live handler and compiles its WebAssembly core first, which takes
+// longer than many event-loop turns.
 const waitFor = async (done: () => boolean) => {
-  for (let i = 0; i < 500; i++) { if (done()) return; await flush(); }
+  for (let i = 0; i < 1000; i++) { if (done()) return; await new Promise(resolve => setTimeout(resolve, 5)); }
   throw new Error('The expected state was not reached.');
 };
 
@@ -271,7 +268,7 @@ test('a packet from an earlier take is dropped by the next take on the same work
   await flush();
   capture.discard();
   await take('stop');
-  assert.deepEqual(events.map(event => event.type), ['started', 'discarded']);
+  assert.deepEqual(events.map(event => event.type).filter(type => type !== 'packet'), ['started', 'discarded']);
   assert.equal(workers.length, 1);
   scheduler.dispose();
 });
@@ -306,19 +303,4 @@ test('a worker that does not answer close is terminated', async () => {
     assert.equal(workers[0].terminated, true);
   } finally { mock.timers.reset(); }
   scheduler.dispose();
-});
-
-test('a live start that fails to load the runtime package reports the package failure', async () => {
-  const worker = new FakeWorker(); const events: LiveEvent[] = [];
-  let failures = 0; const releases: (boolean | undefined)[] = [];
-  const runtime = createBrowserLiveRuntime({ manifestUrl: '/manifest.json',
-    runtime: { reserveLive: async () => ({ worker, release(reusable) { releases.push(reusable); } }) },
-    finalize: async () => ({ job_id: 'unused' }), onPackageFailure: () => { failures += 1; } });
-  runtime.startLive(config, event => events.push(event));
-  await flush();
-  worker.reply({ type: 'error', error: { code: 'PACKAGE_FAILURE', message: 'Package integrity check failed: pyodide.asm.wasm' } });
-  assert.equal(failures, 1);
-  assert.deepEqual(releases, [undefined], 'the worker is released for termination');
-  const last = events.at(-1);
-  assert.equal(last?.type === 'error' ? last.error.code : undefined, 'PACKAGE_FAILURE');
 });

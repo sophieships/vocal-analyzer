@@ -33,7 +33,9 @@ make up        # then open http://localhost:8642
 `make logs` follows the output and `make down` stops it. The speaker model download
 and the Docker options are in [the install guide](docs/user/en/install.md).
 
-**Native** (needs Python 3.11+, [uv](https://docs.astral.sh/uv/), Node.js 24 and npm):
+**Native** (needs Python 3.11+, [uv](https://docs.astral.sh/uv/), Node.js 24, npm and the Rust
+toolchain that `rust/rust-toolchain.toml` pins; [the install guide](docs/user/en/install.md)
+sets it up with rustup):
 
 ```bash
 make sync          # Python dependencies with every extra

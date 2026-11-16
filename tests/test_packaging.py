@@ -82,8 +82,17 @@ def _check_installed_wheel(wheel: Path, tmp_path: Path) -> None:
     venv = outside / "venv"
     subprocess.run(["uv", "venv", str(venv)], check=True, cwd=outside)
     python = venv / "bin" / "python"
+    # No index has the Rust binding the package depends on; install its wheel beside it,
+    # as the Docker image does.
+    core_dir = tmp_path / "core-dist"
     subprocess.run(
-        ["uv", "pip", "install", "--python", str(python), f"{wheel}[web]"],
+        ["uv", "build", "--wheel", "--out-dir", str(core_dir), "rust/crates/vocal-core-py"],
+        check=True,
+        cwd=REPO_ROOT,
+    )
+    (core_wheel,) = core_dir.glob("vocal_analyzer_core-*.whl")
+    subprocess.run(
+        ["uv", "pip", "install", "--python", str(python), f"{wheel}[web]", str(core_wheel)],
         check=True,
         cwd=outside,
     )

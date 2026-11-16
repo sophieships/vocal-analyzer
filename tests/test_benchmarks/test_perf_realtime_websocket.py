@@ -55,6 +55,23 @@ def test_websocket_loopback_reports_cadence_over_budget(
     assert result["finalization"]["job_ids"] == 0
 
 
+def test_websocket_loopback_runs_the_python_reference_behind_the_sessions(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
+    original_manager = realtime_ws.realtime_api.realtime_session_manager
+
+    result = realtime_ws.measure_realtime_websocket_loopback(
+        runs=2, duration_s=0.1, budget_ms=1_000.0, finalize=False, analyzer="python"
+    )
+
+    assert result["analyzer"] == "python"
+    assert len(result["latency_ms"]["per_run"]) == 2
+    assert len(result["compute_ms"]["per_run"]) == 2
+    assert realtime_ws.realtime_api.realtime_session_manager is original_manager
+
+
 def test_websocket_send_calls_are_fewer_than_packets(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

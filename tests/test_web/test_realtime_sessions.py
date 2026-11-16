@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import sine_wave
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
 from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.realtime.transport import decode_float32_pcm, decode_pcm_frame
@@ -32,7 +32,7 @@ class _BlockingAnalyzer:
         started: Event,
         release: Event,
     ) -> None:
-        self._inner = StreamingAnalyzer(config)
+        self._inner = CoreStreamingAnalyzer(config)
         self._started = started
         self._release = release
 
@@ -193,7 +193,7 @@ def _one_packet_template() -> RealtimePacket:
     fields, so emitting the same frozen object every frame is safe.
     """
     cfg = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
-    packets = StreamingAnalyzer(cfg).accept_samples(
+    packets = CoreStreamingAnalyzer(cfg).accept_samples(
         sine_wave(sample_rate_hz=16_000, duration_s=0.5).samples.astype(np.float32),
         sample_rate_hz=16_000,
         timestamp_s=0.0,

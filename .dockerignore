@@ -43,6 +43,9 @@ benchmarks/.artifacts/
 benchmarks/private_local/
 benchmarks/perf/fixtures/
 
+# Rust build output; the core stage builds the binding from rust/'s sources.
+rust/target/
+
 # OS / IDE
 .DS_Store
 Thumbs.db
@@ -82,6 +85,7 @@ docker-compose.yml
 !scripts/
 !scripts/build_docs.py
 !scripts/hatch_build.py
+!scripts/install_rustup.sh
 !docs/
 !docs/user/
 !docs/user/**

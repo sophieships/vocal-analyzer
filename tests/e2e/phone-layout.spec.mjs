@@ -2,7 +2,7 @@
 // apply. Runs against the assembled browser release (see README.md); layout.spec.mjs holds the
 // other layout tests.
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
 import { defineElementNames, pageProblems, placementProblems, setTextSize, unreachedControls } from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
@@ -26,12 +26,13 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 //   Practice's transport from Start until the recap resolves.
 // A failure lists every problem of the test by text size and element.
 test.describe('phone layout of every route', () => {
-  // Opening a saved report and starting a take run on the stand-in Pyodide loader of this
-  // release's fixture runtime (release-fixture.mjs).
+  // Opening a saved report runs on the stand-in Pyodide loader of this release's fixture runtime
+  // (release-fixture.mjs).
   let server;
-  // A voiced take, so the recap offers Save.
-  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
   test.afterAll(async () => { await server?.close(); });
+  // A take hears a steady 200 Hz tone, so it records and its recap offers Save.
+  test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
   const HEIGHTS = { 375: 667, 390: 844 };
 

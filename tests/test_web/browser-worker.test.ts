@@ -295,7 +295,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
   const inputs: any[] = [];
   let finishCleanup: (() => void) | undefined;
   const context: Record<string, any> = {
-    ArrayBuffer, Uint8Array, URL, crypto,
+    ArrayBuffer, Uint8Array, URL, crypto, TextEncoder, TextDecoder,
     testPython: {
       FS: { writeFile: (name: string, value: Uint8Array) => files.set(name, value), unlink: (name: string) => files.delete(name) },
       globals,

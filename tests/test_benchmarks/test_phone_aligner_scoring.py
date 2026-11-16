@@ -1,9 +1,12 @@
 import math
+from pathlib import Path
 
 from benchmarks.phone_aligner.contract import proportional_phones
+from benchmarks.phone_aligner.corpus import ReferencePhone, Utterance
 from benchmarks.phone_aligner.edits import TranscriptVariant, variants
-from benchmarks.phone_aligner.lexicon import parse
+from benchmarks.phone_aligner.lexicon import pronounce
 from benchmarks.phone_aligner.scoring import BoundaryTally, Token, Vowel, scored_words, spread
+from vocal_analyzer.engine.pronunciation import parse
 from vocal_analyzer.models.transcription import TranscriptSegment
 
 
@@ -22,6 +25,31 @@ def test_lexicon_keeps_the_first_pronunciation_and_drops_comments() -> None:
     assert parse(text) == {"the": ("DH", "AH0"), "zoo": ("Z", "UW1")}
 
 
+def _utterance(words: tuple[str, ...], phones: tuple[ReferencePhone, ...]) -> Utterance:
+    return Utterance("u", "s", Path("u.flac"), 1.0, words, (), phones)
+
+
+def test_a_word_outside_cmudict_borrows_the_reference_phones() -> None:
+    lexicon = {"the": ("DH", "AH0"), "zoo": ("Z", "UW1")}
+    reference = (ReferencePhone("K", 0.2, 0.3, 1), ReferencePhone("UW1", 0.3, 0.4, 1))
+    utterance = _utterance(("the", "qux", "zoo"), reference)
+    clean = TranscriptVariant("clean", utterance.words, (0, 1, 2))
+    assert pronounce(clean, lexicon, utterance) == (
+        (("DH", "AH0"), ("K", "UW1"), ("Z", "UW1")),
+        1,
+    )
+
+
+def test_the_unknown_variant_leaves_the_word_at_the_edit_without_phones() -> None:
+    lexicon = {"the": ("DH", "AH0"), "zoo": ("Z", "UW1"), "is": ("IH1", "Z")}
+    utterance = _utterance(("the", "zoo", "is", "the"), ())
+    unknown = TranscriptVariant("unknown", utterance.words, (0, 1, 2, 3), 1)
+    assert pronounce(unknown, lexicon, utterance) == (
+        (("DH", "AH0"), (), ("IH1", "Z"), ("DH", "AH0")),
+        0,
+    )
+
+
 def test_variants_edit_one_word_at_the_hashed_position() -> None:
     words = ("w0", "w1", "w2", "w3", "w4")
     found = {v.kind: (v.words, v.reference_index, v.edit_at) for v in variants("x", words)}
@@ -30,6 +58,7 @@ def test_variants_edit_one_word_at_the_hashed_position() -> None:
         "substitute": (("w0", "w1", "w2", "garden", "w4"), (0, 1, 2, None, 4), 3),
         "delete": (("w0", "w1", "w2", "w4"), (0, 1, 2, 4), 3),
         "insert": (("w0", "w1", "w2", "garden", "w3", "w4"), (0, 1, 2, None, 3, 4), 3),
+        "unknown": (words, (0, 1, 2, 3, 4), 3),
     }
 
 
@@ -90,10 +119,12 @@ def test_the_words_next_to_an_edit_are_its_two_neighbours() -> None:
     substitute = TranscriptVariant("substitute", ("w",) * 7, (0, 1, 2, None, 4, 5, 6), 3)
     delete = TranscriptVariant("delete", ("w",) * 6, (0, 1, 2, 4, 5, 6), 3)
     insert = TranscriptVariant("insert", ("w",) * 8, (0, 1, 2, None, 3, 4, 5, 6), 3)
+    unknown = TranscriptVariant("unknown", ("w",) * 7, kept, 3)
     clean = TranscriptVariant("clean", ("w",) * 7, kept)
     assert scored_words(substitute) == {"all": {0, 1, 2, 4, 5, 6}, "next_to_edit": {2, 4}}
     assert scored_words(delete) == {"all": {0, 1, 2, 4, 5, 6}, "next_to_edit": {2, 4}}
     assert scored_words(insert) == {"all": set(kept), "next_to_edit": {2, 3}}
+    assert scored_words(unknown) == {"all": {0, 1, 2, 4, 5, 6}, "next_to_edit": {2, 4}}
     assert scored_words(clean) == {"all": set(kept)}
 
 

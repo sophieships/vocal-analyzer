@@ -54,8 +54,20 @@
       "type": "object"
     },
     "AlignedVowelSegment": {
-      "description": "A vowel phone interval normalized for future per-vowel analysis.",
+      "description": "A vowel phone interval normalized for future per-vowel analysis.\n\n``vowel_class`` comes from the dictionary vowel when a phone aligner made the interval.\n``stress`` is the dictionary stress digit (0, 1 or 2); ``word_index`` and ``confidence`` are\nas on :class:`PhoneSegment`. The three are None when unknown and left out of ``to_dict``.",
       "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
         "end": {
           "title": "End",
           "type": "number"
@@ -68,6 +80,18 @@
           "title": "Start",
           "type": "number"
         },
+        "stress": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stress"
+        },
         "vowel_class": {
           "anyOf": [
             {
@@ -79,6 +103,18 @@
           ],
           "default": null,
           "title": "Vowel Class"
+        },
+        "word_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Word Index"
         },
         "word_text": {
           "anyOf": [
@@ -2503,8 +2539,20 @@
       "type": "object"
     },
     "PhoneSegment": {
-      "description": "A phone-level interval from an optional forced-alignment backend.",
+      "description": "A phone-level interval from an optional forced-alignment backend.\n\n``word_index`` is the transcript word the phone belongs to and ``confidence`` the backend's\nown 0..1 score for it; both are None for a backend that does not give them and for phones\nstored before 15 Nov 2026, and ``to_dict`` leaves them out then.",
       "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
         "end": {
           "title": "End",
           "type": "number"
@@ -2516,6 +2564,18 @@
         "start": {
           "title": "Start",
           "type": "number"
+        },
+        "word_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Word Index"
         },
         "word_text": {
           "anyOf": [

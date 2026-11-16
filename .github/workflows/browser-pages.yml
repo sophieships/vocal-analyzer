@@ -107,6 +107,9 @@ jobs:
           node --test tests/test_web/pages-release.test.mjs
           npm run build
           make docs-browser DOCS_OUTPUT="$RUNNER_TEMP/browser-docs"
+      # uv builds the Rust binding, a dependency of the package, from rust/.
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
       # The pinned model revision; speaker-package.py refuses a file whose SHA-256 differs from the
       # model manifest (engine/neural/manifest.py).
       - name: Build the speaker model package

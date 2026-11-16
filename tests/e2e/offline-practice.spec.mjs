@@ -1,6 +1,5 @@
-// Practice live capture with the network off, once the runtime package is installed. The
-// release's fixture runtime has a stand-in Pyodide loader that is enough to start live capture
-// (release-fixture.mjs); the browsers supply a fake microphone.
+// Practice live capture with the network off, once the runtime package is installed. Live
+// capture runs the application's WebAssembly analyzer; the browsers supply a fake microphone.
 import { test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, controlled, expect, loggedTakeSeconds, openInstalledApplication, site, startPracticeTake, takeLogged } from './releases.mjs';
@@ -11,7 +10,7 @@ test.use({ launchOptions: fakeMicrophone() });
 // own time starts.
 let assembled;
 test.beforeAll(async ({ browserName }) => {
-  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true, voiced: true });
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true });
 });
 
 test('after the runtime is installed, Practice live capture starts with the network off', async ({ page, browserName }) => {

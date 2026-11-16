@@ -20,6 +20,10 @@ PYTEST_WORKERS ?= 8
 PYTEST_MARKERS ?= not performance
 # The source revision a Docker image stamps into its wheel (scripts/hatch_build.py).
 REVISION = $(shell git rev-parse HEAD 2>/dev/null)
+# uv builds the Rust binding (rust/crates/vocal-core-py) whenever a sync finds its sources
+# changed, so every target finds the cargo that rustup installs into $(CARGO_HOME)/bin.
+CARGO_HOME ?= $(HOME)/.cargo
+export PATH := $(CARGO_HOME)/bin:$(PATH)
 
 ## Docker — recommended path
 
@@ -59,7 +63,7 @@ warm-whisper: ## Pre-download faster-whisper weights into the Docker cache volum
 ## Local uv — contributor path
 
 .PHONY: sync
-sync: ## Install all extras and test dependencies (web, transcribe, neural, docs)
+sync: ## Install all extras and test dependencies (web, transcribe, neural, docs) and build the Rust binding
 	uv sync --extra web --extra transcribe --extra neural --group docs --group anchors
 
 .PHONY: dev-serve
@@ -285,7 +289,7 @@ test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
 audit-deps: ## Check the locked dependencies (all extras, dev and docs) for known vulnerabilities
 	@tmp=$$(mktemp) && \
 	trap 'rm -f "$$tmp"' EXIT && \
-	uv export --frozen --format requirements-txt --no-emit-project --all-extras --group docs -o "$$tmp" >/dev/null && \
+	uv export --frozen --format requirements-txt --no-emit-project --no-emit-package vocal-analyzer-core --all-extras --group docs -o "$$tmp" >/dev/null && \
 	uvx pip-audit@2.10.1 -r "$$tmp" --disable-pip --require-hashes
 
 .PHONY: check-openapi
@@ -399,6 +403,9 @@ check-hooks: ## Warn if repo git hooks are not enabled
 	@if [ "$$(git config --get core.hooksPath || true)" != ".githooks" ]; then \
 		echo "Warning: repo hooks are not enabled. Run 'make hooks' to enable .githooks."; \
 	fi
+
+# The Rust estimator core's targets.
+include rust/rust.mk
 
 ## Help
 

@@ -1,0 +1,17 @@
+[package]
+name = "vocal-core-wasm"
+description = "WebAssembly build of vocal-core for the browser, loaded by web/vocal-core/vocal-core.ts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+vocal-core.workspace = true
+
+[lints]
+workspace = true

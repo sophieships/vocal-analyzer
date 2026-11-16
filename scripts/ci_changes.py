@@ -35,6 +35,10 @@ FULL_PATHS = (
     "web/deploy/**",
     "web/browser-speech/**",
     "web/browser-runtime/**",
+    # Type-checked with web/app by `make web-typecheck`.
+    "web/vocal-core/**",
+    # The binding the server's live sessions run.
+    "rust/**",
     *FRONTEND_PATHS,
 )
 
@@ -52,6 +56,9 @@ ARTIFACT_PATHS = (
     "scripts/check_packaged_docs.py",
     "src/vocal_analyzer/web/docs_router.py",
     "tests/test_packaging.py",
+    # The image builds the Rust binding.
+    "rust/**",
+    "scripts/install_rustup.sh",
     *FRONTEND_PATHS,
 )
 
@@ -64,6 +71,8 @@ BROWSER_E2E_PATHS = (
     "web/deploy/**",
     "src/vocal_analyzer/web/static/**",
     "tests/e2e/**",
+    # The live worker's WebAssembly module ships in the release.
+    "web/vocal-core/**",
     "tests/test_web/pages-release.test.mjs",
     # The tests assemble the release with the browser help pages.
     "docs/user/**",
@@ -127,6 +136,35 @@ def needs_ui_lane(paths):
     return not paths or not all(
         any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS) for path in paths
     )
+# The Rust job builds the core in its three hosts and compares it with the Python
+# reference on the replay set, so the selection is the core, its hosts, the reference
+# estimators, the replay signals and the files that configure the job: pytest's packages
+# and root conftest, node's module type in package.json, and this selector.
+RUST_CORE_PATHS = (
+    "rust/**",
+    "web/vocal-core/**",
+    # The browser's host of the WebAssembly module.
+    "web/app/worker/live-worker.ts",
+    "web/app/worker/live-core.ts",
+    "tests/test_rust_core/**",
+    "src/vocal_analyzer/realtime/**",
+    # The server's host of the core: the session and its adapter (realtime/core_analyzer.py).
+    "src/vocal_analyzer/web/realtime_sessions.py",
+    "tests/helpers/streaming_audio.py",
+    "spikes/fixtures/**",
+    "web/browser-speech/fixtures/**",
+    "tests/__init__.py",
+    "tests/helpers/__init__.py",
+    "tests/conftest.py",
+    "pyproject.toml",
+    "uv.lock",
+    "package.json",
+    "Makefile",
+    "scripts/ci_rust_toolchain.sh",
+    "scripts/install_rustup.sh",
+    "scripts/ci_changes.py",
+    ".github/workflows/ci.yml",
+)
 
 
 def needs_full_suite(paths):
@@ -162,6 +200,8 @@ def changed_paths(base, head):
     return git("diff", "--name-only", merge_base) + git(
         "ls-files", "--others", "--exclude-standard"
     )
+def needs_rust_core(paths):
+    return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in RUST_CORE_PATHS)
 
 
 if __name__ == "__main__":
@@ -169,6 +209,7 @@ if __name__ == "__main__":
     artifacts = True
     e2e = True
     runtime = True
+    rust = True
     ui = True
     if os.environ["EVENT_NAME"] == "pull_request":
         paths = changed_paths(os.environ["BASE_SHA"], os.environ.get("HEAD_SHA"))
@@ -176,9 +217,11 @@ if __name__ == "__main__":
         artifacts = needs_packaged_artifacts(paths)
         e2e = needs_browser_e2e(paths)
         runtime = needs_browser_runtime(paths)
+        rust = needs_rust_core(paths)
         ui = needs_ui_lane(paths)
     print(f"full={str(full).lower()}")
     print(f"artifacts={str(artifacts).lower()}")
     print(f"e2e={str(e2e).lower()}")
     print(f"runtime={str(runtime).lower()}")
+    print(f"rust={str(rust).lower()}")
     print(f"ui={str(ui).lower()}")

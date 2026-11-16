@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from tests.helpers.streaming_audio import sine_wave
+from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint
 from vocal_analyzer.realtime.models import (
     REALTIME_PACKET_BATCH_TYPE,
     REALTIME_PACKET_SCHEMA,
@@ -66,6 +67,54 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
             if message["type"] == "discarded":
                 break
             assert message["type"] == "packet_batch"
+
+
+def test_realtime_session_scores_its_exercise_in_each_packet() -> None:
+    """A 200 Hz tone against a 200 Hz hold scores near 1.
+
+    The score is 1 - |f0 - 200| / (2 * 20 Hz), so an estimate within 2 Hz of the tone
+    scores at least 1 - 2 / 40 = 0.95 and lies within the 20 Hz tolerance.
+    """
+    exercise = ExerciseDefinition(
+        id="hold-200",
+        title="Hold 200 Hz",
+        kind="constant_pitch",
+        metric="pitch_hz",
+        duration_s=4.0,
+        tolerance=20.0,
+        targets=(ExerciseTargetPoint(0.0, 200.0),),
+    )
+    fixture = sine_wave(frequency_hz=200.0, sample_rate_hz=16_000, duration_s=0.500)
+    config = RealtimeConfig(
+        sample_rate_hz=fixture.sample_rate_hz,
+        enabled_metrics=("levels", "pitch"),
+        exercise=exercise,
+    )
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json({"type": "start", "config": config.to_dict()})
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        packets: list[RealtimePacket] = []
+        while len(packets) < 25:
+            message = websocket.receive_json()
+            assert message["type"] == "packet_batch"
+            packets.extend(RealtimePacket.from_dict(p) for p in message["packets"])
+        websocket.send_json({"type": "discard"})
+        while websocket.receive_json()["type"] != "discarded":
+            pass
+
+    scores = [packet.exercise for packet in packets]
+    assert all(score is not None and score.exercise_id == "hold-200" for score in scores)
+    assert all(score is not None and score.target_value == 200.0 for score in scores)
+    last = scores[-1]
+    assert last is not None
+    assert last.observed_value == pytest.approx(200.0, abs=2.0)
+    assert last.within_target is True
+    assert last.score >= 0.95
 
 
 def test_realtime_websocket_rejects_bad_config_with_structured_error() -> None:

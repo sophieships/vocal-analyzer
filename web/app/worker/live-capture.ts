@@ -34,8 +34,6 @@ export interface BrowserLiveOptions {
   finalize(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string): Promise<{ job_id: string }>;
   /** Keeps a copy of each take while it is recorded, for recovery after the tab closes. */
   takes?: Pick<TakeLog, 'begin'>;
-  /** Called when the worker rejects the runtime package it was asked to load. */
-  onPackageFailure?: () => void;
 }
 
 // A take is limited to the length the browser analyzes, and to what fits in one backup
@@ -195,7 +193,6 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
             const response = parseLiveResponse(data);
             if (response.id !== id || state === 'closed') return;
             if (response.type === 'error') {
-              if (response.error.code === 'PACKAGE_FAILURE') options.onPackageFailure?.();
               workerFailed(new ApplicationError(response.error.code, response.error.message));
               return;
             }
