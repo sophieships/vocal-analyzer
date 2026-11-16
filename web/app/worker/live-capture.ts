@@ -37,7 +37,7 @@ export interface BrowserLiveOptions {
 }
 
 // A take is limited to the length the browser analyzes, and to what fits in one backup
-// archive artifact, which only matters above 96 kHz.
+// archive artifact: 67,108,842 samples, which only binds above about 223.7 kHz at 300 s.
 export function maxRecordingSamples(sampleRate: number): number {
   return Math.min(ANALYSIS_MAX_SECONDS * sampleRate,
     Math.floor((ARCHIVE_LIMITS.artifactBytes - WAV_HEADER_BYTES) / BYTES_PER_SAMPLE));
