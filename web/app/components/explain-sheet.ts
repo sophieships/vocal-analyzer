@@ -2,6 +2,7 @@ import { el } from '../shared/dom-helpers';
 import { button } from './button';
 import { evidenceTier } from './evidence-tier';
 import { openSheet } from './sheet';
+import { readMoreLink } from './read-more';
 
 interface ExplainContent {
   /** The metric's key in the evidence catalog, e.g. "f0". */
@@ -32,10 +33,7 @@ export function openExplainSheet(content: ExplainContent, opener: HTMLElement): 
   const conditions = content.conditions || [];
   const setting = content.setting;
   const links = [
-    content.readMore ? el('a', { class: 'va-btn va-btn--quiet', text: 'Read more', attrs: {
-      href: content.readMore, target: '_blank', rel: 'noopener',
-      'aria-label': 'Read more about ' + content.name + ' in the user guide (opens in a new tab)',
-    } }) : null,
+    content.readMore ? readMoreLink(content.readMore, content.name) : null,
     setting ? button({ label: setting.label, kind: 'secondary', onPress: setting.onPress }) : null,
   ].filter(link => link !== null);
   openSheet({ label: content.name, opener, className: 'va-explain-sheet', content: [

@@ -10,7 +10,7 @@ This page is about the browser version. The installed app keeps its data in a fo
 
 ## Where it lives
 
-Your recordings, results, settings, goal and practice records are stored in this browser, for the web address you opened the app from. There is no account and no copy on a server. Analysis runs in the browser, and the page is not allowed to connect to any address other than the one it came from, so nothing you record is sent anywhere.
+Your recordings, results, settings, goal and practice records are stored in this browser, for the web address you opened the app from. Nothing you record is uploaded; [Where your voice goes](/docs/privacy) explains why, and who else can open them.
 
 Because the data belongs to one browser and one web address, it doesn't appear in another browser, another browser profile, on another device or at a different address for the app. Nothing is synced between your devices.
 
@@ -30,7 +30,7 @@ A backup file is the only copy of your data outside this browser.
 
 Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was cancelled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analysis runtime, which the app downloads again when it needs it, or the speaker model, which you install again in Settings.
 
-Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice, so treat it as private. The backup is the only way to save data out of the browser version; there is no download for a single recording.
+Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice ([Backups](/docs/privacy#backups)). The backup is the only way to save data out of the browser version; there is no download for a single recording.
 
 ## Move to a new phone or browser
 
@@ -45,9 +45,9 @@ A restore adds the recordings, practice records and speaker references that aren
 - **One recording or practice take:** the trash on its row in **Recordings**, then **Delete**. Deleting removes its analysis and audio, and a Practice take's practice record.
 - **The analysis runtime:** **Remove package** under Settings → **Analysis runtime** to free space. It asks first, and the app downloads it again for your next analysis. A runtime or model from an earlier version goes at once, with **Undo**.
 - **The speaker model:** **Remove package** under Settings → **Analysis runtime** → **Speaker similarity model**. Results and speaker references stay; new analyses go without speaker similarity until you install it again.
-- **Everything:** clear the site's data in your browser's settings. Export a backup first if you might want it back.
+- **Everything:** clear the site's data; see [Delete everything](/docs/privacy#delete-everything).
 
-A delete waits 8 seconds: the row turns into a bar with **Undo**, which puts it back. In the installed app a delete needs the app's server; while the browser is offline, **Delete recording** is unavailable and says it needs the server.
+A delete in **Recordings** asks first, naming the recording, or the number of recordings when you select several, and says it can't be undone; **Delete** then deletes at once. **Delete** on the notice for an analysis that failed, and **Delete recording** on a recording saved by an older version, don't ask: the recording goes from the list and a bar shows **Undo** for 8 seconds, and the delete happens when the bar ends. In the browser version a delete works offline. In the installed app a delete needs the app's server; while the browser is offline, the trash on each row is unavailable and says **Needs the server**.
 
 If the browser loses its database but keeps the recording files, Settings shows **Files without a database entry**. **Download files** saves them so you can analyze them again in **Recordings**; **Delete files** removes them, with **Undo** for 8 seconds.
 

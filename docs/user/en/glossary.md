@@ -46,8 +46,8 @@ Each measurement below shows the same text as its **i** button in the report's *
 {{ tooltip_f0_distribution }} See [Pitch](/docs/pitch#distribution).
 ### Pitch range
 {{ tooltip_pitch_range }} See [Pitch](/docs/pitch#pitch-range).
-### Dynamism (PDQ)
-{{ tooltip_pitch_dynamism_quotient }} See [Pitch](/docs/pitch#dynamism-pdq).
+### Relative pitch variation
+{{ tooltip_pitch_dynamism_quotient }} See [Pitch](/docs/pitch#relative-pitch-variation).
 ### % Voiced
 {{ tooltip_percentage_voiced }} See [Pitch](/docs/pitch#voiced).
 
@@ -59,8 +59,8 @@ Each measurement below shows the same text as its **i** button in the report's *
 {{ tooltip_vtl_cm }} See [Resonance](/docs/resonance#vocal-tract-length).
 ### F1–F4 median
 **F1 median**: {{ tooltip_f1_median }} **F2 median**: {{ tooltip_f2_median }} **F3 median**: {{ tooltip_f3_median }} **F4 median**: {{ tooltip_f4_median }} See [Resonance](/docs/resonance#formant-medians).
-### Formant ceiling
-{{ tooltip_formant_ceiling_hz }} See [Resonance](/docs/resonance#formant-ceiling).
+### Formant search limit
+{{ tooltip_formant_ceiling_hz }} See [Resonance](/docs/resonance#formant-search-limit).
 ### Per-vowel coverage
 {{ tooltip_per_vowel_coverage }} See [Resonance](/docs/resonance#per-vowel-coverage).
 
@@ -74,8 +74,8 @@ Each measurement below shows the same text as its **i** button in the report's *
 {{ tooltip_voice_quality }} At a high median pitch the button reads instead: "{{ tooltip_voice_quality_high_f0 }}" See [Weight & quality](/docs/quality#voice-quality-h1).
 ### Jitter / Shimmer
 **Jitter**: {{ tooltip_jitter_local }} **Shimmer**: {{ tooltip_shimmer_local }} See [Weight & quality](/docs/quality#jitter-shimmer).
-### PVQD perception
-{{ tooltip_voice_quality_perception }} See [Weight & quality](/docs/quality#pvqd-perception).
+### Voice quality, estimated
+{{ tooltip_voice_quality_perception }} See [Weight & quality](/docs/quality#voice-quality-estimated).
 
 ## Spectral & sibilants
 

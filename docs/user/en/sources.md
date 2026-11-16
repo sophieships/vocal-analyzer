@@ -6,7 +6,7 @@ category: reference
 
 # Sources
 
-Every source on this page was checked against its full text or its abstract, and each entry ends with the finding the guide relies on. If you find an error, tell the person who shared the app with you.
+Every source on this page was checked against its full text or its abstract, and each entry ends with the finding the guide relies on. Titles are quoted as published, and some use terms that are now dated. If you find an error, tell the person who shared the app with you.
 
 ## Listener perception and pitch
 

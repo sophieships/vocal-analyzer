@@ -29,7 +29,7 @@ _RAW: Final[dict[str, str]] = {
     "f0_distribution": "pitch#distribution",
     "pitch_expressiveness": "pitch#expressiveness",
     "pitch_range": "pitch#pitch-range",
-    "pitch_dynamism_quotient": "pitch#dynamism-pdq",
+    "pitch_dynamism_quotient": "pitch#relative-pitch-variation",
     "percentage_voiced": "pitch#voiced",
     # ── Resonance / formants ──────────────────────────────────────
     "formant_dispersion": "resonance#formant-dispersion",
@@ -38,7 +38,7 @@ _RAW: Final[dict[str, str]] = {
     "f2_median": "resonance#formant-medians",
     "f3_median": "resonance#formant-medians",
     "f4_median": "resonance#formant-medians",
-    "formant_ceiling_hz": "resonance#formant-ceiling",
+    "formant_ceiling_hz": "resonance#formant-search-limit",
     "num_voiced_frames": "pitch#voiced",
     "per_vowel_coverage": "resonance#per-vowel-coverage",
     # ── Voice quality ─────────────────────────────────────────────
@@ -49,7 +49,7 @@ _RAW: Final[dict[str, str]] = {
     "spectral_slope": "spectral#spectral-slope",
     "jitter_local": "quality#jitter-shimmer",
     "shimmer_local": "quality#jitter-shimmer",
-    "voice_quality_perception": "quality#pvqd-perception",
+    "voice_quality_perception": "quality#voice-quality-estimated",
     # ── HNR ───────────────────────────────────────────────────────
     "hnr_db": "quality#hnr-clarity",
     # ── Sibilants ─────────────────────────────────────────────────

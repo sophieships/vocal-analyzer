@@ -61,7 +61,7 @@ Each line under **Recording quality** names a problem with the recording, and [R
 - **No resonance, Voice quality H1* or sibilant cells.** The sample rate is below 16 kHz, and the **Recording quality** note says so.
 - **No sibilant cells at a normal sample rate.** No /s/ or /z/ sounds were found, or **Sibilant analysis** is **Off** in Settings → **Analysis defaults**.
 - **No vowel charts.** **Formant mode** is **Whole recording**, or the analysis did not find enough different vowels. Read a longer passage with varied words.
-- **No Transcript.** Transcripts exist only in the installed app with transcription installed.
+- **No Transcript.** The installed app transcribes a recording when transcription is installed. The browser version doesn't transcribe; it shows the transcript of a recording restored from the installed app's backup.
 
 ## Pitch looks an octave off
 
@@ -86,7 +86,11 @@ Some variation between takes is normal. Large jumps usually come from a change i
 
 When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**
 
-A take is written to this browser's storage as you record it: every live take in the browser version, and each Practice take in the installed app. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use.
+A take is written to this browser's storage as you record it. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**.
+
+In the browser version, this covers every live take.
+
+In the installed app, it covers each Practice take. The browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use.
 
 ## Practice won't start or stops
 
@@ -96,7 +100,7 @@ A take is written to this browser's storage as you record it: every live take in
 - **Recording reached the limit of 5 minutes.** The browser version records up to 5 minutes per take and keeps what was recorded. The installed app's limit is 10 minutes.
 - **Less than one second was recorded, so nothing was kept.** Speak for at least one second before **Stop**.
 - **Live analysis stopped: …** (installed app) The live analysis failed during the take. The take so far is kept: **Review the take** opens its recap, or **Discard** it. Under one second, nothing is kept. Press **Start** for the next take.
-- **Final analysis did not finish. Check History before recording again.** Saving the take took longer than 2 minutes, so the recap opened without it. If the save finishes while the recap is open, the recap plays the take and reads **Not saved yet.**; otherwise open **Recordings**, where the take may be waiting.
+- **Final analysis did not finish. Check Recordings before recording again.** Saving the take took longer than 2 minutes, so the recap opened without it. If the save finishes while the recap is open, the recap plays the take and reads **Not saved yet.**; otherwise open **Recordings**, where the take may be waiting.
 - **Practice take cancelled.** You left Practice, or the tab went to the background, before the take started. Press **Start** again.
 - **The server refused this connection. Check the access key in Settings.** (installed app) Paste the server's key into **Access key** under **Remote access** in Settings.
 - **The browser asks for the microphone again** (installed app). The browser treats `localhost` and `127.0.0.1` as different sites; always open the same one.
@@ -116,8 +120,8 @@ Tell the person who shared the app with you, and include:
 | **Sample rate is below 16 kHz** | `sample_rate_below_16khz` |
 | **Recording appears clipped** | `clipping_detected` |
 | **High pitch makes formant tracking less accurate** | `high_f0_burg_instability` |
-| **PVQD perception — model trained on other measurement methods** | `incompatible_model` |
-| **PVQD perception — low signal quality** | `low_signal_quality` |
-| **PVQD perception — insufficient features** | `insufficient_features` |
+| **Voice quality, estimated — model trained on other measurement methods** | `incompatible_model` |
+| **Voice quality, estimated — low signal quality** | `low_signal_quality` |
+| **Voice quality, estimated — insufficient features** | `insufficient_features` |
 | **Speaker similarity — speaker model not installed** | `model_not_installed` |
 | **Analysis stalled after 30 minutes …** | `job_not_complete` |

@@ -16,7 +16,7 @@ pytestmark = pytest.mark.xdist_group(name="practice_flow")
 def test_a_save_finishing_after_the_limit_gives_its_job_to_the_open_recap(flow) -> None:
     case = flow["save_after_the_limit_reaches_the_open_recap"]
     assert case["limit"] == {
-        "status": "Final analysis did not finish. Check History before recording again.",
+        "status": "Final analysis did not finish. Check Recordings before recording again.",
         "recap": True,
         "player": False,
     }

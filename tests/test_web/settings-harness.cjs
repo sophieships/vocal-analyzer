@@ -154,9 +154,9 @@ async function render(scenario) {
       .every((node) => node.hidden),
     nativeSectionsHidden: Array.from(doc.querySelectorAll('[data-native-settings]'))
       .every((node) => node.hidden),
-    helpLinks: Array.from(doc.querySelectorAll('a'))
-      .filter((node) => node.querySelector('.va-section')?.textContent === 'Help' && !node.closest('[hidden]'))
-      .map((node) => node.getAttribute('href')),
+    guideLinks: Array.from(doc.querySelectorAll('a[target="_blank"]'))
+      .filter((node) => node.querySelector('.va-section') && !node.closest('[hidden]'))
+      .map((node) => [node.querySelector('.va-section').textContent, node.getAttribute('href')]),
     index: Array.from(doc.querySelectorAll('nav[aria-label="Settings sections"] li'))
       .filter((item) => !item.hidden).map((item) => item.querySelector('button, .va-section').textContent),
     trailingLinks: Array.from(doc.querySelectorAll('.va-settings__sections > .va-settings__links li'))

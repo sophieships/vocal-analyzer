@@ -58,6 +58,9 @@ function snapshot(doc, window, server) {
     exampleCaptions: [...root.querySelectorAll(".va-first-run__examples > p")].map(text),
     facts: [...root.querySelectorAll(".va-first-run__facts > div")].map((fact) => [text(fact.querySelector("dt")), text(fact.querySelector("dd"))]),
     factHosts: [...root.querySelectorAll(".va-first-run__facts .va-host")].map(text),
+    guideLinks: [...body.querySelectorAll(":scope > a")].map((link) => ({
+      text: text(link), href: link.getAttribute("href"), target: link.getAttribute("target"), name: link.getAttribute("aria-label"),
+    })),
     startChoices: [...root.querySelectorAll(".va-start-choice")].map((choice) => [
       text(choice.querySelector(".va-start-choice__title")), text(choice.querySelector(".va-start-choice__caption")),
     ]),

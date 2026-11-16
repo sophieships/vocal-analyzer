@@ -1,4 +1,4 @@
-"""The undo bars of the speaker reference delete and the layout reset in Settings.
+"""Speaker references in Settings, and the undo bars of their delete and the layout reset.
 
 SETTINGS.md "Destructive actions": deleting a speaker reference and resetting the layouts act at
 once with the 8 s undo bar, and the change is sent when the bar ends or Settings is left. These
@@ -26,12 +26,14 @@ _SCENARIOS = {
         "references": ["voice"],
         "drive_references": True,
     },
-    # The same in the browser version.
+    # The browser version reports that no control can use a reference yet; one is stored.
     "browser_references": {
         "environment": "browser",
-        "capabilities": {"transcription": {"faster_whisper": False, "mlx": False}},
+        "capabilities": {
+            "transcription": {"faster_whisper": False, "mlx": False},
+            "speaker_similarity": {"onnxruntime": True, "model_present": True, "references": False},
+        },
         "references": ["voice"],
-        "drive_references": True,
     },
     # On a phone, where the section's summary line names the layout.
     "layouts_reset": {
@@ -54,9 +56,9 @@ def rendered() -> dict[str, dict]:
     return render_settings(_SCENARIOS)
 
 
-@pytest.mark.parametrize("scenario", ["references", "browser_references"])
-def test_enrolling_a_reference_lists_it(rendered: dict[str, dict], scenario: str) -> None:
-    references = rendered[scenario]["references"]
+def test_enrolling_a_reference_lists_it(rendered: dict[str, dict]) -> None:
+    assert rendered["references"]["referencesShown"] is True
+    references = rendered["references"]["references"]
     assert references["listed"] == ["voice"]
     # "Choose audio file" opens the labelled input's picker; the file's name then sits beside it.
     assert references["beforeChoice"] == {"pickerOpened": 0, "chosenName": ""}
@@ -68,11 +70,10 @@ def test_enrolling_a_reference_lists_it(rendered: dict[str, dict], scenario: str
     assert references["enrolled"] == {"names": ["voice", "alto"], "status": "Reference enrolled."}
 
 
-@pytest.mark.parametrize("scenario", ["references", "browser_references"])
 def test_deleting_a_reference_shows_the_undo_bar_and_sends_the_delete_once_when_settings_is_left(
-    rendered: dict[str, dict], scenario: str
+    rendered: dict[str, dict],
 ) -> None:
-    references = rendered[scenario]["references"]
+    references = rendered["references"]["references"]
     enrolled_calls = ["list", "create alto alto.wav", "list"]
     assert references["pending"] == {
         "names": ["alto"],
@@ -86,6 +87,14 @@ def test_deleting_a_reference_shows_the_undo_bar_and_sends_the_delete_once_when_
     }
     assert references["deleted"] == {"names": ["alto"], "status": "Reference deleted."}
     assert references["calls"] == [*enrolled_calls, "delete voice", "list"]
+
+
+def test_the_browser_version_hides_speaker_references_and_leaves_them_stored(
+    rendered: dict[str, dict],
+) -> None:
+    browser = rendered["browser_references"]
+    assert browser["referencesShown"] is False
+    assert browser["deviceLog"]["referenceCalls"] == []
 
 
 def test_reset_all_layouts_shows_the_undo_bar_and_saves_once_when_settings_is_left(

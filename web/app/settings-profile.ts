@@ -55,7 +55,7 @@ export function buildProfileSection(): HTMLElement {
     ] }),
     el('div', { class: 'va-card va-settings-profile__card', children: [
       profileHost,
-      el('p', { class: 'va-caption', text: 'A reference profile describes voices listeners tend to hear that way, not you.' }),
+      el('p', { class: 'va-caption', text: 'A reference profile uses ranges from published voice research. It describes those ranges, not you, and you can change it any time.' }),
     ] }),
     bandsHost,
   ] });

@@ -9,6 +9,39 @@ reproducibility references, not independent measurements. PVQD perception is
 PVQD-internal speaker-grouped held-out evidence, not cross-corpus validation.
 """
 
+# What each tier means, in the words the explain sheet and the user guide show a learner.
+# The guide renders each description as ``{{ evidence_<tier with underscores> }}``.
+EVIDENCE_TIER_DEFINITIONS: dict[str, dict[str, str]] = {
+    "externally anchored": {
+        "label": "Externally anchored",
+        "description": "Compared with reference measurements from outside the project.",
+    },
+    "continuity-tested": {
+        "label": "Continuity-tested",
+        "description": (
+            "Compared with the project's own saved benchmark results, so a software "
+            "update can't change it without notice."
+        ),
+    },
+    "descriptive only": {
+        "label": "Descriptive only",
+        "description": (
+            "Reported for context. It isn't compared with outside reference measurements "
+            "or with the project's saved benchmark results."
+        ),
+    },
+    "experimental": {
+        "label": "Experimental",
+        "description": "An early-stage measurement with less evidence behind it.",
+    },
+    "externally validated perception": {
+        "label": "Externally validated perception",
+        "description": (
+            "A predicted listener rating, checked against expert ratings of recorded voices."
+        ),
+    },
+}
+
 
 EVIDENCE_TIERS: dict[str, str] = {
     "f0": "externally anchored",

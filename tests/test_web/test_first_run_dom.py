@@ -145,7 +145,7 @@ def test_tracking_only_reads_as_one_rail_and_dot(runs: dict[str, Any]) -> None:
     assert run["step4"]["startChoices"][0] == [
         "Practise live",
         "Speak and watch your pitch move as you go. "
-        "Uses your microphone; nothing is kept unless you save it.",
+        "Uses your microphone; each take is kept in this browser until you save or discard it.",
     ]
 
 
@@ -160,6 +160,14 @@ def test_step_three_states_where_the_voice_stays(runs: dict[str, Any]) -> None:
             "and sends it nowhere else.",
         ],
         ["Kept", "On this computer, in Vocal Analyzer's data folder, for your history"],
+    ]
+    assert step["guideLinks"] == [
+        {
+            "text": "Read more",
+            "href": "/docs/privacy",
+            "target": "_blank",
+            "name": "Read more about where your voice goes in the user guide (opens in a new tab)",
+        }
     ]
     assert step["configUpdates"] == []
 

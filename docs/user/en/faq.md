@@ -34,7 +34,7 @@ Oestrogen has not been associated with measurable voice changes ([Coleman 2022](
 
 ### Is my audio uploaded anywhere?
 
-No. In the browser version, analysis runs in your browser and recordings stay in its storage; the app downloads its analysis runtime once but never sends your recordings. In the installed app, analysis runs on the computer that runs the server; the first time you use transcription, it downloads the speech-recognition model. See [Keep your data](/docs/your-data).
+No. Your recordings, transcripts and results stay on your device, or on the computer that runs the installed app; see [Where your voice goes](/docs/privacy).
 
 ### Does the app know my gender?
 

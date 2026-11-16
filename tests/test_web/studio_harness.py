@@ -189,6 +189,11 @@ const SCENARIOS = {
         explained('pitch_range', 'Pitch range', 'Pitch'),
         explained('jitter_local', 'Local jitter', 'Weight & quality'),
         explained('shimmer_local', 'Local shimmer', 'Weight & quality'),
+        {
+          ...explained('voice_quality_perception', 'Voice-quality perception (PVQD)',
+            'Weight & quality'),
+          extras: { severity: 23.4, uncertainty_mae: 9.1 },
+        },
       ],
       ranges: {},
       targets: {},
@@ -204,9 +209,11 @@ const SCENARIOS = {
       const sheet = window.document.querySelector('[role="dialog"]');
       const read = {
         explain: info.getAttribute('aria-label'),
+        cell: [...cell.children].map((part) => part.textContent),
         title: sheet.querySelector('h2').textContent,
         text: sheet.querySelector('.va-sheet__body').textContent,
         evidence: sheet.querySelector('.va-evidence__label')?.textContent ?? null,
+        evidenceSentence: sheet.querySelector('.va-evidence__sentence')?.textContent ?? null,
         lit: [...sheet.querySelectorAll('[data-lit]')].map((step) => step.dataset.tier),
         links: [...sheet.querySelectorAll('a')].map((a) => ({
           text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'),

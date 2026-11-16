@@ -56,6 +56,7 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     SPECTRAL_TILT_RANGES,
 )
+from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIER_DEFINITIONS
 from vocal_analyzer.summaries.tooltips import TOOLTIPS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -186,6 +187,18 @@ def _tooltip_variables() -> dict[str, str]:
     return {f"tooltip_{key}": text for key, text in TOOLTIPS.items()}
 
 
+def _evidence_variables() -> dict[str, str]:
+    """Expose each evidence tier's sentence as ``{{ evidence_<tier> }}``.
+
+    ``{{ evidence_continuity_tested }}`` renders the sentence the explain sheet shows
+    under the Continuity-tested tier.
+    """
+    return {
+        "evidence_" + tier.replace("-", "_").replace(" ", "_"): definition["description"]
+        for tier, definition in EVIDENCE_TIER_DEFINITIONS.items()
+    }
+
+
 def _substitute(text: str, variables: dict[str, str], source: Path) -> str:
     """Replace ``{{ name }}`` placeholders with ``variables[name]``.
 
@@ -297,7 +310,7 @@ def build(
     for stale in build_root.glob("*.html"):
         stale.unlink()
 
-    variables = {**_band_variables(), **_tooltip_variables()}
+    variables = {**_band_variables(), **_tooltip_variables(), **_evidence_variables()}
 
     # Two-pass build: render each page's body + collect titles, then emit
     # the final HTML with the sidebar so the active-page highlight is

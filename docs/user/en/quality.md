@@ -30,7 +30,7 @@ The level of the first harmonic compared with a higher part of the spectrum, in 
 
 Jitter is how much the length of each vibration differs from the next; shimmer is the same for its loudness. Both are percentages. They depend on the pitch being tracked correctly and rise with noise and poor recording, so read them as a description of this recording, not as a measure of voice health.
 
-### PVQD perception
+### Voice quality, estimated
 
 This predicts how expert listeners rate the overall quality of a voice on a 0–100 scale, from a model trained on a published set of rated recordings (PVQD). Its predictions cover voice-quality ratings within that set's recording method only, not gender, and not diagnosis. It is listed under **Not measured** when the recording is too noisy, clipped, shorter than a second or mostly unvoiced (**low signal quality**), when too many of the measurements it uses are missing (**insufficient features**), or when the take was analyzed with measurement methods the model was not trained on (**model trained on other measurement methods**). A take that used the reduced-order formant retry gets a rating marked **Experimental**: only 5 recordings measured that way have a listener rating. The model reads counts such as voiced frames as rates per second, so the length of a take does not by itself move the rating; the rated recordings last 4–71 seconds.
 
