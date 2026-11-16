@@ -62,7 +62,7 @@ read as before, so the job storage `schema_version` is unchanged.
 
 From 15 Nov 2026 an analysis also carries `resonance_scale` (#1477), a second resonance
 estimate beside formant dispersion, which stays the canonical resonance field. Its six fields
-are version `"1"` under exact paths (`resonance_scale.scale` and so on);
+are version `"2"` under exact paths (`resonance_scale.scale` and so on);
 [resonance-scale.md](resonance-scale.md) describes the estimator, the reasons it is withheld
 and what each version means. The field is additive, so the job storage `schema_version` is
 unchanged.

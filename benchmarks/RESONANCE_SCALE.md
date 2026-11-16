@@ -99,6 +99,20 @@ The engine gives no estimate under a variety of 6.5 (`too_little_sound_variety`)
 between the highest value that read wrong and the lowest that read right. Between 6.5 and
 16.6 only the tube sentences have been tested.
 
+**A close second minimum.** The engine also gives no estimate when the summed cost curve
+has a local minimum at least 8 bins from the arg-min whose cost is less than 0.3 of the curve's
+depth above the best (`competing_scale_minimum`, #1526); the definitions are in
+[docs/design/resonance-scale.md](../docs/design/resonance-scale.md) and the
+measurement behind the threshold in [RESONANCE_SCALE_CHECKS.md](RESONANCE_SCALE_CHECKS.md).
+On the synthetic tube voices of `benchmarks/tube/corpus.py` (5 tract lengths, 4 F0s, modal
+and breathy; 4 sentences each; one run on 15 Nov 2026 with a one-off script), 34 of the 40
+voices have an estimate without the rule and the rule withholds 14 of them. Seven are modal
+voices with the longest tracts: 17 cm at 110, 165 and 220 Hz and all four at 18.5 cm. Their
+scales without the rule, 0.99 to 1.08, keep the order of the tract lengths, so on these
+voices the rule removes readings that were in order. The other seven are the breathy 15.5 cm
+(1.16 to 1.19) and 17 cm (1.12 to 1.31) voices; three of the four 17 cm ones read above every
+breathy 14 cm voice (1.22 to 1.26).
+
 **Above the limit, on synthetic voices.** A voice of 80 five-resonance filters with
 transitions, prosody and vibrato has a variety of 16 to 22. Its formant ratios of 0.80, 0.90,
 0.95, 1.05, 1.10 and 1.20 read 0.827, 0.920, 0.965, 1.028, 1.082 and 1.193, each within the
