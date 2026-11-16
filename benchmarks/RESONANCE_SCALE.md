@@ -5,7 +5,7 @@ levels against envelope templates trained on many speakers. This page covers the
 trains the packaged set, `src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json`,
 and the command that measures how far the scale moves between recordings of one held-out speaker.
 The estimator itself is described in
-[docs/design/measurement-methods.md](../docs/design/measurement-methods.md).
+[docs/design/resonance-scale.md](../docs/design/resonance-scale.md).
 The checks with known changes are in [RESONANCE_SCALE_CHECKS.md](RESONANCE_SCALE_CHECKS.md).
 
 ## Training
