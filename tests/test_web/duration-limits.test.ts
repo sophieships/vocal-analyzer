@@ -21,10 +21,10 @@ test('the installed app reports no analysis limit and a 10-minute live limit', a
   assert.deepEqual({ analysisMaxSeconds, liveMaxSeconds }, { analysisMaxSeconds: null, liveMaxSeconds: 600 });
 });
 
-test('the browser reports 2 minutes for both analysis and live takes', async () => {
+test('the browser reports 5 minutes for both analysis and live takes', async () => {
   const { context } = await setup();
   const { analysisMaxSeconds, liveMaxSeconds } = await createBrowserApplication(context).getCapabilities();
-  assert.deepEqual({ analysisMaxSeconds, liveMaxSeconds }, { analysisMaxSeconds: 120, liveMaxSeconds: 120 });
+  assert.deepEqual({ analysisMaxSeconds, liveMaxSeconds }, { analysisMaxSeconds: 300, liveMaxSeconds: 300 });
 });
 
 test('an upload over the reported limit is cut to that limit when the person agrees, keeping the original as input', async () => {
