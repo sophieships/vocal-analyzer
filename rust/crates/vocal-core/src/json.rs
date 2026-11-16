@@ -1,7 +1,7 @@
 //! JSON text as Python's `json` module reads and writes it.
 //!
-//! `parse` accepts what `json.loads` accepts and keeps the distinctions the reference's
-//! validation reads: an integer literal against a float literal, `NaN`, `Infinity` and
+//! `parse` accepts what `json.loads` accepts, nested at most `MAX_DEPTH` arrays and
+//! objects deep, and keeps the distinctions the reference's validation reads: an integer literal against a float literal, `NaN`, `Infinity` and
 //! `-Infinity`, object keys in first-insertion order with the last duplicate's value.
 //! `Json::dump` writes what `json.dumps` writes with its default arguments: separators
 //! `", "` and `": "`, ASCII-only strings with lowercase `\u` escapes, and floats in
@@ -184,12 +184,18 @@ pub fn object<const N: usize>(entries: [(&str, Json); N]) -> Json {
     Json::Object(entries.map(|(key, value)| (key.to_owned(), value)).into())
 }
 
+/// The deepest nesting of arrays and objects `parse` reads. The parser recurses once per
+/// level, so a deeper text is refused before it can exhaust the native or WebAssembly
+/// stack; Python's decoder raises `RecursionError` at its own limit instead.
+pub const MAX_DEPTH: usize = 128;
+
 /// `json.loads(text)`.
 pub fn parse(text: &str) -> Result<Json, WireError> {
     let mut parser = Parser {
         bytes: text.as_bytes(),
         text,
         at: 0,
+        depth: 0,
     };
     parser.skip_whitespace();
     let value = parser.value()?;
@@ -204,6 +210,8 @@ struct Parser<'a> {
     bytes: &'a [u8],
     text: &'a str,
     at: usize,
+    /// Arrays and objects open around `at`.
+    depth: usize,
 }
 
 impl Parser<'_> {
@@ -257,8 +265,19 @@ impl Parser<'_> {
         }
         match self.bytes.get(self.at) {
             Some(b'"') => self.string().map(Json::Str),
-            Some(b'[') => self.array(),
-            Some(b'{') => self.object(),
+            Some(&open @ (b'[' | b'{')) => {
+                if self.depth == MAX_DEPTH {
+                    return Err(self.error(&format!("Nesting deeper than {MAX_DEPTH} levels")));
+                }
+                self.depth += 1;
+                let nested = if open == b'[' {
+                    self.array()
+                } else {
+                    self.object()
+                };
+                self.depth -= 1;
+                nested
+            }
             Some(b'-' | b'0'..=b'9') => self.number(),
             _ => Err(self.error("Expecting value")),
         }
