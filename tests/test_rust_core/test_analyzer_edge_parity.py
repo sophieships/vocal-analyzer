@@ -17,11 +17,6 @@
   170.0 Hz) and where an expiring hold starts one (free F0s of 302.67 and 373.89 Hz
   against held F0s of 168.15 and 169.95 Hz). Each case asserts the reference's reading
   where the limit decides, so the case is known to reach it.
-
-  The same margin bounds ``free_agrees_with_lower`` inside a spectral conflict, and no
-  signal can decide there: a ratio inside [1/1.4, 1.4] is below 1.8, so the conflict
-  clears through "no longer octave related" whichever way the margin compares. Removing
-  the margin term from that test leaves every case here and in the parity suite passing.
 - The standalone confidence of 0.75 on two float32 constructions: one at
   0.7500000000000001, within its call's tau of 1.15e-12, a counted tie the test asserts
   is marked (the binding's confidence falls below 0.75 there, and its frame reads

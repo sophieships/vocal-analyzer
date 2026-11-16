@@ -265,19 +265,13 @@ impl StreamingAnalyzer {
                 Some(f0_hz) if released.voiced => Some(f0_hz / conflict_f0_hz),
                 _ => None,
             };
-            let free_agrees_with_lower = within(
-                released_ratio,
-                1.0 / PITCH_CONTEXT_MARGIN,
-                PITCH_CONTEXT_MARGIN,
-            );
             let still_octave_related = within(
                 released_ratio,
                 PITCH_OCTAVE_RATIO_MIN,
                 PITCH_OCTAVE_RATIO_MAX,
             );
             self.pitch_spectral_conflict_s += packet_duration_s;
-            if free_agrees_with_lower
-                || !still_octave_related
+            if !still_octave_related
                 || self.pitch_spectral_conflict_s > PITCH_SPECTRAL_CONFLICT_MAX_S
                 || !has_lower_octave_spectral_support(&window, rate, conflict_f0_hz)
             {
