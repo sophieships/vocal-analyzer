@@ -23,6 +23,7 @@ from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import numpy as np
 import parselmouth
@@ -64,7 +65,7 @@ from vocal_analyzer.engine.resonance_scale import (
 )
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 
-CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v2"
+CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v3"
 OUTPUT_DIR = ARTIFACTS_DIR / "resonance-scale" / "checks"
 GROUPS_JSON = ARTIFACTS_DIR / "resonance-scale" / "heldout-groups.json"
 RUN_STRATUM_SUFFIX = "_k8"
@@ -184,7 +185,7 @@ def measure(sound: parselmouth.Sound) -> dict[str, Any]:
     }
     if len(frames) >= MIN_FRAMES:
         cost, _ = frame_costs(frames, packaged_templates())
-        record["cost_curve"] = [round(float(c), 4) for c in cost.mean(0)]
+        record["cost_curve"] = [float(c) for c in cost.mean(0)]
     return record | _scale_fields(measure_resonance_scale(sound, track))
 
 
@@ -257,11 +258,13 @@ def content_record(run: Path, seed: int) -> dict[str, Any]:
 
 def speaker_job(job: tuple[str, str, tuple[str, ...], str]) -> dict[str, Any]:
     """Every named condition of one speaker's run, measuring only what is not cached. A cached
-    reading is named by the speaker, the file's stem and the start of its SHA-256, so a file
-    whose content changes is measured again."""
+    reading is named by the speaker (percent-encoded, so two names never share a key), the
+    file's stem and the start of its SHA-256, so a file whose content changes is measured
+    again."""
     speaker, run_text, names, cache_dir = job
     run = Path(run_text)
-    stem = f"{speaker.replace('/', '_')}-{run.stem}-{hash_file(run, 'sha256')[:12]}"
+    encoded = quote(speaker, safe="").replace("-", "%2D")
+    stem = f"{encoded}-{run.stem}-{hash_file(run, 'sha256')[:12]}"
     out = {}
     for name in names:
         target = Path(cache_dir) / f"{stem}-{name.replace(':', '_')}.json"

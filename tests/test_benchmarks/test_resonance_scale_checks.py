@@ -163,6 +163,11 @@ def test_local_minima_count_an_end_point_lower_than_its_one_neighbour():
     assert local_minima([1.0, 3.0, 2.0, 4.0, 4.0, 0.0]) == [0, 2, 5]
 
 
+def test_a_run_of_equal_costs_under_both_sides_is_one_minimum_at_its_first_index():
+    assert local_minima([5.0, 2.0, 2.0, 2.0, 6.0, 1.0, 7.0]) == [1, 5]
+    assert local_minima([3.0, 3.0, 3.0]) == [0]
+
+
 def test_a_curve_with_one_minimum_has_no_competitor_and_a_margin_of_one():
     assert curve_shape([5.0, 3.0, 1.0, 3.0, 5.0]) == {
         "margin": 1.0,
@@ -171,11 +176,33 @@ def test_a_curve_with_one_minimum_has_no_competitor_and_a_margin_of_one():
     }
 
 
-def test_a_second_minimum_five_bins_away_is_no_competitor():
+def test_a_second_minimum_seven_bins_away_is_no_competitor():
     curve = [10.0] * 49
-    curve[10], curve[15] = 0.0, 1.0
+    curve[10], curve[17] = 0.0, 1.0
 
     assert curve_shape(curve)["margin"] == 1.0
+
+
+def test_a_second_minimum_eight_bins_away_competes():
+    curve = [10.0] * 49
+    curve[10], curve[18] = 0.0, 1.0
+
+    assert curve_shape(curve)["margin"] == 0.1
+
+
+def test_a_distant_run_of_costs_equal_to_the_best_has_a_margin_of_zero():
+    curve = [10.0] * 49
+    curve[10], curve[30], curve[31] = 0.0, 0.0, 0.0
+
+    assert curve_shape(curve)["margin"] == 0.0
+
+
+def test_the_margin_keeps_its_full_precision():
+    # 2.9996 of a depth of 10 is under a threshold of 0.3; rounded to four places it is not.
+    curve = [10.0] * 49
+    curve[10], curve[30] = 0.0, 2.9996
+
+    assert curve_shape(curve)["margin"] < 0.3
 
 
 def test_an_end_point_minimum_competes():
@@ -214,11 +241,14 @@ READINGS = {
 ORIGINAL_MARGINS = {"a": 0.35, "b": 1.0}
 
 
-def _competitor_tables() -> list[dict]:
+def _competitor_tables(
+    all_readings: dict = READINGS, originals: dict = ORIGINAL_MARGINS, baseline: float = 1.0
+) -> list[dict]:
+    """``baseline`` is the margin of every speaker's 1.00 resynthesis."""
     results = {}
-    for speaker, readings in READINGS.items():
-        record = {"original": _reading(1.0, ORIGINAL_MARGINS[speaker])}
-        record["formant:1.00"] = _reading(1.0)
+    for speaker, readings in all_readings.items():
+        record = {"original": _reading(1.0, originals[speaker])}
+        record["formant:1.00"] = _reading(1.0, baseline)
         for ratio, (error, margin) in readings.items():
             record[f"formant:{ratio}"] = _reading(float(ratio) * math.exp(error / 100), margin)
         results[speaker] = record
@@ -257,6 +287,37 @@ def test_withholding_by_margin_refits_the_slopes_on_the_kept_readings():
     # At 0.3 only b keeps three points, the baseline and its exact 0.90 and 1.20 readings.
     assert rows[3][7:] == pytest.approx([1.0, 1.0, 0])
     assert rows[5][7:] == [None, None, 0]
+
+
+def test_wrong_starts_above_five_and_good_ends_at_two_and_a_half():
+    # Every reading has a margin of 0.05, so the 0.1 threshold withholds all four. Errors of
+    # 5.1 and -5.1 are wrong, 4.9 is neither, 2.4 and -2.4 are good, 2.6 is neither.
+    readings = {
+        "a": {"0.90": (5.1, 0.05), "1.10": (4.9, 0.05), "1.20": (-5.1, 0.05)},
+        "b": {"0.90": (2.4, 0.05), "1.10": (2.6, 0.05), "1.20": (-2.4, 0.05)},
+    }
+
+    rows = _competitor_tables(readings, {"a": 1.0, "b": 1.0})[1]["rows"]
+
+    # Threshold, withheld, wrong removed, good lost, wrong left.
+    assert rows[0][:5] == ["none", 0, 0, 0, 2]
+    assert rows[1][:5] == [0.1, 6, 2, 2, 0]
+
+
+def test_a_baseline_with_a_close_competitor_stays_the_reference():
+    # The original and the 1.00 resynthesis both have a margin of 0.05; the changed readings
+    # are exact and have no competitor. No reading is withheld, each speaker keeps a slope of
+    # 1 through the baseline, and both originals count as withheld from 0.1 up.
+    readings = {
+        "a": {"0.90": (0.0, 1.0), "1.10": (0.0, 1.0)},
+        "b": {"0.90": (0.0, 1.0), "1.10": (0.0, 1.0)},
+    }
+
+    rows = _competitor_tables(readings, {"a": 0.05, "b": 0.05}, baseline=0.05)[1]["rows"]
+
+    assert rows[0][:7] == ["none", 0, 0, 0, 0, 0, 2]
+    assert rows[1][:7] == [0.1, 0, 0, 0, 0, 2, 2]
+    assert rows[1][7:9] == pytest.approx([1.0, 1.0])
 
 
 def _touch(path: Path) -> Path:
@@ -320,6 +381,16 @@ def test_a_recordings_run_measures_each_file_and_caches_same_stems_apart(tmp_pat
     # A steady synthetic tone gives no scale, but its curve over the 49 shifts is kept.
     assert all(len(r["cost_curve"]) == 49 for s in speakers.values() for r in s.values())
     assert (out / "checks.md").read_text().startswith("2 recordings, each file whole.")
+
+
+def test_two_names_that_differ_only_in_a_slash_are_cached_apart(tmp_path):
+    _harmonic_wav(tmp_path / "take.wav", 150.0)
+    cache = tmp_path / "cache"
+
+    for name in ("x/a", "x_a"):
+        checks.speaker_job((name, str(tmp_path / "take.wav"), ("original",), str(cache)))
+
+    assert len(list(cache.glob("*.json"))) == 2
 
 
 def test_a_recordings_run_needs_an_output_directory(tmp_path):

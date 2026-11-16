@@ -108,11 +108,13 @@ def _table(title: str, columns: Sequence[str], rows: list[list[Any]]) -> Table:
 
 def local_minima(curve: Sequence[float]) -> list[int]:
     """Indices lower than both neighbours; an end point needs only its one neighbour higher.
-    A run of equal values is not a minimum."""
+    A run of equal values counts once, at its first index."""
     values = np.asarray(curve, dtype=float)
-    lower_left = np.concatenate(([True], values[1:] < values[:-1]))
-    lower_right = np.concatenate((values[:-1] < values[1:], [True]))
-    return [int(i) for i in np.flatnonzero(lower_left & lower_right)]
+    starts = np.flatnonzero(np.concatenate(([True], values[1:] != values[:-1])))
+    runs = values[starts]
+    lower_left = np.concatenate(([True], runs[1:] < runs[:-1]))
+    lower_right = np.concatenate((runs[:-1] < runs[1:], [True]))
+    return [int(i) for i in starts[lower_left & lower_right]]
 
 
 def curve_shape(curve: Sequence[float]) -> dict[str, Any]:
@@ -124,11 +126,11 @@ def curve_shape(curve: Sequence[float]) -> dict[str, Any]:
     depth = float(values.max() - values[best])
     rivals = [i for i in local_minima(values) if abs(i - best) >= COMPETITOR_MIN_BINS]
     if not rivals:
-        return {"margin": 1.0, "depth": round(depth, 4), "competitor_scale": None}
+        return {"margin": 1.0, "depth": depth, "competitor_scale": None}
     rival = min(rivals, key=lambda i: values[i])
     return {
-        "margin": round(float(values[rival] - values[best]) / depth, 4),
-        "depth": round(depth, 4),
+        "margin": float(values[rival] - values[best]) / depth,
+        "depth": depth,
         "competitor_scale": round(scale_of(float(SHIFTS[rival])), 4),
     }
 
@@ -210,7 +212,7 @@ def _competitors(results: Results, names: Sequence[str]) -> list[Table]:
         ),
         _table(
             f"Withholding a formant reading when its margin is under a threshold; wrong is an"
-            f" error over {WRONG_ABOVE:g}, good one of {GOOD_WITHIN:g} or less",
+            f" absolute error over {WRONG_ABOVE:g}, good one of {GOOD_WITHIN:g} or less",
             [
                 "Threshold",
                 "Withheld",
