@@ -70,17 +70,21 @@ def test_cli_writes_a_table_with_the_group_counts(tmp_path: Path, capsys) -> Non
     assert "### SEM by recording length" in capsys.readouterr().out
 
 
-def test_cache_key_follows_the_content_of_the_engine_trained_files(tmp_path: Path) -> None:
-    trained = tmp_path / "templates.json"
-    trained.write_text('{"templates_db": [[1.0, 2.0]]}')
+def test_cache_key_follows_the_content_of_every_packaged_trained_file(tmp_path: Path) -> None:
+    templates = tmp_path / "engine" / "artifacts" / "templates.json"
+    model = tmp_path / "perception" / "artifacts" / "model.json"
+    for trained in (templates, model):
+        trained.parent.mkdir(parents=True)
+        trained.write_text('{"weights": [1.0, 2.0]}')
     first = no_change.analysis_method_key(AnalysisConfig(), tmp_path)
 
     assert no_change.analysis_method_key(AnalysisConfig(), tmp_path) == first
 
-    trained.write_text('{"templates_db": [[1.0, 2.5]]}')
-    retrained = no_change.analysis_method_key(AnalysisConfig(), tmp_path)
+    templates.write_text('{"weights": [1.0, 2.5]}')
+    retrained_templates = no_change.analysis_method_key(AnalysisConfig(), tmp_path)
+    model.write_text('{"weights": [1.0, 2.5]}')
+    retrained_model = no_change.analysis_method_key(AnalysisConfig(), tmp_path)
 
-    assert retrained != first
-    assert no_change.analysis_method_key(
-        AnalysisConfig(optimize_formant_ceiling=False), tmp_path
-    ) != (retrained)
+    assert len({first, retrained_templates, retrained_model}) == 3
+    other_config = AnalysisConfig(optimize_formant_ceiling=False)
+    assert no_change.analysis_method_key(other_config, tmp_path) != retrained_model
