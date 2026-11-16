@@ -79,3 +79,12 @@ fn the_scheduler_emits_one_position_per_hop_across_chunks() {
     assert_eq!(scheduler.samples_seen(), 9);
     assert!(scheduler.accept(1, 0.001).is_err());
 }
+
+#[test]
+fn durations_that_land_half_way_round_to_the_even_sample_count() {
+    // 44,100 Hz * 0.025 s and 100 Hz * 0.025 s are 1102.5 and 2.5 in float64.
+    let buffer = MonoRingBuffer::new(44_100, 0.025).unwrap();
+    assert_eq!(buffer.capacity_samples(), 1102);
+    let scheduler = FrameScheduler::new(100, 0.025).unwrap();
+    assert_eq!(scheduler.hop_samples(), 2);
+}
