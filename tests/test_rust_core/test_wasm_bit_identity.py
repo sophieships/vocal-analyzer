@@ -45,7 +45,7 @@ import pytest
 import vocal_analyzer_core
 
 from tests.test_rust_core import test_config_parity, test_session_parity
-from tests.test_rust_core.analyzer_calls import run_config
+from tests.test_rust_core.analyzer_config import run_config
 from tests.test_rust_core.replay import (
     REPO,
     ReplayStream,

@@ -26,7 +26,6 @@ import numpy as np
 import vocal_analyzer_core
 
 from tests.helpers import streaming_audio as audio
-from vocal_analyzer.realtime.resampling import StreamingDecimator
 
 REPO = Path(__file__).resolve().parents[2]
 INPUTS = REPO / "tests/fixtures/rust_core/replay_inputs.npz.xz"
@@ -100,11 +99,6 @@ def chunk_timestamps(stream: ReplayStream) -> list[float]:
     """Each chunk's first-sample time, as the live hosts compute it."""
     starts = accumulate(stream.chunk_sizes[:-1], initial=0)
     return [start / stream.sample_rate_hz for start in starts]
-
-
-def python_decimate(stream: ReplayStream) -> list[np.ndarray]:
-    decimator = StreamingDecimator(source_rate_hz=stream.sample_rate_hz)
-    return [decimator.process(chunk) for chunk in stream.chunks()]
 
 
 def rust_decimate(stream: ReplayStream) -> list[np.ndarray]:

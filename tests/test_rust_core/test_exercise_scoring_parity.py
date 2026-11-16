@@ -12,12 +12,13 @@ The replay set carries no exercise, so the definitions come from the repo's own 
   (``formant_dispersion_hz`` in Hz);
 - ``intonation-arc`` squeezed to 1 s, so its target loops several times in each stream.
 
-Inputs (``analyzer_calls.py``): the arguments of every ``score_exercise_frame`` call the
-reference ``StreamingAnalyzer`` makes over the 40 replay streams and the 8 octave-scenario
-streams. None depends on the exercise (timestamp, voicing, pitch ambiguity, F0,
-dispersion), so the reference scores each definition on every call's arguments, as an
-analyzer configured with it would, and the binding repeats the call, comparing every
-``ExerciseFrameScore`` field.
+Inputs: the arguments of every ``score_exercise_frame`` call the Python reference analyzer
+made over the 40 replay streams and the 8 octave-scenario streams, read from the
+recorded run's committed packets (``packet_fixture.FIXTURE``): each packet's timestamp,
+voicing, ``pitch_ambiguous`` reason, F0 and formant dispersion, the values the analyzer
+passed. None depends on the exercise, so the reference scores each definition on every
+call's arguments, as an analyzer configured with it would, and the binding repeats the
+call, comparing every ``ExerciseFrameScore`` field.
 
 Exact by construction: the branch taken before the error (scoring disabled, voicing,
 pitch ambiguity, missing metric) reads the same flags and values; ``target_value_at`` is
@@ -61,8 +62,8 @@ from typing import Any
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core import analyzer_calls
-from tests.test_rust_core.analyzer_calls import analyzer_names, exercise_library, on_streams
+from tests.test_rust_core.analyzer_config import exercise_library
+from tests.test_rust_core.packet_fixture import packet_fixtures
 from vocal_analyzer.exercises import scoring
 from vocal_analyzer.exercises.models import (
     MOVING_PITCH_KINDS,
@@ -113,19 +114,34 @@ class ScoreCall:
     expected: ExerciseFrameScore
 
 
+def _score_inputs() -> list[tuple[str, dict[str, Any]]]:
+    """(stream, keyword arguments) of every scorer call on the replay and octave streams."""
+    streams = packet_fixtures()["analyzer"]["recorded run"]["streams"]
+    inputs = []
+    for name, entry in streams.items():
+        if name.startswith("jfk-full-"):
+            continue
+        for packet in (packet for chunk in entry["chunks"] for packet in chunk):
+            frame, resonance = packet["frame"], packet["resonance"]
+            kwargs = {
+                "timestamp_s": packet["timestamp_s"],
+                "voiced": frame["voiced"],
+                "pitch_ambiguous": "pitch_ambiguous" in frame["reasons"],
+                "f0_hz": frame.get("f0_hz"),
+                "formant_dispersion_hz": resonance.get("formant_dispersion_hz"),
+            }
+            inputs.append((name, kwargs))
+    return inputs
+
+
 @cache
 def recorded_calls() -> tuple[ScoreCall, ...]:
     """Each definition scored on every call's arguments, as the analyzer would score it."""
-    inputs = on_streams(analyzer_calls.recorded_calls().scores, analyzer_names())
+    inputs = _score_inputs()
     return tuple(
-        ScoreCall(
-            call.stream,
-            exercise,
-            call.kwargs,
-            scoring.score_exercise_frame(exercise, **call.kwargs),
-        )
+        ScoreCall(stream, exercise, kwargs, scoring.score_exercise_frame(exercise, **kwargs))
         for exercise in exercises()
-        for call in inputs
+        for stream, kwargs in inputs
     )
 
 

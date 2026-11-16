@@ -11,7 +11,7 @@ reads the inputs the reference read.
 
 Cases:
 
-- the recorded run (``analyzer_calls.py``): all 50 live streams, every metric and the
+- the recorded run (``analyzer_config.run_config``): all 50 live streams, every metric and the
   constant-pitch exercise, at 48 and 44.1 kHz, in 20 ms and awkward chunks;
 - each exercise of the catalog, and resonance off (the default metrics), on the same
   streams: the exercise only scores, and resonance never feeds back, so every estimator

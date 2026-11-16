@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_calls import run_config
+from tests.test_rust_core.analyzer_config import run_config
 from tests.test_rust_core.replay import REPO
 
 RATE_HZ = 48_000
@@ -107,7 +107,7 @@ _DISTURBED_CALL = """
 import json, sys, threading, time
 import numpy as np
 import vocal_analyzer_core
-from tests.test_rust_core.analyzer_calls import run_config
+from tests.test_rust_core.analyzer_config import run_config
 
 case = sys.argv[1]
 config = json.dumps(run_config(48_000).to_dict())
