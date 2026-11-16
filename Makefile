@@ -346,6 +346,8 @@ bench-repeatability: ## Measure headline-metric spread across re-encodes of the 
 bench-no-change: ## SEM and MDC95 per displayed metric from unchanged-voice recordings (NO_CHANGE_ARGS="--workers 6")
 	uv run python -m benchmarks.no_change --output benchmarks/.artifacts/no-change.json $(NO_CHANGE_ARGS)
 
+include benchmarks/resonance_scale/resonance_scale.mk
+
 .PHONY: bench-tube-truth
 bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)
 	uv run python -m benchmarks.tube.report --output benchmarks/.artifacts/tube-truth $(TUBE_TRUTH_ARGS)
@@ -357,6 +359,10 @@ bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (N
 .PHONY: bench-ptdb-expansion
 bench-ptdb-expansion: ## Score 400 PTDB-TUG rows with EGG screening; downloads about 600 MB (PTDB_EXPANSION_ARGS="--workers 3")
 	uv run python -m benchmarks.ptdb_expansion $(PTDB_EXPANSION_ARGS)
+
+.PHONY: bench-phone-aligner
+bench-phone-aligner: ## Score phone aligners on LibriSpeech test-clean; downloads about 1.2 GB (PHONE_ALIGNER_ARGS="--per-speaker 20")
+	uv run --extra transcribe --extra neural python -m benchmarks.phone_aligner.run $(PHONE_ALIGNER_ARGS)
 
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance

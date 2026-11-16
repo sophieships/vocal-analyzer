@@ -74,6 +74,7 @@ exclude = [
 "benchmarks/perception/pvqd_voice_quality_v3_report.json" = "benchmarks/perception/pvqd_voice_quality_v3_report.json"
 "benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
 "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
+"src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 # PEP 561 marker so downstream consumers type-check against our annotations.
 "src/vocal_analyzer/py.typed" = "vocal_analyzer/py.typed"
 
@@ -82,6 +83,7 @@ exclude = [
 "benchmarks/perception/pvqd_voice_quality_v3_report.json" = "benchmarks/perception/pvqd_voice_quality_v3_report.json"
 "benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
 "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
+"src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

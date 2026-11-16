@@ -96,6 +96,12 @@ export type PitchDynamismQuotient = number | null;
 export type Range = number;
 export type StdDev = number;
 export type StdDevSemitones = number | null;
+export type FitRmsDb = number;
+export type IntervalHigh = number;
+export type IntervalLow = number;
+export type Scale = number;
+export type TemplateVariety = number;
+export type VoicedS = number;
 export type CenterOfGravityHz = number;
 export type Kurtosis = number;
 export type Method = "energy" | "word_gated" | "phone_gated";
@@ -1652,6 +1658,7 @@ export interface AnalysisResultWire {
   measurement_warnings?: MeasurementWarnings;
   metric_evidence?: MetricEvidence;
   pitch: PitchResult;
+  resonance_scale?: ResonanceScaleResult | null;
   sibilants?: SibilantResult | null;
   speaker_similarity?: SpeakerSimilarityResult | null;
   spectral_tilt?: SpectralTilt;
@@ -1838,6 +1845,26 @@ export interface PitchResult {
   range: Range;
   std_dev: StdDev;
   std_dev_semitones?: StdDevSemitones;
+}
+/**
+ * How far the recording's spectral envelope sits along the frequency axis.
+ *
+ * ``scale`` is the ratio of the recording's resonances to the reference, the
+ * geometric mean of the template set's training speakers: 1.1 means every
+ * resonance about 10 % higher. ``interval_low`` and ``interval_high`` bound its
+ * 95 % interval. ``voiced_s`` is the voiced audio the fit used, ``fit_rms_db``
+ * the RMS residual of the best template per harmonic at the estimate, and
+ * ``template_variety`` the effective number of templates the frames used (a
+ * single sustained vowel uses few). Formant dispersion stays the canonical
+ * resonance field.
+ */
+export interface ResonanceScaleResult {
+  fit_rms_db: FitRmsDb;
+  interval_high: IntervalHigh;
+  interval_low: IntervalLow;
+  scale: Scale;
+  template_variety: TemplateVariety;
+  voiced_s: VoicedS;
 }
 /**
  * Heuristic sibilant-like fricative spectral moments.
