@@ -26,8 +26,9 @@ make bench-phone-aligner PHONE_ALIGNER_ARGS="--long-takes --threads 2"
   (`per-utterance`), times moved onto the take's clock. A vowel is paired by word and
   position in the word. *Near a join* is a vowel whose baseline midpoint is within 1 s of a
   frame where the joined matrix changes calls. *Missing* counts baseline vowels with no
-  chunked vowel; *no overlap*, pairs whose intervals do not overlap. Differences are counted
-  in tenths of a millisecond, rounded, so a difference of exactly 20 ms is within 20 ms.
+  chunked vowel; *no overlap*, pairs whose intervals share no time. Differences are counted
+  in tenths of a millisecond, rounded, so a difference of exactly 20 ms is within 20 ms and
+  two intervals that only touch do not overlap.
 - **Margin**: each accuracy take is also read in calls every 250 frames, so each frame is
   read by several calls. A frame's reference is the call in which it lies farthest from an
   inner edge; every other call that reads the frame is one pair, binned by its distance from
@@ -44,12 +45,13 @@ utterances of speaker 1089) and 309.68 s (25 utterances of speaker 1188).
 
 | Take | Vowels | Onset median / p90 / within 20 ms | Offset median / p90 / within 20 ms | Missing | No overlap |
 | --- | ---: | --- | --- | ---: | ---: |
-| 70 s, all | 245 | 0 / 10 ms / 99.2 % | 0 / 10 ms / 99.6 % | 0 | 0 |
-| 70 s, near a join | 9 | 10 / 20 ms / 100 % | 0 / 12 ms / 100 % | 0 | 0 |
+| 70 s, all | 245 | 0 / 10 ms / 99.2 % | 0 / 10 ms / 99.6 % | 0 | 1 |
+| 70 s, near a join | 9 | 10 / 20 ms / 100 % | 0 / 12 ms / 100 % | 0 | 1 |
 | 310 s, all | 1,190 | 0 / 10 ms / 99.7 % | 0 / 10 ms / 99.7 % | 0 | 6 |
 | 310 s, near a join | 76 | 0 / 0 ms / 98.7 % | 0 / 10 ms / 100 % | 0 | 1 |
 
-The six pairs without overlap at 310 s are vowels of 20 to 40 ms in short words ("it",
+The pair without overlap at 70 s is the 20 ms vowel of "a" (word 118), moved by one frame
+so that the two intervals touch at 49.0425 s, 0.03 s from a join. The six pairs without overlap at 310 s are vowels of 20 to 40 ms in short words ("it",
 "a" three times, "and", "you") moved by 20 to 40 ms; five lie 5.6 to 12.6 s from the nearest
 join and "and" (84.44 s) 0.48 s from one. The same words 83, 88, 91, 236 and 351 had no
 overlap in the review's runs of the earlier windowed design, which cut the take at other
@@ -101,6 +103,6 @@ over the 70 s take, 57 over the 310 s take, every 250 frames):
   again, beside a model call's peak of about 1.3 GB.
 - **Checkpoint spacing** is `sqrt(8 * frames)` frames: 351 at 310 s, 848 at 1,800 s. The
   trellis then keeps 45 score vectors and one block of back-pointers at 310 s (about 4 MB in
-  all, against 94 MB for one back-pointer per frame and state) and 63 MB at 1,800 s (90,056
+  all, against 94 MB for one back-pointer per frame and state) and 63 MB at 1,800 s (90,073
   frames, 36,781 states; computed from the array sizes, against 3.3 GB). That memory grows with the
   take's length to the power 1.5.

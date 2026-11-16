@@ -3,7 +3,8 @@
 Scoring pairs every vowel of the chunked run with the same vowel (word, position in word) of
 the per-utterance run, for all vowels and for vowels whose per-utterance midpoint is within
 ``JOIN_DISTANCE_S`` of a frame where the joined emission matrix changes calls. Differences are
-counted in tenths of a millisecond, rounded, so a difference of exactly 20 ms is within 20 ms.
+counted in tenths of a millisecond, rounded, so a difference of exactly 20 ms is within 20 ms
+and two intervals that only touch do not overlap.
 """
 
 from __future__ import annotations
@@ -46,6 +47,11 @@ def tenths_ms(a: float, b: float) -> int:
     return round(abs(a - b) * 10_000)
 
 
+def overlap(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    """Whether two (start, end) intervals share time; intervals that only touch do not."""
+    return round(min(a[1], b[1]) * 10_000) > round(max(a[0], b[0]) * 10_000)
+
+
 def summary(differences: list[int]) -> dict[str, float | None]:
     """Median, 90th percentile (ms) and share within 20 ms of differences in tenths of a ms."""
     if not differences:
@@ -82,7 +88,7 @@ def score_take(out_dir: Path, take_index: int, take: dict[str, Any]) -> dict[str
             c_start, c_end = chunked[key]
             group["onset"].append(tenths_ms(c_start, start))
             group["offset"].append(tenths_ms(c_end, end))
-            if min(end, c_end) <= max(start, c_start):
+            if not overlap((start, end), (c_start, c_end)):
                 group["no_overlap"].append(
                     {
                         "word_index": key[0],

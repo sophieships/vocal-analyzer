@@ -140,6 +140,17 @@ def test_a_word_outside_the_dictionary_takes_time_and_yields_no_phones(
     assert result.metadata["method_version"] == "2"
 
 
+def test_the_wildcard_takes_a_phone_outside_the_kept_columns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Kept columns: blank and k. In frame 0 the strongest non-blank token is t (0.8), which
+    # is not kept; the wildcard column holds it. In frame 1 it is k itself (0.2).
+    log_probs = _log_probs([[0.1, 0.05, 0.05, 0.8], [0.7, 0.2, 0.06, 0.04]])
+    backend = _ready_backend(monkeypatch, tmp_path, log_probs)
+    emissions = backend.emissions(np.zeros(720, dtype=np.float32), [0, 1])
+    assert np.exp(emissions) == pytest.approx(np.array([[0.1, 0.05, 0.8], [0.7, 0.2, 0.2]]))
+
+
 def test_without_onnxruntime_the_backend_is_unavailable_and_says_why(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
