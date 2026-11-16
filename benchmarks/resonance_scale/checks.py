@@ -46,6 +46,7 @@ from vocal_analyzer.engine.resonance_scale import (
     HOP_S,
     MAX_HARMONICS,
     MAX_SHIFT,
+    MIN_FRAMES,
     MIN_TEMPLATE_VARIETY,
     HarmonicFrames,
     estimate_shift,
@@ -57,7 +58,7 @@ from vocal_analyzer.engine.resonance_scale import (
 )
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 
-CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v1"
+CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v2"
 OUTPUT_DIR = ARTIFACTS_DIR / "resonance-scale" / "checks"
 GROUPS_JSON = ARTIFACTS_DIR / "resonance-scale" / "heldout-groups.json"
 RUN_STRATUM_SUFFIX = "_k8"
@@ -163,16 +164,22 @@ def _scale_fields(result: ResonanceScaleResult | str) -> dict[str, Any]:
 
 
 def measure(sound: parselmouth.Sound) -> dict[str, Any]:
-    """The scale, the saved SNR estimate, the median F0 and the high-band level of a sound."""
+    """The scale, the saved SNR estimate, the median F0 and the high-band level of a sound,
+    and, when it has ``MIN_FRAMES`` usable frames, the mean cost per frame at each of
+    ``SHIFTS`` (also when the scale is withheld for its range or variety)."""
     sound = preprocess_audio(sound)
     track = extract_pitch_frame_track(sound)
     pitch, voiced = summarize_pitch_frame_track(track)
     frames, _ = voiced_harmonic_frames(sound, track)
-    return {
+    record = {
         "snr_db": estimate_snr_db(sound, voiced.voiced_times),
         "median_f0_hz": pitch.median,
         "high_band_db": high_band_db(frames),
-    } | _scale_fields(measure_resonance_scale(sound, track))
+    }
+    if len(frames) >= MIN_FRAMES:
+        cost, _ = frame_costs(frames, packaged_templates())
+        record["cost_curve"] = [round(float(c), 4) for c in cost.mean(0)]
+    return record | _scale_fields(measure_resonance_scale(sound, track))
 
 
 def condition_sound(name: str, run: Path, seed: int) -> tuple[parselmouth.Sound, dict[str, Any]]:

@@ -20,14 +20,17 @@ group, which the target installs.
   8-utterance runs (median 32 s voiced). Every recording is measured the way the analyzer
   measures it: preprocessed, an adaptive pitch track, `measure_resonance_scale` on that track,
   and `estimate_snr_db` on the track's voiced frames (the SNR the analysis saves). Changes are
-  100 × the natural log of the scale after over the scale before.
+  100 × the natural log of the scale after over the scale before. A recording with at least
+  300 usable frames also keeps its cost curve: the mean over frames of the engine's
+  `frame_costs` at each of the 49 shifts, whose arg-min the scale is. It is kept when the
+  scale is withheld for its range or sound variety too.
 - **WORLD**: Harvest F0 (60–600 Hz), CheapTrick envelope and D4C aperiodicity at 16 kHz with
   5 ms frames, through `benchmarks/validation/world_resynth.py`. The baseline of the formant,
   pitch and breathiness checks is the unchanged resynthesis, so effects of the vocoder itself
   cancel; the formant check also reports the change from the original recording to that
   resynthesis.
 - **Cache**: one JSON per speaker and condition under
-  `benchmarks/.cache/resonance_scale/checks-v1/<key>/`, where the key is the no-change harness's
+  `benchmarks/.cache/resonance_scale/checks-v2/<key>/`, where the key is the no-change harness's
   `analysis_method_key` (method versions and the bytes of every packaged artifact, so new
   templates start a fresh directory). A rerun or a run resumed after a crash measures only what
   is missing. A change to a check's own manipulation or measurement needs `CHECKS_DIR` in
