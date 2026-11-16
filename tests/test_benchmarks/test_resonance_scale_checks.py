@@ -14,7 +14,7 @@ from benchmarks.resonance_scale.checks import (
     raise_aperiodicity,
     warp_envelope,
 )
-from benchmarks.resonance_scale.checks_report import separation, summarize
+from benchmarks.resonance_scale.checks_report import separation, slope, summarize
 from vocal_analyzer.engine.resonance_scale import MAX_HARMONICS, HarmonicFrames
 
 RATE = 16000.0
@@ -30,6 +30,14 @@ def test_warping_moves_a_spectral_peak_to_ratio_times_its_frequency(ratio, moved
     warped = warp_envelope(_peak_envelope(1000.0), ratio)
 
     assert FREQS[np.argmax(warped[0])] == moved_hz
+
+
+def test_warping_interpolates_in_log_power():
+    # At a ratio of 2, output bin 1 reads halfway between input bins 0 and 1: the geometric
+    # mean of 1 and 9 is 3; their arithmetic mean would be 5.
+    warped = warp_envelope(np.array([[1.0, 9.0, 9.0, 9.0]]), 2.0)
+
+    assert warped[0, 1] == pytest.approx(3.0)
 
 
 def test_warping_below_one_holds_the_top_value_past_the_band():
@@ -107,6 +115,11 @@ def test_formant_summary_slope_follows_the_readings(exponent, slope):
     (row,) = tables[1]["rows"]
     assert row[0] == 2
     assert row[1:] == pytest.approx([slope, slope, slope])
+
+
+def test_slope_is_fitted_with_an_intercept():
+    # y = 1 + 2x; a line forced through zero would have a slope of 13 / 5 = 2.6.
+    assert slope([0.0, 1.0, 2.0], [1.0, 3.0, 5.0]) == pytest.approx(2.0)
 
 
 def test_formant_summary_counts_intervals_that_cover_the_true_ratio():
