@@ -308,7 +308,7 @@ def test_voice_quality_perception_display_is_externally_validated_when_present()
 
     assert display.formatted_value == "14.5 / 100; typical held-out error (MAE) on PVQD: 6.2"
     assert display.label == "Voice-quality perception (PVQD)"
-    assert "not a perceived-gender score" in display.tooltip
+    assert "It is not about gender" in display.tooltip
     assert payload["extras"]["evidence_status"]["tier"] == ("externally validated perception")
     assert "not perceived gender" in payload["extras"]["validation_boundary"]
 
@@ -685,7 +685,7 @@ def test_pitch_dynamism_quotient_appears_when_populated():
     pdq = next(m for m in displays if m.key == "pitch_dynamism_quotient")
     assert pdq.category is MetricCategory.SECONDARY
     assert pdq.formatted_value.count(".") == 1
-    assert "scale-invariant" in pdq.tooltip.lower()
+    assert "how high your voice is" in pdq.tooltip
 
 
 # --- Profile-aware classification ---------------------------------------------

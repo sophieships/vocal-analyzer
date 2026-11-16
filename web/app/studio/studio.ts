@@ -60,9 +60,8 @@ import {canReanalyze, clearReading, hideReanalyze, metricExplain, renderReading,
     docsKey: string = metric.key
   ) {
     // Status caption: target-band deltas / descriptive context from the
-    // pure logic. The renderer-side notes below cover vtl_cm and legacy
-    // PVQD payloads; compactCell's caption wins whenever structured extras
-    // exist (the normal case for PVQD).
+    // pure logic. The renderer-side note below covers vtl_cm; compactCell's
+    // caption wins whenever it has one.
     var note = null;
     var tone = null;
     var status = L.cellStatus(metric, targets, tolerances, margins);
@@ -71,10 +70,6 @@ import {canReanalyze, clearReading, hideReanalyze, metricExplain, renderReading,
       tone = status.tone || null;
     }
     if (metric.key === "vtl_cm") note = "derived from dispersion";
-    else if (metric.key === "voice_quality_perception") {
-      // Defuse the bare severity number (UX review U3): polarity + boundary.
-      note = "predicted listener rating · 0 = typical — not a gender score";
-    }
 
     // A metric with an explanation gets the Explain control (reading.ts metricExplain).
     var explain = metricExplain(metric, docsLinks, docsKey);

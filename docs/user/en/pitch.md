@@ -32,7 +32,7 @@ Three values: the 5th percentile, the median and the 95th percentile of your pit
 
 The lowest and highest pitch found in the recording. A single creaky or squeaky moment can set either end, so **Distribution** is the steadier view.
 
-### Dynamism (PDQ)
+### Relative pitch variation
 
 The standard deviation of your pitch divided by its mean, both in Hz. Like **Expressiveness** it measures variation, on a scale that doesn't depend on how high your voice is.
 
@@ -66,6 +66,6 @@ Source: clinical guidance and listener studies of mostly cisgender and trans-fem
 
 ## When it's unreliable
 
-- **Creak or falsetto.** Stretches far below or above your usual pitch can fall outside the fitted range and be missed, or be counted at the wrong octave. They also inflate **Pitch range**, **Expressiveness** and **Dynamism (PDQ)**.
+- **Creak or falsetto.** Stretches far below or above your usual pitch can fall outside the fitted range and be missed, or be counted at the wrong octave. They also inflate **Pitch range**, **Expressiveness** and **Relative pitch variation**.
 - **A custom pitch range.** Setting **Pitch range** turns off the fitted second pass; pitch outside your range is not found.
 - **Little voicing.** The app analyzes any recording over one second with some voiced sound, but a median from a few seconds of voicing is less stable. Compare recordings of similar length and content; see [Track progress](/docs/progress#compare-like-with-like).

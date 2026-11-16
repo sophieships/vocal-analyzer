@@ -39,18 +39,18 @@ export const FALLBACK_DEFAULT: Record<string, string> = {
   };
 
   // Compact cell labels for sessions whose payloads predate the registry's
-  // `short_label` field. Mirrors _SHORT_LABELS in metric_registry.py and is
+  // `short_label` field. Mirrors SHORT_LABELS in short_labels.py and is
   // drift-checked by a Python test, like FALLBACK_FAMILY.
 export const FALLBACK_SHORT_LABEL: Record<string, string> = {
     f0: "Median F0", f0_tilt_coherence: "F0 / tilt coherence",
     pitch_expressiveness: "Expressiveness", f0_distribution: "Distribution",
-    pitch_range: "Pitch range", pitch_dynamism_quotient: "Dynamism (PDQ)",
+    pitch_range: "Pitch range", pitch_dynamism_quotient: "Relative pitch variation",
     percentage_voiced: "% Voiced", formant_dispersion: "Formant dispersion",
     vtl_cm: "Vocal tract length", f1_median: "F1 median", f2_median: "F2 median",
     f3_median: "F3 median", f4_median: "F4 median",
-    formant_ceiling_hz: "Formant ceiling", per_vowel_coverage: "Per-vowel coverage",
+    formant_ceiling_hz: "Formant search limit", per_vowel_coverage: "Per-vowel coverage",
     hnr_db: "HNR · clarity", cpps_db: "CPPS", voice_quality: "Voice quality H1*",
-    voice_quality_perception: "PVQD perception", jitter_local: "Jitter",
+    voice_quality_perception: "Voice quality, estimated", jitter_local: "Jitter",
     shimmer_local: "Shimmer", alpha_ratio: "Alpha ratio",
     hammarberg_index: "Hammarberg", spectral_slope: "Spectral slope",
     sibilant_cog: "Sibilant CoG", sibilant_spread: "Sibilant spread",
@@ -61,6 +61,14 @@ export const FALLBACK_SHORT_LABEL: Record<string, string> = {
 
 export function shortLabelOf(m: Metric) {
     return m.short_label || FALLBACK_SHORT_LABEL[m.key] || m.label || m.key;
+  }
+
+// The explain sheet's text: the metric's tooltip, and for the voice-quality rating the model's
+// typical error, which the cell no longer carries (STUDIO.md, Everything measured).
+export function explanationOf(m: Metric) {
+    var mae = m.extras && m.extras.uncertainty_mae;
+    if (m.key !== "voice_quality_perception" || mae == null) return m.tooltip || "";
+    return m.tooltip + " Typically off by about " + Math.round(mae) + " points.";
   }
 
   // Evidence tier -> dot class. The labels come from the evidence catalog, so
@@ -246,12 +254,9 @@ export function compactCell(metric: Metric) {
       };
     }
     if (metric.key === "voice_quality_perception" && x.severity != null) {
-      var main = [{ text: "severity " + Math.round(x.severity * 10) / 10 + " / 100" }];
-      var pvqdCaption = "CAPE-V VAS (predicted) · not a gender score";
-      if (x.uncertainty_mae != null) {
-        pvqdCaption += " · typical held-out error (MAE) on PVQD: " + Math.round(x.uncertainty_mae * 10) / 10;
-      }
-      return { main: main, caption: pvqdCaption };
+      // No caption (STUDIO.md revision 2): what the rating is and is not lives in its explain sheet.
+      var main: { text: string; dim?: boolean }[] = [{ text: "severity " + Math.round(x.severity * 10) / 10 + " / 100" }];
+      return { main: main };
     }
 
     if (metric.key === "per_vowel_coverage" && x.segment_count != null && x.vowel_class_count != null) {

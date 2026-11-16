@@ -292,11 +292,8 @@ assert.deepStrictEqual(
     key: 'voice_quality_perception',
     extras: { severity: 100.04, uncertainty_mae: 11.52 },
   }),
-  {
-    main: [{ text: 'severity 100 / 100' }],
-    caption: 'CAPE-V VAS (predicted) · not a gender score' +
-      ' · typical held-out error (MAE) on PVQD: 11.5',
-  }
+  { main: [{ text: 'severity 100 / 100' }] },
+  'the rating cell has no caption; its explain sheet says what it is'
 );
 assert.deepStrictEqual(
   L.compactCell({
@@ -401,7 +398,7 @@ def test_studio_short_labels_match_registry(tmp_path: Path) -> None:
     """The JS FALLBACK_SHORT_LABEL map must not drift from the Python registry."""
     import json
 
-    from vocal_analyzer.summaries.metric_registry import _SHORT_LABELS
+    from vocal_analyzer.summaries.short_labels import SHORT_LABELS
 
     dump = tmp_path / "dump.cjs"
     dump.write_text(
@@ -414,6 +411,6 @@ def test_studio_short_labels_match_registry(tmp_path: Path) -> None:
     )
     assert out.returncode == 0, out.stderr
     js_map = json.loads(out.stdout)
-    assert js_map == dict(_SHORT_LABELS), (
-        "studio-logic.ts FALLBACK_SHORT_LABEL drifted from metric_registry._SHORT_LABELS"
+    assert js_map == dict(SHORT_LABELS), (
+        "studio-logic.ts FALLBACK_SHORT_LABEL drifted from short_labels.SHORT_LABELS"
     )

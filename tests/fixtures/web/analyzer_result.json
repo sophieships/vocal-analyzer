@@ -51,7 +51,7 @@
         "evidence_status": {
           "tier": "externally anchored",
           "label": "Externally anchored",
-          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+          "description": "Compared with reference measurements from outside the project."
         }
       },
       "family": "Pitch",
@@ -70,7 +70,7 @@
         "evidence_status": {
           "tier": "continuity-tested",
           "label": "Continuity-tested",
-          "description": "Tracked against blessed benchmark baselines to catch regression drift over time."
+          "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice."
         }
       },
       "family": "Resonance",
@@ -122,7 +122,7 @@
         "evidence_status": {
           "tier": "continuity-tested",
           "label": "Continuity-tested",
-          "description": "Tracked against blessed benchmark baselines to catch regression drift over time."
+          "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice."
         }
       },
       "family": "Spectral & sibilants",
@@ -141,7 +141,7 @@
         "evidence_status": {
           "tier": "externally anchored",
           "label": "Externally anchored",
-          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+          "description": "Compared with reference measurements from outside the project."
         }
       },
       "family": "Resonance",
@@ -160,7 +160,7 @@
         "evidence_status": {
           "tier": "externally anchored",
           "label": "Externally anchored",
-          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+          "description": "Compared with reference measurements from outside the project."
         }
       },
       "family": "Resonance",

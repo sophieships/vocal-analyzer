@@ -275,7 +275,7 @@
     "f2_median": "/docs/resonance#formant-medians",
     "f3_median": "/docs/resonance#formant-medians",
     "f4_median": "/docs/resonance#formant-medians",
-    "formant_ceiling_hz": "/docs/resonance#formant-ceiling",
+    "formant_ceiling_hz": "/docs/resonance#formant-search-limit",
     "formant_dispersion": "/docs/resonance#formant-dispersion",
     "hammarberg_index": "/docs/spectral#hammarberg",
     "hnr_db": "/docs/quality#hnr-clarity",
@@ -283,7 +283,7 @@
     "num_voiced_frames": "/docs/pitch#voiced",
     "per_vowel_coverage": "/docs/resonance#per-vowel-coverage",
     "percentage_voiced": "/docs/pitch#voiced",
-    "pitch_dynamism_quotient": "/docs/pitch#dynamism-pdq",
+    "pitch_dynamism_quotient": "/docs/pitch#relative-pitch-variation",
     "pitch_expressiveness": "/docs/pitch#expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
     "sample_rate": "/docs/recording#accepted-files",
@@ -295,211 +295,211 @@
     "speaker_similarity": "/docs/speaker-similarity",
     "spectral_slope": "/docs/spectral#spectral-slope",
     "voice_quality": "/docs/quality#voice-quality-h1",
-    "voice_quality_perception": "/docs/quality#pvqd-perception",
+    "voice_quality_perception": "/docs/quality#voice-quality-estimated",
     "vtl_cm": "/docs/resonance#vocal-tract-length"
   },
   "evidence": {
     "metrics": [
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "alpha_ratio",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "cpps_db",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "duration_seconds",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "f0",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "f0_distribution",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "f0_tilt_coherence",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "f1_median",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "f2_median",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "f3_median",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "f4_median",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "formant_ceiling_hz",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "formant_dispersion",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "hammarberg_index",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "hnr_db",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "intensity",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "jitter_local",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "num_voiced_frames",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "per_vowel_coverage",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "per_vowel_formants",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "percentage_voiced",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "pitch_dynamism_quotient",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "pitch_expressiveness",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "pitch_range",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "sample_rate",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "shimmer_local",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "sibilant_cog",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "sibilant_kurtosis",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "sibilant_skewness",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "sibilant_spread",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Available as an opt-in or early-stage tracking cue with narrower evidence than the acoustic baseline metrics.",
+        "description": "An early-stage measurement with less evidence behind it.",
         "key": "speaker_similarity",
         "label": "Experimental",
         "tier": "experimental"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "spectral_slope",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "voice_quality",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Predicted human voice-quality ratings validated against PVQD CAPE-V listener/SLP ratings with held-out uncertainty.",
+        "description": "A predicted listener rating, checked against expert ratings of recorded voices.",
         "key": "voice_quality_perception",
         "label": "Externally validated perception",
         "tier": "externally validated perception"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "vtl_cm",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
@@ -508,23 +508,23 @@
     "schema_version": "metric-evidence-status-v1",
     "tiers": {
       "continuity-tested": {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "label": "Continuity-tested"
       },
       "descriptive only": {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "label": "Descriptive only"
       },
       "experimental": {
-        "description": "Available as an opt-in or early-stage tracking cue with narrower evidence than the acoustic baseline metrics.",
+        "description": "An early-stage measurement with less evidence behind it.",
         "label": "Experimental"
       },
       "externally anchored": {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "label": "Externally anchored"
       },
       "externally validated perception": {
-        "description": "Predicted human voice-quality ratings validated against PVQD CAPE-V listener/SLP ratings with held-out uncertainty.",
+        "description": "A predicted listener rating, checked against expert ratings of recorded voices.",
         "label": "Externally validated perception"
       }
     },
@@ -4871,6 +4871,11 @@
     "formant_dispersion",
     "pitch_expressiveness"
   ],
+  "tooltips": {
+    "f0": "How high or low your voice sits, as the middle of your speaking pitch across a recording.",
+    "formant_dispersion": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. You can show it in centimetres of vocal tract instead, under Display; it is the same measurement.",
+    "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. It has no reference ranges."
+  },
   "transcription_method_versions": {
     "faster-whisper": "1",
     "mlx": "1",
