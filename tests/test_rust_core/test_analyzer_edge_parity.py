@@ -30,36 +30,39 @@
 - The latency clock, scripted on both sides with differences whose rounding to three
   decimals is observable, two of them exact halves.
 
-Packets are held to the reference under ``test_analyzer_parity.py``'s rules, with the
-ties the reference's own ``estimate_f0`` calls mark (``traced_streams``); only the
-standalone confidence's first case has one.
+The reference's packets and ties are committed (``generate_packet_fixtures.py``), and
+the binding's are held to them under ``packet_fixture.compare_stream``, each input
+checked against the SHA-256 the fixture records. The ties are those the reference's own
+analyzer ``estimate_f0`` calls mark; only the standalone confidence's first case has
+one, whose alternatives are the packet of a rerun with that call's confidence one ulp
+below 0.75.
 """
 
 from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_calls import run_config
-from tests.test_rust_core.pitch_trace import trace_estimate_f0
-from tests.test_rust_core.replay import chunk_timestamps, committed_inputs
-from tests.test_rust_core.test_analyzer_parity import (
-    STREAMS,
+from tests.test_rust_core.packet_fixture import (
     Comparison,
-    _take,
-    _untied,
     compare_stream,
-    estimate_ties,
+    packet_fixtures,
+    stream_ties,
+    take,
 )
-from vocal_analyzer.realtime import analyzer, pitch
-from vocal_analyzer.realtime.browser import BrowserRealtimeSession
-from vocal_analyzer.realtime.models import RealtimeConfig
+from tests.test_rust_core.replay import (
+    chunk_timestamps,
+    committed_inputs,
+    input_sha256,
+    live_streams,
+)
+
+STREAMS = {stream.name: stream for stream in live_streams()}
 
 
 def _meta(index: int, timestamp_s: float) -> str:
@@ -79,24 +82,24 @@ def _stereo(chunk: np.ndarray) -> bytes:
     return frames.astype("<f4").tobytes()
 
 
-def test_stereo_pcm_matches_the_browser_session(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(analyzer.time, "perf_counter", lambda: 1.0)
+def test_stereo_pcm_matches_the_browser_session() -> None:
+    case = packet_fixtures()["stereo"]
     comparison = Comparison()
-    for stream in [stream for stream in STREAMS if stream.name.endswith("-20ms")]:
-        config = run_config(stream.sample_rate_hz).to_dict() | {"channel_count": 2}
-        reference = BrowserRealtimeSession(config)
+    expected: list[dict[str, Any]] = []
+    for name, entry in case["streams"].items():
+        stream = STREAMS[name]
+        assert input_sha256(stream.samples, stream.chunk_sizes) == entry["input_sha256"], name
+        config = case["configs"][str(stream.sample_rate_hz)]
         rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(config), clock=lambda: 0.0)
-        expected, actual = [], []
-        chunks = zip(stream.chunks(), chunk_timestamps(stream), strict=True)
-        for index, (chunk, timestamp_s) in enumerate(chunks):
-            pcm, meta = _stereo(chunk), _meta(index, timestamp_s)
-            packets = json.loads(reference.accept_pcm_json(pcm, meta))
-            actual.extend(_take(comparison, rust.accept_pcm_json(pcm, meta), packets))
-            expected.extend(packets)
-        exercise = reference.config.exercise
-        assert exercise is not None
-        tolerance = exercise.tolerance
-        compare_stream(stream.name, expected, actual, _untied(stream.name), tolerance, comparison)
+        packets, actual = [], []
+        chunks = zip(stream.chunks(), chunk_timestamps(stream), entry["chunks"], strict=True)
+        for index, (chunk, timestamp_s, reference) in enumerate(chunks):
+            text = rust.accept_pcm_json(_stereo(chunk), _meta(index, timestamp_s))
+            actual.extend(take(comparison, text, reference))
+            packets.extend(reference)
+        ties = stream_ties(entry, len(packets))
+        compare_stream(name, packets, actual, ties, entry["carries"], case["tolerance"], comparison)
+        expected.extend(packets)
     print("stereo", comparison)
     assert comparison.byte_equal_chunks > 0
     assert {"queue_backpressure", "dropped_packets"} <= {
@@ -178,89 +181,68 @@ LIMITS: dict[str, tuple[float, tuple[float, ...], list[tuple[Any, ...]]]] = {
 }
 
 
-def _pitch_config(packet_duration_s: float) -> RealtimeConfig:
-    return RealtimeConfig(
-        sample_rate_hz=RATE,
-        enabled_metrics=("levels", "pitch"),
-        packet_duration_s=packet_duration_s,
-    )
-
-
-def traced_streams(
-    signal: np.ndarray, config: RealtimeConfig, rust_clock: Any
-) -> Iterator[tuple[list[dict[str, Any]], str, set[str]]]:
-    """Per packet-long chunk: the reference's packets, the binding's text, and the ties
-    the reference's ``estimate_f0`` calls for it mark (``estimate_ties``)."""
-    ties: set[str] = set()
-
-    def estimate_f0(samples: np.ndarray, **kwargs: Any) -> pitch.PitchEstimate:
-        expected = pitch.estimate_f0(samples, **kwargs)
-        trace = trace_estimate_f0(samples, **kwargs)
-        assert trace.result == expected
-        ties.update(estimate_ties("analyzer", trace))
-        return expected
-
-    reference = analyzer.StreamingAnalyzer(config)
-    rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(config.to_dict()), clock=rust_clock)
-    hop = round(RATE * config.packet_duration_s)
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(analyzer, "estimate_f0", estimate_f0)
-        for start in range(0, len(signal), hop):
-            chunk, timestamp_s = signal[start : start + hop], start / RATE
-            ties = set()
-            packets = reference.accept_samples(chunk, sample_rate_hz=RATE, timestamp_s=timestamp_s)
-            text = rust.accept_samples(chunk, sample_rate_hz=RATE, timestamp_s=timestamp_s)
-            yield [packet.to_dict() for packet in packets], text, ties
+def compare_edge(name: str, signal: np.ndarray, comparison: Comparison) -> list[dict[str, Any]]:
+    """Hold the binding to the committed edge case ``name``, fed ``signal`` in packet-long
+    chunks; the reference's packets."""
+    case = packet_fixtures()["edges"][name]
+    assert input_sha256(signal) == case["input_sha256"], name
+    config = case["config"]
+    rate = config["sample_rate_hz"]
+    hop = round(rate * config["packet_duration_s"])
+    rust = vocal_analyzer_core.StreamingAnalyzer(json.dumps(config), clock=lambda: 0.0)
+    expected, actual = [], []
+    starts = range(0, len(signal), hop)
+    for start, reference in zip(starts, case["chunks"], strict=True):
+        chunk = signal[start : start + hop]
+        text = rust.accept_samples(chunk, sample_rate_hz=rate, timestamp_s=start / rate)
+        actual.extend(take(comparison, text, reference))
+        expected.extend(reference)
+    ties = stream_ties(case, len(expected))
+    compare_stream(name, expected, actual, ties, case["carries"], case["tolerance"], comparison)
+    return expected
 
 
 @pytest.mark.parametrize("case", LIMITS)
-def test_each_pitch_limit_matches_the_reference_where_it_decides(
-    case: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    packet_duration_s, times, readings = LIMITS[case]
-    signal = committed_inputs()[f"limit: {case}"]
-    monkeypatch.setattr(analyzer.time, "perf_counter", lambda: 1.0)
+def test_each_pitch_limit_matches_the_reference_where_it_decides(case: str) -> None:
+    _duration, times, readings = LIMITS[case]
+    name = f"limit: {case}"
     comparison = Comparison()
-    expected, actual = [], []
-    for reference, text, _ties in traced_streams(
-        signal, _pitch_config(packet_duration_s), lambda: 0.0
-    ):
-        actual.extend(_take(comparison, text, reference))
-        expected.extend(reference)
+    expected = compare_edge(name, committed_inputs()[name], comparison)
     assert _frames(expected, *times) == readings
-    compare_stream(case, expected, actual, _untied(case), 1.0, comparison)
+    assert comparison.ties == Counter()
 
 
-@pytest.mark.parametrize(("below", "ties"), [(False, {"standalone confidence"}), (True, set())])
+@pytest.mark.parametrize(
+    ("side", "reading", "ties"),
+    [
+        ("at", (219.49, PLAIN), {"standalone confidence": 1}),
+        ("below", (None, UNVOICED), {}),
+    ],
+)
 def test_the_standalone_confidence_matches_the_reference_at_its_threshold(
-    below: bool, ties: set[str], monkeypatch: pytest.MonkeyPatch
+    side: str, reading: tuple[Any, ...], ties: dict[str, int]
 ) -> None:
-    monkeypatch.setattr(analyzer.time, "perf_counter", lambda: 1.0)
-    signal = committed_inputs()["standalone: below" if below else "standalone: at"]
-    streams = traced_streams(signal, _pitch_config(0.08), lambda: 0.0)
-    [(expected, text, marked)] = streams
-    assert marked == ties
-    reading = (None, UNVOICED) if below else (219.49, PLAIN)
-    assert _frames(expected, 0.0) == [reading]
+    name = f"standalone: {side}"
     comparison = Comparison()
-    compare_stream("standalone", expected, json.loads(text), [marked], 1.0, comparison)
+    expected = compare_edge(name, committed_inputs()[name], comparison)
+    assert _frames(expected, 0.0) == [reading]
     assert comparison.ties == Counter(ties)
 
 
-def test_the_latency_clock_rounds_as_the_reference_does(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # Per packet, the clock's start and end: perf_counter in seconds, ``clock`` in ms.
-    seconds = iter([0.0, 0.0012345, 0.0, 0.0000625, 0.0, 0.0001875, 0.0, 0.0020005])
+def test_the_latency_clock_rounds_as_the_reference_does() -> None:
+    # Per packet, the binding's clock at its start and end, in ms; the reference ran with
+    # perf_counter giving the same times in seconds.
     milliseconds = iter([0.0, 1.2345, 0.0, 0.0625, 0.0, 0.1875, 0.0, 2.0005])
-    monkeypatch.setattr(analyzer.time, "perf_counter", lambda: next(seconds))
-    expected, actual = [], []
-    silence = np.zeros(1280, dtype=np.float32)
-    for reference, text, _ties in traced_streams(
-        silence, _pitch_config(0.02), lambda: next(milliseconds)
-    ):
+    case = packet_fixtures()["edges"]["latency clock"]
+    config = case["config"]
+    rust = vocal_analyzer_core.StreamingAnalyzer(
+        json.dumps(config), clock=lambda: next(milliseconds)
+    )
+    actual = []
+    for start, reference in zip(range(0, 1280, 320), case["chunks"], strict=True):
+        chunk = np.zeros(320, dtype=np.float32)
+        text = rust.accept_samples(chunk, sample_rate_hz=16_000, timestamp_s=start / 16_000)
+        assert json.loads(text) == reference
         actual.extend(json.loads(text))
-        expected.extend(reference)
-    assert actual == expected
     latencies = [packet["status"]["analysis_latency_ms"] for packet in actual]
     assert latencies == [1.234, 0.062, 0.188, 2.001]

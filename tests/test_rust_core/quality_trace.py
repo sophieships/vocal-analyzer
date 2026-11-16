@@ -45,6 +45,9 @@ class QualityTrace:
     brightness_tolerance: float = 0.0
     slope_tolerance: float = 0.0
     level_gate_margin: float = math.inf
+    # Where a bin's ``power > 0`` ties: the frequencies, the powers, the reference's
+    # valid bins and the tied ones, for ``proxies_from_bins``.
+    tied_spectrum: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
 
     def tied(self, *decisions: str) -> bool:
         return any(self.ties[decision] for decision in decisions)
@@ -73,6 +76,8 @@ def _spectral_proxies(
     # of zero.
     tied = (freqs > 80.0) & (power <= bin_error)
     trace.ties["valid bins"] += int(np.count_nonzero(tied))
+    if np.any(tied):
+        trace.tied_spectrum = (freqs, power, valid, tied)
     # The estimate needs two valid bins for the slope; Rust's count lies between the
     # untied valid bins and the valid or tied ones.
     if np.count_nonzero(valid & ~tied) < 2 <= np.count_nonzero(valid | tied):
@@ -106,6 +111,30 @@ def _spectral_proxies(
     if not math.isfinite(float(slope)):
         return brightness, None
     trace.slope_tolerance = _slope_tolerance(fit_freqs, p, e) if bounded else math.inf
+    return brightness, float(slope)
+
+
+def proxies_from_bins(
+    freqs: np.ndarray, power: np.ndarray, valid: np.ndarray
+) -> tuple[float | None, float | None]:
+    """``quality._spectral_proxies`` from its valid-bin mask on, in its expressions.
+
+    ``trace_live_quality`` asserts it gives the reference's result on the reference's
+    mask; ``tie_alternatives`` calls it with tied bins decided the other way.
+    """
+    if not np.any(valid):
+        return None, None
+    total_power = float(np.sum(power[valid]))
+    if total_power <= 0 or not math.isfinite(total_power):
+        return None, None
+    brightness = float(np.sum(power[valid & (freqs >= quality.BRIGHTNESS_SPLIT_HZ)]) / total_power)
+    fit_freqs = freqs[valid]
+    fit_power_db = 10.0 * np.log10(power[valid])
+    if len(fit_freqs) < 2:
+        return brightness, None
+    slope, _intercept = np.polyfit(np.log2(fit_freqs), fit_power_db, deg=1)
+    if not math.isfinite(float(slope)):
+        return brightness, None
     return brightness, float(slope)
 
 
@@ -154,6 +183,9 @@ def _derive(trace: QualityTrace, samples: np.ndarray, rate: int) -> RealtimeQual
         trace.ties["periodicity rounding"] += 1
     brightness, slope = _spectral_proxies(centered, rate, trace)
     assert (brightness, slope) == quality._spectral_proxies(centered, rate)
+    if trace.tied_spectrum is not None:
+        freqs, power, valid, _tied = trace.tied_spectrum
+        assert proxies_from_bins(freqs, power, valid) == (brightness, slope)
     trace.brightness, trace.slope = brightness, slope
     if brightness is None or slope is None:
         return RealtimeQualityEstimate(confidence="unavailable", reasons=("insufficient_signal",))

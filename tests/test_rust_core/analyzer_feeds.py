@@ -1,9 +1,10 @@
 """The published packet fields each tied decision of the reference analyzer feeds.
 
-``test_analyzer_parity.py`` waives a difference in a field only where a tie in the same
-packet feeds it, or a state-carrying tie in an earlier packet of the stream does (a flip).
-``FEEDS`` names, for each tie, those two sets of fields; ``fed`` resolves them against
-the reference's and the binding's packets.
+``FEEDS`` names, for each tie, the fields it feeds in its own packet and those it
+carries into later packets of the stream; ``fed`` resolves them against a packet.
+``generate_packet_fixtures.py`` asserts that every alternative it computes for a tie is
+for a field the tie feeds in its own packet, and records the carried fields, where
+``packet_fixture.compare_stream`` counts a later difference as a flip.
 """
 
 from __future__ import annotations

@@ -46,7 +46,9 @@ web/browser-speech/*-LICENSE linguist-vendored
 *.png binary
 *.ico binary
 *.whl binary
-# xz-compressed fixtures: the redacted job results scripts/redact_sidecars.py writes.
+# xz-compressed fixtures: the redacted job results scripts/redact_sidecars.py writes, and the
+# Rust core replay inputs and reference packets tests/test_rust_core/generate_packet_fixtures.py
+# writes.
 *.xz binary
 # Browser backups (.vab): a binary header, a JSON manifest, then recording bytes.
 *.vab binary
