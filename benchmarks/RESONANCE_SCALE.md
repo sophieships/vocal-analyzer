@@ -82,8 +82,8 @@ and 96 % at those lengths. These are two-sided normal approximations for a chang
 
 ## Limits measured on 15 Nov 2026
 
-One run each with one-off scripts on the templates of b85a4eb77; #1521 turns them into
-benchmarks here. Changes are in 100 × natural log.
+One run each with one-off scripts on the templates of b85a4eb77. Changes are in 100 × natural
+log.
 
 **Sound variety.** `template_variety` is the effective number of templates the frames use.
 
@@ -98,51 +98,21 @@ The engine gives no estimate under a variety of 6.5 (`too_little_sound_variety`)
 between the highest value that read wrong and the lowest that read right. Between 6.5 and
 16.6 only the tube sentences have been tested.
 
-**Narrow content above the limit.** For each of the 40 held-out speakers, the fit was
-restricted to the frames whose best template is among m templates chosen at random (12 draws
-per m, 300 frames or more) and compared with random frame subsets of the same size. The 95th
-percentile of the absolute change from the speaker's full fit:
-
-| m | Median frames | Restricted | Random subset |
-|---|---|---|---|
-| 1 | 410 | 21.6 (12.3 without two fits the engine withholds as out of range) | 1.0 |
-| 2 | 451 | 14.4 | 1.4 |
-| 4 | 619 | 7.8 | 1.2 |
-| 8 | 1,133 | 5.8 | 0.9 |
-| 16 | 2,318 | 3.1 | 0.5 |
-| 32 | 4,777 | 1.8 | 0.3 |
-
-The variety of a restricted fit does not follow this (fits with a variety of 10 to 20 have a
-95th percentile of 8), because a fit that moves reassigns its frames to other templates. A
-recording of a few speech sounds can therefore pass the variety limit and read several
-percent off. The restricted frames also come from fewer stretches of speech than a random
-subset of the same size, so the table shows the two effects together.
-
 **Above the limit, on synthetic voices.** A voice of 80 five-resonance filters with
 transitions, prosody and vibrato has a variety of 16 to 22. Its formant ratios of 0.80, 0.90,
 0.95, 1.05, 1.10 and 1.20 read 0.827, 0.920, 0.965, 1.028, 1.082 and 1.193, each within the
 two recordings' intervals. Twelve static filters (variety 8 to 9) read a ratio of 1.50 as 1.44,
 outside the intervals. The breathy tube sentences (variety 7 to 11) read a 17 cm and a 14 cm
 tract in the wrong order. The interval is the spread of the fit over the recording's frames;
-it does not contain these errors, or those from noise and channel below.
+it does not contain these errors, or those from noise and channel.
 
 **Channel.** The suite's CMU ARCTIC sentence played twice (4.1 s voiced) reads 1.104
 [1.095, 1.129]; through an 8th-order low-pass at 4 kHz it reads 1.071 [1.068, 1.077] and at
 3.4 kHz 1.032 [0.896, 1.069]. Audio recorded at 8 kHz and resampled to 16 kHz reads 8 % low
 on the synthetic voice. Nothing withholds these.
 
-**Noise.** White noise added to one 8-utterance run per held-out speaker (median 32 s
-voiced), SNR against the whole file's RMS:
-
-| SNR | Median change | SD | Largest | Interval excludes the clean value |
-|---|---|---|---|---|
-| 30 dB | −0.05 | 1.19 | 4.14 | 7 of 40 |
-| 20 dB | +0.70 | 2.49 | 7.58 | 20 of 40 |
-| 10 dB | +2.18 | 8.34 | 39.4 | 22 of 40 |
-
-`fit_rms_db` falls with noise (median 5.53 clean, 4.45 at 20 dB) and does not flag it. The
-saved analysis warns below an estimated SNR of 30 dB, on a different SNR definition (voiced
-frames against the noise floor).
+Noise and narrow content on real speech are measured by the checks below, which replace that
+day's one-off tables.
 
 ## Checks with known changes
 
@@ -185,7 +155,8 @@ The checks:
    8 kHz and is dropped. Per ratio: the spread of the change, how often the ratio range the two intervals
    allow (after's low over before's high, to after's high over before's low) holds the true
    ratio, and per speaker the least-squares slope, with intercept, of the measured on the true
-   change through all seven ratios.
+   change through the ratios that have a reading. The range is wider than either 95 % interval
+   and has no nominal coverage of its own.
 2. **Pitch change, envelope fixed.** WORLD F0 multiplied by 0.5, 0.75, 1.5 and 2.0; envelope
    and aperiodicity unchanged. The imposed median F0 of each file is recorded so the changes can
    be read by absolute pitch, in bands below 150, 150–300, 300–450 and from 450 Hz.
@@ -211,8 +182,8 @@ The checks:
    times per speaker, m of the templates in use are drawn and the fit is restricted to the frames
    assigned to them. A draw is kept when the engine would give that restricted fit an estimate
    (300 frames or more, minimum inside the shift range, variety at least 6.5). Each kept draw is
-   compared with two controls of the same frame count: m contiguous time segments of near-equal
-   length placed at random, which matches the clustering of a few speech sounds into few
+   compared with two controls of the same frame count: m runs of consecutive usable voiced frames
+   of near-equal count placed at random, which matches the clustering of a few speech sounds into few
    stretches of time, and frames drawn at random. The table gives the 95th percentile of the
    absolute change from the speaker's full fit in each column.
 
@@ -314,19 +285,24 @@ One run on 15 Nov 2026, packaged templates of this branch, macOS arm64.
 Reading:
 
 - A known formant change of real speech reads at a median 0.96 of its size. Ten of the 40
-  speakers have a slope under 0.90 and two under 0.80; the lowest, 0.64, reads a 5 % change as
-  2.7 %.
+  speakers have a slope under 0.90 and two under 0.80; the lowest, 0.64, reads −5 % as −2.9 %
+  and +5 % as +2.5 %. Four speakers have no reading at 0.80. The compression is in the fit:
+  for the two lowest speakers the reviewer's LPC measurement of the stimuli gives slopes of
+  0.94 and 1.00, warped envelope levels given to the fit without synthesis give 0.66 and 0.72,
+  and a fit restricted to 4 kHz gives 0.85 and 1.14 (one run each).
   The two intervals hold the true ratio in all 80 readings at ±5 %, 72 of 80 at ±10 % and 60 of
   76 at ±20 %.
 - With the envelope fixed, a pitch change moves the scale by at most 1.5 % when the imposed
-  median F0 is 150 Hz or more, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
+  median F0 is 150 to 438 Hz, the highest tested, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
   source moves it by at most 1.5 %.
 - The saved SNR estimate warns for every file at 20 and 10 dB and for 10 of 40 at 30 dB, where
   an unwarned file changes by up to 4.1 %.
 - A low-pass at 3.4 kHz and 8 kHz audio read 8 % and 7 % low in the median. The high-band
   level separates every filtered file from every original and noisy one, by 0.8 dB for the
-  4 kHz low-pass and by 7 dB for the other two. Noise raises the level, and a filtered
-  recording with added noise is untested.
+  4 kHz low-pass and by 7 dB for the other two. It is not a withholding rule: with noise at 30
+  or 20 dB added after the 3.4 kHz filter, all six speakers the reviewer tested read above
+  −19.6 dB with scale errors up to −12.7, four of them above the SNR warning at 30 dB, and one
+  unaltered test-clean utterance reads −23.9 dB.
 - Few speech sounds change the scale more than the same amount of speech in few stretches,
   which changes it more than random frames. At m = 8 (median 4.5 s) the 95th percentiles are
   7.7, 3.2 and 1.6 %.
