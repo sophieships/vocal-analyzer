@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- The browser version analyzes recordings up to 5 minutes long, and a Practice take stops at 5 minutes. Before, both limits were 2 minutes ([Accepted files](/docs/recording#accepted-files)).
 - The JSON report from `vocal-analyzer analyze` adds `resonance_scale`: a second resonance estimate, how far the recording's whole spectral envelope sits above or below that of a set of reference speakers (`scale`, 1.0 = their average; 1.1 = about 10 % higher), with its 95 % interval. It needs at least 3 seconds of voiced running speech; a sustained vowel has no estimate. The app still shows formant dispersion for resonance.
 - In the browser version, the first Practice take after you open the app starts at once: the live numbers come from a small module of their own, so **Start** no longer waits for the analyzer to load. The analysis after **Stop** still uses the analyzer, and a new device still downloads it once before its first take ([Record a take](/docs/practice#record-a-take)).
 - The JSON report from `vocal-analyzer analyze` adds `sibilants.wide_band`: the sibilant moments measured between 1 and 11 kHz from the recording at its own sample rate, for recordings at 22.05 kHz or more. The app's sibilant numbers are still measured between 1 and 8 kHz.

@@ -71,8 +71,10 @@ const HEAP_RECYCLE_BYTES = 384 * 2 ** 20;
 /**
  * An operation whose worker sends no event for this long fails, and its worker is terminated, so a
  * hung worker does not hold back queued analyses and live capture. The worker reports progress once
- * per analysis stage; the longest stage of a 120 s take is estimated at about 76 s in headless
- * Chromium, and a background tab or a phone runs several times slower.
+ * per analysis stage. On an iPhone 13 Pro a 180 s take of continuous speech took 253 s to analyze
+ * whole (#581), so a continuous 300 s take is estimated at about 420 s whole, and each of its
+ * stages takes less; the longest stage of a 120 s take is estimated at about 76 s in headless
+ * Chromium, about 190 s for a 300 s take if it grows with duration.
  */
 const WORKER_INACTIVITY_MS = 600_000;
 

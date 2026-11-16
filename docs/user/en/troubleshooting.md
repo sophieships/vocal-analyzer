@@ -15,7 +15,7 @@ Find the message you see, or the symptom, and what to do about it.
 | **Unsupported format. Use WAV, MP3, AIFF, M4A or FLAC.** | Convert the file to one of those formats first. See [Accepted files](/docs/recording#accepted-files). |
 | **This recording cannot be analyzed. This browser could not read the .m4a file.** | The browser could not decode the file. Open it in another browser, or convert it to WAV. |
 | **Reading .m4a files needs ffmpeg. Install ffmpeg, or convert the file to WAV.** (installed app) | Install [ffmpeg](https://ffmpeg.org) with your package manager (`brew install ffmpeg` on macOS), or convert the file to WAV. |
-| **This recording is … long. The browser analyzes up to 2 minutes of audio.** | The browser version offers to analyze the first 2 minutes and keep only that part. To keep a longer recording whole, split it before uploading. |
+| **This recording is … long. The browser analyzes up to 5 minutes of audio.** | The browser version offers to analyze the first 5 minutes and keep only that part. To keep a longer recording whole, split it before uploading. |
 | **This recording is too short to analyze. Record at least one second.** | Record at least one second of speech. |
 | **Upload exceeds 500 MB limit** (installed app) | Trim the recording or save it in a compressed format such as MP3. |
 
@@ -93,7 +93,7 @@ A take is written to this browser's storage as you record it: every live take in
 [Microphone messages](#microphone-messages) covers permission, a missing microphone and interruptions. Other messages:
 
 - **Could not start the microphone.** or **Microphone error.** Reload the page and press **Start** again. If it repeats, restart the browser.
-- **Recording reached the limit of 2 minutes.** The browser version records up to 2 minutes per take and keeps what was recorded. The installed app's limit is 10 minutes.
+- **Recording reached the limit of 5 minutes.** The browser version records up to 5 minutes per take and keeps what was recorded. The installed app's limit is 10 minutes.
 - **Less than one second was recorded, so nothing was kept.** Speak for at least one second before **Stop**.
 - **Live analysis stopped: …** (installed app) The live analysis failed during the take. The take so far is kept: **Review the take** opens its recap, or **Discard** it. Under one second, nothing is kept. Press **Start** for the next take.
 - **Final analysis did not finish. Check History before recording again.** Saving the take took longer than 2 minutes, so the recap opened without it. If the save finishes while the recap is open, the recap plays the take and reads **Not saved yet.**; otherwise open **Recordings**, where the take may be waiting.

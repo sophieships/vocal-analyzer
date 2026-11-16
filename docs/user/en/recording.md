@@ -45,7 +45,7 @@ It was written for Vocal Analyzer and is published under the project's MIT licen
 ## Accepted files
 
 - **Formats:** WAV, MP3, AIFF, FLAC and M4A (`.wav`, `.mp3`, `.aif`, `.aiff`, `.flac`, `.m4a`); phone voice-memo apps usually save `.m4a`. The browser version converts `.m4a` and `.flac` files to WAV and keeps the WAV copy. The installed app reads `.m4a` only when [ffmpeg](https://ffmpeg.org) is installed. MP3 and M4A are lossy compression; use WAV, AIFF or FLAC when you can.
-- **Length:** at least 1 second. The browser version analyzes up to 2 minutes and offers to keep the first 2 minutes of a longer file. The installed app accepts uploads up to 500 MB.
+- **Length:** at least 1 second. The browser version analyzes up to 5 minutes and offers to keep the first 5 minutes of a longer file. The installed app accepts uploads up to 500 MB.
 - **Sample rate:** 16 kHz or higher; 44.1 kHz and 48 kHz, the usual settings, are fine. Below 16 kHz, the report shows **Sample rate is below 16 kHz**, and resonance, **Voice quality H1\*** and the sibilant numbers are not measured, because they need the higher frequencies. Pitch, HNR, CPPS, jitter, shimmer and the spectral numbers are still measured.
 
 Upload a file with **Add recording** in **Recordings**, or record in the app: in [Practice](/docs/practice), press **Start**, read, press **Stop**, then choose **Save and analyze**. Next: [Your first result](/docs/first-result).
