@@ -1,4 +1,4 @@
-use vocal_core::json::{Json, float_repr, parse};
+use vocal_core::json::{Json, MAX_DEPTH, float_repr, parse};
 
 #[test]
 fn floats_take_python_repr_form() {
@@ -82,4 +82,42 @@ fn malformed_text_is_an_error() {
     ] {
         assert!(parse(text).is_err(), "{text:?}");
     }
+}
+
+fn nested_arrays(depth: usize) -> String {
+    format!("{}0{}", "[".repeat(depth), "]".repeat(depth))
+}
+
+#[test]
+fn nesting_is_read_to_max_depth_and_refused_beyond_it() {
+    let mut deepest = parse(&nested_arrays(MAX_DEPTH)).unwrap();
+    for _ in 0..MAX_DEPTH {
+        let Json::Array(mut items) = deepest else {
+            panic!("expected an array");
+        };
+        deepest = items.pop().unwrap();
+    }
+    assert_eq!(deepest, Json::Int(0));
+
+    let error = parse(&nested_arrays(MAX_DEPTH + 1)).unwrap_err();
+    assert_eq!(
+        error.0,
+        format!("Nesting deeper than {MAX_DEPTH} levels: line 1 column 129 (char 128)")
+    );
+    let objects = format!(
+        "{}0{}",
+        "{\"a\": ".repeat(MAX_DEPTH + 1),
+        "}".repeat(MAX_DEPTH + 1)
+    );
+    assert!(
+        parse(&objects)
+            .unwrap_err()
+            .0
+            .starts_with("Nesting deeper than")
+    );
+}
+
+#[test]
+fn a_million_levels_are_refused_without_exhausting_the_stack() {
+    assert!(parse(&nested_arrays(1_000_000)).is_err());
 }
