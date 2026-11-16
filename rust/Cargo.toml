@@ -30,3 +30,10 @@ imprecise_flops = "allow"
 [profile.release]
 codegen-units = 1
 lto = "fat"
+
+# The committed WebAssembly module carries no symbol names. Cargo hashes the build host into
+# each crate's metadata, and the names were the only bytes that differed between a macOS
+# arm64 and a Linux x86_64 build, so without them every host builds the same file. A trap's
+# function index still names the function in a local build with names: the code is the same.
+[profile.release.package.vocal-core-wasm]
+strip = "symbols"

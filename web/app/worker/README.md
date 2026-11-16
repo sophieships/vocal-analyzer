@@ -75,6 +75,10 @@ module and the pin. CI job "Rust core" runs `make rust-wasm-check`, which rebuil
 and fails unless the committed module and pin are that build. The build is reproducible
 across checkout, target and Cargo home directories: workspace paths are relative, the
 standard library's are `/rustc/<commit>/`, and the Makefile remaps `CARGO_HOME` to `/cargo`.
+It is also reproducible across build hosts: macOS arm64 and Linux x86_64 build the same
+bytes. Cargo hashes the host into each crate's symbol names, so the release profile strips
+the names from the module. A trap's function index names the same function in a local
+build that keeps them (`rust/Cargo.toml`).
 
 `scripts/live-worker-bench.mjs` measures the live handler in a real browser worker
 (`docs/deploy/live-worker-measurement.md`).
