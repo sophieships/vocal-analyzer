@@ -5,8 +5,13 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from math import isfinite
+from typing import Annotated
+
+from annotated_types import Ge, Gt
 
 logger = logging.getLogger(__name__)
+
+Positive = Annotated[float, Gt(0)]
 
 
 @dataclass(frozen=True)
@@ -23,12 +28,12 @@ class ResonanceScaleResult:
     resonance field.
     """
 
-    scale: float
-    interval_low: float
-    interval_high: float
-    voiced_s: float
-    fit_rms_db: float
-    template_variety: float
+    scale: Positive
+    interval_low: Positive
+    interval_high: Positive
+    voiced_s: Positive
+    fit_rms_db: Annotated[float, Ge(0)]
+    template_variety: Positive
 
     def __post_init__(self) -> None:
         for name in ("scale", "interval_low", "interval_high", "voiced_s", "template_variety"):

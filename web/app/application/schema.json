@@ -5519,26 +5519,32 @@
       "description": "How far the recording's spectral envelope sits along the frequency axis.\n\n``scale`` is the ratio of the recording's resonances to the reference, the\ngeometric mean of the template set's training speakers: 1.1 means every\nresonance about 10 % higher. ``interval_low`` and ``interval_high`` bound its\n95 % interval. ``voiced_s`` is the voiced audio the fit used, ``fit_rms_db``\nthe RMS residual of the best template per harmonic at the estimate, and\n``template_variety`` the effective number of templates the frames used (a\nsingle sustained vowel uses few). Formant dispersion stays the canonical\nresonance field.",
       "properties": {
         "fit_rms_db": {
+          "minimum": 0,
           "title": "Fit Rms Db",
           "type": "number"
         },
         "interval_high": {
+          "exclusiveMinimum": 0,
           "title": "Interval High",
           "type": "number"
         },
         "interval_low": {
+          "exclusiveMinimum": 0,
           "title": "Interval Low",
           "type": "number"
         },
         "scale": {
+          "exclusiveMinimum": 0,
           "title": "Scale",
           "type": "number"
         },
         "template_variety": {
+          "exclusiveMinimum": 0,
           "title": "Template Variety",
           "type": "number"
         },
         "voiced_s": {
+          "exclusiveMinimum": 0,
           "title": "Voiced S",
           "type": "number"
         }
