@@ -3140,6 +3140,7 @@ name = "vocal-analyzer"
 version = "0.2.0"
 source = { editable = "." }
 dependencies = [
+    { name = "annotated-types" },
     { name = "numpy" },
     { name = "platformdirs" },
     { name = "praat-parselmouth" },
@@ -3206,6 +3207,7 @@ pitch-bench = [
 
 [package.metadata]
 requires-dist = [
+    { name = "annotated-types", specifier = ">=0.7.0" },
     { name = "fastapi", marker = "extra == 'web'", specifier = ">=0.115.0" },
     { name = "faster-whisper", marker = "extra == 'transcribe'", specifier = ">=1.0.3" },
     { name = "librosa", marker = "extra == 'validation-comparators'", specifier = ">=0.10" },
