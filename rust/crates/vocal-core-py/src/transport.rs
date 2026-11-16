@@ -12,14 +12,14 @@ use vocal_core::transport;
 
 use crate::value_error;
 
-/// The reference's `ValueError` for a message with runtime text.
+/// The `ValueError` for a message with runtime text.
 pub fn wire_error(error: WireError) -> PyErr {
     PyValueError::new_err(error.0)
 }
 
 /// The bytes of a PCM frame: any one-dimensional C-contiguous buffer of unsigned bytes
-/// (`bytes`, `bytearray`, a `memoryview` of either), as `np.frombuffer` reads them in
-/// the reference. A non-contiguous view raises the `BufferError` `np.frombuffer` raises.
+/// (`bytes`, `bytearray`, a `memoryview` of either), as `np.frombuffer` reads them. A
+/// non-contiguous view raises the `BufferError` `np.frombuffer` raises.
 pub fn pcm_bytes(frame: &Bound<'_, PyAny>) -> PyResult<Vec<u8>> {
     let buffer = PyBuffer::<u8>::get(frame)?;
     if !buffer.is_c_contiguous() {

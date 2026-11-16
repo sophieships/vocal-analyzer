@@ -11,10 +11,8 @@ use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ}
 mod analyzer;
 mod config;
 mod exercise_scoring;
-mod fft;
 mod formant_peaks;
 mod levels;
-mod numeric;
 mod pitch;
 mod quality;
 mod resonance;
@@ -23,14 +21,13 @@ mod rolling_stats;
 mod sibilant_frames;
 mod sibilants;
 mod transport;
-mod voicing_gate;
 
-/// The reference's `ValueError` for an argument the core rejects.
+/// The `ValueError` for an argument the core rejects.
 fn value_error(error: InvalidArgument) -> PyErr {
     PyValueError::new_err(error.0)
 }
 
-/// Reason codes, which the reference publishes as a tuple.
+/// Reason codes, published as a tuple.
 #[derive(Debug, PartialEq)]
 struct Reasons(Vec<&'static str>);
 
@@ -44,8 +41,7 @@ impl<'py> IntoPyObject<'py> for &Reasons {
     }
 }
 
-/// Anti-aliasing rational resampler with cross-chunk continuity; see
-/// `vocal_analyzer.realtime.resampling.StreamingDecimator`.
+/// Anti-aliasing rational resampler with cross-chunk continuity.
 #[pyclass(module = "vocal_analyzer_core")]
 #[derive(Debug)]
 struct StreamingDecimator {
@@ -95,12 +91,9 @@ impl StreamingDecimator {
 #[pymodule]
 fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<StreamingDecimator>()?;
-    numeric::register(module)?;
-    fft::register(module)?;
     levels::register(module)?;
     ring_buffer::register(module)?;
     pitch::register(module)?;
-    voicing_gate::register(module)?;
     rolling_stats::register(module)?;
     exercise_scoring::register(module)?;
     formant_peaks::register(module)?;

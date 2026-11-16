@@ -1,4 +1,4 @@
-//! `vocal_analyzer.realtime.levels` from `vocal_core::levels`.
+//! Packet level metrics, from `vocal_core::levels`.
 
 use numpy::{AllowTypeChange, PyArrayLikeDyn, PyUntypedArrayMethods};
 use pyo3::exceptions::PyValueError;
@@ -43,7 +43,7 @@ fn amplitude_to_dbfs(value: f64, floor_db: f64) -> Option<f64> {
 }
 
 /// Return realtime-safe level and clipping metrics for mono float samples, cast to
-/// float32 as the reference casts them.
+/// float32 as the analyzer receives them.
 #[pyfunction]
 #[pyo3(signature = (samples, *, silence_rms = DEFAULT_SILENCE_RMS, clipping_threshold = DEFAULT_CLIPPING_THRESHOLD))]
 fn compute_level_metrics(

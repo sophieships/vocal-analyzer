@@ -17,7 +17,7 @@ pub struct SibilantCandidateFrame {
 
 #[pymethods]
 impl SibilantCandidateFrame {
-    /// The reference dataclass's constructor, fields in its order.
+    /// The engine dataclass's constructor, fields in its order.
     #[new]
     #[allow(clippy::too_many_arguments)]
     fn new(
