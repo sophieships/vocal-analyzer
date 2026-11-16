@@ -5,7 +5,8 @@ timestamps already exposed as :class:`TranscriptSegment` values. The MFA
 backend is deliberately experimental and dependency-light: it shells out to a
 caller-installed ``mfa`` command and caller-supplied dictionary/acoustic model
 paths instead of adding forced-alignment packages to the base environment.
-The CTC phone aligner (``engine/ctc_alignment.py``) needs the ``neural`` extra.
+The CTC phone aligner (``engine/ctc_alignment.py``) needs the ``neural`` extra;
+``engine/alignment_backends.py`` picks a backend by name.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import MappingProxyType
-from typing import ClassVar, Literal, Protocol, assert_never, get_args
+from typing import ClassVar, Literal, Protocol, get_args
 
 from vocal_analyzer.models.timeline import (
     AlignedVowelSegment,
@@ -41,9 +42,7 @@ __all__ = [
     "MontrealForcedAlignerBackend",
     "MontrealForcedAlignerConfig",
     "TranscriptSegmentAlignmentBackend",
-    "align_transcript",
     "build_alignment_data",
-    "get_alignment_backend",
     "parse_mfa_textgrid_words",
 ]
 
@@ -257,23 +256,6 @@ class MontrealForcedAlignerBackend:
             )
 
 
-def align_transcript(
-    audio_path: Path,
-    transcript: TranscriptResult,
-    *,
-    backend: AlignmentBackendName = "transcript",
-    language: str | None = None,
-    mfa_config: MontrealForcedAlignerConfig | None = None,
-) -> AlignmentResult:
-    """Align ``transcript`` to ``audio_path`` with a selected backend."""
-    request = AlignmentRequest(
-        audio_path=audio_path,
-        transcript=transcript,
-        language=language,
-    )
-    return get_alignment_backend(backend, mfa_config=mfa_config).align(request)
-
-
 def build_alignment_data(
     *,
     transcript: TranscriptResult | None,
@@ -365,26 +347,6 @@ def build_alignment_data(
         phone_segments=phone_segments,
         vowel_segments=vowel_segments,
     )
-
-
-def get_alignment_backend(
-    backend: AlignmentBackendName,
-    *,
-    mfa_config: MontrealForcedAlignerConfig | None = None,
-) -> AlignmentBackend:
-    """Return a configured alignment backend by name."""
-    if backend == "transcript":
-        return TranscriptSegmentAlignmentBackend()
-    if backend == "mfa":
-        if mfa_config is None:
-            raise AlignmentUnavailableError("MFA alignment requires MontrealForcedAlignerConfig.")
-        return MontrealForcedAlignerBackend(mfa_config)
-    if backend == "ctc_wav2vec2":
-        # Imported here: ctc_alignment imports this module's request and result types.
-        from vocal_analyzer.engine.ctc_alignment import CtcWav2Vec2AlignmentBackend
-
-        return CtcWav2Vec2AlignmentBackend()
-    assert_never(backend)
 
 
 def _segment_layer_status(
