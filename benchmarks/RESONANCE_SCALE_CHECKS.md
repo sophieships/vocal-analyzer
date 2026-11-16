@@ -32,7 +32,7 @@ group, which the target installs.
   cancel; the formant check also reports the change from the original recording to that
   resynthesis.
 - **Cache**: one JSON per speaker and condition under
-  `benchmarks/.cache/resonance_scale/checks-v3/<key>/`, where the key is the no-change harness's
+  `benchmarks/.cache/resonance_scale/checks-v4/<key>/`, where the key is the no-change harness's
   `analysis_method_key` (method versions and the bytes of every packaged artifact, so new
   templates start a fresh directory). A rerun or a run resumed after a crash measures only what
   is missing. A change to a check's own manipulation or measurement needs `CHECKS_DIR` in
@@ -102,6 +102,10 @@ From each saved cost curve:
   depth.
 - **Depth**: the curve's maximum minus the arg-min's cost. **Margin**: the competitor's cost
   above the arg-min's as a share of the depth; 1.0 when there is no competitor, 0 for a tie.
+- **Stored curve**: each cached reading keeps the cost summed over its frames in 32-bit floats,
+  which is the curve the engine decides on, and the frame count. The margin comes from that
+  sum, so a threshold of 0.3 keeps and withholds the readings the engine does. The depth in
+  the tables is the sum's depth divided by the frame count.
 
 Two tables follow the formant tables. The first gives, for the original, the 1.00 resynthesis
 and each ratio, how many files have a curve, how many of those have a competitor with a margin
@@ -130,7 +134,7 @@ speaker, named after its parent directory, with the file stem added when two fil
 of the same name; two files that still share a name stop the run. `--output-dir` has no
 default here, so results of private recordings go only where the command names. Cached
 readings, here and for the held-out runs, are named by the speaker (percent-encoded), the file
-stem and the first 12 hex digits of the file's SHA-256, under the same `checks-v3/<key>/`
+stem and the first 12 hex digits of the file's SHA-256, under the same `checks-v4/<key>/`
 directory, so an edited file is measured again. Any of `--checks` applies, `content` included; `--speakers N` takes the
 first N files in name order.
 

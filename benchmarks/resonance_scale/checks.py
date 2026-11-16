@@ -64,7 +64,7 @@ from vocal_analyzer.engine.resonance_scale import (
 )
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 
-CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v3"
+CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v4"
 OUTPUT_DIR = ARTIFACTS_DIR / "resonance-scale" / "checks"
 GROUPS_JSON = ARTIFACTS_DIR / "resonance-scale" / "heldout-groups.json"
 RUN_STRATUM_SUFFIX = "_k8"
@@ -169,11 +169,18 @@ def _scale_fields(result: ResonanceScaleResult | str) -> dict[str, Any]:
     }
 
 
+def curve_fields(cost: np.ndarray) -> dict[str, Any]:
+    """The cost at each of ``SHIFTS`` summed over the frames of ``frame_costs`` as the engine
+    sums it, so the margin of the stored curve is the one the engine decided on, and the
+    number of frames."""
+    return {"cost_curve": [float(c) for c in cost.sum(0)], "frames": len(cost)}
+
+
 def measure(sound: parselmouth.Sound) -> dict[str, Any]:
     """The scale, the saved SNR estimate, the median F0 and the high-band level of a sound,
-    and, when it has ``MIN_FRAMES`` usable frames, the mean cost per frame at each of
-    ``SHIFTS`` (also when the scale is withheld). When the engine withholds the scale for a
-    competing minimum, ``unruled`` holds the fit with that rule off."""
+    and, when it has ``MIN_FRAMES`` usable frames, its cost curve (``curve_fields``; also
+    when the scale is withheld). When the engine withholds the scale for a competing minimum,
+    ``unruled`` holds the fit with that rule off."""
     sound = preprocess_audio(sound)
     track = extract_pitch_frame_track(sound)
     pitch, voiced = summarize_pitch_frame_track(track)
@@ -185,7 +192,7 @@ def measure(sound: parselmouth.Sound) -> dict[str, Any]:
     }
     if len(frames) >= MIN_FRAMES:
         cost, _ = frame_costs(frames, packaged_templates())
-        record["cost_curve"] = [float(c) for c in cost.mean(0)]
+        record |= curve_fields(cost)
     fitted = measure_resonance_scale(sound, track)
     if fitted == "competing_scale_minimum":
         record["unruled"] = _scale_fields(

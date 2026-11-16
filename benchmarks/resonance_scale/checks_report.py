@@ -111,18 +111,19 @@ def _table(title: str, columns: Sequence[str], rows: list[list[Any]]) -> Table:
     return {"title": title, "columns": list(columns), "rows": rows}
 
 
-def _shape(curve: Sequence[float]) -> dict[str, Any]:
-    shape = curve_shape(curve)
+def _shape(record: dict[str, Any]) -> dict[str, Any]:
+    shape = curve_shape(record["cost_curve"])
     rival = shape.competitor
     rival_scale = None if rival is None else round(scale_of(float(SHIFTS[rival])), 4)
-    return {"margin": shape.margin, "depth": shape.depth, "competitor_scale": rival_scale}
+    depth = shape.depth / record["frames"]
+    return {"margin": shape.margin, "depth": depth, "competitor_scale": rival_scale}
 
 
 def curve_shapes(results: Results) -> dict[str, dict[str, dict[str, Any]]]:
-    """The margin, the depth and the competitor as a scale (``curve_shape``) of every condition
-    that kept a cost curve, by speaker and condition."""
+    """The margin, the depth per frame and the competitor as a scale (``curve_shape``) of
+    every condition that kept a cost curve, by speaker and condition."""
     return {
-        speaker: {n: _shape(r["cost_curve"]) for n, r in records.items() if "cost_curve" in r}
+        speaker: {n: _shape(r) for n, r in records.items() if "cost_curve" in r}
         for speaker, records in results.items()
     }
 

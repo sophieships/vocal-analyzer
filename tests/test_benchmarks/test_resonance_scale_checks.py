@@ -117,7 +117,8 @@ def _curve(margin: float) -> list[float]:
 
 
 def _reading(scale: float, margin: float = 1.0) -> dict:
-    return {"scale": scale, "low": scale * 0.99, "high": scale * 1.01, "cost_curve": _curve(margin)}
+    fit = {"scale": scale, "low": scale * 0.99, "high": scale * 1.01}
+    return fit | {"cost_curve": _curve(margin), "frames": 1}
 
 
 def _formant_results(exponent: float) -> dict[str, dict]:
@@ -170,8 +171,8 @@ ORIGINAL_MARGINS = {"a": 0.35, "b": 1.0}
 def _withheld(reading: dict) -> dict:
     """``reading`` as the engine stores one it withheld for a competing minimum."""
     unruled = {k: reading[k] for k in ("scale", "low", "high")}
-    curve = reading["cost_curve"]
-    return {"withheld": "competing_scale_minimum", "cost_curve": curve, "unruled": unruled}
+    curve = {k: reading[k] for k in ("cost_curve", "frames")}
+    return {"withheld": "competing_scale_minimum", "unruled": unruled} | curve
 
 
 def _competitor_results(
@@ -242,20 +243,36 @@ def test_readings_the_engine_withheld_for_a_competitor_count_with_their_unruled_
     assert (withheld["0.90"], withheld["1.10"]) == (1, 0)
 
 
-def test_curve_shapes_give_the_competitor_as_a_scale():
+def test_curve_shapes_give_the_competitor_as_a_scale_and_the_depth_per_frame():
     # Index 0 is a shift of -24 bins, a scale of 2^(-24/48) = 0.7071; index 40 is a shift of
-    # 16 bins, 2^(16/48) = 1.2599. A record with no curve has no shape.
+    # 16 bins, 2^(16/48) = 1.2599. A depth of 10 summed over 4 frames is 2.5 a frame. A record
+    # with no curve has no shape.
     end, far = [10.0] * 49, [10.0] * 49
     end[0], end[24] = 2.0, 0.0
     far[24], far[40] = 0.0, 3.0
-    results = {"a": {"x": {"cost_curve": end}, "y": {"cost_curve": far}, "z": {"scale": 1.0}}}
+    x, y = {"cost_curve": end, "frames": 1}, {"cost_curve": far, "frames": 4}
+    results = {"a": {"x": x, "y": y, "z": {"scale": 1.0}}}
 
     assert curve_shapes(results) == {
         "a": {
             "x": {"margin": 0.2, "depth": 10.0, "competitor_scale": 0.7071},
-            "y": {"margin": 0.3, "depth": 10.0, "competitor_scale": 1.2599},
+            "y": {"margin": 0.3, "depth": 2.5, "competitor_scale": 1.2599},
         }
     }
+
+
+def test_the_stored_curve_has_the_margin_of_the_sum_over_frames():
+    # 299 frames of no cost and one of 13 with the best at 3 and a second minimum at 6: the
+    # sum has a margin of (6 - 3) / (13 - 3) = 0.3. The mean over 300 frames in 32-bit floats
+    # rounds each cost and gives a margin just under 0.3.
+    cost = np.zeros((300, 49), dtype=np.float32)
+    cost[-1] = 13.0
+    cost[-1, 24], cost[-1, 40] = 3.0, 6.0
+
+    shape = curve_shapes({"a": {"x": checks.curve_fields(cost)}})["a"]["x"]
+
+    assert shape["margin"] == 0.3
+    assert shape["depth"] == 10.0 / 300
 
 
 def test_withholding_by_margin_refits_the_slopes_on_the_kept_readings():
