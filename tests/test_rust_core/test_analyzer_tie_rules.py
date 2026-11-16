@@ -3,9 +3,9 @@
 Each case takes committed reference packets, changes fields the way a port error would,
 and holds the result to the reference under the comparator's rules with the committed
 ties: a tied packet passes at the reference's values or with one of a tie's recorded
-outcomes (``tie_alternatives``) applied whole, and fails with part of an outcome, with
-fields from different outcomes of one decision, at any other value, and where no tie
-in the packet reaches the field. The packets are the recorded run's slope rounding and
+outcomes applied whole, and fails with part of an outcome, with fields from different
+outcomes of one decision, at any other value, and where no tie in the packet reaches
+the field. The packets are the recorded run's slope rounding and
 valid-bin ties, the constructed F0 rounding tie and the standalone confidence tie; the
 last two also run the binding, with its packet corrupted, through the edge tests'
 comparison.

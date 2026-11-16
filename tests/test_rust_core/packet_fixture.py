@@ -1,10 +1,10 @@
 """The committed reference packets, and the rules the binding's packets are held to.
 
-``generate_packet_fixtures.py`` writes ``FIXTURE`` from the Python reference. Each
-stream holds the reference's packets chunk by chunk, and each tied packet its ties: per
-tie kind, its outcomes other than the reference's, each a ``{"section.key": value}`` map
-of every field that differs from the reference's packet when the decision goes that way
-(``tie_alternatives``), or ``None`` where none were computed.
+``FIXTURE`` holds the Python reference's packets, from the commit its ``generated_by``
+names. Each stream holds the reference's packets chunk by chunk, and each tied packet
+its ties: per tie kind, its outcomes other than the reference's, each a
+``{"section.key": value}`` map of every field that differs from the reference's packet
+when the decision goes that way, or ``None`` where none were computed.
 
 ``compare_stream`` holds the binding's packets to the reference's:
 
@@ -17,7 +17,7 @@ of every field that differs from the reference's packet when the decision goes t
 - a tie whose outcomes were not computed fails wherever it appears;
 - a packet that differs beyond rounding passes if one choice explains it: for each tie
   in the packet, the reference's outcome or one of its recorded outcomes, applied
-  together. No two chosen outcomes may set the same field (the generator records the
+  together. No two chosen outcomes may set the same field (the fixture records the
   joint outcomes of ties that can, on one of them). A field a chosen outcome sets must
   equal its value, or be within the rounding above around it, and every other field
   must match the reference as above;

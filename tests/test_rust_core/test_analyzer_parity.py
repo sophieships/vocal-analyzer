@@ -16,7 +16,7 @@ Cases:
 - each exercise of the catalog, and resonance off (the default metrics), on the same
   streams: the exercise only scores, and resonance never feeds back, so every estimator
   sees the recorded run's inputs and the recorded ties and their outcomes apply
-  packet for packet (the generator asserted the sections they reach are equal);
+  packet for packet (checked, section by section, when the fixture was generated);
 - packets of 0.5 s (2 s window) and of 1.0 s (1 s window), which share no calls with the
   recorded run, so no field may differ beyond rounding.
 
