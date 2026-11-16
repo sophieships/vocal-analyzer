@@ -13,10 +13,10 @@ import copy
 import json
 from typing import Any
 
-import numpy as np
 import pytest
 
 from tests.test_rust_core.analyzer_calls import exercise_library, recorded_calls
+from tests.test_rust_core.replay import committed_inputs
 from tests.test_rust_core.test_analyzer_edge_parity import RATE, traced_streams
 from tests.test_rust_core.test_analyzer_parity import Comparison, compare_stream, packet_ties
 from vocal_analyzer.realtime import analyzer
@@ -95,8 +95,7 @@ def test_only_an_availability_tie_waives_an_estimate_absent_on_one_side(
 def _rounding_tie_run(monkeypatch: pytest.MonkeyPatch) -> tuple[list[Any], list[Any], set[str]]:
     """An 80 ms float32 sine whose unrounded F0 lies 3.4e-10 Hz from 220.005, within its
     tau of 1.25e-9: one packet whose only tie is the F0's rounding."""
-    t = np.arange(1280) / RATE
-    signal = np.asarray(0.25 * np.sin(2 * np.pi * 219.76818495307117 * t), dtype=np.float32)
+    signal = committed_inputs()["f0 rounding tie"]
     config = RealtimeConfig(
         sample_rate_hz=RATE,
         packet_duration_s=0.08,

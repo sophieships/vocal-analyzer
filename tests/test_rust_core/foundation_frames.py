@@ -10,11 +10,15 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from functools import cache
-from itertools import accumulate
 
 import numpy as np
 
-from tests.test_rust_core.replay import ReplayStream, python_decimate, replay_streams
+from tests.test_rust_core.replay import (
+    ReplayStream,
+    chunk_timestamps,
+    python_decimate,
+    replay_streams,
+)
 from vocal_analyzer.realtime.analyzer import PITCH_WINDOW_S
 from vocal_analyzer.realtime.pitch import estimate_f0
 from vocal_analyzer.realtime.ring_buffer import FrameScheduler, MonoRingBuffer
@@ -32,12 +36,6 @@ def streams() -> tuple[ReplayStream, ...]:
 
 def _by_name(name: str) -> ReplayStream:
     return next(stream for stream in streams() if stream.name == name)
-
-
-def chunk_timestamps(stream: ReplayStream) -> list[float]:
-    """Each chunk's first-sample time, as the live hosts compute it."""
-    starts = accumulate(stream.chunk_sizes[:-1], initial=0)
-    return [start / stream.sample_rate_hz for start in starts]
 
 
 def decimated(stream: ReplayStream) -> ReplayStream:

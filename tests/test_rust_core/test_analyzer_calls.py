@@ -9,14 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from tests.test_rust_core.analyzer_calls import (
-    live_streams,
-    packet_dicts,
-    recorded_calls,
-    run_config,
-)
-from tests.test_rust_core.foundation_frames import chunk_timestamps
-from tests.test_rust_core.replay import ReplayStream
+from tests.test_rust_core.analyzer_calls import packet_dicts, recorded_calls, run_config
+from tests.test_rust_core.replay import ReplayStream, chunk_timestamps, live_streams
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 
 

@@ -24,15 +24,15 @@ module's calls in that run:
   once more after the stream, so packet k's calls are those from bound k to bound k + 1.
 
 The replay set never holds a prior override past its budget, so it never reaches
-``has_lower_octave_spectral_support``. ``octave_streams`` adds the four octave scenarios
-of ``tests/test_realtime/test_analyzer.py`` (a sustained dominant second harmonic, a
-genuine octave jump, and that jump under noise with seeds 0 and 616) at both microphone
-rates, which reach it through the analyzer's own calls. The replay set's recordings stop
-at 4 s. cmu-slt-a0001.wav is 3.4 s long, so the replay set already holds all of its /s/
-("Steels", "etc."); jfk.wav runs 11 s, and ``sibilant_streams`` adds it in full at both
-microphone rates. None of its frames reaches the sibilant detector (no frame has half
-its power in 4-8 kHz), so it adds 11 s of real speech on the rejecting side. The repo
-holds no other recorded speech.
+``has_lower_octave_spectral_support``. ``replay.octave_streams`` adds the four octave
+scenarios of ``tests/test_realtime/test_analyzer.py`` (a sustained dominant second
+harmonic, a genuine octave jump, and that jump under noise with seeds 0 and 616) at both
+microphone rates, which reach it through the analyzer's own calls. The replay set's
+recordings stop at 4 s. cmu-slt-a0001.wav is 3.4 s long, so the replay set already holds
+all of its /s/ ("Steels", "etc."); jfk.wav runs 11 s, and ``replay.sibilant_streams``
+adds it in full at both microphone rates. None of its frames reaches the sibilant
+detector (no frame has half its power in 4-8 kHz), so it adds 11 s of real speech on the
+rejecting side. The repo holds no other recorded speech.
 
 Each parity test reads the calls on the streams it covers: ``replay_names`` (40),
 ``analyzer_names`` (48, with the octave scenarios) or all 50.
@@ -49,8 +49,6 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from tests.helpers import streaming_audio as audio
-from tests.test_rust_core import replay
 from tests.test_rust_core.accumulator_calls import (
     ResonanceRecording,
     SibilantRecording,
@@ -58,7 +56,7 @@ from tests.test_rust_core.accumulator_calls import (
     resonance_frame_wrappers,
     sibilant_accumulator,
 )
-from tests.test_rust_core.foundation_frames import chunk_timestamps, streams
+from tests.test_rust_core.foundation_frames import streams
 from tests.test_rust_core.pitch_trace import (
     EstimateTrace,
     LowerOctaveTrace,
@@ -68,7 +66,7 @@ from tests.test_rust_core.pitch_trace import (
     trace_lower_octave_support,
 )
 from tests.test_rust_core.quality_trace import QualityTrace, trace_live_quality
-from tests.test_rust_core.replay import MICROPHONE_RATES, RECORDINGS, ReplayStream
+from tests.test_rust_core.replay import chunk_timestamps, live_streams, octave_streams
 from vocal_analyzer.exercises import scoring
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.models import ExerciseDefinition
@@ -323,58 +321,6 @@ def _quality_wrapper(recording: Recording, stream: str) -> Callable[..., Any]:
         return trace.result
 
     return estimate_live_quality
-
-
-def _octave_signals(rate: int) -> dict[str, np.ndarray]:
-    def complex_tone(amplitudes: tuple[float, float], duration_s: float) -> np.ndarray:
-        return audio.harmonic_complex(
-            frequency_hz=170.0, sample_rate_hz=rate, duration_s=duration_s, amplitudes=amplitudes
-        ).samples
-
-    def sine(frequency_hz: float, duration_s: float, amplitude: float = 0.5) -> np.ndarray:
-        return audio.sine_wave(
-            frequency_hz=frequency_hz,
-            sample_rate_hz=rate,
-            duration_s=duration_s,
-            amplitude=amplitude,
-        ).samples
-
-    upper = sine(340.0, 0.400)
-    signals = {
-        "dominant-h2": np.concatenate(
-            [complex_tone((0.8, 0.15), 0.200), complex_tone((0.05, 0.8), 0.280)]
-        ),
-        "octave-jump": np.concatenate([sine(170.0, 0.200), upper]),
-    }
-    for seed in (0, 616):
-        noise = np.random.default_rng(seed).normal(0.0, 0.03, len(upper))
-        signals[f"noisy-octave-jump-{seed}"] = np.concatenate([sine(170.0, 0.200), upper + noise])
-    return signals
-
-
-def octave_streams() -> list[ReplayStream]:
-    result = []
-    for rate in MICROPHONE_RATES:
-        for name, signal in _octave_signals(rate).items():
-            samples = np.asarray(signal, dtype=np.float32)
-            sizes = tuple(len(chunk) for chunk in audio.chunk_20ms(samples, rate))
-            result.append(ReplayStream(f"{name}-{rate}-20ms", samples, rate, sizes))
-    return result
-
-
-def sibilant_streams() -> list[ReplayStream]:
-    result = []
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(replay, "RECORDING_SECONDS", 60.0)
-        for rate in MICROPHONE_RATES:
-            samples = np.asarray(replay._recording(RECORDINGS["jfk"], rate), dtype=np.float32)
-            sizes = tuple(len(chunk) for chunk in audio.chunk_20ms(samples, rate))
-            result.append(ReplayStream(f"jfk-full-{rate}-20ms", samples, rate, sizes))
-    return result
-
-
-def live_streams() -> list[ReplayStream]:
-    return [*streams(), *octave_streams(), *sibilant_streams()]
 
 
 @cache

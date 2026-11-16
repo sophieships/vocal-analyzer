@@ -92,9 +92,8 @@ from tests.test_rust_core.analyzer_calls import (
     run_config,
 )
 from tests.test_rust_core.analyzer_feeds import FEEDS, fed
-from tests.test_rust_core.foundation_frames import chunk_timestamps
 from tests.test_rust_core.pitch_trace import EstimateTrace
-from tests.test_rust_core.replay import ReplayStream
+from tests.test_rust_core.replay import ReplayStream, chunk_timestamps
 from vocal_analyzer.realtime import analyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 
