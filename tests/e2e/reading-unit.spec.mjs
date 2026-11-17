@@ -148,15 +148,19 @@ test('on a phone the play bar reads the time of the total, and the timeline dock
 });
 
 // All measurements takes the reading's place and Back returns to the reading where it was left.
-test('All measurements opens in the reading's place and Back returns to the same scroll position', async ({ page }) => {
-  await openFoldReading(page, server.url, { width: 1280, height: 800 });
-  await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+test("All measurements opens in the reading's place and Back returns to the same scroll position", async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 763 });
+  // The phone's button is at the page's end, so pressing it leaves the reading scrolled.
+  const open = page.locator('.va-reading__actions[data-place="end"]').getByRole('button', { name: 'All measurements' });
+  await open.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
-  await page.locator('.va-reading__actions[data-place="head"]').getByRole('button', { name: 'All measurements' }).click();
+  expect(before).toBeGreaterThan(0);
+  await open.click();
   const measures = page.getByRole('region', { name: 'All measurements' });
   await expect(measures).toBeVisible();
   await expect(page.locator('#transcript-card')).toBeHidden();
-  await measures.getByRole('button', { name: /^take/ }).click();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.locator('body > header.va-header').getByRole('button', { name: /^Back to / }).click();
   await expect(measures).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
 });
