@@ -41,6 +41,6 @@ The bands and the vowel classes come from English speakers. In tonal languages p
 - **No pronunciation scoring.** The installed app's word and vowel timing is used to place measurements, not to judge how you pronounce anything.
 - **No loudness.** The app doesn't calibrate your microphone, so it doesn't report how loud you speak; see [Why is there no loudness number?](/docs/faq#why-is-there-no-loudness-number).
 
-## Evidence dots
+## Evidence
 
-The colored dot on each cell in **Everything measured** says how well the measurement itself has been checked, for example against reference measurements from outside the project. It says nothing about how listeners hear your voice. The only listener-based measurement is **Voice quality, estimated**, which predicts voice-quality ratings, not gender; both versions show it in **Everything measured** ([Voice quality, estimated](/docs/quality#voice-quality-estimated)). [Your first result](/docs/first-result#evidence-dots) explains each dot.
+The line under each measurement's name in **All measurements** says how well the measurement itself has been checked, for example against reference measurements from outside the project. It says nothing about how listeners hear your voice. The only listener-based measurement is **Voice quality, estimated**, which predicts voice-quality ratings, not gender; both versions show it in **All measurements** ([Voice quality, estimated](/docs/quality#voice-quality-estimated)). [Your first result](/docs/first-result#evidence) explains each level.

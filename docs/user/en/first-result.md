@@ -57,7 +57,7 @@ Below it, depending on the recording and the version:
 
 - **Phrase consistency** shows, for each phrase, the share of its voiced time inside your pitch band. It appears when you have a pitch band.
 - **Transcript** shows the words, one row per sentence or breath group of at most 25 words and 10 seconds, in the installed app with transcription. In the browser version it shows them for a recording restored from the installed app's backup. Each row gives the share of the phrase inside your pitch band, and a word that sat mostly outside the band is bold, and the timeline draws it in the outside color; when more than two thirds of the recording's words sat outside it, no word is bold or in that color, and the caption reads "Most words sat outside your band." A stretch where you made sound but said no words is a short **No words** row. During playback the row and the word being spoken are marked, and the transcript scrolls to keep the playing line a third of the way down; on a phone the page does this while the timeline sits above the play bar. Scroll it yourself and it stays where you put it, with **Follow playback** to bring it back; any seek brings it back too. Clicking the timeline or the play bar brings the phrase there into view; clicking a word or a row's time leaves the transcript where it is. Click a row's time to play that phrase; with the transcript focused, ↑ and ↓ move to the phrase before or after. **Loop phrase**, the repeat button beside the speed, plays the current phrase over and over until you press it again. You can correct the words ([Correct the words](#correct-the-words)).
-- **Vowel space · F1 × F2** and **Per-vowel resonance · F2** appear under **Vowels** in **Everything measured** when the analysis found enough different vowels.
+- **Vowel space · F1 × F2** and **Per-vowel resonance · F2** appear under **Vowels** in **All measurements** when the analysis found enough different vowels.
 
 ## Correct the words
 
@@ -69,23 +69,21 @@ Your words are kept as you type; nothing is analyzed again until you ask. While 
 
 In the browser version the analyzer, which the reading already needed, also times your words. If it was removed from the browser after the reading opened, the first click on the words asks **Download the analyzer once?**, and **Not now** leaves the words as they were.
 
-## Everything measured
+## All measurements
 
-**Everything measured** counts what the recording gave, such as "18 measurements in four families, two vowel charts, and 3 things this recording couldn't give." It has a button per family, **Pitch**, **Resonance**, **Weight & quality**, **Spectral & sibilants**, **Vowels** and **Not measured**, each with its count. A button opens that family below the card; pressed again, it closes it. **Show everything** opens every family at once.
+**All measurements**, a button at the top of the reading (at the end of the page on a phone), opens a page with every measurement of the recording in the reading's place. **Back**, or your browser's back button, returns to the reading where you left it.
 
-Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your band. A measurement that couldn't be made for this recording usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each cell.
+The page has a section per family, **Pitch**, **Resonance**, **Weight & quality**, **Spectral & sibilants**, **Vowels** and **Not measured**. Each family starts with its main number: pitch, expressiveness and resonance as scales like the reading's, the others as the first row. Each row has a **?** button that explains the measurement in a sentence, the value, and under the name how well the measurement has been checked ([Evidence](#evidence)). A measurement that couldn't be made for this recording usually has no row; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each measurement.
 
-### Evidence dots
+### Evidence
 
-Each cell has a colored dot that says how well the measurement itself has been checked. It says nothing about how listeners hear your voice.
+The line under each measurement's name says how well the measurement itself has been checked. It says nothing about how listeners hear your voice.
 
 - **Externally anchored:** {{ evidence_externally_anchored }} These are pitch, F1–F3, jitter and shimmer.
 - **Continuity-tested:** {{ evidence_continuity_tested }}
 - **Descriptive only:** {{ evidence_descriptive_only }}
 - **Experimental:** {{ evidence_experimental }}
 - **Externally validated perception:** {{ evidence_externally_validated_perception }}
-
-The last two share a color, so the legend lists them together as **Experimental / Externally validated perception**.
 
 ## Not measured
 
