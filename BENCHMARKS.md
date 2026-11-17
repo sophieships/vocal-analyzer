@@ -73,8 +73,8 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
 - `pvqd-pilot`: all 296 PVQD v4 human-rated connected-speech files, downloaded on demand from
   Mendeley Data and verified by per-file SHA256 and size. Natural-speech acoustic coverage for
   voice quality, not perceptual or clinical validation.
-- `world-resynth`: 56 pitch rows generated on demand: seven free-licence `public-open` and
-  `sustained-vowel` recordings resynthesised with WORLD under eight authored F0 contours (flat,
+- `world-resynth`: 56 pitch rows generated on demand: seven free-license `public-open` and
+  `sustained-vowel` recordings resynthesized with WORLD under eight authored F0 contours (flat,
   glides, voicing gaps, note steps, vibrato). The imposed F0 is the reference. Generation needs
   the benchmark-only `pitch-bench` group (`pyworld-prebuilt`).
 - `vocadito`: 40 unaccompanied singing excerpts (Zenodo 5578807, CC-BY-4.0, one pinned ZIP),
@@ -232,14 +232,14 @@ The speed and memory harness is described in [benchmarks/perf/README.md](benchma
 ## Gold-standard comparison
 
 What each anchor shows is in [docs/validation.md](docs/validation.md#externally-anchored); corpus
-licences are in `benchmarks/validation/CORPUS_SOURCING.md`. Mechanics a contributor needs:
+licenses are in `benchmarks/validation/CORPUS_SOURCING.md`. Mechanics a contributor needs:
 
 - **PTDB-TUG pitch** (24 rows, six female and six male speakers, two utterances each from `sa`,
   `si` and `sx`): the adapter downloads only the selected MIC WAVs and REF `.f0` sidecars.
   `expected_values` hold REF-derived `pitch.mean` and `pitch.median`. Comparison adds frame-level
   REF metrics (voiced/unvoiced agreement, 20% gross pitch error, fine bias/MAE/RMSE, octave error,
   missing and false-voiced rates), sampling the analyzer track at the REF 10 ms cadence and
-  centre-aligning it to the REF frame count. The `pitch.mean` tolerance is wider than
+  center-aligning it to the REF frame count. The `pitch.mean` tolerance is wider than
   `pitch.median` because the mean is more sensitive to short octave errors.
 - **CMU ARCTIC EGG pitch** (30 rows `arctic-egg-{bdl,jmk,slt}-<utterance>`, ten utterances per
   speaker, the first four being the public-seed continuity utterances): the rows analyze the same

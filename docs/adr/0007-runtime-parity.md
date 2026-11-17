@@ -73,9 +73,9 @@ can call the same function (it imports `summaries` already).
 
 ## Falsifiable prediction
 
-After this lands, the parity gate gains two cases that no current case covers: (a) analyse, change a
+After this lands, the parity gate gains two cases that no current case covers: (a) analyze, change a
 target override, re-present, with the expected bands fixed by hand in the fixture (the stored bands, not
-the current ones); (b) analyse with the speaker-vector save forced to fail, expecting a completed job
+the current ones); (b) analyze with the speaker-vector save forced to fail, expecting a completed job
 with the failure recorded. Both pass in both runtimes with 0 differing keys, the existing 24 cases stay
 green, and `ci_changes.py` lists `src/vocal_analyzer/web/**` so the gate runs for shell changes. If
 case (a) passes before the change lands, the case does not test #1007 and must be rewritten. #1007 and

@@ -53,7 +53,7 @@ needs fixing.
 - A CPU-heavy step starts through `scripts/ci_heavy.sh`. On the runner host it waits for
   one of the host's two heavy-job slots, which the other repositories' runners share.
 - Agents never dispatch workflows on `main` or any other branch to confirm hosted
-  behaviour, and never add temporary diagnostic workflows.
+  behavior, and never add temporary diagnostic workflows.
 - Moving CI to GitHub-hosted runners is a human-only kill switch:
   `gh variable set CI_RUNNER -R sophieships/vocal-analyzer --body ubuntu-latest`.
 - CI refuses a pull request that loosens a gate (a metric in
@@ -61,7 +61,7 @@ needs fixing.
   class, the repo-gates pin) unless it carries the `ratchet-loosen` label. The
   orchestrating session applies the label after reading the diff, never a sub-agent, and
   the pull request body says what is loosened and why. A label does not rerun CI; push
-  afterwards.
+  afterward.
 
 ## Sophie's instance
 
@@ -101,7 +101,7 @@ needs fixing.
 
 - The redesign spec in `docs/design/redesign/` describes UI that ships surface by
   surface; for those surfaces the spec leads and the code follows. Amend the spec in the
-  PR that changes the behaviour; Figma pictures the spec.
+  PR that changes the behavior; Figma pictures the spec.
 - The pictures are in the Figma folder the maintainer's Figma folder (not public):
   "Vocal Analyzer — Design System", "Vocal Analyzer — App" and "Vocal Analyzer — Flows
   & feedback" (FigJam). Read them with the Figma MCP tools.

@@ -34,8 +34,8 @@ is stored.
 
 The second-minimum rule (#1526, `engine/resonance_scale_curve.py`) reads the curve of summed
 costs over the 49 shifts, as the engine sums them in 32-bit floats. Its depth is the maximum minus the arg-min's cost;
-its competitor is the lowest local minimum (lower than both neighbours, an end point lower
-than its one neighbour, a run of equal costs counted once) at least 8 bins (a ratio of 1.12)
+its competitor is the lowest local minimum (lower than both neighbors, an end point lower
+than its one neighbor, a run of equal costs counted once) at least 8 bins (a ratio of 1.12)
 from the arg-min; its margin is the competitor's cost above the arg-min's as a share of the
 depth, 1.0 with no competitor. The scale is withheld when the margin is under 0.3. On known
 formant changes of 40 held-out speakers this withheld 1 of 236 readings, a wrong one, and on

@@ -43,7 +43,7 @@ are rounding.
    formula, kept in the Python tree beside the engine's; the Python-written parity fixture is what
    detects drift between them (`tests/test_models/test_vtl_parity_fixture.py` writes
    `tests/fixtures/web/vtl-parity.json` with the uncapped rule, 202 rows: a 300–3000 Hz sweep, the 20
-   distinct real values, 48 exact ties and the 700 Hz neighbours; `tests/test_web/vtl-parity.test.ts`
+   distinct real values, 48 exact ties and the 700 Hz neighbors; `tests/test_web/vtl-parity.test.ts`
    asserts it; spike 3's fixture used the capped engine function and could not judge this rule). The
    generator PR wires `--check` into `make check-contracts` (spike 1's patch did not touch the Makefile). The
    fixture, not the generator, is the ownership mechanism for the formula; the generator owns the

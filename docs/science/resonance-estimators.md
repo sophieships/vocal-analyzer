@@ -66,7 +66,7 @@ would trade one failure for another. The saved engine meets the same surplus
 poles and penalizes them in its ceiling search
 ([measurement-methods.md](../design/measurement-methods.md)). Both filters
 produced a reading in all 50 conditions. These fixtures are configured
-Gaussian-envelope centres, not measured resonances; the 22-recording
+Gaussian-envelope centers, not measured resonances; the 22-recording
 one-speaker replay in the review is reported, not reproduced here.
 
 ## Live tolerance from frame-to-frame spread
@@ -100,7 +100,7 @@ same synthetic vowels when #553 measured it.
 ## Voicing and sample-rate bounds
 
 Vowel segmentation derives pitch step from real voiced timestamps and their
-original frame indices. Nearest-neighbour acceptance is bounded by half that
+original frame indices. Nearest-neighbor acceptance is bounded by half that
 step, so an omitted pitch frame retains its own unvoiced cell. Both detected
 and externally aligned vowel paths use this lookup.
 

@@ -24,7 +24,7 @@ Publish the complete registry before measurement. Every changed
 executable, dependency, configuration or input requires a new reviewed freeze.
 The entrypoint compares the current inventory and input hashes before rendering.
 
-The anchor-input JSON has a `rows` array with all 96 catalogue entries. Each row
+The anchor-input JSON has a `rows` array with all 96 catalog entries. Each row
 contains `entry_id`, `raw_path`, `raw_sha256`, `raw_provenance_sha256`,
 `normalized_path`, `normalized_sha256`, `normalized_provenance_sha256`, and
 `historical_evidence` (an array of `{path, sha256}` records for saved application

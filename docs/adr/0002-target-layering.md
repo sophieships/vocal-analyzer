@@ -128,7 +128,7 @@ Risk: `shared/` becomes a dumping ground. Mitigation: the `shared-is-a-leaf` rul
 kernel only) is in the config.
 Risk: 19 small PRs take longer than one. Accepted: each is independently revertible and under the size
 block.
-Non-risk: runtime behaviour. Every move is a relocation of a symbol or a parameter; the parity gate and
+Non-risk: runtime behavior. Every move is a relocation of a symbol or a parameter; the parity gate and
 the benchmark self-comparison judge it.
 
 ## Assumptions

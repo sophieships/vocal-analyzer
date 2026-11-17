@@ -29,7 +29,7 @@ Downloads, into `benchmarks/.cache/` and fetched once; CMUdict and the CTC model
 checked against a pinned digest, except the TextGrids: they are range-read from the ZIP and
 checked by each member's CRC-32, so the ZIP's pinned MD5 is never compared:
 
-| File | Size | Licence | Use |
+| File | Size | License | Use |
 | --- | ---: | --- | --- |
 | LibriSpeech test-clean (openslr.org/12) | 346 MB | CC BY 4.0 | audio and transcripts |
 | LibriSpeech alignments (Lugosch 2019, zenodo 2619474): the test-clean TextGrids, range-read from the 623 MB ZIP | 3.3 MB | CC BY 4.0 | MFA reference phones |
@@ -82,10 +82,10 @@ or, for a word CMUdict lacks, the reference's phones for that token (counted in 
 1. **CTC** (`ctc.py` over `engine/ctc_alignment.py`): `facebook/wav2vec2-lv-60-espeak-cv-ft`
    in ONNX Runtime, Viterbi CTC alignment of the dictionary phones. The model's tokenizer
    phonemizes with espeak-ng (GPL-3.0); the backend maps CMUdict phones to the model's espeak
-   symbols instead. Blank frames inside a word are split between its neighbouring phones;
+   symbols instead. Blank frames inside a word are split between its neighboring phones;
    blanks between words stay unassigned. Frame times come from the feature encoder's geometry:
    a 320-sample (20 ms) stride and a 400-sample (25 ms) receptive field, so frame k reads
-   samples [320k, 320k + 400) and stands for the 20 ms cell centred on that window,
+   samples [320k, 320k + 400) and stands for the 20 ms cell centered on that window,
    [20k + 2.5, 20k + 22.5) ms. A recording of N samples gives (N - 400) // 320 + 1 frames,
    which the backend checks against the model's output. The 15 Nov run below spread the
    recording's duration over the emission count instead: on a 10 s file (499 frames, 20.04 ms
@@ -97,7 +97,7 @@ or, for a word CMUdict lacks, the reference's phones for that token (counted in 
    - The decoder is fed the start-of-transcript tokens, English, transcribe, no-timestamps, the
      text tokens and end-of-text.
    - The cross-attention weights of the ten alignment heads in the model's `config.json` are
-     cropped to the audio's frames, softmaxed, standardised across tokens, median-filtered
+     cropped to the audio's frames, softmaxed, standardized across tokens, median-filtered
      along time (width 7) and averaged over the heads.
    - DTW over the result assigns each token a 20 ms encoder frame.
    - A word starts at the frame of its first token and ends at the frame of the next word's first
@@ -122,7 +122,7 @@ every speaker 10 reference tokens of each vowel and 36 of 40 speakers 14. EY is 
 vowel.
 
 Not run: MMS forced-alignment weights are CC BY-NC 4.0, which an MIT app cannot ship.
-`charsiu/en_w2v2_fc_10ms` (10 ms frame classifier) states no licence on its model card and was
+`charsiu/en_w2v2_fc_10ms` (10 ms frame classifier) states no license on its model card and was
 trained on LibriSpeech with MFA labels, which would inflate its agreement with this reference.
 
 ## Result with the engine backend (16 Nov 2026, one run)
@@ -151,7 +151,7 @@ at `49256a948`, the engine's `ctc_wav2vec2` backend with the geometry's frame ti
   leave 0.9 % of vowels missed. Cells from 0 ms agree with MFA more often (76.7 %) and miss
   twice as many vowels (2.0 %). The backend keeps the geometry: the 2.5 ms offset is a property
   of the model, and MFA's own 10 ms frames are no reference for it.
-- A word without a pronunciation, given the wildcard token, costs its neighbours about what a
+- A word without a pronunciation, given the wildcard token, costs its neighbors about what a
   substituted word does (3.4 % missed against 3.1 %) and less than a deleted word (5.6 %).
 - The spread rows have 503 groups (402 stressed) against 486 (385) below. The tables count only
   the speaker-vowel groups that have 10 tokens in every row. Without the Whisper row the old
@@ -160,7 +160,7 @@ at `49256a948`, the engine's `ctc_wav2vec2` backend with the geometry's frame ti
   MFA's 9.31.
 - A word without a pronunciation gets the time between the phones around it. Its wildcard
   token alone holds a median 13 % of MFA's length for the word, and the time between its
-  neighbours a median 129 % (start within 28 ms and end within 43 ms of MFA's in the median;
+  neighbors a median 129 % (start within 28 ms and end within 43 ms of MFA's in the median;
   the full alignment's own word intervals are within 33 and 28 ms). Measured on the middle
   word of 185 of the utterances, one run.
 - Peak RSS was 1,656 MB with five transcripts per utterance (1,327 MB with four on 15 Nov);
@@ -206,8 +206,8 @@ Reading:
   reads 68.15 % and 0.99 %.
 - On stressed vowels of 60 ms or more, the CTC intervals give a per-vowel spread 0.4 points
   above MFA's (9.83 against 9.42), and 1.9 points under the floor's.
-- A wrong word in the transcript costs its neighbours little when it replaces or drops a
-  spoken word. A word in the text that was not spoken costs more: 23.2 % of the neighbouring
+- A wrong word in the transcript costs its neighbors little when it replaces or drops a
+  spoken word. A word in the text that was not spoken costs more: 23.2 % of the neighboring
   vowels are missed.
 - Whisper's cross-attention timing with equal shares per phone misses 45.7 % of vowels. The
   median onset distance from MFA is 75 ms over all paired vowels and 37 ms over those that
@@ -218,7 +218,7 @@ Reading:
   edit, so each edit row holds 983 utterances.
 - Time per audio second was recorded (CTC 0.096, Whisper 0.193, medians) while other
   benchmarks shared the machine, so the timing is inconclusive.
-- Unmeasured: a hand-labelled reference, voices outside read American English, and the
+- Unmeasured: a hand-labeled reference, voices outside read American English, and the
   browser's memory with a 318 MB model.
 
 Review measurements (one run each, scripts outside the repo; the stored alignments and the

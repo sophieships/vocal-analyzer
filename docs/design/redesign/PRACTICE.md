@@ -4,7 +4,7 @@ Built on `DESIGN.md` (Session 0). Canvas: "Vocal Analyzer — Practice" (Claude 
 
 PRACTICE-SCREENS.md (31 Oct 2026) describes the screens on the 29 Oct 2026 frames and supersedes the notes below on the aside, the target line, the Mic picker and the Metric chip, which moved into the picker, the pitch gauge, the transport and Take settings.
 
-Revision 1 (same day) came from the critique pass. Its changes are folded into the decisions below and summarised at the end.
+Revision 1 (same day) came from the critique pass. Its changes are folded into the decisions below and summarized at the end.
 
 ## Decisions
 
@@ -18,10 +18,10 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
 4. **Band.** The band owns the full width.
 5. **Glance is not dimmed Guide.** Glance hides the number and the pill and dims the trace, the marker and the ticks to 30 %. The zone fill and its edge stay at full strength, so the in/out state reads at a look. To peek, press and hold the gauge on a phone, or hover / hold Space on desktop. Glance's caption reads "Trust your ear. The gauge is here when you want it."
 6. **No countdown; voice starts the clock.** Start arms the take ("Ready when you are"). The first voiced frame starts the clock and the exercise contour. Audio from Start onwards is kept.
-7. **Start and Stop share a place**: the circle in Practice's transport. At Idle the transport sits in the page under the gauge and the circle reads Start; from Start until the recap resolves the transport is docked, in the tab bar's place on phones and at the foot of the window from 640 px, and the circle is the 72 px Stop while running. (Until 29 Oct 2026 the phone's Start was the tab bar's centre circle; the circle is gone, DESIGN-SHELL.md §6.) Space starts and Esc stops. While a take runs, Space never starts or stops it: held, it is the peek key in Glance, and it does nothing in Guide and Blind. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
+7. **Start and Stop share a place**: the circle in Practice's transport. At Idle the transport sits in the page under the gauge and the circle reads Start; from Start until the recap resolves the transport is docked, in the tab bar's place on phones and at the foot of the window from 640 px, and the circle is the 72 px Stop while running. (Until 29 Oct 2026 the phone's Start was the tab bar's center circle; the circle is gone, DESIGN-SHELL.md §6.) Space starts and Esc stops. While a take runs, Space never starts or stops it: held, it is the peek key in Glance, and it does nothing in Guide and Blind. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
 8. **Time in band while running is a growing duration** ("0:58 inside your band"), never a percentage. It shows in Guide only. In Glance and Blind the transport says "Recording" in that slot. The share in band waits for the recap.
 9. **Landscape phone.** The gauge takes the full height on the left, the readout sits in a top strip, and the transport is a vertical rail on the right with Stop at mid-height. The window is 12 s, and the header is hidden while running.
-10. **Live resonance.** It has no band (#662), no status colour, and never counts toward time in band. It draws as a rolling median with a soft straw spread ribbon, taken only from frames the voicing gate accepts and spanning the take's last 3 s of voiced time; while the voice is silent the trace has a gap, as the pitch trace does, and the number keeps the median where the voice left it, fading when the pitch number does. It says once: "Live resonance is a rougher estimate, so it has no band." In Both on a wide screen (900 px and up), pitch takes two thirds of the width and resonance one third.
+10. **Live resonance.** It has no band (#662), no status color, and never counts toward time in band. It draws as a rolling median with a soft straw spread ribbon, taken only from frames the voicing gate accepts and spanning the take's last 3 s of voiced time; while the voice is silent the trace has a gap, as the pitch trace does, and the number keeps the median where the voice left it, fading when the pitch number does. It says once: "Live resonance is a rougher estimate, so it has no band." In Both on a wide screen (900 px and up), pitch takes two thirds of the width and resonance one third.
 11. **Recap order: listen, rate, numbers.**
     - Play is the only filled control until the person rates; Save is secondary until the numbers appear.
     - Before rating, nothing names or previews the numbers: "Your ear goes first. The numbers follow once you've rated." The quiet "Skip to the numbers" link is 13 px, in text.2.
@@ -34,7 +34,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
 
 ## Contour exercises
 
-The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance) with a dashed centre line. It fills sage while the voice is on it. The band zone becomes a dashed outline for orientation. Status words become "on the contour", "near the contour" and "N Hz under the contour", and the transport says "0:33 on the contour". The rule: the target shape fills sage when you're inside it, whether it's your band or a contour.
+The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance) with a dashed center line. It fills sage while the voice is on it. The band zone becomes a dashed outline for orientation. Status words become "on the contour", "near the contour" and "N Hz under the contour", and the transport says "0:33 on the contour". The rule: the target shape fills sage when you're inside it, whether it's your band or a contour.
 
 ## One primary action, by screen
 
@@ -111,7 +111,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 
 ## Revision 1: the critique, briefly
 
-- **Arm's length.** In vs not-in read well from the zone fill. Near vs out did not: a 2 px connector in stone vs dusk is invisible at 60 cm, and the two status fills are nearly the same lightness. Near and out are now told apart by words and distance (pill text, connector length), not colour, and the lit edge adds direction. The light theme's in-zone (1.27 : 1 on the page) was too faint; the white bed and edge fix it.
+- **Arm's length.** In vs not-in read well from the zone fill. Near vs out did not: a 2 px connector in stone vs dusk is invisible at 60 cm, and the two status fills are nearly the same lightness. Near and out are now told apart by words and distance (pill text, connector length), not color, and the lit edge adds direction. The light theme's in-zone (1.27 : 1 on the page) was too faint; the white bed and edge fix it.
 - **Motion that isn't data.** The stepper's current segment filled with time, and Blind showed a second level bar. Both are removed. What still moves: marker, trace, number, pill/zone state, the transport's level meter and elapsed time, all data.
 - **One primary.** Filled-ink stage markers and a filled chosen rating read as buttons; both are now neutral. The exercise chip offered a change that can't happen mid-take; it's now a label. Server refused offered "Try again" as the circle while the real fix was in Settings; it's corrected.
 - **Blind.** Three lines said what was withheld ("Gauges are off", "numbers in the recap", "reviewed in the recap"). They're replaced by something to attend to and a plain "Recording".
@@ -120,7 +120,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 ## Open for implementation
 
 - The near margin on the live gauge is served by the analyzer per metric (#905), never a client constant. The prototype uses 12 Hz as a stand-in.
-- Resolved, then superseded: the tab bar's centre circle read Practice elsewhere and Start on Practice (SYSTEM-STATES.md §5, shipped in #1079); since 29 Oct 2026 the tab bar has four plain links and Start is in Practice's transport at every width (decision 7).
+- Resolved, then superseded: the tab bar's center circle read Practice elsewhere and Start on Practice (SYSTEM-STATES.md §5, shipped in #1079); since 29 Oct 2026 the tab bar has four plain links and Start is in Practice's transport at every width (decision 7).
 - Shipped with Idle and Running (#1084, part 1), where the canvas left room:
   - The target line states the pitch band, so it shows while the Metric chip includes pitch; Resonance alone hides it.
   - The phone transport stays docked from Start until the recap resolves.

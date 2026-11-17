@@ -30,7 +30,7 @@ make bench-resonance-scale-train RESONANCE_SCALE_ARGS="--workers 6"
   The frame cost is the engine's `frame_costs`, so training and analysis score a template the
   same way.
 - **Output**: the artifact at `--out` (the packaged path by default), with the provenance of
-  the run: corpus, licence, speakers, frames, iterations, seed and trainer. The trained
+  the run: corpus, license, speakers, frames, iterations, seed and trainer. The trained
   templates and each speaker's shift are also saved as
   `benchmarks/.artifacts/resonance-scale/templates-dev-clean-k64.npz`. `--out PATH` writes
   the artifact elsewhere, to compare it with the packaged one before replacing it.

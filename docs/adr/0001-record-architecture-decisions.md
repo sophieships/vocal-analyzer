@@ -56,7 +56,7 @@ Agents read `docs/adr/` because `AGENTS.md` says so; lane 09's harness can be re
 
 Rerunning lane 09 after `docs/adr/` exists with these nine files, three rounds, same model and effort as
 the 2026-10-22 runs (Opus 5.5, medium, read-only tools, no memory), with `<agent notes>`'s revision guard
-parameterised to the new commit and the answer key held out of the cold context as the harness already
+parameterized to the new commit and the answer key held out of the cold context as the harness already
 does: the median total turns over the three rounds is below 168 (the best 2026-10-22 round) with the
 score at 19/20 or better; and none of the ten answers cites a `docs/design` file for a choice an ADR
 records. Pass is below 168; fail is at or above 183 (the 2026-10-22 mean); between them the result is
