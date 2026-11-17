@@ -12,7 +12,7 @@ Until you choose a goal, the app uses **Tracking only**: no bands and no referen
 
 Earlier versions used the feminine reference until you chose. If you had saved recordings then and never chose a goal, the app keeps the feminine reference for you, and a notice above your recordings asks once whether to keep it or choose a goal. **Keep the feminine reference** saves it as your goal; **Choose a goal** opens Settings.
 
-## Choose a base profile
+## Choose a profile
 
 The profile in Settings is a choice of four:
 
