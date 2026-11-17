@@ -1,6 +1,6 @@
 # The reading's states
 
-The states of one recording's reading, moved out of STUDIO.md on 5 Nov 2026 when that file reached the size cap. STUDIO.md keeps the reading, the phone reading, Everything measured and the demo data; the library's states are in LIBRARY.md and the notice family in SYSTEM-STATES.md.
+The states of one recording's reading, moved out of STUDIO.md on 5 Nov 2026 when that file reached the size cap. STUDIO.md keeps the reading, the phone reading, All measurements and the demo data; the library's states are in LIBRARY.md and the notice family in SYSTEM-STATES.md.
 
 The Figma App file has no frames for these states; this section is the spec. Notices sit in one slot at the top of the content column (`#studio-notices`, beside the rail from 1024 px), ordered as SYSTEM-STATES.md §2 says.
 - Loading = static skeleton of the reading's top (three standing rows and a chart), read as "Loading <name>"; the reading replaces it.

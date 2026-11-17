@@ -2,8 +2,8 @@
 
 The pure helpers live in studio-logic.ts and are node-tested in
 test_studio_logic_js.py. These tests render a take under jsdom and read the
-reading's headline, hero scales and provenance, drive the "Everything measured"
-card, the .reveal entrance settling, and the resonance-unit preference.
+reading's headline, hero scales and provenance, open and leave All measurements,
+and the resonance-unit preference.
 """
 
 from __future__ import annotations
@@ -136,42 +136,40 @@ def test_low_confidence_metric_reads_about_with_a_hollow_dot_and_its_reason(
     assert out["others"] == 1
 
 
-def test_everything_measured_counts_the_take_and_opens_each_family(studio_runs: dict) -> None:
-    """The card counts the take's cells per family; every family starts closed. A family button
-    opens that family and moves to it, a re-render keeps it open, Show everything opens all of
-    them and pressed again closes them."""
+def test_all_measurements_opens_in_place_and_back_returns_to_the_reading(
+    studio_runs: dict,
+) -> None:
+    """The reading's All measurements button shows the page in the reading's place with its
+    title focused and the phone header's Back set; the banded metrics lead their families as
+    scales and the rest are rows of name and value. The page's Back leaves through the history
+    entry the page added, scrolls the reading back to where it was and refocuses the button; a
+    hash change closes the page without scrolling."""
     out = studio_runs["measured"]
 
-    assert out["title"] == "Everything measured"
-    assert out["sentence"] == "5 measurements in three families."
-    assert out["initial"]["open"] == []
-    assert [b["text"] for b in out["initial"]["buttons"]] == [
-        "Show everything",
-        "Pitch 3",
-        "Resonance 1",
-        "Weight & quality 1",
+    assert out["before"]["hidden"] is True
+    assert out["before"]["dashboard"] is False
+    opened = out["opened"]
+    assert opened["hidden"] is False
+    assert opened["dashboard"] is True
+    assert opened["history"] == out["before"]["history"] + 1
+    assert opened["title"] == "All measurements"
+    assert opened["back"] == "Morning take"
+    assert opened["focused"] is True
+    assert opened["families"] == [
+        {
+            "name": "Pitch",
+            "scales": ["f0", "pitch_expressiveness"],
+            "rows": [["Pitch range", "9 ST"]],
+        },
+        {"name": "Resonance", "scales": ["formant_dispersion"], "rows": []},
+        {"name": "Weight & quality", "scales": [], "rows": [["HNR", "18 dB"]]},
     ]
-    assert out["afterPitch"]["open"] == ["Pitch"]
-    assert [b["expanded"] for b in out["afterPitch"]["buttons"]] == [
-        "false",
-        "true",
-        "false",
-        "false",
-    ]
-    assert out["scrolledTo"] == ["Pitch"]
-    assert out["afterRerender"] == ["Pitch"]
-    assert out["afterAll"]["open"] == ["Pitch", "Resonance", "Weight & quality"]
-    assert [b["expanded"] for b in out["afterAll"]["buttons"]] == ["true"] * 4
-    assert out["afterNone"] == []
-
-
-def test_reveal_animation_settles_after_render(studio_runs: dict) -> None:
-    """A rendered .reveal block drops the class after a timeout when animationend never fires,
-    so no block stays translucent."""
-    out = studio_runs["reading"]
-
-    assert out["bayRevealsBeforeTimeout"] > 0
-    assert out["revealsAfterTimeout"] == 0
+    assert out["closed"]["hidden"] is True
+    assert out["closed"]["dashboard"] is False
+    assert out["closed"]["focusBack"] is True
+    assert out["afterHash"]["hidden"] is True
+    assert out["headers"][1] == "Morning take"
+    assert out["scrolls"] == [0, 640, 0]
 
 
 def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(

@@ -95,7 +95,6 @@ Component classes live in `web/ui-src/input.css` and the stylesheets it imports,
 component family or surface part (`controls.css`, `practice-recap.css`), under
 `@layer components` (explicit rules, so never tree-shaken) and compile into the bundle:
 
-- **Structure:** `.kicker` (section eyebrow), `.rule` (engraved divider).
 - **Buttons:** `.btn-amber` (primary) and `.btn-ghost`, each with a `:disabled` state,
   `.icon-btn`. Each screen has one primary action in
   `.btn-amber`; every other action is `.btn-ghost`.
@@ -115,8 +114,8 @@ sources.
 
 ## Fonts (self-hosted)
 
-`--font-display` is **Archivo**, `--font-mono` is **Martian Mono** (used via
-`.mono`). They are declared in `@theme` (the only thing kept in `@theme`).
+`--font-display` is **Archivo**, `--font-mono` is **Martian Mono** (no rule
+uses it since #1219). They are declared in `@theme` (the only thing kept in `@theme`).
 The redesign family is **Atkinson Hyperlegible Next** (SIL OFL 1.1), a
 variable font from `@fontsource-variable/atkinson-hyperlegible-next`, read
 through `--va-font-sans`. Its face is declared and self-hosted, and no
@@ -162,9 +161,6 @@ them, except for these deliberate differences:
 - **Studio master–detail library** stays (user decision): the prototype's
   single-recording console scales poorly past a handful of takes. Only the
   analysis pane inside the detail view tracks `studio-console.html`.
-- **Evidence legend above the metric-family panels** (`#studio-bays`) — the
-  prototype puts it at the bottom; readers scan the panels from the top, so the
-  key to the evidence dots comes first.
 - **ⓘ inline explainers and the footnote under the spectrum** stay; the
   prototype has neither.
 - **Transcript word highlighting during playback, and click-to-seek** stay;

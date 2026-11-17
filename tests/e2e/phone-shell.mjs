@@ -8,14 +8,14 @@ import { expect } from '@playwright/test';
 // header's feedback chip alone, with the transport in the tab bar's place; in the recap, the
 // header at rest with the recap's action bar in the tab bar's place.
 const shellHeader = page => page.locator('body > header.va-header');
-export const shell = (page, state = 'rest') => {
+export const shell = (page, state = 'rest', backTo = 'Recordings') => {
   const header = shellHeader(page);
   const tabs = page.locator('body > nav.va-tabbar');
   const theme = ['header theme toggle', header.getByRole('button', { name: /^Switch to (light|dark) theme$/ })];
   if (state === 'running') return [['header feedback chip', header.getByRole('button', { name: /^Feedback: / })]];
   const top = [
     state === 'back'
-      ? ['header Back', header.getByRole('button', { name: 'Back to Recordings', exact: true })]
+      ? ['header Back', header.getByRole('button', { name: `Back to ${backTo}`, exact: true })]
       : ['header wordmark', header.getByRole('link', { name: 'Vocal Analyzer', exact: true })],
     theme,
   ];

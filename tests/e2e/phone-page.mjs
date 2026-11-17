@@ -19,13 +19,17 @@ export const defineElementNames = page => page.evaluate(() => {
     + ` "${(node.getAttribute('aria-label') ?? node.textContent).trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
 });
 
-// Scrolls the action to the middle of the viewport and names what is wrong with its placement.
+// Scrolls the action to the middle of the band the page scrolls things into (the viewport inside
+// its scroll padding, which clears the fixed bars) and names what is wrong with its placement.
 export const placementProblems = action => action.evaluate(element => {
   const name = window.e2eName;
   // Only the page scrolls, and only vertically: scrolling the action into view could also scroll
   // a sideways-scrolling bar or the page and hide where it rests.
   const start = element.getBoundingClientRect();
-  window.scrollBy({ top: start.top + start.height / 2 - window.innerHeight / 2, behavior: 'instant' });
+  const padding = getComputedStyle(document.documentElement);
+  const top = parseFloat(padding.scrollPaddingTop) || 0;
+  const bottom = window.innerHeight - (parseFloat(padding.scrollPaddingBottom) || 0);
+  window.scrollBy({ top: start.top + start.height / 2 - (top + bottom) / 2, behavior: 'instant' });
   const box = element.getBoundingClientRect();
   const width = document.documentElement.clientWidth;
   const problems = [];

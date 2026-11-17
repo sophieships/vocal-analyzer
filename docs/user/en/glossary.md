@@ -6,13 +6,13 @@ category: reference
 
 # Glossary
 
-Each measurement below shows the same text as its **i** button in the reading's **Everything measured**. The other terms are the words you meet on screen and in these pages.
+Each measurement below shows the same text as its **?** button on the reading's **All measurements**. The other terms are the words you meet on screen and in these pages.
 
 ## Terms
 
 - **[Compare](/docs/progress#compare)**: two recordings on one page, older and newer, with how far pitch, resonance and expressiveness moved against your bands.
-- **[Everything measured](/docs/first-result#everything-measured)**: every measurement of a recording, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
-- **[Evidence dots](/docs/first-result#evidence-dots)**: the colored dot on each cell, which says how well the measurement itself has been checked, not how listeners hear your voice.
+- **[All measurements](/docs/first-result#all-measurements)**: every measurement of a recording, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
+- **[Evidence](/docs/first-result#evidence)**: the line under each measurement's name, which says how well the measurement itself has been checked, not how listeners hear your voice.
 - **[Exercise adherence](/docs/practice-exercises)**: the share of time your live pitch stayed close to a scored exercise's target line.
 - **[F0](/docs/pitch)**: fundamental frequency, how many times per second your vocal folds vibrate, which you hear as pitch.
 - **[Formant](/docs/resonance)**: a frequency your vocal tract amplifies; F1 is the lowest, and the spacing between formants is the resonance number.

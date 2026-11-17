@@ -93,18 +93,32 @@ test.describe('phone layout of every route', () => {
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
-        // The metric cards and vowel charts sit in families "Everything measured" opens; open them all
-        // to include them.
-        await page.getByRole('button', { name: 'Show everything' }).click();
-        await expect(page.locator('#studio-bays .cell').first()).toBeVisible();
-        await expect(page.locator('#vowel-space-host svg')).toBeVisible();
       },
       actions: page => [
         button(page, 'Play'),
         ['seek bar', page.getByRole('slider', { name: 'Seek within recording' })],
         ['speed button', page.locator('#speed-btn')],
-        button(page, 'Show everything'),
+        ['All measurements button', page.locator('.va-reading__actions[data-place="end"]').getByRole('button', { name: 'All measurements' })],
         ['Edit bands link', page.getByRole('link', { name: 'Edit bands' })],
+      ],
+    },
+    {
+      name: 'All measurements',
+      textSizes: [100, 125, 200],
+      // The header's Back names the recording while the page is open.
+      shell: 'back',
+      backTo: 'take-3',
+      async open(page) {
+        await page.goto(`${server.url}#recordings/take-3`);
+        const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
+        await agreeToRuntimeDownload(page, loaded);
+        await expect(loaded).toBeVisible();
+        await page.locator('.va-reading__actions[data-place="end"]').getByRole('button', { name: 'All measurements' }).click();
+        await expect(page.locator('#studio-measurements .va-measure').first()).toBeVisible();
+        await expect(page.locator('#studio-measurements .va-chart').first()).toBeVisible();
+      },
+      actions: page => [
+        ['first Explain control', page.locator('#studio-measurements .va-explain').first()],
       ],
     },
     {
@@ -207,7 +221,7 @@ test.describe('phone layout of every route', () => {
               const at = `${textSize}% text:`;
               await scrollToTop(page, route.shell);
               for (const problem of await shellControlProblems(page)) problems.push(`${at} ${problem}`);
-              for (const [label, action] of [...shell(page, route.shell), ...route.actions(page)]) {
+              for (const [label, action] of [...shell(page, route.shell, route.backTo), ...route.actions(page)]) {
                 if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
                 else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
               }

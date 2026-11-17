@@ -31,7 +31,7 @@ def test_report_render_preserves_partial_results_when_summary_render_fails() -> 
     # The timeline and the transcript are shown although the summary failed.
     assert len(result["playbackShowArgs"]) == 1
     assert result["notices"] == [["missingParts", ["Summary unavailable: summary boom"]]]
-    assert result["studioBaysText"] == "Summary unavailable: summary boom"
+    assert result["studioTopText"] == "Summary unavailable: summary boom"
 
 
 @pytest.mark.requires_node
@@ -101,7 +101,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 
         const elements = {{
           'main-content': createElement('main-content'),
-          'studio-bays': createElement('studio-bays'),
+          'studio-top': createElement('studio-top'),
         }};
         elements['main-content'].classList.add('hidden');
 
@@ -181,7 +181,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             mainContentHidden: mainContent.classList.contains('hidden'),
             playbackShowArgs,
             notices: noticeCalls,
-            studioBaysText: elements['studio-bays'].textContent,
+            studioTopText: elements['studio-top'].textContent,
           }}));
         }})().catch((error) => {{
           console.error(error);

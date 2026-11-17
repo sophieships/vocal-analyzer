@@ -1,6 +1,5 @@
-import type { Metric, Band, Targets, Ranges, Tolerances, NearMargins } from './types';
+import type { Metric } from './types';
 import { evidence } from '../application/catalog.json';
-import { bandStatus, bandStatusText } from '../band-status';
 /*
  * Pure logic for the Studio renderer — extracted from studio.ts so the branch
  * matrix (verdict phrasing, the key->family fallback for pre-tagging sessions,
@@ -64,22 +63,13 @@ export function shortLabelOf(m: Metric) {
   }
 
 // The explain sheet's text: the metric's tooltip, and for the voice-quality rating the model's
-// typical error, which the cell no longer carries (STUDIO.md, Everything measured).
+// typical error, which its row does not carry (STUDIO.md, All measurements).
 export function explanationOf(m: Metric) {
     var mae = m.extras && m.extras.uncertainty_mae;
     if (m.key !== "voice_quality_perception" || mae == null) return m.tooltip || "";
     return m.tooltip + " Typically off by about " + Math.round(mae) + " points.";
   }
 
-  // Evidence tier -> dot class. The labels come from the evidence catalog, so
-  // the dots, the legend and the catalog name each tier the same way.
-const EVIDENCE_CLASS: Record<string, string> = {
-    "externally anchored": "ev-anchored",
-    "continuity-tested": "ev-continuity",
-    "descriptive only": "ev-descriptive",
-    experimental: "ev-perception",
-    "externally validated perception": "ev-perception",
-  };
 const EVIDENCE_TIERS: Record<string, {label: string}> = evidence.tiers;
 
 export function byKey(metrics: Metric[] | undefined, key: string) {
@@ -94,11 +84,6 @@ export function byKey(metrics: Metric[] | undefined, key: string) {
 // measured, each with the registry's plain-language reason.
 export function isUnmeasured(m: Metric) {
     return m.value == null && !!(m.extras && m.extras.unavailable_note);
-  }
-export function unavailableNotes(metrics: Metric[]) {
-    return metrics
-      .filter(isUnmeasured)
-      .map(function (m) { return { key: m.key, label: shortLabelOf(m), note: m.extras!.unavailable_note! }; });
   }
 
 // Measurement warnings the registry tags with a reason code: noise, a sample
@@ -118,21 +103,6 @@ export function confidenceConditions(metric: Metric, metrics: Metric[]) {
     return metrics
       .filter(function (m) { return m.category === "warning" && !!m.formatted_value && reasons.indexOf(m.extras?.reason ?? "") >= 0; })
       .map(function (m) { return m.formatted_value!; });
-  }
-
-var NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six"];
-function counted(count: number, one: string, many: string, word?: boolean) {
-    return (word && count < NUMBER_WORDS.length ? NUMBER_WORDS[count] : String(count)) + " " + (count === 1 ? one : many);
-  }
-
-// The "Everything measured" sentence: "18 measurements in four families, two vowel charts, and
-// 3 things this recording couldn't give." Vowel charts and unmeasured things are left out at zero.
-export function measuredSummary(counts: { measurements: number; families: number; vowelCharts: number; unmeasured: number }) {
-    var parts = [counted(counts.measurements, "measurement", "measurements") + " in " + counted(counts.families, "family", "families", true)];
-    if (counts.vowelCharts) parts.push(counted(counts.vowelCharts, "vowel chart", "vowel charts", true));
-    if (counts.unmeasured) parts.push(counted(counts.unmeasured, "thing", "things") + " this recording couldn't give");
-    var last = parts.pop()!;
-    return (parts.length ? parts.join(", ") + (parts.length > 1 ? ", and " : " and ") : "") + last + ".";
   }
 
 export function familyOf(m: Metric) { return m.family || FALLBACK_FAMILY[m.key] || "Other"; }
@@ -159,137 +129,41 @@ export function splitValueUnit(metric: Metric | null | undefined) {
     return { value: fv, unit: "" };
   }
 
-  // ── bay-cell status captions + mini target meters ──────────────────────────
-
-  // Legacy payloads predate served expressiveness targets; keep the profile's
-  // 3-6 ST default as a display-only fallback. Current payloads always win.
-export const EXPRESSIVENESS_FALLBACK = { low: 3, high: 6 };
-
-export function targetOrLegacyFallback(targets: Targets | undefined, key: string, fallback: Band) {
-    targets = targets || {};
-    return Object.prototype.hasOwnProperty.call(targets, key) ? targets[key] : fallback;
-  }
-
-  // One-line cell captions for metrics without a target band — descriptive
-  // context only (what the number is), never an invented threshold.
-export const CELL_CAPTIONS: Record<string, string> = {
-    percentage_voiced: "of frames",
-    pitch_dynamism_quotient: "descriptive",
-    pitch_range: "descriptive",
-    f0_tilt_coherence: "descriptive correlation",
-    hnr_db: "voice clarity",
-    cpps_db: "voice clarity",
-    alpha_ratio: "LTAS",
-    hammarberg_index: "LTAS",
-    spectral_slope: "LTAS",
-    jitter_local: "descriptive",
-    shimmer_local: "descriptive",
-    sibilant_cog: "/s/ brightness",
-    sibilant_spread: "descriptive",
-    sibilant_skewness: "descriptive",
-    sibilant_kurtosis: "descriptive",
-    formant_ceiling_hz: "analysis setting",
-    num_voiced_frames: "frame count",
-    speaker_similarity: "tracking cue",
-  };
-export const FORMANT_TONES: Record<string, string> = { f1_median: "f1", f2_median: "f2", f3_median: "f3" };
-
 // A metric the analyzer flags as low confidence reads "about" before its
 // distance; the state itself does not change.
 export function lowConfidence(metric: Metric | null | undefined) {
     return !!metric && !!metric.extras && metric.extras.confidence === "low";
   }
 
-  // Status caption for one bay cell -> {caption, tone?} or null (no caption).
-  // Target-band status for the leads, including the editable expressiveness
-  // continuity target; descriptive context for the rest.
-export function cellStatus(
-    metric: Metric, targets: Targets = {}, tolerances: Tolerances = {}, margins: NearMargins = {}
-  ) {
-    var approx = lowConfidence(metric);
-    if (metric.key === "f0") {
-      var ps = leadStatus("pitch", metric, targets, tolerances, margins);
-      return ps ? { caption: bandStatusText(ps, "Hz", approx) } : null;
-    }
-    if (metric.key === "formant_dispersion") {
-      var rs = leadStatus("resonance", metric, targets, tolerances, margins);
-      if (!rs) return { caption: "primary resonance metric" };
-      return { caption: "primary resonance metric · " + bandStatusText(rs, "Hz", approx) };
-    }
-    if (metric.key === "pitch_expressiveness") {
-      var expressivenessBand = targetOrLegacyFallback(
-        targets || {}, "expressiveness", EXPRESSIVENESS_FALLBACK
-      );
-      var es = bandStatus(
-        "expressiveness", metric.value, expressivenessBand,
-        (margins || {}).expressiveness, (tolerances || {}).expressiveness
-      );
-      return es ? { caption: bandStatusText(es, "ST", approx) } : null;
-    }
-    if (FORMANT_TONES[metric.key]) {
-      return { caption: metric.key.slice(0, 2).toUpperCase(), tone: FORMANT_TONES[metric.key] };
-    }
-    var caption = CELL_CAPTIONS[metric.key];
-    return caption ? { caption: caption } : null;
-  }
-
-  // Compound-value cells rendered as smaller mono pieces (dim separators)
-  // instead of one wrapping string -> {main: [{text, dim?}], caption} or null
-  // for ordinary single-value metrics. Uses the structured extras when
-  // present; without them the cell falls back to the formatted string.
-export function compactCell(metric: Metric) {
+// A compound value as one string that never breaks ("137 / 170 / 213 Hz"), with the line that
+// names its parts, or null for an ordinary single-value metric. Uses the structured extras when
+// present; without them the row shows the formatted string.
+export function compactCell(metric: Metric): { value: string; detail: string | null } | null {
     var x = metric.extras || {};
     if (metric.key === "f0_distribution" && x.p5_hz != null && x.p95_hz != null && metric.value != null) {
-      var caption = "p5 · median · p95";
-      if (x.iqr_hz != null) caption += " · IQR " + Math.round(x.iqr_hz) + " Hz";
       return {
-        main: [
-          { text: String(Math.round(x.p5_hz)) },
-          { text: " / ", dim: true },
-          { text: String(Math.round(metric.value)) },
-          { text: " / ", dim: true },
-          { text: String(Math.round(x.p95_hz)) },
-        ],
-        caption: caption,
+        value: [x.p5_hz, metric.value, x.p95_hz].map(Math.round).join(" / ") + " Hz",
+        detail: "p5, median and p95" + (x.iqr_hz != null ? "; IQR " + Math.round(x.iqr_hz) + " Hz" : ""),
       };
     }
     if (metric.key === "voice_quality_perception" && x.severity != null) {
       // No caption (STUDIO.md revision 2): what the rating is and is not lives in its explain sheet.
-      var main: { text: string; dim?: boolean }[] = [{ text: "severity " + Math.round(x.severity * 10) / 10 + " / 100" }];
-      return { main: main };
+      return { value: "severity " + Math.round(x.severity * 10) / 10 + " / 100", detail: null };
     }
-
     if (metric.key === "per_vowel_coverage" && x.segment_count != null && x.vowel_class_count != null) {
-      var pvCaption = "segments / vowel classes";
-      if (x.mean_stability != null) {
-        pvCaption += " · stability " + (Math.round(x.mean_stability * 100) / 100).toFixed(2);
-      }
-      return {
-        main: [
-          { text: String(x.segment_count) },
-          { text: " / ", dim: true },
-          { text: String(x.vowel_class_count) },
-        ],
-        caption: pvCaption,
-      };
+      var detail = "Segments and vowel classes";
+      if (x.mean_stability != null) detail += "; stability " + (Math.round(x.mean_stability * 100) / 100).toFixed(2);
+      return { value: x.segment_count + " / " + x.vowel_class_count, detail: detail };
     }
     if (metric.key === "jitter_shimmer" && metric.parts) {
-      return {
-        main: [
-          { text: metric.parts.jitter },
-          { text: " / ", dim: true },
-          { text: metric.parts.shimmer },
-        ],
-        caption: "descriptive",
-      };
+      return { value: metric.parts.jitter + " / " + metric.parts.shimmer, detail: null };
     }
     return null;
   }
 
-  // Fold jitter + shimmer into one display entry (prototype: a single
-  // "JITTER / SHIMMER" cell). Evidence/tooltip ride on jitter's; both carry
-  // the same descriptive tier.
-export function mergedJitterShimmer(jitter: Metric, shimmer: Metric) {
+  // Fold jitter + shimmer into one row. Evidence and tooltip ride on jitter's; both carry the
+  // same descriptive tier.
+export function mergedJitterShimmer(jitter: Metric, shimmer: Metric): Metric {
     return {
       key: "jitter_shimmer",
       short_label: "Jitter / Shimmer",
@@ -301,82 +175,11 @@ export function mergedJitterShimmer(jitter: Metric, shimmer: Metric) {
       value: jitter.value,
       formatted_value: jitter.formatted_value + " / " + shimmer.formatted_value,
       parts: { jitter: jitter.formatted_value, shimmer: shimmer.formatted_value },
-    };
+    } as Metric;
   }
 
-  // Mini target meter (.mm) model -> {bandLeft, bandRight, val} as 0–100
-  // percentages, or null when the metric has no band to draw. The display
-  // span is the full reference range (same scale as the spectrum) so the
-  // dot's position means the same thing everywhere.
-export function cellMeter(metric: Metric | null | undefined, targets: Targets = {}, ranges: Ranges = {}) {
-    if (!metric || metric.value == null) return null;
-    targets = targets || {};
-    ranges = ranges || {};
-    var spec = null;
-    if (metric.key === "f0" && targets.pitch && ranges.pitch) {
-      spec = {
-        band: targets.pitch,
-        span: { low: ranges.pitch.masculine.low, high: ranges.pitch.feminine.high },
-      };
-    } else if (metric.key === "formant_dispersion" && targets.resonance && ranges.formant_dispersion) {
-      spec = {
-        band: targets.resonance,
-        span: {
-          low: ranges.formant_dispersion.masculine.low,
-          high: ranges.formant_dispersion.feminine.high,
-        },
-      };
-    } else if (metric.key === "pitch_expressiveness") {
-      var target = targetOrLegacyFallback(targets, "expressiveness", EXPRESSIVENESS_FALLBACK);
-      if (!target) return null;
-      spec = {
-        band: target,
-        span: { low: 0, high: Math.max(6, target.high, metric.value) },
-      };
-    }
-    if (!spec) return null;
-    var span = spec.span.high - spec.span.low;
-    if (!(span > 0) || spec.band.low == null || spec.band.high == null) return null;
-    function pct(v: number) {
-      return Math.max(0, Math.min(100, ((v - spec!.span.low) / span) * 100));
-    }
-    return { bandLeft: pct(spec.band.low), bandRight: pct(spec.band.high), val: pct(metric.value) };
+// The catalog's name for a metric's evidence tier ("Externally anchored"), or null.
+export function evidenceLabel(metric: Metric) {
+    var tier = metric.extras && metric.extras.evidence_status && metric.extras.evidence_status.tier;
+    return tier && Object.hasOwn(EVIDENCE_TIERS, tier) ? EVIDENCE_TIERS[tier].label : null;
   }
-
-  // A lead metric's status against its target band, through the shared
-  // classifier (band-status.ts) with the report's tolerance and near margin.
-function leadStatus(
-    key: "pitch" | "resonance", metric: Metric | null | undefined,
-    targets: Targets | null | undefined, tolerances: Tolerances | null | undefined,
-    margins: NearMargins | null | undefined
-  ) {
-    if (!metric) return null;
-    return bandStatus(
-      key, metric.value, (targets || {})[key], (margins || {})[key], (tolerances || {})[key]
-    );
-  }
-
-export function fmtHz(v: number) { return Math.round(v) + " Hz"; }
-export function fmtBand(band: Band) { return Math.round(band.low) + "–" + Math.round(band.high) + " Hz"; }
-
-  // Evidence info ({cls, label}) for a metric's tier, or null.
-export function evidenceInfo(metric: Metric) {
-    var status = metric.extras && metric.extras.evidence_status;
-    var tier = status && status.tier;
-    if (!tier || !EVIDENCE_CLASS[tier]) return null;
-    return { cls: EVIDENCE_CLASS[tier], label: EVIDENCE_TIERS[tier].label };
-  }
-
-// The legend's entries, one per dot color; tiers that share a color share an
-// entry, their catalog labels joined.
-export function evidenceLegend() {
-    var entries: {cls: string; label: string}[] = [];
-    Object.keys(EVIDENCE_CLASS).forEach(function (tier) {
-      var cls = EVIDENCE_CLASS[tier], label = EVIDENCE_TIERS[tier].label;
-      var entry = entries.find(function (e) { return e.cls === cls; });
-      if (entry) entry.label += " / " + label;
-      else entries.push({ cls: cls, label: label });
-    });
-    return entries;
-  }
-
