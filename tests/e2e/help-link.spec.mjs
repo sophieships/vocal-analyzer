@@ -32,6 +32,12 @@ for (const [form, viewport] of [['desktop', { width: 1280, height: 800 }], ['pho
     // The docs layout: the page list beside the page's content.
     await expect(guide.getByRole('complementary')).toBeVisible();
     await expect(guide.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+    // The guide wears the app's theme and typeface: the page color of the app's current theme and
+    // the face of the Help link that opened it.
+    const background = target => target.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const face = locator => locator.evaluate(element => getComputedStyle(element).fontFamily);
+    expect(await background(guide)).toBe(await background(page));
+    expect(await face(guide.getByRole('main'))).toBe(await face(help));
     await guide.close();
   });
 }

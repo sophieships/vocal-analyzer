@@ -125,9 +125,10 @@ own PR. The `va-<surface>` classes are already the roots of the live views, so
 a rule on them would change the shipped surfaces. The last surface PR removes
 Archivo and Martian Mono with their last consumers.
 
-Every `@font-face` rule is in `web/ui-src/fonts.css`, with `font-display:
-optional`, and `index.html` preloads the above-the-fold Archivo and Martian
-Mono files. The
+Every `@font-face` rule is in `web/ui-src/fonts.css`, except Atkinson
+Hyperlegible Next's in `web/ui-src/font-sans.css`, which the user guide's
+stylesheet shares; each has `font-display: optional`, and `index.html`
+preloads the above-the-fold Archivo and Martian Mono files. The
 `static/fonts/*.woff2` files are **copied from `node_modules`** by
 `web/ui-src/copy-fonts.mjs` (`npm run fonts` / `make fonts`) and committed;
 their licenses are in `static/licenses/`. `url()`s resolve relative to the
