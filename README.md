@@ -6,7 +6,7 @@
 Vocal Analyzer is a web app for people training their voice toward a feminine,
 masculine or androgynous goal: it measures pitch, resonance and voice quality in your
 recordings, compares them with reference ranges and your own targets, and tracks them
-over time and during live practice. It runs as a browser version that analyses everything
+over time and during live practice. It runs as a browser version that analyzes everything
 on your device, or as an app you install and run yourself, which also has a command-line
 interface.
 
