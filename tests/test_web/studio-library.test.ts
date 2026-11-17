@@ -188,7 +188,7 @@ test('name search matches labels and filenames in any case, and an empty search 
 
 test('the desktop list opens the newest recording whatever order the list came in', () => {
   const sessions = [
-    { id: 'older', label: 'Intonation Arc', timestamp: new Date(2026, 9, 8, 12).toISOString() },
+    { id: 'older', label: 'Intonation arc', timestamp: new Date(2026, 9, 8, 12).toISOString() },
     { id: 'newest', label: 'Harbour reading', timestamp: new Date(2026, 9, 15, 12).toISOString() },
     { id: 'middle', filename: 'reading-week-6.wav', timestamp: new Date(2026, 9, 12, 12).toISOString() },
   ];

@@ -23,7 +23,7 @@ function golden(c, name) {
 
 const deltas = c => [...c.hooks.ui.recapDelta.children].map(node => node.textContent);
 
-// Pitch Stair at the saved 185.3 Hz anchor and 12 Hz either side, served unscored: steps 173.3 and
+// Pitch stair at the saved 185.3 Hz anchor and 12 Hz either side, served unscored: steps 173.3 and
 // 197.3 Hz lie within ±155 cents of each other.
 function narrowStair(lib) {
   const stair = lib.items.find(item => item.id === 'pitch-stair');
@@ -117,7 +117,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   await drain();
   assert.deepEqual([c.patches.length, c.creates.length], [1, 3]);
 
-  // Pitch Stair too narrow for its tolerance: the take is left unscored with the reason.
+  // Pitch stair too narrow for its tolerance: the take is left unscored with the reason.
   c.library = library(185.3, 'saved');
   narrowStair(c.library);
   await c.hooks.loadExercises(true);

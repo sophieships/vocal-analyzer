@@ -23,9 +23,9 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
     and the take's length and holds no share, before the numbers show and
     after."""
     case = flow["resonance_exercise_scores_against_its_dispersion_range"]
-    assert case["headlineBeforeRating"] == "Resonance Target take, 0:10"
-    assert case["headline"] == "Resonance Target take, 0:10"
-    assert case["nextHeadline"] == "Resonance Target take, 0:10"
+    assert case["headlineBeforeRating"] == "Resonance target take, 0:10"
+    assert case["headline"] == "Resonance target take, 0:10"
+    assert case["nextHeadline"] == "Resonance target take, 0:10"
     assert case["stats"] == [
         "Pitch 200 Hz inside your band",
         "Median live resonance 1110 Hz inside your band",
@@ -35,7 +35,7 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
     ]
 
 
-# An unscored Resonance Target take: no resonance band, so no time in a band and no resonance
+# An unscored Resonance target take: no resonance band, so no time in a band and no resonance
 # Standing; the pitch Standing reads against the profile's band.
 UNSCORED_RESONANCE_STATS = [
     "Pitch 200 Hz inside your band",
@@ -46,8 +46,8 @@ UNSCORED_RESONANCE_STATS = [
 
 
 def test_an_unscored_exercise_after_a_narrow_stair_shows_no_adherence_reason(flow) -> None:
-    """A narrow Pitch Stair take reads "steps too close to score" in its
-    On the contour cell. After it is discarded, a take of Resonance Target, which
+    """A narrow Pitch stair take reads "steps too close to score" in its
+    On the contour cell. After it is discarded, a take of Resonance target, which
     the library serves unscored, has no On the contour cell at all: the reason
     does not carry over from the previous take."""
     case = flow["narrow_stair_then_resonance_target"]
@@ -60,9 +60,9 @@ def test_an_unscored_exercise_after_a_narrow_stair_shows_no_adherence_reason(flo
     ["scored_stair_then_resonance_target", "warmup_then_resonance_target"],
 )
 def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_name) -> None:
-    """A scored take (a wide Pitch Stair, or the warmup, whose strip is hidden)
+    """A scored take (a wide Pitch stair, or the warmup, whose strip is hidden)
     lands three of its four gated frames on the contour and recaps 75 % on
-    the contour. After it is discarded, a saved take of Resonance Target, which
+    the contour. After it is discarded, a saved take of Resonance target, which
     the library serves unscored, has no On the contour cell and saves no
     adherence: the earlier take's tally does not carry over."""
     case = flow[case_name]

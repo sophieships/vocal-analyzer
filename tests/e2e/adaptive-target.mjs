@@ -31,7 +31,7 @@ export const RUNS = [
 const GOAL = { low: 200, high: 260 };
 
 // A saved recording whose pitch held 178-182 Hz around a median of 180 Hz: the history anchor is
-// 180 Hz, and its span, narrower than 24 Hz, puts Pitch Stair at the anchor and 12 Hz either
+// 180 Hz, and its span, narrower than 24 Hz, puts Pitch stair at the anchor and 12 Hz either
 // side, 168/180/192 Hz, steps too close for its ±155-cent tolerance.
 export function historyBackup() {
   const result = structuredClone(SPEECH_REPORT);
@@ -278,7 +278,7 @@ export async function adaptiveTargetRun(page, mode) {
     `${contour} points more on the contour than your last take`,
   ]);
 
-  // Pitch Stair at 173.3/185.3/197.3 Hz (the saved anchor and 12 Hz either side) has steps too
+  // Pitch stair at 173.3/185.3/197.3 Hz (the saved anchor and 12 Hz either side) has steps too
   // close for its tolerance, so a flat take is left unscored with that reason.
   await pickExercise(page, 'pitch-stair');
   await take(page, mode, [[185.3, 1]]);

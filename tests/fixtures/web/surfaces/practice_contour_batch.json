@@ -8,7 +8,7 @@
         {
           "schema_version": "exercise-definition-v2", "tolerance_unit": "hz", "sequences": [], "syllable_points": [],
           "id": "pitch-glide",
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
           "stage_kind": "drill",

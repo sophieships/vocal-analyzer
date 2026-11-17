@@ -1,5 +1,5 @@
 /*
- * Vowel chains on Resonance Target: pick a vowel, one of its chains and a step, then say the step's
+ * Vowel chains on Resonance target: pick a vowel, one of its chains and a step, then say the step's
  * text. The selection names the sequence and its cursor; Start freezes the position into the take
  * context (take-context.ts). While a take or its recap lives, the panel shows that frozen position
  * and its controls are locked. The step's text sits just above the live gauges in both layouts, so a

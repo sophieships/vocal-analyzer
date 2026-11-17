@@ -152,7 +152,7 @@ checks run in files served by the release.
 `adaptive-target.mjs` is the golden run of cents scoring and the adaptive pitch target (#955):
 the first-use offer, a step proposed and discarded, the step saved with its context and the next
 take scored against it, a hold, the step context through a backup's export and import, Keep today's
-target with the recap's comparisons, and a Pitch Stair whose steps are too close to score. Every
+target with the recap's comparisons, and a Pitch stair whose steps are too close to score. Every
 control is reached with Tab and pressed with a key. `adaptive-target-installed.spec.mjs` runs it
 against the installed app and `runtime/adaptive-target.spec.mjs` against the browser release, each
 on a 390 px phone at 200% text and at desktop width, in Chromium only. The microphone is

@@ -1,5 +1,5 @@
 /*
- * Between-take pitch target steps for the held-note exercises (Constant Pitch and Chant), and the
+ * Between-take pitch target steps for the held-note exercises (Constant pitch and Chant), and the
  * first-use offer of a measured anchor. Pure decisions: `pitch-target.ts` shows and saves them.
  * The step size and the center window are chosen progression parameters (docs/design/adaptive-pitch-target.md).
  */

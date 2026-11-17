@@ -93,7 +93,7 @@ export function currentStageIndex(state: PracticeState, v: ReturnType<ReturnType
 }
 
 // The session header's Stepper and line (PRACTICE.md decision 12). Between takes it reads
-// "Today's session" and "1 of 4 done"; while a take runs, "2 of 4: Resonance Target" and
+// "Today's session" and "1 of 4 done"; while a take runs, "2 of 4: Resonance target" and
 // "Drill, 0:48 of 2:00", the take's clock against the stage's length. Nothing fills with time.
 export function renderSessionHeader(state: PracticeState, ui: PracticeUI, nowMs = Date.now()) {
   if (!ui.sessionHeader || !state.sessionMachine) return;

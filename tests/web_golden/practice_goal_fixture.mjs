@@ -5,7 +5,7 @@ import { defaultBootBodies } from "./boot-fetch.mjs";
 import { guidedBodies, text } from "./practice_flow_fixture.mjs";
 
 // A fake server whose exercise list follows the saved goal: each goal's
-// library carries its own Resonance Target cue and plan rationale.
+// library carries its own Resonance target cue and plan rationale.
 // `edit[goal]` changes that goal's library further.
 export function goalServer(edit = {}) {
   const library = (resonanceCue, rationale) => {
@@ -43,7 +43,7 @@ export function goalServer(edit = {}) {
   };
 }
 
-// The Resonance Target cue and the guided plan's rationale Practice shows.
+// The Resonance target cue and the guided plan's rationale Practice shows.
 export async function goalView(ctx) {
   await ctx.pick("resonance-target");
   const cue = text(ctx.ui.cueText);

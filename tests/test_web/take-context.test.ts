@@ -56,7 +56,7 @@ test('free practice starts a UUID context without an exercise or score method', 
 });
 
 test('a served separation policy is copied into the score method and splits comparisons', async () => {
-  const narrow = { id: 'pitch-stair', schema_version: 'exercise-definition-v2', title: 'Pitch Stair', kind: 'pitch_stair',
+  const narrow = { id: 'pitch-stair', schema_version: 'exercise-definition-v2', title: 'Pitch stair', kind: 'pitch_stair',
     metric: 'pitch_hz', duration_s: 10, tolerance: 16, tolerance_unit: 'hz', summary: '', cue: '', stage_kind: 'drill',
     targets: [{time_s: 0, value: 168}, {time_s: 5, value: 192}], separation_policy: 'unscored-narrow-span' } as const;
   const targets = {targets: {}, target_directions: {}};
@@ -74,13 +74,38 @@ test('a served separation policy is copied into the score method and splits comp
   assert.equal(comparableContexts(scored, before), false);
 });
 
-test('a served separation policy leaves the definition digest at its pre-policy value', async () => {
+test('the definition digest leaves out the separation policy and display text', async () => {
   const served = { ...definition, separation_policy: null } as unknown as Parameters<typeof createTakeContext>[0];
 
   const ctx = await createTakeContext(served, null, {targets: {}, target_directions: {}}, null, 'guide', null, null);
 
-  // The digest the fixture had before exercise libraries served a separation policy.
-  assert.equal(ctx.exercise!.definition_digest, '022bc25f298329b5');
+  // The fixture's digest without title, summary, cue, the sequence's title and description, or the
+  // segments' titles, computed by the Python implementation.
+  assert.equal(ctx.exercise!.definition_digest, '65c35d426c802733');
+});
+
+test('rewording an exercise keeps its takes comparable; changing its scoring does not', async () => {
+  const targets = {targets: {}, target_directions: {}};
+  const take = (exercise: object) => createTakeContext(exercise as Parameters<typeof createTakeContext>[0], null, targets, null, 'guide', null, null);
+  const [sequence] = definition.sequences;
+  const original = await take(definition);
+  const reworded = await take({ ...definition, title: 'Echo', summary: 'Hold one note.', cue: 'Hold one easy note on ah.',
+    sequences: [{ ...sequence, title: 'Other lines', description: 'Two short lines',
+      segments: sequence.segments.map(segment => ({ ...segment, title: 'Line' })) }] });
+  const wider = await take({ ...definition, tolerance: 25 });
+  const later = await take({ ...definition, targets: [{time_s: 0, value: 180}, {time_s: 0.25, value: 190}] });
+  const newText = await take({ ...definition, sequences: [{ ...sequence,
+    segments: sequence.segments.map(segment => ({ ...segment, text: `${segment.text} again` })) }] });
+  const newTask = await take({ ...definition, sequences: [{ ...sequence,
+    segments: sequence.segments.map(segment => ({ ...segment, instruction: 'Chant it on one note only.' })) }] });
+
+  assert.equal(reworded.exercise!.definition_digest, original.exercise!.definition_digest);
+  assert.equal(comparableContexts(original, reworded), true);
+  assert.notEqual(wider.exercise!.definition_digest, original.exercise!.definition_digest);
+  assert.notEqual(later.exercise!.definition_digest, original.exercise!.definition_digest);
+  assert.notEqual(newText.exercise!.definition_digest, original.exercise!.definition_digest);
+  assert.notEqual(newTask.exercise!.definition_digest, original.exercise!.definition_digest);
+  assert.equal(comparableContexts(original, later), false);
 });
 
 test('lost finalization response and concurrent retries reuse one browser analysis identity', async t => {

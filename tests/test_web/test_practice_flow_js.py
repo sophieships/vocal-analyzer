@@ -294,7 +294,7 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
     ]
     assert opened["rows"] == [
         ["1", "Warmup, straw hum", "Warmup, 2 min", "Now"],
-        ["2", "Resonance Target", "Drill, 3 min", ""],
+        ["2", "Resonance target", "Drill, 3 min", ""],
         ["3", "Phrase, read a line", "Phrase, 2 min", ""],
         ["4", "Carryover, say it like you'd say it", "Carryover, 2 min, gauges off", ""],
     ]
@@ -363,14 +363,14 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert case["record"]["stage_kind"] == "warmup"
     assert case["record"]["plan_id"] == "guided-bright"
     assert case["record"]["exercise_id"] == "sovte-warmup"
-    assert case["afterSave"] == "Resonance Target"
+    assert case["afterSave"] == "Resonance target"
     assert case["afterSaveHeader"] == {
         "line": ["Today's session", "1 of 4 done"],
         "steps": ["done", "current", "upcoming", "upcoming"],
     }
     assert case["emptySaveShown"] is False
-    assert case["afterEmptyDiscard"] == "Resonance Target"
-    assert case["afterRealDiscard"] == "Resonance Target"
+    assert case["afterEmptyDiscard"] == "Resonance target"
+    assert case["afterRealDiscard"] == "Resonance target"
     assert case["afterSaveAfterDiscards"] == "Phrase, read a line"
     assert case["completeContext"] == (
         "Session complete. Open the session to go back to a stage, or switch to free practice."

@@ -41,7 +41,7 @@ def test_a_goal_saved_in_settings_waits_for_the_take_and_its_recap(flow) -> None
     assert flow["a_goal_saved_in_settings_waits_for_the_take"] == {
         "finishing": {"cue": "Keep it bright.", "exercise": "resonance-target", "requests": 1},
         "ended": {"cue": "Keep it bright.", "requests": 1},
-        "recapExercise": "Resonance Target",
+        "recapExercise": "Resonance target",
         "discarded": {"cue": "Let it go warm and dark.", "requests": 2},
     }
 

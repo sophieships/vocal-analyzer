@@ -356,7 +356,7 @@ NEW_PLAN_ENTERED = {
     },
     "entry": None,
     "exercise": "resonance-target",
-    "title": "Resonance Target",
+    "title": "Resonance target",
 }
 
 

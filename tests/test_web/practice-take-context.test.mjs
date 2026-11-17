@@ -56,7 +56,7 @@ test('Start persists context before packets; Next, feedback and Finish persist c
   await c.stop('second'); await c.discard();
 });
 
-// An exercise without a sequence (sovte-warmup in the fixture library, like Constant Pitch) and free
+// An exercise without a sequence (sovte-warmup in the fixture library, like Constant pitch) and free
 // practice record their exposure on one implicit segment that covers the take (#956).
 test('a take without a sequence started in Guide and changed to Blind at 4.0 s stores both intervals', async t => {
   const c = await boot(t); await c.activate(); await c.pick('sovte-warmup');

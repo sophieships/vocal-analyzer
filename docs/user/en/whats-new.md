@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- Practice and Progress compare an exercise take only with takes saved after this update. From now on, rewording an exercise no longer stops its takes from being compared ([The recap](/docs/practice#the-recap)).
 - In the browser version, the Settings section **Analysis runtime** is now **Analyzer** ([Your data](/docs/your-data#delete)).
 - The profile **Tracking only (no target)** is now **Tracking only** ([Set your goal](/docs/goal#choose-a-profile)).
 - Dates read month first, as in **Oct 9**.

@@ -1,7 +1,7 @@
 /*
  * The guided session's header (PRACTICE.md decision 12): a Stepper of the stages above a title
  * and a caption that say where the session is. Between takes they read "Today's session" and
- * "1 of 4 done"; while a take runs, "2 of 4: Resonance Target" and "Drill, 0:48 of 2:00". The
+ * "1 of 4 done"; while a take runs, "2 of 4: Resonance target" and "Drill, 0:48 of 2:00". The
  * whole header is one button that opens the session sheet.
  */
 import { icon } from '../components/icons';

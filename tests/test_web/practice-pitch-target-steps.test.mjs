@@ -5,7 +5,7 @@ import test from 'node:test';
 import { deferred, drain } from './practice-registry-fixture.mjs';
 import { decision, extras, library, qualifyingTake, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
-// Constant Pitch scores within ±115 cents; the goal band is 165–255 Hz.
+// Constant pitch scores within ±115 cents; the goal band is 165–255 Hz.
 const corridor = (anchor, pitch = { anchor }) =>
   ({ anchor, source: 'saved', goal: [165, 255], pitch, exercise: 'constant-pitch' });
 

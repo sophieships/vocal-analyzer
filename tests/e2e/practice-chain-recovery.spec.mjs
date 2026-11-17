@@ -36,7 +36,7 @@ const savedChains = page => page.evaluate(async pinned => {
 // Restores one saved take of `vowel`, chain 2, step 4 with a live resonance reading, so Pin can use it.
 async function seedPinnedTake(page, vowel) {
   const record = { id: PINNED, timestamp: '2026-10-01T10:00:00Z', duration_seconds: 10, percent_in_target: null,
-    exercise: 'Resonance Target', exercise_id: 'resonance-target', exercise_adherence: null, dispersion_estimator: 'live_lpc_f1_f3_v1',
+    exercise: 'Resonance target', exercise_id: 'resonance-target', exercise_adherence: null, dispersion_estimator: 'live_lpc_f1_f3_v1',
     median_pitch_hz: 200, median_dispersion_hz: 1180, target_low: null, target_high: null, session_id: null, self_rating: null,
     feedback_mode: null, stage_kind: null, plan_id: null, chain_vowel: vowel, chain_index: 2, chain_step: 4 };
   await page.goto(`${server.url}#settings`);
