@@ -1,4 +1,4 @@
-You are the owner and long-term maintainer of this codebase, and its design is up to you.
+Work on this codebase as its long-term maintainer would; its design is up to you.
 
 # vocal-analyzer — Agent Guide
 
@@ -30,6 +30,8 @@ needs fixing.
 - pytest isolates its own data directories. Any other process that must not touch the
   user's real sessions (a script, an ad-hoc server, a subagent) needs
   `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` pointed at a temp directory.
+  Tests never write to a personal instance (`docs/deploy/personal-server.md`); they run
+  their own server and data directory.
 - `make web-build` compiles the CSS bundle from `web/ui-src/`; it is a build output and never committed.
 - A benchmark suite runs for several minutes; start it in the background and resume on
   its completion notification.
@@ -40,53 +42,40 @@ needs fixing.
   it should merge. A draft runs only the gate, metrics and docs jobs and reports them as
   `Draft checks`. Marking the PR ready starts the test jobs, Benchmark Smoke and the
   required `CI success` check. In a stack of PRs, only the integration PR is marked ready.
-- Merge with `gh pr merge --auto --merge`, which merges when `CI success` passes; never
-  squash or rebase.
+- The maintainer merges with `gh pr merge --auto --merge`, which merges when
+  `CI success` passes; never squash or rebase.
 - Commits are conventional (`type(scope): subject`) and atomic, one logical change each.
 
 ## CI
 
-- Every workflow runs on self-hosted runners, with no hosted fallback. Three repository
-  variables route the jobs: `CI_RUNNER` names the Linux x86_64 runners on the runner host,
-  `CI_RUNNER_LIGHT` the runner there kept for sub-minute jobs, and `CI_RUNNER_MAC` the
-  arm64 runners on Sophie's Mac, which run a pull request's `lint-and-test` and
-  `browser-e2e`. With `CI_RUNNER_LIGHT` or `CI_RUNNER_MAC` deleted, its jobs run on
-  `CI_RUNNER`.
+- Three repository variables choose the runners: `CI_RUNNER` for the Linux x86_64 jobs,
+  `CI_RUNNER_LIGHT` for sub-minute jobs, and `CI_RUNNER_MAC` for the arm64 macOS jobs
+  (a pull request's `lint-and-test` and `browser-e2e`). With `CI_RUNNER_LIGHT` or
+  `CI_RUNNER_MAC` unset, its jobs run on `CI_RUNNER`.
 - A pull request tests Python 3.11 and Chromium. The nightly run of `main` on Linux adds
   coverage, Python 3.12 and 3.13, Firefox and WebKit, and reports a failure in the open
   issue "Nightly CI failed on main".
-- A CPU-heavy step starts through `scripts/ci_heavy.sh`. On the runner host it waits for
-  one of the host's two heavy-job slots, which the other repositories' runners share.
+- A CPU-heavy step starts through `scripts/ci_heavy.sh`, which waits for a heavy-job slot
+  on a runner host that has `ci-slot` and runs the command at once anywhere else.
 - Each CI job has a time budget in seconds in `.repo-gates.toml`
   (`[ci_budget.jobs."ci.yml"]`). The weekly `CI time audit` workflow compares it with
   the job's median over the last 150 pull-request runs and reports a job over budget in
   the open issue "CI over budget". Fix the job that got slower. Raising a budget needs
   `ratchet-loosen`; `repo-gates ci-audit --workflow ci.yml --update` lowers budgets to
   1.25 times the current medians and needs no label.
-- Agents never dispatch workflows on `main` or any other branch to confirm hosted
+- Agents never dispatch workflows on `main` or any other branch to confirm runner
   behavior, and never add temporary diagnostic workflows.
-- Moving CI to GitHub-hosted runners is a human-only kill switch:
-  `gh variable set CI_RUNNER -R sophieships/vocal-analyzer --body ubuntu-latest`.
 - CI refuses a pull request that loosens a gate (a metric in
   `scripts/metrics-baseline.json`, a file-size allowance or ceiling, a `.gitattributes`
   class, the repo-gates pin) unless it carries the `ratchet-loosen` label. The
-  orchestrating session applies the label after reading the diff, never a sub-agent, and
-  the pull request body says what is loosened and why. A label does not rerun CI; push
-  afterward.
-
-## Sophie's instance
-
-- Her app runs a pinned commit of `main` from the two-slot checkout in
-  `docs/deploy/personal-server.md`.
-- Agents deploy it with `make service-deploy` after a wave's PRs merge and when she
-  asks, never after each merge, and report the deployed commit.
-- Tests never write to that instance; they run their own server and data directory.
+  maintainer applies the label after reading the diff, and the pull request body says
+  what is loosened and why. A label does not rerun CI; push afterward.
 
 ## Agent skills
 
 - Issues are GitHub Issues in this repo; `docs/agents/issue-tracker.md` has the `gh` conventions.
-- `ready-for-agent` marks a fully specified ticket; `needs-decision` marks one waiting on Sophie
-  (`docs/agents/triage-labels.md`).
+- `ready-for-agent` marks a fully specified ticket; `needs-decision` marks one waiting on the
+  maintainer (`docs/agents/triage-labels.md`).
 - Read `GLOSSARY.md` and `docs/adr/` before exploring; `docs/agents/domain.md` has the rules.
 
 ## Invariants
@@ -112,7 +101,5 @@ needs fixing.
 
 - The redesign spec in `docs/design/redesign/` describes UI that ships surface by
   surface; for those surfaces the spec leads and the code follows. Amend the spec in the
-  PR that changes the behavior; Figma pictures the spec.
-- The pictures are in the Figma folder the maintainer's Figma folder (not public):
-  "Vocal Analyzer — Design System", "Vocal Analyzer — App" and "Vocal Analyzer — Flows
-  & feedback" (FigJam). Read them with the Figma MCP tools.
+  PR that changes the behavior. The maintainer's Figma files picture the spec and are
+  not public; where they and the spec disagree, the spec is right.

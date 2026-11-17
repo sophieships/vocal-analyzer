@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-11-15 (proposed 2026-11-14; point 3 revised on acceptance). Deciders: Sophie
 (proposal 4 approved 2026-11-14,
-`<agent notes>` §4). Tracker #1468: stage 1 #1469,
+`2026-11-14-sota-investigation/proposals.md` §4). Tracker #1468: stage 1 #1469,
 stage 2 #1470, stage 3 #1471, contract #1472. Scenarios: S4, S9, S1, S11, S6, S5.
 
 ## Context
@@ -136,7 +136,7 @@ analysis also uses. Porting the live path copies them into Rust
 analysis: a lasting duplicate, held to the Python on every frame of the replay streams
 (`tests/test_rust_core/test_sibilant_frames_parity.py`), until saved analysis moves to the core. This needs Sophie's decision
 on #1470.
-Risk: Sophie reviews through numbers more than Rust code. Mitigation: every port PR leads with its
+Risk: the maintainer reviews through numbers more than Rust code. Mitigation: every port PR leads with its
 comparison table: fields, tolerances, differing counts, ties.
 Non-risk: module size. The stage 1 module is 37,128 bytes, 14,484 gzipped (measured once, release
 build with fat LTO).

@@ -173,7 +173,7 @@ them, except for these deliberate differences:
 - **Substitutions for prototype content the app cannot back:** the practice
   target-band provenance reads "your custom band" / "from your <profile>
   profile" (bands never derive from a
-  single reading, so the prototype's "from your 2026.05.28 reading" would be
+  single reading, so the prototype's "from your 2026.01.05 reading" would be
   a false claim); "clean reps" is omitted (rep detection would invent a
   metric the engine doesn't measure) in favor of time-in-target + in-band
   share; the timeline shades the **resolved target band** (`result.targets`,

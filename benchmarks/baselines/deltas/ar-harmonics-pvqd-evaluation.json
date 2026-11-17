@@ -1,11 +1,11 @@
 {
   "scope": "Evaluation only; no runtime model or acoustic baseline blessed.",
   "run_metadata": {
-    "artifact_dir": "~/.codex/worktrees/vocal-ar-20260919/ar-harmonics/benchmarks/.artifacts/runs/20260919T192611Z-10a5fb45",
+    "artifact_dir": "<artifact-dir>",
     "baseline_version": "pvqd-rated-v0.1",
     "corridor": "off",
     "environment": {
-      "machine": "mac.lan",
+      "machine": "<machine>",
       "parselmouth_version": "0.4.7",
       "platform": "macOS-27.0-arm64-arm-64bit-Mach-O",
       "python_version": "3.14.2"

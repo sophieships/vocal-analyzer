@@ -81,7 +81,7 @@ workflow (`.github/workflows/browser-runtime.yml`).
 The native oracle for that run was arm64 macOS. A numerical
 investigation reproduced native arm64 FMA versus WASM
 separate multiply/add frame times. Native x86_64 matches the WASM build exactly
-on the parity fixtures ([#595](https://github.com/sophieships/vocal-analyzer/issues/595)). Last-bit time differences move selected
+on the parity fixtures (pre-release issue #595). Last-bit time differences move selected
 analysis windows by one sample. All substantive raw formant differences and
 power-cepstrogram column differences match the predicted window shifts. The
 investigation used an earlier owned build with the same engine versions. Broader scientific validation belongs to #581.

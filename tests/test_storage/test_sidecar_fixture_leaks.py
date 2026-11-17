@@ -20,7 +20,7 @@ from scripts.redact_sidecars import kept_paths
 
 REPO = Path(__file__).parents[2]
 SIDECARS = REPO / "tests" / "fixtures" / "storage" / "sidecars"
-SNAPSHOT = Path("<agent notes>")
+SNAPSHOT = Path.home() / "agents/vocal-analyzer/2026-10-23-architecture-design/data-snapshot"
 _WORD = re.compile(r"[a-z]{4,}")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?")
 _TRANSCRIPT_KEYS = frozenset({"text", "full_text", "word_text"})

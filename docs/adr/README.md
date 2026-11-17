@@ -10,6 +10,10 @@ and evidence as `file:line`. A new ADR takes the next unused number. A decision 
 earlier one is a new ADR; the earlier file keeps its number and its status becomes
 `superseded by NNNN`.
 
+Evidence paths that begin with a dated folder name, such as
+`2026-10-23-architecture-design/data-model.md`, name files in the owner's local evidence
+folder, which is not in the repository.
+
 | ADR | Title | Status | Scenarios |
 |---|---|---|---|
 | [0000](0000-utility-tree.md) | Utility tree: quality-attribute scenarios S1–S14, the scale every scoring row uses | reference | S1–S14 |
