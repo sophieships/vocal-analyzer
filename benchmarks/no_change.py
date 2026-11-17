@@ -128,7 +128,7 @@ def analysis_method_key(config: AnalysisConfig, package: Traversable | None = No
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
-def analyse(path: Path, *, cache_dir: Path, method_key: str) -> dict[str, Any]:
+def analyze(path: Path, *, cache_dir: Path, method_key: str) -> dict[str, Any]:
     """Return one file's numeric result fields, from the cache when present."""
     cached = cache_dir / "analysis" / f"{hash_file(path, 'sha256')}-{method_key}.json"
     if cached.exists():
@@ -350,7 +350,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     config = AnalysisConfig()
     method_key = analysis_method_key(config)
     paths = sorted({p for s in strata for g in s.groups for p in g.members})
-    worker = partial(analyse, cache_dir=args.cache_dir, method_key=method_key)
+    worker = partial(analyze, cache_dir=args.cache_dir, method_key=method_key)
     if args.workers > 1:
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             records = dict(zip(paths, pool.map(worker, paths), strict=True))

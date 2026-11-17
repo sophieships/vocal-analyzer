@@ -142,8 +142,8 @@ def scored_words(variant: TranscriptVariant) -> dict[str, set[int]]:
     groups = {"all": kept}
     if variant.edit_at is not None:
         at = variant.edit_at
-        neighbours = {at - 1, at + 1} if variant.kind != "insert" else {at - 1, at}
-        groups["next_to_edit"] = neighbours & kept
+        neighbors = {at - 1, at + 1} if variant.kind != "insert" else {at - 1, at}
+        groups["next_to_edit"] = neighbors & kept
     return groups
 
 

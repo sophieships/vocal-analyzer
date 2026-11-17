@@ -198,8 +198,8 @@ def _identity_cost(medians: FormantMedians, consensus: FormantMedians | None) ->
         return 0.0
     tolerance = math.log(FORMANT_IDENTITY_TOLERANCE_RATIO)
     return FORMANT_IDENTITY_WEIGHT * sum(
-        max(0.0, abs(math.log(median / centre)) - tolerance) ** 2
-        for median, centre in zip(medians, consensus, strict=True)
+        max(0.0, abs(math.log(median / center)) - tolerance) ** 2
+        for median, center in zip(medians, consensus, strict=True)
     )
 
 

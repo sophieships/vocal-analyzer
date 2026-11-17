@@ -269,7 +269,7 @@ class JobStore(JobStorage):
     def done_analysis_versions(self, *, limit: int) -> builtins.list[tuple[str, str]]:
         """The ``(id, updated_at)`` of the newest ``limit`` saved analyses, from the index alone.
 
-        The pairs change whenever an analysis is saved, re-analyzed, relabelled or deleted, so a
+        The pairs change whenever an analysis is saved, re-analyzed, relabeled or deleted, so a
         caller that derives something from those analyses can tell whether to derive it again.
         """
         where, params = self._list_where(kind="analyze", status="done", label_set=None, cursor=None)

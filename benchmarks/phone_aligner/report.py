@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 # Code, weights, whether the weights may ship with an MIT app, and what was avoided.
-LICENCES = {
+LICENSES = {
     "ctc": (
         "harness MIT; onnxruntime MIT",
         "Apache-2.0 (facebook/wav2vec2-lv-60-espeak-cv-ft; ONNX export onnx-community, Apache-2.0)",
@@ -98,5 +98,5 @@ def render(report: dict[str, Any]) -> str:
         "| --- | --- | --- | --- | --- |",
     ]
     for name in report["resources"]:
-        lines.append(f"| {name} | " + " | ".join(LICENCES[name]) + " |")
+        lines.append(f"| {name} | " + " | ".join(LICENSES[name]) + " |")
     return "\n".join(lines) + "\n"

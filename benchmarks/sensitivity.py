@@ -389,15 +389,15 @@ def main() -> None:
         external_lane_inventory(registry)
         manifest, planned, descriptors = registered_manifest(args.plan)
         existing = json.loads(args.anchor_inputs.read_text())["rows"]
-        catalogue = {a.entry_id: a for a in anchors()}
-        descriptors.update(catalogue)
-        if len(existing) != 96 or {r["entry_id"] for r in existing} != set(catalogue):
+        catalog = {a.entry_id: a for a in anchors()}
+        descriptors.update(catalog)
+        if len(existing) != 96 or {r["entry_id"] for r in existing} != set(catalog):
             raise ValueError("Anchor input index must retain all 96 saved anchors exactly once")
         from klattwerk.spec.canonical import resolved_document, spec_sha256
 
         inputs = []
         for saved in existing:
-            anchor = catalogue[saved["entry_id"]]
+            anchor = catalog[saved["entry_id"]]
             document = build_spec(anchor)
             inputs.append(
                 {

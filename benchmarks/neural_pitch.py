@@ -126,7 +126,7 @@ def wide_reference_labels(
     )
 
 
-def labelled_frame_metrics(labels: np.ndarray, estimated: np.ndarray) -> dict[str, float | int]:
+def labeled_frame_metrics(labels: np.ndarray, estimated: np.ndarray) -> dict[str, float | int]:
     """Score an estimate against labels on the labeled (non-NaN) frames only."""
     keep = np.isfinite(labels)
     metrics = pitch_frame_metrics.pitch_reference_metrics(list(labels[keep]), estimated[keep])
@@ -220,7 +220,7 @@ def evaluate_take(
                 "start_s": segment.start_s,
                 "end_s": segment.end_s,
                 "metrics": {
-                    name: labelled_frame_metrics(labels.hz[inside], sampled[name][inside])
+                    name: labeled_frame_metrics(labels.hz[inside], sampled[name][inside])
                     for name in METHODS
                 },
                 "frames": [
@@ -239,7 +239,7 @@ def evaluate_take(
         "duration_s": round(duration, 3),
         "reference": "wide_fixed_range_praat_ac_cc_agreement",
         "baseline_bounds": bounds,
-        "metrics": {name: labelled_frame_metrics(labels.hz, sampled[name]) for name in METHODS},
+        "metrics": {name: labeled_frame_metrics(labels.hz, sampled[name]) for name in METHODS},
         "timing": {name: _timing_summary(timings[name], duration) for name in TIMED_METHODS},
         "segments": segment_rows,
     }
