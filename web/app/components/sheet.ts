@@ -12,6 +12,9 @@ interface SheetProps {
   className?: string;
   /** False keeps the sheet off the opener from 640 px (a centered dialog, styled by the caller's class). */
   anchored?: boolean;
+  /** What the sheet explains, such as a metric's row with its value: the popover opens under or over
+   *  it instead of the opener alone, and the bottom sheet scrolls it into view above itself. */
+  explains?: HTMLElement | null;
   onClose?(): void;
 }
 
@@ -51,29 +54,43 @@ export function openSheet(props: SheetProps): { panel: HTMLElement; close(): voi
       (stops[next] || panel).focus();
     }
   }
-  if (props.anchored !== false) anchor(panel, props.opener);
+  if (props.anchored !== false) anchor(panel, props.opener, props.explains ?? props.opener);
   document.addEventListener('keydown', onKey, true);
   document.body.appendChild(layer);
   unanchorIfClipped(panel);
+  if (props.explains && !panel.classList.contains('va-sheet--anchored')) keepAbove(panel, props.explains);
   (props.initialFocus || panel.querySelector<HTMLElement>(FOCUSABLE) || panel).focus();
   return { panel, close };
 }
 
-// The popover opens under its opener, or over it when the opener sits low on the screen; over an
-// opener inside a bar fixed to the window's foot (the transport) it clears the bar. Its left edge
-// sits on the opener's, or its right edge on the opener's when the opener is in the right half.
-// An opener off the screen or with no box, such as a hidden file input, leaves the bottom sheet,
-// and so does a popover too tall for the room beside its opener (unanchorIfClipped).
+// The popover opens under what it explains (the opener, or the row given as `explains`), or over
+// it when that sits low on the screen; over an opener inside a bar fixed to the window's foot (the
+// transport) it clears the bar. Its left edge sits on the opener's, or its right edge on the
+// opener's when the opener is in the right half. An opener off the screen or with no box, such as
+// a hidden file input, leaves the bottom sheet, and so does a popover too tall for the room above
+// or under what it explains (unanchorIfClipped).
 const POPOVER_WIDTH = 360;
-function anchor(panel: HTMLElement, opener: HTMLElement | null) {
-  if (!opener || !window.matchMedia?.('(min-width: 640px)').matches) return;
+function anchor(panel: HTMLElement, opener: HTMLElement | null, around: HTMLElement | null) {
+  if (!opener || !around || !window.matchMedia?.('(min-width: 640px)').matches) return;
   const box = opener.getBoundingClientRect();
   if (!box.width || !box.height || box.bottom <= 0 || box.top >= window.innerHeight) return;
+  const clear = around.getBoundingClientRect();
   panel.classList.add('va-sheet--anchored');
   const left = box.left + box.width / 2 > window.innerWidth / 2 ? box.right - POPOVER_WIDTH : box.left;
   panel.style.setProperty('--sheet-left', Math.max(16, Math.min(left, window.innerWidth - POPOVER_WIDTH - 16)) + 'px');
-  if (box.bottom < window.innerHeight * 0.6) panel.style.setProperty('--sheet-top', box.bottom + 8 + 'px');
-  else panel.style.setProperty('--sheet-bottom', window.innerHeight - (barTop(opener) ?? box.top) + 8 + 'px');
+  if (clear.bottom < window.innerHeight * 0.6) panel.style.setProperty('--sheet-top', clear.bottom + 8 + 'px');
+  else panel.style.setProperty('--sheet-bottom', window.innerHeight - (barTop(opener) ?? clear.top) + 8 + 'px');
+}
+
+// The bottom sheet scrolls what it explains to just above its top edge when the sheet covers it.
+// The sheet's layout height is read, because its entrance animation moves its box.
+function keepAbove(panel: HTMLElement, target: HTMLElement) {
+  const room = window.innerHeight - panel.offsetHeight - 8;
+  const box = target.getBoundingClientRect();
+  if (box.top >= 0 && box.bottom <= room) return;
+  target.style.scrollMarginBottom = window.innerHeight - room + 'px';
+  target.scrollIntoView({ block: 'end' });
+  target.style.removeProperty('scroll-margin-bottom');
 }
 
 // The top of the sticky or fixed bar the opener sits in, if any.

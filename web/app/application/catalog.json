@@ -4710,7 +4710,7 @@
   "tooltips": {
     "f0": "How high or low your voice sits, as the middle of your speaking pitch across a recording.",
     "formant_dispersion": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. You can show it in centimeters of vocal tract instead, under Display; it is the same measurement.",
-    "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. It has no reference ranges."
+    "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. Each reference profile starts your band at the same 3.0 to 6.0 ST, since expressiveness has no masculine or feminine ranges, and you can change it in Settings."
   },
   "transcription_method_versions": {
     "faster-whisper": "1",

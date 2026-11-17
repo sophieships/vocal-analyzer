@@ -74,14 +74,15 @@ export function syncHeader() {
 }
 window.addEventListener('hashchange', syncHeader);
 
-/** The Explain control for `metric`, opening its sheet with the guide's page and this take's conditions. */
+/** The Explain control for `metric`, opening its sheet with the guide's page and this take's conditions.
+ *  The sheet keeps the metric's row (a band-scale, or a cell of All measurements) and its value uncovered. */
 export function metricExplain(metric: Metric, docsLinks: DocsLinks, docsKey = metric.key, conditions: string[] = []) {
   if (!metric.tooltip) return null;
   return explainControl({ metric: metric.label, onPress: opener => openExplainSheet({
     key: metric.key, name: metric.label, explanation: L.explanationOf(metric), evidence, conditions,
     hue: HUES[L.familyOf(metric)],
     readMore: Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null,
-  }, opener) });
+  }, opener, opener.closest<HTMLElement>('.va-band-scale, .cell')) });
 }
 
 /**
