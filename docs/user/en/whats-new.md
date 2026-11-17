@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- Dates read month first, as in **Oct 9**.
 - The browser version's Settings no longer shows **Speaker references**: nothing in the browser version could use an enrolled reference yet. References you already enrolled stay stored in this browser and in your backups ([Speaker similarity](/docs/speaker-similarity)).
 - Practice's exercise list and **Today's session** leave out **Phrase, read a line**, which asked you to read a line and gave you none. Today's session is now three stages, about 7 minutes: warmup, drill and carryover. Takes you saved with the exercise keep its name ([The exercises](/docs/practice-exercises)).
 - A new guide page, [Where your voice goes](/docs/privacy), says for each version what is kept and where, what the app downloads, who else can open your recordings, and how to delete everything. First run's privacy step links to it with **Read more**, and Settings has a **Privacy** row after **Help**.
