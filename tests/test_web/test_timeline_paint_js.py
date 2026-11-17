@@ -280,6 +280,28 @@ assert.deepStrictEqual(laneFills(), [
   'f #b4b1bc', 'g #b4b1bc', 'h #b4b1bc', 'i #b4b1bc',
 ], 'five of nine outside: those five keep the outside ink');
 
+// A take with no transcript: no words lane, no "Words" name, and a canvas without the lane and
+// the gap before it, 20 + 150 + 36 + 110 + 22 = 338 px at full height; rows bring the lane
+// back, 402 px.
+const trBare = renderer(800);
+trBare.setData(
+  { duration: 4, pitch_contour: [[0, 200], [1, 210]], formant_tracks: [], word_segments: [] },
+  { pitch: pitchRange },
+  { pitch: { low: 165, high: 255 } },
+);
+trBare.setRows([]);
+painted.length = 0;
+trBare.setCursorTime(1);
+assert.strictEqual(trBare.canvas.style.height, '338px');
+assert.ok(!marks().some((m) => m.name === 'fillText' && m.args[0] === 'Words'),
+  'no words lane is named');
+assert.deepStrictEqual(
+  marks().filter((m) => m.name === 'lineTo' && m.stroke === '#f1eff4').map((m) => m.args[1]),
+  [20 + 150 + 36 + 110], 'the playhead ends at the foot of the resonance lane');
+trBare.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, false)] }]);
+assert.strictEqual(trBare.canvas.style.height, '402px');
+
 console.log('OK');
 """
 

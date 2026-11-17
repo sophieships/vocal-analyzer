@@ -21,6 +21,23 @@ test('the rows window holds its rows and half of the next when more follow', () 
 test('the canvas stacks the label, the lanes with their gaps, the words lane and the axis', () => {
   assert.equal(canvasHeight({ pitch: 100, resonance: 80, gap: 10, compact: false }), 270);
   assert.equal(canvasHeight({ pitch: 100, resonance: 80, gap: 10, compact: true }), 250);
+  // Without a transcript: no words lane and no gap before it, 20 + 100 + 10 + 80 + 22.
+  assert.equal(canvasHeight({ pitch: 100, resonance: 80, gap: 10, compact: false }, false), 232);
+});
+
+test('without a transcript the words lane\'s room goes to the lanes', () => {
+  // No rows window and a canvas of 20 + 36 + 22 = 78 px besides the lanes: 800 - 300 - 78 = 422 px
+  // of lanes, more than 1.4 times the full 260, so 210 and 154.
+  assert.deepEqual(unitLayout({ height: 800, chrome: 300, rowCount: 0 }),
+    { rows: 7, cut: true, lanes: { pitch: 210, resonance: 154, gap: 36, compact: false } });
+  // 630 - 300 - 42 (the canvas with no gap) = 288 px for the lanes and their one gap: the lanes
+  // whole and a gap of 28 px.
+  assert.deepEqual(unitLayout({ height: 630, chrome: 300, rowCount: 0 }),
+    { rows: 7, cut: true, lanes: { pitch: 150, resonance: 110, gap: 28, compact: false } });
+  // 600 - 300 - 62 (the canvas at a 20 px gap) = 238 px: the lanes shrink, 238 / 260 of 150 and
+  // 110, 137.3 and 100.7, rounded down.
+  assert.deepEqual(unitLayout({ height: 600, chrome: 300, rowCount: 0 }).lanes,
+    { pitch: 137, resonance: 100, gap: 20, compact: false });
 });
 
 test('a tall window keeps seven rows and grows the lanes, at most by 1.4', () => {

@@ -32,9 +32,9 @@ const MIN_ROWS = 4;
 const ROW_PX = 56;
 const ROW_GAP_PX = 4;
 
-/** The canvas's height for a layout. */
-export function canvasHeight(layout: LaneLayout) {
-  return (layout.compact ? 0 : LABEL_H) + layout.pitch + layout.gap + layout.resonance + layout.gap + WORDS_H + AXIS_H;
+/** The canvas's height for a layout; without `words` (a take with no transcript) the words lane and the gap before it are left out. */
+export function canvasHeight(layout: LaneLayout, words = true) {
+  return (layout.compact ? 0 : LABEL_H) + layout.pitch + layout.gap + layout.resonance + (words ? layout.gap + WORDS_H : 0) + AXIS_H;
 }
 
 /**
@@ -64,15 +64,16 @@ export interface UnitLayout { rows: number; cut: boolean; lanes: LaneLayout }
 export function unitLayout({ height, chrome, rowCount, rowsHeight }: UnitInput): UnitLayout {
   const full = DESKTOP_LANES.pitch + DESKTOP_LANES.resonance;
   const room = (rows: number, gap: number, cut = true) => height - chrome - windowHeight(rows, rowCount, cut, rowsHeight)
-    - canvasHeight({ pitch: 0, resonance: 0, gap, compact: false });
+    - canvasHeight({ pitch: 0, resonance: 0, gap, compact: false }, rowCount > 0);
   if (room(ROWS, DESKTOP_LANES.gap) >= full) {
     const scale = Math.min(MAX_SCALE, room(ROWS, DESKTOP_LANES.gap) / full);
     return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, pitch: Math.floor(DESKTOP_LANES.pitch * scale), resonance: Math.floor(DESKTOP_LANES.resonance * scale) } };
   }
-  // The two gaps give up their room before the lanes do.
+  // The gaps, two or, with no words lane, one, give up their room before the lanes do.
   const gaps = room(ROWS, 0);
-  if (gaps - full >= 2 * TIGHT_GAP) {
-    return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, gap: Math.floor((gaps - full) / 2) } };
+  const gapCount = rowCount > 0 ? 2 : 1;
+  if (gaps - full >= gapCount * TIGHT_GAP) {
+    return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, gap: Math.floor((gaps - full) / gapCount) } };
   }
   const floors = LANE_FLOORS.pitch + LANE_FLOORS.resonance;
   // Rows beyond the transcript's own count would not shorten the window. Under the floors rows go

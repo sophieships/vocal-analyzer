@@ -26,7 +26,7 @@ export interface Hover { x: number; time: number; readout: V.Readout }
  * Canvas timeline (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): the pitch lane with the
  * person's band as a strip with its edge values, the resonance lane with none (its contour is the
  * F1–F3 spacing, which the whole-recording resonance band does not describe, #520), 2 px contours
- * smoothed once at load (timeline-math), the words lane (words at a readable zoom, one block per phrase at a wide
+ * smoothed once at load (timeline-math), the words lane for a take with transcript rows (words at a readable zoom, one block per phrase at a wide
  * one), the time axis and the playhead line. At Phrase the view fits the row being played and
  * turns to the next row as playback reaches it; otherwise it is a span of seconds kept around the
  * playhead (timeline-view.ts). Contours are resampled onto a fixed grid per span, so a pan only
@@ -56,6 +56,8 @@ export class TimelineRenderer {
   cursorTime = 0;
   tracks: Record<'pitch' | 'disp' | 'words', D.Lane>;
   totalHeight = 0;
+  /** The lanes as the reading's unit last sized them. */
+  lanes: LaneLayout = DESKTOP_LANES;
   compact = false;
   width = 0;
   hover: Hover | null = null;
@@ -81,7 +83,8 @@ export class TimelineRenderer {
     this.targets = targets || null;
     this.rows = [];
     this.plainWords = false;
-    const full = !this.phrase && this.span >= this.duration;
+    this._layout(this.lanes);
+    const full =!this.phrase && this.span >= this.duration;
     this.duration = data.duration || 0;
     refreshPalette();
     const contours = M.smoothContours(data);
@@ -100,8 +103,14 @@ export class TimelineRenderer {
    * shows, so the person's saved words appear here as soon as they are stored (TRANSCRIPT-EDITING.md).
    */
   setRows(rows: TranscriptRow[]) {
+    const hadWords = this.rows.length > 0;
     this.rows = rows;
     this.plainWords = mostlyOutside(rows);
+    // The words lane is drawn only for a take with rows; the canvas grows or shrinks with it.
+    if (hadWords !== rows.length > 0) {
+      this._layout(this.lanes);
+      if (this.data) this._resize();
+    }
     if (!this.data) return;
     // The Phrase view fits a row, so new rows can move it.
     this._updateView();
@@ -130,11 +139,13 @@ export class TimelineRenderer {
 
   _layout(layout: LaneLayout) {
     const pitch = this.tracks.pitch, disp = this.tracks.disp, words = this.tracks.words;
+    const hasWords = this.rows.length > 0;
+    this.lanes = layout;
     this.compact = layout.compact;
     pitch.y = layout.compact ? 0 : LABEL_H; pitch.h = layout.pitch;
     disp.y = pitch.y + pitch.h + layout.gap; disp.h = layout.resonance;
-    words.y = disp.y + disp.h + layout.gap;
-    this.totalHeight = canvasHeight(layout);
+    words.y = disp.y + disp.h + (hasWords ? layout.gap : 0); words.h = hasWords ? WORDS_H : 0;
+    this.totalHeight = canvasHeight(layout, hasWords);
   }
 
   // One grid set for the current span, anchored at t = 0: a pan is a pure x-translation of
@@ -262,12 +273,12 @@ export class TimelineRenderer {
       cm ? this.extents.disp.map(v => SL.vtlCm(v)!).sort((a, b) => a - b) : this.extents.disp,
       null, cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz'));
     const view = { start: this.viewStart, end: this.viewEnd };
-    const words = w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND;
-    if (words) {
+    // A take with no transcript has no words lane (_layout).
+    if (this.rows.length && w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND) {
       const first = D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t), this.plainWords);
       const name = D.wordsLabel(ctx, this.tracks.words, first);
       if (name) labels.push(name);
-    } else D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
+    } else if (this.rows.length) D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
     D.drawTimeAxis(ctx, w, this.totalHeight - 2, M.timeTicks(this.viewStart, this.viewEnd, w), t => this._timeToX(t));
     const top = this.tracks.pitch.y, bottom = this.tracks.words.y + this.tracks.words.h;
     if (this.hover) D.drawPointerLine(ctx, this.hover.x, top, bottom);

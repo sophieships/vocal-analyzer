@@ -159,8 +159,8 @@ test('on a phone a take without a transcript shows its timeline in the page, and
   expect(await bottomOf(page, 'timeline-container')).toBeLessThanOrEqual(await topOf(page, 'studio-end'));
   const canvas = await page.locator('#timeline-canvas').boundingBox();
   expect([Math.round(canvas.x), Math.round(canvas.width)]).toEqual([16, 358]);
-  // The pitch lane's name, the 100 and 72 px lanes with 20 px after each, the words lane and the axis.
-  await expect.poll(() => page.locator('#timeline-canvas').evaluate(node => node.offsetHeight)).toBe(282);
+  // The pitch lane's name, the 100 and 72 px lanes 20 px apart and the axis, with no words lane.
+  await expect.poll(() => page.locator('#timeline-canvas').evaluate(node => node.offsetHeight)).toBe(234);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   // Keyboard focus in the timeline leaves it in the page.
   await timeline.getByRole('button', { name: 'Zoom in' }).focus();
