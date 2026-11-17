@@ -41,17 +41,17 @@ A centered median on its own is not a good take: a voice that sat a semitone and
 
 ## How the target steps
 
-**Constant Pitch** and **Chant** ask you to hold one note, the target. The target starts at an anchor: your recordings' median pitch, a fixed 180 Hz before you have recordings, or a practice anchor you saved. Beside the exercise, Practice shows your goal band under **Goal band** (**Not targeted** on tracking only) and the exercise's own note under **This exercise's target**, for example **180 Hz ±95 cents · about 170–190 Hz**, with the anchor it came from: **Anchor from your recordings (150 Hz)**, **Default anchor (180 Hz)** or **Saved practice anchor (185.3 Hz)**. Your goal band is the pitch band from [Set your goal](/docs/goal); during a take both stay as they were when it started.
+**Constant Pitch** and **Chant** ask you to hold one note, the target. The target starts at an anchor: your recordings' median pitch, a fixed 180 Hz before you have recordings, or a practice anchor you saved. Beside the exercise, Practice shows your band under **Your band** (**No band** on tracking only) and the exercise's own note under **This exercise's target**, for example **180 Hz ±95 cents · about 170–190 Hz**, with the anchor it came from: **Anchor from your recordings (150 Hz)**, **Default anchor (180 Hz)** or **Saved practice anchor (185.3 Hz)**. Your band is the pitch band from [Set your goal](/docs/goal); during a take both stay as they were when it started.
 
 After a take with a saved or recording-derived anchor, the recap offers **Keep today's target** before you rate the take, and once you rate it or skip the rating, it says where the next take's target will be: for example **Next take: target steps up to 185.3 Hz when you save**, or **Next take: target stays at 180 Hz (you kept today's target)**. The recap compares a take only with takes at the same target. A take counts only when it had at least 2 seconds of scored voicing, the scored moments cover at least 4/5 of the time from the first to the last of them, and the recording was not mostly silence or clipped.
 
-- The target moves half a semitone (50 cents) toward your goal band when your median was within 75 cents of the target and at least 4 in 5 scored moments were within the tolerance.
-- It moves half a semitone back when your median was more than 75 cents off on the side away from your goal band and at least 4 in 5 scored moments were too.
-- It stays when it is already inside your goal band, when your median sat past it toward your goal band, or when neither rule above applies.
+- The target moves half a semitone (50 cents) toward your band when your median was within 75 cents of the target and at least 4 in 5 scored moments were within the tolerance.
+- It moves half a semitone back when your median was more than 75 cents off on the side away from your band and at least 4 in 5 scored moments were too.
+- It stays when it is already inside your band, when your median sat past it toward your band, or when neither rule above applies.
 
-A step never takes the target outside 60–700 Hz, farther from your goal band than the anchor it started from, or more than one tolerance past your goal band.
+A step never takes the target outside 60–700 Hz, farther from your band than the anchor it started from, or more than one tolerance past your band.
 
-The step is saved only when you choose **Save and analyze**. **Discard** and **Keep today's target** leave the target as it was. Start waits until the exercise list carries the new target; if that list cannot load, **Retry** loads it again. When your goal band or anchor changes while a take runs, that take saves no step.
+The step is saved only when you choose **Save and analyze**. **Discard** and **Keep today's target** leave the target as it was. Start waits until the exercise list carries the new target; if that list cannot load, **Retry** loads it again. When your band or anchor changes while a take runs, that take saves no step.
 
 The 50-cent step and the 75-cent window are chosen progression parameters; no study sets them. They aim for a step big enough to notice and small enough to hold, and a window that treats a median closer to the target than to the next step as centered.
 
@@ -61,4 +61,4 @@ With no recordings and no saved anchor, the target stays at 180 Hz and does not 
 
 ### Going back
 
-**Use my recordings**, beside a saved practice anchor, removes it and the exercises go back to the anchor from your recordings, or to 180 Hz if you have none. Your goal band stays. Editing the goal band in Settings keeps the saved anchor.
+**Use my recordings**, beside a saved practice anchor, removes it and the exercises go back to the anchor from your recordings, or to 180 Hz if you have none. Your band stays. Editing your band in Settings keeps the saved anchor.

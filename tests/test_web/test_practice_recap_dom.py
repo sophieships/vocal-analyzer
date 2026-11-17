@@ -233,14 +233,14 @@ def test_practice_bandless_recap_narrates_the_takes_own_provenance(
     fails mid-take: the recap must tell the take's own frozen story — the
     profile targets no band — not the failure that happened after the
     samples were already scored band-less. The headline carries no %, and
-    the aside reads 'Not targeted', never 'Couldn't load'."""
+    the aside reads 'No band', never 'Couldn't load'."""
     dom = scenario_dom(rendered_scenarios, "practice_bandless_recap_provenance.json")
-    assert "No pitch band is targeted" in dom, "band-less recap copy missing"
+    assert "You have no pitch band" in dom, "band-less recap copy missing"
     assert "couldn't be loaded" not in dom, (
         "the recap blamed a load failure that postdates the take's scoring"
     )
     assert _stat(dom, "Time in your band") is None, "a band-less take must not carry an in-band %"
-    assert ">Not targeted<" in dom, "the aside must carry the frozen band-less story"
+    assert ">No band<" in dom, "the aside must carry the frozen band-less story"
     assert "Couldn't load" not in dom, "the aside leaked the post-take load failure"
 
 

@@ -18,7 +18,7 @@ By default the app tracks pitch twice: first across a wide range, then within a 
 
 ### Median F0
 
-The middle of your pitch values over the voiced parts of the recording. It is the number on the **Pitch** scale at the top of a report in **Recordings**. The caption says how far it is from your target band, for example **inside your band**, **near your band, 5 Hz under** or **46 Hz under your band**. Near means within about a semitone of the band: 155.7 to 165 Hz under a 165–255 Hz band, 255 to 270 Hz over it.
+The middle of your pitch values over the voiced parts of the recording. It is the number on the **Pitch** scale at the top of a report in **Recordings**. The caption says how far it is from your band, for example **inside your band**, **near your band, 5 Hz under** or **46 Hz under your band**. Near means within about a semitone of the band: 155.7 to 165 Hz under a 165–255 Hz band, 255 to 270 Hz over it.
 
 ### Expressiveness
 
@@ -58,9 +58,9 @@ The masculine and feminine bands are typical speaking-pitch ranges of adult men 
 
 The edges are approximate. A clinical review gives about 145–175 Hz as a gender-neutral range, and the lowest average pitch reported as heard as female ranges from 155 to 180 Hz depending on the study ([Davies 2015](/docs/sources#davies-2015); [Wolfe 1990](/docs/sources#wolfe-1990)). In one listener study, formants mattered most between 145 and 165 Hz ([Gelfer 2013](/docs/sources#gelfer-2013)). The often-quoted 145–165 Hz ambiguous range ([Schwarz 2023](/docs/sources#schwarz-2023)) was first taken from the overlap between measured male and female pitch ranges, and its authors later found that the range in which listeners disagree is wider ([Dacakis 2007](/docs/sources#dacakis-2007)). The bands have not been tested with listeners; see [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
 
-### Androgynous reference target
+### Androgynous reference profile
 
-The **Androgynous reference** profile's pitch target is {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz. A clinical review gives this range as gender-neutral ([Davies 2015](/docs/sources#davies-2015)). It is a convention: the review cites no listener test for it. Listener studies found that how a voice is heard depends on more than pitch: in one, formants mattered most between 145 and 165 Hz ([Gelfer 2013](/docs/sources#gelfer-2013)), shifting pitch and formants together changed the perceived sex of most resynthesized sentences while shifting either one alone usually did not ([Hillenbrand 2009](/docs/sources#hillenbrand-2009)), and resonance and articulation were linked to listeners' judgments alongside pitch ([Leung 2018](/docs/sources#leung-2018)). The target is the androgynous band above. Your own target can be any range you choose; see [Set your goal](/docs/goal).
+The **Androgynous reference** profile's pitch band is {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz. A clinical review gives this range as gender-neutral ([Davies 2015](/docs/sources#davies-2015)). It is a convention: the review cites no listener test for it. Listener studies found that how a voice is heard depends on more than pitch: in one, formants mattered most between 145 and 165 Hz ([Gelfer 2013](/docs/sources#gelfer-2013)), shifting pitch and formants together changed the perceived sex of most resynthesized sentences while shifting either one alone usually did not ([Hillenbrand 2009](/docs/sources#hillenbrand-2009)), and resonance and articulation were linked to listeners' judgments alongside pitch ([Leung 2018](/docs/sources#leung-2018)). It is the androgynous band above. Your band can be any range you choose; see [Set your goal](/docs/goal).
 
 Source: clinical guidance and listener studies of mostly cisgender and trans-feminine speakers. The range has not been tested with nonbinary speakers or as a target.
 

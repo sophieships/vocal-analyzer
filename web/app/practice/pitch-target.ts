@@ -51,7 +51,7 @@ const status = el('p', { class: 'va-target-provenance__status', attrs: { role: '
 // The goal band beside the exercise's own target, so neither is read as the other (X04).
 const goalLine = el('dd', { class: 'va-target-provenance__value' });
 aside.append(el('dl', { class: 'va-target-provenance__list', children: [
-  el('dt', { class: 'va-target-provenance__label', text: 'Goal band' }), goalLine,
+  el('dt', { class: 'va-target-provenance__label', text: 'Your band' }), goalLine,
   el('dt', { class: 'va-target-provenance__label', text: "This exercise's target" }), targetLine, anchorLine,
 ] }), status);
 
@@ -284,7 +284,7 @@ registerPracticeModule({
   onSaved() {
     const outcome = recap?.outcome;
     if (outcome?.kind === 'step' && !recap!.kept) {
-      if (contextChanged(recap!.ctx)) say('Your goal band or anchor changed during this take, so the next target is not moved.');
+      if (contextChanged(recap!.ctx)) say('Your band or anchor changed during this take, so the next target is not moved.');
       else void write(outcome.hz, outcome.context);
     }
     recap = null;

@@ -113,9 +113,9 @@ test('after the reveal each state says where the next take goes', () => {
   assert.deepEqual(says({ kind: 'hold', target: '180 Hz', reason: 'spread', tolerance: 95 }),
     ['Next take: target stays at 180 Hz; moving it needs 4 in 5 scored frames within ±95 cents', []]);
   assert.deepEqual(says({ kind: 'hold', target: '200 Hz', reason: 'inside', tolerance: 115 }),
-    ['Next take: target stays at 200 Hz, inside your goal band', []]);
+    ['Next take: target stays at 200 Hz, inside your band', []]);
   assert.deepEqual(says({ kind: 'kept', target: '180 Hz' }), ["Next take: target stays at 180 Hz (you kept today's target)", []]);
-  assert.deepEqual(says({ kind: 'changed' }), ['Your goal band or anchor changed during this take, so the next target is not moved', []]);
+  assert.deepEqual(says({ kind: 'changed' }), ['Your band or anchor changed during this take, so the next target is not moved', []]);
   assert.deepEqual(says({ kind: 'offer', offered: '120 Hz', current: '180 Hz' }),
     ['Your pitch sat near 120 Hz in this take.', ['Use 120 Hz as my starting target', 'Keep the default 180 Hz']]);
   assert.deepEqual(says({ kind: 'accepted', target: '120 Hz' }), ['Next take: target 120 Hz', []]);

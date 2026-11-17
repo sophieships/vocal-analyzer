@@ -18,7 +18,7 @@ Formants are tracked over the whole recording and summarized from the voiced mom
 
 ### Formant dispersion
 
-The spacing between neighboring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a report in **Recordings**. The caption reads **primary resonance metric**, followed by how far it is from your target band when you have one. It needs at least three formants; otherwise the cell is missing.
+The spacing between neighboring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a report in **Recordings**. The caption reads **primary resonance metric**, followed by how far it is from your band when you have one. It needs at least three formants; otherwise the cell is missing.
 
 ### Vocal tract length
 

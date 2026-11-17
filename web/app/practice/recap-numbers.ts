@@ -44,8 +44,8 @@ function standingCaption(state: PracticeState, exercise: Exercise | null, band: 
     return "This exercise's target, about " + range + from;
   }
   if (exercise && exercise.scoring_enabled === false) return 'This exercise is not scored, so the numbers above stand on their own.';
-  return loadFailed ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band. The medians still stand."
-    : "No pitch band is targeted, so there's no time in your band to compare.";
+  return loadFailed ? "Your band couldn't be loaded, so this take wasn't scored against it."
+    : "You have no pitch band, so there is no time in your band.";
 }
 
 export function recapNumbers(ui: PracticeUI, state: PracticeState, recap: Recap, takeExercise: Exercise | null,

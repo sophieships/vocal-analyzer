@@ -120,7 +120,7 @@ export function loadTarget(surface: PracticeSurface) {
     console.warn("Practice target load failed; keeping the current band.", err);
     renderGoalBand(state, ui);
     surface.setStatus(state.target
-      ? "Couldn't refresh your target band — scoring against the last loaded band."
-      : "Couldn't load your target band — this take won't score pitch against a band.");
+      ? "Couldn't refresh your band. This take is scored against the last one loaded."
+      : "Couldn't load your band, so this take's pitch isn't scored against one.");
   });
 }

@@ -212,7 +212,7 @@ test('at phone width the Progress Metric control keeps its four segments on one 
 // At desktop width free practice is one column: the exercise's target block sits under the stage
 // from its left edge at the 45 rem reading measure (720 px; the stage is wider at 1280, #1298), and
 // names the goal band apart from this exercise's target (#954, X04).
-test('at desktop width Practice is one column and names the goal band under the stage beside the exercise target', async ({ page }) => {
+test('at desktop width Practice is one column and names your band under the stage beside the exercise target', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await openPractice(page);
@@ -221,7 +221,7 @@ test('at desktop width Practice is one column and names the goal band under the 
   const band = await page.locator('#practice-view .va-band-line__value').textContent();
   expect(band).toMatch(/^\d+–\d+ Hz$/);
   // A fresh profile has no recordings: Chant holds the default 180 Hz, ±95 cents is about 170–190 Hz.
-  await expect(extras).toContainText(`Goal band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);
+  await expect(extras).toContainText(`Your band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);
   const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
   const box = await extras.boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(stage.y + stage.height);
