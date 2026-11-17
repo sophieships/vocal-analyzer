@@ -64,10 +64,10 @@ export function speakerModelHelp(capability: SpeakerCapability, downloadBytes: n
 
 /** Help for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
 export function otherPackageHelp(manifest: PackageManifest | null): string {
-  if (!manifest) return 'Vocal Analyzer does not use a download that no longer verifies. Removing it frees the space it takes.';
+  if (!manifest) return 'This download is damaged. Removing it frees the space it takes.';
   const frees = formatBytes(packageSizes(manifest).unpacked);
   return 'runtime_id' in manifest
-    ? `This version of Vocal Analyzer no longer uses this download. Removing it frees ${frees}.`
+    ? `This download belongs to an earlier version of Vocal Analyzer. Removing it frees ${frees}.`
     : `Removing this download frees ${frees}. This version of Vocal Analyzer cannot install it again.`;
 }
 
