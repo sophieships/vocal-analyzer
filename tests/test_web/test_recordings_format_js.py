@@ -55,10 +55,10 @@ assert.strictEqual(F.dateTimeLabel('not a date'), null);
 // extension, a saved live-mic take as "Live session"; any other label reads as written.
 const name = (label, filename) => F.displayName({ label, filename });
 const live = 'realtime-session.wav';
-const reading = '2026.05.28.read_aloud.wav';
+const reading = '2026.01.05.demo_reading.wav';
 assert.strictEqual(name('Morning read', 'take2.wav'), 'Morning read');
 assert.strictEqual(F.displayName({ filename: 'take2.wav', id: 'x' }), 'take2');
-assert.strictEqual(name(reading, reading), '2026.05.28.read_aloud');
+assert.strictEqual(name(reading, reading), '2026.01.05.demo_reading');
 assert.strictEqual(name('Voice memo.M4A', 'Voice memo.M4A'), 'Voice memo');
 assert.strictEqual(name(null, 'notes.txt'), 'notes.txt', 'only an audio extension goes');
 assert.strictEqual(name('gone.wav', null), 'gone', 'a label that is a file name');

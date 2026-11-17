@@ -129,10 +129,10 @@ async function uploadNoticesNameTheRecording() {
     return saves === 1 ? jsonResponse({ job_id: "up1" }) : operationError(500, "DATABASE_ERROR", "Database is locked");
   });
   const { window, doc } = await boot(server);
-  chooseFile(window, doc.getElementById("file-input"), "2026.05.28.read_aloud.flac");
+  chooseFile(window, doc.getElementById("file-input"), "2026.01.05.demo_reading.flac");
   await drain();
   assert.deepStrictEqual(notices(doc),
-    [["progress", "Analyzing 2026.05.28.read_aloud", "Waiting for the analyzer to start…", []]]);
+    [["progress", "Analyzing 2026.01.05.demo_reading", "Waiting for the analyzer to start…", []]]);
 
   chooseFile(window, doc.getElementById("file-input"), "evening take.m4a");
   await drain();
