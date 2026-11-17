@@ -1,12 +1,12 @@
 # Vocal Analyzer — Figma
 
-Folder: the maintainer's Figma folder (not public). Everything design-related in Figma lives here.
+The Figma files are in one folder in the maintainer's Figma account and are not public. Everything design-related in Figma lives there.
 
-| File | What it's for | Link |
-|---|---|---|
-| Vocal Analyzer — Design System | The library: Color (Dark/Light) and Layout variables, text and effect styles, icons, components. Publish it after every change. | (not public) |
-| Vocal Analyzer — App | Screens built from library instances, one page per surface (Home, Studio, Practice, Settings & first run, System states), plus Explorations and Archive. | (not public) |
-| Vocal Analyzer — Flows & feedback | FigJam: user flows, the feedback inbox and open questions. For thinking and sticky notes, not final designs. | (not public) |
+| File | What it's for |
+|---|---|
+| Vocal Analyzer — Design System | The library: Color (Dark/Light) and Layout variables, text and effect styles, icons, components. Publish it after every change. |
+| Vocal Analyzer — App | Screens built from library instances, one page per surface (Home, Studio, Practice, Settings & first run, System states), plus Explorations and Archive. |
+| Vocal Analyzer — Flows & feedback | FigJam: user flows, the feedback inbox and open questions. For thinking and sticky notes, not final designs. |
 
 Source of truth: the spec in `docs/design/redesign/` and the token file [`src/vocal_analyzer/web/static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css) win over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
 
@@ -20,7 +20,7 @@ Source of truth: the spec in `docs/design/redesign/` and the token file [`src/vo
 
 ## The 29 Oct 2026 overhaul frames
 
-The Phase 1 frames for the UI overhaul (sidebar and four-tab shell, Recordings with Select mode, the reading, Practice, the "?" sheet, Compare, the Progress and Settings wireframes) sit on the App file's Explorations page in a column of sections named "29 Oct — …", with a "29 Oct — read me" frame ([134:43234](App file, node 134:43234)) listing them. The 28 Oct sections beside them are the earlier pass and stay for comparison. The surface pages below still show the Session 0–5 screens; a surface's page is redrawn when its code ships.
+The Phase 1 frames for the UI overhaul (sidebar and four-tab shell, Recordings with Select mode, the reading, Practice, the "?" sheet, Compare, the Progress and Settings wireframes) sit on the App file's Explorations page in a column of sections named "29 Oct — …", with a "29 Oct — read me" frame (node 134:43234) listing them. The 28 Oct sections beside them are the earlier pass and stay for comparison. The surface pages below still show the Session 0–5 screens; a surface's page is redrawn when its code ships.
 
 ## What's in the App file (18 Oct 2026)
 

@@ -47,7 +47,7 @@ wide and rejected, so F3 reads 3106 Hz (`test_shipped_filter_rejects_the_narrow_
 never stamped on a record. Its cap was chosen on one klattwerk sweep, so that
 sweep is tuning data; the checks below are separate inputs, through the public
 API, at commit `1c54f4937` plus this change
-(`<agent notes>`):
+(`compare_filters.json` in the maintainer's local 2026-11-05 resonance handoff folder):
 
 | Check | Shipped | Narrow |
 |---|---:|---:|

@@ -136,7 +136,7 @@ analysis also uses. Porting the live path copies them into Rust
 analysis: a lasting duplicate, held to the Python on every frame of the replay streams
 (`tests/test_rust_core/test_sibilant_frames_parity.py`), until saved analysis moves to the core. This needs Sophie's decision
 on #1470.
-Risk: Sophie reviews through numbers more than Rust code. Mitigation: every port PR leads with its
+Risk: the maintainer reviews through numbers more than Rust code. Mitigation: every port PR leads with its
 comparison table: fields, tolerances, differing counts, ties.
 Non-risk: module size. The stage 1 module is 37,128 bytes, 14,484 gzipped (measured once, release
 build with fat LTO).

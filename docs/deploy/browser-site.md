@@ -57,8 +57,8 @@ headers belong to the origin: the apex stays free for another site. Until there 
 redirect rule on the zone sends `vocal-analyzer.com` and `www.vocal-analyzer.com` to the app
 with a 302; both names have a proxied placeholder `AAAA 100::` record so the rule answers.
 
-`https://vocal-analyzer.example.com` served the first release, from 23 September 2026.
-A redirect rule on the zone `example.com` now sends it to the app with a 302. A browser
+The first release was served from 23 September 2026 from a subdomain of the maintainer's
+earlier personal domain. A redirect rule on that zone now sends it to the app with a 302. A browser
 that installed that release keeps opening its cached copy and the recordings stored at the
 old address. **Export backup** there and **Restore backup** here is the way to move them;
 a backup from that release has not been restored into a current one.

@@ -26,7 +26,7 @@ Two kinds of gate, both run by repo-gates on every PR:
 2. Ratchet (`scripts/metrics-baseline.json` in #998's shape, extended by two counters:
    `python.import_contract_violations` and `web.import_contract_violations`, 13 and 11 today, counting
    the ignore entries). A PR may lower a number and must then re-bless the baseline in the same PR; it
-   may not raise one without the Sophie-only override label #998 defines for loosening. 
+   may not raise one without the maintainer-only override label #998 defines for loosening. 
    `2026-10-23-architecture-design/fitness/metrics-baseline.json` in the design folder is the proposed file, with `recorded_scope` saying
    which numbers were measured at `3218a0d9` by this design and which carry over from #998's `793073be`
    run (25 minutes older than `3218a0d9`, same day).
@@ -58,7 +58,7 @@ blessed number).
 
 ## Risks and non-risks
 
-Risk: overrides become routine. Mitigation: the override label is Sophie-only, as repo-gates does for
+Risk: overrides become routine. Mitigation: the override label is maintainer-only, as repo-gates does for
 size. Non-risk: false positives from type-only imports; every dependency-cruiser rule here excludes
 type-only edges, which is why `no-circular` reports 1 cycle where madge reports 2; the madge counter
 stays in the ratchet and ADR 0002 moves the `BrowserStore` type so both read 0.

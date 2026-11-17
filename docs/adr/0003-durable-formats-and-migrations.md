@@ -37,10 +37,10 @@ The policy in `2026-10-23-architecture-design/data-model.md` §4, points 1–8, 
    main's 18-key shape, the `.vab` v1 and v2 files, an IndexedDB v2 profile, and a `jobs.db` built from
    the pre-ALTER 12-column `CREATE TABLE` (the snapshot's database already has all 18 columns, so it
    cannot exercise migration 1 alone). The sidecars are committed only after redaction: 28 of the 31
-   carry Sophie's transcript text and all carry labels, so a redaction script replaces every string
+   carry the maintainer's transcript text and all carry labels, so a redaction script replaces every string
    value under `transcript`, `label` and `filename` with a placeholder of the same length and keeps every
    key and number; the digests the tests pin are of the redacted files. The `.vab` substitutes contain
-   fixture audio only and may be committed as they are; a real backup from Sophie is never committed.
+   fixture audio only and may be committed as they are; a real backup from the maintainer is never committed.
 6. `history.json` stays readable through `migrate` only (the import step) and is otherwise dead to the
    product; `JobStore.settle_legacy_history` is the one other reader: it drops deleted sessions' rows and
    retires the file once every row has a live job (#1195).
@@ -69,7 +69,7 @@ message.
 
 ## Risks and non-risks
 
-Risk: the first migration runs on Sophie's live database. Mitigation: the migration is tested on the
+Risk: the first migration runs on the maintainer's live database. Mitigation: the migration is tested on the
 snapshot copy first (verification plan §4) and `migrate` can rebuild the index from blobs.
 Risk: #1006 (OS-crash durability) is a separate decision; this ADR assumes process-death scope until Sophie
 decides.
