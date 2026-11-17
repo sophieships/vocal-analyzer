@@ -1,5 +1,6 @@
 import type { AnalysisReport } from '../application/contracts';
 import { place } from '../components/band-domain';
+import type { Overflow } from '../components/band-domain';
 import type { TimelineData, TargetBandView } from '../application/generated';
 import { prefs, resonanceUnit } from '../prefs';
 import { clock } from '../recordings-format';
@@ -60,6 +61,8 @@ export class TimelineRenderer {
   lanes: LaneLayout = DESKTOP_LANES;
   compact = false;
   width = 0;
+  /** The width time runs across: the canvas less the column of edge numbers at its right. */
+  plotWidth = 0;
   hover: Hover | null = null;
   _onSeek: ((time: number) => void) | null = null;
   _onView: ((state: ViewState) => void) | null = null;
@@ -230,15 +233,16 @@ export class TimelineRenderer {
     this._rebuildSampled();
   }
 
+  // Time runs across the plot, the canvas less the edge numbers' column (render).
   _timeToX(t: number) {
     const d = this.viewEnd - this.viewStart;
-    if (d <= 0 || this.width <= 0) return 0;
-    return ((t - this.viewStart) / d) * this.width;
+    if (d <= 0 || this.plotWidth <= 0) return 0;
+    return ((t - this.viewStart) / d) * this.plotWidth;
   }
   _xToTime(x: number) {
     const d = this.viewEnd - this.viewStart;
-    if (d <= 0 || this.width <= 0) return this.viewStart;
-    return this.viewStart + Math.max(0, Math.min(1, x / this.width)) * d;
+    if (d <= 0 || this.plotWidth <= 0) return this.viewStart;
+    return this.viewStart + Math.max(0, Math.min(1, x / this.plotWidth)) * d;
   }
 
   /** The visible slice of a fixed grid, padded one bucket each side so strokes run off the edges. */
@@ -264,22 +268,28 @@ export class TimelineRenderer {
     ctx.fillRect(0, 0, w, this.totalHeight);
     const grids = this.sampled;
     const cm = resonanceUnit() === 'vtl_cm';
-    const labels = this._drawLane(this.tracks.pitch, grids?.pitch ?? null, TL.pitch, this.extents.pitch,
+    const pitch = this._drawScale(this.tracks.pitch, TL.pitch, this.extents.pitch,
       this._laneBand(this.targets?.pitch), v => Math.round(v) + ' Hz');
     // The resonance lane draws no band: the whole-recording band does not describe its F1–F3
     // spacing (docs/science/resonance-estimators.md), so the lane scales to the values drawn.
     // In cm the extent inverts (a longer tract is a lower dispersion), so it is re-sorted.
-    labels.push(...this._drawLane(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, TL.disp,
+    const disp = this._drawScale(this.tracks.disp, TL.disp,
       cm ? this.extents.disp.map(v => SL.vtlCm(v)!).sort((a, b) => a - b) : this.extents.disp,
-      null, cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz'));
+      null, cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz');
+    const labels = [...pitch.labels, ...disp.labels];
+    // The edge numbers stand in a column at the right edge, and what runs in time (the contours,
+    // the words, the time axis and the playhead) stops short of it, so no line runs under a number.
+    const plot = this.plotWidth = w - D.edgeColumn(ctx, labels);
+    this._drawContour(this.tracks.pitch, grids?.pitch ?? null, pitch.at, TL.pitch);
+    this._drawContour(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, disp.at, TL.disp);
     const view = { start: this.viewStart, end: this.viewEnd };
     // A take with no transcript has no words lane (_layout).
-    if (this.rows.length && w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND) {
-      const first = D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t), this.plainWords);
+    if (this.rows.length && plot / (view.end - view.start) >= V.WORDS_PX_PER_SECOND) {
+      const first = D.drawWords(ctx, plot, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t), this.plainWords);
       const name = D.wordsLabel(ctx, this.tracks.words, first);
       if (name) labels.push(name);
-    } else if (this.rows.length) D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
-    D.drawTimeAxis(ctx, w, this.totalHeight - 2, M.timeTicks(this.viewStart, this.viewEnd, w), t => this._timeToX(t));
+    } else if (this.rows.length) D.drawPhraseBlocks(ctx, plot, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
+    D.drawTimeAxis(ctx, plot, this.totalHeight - 2, M.timeTicks(this.viewStart, this.viewEnd, plot), t => this._timeToX(t));
     const top = this.tracks.pitch.y, bottom = this.tracks.words.y + this.tracks.words.h;
     if (this.hover) D.drawPointerLine(ctx, this.hover.x, top, bottom);
     if (this.cursorTime >= this.viewStart && this.cursorTime <= this.viewEnd) D.drawCursorLine(ctx, this._timeToX(this.cursorTime), top, bottom);
@@ -287,20 +297,23 @@ export class TimelineRenderer {
   }
 
   // The value axis is the band-scale's scale rule (D10); a value beyond it draws at the lane's edge, dashed.
-  // Returns the lane's name and edge numbers, which render() draws over everything else.
-  _drawLane(lane: D.Lane, grid: Grid | null, color: string, extent: number[],
-    band: { low: number; high: number } | null, label: (value: number) => string) {
-    const ctx = this.ctx, w = this.width;
+  // Draws the lane's band strip; returns the lane's name and edge numbers, which render() draws over
+  // everything else, and the value-to-y map its contour takes (null with nothing to scale to).
+  _drawScale(lane: D.Lane, color: string, extent: number[], band: { low: number; high: number } | null, label: (value: number) => string) {
+    const w = this.width;
     const labels = [D.laneLabel(lane, color)];
     const domain = V.laneDomain(band, extent);
-    if (!domain) return labels;
+    if (!domain) return { labels, at: null };
     const at = (v: number) => { const p = place(v, domain); return { y: lane.y + lane.h - p.fraction * lane.h, overflow: p.overflow }; };
-    labels.push(...(band ? D.drawBandStrip(ctx, w, at(band.high).y, at(band.low).y, { high: label(band.high), low: label(band.low) }, this.dpr)
+    labels.push(...(band ? D.drawBandStrip(this.ctx, w, at(band.high).y, at(band.low).y, { high: label(band.high), low: label(band.low) }, this.dpr)
       : D.extentLabels(w, lane, { high: label(extent[1]), low: label(extent[0]) })));
-    if (!grid || !(grid.step > 0) || !grid.values.length) return labels;
+    return { labels, at };
+  }
+
+  _drawContour(lane: D.Lane, grid: Grid | null, at: ((value: number) => { y: number; overflow: Overflow }) | null, color: string) {
+    if (!at || !grid || !(grid.step > 0) || !grid.values.length) return;
     const vis = this._visibleBuckets(grid.step, grid.values.length);
-    D.drawContour(ctx, w, lane, grid, vis.k0, vis.k1, t => this._timeToX(t), at, color);
-    return labels;
+    D.drawContour(this.ctx, this.plotWidth, lane, grid, vis.k0, vis.k1, t => this._timeToX(t), at, color);
   }
 
   _setHover(x: number | null) {
