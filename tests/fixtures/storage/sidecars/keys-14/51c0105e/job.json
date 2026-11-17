@@ -1,0 +1,20 @@
+{
+  "audio_path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "created_at": "2020-01-01T00:02:42.291439+00:00",
+  "error": null,
+  "filename": "xxxxxxx",
+  "id": "51c0105e",
+  "input": {
+    "goal_profile": "feminine_reference",
+    "pitch_ceiling": 500.0,
+    "pitch_floor": 75.0
+  },
+  "kind": "analyze",
+  "label": "xxxxxxx",
+  "message": "xxxxxxxx",
+  "phase": "done",
+  "result_path": "result.json",
+  "schema_version": "2",
+  "status": "done",
+  "updated_at": "2020-01-01T00:02:43.861028+00:00"
+}

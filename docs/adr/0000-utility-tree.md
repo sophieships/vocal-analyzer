@@ -47,7 +47,7 @@ navigability) as the H-value set. Every ADR in `docs/adr/` carries a scoring row
 | S3, S12 | crash-injection and sweep tests | `tests/test_storage/test_jobs.py` (#1005, #1006) |
 | S5 | lane 09 cold-agent benchmark | `2026-10-22-architecture-recovery/09-navigation-benchmark/run_cold.sh`, three rounds |
 | S6, S11 | import-linter and dependency-cruiser contracts; #998 ratchet; mutation baseline | `make gates` via repo-gates (ADR 0006) |
-| S7, S8 | real-data fixtures: 31 sidecars, 12 json-only rows, `.vab` v1 and v2 | pytest + node test fixtures |
+| S7, S8 | stored-shape fixtures: 9 sidecars and 2 json-only rows written by the app versions that stored each shape, `.vab` v1 and v2 | pytest + node test fixtures |
 | S9 | realtime perf tests, serial | `make test-serial` |
 | S10, S14 | Playwright specs | `make web-e2e`, `make web-e2e-runtime` |
 | S13 | build record and manifest hash | `browser-runtime.yml` |

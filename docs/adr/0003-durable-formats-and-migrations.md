@@ -41,6 +41,13 @@ The policy in `2026-10-23-architecture-design/data-model.md` §4, points 1–8, 
    value under `transcript`, `label` and `filename` with a placeholder of the same length and keeps every
    key and number; the digests the tests pin are of the redacted files. The `.vab` substitutes contain
    fixture audio only and may be committed as they are; a real backup from the maintainer is never committed.
+   Amended 2026-11-17 (#1565): the committed sidecars for the four older key sets and the json-only rows
+   are now written by the app versions that stored each shape, run on the public CMU ARCTIC and JFK
+   clips (`tests/fixtures/storage/sidecars/README.md`): 11 jobs, 9 with a result, whose digests the
+   pytest pins. Redacted numbers from the maintainer's recordings are no longer committed. The public
+   clips do not produce four stored variants: a `null` per-vowel formant median in the transcript, a
+   `null` aggregate `f3_median`, `extras.narrow_coverage`, and a `null` `transcript_status` beside a
+   transcript.
 6. `history.json` stays readable through `migrate` only (the import step) and is otherwise dead to the
    product; `JobStore.settle_legacy_history` is the one other reader: it drops deleted sessions' rows and
    retires the file once every row has a live job (#1195).
