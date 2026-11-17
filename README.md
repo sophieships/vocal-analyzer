@@ -75,4 +75,6 @@ Setup, the verification gate and repository conventions are in
 
 MIT; see [LICENSE](LICENSE). The browser version's analyzer bundles GPL-3.0-or-later
 components (Parselmouth and Praat) and is distributed as a whole under that license; see
-[`web/browser-runtime/NOTICES.md`](web/browser-runtime/NOTICES.md).
+[`web/browser-runtime/NOTICES.md`](web/browser-runtime/NOTICES.md). Files derived from
+third-party speech datasets, and the attribution their licenses require, are listed in
+[DATA-NOTICES.md](DATA-NOTICES.md).
