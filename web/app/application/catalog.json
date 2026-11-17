@@ -534,7 +534,7 @@
     "androgynous_reference": {
       "items": [
         {
-          "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
@@ -544,7 +544,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "warmup",
-          "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "summary": "An easy hum to start.",
           "syllable_points": [],
           "targets": [
             {
@@ -561,7 +561,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
           "id": "constant-pitch",
           "kind": "constant_pitch",
@@ -588,7 +588,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Slide smoothly across your easy range \u2014 no destination, just an even glide. If it feels effortful, shrink the glide.",
+          "cue": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
           "id": "pitch-glide",
           "kind": "pitch_glide",
@@ -598,7 +598,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch span.",
+          "summary": "Glide across your recent comfortable pitch range.",
           "syllable_points": [],
           "targets": [
             {
@@ -615,7 +615,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
           "id": "pitch-stair",
           "kind": "pitch_stair",
@@ -625,7 +625,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Step between low, middle, and high targets.",
+          "summary": "Step between low, middle and high targets.",
           "syllable_points": [],
           "targets": [
             {
@@ -654,7 +654,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+          "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
           "id": "chant",
           "kind": "chant",
@@ -664,7 +664,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "summary": "Chant on one note, close to your recent pitch.",
           "syllable_points": [],
           "targets": [
             {
@@ -681,7 +681,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+          "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
           "id": "intonation-arc",
           "kind": "intonation",
@@ -691,7 +691,7 @@
           "separation_policy": "unscored-narrow-span",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Practice a small phrase-like pitch arc.",
+          "summary": "Follow a small rise and fall, as in a question.",
           "syllable_points": [],
           "targets": [
             {
@@ -716,7 +716,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Play with the space \u2014 try a brighter vowel, then a darker one, and listen to how the color shifts.",
+          "cue": "Try a brighter vowel, then a darker one, and listen to the difference.",
           "duration_s": 10.0,
           "id": "resonance-target",
           "kind": "resonance_target",
@@ -1459,7 +1459,7 @@
             }
           ],
           "stage_kind": "drill",
-          "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
           "targets": [
             {
@@ -1476,7 +1476,7 @@
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
@@ -1486,7 +1486,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "carryover",
-          "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "summary": "Speak freely with the gauges hidden.",
           "syllable_points": [],
           "targets": [
             {
@@ -1542,7 +1542,7 @@
     "custom_tracking_only": {
       "items": [
         {
-          "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
@@ -1552,7 +1552,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "warmup",
-          "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "summary": "An easy hum to start.",
           "syllable_points": [],
           "targets": [
             {
@@ -1569,7 +1569,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
           "id": "constant-pitch",
           "kind": "constant_pitch",
@@ -1596,7 +1596,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Slide smoothly across your easy range \u2014 no destination, just an even glide. If it feels effortful, shrink the glide.",
+          "cue": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
           "id": "pitch-glide",
           "kind": "pitch_glide",
@@ -1606,7 +1606,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch span.",
+          "summary": "Glide across your recent comfortable pitch range.",
           "syllable_points": [],
           "targets": [
             {
@@ -1623,7 +1623,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
           "id": "pitch-stair",
           "kind": "pitch_stair",
@@ -1633,7 +1633,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Step between low, middle, and high targets.",
+          "summary": "Step between low, middle and high targets.",
           "syllable_points": [],
           "targets": [
             {
@@ -1662,7 +1662,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+          "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
           "id": "chant",
           "kind": "chant",
@@ -1672,7 +1672,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "summary": "Chant on one note, close to your recent pitch.",
           "syllable_points": [],
           "targets": [
             {
@@ -1689,7 +1689,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+          "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
           "id": "intonation-arc",
           "kind": "intonation",
@@ -1699,7 +1699,7 @@
           "separation_policy": "unscored-narrow-span",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Practice a small phrase-like pitch arc.",
+          "summary": "Follow a small rise and fall, as in a question.",
           "syllable_points": [],
           "targets": [
             {
@@ -1724,7 +1724,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Play with the space \u2014 try a brighter vowel, then a darker one, and listen to how the color shifts.",
+          "cue": "Try a brighter vowel, then a darker one, and listen to the difference.",
           "duration_s": 10.0,
           "id": "resonance-target",
           "kind": "resonance_target",
@@ -2467,7 +2467,7 @@
             }
           ],
           "stage_kind": "drill",
-          "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
           "targets": [
             {
@@ -2484,7 +2484,7 @@
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
@@ -2494,7 +2494,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "carryover",
-          "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "summary": "Speak freely with the gauges hidden.",
           "syllable_points": [],
           "targets": [
             {
@@ -2550,7 +2550,7 @@
     "feminine_reference": {
       "items": [
         {
-          "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
@@ -2560,7 +2560,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "warmup",
-          "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "summary": "An easy hum to start.",
           "syllable_points": [],
           "targets": [
             {
@@ -2577,7 +2577,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
           "id": "constant-pitch",
           "kind": "constant_pitch",
@@ -2604,7 +2604,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Let the note float up and over \u2014 bright and light, like calling to a friend across a small room. If it feels effortful, shrink the glide.",
+          "cue": "Glide up lightly, as if calling to a friend across a small room. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
           "id": "pitch-glide",
           "kind": "pitch_glide",
@@ -2614,7 +2614,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch span.",
+          "summary": "Glide across your recent comfortable pitch range.",
           "syllable_points": [],
           "targets": [
             {
@@ -2631,7 +2631,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
           "id": "pitch-stair",
           "kind": "pitch_stair",
@@ -2641,7 +2641,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Step between low, middle, and high targets.",
+          "summary": "Step between low, middle and high targets.",
           "syllable_points": [],
           "targets": [
             {
@@ -2670,7 +2670,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+          "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
           "id": "chant",
           "kind": "chant",
@@ -2680,7 +2680,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "summary": "Chant on one note, close to your recent pitch.",
           "syllable_points": [],
           "targets": [
             {
@@ -2697,7 +2697,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+          "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
           "id": "intonation-arc",
           "kind": "intonation",
@@ -2707,7 +2707,7 @@
           "separation_policy": "unscored-narrow-span",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Practice a small phrase-like pitch arc.",
+          "summary": "Follow a small rise and fall, as in a question.",
           "syllable_points": [],
           "targets": [
             {
@@ -2732,7 +2732,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Keep the sound bright and forward \u2014 imagine the tone landing behind your top teeth, in a smaller, sunnier space.",
+          "cue": "Keep the sound bright and forward, as if the tone lands behind your top teeth.",
           "duration_s": 10.0,
           "id": "resonance-target",
           "kind": "resonance_target",
@@ -3475,7 +3475,7 @@
             }
           ],
           "stage_kind": "drill",
-          "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
           "targets": [
             {
@@ -3492,7 +3492,7 @@
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
@@ -3502,7 +3502,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "carryover",
-          "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "summary": "Speak freely with the gauges hidden.",
           "syllable_points": [],
           "targets": [
             {
@@ -3558,7 +3558,7 @@
     "masculine_reference": {
       "items": [
         {
-          "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
@@ -3568,7 +3568,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "warmup",
-          "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "summary": "An easy hum to start.",
           "syllable_points": [],
           "targets": [
             {
@@ -3585,7 +3585,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
           "id": "constant-pitch",
           "kind": "constant_pitch",
@@ -3612,7 +3612,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Let the note settle down and under \u2014 warm and unhurried, like a relaxed 'hmm' while you think something over. If it feels effortful, shrink the glide.",
+          "cue": "Glide down and let the note settle, like a relaxed 'hmm'. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
           "id": "pitch-glide",
           "kind": "pitch_glide",
@@ -3622,7 +3622,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch span.",
+          "summary": "Glide across your recent comfortable pitch range.",
           "syllable_points": [],
           "targets": [
             {
@@ -3639,7 +3639,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
           "id": "pitch-stair",
           "kind": "pitch_stair",
@@ -3649,7 +3649,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Step between low, middle, and high targets.",
+          "summary": "Step between low, middle and high targets.",
           "syllable_points": [],
           "targets": [
             {
@@ -3678,7 +3678,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+          "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
           "id": "chant",
           "kind": "chant",
@@ -3688,7 +3688,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "summary": "Chant on one note, close to your recent pitch.",
           "syllable_points": [],
           "targets": [
             {
@@ -3705,7 +3705,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+          "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
           "id": "intonation-arc",
           "kind": "intonation",
@@ -3715,7 +3715,7 @@
           "separation_policy": "unscored-narrow-span",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Practice a small phrase-like pitch arc.",
+          "summary": "Follow a small rise and fall, as in a question.",
           "syllable_points": [],
           "targets": [
             {
@@ -3740,7 +3740,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Let the sound open up and settle back \u2014 imagine the tone filling a bigger, warmer room, with space behind your tongue.",
+          "cue": "Let the sound open and settle back, as if it fills the space behind your tongue.",
           "duration_s": 10.0,
           "id": "resonance-target",
           "kind": "resonance_target",
@@ -4483,7 +4483,7 @@
             }
           ],
           "stage_kind": "drill",
-          "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
           "targets": [
             {
@@ -4500,7 +4500,7 @@
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
@@ -4510,7 +4510,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "carryover",
-          "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "summary": "Speak freely with the gauges hidden.",
           "syllable_points": [],
           "targets": [
             {

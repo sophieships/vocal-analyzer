@@ -82,4 +82,4 @@ Practice keeps an unsaved copy of each take in the browser's site storage until 
 
 The app can't hear strain and can't tell whether a technique is safe for your voice. HNR, CPPS, jitter and shimmer are measurements of the sound, not health checks. Stop if your voice hurts, or if hoarseness doesn't go away, and see a speech-language pathologist or a doctor.
 
-**Warmup, straw hum** is the app's gentle start, and each stage of **Today's session** lasts two or three minutes. If an exercise feels effortful, make it smaller: the **Pitch glide** cue says "If it feels effortful, shrink the glide."
+**Warmup, straw hum** is the app's gentle start, and each stage of **Today's session** lasts two or three minutes. If an exercise takes effort, make it smaller: the **Pitch glide** cue says "If it takes effort, make the glide smaller."

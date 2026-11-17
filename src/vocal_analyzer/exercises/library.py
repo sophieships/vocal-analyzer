@@ -42,28 +42,21 @@ _NOT_OFFERED: Final[frozenset[str]] = frozenset({"phrase-read"})
 
 
 _PITCH_GLIDE_CUES: Final[dict[Direction, str]] = {
-    "raise": "Let the note float up and over — bright and light, like calling to a "
-    "friend across a small room. If it feels effortful, shrink the glide.",
-    "lower": "Let the note settle down and under — warm and unhurried, like a relaxed "
-    "'hmm' while you think something over. If it feels effortful, shrink the glide.",
-    "neutral": "Slide smoothly across your easy range — no destination, just an even "
-    "glide. If it feels effortful, shrink the glide.",
+    "raise": "Glide up lightly, as if calling to a friend across a small room. If it takes "
+    "effort, make the glide smaller.",
+    "lower": "Glide down and let the note settle, like a relaxed 'hmm'. If it takes effort, "
+    "make the glide smaller.",
+    "neutral": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
 }
 _RESONANCE_TARGET_CUES: Final[dict[Direction, str]] = {
-    "raise": "Keep the sound bright and forward — imagine the tone landing behind "
-    "your top teeth, in a smaller, sunnier space.",
-    "lower": "Let the sound open up and settle back — imagine the tone filling a "
-    "bigger, warmer room, with space behind your tongue.",
-    "neutral": "Play with the space — try a brighter vowel, then a darker one, and "
-    "listen to how the color shifts.",
+    "raise": "Keep the sound bright and forward, as if the tone lands behind your top teeth.",
+    "lower": "Let the sound open and settle back, as if it fills the space behind your tongue.",
+    "neutral": "Try a brighter vowel, then a darker one, and listen to the difference.",
 }
 _PHRASE_READ_CUES: Final[dict[Direction, str]] = {
-    "raise": "Read it the way you'd tell a friend some good news — natural rhythm, "
-    "the brightness riding along underneath the words.",
-    "lower": "Read it the way you'd tell a friend some good news — natural rhythm, "
-    "the warmth and depth riding along underneath the words.",
-    "neutral": "Read it the way you'd tell a friend some good news — natural rhythm, "
-    "your easy voice riding along underneath the words.",
+    "raise": "Read it as you would tell a friend good news, keeping the sound bright.",
+    "lower": "Read it as you would tell a friend good news, keeping the sound warm.",
+    "neutral": "Read it as you would tell a friend good news.",
 }
 
 
@@ -134,9 +127,8 @@ def build_exercise_library(
             duration_s=8.0,
             tolerance=290.0,
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
-            summary="Gentle semi-occluded warmup — hum easily, no target to chase.",
-            cue="Hum through a straw (or an 'mmm') and feel the buzz on your lips — "
-            "easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+            summary="An easy hum to start.",
+            cue="Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
         ),
         pitch_exercise(
             id="constant-pitch",
@@ -146,8 +138,7 @@ def build_exercise_library(
             tolerance=115.0,
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
             summary="Hold a steady pitch near your recent median.",
-            cue="Rest the tone on a single, easy note — like holding an 'ah' you could "
-            "keep going all afternoon.",
+            cue="Hold one easy note on 'ah', at an effort you could keep up.",
         ),
         pitch_exercise(
             id="pitch-glide",
@@ -160,7 +151,7 @@ def build_exercise_library(
                 if pitch_direction == "lower"
                 else (ExerciseTargetPoint(0.0, low), ExerciseTargetPoint(8.0, high))
             ),
-            summary="Glide across your recent comfortable pitch span.",
+            summary="Glide across your recent comfortable pitch range.",
             cue=_PITCH_GLIDE_CUES[pitch_direction],
         ),
         pitch_exercise(
@@ -176,9 +167,8 @@ def build_exercise_library(
                 ExerciseTargetPoint(7.5, anchor),
                 ExerciseTargetPoint(10.0, low),
             ),
-            summary="Step between low, middle, and high targets.",
-            cue="Step up and down like walking a few stairs — settle on each step "
-            "before you take the next.",
+            summary="Step between low, middle and high targets.",
+            cue="Step up and down as on stairs. Settle on each note before the next.",
         ),
         pitch_exercise(
             id="chant",
@@ -187,8 +177,8 @@ def build_exercise_library(
             duration_s=10.0,
             tolerance=95.0,
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(10.0, anchor)),
-            summary="Keep the tone narrow around your recent pitch anchor.",
-            cue="Chant on one note, like a soft 'na-na-na' — keep it even and unhurried.",
+            summary="Chant on one note, close to your recent pitch.",
+            cue="Chant 'na-na-na' softly and evenly.",
         ),
         pitch_exercise(
             id="intonation-arc",
@@ -202,9 +192,8 @@ def build_exercise_library(
                 ExerciseTargetPoint(6.0, anchor),
                 ExerciseTargetPoint(9.0, high),
             ),
-            summary="Practice a small phrase-like pitch arc.",
-            cue="Ride the little rise and fall of a friendly question — lift toward the "
-            "end like you mean 'right?'.",
+            summary="Follow a small rise and fall, as in a question.",
+            cue="Rise toward the end, as when you ask 'right?'.",
         ),
         ExerciseDefinition(
             id="resonance-target",
@@ -218,8 +207,7 @@ def build_exercise_library(
                 ExerciseTargetPoint(0.0, resonance),
                 ExerciseTargetPoint(10.0, resonance),
             ),
-            summary="Explore live F1-F3 spacing without a score; "
-            "offline baselines are not calibrated.",
+            summary="Watch your live resonance move. It is not scored.",
             cue=_RESONANCE_TARGET_CUES[resonance_direction],
             sequences=VOWEL_CHAINS,
         ),
@@ -236,7 +224,7 @@ def build_exercise_library(
                 ExerciseTargetPoint(6.0, anchor),
                 ExerciseTargetPoint(9.0, high),
             ),
-            summary="Read a short line aloud, carrying what you built in the drill.",
+            summary="Read a short line aloud in the voice from the drill.",
             cue=_PHRASE_READ_CUES[resonance_direction],
         ),
         pitch_exercise(
@@ -247,9 +235,8 @@ def build_exercise_library(
             duration_s=8.0,
             tolerance=230.0,
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
-            summary="Speak spontaneously — no gauges, just your ear. Reviewed after.",
-            cue="Answer out loud, like a real conversation: what did you have for "
-            "breakfast? Let the voice you've been building just show up on its own.",
+            summary="Speak freely with the gauges hidden.",
+            cue="Answer out loud as you would in conversation: what did you have for breakfast?",
         ),
     )
 

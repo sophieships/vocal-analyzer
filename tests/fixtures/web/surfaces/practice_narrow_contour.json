@@ -45,8 +45,8 @@
               "value": 168
             }
           ],
-          "summary": "Step between low, middle, and high targets.",
-          "cue": "Step up and down like walking a few stairs.",
+          "summary": "Step between low, middle and high targets.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "separation_policy": "unscored-narrow-span"
         }
       ],

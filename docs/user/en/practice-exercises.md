@@ -12,11 +12,11 @@ Pick an exercise from the card at the top of [Practice](/docs/practice). [How ex
 |---|---|---|
 | **Warmup, straw hum** | Hum easily through a straw, or on "mmm". | Yes, against a wide band; no target line is drawn |
 | **Constant pitch** | Hold a steady pitch near your recent median. | Yes |
-| **Pitch glide** | Glide across your recent comfortable pitch span. | Yes |
+| **Pitch glide** | Glide across your recent comfortable pitch range. | Yes |
 | **Pitch stair** | Step between low, middle and high targets. | Yes |
 | **Chant** | Chant on one note, close to your recent pitch. | Yes |
-| **Intonation arc** | Follow a small rise and fall, like a question. | Yes |
-| **Resonance target** | Explore your live resonance. | No |
+| **Intonation arc** | Follow a small rise and fall, as in a question. | Yes |
+| **Resonance target** | Watch your live resonance move. | No |
 | **Carryover, say it like you'd say it** | Speak freely, as in conversation, with the gauges hidden. | Yes, reviewed in the recap |
 
 **Phrase, read a line** is not in the list until the app can give you lines to read. Takes you saved with it keep its name in Recordings and Progress.
