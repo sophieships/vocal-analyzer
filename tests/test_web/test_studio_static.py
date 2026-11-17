@@ -214,7 +214,10 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
 
     pitch = cells["Explain pitch"]
     assert pitch["title"] == "Pitch"
-    assert pitch["text"] == "Median pitch explained."
+    # The saved report says "Median pitch explained."; a banded metric reads this version's words.
+    assert pitch["text"] == (
+        "How high or low your voice sits, as the middle of your speaking pitch across a recording."
+    )
     assert pitch["evidence"] == "Evidence: Externally anchored"
     assert pitch["lit"] == ["externally anchored"]
     assert pitch["closed"] is True

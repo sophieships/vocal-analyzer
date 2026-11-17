@@ -76,7 +76,8 @@ function anchor(panel: HTMLElement, opener: HTMLElement | null, around: HTMLElem
   if (!box.width || !box.height || box.bottom <= 0 || box.top >= window.innerHeight) return;
   const clear = around.getBoundingClientRect();
   panel.classList.add('va-sheet--anchored');
-  const left = box.left + box.width / 2 > window.innerWidth / 2 ? box.right - POPOVER_WIDTH : box.left;
+  // From the opener toward the page's end, staying in the opener's column; back from it when the window ends first.
+  const left = box.left + POPOVER_WIDTH + 16 > window.innerWidth ? box.right - POPOVER_WIDTH : box.left;
   panel.style.setProperty('--sheet-left', Math.max(16, Math.min(left, window.innerWidth - POPOVER_WIDTH - 16)) + 'px');
   if (clear.bottom < window.innerHeight * 0.6) panel.style.setProperty('--sheet-top', clear.bottom + 8 + 'px');
   else panel.style.setProperty('--sheet-bottom', window.innerHeight - (barTop(opener) ?? clear.top) + 8 + 'px');

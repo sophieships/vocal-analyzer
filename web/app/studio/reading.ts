@@ -79,10 +79,12 @@ window.addEventListener('hashchange', syncHeader);
  *  The sheet keeps the metric's row (a band-scale, or a cell of All measurements) and its value uncovered. */
 export function metricExplain(metric: Metric, docsLinks: DocsLinks, docsKey = metric.key, conditions: string[] = []) {
   if (!metric.tooltip) return null;
-  // A banded metric is named and colored as its row is ("Expressiveness", in its own hue).
+  // A banded metric is named and colored as its row is ("Expressiveness", in its own hue) and
+  // explained in this version's words, as Settings explains it; a saved report keeps the words
+  // of the version that analyzed it.
   const banded = METRICS.find(entry => entry.catalogKey === metric.key);
   return explainControl({ metric: banded?.key ?? metric.label, onPress: opener => openExplainSheet({
-    key: metric.key, name: banded?.name ?? metric.label, explanation: L.explanationOf(metric), evidence, conditions,
+    key: metric.key, name: banded?.name ?? metric.label, explanation: banded?.explanation ?? L.explanationOf(metric), evidence, conditions,
     hue: banded?.key ?? HUES[L.familyOf(metric)],
     readMore: Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null,
   }, opener, opener.closest<HTMLElement>('.va-band-scale, .va-measure')) });
