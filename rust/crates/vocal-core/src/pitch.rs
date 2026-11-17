@@ -123,8 +123,8 @@ fn clamp_confidence(value: f64) -> f64 {
 
 /// `x - float(np.mean(x))`.
 fn centered(samples: &[f64]) -> Vec<f64> {
-    let centre = mean(samples);
-    samples.iter().map(|sample| sample - centre).collect()
+    let center = mean(samples);
+    samples.iter().map(|sample| sample - center).collect()
 }
 
 /// `x * np.hanning(len(x))`.
@@ -227,15 +227,15 @@ pub fn has_lower_octave_spectral_support(
     let relative = 0.04 * lower_f0_hz;
     let band_half_width_hz = if relative > wide { relative } else { wide };
     let noise_power = median(&power[1..]);
-    let in_band = |frequency: f64, centre: f64| (frequency - centre).abs() <= band_half_width_hz;
+    let in_band = |frequency: f64, center: f64| (frequency - center).abs() <= band_half_width_hz;
 
     let harmonic_power: Vec<f64> = (1..=LOWER_OCTAVE_MAX_HARMONIC)
         .map(|harmonic| {
-            let centre = harmonic as f64 * lower_f0_hz;
+            let center = harmonic as f64 * lower_f0_hz;
             let band: Vec<f64> = frequencies
                 .iter()
                 .zip(&power)
-                .filter(|&(&frequency, _)| in_band(frequency, centre))
+                .filter(|&(&frequency, _)| in_band(frequency, center))
                 .map(|(_, &value)| value)
                 .collect();
             sum(&band)

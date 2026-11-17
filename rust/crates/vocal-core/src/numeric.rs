@@ -57,11 +57,11 @@ pub fn mean(values: &[f64]) -> f64 {
 /// `np.std` with `ddof=0`: the mean, then the mean of the squared deviations, then the
 /// square root.
 pub fn std(values: &[f64]) -> f64 {
-    let centre = mean(values);
+    let center = mean(values);
     let squared: Vec<f64> = values
         .iter()
         .map(|value| {
-            let deviation = value - centre;
+            let deviation = value - center;
             deviation * deviation
         })
         .collect();
