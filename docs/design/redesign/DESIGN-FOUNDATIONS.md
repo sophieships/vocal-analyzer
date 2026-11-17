@@ -112,7 +112,7 @@ Every body and label pair is ≥ 4.5 : 1 on all three surfaces; every chart line
 | Caption | 14 / 1.45 | 400 | text.2 |
 | Label | 13 / 1.3 | 500 | text.3; the minimum size anywhere; never tracked, never uppercase |
 
-**Numbers.** `font-variant-numeric: tabular-nums lining-nums` on every element that shows a number (readouts, cells, inputs, axis ticks, list meta). Units follow the number with a normal space: `200 Hz`, `2.1 ST`, `14.3 cm`. Ranges use an en dash without spaces: `165–255 Hz`. Dates `Oct 15`, durations `0:42`, percentages `72 %`.
+**Numbers.** `font-variant-numeric: tabular-nums lining-nums` on every element that shows a number (readouts, cells, inputs, axis ticks, list meta). Units follow the number with a normal space: `200 Hz`, `2.1 ST`, `14.3 cm`. Ranges use an en dash without spaces: `165–255 Hz`. Dates `Oct 15`, durations `0:42`, percentages `72%`, with no space before the percent sign.
 
 **Sentence case throughout.** Buttons, labels, chips, tab names, section titles. Product and exercise names keep their capitals ("Vocal Analyzer", "Pitch glide").
 

@@ -31,7 +31,7 @@ async function activeAtBoot(direct) {
   const row = doc.querySelector('#studio-library [data-job-id="pending-take"]');
   assert.equal(row.querySelector('.va-row__name').textContent, 'Free practice');
   assert.equal(row.querySelector('.va-row__caption').textContent, 'Transcribing with Whisper...');
-  assert.equal(row.querySelector('.va-row__pct').textContent, '35 %');
+  assert.equal(row.querySelector('.va-row__pct').textContent, '35%');
   if (!direct) {
     row.querySelector('.va-row__main').click();
     await drain();

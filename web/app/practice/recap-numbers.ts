@@ -18,7 +18,7 @@ import { resonanceUnitLabel } from './resonance-unit';
 import { bandText } from './band-line';
 import type { Exercise, PracticeState, PracticeUI, Recap } from './types';
 
-const percent = (value: number) => Math.round(value) + ' %';
+const percent = (value: number) => Math.round(value) + '%';
 
 /** The exercise's own share: on the path for a moving contour, on the target for a held one. */
 function exerciseCell(recap: Recap, exercise: Exercise) {

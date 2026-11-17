@@ -117,7 +117,7 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     assert case["recap"]["targetText"] == "165\u2013255 Hz"
     caption = "The median of the take, measured against your band, 165\u2013255 Hz."
     assert caption in case["recap"]["stats"]
-    assert "Time in your band 100 % of 0:04 voiced time" in case["recap"]["stats"]
+    assert "Time in your band 100% of 0:04 voiced time" in case["recap"]["stats"]
     assert case["afterDiscard"]["targetText"] == "300\u2013400 Hz"
 
     failed = flow["failed_startup_thaws_the_bands"]

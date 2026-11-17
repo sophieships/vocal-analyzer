@@ -83,7 +83,7 @@ def test_practice_summary_renders_recap_for_voiced_take(
         dom,
     )
     assert '<p class="va-caption">This exercise\'s target, about 165\u2013255 Hz</p>' in dom
-    assert _stat(dom, "Time in your band") == ("88 %", "of 1:00 voiced time")
+    assert _stat(dom, "Time in your band") == ("88%", "of 1:00 voiced time")
     assert _stat(dom, "Resonance") == (RESONANCE_PLACEHOLDER, "Measured when you save and analyze.")
     assert _stat(dom, "Voiced time") is None
     assert re.search(
@@ -133,7 +133,7 @@ def test_practice_summary_scores_no_resonance_against_the_offline_band(
         "the recap placed live resonance on a band"
     )
     assert '<span class="bs-label">Pitch</span>' in dom
-    assert _stat(dom, "Time in your band") == ("88 %", "of 0:35 voiced time")
+    assert _stat(dom, "Time in your band") == ("88%", "of 0:35 voiced time")
 
 
 def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
@@ -166,12 +166,12 @@ def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
     gate drops the first, so the take has 0:03 of voiced time."""
     dom = scenario_dom(rendered_scenarios, "practice_pitch_ambiguity.json")
 
-    assert _stat(dom, "Time in your band") == ("50 %", "of 0:03 voiced time")
+    assert _stat(dom, "Time in your band") == ("50%", "of 0:03 voiced time")
     assert re.search(
         r'<span class="bs-label">Pitch</span>\s*<span class="bs-value">240 Hz</span>',
         dom,
     ), "ambiguous pitch leaked into the saved-summary median"
-    assert ">67 %<" not in dom
+    assert ">67%<" not in dom
 
 
 def test_practice_live_contour_score_renders_from_packets(

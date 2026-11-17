@@ -140,7 +140,7 @@ export class TranscriptRows {
     const fill = el('span', { class: 'va-trow__fill' });
     if (pct !== null) fill.style.width = pct + '%';
     const share = el('span', { class: 'va-trow__share', children: pct === null ? [] : [
-      el('span', { class: 'va-trow__pct', text: pct + ' % inside' }),
+      el('span', { class: 'va-trow__pct', text: pct + '% inside' }),
       el('span', { class: 'va-trow__bar', attrs: { 'aria-hidden': 'true' }, children: [fill] }),
     ] });
     const shown = this.editing.shown(row, index);

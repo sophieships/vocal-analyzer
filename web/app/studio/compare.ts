@@ -44,7 +44,7 @@ function targetFor(model: CompareModel, key: string): Band | null {
   return band && band.low != null && band.high != null ? band : null;
 }
 
-/** Pitch and resonance of both takes over recording progress, 0–100 %. */
+/** Pitch and resonance of both takes over recording progress, 0–100%. */
 class CompareOverlay {
   ctx: CanvasRenderingContext2D | null;
   width = 0;
@@ -236,7 +236,7 @@ function transport(model: CompareModel) {
 
 function overlaySection(model: CompareModel) {
   const canvas = el('canvas', {class: 'va-compare__canvas', attrs: {role: 'img',
-    'aria-label': 'Pitch and resonance of ' + dateOf(model, 'a') + ' and ' + dateOf(model, 'b') + ' over recording progress, 0 to 100 %'}});
+    'aria-label': 'Pitch and resonance of ' + dateOf(model, 'a') + ' and ' + dateOf(model, 'b') + ' over recording progress, 0 to 100%'}});
   const legend = chartLegend('neutral', [{sample: 'line', label: dateOf(model, 'b')}, {sample: 'older', label: dateOf(model, 'a')}]);
   return {canvas, node: el('section', {class: 'va-compare__overlay', attrs: {'aria-label': 'Over the recording'}, children: [
     sectionHeader({title: 'Over the recording', controls: [legend]}), canvas,

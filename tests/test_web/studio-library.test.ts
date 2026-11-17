@@ -262,7 +262,7 @@ test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its 
   const entry = { filename: 'harbour.wav', status: 'analyzing' as const, progress: 'Measuring resonance', fraction: 0.38, hasJob: true };
   const row = jobRow('job-7', entry, { ...ctx, onCancel: id => { cancelled.push(id); } });
   assert.equal(row.querySelector('.va-row__caption')!.textContent, 'Measuring resonance');
-  assert.equal(row.querySelector('.va-row__pct')!.textContent, '38 %');
+  assert.equal(row.querySelector('.va-row__pct')!.textContent, '38%');
   assert.equal(row.querySelector<HTMLElement>('.va-row__bar > i')!.style.width, '38%');
   const cancel = row.querySelector('button')!;
   assert.equal(cancel.getAttribute('aria-label'), 'Cancel analyzing harbour');

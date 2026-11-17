@@ -108,7 +108,7 @@ def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(f
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
-        "Time in your band 68 % of 0:52 voiced time",
+        "Time in your band 68% of 0:52 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert after["recap"]["recapDelta"] == "Into your band since last time"
@@ -148,7 +148,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
-        "Time in your band 100 % of 0:04 voiced time",
+        "Time in your band 100% of 0:04 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert after["recap"]["recapDelta"] == "Your first take with this band."
