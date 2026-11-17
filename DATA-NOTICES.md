@@ -153,10 +153,27 @@ The browser release also carries those two `src/` JSON files, in its `applicatio
   (https://creativecommons.org/licenses/by/4.0/). Changes: measurements and statistics
   computed from the recordings and annotations."
 
+## RAVDESS (Ryerson Audio-Visual Database of Emotional Speech and Song)
+
+- Source: Steven R. Livingstone and Frank A. Russo (2018), "The Ryerson Audio-Visual Database
+  of Emotional Speech and Song (RAVDESS): A dynamic, multimodal set of facial and vocal
+  expressions in North American English", PLoS ONE 13(5): e0196391,
+  <https://doi.org/10.1371/journal.pone.0196391>; data at
+  <https://doi.org/10.5281/zenodo.1188976>.
+- License: CC BY-NC-SA 4.0, <https://creativecommons.org/licenses/by-nc-sa/4.0/>.
+  Non-commercial use only; adaptations are shared under the same license.
+- What the repository ships: per-file measurements of the `ravdess_speech` recordings in the
+  `public-seed-*` results under `benchmarks/baselines/public/`. The audio stays in the local
+  cache.
+- Attribution: "Contains data derived from the Ryerson Audio-Visual Database of Emotional
+  Speech and Song (RAVDESS) by Livingstone and Russo, doi:10.5281/zenodo.1188976, licensed
+  under CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/). Changes:
+  measurements computed from the recordings."
+
 ## Other corpora
 
 The licenses of the other benchmark corpora whose per-file measurements are committed
-(Thorsten-Voice, CC0 1.0; RAVDESS, CC BY-NC-SA 4.0; EmoV-DB, a custom non-commercial license)
+(Thorsten-Voice, CC0 1.0; EmoV-DB, a custom non-commercial license)
 are recorded in
 [`benchmarks/validation/CORPUS_SOURCING.md`](benchmarks/validation/CORPUS_SOURCING.md) and
 [`benchmarks/CORPUS_LICENSES.md`](benchmarks/CORPUS_LICENSES.md).
