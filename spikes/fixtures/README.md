@@ -13,7 +13,15 @@ voice, utterance `arctic_a0001`.
 
 - Content: "Author of the danger trail, Philip Steels, etc."
 - Duration: ~3.4 s, 16 kHz, mono, 16-bit PCM
-- License: public domain (CMU Arctic is distributed for unrestricted use).
+- License: the CMU ARCTIC license, Copyright (c) 2003 Carnegie Mellon University.
+  It permits any use, including commercial use, on three conditions: the copyright
+  notice, conditions and disclaimer stay with every copy, modifications are clearly
+  marked, and the original authors' names are kept. The full text is
+  [`cmu-arctic-COPYING.txt`](../../src/vocal_analyzer/web/static/licenses/cmu-arctic-COPYING.txt),
+  copied unchanged from the voice's
+  [`COPYING`](http://festvox.org/cmu_arctic/cmu_arctic/cmu_us_slt_arctic/COPYING). The
+  CMU ARCTIC databases were built by John Kominek and Alan W Black at the Language
+  Technologies Institute, Carnegie Mellon University. This WAV is unmodified.
 
 Regenerate via:
 
@@ -25,7 +33,9 @@ curl -o spikes/fixtures/cmu-slt-a0001.wav \
 ## `cmu-slt-a0001-mono.mp3` and `cmu-slt-a0001-stereo-44100.mp3`
 
 MP3 encodings of `cmu-slt-a0001.wav`, committed because no MP3 encoder is
-available at run time. They are public domain like their source.
+available at run time. They are modified copies of the CMU ARCTIC recording
+(lossy-encoded, and for the stereo file resampled and channel-mixed as described
+below) and are distributed under the same CMU ARCTIC license.
 
 - `cmu-slt-a0001-mono.mp3`: 16 kHz mono, 32 kbit/s.
 - `cmu-slt-a0001-stereo-44100.mp3`: 44.1 kHz stereo, 128 kbit/s; the right
