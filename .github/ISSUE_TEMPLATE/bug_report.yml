@@ -1,0 +1,55 @@
+name: Bug report
+description: A measurement, screen or command that does not do what it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach voice recordings, yours or anyone else's: issues are public. Describe the recording's properties below instead; a maintainer will ask for a generated or public clip if one is needed.
+        Report security problems through SECURITY.md, not here.
+  - type: dropdown
+    id: version
+    attributes:
+      label: Where it happened
+      options:
+        - Browser version (app.vocal-analyzer.com)
+        - Installed app, web UI
+        - Command line
+        - Benchmark harness
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or date
+      description: "`git rev-parse --short HEAD` for a source checkout; the date you used it for the browser version."
+  - type: textarea
+    id: measured
+    attributes:
+      label: What was measured or shown
+      description: The metric, screen or command, and the value or output you got.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The value or behavior you expected, and why (another tool's reading, a known synthetic value, the user guide).
+    validations:
+      required: true
+  - type: textarea
+    id: recording
+    attributes:
+      label: The recording's properties
+      description: Format, sample rate, channels, length, what was said or sung, the microphone and room, and roughly how loud or noisy it is.
+      placeholder: "WAV, 44.1 kHz, mono, 12 s, sustained /a/ then a sentence, phone microphone in a quiet room"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Settings you changed, the goal selected, and the exact command for the CLI.
+  - type: input
+    id: environment
+    attributes:
+      label: Browser or operating system
+      placeholder: "Firefox 140 on macOS 15"

@@ -1,0 +1,27 @@
+name: Feature request
+description: Something the app, the command line or the benchmarks should do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The task or question, and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The change you have in mind. For a new or changed measurement, name the method and a published source for it.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How it could be checked
+      description: A public corpus, a synthetic signal with a known answer, or another tool the result could be compared with.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
