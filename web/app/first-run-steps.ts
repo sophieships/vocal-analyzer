@@ -64,7 +64,7 @@ export function bandStep(ctx: StepContext): Step {
   const band = chosenBand(ctx);
   const examples = el('div', { class: 'va-first-run__examples', children: band ? [
     ...example(Math.round((band.low + band.high) / 2), band, 'Inside your band: the band fills in.'),
-    ...example(band.low - UNDER_BY_HZ, band, `${UNDER_BY_HZ} Hz under your band: a line shows how far. A distance, not a score.`),
+    ...example(band.low - UNDER_BY_HZ, band, `${UNDER_BY_HZ} Hz under your band: a line shows how far.`),
   ] : example(TRACKING_EXAMPLE_HZ, null, 'No band: the dot shows where a recording sits.') });
   if (!band) {
     return { heading: 'How your numbers read', body: [
@@ -89,13 +89,11 @@ export function privacyStep(): Step {
 export function startStep(ctx: StepContext): Step {
   const live = chosenBand(ctx) ? 'Speak and watch your pitch move against your band.' : 'Speak and watch your pitch move as you go.';
   return { heading: 'Where would you like to start?', body: [
-    el('p', { class: 'va-body', text: 'Any of them works, and you can do the others any time.' }),
     startChoice({ icon: 'mic', title: 'Practice live', onPress: () => ctx.start('practice'),
       caption: live + ' Uses your microphone; each take is kept in this browser until you save or discard it.' }),
     startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('recordings'),
       caption: 'Read a short passage into any recorder app, then add the file. Recordings gives you the full reading.' }),
     startChoice({ icon: 'chart-line', title: 'Open sample recording', onPress: () => ctx.start(SAMPLE_ROUTE),
       caption: 'See the full reading of three short sentences, with no microphone or file.' }),
-    el('p', { class: 'va-caption', text: 'You can run this setup again from Settings.' }),
   ] };
 }
