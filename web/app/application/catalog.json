@@ -583,7 +583,7 @@
               "value": 180.0
             }
           ],
-          "title": "Constant Pitch",
+          "title": "Constant pitch",
           "tolerance": 115.0,
           "tolerance_unit": "cents"
         },
@@ -610,7 +610,7 @@
               "value": 200.0
             }
           ],
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -649,7 +649,7 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Stair",
+          "title": "Pitch stair",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
@@ -711,7 +711,7 @@
               "value": 200.0
             }
           ],
-          "title": "Intonation Arc",
+          "title": "Intonation arc",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
@@ -1471,7 +1471,7 @@
               "value": 1100.0
             }
           ],
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
         },
@@ -1527,7 +1527,7 @@
             "duration_s": 180.0,
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Pitch Glide"
+            "title": "Pitch glide"
           },
           {
             "duration_s": 120.0,
@@ -1591,7 +1591,7 @@
               "value": 180.0
             }
           ],
-          "title": "Constant Pitch",
+          "title": "Constant pitch",
           "tolerance": 115.0,
           "tolerance_unit": "cents"
         },
@@ -1618,7 +1618,7 @@
               "value": 200.0
             }
           ],
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -1657,7 +1657,7 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Stair",
+          "title": "Pitch stair",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
@@ -1719,7 +1719,7 @@
               "value": 200.0
             }
           ],
-          "title": "Intonation Arc",
+          "title": "Intonation arc",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
@@ -2479,7 +2479,7 @@
               "value": 1100.0
             }
           ],
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
         },
@@ -2535,7 +2535,7 @@
             "duration_s": 180.0,
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Pitch Glide"
+            "title": "Pitch glide"
           },
           {
             "duration_s": 120.0,
@@ -2599,7 +2599,7 @@
               "value": 180.0
             }
           ],
-          "title": "Constant Pitch",
+          "title": "Constant pitch",
           "tolerance": 115.0,
           "tolerance_unit": "cents"
         },
@@ -2626,7 +2626,7 @@
               "value": 200.0
             }
           ],
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -2665,7 +2665,7 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Stair",
+          "title": "Pitch stair",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
@@ -2727,7 +2727,7 @@
               "value": 200.0
             }
           ],
-          "title": "Intonation Arc",
+          "title": "Intonation arc",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
@@ -3487,7 +3487,7 @@
               "value": 1100.0
             }
           ],
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
         },
@@ -3543,7 +3543,7 @@
             "duration_s": 180.0,
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Pitch Glide"
+            "title": "Pitch glide"
           },
           {
             "duration_s": 120.0,
@@ -3607,7 +3607,7 @@
               "value": 180.0
             }
           ],
-          "title": "Constant Pitch",
+          "title": "Constant pitch",
           "tolerance": 115.0,
           "tolerance_unit": "cents"
         },
@@ -3634,7 +3634,7 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -3673,7 +3673,7 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Stair",
+          "title": "Pitch stair",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
@@ -3735,7 +3735,7 @@
               "value": 200.0
             }
           ],
-          "title": "Intonation Arc",
+          "title": "Intonation arc",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
@@ -4495,7 +4495,7 @@
               "value": 1100.0
             }
           ],
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
         },
@@ -4551,7 +4551,7 @@
             "duration_s": 180.0,
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Pitch Glide"
+            "title": "Pitch glide"
           },
           {
             "duration_s": 120.0,

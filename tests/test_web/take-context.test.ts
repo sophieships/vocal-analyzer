@@ -56,7 +56,7 @@ test('free practice starts a UUID context without an exercise or score method', 
 });
 
 test('a served separation policy is copied into the score method and splits comparisons', async () => {
-  const narrow = { id: 'pitch-stair', schema_version: 'exercise-definition-v2', title: 'Pitch Stair', kind: 'pitch_stair',
+  const narrow = { id: 'pitch-stair', schema_version: 'exercise-definition-v2', title: 'Pitch stair', kind: 'pitch_stair',
     metric: 'pitch_hz', duration_s: 10, tolerance: 16, tolerance_unit: 'hz', summary: '', cue: '', stage_kind: 'drill',
     targets: [{time_s: 0, value: 168}, {time_s: 5, value: 192}], separation_policy: 'unscored-narrow-span' } as const;
   const targets = {targets: {}, target_directions: {}};

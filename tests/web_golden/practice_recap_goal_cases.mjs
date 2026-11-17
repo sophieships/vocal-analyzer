@@ -5,7 +5,7 @@
 import { boot, drain, sessionHeaderView, text } from "./practice_flow_fixture.mjs";
 import { goalServer, saveGoalInSettings } from "./practice_goal_fixture.mjs";
 
-// The masculine library drops the warmup, so its plan starts at Resonance Target and has three
+// The masculine library drops the warmup, so its plan starts at Resonance target and has three
 // stages, and the picker has no Warmup, straw hum.
 function droppedWarmupServer() {
   return goalServer({

@@ -15,7 +15,7 @@ import type { Recap } from './types';
 /** The open recap's caption. */
 export const NOT_SAVED = 'Not saved yet.';
 
-/** The finished take as the recap names it: "Pitch Glide take, 1:24". */
+/** The finished take as the recap names it: "Pitch glide take, 1:24". */
 export const takeLine = (recap: Pick<Recap, 'exerciseTitle' | 'duration'>) =>
   exerciseName(recap.exerciseTitle) + ' take, ' + (clock(recap.duration) ?? '0:00');
 

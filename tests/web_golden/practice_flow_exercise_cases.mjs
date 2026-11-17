@@ -9,19 +9,19 @@ import { fileURLToPath } from "node:url";
 import { boot, drain, exerciseScore, guidedBodies, lastRecord, recapNumbers, text, voiced } from "./practice_flow_fixture.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// The served Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance (unscored-narrow-span).
+// The served Pitch stair at 168/180/192 Hz with a 16 Hz tolerance (unscored-narrow-span).
 const NARROW_STAIR = JSON.parse(readFileSync(
   resolve(HERE, "..", "fixtures/web/surfaces/practice_narrow_contour.json"), "utf8",
 )).fetch.exercises.items[0];
 
-// The same Pitch Stair at 120/180/270 Hz, wide enough to be served scored.
+// The same Pitch stair at 120/180/270 Hz, wide enough to be served scored.
 const WIDE_STAIR = {
   ...NARROW_STAIR, separation_policy: "scored",
   targets: [120, 180, 270, 180, 120].map((value, i) => ({ time_s: i * 2.5, value })),
 };
 
 // Take `exerciseId` with five scored frames, discard it, then take and save
-// Resonance Target, which the library serves unscored.
+// Resonance target, which the library serves unscored.
 async function contourTakeThenResonanceTarget(exerciseId) {
   const bodies = guidedBodies();
   bodies.exercises.items.find((item) => item.id === "resonance-target").scoring_enabled = false;
@@ -93,7 +93,7 @@ export const EXERCISE_CASES = {
   },
 
   async narrow_stair_then_resonance_target() {
-    // The library serves Resonance Target unscored, as the real one is.
+    // The library serves Resonance target unscored, as the real one is.
     const bodies = guidedBodies();
     const resonance = bodies.exercises.items.find((item) => item.id === "resonance-target");
     resonance.scoring_enabled = false;

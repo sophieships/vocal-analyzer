@@ -44,9 +44,20 @@ export function dateTimeLabel(timestamp: string | number | Date | null | undefin
 
 const PRACTICE_PREFIX = "Practice — ";
 
-/** An exercise as a recording is named after it; takes saved before the exercise titles used a comma carry "Warmup — straw hum", which reads "Warmup, straw hum". */
+/** Exercise titles before they moved to sentence case, as older takes and labels store them. */
+const TITLE_CASE_EXERCISES: Record<string, string> = {
+  "Constant Pitch": "Constant pitch", "Pitch Glide": "Pitch glide", "Pitch Stair": "Pitch stair",
+  "Intonation Arc": "Intonation arc", "Resonance Target": "Resonance target",
+};
+
+/**
+ * An exercise as a recording is named after it. Older takes carry older titles: "Warmup — straw hum"
+ * from before the titles used a comma reads "Warmup, straw hum", and "Pitch Glide" from before they
+ * moved to sentence case reads "Pitch glide".
+ */
 export function exerciseName(title: string | null | undefined) {
   var name = (title || "free practice").replace(/ — /g, ", ");
+  name = TITLE_CASE_EXERCISES[name] ?? name;
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 

@@ -5,7 +5,7 @@
 Every pitch exercise is scored in cents against targets built from one pitch anchor. The anchor is
 the median of the learner's recent analyzed recordings (`history`), 180 Hz when there are none
 (`default`), or a practice anchor saved in `target_overrides.pitch.anchor` (`saved`). After a
-**Constant Pitch** or **Chant** take, Practice proposes the next take's anchor and saves it only
+**Constant pitch** or **Chant** take, Practice proposes the next take's anchor and saves it only
 with the take. The user-facing account is `docs/user/en/exercises.md`.
 
 ## Where it lives

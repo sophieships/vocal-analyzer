@@ -186,12 +186,12 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   assert.equal(requests.length, 1);
   requests[0].resolve(library('refreshed'));
   await Promise.all([reload, pending]);
-  assert.equal(loadedTitle, 'Resonance Target refreshed');
+  assert.equal(loadedTitle, 'Resonance target refreshed');
   await c.hooks.loadExercises().then(() => { loadedTitle = c.hooks.ui.exerciseTitle.textContent; });
-  assert.equal(loadedTitle, 'Resonance Target refreshed');
+  assert.equal(loadedTitle, 'Resonance target refreshed');
   assert.equal(requests.length, 1);
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 1);
-  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance Target refreshed');
+  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance target refreshed');
   await c.start();
   c.hooks.reloadExercisesAfterTake(true);
   c.hooks.reloadExercisesAfterTake(false);
@@ -213,7 +213,7 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   requests[2].resolve(library('stale'));
   await drain();
   assert.equal(settled, false);
-  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance Target new goal');
+  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance target new goal');
   requests[3].resolve(library('latest'));
   await Promise.all([full, items]);
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 0);

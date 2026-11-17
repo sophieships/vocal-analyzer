@@ -37,14 +37,14 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
     a 1-5 rating, and none of the take's numbers in the page until the rating
     or "Skip to the numbers" shows them. Discard and Save sit in the transport.
 
-    The scenario seeds a held take (heldJobId) and two prior Pitch Glide records,
+    The scenario seeds a held take (heldJobId) and two prior Pitch glide records,
     the newer at a 150 Hz median under the 165-255 Hz band; the take's median is
     inside it, so once shown the comparison says it moved into the band."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
     recap = re.search(r'<section[^>]*data-block="summary".*?</section>', dom, re.S)
     assert recap is not None, "recap block missing"
     recap_html = recap.group(0)
-    assert '<p class="va-recap__take">Pitch Glide take, 0:45</p>' in recap_html
+    assert '<p class="va-recap__take">Pitch glide take, 0:45</p>' in recap_html
     assert '<audio preload="none" src="/api/v1/jobs/held-abc123/audio"></audio>' in recap_html
     assert 'aria-label="Play the take"' in recap_html
     assert "Your ear goes first. The numbers follow once you've rated." in recap_html

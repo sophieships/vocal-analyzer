@@ -29,9 +29,9 @@ test('an interrupted Practice take whose log never got its job id and an interru
   // tab closes before the log learns the job id.
   const take = context();
   const log = await practiceTakeLog();
-  const writer = await log.open(take, { sampleRate: 8000, maxSamples: 800_000, settings: {}, label: 'Practice — Pitch Glide' }, () => {});
+  const writer = await log.open(take, { sampleRate: 8000, maxSamples: 800_000, settings: {}, label: 'Practice — Pitch glide' }, () => {});
   writer.append(new ArrayBuffer(3 * 8000 * 2));
-  await app.finalizeRecording(recordingFile([new ArrayBuffer(3 * 8000 * 2)], 3 * 8000, 8000, 'realtime-session.wav'), {}, 'hold', 'Practice — Pitch Glide', take.record_id);
+  await app.finalizeRecording(recordingFile([new ArrayBuffer(3 * 8000 * 2)], 3 * 8000, 8000, 'realtime-session.wav'), {}, 'hold', 'Practice — Pitch glide', take.record_id);
   await writer.close();
   // A browser-release recording in the same log, whose tab closed while it recorded.
   assert.ok(log instanceof TakeLog);
@@ -45,7 +45,7 @@ test('an interrupted Practice take whose log never got its job id and an interru
   assert.ok(region, 'the unsaved take is offered');
   const rows = [...region.firstElementChild!.children].map(row => row.querySelector('p')!.textContent!);
   assert.equal(rows.length, 2);
-  assert.match(rows[0], /^A live take \(Practice — Pitch Glide\) from .+, 0:03 long, was recorded but not saved\.$/);
+  assert.match(rows[0], /^A live take \(Practice — Pitch glide\) from .+, 0:03 long, was recorded but not saved\.$/);
   assert.match(rows[1], /^A live take from .+, 0:02 long, was recorded but not saved\.$/);
 });
 

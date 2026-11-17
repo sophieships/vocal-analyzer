@@ -73,7 +73,14 @@ assert.strictEqual(F.displayName(null), '');
 
 // exerciseName: what a practice take is named after; no exercise is free practice.
 assert.strictEqual(F.exerciseName('Warmup — straw hum'), 'Warmup, straw hum');
-assert.strictEqual(F.exerciseName('Pitch Glide'), 'Pitch Glide');
+assert.strictEqual(F.exerciseName('Pitch glide'), 'Pitch glide');
+// Takes saved before the titles moved to sentence case keep the old title and show the new one.
+assert.strictEqual(F.exerciseName('Constant Pitch'), 'Constant pitch');
+assert.strictEqual(F.exerciseName('Pitch Glide'), 'Pitch glide');
+assert.strictEqual(F.exerciseName('Pitch Stair'), 'Pitch stair');
+assert.strictEqual(F.exerciseName('Intonation Arc'), 'Intonation arc');
+assert.strictEqual(F.exerciseName('Resonance Target'), 'Resonance target');
+assert.strictEqual(name('Practice — Constant Pitch', live), 'Constant pitch');
 assert.strictEqual(F.exerciseName(null), 'Free practice');
 assert.strictEqual(F.exerciseName(undefined), 'Free practice');
 

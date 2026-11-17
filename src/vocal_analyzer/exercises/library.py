@@ -140,7 +140,7 @@ def build_exercise_library(
         ),
         pitch_exercise(
             id="constant-pitch",
-            title="Constant Pitch",
+            title="Constant pitch",
             kind="constant_pitch",
             duration_s=8.0,
             tolerance=115.0,
@@ -151,7 +151,7 @@ def build_exercise_library(
         ),
         pitch_exercise(
             id="pitch-glide",
-            title="Pitch Glide",
+            title="Pitch glide",
             kind="pitch_glide",
             duration_s=8.0,
             tolerance=175.0,
@@ -165,7 +165,7 @@ def build_exercise_library(
         ),
         pitch_exercise(
             id="pitch-stair",
-            title="Pitch Stair",
+            title="Pitch stair",
             kind="pitch_stair",
             duration_s=10.0,
             tolerance=155.0,
@@ -192,7 +192,7 @@ def build_exercise_library(
         ),
         pitch_exercise(
             id="intonation-arc",
-            title="Intonation Arc",
+            title="Intonation arc",
             kind="intonation",
             duration_s=9.0,
             tolerance=155.0,
@@ -208,7 +208,7 @@ def build_exercise_library(
         ),
         ExerciseDefinition(
             id="resonance-target",
-            title="Resonance Target",
+            title="Resonance target",
             kind="resonance_target",
             metric="formant_dispersion_hz",
             duration_s=10.0,

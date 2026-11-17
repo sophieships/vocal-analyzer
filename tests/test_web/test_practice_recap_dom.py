@@ -189,7 +189,7 @@ def test_practice_live_contour_score_renders_from_packets(
     """
     dom = scenario_dom(rendered_scenarios, "practice_contour_score.json")
     assert 'data-block="exercise_contour"' in dom, "exercise contour strip missing"
-    assert "Pitch Glide contour" in dom, "contour strip did not label its exercise"
+    assert "Pitch glide contour" in dom, "contour strip did not label its exercise"
     assert "on contour 100%" in dom, "on-contour percentage did not accumulate to 100%"
     # The armed exercise also surfaces its external-focus cue card.
     assert 'data-block="cue"' in dom, "external-focus cue card missing"
@@ -320,7 +320,7 @@ def test_practice_recap_with_only_context_less_history_is_the_first_with_its_ban
 def test_narrow_moving_contour_reads_its_reason_instead_of_a_percentage(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """A Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance is served as
+    """A Pitch stair at 168/180/192 Hz with a 16 Hz tolerance is served as
     unscored-narrow-span; a flat 180 Hz voice streams frames with an observed
     value and the reason but no verdict. Nothing is tallied, so the live
     strip and the recap show "steps too close to score" and no On the contour

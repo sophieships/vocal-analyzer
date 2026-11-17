@@ -69,7 +69,7 @@ The interquartile range of those offsets, shown as "Middle half of offsets spans
 _Avoid_: variance, consistency
 
 **Adaptive target**:
-The saved anchor that Constant Pitch and Chant move 50 cents toward the learner's band after a qualifying saved take, or 50 cents back after a stable miss away from it, within 60–700 Hz.
+The saved anchor that Constant pitch and Chant move 50 cents toward the learner's band after a qualifying saved take, or 50 cents back after a stable miss away from it, within 60–700 Hz.
 _Avoid_: auto target, difficulty
 
 **Proposal**:
@@ -77,7 +77,7 @@ The next take's anchor the recap offers, e.g. "target steps up to 185.3 Hz when 
 _Avoid_: suggestion, step (for a value not yet saved)
 
 **Starting target**:
-The pitch a first usable Constant Pitch or Chant take offers as the saved anchor while the anchor is the 180 Hz default, from the take's median, e.g. "Use 120 Hz as my starting target"; shown only after the rating or Skip, saved at once on accept, and the initial anchor of later steps.
+The pitch a first usable Constant pitch or Chant take offers as the saved anchor while the anchor is the 180 Hz default, from the take's median, e.g. "Use 120 Hz as my starting target"; shown only after the rating or Skip, saved at once on accept, and the initial anchor of later steps.
 _Avoid_: first-use anchor, measured anchor
 
 **Step context**:

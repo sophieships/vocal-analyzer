@@ -1,4 +1,4 @@
-// Vowel chains and the live snapshot reference on Resonance Target, in the booted Practice surface.
+// Vowel chains and the live snapshot reference on Resonance target, in the booted Practice surface.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
