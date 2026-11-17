@@ -23,7 +23,7 @@ Recordings, results, settings, your goal and practice records are kept in this b
 ### What it downloads
 
 - **The analyzer**, once. Your first analysis or practice asks **Download the analyzer once?** and shows its size. Until you press **Download and continue**, the app fetches only that size.
-- **The speaker model**, about 39 MB, only if you install it under Settings → **Analysis runtime** → **Speaker similarity model**.
+- **The speaker model**, about 39 MB, only if you install it under Settings → **Analyzer** → **Speaker similarity model**.
 
 Both come from the same site as the page.
 

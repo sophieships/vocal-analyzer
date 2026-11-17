@@ -12,11 +12,11 @@ Pitch and resonance are produced separately: pitch by the vocal folds, resonance
 
 ### How often should I record?
 
-Record a comparison reading at a regular interval, for example once a week, with the same passage and setup each time. Single takes vary for reasons unrelated to training, so look at the direction over several weeks. See [Track progress](/docs/progress).
+Record a comparison reading at a regular interval, for example once a week, with the same passage and setup each time. Single recordings vary for reasons unrelated to training, so look at the direction over several weeks. See [Track progress](/docs/progress).
 
 ### Why did a number change after an update?
 
-An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved result records which version of each method measured it. When two takes were measured with different versions, **Compare** shows **Method changed** instead of a difference, and the **Progress** trend breaks the line with a note such as **Resonance measurement corrected**. A step across that break is a change of method, not of your voice. To compare an older take with a new one, press **Re-analyze Oct 9 the same way** in Compare (with the older take's date), or open the older take and press **Re-analyze**. [What's new](/docs/whats-new) lists the changes.
+An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved result records which version of each method measured it. When two recordings were measured with different versions, **Compare** shows **Method changed** instead of a difference, and the **Progress** trend breaks the line with a note such as **Resonance measurement corrected**. A step across that break is a change of method, not of your voice. To compare an older recording with a new one, press **Re-analyze Oct 9 the same way** in Compare (with the older recording's date), or open the older recording and press **Re-analyze**. [What's new](/docs/whats-new) lists the changes.
 
 ### Why do other tools give different numbers?
 

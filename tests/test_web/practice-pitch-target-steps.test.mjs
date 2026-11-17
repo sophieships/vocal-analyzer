@@ -63,7 +63,7 @@ test('a band edit during the recap cancels the pending step', async t => {
   assert.match(decision(c), /Next take: target steps up to 185\.3 Hz when you save/);
   await c.M.prefs.patch({ target_overrides: { pitch: { low: 210, high: 270 } } });
   await drain();
-  assert.match(decision(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
+  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 210, high: 270 } } }]);

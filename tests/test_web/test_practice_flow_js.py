@@ -372,7 +372,9 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert case["afterEmptyDiscard"] == "Resonance Target"
     assert case["afterRealDiscard"] == "Resonance Target"
     assert case["afterSaveAfterDiscards"] == "Phrase, read a line"
-    assert case["completeContext"].startswith("Session complete: every stage is done.")
+    assert case["completeContext"] == (
+        "Session complete. Open the session to go back to a stage, or switch to free practice."
+    )
     assert case["completeHeader"] == {
         "line": ["Today's session", "All 4 stages done"],
         "steps": ["done", "done", "done", "done"],

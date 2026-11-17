@@ -94,7 +94,7 @@ def test_exercise_from_dict_defaults_stage_kind_for_legacy_payloads() -> None:
     assert restored.cue == ""
 
 
-_RAISE_WORDS = ("bright", "lift", "float up")
+_RAISE_WORDS = ("bright", "lift", "float up", "rais", "higher")
 _LOWER_WORDS = ("warm", "dark", "settl", "lower")
 
 

@@ -193,7 +193,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         const preferences = (await readPreferences()).value;
         // Without saved recordings or a saved pitch anchor the library is the catalog's: no runtime needed.
         if (!analyses.length && preferences.target_overrides?.pitch?.anchor == null) return defaults.exercises[config.goal_profile];
-        if (!await runtimeUsable()) throw new ApplicationError('CANCELLED', 'The exercise list needs the analysis runtime, which is not downloaded.');
+        if (!await runtimeUsable()) throw new ApplicationError('CANCELLED', 'The exercise list needs the analyzer, which is not downloaded.');
         return ctx.exercises(analyses.slice(0, 100), {config, preferences});
       }, Infinity) as Contracts['ExerciseLibrary'];
       return structuredClone(library);

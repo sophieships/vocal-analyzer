@@ -31,7 +31,7 @@ test('a feminine goal reads as the goal band and a 180 Hz Chant as this exercise
   // ±95 cents is a factor of 2^(95/1200) = 1.0564: 180 / 1.0564 = 170.4 and 180 × 1.0564 = 190.2.
   const { seen, target } = await throughATake(c);
   for (const text of seen) {
-    assert.match(text, /Goal band165–255 HzThis exercise's target180 Hz ±95 cents · about 170–190 HzAnchor from your recordings \(180 Hz\)/);
+    assert.match(text, /Your band165–255 HzThis exercise's target180 Hz ±95 cents · about 170–190 HzAnchor from your recordings \(180 Hz\)/);
   }
   assert.deepEqual(pick(target), { goal_low_hz: 165, goal_high_hz: 255, anchor_hz: 180, anchor_source: 'history' });
 });
@@ -43,17 +43,17 @@ test('a custom goal with a saved anchor reads as the goal band beside the saved 
   // ±115 cents is a factor of 2^(115/1200) = 1.0687: 185.3 / 1.0687 = 173.4 and 185.3 × 1.0687 = 198.0.
   const { seen, target } = await throughATake(c);
   for (const text of seen) {
-    assert.match(text, /Goal band150–200 HzThis exercise's target185\.3 Hz ±115 cents · about 173–198 HzSaved practice anchor \(185\.3 Hz\)/);
+    assert.match(text, /Your band150–200 HzThis exercise's target185\.3 Hz ±115 cents · about 173–198 HzSaved practice anchor \(185\.3 Hz\)/);
   }
   assert.deepEqual(pick(target), { goal_low_hz: 150, goal_high_hz: 200, anchor_hz: 185.3, anchor_source: 'saved' });
 });
 
 test('tracking only has no goal band, and the exercise keeps its target from the default 180 Hz', async t => {
   const c = await setup(t, { goal: null, source: 'default' });
-  assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, 'Not targeted');
+  assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, 'No band');
   const { seen, target } = await throughATake(c);
   for (const text of seen) {
-    assert.match(text, /Goal bandNot targetedThis exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor \(180 Hz\)/);
+    assert.match(text, /Your bandNo bandThis exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor \(180 Hz\)/);
   }
   assert.deepEqual(pick(target), { goal_low_hz: null, goal_high_hz: null, anchor_hz: 180, anchor_source: 'default' });
 });
@@ -62,15 +62,15 @@ test('the goal band follows a goal edit at idle, and keeps the take\'s goal band
   const c = await setup(t, { goal: [165, 255] });
   c.bodies.sessions.targets.pitch = { low: 160, high: 250 };
   await c.activate();
-  assert.match(extras(c), /Goal band160–250 Hz/);
+  assert.match(extras(c), /Your band160–250 Hz/);
   await c.start();
   c.bodies.sessions.targets.pitch = { low: 170, high: 260 };
   await c.activate();
   sing(c, [150, 0, true]);
-  assert.match(extras(c), /Goal band160–250 Hz/);
+  assert.match(extras(c), /Your band160–250 Hz/);
   await c.stop('take-1');
   await reveal(c);
-  assert.match(extras(c), /Goal band160–250 Hz/);
+  assert.match(extras(c), /Your band160–250 Hz/);
   await c.discard();
-  assert.match(extras(c), /Goal band170–260 Hz/);
+  assert.match(extras(c), /Your band170–260 Hz/);
 });

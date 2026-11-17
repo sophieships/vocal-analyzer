@@ -18,9 +18,9 @@ The installed app keeps everything on the computer that runs the server. There i
 | Windows | `%LOCALAPPDATA%\vocal-analyzer\vocal-analyzer` | the same folder |
 | Docker | `/data/vocal-analyzer` in the `vocal-data` volume | `/config/vocal-analyzer` in the `vocal-config` volume |
 
-The data folder holds every saved session (the recording, its result with any transcript, and the settings it was analyzed with), speaker references, and practice records, which are kept in `practice.db` in the data folder. Older versions kept them in `practice_records.json` and `practice_deleted_ids.json`; the app copies both into `practice.db` when it starts and leaves the two files as they were, so an older version still shows the records saved before the switch. A command-line analysis saves into the same folder unless you pass `--no-save`. The config folder holds `config.toml` and `preferences.json`. Downloaded models are kept in a cache folder, in Docker the `vocal-cache` volume; see [Transcription and alignment](/docs/transcription#first-use-downloads-the-model) and [Install and run](/docs/install#speaker-similarity-model). `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` move the folders ([Command line](/docs/cli#environment-variables)).
+The data folder holds every saved recording (the audio, its result with any transcript, and the settings it was analyzed with), speaker references, and practice records, which are kept in `practice.db` in the data folder. Older versions kept them in `practice_records.json` and `practice_deleted_ids.json`; the app copies both into `practice.db` when it starts and leaves the two files as they were, so an older version still shows the records saved before the switch. A command-line analysis saves into the same folder unless you pass `--no-save`. The config folder holds `config.toml` and `preferences.json`. Downloaded models are kept in a cache folder, in Docker the `vocal-cache` volume; see [Transcription and alignment](/docs/transcription#first-use-downloads-the-model) and [Install and run](/docs/install#speaker-similarity-model). `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` move the folders ([Command line](/docs/cli#environment-variables)).
 
-When speaker similarity is installed, each session also stores a speaker embedding: numbers that describe the voice, computed by the speaker model. A speaker reference stores only its embedding, not the recording it came from.
+When speaker similarity is installed, each recording also stores a speaker embedding: numbers that describe the voice, computed by the speaker model. A speaker reference stores only its embedding, not the recording it came from.
 
 ## Back up and move
 
@@ -37,9 +37,9 @@ curl -F file=@vocal-analyzer-backup-2026-10-28.vab "http://127.0.0.1:8642/api/v1
 curl -F file=@vocal-analyzer-backup-2026-10-28.vab http://127.0.0.1:8642/api/v1/backup/restore
 ```
 
-Both answer with the number of sessions, unfinished analyses, practice records and speaker references the restore adds (`added`) and skips because they are already here (`skipped`), and the preferences and settings it replaces (`replaced`). The first changes nothing.
+Both answer with the number of recordings, unfinished analyses, practice records and speaker references the restore adds (`added`) and skips because they are already here (`skipped`), and the preferences and settings it replaces (`replaced`). The first changes nothing.
 
-A restore never replaces a recording. It adds the sessions, failed or unfinished analyses, practice records and speaker references the app doesn't have, and skips the rest; it also skips a practice record you deleted here, and a recording you deleted here or replaced by re-analyzing it. A recording deleted before November 2026 is not remembered, so a backup can still bring it back. A failed or unfinished analysis comes back under **Needs attention**, ready to retry. It replaces your preferences, and your goal, the `show_classification` setting and analysis defaults where the backup has values this app accepts. Add `duplicates=refuse` to the address to stop instead when anything is already here. A backup made by a newer version is refused with a message saying so; nothing changes. If a restore fails part way, what it added is removed again.
+A restore never replaces a recording. It adds the recordings, failed or unfinished analyses, practice records and speaker references the app doesn't have, and skips the rest; it also skips a practice record you deleted here, and a recording you deleted here or replaced by re-analyzing it. A recording deleted before November 2026 is not remembered, so a backup can still bring it back. A failed or unfinished analysis comes back under **Needs attention**, ready to retry. It replaces your preferences, and your goal, the `show_classification` setting and analysis defaults where the backup has values this app accepts. Add `duplicates=refuse` to the address to stop instead when anything is already here. A backup made by a newer version is refused with a message saying so; nothing changes. If a restore fails part way, what it added is removed again.
 
 To undo the last restore, which removes what it added and puts your preferences and settings back, send this within 60 seconds of the restore:
 
@@ -57,14 +57,14 @@ To copy everything instead, including `config.toml`, copy the data and config fo
 
 ## What deletes data
 
-- **One session:** the trash on its row in **Recordings**, then **Delete**, deletes its result and its audio. A session saved by a version older than the library also has a row in `history.json` in the data folder, and the delete removes that row too. Once every row left there belongs to a session in the library, the app renames the file to `history.json.retired`.
-- **A speaker reference:** delete it under Settings → **Analysis defaults** → **Speaker references**; **Undo** puts it back for 8 seconds. Sessions already analyzed against it are kept.
+- **One recording:** the trash on its row in **Recordings**, then **Delete**, deletes its result and its audio. A recording saved by a version older than the library also has a row in `history.json` in the data folder, and the delete removes that row too. Once every row left there belongs to a session in the library, the app renames the file to `history.json.retired`.
+- **A speaker reference:** delete it under Settings → **Analysis defaults** → **Speaker references**; **Undo** puts it back for 8 seconds. Recordings already analyzed against it are kept.
 - **Failed analyses** are deleted with their audio after 14 days. `errored_job_retention_days` changes this, and `0` turns it off ([Command line](/docs/cli#the-config-file)).
 - **A practice record:** the trash on its Practice take's row in **Recordings**, then **Delete**, deletes the take's result, its audio and its practice record. Practice records are kept until you delete them.
 - **A Practice take you haven't saved or discarded** is deleted after 30 minutes, and when the server restarts.
 - **Everything:** delete the folders, or in Docker run `docker compose down -v`, which deletes all three volumes, including the downloaded models.
 
-Saved sessions are never deleted automatically.
+Saved recordings are never deleted automatically.
 
 ## Keep it private
 

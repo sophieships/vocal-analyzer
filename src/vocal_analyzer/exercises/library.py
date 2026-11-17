@@ -351,49 +351,44 @@ def build_session_plan(
             )
         )
 
-    plan_id, title, rationale = _plan_story(lever, direction, goal, has_history=has_history)
+    plan_id, title, rationale = _plan_story(lever, direction, has_history=has_history)
     return SessionPlan(plan_id=plan_id, title=title, rationale=rationale, stages=tuple(stages))
 
 
-def _plan_story(
-    lever: str, direction: Direction, goal: VoiceGoalProfile, *, has_history: bool
-) -> tuple[str, str, str]:
+def _plan_story(lever: str, direction: Direction, *, has_history: bool) -> tuple[str, str, str]:
     """Return the plan id, title and rationale for the featured lever and direction."""
     if direction == "neutral":
         return (
             "guided-balanced",
-            "Balanced & steady",
-            "Built from your recent practice — a balanced ladder with no direction "
-            "to push, so pitch and resonance can move freely."
+            "Balanced",
+            "From your recent practice. Today has no direction for pitch or resonance."
             if has_history
-            else "A balanced starter ladder — it will adapt as you log practice.",
+            else "A starter session. It changes as you save takes.",
         )
-    band = goal.display_name.lower()
     if lever == RESONANCE_METRIC:
         plan_id, title, aim = (
-            ("guided-bright", "Bright & steady", "today leans brighter")
+            ("guided-bright", "Brighter resonance", "a brighter sound")
             if direction == "raise"
-            else ("guided-warm", "Warm & steady", "today leans warmer and darker")
+            else ("guided-warm", "Darker resonance", "a darker sound")
         )
         return (
             plan_id,
             title,
-            f"Built from your recent practice — resonance is furthest from your {band} "
-            f"band, so {aim}.",
+            "Resonance is farthest from your band in your recent practice, so today "
+            f"works on {aim}.",
         )
     plan_id, title, aim = (
-        ("guided-lift", "Lift & steady", "lifting pitch")
+        ("guided-lift", "Higher pitch", "raising pitch")
         if direction == "raise"
-        else ("guided-settle", "Settle & steady", "settling pitch lower")
+        else ("guided-settle", "Lower pitch", "lowering pitch")
     )
     return (
         plan_id,
         title,
-        f"Built from your recent practice — pitch is furthest from your {band} band, "
-        f"so today works on {aim}."
+        f"Pitch is farthest from your band in your recent practice, so today works on {aim}."
         if has_history
-        else f"A starter ladder that works on {aim} toward your {band} band — it will "
-        "adapt as you log practice.",
+        else f"A starter session that works on {aim} toward your band. It changes as you "
+        "save takes.",
     )
 
 

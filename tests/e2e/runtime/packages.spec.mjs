@@ -6,7 +6,7 @@ import { SPEECH_WAV, analyze, expectSpeechMedian, libraryRows, openSettings, run
 
 const usage = page => page.evaluate(async () => (await navigator.storage.estimate()).usage);
 
-test('the analysis runtime installs from Settings, analyzes, and removing it frees its storage', async ({ page, browserName }) => {
+test('the analyzer installs from Settings, analyzes, and removing it frees its storage', async ({ page, browserName }) => {
   await page.goto(process.env.E2E_ORIGIN);
   await openSettings(page);
   const runtime = runtimePackage(page);
@@ -14,13 +14,13 @@ test('the analysis runtime installs from Settings, analyzes, and removing it fre
   await expect(status).toHaveText('Ready to install');
   await runtime.getByRole('button', { name: 'Install' }).click();
   // Settings draws the package again once it is installed, with the space it takes.
-  await expect(runtime).toContainText(/Removing the analysis runtime frees [\d.]+\s*MB\./);
+  await expect(runtime).toContainText(/Removing the analyzer frees [\d.]+\s*MB\./);
   await expect(status).toHaveText(/^Installed · [\d.]+\s*MB download · [\d.]+\s*MB of files on this device$/);
   const downloadBytes = Number(/([\d.]+)\s*MB download/.exec(await status.textContent())[1]) * 1e6;
   expectSpeechMedian(await analyze(page, SPEECH_WAV));
   await openSettings(page);
   const installed = await usage(page);
-  await runtime.getByRole('button', { name: 'Remove package' }).click();
+  await runtime.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(status).toHaveText('Ready to install');
   expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
   if (browserName === 'chromium') {
@@ -35,12 +35,12 @@ test('the analysis runtime installs from Settings, analyzes, and removing it fre
   await expect.poll(() => usage(page)).toBeLessThan(installed - downloadBytes / 2);
 });
 
-test('after Remove package, reloading and browsing the library does not download the runtime; the next analysis does', async ({ context, page }) => {
+test('after Remove, reloading and browsing the library does not download the runtime; the next analysis does', async ({ context, page }) => {
   await page.goto(process.env.E2E_ORIGIN);
   expectSpeechMedian(await analyze(page, SPEECH_WAV));
   await openSettings(page);
   const runtime = runtimePackage(page);
-  await runtime.getByRole('button', { name: 'Remove package' }).click();
+  await runtime.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(runtime.getByRole('status')).toHaveText('Ready to install');
   const release = await page.evaluate(async () => (await fetch('/release.json')).json());
   const runtimeFiles = new URL('.', new URL(release.runtimeManifestUrl, process.env.E2E_ORIGIN)).href;

@@ -20,13 +20,13 @@ export function analysisSummary(current: AnalysisDefaults, fresh: AnalysisDefaul
 }
 
 const PROTECTION: Record<string, string> = {
-  persistent: 'Protected from clean-up.',
-  'best-effort': 'Not yet protected from clean-up.',
-  denied: 'Not protected from clean-up, so export a backup regularly.',
-  unavailable: 'This browser cannot protect it from clean-up.',
+  persistent: 'Persistent.',
+  'best-effort': 'Not persistent yet.',
+  denied: 'Not persistent, so export a backup regularly.',
+  unavailable: 'This browser cannot keep storage persistent.',
 };
 
-/** "204 MB used. Not yet protected from clean-up." */
+/** "204 MB used. Not persistent yet." */
 export function storageSummary(usage: { usage: number | null; persistence: string } | null, strayFiles: number): string {
   if (!usage) return 'Checking storage use…';
   const used = usage.usage === null ? '' : formatBytes(usage.usage) + ' used. ';
@@ -37,7 +37,7 @@ export function storageSummary(usage: { usage: number | null; persistence: strin
 /** The runtime's unpacked size, null when it is not downloaded, or 'damaged'; undefined before it is read. */
 export function runtimeSummary(runtime: number | null | 'damaged' | undefined, online: boolean): string {
   const waits = online ? '' : ' Downloads wait for a connection.';
-  if (runtime === undefined) return 'Checking the downloaded packages…';
+  if (runtime === undefined) return 'Checking the downloads…';
   if (runtime === 'damaged') return 'Damaged; it downloads again the next time you analyze.' + waits;
   if (runtime === null) return 'Not downloaded yet; it downloads the first time you analyze.' + waits;
   return 'Downloaded, ' + formatBytes(runtime) + ' on this device.';

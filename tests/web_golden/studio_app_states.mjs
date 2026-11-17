@@ -215,7 +215,7 @@ async function readingWithoutAnalysis() {
   const empty = doc.querySelector("#dashboard-main .va-empty");
   assert.strictEqual(empty.querySelector("h2").textContent, "Saved by an older version");
   assert.strictEqual(empty.querySelector(".va-empty__body").textContent,
-    "This entry's analysis was saved by an older version of Vocal Analyzer, and Studio can't show it. Its recording wasn't kept.");
+    "This recording's analysis was saved by an older version of Vocal Analyzer and can't be shown. Its audio wasn't kept.");
   assert.deepStrictEqual(notices(doc), [], "an entry without an analysis is not an error notice");
   assert.strictEqual(doc.activeElement.textContent, "Delete recording", "focus moves to Delete recording");
   doc.activeElement.click();

@@ -190,7 +190,7 @@ export class BrowserAnalysisRuntime {
 
   private getWorker(): WorkerPort {
     if (!this.worker) {
-      if (!this.options.createWorker && typeof Worker === 'undefined') throw new ApplicationError('UNSUPPORTED_BROWSER', 'This browser cannot start an acoustic worker.');
+      if (!this.options.createWorker && typeof Worker === 'undefined') throw new ApplicationError('UNSUPPORTED_BROWSER', 'This browser cannot start the analyzer.');
       this.worker = this.options.createWorker?.() ?? new Worker(new URL('./acoustic.worker.ts', import.meta.url), { type: 'module' });
     }
     return this.worker;
@@ -254,7 +254,7 @@ export class BrowserAnalysisRuntime {
       this.inactivity = setTimeout(() => {
         if (!current()) return;
         this.resetWorker();
-        this.finish(undefined, new ApplicationError('WORKER_TIMEOUT', 'The acoustic worker stopped responding.'));
+        this.finish(undefined, new ApplicationError('WORKER_TIMEOUT', 'The analyzer stopped responding.'));
       }, WORKER_INACTIVITY_MS);
     };
     restartLimit();
@@ -287,7 +287,7 @@ export class BrowserAnalysisRuntime {
       worker.onerror = (event) => {
         if (!current()) return;
         this.resetWorker();
-        this.finish(undefined, new ApplicationError('ENGINE_ERROR', event.message || 'Acoustic worker crashed.'));
+        this.finish(undefined, new ApplicationError('ENGINE_ERROR', event.message || 'The analyzer crashed.'));
       };
       worker.onmessageerror = () => {
         if (!current()) return;

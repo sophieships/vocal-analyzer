@@ -110,7 +110,7 @@ assert.deepStrictEqual(
 assert.strictEqual(all.filter((m) => m.name === 'fillText' && m.args[0] === 'Pitch')[0].fill,
   TL.pitch, 'the lane label takes the pitch hue');
 assert.deepStrictEqual(views[views.length - 1],
-  { zoom: 'full', view: { start: 0, end: 4 }, caption: 'Whole take, 0:04' },
+  { zoom: 'full', view: { start: 0, end: 4 }, caption: 'Whole recording, 0:04' },
   'a take shorter than the Phrase span shows whole');
 
 // The pointer over the lanes: the readout at that time, and nothing once it leaves.
@@ -245,7 +245,7 @@ const blockTexts = marks()
   .filter((m) => m.name === 'fillText' && m.args[2] > lane.y - 20 && m.args[2] < lane.y + lane.h)
   .map((m) => m.args[0]);
 assert.deepStrictEqual(blockTexts, ['No words']);
-assert.deepStrictEqual(blockViews[blockViews.length - 1].caption, 'Whole take, 1:00');
+assert.deepStrictEqual(blockViews[blockViews.length - 1].caption, 'Whole recording, 1:00');
 trBlocks.setZoomMode('phrase');
 assert.deepStrictEqual(blockViews[blockViews.length - 1],
   { zoom: 'phrase', view: { start: 29.5, end: 40.5 }, caption: 'Phrase 2, 0:30 to 0:40' },

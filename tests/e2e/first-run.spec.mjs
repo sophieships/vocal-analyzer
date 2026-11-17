@@ -78,7 +78,7 @@ test('Skip setup starts on tracking only and opens Practice', async ({ page }) =
   await expect(page.locator('#practice-view').getByRole('button', { name: 'Start', exact: true })).toBeVisible();
   await expect(page.locator('.va-first-run')).toHaveCount(0);
   await page.evaluate(() => { location.hash = '#settings'; });
-  await expect(page.getByRole('radio', { name: 'Tracking only (no target)' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Tracking only' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('Analyze a recording opens Recordings with its file picker', async ({ page }) => {

@@ -48,7 +48,7 @@ def test_exercises_endpoint_follows_the_saved_goal_profile(client):
         return next(item for item in payload["items"] if item["id"] == "pitch-glide")
 
     assert masculine["session_plan"]["rationale"] != feminine["session_plan"]["rationale"]
-    assert "masculine" in masculine["session_plan"]["rationale"]
+    assert "lowering pitch" in masculine["session_plan"]["rationale"]
     assert glide(masculine)["cue"] != glide(feminine)["cue"]
     assert glide(masculine)["targets"][0]["value"] > glide(masculine)["targets"][-1]["value"]
 

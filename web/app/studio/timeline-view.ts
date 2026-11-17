@@ -121,12 +121,12 @@ function wordAt(rows: TranscriptRow[], time: number): RowWord | null {
 }
 
 /**
- * The header's caption: "Whole take, 5:40" at Full; at Phrase the row in view, "Phrase 35, 3:47 to
+ * The header's caption: "Whole recording, 5:40" at Full; at Phrase the row in view, "Phrase 35, 3:47 to
  * 3:52" or "No words, 0:30 to 0:48"; zoomed with − and +, the phrase under the playhead, else the
  * window, "3:46 to 3:53". `short` (the phone) names the window only.
  */
 export function caption(rows: TranscriptRow[], cursor: number, view: View, duration: number, clock: (s: number) => string, short = false, fitted = false) {
-  if (view.end - view.start >= duration) return 'Whole take, ' + clock(duration);
+  if (view.end - view.start >= duration) return 'Whole recording, ' + clock(duration);
   if (short) return clock(view.start) + ' to ' + clock(view.end);
   const row = fitted ? shownRow(rows, cursor) : phraseAt(rows, cursor)?.row ?? null;
   if (row?.kind === 'no-words') return 'No words, ' + clockSpan(row.start, row.end, ' to ', clock);

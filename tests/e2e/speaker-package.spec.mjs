@@ -35,7 +35,7 @@ test('Settings installs the speaker model, keeps it offline, and removes it', as
     await controlled(page);
     await openSettings(page);
     await expect(status).toHaveText(/^Installed · /);
-    await speaker.getByRole('button', { name: 'Remove package' }).click();
+    await speaker.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(status).toHaveText('Ready to install');
     expect(await packageCaches(page)).toEqual([]);
   } finally {

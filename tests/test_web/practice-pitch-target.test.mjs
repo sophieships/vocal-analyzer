@@ -86,7 +86,7 @@ for (const action of ['discardBtn', 'saveBtn']) for (const refreshFails of [fals
     await c.click(button(c, 'Use my recordings'));
     assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 200, high: 260 } } }]);
     assert.equal(c.window.document.activeElement.getAttribute('role'), 'status');
-    assert.equal(decision(c), 'Your goal band or anchor changed during this take, so the next target is not moved');
+    assert.equal(decision(c), 'Your band or anchor changed during this take, so the next target is not moved');
     await (action === 'discardBtn' ? c.discard() : c.click(c.hooks.ui.saveBtn));
     await drain();
     assert.equal(c.patches.length, 1, 'no anchor write after the reset');
@@ -118,7 +118,7 @@ test('a goal refresh during capture keeps the frozen target and saves no step', 
   assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, '130–140 Hz');
   await c.stop('take-1');
   await reveal(c);
-  assert.match(decision(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
+  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
   await c.click(c.hooks.ui.saveBtn);
   assert.deepEqual(c.patches, []);
 });
@@ -133,7 +133,7 @@ test('deleting the source recording during capture keeps the frozen target and s
   assert.match(extras(c), /Anchor from your recordings \(120 Hz\)/);
   await c.stop('take-1');
   await reveal(c);
-  assert.match(decision(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
+  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, []);

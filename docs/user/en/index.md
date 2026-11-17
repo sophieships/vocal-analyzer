@@ -21,12 +21,12 @@ Vocal Analyzer comes in two versions with the same Practice, Recordings and meas
 
 | | Browser version | Installed app |
 |---|---|---|
-| Setting up | Open the web page. Your first analysis asks to download the analysis runtime once and shows its size. | Install it on a computer, run its local server, and open the page it serves. |
+| Setting up | Open the web page. Your first analysis asks to download the analyzer once and shows its size. | Install it on a computer, run its local server, and open the page it serves. |
 | Where analysis runs | In your browser. Recordings are not uploaded. | On the computer that runs the server. A phone can use it over a private network. |
 | Where recordings are kept | In this browser, for this web address only | In a data folder on that computer |
 | Longest recording analyzed | 5 minutes | No length limit; uploads up to 500 MB |
 | Longest live take | 5 minutes | 10 minutes |
-| Without a network | Works once the runtime is downloaded | Needs the server running, not the internet |
+| Without a network | Works once the analyzer is downloaded | Needs the server running, not the internet |
 | Transcript and speaker similarity | No | Optional extras |
 | Backups | **Export backup** and **Restore backup** in Settings → **Storage and backup** | A backup file from the server, or a copy of the data folder |
 | Command line and config file | No | Yes |
@@ -45,7 +45,7 @@ Your recordings are stored on the phone, not synced between devices. Use **Expor
 ## Where to go next
 
 1. [Record a good sample](/docs/recording): the setup that keeps your numbers comparable, and a passage to read.
-2. [Your first result](/docs/first-result): what the report shows after an analysis, in the order you read it.
+2. [Your first result](/docs/first-result): what the reading shows after an analysis, in the order you read it.
 3. [Practice](/docs/practice): live exercises with feedback while you speak.
 
 When a number looks wrong, see [Troubleshooting](/docs/troubleshooting). For a word you don't know, see the [Glossary](/docs/glossary). Every study the guide cites is listed on [Sources](/docs/sources).

@@ -51,7 +51,7 @@ function releaseDescriptor(value: unknown): BrowserRelease {
   }
   const [runtimeManifestUrl, noticesUrl, sourcesUrl] = [entry.runtimeManifestUrl, entry.noticesUrl, entry.sourcesUrl].map(value => new URL(value, location.href));
   if ([runtimeManifestUrl, noticesUrl, sourcesUrl].some(url => url.origin !== location.origin)) {
-    throw new ApplicationError('RELEASE_INVALID', 'The acoustic runtime and its source must be hosted on this origin.');
+    throw new ApplicationError('RELEASE_INVALID', 'The analyzer and its source must be hosted on this origin.');
   }
   return {...entry, runtimeManifestUrl: runtimeManifestUrl.href, noticesUrl: noticesUrl.href, sourcesUrl: sourcesUrl.href,
     speakerPackage: speakerPackageDescriptor(entry.speakerPackage)} as BrowserRelease;
@@ -94,7 +94,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     const lease = await packages.acquire(release.runtimeId);
     if (lease.manifestSha256 !== release.runtimeManifestSha256) {
       lease.release();
-      throw new ApplicationError('RELEASE_INVALID', 'Another version of the acoustic runtime replaced this release\'s runtime.');
+      throw new ApplicationError('RELEASE_INVALID', 'Another version of the analyzer replaced this release\'s.');
     }
     return lease;
   }
@@ -107,7 +107,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     await registered;
     const lease = await acquireRuntime();
     try {
-      if (!('application' in lease.manifest)) throw new ApplicationError('RELEASE_INVALID', 'The selected package is not an acoustic runtime.');
+      if (!('application' in lease.manifest)) throw new ApplicationError('RELEASE_INVALID', 'The selected download is not the analyzer.');
       if (disposed) throw closed();
       if (!engine) {
         engineIdentity = {manifestUrl: lease.manifestUrl, expectedApplicationSha256: lease.manifest.application.sha256};
@@ -115,7 +115,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       }
       if (!pruned) {
         pruned = true;
-        void packages.removeUnusedRuntimes(release.runtimeId).catch(error => console.warn('Removing old acoustic runtimes failed:', error));
+        void packages.removeUnusedRuntimes(release.runtimeId).catch(error => console.warn('Removing old analyzers failed:', error));
       }
       return {lease, engine};
     } catch (error) {
@@ -143,7 +143,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   }
   // Read only after reserveLive resolves, which creates the engine.
   const runtimeIdentity = () => {
-    if (!engineIdentity) throw new ApplicationError('RUNTIME_UNAVAILABLE', 'The acoustic runtime is not loaded.');
+    if (!engineIdentity) throw new ApplicationError('RUNTIME_UNAVAILABLE', 'The analyzer is not loaded.');
     return engineIdentity;
   };
   const speaker = new BrowserSpeakerInference({

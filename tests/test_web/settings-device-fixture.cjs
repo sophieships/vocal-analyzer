@@ -200,17 +200,17 @@ async function driveDevice(window, scenario, device, log) {
   const runtimeStatus = () => entry(RUNTIME_ID).querySelector('section p[role=status]').textContent;
   out.runtimeSheets = [];
   const removeRuntime = async (choice) => {
-    button(entry(RUNTIME_ID), 'Remove package').click();
+    button(entry(RUNTIME_ID), 'Remove').click();
     await settle();
     if (doc.querySelector('[role="dialog"]')) answerSheet(choice, out.runtimeSheets);
     await settle(24);
   };
   await removeRuntime('Keep it');
   out.runtimeKept = { removed: [...log.removedPackages], status: runtimeStatus() };
-  await removeRuntime('Remove the runtime');
+  await removeRuntime('Remove the analyzer');
   out.inUseStatus = runtimeStatus();
   device.state.runtimeInUse = false;
-  await removeRuntime('Remove the runtime');
+  await removeRuntime('Remove the analyzer');
   out.afterRemoval = {
     runtimeHelp: help(RUNTIME_ID),
     runtimeInstallVisible: !!button(entry(RUNTIME_ID), 'Install'),
@@ -220,19 +220,19 @@ async function driveDevice(window, scenario, device, log) {
     removed: [...log.removedPackages] });
   out.modelButtons = Array.from(entry(MODEL_ID).querySelectorAll('button'))
     .filter((b) => !b.hidden).map((b) => b.textContent);
-  button(entry(MODEL_ID), 'Remove package').click();
+  button(entry(MODEL_ID), 'Remove').click();
   await settle(24);
   out.modelPending = modelShown();
   pressUndo();
   await settle(24);
   out.modelUndone = modelShown();
-  if (entry(MODEL_ID)) button(entry(MODEL_ID), 'Remove package').click();
+  if (entry(MODEL_ID)) button(entry(MODEL_ID), 'Remove').click();
   await settle();
   window.dispatchEvent(new window.Event('pagehide'));
   await settle(24);
   out.modelEntryPresent = !!entry(MODEL_ID);
-  if (entry(SPEAKER_ID) && button(entry(SPEAKER_ID), 'Remove package')) {
-    button(entry(SPEAKER_ID), 'Remove package').click();
+  if (entry(SPEAKER_ID) && button(entry(SPEAKER_ID), 'Remove')) {
+    button(entry(SPEAKER_ID), 'Remove').click();
     await settle(24);
     // Null when Settings no longer lists the package.
     out.afterSpeakerRemoval = entry(SPEAKER_ID) && {

@@ -19,18 +19,18 @@ Find the message you see, or the symptom, and what to do about it.
 | **This recording is too short to analyze. Record at least one second.** | Record at least one second of speech. |
 | **Upload exceeds 500 MB limit** (installed app) | Trim the recording or save it in a compressed format such as MP3. |
 
-## An analysis fails or a report won't open
+## An analysis fails or a reading won't open
 
 A notice at the top of **Recordings** says what went wrong, with **Try again** when retrying can help. The recording is kept, and a failed analysis waits in the library as a **Couldn't finish** row with **Try again**.
 
 | Message | What to do |
 |---|---|
-| **The analysis engine could not be downloaded or started. Check the connection, then retry.** | The browser version downloads the analysis runtime once. Connect to the internet and press **Retry**. |
+| **The analyzer could not be downloaded or started. Check the connection, then retry.** | The browser version downloads the analyzer once. Connect to the internet and press **Retry**. |
 | **The analysis was interrupted. …** or **Analysis canceled. …** | Press **Retry**. In the browser version, keep the tab open until the analysis finishes. |
 | **This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.** | Play the file to check it has speech in it, then upload it again or record a new take. |
 | **This recording needs more memory than the browser allows. Trim it or split it into shorter recordings.** | Close other tabs, then upload a shorter recording. |
-| **This browser cannot run the analysis engine. Use a current version of Chrome, Firefox or Safari.** | Update the browser or switch to one of those. |
-| **This page is out of date. Reload it, then retry the analysis.** | The page and the analysis runtime belong to different versions of the app, for example after an update in another tab. Reload the page. |
+| **This browser cannot run the analyzer. Use a current version of Chrome, Firefox or Safari.** | Update the browser or switch to one of those. |
+| **This page is out of date. Reload it, then retry the analysis.** | The page and the analyzer belong to different versions of the app, for example after an update in another tab. Reload the page. |
 | **Lost connection to the analyzer. Reload the page to see the result.** (installed app) | Check that the server is still running, then reload. The analysis may have finished in the meantime. |
 | **The saved recording could not be read, so it cannot be analyzed.** | The stored copy is damaged. Upload the original file again if you have it. |
 | **This reading opens with the analyzer** | You chose **Not now** when asked to download the analyzer. **Play** and **Download** still work for the recording. To see the reading, press **Download and open**, then **Download and continue**. |
@@ -46,7 +46,7 @@ In the browser version, recordings are kept in this browser, for this web addres
 - **This browser window does not allow Vocal Analyzer to save files. …** Open the app in a normal window, not a private one.
 - **Storage is full. Export recordings, then delete recordings or downloaded models to free space.** Use **Export backup** in Settings first, then delete what you no longer need.
 
-## The report shows a Recording quality note
+## The reading shows a Recording quality note
 
 Each line under **Recording quality** names a problem with the recording, and [Recording quality](/docs/first-result#recording-quality) says which numbers it affects. What to do:
 

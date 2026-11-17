@@ -174,7 +174,7 @@ test('inference without an installed model says to install it and leaves the mod
   const status = packages.status;
   packages.status = async () => null;
   await assert.rejects(inference.infer(new File(['audio'], 'test.wav')), {
-    code: 'MODEL_NOT_INSTALLED', message: 'The speaker similarity model is not installed. Install it in Settings, under Analysis runtime.',
+    code: 'MODEL_NOT_INSTALLED', message: 'The speaker similarity model is not installed. Install it in Settings, under Analyzer.',
   });
   assert.deepEqual(order, []);
   assert.equal((await inference.capability()).state, 'uninstalled');

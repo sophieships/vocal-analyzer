@@ -88,7 +88,7 @@ def test_a_failed_target_refresh_keeps_the_last_band_and_says_so(flow) -> None:
     assert case["loaded"]["targetText"] == "165\u2013255 Hz"
     assert case["after"]["targetText"] == "165\u2013255 Hz"
     assert case["after"]["status"] == (
-        "Couldn't refresh your target band — scoring against the last loaded band."
+        "Couldn't refresh your band. This take is scored against the last one loaded."
     )
     assert any("Practice target load failed" in w for w in case["warnings"])
 
@@ -97,12 +97,11 @@ def test_a_failed_first_target_load_runs_the_take_unscored_and_says_why(flow) ->
     case = flow["target_first_load_failure"]
     assert case["after"]["targetText"] == "Couldn't load"
     assert case["after"]["status"] == (
-        "Couldn't load your target band — this take won't score pitch against a band."
+        "Couldn't load your band, so this take's pitch isn't scored against one."
     )
     assert case["gauge"]["edgesHidden"] is True
     assert (
-        "Your pitch target couldn't be loaded, so this take wasn't scored against a band. "
-        "The medians still stand."
+        "Your band couldn't be loaded, so this take wasn't scored against it."
     ) in case["recap"]["stats"]
     assert case["record"] == {"target_low": None, "target_high": None, "percent_in_target": None}
 

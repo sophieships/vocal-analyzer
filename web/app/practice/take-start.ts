@@ -82,7 +82,7 @@ export function start(surface: PracticeSurface) {
       surface.library.loadExercises();
     });
   }, function (err) {
-    surface.setStatus("The analysis runtime could not be checked: " + errorMessage(err));
+    surface.setStatus("The analyzer could not be checked: " + errorMessage(err));
   });
 }
 

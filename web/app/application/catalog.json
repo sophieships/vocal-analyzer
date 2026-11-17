@@ -1514,7 +1514,7 @@
       "schema_version": "exercise-library-v1",
       "session_plan": {
         "plan_id": "guided-balanced",
-        "rationale": "A balanced starter ladder \u2014 it will adapt as you log practice.",
+        "rationale": "A starter session. It changes as you save takes.",
         "schema_version": "session-plan-v1",
         "stages": [
           {
@@ -1536,7 +1536,7 @@
             "title": "Carryover, say it like you'd say it"
           }
         ],
-        "title": "Balanced & steady"
+        "title": "Balanced"
       }
     },
     "custom_tracking_only": {
@@ -2522,7 +2522,7 @@
       "schema_version": "exercise-library-v1",
       "session_plan": {
         "plan_id": "guided-balanced",
-        "rationale": "A balanced starter ladder \u2014 it will adapt as you log practice.",
+        "rationale": "A starter session. It changes as you save takes.",
         "schema_version": "session-plan-v1",
         "stages": [
           {
@@ -2544,7 +2544,7 @@
             "title": "Carryover, say it like you'd say it"
           }
         ],
-        "title": "Balanced & steady"
+        "title": "Balanced"
       }
     },
     "feminine_reference": {
@@ -3530,7 +3530,7 @@
       "schema_version": "exercise-library-v1",
       "session_plan": {
         "plan_id": "guided-lift",
-        "rationale": "A starter ladder that works on lifting pitch toward your feminine reference band \u2014 it will adapt as you log practice.",
+        "rationale": "A starter session that works on raising pitch toward your band. It changes as you save takes.",
         "schema_version": "session-plan-v1",
         "stages": [
           {
@@ -3552,7 +3552,7 @@
             "title": "Carryover, say it like you'd say it"
           }
         ],
-        "title": "Lift & steady"
+        "title": "Higher pitch"
       }
     },
     "masculine_reference": {
@@ -4538,7 +4538,7 @@
       "schema_version": "exercise-library-v1",
       "session_plan": {
         "plan_id": "guided-settle",
-        "rationale": "A starter ladder that works on settling pitch lower toward your masculine reference band \u2014 it will adapt as you log practice.",
+        "rationale": "A starter session that works on lowering pitch toward your band. It changes as you save takes.",
         "schema_version": "session-plan-v1",
         "stages": [
           {
@@ -4560,7 +4560,7 @@
             "title": "Carryover, say it like you'd say it"
           }
         ],
-        "title": "Settle & steady"
+        "title": "Lower pitch"
       }
     }
   },
@@ -4693,7 +4693,7 @@
       {
         "classify_metrics": [],
         "description": "Render raw measurements with no reference band overlay. Use this profile to track changes over time without committing to a target.",
-        "display_name": "Tracking only (no target)",
+        "display_name": "Tracking only",
         "key": "custom_tracking_only",
         "target_bands": {},
         "target_directions": {},

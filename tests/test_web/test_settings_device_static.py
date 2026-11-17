@@ -189,19 +189,19 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
     # The section's heading names the runtime, so only the other packages have their own.
     assert initial["packageTitles"] == [
         "Speaker similarity model",
-        "Model package speaker (version 2)",
+        "Model speaker (version 2)",
     ]
     assert initial["packageStatus"][0] == (
         "Installed · 11 MB download · 25 MB of files on this device"
     )
     assert initial["runtimeHelp"].endswith(
-        "Removing the analysis runtime frees 25 MB. "
+        "Removing the analyzer frees 25 MB. "
         "It downloads again the next time you analyze a recording."
     )
     assert "frees 26 MB" in initial["modelHelp"]
     # Removal while an analysis or live recording holds the runtime says what is using it.
     assert device["inUseStatus"] == (
-        "This package is in use by an analysis, a live recording or a download in this tab "
+        "It is in use by an analysis, a live recording or a download in this tab "
         "or another Vocal Analyzer tab. Remove it after that finishes."
     )
     assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
@@ -214,9 +214,9 @@ def test_removing_the_current_runtime_asks_first_and_keep_it_leaves_it_installed
     device = settings_device["browser_device"]["device"]
     assert device["runtimeSheets"][:1] == [
         {
-            "title": "Remove the analysis runtime?",
+            "title": "Remove the analyzer?",
             "body": "It downloads again the next time you analyze a recording.",
-            "buttons": ["Keep it", "Remove the runtime"],
+            "buttons": ["Keep it", "Remove the analyzer"],
             "focused": "Keep it",
         }
     ]
@@ -233,10 +233,10 @@ def test_removing_an_older_package_shows_the_undo_bar_and_removes_it_once_the_ba
     rendered = settings_device["browser_device"]
     device = rendered["device"]
     # A model package this release does not publish can only be removed.
-    assert device["modelButtons"] == ["Remove package"]
+    assert device["modelButtons"] == ["Remove"]
     removed_runtime = ["runtime-1", "runtime-1"]
     assert device["modelPending"] == {
-        "undoBar": "Removed Model package speaker (version 2)",
+        "undoBar": "Removed Model speaker (version 2)",
         "entryShown": False,
         "removed": removed_runtime,
     }
@@ -269,7 +269,7 @@ def test_browser_settings_removes_the_installed_speaker_model_through_speaker_in
     assert device["initial"]["speakerStatus"] == (
         "Installed · 39 MB download · 39 MB of files on this device"
     )
-    assert device["initial"]["speakerButtons"] == ["Remove package"]
+    assert device["initial"]["speakerButtons"] == ["Remove"]
     assert device["initial"]["speakerHelp"].endswith(
         "Removing it keeps your results and references; "
         "analyses go without it until you install it again."
