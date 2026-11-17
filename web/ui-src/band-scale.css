@@ -468,7 +468,7 @@
   .lg-ribbon[data-inside] {
     fill: var(--status-in-fill);
   }
-  .lg-ribbon-centre {
+  .lg-ribbon-center {
     fill: none;
     stroke: var(--text-3);
     stroke-width: 1.5;

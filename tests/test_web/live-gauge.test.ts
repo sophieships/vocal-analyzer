@@ -198,7 +198,7 @@ test('a contour frame draws its ribbon and marks it while the voice is on the pa
   show(190, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', center: 'M 0 50 L 100 50', inside: true } });
   const area = gauge.root.querySelector('.lg-ribbon')!;
   assert.deepEqual([area.getAttribute('d'), area.hasAttribute('data-inside')], ['M 0 40 L 100 40 L 100 60 L 0 60 Z', true]);
-  assert.equal(gauge.root.querySelector('.lg-ribbon-centre')!.getAttribute('d'), 'M 0 50 L 100 50');
+  assert.equal(gauge.root.querySelector('.lg-ribbon-center')!.getAttribute('d'), 'M 0 50 L 100 50');
   show(229, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', center: 'M 0 50 L 100 50', inside: false } });
   assert.equal(area.hasAttribute('data-inside'), false);
   gauge.idle({ armed: false });

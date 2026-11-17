@@ -123,7 +123,7 @@ export function liveGauge(props: {
   let numberAtMs = 0;
   const trace = svgEl('path', { class: 'lg-trace-line', d: '', 'vector-effect': 'non-scaling-stroke' });
   const ribbonArea = svgEl('path', { class: 'lg-ribbon', d: '' });
-  const ribbonCenter = svgEl('path', { class: 'lg-ribbon-centre', d: '', 'vector-effect': 'non-scaling-stroke' });
+  const ribbonCenter = svgEl('path', { class: 'lg-ribbon-center', d: '', 'vector-effect': 'non-scaling-stroke' });
   const traceBox = svgEl('svg', { class: 'lg-trace', viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
   traceBox.append(ribbonArea, ribbonCenter, trace);
   const guide = el('div', { class: 'lg-guide', attrs: { hidden: '' } });
