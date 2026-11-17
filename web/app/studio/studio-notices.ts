@@ -161,7 +161,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
     },
     /** Compare refused because one of the two entries holds an analysis an older version saved. */
     olderComparison(name: string) {
-      problem('Couldn\'t open the comparison', name + ' was analyzed by an older version of Vocal Analyzer, and Studio can\'t show it.');
+      problem('Couldn\'t open the comparison', name + ' was analyzed by an older version of Vocal Analyzer and can\'t be shown.');
     },
     /**
      * A saved entry whose analysis an older version saved in a form Studio can't read (its result is
@@ -169,9 +169,9 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
      */
     unanalyzed(hasAudio: boolean, remove: () => void): HTMLElement {
       put('reading', null);
-      const older = 'This entry\'s analysis was saved by an older version of Vocal Analyzer, and Studio can\'t show it.';
+      const older = 'This recording\'s analysis was saved by an older version of Vocal Analyzer and can\'t be shown.';
       const node = emptyState({title: 'Saved by an older version',
-        body: hasAudio ? older : older + ' Its recording wasn\'t kept.',
+        body: hasAudio ? older : older + ' Its audio wasn\'t kept.',
         action: {label: 'Delete recording', onPress: remove}});
       queueMicrotask(() => focusIfLost(focusTarget(node)));
       return node;
