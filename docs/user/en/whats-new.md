@@ -10,6 +10,8 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- In the browser version, the Settings section **Analysis runtime** is now **Analyzer** ([Your data](/docs/your-data#delete)).
+- The profile **Tracking only (no target)** is now **Tracking only** ([Set your goal](/docs/goal#choose-a-profile)).
 - Dates read month first, as in **Oct 9**.
 - The browser version's Settings no longer shows **Speaker references**: nothing in the browser version could use an enrolled reference yet. References you already enrolled stay stored in this browser and in your backups ([Speaker similarity](/docs/speaker-similarity)).
 - Practice's exercise list and **Today's session** leave out **Phrase, read a line**, which asked you to read a line and gave you none. Today's session is now three stages, about 7 minutes: warmup, drill and carryover. Takes you saved with the exercise keep its name ([The exercises](/docs/practice-exercises)).
