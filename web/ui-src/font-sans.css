@@ -1,0 +1,14 @@
+/*
+ * The redesign's one family, a variable font covering weights 200 to 800. Each
+ * redesigned surface applies it through --va-font-sans in its own PR. Imported
+ * by input.css for the app and by guide.css for the user guide and the
+ * browser version's Sources page. url() is resolved relative to the served
+ * stylesheet (/dist/app.css and /guide.css), hence ../fonts/.
+ */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: optional;
+  src: url("../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+}
