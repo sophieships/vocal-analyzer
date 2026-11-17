@@ -1,4 +1,5 @@
-import { PackageDamagedError, PackageInUseError, PackageInstaller, type InstallProgress } from './installer';
+import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
+import { PackageInUseError } from './errors';
 import { errorMessage } from '../shared/dom-helpers';
 import { damagedPackageText, formatBytes, packageInUseText, packageSizes } from './device-logic';
 import { registerPackageWorker } from './register';

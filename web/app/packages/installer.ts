@@ -1,5 +1,6 @@
 import { packageBase, packageCache, PACKAGE_CACHE_PREFIX } from './cache';
 import { holdLock } from '../shared/web-locks';
+import { PackageInUseError, PackageNotInstalledError } from './errors';
 import { sha256Hex } from '../application/sha256';
 import { browserPackageEnvironment, type PackageEnvironment } from './environment';
 import {
@@ -40,18 +41,6 @@ export class PackageDamagedError extends Error {
   constructor(readonly id: string, cause: unknown) {
     super(`Installed package is damaged: ${id} (${cause instanceof Error ? cause.message : String(cause)})`, { cause });
     this.name = 'PackageDamagedError';
-  }
-}
-export class PackageNotInstalledError extends Error {
-  constructor(readonly id: string) {
-    super(`Package is not installed: ${id}`);
-    this.name = 'PackageNotInstalledError';
-  }
-}
-export class PackageInUseError extends Error {
-  constructor(readonly id: string) {
-    super('Package is in use; finish or cancel the active job before removing it');
-    this.name = 'PackageInUseError';
   }
 }
 export interface PackageLease extends InstalledPackage {
