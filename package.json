@@ -2,6 +2,7 @@
   "name": "vocal-analyzer-web",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Vite and strict TypeScript build for the vocal-analyzer web UI.",
   "scripts": {
     "css": "tailwindcss -i web/ui-src/input.css -o src/vocal_analyzer/web/static/dist/app.css --minify",
