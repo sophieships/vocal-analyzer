@@ -10,10 +10,15 @@ needs fixing.
 ## Running and verifying
 
 - Run Makefile targets, not the commands they wrap; `make help` lists them.
-  `make verify` is the local gate before a push and `make ci` mirrors GitHub CI. When
-  every path changed since `BASE_REF` (default `origin/main`) is in `SCIENCE_PATHS` in
-  `scripts/ci_changes.py`, `make verify` and the PR's CI leave out `web-test` and the tests
-  marked `frontend`, and `make verify` also `web-typecheck`.
+  The test suite runs once per ready head, in CI; `CI success` is the gate. Before a
+  push run `make verify`: the static checks, a collection of the suite and the test files
+  the diff since `BASE_REF` (default `origin/main`) changes. Run the tests that cover
+  your change with `make test TEST_PATHS=...`. `make ci` runs what CI's `lint-and-test`
+  runs; use it to diagnose a CI failure, never as a step before each push. The
+  `pre-push` hook runs `make static`.
+- When every path changed since `BASE_REF` is in `SCIENCE_PATHS` in
+  `scripts/ci_changes.py`, the PR's CI leaves out `web-test` and the tests marked
+  `frontend`, and `make static` leaves out `web-typecheck`.
 - Every node test in `tests/test_web` is marked `frontend` unless it is marked
   `live_python`: a node test that checks web/app against Python output computed during the
   test needs that marker, or science-only diffs skip it.
@@ -31,7 +36,7 @@ needs fixing.
 
 ## Pull requests
 
-- Open PRs as drafts, push after the local gate passes, and mark a PR ready only when
+- Open PRs as drafts, push after `make verify` passes, and mark a PR ready only when
   it should merge. A draft runs only the gate, metrics and docs jobs and reports them as
   `Draft checks`. Marking the PR ready starts the test jobs, Benchmark Smoke and the
   required `CI success` check. In a stack of PRs, only the integration PR is marked ready.
@@ -52,6 +57,12 @@ needs fixing.
   issue "Nightly CI failed on main".
 - A CPU-heavy step starts through `scripts/ci_heavy.sh`. On the runner host it waits for
   one of the host's two heavy-job slots, which the other repositories' runners share.
+- Each CI job has a time budget in seconds in `.repo-gates.toml`
+  (`[ci_budget.jobs."ci.yml"]`). The weekly `CI time audit` workflow compares it with
+  the job's median over the last 150 pull-request runs and reports a job over budget in
+  the open issue "CI over budget". Fix the job that got slower. Raising a budget needs
+  `ratchet-loosen`; `repo-gates ci-audit --workflow ci.yml --update` lowers budgets to
+  1.25 times the current medians and needs no label.
 - Agents never dispatch workflows on `main` or any other branch to confirm hosted
   behavior, and never add temporary diagnostic workflows.
 - Moving CI to GitHub-hosted runners is a human-only kill switch:

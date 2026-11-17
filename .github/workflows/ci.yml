@@ -77,7 +77,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: sophieships/repo-gates@27ea27d9461b136b964fa81ff816bcb62e5f3dc7
+      - uses: sophieships/repo-gates@e6f276eabdeb75eb160bc90b91dfed74ffcb165f
 
   # Runs on pull requests and the weekly schedule like every job here; a push
   # trigger would also start the full non-PR matrix after every merge.
@@ -173,11 +173,43 @@ jobs:
       - name: Install web build dependencies
         run: npm ci
 
-      - name: Time contract regression package
-        run: time make test-contract PYTEST_WORKERS=4
-
       - name: Build and type-check frontend
         run: make web-typecheck web-build
+
+      # The suite is the job's longest step, so it runs beside the checks below, which
+      # read the tree and the build it starts from. Branch coverage added 54% to the PR
+      # test step (measured in #500), so pull requests run the plain suite and the
+      # scheduled/manual 3.11 leg measures coverage, enforces fail_under and uploads the
+      # report. Both steps select the same tests and keep VOCAL_REQUIRE_GOLDEN=1 so a
+      # broken node/jsdom setup fails instead of silently skipping.
+      - name: Run tests with coverage (scheduled/manual, 3.11)
+        id: tests-coverage
+        background: true
+        if: github.event_name != 'pull_request' && matrix.python-version == '3.11'
+        env:
+          VOCAL_REQUIRE_GOLDEN: "1"
+        run: >
+          scripts/ci_heavy.sh uv run pytest
+          -m "not regression and not performance"
+          -n 4
+          --dist loadgroup
+          --cov
+          --cov-report=xml:coverage.xml
+          --cov-report=term-missing
+          -q
+
+      - name: Run tests
+        id: tests
+        background: true
+        if: github.event_name == 'pull_request' || matrix.python-version != '3.11'
+        env:
+          VOCAL_REQUIRE_GOLDEN: "1"
+        run: >
+          scripts/ci_heavy.sh uv run pytest
+          -m "not regression and not performance${{ needs.changes.outputs.ui == 'false' && ' and not frontend' || '' }}"
+          -n 4
+          --dist loadgroup
+          -q
 
       - name: Test browser application modules
         if: needs.changes.outputs.ui == 'true'
@@ -211,35 +243,12 @@ jobs:
           uv run python scripts/dump_openapi.py "$RUNNER_TEMP/openapi.json"
           diff -u docs/api/openapi.json "$RUNNER_TEMP/openapi.json"
 
-      # Branch coverage added 54% to the PR test step (measured in #500), so
-      # pull requests run the plain suite and the scheduled/manual 3.11 leg
-      # measures coverage, enforces fail_under and uploads the report. Both
-      # steps select the same tests and keep VOCAL_REQUIRE_GOLDEN=1 so a
-      # broken node/jsdom setup fails instead of silently skipping.
-      - name: Run tests with coverage (scheduled/manual, 3.11)
-        if: github.event_name != 'pull_request' && matrix.python-version == '3.11'
-        env:
-          VOCAL_REQUIRE_GOLDEN: "1"
-        run: >
-          scripts/ci_heavy.sh uv run pytest
-          -m "not regression and not performance"
-          -n 4
-          --dist loadgroup
-          --cov
-          --cov-report=xml:coverage.xml
-          --cov-report=term-missing
-          -q
+      # A wait step always runs, so a failing check above cannot hide a failing test.
+      - name: Wait for the tests with coverage
+        wait: tests-coverage
 
-      - name: Run tests
-        if: github.event_name == 'pull_request' || matrix.python-version != '3.11'
-        env:
-          VOCAL_REQUIRE_GOLDEN: "1"
-        run: >
-          scripts/ci_heavy.sh uv run pytest
-          -m "not regression and not performance${{ needs.changes.outputs.ui == 'false' && ' and not frontend' || '' }}"
-          -n 4
-          --dist loadgroup
-          -q
+      - name: Wait for the tests
+        wait: tests
 
       - name: Run sustained performance contracts (scheduled/manual, once)
         if: github.event_name != 'pull_request' && matrix.python-version == '3.12'

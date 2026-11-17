@@ -29,7 +29,7 @@ link to anything here.
 ## Set up
 
 ```bash
-make sync          # uv sync with the web, transcribe and neural extras and the docs and anchors groups;
+make sync          # uv sync with the web, transcribe and neural extras and the docs group;
                    # builds the Rust binding, and rebuilds it whenever rust/ changes
 make web-install   # npm ci for the front-end toolchain
 make hooks         # once per clone: enable .githooks/
@@ -50,21 +50,21 @@ pointed at a temporary directory; pytest isolates itself.
 ## Checks before a pull request
 
 ```text
-make verify  check-hooks, gates (guard, file-size cap, PR size against BASE_REF), Ruff, mypy,
-             import-contract fitness, contract check, test collection with CI's dependency
-             set, tsc, node tests, and pytest in parallel without the performance tests
-             (jsdom DOM goldens required). When only science code changed since BASE_REF
-             it leaves out tsc, the node tests and the frontend tests. The local gate; run
-             it before every push.
-make ci      Ruff, mypy, fitness, tsc, Vite build, node tests, contract check, baseline
-             audit, OpenAPI check, and pytest. Run it too when you change .github/, the
-             Makefile's CI targets, the OpenAPI schema or baselines.
-GitHub CI    also runs the metrics ratchet, shellcheck, Playwright e2e (make web-e2e), the
-             Rust core checks and a Docker packaged-docs check.
+make static  gates (guard, file-size cap, PR size against BASE_REF), Ruff, mypy, import-contract
+             fitness, contract check and tsc. The pre-push hook runs it.
+make verify  check-hooks, make static, a collection of the suite with CI's dependency set, and
+             the test files changed since BASE_REF. Run it before a push.
+make ci      Ruff, mypy, tsc, Vite build, node tests, contract check, CSS bundle check, baseline
+             audit, OpenAPI check, and pytest in parallel without the performance tests.
+GitHub CI    runs the suite once per ready pull-request head, with shellcheck, Playwright e2e
+             (make web-e2e) and a Docker packaged-docs check. `CI success` is the gate.
 ```
 
-Two realtime performance tests are timing-sensitive and can fail under parallel load;
-rerun a failure alone before treating it as a regression.
+Run `make verify` before every push, and the tests that cover your change with
+`make test TEST_PATHS=...`. `make ci` reproduces a CI failure locally; run it when you
+change `.github/`, the Makefile's CI targets, the OpenAPI schema or baselines. Two realtime performance tests are
+timing-sensitive and can fail under parallel load; rerun a failure alone before treating it
+as a regression.
 
 | Workflow | Local equivalent |
 | --- | --- |

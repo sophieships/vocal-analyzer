@@ -172,9 +172,28 @@ css-watch: $(NODE_DEPS) ## Rebuild the CSS bundle on every change (dev loop)
 fonts: $(NODE_DEPS) ## Re-copy self-hosted fonts from node_modules into static/fonts
 	npm run fonts
 
+PYTEST_RUN = VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "$(PYTEST_MARKERS)" -n $(PYTEST_WORKERS) --dist loadgroup
+
 .PHONY: test
-test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist)
-	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "$(PYTEST_MARKERS)" -n $(PYTEST_WORKERS) --dist loadgroup
+test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist); TEST_PATHS=... runs those files
+	$(PYTEST_RUN) $(TEST_PATHS)
+
+# The suite runs once, in CI. Before a push the local gate runs the test files the diff
+# since BASE_REF changes or adds, uncommitted and untracked files included. pytest exits 5
+# when every test in them is deselected (a file of performance tests).
+.PHONY: test-changed
+test-changed: web-build $(GOLDEN_DEPS) ## Run the test files changed since BASE_REF
+	@pytest_files="$$(BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py --changed-tests pytest)"; \
+	node_files="$$(BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py --changed-tests node)"; \
+	if [ -z "$$pytest_files$$node_files" ]; then \
+		echo "test-changed: no test file changed since $(BASE_REF)"; \
+	fi; \
+	if [ -n "$$pytest_files" ]; then \
+		$(PYTEST_RUN) $$pytest_files || { status=$$?; [ $$status -eq 5 ] || exit $$status; }; \
+	fi; \
+	if [ -n "$$node_files" ]; then \
+		node_modules/.bin/tsx --test $$node_files; \
+	fi
 
 .PHONY: test-serial
 test-serial: web-build $(GOLDEN_DEPS) ## Run the test suite serially (escape hatch for debugging)
@@ -258,16 +277,16 @@ check-ci-imports: ## Collect the test suite with CI's dependency set (no extras)
 		> $(CI_ENV)/collect.log 2>&1 || { cat $(CI_ENV)/collect.log; exit 1; }
 	@echo "check-ci-imports: the suite collects with CI's dependency set"
 
-# The test lane is the one CI's lint-and-test picks for the diff since BASE_REF, uncommitted
-# and untracked files included: scripts/ci_changes.py prints ui=false for a science-only diff.
-.PHONY: verify
-verify: check-hooks gates lint typecheck fitness check-contracts check-ci-imports ## Run standard local verification
-	@if [ "$$(EVENT_NAME=pull_request BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py | sed -n 's/^ui=//p')" = false ]; then \
-		echo "verify: only science code changed since $(BASE_REF); skipping web-typecheck, web-test and the frontend tests"; \
-		$(MAKE) test PYTEST_MARKERS="not performance and not frontend"; \
-	else \
-		$(MAKE) web-typecheck web-test test; \
+# scripts/ci_changes.py prints ui=false when every path changed since BASE_REF, uncommitted
+# and untracked files included, is science-only; such a diff cannot change web/app.
+.PHONY: static
+static: gates lint typecheck fitness check-contracts ## Run the static checks (the pre-push hook runs these)
+	@if [ "$$(EVENT_NAME=pull_request BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py | sed -n 's/^ui=//p')" != false ]; then \
+		$(MAKE) web-typecheck; \
 	fi
+
+.PHONY: verify
+verify: check-hooks static check-ci-imports test-changed ## Run the local checks before a push: static checks and the changed test files
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
@@ -302,71 +321,7 @@ transcription-smoke: ## Transcribe a committed fixture with faster-whisper tiny
 	uv sync --inexact --extra transcribe
 	uv run --no-sync python -c "from pathlib import Path; from vocal_analyzer.engine.transcription import transcribe_audio; result = transcribe_audio(Path('spikes/fixtures/cmu-slt-a0001.wav'), model_name='tiny'); assert result.full_text, 'faster-whisper returned an empty transcript'; assert result.segments, 'faster-whisper returned no word segments'; print(f'OK: {len(result.segments)} segments')"
 
-.PHONY: bench
-bench: ## Run the benchmark harness (BENCH_ARGS accepts suite/corridor options)
-	uv run python -m benchmarks.run $(BENCH_ARGS)
-
-.PHONY: bench-compare
-bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed CORRIDOR=off)
-	@command -v jq >/dev/null 2>&1 || { echo "bench-compare requires jq"; exit 1; }
-	@tmp=$$(mktemp) && \
-	trap 'rm -f "$$tmp"' EXIT && \
-	baseline=$$(uv run python -c 'import sys; from benchmarks.suites import latest_blessed_baseline, registry_key; suite, corridor = sys.argv[1:]; name = latest_blessed_baseline(suite, corridor=corridor); sys.exit(f"No blessed baseline for registry key {registry_key(suite, corridor=corridor)!r}.") if name is None else print(name)' $(SUITE) $(CORRIDOR)) && \
-	uv run python -m benchmarks.run --suite $(SUITE) --subset $(BENCH_SUBSET) --corridor $(CORRIDOR) --json > "$$tmp" && \
-	run_dir=$$(jq -er .run_dir "$$tmp") && \
-	uv run python -m benchmarks.compare against-baseline "$$run_dir" "$$baseline" --suite $(SUITE) --subset $(BENCH_SUBSET) --exit-nonzero-on-fail && \
-	uv run python -m benchmarks.validation_report "$$run_dir"
-
-.PHONY: bench-smoke
-bench-smoke: SUITE=public-seed
-bench-smoke: BENCH_SUBSET=smoke
-bench-smoke: bench-compare ## Run hosted-style public benchmark smoke and baseline compare
-
-.PHONY: bench-gold
-bench-gold: SUITE=gold-standard
-bench-gold: BENCH_SUBSET=all
-bench-gold: bench-compare ## Run gold-standard benchmark, compare, and write validation report
-
-.PHONY: bench-robustness
-bench-robustness: SUITE=public-seed
-bench-robustness: BENCH_SUBSET=robustness
-bench-robustness: bench-compare ## Run recording-stressor robustness subset and warning contracts
-
-.PHONY: bench-corridor
-bench-corridor: SUITE=sustained-vowel
-bench-corridor: BENCH_SUBSET=all
-bench-corridor: CORRIDOR=on
-bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling search on and compare to its corridor-on baseline
-
-.PHONY: bench-repeatability
-bench-repeatability: ## Measure headline-metric spread across re-encodes of the public corpus (takes minutes)
-	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json $(REPEATABILITY_ARGS)
-
-.PHONY: bench-no-change
-bench-no-change: ## SEM and MDC95 per displayed metric from unchanged-voice recordings (NO_CHANGE_ARGS="--workers 6")
-	uv run python -m benchmarks.no_change --output benchmarks/.artifacts/no-change.json $(NO_CHANGE_ARGS)
-
-include benchmarks/resonance_scale/resonance_scale.mk
-
-.PHONY: bench-tube-truth
-bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)
-	uv run python -m benchmarks.tube.report --output benchmarks/.artifacts/tube-truth $(TUBE_TRUTH_ARGS)
-
-.PHONY: bench-neural-pitch
-bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
-	uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch $(NEURAL_PITCH_ARGS)
-
-.PHONY: bench-ptdb-expansion
-bench-ptdb-expansion: ## Score 400 PTDB-TUG rows with EGG screening; downloads about 600 MB (PTDB_EXPANSION_ARGS="--workers 3")
-	uv run python -m benchmarks.ptdb_expansion $(PTDB_EXPANSION_ARGS)
-
-.PHONY: bench-phone-aligner
-bench-phone-aligner: ## Score phone aligners on LibriSpeech test-clean; downloads about 1.2 GB (PHONE_ALIGNER_ARGS="--per-speaker 20")
-	uv run --extra transcribe --extra neural python -m benchmarks.phone_aligner.run $(PHONE_ALIGNER_ARGS)
-
-.PHONY: bench-audit
-bench-audit: ## Validate registry-pinned baseline bundles and provenance
-	uv run python -m benchmarks.baseline_audit
+include benchmarks/benchmarks.mk
 
 .PHONY: docs
 docs: ## Build the user-facing docs site from Markdown
@@ -423,10 +378,6 @@ help: ## Show this help
 .PHONY: service-verify
 service-verify: ## Verify the running service rejects unauthenticated writes
 	uv run python scripts/verify_service.py
-
-.PHONY: bench-sensitivity
-bench-sensitivity: ## Run registered synthetic sensitivity diagnostics (requires published freeze)
-	uv run python -m benchmarks.sensitivity $(SENSITIVITY_ARGS)
 
 CONTRACT_TEST_PATHS ?= tests/test_web/contract_conformance
 .PHONY: test-contract test-contract-sweep
