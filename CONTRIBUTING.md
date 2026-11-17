@@ -1,18 +1,22 @@
 # Contributing
 
-This file is the one setup and verification path for people and agents. Repository
-rules for agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENTS.md`).
-`make help` lists every target.
+This file is the one setup and verification path for people and agents. Rules for coding
+agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENTS.md`).
+`make help` lists every Makefile target.
+
+Issue and pull request numbers below the first issue of this repository (`#123` in code,
+comments and docs) refer to a private tracker that preceded publication; they do not
+link to anything here.
 
 ## Prerequisites
 
 - Python 3.11 or later (`requires-python` in `pyproject.toml`)
 - [uv](https://docs.astral.sh/uv/)
 - The Rust toolchain `rust/rust-toolchain.toml` pins, and a C compiler for linking it:
-  `make sync` builds the live analyzer's binding (`rust/crates/vocal-core-py`) with it.
-  Install rustup, then the pinned toolchain from `rust/`:
-  `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none`, then `cd rust && ~/.cargo/bin/rustup toolchain install`.
-  Make targets find cargo in `$CARGO_HOME/bin` (default `~/.cargo/bin`).
+  every `uv sync` builds the live analyzer's binding (`rust/crates/vocal-core-py`) with it.
+  Install [rustup](https://rustup.rs/), then the pinned toolchain with
+  `cd rust && ~/.cargo/bin/rustup toolchain install`. Make targets find cargo in
+  `$CARGO_HOME/bin` (default `~/.cargo/bin`).
 - Node.js 24 and npm (the front-end build, TypeScript checks, node tests and DOM goldens)
 - ffmpeg, for the benchmark codec controls (`benchmarks/controls.py`), `make bench-smoke`
   and `make bench-repeatability`; the unit tests mock it
@@ -25,21 +29,25 @@ rules for agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENT
 ## Set up
 
 ```bash
-make sync          # uv sync with the web, transcribe and neural extras and the docs and anchors groups;
+make sync          # uv sync with the web, transcribe and neural extras and the docs group;
                    # builds the Rust binding, and rebuilds it whenever rust/ changes
 make web-install   # npm ci for the front-end toolchain
 make hooks         # once per clone: enable .githooks/
 ```
 
 Never run `uv sync --extra <one>` on its own: uv removes every extra you do not name, so
-transcription and speaker similarity silently stop working. `uv run vocal-analyzer doctor`
+transcription and speaker similarity stop working. `uv run vocal-analyzer doctor`
 reports which optional capabilities are installed.
 
 The pre-commit hook rebuilds the user guide when its sources change, checks the OpenAPI
-artifact when API sources change, and runs Ruff when Python, workflow, `pyproject.toml` or
-`Makefile` files change.
+artifact when API sources change, runs Ruff when Python, workflow, `pyproject.toml` or
+`Makefile` files change, and applies the file-size cap to staged files.
 
-## Verify
+Any process other than pytest that must not touch your own recordings (a script, an
+ad-hoc server, an agent) needs `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR`
+pointed at a temporary directory; pytest isolates itself.
+
+## Checks before a pull request
 
 ```text
 make static  gates (guard, file-size cap, PR size against BASE_REF), Ruff, mypy, import-contract
@@ -56,13 +64,11 @@ Run `make verify` before every push, and the tests that cover your change with
 `make test TEST_PATHS=...`. `make ci` reproduces a CI failure locally; run it when you
 change `.github/`, the Makefile's CI targets, the OpenAPI schema or baselines. Two realtime performance tests are
 timing-sensitive and can fail under parallel load; rerun a failure alone before treating it
-as a regression. Any process other than pytest that must not touch your real sessions (a
-script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and
-`VOCAL_ANALYZER_CONFIG_DIR` pointed at a temporary directory; pytest isolates itself.
+as a regression.
 
 | Workflow | Local equivalent |
 | --- | --- |
-| `ci.yml` | `make ci`, plus `make web-e2e`; `make test-coverage` for the scheduled/manual 3.11 leg |
+| `ci.yml` | `make ci`, plus `make web-e2e`; `make test-coverage` for the scheduled 3.11 leg |
 | `benchmark-smoke.yml` (pull requests, skipped on drafts) | `make bench-smoke` |
 | `transcription-smoke.yml` | `make transcription-smoke` |
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
@@ -70,11 +76,14 @@ script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
 | `dependency-audit.yml` (weekly) | `make audit-deps` |
 
+Pull requests from forks run on GitHub-hosted runners, and a maintainer approves the
+first workflow run of each new contributor.
+
 ### If you changed X, also run Y
 
 | Change | Focused check |
 | --- | --- |
-| Engine or model logic | Matching `tests/test_engine/*` or `tests/test_models/*`; follow `.claude/skills/metric-change/SKILL.md` for any metric |
+| Engine or model logic | Matching `tests/test_engine/*` or `tests/test_models/*`; see [Metric changes](#metric-changes) |
 | CLI command or renderer | Matching `tests/test_cli/*` |
 | Web API or DTOs | Matching `tests/test_web/*`; `make openapi` and commit `docs/api/openapi.json` |
 | Web UI (`web/app/`, `index.html`) | Follow `.claude/skills/web-dom-tests/SKILL.md`; look at it in `make dev-serve` |
@@ -83,17 +92,48 @@ script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and
 | Benchmarks, tolerances or baselines | Targeted `tests/test_benchmarks/*` and [BENCHMARKS.md](BENCHMARKS.md); a full suite takes minutes, so run it in the background |
 | Makefile, hooks or scripts | `make help`, `bash -n .githooks/pre-commit`, `shellcheck scripts/*.sh` |
 
-Branch coverage runs on the Python 3.11 leg of the weekly and manual `ci.yml` runs of main.
-Pull requests skip it because it added 54% to their test step. Run `make test-coverage`
-locally when a change adds or removes branches; it and the scheduled leg share `fail_under`
-in `pyproject.toml` (86%, one point below the 87.26% measured on 2026-07-11). When coverage
+Branch coverage runs on the Python 3.11 leg of the weekly and manual `ci.yml` runs of main;
+pull requests skip it. Run `make test-coverage` locally when a change adds or removes
+branches. It and the scheduled leg share `fail_under` in `pyproject.toml`. When coverage
 rises by a whole point, raise the floor in the same pull request; never lower it to admit
 untested code.
 
-`dependency-audit.yml` runs `make audit-deps` (pip-audit over the locked dependencies of
-every extra plus the dev and docs groups) every Wednesday and on manual dispatch. Until
-2026-11-11 it is informational: findings show in the job log without failing the run.
-On that date, remove `continue-on-error` from its audit step so findings fail the run.
+## Size limits
+
+`make gates` and the `repo-gates` CI job run [repo-gates](https://github.com/sophieships/repo-gates)
+at the commit `.repo-gates.toml` pins:
+
+- **Pull request size.** It counts new production lines; moved lines, tests, docs,
+  fixtures and generated files are counted separately and not limited. Over 600 new lines
+  it asks whether part of the change could land first; over 1,200 it fails unless a
+  maintainer approves the size. Split a large change into pull requests that each stand
+  on their own; do not shrink code to fit.
+- **File size.** A changed file over 20,000 bytes fails unless `.repo-gates.toml` gives
+  it an allowance or a ceiling, and a file already over the cap may not grow. Split the
+  file at a seam.
+- **Architecture metrics.** `make metrics-ratchet` fails when a metric in
+  `scripts/metrics-baseline.json` (import cycles, duplicated code, unused code, files over
+  the cap, mutation scores) gets worse.
+
+A pull request that loosens one of these limits says what it loosens and why, and a
+maintainer labels it `ratchet-loosen` after reading the diff.
+
+## Metric changes
+
+Any change that can move a measured number (`src/vocal_analyzer/engine/`, `models/`,
+`summaries/`, benchmark tolerances or baselines) follows the checklist in
+`.claude/skills/metric-change/SKILL.md`. It needs a record in the same pull request:
+
+- a method-version bump in `src/vocal_analyzer/engine/method_versions.py` and its
+  explanation in [docs/design/measurement-methods.md](docs/design/measurement-methods.md)
+  when stored numbers change meaning;
+- an entry in [docs/validation-method-changes.md](docs/validation-method-changes.md)
+  when the change moves a metric's evidence;
+- for a new baseline, a delta report under `benchmarks/baselines/deltas/` and the pull
+  request contents listed in [BENCHMARKS.md](BENCHMARKS.md#benchmark-pull-requests).
+
+Labels, display units, serialization shape and refactors that keep an estimator's output
+need no record.
 
 ## Front-end development
 
@@ -115,9 +155,9 @@ which FastAPI serves. Studio code is in `web/app/studio/`. Tailwind sources are 
   Vite, so it needs Node.js 24, npm and access to the npm registry.
 
 `prototypes/` holds the static HTML mock-ups of the four surfaces (Home, Studio, Practice,
-Settings) that the redesign was built from. They are design reference only: nothing builds,
-serves or tests them, and [docs/design/design-system.md](docs/design/design-system.md)
-records where the shipped UI deliberately differs.
+Settings) that the redesign was built from. Nothing builds, serves or tests them, and
+[docs/design/design-system.md](docs/design/design-system.md) records where the shipped UI
+differs.
 
 ## Add a user-guide page
 
@@ -136,12 +176,14 @@ User-facing wording rules are in `docs/user/STYLE.md`.
 | Need | Start here |
 | --- | --- |
 | System design, invariants, change impact | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Terms and recorded decisions | [GLOSSARY.md](GLOSSARY.md) and [docs/adr/](docs/adr/) |
 | HTTP API contract | [docs/api/README.md](docs/api/README.md) and the committed `docs/api/openapi.json` |
 | Evidence for each metric | [docs/validation.md](docs/validation.md) |
 | Benchmark harness and baselines | [BENCHMARKS.md](BENCHMARKS.md) |
 | Design decisions | `docs/design/` |
 | CLI commands and renderers | `src/vocal_analyzer/cli/` |
 | Acoustic computation | `src/vocal_analyzer/engine/` |
+| Live estimators (Rust) | `rust/crates/` |
 | Result shape, ranges and profiles | `src/vocal_analyzer/models/` |
 | Metric display registry and summaries | `src/vocal_analyzer/summaries/` |
 | FastAPI routers | `src/vocal_analyzer/web/` |
@@ -149,10 +191,25 @@ User-facing wording rules are in `docs/user/STYLE.md`.
 | Browser worker, storage and packages | `web/app/worker/`, `web/app/storage/`, `web/app/packages/` |
 | Tests | the matching `tests/test_*` directory; `tests/e2e/` for Playwright |
 
-## Conventions
+## Commits and pull requests
 
 - Use Makefile targets or `uv run`; never bare `python` or `pytest`.
-- Commits are conventional (`type(scope): subject`) and atomic, one logical change each.
-- Open pull requests as drafts and mark one ready only when it should merge; the pull
-  request template asks which user-guide page and *What's new* entry you updated.
+- Commits are conventional (`type(scope): subject`, for example
+  `fix(engine): skip unvoiced frames in CPPS`) and atomic, one logical change each.
+- Open pull requests as drafts and mark one ready only when it should merge; marking it
+  ready starts the full test jobs. Pull requests merge with a merge commit, never squash
+  or rebase.
+- The pull request body says what changed and why, which checks you ran, and, for a
+  change users see, which user-guide page and *What's new* entry you updated. The
+  template asks for these.
 - User-facing wording describes; it never diagnoses or prescribes.
+
+## Public text
+
+Commit messages, pull requests, issues and committed files are public, so they carry no
+local paths, host names, private links, session identifiers or measurements from anyone's
+own recordings. Evidence that needs those stays on your machine; describe the result in
+words or with a public fixture.
+
+Report security problems privately, as [SECURITY.md](SECURITY.md) describes, and follow
+the [code of conduct](CODE_OF_CONDUCT.md).
