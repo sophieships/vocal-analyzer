@@ -9,7 +9,7 @@
  * pill, the zone and the edge to reach change only after a state has held for 150 ms, and while
  * the voice is silent the number and the pill stay, dimmed (PRACTICE.md decision 3). The number
  * changes at a readable rate: at most every 200 ms, and only for a move of 2 or more in the
- * canonical unit.
+ * canonical unit. The number and the pill always come from the same frame (render).
  * It has three phases (data-phase): idle shows the name row and the placeholder "– – –" with no
  * pill, and from 640 px the empty plot (band-scale.css); armed (a take started, nothing heard yet)
  * shows the empty plot with its edge numbers at every width; live shows the number, the pill and
@@ -178,17 +178,27 @@ export function liveGauge(props: {
     },
     render(frame) {
       const atMs = frame.atMs ?? Date.now();
-      if (hold.next(frame.reading.state, atMs) === frame.reading.state) shown = frame.reading;
+      // The number and the pill come from one frame, so the pill's distance is the number's. A
+      // state that has held 150 ms shows with the number of a frame in it, once the number may
+      // change (200 ms after its last change); within a state the number moves only by 2 or more
+      // and the pill moves with it. While a new state waits out its hold both stay, unless the
+      // pill names no state yet.
+      const settled = hold.next(frame.reading.state, atMs) === frame.reading.state;
+      const turned = settled && frame.reading.state !== shown.state;
+      const due = number === null || atMs - numberAtMs >= NUMBER_MIN_MS;
+      const far = number === null || (frame.value !== null && Math.abs(frame.value - number) >= NUMBER_MIN_MOVE);
+      const moved = frame.value !== null && frame.value !== number && due
+        && (turned || (far && (settled || shown.state === 'none')));
+      if (moved) {
+        number = frame.value;
+        numberAtMs = atMs;
+      }
+      if (settled && (moved || frame.value === number || frame.value === null)) shown = frame.reading;
       const reading = shown;
       const inside = reading.state === 'in' && !!scale?.band && !scale.contour;
       setAttr(root, 'data-status', reading.state);
       setAttr(root, 'data-voiced', 'true');
       if (inside !== zone.hasAttribute('data-inside')) zone.toggleAttribute('data-inside', inside);
-      if (frame.value !== null && (number === null
-        || (atMs - numberAtMs >= NUMBER_MIN_MS && Math.abs(frame.value - number) >= NUMBER_MIN_MOVE))) {
-        number = frame.value;
-        numberAtMs = atMs;
-      }
       // The gauge goes live with its first number; until then it stays idle or armed.
       if (number !== null) setAttr(root, 'data-phase', 'live');
       setText(value, number === null ? '' : props.numeral(number));

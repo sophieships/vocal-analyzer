@@ -13,7 +13,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
 3. **The readout sits above the plot, never over it** (a refinement of Session 0). Sizes are 96 px on phone and 128 px on desktop, with tabular figures. The live state is a **pill**: 38 px tall, 21 px / 600, status fill behind status ink ("inside your band", "near your band, 8 Hz under", "46 Hz under your band", from the shared status-phrase function in DESIGN.md §4), with a 160 ms background cross-fade. The compact variant (Both, landscape) is 30 px tall. Flicker rules:
    - The marker and the trace move at the packet rate.
    - The number re-renders at most every 200 ms, and only on a move of 2 Hz or more (in the canonical unit, so resonance in cm follows its Hz value), so it changes no more than five times a second.
-   - The pill and the zone fill change only after a state has held for 150 ms.
+   - The pill and the zone fill change only after a state has held for 150 ms; the pill always describes the number on show.
    - While unvoiced, the marker turns hollow and the number and pill dim to 40 %. The number never drops to 0.
 4. **Band.** The band owns the full width.
 5. **Glance is not dimmed Guide.** Glance hides the number and the pill and dims the trace, the marker and the ticks to 30 %. The zone fill and its edge stay at full strength, so the in/out state reads at a look. To peek, press and hold the gauge on a phone, or hover / hold Space on desktop. Glance's caption reads "Trust your ear. The gauge is here when you want it."
