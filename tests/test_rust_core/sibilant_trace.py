@@ -292,7 +292,7 @@ def trace_segments(frames: list[tuple[SibilantCandidateFrame, float]]) -> Segmen
     """``form_sibilant_segments`` in the reference's order on (candidate, cog bound) pairs.
 
     Frame times are exact on both sides, so the gap and duration rules tie only at
-    equality with the threshold; the median of a group's centres moves by at most the
+    equality with the threshold; the median of a group's centers moves by at most the
     largest bound in the group.
     """
     trace = SegmentTrace([])

@@ -1,4 +1,4 @@
-"""Behaviour tests for the Practice recap and its decision, Save and Discard, through jsdom.
+"""Behavior tests for the Practice recap and its decision, Save and Discard, through jsdom.
 
 ``tests/web_golden/practice_recap_flow.mjs`` boots the real Practice surface, takes a
 take to its recap and clicks Save or Discard. The application operations are recording

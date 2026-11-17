@@ -34,14 +34,14 @@ def _extract_class_source(source: str, class_name: str) -> str:
 
 @pytest.mark.requires_node
 def test_audio_load_error_preserves_format_specific_message_across_teardown() -> None:
-    """Real media errors must not be mis-labelled as timeouts after teardown.
+    """Real media errors must not be mis-labeled as timeouts after teardown.
 
     Regression for PR #89 second-review Important #1: the onError handler
     calls removeAttribute('src') + load() to detach the in-flight request
     before rejecting. But per HTML spec, load() resets the media element's
     error state to null, so reading this._audio.error AFTER teardown
     returns null and _formatMediaError() falls through to its "timed out"
-    fallback — mis-labelling every real media failure (network, decode,
+    fallback — mis-labeling every real media failure (network, decode,
     format) as a timeout in the user-facing error.
 
     The fix: snapshot _formatMediaError() BEFORE teardown. This test pins

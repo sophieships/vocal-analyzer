@@ -693,7 +693,7 @@ def test_streaming_pitch_prior_expires_across_a_phrase_boundary() -> None:
     voiced = [p.frame.f0_hz for p in packets if p.frame.voiced and p.frame.f0_hz is not None]
     assert voiced, "expected voiced frames after the pause"
     # Without the (expired) prior the flipped spectrum reads an octave high —
-    # the isolated-estimate behaviour test_pitch.py pins directly.
+    # the isolated-estimate behavior test_pitch.py pins directly.
     assert voiced[0] == pytest.approx(340.0, abs=8.0)
 
 

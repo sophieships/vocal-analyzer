@@ -1,4 +1,4 @@
-// jsdom harness for the Practice take lifecycle behaviour tests.
+// jsdom harness for the Practice take lifecycle behavior tests.
 //
 // Usage: node practice_flow.mjs
 // Boots the real Practice surface in jsdom and drives it the way a user and

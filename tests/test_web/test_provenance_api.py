@@ -62,7 +62,7 @@ def test_upload_records_the_hash_of_the_uploaded_bytes(client, cmu_slt_flac, aud
     assert session["result"]["provenance"]["input_sha256"] == expected
 
 
-def test_held_take_records_the_hash_when_it_is_analysed(client):
+def test_held_take_records_the_hash_when_it_is_analyzed(client):
     expected = hashlib.sha256(WAV.read_bytes()).hexdigest()
     job_id = _upload(
         client, WAV, "audio/wav", mode="hold", record_id="7a1c2e3d-4b5f-4a6e-8c9d-0e1f2a3b4c5d"

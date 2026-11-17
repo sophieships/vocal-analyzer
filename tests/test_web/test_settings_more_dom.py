@@ -1,4 +1,4 @@
-"""Behaviour coverage for Settings' More settings (web/app/settings.ts, components/summary-row.ts).
+"""Behavior coverage for Settings' More settings (web/app/settings.ts, components/summary-row.ts).
 
 These tests boot settings.ts under jsdom with a stubbed application, as a desktop (jsdom has no
 matchMedia) or as a phone (a stubbed matchMedia), and read the desktop index, the sections, the

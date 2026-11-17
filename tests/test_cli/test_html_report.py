@@ -193,7 +193,7 @@ def test_html_contains_no_external_urls():
     # `xmlns(:prefix)?="http..."` declaration before checking so the
     # report can still ship inline SVGs (and any future XML namespace
     # like `xmlns:xlink`) without tripping the offline-only assertion.
-    # Sanity-check that the sanitiser actually matched the SVG namespace
+    # Sanity-check that the sanitizer actually matched the SVG namespace
     # we know is present, so a regex regression can't silently let real
     # http:// URLs through.
     assert 'xmlns="http://www.w3.org/2000/svg"' in html

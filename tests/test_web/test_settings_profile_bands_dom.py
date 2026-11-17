@@ -1,4 +1,4 @@
-"""Behaviour coverage for the Settings profile and band editors (web/app/settings-profile.ts).
+"""Behavior coverage for the Settings profile and band editors (web/app/settings-profile.ts).
 
 These tests boot settings.ts under jsdom with a stubbed application, choose a profile, type, step
 or reset a band, switch the resonance unit, and read the profile, the band editors, each save

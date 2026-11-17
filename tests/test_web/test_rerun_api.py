@@ -29,7 +29,7 @@ RECORD_ID = "5e3a1c2d-0000-4000-8000-000000000001"
 
 
 def _upload_practice_take(client) -> str:
-    """Save a labelled practice take linked to RECORD_ID, return its session id."""
+    """Save a labeled practice take linked to RECORD_ID, return its session id."""
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         resp = client.post(

@@ -1,4 +1,4 @@
-"""Behaviour tests for a Practice take in Recordings while its analysis runs, through jsdom.
+"""Behavior tests for a Practice take in Recordings while its analysis runs, through jsdom.
 
 ``tests/web_golden/recordings_practice_pending.mjs`` boots the app, saves a take in
 Practice and opens Recordings: the take's row with its phase and bar, its panel with the

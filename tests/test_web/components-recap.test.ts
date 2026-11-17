@@ -21,7 +21,7 @@ const score = (errors: number[], within = 0) =>
 const linesOf = (root: Element) => [...root.querySelectorAll('.va-step-results__line')].map(node => node.textContent);
 const frames = (count: number, cents: number) => Array<number>(count).fill(cents);
 
-test('offsets −200, −200, +200 and +200 read as a centred median, a 400-cent spread and none within', () => {
+test('offsets −200, −200, +200 and +200 read as a centered median, a 400-cent spread and none within', () => {
   // Sorted −200, −200, 200, 200: the median is (−200 + 200) / 2 = 0; the quartiles sit at indexes
   // 0.75 and 2.25, between the two −200s and between the two 200s, so the spread is 200 − (−200) = 400.
   const offsets = score([-200, -200, 200, 200]);
@@ -50,7 +50,7 @@ test('the median names its side and its size in semitones', () => {
   assert.equal(first([15]), 'Median centered (within 15 cents)');
 });
 
-test('the bimodal replay keeps its wide spread and a 7.9 s scored time beside the centred median', () => {
+test('the bimodal replay keeps its wide spread and a 7.9 s scored time beside the centered median', () => {
   // 198 frames at −294.4777 and 198 at +303.5011: spread 597.9788, shown as 598; 396 × 20 ms = 7.92 s, shown as 7.9.
   const results = stepResults();
   results.show([{ name: null, score: score([...frames(198, -294.4777), ...frames(198, 303.5011)]), toleranceCents: 115 }]);

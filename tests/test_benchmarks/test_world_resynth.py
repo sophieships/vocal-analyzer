@@ -126,7 +126,7 @@ def test_generator_imposes_the_contour_and_repeats_byte_for_byte(tmp_path: Path)
     assert first_provenance["audio"]["sha256"] == second_provenance["audio"]["sha256"]
     assert world_resynth.is_entry_materialized(first)
     metrics = world_resynth.evaluate_imposed_pitch(first)["metrics"]
-    # The 120 Hz source is resynthesised at the imposed 300 Hz.
+    # The 120 Hz source is resynthesized at the imposed 300 Hz.
     assert metrics["octave_error_rate"] == 0.0
     assert metrics["gross_pitch_error_rate"] == 0.0
     assert metrics["fine_pitch_mae_hz"] < 3.0

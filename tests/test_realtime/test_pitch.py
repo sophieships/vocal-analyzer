@@ -238,7 +238,7 @@ def test_continuity_prior_never_reads_a_peak_flank_as_a_period() -> None:
 
 def test_a_stale_doubled_prior_escapes_on_a_strong_fundamental() -> None:
     """If the prior itself is a doubled reading, the next strong-fundamental
-    frame must break free (the prior neighbourhood's peak is weak there), not
+    frame must break free (the prior neighborhood's peak is weak there), not
     lock the estimator into the wrong octave."""
     fixture = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15))
 

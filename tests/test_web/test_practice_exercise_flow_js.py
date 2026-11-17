@@ -1,4 +1,4 @@
-"""Exercise-scoring behaviour of the Practice take lifecycle, driven through jsdom.
+"""Exercise-scoring behavior of the Practice take lifecycle, driven through jsdom.
 
 The cases live in ``tests/web_golden/practice_flow_exercise_cases.mjs`` and run
 inside ``practice_flow.mjs`` with the rest of the Practice flow; the ``flow``

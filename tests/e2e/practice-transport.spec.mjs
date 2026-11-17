@@ -89,7 +89,7 @@ test('at 1920 px Idle draws both plots empty, level and to the foot of the windo
   expect(resonance.y + resonance.height).toBeCloseTo(pitch.y + pitch.height, 0);
   expect(pitch.height).toBeGreaterThan(450);
   expect(bar.y - (pitch.y + pitch.height)).toBeLessThan(80);
-  // The transport ends at the window's foot (the browser build's licence links sit under it).
+  // The transport ends at the window's foot (the browser build's license links sit under it).
   expect(bar.y + bar.height).toBeCloseTo(1080, 0);
   const [name, band] = await Promise.all([gauge('pitch').locator('.lg-name').boundingBox(), gauge('pitch').locator('.va-band-line').boundingBox()]);
   expect(band.y).toBeLessThan(name.y + name.height);

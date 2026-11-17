@@ -1,7 +1,7 @@
 """Tests for the data-only summary generator.
 
 See the metric registry tests (``test_metric_registry.py``) for
-value-extraction coverage. The behaviour covered here is the prose summary
+value-extraction coverage. The behavior covered here is the prose summary
 paragraph that :func:`generate_summary` builds from an
 :class:`AnalysisResult`.
 """

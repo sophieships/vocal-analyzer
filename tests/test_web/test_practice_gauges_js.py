@@ -1,4 +1,4 @@
-"""Behaviour tests for Practice's live gauges, driven through jsdom.
+"""Behavior tests for Practice's live gauges, driven through jsdom.
 
 ``tests/web_golden/practice_flow.mjs`` boots the real Practice surface; these
 cases read what the gauges show (labels, band edges, the resonance unit and

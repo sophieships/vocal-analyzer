@@ -10,7 +10,7 @@ import type { StoredJob } from '../../web/app/storage/types';
 import type { AnalysisTask } from '../../web/app/worker/scheduler';
 
 const hash = async (blob: Blob) => createHash('sha256').update(new Uint8Array(await blob.arrayBuffer())).digest('hex');
-// sha256 of the six bytes "source", which the fixture runtime expects every analysed file to hold.
+// sha256 of the six bytes "source", which the fixture runtime expects every analyzed file to hold.
 const SOURCE_SHA256 = '41cf6794ba4200b839c53531555f0f3998df4cbb01a4d5cb0b94e3ca5e23947d';
 
 function terminal(app: ReturnType<typeof createBrowserApplication>, id: string): Promise<string> {
@@ -51,7 +51,7 @@ test('an upload sends the sha256 of its bytes to the worker, and a rerun keeps i
   app.dispose(); context.store.close();
 });
 
-test('a held take records its hash when it is saved, before it is analysed', async () => {
+test('a held take records its hash when it is saved, before it is analyzed', async () => {
   const {context} = await setup();
   const app = createBrowserApplication(context);
   const {job_id: id} = await app.finalizeRecording(new File(['source'], 'take.wav'), {}, 'hold');

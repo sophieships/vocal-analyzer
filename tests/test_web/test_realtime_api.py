@@ -243,7 +243,7 @@ def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
 
 
 def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
-    """A client that vanishes during the ``started`` acknowledgement must not
+    """A client that vanishes during the ``started`` acknowledgment must not
     leak the manager slot, worker thread, or recorder tempfile (H4).
 
     The send in ``_handle_text_message`` that acknowledges a freshly created

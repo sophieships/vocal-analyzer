@@ -182,7 +182,7 @@ def test_extract_segment_formants_gates_samples_to_voiced_times() -> None:
 
 def test_extract_segment_formants_drops_out_of_band_f3_with_ceiling() -> None:
     """An external Burg object's out-of-band F3 is discarded when its ceiling
-    is supplied, and survives when it is not (the pre-#421 behaviour).
+    is supplied, and survives when it is not (the pre-#421 behavior).
 
     This is the path the web runtime uses (reusing the whole-recording Burg
     object), so the ceiling must be threaded in for the guard to apply.
@@ -276,7 +276,7 @@ def test_extract_segment_formants_emits_placeholder_for_fully_unvoiced_segments(
     and worth surfacing. Pre-#84 the segment vanished from the per-word
     table with no explanation; debuggers couldn't tell whether the
     gating logic, the pitch floor, or Whisper hallucination was the
-    cause. Do NOT "fix" this test by restoring the silent-drop behaviour.
+    cause. Do NOT "fix" this test by restoring the silent-drop behavior.
     """
 
     class _FakeFormant:

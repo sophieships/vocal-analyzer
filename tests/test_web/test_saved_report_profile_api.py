@@ -18,7 +18,7 @@ FEMININE_SNAPSHOT = {
 
 
 def _saved_session(client, *, without_provenance: bool = False) -> str:
-    """Analyse a recording under the chosen profile and return its session id.
+    """Analyze a recording under the chosen profile and return its session id.
 
     ``without_provenance`` removes the provenance block, as on a report saved
     before it existed.

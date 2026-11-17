@@ -80,7 +80,7 @@ def test_practice_rating_is_one_named_radio_group(
     rendered_scenarios: dict[str, str],
 ) -> None:
     """The five rating options are radios sharing one name inside a radiogroup
-    labelled by the question and described by its caption, so assistive
+    labeled by the question and described by its caption, so assistive
     technology reads one single choice, and each radio is named "<n> of 5", the
     end radios with the scale's end words. None is checked on a fresh recap."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")

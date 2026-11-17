@@ -36,7 +36,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   // The fake server lists the saved takes newest first.
   c.M.application.listPracticeRecords = async () => ({ items: c.creates.map(body => ({ ...body, id: body.record_id })).reverse() });
 
-  // First use: the 180 Hz default anchor. 3 s centred 701.955 cents under it (120 Hz) offers 120 Hz
+  // First use: the 180 Hz default anchor. 3 s centered 701.955 cents under it (120 Hz) offers 120 Hz
   // once the rating is skipped; keeping the default and discarding write nothing.
   assert.match(extras(c), /Default anchor \(180 Hz\)/);
   await c.start();
@@ -53,7 +53,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   assert.deepEqual([c.patches, c.creates], [[], []]);
 
   // The learner's recordings put the anchor at 180 Hz. A take with 4 in 5 frames on the target and a
-  // centred median proposes 180 · 2^(50/1200) = 185.2744 Hz, shown as 185.3 Hz; discarded, it writes
+  // centered median proposes 180 · 2^(50/1200) = 185.2744 Hz, shown as 185.3 Hz; discarded, it writes
   // nothing.
   c.library = library(180, 'history');
   await c.hooks.loadExercises(true);
@@ -88,7 +88,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   assert.match(extras(c), /This exercise's target185\.3 Hz ±95 cents · about 175–196 Hz/);
   golden(c, 'saved-step');
 
-  // Scored against 185.3 Hz: 240 frames on it and 160 at +519 cents centre the median, but 3 in 5
+  // Scored against 185.3 Hz: 240 frames on it and 160 at +519 cents center the median, but 3 in 5
   // within ±95 cents holds the target. The earlier take's anchor differs, so it is not comparable.
   await c.start();
   assert.equal(c.hooks.state.take.target.anchor_hz, 185.3);

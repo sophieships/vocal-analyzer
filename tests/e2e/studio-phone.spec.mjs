@@ -102,7 +102,7 @@ for (const width of [375, 390]) {
 
       for (const back of [() => headerBack(page).click(), () => page.goBack()]) {
         const row = rowButton(page, 'take-18');
-        // Centred, so the click needs no further scroll: one under the tab bar would make
+        // Centered, so the click needs no further scroll: one under the tab bar would make
         // Playwright scroll again before it presses.
         await row.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
         const libraryScroll = await page.evaluate(() => window.scrollY);

@@ -1,7 +1,7 @@
 // A parent for tied-process.test.mjs: ties `sleep <seconds>` (the first argument), a stand-in for a
 // long-running server, to this process with a temporary folder to remove, prints the child's pid
 // and the folder as one JSON line, prints `child exited` when the child exits, and stays alive
-// until it is signalled.
+// until it is signaled.
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';

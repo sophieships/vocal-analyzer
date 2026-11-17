@@ -158,7 +158,7 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_praat_error
     # The first candidate's Praat scoring failure was survived; a later
     # candidate still produced a winning selection. With descending cost the
     # coarse winner is the top ceiling (6500 Hz), and the refine pass then
-    # scores its un-sampled lower neighbour (6250 Hz), which is cheaper still
+    # scores its un-sampled lower neighbor (6250 Hz), which is cheaper still
     # and wins.
     assert selection is not None
     assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[-2])
@@ -198,7 +198,7 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
     assert selection is not None
     # With ascending cost the first surviving coarse candidate — the second
     # coarse point (5000 Hz, grid index 2; the first coarse point at 4500 Hz
-    # raised) — is the lowest-cost survivor; refine neighbours score higher and
+    # raised) — is the lowest-cost survivor; refine neighbors score higher and
     # do not displace it.
     assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[CORRIDOR_COARSE_STRIDE])
 
@@ -236,7 +236,7 @@ def test_corridor_threads_max_number_of_formants():
     assert selection is not None
     # Every Burg call threads the requested formant count. With tied (constant,
     # zero-roughness) scores the coarse winner is the first grid point, so the
-    # refine pass adds a single lower-neighbour evaluation on top of the coarse
+    # refine pass adds a single lower-neighbor evaluation on top of the coarse
     # pass.
     assert calls == [7] * (_COARSE_CANDIDATE_COUNT + 1)
 
@@ -272,7 +272,7 @@ def test_prepare_formant_analysis_reuses_winning_corridor_formant(
         )
 
     # Coarse-to-fine: the constant (tied) scores make the first grid point the
-    # coarse winner, so only the coarse pass plus one refine neighbour run —
+    # coarse winner, so only the coarse pass plus one refine neighbor run —
     # fewer Burg calls than the exhaustive nine.
     assert call_count == _COARSE_CANDIDATE_COUNT + 1
     assert analysis.formant_ceiling_hz == 4500.0

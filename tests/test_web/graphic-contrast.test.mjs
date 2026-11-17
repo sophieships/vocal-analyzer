@@ -9,7 +9,7 @@ import { composite, contrast, parseColour, readTokensCss, themeTokens } from './
 
 // A layer is a token name; a stack lists layers bottom first, so
 // ['--surface-0', '--gauge-bed'] is the gauge bed laid on the page. `opacity`
-// names the token the graphic is painted at, which scales its colour's alpha.
+// names the token the graphic is painted at, which scales its color's alpha.
 const GRAPHICS = [
   // Shipped Practice and Studio graphics, on the --ink page.
   { name: 'Practice contour target path', fg: ['--fog-2'], bg: ['--ink'], dark: 5.21, light: 4.72 },
@@ -56,7 +56,7 @@ function painted(tokens, graphic) {
   return [r, g, b, graphic.opacity ? a * Number(resolve(tokens, graphic.opacity)) : a];
 }
 
-test('compositing lays a translucent colour over its backdrop', () => {
+test('compositing lays a translucent color over its backdrop', () => {
   assert.deepEqual(composite([255, 255, 255, 0.5], [0, 0, 0, 1]), [127.5, 127.5, 127.5, 1]);
   assert.deepEqual(composite([0, 0, 0, 0], [20, 19, 25, 1]), [20, 19, 25, 1]);
 });

@@ -55,7 +55,7 @@ test('a steady goal holds the D10 domain: 165-255 Hz draws 75-345 with the zone 
   assert.equal(q(gauge, '.lg-guide').style.top, '50%');
 });
 
-test('outside the band the edge to reach lights in the near or out colour', () => {
+test('outside the band the edge to reach lights in the near or out color', () => {
   const { gauge, show } = pitchGauge({ low: 165, high: 255 });
   show(160);
   const target = q(gauge, '.lg-target');
@@ -64,7 +64,7 @@ test('outside the band the edge to reach lights in the near or out colour', () =
     ['near your band, 5 Hz under', false, '66.67%', 'near']);
   assert.equal(q(gauge, '.lg-zone').hasAttribute('data-inside'), false);
   show(300);
-  // 300 Hz is 45 Hz over 255, past the near reach (270.16 Hz): the high edge at 33.33 % in the out colour.
+  // 300 Hz is 45 Hz over 255, past the near reach (270.16 Hz): the high edge at 33.33 % in the out color.
   assert.deepEqual([read(gauge).pill, target.style.top, target.getAttribute('data-status')], ['45 Hz over your band', '33.33%', 'out']);
 });
 

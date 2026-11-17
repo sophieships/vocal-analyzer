@@ -1,7 +1,7 @@
 """What the Studio timeline paints: the words lane, the playhead, the band strip and the readout.
 
 Drives TimelineRenderer against a recording canvas context (no jsdom) and reads
-the colours and widths each mark was drawn with. With no stylesheet the palette
+the colors and widths each mark was drawn with. With no stylesheet the palette
 keeps the dark theme's token values (timeline-palette.ts). Skips without node.
 """
 
@@ -197,7 +197,7 @@ trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
 assert.deepStrictEqual(readWords, ['harbor', 'harbour.']);
 
 // A word at the lane's left edge: the lane's name gives way to it. Where two words would overlap,
-// the word being spoken is drawn and its neighbour left out, whichever comes first.
+// the word being spoken is drawn and its neighbor left out, whichever comes first.
 const laneTexts = () => marks()
   .filter((m) => m.name === 'fillText' && m.args[2] > words.y - 1 && m.args[2] < words.y + words.h)
   .map((m) => m.args[0]);
@@ -212,7 +212,7 @@ assert.deepStrictEqual(laneTexts(), ['the'], 'the earlier word is spoken: the la
 
 // A 60 s take at Full on 800 px: 13 px per second, so the words lane shows one block per phrase,
 // its bottom part in --status-in-ink for the share inside the band; the phrase being played is
-// lit; a no-words stretch is a dash labelled "No words".
+// lit; a no-words stretch is a dash labeled "No words".
 const trBlocks = renderer(800);
 const blockViews = [];
 trBlocks.onView((state) => blockViews.push(state));

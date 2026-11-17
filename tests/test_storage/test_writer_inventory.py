@@ -124,7 +124,7 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
     ),
     ("cli/analyze_cmd.py", "analyze", "shutil.copyfile"): (
         1,
-        "copying the analysed audio into its job directory moves into the job store",
+        "copying the analyzed audio into its job directory moves into the job store",
     ),
 }
 

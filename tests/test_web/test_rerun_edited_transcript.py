@@ -54,7 +54,7 @@ def _stored(job_id: str):
     return job
 
 
-def test_an_edited_rerun_analyses_the_edited_words_without_whisper(client):
+def test_an_edited_rerun_analyzes_the_edited_words_without_whisper(client):
     source = _upload_with_analysis(client)
     edited = _edit(client, source, ["hello", "there"])
 
@@ -92,7 +92,7 @@ def test_editing_after_the_rerun_keeps_the_analysis_that_used_the_earlier_words(
 
     assert later["consumed_by"]["job_id"] == rerun
     assert later["edited_at"] > later["consumed_by"]["at"]
-    # Whisper's words stay the original ones, not the edited words the rerun analysed.
+    # Whisper's words stay the original ones, not the edited words the rerun analyzed.
     assert [w["text"] for w in later["whisper_words"]] == ["hello", "world"]
 
 
@@ -127,7 +127,7 @@ def test_a_whisper_rerun_runs_whisper_and_carries_the_edit_unused(client):
     rerun = response.json()["job_id"]
     job = _stored(rerun)
     assert job.input["transcript_source"] == "whisper"
-    # A report analysed with Whisper's words has no transcript_source or edited word count.
+    # A report analyzed with Whisper's words has no transcript_source or edited word count.
     assert "transcript_source" not in job.result["provenance"]
     assert "edited_word_count" not in job.result["provenance"]
     assert [s["text"] for s in job.result["transcript"]["segments"]] == ["hello", "world"]

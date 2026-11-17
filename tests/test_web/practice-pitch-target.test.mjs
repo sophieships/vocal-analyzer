@@ -140,7 +140,7 @@ test('deleting the source recording during capture keeps the frozen target and s
   assert.match(extras(c), /Default anchor \(180 Hz\)/);
 });
 
-// A 3 s take centred an octave and a fifth's worth of cents (−701.955) under 180 Hz: 120 Hz.
+// A 3 s take centered an octave and a fifth's worth of cents (−701.955) under 180 Hz: 120 Hz.
 async function firstUseTake(c, id) {
   await c.start();
   sing(c, [150, -701.955, false]);
@@ -263,7 +263,7 @@ test('before the rating, recaps that differ only in outcome offer the same actio
     for (const node of [copy, ...copy.querySelectorAll('[class]')]) node.setAttribute('class', [...node.classList].sort().join(' '));
     return copy.outerHTML;
   };
-  // A centred take, 80% within tolerance, that steps the target; then a bimodal take with none within.
+  // A centered take, 80% within tolerance, that steps the target; then a bimodal take with none within.
   await qualifyingTake(c, 'take-1');
   const stepping = { actions: actions(), dom: recap() };
   assert.ok(stepping.actions.includes("Keep today's target"));

@@ -86,7 +86,7 @@ fn segments_merge_gaps_up_to_one_hop_and_keep_40_ms_or_longer() {
 }
 
 #[test]
-fn a_segment_needs_a_median_centre_of_gravity_of_4500_hz() {
+fn a_segment_needs_a_median_center_of_gravity_of_4500_hz() {
     let segment = |cogs: [f64; 2]| {
         form_sibilant_segments(&[frame(0.0, 0.025, cogs[0]), frame(0.02, 0.045, cogs[1])])
     };
@@ -195,7 +195,7 @@ fn result_with(values: [f64; 5]) -> SibilantResult {
 }
 
 // Each value is a multiple of 1/16, so binary holds it exactly, and it lies half-way
-// between two tenths (centre, spread) or two thousandths (the rest); Python's round
+// between two tenths (center, spread) or two thousandths (the rest); Python's round
 // takes the even one.
 #[test]
 fn rounded_takes_the_even_step_at_each_exact_half_way_point() {

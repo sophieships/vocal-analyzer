@@ -43,7 +43,7 @@ const COLOURS = [
   ['--gauge-marker-ring', [20, 19, 25, 1], [255, 255, 255, 1]],
 ];
 
-// [token, dark numbers, light numbers]: each box-shadow's colour channels, then its lengths in px.
+// [token, dark numbers, light numbers]: each box-shadow's color channels, then its lengths in px.
 const SHADOWS = [
   ['--shadow-raise', [0, 0, 0, 0.3, 0, 1, 2, 0], [0, 0, 0, 0.12, 0, 1, 2, 0]],
   ['--shadow-sheet', [0, 0, 0, 0.4, 0, 12, 40, 0], [0, 0, 0, 0.18, 0, 12, 40, 0]],
@@ -87,7 +87,7 @@ function numbers(computed) {
   return [...computed.matchAll(/-?\d*\.?\d+/g)].map(match => Number(match[0]));
 }
 
-// A computed colour as [r, g, b, alpha]; rgb() has an alpha of 1.
+// A computed color as [r, g, b, alpha]; rgb() has an alpha of 1.
 function rgba(computed) {
   const channels = numbers(computed);
   return channels.length === 3 ? [...channels, 1] : channels;
@@ -137,7 +137,7 @@ async function openWithTheme(page, theme) {
 }
 
 for (const [theme, side] of [['dark', 1], ['light', 2]]) {
-  test(`the ${theme} theme computes every redesign colour, shadow and opacity token`, async ({ page }) => {
+  test(`the ${theme} theme computes every redesign color, shadow and opacity token`, async ({ page }) => {
     await openWithTheme(page, theme);
     for (const row of COLOURS) {
       expectNumbersClose(rgba((await computed(page, row[0], 'color')).value), row[side], `${theme} ${row[0]}`);

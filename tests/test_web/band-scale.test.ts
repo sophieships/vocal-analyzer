@@ -81,7 +81,7 @@ test('inside, the lozenge fills and the dot sits on the 75-345 scale', () => {
   assert.equal(node.querySelector('.bs-connector'), null);
 });
 
-test('outside, a connector runs to the nearest edge in the near or out colour', () => {
+test('outside, a connector runs to the nearest edge in the near or out color', () => {
   // 160 is 5 Hz under 165, inside the near reach down to 155.74.
   const near = scale({ value: 160 });
   assert.equal(read(near).pill, 'near your band, 5 Hz under');

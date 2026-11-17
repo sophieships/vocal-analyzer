@@ -1,4 +1,4 @@
-"""Behaviour tests for the Practice take lifecycle, driven through jsdom.
+"""Behavior tests for the Practice take lifecycle, driven through jsdom.
 
 ``tests/web_golden/practice_flow.mjs`` boots the real Practice surface and
 drives it the way a user and the realtime transport would: it clicks Start,

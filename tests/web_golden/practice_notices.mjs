@@ -26,5 +26,5 @@ export const circle = (ctx) => text(ctx.ui.transport.root.querySelector(".va-tra
 // The notices, the action bar and the circle together, beside a snapshot.
 export const interruptionView = (ctx) => ({ notices: notices(ctx), actionBar: actionBar(ctx), circle: circle(ctx) });
 
-// Presses the button labelled `label` inside `root`.
+// Presses the button labeled `label` inside `root`.
 export const press = (ctx, root, label) => ctx.click([...root.querySelectorAll("button")].find((node) => text(node) === label));

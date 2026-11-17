@@ -60,7 +60,7 @@ def test_enrolling_a_reference_lists_it(rendered: dict[str, dict]) -> None:
     assert rendered["references"]["referencesShown"] is True
     references = rendered["references"]["references"]
     assert references["listed"] == ["voice"]
-    # "Choose audio file" opens the labelled input's picker; the file's name then sits beside it.
+    # "Choose audio file" opens the labeled input's picker; the file's name then sits beside it.
     assert references["beforeChoice"] == {"pickerOpened": 0, "chosenName": ""}
     assert references["afterChoice"] == {
         "pickerOpened": 1,

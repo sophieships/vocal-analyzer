@@ -107,17 +107,17 @@ def test_coarse_to_fine_matches_full_sweep_on_unimodal_scores():
 
 
 def test_coarse_to_fine_scores_each_ceiling_at_most_once():
-    """No ceiling is Burg-analysed/scored twice, and a successful search stays
+    """No ceiling is Burg-analyzed/scored twice, and a successful search stays
     within the coarse pass plus a one-or-two-point refine (fewer than the
     exhaustive nine).
 
     The at-most-once invariant is structurally guaranteed on the success path
-    (coarse indices are even, refine neighbours odd, so the sets are disjoint);
+    (coarse indices are even, refine neighbors odd, so the sets are disjoint);
     the ``scored`` memo also serves as the rescue pass's visited-set so a total
     coarse failure never re-Burgs a ceiling either. This test locks the
     observable contract: unique evaluations, bounded count.
     """
-    target = float(CORRIDOR_CEILINGS_HZ[3])  # forces an interior refine (two neighbours)
+    target = float(CORRIDOR_CEILINGS_HZ[3])  # forces an interior refine (two neighbors)
     sound = _UnimodalCeilingSound(target)
     voiced_times = np.linspace(0.1, 1.0, 10)
 
@@ -131,7 +131,7 @@ def test_coarse_to_fine_scores_each_ceiling_at_most_once():
     assert selection.formant_ceiling_hz in CORRIDOR_CEILINGS_HZ
     # No ceiling evaluated more than once.
     assert len(sound.requested_ceilings) == len(set(sound.requested_ceilings))
-    # Coarse pass plus a bounded refine (one or two neighbours), never all nine.
+    # Coarse pass plus a bounded refine (one or two neighbors), never all nine.
     assert _COARSE_CANDIDATE_COUNT <= len(sound.requested_ceilings) <= _COARSE_CANDIDATE_COUNT + 2
     assert len(sound.requested_ceilings) < len(CORRIDOR_CEILINGS_HZ)
 
@@ -167,7 +167,7 @@ class _TabledScoreSound:
 
 def test_coarse_to_fine_breaks_exact_ties_toward_the_lower_ceiling():
     """An exact score tie between the coarse winner and its lower refine
-    neighbour resolves to the lower ceiling — matching the exhaustive sweep's
+    neighbor resolves to the lower ceiling — matching the exhaustive sweep's
     ascending-order tie-break."""
     # Global minimum tied between grid index 3 (5250 Hz, un-sampled) and
     # index 4 (5500 Hz, the coarse winner).
@@ -188,9 +188,9 @@ def test_coarse_to_fine_breaks_exact_ties_toward_the_lower_ceiling():
 
 
 def test_coarse_to_fine_survives_refine_neighbor_failure():
-    """A refine neighbour that fails keeps the coarse winner instead of
+    """A refine neighbor that fails keeps the coarse winner instead of
     crashing or discarding the selection."""
-    interior_winner = float(CORRIDOR_CEILINGS_HZ[4])  # 5500 Hz, both neighbours refine
+    interior_winner = float(CORRIDOR_CEILINGS_HZ[4])  # 5500 Hz, both neighbors refine
     odd_ceilings = {float(c) for i, c in enumerate(CORRIDOR_CEILINGS_HZ) if i % 2}
 
     class _RefineFailingSound:
@@ -201,7 +201,7 @@ def test_coarse_to_fine_survives_refine_neighbor_failure():
             ceiling = kwargs["maximum_formant"]
             self.requested_ceilings.append(ceiling)
             if ceiling in odd_ceilings:
-                raise parselmouth.PraatError("refine neighbour blew up")
+                raise parselmouth.PraatError("refine neighbor blew up")
             amplitude = abs(ceiling - interior_winner)
 
             class _Formant(_NarrowBandFormant):
@@ -228,7 +228,7 @@ def test_coarse_to_fine_survives_refine_neighbor_failure():
 def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
     """If every coarse (even-index) ceiling fails, the rescue pass still finds
     a valid un-sampled ceiling instead of giving up — preserving the exhaustive
-    sweep's contract — and no ceiling is Burg-analysed twice."""
+    sweep's contract — and no ceiling is Burg-analyzed twice."""
     coarse_ceilings = {
         float(CORRIDOR_CEILINGS_HZ[i])
         for i in range(0, len(CORRIDOR_CEILINGS_HZ), CORRIDOR_COARSE_STRIDE)

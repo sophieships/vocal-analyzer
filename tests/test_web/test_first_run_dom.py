@@ -246,7 +246,7 @@ def test_skip_whose_save_fails_still_lands_on_practice(runs: dict[str, Any]) -> 
     assert end["hash"] == "#practice"
 
 
-def test_practise_live_opens_practice_without_recordings(runs: dict[str, Any]) -> None:
+def test_practice_live_opens_practice_without_recordings(runs: dict[str, Any]) -> None:
     end = runs["practise_live"]["end"]
     assert not end["open"]
     assert end["hash"] == "#practice"

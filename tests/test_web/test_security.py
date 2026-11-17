@@ -1,6 +1,6 @@
 """Tests for the request guards on mutating API routes.
 
-Covers the always-on same-origin write guard, and the three behaviours the
+Covers the always-on same-origin write guard, and the three behaviors the
 remote-exposure hardening promises:
 
 - secret unset (the localhost default) → every route behaves exactly as today;

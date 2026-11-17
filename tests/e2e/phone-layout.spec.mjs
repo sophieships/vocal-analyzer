@@ -16,7 +16,7 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 // text size. In each state:
 // - the page does not scroll sideways;
 // - each primary action is inside the viewport and, scrolled to the middle of the viewport, is
-//   the element under its own centre rather than a sticky bar;
+//   the element under its own center rather than a sticky bar;
 // - the sticky bars stack from the top of the viewport without gaps or overlap;
 // - no control reaches into the side padding of the page's <main>;
 // - no text is cut off by its own box or by an ancestor that hides overflow;

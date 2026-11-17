@@ -1,4 +1,4 @@
-"""Behaviour coverage for the browser build's storage controls in Settings (settings-device.ts).
+"""Behavior coverage for the browser build's storage controls in Settings (settings-device.ts).
 
 These tests boot settings.ts under jsdom with a stubbed application and its
 browser storage operations, click every storage, backup, package and

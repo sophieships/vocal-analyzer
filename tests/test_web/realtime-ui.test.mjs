@@ -17,7 +17,7 @@ test('microphone uses actual source rate, resumes context and flushes final PCM 
   h.event({ type: 'stopped', jobId: 'saved' }); assert.equal(client.getState(), 'idle');
 });
 
-test('cancelled startup ignores late acknowledgement and microphone permission resolution', async () => {
+test('cancelled startup ignores late acknowledgment and microphone permission resolution', async () => {
   const h = await microphone({ autoStart: false }); let starts = 0;
   const client = h.api.create({ onStarted() { starts++; } });
   const starting = client.start(); const rejected = assert.rejects(starting, /canceled/);

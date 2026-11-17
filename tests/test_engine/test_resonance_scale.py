@@ -212,7 +212,7 @@ def _from_curve(curve: list[float], templates: int = 8) -> ResonanceScaleResult 
 
 
 def test_a_curve_with_one_minimum_gives_its_scale() -> None:
-    # The best is shift 0 with equal neighbours, so the scale is 1 and the fit exact.
+    # The best is shift 0 with equal neighbors, so the scale is 1 and the fit exact.
     measured = _from_curve(_curve({}))
 
     assert not isinstance(measured, str)

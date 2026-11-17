@@ -1,4 +1,4 @@
-"""Behaviour tests for the analyzer download consent in Practice, driven through jsdom.
+"""Behavior tests for the analyzer download consent in Practice, driven through jsdom.
 
 ``tests/web_golden/practice_flow_runtime_consent_cases.mjs`` runs inside
 ``practice_flow.mjs``: on a device without the analysis runtime Start opens the

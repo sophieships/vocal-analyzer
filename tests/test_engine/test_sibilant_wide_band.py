@@ -52,8 +52,8 @@ def _energy(sound: parselmouth.Sound) -> SibilantResult:
     return result
 
 
-def test_flat_4_to_10_khz_noise_centres_at_7_khz_over_the_wide_band() -> None:
-    # Flat power from 4 to 10 kHz has its centre of gravity at (4000 + 10000) / 2.
+def test_flat_4_to_10_khz_noise_centers_at_7_khz_over_the_wide_band() -> None:
+    # Flat power from 4 to 10 kHz has its center of gravity at (4000 + 10000) / 2.
     result = _energy(_sound(_band_noise([(4_000.0, 10_000.0)])))
 
     assert result.wide_band is not None
@@ -79,8 +79,8 @@ def test_a_16_khz_source_has_no_wide_band_moments() -> None:
 
 
 def test_energy_above_8_khz_moves_only_the_wide_band_value() -> None:
-    # Equal power in 4.5-5.5 kHz and 9-10 kHz. 1-8 kHz sees only the lower band, centred
-    # at 5000 Hz; 1-11 kHz sees both, centred at (5000 + 9500) / 2 = 7250 Hz, 2250 Hz
+    # Equal power in 4.5-5.5 kHz and 9-10 kHz. 1-8 kHz sees only the lower band, centered
+    # at 5000 Hz; 1-11 kHz sees both, centered at (5000 + 9500) / 2 = 7250 Hz, 2250 Hz
     # higher. Its spread is sqrt(1000**2 / 12 + 2250**2) = 2268 Hz.
     result = _energy(_sound(_band_noise([(4_500.0, 5_500.0), (9_000.0, 10_000.0)])))
 
