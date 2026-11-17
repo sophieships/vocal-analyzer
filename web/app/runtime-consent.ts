@@ -65,7 +65,8 @@ async function ask(operations: DeviceOperations, bytes: number, opener: HTMLElem
   return installed;
 }
 
-// The same sheet on every surface. Resolves true for Download and continue.
+// The same question on every surface: a bottom sheet on phones, a centered dialog from 640 px.
+// Resolves true for Download and continue.
 function consentSheet(bytes: number, opener: HTMLElement | null): Promise<boolean> {
   const title = 'Download the analyzer once?';
   // The consent shows only in the browser build, so it lists that build's facts.
@@ -73,7 +74,7 @@ function consentSheet(bytes: number, opener: HTMLElement | null): Promise<boolea
   return new Promise(resolve => {
     let yes = false;
     const agree = button({ label: 'Download and continue', kind: 'primary', onPress: () => { yes = true; sheet.close(); } });
-    const sheet = openSheet({ label: title, opener, initialFocus: agree, className: 'va-consent', onClose: () => resolve(yes),
+    const sheet = openSheet({ label: title, opener, initialFocus: agree, className: 'va-consent va-sheet--dialog', anchored: false, onClose: () => resolve(yes),
       content: [
         el('h2', { class: 'va-sheet__title', text: title }),
         el('p', { class: 'va-sheet__body', text: 'Practice and analysis run in this browser, so they need this one download first.' }),
