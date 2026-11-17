@@ -44,7 +44,7 @@ export interface LiveFrame {
   /** The trace as an SVG path in the plot's 0–100 box, from the host's trace samples. */
   trace: string;
   /** A moving contour's tolerance ribbon and dashed center line in the plot's 0–100 box; inside while the voice is on it. */
-  ribbon?: { area: string; centre: string; inside: boolean } | null;
+  ribbon?: { area: string; center: string; inside: boolean } | null;
   /** The frame's time in ms, for the 150 ms state hold; Date.now() when left out. */
   atMs?: number;
 }
@@ -123,9 +123,9 @@ export function liveGauge(props: {
   let numberAtMs = 0;
   const trace = svgEl('path', { class: 'lg-trace-line', d: '', 'vector-effect': 'non-scaling-stroke' });
   const ribbonArea = svgEl('path', { class: 'lg-ribbon', d: '' });
-  const ribbonCentre = svgEl('path', { class: 'lg-ribbon-centre', d: '', 'vector-effect': 'non-scaling-stroke' });
+  const ribbonCenter = svgEl('path', { class: 'lg-ribbon-centre', d: '', 'vector-effect': 'non-scaling-stroke' });
   const traceBox = svgEl('svg', { class: 'lg-trace', viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
-  traceBox.append(ribbonArea, ribbonCentre, trace);
+  traceBox.append(ribbonArea, ribbonCenter, trace);
   const guide = el('div', { class: 'lg-guide', attrs: { hidden: '' } });
   const marker = el('div', { class: 'lg-marker', attrs: { hidden: '' } });
   const center = el('div', { class: 'lg-center', attrs: { hidden: '' } });
@@ -202,7 +202,7 @@ export function liveGauge(props: {
       if (edge !== null) { setTop(target, top(edge)); setAttr(target, 'data-status', reading.state === 'out' ? 'out' : 'near'); }
       const ribbon = frame.ribbon ?? null;
       setAttr(ribbonArea, 'd', ribbon?.area ?? '');
-      setAttr(ribbonCentre, 'd', ribbon?.centre ?? '');
+      setAttr(ribbonCenter, 'd', ribbon?.center ?? '');
       if (!!ribbon?.inside !== ribbonArea.hasAttribute('data-inside')) ribbonArea.toggleAttribute('data-inside', !!ribbon?.inside);
       const spreadRange = frame.spread ?? null;
       show(spread, !!spreadRange);
@@ -237,7 +237,7 @@ export function liveGauge(props: {
       show(overflow, false);
       setStatusPill(pill, shown);
       for (const node of [target, spread, marker, guide, center]) show(node, false);
-      for (const path of [trace, ribbonArea, ribbonCentre]) setAttr(path, 'd', '');
+      for (const path of [trace, ribbonArea, ribbonCenter]) setAttr(path, 'd', '');
     },
     setReference(next) {
       mark = next;

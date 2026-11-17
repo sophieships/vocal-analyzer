@@ -27,7 +27,7 @@ export type GaugeDefinition = {key: string; title: string; unit: string; round?:
   /** The trace samples, oldest first, one per packet; null is a gap. */
   trace(): ReadonlyArray<number | null>;
   /** A moving contour's ribbon on the gauge's domain, with "now" at `nowX`; null without one. */
-  ribbon?(domain: {min: number; max: number}, nowX: number): {area: string; centre: string; inside: boolean} | null};
+  ribbon?(domain: {min: number; max: number}, nowX: number): {area: string; center: string; inside: boolean} | null};
 export type GaugeOptions = {phase: string; marker?: number | null; numeral?: number | null; state?: L.FeedbackState | null; label?: string | null; band?: {lo: number; hi: number} | null; ghost?: number | null};
 export interface Gauge {
   def: GaugeDefinition; view: LiveGauge;

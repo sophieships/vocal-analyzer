@@ -11,7 +11,7 @@ export interface StepResult {
 }
 
 /** Within this many cents of the target, the median reads as centered. */
-const CENTRED_WORDING_CENTS = 15;
+const CENTERED_WORDING_CENTS = 15;
 
 function semitones(cents: number) {
   const halves = Math.round(cents / 50) / 2;
@@ -22,7 +22,7 @@ function semitones(cents: number) {
 
 function offsetText(medianCents: number) {
   const size = Math.abs(medianCents);
-  if (size <= CENTRED_WORDING_CENTS) return 'Median centered (within ' + CENTRED_WORDING_CENTS + ' cents)';
+  if (size <= CENTERED_WORDING_CENTS) return 'Median centered (within ' + CENTERED_WORDING_CENTS + ' cents)';
   return 'Median ' + Math.round(size) + ' cents ' + (medianCents < 0 ? 'below' : 'above') + ' target, ' + semitones(size);
 }
 

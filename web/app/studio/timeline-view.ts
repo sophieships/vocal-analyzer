@@ -57,7 +57,7 @@ export function viewFor(cursor: number, span: number, duration: number): View {
  * the window holds the row's start FIT_PAD_SECONDS inside its left edge, so a take that opens on
  * silence shows its first sound. The window moves with the playhead once it reaches that center.
  */
-export function compactCentre(rows: readonly TranscriptRow[], time: number, span: number) {
+export function compactCenter(rows: readonly TranscriptRow[], time: number, span: number) {
   const first = rows[0];
   return first ? Math.max(time, first.start + span / 2 - FIT_PAD_SECONDS) : time;
 }
