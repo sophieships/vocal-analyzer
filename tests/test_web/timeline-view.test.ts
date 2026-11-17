@@ -94,7 +94,7 @@ test('a fitted caption names the row in view, numbered among the phrases', () =>
 test('the caption names the phrase under the playhead, else the window, else the whole take', () => {
   assert.equal(V.caption(rows, 230, { start: 224, end: 236 }, 340, clock), 'Phrase 2, 3:47 to 3:52');
   assert.equal(V.caption(rows, 100, { start: 94, end: 106 }, 340, clock), '1:34 to 1:46');
-  assert.equal(V.caption(rows, 230, { start: 0, end: 340 }, 340, clock), 'Whole take, 5:40');
+  assert.equal(V.caption(rows, 230, { start: 0, end: 340 }, 340, clock), 'Whole recording, 5:40');
   assert.equal(V.caption(rows, 230, { start: 224, end: 236 }, 340, clock, true), '3:44 to 3:56', 'the short form names the window');
 });
 

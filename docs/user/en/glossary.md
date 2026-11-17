@@ -6,13 +6,13 @@ category: reference
 
 # Glossary
 
-Each measurement below shows the same text as its **i** button in the report's **Everything measured**. The other terms are the words you meet on screen and in these pages.
+Each measurement below shows the same text as its **i** button in the reading's **Everything measured**. The other terms are the words you meet on screen and in these pages.
 
 ## Terms
 
 - **[Base profile](/docs/goal#choose-a-base-profile)**: the setting that picks your target bands, one of the three reference profiles or **Tracking only**.
-- **[Compare](/docs/progress#compare)**: two takes on one page, older and newer, with how far pitch, resonance and expressiveness moved against your bands.
-- **[Everything measured](/docs/first-result#everything-measured)**: every measurement of a take, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
+- **[Compare](/docs/progress#compare)**: two recordings on one page, older and newer, with how far pitch, resonance and expressiveness moved against your bands.
+- **[Everything measured](/docs/first-result#everything-measured)**: every measurement of a recording, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
 - **[Evidence dots](/docs/first-result#evidence-dots)**: the colored dot on each cell, which says how well the measurement itself has been checked, not how listeners hear your voice.
 - **[Exercise adherence](/docs/practice-exercises)**: the share of time your live pitch stayed close to a scored exercise's target line.
 - **[F0](/docs/pitch)**: fundamental frequency, how many times per second your vocal folds vibrate, which you hear as pitch.
@@ -20,19 +20,20 @@ Each measurement below shows the same text as its **i** button in the report's *
 - **[Guide, Glance and Blind](/docs/practice#guide-glance-and-blind)**: Practice's feedback modes, which show the gauges, dim them, or hide them so you practice by ear.
 - **[Hz](/docs/pitch)**: hertz, cycles per second, the unit for pitch, formants and formant dispersion.
 - **[LTAS](/docs/spectral#what-you-see)**: the long-term average spectrum, the spectrum of the whole recording averaged together, pauses included.
-- **[Method changed](/docs/progress#compare)**: shown in a comparison when the two takes were measured with different versions of a method, so their difference is not meaningful.
+- **[Method changed](/docs/progress#compare)**: shown in a comparison when the two recordings were measured with different versions of a method, so their difference is not meaningful.
 - **[Not measured](/docs/first-result#not-measured)**: the list of measurements the app can't produce for a take, each with its reason.
-- **[Reading](/docs/first-result#the-reading)**: the top of a report in **Recordings**: one sentence about each measurement that has a band, and a scale each for pitch, resonance and expressiveness.
-- **[Recording quality](/docs/first-result#recording-quality)**: a note under the report's scales that names a problem with the recording itself, such as noise or clipping.
+- **[Reading](/docs/first-result)**: what **Recordings** shows for one recording, from the sentence about each measurement that has a band down to **Everything measured**.
+- **[Recording](/docs/first-result#upload-or-record)**: anything listed in **Recordings**, either a file you added or a Practice take you saved.
+- **[Recording quality](/docs/first-result#recording-quality)**: a note under the reading's scales that names a problem with the recording itself, such as noise or clipping.
 - **[Reference band](/docs/limits#reference-bands-not-targets)**: a masculine, androgynous or feminine range that summarizes published group averages and has not been tested with listeners.
 - **[Sibilant](/docs/spectral#what-you-see)**: a hissing consonant such as /s/ or /z/; the app measures the /s/-like ones and leaves out "sh".
 - **[Spectral tilt](/docs/quality#voice-quality-h1)**: how quickly the harmonics of your voice weaken from low to high frequencies, which **Voice quality H1\*** measures.
 - **[ST](/docs/pitch#expressiveness)**: semitone, a twelfth of an octave, a step that sounds the same size at any pitch.
-- **[Take](/docs/first-result#upload-or-record)**: one recording, either a file you upload or a Practice take you save.
+- **[Take](/docs/practice#record-a-take)**: something recorded in Practice, before or after you save it.
 - **[Take recap](/docs/practice#the-recap)**: what Practice shows after **Stop**, where you listen back and rate the take by ear (or skip the rating) before its numbers appear.
 - **[Tracking only](/docs/goal#choose-a-base-profile)**: the base profile with no bands and no masculine, androgynous or feminine labels.
 - **[Voiced](/docs/pitch#voiced)**: sound made while your vocal folds vibrate; pitch and formants are measured only over the voiced parts.
-- **[Your band](/docs/goal)**: the range you choose for a measurement, shaded on the report's scales, on the **Progress** trend and on Practice's pitch gauge in free practice.
+- **[Your band](/docs/goal)**: the range you choose for a measurement, shaded on the reading's scales, on the **Progress** trend and on Practice's pitch gauge in free practice.
 
 ## Pitch
 

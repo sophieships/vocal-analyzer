@@ -140,7 +140,7 @@ test('on a phone the play bar reads the time of the total, and the timeline dock
   await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBe(178);
   // The caption names the window, here the whole 3.4 s take; the title, Explain and the zoom steps
   // stay off the dock.
-  await expect(timeline.locator('.va-timeline__caption')).toHaveText('Whole take, 0:03');
+  await expect(timeline.locator('.va-timeline__caption')).toHaveText('Whole recording, 0:03');
   expect((await timeline.getByRole('heading', { name: 'Timeline' }).boundingBox()).width).toBeLessThanOrEqual(1);
 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));

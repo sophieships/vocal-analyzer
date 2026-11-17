@@ -22,7 +22,7 @@ One take can differ from the next for reasons that have nothing to do with train
 
 ## The Progress trend
 
-**Progress** draws one chart, **How your pitch has moved**. On a screen 640 px or wider the chart spans the page and takes the height of the window. It plots **Pitch**, **Resonance** or **Expressiveness** over time. **Range** shows the last **30 days**, the last **90 days** or **All** of your recordings. Your band is the gray lane, and the numbers at its right are its edges. The scale is your band and one band width above and below it, the same as the report's scales. A recording beyond that scale sits on its edge. With **Tracking only** there is no lane, and the numbers at the right are your lowest and highest value.
+**Progress** draws one chart, **How your pitch has moved**. On a screen 640 px or wider the chart spans the page and takes the height of the window. It plots **Pitch**, **Resonance** or **Expressiveness** over time. **Range** shows the last **30 days**, the last **90 days** or **All** of your recordings. Your band is the gray lane, and the numbers at its right are its edges. The scale is your band and one band width above and below it, the same as the reading's scales. A recording beyond that scale sits on its edge. With **Tracking only** there is no lane, and the numbers at the right are your lowest and highest value.
 
 The solid line is your analyzed recordings. On the pitch view, the dashed line shows the median live pitch of each practice day; it comes from the live estimate, not the saved analysis, so it can differ from the recordings line (see [Live numbers are not the saved analysis](/docs/practice#live-numbers-are-not-the-saved-analysis)). Practice is plotted on the pitch view only. A legend appears when both lines are drawn. With one recording the trend reads **Your trend starts with your next recording.**
 
@@ -33,10 +33,10 @@ When an app update changes how a number is measured, the line is not joined acro
 In **Recordings**, press **Compare**, pick two recordings, then press **Compare these**; **Cancel** or Escape stops picking. Pick two readings of the same passage for a fair comparison. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
 
 - **Hear Oct 9** and **Hear Oct 15** switch the player between the takes at the same point in each, so you can play the same moment twice.
-- **Over the recording** draws both takes' pitch and resonance from start to end, the newer take in full color and the older one paler in the same color.
-- **What moved** shows pitch, resonance and expressiveness on a scale with your band: the solid dot is the newer take, the pale dot the older one, and a line such as **20 Hz toward your band since Oct 9** says how far the newer take moved.
+- **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.
+- **What moved** shows pitch, resonance and expressiveness on a scale with your band: the solid dot is the newer recording, the pale dot the older one, and a line such as **20 Hz toward your band since Oct 9** says how far the newer take moved.
 
-A metric that reads **Method changed** was measured with different versions of the analysis in the two takes, so their difference is not meaningful. **Re-analyze Oct 9 the same way** measures the older take again with the current version, and Compare opens again with the new result.
+A metric that reads **Method changed** was measured with different versions of the analysis in the two recordings, so their difference is not meaningful. **Re-analyze Oct 9 the same way** measures the older take again with the current version, and Compare opens again with the new result.
 
 ## Hear the difference
 

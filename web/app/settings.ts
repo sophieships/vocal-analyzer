@@ -190,7 +190,7 @@ function build() {
         ] }), status.pitchRange.root),
       settingRow(null,
         "Whole recording measures F1–F3 across every voiced frame, which keeps results comparable with older "
-        + "sessions. Both adds a set for each vowel.", formantMode.root, status.formantMode.root),
+        + "recordings. Both adds a set for each vowel.", formantMode.root, status.formantMode.root),
       settingRow(null,
         "Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside "
         + "transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.",

@@ -152,7 +152,7 @@ assert.strictEqual(play.disabled, false, "the newer take can play once loaded");
 assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:31", "the transport shows the newer take");
 
 // Hear Jun 24 / Hear Jul 4 keeps the place and resumes only if a take was playing.
-const hear = [...section.querySelectorAll('[aria-label="Take to hear"] button')];
+const hear = [...section.querySelectorAll('[aria-label="Recording to hear"] button')];
 assert.deepStrictEqual(hear.map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
   [["Hear Jun 24", "false"], ["Hear Jul 4", "true"]]);
 play.click();
@@ -207,7 +207,7 @@ const changed = doc.querySelector('#studio-compare .va-compare__row[data-metric=
 assert.strictEqual(changed.querySelector(".va-delta"), null, "no delta across methods");
 assert.strictEqual(changed.querySelector(".bs-dot--older"), null, "no older dot across methods");
 assert.strictEqual(changed.querySelector(".va-compare__method p").textContent,
-  "The two takes were measured with different versions of the analysis.");
+  "The two recordings were measured with different versions of the analysis.");
 assert.match(changed.textContent, /^Pitch.*Method changed/);
 [...changed.querySelectorAll("button")].find((b) => b.textContent === "Re-analyze Jun 24 the same way").click();
 assert.strictEqual(model._reanalyzed, "sess-a");

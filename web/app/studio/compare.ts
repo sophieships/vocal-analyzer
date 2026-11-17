@@ -166,8 +166,8 @@ export function setBusy(busy: boolean) {
 
 /** The take's date, or its name when both takes fall on one day. */
 function dateOf(model: CompareModel, key: TakeKey) {
-  const labels = pairLabels({date: model.a.dateLabel ?? null, name: model.a.title ?? 'the older take'},
-    {date: model.b.dateLabel ?? null, name: model.b.title ?? 'the newer take'});
+  const labels = pairLabels({date: model.a.dateLabel ?? null, name: model.a.title ?? 'the older recording'},
+    {date: model.b.dateLabel ?? null, name: model.b.title ?? 'the newer recording'});
   return labels[key === 'a' ? 0 : 1];
 }
 
@@ -229,7 +229,7 @@ function transport(model: CompareModel) {
     },
     onSeek(seconds) { state?.audios[state.active].seek(seconds); },
   });
-  const choose = segmented<TakeKey>({label: 'Take to hear', value: 'b', onChange: hear,
+  const choose = segmented<TakeKey>({label: 'Recording to hear', value: 'b', onChange: hear,
     options: [{value: 'a', label: 'Hear ' + dateOf(model, 'a')}, {value: 'b', label: 'Hear ' + dateOf(model, 'b')}]});
   return {strip, node: el('div', {class: 'va-compare__transport', children: [choose, strip.root]})};
 }
@@ -259,7 +259,7 @@ function movedRow(model: CompareModel, key: string) {
       format: read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined}),
     changed ? el('div', {class: 'va-compare__method', children: [
       chip({text: 'Method changed'}),
-      el('p', {class: 'va-caption', text: 'The two takes were measured with different versions of the analysis.'}),
+      el('p', {class: 'va-caption', text: 'The two recordings were measured with different versions of the analysis.'}),
       button({label: 'Re-analyze ' + dateOf(model, 'a') + ' the same way', kind: 'secondary', dense: true,
         onPress: () => model.onReanalyze?.(model.a.id)}),
     ]}) : words ? delta(words) : null,
@@ -271,7 +271,7 @@ function movedSection(model: CompareModel) {
   const legend = chartLegend('neutral', [{sample: 'dot', label: dateOf(model, 'b')}, {sample: 'older-dot', label: dateOf(model, 'a')}]);
   return el('section', {class: 'va-compare__moved', attrs: {'aria-label': 'What moved'}, children: [
     sectionHeader({title: 'What moved', controls: [legend]}),
-    ...(rows.length ? rows : [el('p', {class: 'va-caption', text: 'These takes share no measurement to compare.'})]),
+    ...(rows.length ? rows : [el('p', {class: 'va-caption', text: 'These recordings share no measurement to compare.'})]),
   ]});
 }
 

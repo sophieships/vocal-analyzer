@@ -19,7 +19,7 @@ Find the message you see, or the symptom, and what to do about it.
 | **This recording is too short to analyze. Record at least one second.** | Record at least one second of speech. |
 | **Upload exceeds 500 MB limit** (installed app) | Trim the recording or save it in a compressed format such as MP3. |
 
-## An analysis fails or a report won't open
+## An analysis fails or a reading won't open
 
 A notice at the top of **Recordings** says what went wrong, with **Try again** when retrying can help. The recording is kept, and a failed analysis waits in the library as a **Couldn't finish** row with **Try again**.
 
@@ -46,7 +46,7 @@ In the browser version, recordings are kept in this browser, for this web addres
 - **This browser window does not allow Vocal Analyzer to save files. …** Open the app in a normal window, not a private one.
 - **Storage is full. Export recordings, then delete recordings or downloaded models to free space.** Use **Export backup** in Settings first, then delete what you no longer need.
 
-## The report shows a Recording quality note
+## The reading shows a Recording quality note
 
 Each line under **Recording quality** names a problem with the recording, and [Recording quality](/docs/first-result#recording-quality) says which numbers it affects. What to do:
 
