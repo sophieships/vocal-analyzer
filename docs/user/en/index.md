@@ -6,14 +6,14 @@ category: getting-started
 
 # Start here
 
-Vocal Analyzer measures recordings of your voice. It reports your pitch, your resonance (the spacing of the formants, in Hz), how much your pitch moves, and voice-quality and sibilant measurements. It can show where your pitch and resonance sit against reference bands for masculine, androgynous and feminine voices, or track them against a target you set. It is free and open source, and it keeps your recordings on your own device.
+Vocal Analyzer measures recordings of your voice. It reports your pitch, your resonance (the spacing of the formants, in Hz), how much your pitch moves, and voice-quality and sibilant measurements. It can show where your pitch and resonance sit against reference bands for masculine, androgynous and feminine voices, or track them against a band you set. It is free and open source, and it keeps your recordings on your own device.
 
 ## What it isn't
 
-- **Not a verdict on how you sound.** The reference bands summarize published group averages and have not been tested with listeners. The numbers measure sound, not how people hear you or how you feel about your voice. See [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
-- **Not a health check.** The app can't hear strain and can't tell whether a technique is safe for your voice. Stop if your voice hurts or stays hoarse, and see a speech-language pathologist or a doctor.
-- **Not a replacement for a voice teacher.** Practice offers exercises and cues, but a teacher can hear things a measurement can't.
-- **Not calibrated for every language.** The bands and vowel classes come from English speakers. Tonal languages don't fit the pitch bands.
+- **Not a verdict on how you sound.** The reference bands summarize published group averages and have not been tested with listeners ([Reference bands, not targets](/docs/limits#reference-bands-not-targets)).
+- **Not a health check.** It measures sound and can't hear strain ([What the app can't hear](/docs/limits#what-the-app-cant-hear)).
+- **Not a replacement for a voice teacher.** A teacher hears things a measurement can't ([What the app can't hear](/docs/limits#what-the-app-cant-hear)).
+- **Not calibrated for every language.** The bands come from English speakers ([Other languages](/docs/limits#other-languages)).
 
 ## Browser version or installed app?
 

@@ -67,9 +67,9 @@ Each line under **Recording quality** names a problem with the recording, and [R
 
 If **Median F0** is about half or double what you expect, the pitch tracker locked onto the wrong octave. Creak, falsetto and noisy recordings make this more likely; see [Pitch](/docs/pitch#when-its-unreliable). Record again in your usual voice. If it still happens, set **Pitch range** in Settings → **Analysis defaults** to a range that covers your whole voice, then press **Re-analyze**. A custom range is used exactly, so pitch outside it is not found.
 
-## Numbers jump between takes
+## Numbers jump between recordings
 
-Some variation between takes is normal. Large jumps usually come from a change in microphone, distance, room or kind of speech; see [Compare like with like](/docs/progress#compare-like-with-like). **Method changed** in **Compare** means an update changed how that number is measured; see the [FAQ](/docs/faq#why-did-a-number-change-after-an-update).
+Some variation between recordings is normal. Large jumps usually come from a change in microphone, distance, room or kind of speech; see [Compare like with like](/docs/progress#compare-like-with-like). **Method changed** in **Compare** means an update changed how that number is measured; see the [FAQ](/docs/faq#why-did-a-number-change-after-an-update).
 
 ## Microphone messages
 
