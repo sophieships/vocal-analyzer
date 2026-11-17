@@ -97,7 +97,6 @@ export interface PracticeUI {
   /** The sequence controls under the gauge. */
   takeRow: HTMLDivElement;
   /** Glance's caption above the dimmed gauge. */
-  glanceCaption: HTMLParagraphElement;
   /** Glance's "Hold to peek" button. */
   peekButton: HTMLButtonElement;
   listenForLabel: HTMLParagraphElement;

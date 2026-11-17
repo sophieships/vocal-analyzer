@@ -70,9 +70,9 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
     ]
     assert case["ends"] == ["Far from it", "Very close"]
     assert case["rating"] == {
-        "caption": "Go with your first impression after listening.",
+        "caption": "",
         "checked": [False] * 5,
-        "gate": "Your ear goes first. The numbers follow once you've rated.",
+        "gate": "Rate it by ear before you see the numbers.",
         "skipShown": True,
     }
     assert case["skip"] == "Skip to the numbers"
@@ -138,7 +138,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     case = flow["skip_reveals_the_numbers_unrated"]
     after = case["after"]
     assert after["rating"] == {
-        "caption": "Go with your first impression after listening.",
+        "caption": "",
         "checked": [False] * 5,
         "gate": None,
         "skipShown": False,

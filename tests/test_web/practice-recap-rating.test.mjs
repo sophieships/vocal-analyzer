@@ -8,9 +8,10 @@ const disabled = c => [...c.hooks.ui.ratingRadios].map(radio => radio.disabled);
 const numbersShown = c => c.hooks.ui.numbersBlock.isConnected;
 const ratingError = c => c.hooks.ui.ratingBlock.querySelector('[role="alert"]');
 const caption = c => c.hooks.ui.ratingBlock.querySelector('.va-rating__caption').textContent;
-// "Your ear goes first. …" and Skip to the numbers, under the Rating until the numbers show.
+// "Rate it by ear before you see the numbers." and Skip to the numbers, under the Rating until the numbers show.
 const gate = c => [c.hooks.ui.ratingBlock.querySelector(':scope > .va-caption')?.textContent ?? null, c.hooks.ui.skipRatingBtn.isConnected];
-const FIRST_IMPRESSION = 'Go with your first impression after listening.';
+// Before a rating, and after one with no earlier ratings of the exercise, the caption is empty.
+const NO_CAPTION = '';
 
 test('a rating shows the numbers under the Rating, which keeps its choice; another choice rates the take again', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
@@ -18,14 +19,14 @@ test('a rating shows the numbers under the Rating, which keeps its choice; anoth
   await c.start(); await c.stop('held-1');
   const id = c.hooks.state.take.record_id;
   assert.equal(numbersShown(c), false);
-  assert.deepEqual(gate(c), ["Your ear goes first. The numbers follow once you've rated.", true]);
+  assert.deepEqual(gate(c), ['Rate it by ear before you see the numbers.', true]);
   assert.equal(c.hooks.ui.saveBtn.className, 'va-btn va-btn--secondary');
   await c.click(c.hooks.ui.ratingRadios[3]);
   assert.equal(c.hooks.ui.ratingBlock.nextElementSibling, c.hooks.ui.numbersBlock);
   assert.deepEqual(checked(c), [false, false, false, true, false]);
   assert.deepEqual(disabled(c), [false, false, false, false, false]);
   assert.deepEqual(gate(c), [null, false]);
-  assert.equal(caption(c), FIRST_IMPRESSION);
+  assert.equal(caption(c), NO_CAPTION);
   assert.equal(c.window.document.activeElement, c.hooks.ui.ratingRadios[3]);
   assert.equal(c.hooks.ui.saveBtn.className, 'va-btn va-btn--primary');
   assert.equal((await storedTake(c.window, id)).practice.self_rating, 4);
@@ -46,7 +47,7 @@ test("once rated, the ear's last three ratings of the exercise take the caption'
   const earlier = (exercise_id, self_rating) => ({ id: exercise_id + self_rating, exercise_id, exercise: null, self_rating });
   c.hooks.state.practiceRecords = [earlier('phrase-read', 4), earlier('phrase-read', null), earlier('pitch-glide', 1),
     earlier('phrase-read', 3), earlier('phrase-read', 2), earlier('phrase-read', 5)];
-  assert.equal(caption(c), FIRST_IMPRESSION);
+  assert.equal(caption(c), NO_CAPTION);
   await c.click(c.hooks.ui.ratingRadios[2]);
   assert.equal(caption(c), 'You heard your last three takes as 2, 3 and 4.');
   await c.click(c.hooks.ui.ratingRadios[4]);
@@ -63,7 +64,7 @@ test('Skip to the numbers shows them, drops the note and Skip, keeps the caption
   await c.click(c.hooks.ui.skipRatingBtn);
   assert.equal(numbersShown(c), true);
   assert.deepEqual(gate(c), [null, false]);
-  assert.equal(caption(c), FIRST_IMPRESSION);
+  assert.equal(caption(c), NO_CAPTION);
   assert.deepEqual(checked(c), [false, false, false, false, false]);
   assert.deepEqual(disabled(c), [false, false, false, false, false]);
   assert.equal(c.window.document.activeElement, c.hooks.ui.numbersBlock);
@@ -179,7 +180,7 @@ test('rate 4, lose the Save response, Save again: one record rated 4 and no 409;
   assert.deepEqual(checked(c), [false, false, false, false, false]);
   assert.equal(numbersShown(c), false);
   assert.equal(c.hooks.ui.ratingBlock.isConnected, true);
-  assert.deepEqual(gate(c), ["Your ear goes first. The numbers follow once you've rated.", true]);
+  assert.deepEqual(gate(c), ['Rate it by ear before you see the numbers.', true]);
   assert.equal(c.hooks.ui.saveBtn.className, 'va-btn va-btn--secondary');
   await c.discard();
 });

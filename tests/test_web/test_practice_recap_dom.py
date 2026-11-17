@@ -152,8 +152,6 @@ def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
     assert 'data-fb="blind"' in dom, "blind feedback mode did not set data-fb"
     assert 'class="va-blind"' in dom, "the ear-first blind card is not in the DOM"
     assert "Just you and your ear." in dom, "blind card copy missing"
-    lead = '<p class="va-blind__lead">Listen to yourself without the numbers.'
-    assert lead + " Easy and unhurried is enough.</p>" in dom, "blind card lead missing"
     assert '<span class="va-transport__band" hidden="">' in dom, "Blind showed time inside the band"
     # Take settings, opened from the transport, renders the three modes.
     for label in ("Guide", "Glance", "Blind"):
@@ -284,8 +282,8 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
         re.S,
     ), "the locked Blind chip is missing"
     assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
-    # Take settings' control is locked: every mode button disabled with the ear-first hint.
-    assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
+    # Take settings' control is locked: every mode button disabled with the always-Blind hint.
+    assert dom.count("This stage is always Blind.") >= 3, "feedback control not locked"
     # The selected pill tells the truth: Blind is enacted, so Blind reads
     # pressed — a disabled Guide showing aria-pressed="true" told the user
     # (and their screen reader) the opposite of what the gauges were doing.

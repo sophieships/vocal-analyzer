@@ -43,7 +43,6 @@ def test_only_guide_counts_the_time_inside_the_band(flow) -> None:
         assert case[mode]["time"] == "0:03"
         assert case[mode]["dwell"] == 2
         assert case[mode]["chip"] == "Feedback: " + label
-    assert case["glance"]["caption"] == "Trust your ear. The gauge is here when you want it."
     assert case["blind"]["listenFor"] == "Where the sound sits, and whether it feels easy"
 
 

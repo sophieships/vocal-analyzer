@@ -16,7 +16,7 @@
   :is(.gauge-zone, .gauge-zone :has(.lg-zone)) > :not(.lg-zone, :has(.lg-zone)) {
     transition: filter var(--dur-fill) ease;
   }
-  .va-practice[data-fb="glance"]:not([data-peek]) .gauge-zone > :not(.lg-zone, :has(.lg-zone), .va-practice__glance, .va-practice__peek),
+  .va-practice[data-fb="glance"]:not([data-peek]) .gauge-zone > :not(.lg-zone, :has(.lg-zone), .va-practice__peek),
   .va-practice[data-fb="glance"]:not([data-peek]) .gauge-zone :has(.lg-zone) > :not(.lg-zone, :has(.lg-zone)) {
     filter: opacity(0.3) saturate(0.4);
   }
@@ -25,22 +25,13 @@
   }
   /* A touch leaves :hover set after the finger lifts, so only a mouse peeks by hovering. */
   @media (hover: hover) {
-    .va-practice[data-fb="glance"] .gauge-zone:hover > :not(.lg-zone, :has(.lg-zone), .va-practice__glance, .va-practice__peek),
+    .va-practice[data-fb="glance"] .gauge-zone:hover > :not(.lg-zone, :has(.lg-zone), .va-practice__peek),
     .va-practice[data-fb="glance"] .gauge-zone:hover :has(.lg-zone) > :not(.lg-zone, :has(.lg-zone)) {
       filter: none;
     }
     .va-practice[data-fb="glance"] .gauge-zone:hover .va-gauge__readout {
       visibility: visible;
     }
-  }
-  .va-practice__glance {
-    display: none;
-    color: var(--fog);
-    font-size: 0.9rem;
-    text-align: center;
-  }
-  .va-practice[data-fb="glance"] .va-practice__glance {
-    display: block;
   }
   /* Blind hides the gauges and the cue card and shows the ear-first card. */
   .va-practice[data-fb="blind"] :is(.gauge-zone, .cue-card) {
@@ -64,9 +55,6 @@
     font-size: 1.5rem;
     font-weight: 600;
     color: var(--chalk);
-  }
-  .va-blind__lead {
-    color: var(--fog);
   }
   .va-blind__card {
     padding: 1rem;

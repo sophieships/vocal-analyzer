@@ -51,7 +51,6 @@ export const TAKE_FIGURES_CASES = {
         inBand: view.inBand,
         dwell: ctx.state.inTargetS,
         chip: ctx.ui.feedbackChip.root.querySelector("button").getAttribute("aria-label"),
-        caption: ctx.ui.glanceCaption.textContent,
         listenFor: ctx.ui.listenFor.textContent,
       };
     }

@@ -46,7 +46,7 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
   await chooseTakeSetting(page, 'Feedback', 'Glance');
-  await expect(page.getByText('Trust your ear. The gauge is here when you want it.', { exact: true })).toBeVisible();
+  await expect(page.locator('#practice-view main')).toHaveAttribute('data-fb', 'glance');
 
   await startIntoSilence(page);
   await expect(title(page)).toHaveText('Ready when you are');
