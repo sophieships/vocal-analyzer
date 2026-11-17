@@ -54,7 +54,7 @@ test('a take whose record was deleted is offered for Download and Discard only',
   const take = interruptedTake({ id: 'gone', startedAt: null, durationSeconds: 3, label: null, savable: true, deleted: true },
     { save: async () => { throw new Error('unused'); } } as unknown as TakeRecovery);
   assert.equal(take.save, null);
-  assert.equal(take.description, "A live take, 0:03 long, was found. This take's record was deleted — it can't be saved again.");
+  assert.equal(take.description, "A live take, 0:03 long, was found. This take's record was deleted, so it can't be saved again.");
   const region = renderTakeRecovery([take])!;
   assert.deepEqual([...region.querySelectorAll('button')].map(button => button.textContent), ['Download', 'Discard']);
 });

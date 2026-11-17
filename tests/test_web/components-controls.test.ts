@@ -185,7 +185,7 @@ test('the save status says Saving, then Saved, and a failure offers Retry and wh
   assert.equal(save.root.textContent, 'Saved');
   const retries: string[] = [];
   save.failed('Your band is still 165–255 Hz.', () => retries.push('retry'));
-  assert.equal(save.root.textContent, "Didn't save·RetryYour band is still 165–255 Hz.");
+  assert.equal(save.root.textContent, "Didn't save.RetryYour band is still 165–255 Hz.");
   (save.root.querySelector('button') as HTMLButtonElement).click();
   assert.deepEqual(retries, ['retry']);
 });

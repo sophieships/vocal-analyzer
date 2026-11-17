@@ -24,7 +24,7 @@ SHORT_LABELS: Final[dict[str, str]] = {
     "f4_median": "F4 median",
     "formant_ceiling_hz": "Formant search limit",
     "per_vowel_coverage": "Per-vowel coverage",
-    "hnr_db": "HNR · clarity",
+    "hnr_db": "HNR, clarity",
     "cpps_db": "CPPS",
     "voice_quality": "Voice quality H1*",
     "voice_quality_perception": "Voice quality, estimated",

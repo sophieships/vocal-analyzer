@@ -228,7 +228,7 @@ def test_a_failed_profile_save_stays_on_step_three_and_says_so(runs: dict[str, A
     end = runs["profile_save_fails"]["end"]
     assert end["stepOf"] == "Step 3 of 4"
     assert end["status"] == (
-        "Didn't save·RetryFeminine reference is not saved yet; you are on tracking only."
+        "Didn't save.RetryFeminine reference is not saved yet; you are on tracking only."
     )
 
 

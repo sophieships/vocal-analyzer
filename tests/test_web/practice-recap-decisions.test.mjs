@@ -108,7 +108,7 @@ test('each take log write that fails in Save after the rating is announced and f
     assert.equal(c.hooks.ui.saveBtn.disabled, false, `attempt ${attempt}`);
     assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn, `attempt ${attempt}`);
   }
-  assert.deepEqual(alerts(), ["Couldn't save — The browser storage is full.", "Couldn't save — The browser storage is full."]);
+  assert.deepEqual(alerts(), ["Couldn't save: The browser storage is full.", "Couldn't save: The browser storage is full."]);
   // Save takes focus before the failure shows, so the focus change cannot cut the alert off.
   assert.deepEqual(shownAtFocus, [false, false]);
   assert.equal([...c.hooks.ui.saveError.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
@@ -123,7 +123,7 @@ test('a 409 for a take already in the practice log says so, and Discard keeps it
   stored.set(id, { record_id: id, id, session_id: 'held-1', self_rating: 5 });
   c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
-  assert.equal(c.hooks.ui.saveError.textContent, 'Already saved — this take is in your practice log.');
+  assert.equal(c.hooks.ui.saveError.textContent, 'This take is already in your practice log.');
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
   // Save stays disabled, so focus moves to Discard, the one action left.
@@ -144,7 +144,7 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   const id = c.hooks.state.take.record_id;
   c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
-  assert.equal(c.hooks.ui.saveError.textContent, "This take's record was deleted — it can't be saved again.");
+  assert.equal(c.hooks.ui.saveError.textContent, "This take's record was deleted, so it can't be saved again.");
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
   assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);

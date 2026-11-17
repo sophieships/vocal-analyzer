@@ -95,7 +95,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     const lifted = runtimePackage(page);
     await expect(lifted.getByRole('status')).toHaveText('Ready to install', SLOW);
     await install(lifted);
-    await expect(lifted.getByRole('status')).toHaveText(/^Installed · /, SLOW);
+    await expect(lifted.getByRole('status')).toHaveText(/^Installed\. /, SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toHaveLength(1);
     await page.evaluate(() => { location.hash = '#recordings'; });
     await expect(libraryRows(page)).toHaveCount(1);

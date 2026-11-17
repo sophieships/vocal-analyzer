@@ -168,7 +168,7 @@ test('rate 4, lose the Save response, Save again: one record rated 4 and no 409;
   const id = c.hooks.state.take.record_id;
   await c.click(c.hooks.ui.ratingRadios[3]);
   await c.click(c.hooks.ui.saveBtn);
-  assert.equal(c.hooks.ui.saveError.textContent, "Couldn't save — Error: response lost");
+  assert.equal(c.hooks.ui.saveError.textContent, "Couldn't save: Error: response lost");
   await c.click(c.hooks.ui.saveBtn);
   assert.deepEqual(c.creates.map(body => body.self_rating), [4, 4]);
   assert.deepEqual([...stored.keys()], [id]);

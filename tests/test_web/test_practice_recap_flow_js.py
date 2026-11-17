@@ -235,7 +235,7 @@ def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
     assert failed["after"]["recapShown"] is True
     assert failed["after"]["saveDisabled"] is False
     assert failed["after"]["discardDisabled"] is False
-    assert failed["after"]["saveError"] == "Couldn't save — check the server and try again."
+    assert failed["after"]["saveError"] == "Couldn't save. Check the server and try again."
 
 
 def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_id(flow) -> None:
@@ -246,11 +246,11 @@ def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_i
     without the previous failure."""
     case = flow["save_retry_and_refusal"]
     network = case["networkFailure"]
-    assert network["saveError"] == "Couldn't save — check the server and try again."
+    assert network["saveError"] == "Couldn't save. Check the server and try again."
     assert (network["saveDisabled"], network["discardDisabled"]) == (False, False)
     assert network["recapShown"] is True
     assert case["refused"]["saveError"] == (
-        "The server refused this session (HTTP 422) — it can't be saved as-is."
+        "The server refused this take (HTTP 422), so it can't be saved."
     )
     assert case["saved"]["savedNotice"] == QUEUED
     assert len(case["errors"]) == 2
@@ -266,7 +266,7 @@ def test_a_save_refused_by_the_upgraded_browser_store_says_to_reload(flow) -> No
     """The browser build has no server; a store error shows its own advice."""
     case = flow["save_after_another_tab_upgraded_the_store"]
     assert case["saveError"] == (
-        "Couldn't save — Vocal Analyzer was updated in another tab. Reload this page to continue."
+        "Couldn't save: Vocal Analyzer was updated in another tab. Reload this page to continue."
     )
     assert case["recapShown"] is True
     assert case["saveDisabled"] is False
@@ -280,7 +280,7 @@ def test_a_save_retried_after_the_record_write_failed_submits_the_take_once_in_t
     build then analyzes, so Discard is not the only way out of the recap."""
     case = flow["save_retry_after_the_record_write_failed"]
     assert case["failed"]["saveError"] == (
-        "Couldn't save — Storage is full. Export recordings, then delete recordings"
+        "Couldn't save: Storage is full. Export recordings, then delete recordings"
         " or downloaded models to free space."
     )
     assert case["failed"]["recapShown"] is True

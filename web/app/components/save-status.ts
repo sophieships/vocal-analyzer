@@ -8,13 +8,13 @@ export interface SaveStatus {
   root: HTMLElement;
   saving(): void;
   saved(): void;
-  /** "Didn't save · Retry", then what is still in effect ("Your band is still 165–255 Hz."). */
+  /** "Didn't save." and Retry, then what is still in effect ("Your band is still 165–255 Hz."). */
   failed(inEffect: string, retry: () => void): void;
   clear(): void;
 }
 
 // Save status, beside the control that caused it (SETTINGS.md "Save model"): "Saving…" with a
-// spinner, "Saved" with a check that clears after a few seconds, or "Didn't save" with Retry and
+// spinner, "Saved" with a check that clears after a few seconds, or "Didn't save." with Retry and
 // what is still in effect. Announced politely. Event: retry, from the failed state.
 export function saveStatus(): SaveStatus {
   const root = el('span', { class: 'va-save', attrs: { role: 'status' } });
@@ -35,7 +35,7 @@ export function saveStatus(): SaveStatus {
     },
     failed(inEffect, retry) {
       show('failed', [
-        el('span', { text: "Didn't save" }), el('span', { text: '·', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { text: "Didn't save." }),
         button({ label: 'Retry', kind: 'quiet', dense: true, onPress: retry }),
         el('span', { class: 'va-save__effect', text: inEffect }),
       ]);

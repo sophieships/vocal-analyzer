@@ -72,7 +72,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     remove.hidden = !installed;
     if (!installed) { status.textContent = manifestUrl ? 'Ready to install' : 'Removed'; return; }
     const { download, unpacked } = packageSizes(installed.manifest);
-    status.textContent = `Installed · ${formatBytes(download)} download · ${formatBytes(unpacked)} of files on this device`;
+    status.textContent = `Installed. ${formatBytes(download)} download, ${formatBytes(unpacked)} on this device.`;
   };
   install.addEventListener('click', () => {
     if (!manifestUrl) return;
