@@ -25,6 +25,9 @@ _WORD = re.compile(r"[a-z]{4,}")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?")
 _TRANSCRIPT_KEYS = frozenset({"text", "full_text", "word_text"})
 _REFERENCE_KEYS = frozenset({"reference_name", "speaker_reference", "speaker_reference_name"})
+# Words the app's own summaries used when the fixtures were made. The fixtures keep those
+# summaries, so the words stay in them after the app's text drops them.
+_FORMER_APP_WORDS = frozenset({"strong"})
 
 
 def _fixture_blobs() -> Iterator[object]:
@@ -124,7 +127,7 @@ def test_no_word_name_or_date_from_the_snapshot_appears_in_the_fixtures() -> Non
 
     fixture_text = "\n".join(json.dumps(blob) for blob in _fixture_blobs())
     fixture_words = set(_WORD.findall(fixture_text.lower()))
-    leaked_words = sorted((words - app_words) & fixture_words)
+    leaked_words = sorted((words - app_words - _FORMER_APP_WORDS) & fixture_words)
     leaked_strings = sorted(
         text for text in names | dates if json.dumps(text)[1:-1] in fixture_text
     )

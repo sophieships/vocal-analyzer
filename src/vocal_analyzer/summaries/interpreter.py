@@ -47,11 +47,7 @@ _VOICE_QUALITY_LABELS = {
 
 def _dispersion_unavailable_explanation() -> str:
     """Explain why resonance could not be measured from whole-recording formants."""
-    return (
-        "Whole-recording formants were extracted, but fewer than 3 usable formants were "
-        "available for reliable formant-dispersion and VTL estimation. Resonance "
-        "is shown descriptively only for this result."
-    )
+    return "Fewer than 3 usable formants were found, so resonance is not measured."
 
 
 def _reference_band_phrase(label: str) -> str:
@@ -72,10 +68,10 @@ def _pitch_reference_sentence(median_hz: float, label: str) -> str:
 def _tracking_only_lead(result: AnalysisResult) -> str:
     """Build a value-only lead paragraph for the tracking-only profile.
 
-    The active profile suppresses reference-band classification entirely, so
-    the prose names the measured values and explicitly says no overlay was
-    applied. Downstream paragraphs (voice quality, confidence, methodology)
-    are band-agnostic and remain unchanged.
+    The active profile suppresses reference-range classification entirely, so
+    the prose names the measured values and nothing more. Downstream
+    paragraphs (voice quality, confidence, methodology) are band-agnostic
+    and remain unchanged.
     """
     median = result.pitch.median
     whole = result.formants.whole_recording
@@ -83,10 +79,7 @@ def _tracking_only_lead(result: AnalysisResult) -> str:
 
     sentences = [f"Your median pitch is {median:.0f} Hz."]
     if dispersion is not None:
-        sentences.append(
-            f"Your resonance (formant dispersion) is {dispersion:.0f} Hz."
-        )
-    sentences.append("Values are shown without a reference-band overlay.")
+        sentences.append(f"Your resonance (formant dispersion) is {dispersion:.0f} Hz.")
     return " ".join(sentences)
 
 
@@ -142,9 +135,7 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
     note = f"Voice quality is described with {label} at {value:.1f} dB."
     if median_f0_above_suppression(result):
         note += (
-            f" Because median pitch is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, treat "
-            "that value cautiously as a descriptive measure rather than a strong "
-            "classification cue."
+            f" It is less reliable when median pitch is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz."
         )
     note += correction_failed_note
     return note
@@ -177,37 +168,17 @@ def _classification_aware_lead(
             "We couldn't extract usable formant data from this recording, so "
             "resonance guidance is unavailable for this run."
         )
-    if whole is None:
-        if pitch_class == "androgynous":
-            return (
-                f"{pitch_sentence} "
-                "This legacy result's resonance values are descriptive only "
-                "because it predates whole-recording dispersion/VTL."
-            )
-        return (
-            f"{pitch_sentence} "
-            "This saved result predates whole-recording dispersion/VTL, so the "
-            "resonance is shown descriptively only here."
-        )
     if dispersion_class is None:
-        return (
-            f"{pitch_sentence} "
-            "Whole-recording formants are present, but there were not enough "
-            "usable formants to overlay the resonance band reliably in "
-            "this result."
-        )
+        # The formant note further down says why resonance is missing.
+        return pitch_sentence
     dispersion_sentence = (
-        "Your resonance also falls within "
-        f"{_reference_band_phrase(dispersion_class)}."
+        f"Your resonance also falls within {_reference_band_phrase(dispersion_class)}."
     )
     if pitch_class == dispersion_class:
         return (
             f"Your median pitch ({result.pitch.median:.0f} Hz) and resonance "
             "both fall within "
-            f"{_reference_band_phrase(pitch_class)}. "
-            "Because resonance is estimated from whole-recording formant "
-            "spacing, treat it as a descriptive size/resonance cue rather than "
-            "a definitive perception result."
+            f"{_reference_band_phrase(pitch_class)}."
         )
     if pitch_class == "androgynous":
         return (
@@ -327,9 +298,11 @@ def generate_summary(
         parts.append(
             f" Per-vowel analysis also found {n_segs} vowel segment"
             f"{'s' if n_segs != 1 else ''} across {n_classes} vowel "
-            f"class{'es' if n_classes != 1 else ''}. Raw F1/F2/F3 values are shown "
-            "descriptively only because individual vowels strongly affect them."
+            f"class{'es' if n_classes != 1 else ''}. F1, F2 and F3 depend on which "
+            "vowels were spoken."
         )
+        if result.formants.whole_recording.formant_dispersion_hz is None:
+            parts.append(f" {_dispersion_unavailable_explanation()}")
         if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
             parts.append(
                 f" Narrow coverage: this recording included {n_classes} vowel "
@@ -354,8 +327,8 @@ def generate_summary(
             f"\n\nFormant values are based on {n_segs} detected vowel "
             f"segment{'s' if n_segs != 1 else ''} across {n_classes} vowel "
             f"class{'es' if n_classes != 1 else ''}, weighted by stability and duration. "
-            "This saved result predates whole-recording dispersion/VTL, so the "
-            "per-vowel values are descriptive only."
+            "This result was saved before whole-recording resonance was measured, "
+            "so it has per-vowel formants only."
         )
         if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
             parts.append(
@@ -366,9 +339,8 @@ def generate_summary(
             )
     elif result.formants.whole_recording is not None:
         parts.append(
-            "\n\nNote: Formant (resonance) values are averaged across the whole recording "
-            "for continuity. Raw F1/F2/F3 values still depend on which vowels were spoken, "
-            "so they are shown descriptively rather than as gender categories."
+            "\n\nNote: Formants are averaged across the whole recording for continuity. "
+            "F1, F2 and F3 depend on which vowels were spoken."
         )
         if result.formants.whole_recording.formant_dispersion_hz is None:
             parts.append(f" {_dispersion_unavailable_explanation()}")

@@ -241,9 +241,9 @@ def test_summary_tracking_only_profile_emits_value_only_lead() -> None:
     result.goal_profile = "custom_tracking_only"
     summary = generate_summary(result)
     assert "None-labeled" not in summary
-    assert "Your median pitch is 180 Hz." in summary
-    assert "values are shown without a reference-band overlay" in summary.lower()
-    assert "without a reference-band overlay" in summary
+    assert summary.startswith(
+        "Your median pitch is 180 Hz. Your resonance (formant dispersion) is 1133 Hz.\n\n"
+    )
     # Classification phrasing must be absent from the lead paragraph.
     assert "reference range" not in summary
 
@@ -260,9 +260,8 @@ def test_summary_tracking_only_profile_omits_dispersion_when_absent() -> None:
     result = _make_result(pitch_median=180.0, include_whole=False, include_per_vowel=False)
     result.goal_profile = "custom_tracking_only"
     summary = generate_summary(result)
-    assert "Your median pitch is 180 Hz." in summary
+    assert summary.startswith("Your median pitch is 180 Hz.\n\n")
     assert "formant dispersion" not in summary.lower()
-    assert "values are shown without a reference-band overlay" in summary.lower()
 
 
 def test_summary_masculine_reference_uses_classification_lead() -> None:
@@ -270,8 +269,7 @@ def test_summary_masculine_reference_uses_classification_lead() -> None:
     result = _make_result(pitch_median=120.0)
     result.goal_profile = "masculine_reference"
     summary = generate_summary(result)
-    assert "reference range" in summary
-    assert "values are shown without a reference-band overlay" not in summary.lower()
+    assert "Your median pitch (120 Hz) falls within the masculine reference range." in summary
 
 
 def test_summary_profile_override_drives_classification_language() -> None:
@@ -292,7 +290,7 @@ def test_summary_profile_override_drives_classification_language() -> None:
 
     tracking = generate_summary(result, profile=get_profile("custom_tracking_only"))
     assert "reference range" not in tracking
-    assert "without a reference-band overlay" in tracking
+    assert tracking.startswith("Your median pitch is 210 Hz.")
 
     # Omitting profile falls back to the stored goal_profile (behavior-preserving).
     assert generate_summary(result) == feminine
@@ -423,8 +421,8 @@ def test_summary_reports_when_formants_are_unavailable():
     result = _make_result(include_whole=False, include_per_vowel=False)
     summary = generate_summary(result)
     assert "couldn't extract usable formant data" in summary.lower()
-    assert "whole-recording formants are present" not in summary.lower()
-    assert "predates whole-recording dispersion/vtl" not in summary.lower()
+    assert "Fewer than 3 usable formants" not in summary
+    assert "saved before whole-recording resonance was measured" not in summary
 
 
 def test_summary_explains_when_whole_recording_lacks_usable_dispersion():
@@ -433,8 +431,9 @@ def test_summary_explains_when_whole_recording_lacks_usable_dispersion():
     result.formants.whole_recording.formant_dispersion_hz = None
     result.formants.whole_recording.vtl_cm = None
     summary = generate_summary(result)
-    assert "not enough usable formants" in summary.lower()
-    assert "descriptively" in summary.lower()
+    explanation = "Fewer than 3 usable formants were found, so resonance is not measured."
+    assert summary.count(explanation) == 1
+    assert "reference range" in summary.split("\n\n")[0]
 
 
 def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
@@ -461,8 +460,8 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
         ),
     ]
     summary = generate_summary(result)
-    assert "predates whole-recording dispersion/vtl" in summary.lower()
-    assert "descriptive only" in summary
+    assert "saved before whole-recording resonance was measured" in summary
+    assert "per-vowel formants only" in summary
     assert "couldn't extract usable formant data" not in summary.lower()
     assert "weighted by stability and duration" in summary
 
