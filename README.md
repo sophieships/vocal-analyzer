@@ -14,7 +14,7 @@ interface.
 
 The browser version needs no account and no installation. Recordings, results and
 settings stay in your browser's storage on your device; nothing is uploaded. Before the
-first analysis it asks to download the acoustic engine, once; after that it also works
+first analysis it asks to download the analyzer, once; after that it also works
 offline.
 
 ## Install it yourself
@@ -73,6 +73,6 @@ Setup, the verification gate and repository conventions are in
 
 ## License
 
-MIT; see [LICENSE](LICENSE). The browser version's acoustic runtime bundles GPL-3.0-or-later
+MIT; see [LICENSE](LICENSE). The browser version's analyzer bundles GPL-3.0-or-later
 components (Parselmouth and Praat) and is distributed as a whole under that license; see
 [`web/browser-runtime/NOTICES.md`](web/browser-runtime/NOTICES.md).

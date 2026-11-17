@@ -81,7 +81,7 @@ def test_the_desktop_index_lists_the_sections_each_build_has(more: dict[str, dic
         "Display",
         "Analysis defaults",
         "Storage and backup",
-        "Analysis runtime",
+        "Analyzer",
         "Layout and setup",
         "Help",
         "Privacy",
@@ -98,7 +98,7 @@ def test_on_a_desktop_every_section_is_open_under_a_plain_heading(more: dict[str
         "Display",
         "Analysis defaults",
         "Storage and backup",
-        "Analysis runtime",
+        "Analyzer",
         "Layout and setup",
     ]
     assert {(s["heading"], s["bodyHidden"]) for s in sections} == {("plain", False)}
@@ -115,7 +115,7 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
         "Display": "Resonance in Hz.",
         "Analysis defaults": "Standard for new recordings.",
         "Storage and backup": "Checking storage use…",
-        "Analysis runtime": "Checking the downloaded packages…",
+        "Analyzer": "Checking the downloads…",
         "Remote access": "This server needs no key.",
         "Layout and setup": "Every page uses its standard layout.",
         "Help": "Recording tips, what each measurement means, and your data.",
@@ -174,14 +174,14 @@ def test_the_browser_summaries_name_storage_use_and_the_runtime(more: dict[str, 
     assert loaded["Storage and backup"] == (
         "42 MB used. Not yet protected from clean-up. 2 stored files without an entry."
     )
-    assert loaded["Analysis runtime"] == "Downloaded, 25 MB on this device."
+    assert loaded["Analyzer"] == "Downloaded, 25 MB on this device."
     assert rendered["trailingLinks"] == ["Help", "Privacy"]
     # The device steps then deleted the stray files and removed the runtime; the last storage
     # reading, after the import, is best-effort again.
     assert rendered["summaries"]["Storage and backup"] == (
         "42 MB used. Not yet protected from clean-up."
     )
-    assert rendered["summaries"]["Analysis runtime"] == (
+    assert rendered["summaries"]["Analyzer"] == (
         "Not downloaded yet; it downloads the first time you analyze."
     )
 

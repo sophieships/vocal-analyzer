@@ -1,5 +1,5 @@
 // The browser build's Settings sections, Storage and backup (storage use, backup export and
-// restore, files without a database entry) and Analysis runtime (the downloaded packages).
+// restore, files without a database entry) and Analyzer (the downloaded packages).
 import { device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
 import type { RestoreSummary } from './storage/restore';
@@ -87,7 +87,7 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
 
   const storage = [
     settingRow("Storage use",
-      "Recordings, analysis results and downloaded packages are stored in this browser, not on a server. "
+      "Recordings, results and downloads are stored in this browser. "
       + "Unless storage is persistent, the browser can delete them when the device runs low on space.",
       el("div", { class: "va-setting__stack", children: [reserveSpace(deviceUi.usage, "va-body", usageSizes),
         reserveSpace(deviceUi.persistence, "va-caption", persistenceSizes), deviceUi.persistBtn] })),
@@ -105,7 +105,7 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
   ];
   const runtime = [
     el("p", { class: "va-caption", text:
-      "Analysis runs in this browser with packages downloaded from this site. They are stored with your recordings." }),
+      "Analysis runs in this browser with downloads from this site, stored with your recordings." }),
     deviceUi.packages,
   ];
   return { storage, runtime };
@@ -262,7 +262,7 @@ function renderPackages() {
     while (deviceUi.packages.firstChild) deviceUi.packages.removeChild(deviceUi.packages.firstChild);
     const changed = function () { renderPackages(); refreshUsage(); };
     const runtimeControls = createPackageControls({ id: release.runtimeId, manifestUrl: release.runtimeManifestUrl,
-      expectedManifestSha256: release.runtimeManifestSha256, title: "Analysis runtime", heading: false,
+      expectedManifestSha256: release.runtimeManifestSha256, title: "Analyzer", heading: false,
       installer: operations.packages, remove: removeRuntime, onChange: changed });
     const statusRead = [runtimeControls.ready];
     const runtime = installed.find(function (item) { return item.id === release.runtimeId; });
@@ -302,7 +302,7 @@ function renderPackages() {
     return Promise.all(statusRead).then(() => undefined);
   }, function (err) {
     if (call !== latestPackagesRender) return;
-    deviceUi.packages.textContent = "Installed packages could not be listed: " + errorMessage(err);
+    deviceUi.packages.textContent = "The downloads could not be listed: " + errorMessage(err);
   });
 }
 

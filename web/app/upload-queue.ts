@@ -309,7 +309,7 @@ export const uploadQueue = {
     }, error => {
       list.forEach((file, i) => {
         jobs.set(ids[i], {filename: file.name, status: 'error', hasJob: false,
-          message: 'The analysis runtime could not be checked: ' + errorMessage(error)});
+          message: 'The analyzer could not be checked: ' + errorMessage(error)});
       });
       emit({type: 'changed'});
     });

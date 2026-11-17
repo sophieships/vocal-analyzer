@@ -103,7 +103,7 @@ function download(operations: DeviceOperations, bytes: number, show: (node: HTML
     const attempt = () => {
       show(progress);
       operations.downloadRuntime().then(() => settle(true), error => {
-        console.warn('The analysis runtime download failed', error);
+        console.warn('The analyzer download failed', error);
         const stopped = notice({ kind: 'error', title: 'The download stopped at ' + formatByteRange(last.receivedBytes, last.totalBytes),
           caption: 'Check the connection, then try again.',
           actions: [{ label: 'Try again', onPress: attempt }, { label: 'Not now', kind: 'quiet', onPress: () => settle(false) }] });

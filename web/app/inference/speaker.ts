@@ -63,7 +63,7 @@ export class BrowserSpeakerInference {
     try {
       // An absent package is not a failure of the package: installing it makes the model available.
       if (!await this.fromPackage(() => this.dependencies.packages.status(SPEAKER_PACKAGE_ID))) {
-        throw new ApplicationError('MODEL_NOT_INSTALLED', 'The speaker similarity model is not installed. Install it in Settings, under Analysis runtime.');
+        throw new ApplicationError('MODEL_NOT_INSTALLED', 'The speaker similarity model is not installed. Install it in Settings, under Analyzer.');
       }
       const lease = packageLease = await this.fromPackage(() => this.dependencies.packages.acquire(SPEAKER_PACKAGE_ID));
       await this.fromPackage(async () => this.validatePackage(lease.manifest));

@@ -21,12 +21,12 @@ Vocal Analyzer comes in two versions with the same Practice, Recordings and meas
 
 | | Browser version | Installed app |
 |---|---|---|
-| Setting up | Open the web page. Your first analysis asks to download the analysis runtime once and shows its size. | Install it on a computer, run its local server, and open the page it serves. |
+| Setting up | Open the web page. Your first analysis asks to download the analyzer once and shows its size. | Install it on a computer, run its local server, and open the page it serves. |
 | Where analysis runs | In your browser. Recordings are not uploaded. | On the computer that runs the server. A phone can use it over a private network. |
 | Where recordings are kept | In this browser, for this web address only | In a data folder on that computer |
 | Longest recording analyzed | 5 minutes | No length limit; uploads up to 500 MB |
 | Longest live take | 5 minutes | 10 minutes |
-| Without a network | Works once the runtime is downloaded | Needs the server running, not the internet |
+| Without a network | Works once the analyzer is downloaded | Needs the server running, not the internet |
 | Transcript and speaker similarity | No | Optional extras |
 | Backups | **Export backup** and **Restore backup** in Settings → **Storage and backup** | A backup file from the server, or a copy of the data folder |
 | Command line and config file | No | Yes |

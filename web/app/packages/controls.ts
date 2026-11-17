@@ -37,7 +37,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   const actions = Object.assign(document.createElement('div'), { className: 'flex gap-2 mt-3' });
   const install = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Install', className: 'btn-ghost rounded-xl px-4 h-10 text-sm' });
   const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
-  const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove package', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
+  const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
   actions.append(install, cancel, remove);
   if (options.heading === false) section.append(status, progress, actions);
   else section.append(heading, status, progress, actions);
@@ -48,7 +48,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     progress.hidden = value.state === 'installed';
     progress.max = Math.max(1, value.totalBytes);
     progress.value = value.receivedBytes;
-    status.textContent = value.state === 'verifying' ? 'Verifying package' :
+    status.textContent = value.state === 'verifying' ? 'Verifying the download' :
       `Downloaded ${formatBytes(value.receivedBytes)} of ${formatBytes(value.totalBytes)}`;
   };
   // A status read can finish after a later one that began after an install or removal; only the

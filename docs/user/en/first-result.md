@@ -91,7 +91,7 @@ The last two share a color, so the legend lists them together as **Experimental 
 
 **Not measured** lists measurements the app can't produce for this take, each with its reason:
 
-- **Speaker similarity — speaker model not installed**, in the browser version until you install the model under Settings → **Analysis runtime** ([Speaker similarity](/docs/speaker-similarity)).
+- **Speaker similarity — speaker model not installed**, in the browser version until you install the model under Settings → **Analyzer** ([Speaker similarity](/docs/speaker-similarity)).
 - **Voice quality, estimated — model trained on other measurement methods**, on a take analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** at the top of the reading to get a rating.
 
 ## Next

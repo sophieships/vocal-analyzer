@@ -199,7 +199,7 @@ function build() {
       buildReferencesSection(),
     ]),
     section("storage", "Storage and backup", device.storage, "browser"),
-    section("runtime", "Analysis runtime", device.runtime, "browser"),
+    section("runtime", "Analyzer", device.runtime, "browser"),
     section("remote", "Remote access", [accessKey.root], "native"),
     section("layout", "Layout and setup", [
       buildReminderSection(),

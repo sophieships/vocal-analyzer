@@ -18,7 +18,7 @@ import {el, errorMessage, triggerDownload} from '../shared/dom-helpers';
 
 const PROGRESS: Record<string, string> = {
   queued: 'Waiting for the analyzer to start…',
-  loading: 'Starting the analysis engine…',
+  loading: 'Starting the analyzer…',
   transcribing: 'Transcribing the recording…',
   analyzing: 'Analyzing the recording…',
 };

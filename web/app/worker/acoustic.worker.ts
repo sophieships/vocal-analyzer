@@ -40,7 +40,7 @@ async function handle(data: unknown): Promise<void> {
       return;
     }
     if (request.type === 'release') return;
-    if (busy) throw new ApplicationError('JOB_CONFLICT', 'The acoustic worker is busy.');
+    if (busy) throw new ApplicationError('JOB_CONFLICT', 'The analyzer is busy.');
     if ((request.type === 'analyze' && (!(envelope.bytes instanceof ArrayBuffer) || envelope.bytes.byteLength !== request.audio.byteLength ||
         request.audio.kind !== 'audio')) || typeof envelope.manifestUrl !== 'string' ||
         (envelope.expectedApplicationSha256 != null && typeof envelope.expectedApplicationSha256 !== 'string')) {

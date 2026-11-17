@@ -11,7 +11,7 @@ export interface JobFailure {text: string; retryable: boolean}
 
 const SAVED = 'The recording is saved, so you can retry the analysis.';
 const ENGINE_UNAVAILABLE: JobFailure = {
-  text: 'The analysis engine could not be downloaded or started. Check the connection, then retry.',
+  text: 'The analyzer could not be downloaded or started. Check the connection, then retry.',
   retryable: true,
 };
 const FAILURES: Record<string, JobFailure> = {
@@ -29,7 +29,7 @@ const FAILURES: Record<string, JobFailure> = {
     text: 'This recording needs more memory than the browser allows. Trim it or split it into shorter recordings.',
     retryable: false,
   },
-  UNSUPPORTED_BROWSER: {text: 'This browser cannot run the analysis engine. Use a current version of Chrome, Firefox or Safari.', retryable: false},
+  UNSUPPORTED_BROWSER: {text: 'This browser cannot run the analyzer. Use a current version of Chrome, Firefox or Safari.', retryable: false},
   RELEASE_INVALID: {text: 'This page is out of date. Reload it, then retry the analysis.', retryable: false},
   RECORDING_UNREADABLE: {text: 'The saved recording could not be read, so it cannot be analyzed.', retryable: false},
   STORAGE_QUOTA: {

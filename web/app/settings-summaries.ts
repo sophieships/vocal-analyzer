@@ -37,7 +37,7 @@ export function storageSummary(usage: { usage: number | null; persistence: strin
 /** The runtime's unpacked size, null when it is not downloaded, or 'damaged'; undefined before it is read. */
 export function runtimeSummary(runtime: number | null | 'damaged' | undefined, online: boolean): string {
   const waits = online ? '' : ' Downloads wait for a connection.';
-  if (runtime === undefined) return 'Checking the downloaded packages…';
+  if (runtime === undefined) return 'Checking the downloads…';
   if (runtime === 'damaged') return 'Damaged; it downloads again the next time you analyze.' + waits;
   if (runtime === null) return 'Not downloaded yet; it downloads the first time you analyze.' + waits;
   return 'Downloaded, ' + formatBytes(runtime) + ' on this device.';
