@@ -132,7 +132,7 @@ export function placeLabels(anchors: Array<{ x: number; y: number }>, top: numbe
 // stays at the 13 px floor (DESIGN-FOUNDATIONS.md §3).
 var W = 360;
 var H = 280;
-var PX0 = 52;
+var PX0 = 64;
 var PX1 = 348;
 var PY0 = 12;
 var PY1 = 228;
