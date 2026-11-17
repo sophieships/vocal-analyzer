@@ -4596,7 +4596,7 @@
           "pitch",
           "resonance"
         ],
-        "description": "Overlay targets for pitch, resonance, and expressiveness. Default profile; preserves the historical interpretation.",
+        "description": "Bands for pitch, resonance and expressiveness.",
         "display_name": "Feminine reference",
         "key": "feminine_reference",
         "target_bands": {
@@ -4629,7 +4629,7 @@
           "pitch",
           "resonance"
         ],
-        "description": "Overlay targets for pitch, resonance, and expressiveness.",
+        "description": "Bands for pitch, resonance and expressiveness.",
         "display_name": "Masculine reference",
         "key": "masculine_reference",
         "target_bands": {
@@ -4662,7 +4662,7 @@
           "pitch",
           "resonance"
         ],
-        "description": "Overlay targets for pitch, resonance, and expressiveness.",
+        "description": "Bands for pitch, resonance and expressiveness.",
         "display_name": "Androgynous reference",
         "key": "androgynous_reference",
         "target_bands": {
@@ -4692,7 +4692,7 @@
       },
       {
         "classify_metrics": [],
-        "description": "Render raw measurements with no reference band overlay. Use this profile to track changes over time without committing to a target.",
+        "description": "No bands; your numbers over time.",
         "display_name": "Tracking only",
         "key": "custom_tracking_only",
         "target_bands": {},

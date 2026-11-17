@@ -144,10 +144,7 @@ _REFERENCE_METRICS: frozenset[str] = frozenset({PITCH_METRIC, RESONANCE_METRIC})
 FEMININE_REFERENCE = VoiceGoalProfile(
     key="feminine_reference",
     display_name="Feminine reference",
-    description=(
-        "Overlay targets for pitch, resonance, and expressiveness. "
-        "Default profile; preserves the historical interpretation."
-    ),
+    description="Bands for pitch, resonance and expressiveness.",
     metric_targets=_BANDS,
     target_labels=MappingProxyType(
         {
@@ -169,7 +166,7 @@ FEMININE_REFERENCE = VoiceGoalProfile(
 MASCULINE_REFERENCE = VoiceGoalProfile(
     key="masculine_reference",
     display_name="Masculine reference",
-    description=("Overlay targets for pitch, resonance, and expressiveness."),
+    description="Bands for pitch, resonance and expressiveness.",
     metric_targets=_BANDS,
     target_labels=MappingProxyType(
         {
@@ -195,7 +192,7 @@ MASCULINE_REFERENCE = VoiceGoalProfile(
 ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
     key="androgynous_reference",
     display_name="Androgynous reference",
-    description=("Overlay targets for pitch, resonance, and expressiveness."),
+    description="Bands for pitch, resonance and expressiveness.",
     metric_targets=_BANDS,
     target_labels=MappingProxyType(
         {
@@ -217,11 +214,7 @@ ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
 CUSTOM_TRACKING_ONLY = VoiceGoalProfile(
     key="custom_tracking_only",
     display_name="Tracking only",
-    description=(
-        "Render raw measurements with no reference band overlay. Use "
-        "this profile to track changes over time without committing "
-        "to a target."
-    ),
+    description="No bands; your numbers over time.",
     metric_targets=_BANDS,
     target_labels=MappingProxyType({}),
     classify_metrics=frozenset(),
