@@ -1,4 +1,4 @@
-// Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
+// Layout behavior that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
 // Glance and Blind displays, its one-column layout and the phone's first screen, disabled ghost
 // buttons, the Progress trend's labels, and the phone fold of a reading. shell-layout.spec.mjs covers the sidebar, the phone
 // header and the tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs against
@@ -48,7 +48,7 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   await chooseTakeSetting(page, 'Feedback', 'Blind');
   await expect(gauge).toBeHidden();
   await expect(card).toBeVisible();
-  // At 1280 px the Blind block is at most 560 px wide and centred in the stage.
+  // At 1280 px the Blind block is at most 560 px wide and centered in the stage.
   const blind = await page.locator('#practice-view .va-blind').boundingBox();
   const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
   expect(blind.width).toBeLessThanOrEqual(560);
@@ -84,7 +84,7 @@ test('a disabled ghost button is drawn fainter than an enabled one', async ({ pa
 });
 
 // The page's ghost buttons may all be hidden, so this one places its own pair on top of the page,
-// styled only by the bundle, with the colour transition off so the hovered colour is final.
+// styled only by the bundle, with the color transition off so the hovered color is final.
 test('hovering a disabled ghost button leaves it unlit, while an enabled one lights up', async ({ page }) => {
   await page.goto('/#recordings');
   await page.evaluate(() => {
@@ -179,7 +179,7 @@ test('at desktop width the Progress chart takes the height the window leaves', a
   const box = await chart.boundingBox();
   expect(Math.abs(box.height - await drawnHeight())).toBeLessThanOrEqual(1);
   expect(box.width).toBeGreaterThan(1500);
-  // The page itself ends at the window's foot; the browser build's licence links follow it.
+  // The page itself ends at the window's foot; the browser build's license links follow it.
   const pageBottom = await page.locator('#progress-view main').evaluate(main => main.getBoundingClientRect().bottom);
   expect(pageBottom).toBe(1080);
   // A shorter window gives the chart less height, down to 320 px.

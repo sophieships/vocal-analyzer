@@ -26,7 +26,7 @@ export function chainFields(exercise: Exercise | null, sequenceId: string | null
   return { chain_vowel: position?.vowel ?? null, chain_index: position?.chainIndex ?? null, chain_step: position?.step ?? null };
 }
 
-/** The chain a take practises: the frozen take's position while it lives, the selection otherwise. */
+/** The chain a take practices: the frozen take's position while it lives, the selection otherwise. */
 export function currentChain(state: PracticeState): ChainPosition | null {
   if (state.take) {
     const { chain_vowel, chain_index, chain_step } = state.take.supplied;

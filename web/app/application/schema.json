@@ -2453,7 +2453,7 @@
       "type": "object"
     },
     "PerVowelEvidence": {
-      "description": "Coverage evidence for a per-vowel formant analysis.\n\nDescriptive-only \u2014 captures how many segments / vowel classes a result\nwas built from, and which language model's vowel centres were used to\ngroup them. Attached to :class:`PerVowelFormantAnalysis` so renderers\ncan flag narrow-coverage results without re-counting the lists.",
+      "description": "Coverage evidence for a per-vowel formant analysis.\n\nDescriptive-only \u2014 captures how many segments / vowel classes a result\nwas built from, and which language model's vowel centers were used to\ngroup them. Attached to :class:`PerVowelFormantAnalysis` so renderers\ncan flag narrow-coverage results without re-counting the lists.",
       "properties": {
         "language_model": {
           "default": "english_heuristic",
@@ -6605,7 +6605,7 @@
       "type": "object"
     },
     "SpeakerSimilarityResult": {
-      "description": "Cosine similarity between the current recording and an enrolled reference.\n\nDescriptive only. This is not speaker verification, not a judgement of\nthe person, and not a substitute for acoustic measures. The reference is\nuser-supplied; no default references ship with the project.\n\n``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two\nL2-normalised embeddings. The pair of model name/version fields lets the\nUI (and future integrity checks) surface when the live recording and the\nstored enrollment were computed under different embedding models \u2014 a\ncomparison across models is not meaningful and the analyzer treats it as\n``unavailable`` via an ``embedding_model_mismatch`` evidence reason.",
+      "description": "Cosine similarity between the current recording and an enrolled reference.\n\nDescriptive only. This is not speaker verification, not a judgment of\nthe person, and not a substitute for acoustic measures. The reference is\nuser-supplied; no default references ship with the project.\n\n``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two\nL2-normalized embeddings. The pair of model name/version fields lets the\nUI (and future integrity checks) surface when the live recording and the\nstored enrollment were computed under different embedding models \u2014 a\ncomparison across models is not meaningful and the analyzer treats it as\n``unavailable`` via an ``embedding_model_mismatch`` evidence reason.",
       "properties": {
         "cosine_similarity": {
           "title": "Cosine Similarity",

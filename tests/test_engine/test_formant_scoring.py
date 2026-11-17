@@ -61,7 +61,7 @@ def test_score_formant_track_normalizes_out_the_per_formant_magnitude_bias():
       (as a lower Burg ceiling would do) and genuinely *rougher* in relative
       terms (~7-8 % wobble), yet with **smaller absolute** Hz jumps.
 
-    The raw-Hz squared-diff cost (the pre-#432 behaviour) wrongly prefers
+    The raw-Hz squared-diff cost (the pre-#432 behavior) wrongly prefers
     ``LOW`` because its absolute jumps are smaller; the median-normalized cost
     correctly prefers the relatively smoother ``HIGH`` track.
     """

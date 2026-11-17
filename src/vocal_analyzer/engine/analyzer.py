@@ -148,7 +148,7 @@ class AnalysisConfig:
         if self.speaker_reference_name is not None:
             if not self.speaker_reference_name:
                 raise ValueError("speaker_reference_name must be a non-empty string or None")
-            # Reject unsanitisable names at config time so a typo on the
+            # Reject unsanitizable names at config time so a typo on the
             # CLI fails before the pipeline starts rather than crashing
             # mid-analysis inside load_enrollment.
             try:

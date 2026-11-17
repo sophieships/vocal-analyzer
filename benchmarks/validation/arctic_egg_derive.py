@@ -115,7 +115,7 @@ def _resampled(channel: np.ndarray, rate: int) -> np.ndarray:
 
 
 def align(channel: np.ndarray, release: np.ndarray) -> tuple[int, float]:
-    """Return the lag (samples) of ``release`` inside ``channel`` and the normalised peak."""
+    """Return the lag (samples) of ``release`` inside ``channel`` and the normalized peak."""
     size = 1 << int(np.ceil(np.log2(channel.size + release.size)))
     spectrum = np.fft.rfft(channel, size) * np.conj(np.fft.rfft(release, size))
     correlation = np.fft.irfft(spectrum, size)

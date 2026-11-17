@@ -2,7 +2,7 @@
 
 These CLI-facing ``Literal`` aliases live in a stdlib-only leaf module so the
 ``analyze`` command can annotate its typer options without importing the
-parselmouth-backed engine modules that own the surrounding behaviour. typer
+parselmouth-backed engine modules that own the surrounding behavior. typer
 resolves parameter annotations at command-registration time (a missing name
 raises ``NameError``), so the option types have to be importable from a light
 module. The engine modules that consume these aliases re-export them, so

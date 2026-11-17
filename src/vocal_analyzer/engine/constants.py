@@ -4,7 +4,7 @@ This module deliberately imports nothing beyond the stdlib so that a caller
 that only needs a threshold constant (e.g. the CLI ``_voice_quality_render``
 helper) does not transitively pull parselmouth, numpy, and the whole
 engine/perception graph just to read an ``int``. The engine modules that own
-the surrounding behaviour re-export these names, so existing importers keep
+the surrounding behavior re-export these names, so existing importers keep
 working.
 """
 

@@ -367,7 +367,7 @@ export function evidenceInfo(metric: Metric) {
     return { cls: EVIDENCE_CLASS[tier], label: EVIDENCE_TIERS[tier].label };
   }
 
-// The legend's entries, one per dot colour; tiers that share a colour share an
+// The legend's entries, one per dot color; tiers that share a color share an
 // entry, their catalog labels joined.
 export function evidenceLegend() {
     var entries: {cls: string; label: string}[] = [];

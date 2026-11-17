@@ -136,7 +136,7 @@ def test_realtime_duration_cap_with_hold_finalizes_held_job(tmp_path, monkeypatc
         wall_timeout_s=0.2,
     )
 
-    # The cap-triggered finalize held the take and labelled the stopped frame
+    # The cap-triggered finalize held the take and labeled the stopped frame
     # with the cap reason, just like explicit stop holds it.
     assert message["held"] is True
     assert message["reason"] == "duration_cap"

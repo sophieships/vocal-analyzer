@@ -37,10 +37,10 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   below 180 Hz, and concentrated in three of the ten women. PTDB-TUG has
   1,778 REF frames from 9 speakers at 250 Hz and above, too few to support
   a high-pitch accuracy claim by itself.
-- Pitch also has two known-contour references. `world-resynth` resynthesises
-  free-licence speech and sustained vowels with WORLD under authored F0
+- Pitch also has two known-contour references. `world-resynth` resynthesizes
+  free-license speech and sustained vowels with WORLD under authored F0
   contours (flat, glides, voicing gaps, note steps, vibrato), so the imposed F0
-  is exact on natural spectral envelopes, with vocoder artefacts. `vocadito`
+  is exact on natural spectral envelopes, with vocoder artifacts. `vocadito`
   scores 40 unaccompanied singing excerpts against musician-corrected F0. Both
   use the PTDB-TUG frame metrics; details in `benchmarks/PITCH_REFERENCES.md`.
 - Pitch has an instrumental anchor on the CMU ARCTIC bdl, jmk and slt
@@ -338,7 +338,7 @@ unavailable (`null`), not 0 dB.
 Some detector thresholds are tuned operating points with no literature source. They
 are documented where they are defined and covered by tests: the sibilant detector's
 high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
-centre-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
+center-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
 (`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
 (`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
 plausibility bands and identity-continuity weight and tolerance

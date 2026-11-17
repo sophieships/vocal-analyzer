@@ -7,7 +7,7 @@ import { SPEECH_WAV, analyze, libraryRows, openSettings, reportNotices } from '.
 
 test('a saved report is presented under the current bands after a target override', async ({ page }) => {
   await page.goto(process.env.E2E_ORIGIN);
-  // Analysed under the feminine reference profile: resonance band 1175-1300 Hz.
+  // Analyzed under the feminine reference profile: resonance band 1175-1300 Hz.
   await chooseFeminineReference(page);
   await analyze(page, SPEECH_WAV);
 

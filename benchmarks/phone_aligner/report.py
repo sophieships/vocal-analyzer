@@ -1,4 +1,4 @@
-"""Markdown tables of a phone-aligner report, with the licence findings per candidate."""
+"""Markdown tables of a phone-aligner report, with the license findings per candidate."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ LICENCES = {
     "ctc": (
         "harness MIT; onnxruntime MIT",
         "Apache-2.0 (facebook/wav2vec2-lv-60-espeak-cv-ft; ONNX export onnx-community, Apache-2.0)",
-        "yes, with the Apache-2.0 licence text and NOTICE",
+        "yes, with the Apache-2.0 license text and NOTICE",
         "espeak-ng phonemizer (GPL-3.0) not used: CMUdict (BSD-2-Clause) phones mapped "
         "to espeak symbols",
     ),
@@ -22,7 +22,7 @@ LICENCES = {
 }
 NOTE = (
     "Boundary agreement is measured against MFA's automatic LibriSpeech alignments: it measures "
-    "agreement with another aligner, with no hand-labelled ground truth."
+    "agreement with another aligner, with no hand-labeled ground truth."
 )
 
 
@@ -92,7 +92,7 @@ def render(report: dict[str, Any]) -> str:
         )
     lines += [
         "",
-        "## Licences",
+        "## Licenses",
         "",
         "| Candidate | Code | Weights | Ships with an MIT app | GPL dependency avoided |",
         "| --- | --- | --- | --- | --- |",

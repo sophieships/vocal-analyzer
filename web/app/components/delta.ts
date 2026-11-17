@@ -3,7 +3,7 @@ import { el } from '../shared/dom-helpers';
 /**
  * inside: moved into the band (sage). toward: closer to the band while still outside it (no
  * sage, #909). away: further from it. steady: no change. plain: a raw change without a band, with
- * no status colour or glyph.
+ * no status color or glyph.
  */
 type DeltaKind = 'inside' | 'toward' | 'away' | 'steady' | 'plain';
 

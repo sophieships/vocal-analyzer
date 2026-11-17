@@ -57,7 +57,7 @@ function http(): Adapter {
   return { app, id: 's1', seen, finish: async () => {}, close() {} };
 }
 
-/** The browser build with one analysed recording; its runtime answers the edit and stamps the analysis. */
+/** The browser build with one analyzed recording; its runtime answers the edit and stamps the analysis. */
 async function browser(): Promise<Adapter> {
   const { context } = await setup();
   const seen: string[] = [];

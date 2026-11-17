@@ -19,7 +19,7 @@ COMPETITOR_MIN_BINS = 8
 
 
 def local_minima(curve: Sequence[float] | np.ndarray) -> list[int]:
-    """Indices lower than both neighbours; an end point needs only its one neighbour higher.
+    """Indices lower than both neighbors; an end point needs only its one neighbor higher.
     A run of equal values counts once, at its first index."""
     values = np.asarray(curve, dtype=float)
     starts = np.flatnonzero(np.concatenate(([True], values[1:] != values[:-1])))

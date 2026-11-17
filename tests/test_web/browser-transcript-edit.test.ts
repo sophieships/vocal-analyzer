@@ -20,7 +20,7 @@ const first: EditedTranscript = {
 const second: EditedTranscript = { ...first, edited_at: '2026-11-01T10:05:00+00:00',
   words: [{ text: 'hello', start: 0, end: 0.5, changed: false }, { text: 'friend', start: 0.6, end: 1, changed: true }] };
 
-/** A browser application with one analysed recording; `answers` are the runtime's edits, in order. */
+/** A browser application with one analyzed recording; `answers` are the runtime's edits, in order. */
 async function editing(answers: EditedTranscript[]) {
   const fixture = await setup();
   const inputs: TranscriptEditInput[] = [];

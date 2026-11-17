@@ -1157,7 +1157,7 @@ def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client)
 
 
 def test_upload_classifies_first_party_importerror_as_error(client):
-    """ImportError on a non-whitelisted module must NOT be mis-labelled as 'install me'.
+    """ImportError on a non-whitelisted module must NOT be mis-labeled as 'install me'.
 
     Regression for PR #89 second-review Important #2: the original catch
     swallowed ANY ImportError as "optional dependency missing, run uv sync".

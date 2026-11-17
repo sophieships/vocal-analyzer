@@ -48,7 +48,7 @@ A lifecycle is written as an explicit state machine under these rules.
    signal is aborted. Cleanup (detaching audio, stopping a job watch, closing editing) listens for the
    abort. This replaces hand-written generation counters and load tokens.
 4. **The DOM is output only; the URL is also an input.** Rendering subscribes to the state, and no code
-   reads `data-*` attributes or `hidden` back to decide behaviour. A route change is an event, and every
+   reads `data-*` attributes or `hidden` back to decide behavior. A route change is an event, and every
    way of opening a reading navigates to `#recordings/<id>`.
 5. **Each lifecycle has one copy on each side of a boundary.** On the client, the upload queue's job map is
    the only caller of `watchJob`. It keeps the last `(status, attempt, phase)` for each job, ignores events
@@ -153,7 +153,7 @@ the abort.
 ## Falsifiable prediction
 
 After #1401, `web/app/studio/app.ts` holds none of the seven variables, no code under `web/app/studio/`
-reads `data-studio-page` or a `hidden` class to decide behaviour, and the generated-sequence test
+reads `data-studio-page` or a `hidden` class to decide behavior, and the generated-sequence test
 `tests/test_web/reading-machine.test.ts` finds no sequence that breaks "the recording on screen, the URL id
 and the Re-analyze target are the same id". After #1399, no code outside `JobStore.advance` writes a job's
 status, and a Hypothesis `RuleBasedStateMachine` over the real `JobStore` finds no sequence that reaches an

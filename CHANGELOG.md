@@ -76,7 +76,7 @@ device. Grouped by theme rather than one line per PR.
   (persisted per surface) — with carryover stages forced to Blind so the
   ear leads.
 - Score a live exercise contour from realtime packets, show a stabilized
-  resonance gauge and a pitch centre marker with per-metric dwell, and add
+  resonance gauge and a pitch center marker with per-metric dwell, and add
   an external-focus cue card.
 - Add an **ear-first take recap**: listen-back player, a 1–5 self-rating
   blurred until you rate or reveal it, and a delta versus your recent
@@ -264,15 +264,15 @@ device. Grouped by theme rather than one line per PR.
 ### WeSpeaker speaker-similarity integration
 - New optional speaker-similarity metric (#104) compares the current
   recording against a user-enrolled reference using cosine similarity
-  over L2-normalised WeSpeaker VoxCeleb ResNet34 LM speaker embeddings.
+  over L2-normalized WeSpeaker VoxCeleb ResNet34 LM speaker embeddings.
 - Descriptive tracking cue only: not speaker verification, not a
-  judgement of the voice, not a substitute for the acoustic measures.
+  judgment of the voice, not a substitute for the acoustic measures.
   Confidence caps at `moderate` with a single `descriptive_cue` reason
   so no renderer can mis-frame the value.
 - No default references ship. Enrollment is deliberate and available
   from the CLI, dashboard, or local API. The CLI command
   `vocal-analyzer enroll-reference AUDIO --name SLUG` saves a
-  sanitised-name JSON file under
+  sanitized-name JSON file under
   `platformdirs.user_data_dir("vocal-analyzer") / "enrollments"`;
   `vocal-analyzer list-references` prints the set.
 - `vocal-analyzer analyze --speaker-reference NAME` (plus optional
@@ -288,13 +288,13 @@ device. Grouped by theme rather than one line per PR.
   fbank extractor (80 bins, 25 ms / 10 ms Hamming, pre-emphasis 0.97,
   CMVN) matching the WeSpeaker training configuration.
   `engine/neural/speaker_embedding.py` wraps the full pipeline
-  (preprocess → fbank → ONNX session → L2-normalise) and pins the
+  (preprocess → fbank → ONNX session → L2-normalize) and pins the
   `WESPEAKER_VOXCELEB_RESNET34_MANIFEST` constant.
   `engine/neural/speaker_similarity.py` provides a guarded
   `cosine_similarity` helper with bounded, deterministic output.
 - `_build_metric_evidence` gains a `speaker_similarity` key with eight
   reason codes covering every gate failure. Rich CLI, Markdown, HTML,
-  and web surfaces all render the tile with the non-judgemental
+  and web surfaces all render the tile with the non-judgmental
   framing inline. `/api/v1/speaker-references` exposes enrolled names
   to the web form, and reference enrollment is available through the
   CLI, dashboard, and local API.

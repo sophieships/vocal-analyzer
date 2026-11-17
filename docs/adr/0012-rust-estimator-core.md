@@ -90,7 +90,7 @@ the question this ADR answers is where the rules live and what judges a port.
 - Keep Python per packet, in Pyodide in the browser (today). It leaves the two hosts different at
   rounding and keeps Python per packet in the browser, which proposal 4's goals (no 120 s browser cap,
   identical numbers on every platform) rule out.
-- C++ through Emscripten, as `web/browser-speech/` does. Rejected in proposal 4 in favour of Rust:
+- C++ through Emscripten, as `web/browser-speech/` does. Rejected in proposal 4 in favor of Rust:
   Cargo's lockfile, PyO3 and maturin for the binding, and a `wasm32-unknown-unknown` build with no
   Emscripten runtime.
 - wasm-bindgen and wasm-pack. Rejected: generated glue and another pinned tool for an ABI of a few

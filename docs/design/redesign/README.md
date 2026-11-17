@@ -4,7 +4,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 
 | File | What it specifies |
 |---|---|
-| [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, colour, type), DESIGN-COMPONENTS.md (band-scale, components), DESIGN-SHELL.md (app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
+| [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, color, type), DESIGN-COMPONENTS.md (band-scale, components), DESIGN-SHELL.md (app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
 | [PROGRESS.md](PROGRESS.md) | Progress, the trend page (29 Oct 2026; it took Home's trend when Home was removed) |
 | [LIBRARY.md](LIBRARY.md) | The Recordings library: the list, Select mode and the delete prompts (the 29 Oct 2026 frames) |
 | [RECORDINGS-COMPONENTS.md](RECORDINGS-COMPONENTS.md) | The Recordings components: Recording row, Select bar, Confirm delete, Transcript row, Timeline, Cursor readout (split from DESIGN-COMPONENTS.md §5) |
@@ -17,13 +17,13 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | [PRACTICE-COMPONENTS.md](PRACTICE-COMPONENTS.md) | Practice's component classes (ActionBar, LiveGauge, Transport, TakeSettings, …) |
 | [SETTINGS.md](SETTINGS.md) | Settings and first run (Session 4) |
 | [SYSTEM-STATES.md](SYSTEM-STATES.md) | Notices, undo, sheets, empty states and the shell (Session 5) |
-| [FIGMA.md](FIGMA.md) | How the Figma files are organised and how they map to these files |
+| [FIGMA.md](FIGMA.md) | How the Figma files are organized and how they map to these files |
 
 ## Rollout
 
 The redesign ships surface by surface. For a redesigned surface the spec leads and the code follows.
 
-- A PR that changes a redesigned surface's behaviour amends the spec in the same PR.
+- A PR that changes a redesigned surface's behavior amends the spec in the same PR.
 - Old and new CSS coexist during the rollout. Each surface PR deletes the old CSS rules that surface stops using.
 - Every value in the design system is a CSS custom property in [`src/vocal_analyzer/web/static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css), beside the shipped tokens. `docs/design/design-system.md` maps the shipped names to the redesign names.
 - The CSS pipeline is unchanged: component classes are written in `web/ui-src/input.css` and compile to `src/vocal_analyzer/web/static/dist/app.css`. The Design System's "bundle.css" is a canvas file; the repo has no file of that name.
@@ -95,7 +95,7 @@ Shared classes that belong to no single component (all *planned* except `.va-ico
 
 - Root and figures: `.va` (the app root), `.va-num` (tabular figures), `.va-unit`.
 - Type roles: `.va-live`, `.va-hnum`, `.va-page` (page title), `.va-section`, `.va-body`, `.va-caption`, `.va-label`, `.va-link`.
-- Colour text: `.va-metric-pitch`, `.va-metric-resonance`, `.va-metric-expressiveness`; `.va-status-in`, `.va-status-near`, `.va-status-out` (status ink on text, distinct from the `.va-status-pill`).
+- Color text: `.va-metric-pitch`, `.va-metric-resonance`, `.va-metric-expressiveness`; `.va-status-in`, `.va-status-near`, `.va-status-out` (status ink on text, distinct from the `.va-status-pill`).
 - `.va-card` (a card surface), and `.va-icon`, which shipped with its size set by the SVG's `width` and `height` rather than `--20` / `--18` modifiers.
 
 A component the library adds later gets a row here in the PR that adds it, and a planned row loses its mark in the PR that ships it.

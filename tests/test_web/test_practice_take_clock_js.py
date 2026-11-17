@@ -1,4 +1,4 @@
-"""Behaviour tests for the Transport's clock during a Practice take, driven through jsdom.
+"""Behavior tests for the Transport's clock during a Practice take, driven through jsdom.
 
 The cases live in ``tests/web_golden/practice_flow_take_figures_cases.mjs`` and
 run with the rest of ``practice_flow.mjs`` through the ``flow`` fixture: when

@@ -32,7 +32,7 @@ test('a WAV and a FLAC upload each save a report whose provenance names the uplo
   const SPEECH_FLAC = test.info().outputPath('cmu-slt-a0001.flac');
   execFileSync('uv', ['run', 'python', 'scripts/encode_flac_fixture.py', SPEECH_FLAC], { cwd: ROOT });
   await page.goto(process.env.E2E_ORIGIN);
-  // The provenance names the profile the report was analysed under; an unchosen goal is tracking only.
+  // The provenance names the profile the report was analyzed under; an unchosen goal is tracking only.
   await chooseFeminineReference(page);
   await analyze(page, SPEECH_WAV);
   await analyze(page, SPEECH_FLAC);
@@ -52,7 +52,7 @@ test('a WAV and a FLAC upload each save a report whose provenance names the uplo
   expect(wav.input_sha256).toBe(sha256(SPEECH_WAV));
   expect(wav.stored_sha256).toBeNull();
   expect(flac.input_sha256).toBe(sha256(SPEECH_FLAC));
-  // The FLAC upload is analysed as the WAV the browser decoded it to.
+  // The FLAC upload is analyzed as the WAV the browser decoded it to.
   expect(flac.stored_sha256).toMatch(/^[0-9a-f]{64}$/);
   expect(flac.stored_sha256).not.toBe(flac.input_sha256);
   expect(flac.method_versions).toEqual(wav.method_versions);

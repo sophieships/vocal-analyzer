@@ -86,7 +86,7 @@ _CPPS_STEP_SAMPLES: Final[int] = round(_CPPS_TIME_STEP * _CPPS_SAMPLING_FREQUENC
 
 # The cepstrogram is a 513-quefrency by 500-frames-per-second matrix of
 # doubles (about 4 MB per second of audio), and Praat's "Get CPPS" holds
-# three of them. Recordings longer than one chunk are analysed a chunk of
+# three of them. Recordings longer than one chunk are analyzed a chunk of
 # frames at a time, so cepstrogram memory stays bounded however long the
 # recording is (the resample and the per-frame values still grow with it).
 # Each chunk carries enough extra frames on both sides that the 10 ms time
@@ -166,7 +166,7 @@ def _cpps_frame_grid(sound: parselmouth.Sound) -> tuple[int, float]:
 
     Mirrors ``Sampled_shortTermAnalysis`` on the original sound, which is
     what "To PowerCepstrogram" calls before resampling. A recording shorter
-    than the window is analysed as one frame.
+    than the window is analyzed as one frame.
     """
     duration = sound.dx * sound.n_samples
     window = min(_CPPS_WINDOW_DURATION, duration)
@@ -228,7 +228,7 @@ def _chunked_cpps_frame_values(
     ``frame_count`` and ``first_time`` come from :func:`_cpps_frame_grid`,
     so the frames are the ones Praat analyses. The whole recording is
     resampled once, as Praat does, and each chunk is a 10 kHz slice of that
-    resample. Praat pre-emphasises each chunk itself, so every sample a
+    resample. Praat pre-emphasizes each chunk itself, so every sample a
     window reads has the value it has in the whole-recording analysis (a
     chunk's first sample, which lacks its predecessor, is never read).
     Samples outside the recording are zero, as Praat's frame copy makes them.

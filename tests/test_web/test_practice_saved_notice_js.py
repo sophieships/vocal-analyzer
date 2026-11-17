@@ -1,4 +1,4 @@
-"""Behaviour tests for the saved take's notice in Practice, through jsdom.
+"""Behavior tests for the saved take's notice in Practice, through jsdom.
 
 ``tests/web_golden/practice_saved_notice.mjs`` boots the real Practice surface, saves a
 take and feeds its analysis's job events to the notice at the top of the column: its

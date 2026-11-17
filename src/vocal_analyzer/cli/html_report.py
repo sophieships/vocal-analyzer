@@ -33,7 +33,7 @@ from vocal_analyzer.visualizations.vowel_charts import (
     render_vowel_space_svg,
 )
 
-# ── Colour palette ──────────────────────────────────────────────────────
+# ── Color palette ──────────────────────────────────────────────────────
 HTML_COLORS = {
     "masculine": "#4A90D9",
     "androgynous": "#E6C04A",
@@ -306,7 +306,7 @@ def _svg_gauge(
     unit: str,
     size: int = 200,
 ) -> str:
-    """Circular arc gauge with coloured zones and needle."""
+    """Circular arc gauge with colored zones and needle."""
     cx, cy = size / 2, size / 2 + 10
     r = size / 2 - 18
     # Arc from 210° to -30° (240° sweep), going clockwise
@@ -386,7 +386,7 @@ def _svg_spectrum_bar(
     width: int = 480,
     height: int = 24,
 ) -> str:
-    """Horizontal spectrum bar with three coloured zones and diamond."""
+    """Horizontal spectrum bar with three colored zones and diamond."""
     full_low = ranges.masculine.low
     full_high = ranges.feminine.high
     full_span = full_high - full_low
@@ -442,7 +442,7 @@ def _svg_radar(
     metrics: list[tuple[str, float, MetricRanges]],
     size: int = 340,
 ) -> str:
-    """Radar / spider chart with all metrics normalised to 0-1."""
+    """Radar / spider chart with all metrics normalized to 0-1."""
     cx, cy = size / 2, size / 2
     r_max = size / 2 - 40
     n = len(metrics)
@@ -928,7 +928,7 @@ def render_html(
     ``metrics`` is the canonical metric registry payload — when omitted,
     :func:`build_metric_displays` is invoked on ``result``. Passing it
     explicitly lets the web layer reuse the metric_displays it already
-    serialised into the API response without rebuilding them.
+    serialized into the API response without rebuilding them.
     """
     if result.audio_info.recording_date:
         title_date = safe_strftime(result.audio_info.recording_date, "%Y.%m.%d")

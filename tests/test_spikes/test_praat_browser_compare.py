@@ -1,4 +1,4 @@
-"""Behaviour of the browser parity release gate (spikes/praat_browser/compare.py)."""
+"""Behavior of the browser parity release gate (spikes/praat_browser/compare.py)."""
 
 from __future__ import annotations
 

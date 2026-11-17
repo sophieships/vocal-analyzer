@@ -58,7 +58,7 @@ test('without rows the Phrase view is 12 s around the playhead', () => {
   assert.deepEqual(V.fitView([], 60, 120), { start: 54, end: 66 });
 });
 
-test('the view keeps the playhead centred and clamps at both ends', () => {
+test('the view keeps the playhead centered and clamps at both ends', () => {
   assert.deepEqual(V.viewFor(60, 12, 120), { start: 54, end: 66 });
   assert.deepEqual(V.viewFor(0, 12, 120), { start: 0, end: 12 });
   assert.deepEqual(V.viewFor(120, 12, 120), { start: 108, end: 120 });
@@ -72,7 +72,7 @@ test('the phone\'s window shows a take that opens on silence from its first row,
   assert.equal(V.compactCentre(late, 0, 4), 31.5);
   assert.deepEqual(V.viewFor(V.compactCentre(late, 0, 4), 4, 340), { start: 29.5, end: 33.5 });
   assert.equal(V.compactCentre(late, 31, 4), 31.5);
-  // From 31.5 s on, the playhead is the centre.
+  // From 31.5 s on, the playhead is the center.
   assert.equal(V.compactCentre(late, 32, 4), 32);
   assert.equal(V.compactCentre(late, 230, 4), 230);
   assert.equal(V.compactCentre([], 0, 4), 0);

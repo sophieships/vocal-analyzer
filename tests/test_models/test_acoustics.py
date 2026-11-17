@@ -1,4 +1,4 @@
-"""Behaviour of the dispersion -> vocal-tract length conversion."""
+"""Behavior of the dispersion -> vocal-tract length conversion."""
 
 import pytest
 

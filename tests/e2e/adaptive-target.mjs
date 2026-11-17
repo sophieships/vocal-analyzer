@@ -234,7 +234,7 @@ export async function adaptiveTargetRun(page, mode) {
   });
 
   // The next take is scored against 185.3 Hz. Three fifths of it at 185.3 Hz and two at 250 Hz
-  // (+519 cents) centre the median but leave 3 in 5 frames within tolerance: the target holds.
+  // (+519 cents) center the median but leave 3 in 5 frames within tolerance: the target holds.
   // Its only earlier take has a different anchor, so nothing is comparable yet.
   await take(page, mode, [[185.3, 0.6], [250, 0.4]], 5);
   await skipRating(page);

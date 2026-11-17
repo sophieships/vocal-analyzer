@@ -34,7 +34,7 @@ EVENTS_URL = "/api/v1/jobs/{job_id}/events"
 def client(tmp_path, monkeypatch):
     """A TestClient with an isolated job store and a fresh event bus.
 
-    ``expire_jobs`` is neutralised so the stale-job watchdog can never
+    ``expire_jobs`` is neutralized so the stale-job watchdog can never
     flip a freshly-seeded ``analyzing`` job to ``error`` mid-test if the
     timeout is ever tuned down toward test timescales.
     """

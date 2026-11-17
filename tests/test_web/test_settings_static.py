@@ -1,4 +1,4 @@
-"""Behaviour coverage for the Settings surface (web/app/settings.ts) outside the profile and bands.
+"""Behavior coverage for the Settings surface (web/app/settings.ts) outside the profile and bands.
 
 These tests boot settings.ts under jsdom with a stubbed application, run each scenario's steps
 (change a select, a segment or a field, load again after a failure) and read what the page

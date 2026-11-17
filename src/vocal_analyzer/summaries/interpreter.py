@@ -1,7 +1,7 @@
 """Plain-English summary of analysis results.
 
 :func:`generate_summary` is the only public entry point: a short data-only
-paragraph synthesising pitch, resonance, and voice-quality findings. The
+paragraph synthesizing pitch, resonance, and voice-quality findings. The
 registry carries no coaching language and neither does this module.
 
 Numeric metric values still flow through
@@ -55,7 +55,7 @@ def _dispersion_unavailable_explanation() -> str:
 
 
 def _reference_band_phrase(label: str) -> str:
-    """Name a reference band without implying a judgement of the speaker.
+    """Name a reference band without implying a judgment of the speaker.
 
     The phrasing deliberately says "reference band" rather than "range" and
     says a value "falls within" a band rather than "is in" one, because the

@@ -1,4 +1,4 @@
-"""Behaviour coverage for Settings' Display section (web/app/settings-display.ts).
+"""Behavior coverage for Settings' Display section (web/app/settings-display.ts).
 
 These tests boot settings.ts under jsdom with a stubbed application (settings_harness.py) and read
 what Display shows: the resonance unit, timeline and appearance, and the loading Skeleton.

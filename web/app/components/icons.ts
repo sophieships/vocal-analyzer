@@ -1,6 +1,6 @@
 import { svgEl } from '../shared/dom-helpers';
 
-// The shell's Lucide icons (ISC licence, lucide.dev), as their SVG parts: a string is a path's
+// The shell's Lucide icons (ISC license, lucide.dev), as their SVG parts: a string is a path's
 // `d`, an object a circle or rect. Outline only, in currentColor, 1.75 px at 20 px (DESIGN.md §5).
 const ICONS = {
   house: ['M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8',

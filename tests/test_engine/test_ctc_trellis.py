@@ -76,7 +76,7 @@ def test_the_wildcard_emits_each_frames_best_non_blank_token() -> None:
 
 
 def test_a_wildcard_token_takes_the_frames_between_two_known_words() -> None:
-    # columns: blank, a, b. Frames 1 and 2 favour b, which neither known word contains here.
+    # columns: blank, a, b. Frames 1 and 2 favor b, which neither known word contains here.
     log_probs = _log_probs(
         [
             [0.1, 0.8, 0.1],

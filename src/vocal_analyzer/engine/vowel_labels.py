@@ -1,6 +1,6 @@
 """Leaf vowel-class label lookup shared by the engine and CLI renderers.
 
-The vowel-class centre table and its label lookup are pure ``dict`` data with
+The vowel-class center table and its label lookup are pure ``dict`` data with
 no acoustic dependencies, so they live here in a stdlib-only leaf module. That
 lets lightweight renderers (``cli/display.py``) call :func:`vowel_class_label`
 without importing :mod:`vocal_analyzer.engine.vowel_segments`, which pulls
@@ -24,7 +24,7 @@ class _VowelClassSpec(TypedDict):
 
 
 # --- Approximate vowel space cluster centers inspired by Hillenbrand et al. (1995) ---
-# English-inspired heuristic: the class centres below reflect American
+# English-inspired heuristic: the class centers below reflect American
 # English vowel space averages and are used for grouping detected segments
 # into broad classes, not for clinical assessment. Speakers of other
 # languages (or dialects with markedly different vowel inventories) may be

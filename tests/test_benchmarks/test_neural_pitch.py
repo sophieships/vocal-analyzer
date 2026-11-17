@@ -23,12 +23,12 @@ def _harmonic_tone(f0_hz: float, seconds: float = 1.5) -> parselmouth.Sound:
     return parselmouth.Sound(0.3 * values / np.max(np.abs(values)), SAMPLE_RATE)
 
 
-def test_nearest_frame_values_takes_the_nearest_centre_and_drops_far_targets() -> None:
+def test_nearest_frame_values_takes_the_nearest_center_and_drops_far_targets() -> None:
     source = Track(np.array([0.0, 0.016, 0.032]), np.array([100.0, 200.0, 300.0]))
 
     sampled = nearest_frame_values(source, np.array([0.0, 0.01, 0.02, 0.05]))
 
-    # 0.05 s is 18 ms from the last centre, beyond half the 16 ms hop.
+    # 0.05 s is 18 ms from the last center, beyond half the 16 ms hop.
     assert sampled.tolist() == [100.0, 200.0, 200.0, 0.0]
 
 

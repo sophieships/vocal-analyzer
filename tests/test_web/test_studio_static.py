@@ -1,4 +1,4 @@
-"""Behaviour coverage for the Studio detail pane (web/app/studio/studio.ts).
+"""Behavior coverage for the Studio detail pane (web/app/studio/studio.ts).
 
 The pure helpers live in studio-logic.ts and are node-tested in
 test_studio_logic_js.py. These tests render a take under jsdom and read the

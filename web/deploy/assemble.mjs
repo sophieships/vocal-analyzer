@@ -192,7 +192,7 @@ shellFiles.push(releaseAsset);
 await writeFile(resolve(output, 'shell-manifest.json'), JSON.stringify({ version: shellVersion(shellFiles), applicationMode, files: shellFiles }) + '\n');
 const partLinks = list => list.map(part => `<li><a href="${part.url}" download>${part.url.split('/').at(-1)}</a> — ${part.size_bytes} bytes; SHA-256 <code>${part.sha256}</code></li>`).join('\n');
 const previousSources = previous ? `<h2>Runtime of the previous release</h2><p>Pages opened before this release can still install runtime <code>${previous.release.runtimeId}</code>. Its corresponding source archive has SHA-256 <code>${previous.release.source.sha256}</code>; reconstruct it from these parts as above.</p><ul>${partLinks(previous.release.source.parts)}</ul><p><a href="${previous.release.noticesUrl}">Notices</a></p>` : '';
-// The speaker package carries its licence and notice texts as .txt assets; its manifest links the originals.
+// The speaker package carries its license and notice texts as .txt assets; its manifest links the originals.
 const modelLicenses = (title, model) => model ? `<h3>${title}</h3><ul>${model.manifest.assets.filter(asset => asset.path.endsWith('.txt')).map(asset => `<li><a href="/${model.base}/${asset.path}">${asset.path}</a></li>`).join('\n')}</ul>` : '';
 const links = partLinks(parts);
 const commands = parts.map(part => `curl --fail --retry 3 --continue-at - -O "$ORIGIN${part.url}"`).join('\n');

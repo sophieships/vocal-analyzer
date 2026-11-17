@@ -37,7 +37,7 @@ export interface TrendChartProps {
 
 const WIDTH = 736, PAD_RIGHT = 44, PAD_TOP = 8, PAD_BOTTOM = 28;
 
-/** True when the measurement method changes between two neighbouring points: the line breaks there. */
+/** True when the measurement method changes between two neighboring points: the line breaks there. */
 export function methodBreaks(points: TrendPoint[]) {
   return points.some((p, i) => i > 0 && (p.method ?? null) !== (points[i - 1].method ?? null));
 }

@@ -77,7 +77,7 @@ outside; a custom 150–160 Hz band reads 142 Hz near and 141 Hz outside, 169 Hz
 - **Expressiveness.** No source reports a JND for F0 SD. 0.5 ST is above the 0.4 ST
   floor and near the top of the within-session spread; it is the least supported value.
 
-The margins are judgement on that evidence. The full write-up is in the research note
+The margins are judgment on that evidence. The full write-up is in the research note
 for #905.
 
 ## Wording

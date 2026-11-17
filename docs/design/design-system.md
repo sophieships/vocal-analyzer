@@ -2,9 +2,9 @@
 
 The web UI (Practice / Recordings / Progress / Settings) is **strict TypeScript ES modules built by Vite** (`web/app/`), styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
-covers the tokens, theming, components, fonts, and the build. The behavioural
+covers the tokens, theming, components, fonts, and the build. The behavioral
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
-summarised in `AGENTS.md` and specified in `presentation-policy.md`.
+summarized in `AGENTS.md` and specified in `presentation-policy.md`.
 
 ## Surfaces & rendering
 
@@ -51,7 +51,7 @@ hardcode hex values in JS or component CSS.
 ### Redesign tokens
 
 The same file holds the redesign tokens below the shipped ones: surfaces,
-text, accent, error, status, metric, reference, gauge and shadow colours per
+text, accent, error, status, metric, reference, gauge and shadow colors per
 theme, and space, radius, frame, band-scale, chart, motion and type tokens on
 `:root`. `docs/design/redesign/` specifies them, and its README lists the three
 names prefixed with `va-` to avoid Tailwind's theme variables (`--va-radius-sm`,
@@ -130,7 +130,7 @@ optional`, and `index.html` preloads the above-the-fold Archivo and Martian
 Mono files. The
 `static/fonts/*.woff2` files are **copied from `node_modules`** by
 `web/ui-src/copy-fonts.mjs` (`npm run fonts` / `make fonts`) and committed;
-their licences are in `static/licenses/`. `url()`s resolve relative to the
+their licenses are in `static/licenses/`. `url()`s resolve relative to the
 served bundle at `/dist/app.css`, hence `../fonts/`.
 
 ## Build

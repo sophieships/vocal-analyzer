@@ -13,7 +13,7 @@ from typing import Final
 
 TOOLTIPS: Final[dict[str, str]] = {
     # The three band metrics' sentences are also Settings' and Practice's explain sheets
-    # (catalog.json ``tooltips``), so they speak to the person practising.
+    # (catalog.json ``tooltips``), so they speak to the person practicing.
     "f0": (
         "How high or low your voice sits, as the middle of your speaking pitch across a recording."
     ),

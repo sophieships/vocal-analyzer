@@ -257,7 +257,7 @@ def reference_source(anchor: PTDBPitchAnchor) -> dict[str, object]:
 
 @dataclass(frozen=True)
 class AlignedReferenceFrames:
-    """REF frames and the analyzer track for one row, centre-trimmed to the same length.
+    """REF frames and the analyzer track for one row, center-trimmed to the same length.
 
     ``reference`` holds the ``REFERENCE_COLUMNS``; ``first_reference_frame`` is the
     index in the REF file of its first row, so REF frame times can be recovered.

@@ -77,7 +77,7 @@ def test_measure_sound_skips_a_recording_shorter_than_the_window() -> None:
 
 def test_measure_sound_classifies_a_half_sample_window_start_as_a_tie() -> None:
     # 501 samples at 10 kHz: Praat's window shrinks to the 50.1 ms recording and
-    # starts half a sample before the first sample's centre.
+    # starts half a sample before the first sample's center.
     sound = parselmouth.Sound(np.ones(501), sampling_frequency=10_000)
 
     assert cpps_parity.measure_sound("501", sound, chunk_sizes=(300,))["window_ties"] is True

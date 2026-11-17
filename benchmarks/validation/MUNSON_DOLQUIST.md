@@ -33,7 +33,7 @@ stimulus manifest (workbook rows joined to the WAVs by basename) to
 demand from its OSF URL and checked against its listed SHA256 (the `pinned_http_files` archive
 format). Reading the workbook needs openpyxl from the `perception` extra. 240 rows are rated;
 `POV_003_sent16_Y` and `POV_009_sent12_Z` have no workbook row and stay out of every perception
-join. Empty workbook cells stay null. The manifest keeps the listeners' gender categorisation
+join. Empty workbook cells stay null. The manifest keeps the listeners' gender categorization
 shares (three listener groups) and leaves out the orientation columns.
 
 ```bash

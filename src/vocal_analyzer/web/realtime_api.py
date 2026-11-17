@@ -369,7 +369,7 @@ async def _handle_text_message(
             await websocket.send_json(started_message)
         except (BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect):
             # The client vanished in the window between a successful
-            # create_session() and this acknowledgement. Every other send in
+            # create_session() and this acknowledgment. Every other send in
             # this module is guarded; this one was not, so the raise used to
             # propagate before ``connection`` was returned to the caller — its
             # ``finally`` then tore down ``None`` and permanently leaked the

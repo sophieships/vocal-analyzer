@@ -1,4 +1,4 @@
-"""Tests for enrollment CRUD and name sanitisation."""
+"""Tests for enrollment CRUD and name sanitization."""
 
 from __future__ import annotations
 
@@ -293,6 +293,6 @@ def test_save_enrollment_cleans_up_tmp_on_os_error(
     with pytest.raises(OSError, match="simulated rename failure"):
         _save_default(tmp_path)
 
-    # No .tmp (or any other) artefact should be left behind in tmp_path.
+    # No .tmp (or any other) artifact should be left behind in tmp_path.
     leftovers = list(tmp_path.iterdir())
     assert leftovers == [], f"unexpected files left after failed save: {leftovers}"

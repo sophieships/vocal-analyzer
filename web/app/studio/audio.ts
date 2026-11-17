@@ -2,7 +2,7 @@
  * Audio playback controller using HTMLAudioElement.
  *
  * Provides play/pause, seeking, speed control, and current-time queries
- * for synchronising the timeline cursor. Whether it plays is the element's own
+ * for synchronizing the timeline cursor. Whether it plays is the element's own
  * `paused`, and its `play` and `pause` events drive the frame loop and
  * onPlayingChange, so a pause from the OS media keys or a device change shows.
  */

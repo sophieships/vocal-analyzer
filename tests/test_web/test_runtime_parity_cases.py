@@ -38,7 +38,7 @@ EMBEDDING = (np.array([0.6, 0.8], dtype=np.float32), "wespeaker_voxceleb_resnet3
 
 
 def _represented(client) -> tuple[dict, dict, dict]:
-    """Analyse under the case's goal, set its band override and read the session again.
+    """Analyze under the case's goal, set its band override and read the session again.
 
     Returns the stored report before the override, the stored report after the read, and the
     presented report.

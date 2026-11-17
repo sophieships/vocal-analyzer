@@ -1,4 +1,4 @@
-"""Behaviour tests for Practice's target bands, driven through jsdom.
+"""Behavior tests for Practice's target bands, driven through jsdom.
 
 ``tests/web_golden/practice_flow.mjs`` boots the real Practice surface; these
 cases cover goal saves made in Settings, target loading and refresh failures, the bands a take

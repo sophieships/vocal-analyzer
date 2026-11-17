@@ -13,7 +13,7 @@ creation timestamp). Profile-aware references are a future concern.
 
 No default references ship with the project, per issue #104. A
 reference is always user-recorded, so the analyzer surfaces cosine
-similarity as a *descriptive tracking cue* — not a judgement of the
+similarity as a *descriptive tracking cue* — not a judgment of the
 voice against any population baseline.
 
 Enrollments record the model artifact sha256 and preprocessing identity.
@@ -154,7 +154,7 @@ def save_enrollment(
     directory: Path | None = None,
     created_at: str | None = None,
 ) -> Path:
-    """Serialise an enrollment to disk via atomic rename.
+    """Serialize an enrollment to disk via atomic rename.
 
     Returns the file path the enrollment was written to. Overwrites an
     existing enrollment with the same name — users re-record against

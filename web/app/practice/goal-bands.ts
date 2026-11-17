@@ -110,7 +110,7 @@ export function loadTarget(surface: PracticeSurface) {
     renderGoalBand(state, ui);
     updateBands(state);
   }).catch(function (err) {
-    // Every verdict on this surface — gauge pills, trace colour, the saved
+    // Every verdict on this surface — gauge pills, trace color, the saved
     // record's % in the target band — is computed against these bands, so a failed
     // refresh must keep the last good bands (not silently null resonance)
     // and say so where the user can see it. The flag lets the recap tell

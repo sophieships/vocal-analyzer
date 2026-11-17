@@ -240,7 +240,7 @@ def measure_row(
             raw, normalized = Path(row["raw_path"]), Path(row["normalized_path"])
             provenance = json.loads(provenance_path(raw).read_text())
             if spec_sha256(provenance["spec"]) != row["spec_sha256"]:
-                raise ValueError("Saved anchor spec differs from declared catalogue")
+                raise ValueError("Saved anchor spec differs from declared catalog")
         except Exception as exc:
             row["failures"]["saved_input"] = {"error_type": type(exc).__name__, "error": str(exc)}
             write_json(row_dir / "row.json", row)

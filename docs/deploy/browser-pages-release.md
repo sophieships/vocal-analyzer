@@ -137,7 +137,7 @@ Preserve all parts, licenses, notices, manifest, and build materials for every
 publicly distributed runtime release.
 
 The speaker package's model is larger than one asset may be, so `speaker-package.py`
-splits it into 24 MiB parts that the package installer verifies and joins. Its licence and
+splits it into 24 MiB parts that the package installer verifies and joins. Its license and
 notice texts are `.txt` assets of the package, and the sources page links them. The
 current release has a same-origin network policy. Another package larger than the Pages
 cap must use the same parts or an explicitly configured static origin. For an external static R2 origin, set an exact allowed origin in CSP,

@@ -36,7 +36,7 @@ interface RerunCompletion {
 }
 
 /**
- * Leaves the recording that rerun `row` re-analysed with one session, the newest rerun request's
+ * Leaves the recording that rerun `row` re-analyzed with one session, the newest rerun request's
  * (ADR 0004), inside the transaction `tx` that completes `row`. With S the session the rerun was
  * made from: a done rerun of S requested later discards `row`; else `row` replaces S when it is
  * saved, else every done rerun of S (all requested earlier); with none of them left, the person

@@ -93,7 +93,7 @@ def _seeded_store(
     count: int = 0,
     labels: list[str] | None = None,
 ) -> JobStore:
-    """Build a temp store, optionally seed N labelled sessions, and patch it in.
+    """Build a temp store, optionally seed N labeled sessions, and patch it in.
 
     Sessions are seeded with strictly decreasing ``created_at`` so that the
     store's most-recent-first ordering is deterministic: the first label is

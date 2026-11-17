@@ -192,7 +192,7 @@ def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status)
 def test_watchdog_handles_mixed_state_in_one_pass(client):
     """Mixed-state sweep: two stuck + one progressing + one terminal.
 
-    Pins the sweep's state-machine behaviour: each job is classified
+    Pins the sweep's state-machine behavior: each job is classified
     independently, and a future "simplification" that short-circuits
     on first match (e.g. early return, break-on-flip) would fail here.
     Not a race test — true concurrent-flip races can't be exercised

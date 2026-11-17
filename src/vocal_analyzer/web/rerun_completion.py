@@ -1,4 +1,4 @@
-"""A completed re-run replaces the session it re-analysed (ADR 0004)."""
+"""A completed re-run replaces the session it re-analyzed (ADR 0004)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 def _consumer(job: Job) -> TranscriptConsumer | None:
-    """The re-run as the consumer of the edited words it analysed, or None for Whisper's.
+    """The re-run as the consumer of the edited words it analyzed, or None for Whisper's.
 
     A re-run saved before ``transcript_taken_at`` existed took its words before it finished,
     so its last update stands in for the time.
@@ -39,7 +39,7 @@ def _request_order(job: Job) -> tuple[bool, str, str]:
 
 
 def replace_rerun_source(store: JobStore, job_id: str) -> None:
-    """Leave the recording that re-run ``job_id`` re-analysed with one session: the newest
+    """Leave the recording that re-run ``job_id`` re-analyzed with one session: the newest
     re-run request's (ADR 0004).
 
     Runs once the re-run is saved as done, from the worker and from the boot sweep
@@ -51,7 +51,7 @@ def replace_rerun_source(store: JobStore, job_id: str) -> None:
     4. nothing of S is left, so the person deleted the recording: this re-run is deleted.
 
     Replacing moves the practice-record link and edited transcript of the newest session
-    replaced to this re-run and deletes every session replaced. A re-run that analysed with
+    replaced to this re-run and deletes every session replaced. A re-run that analyzed with
     the edited words is recorded as the copied transcript's ``consumed_by``. The re-run is
     marked ``replaced_source`` first, so running this again finishes a replacement cut short
     and never deletes the session that won. A deletion is remembered the way the person's

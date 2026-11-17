@@ -55,7 +55,7 @@ def test_compute_fbank_features_sine_peak_bin_matches_frequency() -> None:
     tone_feats = feats[110:, :]
     peak_bin = int(np.argmax(tone_feats.mean(axis=0)))
 
-    # Expected mel bin centre closest to 1 kHz under the default config.
+    # Expected mel bin center closest to 1 kHz under the default config.
     mel_edges = np.linspace(
         1127.0 * np.log(1.0 + 20.0 / 700.0),
         1127.0 * np.log(1.0 + 7_600.0 / 700.0),

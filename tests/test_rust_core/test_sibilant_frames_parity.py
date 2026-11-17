@@ -30,7 +30,7 @@ so the gap (``<= 0.010 + 1e-9``) and duration (``< 0.040``) rules of
   e_k plus each sum's rounding (2 gamma_n): d cog = (sum |f - c| e + 2 gamma_n (sum fP +
   c T)) / (T - dT); d var from sum |(f - c)**2 - var| e and d cog; d spread =
   d var / (2 spread); skewness S and kurtosis K from sum |z**3 - S| e and
-  sum |z**4 - K| e over T - dT, their derivatives in the centre (3 / spread, 4 S /
+  sum |z**4 - K| e over T - dT, their derivatives in the center (3 / spread, 4 S /
   spread) and the spread (3 S / spread, 4 K / spread), and two ulps of each ``pow``.
 - Flatness exp(mean log P) / mean P: d log P_k = e_k / (P_k - e_k) plus two ulps of
   ``log``; the mean's, ``exp``'s and the arithmetic mean's relative errors add.

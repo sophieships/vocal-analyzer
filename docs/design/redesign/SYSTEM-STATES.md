@@ -33,7 +33,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - Progress bars move only when the number moves. Nothing breathes.
 
 ## 3. Copy rules for states
-- Title: what happened, in the person's terms. Caption: what it means for them, what is kept, and what to do. Never apologise.
+- Title: what happened, in the person's terms. Caption: what it means for them, what is kept, and what to do. Never apologize.
 - Errors name the actual condition the system reported ("The file seems cut short"), never a guess list ("may be shorter than a second, or…"), and never a trait of the voice.
 - An error's action must be able to help: no Retry where retrying can't succeed. Point to the fix instead ("Open Remote access").
 - Denied microphone permission is a **warning**, not an error: it's the person's choice, not a malfunction. Red is for things that broke: a mic disconnecting mid-take, the server being unreachable, a key refused, a download stopped.
@@ -68,7 +68,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 
 ## 5. Shell
 Revised 29 Oct 2026 with the UI overhaul (DESIGN-SHELL.md §6 is the shell's spec; this section keeps the rules that touch states).
-- **Phone tab bar:** Practice · Recordings · Progress · Settings, four equal links; the centre circle is gone. The phone header keeps the wordmark and the theme toggle only.
+- **Phone tab bar:** Practice · Recordings · Progress · Settings, four equal links; the center circle is gone. The phone header keeps the wordmark and the theme toggle only.
 - **Start lives in Practice.** Practice's transport holds Start, in the page at Idle; from Start until the recap resolves the transport takes the tab bar's place, with the 72 px Stop while running. The microphone opens only from Practice, after Start, so it never opens from a page that isn't showing the gauge.
 - **Practice one tap away:** from every page's tab bar, including Recordings' reading sub-page and Settings sub-pages. It isn't while a sheet is open (one tap on the scrim closes it), while a take runs (you're in Practice), or during a recap or interruption (Practice's action bar). First run has no tab bar, and its last step offers Practice live.
 - **Top bar:** at rest it shows the wordmark and the theme toggle. Scrolled, it collapses to 48 px with the page name on `--surface-1` (a surface step, not a rule). While a take runs, it reduces to the exercise and feedback chips. On a sub-page it shows Back: a chevron with the parent's name, the sub-page's title and at most two trailing actions (DESIGN-SHELL.md §6).
@@ -86,11 +86,11 @@ Revised 29 Oct 2026 with the UI overhaul (DESIGN-SHELL.md §6 is the shell's spe
   - The finished notice had an empty icon slot.
   - The recovered take was a card with three actions.
   - Fixed: the icon is always the kind, phone actions are always underneath, "finished" uses check, and the recovered take is a warning notice with the player as its body (Download moved into the player, so it has two actions).
-- *Does every error say what happened and what to do, without apologising?* No apologies anywhere, but two errors failed:
+- *Does every error say what happened and what to do, without apologizing?* No apologies anywhere, but two errors failed:
   - "Couldn't analyze… it may be shorter than a second, or in a format…" guessed and offered a Retry that couldn't help. It's now a row-level failure naming the reported condition, with an action that can work.
   - The stacking example's error said only "The file is still in your library". It's now an access-key error that points to the fix.
 - *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the ConfirmSheet (#1084). **Reset all layouts** has undo. The other confirms are removing the runtime and restoring a backup.
-- *Does the phone shell keep Practice one tap away from everywhere?* From every page, yes. The deliberate exceptions are listed in §5. The circle's Start behaviour joined Practice's decision to the shell; since 29 Oct 2026 the circle is gone and Start is Practice's own (§5).
+- *Does the phone shell keep Practice one tap away from everywhere?* From every page, yes. The deliberate exceptions are listed in §5. The circle's Start behavior joined Practice's decision to the shell; since 29 Oct 2026 the circle is gone and Start is Practice's own (§5).
 
 ## 8. Open items
 - The brand icon file (assets/Brand) couldn't be read from the system. The canvas uses a stand-in drawn from the README's description.

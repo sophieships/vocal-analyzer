@@ -1,4 +1,4 @@
-"""Behaviour tests for what interrupts a Practice take, through jsdom.
+"""Behavior tests for what interrupts a Practice take, through jsdom.
 
 ``tests/web_golden/practice_interruption_flow.mjs`` boots the real Practice surface in a
 browser that can capture and drives the microphone's states (the notice while the

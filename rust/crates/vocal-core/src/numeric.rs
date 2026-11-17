@@ -139,7 +139,7 @@ fn sorted(values: &[f64]) -> Vec<f64> {
     sorted
 }
 
-/// `np.polyfit(x, y, deg=1)` as `(slope, intercept)`, by the centred closed form of the
+/// `np.polyfit(x, y, deg=1)` as `(slope, intercept)`, by the centered closed form of the
 /// least-squares line. NumPy solves the same problem by SVD, so the two agree to the
 /// rounding of a least-squares solve. `x` must hold two distinct values.
 pub fn polyfit_linear(x: &[f64], y: &[f64]) -> Result<(f64, f64), InvalidArgument> {

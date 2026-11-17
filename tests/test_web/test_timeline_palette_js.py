@@ -1,15 +1,15 @@
-"""jsdom coverage for timeline-palette.ts' design-token colour resolution (#352).
+"""jsdom coverage for timeline-palette.ts' design-token color resolution (#352).
 
 The pure hex/parse helpers are node-tested in test_timeline_palette_helpers_js.py; the
 getComputedStyle runtime path only runs in a real DOM, so it is exercised
 here under jsdom (like test_studio_static.py's gender-pill harness). Two
-behaviours the fallback-and-warn breadcrumb exists for are pinned:
+behaviors the fallback-and-warn breadcrumb exists for are pinned:
 
   - resolveTokenRgba resolves a named / rgba() token through getComputedStyle
     (composing the token's own alpha) and REJECTS an invalid assignment via a
     sentinel — a real browser silently drops `style.color = <invalid>`, leaving
-    the probe's inherited colour, so without the sentinel we'd paint the wrong
-    (inherited) colour and never warn.
+    the probe's inherited color, so without the sentinel we'd paint the wrong
+    (inherited) color and never warn.
   - refreshPalette warns exactly ONCE for a present-but-unresolvable token
     (here a token that computes to fully transparent) and stays SILENT for an
     absent token — and the warn does not re-fire on a second refresh (the
@@ -82,15 +82,15 @@ const palette = window.paletteModule;
 const resolve = palette.resolveTokenRgba;
 
 const out = {};
-// A named colour resolves through getComputedStyle to the requested alpha.
+// A named color resolves through getComputedStyle to the requested alpha.
 out.named = resolve('rebeccapurple', 0.4);            // -> rgb(102,51,153)
 // A token that carries its own alpha composes with the requested alpha.
 out.alphaCompose = resolve('rgba(255, 0, 0, 0.5)', 0.4); // 0.4 * 0.5 = 0.2
-// A colour that resolves to fully transparent is unresolvable (a paint colour
+// A color that resolves to fully transparent is unresolvable (a paint color
 // resolving to invisible is a bug, not a success).
 out.transparentDirect = resolve('transparent', 0.4);
 // An INVALID assignment is rejected by the browser (sentinel survives) -> null,
-// NOT an arbitrary inherited colour.
+// NOT an arbitrary inherited color.
 out.invalidRejected = resolve('not-a-real-colour', 0.4);
 // The hex fast path never touches the DOM.
 out.hexFast = resolve('#3FD8A4', 0.4);
@@ -128,13 +128,13 @@ def test_resolve_token_rgba_runtime_path(tmp_path: Path) -> None:
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
     out = json.loads(result.stdout.strip())
 
-    # Named colour resolves through getComputedStyle at the requested alpha.
+    # Named color resolves through getComputedStyle at the requested alpha.
     assert out["named"] == "rgba(102,51,153,0.4)"
     # The token's own alpha composes with the requested one (0.4 * 0.5).
     assert out["alphaCompose"] == "rgba(255,0,0,0.2)"
     # Transparent and an invalid (browser-rejected) assignment are both null —
     # the sentinel is what makes the invalid case null instead of an inherited
-    # colour that parseRgb would happily accept.
+    # color that parseRgb would happily accept.
     assert out["transparentDirect"] is None
     assert out["invalidRejected"] is None
     # Hex fast path unchanged.

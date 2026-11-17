@@ -9,8 +9,8 @@ from benchmarks.validation.munson_dolquist_sibilant_band import sibilant_band_mo
 
 def test_full_band_moments_reach_energy_the_16k_path_cannot_see() -> None:
     # Half a second of noise flat from 4 to 16 kHz in a 44.1 kHz recording.
-    # Inside 1-8 kHz the 16 kHz path sees only 4-8 kHz, so its centre of gravity is
-    # near 6 kHz; over 1-22.05 kHz the energy spans 4-16 kHz, centred near 10 kHz.
+    # Inside 1-8 kHz the 16 kHz path sees only 4-8 kHz, so its center of gravity is
+    # near 6 kHz; over 1-22.05 kHz the energy spans 4-16 kHz, centered near 10 kHz.
     rate = 44_100
     rng = np.random.default_rng(7)
     burst = rng.standard_normal(int(0.5 * rate))
@@ -28,7 +28,7 @@ def test_full_band_moments_reach_energy_the_16k_path_cannot_see() -> None:
 
 
 def test_wide_band_moments_stop_at_11_khz() -> None:
-    # Noise flat from 4 to 16 kHz: over 1-11 kHz only 4-11 kHz counts, centred at 7.5 kHz.
+    # Noise flat from 4 to 16 kHz: over 1-11 kHz only 4-11 kHz counts, centered at 7.5 kHz.
     rate = 44_100
     rng = np.random.default_rng(7)
     burst = rng.standard_normal(int(0.5 * rate))

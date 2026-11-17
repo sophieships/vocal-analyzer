@@ -11,14 +11,14 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
   through the gold-standard PTDB-TUG adapter, about 1.5 MB per row (553 MB raw and 193 MB
   normalized for 400 rows, measured). Rebuild the TSVs with
   `uv run python -m benchmarks.validation.ptdb_tug_rows` after changing the rule.
-- **Scoring**: the same 16 kHz normalized audio, analyzer track, centre-trim alignment and frame
+- **Scoring**: the same 16 kHz normalized audio, analyzer track, center-trim alignment and frame
   metrics as the gold-standard rows (`ptdb_tug.aligned_reference_frames`,
   `pitch_frame_metrics.pitch_reference_metrics`).
 - **EGG reference** (`benchmarks/validation/egg_f0.py`, method `egg_f0_degg_praat_agreement_v2`):
   the EGG is band-passed 20 Hz to 1.5 kHz (4th-order zero-phase Butterworth); cycle F0 comes from
   dEGG closure peaks and from Praat autocorrelation on the band-passed EGG, 50 to 1200 Hz. A frame
   is reference where both agree within 50 cents; otherwise it is ambiguous. It is read at each REF
-  frame's centre, 16 ms after the frame start (half the 32 ms RAPT window).
+  frame's center, 16 ms after the frame start (half the 32 ms RAPT window).
 - **Screen**: a REF-voiced frame is masked when the EGG reference is voiced and differs from REF
   by more than 20 %. Masked frames leave both tracks; ambiguous or EGG-unvoiced frames stay.
 - **Thresholds**: each gold-standard per-row threshold is re-derived as the per-row quantile that

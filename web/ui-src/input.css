@@ -57,7 +57,7 @@
  * the prototypes in prototypes/. Tokens resolve from static/tokens.css.
  * =================================================================== */
 @layer components {
-  /* — typographic + colour helpers (not real Tailwind utilities) — */
+  /* — typographic + color helpers (not real Tailwind utilities) — */
   .font-600 {
     font-weight: 600;
   }

@@ -61,7 +61,7 @@ end to end, 14 s voiced on average, 60 recordings from 25 speakers.
 | CPPS (dB) | 0.28 / 0.77 | 0.56 / 1.54 | 0.21 / 0.57 |
 | H1*-A3* (dB) | 3.84 / 10.6 | 4.46 / 12.3 | 1.79 / 4.97 |
 | Corrected H1*-H2* (dB) | 3.10 / 8.58 | 2.67 / 7.40 | 1.21 / 3.35 |
-| Sibilant centre of gravity (Hz) | 392 / 1,088 | 418 / 1,158 | 211 / 584 |
+| Sibilant center of gravity (Hz) | 392 / 1,088 | 418 / 1,158 | 211 / 584 |
 | Voice-quality perception (VAS) | 5.95 / 16.5 | 7.48 / 20.7 | 3.44 / 9.54 |
 
 - Between two single-sentence recordings, a difference under about 26 Hz in median F0 or

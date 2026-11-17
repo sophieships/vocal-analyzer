@@ -146,7 +146,7 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
 
 
 def _world_source_path(entry: CorpusEntry) -> Path:
-    """Materialise the existing suite recording a WORLD row resynthesises."""
+    """Materialize the existing suite recording a WORLD row resynthesizes."""
     reference = entry.reference_source or {}
     source_suite = reference.get("source_suite")
     source_entry_id = reference.get("source_entry_id")

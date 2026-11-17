@@ -8,7 +8,7 @@ remains the default; `masculine_reference`,
 overlays.
 
 Profiles do NOT affect acoustic extraction — only how the resulting
-numbers are interpreted and labelled. A profile change re-renders
+numbers are interpreted and labeled. A profile change re-renders
 existing measurements; it never re-measures.
 
 Issue #100.

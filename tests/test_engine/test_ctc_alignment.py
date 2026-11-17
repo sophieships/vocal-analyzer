@@ -30,9 +30,9 @@ def _transcript(*words: str) -> TranscriptResult:
     )
 
 
-def test_frame_k_is_the_20_ms_cell_centred_on_its_25_ms_window() -> None:
+def test_frame_k_is_the_20_ms_cell_centered_on_its_25_ms_window() -> None:
     # 10 s at 16 kHz: (160000 - 400) // 320 + 1 frames; frame 498 reads samples
-    # 159360..159760, centred at 9.9725 s, so its cell is 9.9625..9.9825 s.
+    # 159360..159760, centered at 9.9725 s, so its cell is 9.9625..9.9825 s.
     assert expected_frames(160_000) == 499
     assert frame_time(0) == pytest.approx(0.0025)
     assert frame_time(498) == pytest.approx(9.9625)

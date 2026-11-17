@@ -35,7 +35,7 @@ uv run vocal-analyzer analyze spikes/fixtures/cmu-slt-a0001.wav --format json --
 uv run vocal-analyzer history
 ```
 
-The fixture is a 3.35 s female speech sample with a median pitch between 170 and 210 Hz; its two `.mp3` siblings test decoding. For a corpus, `uv run python -m benchmarks.download --suite public-seed --subset smoke` materialises files under `benchmarks/.cache/corpus/`. A session saved by the CLI into the same data directory appears on the served Home.
+The fixture is a 3.35 s female speech sample with a median pitch between 170 and 210 Hz; its two `.mp3` siblings test decoding. For a corpus, `uv run python -m benchmarks.download --suite public-seed --subset smoke` materializes files under `benchmarks/.cache/corpus/`. A session saved by the CLI into the same data directory appears on the served Home.
 
 ## 4. Drive the UI
 

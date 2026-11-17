@@ -31,7 +31,7 @@
   --mint-ink: #4fe0ae; /* on-target — text */
   --rust: #e8675f;
   --azure: #5aa0e6;
-  --f1: #5aa0e6; /* formant track colours (timeline / vowel space) */
+  --f1: #5aa0e6; /* formant track colors (timeline / vowel space) */
   --f2: #f2b33d;
   --f3: #e8675f;
   /* Gender-classification text (benchmark tables). On --ink / --raise:
@@ -57,7 +57,7 @@
      3.14:1 — the worst AA failure in the UX review (N2). */
   --fog-2: #6f6b5e;
   --amber-fill: #e0a52e;
-  --amber-ink: #976310; /* deep ochre — readable on paper */
+  --amber-ink: #976310; /* deep ocher — readable on paper */
   --amber-deep: #b07614;
   --mint: #2bb082;
   --mint-ink: #156f52;
@@ -83,7 +83,7 @@
    maps old names to new. Three names carry a `va-` prefix because Tailwind
    emits a variable of the same name that its utilities read: --va-radius-sm,
    --va-radius-xs and --va-font-sans. --va-line is the Figma `line`.
-   Canvas colours stay solid 6-digit hex; translucent tokens are rgba().
+   Canvas colors stay solid 6-digit hex; translucent tokens are rgba().
    --------------------------------------------------------------------------- */
 :root {
   /* type: font shorthands; numbers set font-variant-numeric: var(--font-numeric) */

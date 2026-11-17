@@ -2,7 +2,7 @@
 
 Every suite runs with `AnalysisConfig(optimize_formant_ceiling=False)` by default, so baselines
 stay stable when the ceiling-search scoring changes. Preprocessing stays on as in production, so
-every suite is analysed at 16 kHz (#1030). The production analyze path enables the search, so `--corridor on` runs a suite with it enabled to cover that code
+every suite is analyzed at 16 kHz (#1030). The production analyze path enables the search, so `--corridor on` runs a suite with it enabled to cover that code
 (issue #452):
 
 ```bash

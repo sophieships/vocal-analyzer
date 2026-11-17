@@ -1,4 +1,4 @@
-// Reads theme colours from tokens.css and measures WCAG contrast between them.
+// Reads theme colors from tokens.css and measures WCAG contrast between them.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -31,11 +31,11 @@ export function parseColour(value) {
   const hex = value.match(/^#([0-9a-f]{6})$/i);
   if (hex) return [...hex[1].match(/../g).map((pair) => parseInt(pair, 16)), 1];
   const rgba = value.match(/^rgba\(([^)]+)\)$/);
-  assert.ok(rgba, `${value} is not a colour this helper reads`);
+  assert.ok(rgba, `${value} is not a color this helper reads`);
   return rgba[1].split(',').map(Number);
 }
 
-// Source-over: a colour with alpha laid on an opaque backdrop.
+// Source-over: a color with alpha laid on an opaque backdrop.
 export function composite(top, backdrop) {
   const [r, g, b, a] = top;
   return [r, g, b].map((c, i) => c * a + backdrop[i] * (1 - a)).concat(1);

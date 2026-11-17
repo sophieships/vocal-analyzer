@@ -1,7 +1,7 @@
 """Saarbrücken Voice Database (SVD) adapter: paired speech and EGG from Zenodo.
 
 The Zenodo record ships each condition as one ZIP; ``healthy.zip`` (6.0 GB) holds
-the normal-labelled sessions. Selected members are read with HTTP range requests
+the normal-labeled sessions. Selected members are read with HTTP range requests
 against the ZIP's central directory, so only the chosen ``.nsp`` speech files and
 their ``-egg.egg`` partners reach the cache. Both are Kay CSL ``FORMDS16`` files at
 50 kHz, read by ``csl``; the EGG reference is derived at that rate before the speech is
@@ -219,7 +219,7 @@ def select_sessions(
 ) -> list[dict[str, str]]:
     """Choose sessions balanced by sex and age band.
 
-    A session qualifies when it is normal-labelled and every task in ``TASKS`` has
+    A session qualifies when it is normal-labeled and every task in ``TASKS`` has
     both its speech and EGG member. Each speaker contributes their lowest session id.
     Within each sex x age-band cell, sessions are ordered by a fixed hash of the id
     and the first ``per_cell`` are kept.

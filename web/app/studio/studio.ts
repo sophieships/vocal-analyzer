@@ -42,7 +42,7 @@ import {canReanalyze, clearReading, hideReanalyze, metricExplain, renderReading,
   function evidenceDot(metric: Metric) {
     var info = L.evidenceInfo(metric);
     if (!info) return null;
-    // role/aria-label + title: the tier is not conveyed by colour alone
+    // role/aria-label + title: the tier is not conveyed by color alone
     // (WCAG 1.4.1 — UX review N3); the legend above the bays is the key.
     return el("span", {
       class: "ev " + info.cls,

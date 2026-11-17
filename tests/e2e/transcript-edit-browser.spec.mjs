@@ -55,7 +55,7 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
     const rerunButton = card.getByRole('button', { name: 'Re-analyze with your words' });
     await expect(head).toBeHidden();
     await rerunButton.click();
-    // The re-analysis replaces take-1 with a new recording analysed with the edited words, which
+    // The re-analysis replaces take-1 with a new recording analyzed with the edited words, which
     // carries the edit marked as used by its job.
     await expect.poll(async () => (await storedSessions(page)).map(row => row.session.id)).not.toEqual(['take-1']);
     const [rerun, ...others] = await storedSessions(page);

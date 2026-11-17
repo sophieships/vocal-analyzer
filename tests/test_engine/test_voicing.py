@@ -55,7 +55,7 @@ def test_is_near_voiced_time_accepts_timestamp_before_first_voiced_frame() -> No
     voiced_times = np.array([0.1, 0.2, 0.3])
 
     # searchsorted returns insertion_index=0 here; exercises the
-    # right-neighbour branch so a regression in the index arithmetic
+    # right-neighbor branch so a regression in the index arithmetic
     # (e.g. removing the < len(voiced_times) guard) is caught.
     assert is_near_voiced_time(0.085, voiced_times, tolerance_s=0.02)
 

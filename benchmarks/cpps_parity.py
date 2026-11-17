@@ -1,7 +1,7 @@
 """Check chunked CPPS against Praat's whole-recording CPPS, frame by frame.
 
 Each recording is loaded and preprocessed as the analyzer does before CPPS, then
-analysed twice: once by Praat's "To PowerCepstrogram" over the whole recording, and
+analyzed twice: once by Praat's "To PowerCepstrogram" over the whole recording, and
 once by the chunked computation ``extract_cpps`` uses for recordings longer than one
 chunk. The chunked computation runs on every file at least one analysis window
 (100 ms) long, however short, and at each requested chunk size, so a corpus of short
@@ -26,7 +26,7 @@ on the recording's class:
   class of their own with a bound just above their measured difference, so a change
   that makes them worse fails.
 
-The report summarises each class and lists the largest per-frame difference and how
+The report summarizes each class and lists the largest per-frame difference and how
 many frames differ by more than float noise.
 """
 

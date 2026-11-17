@@ -46,7 +46,7 @@ def browser_entry():
 
 @pytest.fixture
 def feminine_report(browser_entry, tmp_path, sine_200hz) -> dict:
-    """A report analysed under the feminine profile, as the browser store saves it."""
+    """A report analyzed under the feminine profile, as the browser store saves it."""
     audio = tmp_path / "take.wav"
     sine_200hz.scale_peak(0.5)
     sine_200hz.save(str(audio), "WAV")
@@ -81,7 +81,7 @@ def test_a_saved_report_presents_the_current_profile_and_bands(browser_entry, fe
     )
 
     # The 200 Hz sine is inside the feminine pitch band (165-255 Hz) it was
-    # analysed under and above the current 150-170 Hz override.
+    # analyzed under and above the current 150-170 Hz override.
     assert _f0_state(feminine_report) == "in"
     assert report["targets"] == {
         "pitch": {"low": 150.0, "high": 170.0},

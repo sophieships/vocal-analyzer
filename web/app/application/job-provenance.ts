@@ -44,7 +44,7 @@ export function analysisTask(
 export type InputHashes = Required<Pick<AnalysisProvenance, 'input_sha256' | 'stored_sha256' | 'rerun_of'>>;
 
 /**
- * Where an analysis's bytes came from. `original` is the file the person chose when the analysed
+ * Where an analysis's bytes came from. `original` is the file the person chose when the analyzed
  * file is cut from it (the over-length retry); a rerun passes the stored session's `sha256`, which
  * is null for a session saved before the input was hashed, and the session id it reruns.
  */
@@ -53,7 +53,7 @@ export interface AnalysisSource { original?: File; sha256?: string | null; rerun
 
 /**
  * The hashes ADR 0004 records: `input_sha256` of the bytes the person gave the app, before any
- * conversion or trim, and `stored_sha256` of the analysed file when its bytes differ, else null.
+ * conversion or trim, and `stored_sha256` of the analyzed file when its bytes differ, else null.
  */
 export async function inputHashes(
   upload: File, analysed: File, source: AnalysisSource, sha256: (file: Blob) => Promise<string>,

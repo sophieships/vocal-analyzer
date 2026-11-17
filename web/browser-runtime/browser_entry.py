@@ -77,7 +77,7 @@ def _embedding(value):
 
 
 def analyze_json(encoded, progress, cancelled):
-    """Analyse ``request["path"]``; with ``editedTranscript`` (the EditedTranscript contract) the
+    """Analyze ``request["path"]``; with ``editedTranscript`` (the EditedTranscript contract) the
     report's transcript is the person's edited words."""
     request = json.loads(encoded)
 

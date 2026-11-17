@@ -4,14 +4,14 @@ Two references, both scored with the PTDB-TUG REF frame metrics
 (``benchmarks.validation.pitch_frame_metrics.pitch_reference_metrics``):
 
 - PTDB-TUG: the 24 gold-standard rows and their laryngograph REF tracks.
-- Labelled takes: local recordings labelled by wide fixed-range (60-600 Hz) Praat AC and CC
+- Labeled takes: local recordings labeled by wide fixed-range (60-600 Hz) Praat AC and CC
   agreement. Frames where AC and CC disagree, or where only one is voiced, are ambiguous and
   excluded from every metric. Adaptive-bounds Praat is the baseline here, never the label.
 
 Every recording goes through the analysis pipeline's input path (``load_audio`` then the 16 kHz
 ``preprocess_audio``), and the baseline is ``extract_pitch_frame_track`` with its shipped adaptive
 bounds at a 10 ms step. The candidate's 16 ms frames are sampled onto the reference grid by
-nearest frame centre, so every method is scored on the same frames. ``hybrid`` keeps the
+nearest frame center, so every method is scored on the same frames. ``hybrid`` keeps the
 baseline's voicing and lets SwiftF0 choose each voiced frame's octave (``benchmarks.pitch_hybrid``).
 
 The candidate needs the benchmark-only dependency group:
@@ -55,7 +55,7 @@ from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 SWIFT_F0_VERSION = "0.3.0"
-# model.onnx inside the swift-f0 0.3.0 wheel (MIT, Lars Nieradzik; the licence ships in the
+# model.onnx inside the swift-f0 0.3.0 wheel (MIT, Lars Nieradzik; the license ships in the
 # wheel's dist-info). uv.lock pins the wheel by hash; this pins the model the wheel carries.
 SWIFT_F0_MODEL_SHA256 = "6385e8c2ebc3872e82c9ff5946228de44cd3be77a750ea53698b7dbfe94b0a22"
 SWIFT_F0_VOICED_CONFIDENCE = 0.5
@@ -127,7 +127,7 @@ def wide_reference_labels(
 
 
 def labelled_frame_metrics(labels: np.ndarray, estimated: np.ndarray) -> dict[str, float | int]:
-    """Score an estimate against labels on the labelled (non-NaN) frames only."""
+    """Score an estimate against labels on the labeled (non-NaN) frames only."""
     keep = np.isfinite(labels)
     metrics = pitch_frame_metrics.pitch_reference_metrics(list(labels[keep]), estimated[keep])
     metrics["ambiguous_frames"] = int((~keep).sum())
@@ -205,7 +205,7 @@ def evaluate_take(
     tolerance_cents: float,
     rule: HybridRule = NEAREST_OCTAVE,
 ) -> dict[str, Any]:
-    """Score every method on one labelled take, with frame rows for its segments."""
+    """Score every method on one labeled take, with frame rows for its segments."""
     sound = _load(path)
     labels = wide_reference_labels(sound, tolerance_cents)
     tracks, timings, bounds = _method_tracks(sound, detector, runs, rule)
@@ -275,7 +275,7 @@ def _evaluate_rows(
     """Score every method per row, pooled over every frame, and pooled per stratum value.
 
     ``reference_on_grid`` returns a row's reference track given the baseline's 10 ms grid; each
-    estimate is centre-aligned to it. ``strata`` name ``reference_source`` fields to pool by.
+    estimate is center-aligned to it. ``strata`` name ``reference_source`` fields to pool by.
     """
     rows = []
     aligned: list[dict[str, np.ndarray]] = []

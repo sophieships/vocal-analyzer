@@ -13,7 +13,7 @@ app's pages pass too.
 The shared secret exists for the documented ``tailscale serve`` deployment
 (``docs/user/en/remote-access.md``), where the app is reachable at a known
 tailnet hostname and the loopback-only bind is no longer the whole story.
-Two cheap, independent defences, both gated on the secret being configured:
+Two cheap, independent defenses, both gated on the secret being configured:
 
 - **Mutating HTTP routes** (POST/PUT/PATCH/DELETE under ``/api/``) require the
   ``X-Vocal-Auth`` header to carry the secret, compared in constant time. The

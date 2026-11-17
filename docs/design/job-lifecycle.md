@@ -99,7 +99,7 @@ Completion persists result and done status in one store operation. Progress and
 terminal metadata changes do not load or reserialize an existing result; the
 completion result is serialized once. Each blob goes to disk through
 `atomic_write_text` (temporary file, fsync, rename), and its row commits
-afterwards, so a process that dies mid-write leaves a complete older blob or a
+afterward, so a process that dies mid-write leaves a complete older blob or a
 complete newer one, never a truncated file. A crash between the blob write and
 the row commit leaves a newer blob under an older row; `migrate --rebuild-index`
 reconstructs the row from the blob. Deletes are the other way round: the row

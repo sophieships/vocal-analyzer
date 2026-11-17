@@ -157,7 +157,7 @@ def test_analyze_file_attaches_speaker_similarity_on_happy_path(
 
     assert result.speaker_similarity is not None
     assert result.speaker_similarity.reference_name == "my_target"
-    # (0.6, 0.8, 0, ...) dotted with itself normalised = 1.0
+    # (0.6, 0.8, 0, ...) dotted with itself normalized = 1.0
     assert result.speaker_similarity.cosine_similarity == pytest.approx(1.0)
     assert result.speaker_similarity.embedding_model_name == ("wespeaker_voxceleb_resnet34")
     assert result.speaker_similarity.embedding_model_version == "LM"

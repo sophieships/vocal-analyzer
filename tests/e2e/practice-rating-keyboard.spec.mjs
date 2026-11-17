@@ -2,7 +2,7 @@
 // through all five ratings with a visible focus ring and show no number; Enter, or Tab out of the
 // group, rates the take, and Skip to the numbers is reached with Tab and pressed with Enter.
 // Before either, no number from the take is in the page or the accessibility tree. The chosen
-// rating stays apart from the others in both themes and in forced colours. The take hears a
+// rating stays apart from the others in both themes and in forced colors. The take hears a
 // microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
@@ -98,9 +98,9 @@ for (const theme of ['light', 'dark']) test(`the chosen rating stands apart from
   await expect(numbers(page)).toHaveCount(0);
 });
 
-// Forced colours drop the fill and the inset ring, so the choice needs a system-colour cue there
+// Forced colors drop the fill and the inset ring, so the choice needs a system-color cue there
 // (#1012): a Highlight border, which leaves the outline to the focus ring.
-test('in forced colours the chosen rating has its own border and keeps the focus ring', async ({ page }) => {
+test('in forced colors the chosen rating has its own border and keeps the focus ring', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   const group = await stopATake(page);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);

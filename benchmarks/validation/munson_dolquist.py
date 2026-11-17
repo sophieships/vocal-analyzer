@@ -19,7 +19,7 @@ X, A, Y and Z to original, F0 lowered, F0 raised and formants lowered. Table 1's
 "raised formants" column (suffix B) also has the highest mean F0. On the same speaker's
 sentence the workbook's F0 for B is 1.10 times Z's and 1.00 times Y's (median of 11 pairs
 each), and our pitch median gives 1.10 and 0.999. B therefore carries F0 raised 10% as
-well as formants raised, and is labelled ``f0_formants_raised``.
+well as formants raised, and is labeled ``f0_formants_raised``.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ ACOUSTIC_COLUMNS: Final[dict[str, str]] = {
 }
 LISTENER_GROUPS: Final = ("CHF", "CHM", "GSE")
 # Only the gender-question columns are carried. The workbook's second question
-# (cis/trans categorisation) is left out: nothing here infers identity.
+# (cis/trans categorization) is left out: nothing here infers identity.
 GENDER_ANSWERS: Final[dict[str, str]] = {
     "Man": "man",
     "Woman": "woman",

@@ -1,4 +1,4 @@
-"""Behaviour tests for Practice's running view beyond the gauge (#1084 P4), driven through jsdom.
+"""Behavior tests for Practice's running view beyond the gauge (#1084 P4), driven through jsdom.
 
 ``tests/web_golden/practice_flow_running_cases.mjs`` boots the real Practice surface; these cases
 read the live number over a scripted run of frames on a fake clock and peek in Glance by Space and

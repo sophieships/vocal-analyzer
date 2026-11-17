@@ -4,7 +4,7 @@ Covers the load-bearing pieces the DOM golden boots but doesn't assert: the
 fixed-grid sample cache that keeps long recordings cheap AND panning
 flicker-free (a pan translates precomputed points, never re-buckets them), the
 span view the Phrase/Full shortcuts and the Zoom out/in buttons set, and the
-lane/band/axis helpers. The palette's colour helpers are
+lane/band/axis helpers. The palette's color helpers are
 test_timeline_palette_helpers_js.py. Instantiates TimelineRenderer with canvas/window
 stubs (no jsdom), loading the real timeline-math.ts alongside. Skips without node.
 """
@@ -282,7 +282,7 @@ trOut.setData(
   { pitch: { masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 } },
     formant_dispersion: dispRange }
 );
-// Contour vertices by stroke colour (the pitch and resonance colours differ).
+// Contour vertices by stroke color (the pitch and resonance colors differ).
 const TLc = palette.TL;
 const strokeYs = [];
 let stroke = null;
@@ -300,7 +300,7 @@ for (const [lane, color] of [[trOut.tracks.pitch, TLc.pitch], [trOut.tracks.disp
 }
 // Time labels: none repeats and none runs past either edge of the canvas. A
 // tick on the last frame used to be cut off at the right edge, and half-second
-// ticks on a short view were labelled 0:00 0:00 0:01 0:01.
+// ticks on a short view were labeled 0:00 0:00 0:01 0:01.
 function timeLabelsFor(duration, width) {
   const calls = [];
   const ctx = new Proxy({}, {
@@ -334,7 +334,7 @@ function timeLabelsFor(duration, width) {
 }
 for (const [duration, width] of [[4, 330], [1.6, 900], [4.4, 330]]) {
   const labels = timeLabelsFor(duration, width);
-  assert.ok(labels.length >= 3, `${duration}s at ${width}px: time axis labelled`);
+  assert.ok(labels.length >= 3, `${duration}s at ${width}px: time axis labeled`);
   assert.strictEqual(
     new Set(labels.map((l) => l[0])).size, labels.length,
     `${duration}s at ${width}px: no repeated label in ${labels.map((l) => l[0])}`

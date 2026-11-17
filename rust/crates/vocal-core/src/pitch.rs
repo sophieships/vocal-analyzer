@@ -148,7 +148,7 @@ fn autocorrelate_nonnegative(samples: &[f64]) -> Vec<f64> {
     autocorr
 }
 
-/// Indices `i` in `lo..=hi` where `values[i]` is at least both neighbours, ascending.
+/// Indices `i` in `lo..=hi` where `values[i]` is at least both neighbors, ascending.
 fn local_maxima(values: &[f64], lo: usize, hi: usize) -> Vec<usize> {
     (lo..=hi)
         .filter(|&index| values[index] >= values[index - 1] && values[index] >= values[index + 1])

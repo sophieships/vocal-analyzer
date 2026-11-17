@@ -24,7 +24,7 @@ ARCHIVES = {
 
 
 def build_manifest() -> SuiteManifest:
-    """Retain all catalogue back vowels and matched /i/ controls at every F0/tract."""
+    """Retain all catalog back vowels and matched /i/ controls at every F0/tract."""
     return SuiteManifest(
         name="klattwerk-anchors",
         version="v1-klattwerk-0.2.1",

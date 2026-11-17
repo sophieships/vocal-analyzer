@@ -17,10 +17,10 @@ installs on top of the `neural` extra; `uv.lock` pins the wheel by hash and the 
   when the moved value lands within C cents of SwiftF0, and `--hybrid-min-confidence P` only on
   frames where SwiftF0's confidence is P or more. The rule is written into the results.
 - References: the 24 PTDB-TUG gold-standard rows (downloaded on first use; `--no-ptdb` skips
-  them), and local takes passed as `--take ID=PATH`, labelled by wide fixed-range (60–600 Hz)
+  them), and local takes passed as `--take ID=PATH`, labeled by wide fixed-range (60–600 Hz)
   Praat AC and CC agreement within 50 cents (`--agreement-cents`). Frames where AC and CC
   disagree, or only one is voiced, are ambiguous and left out. The labels come from Praat, so
-  fine error and voicing on takes favour the Praat baseline; octave error is the comparison they
+  fine error and voicing on takes favor the Praat baseline; octave error is the comparison they
   support.
 - `--world` adds the 56 `world-resynth` rows against their imposed F0, with tables pooled by
   contour and by source; `--vocadito` adds the 40 Vocadito excerpts against their corrected F0,

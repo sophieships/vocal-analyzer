@@ -90,7 +90,7 @@ class RealtimeSession:
     already hold the lock (via ``_guarded_lock``); helpers entered without it
     (``_put_output_packet`` from the worker, ``_enqueue_sentinel_lossy`` from
     ``close``) take it themselves. The bounded ``queue.Queue``
-    objects are internally synchronised and are deliberately not guarded by
+    objects are internally synchronized and are deliberately not guarded by
     ``self._lock``; only the counters around them are.
 
     The wrapped analyzer (:class:`CoreStreamingAnalyzer` by default) is NOT

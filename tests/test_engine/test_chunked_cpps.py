@@ -174,9 +174,9 @@ def test_extract_cpps_reports_praats_value_for_audio_shorter_than_the_window() -
 @pytest.mark.parametrize(
     ("n_samples", "window_ties"),
     [
-        # 10 kHz, so the resample is the sound itself. One frame centred on the
+        # 10 kHz, so the resample is the sound itself. One frame centered on the
         # recording: a 1,000-sample recording's 100 ms window starts at its
-        # first sample's left edge, half a sample before that sample's centre.
+        # first sample's left edge, half a sample before that sample's center.
         (1000, True),
         (1001, False),
         # Praat shortens the window to a 50.1 ms recording, whose one window

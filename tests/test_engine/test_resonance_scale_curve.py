@@ -4,7 +4,7 @@ from vocal_analyzer.engine.resonance_scale_curve import CurveShape, curve_shape,
 
 
 def test_local_minima_count_an_end_point_lower_than_its_one_neighbour():
-    # Index 0 is under its neighbour 3, index 2 under 3 and 4, index 5 under 4; the run of
+    # Index 0 is under its neighbor 3, index 2 under 3 and 4, index 5 under 4; the run of
     # two 4s is no minimum.
     assert local_minima([1.0, 3.0, 2.0, 4.0, 4.0, 0.0]) == [0, 2, 5]
 

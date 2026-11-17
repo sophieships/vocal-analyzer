@@ -1,6 +1,6 @@
 # Vocal Analyzer practice
 
-How the app names the things a learner practises against and the records a take leaves behind. Use these terms in code, interface copy and documentation.
+How the app names the things a learner practices against and the records a take leaves behind. Use these terms in code, interface copy and documentation.
 
 ## Language
 

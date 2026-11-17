@@ -57,7 +57,7 @@ def finalize_intent_from_start_message(
     ``{"finalize": {"mode": "hold", "label": "Pitch glide"}}`` asks every
     finalize path to create a held job named for the session. Anything other
     than ``mode: "hold"`` (including the block being absent or malformed)
-    keeps the default submit-on-stop behaviour.
+    keeps the default submit-on-stop behavior.
     """
     raw = payload.get("finalize")
     if not isinstance(raw, Mapping) or raw.get("mode") != "hold":

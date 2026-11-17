@@ -25,7 +25,7 @@ import parselmouth
 from vocal_analyzer.engine.formant_analysis import is_formant_within_ceiling
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 
-# The vowel-class centre table and label lookup are pure dict data with no
+# The vowel-class center table and label lookup are pure dict data with no
 # acoustic dependencies, so they live in the stdlib-only leaf
 # ``engine.vowel_labels`` module (lets ``cli/display.py`` render labels without
 # importing this parselmouth-backed module). Re-exported here so existing

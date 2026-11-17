@@ -6,10 +6,10 @@ The defaults are the packaged set's recipe: LibriSpeech dev-clean, 8,000 frames 
 from each of its 40 speakers, 64 templates, 20 iterations, seed 0. The trained model
 (templates and speaker shifts) is also saved under ``ARTIFACTS_DIR/resonance-scale/``.
 
-Training is speaker-normalised. Templates start as k-means centres of the detrended
+Training is speaker-normalized. Templates start as k-means centers of the detrended
 envelopes. Each iteration computes every frame's best-template cost at every whole-bin
 shift with the engine's ``frame_costs``; from the third iteration on, each speaker's
-shift is the arg-min of its summed cost, centred so the shifts average zero. Each frame
+shift is the arg-min of its summed cost, centered so the shifts average zero. Each frame
 is assigned the best template at its speaker's shift, and two update steps average the
 frames' levels, with their fitted gain and tilt removed, onto the unshifted grid.
 """

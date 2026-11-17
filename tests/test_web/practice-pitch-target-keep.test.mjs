@@ -30,7 +30,7 @@ test('Keep before the rating shows no outcome, and the take then saves with no s
 test('a holding take offers the same Keep, and kept it names the target rather than the hold reason', async t => {
   const c = await setup(t);
   await c.start();
-  // Half at −300 and half at +300 cents: centred, but none within ±95, so the target holds.
+  // Half at −300 and half at +300 cents: centered, but none within ±95, so the target holds.
   sing(c, [200, -300, false], [200, 300, false]);
   await c.stop('take-1');
   assert.equal(decision(c), "Saving can move the next take's target.Keep today's target");
@@ -68,7 +68,7 @@ test('Keep after the reveal moves focus to the line, and another rating does not
 test('declining the starting target keeps 180 Hz under a 200–260 Hz goal and focuses the line that says so', async t => {
   const c = await setup(t, { source: 'default', goal: [200, 260] });
   await c.start();
-  // 3 s centred 701.955 cents under 180 Hz: 120 Hz.
+  // 3 s centered 701.955 cents under 180 Hz: 120 Hz.
   sing(c, [150, -701.955, false]);
   await c.stop('take-1');
   assert.equal(c.hooks.ui.recapDecision.firstElementChild.hidden, true, 'a default anchor has nothing to keep before the reveal');

@@ -201,7 +201,7 @@ def build_schema() -> dict:
                 })},
             }),
             "rerun_of": string,
-            # Present only on a report analysed with the person's edited transcript.
+            # Present only on a report analyzed with the person's edited transcript.
             "transcript_source": {"const": "edited"},
             "edited_word_count": {"type": "integer", "minimum": 0},
         },

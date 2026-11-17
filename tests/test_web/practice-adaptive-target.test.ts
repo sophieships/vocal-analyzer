@@ -11,7 +11,7 @@ function take(errors: number[], within: number, frameMs = 20, qualityFine = true
 }
 const GOAL = { low: 165, high: 255 };
 
-test('a centred take advances only when 4 in 5 scored frames are within tolerance, counted raw', () => {
+test('a centered take advances only when 4 in 5 scored frames are within tolerance, counted raw', () => {
   const advance = nextAnchor(180, 180, GOAL, 95, take(frames([320, 0], [80, 200]), 320));
   assert.equal(advance.action, 'hold');
   assert.deepEqual(nextAnchor(180, 180, { low: 200, high: 260 }, 95, take(frames([320, 0], [80, 200]), 320)).action, 'up');
@@ -23,7 +23,7 @@ test('a centred take advances only when 4 in 5 scored frames are within toleranc
     { action: 'hold', nextHz: 180, reason: 'spread' });
 });
 
-test('a bimodal take with a centred median holds the target', () => {
+test('a bimodal take with a centered median holds the target', () => {
   assert.deepEqual(nextAnchor(180, 180, { low: 200, high: 260 }, 95, take(frames([200, -300], [200, 300]), 0)),
     { action: 'hold', nextHz: 180, reason: 'spread' });
   const replay = take(frames([198, -294.4777], [198, 303.5011]), 0);
@@ -71,7 +71,7 @@ test('the first-use offer is the measured median, only from a usable take', () =
   assert.equal(offeredAnchor(180, take(frames([99, -701.955]), 0)), null);
   assert.equal(offeredAnchor(180, take(frames([150, -701.955]), 0, 20, false)), null);
   assert.equal(offeredAnchor(180, take(frames([150, -2000]), 0)), null);
-  // An accepted 120 Hz under 165–255 Hz: the next centred take steps 50 cents, 120 × 2^(50/1200) = 123.5163 Hz.
+  // An accepted 120 Hz under 165–255 Hz: the next centered take steps 50 cents, 120 × 2^(50/1200) = 123.5163 Hz.
   const next = nextAnchor(120, 120, GOAL, 95, take(frames([150, 0]), 150));
   assert.deepEqual([next.action, next.nextHz.toFixed(4)], ['up', '123.5163']);
 });

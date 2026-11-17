@@ -267,7 +267,7 @@ def test_mic_capture_worklet_runs_in_an_audio_worklet_scope(tmp_path: Path) -> N
     assert "OK" in result.stdout
 
 
-# Toggles the theme through theme.ts and reads the colours a live timeline
+# Toggles the theme through theme.ts and reads the colors a live timeline
 # renderer resolved. The stub stylesheet answers per `data-theme`, the way the
 # token sheet does in a browser.
 THEME_HARNESS = r"""
@@ -316,7 +316,7 @@ console.log('OK');
 @pytest.mark.requires_node
 def test_timeline_repaints_with_the_new_palette_on_theme_toggle(tmp_path: Path) -> None:
     """A canvas cannot follow a CSS variable flip: toggling the theme must
-    re-resolve the timeline's colours and repaint it."""
+    re-resolve the timeline's colors and repaint it."""
     harness = tmp_path / "theme.cjs"
     harness.write_text(THEME_HARNESS, encoding="utf-8")
     result = subprocess.run(

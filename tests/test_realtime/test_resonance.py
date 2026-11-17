@@ -234,7 +234,7 @@ def test_live_tolerance_covers_frame_spread_on_klattwerk_vowels():
 def test_live_dispersion_moves_with_pitch_when_formants_are_fixed():
     """Diagnostic for the live snapshot reference (#925): the shipped filter does not give the
     same bias at another pitch, so Practice asks for the same vowel at a similar pitch. The
-    values pin the shipped filter's known behaviour; they are not the desired reading, which
+    values pin the shipped filter's known behavior; they are not the desired reading, which
     is 982.5 Hz at every pitch (the narrow filter's test below)."""
     pytest.importorskip("klattwerk")
     from dataclasses import replace
@@ -321,7 +321,7 @@ def test_narrow_filter_follows_a_formant_shift_the_shipped_filter_reverses():
     """Case A over the whole take: raising every configured peak 5 % moves the configured
     spacing from 925 to 971.25 Hz. The shipped reading falls (its F3 is a wrong, broader
     pole in both takes); the narrow reading rises by about the configured 46 Hz and stays
-    within 20 Hz of the configured spacing. The shipped values pin unchanged behaviour."""
+    within 20 Hz of the configured spacing. The shipped values pin unchanged behavior."""
     takes = [_case_a_take(scale).samples for scale in (1.0, 1.05)]
     shipped = [_take_medians(take, SHIPPED_PEAK_FILTER) for take in takes]
     narrow = [_take_medians(take, NARROW_PEAK_FILTER) for take in takes]

@@ -1,6 +1,6 @@
 /*
  * A neutral personal reference on a live gauge's value axis: a value the person set from their own
- * voice, drawn without a verdict colour, goal band or score. Four variants: none draws nothing;
+ * voice, drawn without a verdict color, goal band or score. Four variants: none draws nothing;
  * live is a value frozen from the gauge, with the spread its reading had; saved is a value pinned
  * from a saved take; unavailable is a saved take whose audio is gone, so it can be read but not
  * played back. Each mark names its source, its task and the estimator that read it.

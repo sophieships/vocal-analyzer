@@ -190,7 +190,7 @@ export function enterGuidedSession(surface: PracticeSurface) {
 }
 
 // The session sheet's "Switch to free practice" escape hatch: drop guided
-// sequencing and fall back to today's free-practice behaviour exactly.
+// sequencing and fall back to today's free-practice behavior exactly.
 export function switchToFreePractice(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (!state.sessionMachine || railLocked(state)) return;
