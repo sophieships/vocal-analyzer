@@ -84,7 +84,7 @@ Some variation between takes is normal. Large jumps usually come from a change i
 | **The selected microphone disconnected.**, **Microphone access ended.** or **Audio capture was interrupted.** | The take so far is kept: **Review the take** opens its recap, or **Discard** it. Reconnect or reselect the microphone before the next take. |
 | **Microphone capture fell behind.** or **Microphone recording lost samples.** | Close other busy apps and keep takes short. |
 
-When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**
+When a take stops early, the message ends with **Saving the recorded take…** or **The interrupted recording was not saved.**
 
 A take is written to this browser's storage as you record it. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**.
 

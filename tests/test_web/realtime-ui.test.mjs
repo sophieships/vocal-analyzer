@@ -13,7 +13,7 @@ test('microphone uses actual source rate, resumes context and flushes final PCM 
   h.worklet().port.onmessage({ data: { type: 'pcm', buffer: new Float32Array([.2,.3]).buffer, sequence: 1, startFrame: 2, frameCount: 2, sampleRate: 48000 } });
   h.worklet().port.onmessage({ data: { type: 'flushed', totalFrames: 4 } });
   assert.equal(h.sent.length, 2); assert.equal(h.controls.includes('stop'), true);
-  assert.equal(statuses.at(-1), 'Final analysis running...');
+  assert.equal(statuses.at(-1), 'Final analysis running…');
   h.event({ type: 'stopped', jobId: 'saved' }); assert.equal(client.getState(), 'idle');
 });
 

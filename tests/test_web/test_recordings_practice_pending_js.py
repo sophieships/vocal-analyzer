@@ -179,7 +179,10 @@ def test_an_unreadable_status_fails_the_row_and_practice_says_it_could_not_check
     pending,
 ) -> None:
     case = pending["lost_stream_unreadable"]
-    assert case["failed"] == ["Free practice", "Lost connection to the analyzer — reload to retry."]
+    assert case["failed"] == [
+        "Free practice",
+        "Lost connection to the analyzer. Reload the page to see the result.",
+    ]
     assert case["notice"] == [
         "warning",
         "Couldn't check the full analysis",

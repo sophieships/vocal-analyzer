@@ -87,7 +87,7 @@ export class BrowserStore implements StoreMembers {
     const staging = tx.objectStore('staging');
     for (const id of ids) {
       const record: Staging | undefined = await request(staging.get(id));
-      if (!record || record.state !== 'writing') throw new ApplicationError('WRITE_INTERRUPTED', 'The recording write expired. Please retry.');
+      if (!record || record.state !== 'writing') throw new ApplicationError('WRITE_INTERRUPTED', 'The recording write expired. Try again.');
       await request(staging.delete(id));
     }
   }

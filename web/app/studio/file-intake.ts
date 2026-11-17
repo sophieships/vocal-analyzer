@@ -93,7 +93,7 @@ export function studioIntake(host: IntakeHost) {
 
   async function handleFile(file: File) {
     if (!isUploadableAudio(file)) {
-      notices.warn((file?.name || 'This file') + ' can\'t be analyzed', 'Use WAV, MP3, AIFF, M4A or FLAC.');
+      notices.warn((file?.name || 'This file') + ' cannot be analyzed', 'Use WAV, MP3, AIFF, M4A or FLAC.');
       return;
     }
 

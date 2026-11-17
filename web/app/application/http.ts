@@ -293,7 +293,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
             fail(
               new ApplicationError(
                 'CONNECTION_LOST',
-                'Lost connection to the analyzer — reload to retry.',
+                'Lost connection to the analyzer. Reload the page to see the result.',
               ),
             );
           else onEvent({ type: 'reconnecting', attempt: reconnects });
