@@ -42,8 +42,11 @@ test('the runtime lease ends with each operation, and a damaged runtime is insta
     await openInstalledApplication(page, server.url);
     await startPracticeTake(page);
     await expect.poll(() => installedManifestSha256(page, runtimeId)).toBe(runtimeManifestSha256);
+    // The take holds the lease while it runs.
+    await expect.poll(() => packageUnused(page, runtimeId)).toBe(false);
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect.poll(() => packageUnused(page, runtimeId)).toBe(true);
-    const asset = `/runtime-packages/${runtimeId}/application.zip`;
+    const asset =`/runtime-packages/${runtimeId}/application.zip`;
     const assetSha256 = () => page.evaluate(async path => {
       const hash = await crypto.subtle.digest('SHA-256', await (await fetch(path)).arrayBuffer());
       return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
