@@ -5,7 +5,8 @@
  * From 640 px the Player is the transport under the lanes, its scrub the recording's waveform, and
  * the reading's has Loop phrase before the speed;
  * below that it is the 44 px play bar above the tab bar, and the Timeline docks above the play
- * bar while the transcript is on screen (studio/reading-unit.ts sets data-docked). The transcript
+ * bar while the transcript is on screen (studio/reading-unit.ts sets data-docked), or stays in the
+ * page when there is no transcript. The transcript
  * rows above them are in transcript-rows.css.
  */
 @layer components {
@@ -343,9 +344,10 @@
   }
   /* The phone's docked timeline: full width above the play bar, its header the window's caption
      and Phrase/Full, the lanes named inside them, and the readout over its header so the finger
-     does not cover it. A horizontal drag on the lanes moves the readout; a vertical one scrolls. */
+     does not cover it. A horizontal drag on the lanes moves the readout; a vertical one scrolls.
+     A take without a transcript has nothing to dock beside, so its timeline stays in the page. */
   @media (max-width: 639px) {
-    .va-timeline:not([data-docked]) {
+    .va-transcript:not([hidden]) + .va-timeline:not([data-docked]) {
       display: none;
     }
     .va-timeline[data-docked] {

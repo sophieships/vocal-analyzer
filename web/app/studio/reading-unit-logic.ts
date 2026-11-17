@@ -6,7 +6,7 @@
  * rows go down to MIN_ROWS, then the half row, the cue that the list scrolls (Sophie, #1287 item 4,
  * 3 Nov 2026). Room left over grows the lanes up to MAX_SCALE. A
  * scaled lane is rounded down, so the unit never runs past the window. A phone docks a compact
- * timeline instead.
+ * timeline instead, or shows one in the page when the take has no transcript.
  */
 
 /** The canvas's fixed parts: the first lane's name above it, the words lane and the time axis. */
@@ -22,6 +22,8 @@ export const PHONE_LANES: LaneLayout = { pitch: 56, resonance: 48, gap: 12, comp
 const LANE_FLOORS = { pitch: 100, resonance: 72 };
 /** Below full height the lanes stand this far apart: a lane's name and no more. */
 const TIGHT_GAP = LABEL_H;
+/** A phone's timeline in the page, for a take without a transcript to dock beside: the lanes at their floors. */
+export const PHONE_FLOW_LANES: LaneLayout = { ...LANE_FLOORS, gap: TIGHT_GAP, compact: false };
 const MAX_SCALE = 1.4;
 
 /** The transcript window's rows: seven where the window has room, never fewer than four. */
