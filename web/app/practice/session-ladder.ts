@@ -84,8 +84,7 @@ export function stageCaption(stage: SP.Stage) {
 }
 
 var SESSION_COMPLETE_COPY =
-  "Session complete: every stage is done. Nice work. Open the session to go back to a stage, "
-  + "or switch to free practice.";
+  "Session complete. Open the session to go back to a stage, or switch to free practice.";
 
 // The stage the header and the sheet mark current: the active one, except once every stage is
 // done and no take runs, when none is.

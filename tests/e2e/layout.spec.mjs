@@ -252,7 +252,7 @@ test('on an 844 px phone Start sits at the end of the first screen, above the ta
 test("the Today's session entry wraps at phone width and 200% text and stays one line on a desktop", async ({ page }) => {
   await skipWithoutFileSystem(page);
   // A fresh profile has no recordings, so Practice offers the catalog's feminine plan.
-  const pill = page.getByRole('button', { name: "Today's session is ready: Lift & steady", exact: true });
+  const pill = page.getByRole('button', { name: "Today's session is ready: Higher pitch", exact: true });
   const bar = page.locator('#practice-view .va-exercise-picker');
 
   await page.setViewportSize({ width: 375, height: 667 });

@@ -53,13 +53,13 @@ export function exerciseName(title: string | null | undefined) {
 /**
  * A recording's name on every surface: a practice take's exercise ("Free practice", also for
  * labels stored as "Practice — free practice"), an upload's file name without its extension, and
- * "Live session" for a saved live-microphone take, whose file is always "realtime-session.wav".
+ * "Live take" for a saved live-microphone take, whose file is always "realtime-session.wav".
  * An upload's label is its file name, so any name loses an audio extension. The date and length
  * go beside the name (recordingWhen).
  */
 export function displayName(session: { label?: string | null; filename?: string | null; id?: string } | null | undefined) {
   var raw = (session && (session.label || session.filename || session.id)) || "";
-  if (raw === "realtime-session.wav") return "Live session";
+  if (raw === "realtime-session.wav") return "Live take";
   if (raw.startsWith(PRACTICE_PREFIX)) return exerciseName(raw.slice(PRACTICE_PREFIX.length));
   return withoutAudioExtension(raw);
 }

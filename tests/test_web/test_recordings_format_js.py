@@ -1,6 +1,6 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
-recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live session" /
+recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live take" /
 "median N Hz" language rendered in the Recordings library's rows and
 the reading's header. Before consolidation the three hand-copied sets had
 drifted (null/negative durations, toFixed-vs-Math.round medians) — these
@@ -63,8 +63,8 @@ assert.strictEqual(name('Voice memo.M4A', 'Voice memo.M4A'), 'Voice memo');
 assert.strictEqual(name(null, 'notes.txt'), 'notes.txt', 'only an audio extension goes');
 assert.strictEqual(name('gone.wav', null), 'gone', 'a label that is a file name');
 assert.strictEqual(F.displayName({ id: 'abc123' }), 'abc123');
-assert.strictEqual(name(null, live), 'Live session');
-assert.strictEqual(name(live, live), 'Live session');
+assert.strictEqual(name(null, live), 'Live take');
+assert.strictEqual(name(live, live), 'Live take');
 assert.strictEqual(name('Practice — free practice', live), 'Free practice');
 assert.strictEqual(name('Practice — Warmup — straw hum', live), 'Warmup, straw hum');
 assert.strictEqual(name('Warmup, straw hum', live), 'Warmup, straw hum');

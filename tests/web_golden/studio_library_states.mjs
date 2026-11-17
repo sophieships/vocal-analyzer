@@ -96,7 +96,7 @@ async function rowsAndWeeks() {
   ]);
   assert.deepStrictEqual(rowNames(doc), [
     "Harbour reading", "reading-week-6",
-    "A very long label that names the room, the microphone and the hour of the take", "Live session",
+    "A very long label that names the room, the microphone and the hour of the take", "Live take",
   ]);
   const captions = [...library(doc).querySelectorAll(".va-row__caption")].map(text);
   assert.deepStrictEqual(captions, ["Oct 13, 0:24", "Oct 7, 1:05", "Sep 20, 0:30", "Dec 30, 2025, 0:30"]);
@@ -180,7 +180,7 @@ async function filter() {
   segment("Recordings").click();
   await drain(2);
   assert.deepStrictEqual(rowNames(doc), [
-    "Harbour reading", "A very long label that names the room, the microphone and the hour of the take", "Live session",
+    "Harbour reading", "A very long label that names the room, the microphone and the hour of the take", "Live take",
   ]);
   M.installApplication({ ...M.application, listPracticeRecords: async () => ({ items: [], deleted_ids: [] }) });
   await setHash(window, "settings");
