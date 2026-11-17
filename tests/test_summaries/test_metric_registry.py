@@ -870,8 +870,7 @@ def test_speaker_similarity_tile_present_when_result_set() -> None:
     assert tile.formatted_value == "0.842"
     # No classification — descriptive cue, not a band-overlaid metric.
     assert tile.classification == ""
-    assert "tracking cue" in tile.tooltip.lower()
-    assert "not" in tile.tooltip.lower()
+    assert "Higher means more alike; it is not a gender score." in tile.tooltip
 
 
 def test_speaker_similarity_extras_expose_reference_and_models() -> None:

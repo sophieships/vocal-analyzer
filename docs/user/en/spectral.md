@@ -44,7 +44,7 @@ Whether the hiss's energy leans toward lower or higher frequencies.
 
 ### Sibilant kurtosis
 
-How sharply peaked the hiss's spectrum is: higher values mean a narrower peak.
+How peaked the hiss's spectrum is. Higher usually means a sharper peak, though energy far from the center raises it too.
 
 ## When it's unreliable
 
