@@ -55,7 +55,7 @@ export function buildProfileSection(): HTMLElement {
     ] }),
     el('div', { class: 'va-card va-settings-profile__card', children: [
       profileHost,
-      el('p', { class: 'va-caption', text: 'A reference profile uses ranges from published voice research. It describes those ranges, not you, and you can change it any time.' }),
+      el('p', { class: 'va-caption', text: 'A reference profile uses ranges from published voice research.' }),
     ] }),
     bandsHost,
   ] });
@@ -243,8 +243,8 @@ function resetBand(metric: BandMetric) {
 function trackingOnly(): HTMLElement[] {
   return [
     el('p', { class: 'va-body', text: state.inputs.chosen
-      ? 'Tracking only has no bands, so there is nothing to edit. Your three measurements show without one.'
-      : 'Pick a profile above to set your bands. Until then your three measurements show without one.' }),
+      ? 'Tracking only has no bands to edit.'
+      : 'Pick a profile above to set your bands.' }),
     ...METRICS.map((metric) => {
       const value = lastValue(metric);
       const unit = unitOf(metric);

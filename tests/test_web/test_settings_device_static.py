@@ -204,7 +204,9 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "It is in use by an analysis, a live recording or a download in this tab "
         "or another Vocal Analyzer tab. Remove it after that finishes."
     )
-    assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
+    assert device["afterRemoval"]["runtimeHelp"].endswith(
+        "It downloads the first time you analyze a recording."
+    )
     assert device["afterRemoval"]["runtimeInstallVisible"] is True
 
 

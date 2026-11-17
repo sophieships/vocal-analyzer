@@ -45,8 +45,8 @@ export function buildReferencesSection(): HTMLElement {
   referenceUi.group = el("div", { class: "va-settings__group", children: [
     el("h3", { class: "va-setting__label", text: "Speaker references" }),
     el("p", { class: "va-caption", text:
-      "A reference is an enrolled recording of a voice, which speaker similarity can compare your recordings against. "
-      + "Enrolling needs the speaker similarity model. Enrolling applies immediately; Undo takes back a delete right after." }),
+      "A reference is a recording of a voice that speaker similarity compares your recordings with. "
+      + "Enrolling needs the speaker similarity model." }),
     referenceUi.list,
     settingRow("Enroll a reference", "Name it and choose an audio file of the voice.", referenceUi.form),
     referenceUi.status,

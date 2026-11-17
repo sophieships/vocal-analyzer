@@ -51,7 +51,7 @@ make service-verify
 
 The installer saves the key in `~/.config/vocal-analyzer/service.env`, readable only by you, and keeps it when you reinstall without setting the variable; install with `VOCAL_WEB_SECRET=""` to turn it off. `make service-verify` checks that the running server refuses a change without the key and accepts it with the key. For Docker, export the variable before `make up`. Keep the key in a password manager.
 
-With the key set, every upload, save, delete and settings change, and live Practice, needs the key. Reading existing sessions does not. On each device, go to Settings → **Remote access** → **Access key** and paste the key; it is stored only on that device. The status reads **Key accepted — saved on this device.** when the server accepts it. Scripts send the key in an `X-Vocal-Auth` header.
+With the key set, every upload, save, delete and settings change, and live Practice, needs the key. Reading existing sessions does not. On each device, go to Settings → **Remote access** → **Access key** and paste the key; it is stored only on that device. The status reads **Key accepted and saved on this device.** when the server accepts it. Scripts send the key in an `X-Vocal-Auth` header.
 
 ## Notes
 

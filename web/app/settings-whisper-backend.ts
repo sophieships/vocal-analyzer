@@ -13,11 +13,11 @@ export function transcriptionGroup(rows: { backend: HTMLElement; onBackend: (val
   const root = el("div", { class: "va-settings__group", attrs: { "data-native-settings": "", hidden: true }, children: [
     el("h3", { class: "va-setting__label", text: "Transcription" }),
     settingRow(null,
-      "Auto chooses the fastest available backend on this machine: MLX on native Apple Silicon when installed, faster-whisper elsewhere.",
+      "Auto picks the fastest one installed on this computer.",
       backend.root, rows.backend),
     warning,
     settingRow(null,
-      "Small is the default quality/speed balance for word timestamps. Smaller models are faster; larger models are heavier.",
+      "Smaller models are faster and less accurate.",
       model.root, rows.model),
   ] });
   return { root, backend: backend.control, model: model.control, warning };
@@ -31,9 +31,9 @@ export function showBackendWarning(warning: HTMLElement, installed: boolean, cap
   warning.hidden = !unavailable;
   warning.textContent = !unavailable ? ""
     : !L.backendAvailability(capabilities, "auto").available
-      ? "No Whisper backend is installed on this machine — transcription is unavailable."
+      ? "No Whisper backend is installed on this computer, so transcription is unavailable."
       : "Your saved Whisper backend (" + L.whisperOptionLabel(saved)
-        + ") isn't installed on this machine — install it or pick another.";
+        + ") isn't installed on this computer. Install it or pick another.";
 }
 
 // Populate the backend <select>, disabling + annotating any option the server

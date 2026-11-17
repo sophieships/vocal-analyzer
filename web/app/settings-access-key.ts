@@ -42,11 +42,11 @@ function statusText(state: KeyCheck): string | null {
     case "idle": return null;
     case "cleared": return "Cleared on this device.";
     case "checking": return "Checking the key…";
-    case "accepted": return "Key accepted — saved on this device.";
-    case "refused": return "This server refused that key — check it and paste it again.";
+    case "accepted": return "Key accepted and saved on this device.";
+    case "refused": return "This server refused that key. Check it and paste it again.";
     case "unverified": return state.status
-      ? "Saved on this device — couldn't verify it (HTTP " + state.status + ")."
-      : "Saved on this device — couldn't reach the server to verify it.";
+      ? "Saved on this device, but it couldn't be verified (HTTP " + state.status + ")."
+      : "Saved on this device, but the server couldn't be reached to verify it.";
   }
 }
 
@@ -69,10 +69,7 @@ export function accessKeyRow(changed: () => void) {
       changed();
     } } });
   const root = settingRow("Access key",
-    "Only needed when this server is exposed to your tailnet with a shared "
-    + "secret (VOCAL_WEB_SECRET). Paste the same key here so uploads, saves, "
-    + "and deletes are allowed from this device. Stored on this device only; "
-    + "leave blank on a localhost server.",
+    "Needed only when this server asks for a key. It is kept on this device.",
     el("div", { class: "va-setting__stack", children: [input, status] }));
   return { root, input, status };
 }
@@ -91,10 +88,10 @@ export function loadAuthStatus(input: HTMLInputElement, statusEl: HTMLElement): 
     .then(function (data) {
       if (data && data.required) {
         setAuthStatus(statusEl, authApi.getKey(window)
-          ? "This server requires a key — set on this device."
-          : "This server requires a key — paste it to enable saving.");
+          ? "This server needs a key, and one is saved on this device."
+          : "This server needs a key. Paste it to save from this device.");
       } else if (data) {
-        setAuthStatus(statusEl, "This server doesn't require a key.");
+        setAuthStatus(statusEl, "This server needs no key.");
       }
       return data ? data.required === true : null;
     });

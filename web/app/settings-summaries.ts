@@ -50,7 +50,7 @@ export function remoteSummary(keySaved: boolean, required: boolean | null): stri
   return required ? 'This server needs a key; none is saved on this device.' : 'No access key on this device.';
 }
 
-/** "Practice uses your own order." when Practice has a saved layout; empty is the standard one. */
+/** "Practice shows your own choice of gauges." when Practice has a saved layout; empty is the standard one. */
 export function layoutSummary(layout: Record<string, unknown[] | undefined> | undefined): string {
-  return layout?.practice?.length ? 'Practice uses your own order.' : 'Every page uses its standard layout.';
+  return layout?.practice?.length ? 'Practice shows your own choice of gauges.' : 'Practice shows the standard gauges.';
 }

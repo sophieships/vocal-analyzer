@@ -87,13 +87,12 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
 
   const storage = [
     settingRow("Storage use",
-      "Recordings, results and downloads are stored in this browser. "
-      + "Unless storage is persistent, the browser can delete them when the device runs low on space.",
+      "Recordings, results and downloads are stored in this browser.",
       el("div", { class: "va-setting__stack", children: [reserveSpace(deviceUi.usage, "va-body", usageSizes),
         reserveSpace(deviceUi.persistence, "va-caption", persistenceSizes), deviceUi.persistBtn] })),
     settingRow("Backup",
-      "Export saves every recording with its audio and results, your preferences and your practice records in one .vab file. "
-      + "Restore adds the recordings and records from a backup that are not on this device and replaces your preferences and settings with the backup's; Undo takes it back right after.",
+      "Export saves your recordings, results, settings and practice records in one .vab file. "
+      + "Restore adds what is missing on this device and replaces your settings with the backup's.",
       el("div", { class: "va-setting__stack", children: [
         el("div", { class: "va-setting__control", children: [
           action("Export backup", exportBackup),
