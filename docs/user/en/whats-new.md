@@ -6,7 +6,10 @@ category: reference
 
 # What's new
 
-Changes that affect what you see or what you can compare, newest first.
+Changes a learner would notice, newest first: something new you can do, a number that now
+reads differently, something removed or a limit that moved. Each entry is one or two
+sentences. Fixes, layout changes and wording changes have no entry, and changes to the
+command line and the JSON report are in the changelog.
 
 ## November 2026
 
