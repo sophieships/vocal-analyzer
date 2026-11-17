@@ -12,18 +12,18 @@ The installed app has a command-line tool, `vocal-analyzer`. In a native install
 | Command | What it does |
 |---|---|
 | `analyze <file>` | Analyze a recording and print the result |
-| `history`, `compare` | List saved sessions; compare two of them, or the last two |
+| `history`, `compare` | List saved recordings; compare two of them, or the last two |
 | `transcribe <file>` | Transcribe a recording and show formants per word ([Transcription](/docs/transcription)) |
 | `enroll-reference`, `list-references` | Manage speaker-similarity references ([Install and run](/docs/install#speaker-similarity-model)) |
 | `config show`, `config set` | Read and change the config file |
 | `serve` | Start the web server (`make dev-serve` runs it for you) |
 | `doctor` | Report which optional features are installed |
 | `warm-whisper` | Download a transcription model ahead of first use |
-| `migrate` | Upgrade stored records in place (`--dry-run` shows the plan). `--rebuild-index` rebuilds the recordings index from the saved sessions; stop the server first, because the rebuild refuses to run while a server uses the same data folder. A rebuild stopped partway puts the original index back and finishes when you run it again |
+| `migrate` | Upgrade stored records in place (`--dry-run` shows the plan). `--rebuild-index` rebuilds the recordings index from the saved recordings; stop the server first, because the rebuild refuses to run while a server uses the same data folder. A rebuild stopped partway puts the original index back and finishes when you run it again |
 
 ## Analyze from the command line
 
-`vocal-analyzer analyze` saves each analysis, with a copy of the audio, in the same library that **Recordings** shows, so it appears there and in `vocal-analyzer history`. `--no-save` skips saving and `--no-save-audio` saves the result without the audio. `--format md` or `html` also writes a report file, which is a separate copy, next to the recording or at `--output <file>`. `--format json` prints to the terminal and rejects `--output`; redirect it to keep a file. `--format json` prints the saved report: `analysis` holds the results and `provenance` records the sha256 of the file you gave, the settings (with the `--max-formant` ceiling, or `null` for the automatic search, and whether preprocessing ran), the goal profile with your target overrides, and the app version and revision that produced it. `--provenance` prints that `provenance` object as JSON after the table or the saved-file line.
+`vocal-analyzer analyze` saves each analysis, with a copy of the audio, in the same library that **Recordings** shows, so it appears there and in `vocal-analyzer history`. `--no-save` skips saving and `--no-save-audio` saves the result without the audio. `--format md` or `html` also writes a report file, which is a separate copy, next to the recording or at `--output <file>`. `--format json` prints to the terminal and rejects `--output`; redirect it to keep a file. `--format json` prints the saved report: `analysis` holds the results and `provenance` records the sha256 of the file you gave, the settings (with the `--max-formant` ceiling, or `null` for the automatic search, and whether preprocessing ran), your profile with your band edits, and the app version and revision that produced it. `--provenance` prints that `provenance` object as JSON after the table or the saved-file line.
 
 Every analysis uses the saved analysis defaults from Settings → **Analysis defaults**. These options change them for one run:
 
@@ -52,7 +52,7 @@ When `show_classification` is `false`, the command line leaves the band labels o
 | `formant_mode` | `both` | Settings → **Analysis defaults** |
 | `sibilant_method` | `energy` | Settings → **Analysis defaults** |
 
-`errored_job_retention_days` is how many days a failed analysis and its audio are kept. The server deletes older failed analyses when it starts and once a day after that. `0` keeps them until you delete them. Saved sessions are never deleted automatically.
+`errored_job_retention_days` is how many days a failed analysis and its audio are kept. The server deletes older failed analyses when it starts and once a day after that. `0` keeps them until you delete them. Saved recordings are never deleted automatically.
 
 ## Environment variables
 

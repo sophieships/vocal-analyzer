@@ -42,7 +42,7 @@ On the phone, with Tailscale connected, open that address in Safari and choose S
 
 ## Security
 
-- The server has no accounts. Anyone on your tailnet can read your sessions, so keep the tailnet personal or limit access with Tailscale ACLs.
+- The server has no accounts. Anyone on your tailnet can read your recordings, so keep the tailnet personal or limit access with Tailscale ACLs.
 - Keep the server on `127.0.0.1` and let Tailscale expose it. Never bind it to `0.0.0.0` on a local network. `vocal-analyzer serve --host` with an address other devices can reach prints a warning when no access key is set. With `--host <address>` the server answers that address; with `--host 0.0.0.0` it answers only the loopback names and the names you allow with `VOCAL_ALLOWED_HOSTS` or `--allow-host <name>`.
 - Requests addressed to any other name are refused. This stops a web page on another site whose name its owner points at your computer from reading your recordings.
 - Never use `tailscale funnel`; it puts the server on the public internet.
@@ -60,7 +60,7 @@ make service-verify
 
 The installer saves the key in `~/.config/vocal-analyzer/service.env`, readable only by you, and keeps it when you reinstall without setting the variable; install with `VOCAL_WEB_SECRET=""` to turn it off. `make service-verify` checks that the running server refuses a change without the key and accepts it with the key. For Docker, export the variable, and `VOCAL_ALLOWED_HOSTS` if you need it, before `make up`. Keep the key in a password manager.
 
-With the key set, every upload, save, delete and settings change, and live Practice, needs the key. Reading existing sessions does not. On each device, go to Settings → **Remote access** → **Access key** and paste the key; it is stored only on that device. The status reads **Key accepted and saved on this device.** when the server accepts it. Scripts send the key in an `X-Vocal-Auth` header.
+With the key set, every upload, save, delete and settings change, and live Practice, needs the key. Reading existing recordings does not. On each device, go to Settings → **Remote access** → **Access key** and paste the key; it is stored only on that device. The status reads **Key accepted and saved on this device.** when the server accepts it. Scripts send the key in an `X-Vocal-Auth` header.
 
 ## Notes
 
