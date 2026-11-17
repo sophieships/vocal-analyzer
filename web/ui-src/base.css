@@ -49,9 +49,14 @@
   #practice-view,
   #progress-view,
   #settings-view,
-  #benchmark-view,
-  #release-links {
+  #benchmark-view {
     position: relative;
     z-index: 10;
+  }
+  /* Under the views: what a view fixes to the window's foot (a phone's docked timeline) covers
+     the footer that scrolls beneath it. */
+  #release-links {
+    position: relative;
+    z-index: 5;
   }
 }

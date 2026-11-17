@@ -168,6 +168,25 @@ test('on a phone a take without a transcript shows its timeline in the page, and
   await expect(timeline).not.toHaveAttribute('data-docked', '');
 });
 
+test('on a phone the docked timeline covers the footer links that scroll under it', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 844 });
+  await showTranscript(page);
+  const timeline = page.locator('#timeline-container');
+  await expect(timeline).toHaveAttribute('data-docked', '');
+  await expect(page.locator('#release-links a')).toHaveCount(2);
+  // What the window shows at the middle of each footer link the dock's box contains.
+  const shown = await page.evaluate(() => {
+    const dock = document.getElementById('timeline-container');
+    const box = dock.getBoundingClientRect();
+    return [...document.querySelectorAll('#release-links a')].map(link => {
+      const { left, top, width, height } = link.getBoundingClientRect();
+      const [x, y] = [left + width / 2, top + height / 2];
+      return y > box.top && y < box.bottom ? dock.contains(document.elementFromPoint(x, y)) : 'clear of the dock';
+    });
+  });
+  expect(shown).toEqual([true, true]);
+});
+
 // All measurements takes the reading's place and Back returns to the reading where it was left.
 test("All measurements opens in the reading's place and Back returns to the same scroll position", async ({ page }) => {
   await openFoldReading(page, server.url, { width: 390, height: 763 });
