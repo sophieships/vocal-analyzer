@@ -123,3 +123,27 @@ test('a status read that began before a removal and finishes after it does not b
   assert.equal(button('Remove').hidden, true);
   assert.equal(button('Install').hidden, false);
 });
+
+test('a failed install says the download failed in plain words and offers Retry', async t => {
+  const document = page(t);
+  const installer = {
+    status: async () => null,
+    install: async () => { throw new Error('Package manifest download failed (404)'); },
+  } as unknown as PackageInstaller;
+  const logged: unknown[][] = [];
+  t.mock.method(console, 'error', (...args: unknown[]) => { logged.push(args); });
+  const { createPackageControls } = await import('../../web/app/packages/controls');
+  const { element: controls, ready } = createPackageControls({ id: 'runtime-model', manifestUrl: 'https://app.test/runtime/manifest.json', title: 'Analyzer', installer });
+  document.body.append(controls);
+  await ready;
+  const status = controls.querySelector('p[role=status]')!;
+  const install = [...controls.querySelectorAll('button')].find(button => button.textContent === 'Install')!;
+
+  install.click();
+  await until(() => install.textContent === 'Retry', 'the Retry button');
+  assert.equal(status.textContent, 'The download failed. Press Retry to try again.');
+  assert.equal(install.hidden, false);
+  assert.equal(install.disabled, false);
+  assert.equal(logged.length, 1, 'the original error goes to the console for a developer');
+  assert.ok(logged[0]![1] instanceof Error);
+});

@@ -76,7 +76,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     const status = runtime.getByRole('status');
     await expect(status).toHaveText('Ready to install', SLOW);
     await install(runtime);
-    await expect(status).toHaveText('Not enough browser storage for this package', SLOW);
+    await expect(status).toHaveText('This browser has no room for the download. Free some space, then press Retry.', SLOW);
     await expect(runtime.getByRole('button', { name: 'Retry' })).toBeVisible();
     expect(packageDownloads).toEqual([]);
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);

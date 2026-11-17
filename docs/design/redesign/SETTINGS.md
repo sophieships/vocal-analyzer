@@ -60,6 +60,10 @@ On a phone, Settings is the right-hand tab of the tab bar (Practice · Recording
 - **Undo** says "Undid the restore. Removed 2 recordings and 1 practice record. Put back your bands." and, for a section or setting changed after the restore, "Kept your profile, changed after the restore." A file that is not a backup, a damaged one or a full disk says "Restore failed:" with the reason, and nothing changes.
 - The names the sheet uses, in the page's words: display choices, Practice layout, Practice feedback, bands, profile, pitch range, formant mode, sibilant analysis. Whether classifications show is restored without being named, because this version has no control for it and shows nothing it changes (Sophie, 1 Nov 2026).
 
+## Analyzer (browser version)
+- The status above Install reads "Ready to install" until the analyzer is downloaded; the help under it says what the analyzer is and that it "downloads the first time you analyze a recording", without repeating the status.
+- A failed install says "The download failed. Press Retry to try again.", or "This browser has no room for the download. Free some space, then press Retry." when the browser's storage is full, and Install becomes Retry. The installer's own message goes to the browser console.
+
 ## Copy rules applied
 Every help line is one sentence a non-specialist understands; system words ("surface", "formant dispersion", "population ranges", "Spectral and sibilants", "/s/") were replaced. Citations, environment variables, CLI flags and raw model names stay in the docs. Whisper models get friendly names with their size (Fastest 75 MB, Quick 142 MB, Balanced 466 MB, Most accurate 1.5 GB).
 

@@ -87,7 +87,12 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
         await refresh();
         options.onChange?.();
       } catch (error) {
-        status.textContent = controller?.signal.aborted ? 'Download canceled' : errorMessage(error);
+        if (controller?.signal.aborted) status.textContent = 'Download canceled';
+        else {
+          // The installer's messages are written for developers; the row says what happened.
+          console.error(`${options.title} install failed`, error);
+          status.textContent = installFailedText(error);
+        }
         install.textContent = 'Retry';
       } finally {
         install.disabled = false;
@@ -106,4 +111,11 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   });
   const ready = refresh().catch(error => { status.textContent = errorMessage(error); });
   return { element: section, ready };
+}
+
+/** What a failed install says on the row: a full browser storage, or a download that did not complete. */
+function installFailedText(error: unknown): string {
+  return error instanceof DOMException && error.name === 'QuotaExceededError'
+    ? 'This browser has no room for the download. Free some space, then press Retry.'
+    : 'The download failed. Press Retry to try again.';
 }
