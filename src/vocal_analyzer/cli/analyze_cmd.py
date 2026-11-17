@@ -150,7 +150,7 @@ def analyze(
                 "Name of an enrolled reference to compare against "
                 "(see `vocal-analyzer list-references`). Enables "
                 "speaker-similarity scoring as a descriptive tracking "
-                "cue — not a judgement or verification."
+                "cue — not a judgment or verification."
             ),
         ),
     ] = None,

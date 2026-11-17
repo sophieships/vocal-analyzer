@@ -55,7 +55,7 @@ function errorMessage(error: unknown): string {
 }
 class CaptureCancelledError extends Error {
   readonly realtimeCancelled = true;
-  constructor() { super('Realtime capture was cancelled.'); }
+  constructor() { super('Realtime capture was canceled.'); }
 }
 
 export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {

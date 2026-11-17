@@ -61,7 +61,7 @@ type Pending = {
   detach: () => void;
 };
 type LivePending = { resolve: (lease: LiveLease) => void; reject: (error: unknown) => void; detach: () => void };
-const cancelled = () => new ApplicationError('CANCELLED', 'Analysis cancelled.');
+const cancelled = () => new ApplicationError('CANCELLED', 'Analysis canceled.');
 /**
  * A worker whose WebAssembly memory has grown past this size after an operation is terminated,
  * and the next operation starts a new one. The memory never shrinks, so an idle worker would keep

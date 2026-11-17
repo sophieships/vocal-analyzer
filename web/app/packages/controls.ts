@@ -87,7 +87,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
         await refresh();
         options.onChange?.();
       } catch (error) {
-        status.textContent = controller?.signal.aborted ? 'Download cancelled' : errorMessage(error);
+        status.textContent = controller?.signal.aborted ? 'Download canceled' : errorMessage(error);
         install.textContent = 'Retry';
       } finally {
         install.disabled = false;

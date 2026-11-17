@@ -890,7 +890,7 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append("</dl>\n")
         parts.append(
             '<p class="caveat">Descriptive tracking cue against your own '
-            "enrolled reference. Not speaker verification, not a judgement "
+            "enrolled reference. Not speaker verification, not a judgment "
             "of the voice, and not a substitute for acoustic measures.</p>\n"
         )
 

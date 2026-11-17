@@ -233,7 +233,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           pump();
         },
         stop() {
-          if (state !== 'running') { fail(new ApplicationError('CANCELLED', 'Recording cancelled before live analysis was ready.')); return; }
+          if (state !== 'running') { fail(new ApplicationError('CANCELLED', 'Recording canceled before live analysis was ready.')); return; }
           save();
         },
         discard() { if (state !== 'closed') { discarded = true; endLog(false); close(); onEvent({ type: 'discarded' }); } },

@@ -78,7 +78,7 @@ test('the bimodal replay saves the centred median and the wide spread in the rec
   sing(c, [198, -294.4777, false], [198, 303.5011, false]);
   await c.stop('replay-take');
   await reveal(c);
-  assert.match(numbers(c), /Median centred \(within 15 cents\)Middle half of offsets spans 598 cents0% within ±95 cents/);
+  assert.match(numbers(c), /Median centered \(within 15 cents\)Middle half of offsets spans 598 cents0% within ±95 cents/);
   const row = offsets((await storedTake(c.window, c.hooks.state.take.record_id)).practice);
   await c.click(c.hooks.ui.saveBtn);
   const saved = offsets(c.creates[0]);

@@ -106,7 +106,7 @@ function failedJob() {
     ["INVALID_AUDIO", "error", "Couldn't finish take.wav", "This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.", ["Delete"]],
     ["STORAGE_QUOTA", "error", "Couldn't finish take.wav", "Storage is full. Export recordings, then delete recordings or downloaded models to free space.", ["Delete"]],
     ["CONNECTION_LOST", "error", "Couldn't finish take.wav", "Lost connection to the analyzer. Reload the page to see the result.", ["Delete"]],
-    ["CANCELLED", "warning", "Stopped analyzing take.wav", "Analysis cancelled. The recording is saved, so you can retry the analysis.", ["Try again", "Delete"]],
+    ["CANCELLED", "warning", "Stopped analyzing take.wav", "Analysis canceled. The recording is saved, so you can retry the analysis.", ["Try again", "Delete"]],
   ];
   for (const [code, kind, title, caption, actions] of failures) {
     const { slot, notices, doc } = fresh();

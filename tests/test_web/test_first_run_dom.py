@@ -143,7 +143,7 @@ def test_tracking_only_reads_as_one_rail_and_dot(runs: dict[str, Any]) -> None:
     assert step["exampleCaptions"] == ["No band: the dot shows where a recording sits."]
     assert run["step4"]["configUpdates"] == [TRACKING_ONLY]
     assert run["step4"]["startChoices"][0] == [
-        "Practise live",
+        "Practice live",
         "Speak and watch your pitch move as you go. "
         "Uses your microphone; each take is kept in this browser until you save or discard it.",
     ]
@@ -199,7 +199,7 @@ def test_leaving_step_three_saves_the_profile_and_marks_it_chosen(runs: dict[str
     assert step["headingFocused"]
     assert step["topButtons"] == []
     assert [choice[0] for choice in step["startChoices"]] == [
-        "Practise live",
+        "Practice live",
         "Analyze a recording",
     ]
     assert step["bodyNotes"] == ["You can run this setup again from Settings."]

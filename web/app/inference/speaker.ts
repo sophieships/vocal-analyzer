@@ -31,7 +31,7 @@ export type SpeakerCapability = {
   state: 'uninstalled' | 'incompatible' | 'unsupported' | 'failed' | 'available';
   reason?: string;
 };
-const abortError = () => new DOMException('Speaker inference cancelled.', 'AbortError');
+const abortError = () => new DOMException('Speaker inference canceled.', 'AbortError');
 export class BrowserSpeakerInference {
   private active = new Map<AbortController, Promise<void>>();
   private failure?: string;

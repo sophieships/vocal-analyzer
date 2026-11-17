@@ -259,7 +259,7 @@ def test_render_markdown_shows_speaker_similarity_when_present():
     assert "`my_target`" in md
     assert "wespeaker_voxceleb_resnet34@LM" in md
     assert "not speaker verification" in md.lower()
-    assert "judgement" in md.lower()
+    assert "judgment" in md.lower()
 
 
 def test_render_markdown_omits_speaker_similarity_when_absent():

@@ -22,7 +22,7 @@ function semitones(cents: number) {
 
 function offsetText(medianCents: number) {
   const size = Math.abs(medianCents);
-  if (size <= CENTRED_WORDING_CENTS) return 'Median centred (within ' + CENTRED_WORDING_CENTS + ' cents)';
+  if (size <= CENTRED_WORDING_CENTS) return 'Median centered (within ' + CENTRED_WORDING_CENTS + ' cents)';
   return 'Median ' + Math.round(size) + ' cents ' + (medianCents < 0 ? 'below' : 'above') + ' target, ' + semitones(size);
 }
 

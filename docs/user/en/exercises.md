@@ -32,7 +32,7 @@ For a pitch exercise, the recap's numbers add four lines:
 
 | Line | What it means |
 |---|---|
-| **Median 110 cents below target, about 1 semitone** | The middle value of your distance from the target over the take, and which side you were on. Within 15 cents it reads **Median centred (within 15 cents)**. |
+| **Median 110 cents below target, about 1 semitone** | The middle value of your distance from the target over the take, and which side you were on. Within 15 cents it reads **Median centered (within 15 cents)**. |
 | **Middle half of offsets spans 40 cents** | How far apart the middle half of the scored moments were. A steady note spans little. |
 | **85% within ±115 cents of the target** | The share of scored moments within the exercise's tolerance. |
 | **Scored 7.4 s of clear voicing; silence and uncertain frames are left out** | How much sound the lines above rest on. |

@@ -440,7 +440,7 @@ def test_html_renders_speaker_similarity_when_present():
     assert "wespeaker_voxceleb_resnet34@LM" in html
     # Ethical note reproduced inline, not just in tooltips.
     assert "not speaker verification" in html.lower()
-    assert "not a judgement" in html.lower()
+    assert "not a judgment" in html.lower()
 
 
 def test_html_speaker_similarity_shows_reference_model_on_mismatch():

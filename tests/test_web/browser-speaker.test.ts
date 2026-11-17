@@ -124,7 +124,7 @@ test('cancellation during the scheduler reservation surfaces AbortError', async 
   let released = false;
   const inference = new BrowserSpeakerInference({
     manifestUrl: 'https://test.invalid/runtime/manifest.json',
-    runtime: { async reserveLive() { controller.abort(); throw new Error('Analysis cancelled.'); } },
+    runtime: { async reserveLive() { controller.abort(); throw new Error('Analysis canceled.'); } },
     packages: {
       async status() { return { manifest }; },
       async acquire() { return { manifest: manifest as any, readAsset: async () => new Uint8Array(), release() { released = true; } }; },

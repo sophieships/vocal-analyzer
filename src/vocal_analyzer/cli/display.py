@@ -345,7 +345,7 @@ def render_analysis(
         )
         console.print(
             "  [dim]Tracking cue against your own enrolled reference — "
-            "not speaker verification, not a judgement.[/dim]"
+            "not speaker verification, not a judgment.[/dim]"
         )
         console.print()
 
@@ -841,7 +841,7 @@ def render_markdown(
             f"- **Reference:** `{ss.reference_name}`",
             (f"- **Model:** {ss.embedding_model_name}@{ss.embedding_model_version}"),
             "- _Descriptive tracking cue against your own enrolled reference. "
-            "Not speaker verification, not a judgement, and not a substitute "
+            "Not speaker verification, not a judgment, and not a substitute "
             "for acoustic measures._",
         ]
 
