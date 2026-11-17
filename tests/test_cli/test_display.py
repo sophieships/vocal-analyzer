@@ -254,12 +254,12 @@ def _speaker_similarity(**overrides) -> SpeakerSimilarityResult:
 def test_render_markdown_shows_speaker_similarity_when_present():
     md = _render(speaker_similarity=_speaker_similarity())
 
-    assert "### Speaker Similarity (Descriptive Cue)" in md
+    assert "### Speaker Similarity" in md
     assert "**Cosine similarity:** 0.842" in md
     assert "`my_target`" in md
     assert "wespeaker_voxceleb_resnet34@LM" in md
-    assert "not speaker verification" in md.lower()
-    assert "judgment" in md.lower()
+    assert "speaker-recognition model" in md
+    assert "not a gender score" in md
 
 
 def test_render_markdown_omits_speaker_similarity_when_absent():
@@ -282,7 +282,7 @@ def test_render_analysis_shows_speaker_similarity_cue(capsys):
     assert "cosine 0.842" in captured.out
     assert "my_target" in captured.out
     assert "wespeaker_voxceleb_resnet34@LM" in captured.out
-    assert "not speaker verification" in captured.out.lower()
+    assert "speaker-recognition" in captured.out
 
 
 def test_render_analysis_omits_speaker_similarity_when_absent(capsys):

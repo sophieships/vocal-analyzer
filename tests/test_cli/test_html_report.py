@@ -434,13 +434,12 @@ def test_html_renders_speaker_similarity_when_present():
     )
 
     assert "Speaker Similarity" in html
-    assert "descriptive cue" in html.lower()
     assert "<dt>Cosine similarity</dt><dd>0.842</dd>" in html
     assert "<code>my_target</code>" in html
     assert "wespeaker_voxceleb_resnet34@LM" in html
-    # Ethical note reproduced inline, not just in tooltips.
-    assert "not speaker verification" in html.lower()
-    assert "not a judgment" in html.lower()
+    # The explanation is printed beside the number, not only in tooltips.
+    assert "sound to a speaker-recognition model" in html
+    assert "it is not a gender score" in html
 
 
 def test_html_speaker_similarity_shows_reference_model_on_mismatch():

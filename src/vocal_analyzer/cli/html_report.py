@@ -27,6 +27,7 @@ from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
     metrics_by_category,
 )
+from vocal_analyzer.summaries.tooltips import TOOLTIPS
 from vocal_analyzer.visualizations.vowel_charts import (
     VOWEL_DOT_COLORS,
     render_vowel_bars_svg,
@@ -869,7 +870,7 @@ def _html_detailed(result: AnalysisResult) -> str:
 
     if result.speaker_similarity is not None:
         ss = result.speaker_similarity
-        parts.append("<h3>Speaker Similarity <small>(descriptive cue)</small></h3>\n")
+        parts.append("<h3>Speaker Similarity</h3>\n")
         parts.append("<dl>\n")
         parts.append(f"<dt>Cosine similarity</dt><dd>{ss.cosine_similarity:.3f}</dd>\n")
         parts.append(f"<dt>Reference</dt><dd><code>{_esc(ss.reference_name)}</code></dd>\n")
@@ -888,11 +889,7 @@ def _html_detailed(result: AnalysisResult) -> str:
                 f"@{_esc(ss.reference_model_version)}</dd>\n"
             )
         parts.append("</dl>\n")
-        parts.append(
-            '<p class="caveat">Descriptive tracking cue against your own '
-            "enrolled reference. Not speaker verification, not a judgment "
-            "of the voice, and not a substitute for acoustic measures.</p>\n"
-        )
+        parts.append(f'<p class="caveat">{_esc(TOOLTIPS["speaker_similarity"])}</p>\n')
 
     parts.append("</div>\n")
     return "".join(parts)
