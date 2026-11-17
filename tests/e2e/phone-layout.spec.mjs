@@ -3,7 +3,7 @@
 // other layout tests.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, takeLogged } from './releases.mjs';
 import { defineElementNames, pageProblems, placementProblems, setTextSize, unreachedControls } from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
 import { restoreBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
@@ -45,7 +45,7 @@ test.describe('phone layout of every route', () => {
     await expect(start).toBeEnabled();
     await start.click();
     const listening = page.getByRole('button', { name: 'Stop', exact: true });
-    await startAfterRuntimeDownload(page, listening);
+    await agreeToRuntimeDownload(page, listening);
     await expect(listening).toBeVisible();
   }
 

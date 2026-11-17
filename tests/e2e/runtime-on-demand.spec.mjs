@@ -72,14 +72,11 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
     await sheet.getByRole('button', { name: 'Download and continue' }).click();
     await expect(sheet).toHaveCount(0);
-    // After the download Practice is Ready again: the microphone waits for the next Start.
+    // After the download the Start that asked begins the take.
     await expect(page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })).toHaveCount(0);
-    expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
-    const downloaded = runtimeRequests.count();
-    await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
+    const downloaded = runtimeRequests.count();
     await expect(sheet).toHaveCount(0);
     // The take's analyzer hears the tone without reading a runtime file.
     await expect(page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value')).toHaveText('200');

@@ -3,7 +3,7 @@
 // the pin matched that task (#1132). Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, agreeToRuntimeDownload, takeLogged } from './releases.mjs';
 import { backupFile, confirmRestore } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -64,7 +64,7 @@ async function startChainTake(page, pin) {
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+  await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toBeDisabled();
   await takeLogged(page);

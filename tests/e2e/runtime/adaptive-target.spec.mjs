@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { RUNS, adaptiveTargetRun, backupBody, press } from '../adaptive-target.mjs';
 import { fakeMicrophone, toneMicrophone } from '../browsers.mjs';
-import { startAfterRuntimeDownload } from '../releases.mjs';
+import { agreeToRuntimeDownload } from '../releases.mjs';
 import { restoreBackup, openSettingsSection, skipWithoutFileSystem } from '../seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -68,7 +68,7 @@ const browserMode = (browser, run) => ({
   },
   async startTake(page, pressKey) {
     await pressKey(page.getByRole('button', { name: 'Start', exact: true }));
-    await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }), pressKey);
+    await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }), pressKey);
   },
 });
 

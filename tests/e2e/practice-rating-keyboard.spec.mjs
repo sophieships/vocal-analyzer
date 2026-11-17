@@ -6,7 +6,7 @@
 // microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, site, agreeToRuntimeDownload, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -25,7 +25,7 @@ async function stopATake(page) {
   await expect(start).toBeEnabled();
   await start.click();
   const listening = page.getByRole('button', { name: 'Stop', exact: true });
-  await startAfterRuntimeDownload(page, listening);
+  await agreeToRuntimeDownload(page, listening);
   // The capture starts and delivers its audio as fast as the runner's load allows, so both waits run
   // on the test's timeout.
   await expect(listening).toBeVisible({ timeout: 0 });

@@ -4,7 +4,7 @@
 // browsers.mjs), so the take stays armed.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, agreeToRuntimeDownload } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -27,7 +27,7 @@ async function openPractice(page) {
 
 async function startIntoSilence(page) {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+  await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
 }
 

@@ -61,19 +61,32 @@ export async function freezeTake(surface: PracticeSurface) {
   renderGoalBand(state, ui);
 }
 
-// The first take on a device downloads the analysis runtime, so Start asks first.
-// After the download Practice is Ready again and the microphone waits for the next
-// Start (SYSTEM-STATES.md §4); the download also builds an exercise list that needs
-// the runtime, which stays empty until then. Then the microphone: the first use
-// explains it before the browser asks.
+// The first take on a device downloads the analyzer, so Start asks first. Once the
+// download finishes the same Start goes on, while Practice is still on screen (SYSTEM-STATES.md
+// §4); Not now or a download given up leaves Practice Ready. The download also builds an
+// exercise list that needs the runtime. Then the microphone: the first use explains it before
+// the browser asks.
+let waitingForDownload = false;
 export function start(surface: PracticeSurface) {
   const { state, ui } = surface;
-  if (takeBusy(state) || !realtimeClient || registry.transportLocked(state)) return;
+  if (waitingForDownload || takeBusy(state) || !realtimeClient || registry.transportLocked(state)) return;
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   runtimeUsableWithoutAsking().then(function (usable) {
-    if (!usable) {
-      return confirmPracticeDownload(ui).then(function (agreed) { if (agreed) surface.library.loadExercises(); });
-    }
+    if (usable) return true;
+    // A Start pressed while this one waits adds nothing; this one goes on after the download.
+    if (waitingForDownload) return false;
+    waitingForDownload = true;
+    return confirmPracticeDownload(ui).then(function (agreed) {
+      if (!agreed) return false;
+      if (window.location.hash === "#practice" && !takeBusy(state) && !registry.transportLocked(state)) return true;
+      surface.library.loadExercises();
+      return false;
+    }).finally(function () { waitingForDownload = false; });
+  }, function (err) {
+    surface.setStatus("The analyzer could not be checked: " + errorMessage(err));
+    return false;
+  }).then(function (go) {
+    if (!go) return;
     return surface.microphone.ready(opener).then(function (allowed) {
       if (allowed) startTake(surface);
     }, function (err) {
@@ -81,8 +94,6 @@ export function start(surface: PracticeSurface) {
     }).finally(function () {
       surface.library.loadExercises();
     });
-  }, function (err) {
-    surface.setStatus("The analyzer could not be checked: " + errorMessage(err));
   });
 }
 
