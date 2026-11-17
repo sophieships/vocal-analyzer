@@ -77,7 +77,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: sophieships/repo-gates@27ea27d9461b136b964fa81ff816bcb62e5f3dc7
+      - uses: sophieships/repo-gates@e6f276eabdeb75eb160bc90b91dfed74ffcb165f
 
   # Runs on pull requests and the weekly schedule like every job here; a push
   # trigger would also start the full non-PR matrix after every merge.
