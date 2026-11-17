@@ -4,7 +4,7 @@ Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
 
 ## 7. Voice and copy
 
-**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21 on #953, which adds it to GLOSSARY.md); it is not the band. profile (feminine / masculine / androgynous reference, or tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording (an uploaded file) and take (a saved practice take).
+**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21 on #953, which adds it to GLOSSARY.md); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
 
 **Headline patterns.** Past tense for a recording, present for live; second person; "under / over", never "below / above target". A headline names every metric that has a band and drops none. When the metrics' statuses differ, it says so: "Pitch and weight inside your band; resonance 46 Hz under." This rule governs the examples below and the rewrites further down.
 
@@ -23,7 +23,22 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 **Sample profile.** Every example, canvas and Figma frame uses one sample profile, the feminine reference: pitch 165–255 Hz, resonance 1175–1300 Hz, expressiveness 3.0–6.0 ST. No other demo band is used for the same profile.
 
-**Small rules.** Sentences, not middle-dot strings ("15 Oct, 0:03", not "Oct 15 · 0:03"). Errors name a condition of the recording or device. Progress says what is happening and how long. Numbers always with a unit.
+**One name per thing** (16 Nov 2026, #1549). Every string uses these names and no other for the same thing.
+
+| Name | What it is | Not |
+|---|---|---|
+| the analyzer | The download that runs analysis in the browser version, and the Settings section that holds it | analysis runtime, analysis engine, acoustic runtime, package |
+| your band | The user's own range for a metric | target band, goal band, pitch target |
+| Tracking only | The profile with no bands | Tracking only (no target) |
+| Recordings | The page that lists recordings | Studio |
+| persistent storage | Storage the browser will not clear to free space | protected from clean-up |
+| session and stage | Practice's plan for today and its parts | ladder, plan |
+| recording | Anything listed in Recordings, added or saved from Practice | take, when it can be an added file |
+| take | Something recorded in Practice, before or after it is saved | |
+| reading | What Recordings shows for one recording | report |
+| profile | A reference profile or Tracking only | base profile |
+
+**Small rules.** Sentences, not middle-dot strings ("Oct 15, 0:03", not "Oct 15 · 0:03"). Dates are month first: "Oct 15". American spelling in every string. No serial comma. A subtitle or helper line appears only when it adds a fact the label lacks. A reassurance or a limit is stated once per flow. Errors name a condition of the recording or device. Progress says what is happening and how long. Numbers always with a unit.
 
 **Five rewrites.**
 
