@@ -157,7 +157,7 @@ const SCENARIOS = {
   skip_on_step_3: { steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Continue" }, { press: "Skip setup" }] },
   skip_save_fails: { failSaves: true, steps: [{ press: "Skip setup" }] },
   androgynous_step_2: { steps: [{ radio: "Androgynous reference" }, { press: "Continue" }] },
-  tracking_only: { steps: [{ radio: "Tracking only (no target)" }, { press: "Continue", snap: "step2" },
+  tracking_only: { steps: [{ radio: "Tracking only" }, { press: "Continue", snap: "step2" },
     { press: "Continue" }, { press: "Continue", snap: "step4" }] },
   practice_live: { hash: "practice", steps: [...TO_STEP_4, { start: "Practice live" }] },
   analyze_a_recording: { steps: [...TO_STEP_4, { start: "Analyze a recording" }] },

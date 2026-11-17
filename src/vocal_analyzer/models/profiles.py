@@ -216,7 +216,7 @@ ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
 
 CUSTOM_TRACKING_ONLY = VoiceGoalProfile(
     key="custom_tracking_only",
-    display_name="Tracking only (no target)",
+    display_name="Tracking only",
     description=(
         "Render raw measurements with no reference band overlay. Use "
         "this profile to track changes over time without committing "

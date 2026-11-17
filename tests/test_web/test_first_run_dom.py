@@ -102,7 +102,7 @@ def test_each_profile_names_its_starting_pitch_band(runs: dict[str, Any]) -> Non
         ("Feminine reference", "Pitch band 165\u2013255 Hz to start."),
         ("Masculine reference", "Pitch band 90\u2013155 Hz to start."),
         ("Androgynous reference", "Pitch band 145\u2013175 Hz to start."),
-        ("Tracking only (no target)", "No bands, just your numbers over time."),
+        ("Tracking only", "No bands, just your numbers over time."),
     ]
 
 

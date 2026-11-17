@@ -4693,7 +4693,7 @@
       {
         "classify_metrics": [],
         "description": "Render raw measurements with no reference band overlay. Use this profile to track changes over time without committing to a target.",
-        "display_name": "Tracking only (no target)",
+        "display_name": "Tracking only",
         "key": "custom_tracking_only",
         "target_bands": {},
         "target_directions": {},

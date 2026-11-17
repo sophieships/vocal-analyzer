@@ -10,7 +10,7 @@ Each measurement below shows the same text as its **i** button in the report's *
 
 ## Terms
 
-- **[Base profile](/docs/goal#choose-a-base-profile)**: the setting that picks your target bands, one of the three reference profiles or **Tracking only (no target)**.
+- **[Base profile](/docs/goal#choose-a-base-profile)**: the setting that picks your target bands, one of the three reference profiles or **Tracking only**.
 - **[Compare](/docs/progress#compare)**: two takes on one page, older and newer, with how far pitch, resonance and expressiveness moved against your bands.
 - **[Everything measured](/docs/first-result#everything-measured)**: every measurement of a take, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
 - **[Evidence dots](/docs/first-result#evidence-dots)**: the colored dot on each cell, which says how well the measurement itself has been checked, not how listeners hear your voice.
@@ -30,7 +30,7 @@ Each measurement below shows the same text as its **i** button in the report's *
 - **[ST](/docs/pitch#expressiveness)**: semitone, a twelfth of an octave, a step that sounds the same size at any pitch.
 - **[Take](/docs/first-result#upload-or-record)**: one recording, either a file you upload or a Practice take you save.
 - **[Take recap](/docs/practice#the-recap)**: what Practice shows after **Stop**, where you listen back and rate the take by ear (or skip the rating) before its numbers appear.
-- **[Tracking only (no target)](/docs/goal#choose-a-base-profile)**: the base profile with no target bands and no masculine, androgynous or feminine labels.
+- **[Tracking only](/docs/goal#choose-a-base-profile)**: the base profile with no bands and no masculine, androgynous or feminine labels.
 - **[Voiced](/docs/pitch#voiced)**: sound made while your vocal folds vibrate; pitch and formants are measured only over the voiced parts.
 - **[Your band](/docs/goal)**: the range you choose for a measurement, shaded on the report's scales, on the **Progress** trend and on Practice's pitch gauge in free practice.
 

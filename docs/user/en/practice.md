@@ -10,7 +10,7 @@ Practice listens to your microphone and shows your pitch and resonance while you
 
 ## Record a take
 
-Practice uses the goal you chose in the first-time setup, or **Tracking only (no target)** if you skipped it, in which case it shows no band. To change your goal later, use Settings ([Set your goal](/docs/goal)).
+Practice uses the goal you chose in the first-time setup, or **Tracking only** if you skipped it, in which case it shows no band. To change your goal later, use Settings ([Set your goal](/docs/goal)).
 
 Choose **Free practice** or an exercise ([The exercises](/docs/practice-exercises)) from the card at the top of the page, press **Start**, speak, then press **Stop**. The **Space** key also starts a take and **Esc** stops it. While a take runs, **Space** never stops it. The first time, the browser asks for the microphone: choose **Allow** in its prompt. While the prompt is open, Practice says when it uses the microphone and where your voice goes. If the microphone is blocked or missing, or a take stops on its own, [Microphone messages](/docs/troubleshooting#microphone-messages) says what to do. **Settings** at the right of the bar with **Start** opens **Take settings**: **Feedback**, **Show** (free practice only) and **Microphone**. Once the site may use the microphone, **Microphone** names it, and so does the bar with **Start**; with two or more microphones you can choose one, and this browser remembers it. Both show the input level while no take is running. **Show** and **Microphone** wait while a take runs; **Feedback** changes at any time. In free practice, the pitch gauge shows your pitch band from [Set your goal](/docs/goal).
 
