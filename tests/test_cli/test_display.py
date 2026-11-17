@@ -384,20 +384,17 @@ def test_render_markdown_legacy_pitch_expressiveness_fallback():
     assert "**Pitch expressiveness:** unavailable in this saved result" in md
 
 
-def test_render_analysis_annotates_primary_metric_with_low_confidence():
+def test_render_analysis_annotates_primary_metric_with_low_confidence(monkeypatch):
     result = _make_result()
     result.metric_evidence = {
         "pitch": MetricEvidence(confidence="high"),
         "resonance": MetricEvidence(confidence="low", reasons=["high_f0_burg_instability"]),
     }
-    metrics = build_metric_displays(result)
-    summary = generate_summary(result)
-
+    monkeypatch.setattr(console, "_width", 200)
     with console.capture() as capture:
-        render_analysis(result, summary, metrics=metrics)
+        render_analysis(result, generate_summary(result), metrics=build_metric_displays(result))
 
-    output = capture.get()
-    assert "(low confidence)" in output
+    assert "(low confidence)" in capture.get()
 
 
 def test_render_analysis_omits_confidence_annotation_when_all_high():
