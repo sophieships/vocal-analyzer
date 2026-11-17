@@ -15,7 +15,7 @@ Each measurement below shows the same text as its **?** button on the reading's 
 - **[Evidence](/docs/first-result#evidence)**: the line under each measurement's name, which says how well the measurement itself has been checked, not how listeners hear your voice.
 - **[F0](/docs/pitch)**: fundamental frequency, how many times per second your vocal folds vibrate, which you hear as pitch.
 - **[Formant](/docs/resonance)**: a frequency your vocal tract amplifies; F1 is the lowest, and the spacing between formants is the resonance number.
-- **[Guide, Glance and Blind](/docs/practice#guide-glance-and-blind)**: Practice's feedback modes, which show the gauges, dim them, or hide them so you practice by ear.
+- **[Guide, Glance and Blind](/docs/practice#guide-glance-and-blind)**: Practice's feedback modes, which show the gauges, dim them or hide them so you practice by ear.
 - **[Hz](/docs/pitch)**: hertz, cycles per second, the unit for pitch, formants and formant dispersion.
 - **[LTAS](/docs/spectral#what-you-see)**: the long-term average spectrum, the spectrum of the whole recording averaged together, pauses included.
 - **[Method changed](/docs/progress#compare)**: shown in a comparison when the two recordings were measured with different versions of a method, so their difference is not meaningful.

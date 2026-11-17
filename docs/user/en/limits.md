@@ -28,7 +28,7 @@ The numbers don't measure how you feel about your voice. In 34 trans women, scor
 
 For strain, and when to stop, see [Practice safely](/docs/practice#practice-safely).
 
-A voice teacher or speech-language pathologist hears things a measurement can't: tension you are holding, how you are using your breath, and whether a way of speaking will last or will tire your voice. The app is useful alongside that work, to follow your numbers over time, not instead of it.
+A voice teacher or speech-language pathologist hears things a measurement can't: tension you are holding, how you are using your breath and whether a way of speaking will last or will tire your voice. The app is useful alongside that work, to follow your numbers over time, not instead of it.
 
 ## Other languages
 

@@ -27,7 +27,7 @@ A notice at the top of **Recordings** says what went wrong, with **Try again** w
 |---|---|
 | **The analyzer could not be downloaded or started. Check the connection, then retry.** | The browser version downloads the analyzer once. Connect to the internet and press **Try again**. |
 | **The analysis was interrupted. …** or **Analysis canceled. …** | Press **Try again**. In the browser version, keep the tab open until the analysis finishes. |
-| **This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.** | Play the file to check it has speech in it, then upload it again or record a new take. |
+| **This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.** | Play the file to check it has speech in it, then upload it again or record again. |
 | **This recording needs more memory than the browser allows. Trim it or split it into shorter recordings.** | Close other tabs, then upload a shorter recording. |
 | **This browser cannot run the analyzer. Use a current version of Chrome, Firefox or Safari.** | Update the browser or switch to one of those. |
 | **This page is out of date. Reload it, then retry the analysis.** | The page and the analyzer belong to different versions of the app, for example after an update in another tab. Reload the page. |

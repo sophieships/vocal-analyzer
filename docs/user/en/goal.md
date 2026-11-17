@@ -6,7 +6,7 @@ category: how-to
 
 # Set your goal
 
-Your goal is yours. It doesn't have to be one of the app's three reference bands: you can aim for one of them, set your own band, or have no band and follow your numbers over time. The international standards of care for transgender and gender diverse people describe voice goals as individualized, and say they may change as a person explores their voice ([Coleman 2022](/docs/sources#coleman-2022)).
+Your goal is yours. It doesn't have to be one of the app's three reference bands: you can aim for one of them, set your own band or have no band and follow your numbers over time. The international standards of care for transgender and gender diverse people describe voice goals as individualized, and say they may change as a person explores their voice ([Coleman 2022](/docs/sources#coleman-2022)).
 
 The first time you open the app, a short setup asks you to choose one of the three reference profiles or **Tracking only**, which the app uses until you choose. Later you change your goal in Settings, under **Your profile and bands**.
 

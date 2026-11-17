@@ -20,7 +20,7 @@ An update sometimes changes how a measurement is made, to fix an error or make i
 
 ### Why do other tools give different numbers?
 
-Each tool makes its own choices: how it finds pitch and formants, which parts of the recording it averages over (every voiced moment, selected vowels, or a long-term spectrum), and which studies its bands come from. The same recording can therefore give different numbers in two tools, and neither is wrong. Compare this app's numbers with its own earlier numbers, not with another tool's.
+Each tool makes its own choices: how it finds pitch and formants, which parts of the recording it averages over (every voiced moment, selected vowels or a long-term spectrum) and which studies its bands come from. The same recording can therefore give different numbers in two tools, and neither is wrong. Compare this app's numbers with its own earlier numbers, not with another tool's.
 
 ### Why is there no loudness number?
 

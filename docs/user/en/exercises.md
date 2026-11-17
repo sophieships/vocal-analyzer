@@ -41,9 +41,9 @@ A centered median on its own is not a good take: a voice that sat a semitone and
 
 ## How the target steps
 
-**Constant pitch** and **Chant** ask you to hold one note, the target. The target starts at an anchor: your recordings' median pitch, a fixed 180 Hz before you have recordings, or a practice anchor you saved. Beside the exercise, Practice shows **Your band** and **This exercise's target**, with the anchor it came from.
+**Constant pitch** and **Chant** ask you to hold one note, the target. The target starts at an anchor: your recordings' median pitch, a fixed 180 Hz before you have recordings or a practice anchor you saved. Beside the exercise, Practice shows **Your band** and **This exercise's target**, with the anchor it came from.
 
-After a take, the recap says where the next take's target will be, and **Keep today's target** leaves it where it is. A take counts only when it had at least 2 seconds of scored voicing, the scored moments cover at least 4/5 of the time from the first to the last of them, and the recording was not mostly silence or clipped.
+After a take, the recap says where the next take's target will be, and **Keep today's target** leaves it where it is. A take counts only when it had at least 2 seconds of scored voicing, the scored moments cover at least 4/5 of the time from the first to the last of them and the recording was not mostly silence or clipped.
 
 - The target moves half a semitone (50 cents) toward your band when your median was within 75 cents of the target and at least 4 in 5 scored moments were within the tolerance.
 - It moves half a semitone back when your median was more than 75 cents off on the side away from your band and at least 4 in 5 scored moments were too.

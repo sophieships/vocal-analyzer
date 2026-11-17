@@ -34,7 +34,7 @@ Below are three scales, one per measurement. Each shows your band with its edge 
 - **Resonance:** your formant dispersion, the average spacing between your formants, in Hz; higher is brighter. With **Resonance unit** set to **cm** in Settings, it shows as a length in cm, where shorter is brighter ([Resonance](/docs/resonance#formant-dispersion)).
 - **Expressiveness:** how much your pitch varies, in semitones; higher means more varied intonation ([Pitch](/docs/pitch#expressiveness)).
 
-When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about**, and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
+When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about** and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
 
 ### Recording quality
 
