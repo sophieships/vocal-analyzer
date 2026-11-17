@@ -1,6 +1,6 @@
 import { packageBase, packageCache, PACKAGE_CACHE_PREFIX } from './cache';
 import { holdLock } from '../shared/web-locks';
-import { PackageInUseError, PackageNotInstalledError } from './errors';
+import { PackageInUseError, PackageNotInstalledError, PackageUnsupportedError } from './errors';
 import { sha256Hex } from '../application/sha256';
 import { browserPackageEnvironment, type PackageEnvironment } from './environment';
 import {
@@ -219,7 +219,7 @@ export class PackageInstaller {
 
   async install(manifestUrl: string, options: InstallOptions = {}): Promise<InstalledPackage> {
     const required = ['cache-storage', 'crypto-subtle', 'web-locks'];
-    if (required.some(name => !this.environment.capabilities.has(name))) throw new Error('Package installation requires secure browser storage and Web Locks');
+    if (required.some(name => !this.environment.capabilities.has(name))) throw new PackageUnsupportedError('Package installation requires secure browser storage and Web Locks');
     options.signal?.throwIfAborted();
     const cached = await this.installedMatch(options);
     if (cached) {
@@ -230,7 +230,7 @@ export class PackageInstaller {
     const remote = new URL(manifestUrl, this.environment.origin).href;
     const { manifestBytes, manifest } = await this.fetchManifest(remote, options);
     for (const name of manifest.required_capabilities ?? []) {
-      if (!this.environment.capabilities.has(name)) throw new Error(`Package requires ${name}`);
+      if (!this.environment.capabilities.has(name)) throw new PackageUnsupportedError(`Package requires ${name}`);
     }
     const id = packageId(manifest);
     if (options.packageId && id !== options.packageId) throw new Error('Package manifest identity does not match the release');

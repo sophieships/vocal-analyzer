@@ -1,5 +1,5 @@
 import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
-import { PackageInUseError } from './errors';
+import { PackageInUseError, PackageUnsupportedError, WorkerControlError } from './errors';
 import { errorMessage } from '../shared/dom-helpers';
 import { damagedPackageText, formatBytes, packageInUseText, packageSizes } from './device-logic';
 import { registerPackageWorker } from './register';
@@ -95,6 +95,8 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
           status.textContent = installFailedText(error);
         }
         install.textContent = 'Retry';
+        // Retrying in a browser that lacks a capability cannot help (SYSTEM-STATES.md).
+        install.hidden = error instanceof PackageUnsupportedError;
       } finally {
         install.disabled = false;
         cancel.hidden = true;
@@ -114,9 +116,10 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   return { element: section, ready };
 }
 
-/** What a failed install says on the row: a full browser storage, or a download that did not complete. */
+/** What a failed install says on the row: what happened, and what the person can do about it. */
 function installFailedText(error: unknown): string {
-  return error instanceof DOMException && error.name === 'QuotaExceededError'
-    ? 'This browser has no room for the download. Free some space, then press Retry.'
-    : 'The download failed. Press Retry to try again.';
+  if (error instanceof DOMException && error.name === 'QuotaExceededError') return 'This browser has no room for the download. Free some space, then press Retry.';
+  if (error instanceof PackageUnsupportedError) return 'This browser cannot install this download. Use a current version of Chrome, Firefox or Safari.';
+  if (error instanceof WorkerControlError) return 'Reload the page, then press Install.';
+  return 'The download failed. Check your connection and free space, then press Retry.';
 }

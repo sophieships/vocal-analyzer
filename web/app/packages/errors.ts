@@ -11,3 +11,17 @@ export class PackageInUseError extends Error {
     this.name = 'PackageInUseError';
   }
 }
+/** The browser lacks a capability the package needs, so retrying in this browser cannot install it. */
+export class PackageUnsupportedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PackageUnsupportedError';
+  }
+}
+/** The package worker did not take control of the page in time; a reload lets it. */
+export class WorkerControlError extends Error {
+  constructor() {
+    super('The offline application worker did not take control of this page; reload the page');
+    this.name = 'WorkerControlError';
+  }
+}

@@ -33,6 +33,21 @@ async function installedPackage(t: { after(fn: () => void): void }) {
   return { installer, id };
 }
 
+/** Lets registerPackageWorker() finish, as on a page its active worker already controls. */
+function controlledPage(t: { after(fn: () => void): void }) {
+  const original = globalThis.fetch;
+  const shell = { version: 'a'.repeat(64), files: [{ path: '/index.html', sha256: 'b'.repeat(64), size_bytes: 1 }] };
+  globalThis.fetch = async () => new Response(JSON.stringify(shell));
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.test/') });
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true,
+    value: { register: async () => ({ active: {} }), ready: Promise.resolve({ active: {} }), controller: {} } });
+  t.after(() => {
+    globalThis.fetch = original;
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+    Reflect.deleteProperty(globalThis, 'location');
+  });
+}
+
 function page(t: { after(fn: () => void): void }) {
   const { window } = new JSDOM('<body></body>', { url: 'https://app.test/#settings' });
   const previous = globalThis.document;
@@ -126,6 +141,7 @@ test('a status read that began before a removal and finishes after it does not b
 
 test('a failed install says the download failed in plain words and offers Retry', async t => {
   const document = page(t);
+  controlledPage(t);
   const installer = {
     status: async () => null,
     install: async () => { throw new Error('Package manifest download failed (404)'); },
@@ -141,9 +157,31 @@ test('a failed install says the download failed in plain words and offers Retry'
 
   install.click();
   await until(() => install.textContent === 'Retry', 'the Retry button');
-  assert.equal(status.textContent, 'The download failed. Press Retry to try again.');
+  assert.equal(status.textContent, 'The download failed. Check your connection and free space, then press Retry.');
   assert.equal(install.hidden, false);
   assert.equal(install.disabled, false);
   assert.equal(logged.length, 1, 'the original error goes to the console for a developer');
-  assert.ok(logged[0]![1] instanceof Error);
+  assert.equal((logged[0]![1] as Error).message, 'Package manifest download failed (404)');
+});
+
+test('an install the browser cannot support names the browsers to use and offers no Retry; a worker that missed the page asks for a reload', async t => {
+  const document = page(t);
+  controlledPage(t);
+  const { PackageUnsupportedError, WorkerControlError } = await import('../../web/app/packages/errors');
+  t.mock.method(console, 'error', () => {});
+  const { createPackageControls } = await import('../../web/app/packages/controls');
+  const failWith = async (error: Error) => {
+    const installer = { status: async () => null, install: async () => { throw error; } } as unknown as PackageInstaller;
+    const { element: controls, ready } = createPackageControls({ id: 'runtime-model', manifestUrl: 'https://app.test/runtime/manifest.json', title: 'Analyzer', installer });
+    document.body.append(controls);
+    await ready;
+    const install = [...controls.querySelectorAll('button')].find(button => button.textContent === 'Install')!;
+    install.click();
+    await until(() => install.textContent === 'Retry', 'the end of the install');
+    return { status: controls.querySelector('p[role=status]')!.textContent, retryShown: !install.hidden };
+  };
+
+  assert.deepEqual(await failWith(new PackageUnsupportedError('Package requires wasm-simd')),
+    { status: 'This browser cannot install this download. Use a current version of Chrome, Firefox or Safari.', retryShown: false });
+  assert.deepEqual(await failWith(new WorkerControlError()), { status: 'Reload the page, then press Install.', retryShown: true });
 });
