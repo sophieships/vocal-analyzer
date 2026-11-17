@@ -96,11 +96,11 @@ window.addEventListener('va-theme-change', syncTheme);
 window.addEventListener('online', syncConnection);
 window.addEventListener('offline', syncConnection);
 window.addEventListener('va-offline-notice', () => offline?.reopen());
-// The surfaces not yet redesigned set their text in Archivo and Martian Mono, which used to be in
-// use from the first paint through the old header. The shell's text is in Atkinson, so the faces
-// index.html preloads are loaded here: a surface shown before its face finished loading would be
-// laid out in the fallback and move when the face arrives (font-display: optional, fonts.css).
-for (const face of ['400 1em Archivo', '600 1em Archivo', '700 1em Archivo', '600 1em "Martian Mono"', '700 1em "Martian Mono"']) {
+// The surfaces not yet redesigned set their text in Archivo, which used to be in use from the
+// first paint through the old header. The shell's text is in Atkinson, so the faces index.html
+// preloads are loaded here: a surface shown before its face finished loading would be laid out in
+// the fallback and move when the face arrives (font-display: optional, fonts.css).
+for (const face of ['400 1em Archivo', '600 1em Archivo', '700 1em Archivo']) {
   void document.fonts?.load(face);
 }
 applyRoute();
