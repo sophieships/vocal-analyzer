@@ -29,6 +29,26 @@ test('a retry after a failed download fetches only the assets that were not stor
   lease.release();
 });
 
+test('with transfer sizes the download size and progress count the bytes the host sends, not the stored bytes', async t => {
+  const { model, files } = fourAssetModel();
+  const served = serveModel(t, model, files);
+  const installer = new PackageInstaller(environment());
+  // Each asset stores 8 bytes; the host sends a1 to a4 in 2, 2, 3 and 5 bytes.
+  const transferBytes = { 'a1.bin': 2, 'a2.bin': 2, 'a3.bin': 3, 'a4.bin': 5 };
+  assert.equal(await installer.downloadSize(remote, { transferBytes }), 12);
+  served.fails.add('a3.bin');
+  await assert.rejects(installer.install(remote, { transferBytes }), /Network connection lost/);
+  // a1 and a2 are stored, so a3 and a4 remain: 8 of the 12 bytes sent.
+  assert.equal(await installer.downloadSize(remote, { transferBytes }), 8);
+  served.fails.clear();
+  const received: Array<[number, number]> = [];
+  await installer.install(remote, { transferBytes, onProgress: progress => {
+    if (progress.state === 'downloading' || progress.state === 'installed') received.push([progress.receivedBytes, progress.totalBytes]);
+  } });
+  // a3 starts at 4, its 8 stored bytes count as its 3 sent; a4 starts at 7 and ends at 12.
+  assert.deepEqual(received, [[4, 12], [7, 12], [7, 12], [12, 12], [12, 12]]);
+});
+
 test('a retry downloads a stored asset again when it no longer verifies', async t => {
   const { model, files } = fourAssetModel();
   const served = serveModel(t, model, files);

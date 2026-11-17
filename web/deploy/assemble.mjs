@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { brotliCompressSync, constants as zlib } from 'node:zlib';
 import { checkLimits, digest, inventory, isDeploymentPath, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
 import { modelPackage } from './model-package.mjs';
 
@@ -34,6 +35,19 @@ async function runtimeChecksums(directory) {
     checksums.set(match[2], match[1]);
   }
   return checksums;
+}
+// The bytes a browser receives for each file the runtime download fetches. Pages sends
+// JavaScript, JSON and WebAssembly Brotli-compressed and the wheels and zip archives as stored.
+// Brotli quality 4 came within 3% of what app.vocal-analyzer.com served for each compressed file
+// on 2026-11-16; the consent's size and the download's progress count these bytes.
+const PAGES_COMPRESSED = /\.(m?js|json|wasm)$/;
+async function transferBytes(directory, assets) {
+  const sizes = {};
+  for (const asset of assets) {
+    sizes[asset.path] = PAGES_COMPRESSED.test(asset.path) ? Math.min(asset.size_bytes,
+      brotliCompressSync(await readFile(localPath(directory, asset.path)), { params: { [zlib.BROTLI_PARAM_QUALITY]: 4 } }).length) : asset.size_bytes;
+  }
+  return sizes;
 }
 function checkInventory(files, checksums) {
   for (const file of files) {
@@ -159,6 +173,7 @@ try {
 const release = {
   schema_version: 1, releaseId, runtimeManifestUrl: `/${runtimeBase}/manifest.json`,
   runtimeManifestSha256: runtimeHash, runtimeId: manifest.runtime_id,
+  runtimeTransferBytes: await transferBytes(runtime, [...manifest.pyodide.files, manifest.parselmouth, manifest.application]),
   applicationSourceRevision: manifest.application.source_revision,
   source: { ...manifest.source, parts },
   noticesUrl: `/${runtimeBase}/NOTICES.md`, sourcesUrl: '/sources.html',

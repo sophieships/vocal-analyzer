@@ -58,10 +58,11 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     await expect.poll(() => page.getByRole('combobox', { name: 'Exercise' }).locator('option').count()).toBeGreaterThan(1);
     expect(runtimeRequests.list()).toEqual([]);
     await page.getByRole('button', { name: 'Start', exact: true }).click();
-    // Start opens the consent sheet with the size its manifest gives, and requests only the manifest.
+    // Start opens the consent sheet with the bytes release.json says the host sends for the
+    // manifest's files, and requests only the manifest.
     const sheet = page.getByRole('dialog', { name: 'Download the analyzer once?' });
     const manifest = JSON.parse(await readFile(join(dir, release.runtimeManifestUrl), 'utf8'));
-    const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce((sum, asset) => sum + asset.size_bytes, 0);
+    const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce((sum, asset) => sum + release.runtimeTransferBytes[asset.path], 0);
     // The sheet rounds the size as Settings does.
     expect(size).toBeGreaterThan(1000);
     expect(size).toBeLessThan(10_000);

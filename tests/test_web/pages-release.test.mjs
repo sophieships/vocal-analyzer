@@ -30,6 +30,20 @@ test('Pages limits reject oversized assets and unsafe paths', () => {
   assert.throws(() => localPath('/release', '../secret'), /Invalid release path/);
 });
 
+test('release.json gives the bytes the host sends for each runtime file: WebAssembly compressed, archives as stored', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  try {
+    // 1,000 repeated bytes: Brotli sends the WebAssembly in 11 bytes; Pages sends wheels and zips unchanged.
+    const { app, runtime, docs, output } = await fixtures(directory, { assetBytes: 1000 });
+    const assembled = command('assemble.mjs', ['--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output]);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const release = JSON.parse(await readFile(resolve(output, 'release.json')));
+    assert.deepEqual(release.runtimeTransferBytes, { 'pyodide/pyodide.asm.wasm': 11, 'wheel.whl': 1000, 'application.zip': 1000 });
+    const checked = command('check.mjs', ['--dir', output]);
+    assert.equal(checked.status, 0, checked.stderr);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
 test('static assembly verifies runtime and reconstructs source parts without changing its manifest', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
   try {
