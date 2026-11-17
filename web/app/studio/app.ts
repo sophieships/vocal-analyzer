@@ -29,6 +29,7 @@ import {forgetTake} from '../practice-take-log';
 import {showLegacyGoalNotice} from '../goal-notice';
 import {transcriptEdits} from './transcript-edits';
 import * as bands from './presented-for';
+import {isSample} from '../adapters/sample-recording';
 import {runtimeUsableWithoutAsking} from '../runtime-consent';
 import {openId, readingMachine, shows, type Reading, type ReadingEvent} from './reading-machine';
 
@@ -173,7 +174,8 @@ const deletes = createSessionDeletes({
 
 const reading = readingMachine({
   async pending(id) { await studioLibrary.activeJobs; return pending.has(id); },
-  agreed: (id, signal, again) => reportStandIn.runtimeAgreed(signal, again, id),
+  // The sample's reading is stored presented, so it opens without the analyzer.
+  agreed: (id, signal, again) => isSample(id) ? Promise.resolve(true) : reportStandIn.runtimeAgreed(signal, again, id),
   async getSession(id) {
     const presented = bands.presentedNow();
     const session = await application.getSession(id);
@@ -185,7 +187,9 @@ const reading = readingMachine({
     skeleton: id => { hideResults(); reportStandIn.show(readingSkeleton(nameOf(id))); },
     clear: () => { hideResults(); reportStandIn.show(null); },
     async render(id, session, signal) {
-      edits.open(id, session.edited_transcript, signal);
+      // Opening the sample lists it, and the library beside the reading shows its row.
+      if (isSample(id)) void studioLibrary.refresh();
+      else edits.open(id, session.edited_transcript, signal);
       signal.addEventListener('abort', () => { playback.detach(); notices.clearReading(); }, {once: true});
       reportStandIn.show(null);
       showRecording(session);

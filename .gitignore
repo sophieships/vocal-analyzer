@@ -54,6 +54,8 @@ tmp/
 # Committed MP3 fixtures for the browser parity harness (spikes/fixtures/README.md)
 !spikes/fixtures/cmu-slt-a0001-mono.mp3
 !spikes/fixtures/cmu-slt-a0001-stereo-44100.mp3
+# The sample recording the app ships (scripts/make_sample_recording.py), with its reading.
+!web/app/sample/sample.wav
 *.flac
 *.ogg
 *.m4a
@@ -74,6 +76,7 @@ tmp/
 !scripts/metrics-baseline.json
 # EGG F0 tracks the gold-standard ARCTIC rows score against (benchmarks.validation.arctic_egg_derive).
 !benchmarks/validation/arctic_egg_reference_v1.json
+!web/app/sample/reading.json
 
 # Local benchmark artifacts and caches
 benchmarks/.cache/

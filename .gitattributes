@@ -31,6 +31,8 @@ benchmarks/validation/arctic_egg_reference_v1.json linguist-generated
 # uv run python spikes/speaker_browser/compare.py <native.json> <browser.json> <output>
 spikes/speaker_browser/evidence.json linguist-generated
 spikes/speaker_browser/evidence-firefox.json linguist-generated
+# make sample-recording (scripts/make_sample_recording.py)
+web/app/sample/reading.json linguist-generated
 
 # Third-party files copied from upstream.
 src/vocal_analyzer/web/static/fonts/** linguist-vendored

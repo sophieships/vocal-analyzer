@@ -1,16 +1,19 @@
 import {application} from '../application/bootstrap';
+import {sampleSummary} from '../adapters/sample-recording';
 import {uploadQueue} from '../upload-queue';
 
 /* What the Recordings library loads: every page of the session list, and the takes Practice saved. */
 
-/** The whole session list, page after page. */
+/** The whole session list, page after page, and the sample recording when this browser lists it. */
 export async function listAll() {
+  const sample = sampleSummary().catch(error => { console.warn('The sample recording did not load; Recordings lists the rest.', error); return null; });
   let data = await application.listSessions();
   while (data.next_cursor) {
     const page = await application.listSessions(data.next_cursor);
     data = {...data, items: data.items.concat(page.items), next_cursor: page.next_cursor};
   }
-  return data;
+  const row = await sample;
+  return row ? {...data, items: data.items.concat(row)} : data;
 }
 
 /**

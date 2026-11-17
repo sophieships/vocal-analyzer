@@ -152,6 +152,37 @@ def test_an_entry_saved_without_an_analysis_opens_in_the_client_contract(client)
     assert _contract_errors(("Session", session), ("SessionList", listing)) == {}
 
 
+SAMPLE_READING = Path("web/app/sample/reading.json")
+SAMPLE_STALE = "the sample recording's reading is stale: run make sample-recording"
+
+
+@pytest.mark.requires_node
+@pytest.mark.live_python
+def test_the_sample_recording_opens_in_the_client_contract():
+    session = {
+        "id": "sample",
+        "label": "Sample recording",
+        "filename": "sample.wav",
+        "timestamp": "2026-11-16T12:00:00.000Z",
+        "has_audio": True,
+        "result": json.loads(SAMPLE_READING.read_text()),
+        "edited_transcript": None,
+    }
+    assert _contract_errors(("Session", session)) == {}, SAMPLE_STALE
+
+
+def test_the_sample_reading_is_presented_as_the_engine_presents_it_today():
+    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+    from vocal_analyzer.summaries.presentation import present_report
+
+    stored = json.loads(SAMPLE_READING.read_text())
+    profile = resolve_effective_profile(
+        get_profile("feminine_reference"), {}, show_classification=True
+    )
+    presented = present_report(stored, profile=profile, show_classification=True)
+    assert json.loads(json.dumps(presented)) == stored, SAMPLE_STALE
+
+
 RULE_CASES = json.loads(Path("tests/fixtures/web/contract_rule_cases.json").read_text())
 
 

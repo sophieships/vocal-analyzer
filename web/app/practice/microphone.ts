@@ -13,7 +13,7 @@ import { followLevel, type MicrophoneError, microphoneError, microphonePermissio
 import { realtimeClient } from '../realtime-client';
 import { icon } from '../components/icons';
 import { el, inlineNodes, setText } from '../shared/dom-helpers';
-import { readViewState, writeViewState } from '../view-storage';
+import { readViewState, writeViewState } from '../shared/view-storage';
 
 type Browser = 'chrome' | 'firefox' | 'safari';
 

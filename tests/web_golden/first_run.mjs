@@ -5,6 +5,8 @@
 //
 // Usage: node first_run.mjs <scenario> [<scenario> ...]
 
+import { readFileSync } from "node:fs";
+
 import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
@@ -30,6 +32,11 @@ function snapshot(doc, window, server) {
     configUpdates: server.updates.slice(),
     skippedHere: window.localStorage.getItem("va-first-run"),
     uploadPresses: server.uploadPresses,
+    reading: text(doc.getElementById("reading-name")),
+    provenance: text(doc.querySelector('[data-block="report-profile"]')),
+    heroBands: [...doc.querySelectorAll(".va-reading__heroes .va-band-scale")].map((scale) => scale.querySelector(".bs-band") !== null),
+    readingActions: [...doc.querySelectorAll('.va-reading__actions[data-place="head"] button')].map(text),
+    libraryRows: [...doc.querySelectorAll("#studio-library .va-row__main")].map((row) => text(row.querySelector(".va-row__name"))),
   };
   if (!root || !root.isConnected) return { open: false, ...page };
   const heading = root.querySelector("h1");
@@ -113,6 +120,9 @@ function fakeServer(scenario) {
       return jsonResponse(bodies.config);
     }
     if (key) return jsonResponse(bodies[key]);
+    // The sample recording's stored files, which the app resolves against the page.
+    const sample = url.match(/\/sample\/(reading\.json)$/);
+    if (sample) return new Response(readFileSync(new URL(`../../web/app/sample/${sample[1]}`, import.meta.url)));
     throw new Error(`first_run harness has no route for ${url}`);
   };
   return server;
@@ -131,6 +141,7 @@ async function run(scenario) {
       window.fetch = server.fetch;
       window.EventSource = class { addEventListener() {} close() {} };
       window.HTMLMediaElement.prototype.pause = function () {};
+      window.HTMLMediaElement.prototype.load = function () {};
       if (scenario.skippedHere) window.localStorage.setItem("va-first-run", "skipped");
     },
   });
@@ -161,6 +172,8 @@ const SCENARIOS = {
     { press: "Continue" }, { press: "Continue", snap: "step4" }] },
   practice_live: { hash: "practice", steps: [...TO_STEP_4, { start: "Practice live" }] },
   analyze_a_recording: { steps: [...TO_STEP_4, { start: "Analyze a recording" }] },
+  open_the_sample: { steps: [...TO_STEP_4, { start: "Open sample recording" }] },
+  sample_link: { hash: "recordings/sample" },
   profile_save_fails: { failSaves: true, steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Continue" }, { press: "Continue" }] },
   chosen: { config: { goal_profile: "feminine_reference", goal_profile_chosen: true, goal_profile_origin: null } },
   legacy_default: { config: { goal_profile: "feminine_reference", goal_profile_origin: "legacy_default" } },

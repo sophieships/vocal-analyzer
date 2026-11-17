@@ -389,6 +389,10 @@ favicon: ## Regenerate the committed app icon family (needs librsvg)
 web-golden-install: ## Install jsdom for DOM-level analyzer golden tests
 	npm ci --prefix tests/web_golden
 
+.PHONY: sample-recording
+sample-recording: ## Regenerate the sample recording's reading (web/app/sample/reading.json) with the engine and Whisper
+	uv run python scripts/make_sample_recording.py
+
 .PHONY: web-golden-update
 web-golden-update: $(NODE_DEPS) $(GOLDEN_DEPS) ## Regenerate the analyzer and adaptive-target DOM goldens (review the diff!)
 	UPDATE_GOLDEN=1 uv run pytest tests/test_web/test_dom_golden.py

@@ -12,11 +12,12 @@
 process.env.TZ = "UTC";
 
 import assert from "node:assert";
+import { readFileSync } from "node:fs";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { jsonResponse } from "./boot-fetch.mjs";
 import { FOUR, at, buttonNamed, headings, library, noticeTitles, rowNames, text, visible } from "./studio_library_fixture.mjs";
-import { FakeServer, boot, deletePrompt, drain, libRow, openSessions, runCase, setHash } from "./studio_app_harness.mjs";
+import { FakeServer, boot, deleteRow, deletePrompt, drain, libRow, openSessions, runCase, setHash } from "./studio_app_harness.mjs";
 import { summary } from "./studio_app_fixture.mjs";
 
 exitOnUnhandledRejection();
@@ -43,7 +44,7 @@ async function loading() {
   assert.strictEqual(rowNames(doc).length, 4);
 }
 
-// An empty library is one Empty state with its single Add recording action and a note on where
+// An empty library is one Empty state with Add recording, Open sample recording and a note on where
 // added files go; the header's Add recording, the search and the filters wait for the first row.
 async function empty() {
   const { doc } = await at(new FakeServer({ items: [] }));
@@ -54,10 +55,32 @@ async function empty() {
   assert.strictEqual(text(state.querySelector(".va-empty__note")),
     "Vocal Analyzer runs on this computer. It measures and saves the files you add here and sends them nowhere else.");
   const actions = [...library(doc).querySelectorAll("button")].filter(visible).map(text);
-  assert.deepStrictEqual(actions, ["Add recording"], "the empty library has one action");
+  assert.deepStrictEqual(actions, ["Add recording", "Open sample recording"], "the empty library offers the sample beside Add recording");
   assert.strictEqual(library(doc).querySelector(".va-library__head button svg").dataset.icon, "upload",
     "the head's Add recording carries the upload icon, as Practice's Add a recording instead does");
   assert.ok(!visible(library(doc).querySelector(".va-search")), "no search without rows");
+}
+
+// The empty library's Open sample recording opens the sample's reading and lists it as a row with
+// its pitch. Deleting the row unlists it in this browser, sends nothing to the server and brings
+// the Empty state back.
+async function sample() {
+  const server = new FakeServer({ items: [] });
+  server.handlers.push(async (method, path) => (path === "/sample/reading.json"
+    ? new Response(readFileSync(new URL("../../web/app/sample/reading.json", import.meta.url))) : undefined));
+  const { window, doc } = await at(server);
+  buttonNamed(doc, "Open sample recording").click();
+  await drain();
+  assert.strictEqual(window.location.hash, "#recordings/sample");
+  assert.strictEqual(text(doc.getElementById("reading-name")), "Sample recording");
+  await setHash(window, "recordings");
+  assert.deepStrictEqual(rowNames(doc), ["Sample recording"]);
+  assert.strictEqual(text(libRow(doc, "sample").querySelector(".va-row__num")), "184 Hz");
+  deleteRow(doc, "sample");
+  await drain();
+  assert.deepStrictEqual(rowNames(doc), []);
+  assert.ok(library(doc).querySelector(".va-empty"), "the Empty state returns");
+  assert.strictEqual(server.calls.filter((call) => call.method === "DELETE").length, 0, "nothing is deleted on the server");
 }
 
 // Opened from another device, the empty library's note names the computer the files go to.
@@ -289,6 +312,7 @@ runCase({
   loading,
   empty,
   "empty-on-another-host": emptyOnAnotherHost,
+  sample,
   "list-error": listError,
   "rows-and-weeks": rowsAndWeeks,
   routing,
