@@ -1,5 +1,5 @@
 import {application} from '../application/bootstrap';
-import {sampleSummary} from '../application/sample-recording';
+import {sampleSummary} from '../adapters/sample-recording';
 import {uploadQueue} from '../upload-queue';
 
 /* What the Recordings library loads: every page of the session list, and the takes Practice saved. */

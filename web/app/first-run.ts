@@ -5,7 +5,7 @@
 // chosen profile saves on leaving step 3, through the call Settings' profile radio uses; Skip setup
 // saves tracking only and opens Practice.
 import { application } from './application/bootstrap';
-import { SAMPLE_ROUTE } from './application/sample-recording';
+import { SAMPLE_ROUTE } from './adapters/sample-recording';
 import type { Contracts } from './application/contracts';
 import { brandMark } from './components/brand-mark';
 import { button } from './components/button';
@@ -15,7 +15,7 @@ import { bandStep, chooseStep, privacyStep, startStep, type Step, type StepConte
 import { saveChange, saveGoalProfile } from './settings-save';
 import { el } from './shared/dom-helpers';
 import { parseRoute } from './studio/routes';
-import { readViewState, writeViewState } from './view-storage';
+import { readViewState, writeViewState } from './shared/view-storage';
 
 const TRACKING_ONLY = 'custom_tracking_only';
 /** This browser's record that setup was skipped, so a tracking-only save that failed does not bring it back. */

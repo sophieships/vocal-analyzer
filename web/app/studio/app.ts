@@ -29,7 +29,7 @@ import {forgetTake} from '../practice-take-log';
 import {showLegacyGoalNotice} from '../goal-notice';
 import {transcriptEdits} from './transcript-edits';
 import * as bands from './presented-for';
-import {isSample} from '../application/sample-recording';
+import {isSample} from '../adapters/sample-recording';
 import {runtimeUsableWithoutAsking} from '../runtime-consent';
 import {openId, readingMachine, shows, type Reading, type ReadingEvent} from './reading-machine';
 

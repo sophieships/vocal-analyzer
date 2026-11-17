@@ -20,7 +20,7 @@ import * as SL from '../settings-logic';
 import { METRICS } from '../settings-metrics';
 import { el } from '../shared/dom-helpers';
 import { evidence } from '../application/catalog.json';
-import { isSample } from '../application/sample-recording';
+import { isSample } from '../adapters/sample-recording';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
 import { captionPieces } from './studio-library-logic';

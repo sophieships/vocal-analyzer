@@ -1,7 +1,7 @@
 // First run's four steps (SETTINGS.md "First run", #1083 items 2–5): each gives its heading and
 // its content, and first-run.ts draws the top bar, the step progress and the footer around them.
 import type { Contracts } from './application/contracts';
-import { SAMPLE_ROUTE } from './application/sample-recording';
+import { SAMPLE_ROUTE } from './adapters/sample-recording';
 import { privacyFacts } from './audio-privacy';
 import { bandReading } from './band-status';
 import { bandScale } from './components/band-scale';

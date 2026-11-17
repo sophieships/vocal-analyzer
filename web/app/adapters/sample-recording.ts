@@ -3,11 +3,11 @@
 // It opens with no microphone, no file and no analyzer, in both builds. Opening it lists it in
 // Recordings in this browser until it is deleted; it is never saved as a session, so Progress,
 // Practice and backups never see it.
-import type {Contracts} from './contracts';
-import type {SessionSummary} from './generated';
-import {audioArtifact, type AudioArtifact, type ApplicationOperations} from './operations';
+import type {Contracts} from '../application/contracts';
+import type {SessionSummary} from '../application/generated';
+import {audioArtifact, type AudioArtifact, type ApplicationOperations} from '../application/operations';
 import {summaryOf} from '../storage/types';
-import {readViewState, writeViewState} from '../view-storage';
+import {readViewState, writeViewState} from '../shared/view-storage';
 
 export const SAMPLE_ID = 'sample';
 export const SAMPLE_ROUTE = 'recordings/' + SAMPLE_ID;

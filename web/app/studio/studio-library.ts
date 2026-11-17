@@ -1,5 +1,5 @@
 import {device} from '../application/bootstrap';
-import {SAMPLE_ID} from '../application/sample-recording';
+import {SAMPLE_ID} from '../adapters/sample-recording';
 import {whereAudioGoes} from '../audio-privacy';
 import type {Contracts} from '../application/contracts';
 import type {SessionSummary} from '../application/generated';

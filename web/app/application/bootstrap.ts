@@ -4,7 +4,7 @@ import { openBrowserContext } from './browser-bootstrap';
 import type { ApplicationOperations } from './operations';
 import type { DeviceOperations } from './device';
 import { applicationMode } from './mode';
-import { withSampleRecording } from './sample-recording';
+import { withSampleRecording } from '../adapters/sample-recording';
 
 export function installApplication(operations: ApplicationOperations): void { application = operations; }
 const browserContext = applicationMode === 'browser'
