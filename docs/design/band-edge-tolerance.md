@@ -166,7 +166,7 @@ above is not changed to get a smaller number: dropping both MP3 variants would s
 leave 39.78 Hz (`resample-22k`), and would hide what a user who uploads an MP3 sees.
 
 So dispersion gets no published tolerance until the ceiling search selects the same
-ceiling across codecs ([#726](https://github.com/sophieships/vocal-analyzer/issues/726)),
+ceiling across codecs (pre-release issue #726),
 and its advice keeps the in, above and below wording. When #726 is fixed, re-run
 `make bench-repeatability`, update this page and publish the new figure. The decision is
 decision 7 on #657.
