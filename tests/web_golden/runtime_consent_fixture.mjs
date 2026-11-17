@@ -36,7 +36,6 @@ export function readConsent(doc) {
   return {
     label: sheet.getAttribute("aria-label"),
     title: sheet.querySelector(".va-sheet__title").textContent,
-    body: sheet.querySelector(".va-sheet__body").textContent,
     facts: [...sheet.querySelectorAll("dl > div")].map((row) => [row.querySelector("dt").textContent, row.querySelector("dd").textContent]),
     buttons: [...sheet.querySelectorAll("button")].map((b) => b.textContent),
     focused: doc.activeElement.textContent,

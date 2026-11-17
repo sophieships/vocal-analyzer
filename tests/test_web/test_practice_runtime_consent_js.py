@@ -27,7 +27,6 @@ def test_start_opens_the_consent_sheet_before_the_first_take(flow) -> None:
     assert case["asked"] == {
         "label": "Download the analyzer once?",
         "title": "Download the analyzer once?",
-        "body": "Practice and analysis run in this browser, so they need this one download first.",
         "facts": [
             ["Size", "22 MB, once"],
             ["Kept", "In this browser, for later visits and offline use"],
