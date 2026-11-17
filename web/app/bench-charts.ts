@@ -2,6 +2,7 @@ import type { Chart, ChartDataset, TooltipItem } from 'chart.js';
 import { loadChart } from './chart-runtime';
 import type { BenchmarkRecord, BenchmarkComparison } from './benchmark-data';
 import { resolveTokenRgba } from './studio/timeline-palette';
+import { dateLabel, dateTimeLabel } from './recordings-format';
 
 export const BenchCharts = (function () {
   'use strict';
@@ -54,10 +55,7 @@ export const BenchCharts = (function () {
 
   function _formatDate(ts?: string) {
     if (!ts) return '';
-    var d = new Date(ts);
-    if (Number.isNaN(d.getTime())) return ts.substring(0, 10);
-    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return months[d.getMonth()] + ' ' + d.getDate();
+    return dateLabel(ts) ?? ts.substring(0, 10);
   }
 
   function _shortBranch(branch?: string) {
@@ -121,7 +119,7 @@ export const BenchCharts = (function () {
               },
               afterTitle: function (items: TooltipItem<'bar' | 'line'>[]) {
                 var r = records[items[0].dataIndex];
-                var ts = r.timestamp ? new Date(r.timestamp).toLocaleString() : '';
+                var ts = dateTimeLabel(r.timestamp) ?? '';
                 var suite = r.suite || '';
                 return ts + (suite ? '\nSuite: ' + suite : '');
               },
@@ -288,7 +286,7 @@ export const BenchCharts = (function () {
               title: function (items: TooltipItem<'bar' | 'line'>[]) {
                 var r = compareData.runs[items[0].dataIndex];
                 if (!r) return '';
-                var ts = r.timestamp ? new Date(r.timestamp).toLocaleString() : '';
+                var ts = dateTimeLabel(r.timestamp) ?? '';
                 return r.branch + ' @ ' + r.short_sha + (ts ? '\n' + ts : '');
               },
             },

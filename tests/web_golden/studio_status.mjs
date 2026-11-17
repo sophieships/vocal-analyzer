@@ -91,8 +91,8 @@ async function followedJob() {
 
   // Re-analysis names its verb. A download with no job followed is the consent's (runtime-consent.ts),
   // so these notices add none.
-  notices.follow("9 Oct", "Waiting for the analyzer to start…", { verb: "Re-analyzing", cancellable: false });
-  assert.deepStrictEqual(read(slot), [["progress", "Re-analyzing 9 Oct", "Waiting for the analyzer to start…", []]]);
+  notices.follow("Oct 9", "Waiting for the analyzer to start…", { verb: "Re-analyzing", cancellable: false });
+  assert.deepStrictEqual(read(slot), [["progress", "Re-analyzing Oct 9", "Waiting for the analyzer to start…", []]]);
   notices.done();
   download({ state: "downloading", id: "runtime", receivedBytes: 1_000_000, totalBytes: 25_000_000 });
   assert.deepStrictEqual(read(slot), []);

@@ -151,7 +151,7 @@ await flush();
 assert.strictEqual(play.disabled, false, "the newer take can play once loaded");
 assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:31", "the transport shows the newer take");
 
-// Hear 24 Jun / Hear 4 Jul keeps the place and resumes only if a take was playing.
+// Hear Jun 24 / Hear Jul 4 keeps the place and resumes only if a take was playing.
 const hear = [...section.querySelectorAll('[aria-label="Take to hear"] button')];
 assert.deepStrictEqual(hear.map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
   [["Hear Jun 24", "false"], ["Hear Jul 4", "true"]]);

@@ -18,13 +18,13 @@ export function clockSpan(start: number, end: number, joiner = "–", format: (s
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-// "7 Jun", day before month (DESIGN-VOICE.md §7), with the year when it differs from today's.
+// "Jun 7", month first (DESIGN-VOICE.md §7), with the year when it differs from today's ("Jun 7, 2025").
 export function dateLabel(timestamp: string | number | Date | null | undefined) {
   if (!timestamp) return null;
   var d = new Date(timestamp);
   if (isNaN(d.getTime())) return null;
-  var label = d.getDate() + " " + MONTHS[d.getMonth()];
-  return d.getFullYear() === new Date().getFullYear() ? label : label + " " + d.getFullYear();
+  var label = MONTHS[d.getMonth()] + " " + d.getDate();
+  return d.getFullYear() === new Date().getFullYear() ? label : label + ", " + d.getFullYear();
 }
 
 // "7:42 pm": the time of day, shown beside a date that another recording shares.
@@ -34,6 +34,12 @@ export function timeLabel(timestamp: string | number | Date | null | undefined) 
   if (isNaN(d.getTime())) return null;
   var hours = d.getHours();
   return (hours % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hours < 12 ? " am" : " pm");
+}
+
+// "Jun 7, 7:42 pm": a date and its time of day together, as the benchmark dashboard lists runs.
+export function dateTimeLabel(timestamp: string | number | Date | null | undefined) {
+  var date = dateLabel(timestamp);
+  return date === null ? null : date + ", " + timeLabel(timestamp);
 }
 
 const PRACTICE_PREFIX = "Practice — ";
@@ -58,7 +64,7 @@ export function displayName(session: { label?: string | null; filename?: string 
   return withoutAudioExtension(raw);
 }
 
-/** The two pieces shown beside a recording's name: "28 Oct" (with the year when not this year) and "5:39". */
+/** The two pieces shown beside a recording's name: "Oct 28" (with the year when not this year) and "5:39". */
 export function recordingWhen(item: { timestamp?: string | number | Date | null; duration_seconds?: number | null }) {
   return { date: dateLabel(item.timestamp), length: clock(item.duration_seconds) };
 }

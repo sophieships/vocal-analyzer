@@ -1,6 +1,7 @@
 import { BenchCharts } from './bench-charts';
 import { loadChart } from './chart-runtime';
 import { el } from './shared/dom-helpers';
+import { dateTimeLabel } from './recordings-format';
 import { application } from './application/bootstrap';
 import { ApplicationError } from './application/contracts';
 import type { ApplicationOperations } from './application/operations';
@@ -88,9 +89,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
 
   function formatTimestamp(ts?: string) {
     if (!ts) return '';
-    var d = new Date(ts);
-    if (Number.isNaN(d.getTime())) return ts.substring(0, 19);
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return dateTimeLabel(ts) ?? ts.substring(0, 19);
   }
 
   function loadHistory() {
