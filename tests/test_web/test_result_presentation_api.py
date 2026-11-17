@@ -216,4 +216,4 @@ def test_write_summary_uses_resolved_policy(client, feminine_goal, coding):
     pitch = next(m for m in payload["metrics"] if m["key"] == "f0")
     assert pitch["classification"] == "feminine"
     assert pitch["extras"]["target_state"] == "below"
-    assert ("feminine-labeled reference band" in payload["summary"]) is coding
+    assert ("feminine reference range" in payload["summary"]) is coding

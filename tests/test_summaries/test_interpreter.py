@@ -241,11 +241,11 @@ def test_summary_tracking_only_profile_emits_value_only_lead() -> None:
     result.goal_profile = "custom_tracking_only"
     summary = generate_summary(result)
     assert "None-labeled" not in summary
-    assert "Your median F0 is 180 Hz." in summary
+    assert "Your median pitch is 180 Hz." in summary
     assert "values are shown without a reference-band overlay" in summary.lower()
     assert "without a reference-band overlay" in summary
     # Classification phrasing must be absent from the lead paragraph.
-    assert "falls within the current" not in summary
+    assert "reference range" not in summary
 
 
 def test_summary_tracking_only_profile_includes_dispersion_value_when_present() -> None:
@@ -260,7 +260,7 @@ def test_summary_tracking_only_profile_omits_dispersion_when_absent() -> None:
     result = _make_result(pitch_median=180.0, include_whole=False, include_per_vowel=False)
     result.goal_profile = "custom_tracking_only"
     summary = generate_summary(result)
-    assert "Your median F0 is 180 Hz." in summary
+    assert "Your median pitch is 180 Hz." in summary
     assert "formant dispersion" not in summary.lower()
     assert "values are shown without a reference-band overlay" in summary.lower()
 
@@ -270,7 +270,7 @@ def test_summary_masculine_reference_uses_classification_lead() -> None:
     result = _make_result(pitch_median=120.0)
     result.goal_profile = "masculine_reference"
     summary = generate_summary(result)
-    assert "falls within the current" in summary
+    assert "reference range" in summary
     assert "values are shown without a reference-band overlay" not in summary.lower()
 
 
@@ -288,10 +288,10 @@ def test_summary_profile_override_drives_classification_language() -> None:
     result.goal_profile = "feminine_reference"
 
     feminine = generate_summary(result, profile=get_profile("feminine_reference"))
-    assert "falls within the current" in feminine
+    assert "reference range" in feminine
 
     tracking = generate_summary(result, profile=get_profile("custom_tracking_only"))
-    assert "falls within the current" not in tracking
+    assert "reference range" not in tracking
     assert "without a reference-band overlay" in tracking
 
     # Omitting profile falls back to the stored goal_profile (behavior-preserving).
@@ -322,7 +322,7 @@ def test_summary_mentions_suppressed_high_f0_raw_voice_quality() -> None:
         ),
     )
     summary = generate_summary(result)
-    assert "median f0 is above 175 hz" in summary.lower()
+    assert "median pitch is above 175 hz" in summary.lower()
     assert "retained for compatibility" in summary.lower()
 
 
@@ -349,7 +349,7 @@ def test_summary_correction_failed_under_suppression_uses_also_failed_phrasing()
         ),
     )
     summary = generate_summary(result)
-    assert "median f0 is above 175 hz" in summary.lower()
+    assert "median pitch is above 175 hz" in summary.lower()
     assert "retained for compatibility" in summary.lower()
     assert "corrected h1-h2 / h1-a3 pipeline also failed" in summary.lower()
     assert "best-effort raw fallback" not in summary.lower()
@@ -474,9 +474,8 @@ def test_summary_reports_both_feminine_pitch_and_resonance():
     result.formants.whole_recording.vtl_cm = 14.58
     summary = generate_summary(result)
     lowered = summary.lower()
-    assert "median f0 (210 hz)" in lowered
-    assert "resonance proxy" in lowered
-    assert "feminine-labeled reference band" in lowered
+    assert "median pitch (210 hz) and resonance both fall within" in lowered
+    assert "feminine reference range" in lowered
 
 
 def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
@@ -486,7 +485,7 @@ def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
     result.formants.whole_recording.vtl_cm = 17.5
     summary = generate_summary(result)
     lowered = summary.lower()
-    assert "median f0 (210 hz)" in lowered
-    assert "feminine-labeled reference band" in lowered
-    assert "resonance proxy" in lowered
-    assert "masculine-labeled reference band" in lowered
+    assert "median pitch (210 hz)" in lowered
+    assert "feminine reference range" in lowered
+    assert "your resonance" in lowered
+    assert "masculine reference range" in lowered

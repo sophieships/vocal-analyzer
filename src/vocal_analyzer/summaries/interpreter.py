@@ -46,28 +46,27 @@ _VOICE_QUALITY_LABELS = {
 
 
 def _dispersion_unavailable_explanation() -> str:
-    """Explain why the whole-recording resonance proxy could not be overlaid."""
+    """Explain why resonance could not be measured from whole-recording formants."""
     return (
         "Whole-recording formants were extracted, but fewer than 3 usable formants were "
-        "available for reliable formant-dispersion and VTL estimation. The resonance "
-        "proxy is shown descriptively only for this result."
+        "available for reliable formant-dispersion and VTL estimation. Resonance "
+        "is shown descriptively only for this result."
     )
 
 
 def _reference_band_phrase(label: str) -> str:
-    """Name a reference band without implying a judgment of the speaker.
+    """Name a reference range without implying a judgment of the speaker.
 
-    The phrasing deliberately says "reference band" rather than "range" and
-    says a value "falls within" a band rather than "is in" one, because the
-    bands are overlays used to contextualize acoustic cues, not classifications
-    of the person being analyzed.
+    A value "falls within" a range rather than the speaker "being" its label,
+    because the reference ranges place measurements in context; they do not
+    classify the person being analyzed.
     """
-    return f"the current {label}-labeled reference band"
+    return f"the {label} reference range"
 
 
 def _pitch_reference_sentence(median_hz: float, label: str) -> str:
-    """Describe where a median F0 falls within its reference band."""
-    return f"Your median F0 ({median_hz:.0f} Hz) falls within {_reference_band_phrase(label)}."
+    """Describe which reference range a median pitch falls within."""
+    return f"Your median pitch ({median_hz:.0f} Hz) falls within {_reference_band_phrase(label)}."
 
 
 def _tracking_only_lead(result: AnalysisResult) -> str:
@@ -82,10 +81,10 @@ def _tracking_only_lead(result: AnalysisResult) -> str:
     whole = result.formants.whole_recording
     dispersion = whole.formant_dispersion_hz if whole is not None else None
 
-    sentences = [f"Your median F0 is {median:.0f} Hz."]
+    sentences = [f"Your median pitch is {median:.0f} Hz."]
     if dispersion is not None:
         sentences.append(
-            f"Your whole-recording resonance proxy (formant dispersion) is {dispersion:.0f} Hz."
+            f"Your resonance (formant dispersion) is {dispersion:.0f} Hz."
         )
     sentences.append("Values are shown without a reference-band overlay.")
     return " ".join(sentences)
@@ -118,7 +117,7 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
             else ""
         )
         return (
-            "Voice-quality detail is limited for this result because median F0 is "
+            "Voice-quality detail is limited for this result because median pitch is "
             f"above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz and no corrected measure was "
             "available to feature here." + raw_note + correction_failed_note
         )
@@ -143,7 +142,7 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
     note = f"Voice quality is described with {label} at {value:.1f} dB."
     if median_f0_above_suppression(result):
         note += (
-            f" Because median F0 is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, treat "
+            f" Because median pitch is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, treat "
             "that value cautiously as a descriptive measure rather than a strong "
             "classification cue."
         )
@@ -160,7 +159,7 @@ def _classification_aware_lead(
 ) -> str:
     """Build a classification-aware lead paragraph.
 
-    The branches describe where measured cues fall within reference bands —
+    The branches describe where measured cues fall within reference ranges —
     they do not classify the speaker. ``dispersion_class`` is ``None`` when
     no usable formant data is available *or* when the active profile does
     not classify resonance.
@@ -170,41 +169,41 @@ def _classification_aware_lead(
         if pitch_class == "androgynous":
             return (
                 f"{pitch_sentence} "
-                "Use a longer voiced sample if you want the resonance proxy to be "
+                "Use a longer voiced sample if you want resonance to be "
                 "measured reliably on the same run."
             )
         return (
             f"{pitch_sentence} "
             "We couldn't extract usable formant data from this recording, so "
-            "resonance-proxy guidance is unavailable for this run."
+            "resonance guidance is unavailable for this run."
         )
     if whole is None:
         if pitch_class == "androgynous":
             return (
                 f"{pitch_sentence} "
-                "This legacy result's resonance-proxy values are descriptive only "
+                "This legacy result's resonance values are descriptive only "
                 "because it predates whole-recording dispersion/VTL."
             )
         return (
             f"{pitch_sentence} "
             "This saved result predates whole-recording dispersion/VTL, so the "
-            "resonance proxy is shown descriptively only here."
+            "resonance is shown descriptively only here."
         )
     if dispersion_class is None:
         return (
             f"{pitch_sentence} "
             "Whole-recording formants are present, but there were not enough "
-            "usable formants to overlay the resonance-proxy band reliably in "
+            "usable formants to overlay the resonance band reliably in "
             "this result."
         )
     dispersion_sentence = (
-        "Your whole-recording resonance proxy also falls within "
+        "Your resonance also falls within "
         f"{_reference_band_phrase(dispersion_class)}."
     )
     if pitch_class == dispersion_class:
         return (
-            f"Your median F0 ({result.pitch.median:.0f} Hz) and whole-recording "
-            f"resonance proxy both fall within "
+            f"Your median pitch ({result.pitch.median:.0f} Hz) and resonance "
+            "both fall within "
             f"{_reference_band_phrase(pitch_class)}. "
             "Because resonance is estimated from whole-recording formant "
             "spacing, treat it as a descriptive size/resonance cue rather than "
@@ -213,20 +212,20 @@ def _classification_aware_lead(
     if pitch_class == "androgynous":
         return (
             f"{pitch_sentence} {dispersion_sentence} "
-            "Read those cues alongside each other, because pitch and the "
-            "resonance proxy do not automatically move together."
+            "Read those cues alongside each other, because pitch and "
+            "resonance do not automatically move together."
         )
     if pitch_class == "feminine":
         return (
             f"{pitch_sentence} "
-            "Your whole-recording resonance proxy, however, still falls within "
+            "Your resonance, however, still falls within "
             f"{_reference_band_phrase(dispersion_class)}. "
-            "Pitch and the resonance proxy do not automatically move together, "
+            "Pitch and resonance do not automatically move together, "
             "so those two cues may be moving at different rates."
         )
     return (
         f"{pitch_sentence} {dispersion_sentence} "
-        "Pitch and the resonance proxy do not automatically move together."
+        "Pitch and resonance do not automatically move together."
     )
 
 
@@ -240,7 +239,7 @@ def generate_summary(
 
     The summary respects ``result.goal_profile``. A profile with no metrics
     in ``classify_metrics`` (e.g. ``custom_tracking_only``) emits a value-
-    only lead paragraph and skips reference-band language. Reference
+    only lead paragraph and skips reference-range language. Reference
     profiles use their selected band data — today, all reference profiles
     share band values, so only labels and target differ.
 
