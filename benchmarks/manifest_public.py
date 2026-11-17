@@ -133,67 +133,21 @@ ARCHIVES: dict[str, ArchiveSpec] = {
     ),
 }
 
+# EmoV-DB's own non-commercial terms, linked from OpenSLR 115:
+# https://github.com/numediart/EmoV-DB/blob/master/LICENSE.md
+EMOV_DB_LICENSE: dict[str, object] = {
+    "license_spdx": "LicenseRef-EmoV-DB",
+    "commercial_use": False,
+    "redistribution": "non_commercial",
+}
+
 ARCHIVE_LICENSES: dict[str, dict[str, object]] = {
     "ravdess_speech": {
         "license_spdx": "CC-BY-NC-SA-4.0",
         "commercial_use": False,
         "redistribution": "non_commercial",
     },
-    "emov_bea_neutral": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_bea_amused": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_bea_anger": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_jenie_neutral": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_jenie_amused": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_jenie_anger": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_sam_neutral": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_sam_amused": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_sam_anger": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_josh_neutral": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
-    "emov_josh_amused": {
-        "license_spdx": "CC-BY-NC-SA-4.0",
-        "commercial_use": False,
-        "redistribution": "non_commercial",
-    },
+    **{key: EMOV_DB_LICENSE for key in ARCHIVES if key.startswith("emov_")},
     "thorsten_2021_02": {
         "license_spdx": "CC0-1.0",
         "commercial_use": True,
