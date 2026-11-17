@@ -10,15 +10,39 @@ type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type TakeContext = Contracts['TakeContext'];
 export type SegmentMachine = ReturnType<typeof createSegmentMachine>;
 
+/**
+ * Fields only shown to the person, left out of the definition digest so rewording an exercise keeps
+ * its earlier takes comparable. Everything else (targets, tolerance, timing, segment ids, advance,
+ * supplied text and each segment's instruction, which says what to do in it) stays in the digest.
+ */
+const DIGEST_DISPLAY_FIELDS = {
+  exercise: ['title', 'summary', 'cue'],
+  sequence: ['title', 'description'],
+  segment: ['title'],
+} as const;
+
+function omit(value: object, keys: readonly string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
+}
+
+/** The definition the digest hashes: no display text and no separation policy. */
+function digestedDefinition(exercise: Exercise): object {
+  // The separation policy reaches comparisons through score_method only.
+  const definition = omit(exercise, [...DIGEST_DISPLAY_FIELDS.exercise, 'separation_policy']);
+  if (exercise.sequences) definition.sequences = exercise.sequences.map(sequence => ({
+    ...omit(sequence, DIGEST_DISPLAY_FIELDS.sequence),
+    segments: sequence.segments.map(segment => omit(segment, DIGEST_DISPLAY_FIELDS.segment)),
+  }));
+  return definition;
+}
+
 export async function createTakeContext(exercise: Exercise | null, profile: Contracts['ExerciseLibrary']['profile'] | null,
   targets: Contracts['Targets'], profileKey: string | null, savedMode: TakeContext['feedback']['saved_mode'],
   machine: SegmentMachine | null, sequenceId: string | null, moduleFields: ModuleTakeFields = {}): Promise<TakeContext> {
   const pitch = targets.targets.pitch;
-  // The separation policy reaches comparisons through score_method only, so the digest hashes the definition without it.
-  const { separation_policy: _policy, ...definition } = exercise ?? {};
   return validate('TakeContext', {
     context_version: 'take-context-v1', record_id: crypto.randomUUID(), started_at: new Date().toISOString(),
-    exercise: exercise && { id: exercise.id, schema_version: exercise.schema_version, definition_digest: await definitionDigest(definition) },
+    exercise: exercise && { id: exercise.id, schema_version: exercise.schema_version, definition_digest: await definitionDigest(digestedDefinition(exercise)) },
     score_method: exercise && { score_version: 'exercise-score-v3', error_unit: exercise.tolerance_unit ?? 'hz',
       tolerance: exercise.tolerance, tolerance_unit: exercise.tolerance_unit ?? 'hz', contour_version: exercise.schema_version,
       separation_policy: exercise.separation_policy ?? null },

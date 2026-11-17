@@ -66,4 +66,8 @@ preferences. Settings drops it when it saves a band edit and keeps the anchor.
 
 The recap's delta and Home's practice clusters compare `percent_in_target` only across takes whose
 `contextKey` (`web/app/practice/take-context.ts`) matches: exercise and digest, score method, goal
-fingerprint, anchor to 0.1 Hz, supplied text and feedback exposure.
+fingerprint, anchor to 0.1 Hz, supplied text and feedback exposure. The digest hashes the exercise
+definition without its display text (title, summary, cue and the sequences' and segments' titles
+and descriptions, `DIGEST_DISPLAY_FIELDS` in the same file), so rewording an exercise keeps its takes
+comparable; a change to targets, tolerance, timing, supplied text or a segment's instruction starts a
+new comparison.
