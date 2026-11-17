@@ -483,8 +483,20 @@ def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
     result.formants.whole_recording.formant_dispersion_hz = 1000.0
     result.formants.whole_recording.vtl_cm = 17.5
     summary = generate_summary(result)
-    lowered = summary.lower()
-    assert "median pitch (210 hz)" in lowered
-    assert "feminine reference range" in lowered
-    assert "your resonance" in lowered
-    assert "masculine reference range" in lowered
+    assert summary.startswith(
+        "Your median pitch (210 Hz) falls within the feminine reference range. "
+        "Your resonance falls within the masculine reference range. "
+        "Pitch and resonance can change separately.\n\n"
+    )
+
+
+def test_summary_androgynous_pitch_names_each_range_once():
+    result = _make_result(pitch_median=160.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1000.0
+    summary = generate_summary(result)
+    assert summary.startswith(
+        "Your median pitch (160 Hz) falls within the androgynous reference range. "
+        "Your resonance falls within the masculine reference range. "
+        "Pitch and resonance can change separately.\n\n"
+    )

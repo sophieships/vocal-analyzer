@@ -134,9 +134,7 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
     label = _VOICE_QUALITY_LABELS[active_voice_quality_metric(result)]
     note = f"Voice quality is described with {label} at {value:.1f} dB."
     if median_f0_above_suppression(result):
-        note += (
-            f" It is less reliable when median pitch is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz."
-        )
+        note += f" It is less reliable when median pitch is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz."
     note += correction_failed_note
     return note
 
@@ -171,33 +169,14 @@ def _classification_aware_lead(
     if dispersion_class is None:
         # The formant note further down says why resonance is missing.
         return pitch_sentence
-    dispersion_sentence = (
-        f"Your resonance also falls within {_reference_band_phrase(dispersion_class)}."
-    )
+    dispersion_sentence = f"Your resonance falls within {_reference_band_phrase(dispersion_class)}."
     if pitch_class == dispersion_class:
         return (
             f"Your median pitch ({result.pitch.median:.0f} Hz) and resonance "
             "both fall within "
             f"{_reference_band_phrase(pitch_class)}."
         )
-    if pitch_class == "androgynous":
-        return (
-            f"{pitch_sentence} {dispersion_sentence} "
-            "Read those cues alongside each other, because pitch and "
-            "resonance do not automatically move together."
-        )
-    if pitch_class == "feminine":
-        return (
-            f"{pitch_sentence} "
-            "Your resonance, however, still falls within "
-            f"{_reference_band_phrase(dispersion_class)}. "
-            "Pitch and resonance do not automatically move together, "
-            "so those two cues may be moving at different rates."
-        )
-    return (
-        f"{pitch_sentence} {dispersion_sentence} "
-        "Pitch and resonance do not automatically move together."
-    )
+    return f"{pitch_sentence} {dispersion_sentence} Pitch and resonance can change separately."
 
 
 def generate_summary(
