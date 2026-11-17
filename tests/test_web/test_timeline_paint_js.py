@@ -124,17 +124,33 @@ assert.strictEqual(hovers[0].x, trWords._timeToX(1.5));
 trWords._setHover(null);
 assert.strictEqual(hovers[1], null, 'leaving clears the readout');
 
-// The pointer at 1 s (x 200) draws a 1 px --text-2 line on the pixel grid down to the words lane,
-// beside the playhead at 1.5 s (x 300); leaving repaints without it.
+// The edge numbers "255 Hz" and "165 Hz" (36 px here) stand in a 36 + 8 = 44 px column at the
+// right edge, so time runs across 800 - 44 = 756 px. The pointer at x 200 draws a 1 px --text-2
+// line on the pixel grid down to the words lane, beside the playhead at 1.5 s (1.5 / 4 x 756 =
+// 283.5); leaving repaints without it.
 const lines = () => marks().filter((m) => m.name === 'lineTo' && m.args[1] === words.y + words.h)
   .map((m) => [m.stroke, m.width, m.args[0]]);
 painted.length = 0;
 trWords._setHover(200);
-assert.deepStrictEqual(lines(), [['#b4b1bc', 1, 200.5], ['#f1eff4', 2, 300]],
+assert.deepStrictEqual(lines(), [['#b4b1bc', 1, 200.5], ['#f1eff4', 2, 283.5]],
   'a hairline at the pointer, then the playhead');
 painted.length = 0;
 trWords._setHover(null);
-assert.deepStrictEqual(lines(), [['#f1eff4', 2, 300]], 'the pointer line goes with the pointer');
+assert.deepStrictEqual(lines(), [['#f1eff4', 2, 283.5]],
+  'the pointer line goes with the pointer');
+
+// The pitch contour is clipped to the 756 px plot, and the edge numbers' patches start right of
+// it, 796 - 36 - 1 = 759 px: no stretch of the contour runs under a number.
+painted.length = 0;
+trWords.setCursorTime(1);
+const clips = marks().filter((m) => m.name === 'rect' && m.args[1] === pitchLane.y)
+  .map((m) => m.args[2]);
+assert.deepStrictEqual(clips, [756], 'the contour stops at the plot\'s right edge');
+const numberPatches = marks().filter((m) => !m.name.startsWith('='))
+  .filter((m, i, all) => m.name === 'fillRect'
+  && all[i + 1] && all[i + 1].name === 'fillText' && /Hz$/.test(all[i + 1].args[0]))
+  .map((m) => m.args[0]);
+assert.deepStrictEqual(numberPatches, [759, 759], 'the edge numbers sit right of the contour');
 
 // The playhead at 0:00 crosses the lane names ("Pitch" is 5 x 6 = 30 px wide here): each name is
 // drawn once, after the playhead, on a --surface-0 patch 1 px wider than the text each side.
@@ -279,6 +295,28 @@ assert.deepStrictEqual(laneFills(), [
   'a #a7abdd', 'b #a7abdd', 'c #a7abdd', 'd #a7abdd', 'e #a7abdd',
   'f #b4b1bc', 'g #b4b1bc', 'h #b4b1bc', 'i #b4b1bc',
 ], 'five of nine outside: those five keep the outside ink');
+
+// A take with no transcript: no words lane, no "Words" name, and a canvas without the lane and
+// the gap before it, 20 + 150 + 36 + 110 + 22 = 338 px at full height; rows bring the lane
+// back, 402 px.
+const trBare = renderer(800);
+trBare.setData(
+  { duration: 4, pitch_contour: [[0, 200], [1, 210]], formant_tracks: [], word_segments: [] },
+  { pitch: pitchRange },
+  { pitch: { low: 165, high: 255 } },
+);
+trBare.setRows([]);
+painted.length = 0;
+trBare.setCursorTime(1);
+assert.strictEqual(trBare.canvas.style.height, '338px');
+assert.ok(!marks().some((m) => m.name === 'fillText' && m.args[0] === 'Words'),
+  'no words lane is named');
+assert.deepStrictEqual(
+  marks().filter((m) => m.name === 'lineTo' && m.stroke === '#f1eff4').map((m) => m.args[1]),
+  [20 + 150 + 36 + 110], 'the playhead ends at the foot of the resonance lane');
+trBare.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, false)] }]);
+assert.strictEqual(trBare.canvas.style.height, '402px');
 
 console.log('OK');
 """

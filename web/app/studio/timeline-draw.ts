@@ -63,6 +63,17 @@ export function extentLabels(w: number, lane: Lane, labels: { high: string; low:
   return [axisLabel(labels.high, w - 4, lane.y, 'top'), axisLabel(labels.low, w - 4, lane.y + lane.h, 'bottom')];
 }
 
+/**
+ * The width of the column at the canvas's right edge that the edge numbers among `labels` stand in:
+ * the widest number, its patch (drawLabel) and 3 px clear of it; 0 when there is none.
+ */
+export function edgeColumn(ctx: CanvasRenderingContext2D, labels: Label[]) {
+  ctx.font = AXIS_FONT;
+  let widest = 0;
+  for (const label of labels) if (label.align === 'right') widest = Math.max(widest, ctx.measureText(label.text).width);
+  return widest > 0 ? widest + 8 : 0;
+}
+
 function axisLabel(text: string, x: number, y: number, baseline: 'top' | 'bottom'): Label {
   return { text, x, y, font: AXIS_FONT, color: TL.axisText, align: 'right', baseline };
 }

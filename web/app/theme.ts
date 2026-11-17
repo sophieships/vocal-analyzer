@@ -33,8 +33,12 @@ export function preferred(): Theme {
   return saved !== "system" ? saved : deviceTheme();
 }
 
+/** Each theme's page background, --surface-0 in tokens.css, which the browser's own bar takes. */
+const PAGE_BACKGROUND: Record<Theme, string> = { light: "#f2f1f6", dark: "#141319" };
+
 export function apply(theme: Theme) {
   document.documentElement.setAttribute("data-theme", theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PAGE_BACKGROUND[theme]);
   // Canvas surfaces can't react to a CSS variable flip on their own — let
   // them re-resolve their palettes and repaint (timeline, charts).
   try {

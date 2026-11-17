@@ -223,7 +223,7 @@ assert.ok(
   'without a band the resonance lane scales to the values drawn'
 );
 const dispTexts = drawn
-  .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20)
+  .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y && a[2] <= disp.y + disp.h)
   .map(([, a]) => a[0]);
 // The lane's name and edge numbers are drawn once, over the contour and the playhead.
 assert.deepStrictEqual(dispTexts, ['Resonance', '1000 Hz', '1000 Hz'],

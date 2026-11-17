@@ -288,6 +288,7 @@ global.document = {
     setAttribute: (name, value) => { attributes[name] = value; },
     getAttribute: (name) => attributes[name] ?? null,
   },
+  querySelector: () => null,
 };
 
 const { theme } = require(process.cwd() + '/web/app/theme.ts');

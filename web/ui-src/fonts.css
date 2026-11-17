@@ -47,31 +47,3 @@
   font-display: optional;
   src: url("../fonts/archivo-latin-800-normal.woff2") format("woff2");
 }
-@font-face {
-  font-family: "Martian Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: optional;
-  src: url("../fonts/martian-mono-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Martian Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: optional;
-  src: url("../fonts/martian-mono-latin-500-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Martian Mono";
-  font-style: normal;
-  font-weight: 600;
-  font-display: optional;
-  src: url("../fonts/martian-mono-latin-600-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Martian Mono";
-  font-style: normal;
-  font-weight: 700;
-  font-display: optional;
-  src: url("../fonts/martian-mono-latin-700-normal.woff2") format("woff2");
-}

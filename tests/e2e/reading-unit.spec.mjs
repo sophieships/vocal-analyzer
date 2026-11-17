@@ -5,7 +5,7 @@
 import { expect, test } from './fixtures.mjs';
 import { openFoldReading } from './phone-fold.mjs';
 import { assembleRelease, site } from './releases.mjs';
-import { longSpeechReport } from './seed.mjs';
+import { longSpeechReport, untranscribedReport } from './seed.mjs';
 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
@@ -145,6 +145,46 @@ test('on a phone the play bar reads the time of the total, and the timeline dock
 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(timeline).toBeHidden();
+});
+
+test('on a phone a take without a transcript shows its timeline in the page, and it never docks', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 844 }, untranscribedReport());
+  await expect(page.locator('#transcript-card')).toBeHidden();
+  const timeline = page.locator('#timeline-container');
+  await timeline.scrollIntoViewIfNeeded();
+  await expect(timeline).toBeVisible();
+  await expect(timeline.getByRole('heading', { name: 'Timeline' })).toBeVisible();
+  // Under the three numbers and above the buttons at the page's end, inside the 16 px gutters.
+  expect(await topOf(page, 'timeline-container')).toBeGreaterThanOrEqual(await bottomOf(page, 'studio-top'));
+  expect(await bottomOf(page, 'timeline-container')).toBeLessThanOrEqual(await topOf(page, 'studio-end'));
+  const canvas = await page.locator('#timeline-canvas').boundingBox();
+  expect([Math.round(canvas.x), Math.round(canvas.width)]).toEqual([16, 358]);
+  // The pitch lane's name, the 100 and 72 px lanes 20 px apart and the axis, with no words lane.
+  await expect.poll(() => page.locator('#timeline-canvas').evaluate(node => node.offsetHeight)).toBe(234);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // Keyboard focus in the timeline leaves it in the page.
+  await timeline.getByRole('button', { name: 'Zoom in' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(timeline).not.toHaveAttribute('data-docked', '');
+});
+
+test('on a phone the docked timeline covers the footer links that scroll under it', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 844 });
+  await showTranscript(page);
+  const timeline = page.locator('#timeline-container');
+  await expect(timeline).toHaveAttribute('data-docked', '');
+  await expect(page.locator('#release-links a')).toHaveCount(2);
+  // What the window shows at the middle of each footer link the dock's box contains.
+  const shown = await page.evaluate(() => {
+    const dock = document.getElementById('timeline-container');
+    const box = dock.getBoundingClientRect();
+    return [...document.querySelectorAll('#release-links a')].map(link => {
+      const { left, top, width, height } = link.getBoundingClientRect();
+      const [x, y] = [left + width / 2, top + height / 2];
+      return y > box.top && y < box.bottom ? dock.contains(document.elementFromPoint(x, y)) : 'clear of the dock';
+    });
+  });
+  expect(shown).toEqual([true, true]);
 });
 
 // All measurements takes the reading's place and Back returns to the reading where it was left.

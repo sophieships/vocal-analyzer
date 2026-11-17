@@ -7,10 +7,9 @@
  * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
  * `@theme`: the Tailwind build tree-shakes `@theme` vars that no utility class
  * references, which would silently drop colors used only via `var()`. Only the
- * font families live in `@theme`: that exposes them as the `--font-display` /
- * `--font-mono` custom properties (and a `font-display` utility) for the base
- * `body` rule and the surfaces' markup, which consume them via `var()`.
- * (Tailwind emits no `font-mono` utility here because nothing references one.)
+ * font family lives in `@theme`: that exposes it as the `--font-display` custom
+ * property (and a `font-display` utility) for the base `body` rule and the
+ * surfaces' markup, which consume it via `var()`.
  */
 @import "tailwindcss" source(none);
 @import "./base.css";
@@ -49,7 +48,6 @@
 
 @theme {
   --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Martian Mono", ui-monospace, "SF Mono", monospace;
 }
 
 /* ===================================================================

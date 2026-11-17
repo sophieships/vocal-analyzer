@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- On a phone, a recording without a transcript, as every recording you make in the browser version is, shows the **Timeline** in the page under your three numbers. Before, a phone showed no timeline for it ([Timeline](/docs/first-result#timeline)).
 - Practice and Progress compare an exercise take only with takes saved after this update. From now on, rewording an exercise no longer stops its takes from being compared ([The recap](/docs/practice#the-recap)).
 - **All measurements** opens a page of its own in the reading's place, and **Back** returns to the reading where you left it. It replaces the **Everything measured** card and its family buttons. Each family starts with its main number, and each measurement says how well it has been checked in words under its name instead of a colored dot. The vowel charts have values and units on both axes ([All measurements](/docs/first-result#all-measurements)).
 - In the browser version, the Settings section **Analysis runtime** is now **Analyzer** ([Your data](/docs/your-data#delete)).

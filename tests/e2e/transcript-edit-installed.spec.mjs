@@ -101,10 +101,14 @@ test('a seek on the timeline brings the phrase there into the transcript window'
   const rows = page.locator('.va-trow');
   await expect(rows).toHaveCount(12);
   await page.locator('#timeline-container').getByRole('button', { name: 'Full', exact: true }).click();
-  // The take is 48 s and its twelfth phrase runs from 44.0 to 46.84 s, so 45.4 s is inside it.
+  // The take's twelfth phrase runs from 44.0 to 46.84 s, so 45.4 s is inside it. Time starts at
+  // the canvas's left edge and stops before the edge numbers' column, so the readout at the
+  // canvas's middle gives the scale.
   const canvas = page.locator('#timeline-canvas');
   const { width } = await canvas.boundingBox();
-  await canvas.click({ position: { x: width * 45.4 / 48, y: 100 } });
+  await canvas.hover({ position: { x: width / 2, y: 100 } });
+  const [minutes, seconds] = (await page.locator('.va-timeline__readout-time').textContent()).split(':').map(Number);
+  await canvas.click({ position: { x: (width / 2) * 45.4 / (minutes * 60 + seconds), y: 100 } });
   await expect(rows.nth(11)).toHaveClass(/is-playing/);
   // The window shows four rows and part of a fifth; it scrolls until the twelfth is inside it.
   await expect.poll(() => page.locator('.va-transcript__rows').evaluate(list => {

@@ -5,10 +5,11 @@
  * is below the edge. On a phone the timeline docks above the play bar while the
  * transcript is in the top half of the screen (brief answer 2), so the first screen keeps the
  * name, the headline and the three numbers; while it is docked the page follows playback in the
- * band between the header and the docked timeline (followBand).
+ * band between the header and the docked timeline (followBand). A take without a transcript
+ * shows its timeline in the page instead.
  */
 import { phoneLayout } from '../phone-layout';
-import { PHONE_LANES, ROWS, unitLayout } from './reading-unit-logic';
+import { PHONE_FLOW_LANES, PHONE_LANES, ROWS, unitLayout } from './reading-unit-logic';
 import type { TimelineRenderer } from './timeline';
 import type { FollowBand } from './transcript-follow';
 
@@ -31,7 +32,7 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
     if (phone()) {
       parts.transcript.style.removeProperty('--transcript-rows');
       parts.transcript.style.removeProperty('--transcript-cut');
-      renderer.setLayout(PHONE_LANES);
+      renderer.setLayout(parts.transcript.hidden ? PHONE_FLOW_LANES : PHONE_LANES);
       syncDockHeight();
       return;
     }
@@ -70,13 +71,14 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
   // Docked while the transcript reaches into the band from under the header to the middle of the
   // screen; the docked timeline covers the lower half, which the transcript scrolls up out of.
   // Keyboard focus in the transcript or the timeline docks it too, so Tab reaches the dock's
-  // controls from a transcript too short to reach into the band.
+  // controls from a transcript too short to reach into the band. A take without a transcript has
+  // nothing to dock beside: its timeline stays in the page.
   let inBand = false;
   const keyboardWithin = () => {
     const focused = document.activeElement;
     return phone() && focused !== null && (parts.transcript.contains(focused) || parts.timeline.contains(focused)) && focused.matches(':focus-visible');
   };
-  const syncDocked = () => setDocked(inBand || keyboardWithin());
+  const syncDocked = () => setDocked(!parts.transcript.hidden && (inBand || keyboardWithin()));
   const observer = typeof IntersectionObserver === 'function'
     ? new IntersectionObserver(entries => { inBand = entries[entries.length - 1].isIntersecting; syncDocked(); }, { rootMargin: `-${HEADER_PX}px 0px -50% 0px` })
     : null;

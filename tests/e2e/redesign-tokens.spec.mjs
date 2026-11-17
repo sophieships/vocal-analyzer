@@ -149,6 +149,25 @@ for (const [theme, side] of [['dark', 1], ['light', 2]]) {
   });
 }
 
+// The browser's own bar (theme-color) takes the page's background in the theme shown, whether the
+// device's setting or a saved choice decides it.
+for (const [device, saved, background] of [['light', null, 'rgb(242, 241, 246)'], ['dark', null, 'rgb(20, 19, 25)'], ['dark', 'light', 'rgb(242, 241, 246)']]) {
+  test(`on a ${device} device${saved ? ` with ${saved} saved` : ''} the browser bar matches the page background`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: device });
+    if (saved) await page.addInitScript(value => localStorage.setItem('va-theme', value), saved);
+    await page.goto('/', { waitUntil: 'load' });
+    const [bar, body] = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.color = document.querySelector('meta[name="theme-color"]').content;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return [color, getComputedStyle(document.body).backgroundColor];
+    });
+    expect([bar, body]).toEqual([background, background]);
+  });
+}
+
 test('layout, chart and motion tokens compute to their values', async ({ page }) => {
   await openAt(page, 1280);
   for (const [token, expected] of Object.entries(LENGTHS)) {
