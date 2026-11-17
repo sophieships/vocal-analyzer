@@ -254,8 +254,8 @@ async function backClosesReport() {
 }
 
 // A report leads with the reading: the recording's name and date, the headline about each banded
-// metric and the hero scales. "Everything measured" follows them with every family closed; a
-// family's button opens that family's metric bay. The library row of the open recording is
+// metric and the hero scales. Its All measurements button opens the page of every family in the
+// reading's place, Resonance led by formant dispersion. The library row of the open recording is
 // marked current, for the desktop rail.
 async function reportHierarchy() {
   const server = new FakeServer(TWO);
@@ -275,16 +275,15 @@ async function reportHierarchy() {
   assert.deepStrictEqual(Array.from(top.querySelectorAll('.va-band-scale[data-size="hero"] .bs-label'), (n) => n.textContent),
     ["Pitch", "Resonance", "Expressiveness"]);
 
-  const card = doc.querySelector('[data-block="everything_measured"]');
-  assert.ok(top.compareDocumentPosition(card) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the card follows the reading");
-  const open = () => Array.from(doc.querySelectorAll(".va-family[data-open]"), (n) => n.dataset.family);
-  assert.deepStrictEqual(open(), [], "every family starts closed");
-  const resonance = Array.from(card.querySelectorAll("button")).find((b) => b.textContent.startsWith("Resonance "));
-  resonance.click();
-  assert.deepStrictEqual(open(), ["Resonance"]);
-  const bay = doc.querySelector('.va-family[data-family="Resonance"] [data-block="patch_bay"]');
-  assert.strictEqual(resonance.textContent, "Resonance " + bay.querySelectorAll(".cell").length,
-    "the button counts the family's cells");
+  const page = doc.getElementById("studio-measurements");
+  assert.ok(page.hidden, "All measurements starts closed");
+  Array.from(top.querySelectorAll("button")).find((b) => b.textContent === "All measurements").click();
+  assert.ok(!page.hidden, "the button opens All measurements");
+  assert.ok(doc.getElementById("dashboard").hasAttribute("data-measurements"), "the page takes the reading's place");
+  const resonance = page.querySelector('[data-family="Resonance"]');
+  assert.strictEqual(resonance.querySelector(".va-measures__scale").dataset.metric, "formant_dispersion",
+    "Resonance leads with formant dispersion");
+  assert.ok(resonance.querySelectorAll(".va-measure").length > 0, "the rest of Resonance follows as rows");
 
   const current = Array.from(doc.querySelectorAll('.va-row__main[aria-current="page"]'),
     (n) => n.closest("[data-session-id]").getAttribute("data-session-id"));

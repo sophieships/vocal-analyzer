@@ -242,14 +242,14 @@ reading.subscribe(state => {
 });
 
 function setSummaryFallbackState(message: string) {
-  const bays = element<HTMLElement>('studio-bays');
-  if (!bays) return;
-  bays.replaceChildren();
+  const top = element<HTMLElement>('studio-top');
+  if (!top) return;
   const placeholder = document.createElement('p');
   placeholder.textContent = message;
-  placeholder.className = 'text-fog2';
+  placeholder.className = 'va-caption';
   placeholder.style.padding = '1.5rem 0';
-  bays.appendChild(placeholder);
+  top.replaceChildren(placeholder);
+  top.classList.remove('hidden');
 }
 
 export async function renderResultPayload(result: AnalysisReport) {

@@ -43,94 +43,6 @@ assert.strictEqual(L.shortLabelOf({ key: 'formant_dispersion' }), 'Formant dispe
 assert.strictEqual(L.shortLabelOf({ key: 'mystery', label: 'Mystery Metric' }), 'Mystery Metric');
 assert.strictEqual(L.shortLabelOf({ key: 'mystery' }), 'mystery');
 
-// cellStatus: the caption under each cell, against the user's bands
-var T = {
-  pitch: { low: 145, high: 175 },
-  resonance: { low: 1175, high: 1600 },
-  expressiveness: { low: 3, high: 6 },
-};
-[[150, 'masculine'], [170, 'feminine']].forEach(function ([value, classification]) {
-  var metric = { key: 'f0', value, classification };
-  assert.deepStrictEqual(L.cellStatus(metric, T), { caption: 'inside your band' });
-});
-// sub-half-Hz miss: never the self-contradictory "0 Hz under your band"
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f0', value: 144.7 }, T),
-  { caption: 'just under your band' }
-);
-
-// Band-edge tolerances from the report (#674): a value within the tolerance
-// of an edge, on either side, reads "at the edge"; outside it, in or out.
-// Resonance carries no tolerance (held until #726), so it keeps in/out.
-var TOL = { pitch: 2, expressiveness: 0.2 };
-[144, 145, 146, 147, 173.5, 177].forEach(function (hz) {
-  assert.deepStrictEqual(
-    L.cellStatus({ key: 'f0', value: hz }, T, TOL),
-    { caption: 'at the edge of your band' },
-    String(hz)
-  );
-});
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f0', value: 142.9 }, T, TOL),
-  { caption: '2 Hz under your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f0', value: 147.1 }, T, TOL),
-  { caption: 'inside your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f0', value: 177.1 }, T, TOL),
-  { caption: '2 Hz over your band' }
-);
-
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f0', value: 146 }, T, TOL),
-  { caption: 'at the edge of your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f0', value: 150 }, T, TOL),
-  { caption: 'inside your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'formant_dispersion', value: 1180 }, T, TOL),
-  { caption: 'primary resonance metric · inside your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'pitch_expressiveness', value: 2.9 }, T, TOL),
-  { caption: 'at the edge of your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'pitch_expressiveness', value: 6.2 }, T, TOL),
-  { caption: 'at the edge of your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'pitch_expressiveness', value: 3.3 }, T, TOL),
-  { caption: 'inside your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'pitch_expressiveness', value: 2.7 }, T, TOL),
-  { caption: '0.3 ST under your band' }
-);
-
-// measuredSummary: the "Everything measured" sentence. Families and vowel charts are words,
-// measurements and the things not measured are numerals; empty parts are left out.
-assert.strictEqual(
-  L.measuredSummary({ measurements: 18, families: 4, vowelCharts: 2, unmeasured: 3 }),
-  "18 measurements in four families, two vowel charts, and 3 things this recording couldn't give."
-);
-assert.strictEqual(
-  L.measuredSummary({ measurements: 1, families: 1, vowelCharts: 1, unmeasured: 1 }),
-  "1 measurement in one family, one vowel chart, and 1 thing this recording couldn't give."
-);
-assert.strictEqual(
-  L.measuredSummary({ measurements: 5, families: 3, vowelCharts: 0, unmeasured: 2 }),
-  "5 measurements in three families and 2 things this recording couldn't give."
-);
-assert.strictEqual(
-  L.measuredSummary({ measurements: 5, families: 3, vowelCharts: 0, unmeasured: 0 }),
-  '5 measurements in three families.'
-);
-
 // confidenceConditions: the recording-quality warnings whose reason a low-confidence metric
 // names, in the report's order; none for a metric that is not low confidence.
 var warnings = [
@@ -186,128 +98,36 @@ assert.deepStrictEqual(
   { value: '85-320', unit: 'Hz' }
 );
 
-// cellStatus: lead deltas, resolved expressiveness target, descriptive captions
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f0', value: 126 }, T),
-  { caption: '19 Hz under your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f0', value: 160 }, T),
-  { caption: 'inside your band' }
-);
-assert.strictEqual(L.cellStatus({ key: 'f0', value: 126 }, null), null, 'no target -> no caption');
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'formant_dispersion', value: 1100 }, T),
-  { caption: 'primary resonance metric · 75 Hz under your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'formant_dispersion', value: 1100 }, null),
-  { caption: 'primary resonance metric' },
-  'dispersion keeps its role note without a target'
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'pitch_expressiveness', value: 4 }, T),
-  { caption: 'inside your band' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'pitch_expressiveness', value: 1.2 }, T),
-  { caption: '1.8 ST under your band' }
-);
-assert.strictEqual(
-  L.cellStatus({ key: 'pitch_expressiveness', value: 4 }, { expressiveness: null }),
-  null,
-  'an explicit tracking-only target must not fabricate the legacy 3-6 ST band',
-);
-assert.deepStrictEqual(
-  L.cellStatus(
-    { key: 'pitch_expressiveness', value: 2.9 },
-    { expressiveness: { low: 2.5, high: 5 } },
-  ),
-  { caption: 'inside your band' },
-  'saved expressiveness override governs the Studio caption',
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'hnr_db', value: 14.1 }, T), { caption: 'voice clarity' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'percentage_voiced', value: 0.5 }, T), { caption: 'of frames' }
-);
-assert.deepStrictEqual(
-  L.cellStatus({ key: 'f1_median', value: 422 }, T),
-  { caption: 'F1', tone: 'f1' }
-);
-assert.strictEqual(L.cellStatus({ key: 'unknown_metric', value: 1 }, T), null);
-
-// cellMeter: percent positions on the full reference span; null without a band
-var RANGES = {
-  pitch: { masculine: { low: 90 }, feminine: { high: 255 } },
-  formant_dispersion: { masculine: { low: 850 }, feminine: { high: 1650 } },
-};
-var meter = L.cellMeter({ key: 'f0', value: 126 }, T, RANGES);
-assert.ok(Math.abs(meter.val - ((126 - 90) / 165) * 100) < 1e-9, 'value pct on the full span');
-assert.ok(Math.abs(meter.bandLeft - ((145 - 90) / 165) * 100) < 1e-9, 'band low pct');
-assert.ok(Math.abs(meter.bandRight - ((175 - 90) / 165) * 100) < 1e-9, 'band high pct');
-assert.ok(L.cellMeter({ key: 'formant_dispersion', value: 1100 }, T, RANGES), 'dispersion meter');
-var em = L.cellMeter({ key: 'pitch_expressiveness', value: 3 }, {}, {});
-assert.strictEqual(em.val, 50, 'expressiveness meter on the fixed 0-6 ST span');
-assert.strictEqual(
-  L.cellMeter({ key: 'pitch_expressiveness', value: 3 }, { expressiveness: null }, {}),
-  null,
-  'tracking-only expressiveness has no meter band',
-);
-var customEm = L.cellMeter(
-  { key: 'pitch_expressiveness', value: 4 },
-  { expressiveness: { low: 2.5, high: 5 } },
-  {},
-);
-assert.strictEqual(customEm.bandLeft, (2.5 / 6) * 100, 'custom expressiveness band low');
-assert.strictEqual(customEm.bandRight, (5 / 6) * 100, 'custom expressiveness band high');
-assert.strictEqual(L.cellMeter({ key: 'f0', value: 126 }, {}, RANGES), null, 'no target');
-assert.strictEqual(L.cellMeter({ key: 'f0', value: null }, T, RANGES), null, 'no value');
-assert.strictEqual(L.cellMeter({ key: 'hnr_db', value: 14 }, T, RANGES), null, 'no band');
-var clamped = L.cellMeter({ key: 'f0', value: 9999 }, T, RANGES);
-assert.strictEqual(clamped.val, 100, 'value clamps to the span');
-
-// compactCell: compound values lay out as pieces with dim separators
+// compactCell: a compound value is one string with its unit, and a line naming its parts
 assert.deepStrictEqual(
   L.compactCell({
     key: 'f0_distribution', value: 126.2,
     extras: { p5_hz: 106.4, p95_hz: 179.1, iqr_hz: 34.2 },
   }),
-  {
-    main: [
-      { text: '106' }, { text: ' / ', dim: true },
-      { text: '126' }, { text: ' / ', dim: true },
-      { text: '179' },
-    ],
-    caption: 'p5 · median · p95 · IQR 34 Hz',
-  }
+  { value: '106 / 126 / 179 Hz', detail: 'p5, median and p95; IQR 34 Hz' }
 );
 assert.strictEqual(
   L.compactCell({ key: 'f0_distribution', value: 126, extras: {} }), null,
-  'no structured extras -> ordinary cell (legacy payloads)'
+  'no structured extras -> ordinary row (legacy payloads)'
 );
 assert.deepStrictEqual(
   L.compactCell({
     key: 'voice_quality_perception',
     extras: { severity: 100.04, uncertainty_mae: 11.52 },
   }),
-  { main: [{ text: 'severity 100 / 100' }] },
-  'the rating cell has no caption; its explain sheet says what it is'
+  { value: 'severity 100 / 100', detail: null },
+  'the rating has no caption; its explain sheet says what it is'
 );
 assert.deepStrictEqual(
   L.compactCell({
     key: 'per_vowel_coverage',
     extras: { segment_count: 12, vowel_class_count: 5, mean_stability: 0.824 },
   }),
-  {
-    main: [{ text: '12' }, { text: ' / ', dim: true }, { text: '5' }],
-    caption: 'segments / vowel classes · stability 0.82',
-  }
+  { value: '12 / 5', detail: 'Segments and vowel classes; stability 0.82' }
 );
 assert.strictEqual(L.compactCell({ key: 'f0', value: 126 }), null, 'plain metrics stay plain');
 
-// mergedJitterShimmer: one cell from two metrics, evidence rides on jitter's
+// mergedJitterShimmer: one row from two metrics, evidence rides on jitter's
 var merged = L.mergedJitterShimmer(
   {
     key: 'jitter_local', value: 3.331, formatted_value: '3.331%', tooltip: 'jit',
@@ -318,38 +138,20 @@ var merged = L.mergedJitterShimmer(
 assert.strictEqual(merged.key, 'jitter_shimmer');
 assert.strictEqual(merged.short_label, 'Jitter / Shimmer');
 assert.strictEqual(merged.formatted_value, '3.331% / 9.884%');
-assert.strictEqual(L.evidenceInfo(merged).cls, 'ev-descriptive');
-assert.deepStrictEqual(L.compactCell(merged).main, [
-  { text: '3.331%' }, { text: ' / ', dim: true }, { text: '9.884%' },
-]);
-assert.strictEqual(L.compactCell(merged).caption, 'descriptive');
+assert.strictEqual(L.evidenceLabel(merged), 'Descriptive only');
+assert.deepStrictEqual(L.compactCell(merged), { value: '3.331% / 9.884%', detail: null });
 
-// evidenceInfo: each tier maps to a dot class; unknown tier -> null
+// evidenceLabel: each tier reads as the catalog names it; an unknown tier or none -> null
 function withTier(tier) { return { extras: { evidence_status: { tier: tier } } }; }
-assert.strictEqual(L.evidenceInfo(withTier('externally anchored')).cls, 'ev-anchored');
-assert.strictEqual(L.evidenceInfo(withTier('continuity-tested')).cls, 'ev-continuity');
-assert.strictEqual(L.evidenceInfo(withTier('descriptive only')).cls, 'ev-descriptive');
-assert.strictEqual(L.evidenceInfo(withTier('experimental')).cls, 'ev-perception');
+assert.strictEqual(L.evidenceLabel(withTier('externally anchored')), 'Externally anchored');
+assert.strictEqual(L.evidenceLabel(withTier('continuity-tested')), 'Continuity-tested');
+assert.strictEqual(L.evidenceLabel(withTier('experimental')), 'Experimental');
 assert.strictEqual(
-  L.evidenceInfo(withTier('externally validated perception')).cls, 'ev-perception',
+  L.evidenceLabel(withTier('externally validated perception')), 'Externally validated perception',
 );
-assert.strictEqual(L.evidenceInfo(withTier('bogus-tier')), null);
-
-// The legend names every dot with the dot's own label (one vocabulary).
-var legendLabels = [];
-L.evidenceLegend().forEach(function (entry) {
-  entry.label.split(' / ').forEach(function (label) {
-    legendLabels.push(entry.cls + ':' + label);
-  });
-});
-['externally anchored', 'continuity-tested', 'descriptive only', 'experimental',
- 'externally validated perception'].forEach(function (tier) {
-  var info = L.evidenceInfo(withTier(tier));
-  assert.ok(
-    legendLabels.includes(info.cls + ':' + info.label), tier + ' dot label missing from legend',
-  );
-});
-assert.strictEqual(L.evidenceInfo({ key: 'f0' }), null, 'no extras => null');
+assert.strictEqual(L.evidenceLabel(withTier('bogus-tier')), null);
+assert.strictEqual(L.evidenceLabel(withTier('toString')), null, 'only the catalog\'s own tiers');
+assert.strictEqual(L.evidenceLabel({ key: 'f0' }), null, 'no extras => null');
 
 console.log('OK');
 """

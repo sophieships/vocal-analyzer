@@ -147,16 +147,18 @@ test('on a phone the play bar reads the time of the total, and the timeline dock
   await expect(timeline).toBeHidden();
 });
 
-test('the Everything measured card shares the reading column\'s edges with the transcript', async ({ page }) => {
+// All measurements takes the reading's place and Back returns to the reading where it was left.
+test('All measurements opens in the reading's place and Back returns to the same scroll position', async ({ page }) => {
   await openFoldReading(page, server.url, { width: 1280, height: 800 });
-  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 763 }]) {
-    await page.setViewportSize(viewport);
-    const card = page.getByRole('region', { name: 'Everything measured' });
-    await expect(card).toBeVisible();
-    const [measured, transcript] = await Promise.all([card.boundingBox(), page.locator('#transcript-card').boundingBox()]);
-    expect([Math.round(measured.x), Math.round(measured.x + measured.width)])
-      .toEqual([Math.round(transcript.x), Math.round(transcript.x + transcript.width)]);
-  }
+  await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+  const before = await page.evaluate(() => window.scrollY);
+  await page.locator('.va-reading__actions[data-place="head"]').getByRole('button', { name: 'All measurements' }).click();
+  const measures = page.getByRole('region', { name: 'All measurements' });
+  await expect(measures).toBeVisible();
+  await expect(page.locator('#transcript-card')).toBeHidden();
+  await measures.getByRole('button', { name: /^take/ }).click();
+  await expect(measures).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
 });
 
 // In Select mode the checkbox stands left of the row; the name, the caption and the value with its

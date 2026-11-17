@@ -132,9 +132,18 @@ test.describe('text fits on every route', () => {
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
-        await page.getByRole('button', { name: 'Show everything' }).click();
-        await expect(page.locator('#studio-bays .cell').first()).toBeVisible();
         await expect(page.locator('.va-trow__word').filter({ hasText: LONG_TOKEN })).toBeVisible();
+      },
+    },
+    {
+      name: 'All measurements',
+      async open(page) {
+        await page.goto(`${server.url}#recordings/take-3`);
+        const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
+        await agreeToRuntimeDownload(page, loaded);
+        await expect(loaded).toBeVisible();
+        await page.getByRole('button', { name: 'All measurements' }).filter({ visible: true }).click();
+        await expect(page.locator('#studio-measurements .va-measure').first()).toBeVisible();
       },
     },
     {

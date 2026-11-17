@@ -34,7 +34,7 @@ export interface ReadingHandlers {
   header(config: HeaderBack | null): void;
   back(): void;
   reanalyze(): void;
-  /** All measurements: brings the "Everything measured" card into view. */
+  /** All measurements: opens the page of every measurement in the reading's place. */
   measurements(): void;
 }
 export interface ReadingInput {
@@ -69,7 +69,7 @@ function onReading() {
 }
 
 // The header shows Back only while a reading is the page; another route takes the header back.
-function syncHeader() {
+export function syncHeader() {
   handlers?.header(onReading() ? backConfig : null);
 }
 window.addEventListener('hashchange', syncHeader);
@@ -84,25 +84,32 @@ export function metricExplain(metric: Metric, docsLinks: DocsLinks, docsKey = me
   }, opener) });
 }
 
-function heroes(input: ReadingInput) {
+/**
+ * The band-scale of one banded metric (f0, formant_dispersion, pitch_expressiveness) read against
+ * its band: the reading's heroes and the families of All measurements. `label` defaults to the
+ * channel's name ("Pitch"); `labelFor` gets the unit shown, Hz or cm for resonance.
+ */
+export function channelScale(key: string, input: ReadingInput, size: 'hero' | 'standing', labelFor?: (unit: string) => string) {
   const metrics = (input.result.metrics || []).filter(Boolean);
-  return HEROES.map(key => {
-    const channel = CHANNEL_DISPLAY[key];
-    const metric = L.byKey(metrics, key);
-    const raw = metric?.value ?? null;
-    const approx = L.lowConfidence(metric);
-    const target = channel.target as string;
-    const { read, band, reading } = channelRead(key, raw, null, input.result.targets || {}, input.result.near_margins || {},
-      input.resonanceUnit, { tolerance: input.result.band_edge_tolerances?.[target], approx });
-    const node = bandScale({
-      metric: read.metric, size: 'hero', label: channel.label, value: raw, band, reading, unit: channel.unit,
-      fallback: { min: channel.min, max: channel.max },
-      format: read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
-      explain: metric ? metricExplain(metric, input.docsLinks, key, L.confidenceConditions(metric, metrics)) ?? undefined : undefined,
-      lowConfidence: approx,
-    });
-    return { read, node };
+  const channel = CHANNEL_DISPLAY[key];
+  const metric = L.byKey(metrics, key);
+  const raw = metric?.value ?? null;
+  const approx = L.lowConfidence(metric);
+  const target = channel.target as string;
+  const { read, band, reading } = channelRead(key, raw, null, input.result.targets || {}, input.result.near_margins || {},
+    input.resonanceUnit, { tolerance: input.result.band_edge_tolerances?.[target], approx });
+  const node = bandScale({
+    metric: read.metric, size, label: labelFor ? labelFor(read.unit) : channel.label, value: raw, band, reading, unit: channel.unit,
+    fallback: { min: channel.min, max: channel.max },
+    format: read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
+    explain: metric ? metricExplain(metric, input.docsLinks, key, L.confidenceConditions(metric, metrics)) ?? undefined : undefined,
+    lowConfidence: approx,
   });
+  return { read, node };
+}
+
+function heroes(input: ReadingInput) {
+  return HEROES.map(key => channelScale(key, input, 'hero'));
 }
 
 function provenance(banded: boolean) {

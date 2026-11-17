@@ -67,30 +67,9 @@
       <!-- The Player (components/player.ts): the transport under the lanes from 640 px, the play bar above the tab bar on a phone -->
       <div id="studio-player" class="hidden"></div>
 
-      <!-- Main content: "Everything measured" and the families it opens -->
-      <div class="main-content hidden" id="main-content">
-        <!-- studio/studio.ts renders the card, the evidence legend and the family patch-bays here -->
-        <div id="studio-bays"></div>
-
-        <!-- Vowel space (F1 × F2) and per-vowel resonance bars — client-rendered
-             by studio/vowel-charts.ts from the per-vowel analysis data (no cards:
-             rules + kickers + explanatory sublines, per the design system). -->
-        <div class="vowel-charts-grid va-family hidden" id="vowel-charts-grid" data-family="Vowels" aria-label="Vowels">
-          <section class="reveal rule pt-7 pb-9">
-            <div class="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-12 gap-y-9">
-              <div class="lg:pr-12 lg:border-r" style="border-color:var(--line)" id="vowel-space-panel" hidden>
-                <p class="kicker mb-1">Vowel space · F1 × F2</p>
-                <p class="text-xs text-fog2 mb-3">Each cluster is a vowel category · larger spread = more articulation</p>
-                <div id="vowel-space-host"></div>
-              </div>
-              <div id="vowel-bars-panel" hidden>
-                <p class="kicker mb-1">Per-vowel resonance · F2</p>
-                <p class="text-xs text-fog2 mb-3">Higher = brighter / more fronted</p>
-                <div id="vowel-bars-host"></div>
-              </div>
-            </div>
-          </section>
-        </div>
+      <!-- All measurements (studio/measurements.ts): the page the reading's All measurements button opens in the reading's place -->
+      <div class="hidden" id="main-content">
+        <section class="va-measures" id="studio-measurements" aria-labelledby="measurements-title" hidden></section>
       </div>
 
       <!-- Recordings, phones only: the reading's All measurements and Re-analyze at the end of the page (studio/reading.ts) -->

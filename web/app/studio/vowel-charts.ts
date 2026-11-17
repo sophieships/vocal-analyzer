@@ -1,19 +1,17 @@
 import type { AnalysisReport } from '../application/contracts';
-import { svgEl } from '../shared/dom-helpers';
+import { el, svgEl } from '../shared/dom-helpers';
 import type { VowelSegment, VowelClassSummary } from '../application/generated';
 /*
- * Vowel panels for the Studio detail pane — client-rendered from the
- * per-vowel analysis data (prototype: clean per-class clusters + labeled
- * bars), replacing the dense server-SVG scatter.
+ * The two vowel charts of All measurements (STUDIO.md): the vowel space (F1 by F2, each segment a
+ * dot and each vowel's median labeled with its glyph) and the per-vowel F2 bars, both in the
+ * resonance hue with values and units on their axes.
  *
- * Pure layout models expose scales, ordering, and point capping
- * without a DOM; the SVG renderer lives alongside and only
- * runs in the browser. Colors resolve from the design tokens via var(), so
+ * Pure layout models expose scales, ordering, point capping and label placement without a DOM;
+ * the SVG renderer only runs in the browser. Colors resolve from the design tokens via var(), so
  * both themes work without JS theme plumbing.
  */
 
-// Bars read back-to-front (u · o · a · e · i), mid-central (ə) last when
-// detected. Glyph + tone per IPA-ish class.
+// Bars read back-to-front (u · o · a · e · i), mid-central (ə) last when detected.
 export const VOWEL_ORDER = ["close-back", "mid-back", "open", "mid-front", "close-front", "mid-central"];
 export const VOWEL_GLYPH: Record<string, string> = {
   "close-back": "u",
@@ -23,23 +21,15 @@ export const VOWEL_GLYPH: Record<string, string> = {
   "close-front": "i",
   "mid-central": "ə",
 };
-const VOWEL_TONE: Record<string, string> = {
-  "close-front": "f1",
-  "mid-front": "f2",
-  open: "f3",
-  "mid-back": "azure",
-  "close-back": "mint",
-  "mid-central": "fog-2",
-};
 
-// Display windows (Hz); values clamp to the window edges. The F1/F2 space
-// windows match the old server scatter, but two prototype-parity flips are
-// deliberate: the x-axis is un-reversed (front/high-F2 on the RIGHT, per
-// the "front →" margin label) and bars scale from 0 Hz rather than the
-// old 800 Hz baseline (heights are proportional to F2, not to F2−800).
+// Display windows (Hz); values clamp to the window edges. Front vowels (high F2) sit on the right
+// and open vowels (high F1) at the bottom; bars scale from 0 Hz.
 var F2_WINDOW = { low: 800, high: 2800 };
 var F1_WINDOW = { low: 200, high: 900 };
 var BARS_F2_MAX = 2400;
+var F2_TICKS = [1000, 1500, 2000, 2500];
+var F1_TICKS = [200, 400, 600, 800];
+var BAR_TICKS = [0, 800, 1600, 2400];
 export const POINT_CAP = 30; // most-stable segments win — articulation, not noise
 
 function clamp01(v: number) {
@@ -94,8 +84,6 @@ export function vowelSpaceModel(segments?: VowelSegment[] | null, summaries?: Vo
     return {
       vowelClass: cls,
       glyph: VOWEL_GLYPH[cls],
-      label: VOWEL_GLYPH[cls] + " (" + cls + ")",
-      tone: VOWEL_TONE[cls],
       median: { x: mx, y: my },
       points: segs.map(function (s) { return { x: fx(s.f2), y: fy(s.f1) }; }),
     };
@@ -113,7 +101,6 @@ export function vowelBarsModel(summaries?: VowelClassSummary[] | null) {
     return {
       vowelClass: s.vowel_class,
       glyph: VOWEL_GLYPH[s.vowel_class],
-      tone: VOWEL_TONE[s.vowel_class],
       f2: Math.round(s.f2_median),
       frac: clamp01(s.f2_median / BARS_F2_MAX),
       count: s.count != null ? s.count : null,
@@ -121,147 +108,107 @@ export function vowelBarsModel(summaries?: VowelClassSummary[] | null) {
   });
 }
 
+// Places a label above each anchor (px), moving it a line above any earlier label it would
+// touch, or under its anchor when that would leave the plot.
+export function placeLabels(anchors: Array<{ x: number; y: number }>, top: number, line = 16) {
+  var placed: Array<{ x: number; y: number }> = [];
+  return anchors.map(function (a) {
+    var clash = function (y: number) {
+      return placed.find(function (p) { return Math.abs(p.x - a.x) < line && Math.abs(p.y - y) < line; });
+    };
+    var y = a.y - 10;
+    var hit;
+    while ((hit = clash(y)) && hit.y - line >= top) y = hit.y - line;
+    if (clash(y)) for (y = a.y + 22; (hit = clash(y)); y = hit.y + line);
+    var at = { x: a.x, y: y };
+    placed.push(at);
+    return at;
+  });
+}
+
 // ── browser-only SVG renderer ──────────────────────────────────────────────
 
-function tone(name: string) {
-  return "var(--" + name + ")";
+// One frame for both charts: 360 units across, drawn near 1:1 on a phone so its 13-unit text
+// stays at the 13 px floor (DESIGN-FOUNDATIONS.md §3).
+var W = 360;
+var H = 280;
+var PX0 = 52;
+var PX1 = 348;
+var PY0 = 12;
+var PY1 = 228;
+
+function chartSvg(label: string) {
+  return svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "va-chart", role: "img", "aria-label": label });
 }
 
-// Plot frame shared by both panels (matches the prototype geometry).
-var W = 420;
-var H = 300;
-var PX0 = 40;
-var PX1 = 410;
-var PY0 = 20;
-var PY1 = 270;
+// The axes: a tick and its value at each of `xs` and `ys` (px, text), and each axis's name.
+function axes(svg: SVGSVGElement, xs: Array<[number, string]>, ys: Array<[number, string]>, xName: string | null, yName: string) {
+  ys.forEach(function ([y, text]) {
+    svg.appendChild(svgEl("line", { class: "va-chart__grid", x1: PX0, x2: PX1, y1: y.toFixed(1), y2: y.toFixed(1) }));
+    svg.appendChild(svgEl("text", { class: "va-chart__tick", x: PX0 - 6, y: (y + 4).toFixed(1), "text-anchor": "end" }, text));
+  });
+  xs.forEach(function ([x, text]) {
+    svg.appendChild(svgEl("text", { class: "va-chart__tick", x: x.toFixed(1), y: PY1 + 20, "text-anchor": "middle" }, text));
+  });
+  svg.appendChild(svgEl("line", { class: "va-chart__axis", x1: PX0, x2: PX1, y1: PY1, y2: PY1 }));
+  if (xName) svg.appendChild(svgEl("text", { class: "va-chart__name", x: (PX0 + PX1) / 2, y: H - 6, "text-anchor": "middle" }, xName));
+  svg.appendChild(svgEl("text", {
+    class: "va-chart__name", x: 14, y: (PY0 + PY1) / 2, "text-anchor": "middle",
+    transform: "rotate(-90 14 " + (PY0 + PY1) / 2 + ")",
+  }, yName));
+}
 
-function renderVowelSpace(host: HTMLElement, model: ReturnType<typeof vowelSpaceModel>) {
-  while (host.firstChild) host.removeChild(host.firstChild);
-  var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "w-full", "aria-label": "Vowel space, F1 by F2" });
-  svg.style.height = "auto";
-  // margin axis labels
-  var xl = svgEl("text", { class: "lane-label", x: (PX0 + PX1) / 2, y: H - 4, "text-anchor": "middle" }, "F2 (Hz) · front →");
-  var yl = svgEl("text", {
-    class: "lane-label", x: 10, y: (PY0 + PY1) / 2,
-    transform: "rotate(-90 10 " + (PY0 + PY1) / 2 + ")", "text-anchor": "middle",
-  }, "F1 (Hz) · open ↓");
-  svg.appendChild(xl);
-  svg.appendChild(yl);
-  var frame = svgEl("g", { stroke: "var(--line)", "stroke-width": "1" });
-  frame.appendChild(svgEl("line", { x1: PX0, y1: PY0, x2: PX0, y2: PY1 }));
-  frame.appendChild(svgEl("line", { x1: PX0, y1: PY1, x2: PX1, y2: PY1 }));
-  svg.appendChild(frame);
-
+function renderVowelSpace(model: ReturnType<typeof vowelSpaceModel>) {
+  var svg = chartSvg("Vowel space, F1 by F2");
+  var px = function (x: number) { return PX0 + x * (PX1 - PX0); };
+  var py = function (y: number) { return PY0 + y * (PY1 - PY0); };
+  axes(svg,
+    F2_TICKS.map(function (hz) { return [px(fx(hz)), String(hz)] as [number, string]; }),
+    F1_TICKS.map(function (hz) { return [py(fy(hz)), String(hz)] as [number, string]; }),
+    "F2 (Hz)", "F1 (Hz)");
   model.forEach(function (cluster) {
-    var fill = tone(cluster.tone);
     cluster.points.forEach(function (p) {
-      svg.appendChild(svgEl("circle", {
-        cx: (PX0 + p.x * (PX1 - PX0)).toFixed(1),
-        cy: (PY0 + p.y * (PY1 - PY0)).toFixed(1),
-        r: "2.4",
-        fill: fill,
-        opacity: "0.45",
-      }));
+      svg.appendChild(svgEl("circle", { class: "va-chart__dot", cx: px(p.x).toFixed(1), cy: py(p.y).toFixed(1), r: 4 }));
     });
-    svg.appendChild(svgEl("text", {
-      x: (PX0 + cluster.median.x * (PX1 - PX0)).toFixed(1),
-      y: (PY0 + cluster.median.y * (PY1 - PY0) - 14).toFixed(1),
-      "text-anchor": "middle",
-      "font-size": "9",
-      "font-family": "var(--font-mono)",
-      fill: "var(--chalk)",
-    }, cluster.label));
   });
-  host.appendChild(svg);
+  var anchors = model.map(function (c) { return { x: px(c.median.x), y: py(c.median.y) }; });
+  var labels = placeLabels(anchors, PY0 + 12);
+  model.forEach(function (cluster, i) {
+    svg.appendChild(svgEl("circle", { class: "va-chart__median", cx: anchors[i].x.toFixed(1), cy: anchors[i].y.toFixed(1), r: 5 }));
+    var label = svgEl("text", { class: "va-chart__label", x: labels[i].x.toFixed(1), y: labels[i].y.toFixed(1), "text-anchor": "middle" }, cluster.glyph);
+    label.appendChild(svgEl("title", {}, cluster.vowelClass));
+    svg.appendChild(label);
+  });
+  return svg;
 }
 
-function renderVowelBars(host: HTMLElement, model: ReturnType<typeof vowelBarsModel>) {
-  while (host.firstChild) host.removeChild(host.firstChild);
-  var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "w-full", "aria-label": "Per-vowel resonance, F2 by vowel" });
-  svg.style.height = "auto";
-  var baseY = 260;
-  svg.appendChild(svgEl("line", { x1: PX0, y1: baseY, x2: PX1, y2: baseY, stroke: "var(--line)", "stroke-width": "1" }));
-  var n = model.length;
-  if (!n) {
-    host.appendChild(svg);
-    return;
-  }
-  var x0 = 50;
-  var gap = 14;
-  var bw = (PX1 - x0 - gap * (n - 1)) / n;
-  var maxH = 210;
+function renderVowelBars(model: ReturnType<typeof vowelBarsModel>) {
+  var svg = chartSvg("F2 per vowel");
+  var py = function (hz: number) { return PY1 - (hz / BARS_F2_MAX) * (PY1 - PY0 - 16); };
+  var gap = 12;
+  var bw = (PX1 - PX0 - gap * (model.length + 1)) / model.length;
+  axes(svg, model.map(function (bar, i) { return [PX0 + gap + i * (bw + gap) + bw / 2, bar.glyph] as [number, string]; }),
+    BAR_TICKS.map(function (hz) { return [py(hz), String(hz)] as [number, string]; }), null, "F2 (Hz)");
   model.forEach(function (bar, i) {
-    var h = bar.frac * maxH;
-    var x = x0 + i * (bw + gap);
-    var y = baseY - h;
-    svg.appendChild(svgEl("rect", {
-      x: x.toFixed(1), y: y.toFixed(1), width: bw.toFixed(1), height: h.toFixed(1),
-      rx: "3", fill: tone(bar.tone), opacity: "0.8",
-    }));
-    svg.appendChild(svgEl("text", {
-      x: (x + bw / 2).toFixed(1), y: (y - 6).toFixed(1), "text-anchor": "middle",
-      "font-size": "9", "font-family": "var(--font-mono)", fill: "var(--fog)",
-    }, bar.f2));
-    svg.appendChild(svgEl("text", {
-      x: (x + bw / 2).toFixed(1), y: "276", "text-anchor": "middle",
-      "font-size": "10", "font-family": "var(--font-mono)", fill: "var(--chalk)",
-    }, bar.glyph));
+    var x = PX0 + gap + i * (bw + gap);
+    var y = py(bar.frac * BARS_F2_MAX);
+    svg.appendChild(svgEl("rect", { class: "va-chart__bar", x: x.toFixed(1), y: y.toFixed(1), width: bw.toFixed(1), height: (PY1 - y).toFixed(1), rx: 3 }));
+    svg.appendChild(svgEl("text", { class: "va-chart__value", x: (x + bw / 2).toFixed(1), y: (y - 6).toFixed(1), "text-anchor": "middle" }, bar.f2));
   });
-  host.appendChild(svg);
+  return svg;
 }
 
-function panelParts() {
-  return {
-    grid: document.getElementById("vowel-charts-grid"),
-    spacePanel: document.getElementById("vowel-space-panel"),
-    barsPanel: document.getElementById("vowel-bars-panel"),
-    spaceHost: document.getElementById("vowel-space-host"),
-    barsHost: document.getElementById("vowel-bars-host"),
-  };
-}
-function empty(node: HTMLElement) {
-  while (node.firstChild) node.removeChild(node.firstChild);
+function figure(title: string, svg: SVGSVGElement) {
+  return el('figure', { class: 'va-measures__chart', children: [el('figcaption', { class: 'va-measures__chart-title', text: title }), svg] });
 }
 
-// Entry point: render both panels from one result blob; hide what has no
-// data (no chart, no panel — same contract as the old cards). The hosts are
-// emptied and hidden BEFORE rendering, so a mid-render exception (caught by
-// studio.ts) can never leave the previous recording's charts on screen
-// under a new session's verdict.
-export function render(result: AnalysisReport | null) {
-  var parts = panelParts();
-  if (!parts.grid || !parts.spacePanel || !parts.barsPanel || !parts.spaceHost || !parts.barsHost) {
-    console.warn("vowel chart panels missing from the document; skipping render");
-    return;
-  }
-  clear();
-
-  var analysis = result && result.analysis;
-  var formants = analysis?.formants;
-  var perVowel = formants?.per_vowel;
+/** The vowel charts this report has data for, as figures; none when it has no per-vowel formants. */
+export function charts(result: AnalysisReport | null): HTMLElement[] {
+  var perVowel = result?.analysis?.formants?.per_vowel;
   var spaceModel = vowelSpaceModel(perVowel?.vowel_segments, perVowel?.vowel_summaries);
   var barsModel = vowelBarsModel(perVowel?.vowel_summaries);
-  if (!spaceModel.length && !barsModel.length) return;
-
-  parts.grid.classList.remove("hidden");
-  if (spaceModel.length) {
-    renderVowelSpace(parts.spaceHost, spaceModel);
-    parts.spacePanel.hidden = false;
-  }
-  if (barsModel.length) {
-    renderVowelBars(parts.barsHost, barsModel);
-    parts.barsPanel.hidden = false;
-  }
+  return [
+    spaceModel.length ? figure("Vowel space", renderVowelSpace(spaceModel)) : null,
+    barsModel.length ? figure("F2 per vowel", renderVowelBars(barsModel)) : null,
+  ].filter(function (node): node is HTMLElement { return node !== null; });
 }
-
-// Hide the section AND empty both hosts — the cleared state must be
-// honestly absent, not merely display:none with stale SVG behind it.
-export function clear() {
-  var parts = panelParts();
-  if (parts.grid) parts.grid.classList.add("hidden");
-  if (parts.spacePanel) parts.spacePanel.hidden = true;
-  if (parts.barsPanel) parts.barsPanel.hidden = true;
-  if (parts.spaceHost) empty(parts.spaceHost);
-  if (parts.barsHost) empty(parts.barsHost);
-}
-
