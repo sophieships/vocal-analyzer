@@ -114,7 +114,7 @@ def test_a_candidate_covering_exactly_half_of_two_reference_vowels_merges_them()
     assert tally.summary()["merged_share"] == 1.0
 
 
-def test_the_words_next_to_an_edit_are_its_two_neighbours() -> None:
+def test_the_words_next_to_an_edit_are_its_two_neighbors() -> None:
     kept = (0, 1, 2, 3, 4, 5, 6)
     substitute = TranscriptVariant("substitute", ("w",) * 7, (0, 1, 2, None, 4, 5, 6), 3)
     delete = TranscriptVariant("delete", ("w",) * 6, (0, 1, 2, 4, 5, 6), 3)

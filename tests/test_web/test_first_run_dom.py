@@ -32,7 +32,7 @@ SCENARIOS = [
     "skip_save_fails",
     "androgynous_step_2",
     "tracking_only",
-    "practise_live",
+    "practice_live",
     "analyze_a_recording",
     "profile_save_fails",
     "chosen",
@@ -247,7 +247,7 @@ def test_skip_whose_save_fails_still_lands_on_practice(runs: dict[str, Any]) -> 
 
 
 def test_practice_live_opens_practice_without_recordings(runs: dict[str, Any]) -> None:
-    end = runs["practise_live"]["end"]
+    end = runs["practice_live"]["end"]
     assert not end["open"]
     assert end["hash"] == "#practice"
     assert end["uploadPresses"] == 0

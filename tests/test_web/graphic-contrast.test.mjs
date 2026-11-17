@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { composite, contrast, parseColour, readTokensCss, themeTokens } from './token-contrast.mjs';
+import { composite, contrast, parseColor, readTokensCss, themeTokens } from './token-contrast.mjs';
 
 // A layer is a token name; a stack lists layers bottom first, so
 // ['--surface-0', '--gauge-bed'] is the gauge bed laid on the page. `opacity`
@@ -46,8 +46,8 @@ function resolve(tokens, name) {
 
 function flatten(tokens, stack) {
   return stack.reduce((under, name) => {
-    const colour = parseColour(resolve(tokens, name));
-    return under ? composite(colour, under) : colour;
+    const color = parseColor(resolve(tokens, name));
+    return under ? composite(color, under) : color;
   }, null);
 }
 

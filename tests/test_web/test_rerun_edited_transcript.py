@@ -33,10 +33,10 @@ def _edit(client, session_id: str, words: list[str]) -> dict:
 
 def _rerun(client, session_id: str, **data: str) -> tuple[object, MagicMock, list]:
     """POST the rerun; return the response, the Whisper mock and the analysis's transcripts."""
-    analysed: list = []
+    analyzed: list = []
 
     def analyze(workspace, *, transcript_segments=None, **kwargs):
-        analysed.append([(s.text, s.start, s.end) for s in transcript_segments or []])
+        analyzed.append([(s.text, s.start, s.end) for s in transcript_segments or []])
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
@@ -45,7 +45,7 @@ def _rerun(client, session_id: str, **data: str) -> tuple[object, MagicMock, lis
         transcriber.side_effect = AssertionError("Whisper ran")
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=analyze))
         response = client.post(f"/api/v1/sessions/{session_id}/jobs", data=data)
-    return response, transcriber, analysed
+    return response, transcriber, analyzed
 
 
 def _stored(job_id: str):
@@ -58,12 +58,12 @@ def test_an_edited_rerun_analyzes_the_edited_words_without_whisper(client):
     source = _upload_with_analysis(client)
     edited = _edit(client, source, ["hello", "there"])
 
-    response, transcriber, analysed = _rerun(client, source, transcript_source="edited")
+    response, transcriber, analyzed = _rerun(client, source, transcript_source="edited")
 
     assert response.status_code == 200, response.text
     rerun = response.json()["job_id"]
     assert transcriber.call_count == 0
-    assert analysed == [[("hello", 0.0, 0.5), ("there", 0.6, 1.0)]]
+    assert analyzed == [[("hello", 0.0, 0.5), ("there", 0.6, 1.0)]]
     job = _stored(rerun)
     assert job.status == "done"
     assert job.input["transcript_source"] == "edited"
@@ -99,21 +99,21 @@ def test_editing_after_the_rerun_keeps_the_analysis_that_used_the_earlier_words(
 def test_an_edited_rerun_of_a_session_without_edits_is_422(client):
     source = _upload_with_analysis(client)
 
-    response, _, analysed = _rerun(client, source, transcript_source="edited")
+    response, _, analyzed = _rerun(client, source, transcript_source="edited")
 
     assert response.status_code == 422
     assert "no edited transcript" in response.json()["message"]
-    assert analysed == []
+    assert analyzed == []
     assert [s["id"] for s in _session_items(client)] == [source]
 
 
 def test_an_unknown_transcript_source_is_422(client):
     source = _upload_with_analysis(client)
 
-    response, _, analysed = _rerun(client, source, transcript_source="mine")
+    response, _, analyzed = _rerun(client, source, transcript_source="mine")
 
     assert response.status_code == 422
-    assert analysed == []
+    assert analyzed == []
 
 
 def test_a_whisper_rerun_runs_whisper_and_carries_the_edit_unused(client):
@@ -147,10 +147,10 @@ def test_a_retried_edited_rerun_runs_with_the_edited_words_again(client, monkeyp
         )
     rerun = response.json()["job_id"]
     assert _stored(rerun).status == "error"
-    analysed: list = []
+    analyzed: list = []
 
     def analyze(workspace, *, transcript_segments=None, **kwargs):
-        analysed.append([s.text for s in transcript_segments or []])
+        analyzed.append([s.text for s in transcript_segments or []])
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
@@ -161,7 +161,7 @@ def test_a_retried_edited_rerun_runs_with_the_edited_words_again(client, monkeyp
 
     assert retried.status_code == 202, retried.text
     assert transcriber.call_count == 0
-    assert analysed == [["goodbye", "world"]]
+    assert analyzed == [["goodbye", "world"]]
     assert client.get(f"/api/v1/sessions/{rerun}").json()["edited_transcript"]["consumed_by"][
         "job_id"
     ] == rerun

@@ -180,7 +180,7 @@ test('a release publishes the speaker package under its manifest hash and names 
     // 13 bytes of model, an 8-byte WebAssembly module, an 11-byte runtime module and a 21-byte license.
     assert.deepEqual(release.speakerPackage, { packageId: 'wespeaker_voxceleb_resnet34@LM-7bb2f06e9df1-114537c08f23-ort1.24.3',
       manifestUrl: `/models/${manifestSha256}/manifest.json`, manifestSha256, downloadBytes: 53 });
-    assert.equal(await readFile(resolve(paths.output, `models/${manifestSha256}/CC-BY-4.0.txt`), 'utf8'), 'Fixture model licence');
+    assert.equal(await readFile(resolve(paths.output, `models/${manifestSha256}/CC-BY-4.0.txt`), 'utf8'), 'Fixture model license');
     assert.ok((await readFile(resolve(paths.output, 'sources.html'), 'utf8')).includes(`href="/models/${manifestSha256}/CC-BY-4.0.txt"`));
     const checked = command('check.mjs', ['--dir', paths.output]);
     assert.equal(checked.status, 0, checked.stderr);

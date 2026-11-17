@@ -38,7 +38,7 @@ def _templates() -> np.ndarray:
     grid = np.arange(BINS)
     peaks = ((90, 150, 200), (70, 190, 230), (110, 135, 215))
     return np.stack(
-        [sum(30.0 * np.exp(-0.5 * ((grid - p) / 9.0) ** 2) for p in centres) for centres in peaks]
+        [sum(30.0 * np.exp(-0.5 * ((grid - p) / 9.0) ** 2) for p in centers) for centers in peaks]
     ).astype(np.float32)
 
 
@@ -273,8 +273,8 @@ def test_one_sustained_vowel_has_no_estimate() -> None:
     for k in range(1, 56):
         hz = 140.0 * k
         gain = 1.0 / k
-        for centre, width in ((730.0, 70.0), (1090.0, 90.0), (2440.0, 120.0)):
-            gain *= centre**2 / abs(centre**2 - hz**2 + 1j * width * hz)
+        for center, width in ((730.0, 70.0), (1090.0, 90.0), (2440.0, 120.0)):
+            gain *= center**2 / abs(center**2 - hz**2 + 1j * width * hz)
         samples += gain * np.sin(2 * np.pi * hz * seconds)
     sound = parselmouth.Sound(0.1 * samples / np.abs(samples).max(), sampling_frequency=16_000.0)
 

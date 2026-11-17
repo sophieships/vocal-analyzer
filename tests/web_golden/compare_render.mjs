@@ -174,8 +174,8 @@ assert.strictEqual(plays(made[1]), 1, "switching from a paused take does not sta
 // The overlay draws both takes in each lane's hue: the older (Jun 24) at the
 // --chart-older-take-alpha of .45, the newer solid (the dark tokens: no stylesheet here).
 const strokes = new Set(canvasCalls.filter(([name]) => name === "=strokeStyle").map(([, [value]]) => value));
-for (const colour of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)", "#e5c062"]) {
-  assert.ok(strokes.has(colour), `the overlay strokes ${colour}; it stroked ${[...strokes].join(", ")}`);
+for (const color of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)", "#e5c062"]) {
+  assert.ok(strokes.has(color), `the overlay strokes ${color}; it stroked ${[...strokes].join(", ")}`);
 }
 const texts = canvasCalls.filter(([name]) => name === "fillText").map(([, [text]]) => text);
 assert.ok(texts.includes("Pitch · Hz") && texts.includes("Resonance · F1–F3 spacing (Hz)"), `lane labels: ${texts}`);

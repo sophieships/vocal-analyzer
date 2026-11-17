@@ -91,9 +91,9 @@ def test_practice_rating_is_one_named_radio_group(
         re.S,
     )
     assert group is not None, "rating group missing"
-    described, labelled, body = group.groups()
+    described, labeled, body = group.groups()
     assert re.search(
-        rf'<h3 class="va-rating__question" id="{labelled}">'
+        rf'<h3 class="va-rating__question" id="{labeled}">'
         r"How close did that sound to the voice you're building\?</h3>",
         body,
     )

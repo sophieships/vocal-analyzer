@@ -179,7 +179,7 @@ export async function writeSpeakerPackageFixture(directory, { runnable = false, 
     'voxceleb_resnet34_LM.onnx': runnable ? speakerModelFixture() : 'fixture model',
     'ort-wasm-simd-threaded.wasm': runnable ? await ort('ort-wasm-simd-threaded.wasm') : EMPTY_WASM,
     'ort-wasm-simd-threaded.mjs': runnable ? await ort('ort-wasm-simd-threaded.mjs') : 'export {};\n',
-    'CC-BY-4.0.txt': 'Fixture model licence',
+    'CC-BY-4.0.txt': 'Fixture model license',
   };
   const assets = [];
   for (const [name, bytes] of Object.entries(contents)) {

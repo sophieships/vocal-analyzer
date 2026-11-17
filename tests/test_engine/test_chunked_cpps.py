@@ -116,19 +116,19 @@ def test_chunked_cpps_analyses_at_most_one_chunk_and_its_margins_at_a_time(
 ) -> None:
     sound = _voiced_signal(16_000, _samples_near(16_000, 5.0, odd_resample=True))
     call = voice_quality.praat.call
-    analysed: list[int] = []
+    analyzed: list[int] = []
 
     def counting_call(*args: object) -> object:
         result = call(*args)
         if args[1] == "To PowerCepstrogram":
-            analysed.append(int(call(result, "Get number of frames")))
+            analyzed.append(int(call(result, "Get number of frames")))
         return result
 
     monkeypatch.setattr(voice_quality.praat, "call", counting_call)
     _chunked_frame_values(sound)
 
-    assert len(analysed) == 9
-    assert max(analysed) == 300 + 2 * 25
+    assert len(analyzed) == 9
+    assert max(analyzed) == 300 + 2 * 25
 
 
 @pytest.mark.parametrize("sample_rate", [16_000, 48_000])

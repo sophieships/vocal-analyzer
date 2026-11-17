@@ -309,7 +309,7 @@ def test_the_lists_do_not_overlap() -> None:
     assert set(WRITERS_UNDER_DATA_DIR) & set(WRITES_ELSEWHERE) == set()
 
 
-def test_the_scan_recognises_each_write_operation() -> None:
+def test_the_scan_recognizes_each_write_operation() -> None:
     source = """
 import os, shutil, wave
 from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
