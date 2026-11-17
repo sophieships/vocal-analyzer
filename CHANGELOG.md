@@ -10,6 +10,20 @@ front-end was then converted to Vite and strict TypeScript, and the same UI
 now also builds as a static browser product that analyzes on the user's
 device. Grouped by theme rather than one line per PR.
 
+### CLI and HTML report text (#1549)
+
+- The summary says "resonance" for formant dispersion, states each value once
+  without "descriptive" hedges, says once that pitch and resonance can change
+  separately, and reports a recording without usable formants in one sentence.
+  It no longer mentions the whole-recording formant baseline, which is
+  unchanged.
+- The resonance row of the metric tables is headed "Resonance". The resonance
+  metric's `label` in result payloads changes with it, including for saved
+  results, whose metric displays are rebuilt when read. Keys and values are
+  unchanged.
+- Speaker similarity is explained with the glossary's sentence, and the profile
+  descriptions are shorter.
+
 ### Vite/TypeScript front-end and browser product
 
 - Convert the front-end to strict TypeScript ES modules under `web/app/`,
