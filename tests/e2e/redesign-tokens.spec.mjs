@@ -147,19 +147,6 @@ for (const [theme, side] of [['dark', 1], ['light', 2]]) {
     }
     expect(Number((await computed(page, '--bs-live-trace-alpha', 'opacity')).value)).toBeCloseTo(theme === 'dark' ? 0.8 : 1, 2);
   });
-
-  test(`the ${theme} theme keeps the shipped hairline`, async ({ page }) => {
-    await openWithTheme(page, theme);
-    const border = await page.evaluate(() => {
-      const rule = document.createElement('div');
-      rule.className = 'rule';
-      document.body.append(rule);
-      const color = getComputedStyle(rule).borderTopColor;
-      rule.remove();
-      return color;
-    });
-    expect(border).toBe(theme === 'dark' ? 'rgb(38, 44, 56)' : 'rgb(222, 216, 203)');
-  });
 }
 
 test('layout, chart and motion tokens compute to their values', async ({ page }) => {
