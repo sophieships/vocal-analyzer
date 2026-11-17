@@ -13,8 +13,9 @@ export const SAMPLE_ID = 'sample';
 export const SAMPLE_ROUTE = 'recordings/' + SAMPLE_ID;
 /** When this browser first opened the sample, while it is listed. */
 const LISTED_KEY = 'va-sample-listed';
-const READING = new URL('../sample/reading.json', import.meta.url).href;
-const AUDIO = new URL('../sample/sample.wav', import.meta.url).href;
+// Resolved when the sample is opened: a page that never opens it loads this module without an address to resolve against.
+const readingUrl = () => new URL('../sample/reading.json', import.meta.url).href;
+const audioUrl = () => new URL('../sample/sample.wav', import.meta.url).href;
 
 export const isSample = (id: string | null | undefined) => id === SAMPLE_ID;
 
@@ -26,7 +27,7 @@ function session(listedAt: string, result: Contracts['AnalysisReport']): Contrac
 
 /** The sample as a saved recording; opening it lists it. */
 async function sampleSession() {
-  reading ??= fetch(READING).then(response => {
+  reading ??= fetch(readingUrl()).then(response => {
     if (!response.ok) throw new Error(`The sample recording did not load (HTTP ${response.status}).`);
     return response.json();
   }).catch(error => { reading = null; throw error; });
@@ -45,7 +46,7 @@ export async function sampleSummary(): Promise<SessionSummary | null> {
 // A blob, as the browser build plays every recording: a static server without range requests
 // gives the player an unknown duration.
 async function sampleAudio(): Promise<AudioArtifact> {
-  const response = await fetch(AUDIO);
+  const response = await fetch(audioUrl());
   if (!response.ok) throw new Error(`The sample recording's audio did not load (HTTP ${response.status}).`);
   return audioArtifact(await response.blob());
 }
