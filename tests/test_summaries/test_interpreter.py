@@ -128,8 +128,8 @@ def _make_result(
 def test_summary_mentions_dual_mode_when_per_vowel_available():
     result = _make_result(include_vowel_summary=True, vowel_summary_count=3)
     summary = generate_summary(result)
-    assert "whole-recording" in summary.lower()
-    assert "per-vowel" in summary.lower()
+    assert "Per-vowel analysis found" in summary
+    assert "F1, F2 and F3 depend on which vowels were spoken." in summary
 
 
 def test_summary_low_voicing_warning():
@@ -420,8 +420,10 @@ def test_summary_includes_measurement_warning_text() -> None:
 def test_summary_reports_when_formants_are_unavailable():
     result = _make_result(include_whole=False, include_per_vowel=False)
     summary = generate_summary(result)
-    assert "couldn't extract usable formant data" in summary.lower()
-    assert "Fewer than 3 usable formants" not in summary
+    message = "This recording gave no usable formants, so resonance is not measured."
+    assert summary.count(message) == 1
+    assert "Try a longer recording." in summary
+    assert "did not give a reliable resonance value" not in summary
     assert "saved before whole-recording resonance was measured" not in summary
 
 
@@ -431,7 +433,9 @@ def test_summary_explains_when_whole_recording_lacks_usable_dispersion():
     result.formants.whole_recording.formant_dispersion_hz = None
     result.formants.whole_recording.vtl_cm = None
     summary = generate_summary(result)
-    explanation = "Fewer than 3 usable formants were found, so resonance is not measured."
+    explanation = (
+        "The formants found did not give a reliable resonance value, so resonance is not measured."
+    )
     assert summary.count(explanation) == 1
     assert "reference range" in summary.split("\n\n")[0]
 
@@ -462,7 +466,7 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
     summary = generate_summary(result)
     assert "saved before whole-recording resonance was measured" in summary
     assert "per-vowel formants only" in summary
-    assert "couldn't extract usable formant data" not in summary.lower()
+    assert "gave no usable formants" not in summary
     assert "weighted by stability and duration" in summary
 
 

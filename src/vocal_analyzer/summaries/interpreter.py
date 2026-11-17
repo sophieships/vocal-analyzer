@@ -46,8 +46,12 @@ _VOICE_QUALITY_LABELS = {
 
 
 def _dispersion_unavailable_explanation() -> str:
-    """Explain why resonance could not be measured from whole-recording formants."""
-    return "Fewer than 3 usable formants were found, so resonance is not measured."
+    """Explain a missing dispersion: fewer than three usable formants, or a spacing that
+    implies an implausible vocal-tract length (``engine/formants.py``)."""
+    return (
+        "The formants found did not give a reliable resonance value, so resonance is not "
+        "measured."
+    )
 
 
 def _reference_band_phrase(label: str) -> str:
@@ -143,31 +147,16 @@ def _classification_aware_lead(
     result: AnalysisResult,
     pitch_class: str,
     dispersion_class: str | None,
-    whole: object | None,
-    per_vowel: object | None,
 ) -> str:
     """Build a classification-aware lead paragraph.
 
     The branches describe where measured cues fall within reference ranges —
     they do not classify the speaker. ``dispersion_class`` is ``None`` when
-    no usable formant data is available *or* when the active profile does
-    not classify resonance.
+    no formant dispersion was measured *or* when the active profile does
+    not classify resonance; the formant note explains a missing value.
     """
     pitch_sentence = _pitch_reference_sentence(result.pitch.median, pitch_class)
-    if whole is None and per_vowel is None:
-        if pitch_class == "androgynous":
-            return (
-                f"{pitch_sentence} "
-                "Use a longer voiced sample if you want resonance to be "
-                "measured reliably on the same run."
-            )
-        return (
-            f"{pitch_sentence} "
-            "We couldn't extract usable formant data from this recording, so "
-            "resonance guidance is unavailable for this run."
-        )
     if dispersion_class is None:
-        # The formant note further down says why resonance is missing.
         return pitch_sentence
     dispersion_sentence = f"Your resonance falls within {_reference_band_phrase(dispersion_class)}."
     if pitch_class == dispersion_class:
@@ -204,13 +193,10 @@ def generate_summary(
 
     if not show_classification or not profile.classify_metrics:
         parts.append(_tracking_only_lead(result))
-        whole = result.formants.whole_recording
-        per_vowel = result.formants.per_vowel
     else:
         pitch_bands = profile.metric_targets[PITCH_METRIC]
         pitch_class = pitch_bands.classify(result.pitch.median)
         whole = result.formants.whole_recording
-        per_vowel = result.formants.per_vowel
         dispersion_value = whole.formant_dispersion_hz if whole is not None else None
         resonance_bands = profile.metric_targets[RESONANCE_METRIC]
         dispersion_class = (
@@ -218,9 +204,7 @@ def generate_summary(
             if dispersion_value is not None and RESONANCE_METRIC in profile.classify_metrics
             else None
         )
-        parts.append(
-            _classification_aware_lead(result, pitch_class, dispersion_class, whole, per_vowel)
-        )
+        parts.append(_classification_aware_lead(result, pitch_class, dispersion_class))
 
     parts.append(f"\n\n{_voice_quality_summary_note(result)}")
 
@@ -271,11 +255,7 @@ def generate_summary(
             else len(result.formants.vowel_summaries)
         )
         parts.append(
-            "\n\nNote: Whole-recording formants remain the continuity baseline for "
-            "history and benchmark comparisons."
-        )
-        parts.append(
-            f" Per-vowel analysis also found {n_segs} vowel segment"
+            f"\n\nPer-vowel analysis found {n_segs} vowel segment"
             f"{'s' if n_segs != 1 else ''} across {n_classes} vowel "
             f"class{'es' if n_classes != 1 else ''}. F1, F2 and F3 depend on which "
             "vowels were spoken."
@@ -318,16 +298,15 @@ def generate_summary(
             )
     elif result.formants.whole_recording is not None:
         parts.append(
-            "\n\nNote: Formants are averaged across the whole recording for continuity. "
+            "\n\nFormants are averaged across the whole recording. "
             "F1, F2 and F3 depend on which vowels were spoken."
         )
         if result.formants.whole_recording.formant_dispersion_hz is None:
             parts.append(f" {_dispersion_unavailable_explanation()}")
     else:
         parts.append(
-            "\n\nNote: We couldn't extract usable formant data from this recording, "
-            "so resonance guidance is unavailable for this run. Try a longer voiced "
-            'sample or a sustained "ahhh" / "eee" vowel.'
+            "\n\nThis recording gave no usable formants, so resonance is not measured. "
+            "Try a longer recording."
         )
 
     # Habitual lower-pitch limit (Leyns 2024). Descriptive only — no
