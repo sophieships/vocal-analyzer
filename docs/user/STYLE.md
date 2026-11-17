@@ -14,12 +14,16 @@ Rules for the user guide in `docs/user/en/*.md`. Developer material belongs in
    *What the numbers can and can't tell you*.
 3. **Use the app's words.** Name every cell, button and message in bold, exactly as the app
    renders it. Check the string in the code before quoting it.
-4. **Don't repeat the screen.** Skip label lists, status strings, colours and button tours.
+4. **Don't repeat the screen.** Skip label lists, status strings, colors and button tours.
    Explain what a number means, why it changed and what to do next.
 5. **Methods in one plain sentence**, such as "Searches several formant ceilings and keeps
    the steadiest tracks." The exact procedure goes in `docs/design/`.
-6. **Edit in place.** When behaviour changes, rewrite the sentence that describes it. Record
-   the change on *What's new*, not in a paragraph added to the page.
+6. **Edit in place.** When behavior changes, rewrite the sentence that describes it. Record
+   the change on *What's new*, not in a paragraph added to the page. A What's new entry is one
+   or two sentences, and only for a change a learner would notice: something new they can do,
+   a number that now reads differently, something removed, or a limit that moved. Fixes,
+   layout changes, wording changes and CLI or JSON changes get no entry; CLI and JSON changes
+   go to `CHANGELOG.md`.
 7. **Cite only checked sources**, inline as `([Author Year](/docs/sources#anchor))`. Every
    work is listed once, on *Sources*; pages have no reference lists.
 8. **Metric pages** have **In brief** (three bullets: what it measures, what moves it, what
@@ -32,7 +36,12 @@ Rules for the user guide in `docs/user/en/*.md`. Developer material belongs in
   perception, not what the reader should do about it. Suggestions are allowed for
   practice: how to record, which exercise to try, what to do about a message.
 - Plain, literal sentences. No metaphor, flourish, "simply" or marketing.
-- Follow the spelling of the existing pages, and the app's spelling of its own words.
+- American spelling. Journal names and paper titles in Sources stay as published.
+- One name per thing, the names in `docs/design/redesign/DESIGN-VOICE.md` §7: the analyzer,
+  your band, Tracking only, Recordings, recording and take, reading, session and stage.
+- Dates as the app prints them, month first: "Oct 9".
+- No serial comma: "pitch, resonance and expressiveness".
+- State a reassurance or a limit once per page.
 - Stay within the page's length budget; shorter is better.
 
 ## Mechanics
