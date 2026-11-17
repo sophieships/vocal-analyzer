@@ -240,7 +240,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       segment(id);
       throw new ApplicationError(
         'CAPABILITY_UNSUPPORTED',
-        'This server does not support cancelling active analyses.',
+        'This server does not support canceling active analyses.',
       );
     },
     watchJob(id, onEvent, options = {}) {

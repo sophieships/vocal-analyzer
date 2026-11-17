@@ -174,7 +174,7 @@ def test_leaving_during_startup_cancels_on_every_terminal(flow) -> None:
         assert case["afterAck"]["status"] != "The clock starts when you speak.", name
         assert case["afterAck"]["stopDisabled"] is True, name
         after = case["after"]
-        assert after["status"] == "Practice take cancelled.", name
+        assert after["status"] == "Practice take canceled.", name
         assert after["recapShown"] is False, name
         assert after["startDisabled"] is False, name
     assert flow["leave_during_startup_cancels"]["stopped"]["deletes"] == [["job-5"]]

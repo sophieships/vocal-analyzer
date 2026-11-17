@@ -26,12 +26,12 @@ function addDays(date: Date, days: number) {
   return next;
 }
 
-/** "12–18 Oct", or "27 Oct–2 Nov" when the week crosses a month. */
+/** "Oct 12–18", or "Oct 27–Nov 2" when the week crosses a month. */
 function weekRange(start: Date) {
   const end = addDays(start, 6);
-  const endText = end.getDate() + ' ' + F.MONTHS[end.getMonth()];
-  if (start.getMonth() === end.getMonth()) return start.getDate() + '–' + endText;
-  return start.getDate() + ' ' + F.MONTHS[start.getMonth()] + '–' + endText;
+  const startText = F.MONTHS[start.getMonth()] + ' ' + start.getDate();
+  if (start.getMonth() === end.getMonth()) return startText + '–' + end.getDate();
+  return startText + '–' + F.MONTHS[end.getMonth()] + ' ' + end.getDate();
 }
 
 /**
@@ -91,7 +91,7 @@ export function sharedDays(items: Array<{ id: string; timestamp?: string | null 
   return new Set(Object.values(byDay).filter(ids => ids.length > 1).flat());
 }
 
-/** The caption's pieces: "17 Jul", "7:42 pm" when `withTime`, and "4:11". */
+/** The caption's pieces: "Jul 17", "7:42 pm" when `withTime`, and "4:11". */
 export function captionPieces(item: { timestamp?: string; duration_seconds?: number | null }, withTime: boolean) {
   const when = F.recordingWhen(item);
   return [when.date, withTime ? F.timeLabel(item.timestamp) : null, when.length].filter((piece): piece is string => !!piece);
@@ -119,7 +119,7 @@ const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 
 /** What a delete prompt names: a recording with its caption pieces, or a failed analysis; a Practice take's record goes too. */
 export interface Deletable { name: string; pieces: string[]; timestamp?: string | null; failed?: boolean; practice?: boolean }
 
-/** "from July" when every recording falls in one month (with the year outside this one), else "from 3 Jul to 28 Oct". */
+/** "from July" when every recording falls in one month (with the year outside this one), else "from Jul 3 to Oct 28". */
 function spanOf(items: Deletable[], now: Date) {
   const times = items.map(parseTimestamp).filter((at): at is number => at !== null).sort((a, b) => a - b);
   if (!times.length) return null;

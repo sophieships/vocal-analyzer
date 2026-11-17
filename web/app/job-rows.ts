@@ -15,7 +15,7 @@ const ENGINE_UNAVAILABLE: JobFailure = {
   retryable: true,
 };
 const FAILURES: Record<string, JobFailure> = {
-  CANCELLED: {text: 'Analysis cancelled. ' + SAVED, retryable: true},
+  CANCELLED: {text: 'Analysis canceled. ' + SAVED, retryable: true},
   INTERRUPTED: {text: 'The analysis was interrupted. ' + SAVED, retryable: true},
   PACKAGE_FAILURE: ENGINE_UNAVAILABLE,
   NETWORK_ERROR: ENGINE_UNAVAILABLE,

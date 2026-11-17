@@ -263,7 +263,7 @@ export class BrowserStore implements StoreMembers {
       const row: StoredJob | undefined = await request(jobs.get(id));
       if (!row || row.job.status === 'done') return;
       row.generation += 1; row.owner = null; row.leaseUntil = 0;
-      row.job = { ...row.job, status: 'error', error: { code: 'CANCELLED', message: 'Analysis was cancelled.' } };
+      row.job = { ...row.job, status: 'error', error: { code: 'CANCELLED', message: 'Analysis was canceled.' } };
       await request(jobs.put(row, id));
     });
     this.changed({ kind: 'jobs', id });

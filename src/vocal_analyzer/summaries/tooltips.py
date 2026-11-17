@@ -19,7 +19,7 @@ TOOLTIPS: Final[dict[str, str]] = {
     ),
     "formant_dispersion": (
         "How bright or dark your voice sounds, as one number for a whole recording. Higher "
-        "is brighter. You can show it in centimetres of vocal tract instead, under Display; "
+        "is brighter. You can show it in centimeters of vocal tract instead, under Display; "
         "it is the same measurement."
     ),
     "pitch_expressiveness": (
@@ -142,7 +142,7 @@ TOOLTIPS: Final[dict[str, str]] = {
     "speaker_similarity": (
         "Cosine similarity between this recording's speaker embedding and "
         "an enrolled reference you chose. Descriptive tracking cue only — "
-        "not speaker verification, not a judgement of the voice, and not a "
+        "not speaker verification, not a judgment of the voice, and not a "
         "substitute for acoustic measures."
     ),
 }

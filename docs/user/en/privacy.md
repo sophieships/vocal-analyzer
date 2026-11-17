@@ -53,7 +53,7 @@ The page talks only to the program on your computer, and the program sends your 
 
 ## A take you haven't saved
 
-While you record a take in **Practice**, the browser on the device you practise on keeps a copy of it until you save or discard the take. If the tab closes first, the next visit offers the take again so you can save it. This holds in both versions, including on a phone that uses the installed app through remote access. In the installed app the program also keeps a stopped take until you save or discard it, for up to 30 minutes, and deletes it when it restarts.
+While you record a take in **Practice**, the browser on the device you practice on keeps a copy of it until you save or discard the take. If the tab closes first, the next visit offers the take again so you can save it. This holds in both versions, including on a phone that uses the installed app through remote access. In the installed app the program also keeps a stopped take until you save or discard it, for up to 30 minutes, and deletes it when it restarts.
 
 ## Shared devices
 
@@ -69,4 +69,4 @@ A backup file holds every recording with its audio, its results and any transcri
 ## Delete everything
 
 - **Browser version:** clear the site's data in your browser's settings. This deletes your recordings, results, settings and practice records, and the downloaded analyzer and speaker model. Export a backup first if you might want it back.
-- **Installed app:** stop the program and delete its data folder and config folder. The downloaded Whisper models are in a separate cache folder; the installed app's guide names it on *Transcription and alignment*. A take you haven't saved may still be in the browser you practised in: clear the site's data for the app's address there too.
+- **Installed app:** stop the program and delete its data folder and config folder. The downloaded Whisper models are in a separate cache folder; the installed app's guide names it on *Transcription and alignment*. A take you haven't saved may still be in the browser you practiced in: clear the site's data for the app's address there too.

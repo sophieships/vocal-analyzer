@@ -20,7 +20,7 @@ export interface ReminderOptions {
 
 export const REMINDER_SUMMARY = "A few minutes of voice practice";
 export const REMINDER_DESCRIPTION =
-  "An invitation to practise, if today suits you. Open Practice when you are ready; "
+  "An invitation to practice, if today suits you. Open Practice when you are ready; "
   + "skipping a day is fine, and nothing is counted.";
 
 const ICS_DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];

@@ -55,7 +55,7 @@ _RESONANCE_TARGET_CUES: Final[dict[Direction, str]] = {
     "lower": "Let the sound open up and settle back — imagine the tone filling a "
     "bigger, warmer room, with space behind your tongue.",
     "neutral": "Play with the space — try a brighter vowel, then a darker one, and "
-    "listen to how the colour shifts.",
+    "listen to how the color shifts.",
 }
 _PHRASE_READ_CUES: Final[dict[Direction, str]] = {
     "raise": "Read it the way you'd tell a friend some good news — natural rhythm, "

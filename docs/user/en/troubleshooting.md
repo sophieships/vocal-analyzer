@@ -26,7 +26,7 @@ A notice at the top of **Recordings** says what went wrong, with **Try again** w
 | Message | What to do |
 |---|---|
 | **The analysis engine could not be downloaded or started. Check the connection, then retry.** | The browser version downloads the analysis runtime once. Connect to the internet and press **Retry**. |
-| **The analysis was interrupted. …** or **Analysis cancelled. …** | Press **Retry**. In the browser version, keep the tab open until the analysis finishes. |
+| **The analysis was interrupted. …** or **Analysis canceled. …** | Press **Retry**. In the browser version, keep the tab open until the analysis finishes. |
 | **This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.** | Play the file to check it has speech in it, then upload it again or record a new take. |
 | **This recording needs more memory than the browser allows. Trim it or split it into shorter recordings.** | Close other tabs, then upload a shorter recording. |
 | **This browser cannot run the analysis engine. Use a current version of Chrome, Firefox or Safari.** | Update the browser or switch to one of those. |
@@ -101,7 +101,7 @@ In the installed app, it covers each Practice take. The browser treats `localhos
 - **Less than one second was recorded, so nothing was kept.** Speak for at least one second before **Stop**.
 - **Live analysis stopped: …** (installed app) The live analysis failed during the take. The take so far is kept: **Review the take** opens its recap, or **Discard** it. Under one second, nothing is kept. Press **Start** for the next take.
 - **Final analysis did not finish. Check Recordings before recording again.** Saving the take took longer than 2 minutes, so the recap opened without it. If the save finishes while the recap is open, the recap plays the take and reads **Not saved yet.**; otherwise open **Recordings**, where the take may be waiting.
-- **Practice take cancelled.** You left Practice, or the tab went to the background, before the take started. Press **Start** again.
+- **Practice take canceled.** You left Practice, or the tab went to the background, before the take started. Press **Start** again.
 - **The server refused this connection. Check the access key in Settings.** (installed app) Paste the server's key into **Access key** under **Remote access** in Settings.
 - **The browser asks for the microphone again** (installed app). The browser treats `localhost` and `127.0.0.1` as different sites; always open the same one.
 

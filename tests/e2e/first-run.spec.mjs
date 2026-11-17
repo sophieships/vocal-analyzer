@@ -49,7 +49,7 @@ test('a new profile chooses its starting point in four steps and opens Practice 
 
   await continueTo(page, 'Where would you like to start?');
   await expect(page.getByRole('button', { name: 'Skip setup' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Practise live' }).click();
+  await page.getByRole('button', { name: 'Practice live' }).click();
 
   await expect(page).toHaveURL(/#practice$/);
   await expect(page.locator('.va-first-run')).toHaveCount(0);

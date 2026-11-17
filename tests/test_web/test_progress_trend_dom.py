@@ -81,8 +81,8 @@ def test_pitch_trend_draws_the_band_lane_on_band_plus_one_width_and_clamps_beyon
     assert '<path class="va-trend-chart__line va-trend-chart__line--practice"' in trend
     assert len(_dots(trend, "practice")) == 2
     assert re.findall(r'<text class="va-trend-chart__date[^"]*"[^>]*>([^<]*)</text>', trend) == [
-        "1 Sep 2025",
-        "14 Jan",
+        "Sep 1, 2025",
+        "Jan 14",
     ]
 
 
@@ -119,7 +119,7 @@ def test_legend_and_compare_link_when_both_series_are_drawn(
     legend = trend[trend.index('<ul aria-label="Legend"') : trend.index("</ul>")]
     assert _text(legend) == "Recordings Practice Your band"
     assert 'href="#recordings/reading-1/vs/reading-3"' in trend
-    assert "<span>Hear 1 Sep 2025 against 14 Jan</span>" in trend
+    assert "<span>Hear Sep 1, 2025 against Jan 14</span>" in trend
 
 
 def test_range_of_30_days_keeps_the_window_and_drops_older_recordings(
@@ -130,8 +130,8 @@ def test_range_of_30_days_keeps_the_window_and_drops_older_recordings(
     trend = _trend(scenario_dom(rendered_scenarios, "progress_trend_30_days.json"))
     assert '<button aria-pressed="true" class="va-seg__btn" type="button">30 days</button>' in trend
     assert re.findall(r'<text class="va-trend-chart__date[^"]*"[^>]*>([^<]*)</text>', trend) == [
-        "16 Dec 2025",
-        "15 Jan",
+        "Dec 16, 2025",
+        "Jan 15",
     ]
     assert _dots(trend, "recordings") == [("8.0", "over")]
     assert len(_dots(trend, "practice")) == 2

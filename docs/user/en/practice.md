@@ -1,10 +1,10 @@
 ---
-title: Practise
+title: Practice
 slug: practice
 category: how-to
 ---
 
-# Practise
+# Practice
 
 Practice listens to your microphone and shows your pitch and resonance while you speak. Each take ends with a recap in which you listen back and rate the take by ear before you see its numbers. You can then save the take for a full analysis.
 
@@ -42,10 +42,10 @@ The app keeps scoring in every mode, so the recap is the same whichever you choo
 
 ## The gauges
 
-- **Live pitch:** your pitch as a large number above a vertical scale, higher pitch higher. The number changes at most five times a second, and only when your pitch moves by 2 Hz or more, so it stays readable. The dot is your pitch now, at the right-hand end of the last 8 seconds' line; the hollow ring is your median over the last 4 seconds. Gaps in the line mark moments where the pitch was uncertain; those moments don't count towards any score. While you are silent the dot turns hollow and the number and words above the scale fade, keeping your last reading. In an exercise with a target line, the line and a shaded ribbon around it run through the gauge and fill green while you are on them, and your dot moves to 62% of the width so the next 3 seconds of the line show ahead of it and the last 5 seconds behind it. Your target band is a zone across the scale that fills green while you are inside it. Outside it, the edge you need to reach lights up: amber within a semitone of the band (about 9 Hz under a 165 Hz edge, 15 Hz over a 255 Hz edge), blue further out. The scale spans your band plus one band width on each side and holds still for the whole take; a pitch beyond it sits at the end of the scale, keeps its number and is marked **above the scale** or **below the scale**.
+- **Live pitch:** your pitch as a large number above a vertical scale, higher pitch higher. The number changes at most five times a second, and only when your pitch moves by 2 Hz or more, so it stays readable. The dot is your pitch now, at the right-hand end of the last 8 seconds' line; the hollow ring is your median over the last 4 seconds. Gaps in the line mark moments where the pitch was uncertain; those moments don't count toward any score. While you are silent the dot turns hollow and the number and words above the scale fade, keeping your last reading. In an exercise with a target line, the line and a shaded ribbon around it run through the gauge and fill green while you are on them, and your dot moves to 62% of the width so the next 3 seconds of the line show ahead of it and the last 5 seconds behind it. Your target band is a zone across the scale that fills green while you are inside it. Outside it, the edge you need to reach lights up: amber within a semitone of the band (about 9 Hz under a 165 Hz edge, 15 Hz over a 255 Hz edge), blue further out. The scale spans your band plus one band width on each side and holds still for the whole take; a pitch beyond it sits at the end of the scale, keeps its number and is marked **above the scale** or **below the scale**.
 - **Live resonance · dispersion:** your formant dispersion over the last 3 seconds, with a shaded ribbon showing how much it varied. It reads **Stabilizing…** until it has heard enough voiced sound. It has no target band and no score, and says so: **Live resonance is a rougher estimate, so it has no band.** With **Both** on a wide screen, pitch takes two thirds of the width.
 - **Phone held sideways:** while a take runs, the gauge fills the height of the screen with the number in a strip above it, the take's time, **Stop** and the input level sit in a column on the right, and the line shows the last 12 seconds.
-- **Live snapshot reference:** while the resonance gauge shows, **Your mark** in **Take settings** holds it: **Snapshot** freezes the current reading as a grey line across the resonance scale, with a grey band over how much it varied. **Pin matching take** puts the reading of your newest saved take of the same vowel chain step there instead, and **Pin another take (exploration)** one of a different step, labelled as an exploration. The caption names the vowel, step and pitch the reference came from, and the line's label names its source and the method that read it. A pinned take whose audio is no longer saved is drawn dashed and labelled **audio unavailable**. The live reading changes with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, has no target and no score, lasts until you leave the page, and isn't saved.
+- **Live snapshot reference:** while the resonance gauge shows, **Your mark** in **Take settings** holds it: **Snapshot** freezes the current reading as a gray line across the resonance scale, with a gray band over how much it varied. **Pin matching take** puts the reading of your newest saved take of the same vowel chain step there instead, and **Pin another take (exploration)** one of a different step, labeled as an exploration. The caption names the vowel, step and pitch the reference came from, and the line's label names its source and the method that read it. A pinned take whose audio is no longer saved is drawn dashed and labeled **audio unavailable**. The live reading changes with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, has no target and no score, lasts until you leave the page, and isn't saved.
 
 ## Live numbers are not the saved analysis
 
@@ -78,7 +78,7 @@ Deleting a Practice take in **Recordings** deletes its practice record too. The 
 
 Practice keeps an unsaved copy of each take in the browser's site storage until you save or discard it, so a take survives a closed tab. The next time the app opens, a notice offers the take with **Save and analyze**, **Download** and **Discard** (**Remove from this browser** once downloaded). **Discard** removes it at once and shows **Undo** for 8 seconds; the take is deleted when the bar ends or you leave the page, and a take whose delete was cut off by the page closing is offered again. When the browser blocks site storage, the installed app still records and saves takes, and Practice shows **This browser blocks site storage. An unsaved take is lost if the page closes.** The browser version needs site storage for every recording and does not start a take without it.
 
-## Practise safely
+## Practice safely
 
 The app can't hear strain and can't tell whether a technique is safe for your voice. HNR, CPPS, jitter and shimmer are measurements of the sound, not health checks. Stop if your voice hurts, or if hoarseness doesn't go away, and see a speech-language pathologist or a doctor.
 

@@ -85,7 +85,7 @@ def enroll_reference(
     console.print(f"[green]Enrolled[/green] reference [bold]{name}[/bold] -> {enrollment.name}")
     console.print(
         "This is a descriptive tracking cue against your own reference, "
-        "not a judgement or verification."
+        "not a judgment or verification."
     )
 
 

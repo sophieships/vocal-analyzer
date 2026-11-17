@@ -37,7 +37,7 @@ export function buildReminderSection(): HTMLElement {
   }
 
   return settingRow("Practice reminder",
-    "If a nudge would help, download a calendar event that invites you to practise at a time you choose. "
+    "If a nudge would help, download a calendar event that invites you to practice at a time you choose. "
     + "Your calendar app keeps the reminder, so you can move or delete it there; this app stores nothing about it.",
     el("div", { class: "va-setting__stack", children: [
       el("div", { class: "va-setting__control", children: [frequency, weekday, time] }),

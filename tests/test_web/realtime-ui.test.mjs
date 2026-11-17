@@ -20,7 +20,7 @@ test('microphone uses actual source rate, resumes context and flushes final PCM 
 test('cancelled startup ignores late acknowledgement and microphone permission resolution', async () => {
   const h = await microphone({ autoStart: false }); let starts = 0;
   const client = h.api.create({ onStarted() { starts++; } });
-  const starting = client.start(); const rejected = assert.rejects(starting, /cancelled/);
+  const starting = client.start(); const rejected = assert.rejects(starting, /canceled/);
   await tick(); client.stop(); await rejected;
   h.event({ type: 'started', config: {} });
   assert.equal(starts, 0); assert.equal(client.getState(), 'idle'); assert.equal(h.worklet(), undefined);
@@ -91,7 +91,7 @@ test('stop cancels a pending resume without a late Listening event', async () =>
   const h = await microphone({ resume: () => new Promise(resolve => { resume = resolve; }) });
   let starts = 0; let discards = 0;
   const client = h.api.create({ onStarted() { starts++; }, onDiscarded() { discards++; } });
-  const starting = client.start(); const rejected = assert.rejects(starting, /cancelled/);
+  const starting = client.start(); const rejected = assert.rejects(starting, /canceled/);
   await tick(); client.stop(); await rejected;
   resume(); await tick();
   assert.equal(starts, 0); assert.equal(discards, 1); assert.equal(client.getState(), 'idle');
@@ -103,7 +103,7 @@ test('cancellation during the permission prompt stops a later granted stream', a
   const allowed = h.sandbox.navigator.mediaDevices.getUserMedia;
   h.sandbox.navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { grant = resolve; });
   const client = h.api.create(); const starting = client.start();
-  const rejected = assert.rejects(starting, /cancelled/);
+  const rejected = assert.rejects(starting, /canceled/);
   client.stop(); await rejected;
   grant(await allowed()); await tick();
   assert.ok(h.stopped() > 0); assert.equal(h.context(), undefined); assert.equal(client.getState(), 'idle');
@@ -114,7 +114,7 @@ test('cancellation between permission delivery and startup continuation releases
   const stream = await h.sandbox.navigator.mediaDevices.getUserMedia();
   h.sandbox.navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { grant = resolve; });
   const client = h.api.create(); const starting = client.start();
-  const rejected = assert.rejects(starting, /cancelled/);
+  const rejected = assert.rejects(starting, /canceled/);
   grant(stream);
   queueMicrotask(() => queueMicrotask(() => client.stop()));
   await rejected; await tick();
@@ -125,7 +125,7 @@ for (const action of ['stop', 'error']) {
   test(`startup ${action} closes an HTTP transport that is not open`, async () => {
     const h = await microphone({ autoStart: false, isOpen: () => false });
     const client = h.api.create(); const starting = client.start();
-    const rejected = assert.rejects(starting, action === 'error' ? /connection failed/ : /cancelled/);
+    const rejected = assert.rejects(starting, action === 'error' ? /connection failed/ : /canceled/);
     await tick();
     if (action === 'error') h.event({ type: 'error', error: { message: 'connection failed' } });
     else client.stop();
@@ -166,7 +166,7 @@ test('an interruption before capture runs keeps nothing', async () => {
   const h = await microphone({ autoStart: false }); const errors = [];
   const client = h.api.create({ onError: error => errors.push(error) });
   const starting = client.start(); await tick();
-  h.track.onended(); await assert.rejects(starting, /cancelled/);
+  h.track.onended(); await assert.rejects(starting, /canceled/);
   assert.equal(client.getState(), 'idle'); assert.equal(h.controls.includes('stop'), false);
   assert.match(errors[0], /not saved/);
 });
@@ -279,7 +279,7 @@ test('a take log that cannot be written during startup cancels the take', async 
   const client = h.api.create({ onError: error => errors.push(error) });
   const starting = client.start(); await tick();
   client.interrupt(new Error('QuotaExceededError'));
-  await assert.rejects(starting, /cancelled/);
+  await assert.rejects(starting, /canceled/);
   assert.equal(client.getState(), 'idle');
   assert.deepEqual(errors, ['The recording could not be written to browser storage. QuotaExceededError The interrupted recording was not saved.']);
 });

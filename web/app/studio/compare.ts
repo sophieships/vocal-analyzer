@@ -23,7 +23,7 @@ import {shell} from '../shell';
 
 /*
  * Studio's Compare (COMPARE.md): two takes the person picked, the older first. One
- * transport with "Hear 9 Oct / Hear 15 Oct" that keeps the relative position, the overlay of both
+ * transport with "Hear Oct 9 / Hear Oct 15" that keeps the relative position, the overlay of both
  * takes over recording progress (the newer at full strength, the older in the same hue at
  * --chart-older-take-alpha), and "What moved": per headline metric, the Delta since the older
  * take and an inline band-scale with both dots. The view owns `#studio-compare`, inserted at the

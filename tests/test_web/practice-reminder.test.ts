@@ -38,7 +38,7 @@ test('a weekly London reminder repeats on the chosen weekday in a full VTIMEZONE
     'DURATION:PT15M',
     'RRULE:FREQ=WEEKLY;BYDAY=TH',
     'SUMMARY:A few minutes of voice practice',
-    'DESCRIPTION:An invitation to practise\\, if today suits you. Open Practice w',
+    'DESCRIPTION:An invitation to practice\\, if today suits you. Open Practice w',
     ' hen you are ready\\; skipping a day is fine\\, and nothing is counted.',
     'URL:https://example.test/vocal/#practice',
     'TRANSP:TRANSPARENT',

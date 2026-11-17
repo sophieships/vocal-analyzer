@@ -52,7 +52,7 @@ function deltaChange(read: MetricRead): { kind: DeltaKind; change: string } | nu
  * The change since the previous recording, as distance to the band: "21 Hz toward your band
  * since last time", "4 Hz further from your band since last time", "moved inside since last
  * time", "steady since last time". Without a band it is the raw change in plain words ("11 Hz
- * higher than last time"). `since` names the earlier recording ("9 Oct" in Compare). Null
+ * higher than last time"). `since` names the earlier recording ("Oct 9" in Compare). Null
  * without both values.
  */
 export function deltaWords(read: MetricRead, since = 'last time'): { kind: DeltaKind; text: string } | null {

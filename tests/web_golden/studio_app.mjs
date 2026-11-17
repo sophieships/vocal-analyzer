@@ -268,7 +268,7 @@ async function reportHierarchy() {
     : undefined));
   const { window, doc } = await boot(server, {}, "recordings/s1");
   const top = doc.getElementById("studio-top");
-  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading 15 Oct 0:24");
+  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading Oct 15 0:24");
   // 182.4 Hz is inside 165–255 Hz; 1078 Hz is 97 Hz under 1175 Hz, past the 1-semitone margin.
   assert.strictEqual(top.querySelector(".va-reading__headline").textContent,
     "Your pitch sat inside your band; your resonance sat 97 Hz under your band.");

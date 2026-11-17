@@ -37,7 +37,7 @@ def test_a_start_in_a_hidden_tab_cancels_before_the_microphone_opens(flow) -> No
     case = flow["start_in_a_hidden_tab_cancels_the_startup"]
     assert case == {
         "starts": [0],
-        "status": "Practice take cancelled.",
+        "status": "Practice take canceled.",
         "startDisabled": False,
         "recapShown": False,
     }

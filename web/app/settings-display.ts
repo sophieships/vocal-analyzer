@@ -36,7 +36,7 @@ export function buildDisplaySection(refresh: () => void): Node[] {
   return [
     el('p', { class: 'va-caption', text: 'How results look. None of these change a measurement or your bands.' }),
     el('div', { class: 'va-card va-settings-display', children: [
-      settingRow('Resonance unit', 'Both show the same measurement, where more hertz, or fewer centimetres, sounds brighter.', unitHost, status.unit.root),
+      settingRow('Resonance unit', 'Both show the same measurement, where more hertz, or fewer centimeters, sounds brighter.', unitHost, status.unit.root),
       settingRow('Timeline opens at', "How much of a recording the timeline shows first.", zoomHost, status.zoom.root),
       settingRow('Appearance', "System follows your device's light or dark setting.", appearanceHost, status.appearance.root),
     ] }),

@@ -1,6 +1,6 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
-recordings-format.ts is the single copy of the mm:ss / "7 Jun" / "Live session" /
+recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live session" /
 "median N Hz" language rendered in the Recordings library's rows and
 the reading's header. Before consolidation the three hand-copied sets had
 drifted (null/negative durations, toFixed-vs-Math.round medians) — these
@@ -36,14 +36,20 @@ assert.strictEqual(F.clockSpan(227, 232.4), '3:47\u20133:52');
 assert.strictEqual(F.clockSpan(9.1, 9.4), '0:09', 'a phrase inside one second');
 assert.strictEqual(F.clockSpan(30, 48, ' to '), '0:30 to 0:48');
 
-// dateLabel: day before month; the year only when it differs from today's.
+// dateLabel: month first; the year only when it differs from today's.
 const thisYear = new Date();
-thisYear.setMonth(5, 7); // 7 Jun of the current year, local noon
+thisYear.setMonth(5, 7); // Jun 7 of the current year, local noon
 thisYear.setHours(12);
-assert.strictEqual(F.dateLabel(thisYear), '7 Jun', 'current year is omitted');
-assert.strictEqual(F.dateLabel(new Date(2001, 5, 7, 12)), '7 Jun 2001');
+assert.strictEqual(F.dateLabel(thisYear), 'Jun 7', 'current year is omitted');
+assert.strictEqual(F.dateLabel(new Date(2001, 5, 7, 12)), 'Jun 7, 2001');
 assert.strictEqual(F.dateLabel('not a date'), null);
 assert.strictEqual(F.dateLabel(null), null);
+
+// dateTimeLabel: the date, then the time of day.
+const evening = new Date(thisYear); evening.setHours(19, 42);
+assert.strictEqual(F.dateTimeLabel(evening), 'Jun 7, 7:42 pm');
+assert.strictEqual(F.dateTimeLabel(new Date(2001, 5, 7, 9, 5)), 'Jun 7, 2001, 9:05 am');
+assert.strictEqual(F.dateTimeLabel('not a date'), null);
 
 // displayName: a practice take reads as its exercise, an upload as its file name without the
 // extension, a saved live-mic take as "Live session"; any other label reads as written.
@@ -73,10 +79,10 @@ assert.strictEqual(F.exerciseName(undefined), 'Free practice');
 
 // recordingWhen: the date and the length shown beside the name, never inside it.
 assert.deepStrictEqual(F.recordingWhen({ timestamp: thisYear, duration_seconds: 339.78 }),
-  { date: '7 Jun', length: '5:40' });
+  { date: 'Jun 7', length: '5:40' });
 const in2001 = new Date(2001, 5, 7, 12);
 assert.deepStrictEqual(F.recordingWhen({ timestamp: in2001, duration_seconds: 66.8 }),
-  { date: '7 Jun 2001', length: '1:07' });
+  { date: 'Jun 7, 2001', length: '1:07' });
 assert.deepStrictEqual(F.recordingWhen({}), { date: null, length: null });
 
 // medianHz: one rounding rule (Math.round) for every surface.

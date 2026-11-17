@@ -147,7 +147,7 @@ export function practiceSeries(clusters: PracticeCluster[], field: string) {
     .sort(function (a, b) { return a.at - b.at; });
 }
 
-// Eligibility for the trend's compare link ("Hear 1 Sep against 14 Oct"): A/B compare only earns a
+// Eligibility for the trend's compare link ("Hear Sep 1 against Oct 14"): A/B compare only earns a
 // trend button once there are two analyzed sessions far enough apart that the
 // change is likely audible. Returns { aId, bId } — the EARLIEST and LATEST
 // analyzed session (so the button opens the widest arc) — when at least two

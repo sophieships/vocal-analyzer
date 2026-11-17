@@ -16,7 +16,7 @@ Record a comparison reading at a regular interval, for example once a week, with
 
 ### Why did a number change after an update?
 
-An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved result records which version of each method measured it. When two takes were measured with different versions, **Compare** shows **Method changed** instead of a difference, and the **Progress** trend breaks the line with a note such as **Resonance measurement corrected**. A step across that break is a change of method, not of your voice. To compare an older take with a new one, press **Re-analyze 9 Oct the same way** in Compare (with the older take's date), or open the older take and press **Re-analyze**. [What's new](/docs/whats-new) lists the changes.
+An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved result records which version of each method measured it. When two takes were measured with different versions, **Compare** shows **Method changed** instead of a difference, and the **Progress** trend breaks the line with a note such as **Resonance measurement corrected**. A step across that break is a change of method, not of your voice. To compare an older take with a new one, press **Re-analyze Oct 9 the same way** in Compare (with the older take's date), or open the older take and press **Re-analyze**. [What's new](/docs/whats-new) lists the changes.
 
 ### Why do other tools give different numbers?
 
@@ -30,7 +30,7 @@ The app measures the recording's level but doesn't show it. The level of a recor
 
 Testosterone lowers pitch over months. In one study, average pitch fell at 3, 6 and 12 months of treatment, with large differences between people ([Nygren 2016](/docs/sources#nygren-2016)). A meta-analysis of 19 studies found that after one year of testosterone, 21% of participants (95% CI 5–43%) had not reached the cisgender male norm of a pitch at or below 131 Hz; 21% reported that their voice did not fully match their gender, and 16% were not fully satisfied with it ([Ziegler 2018](/docs/sources#ziegler-2018)).
 
-Oestrogen has not been associated with measurable voice changes ([Coleman 2022](/docs/sources#coleman-2022), chapter 14), and hormone treatment for trans women does not affect the voice ([Leyns 2021](/docs/sources#leyns-2021)). Feminizing hormones alone won't raise your pitch or change your resonance.
+Estrogen has not been associated with measurable voice changes ([Coleman 2022](/docs/sources#coleman-2022), chapter 14), and hormone treatment for trans women does not affect the voice ([Leyns 2021](/docs/sources#leyns-2021)). Feminizing hormones alone won't raise your pitch or change your resonance.
 
 ### Is my audio uploaded anywhere?
 
@@ -38,7 +38,7 @@ No. Your recordings, transcripts and results stay on your device, or on the comp
 
 ### Does the app know my gender?
 
-No. It measures sound. It doesn't infer anyone's gender or identity, and the bands describe averages of other people's voices, not a judgement of yours. See [What it isn't](/docs/#what-it-isnt).
+No. It measures sound. It doesn't infer anyone's gender or identity, and the bands describe averages of other people's voices, not a judgment of yours. See [What it isn't](/docs/#what-it-isnt).
 
 ### Can I use it for languages other than English?
 

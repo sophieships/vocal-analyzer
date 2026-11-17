@@ -28,19 +28,19 @@ The strongest level between 0 and 2 kHz minus the strongest level between 2 and 
 
 How fast the level falls from 100 Hz to 5 kHz, in dB per octave. More negative values mean the high frequencies are weaker.
 
-The sibilant cells describe the hiss of /s/-like sounds. The app looks for unvoiced stretches with most of their energy between 4 and 8 kHz and a spectrum less flat than background hiss, keeps those that last at least 40 ms and whose centre of gravity is 4.5 kHz or higher, which leaves out "sh", and then measures each stretch between 1 and 8 kHz. Each cell is the median over the stretches found.
+The sibilant cells describe the hiss of /s/-like sounds. The app looks for unvoiced stretches with most of their energy between 4 and 8 kHz and a spectrum less flat than background hiss, keeps those that last at least 40 ms and whose center of gravity is 4.5 kHz or higher, which leaves out "sh", and then measures each stretch between 1 and 8 kHz. Each cell is the median over the stretches found.
 
 ### Sibilant CoG
 
-The centre of gravity of the hiss, in Hz: its average frequency. Higher values sound sharper.
+The center of gravity of the hiss, in Hz: its average frequency. Higher values sound sharper.
 
 ### Sibilant spread
 
-How widely the hiss's energy is spread around its centre of gravity, in Hz.
+How widely the hiss's energy is spread around its center of gravity, in Hz.
 
 ### Sibilant skewness
 
-Whether the hiss's energy leans towards lower or higher frequencies.
+Whether the hiss's energy leans toward lower or higher frequencies.
 
 ### Sibilant kurtosis
 

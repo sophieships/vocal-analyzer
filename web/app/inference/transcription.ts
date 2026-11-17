@@ -49,7 +49,7 @@ export class BrowserTranscriptionCandidate {
     this.ready = false;
     this.worker?.terminate();
     this.worker = undefined;
-    this.pending?.reject(new DOMException('Transcription cancelled.', 'AbortError'));
+    this.pending?.reject(new DOMException('Transcription canceled.', 'AbortError'));
     this.pending = undefined;
     this.lease.release();
   }

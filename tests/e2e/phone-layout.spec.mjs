@@ -196,7 +196,7 @@ test.describe('phone layout of every route', () => {
             // cross-origin isolated pages, so the theme is also chosen as the theme toggle does.
             await page.evaluate(theme => { localStorage.setItem('va-theme', theme); }, colorScheme);
             await page.reload();
-            // Three takes 19 days apart: enough for the Progress trend and its "Hear 1 Sep against 20 Sep" link.
+            // Three takes 19 days apart: enough for the Progress trend and its "Hear Sep 1 against Sep 20" link.
             await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
             await route.open(page);
             await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);

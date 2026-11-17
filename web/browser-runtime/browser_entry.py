@@ -130,7 +130,7 @@ def analyze_json(encoded, progress, cancelled):
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as error:
         return json.dumps({"error": {"code": "INVALID_AUDIO", "message": str(error)}})
     except PipelineCancelledError:
-        return json.dumps({"error": {"code": "CANCELLED", "message": "Analysis cancelled."}})
+        return json.dumps({"error": {"code": "CANCELLED", "message": "Analysis canceled."}})
     except MemoryError:
         return json.dumps(
             {

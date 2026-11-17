@@ -27,7 +27,7 @@ import { parseRoute } from './routes';
 import * as L from './studio-logic';
 import type { Metric, StudioReport } from './types';
 
-/** The open recording as the library names it: "Harbour reading", "15 Oct" and "0:24", and the caption "15 Oct, 0:24". */
+/** The open recording as the library names it: "Harbour reading", "Oct 15" and "0:24", and the caption "Oct 15, 0:24". */
 export interface Recording { name: string; date: string | null; length: string | null; caption: string }
 export interface ReadingHandlers {
   /** The phone header's Back state (shell.setBack), or null to leave it. */
@@ -47,7 +47,7 @@ export interface ReadingInput {
 const HEROES = ['f0', 'formant_dispersion', 'pitch_expressiveness'];
 const HUES: Record<string, 'pitch' | 'resonance'> = { Pitch: 'pitch', Resonance: 'resonance' };
 
-/** The recording a session or job names, as its library row does: "Harbour reading", "15 Oct, 0:24". */
+/** The recording a session or job names, as its library row does: "Harbour reading", "Oct 15, 0:24". */
 export function recordingOf(data: {
   label?: string | null; filename?: string | null; timestamp?: string; duration_seconds?: number | null; result?: AnalysisReport | null;
 }): Recording {
@@ -121,7 +121,7 @@ function qualityNotes(metrics: Metric[]) {
   ] }) : null;
 }
 
-// The head: the name, then the date and the length as two pieces ("Free practice", "28 Oct",
+// The head: the name, then the date and the length as two pieces ("Free practice", "Oct 28",
 // "5:40"), and the actions; a phone puts the pieces under the name and the actions at the end.
 function head(recording: Recording | null) {
   if (!recording) return null;

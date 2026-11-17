@@ -11,7 +11,7 @@ The installed app has a command-line tool, `vocal-analyzer`. In a native install
 
 | Command | What it does |
 |---|---|
-| `analyze <file>` | Analyse a recording and print the result |
+| `analyze <file>` | Analyze a recording and print the result |
 | `history`, `compare` | List saved sessions; compare two of them, or the last two |
 | `transcribe <file>` | Transcribe a recording and show formants per word ([Transcription](/docs/transcription)) |
 | `enroll-reference`, `list-references` | Manage speaker-similarity references ([Install and run](/docs/install#speaker-similarity-model)) |
@@ -21,7 +21,7 @@ The installed app has a command-line tool, `vocal-analyzer`. In a native install
 | `warm-whisper` | Download a transcription model ahead of first use |
 | `migrate` | Upgrade stored records in place (`--dry-run` shows the plan). `--rebuild-index` rebuilds the recordings index from the saved sessions; stop the server first, because the rebuild refuses to run while a server uses the same data folder. A rebuild stopped partway puts the original index back and finishes when you run it again |
 
-## Analyse from the command line
+## Analyze from the command line
 
 `vocal-analyzer analyze` saves each analysis, with a copy of the audio, in the same library that **Recordings** shows, so it appears there and in `vocal-analyzer history`. `--no-save` skips saving and `--no-save-audio` saves the result without the audio. `--format md` or `html` also writes a report file, which is a separate copy, next to the recording or at `--output <file>`. `--format json` prints to the terminal and rejects `--output`; redirect it to keep a file. `--format json` prints the saved report: `analysis` holds the results and `provenance` records the sha256 of the file you gave, the settings (with the `--max-formant` ceiling, or `null` for the automatic search, and whether preprocessing ran), the goal profile with your target overrides, and the app version and revision that produced it. `--provenance` prints that `provenance` object as JSON after the table or the saved-file line.
 
@@ -31,7 +31,7 @@ Every analysis uses the saved analysis defaults from Settings → **Analysis def
 - `--formant-mode whole|per_vowel|both`: `per_vowel` is available only here, because it leaves out the whole-recording formants that history and comparisons use.
 - `--sibilant-method energy|word_gated|off`: `word_gated` needs transcription.
 - `--max-formant`: a fixed formant ceiling in Hz instead of the automatic search.
-- `--no-preprocess`: analyse at the file's own sample rate instead of downsampling to 16 kHz first.
+- `--no-preprocess`: analyze at the file's own sample rate instead of downsampling to 16 kHz first.
 - `--goal-profile`: the reference bands to show. Without it, the saved goal applies. While no goal is chosen there are no bands, and the command prints one line naming `vocal-analyzer config set goal-profile <profile>`.
 - `--speaker-reference <name>`: compare with an enrolled reference and print the [speaker similarity](/docs/speaker-similarity).
 

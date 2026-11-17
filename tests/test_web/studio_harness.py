@@ -253,7 +253,7 @@ const SCENARIOS = {
   reading(window) {
     const {studio} = load('studio/studio.ts');
     studio.setRecording({
-      name: 'Harbour reading', date: '15 Oct', length: '0:24', caption: '15 Oct, 0:24',
+      name: 'Harbour reading', date: 'Oct 15', length: '0:24', caption: 'Oct 15, 0:24',
     });
     studio.render(DEMO_TAKE);
 
