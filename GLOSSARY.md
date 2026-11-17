@@ -4,9 +4,13 @@ How the app names the things a learner practices against and the records a take 
 
 ## Language
 
-**Goal band**:
-The learner's effective pitch or resonance band from the goal profile and overrides, e.g. 165–255 Hz.
-_Avoid_: target, reference profile
+**Your band**:
+The learner's effective pitch or resonance band from the profile and overrides, e.g. 165–255 Hz.
+_Avoid_: goal band, target band, pitch target, target, reference profile
+
+**Profile**:
+The setting that picks the bands: one of the three reference profiles, or Tracking only, which has no bands.
+_Avoid_: base profile, Tracking only (no target)
 
 **Exercise target**:
 The instantaneous value a drill scores against, e.g. 180 Hz, or a contour of targets over time.
@@ -21,7 +25,7 @@ Target ± tolerance, e.g. about 170–190 Hz.
 _Avoid_: band
 
 **Near margin**:
-The display-only extension of a goal band's edge (R2: 1 ST pitch, 0.5 ST resonance, 2× tolerance floor).
+The display-only extension of a band's edge (R2: 1 ST pitch, 0.5 ST resonance, 2× tolerance floor).
 _Avoid_: tolerance
 
 **Anchor**:
@@ -65,7 +69,7 @@ The interquartile range of those offsets, shown as "Middle half of offsets spans
 _Avoid_: variance, consistency
 
 **Adaptive target**:
-The saved anchor that Constant Pitch and Chant move 50 cents toward the goal band after a qualifying saved take, or 50 cents back after a stable miss away from it, within 60–700 Hz.
+The saved anchor that Constant Pitch and Chant move 50 cents toward the learner's band after a qualifying saved take, or 50 cents back after a stable miss away from it, within 60–700 Hz.
 _Avoid_: auto target, difficulty
 
 **Proposal**:
@@ -80,17 +84,49 @@ _Avoid_: first-use anchor, measured anchor
 What a saved anchor was stepped for, stored beside it in `target_overrides.pitch.step_context`: the initial anchor, goal fingerprint, goal edges and direction. A retreat stops at its initial anchor.
 _Avoid_: history
 
+**Session**:
+Practice's plan for today, made of stages (warmup, drill, carryover), e.g. "Higher pitch".
+_Avoid_: ladder, plan (in copy)
+
+**Stage**:
+One part of a session: an exercise with a suggested length.
+_Avoid_: rung, step
+
+**Take**:
+Something recorded in Practice, before or after it is saved.
+_Avoid_: recording, for something that can be an added file
+
+**Recording**:
+Anything listed in Recordings: an added file or a saved take.
+_Avoid_: take, session, entry (in copy)
+
+**Reading**:
+What Recordings shows for one recording.
+_Avoid_: report
+
+**Recordings**:
+The page that lists recordings.
+_Avoid_: Studio (in copy)
+
+**The analyzer**:
+The download that runs analysis in the browser version, and the Settings section that holds it.
+_Avoid_: analysis runtime, analysis engine, acoustic runtime, package (in copy)
+
+**Persistent storage**:
+Browser storage the browser will not clear to free space.
+_Avoid_: protected from clean-up
+
 **Edited transcript**:
 A recording's words as the person corrected them, kept beside the words Whisper gave, with each word timed against Whisper's and marked when Whisper did not write it there; a re-analysis can run with it in place of Whisper's words.
 _Avoid_: corrected transcript, custom words
 
 ## Interface copy
 
-"Goal band", "This exercise's target", "Saved practice anchor", "Default anchor (180 Hz)", "Live snapshot reference", "Middle half of offsets spans N cents". Docs and tour use the same strings.
+"Your band", "This exercise's target", "Saved practice anchor", "Default anchor (180 Hz)", "Live snapshot reference", "Middle half of offsets spans N cents". Docs and tour use the same strings.
 
 ## Comparison identity
 
-Comparison identity uses the effective goal bands and directions, independent of
+Comparison identity uses the effective bands and directions, independent of
 units, theme and chant level. Its fingerprint rounds Hz half away from zero to
 one decimal place. Definition digests use sorted JSON keys and the same precision
 for all numbers (including integer-valued numbers), with no whitespace.
