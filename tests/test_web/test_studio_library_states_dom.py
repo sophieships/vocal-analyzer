@@ -13,6 +13,7 @@ CASES = [
     "loading",
     "empty",
     "empty-on-another-host",
+    "sample",
     "list-error",
     "rows-and-weeks",
     "routing",

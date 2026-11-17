@@ -34,6 +34,8 @@ SCENARIOS = [
     "tracking_only",
     "practice_live",
     "analyze_a_recording",
+    "open_the_sample",
+    "sample_link",
     "profile_save_fails",
     "chosen",
     "legacy_default",
@@ -201,6 +203,7 @@ def test_leaving_step_three_saves_the_profile_and_marks_it_chosen(runs: dict[str
     assert [choice[0] for choice in step["startChoices"]] == [
         "Practice live",
         "Analyze a recording",
+        "Open sample recording",
     ]
     assert step["bodyNotes"] == ["You can run this setup again from Settings."]
     assert step["footer"] == [
@@ -258,6 +261,25 @@ def test_analyze_a_recording_opens_recordings_and_its_upload_picker(runs: dict[s
     assert not end["open"]
     assert end["hash"] == "#recordings"
     assert end["uploadPresses"] == 1
+
+
+@pytest.mark.parametrize("scenario", ["open_the_sample", "sample_link"])
+def test_the_sample_opens_its_reading_against_the_feminine_reference(
+    runs: dict[str, Any], scenario: str
+) -> None:
+    end = runs[scenario]["end"]
+    assert not end["open"] and not end["hidesThePage"]
+    assert end["hash"] == "#recordings/sample"
+    assert end["reading"] == "Sample recording"
+    assert end["provenance"] == "Bands from the feminine reference."
+    assert end["heroBands"] == [True, True, True]
+    assert end["readingActions"] == ["All measurements"]
+    assert end["libraryRows"] == ["Sample recording"]
+
+
+def test_the_sample_link_leaves_the_profile_unchosen(runs: dict[str, Any]) -> None:
+    assert runs["sample_link"]["end"]["configUpdates"] == []
+    assert runs["open_the_sample"]["end"]["configUpdates"] == [FEMININE]
 
 
 @pytest.mark.parametrize("scenario", ["chosen", "legacy_default", "skipped_in_this_browser"])

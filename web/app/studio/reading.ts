@@ -20,6 +20,7 @@ import * as SL from '../settings-logic';
 import { METRICS } from '../settings-metrics';
 import { el } from '../shared/dom-helpers';
 import { evidence } from '../application/catalog.json';
+import { isSample } from '../application/sample-recording';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
 import { captionPieces } from './studio-library-logic';
@@ -118,7 +119,11 @@ function heroes(input: ReadingInput) {
   return HEROES.map(key => channelScale(key, input, 'hero'));
 }
 
-function provenance(banded: boolean) {
+function provenance(banded: boolean, presented: AnalysisReport['presented_profile']) {
+  // The sample's bands are the sample profile's, which no setting changes.
+  if (isSample(parseRoute().arg) && presented) {
+    return el('p', { class: 'va-reading__provenance', attrs: { 'data-block': 'report-profile' }, text: `Bands from the ${presented.display_name.toLowerCase()}.` });
+  }
   const lead = banded ? 'Bands from your reference profile. ' : 'No bands yet. ';
   return el('p', { class: 'va-reading__provenance', attrs: { 'data-block': 'report-profile' }, children: [
     document.createTextNode(lead),
@@ -150,17 +155,18 @@ function head(recording: Recording | null) {
   ] });
 }
 
-/** All measurements and Re-analyze: dense in the head from 640 px, full height at the end of a phone's page. */
+/** All measurements and Re-analyze: dense in the head from 640 px, full height at the end of a phone's page. The sample has no Re-analyze. */
 function actions(inHead: boolean) {
-  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
-  reanalyze.prepend(icon('rotate-ccw', 20));
-  if (inHead) reanalyze.id = 'reanalyze-btn';
-  reanalyze.hidden = reanalyzeHidden;
-  reanalyzeButtons.push(reanalyze);
-  return el('div', { class: 'va-reading__actions', attrs: { 'data-place': inHead ? 'head' : 'end' }, children: [
-    button({ label: 'All measurements', kind: 'secondary', dense: inHead, onPress: () => handlers?.measurements() }),
-    reanalyze,
-  ] });
+  const all = button({ label: 'All measurements', kind: 'secondary', dense: inHead, onPress: () => handlers?.measurements() });
+  let reanalyze: HTMLButtonElement | null = null;
+  if (!isSample(parseRoute().arg)) {
+    reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
+    reanalyze.prepend(icon('rotate-ccw', 20));
+    if (inHead) reanalyze.id = 'reanalyze-btn';
+    reanalyze.hidden = reanalyzeHidden;
+    reanalyzeButtons.push(reanalyze);
+  }
+  return el('div', { class: 'va-reading__actions', attrs: { 'data-place': inHead ? 'head' : 'end' }, children: [all, reanalyze] });
 }
 
 /** Enables or disables Re-analyze wherever the reading shows it. */
@@ -198,7 +204,7 @@ export function renderReading(host: HTMLElement, end: HTMLElement | null, input:
   host.replaceChildren(el('section', { class: 'va-reading', attrs: { 'data-block': 'reading' }, children: [
     head(input.recording),
     headline ? el('h2', { class: 'va-reading__headline', text: headline }) : null,
-    provenance(reads.some(read => read.band)),
+    provenance(reads.some(read => read.band), input.result.presented_profile),
     el('div', { class: 'va-reading__heroes', children: items.map(item => item.node) }),
     qualityNotes((input.result.metrics || []).filter(Boolean)),
   ] }));

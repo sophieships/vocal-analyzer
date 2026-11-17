@@ -1,4 +1,5 @@
 import {device} from '../application/bootstrap';
+import {SAMPLE_ID} from '../application/sample-recording';
 import {whereAudioGoes} from '../audio-privacy';
 import type {Contracts} from '../application/contracts';
 import type {SessionSummary} from '../application/generated';
@@ -209,6 +210,7 @@ function renderRows() {
     list.replaceChildren(emptyState({
       title: 'No recordings yet', body: 'Add a recording to see its pitch, resonance and expressiveness against your bands.',
       action: {label: 'Add recording', onPress: () => state.callbacks.onUpload?.()}, note: whereAudioGoes('files'),
+      alternative: {label: 'Open sample recording', onPress: () => state.callbacks.onSelect?.(SAMPLE_ID)},
     }));
     return;
   }
