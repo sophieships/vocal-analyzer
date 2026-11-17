@@ -1,17 +1,17 @@
 ---
 name: run-vocal-analyzer
-description: Launch and drive Vocal Analyzer to see a change working in the real app, with screenshots as evidence. Use when asked to run, start or screenshot the app, or to confirm a change works beyond its tests. Covers the web UI on a private port, the owner's own instance, and the CLI on a recording.
+description: Launch and drive Vocal Analyzer to see a change working in the real app, with screenshots as evidence. Use when asked to run, start or screenshot the app, or to confirm a change works beyond its tests. Covers the web UI on a private port, a personal instance, and the CLI on a recording.
 ---
 
 # Run Vocal Analyzer
 
-The web UI, the CLI and the benchmark harness share one Python engine and one data directory. Every run below is isolated, muted and leaves its evidence under `<agent notes>`.
+The web UI, the CLI and the benchmark harness share one Python engine and one data directory. Every run below is isolated, muted and leaves its evidence in a directory outside the checkout.
 
 ## 1. Isolate
 
 ```sh
 export VOCAL_ANALYZER_DATA_DIR=$(mktemp -d) VOCAL_ANALYZER_CONFIG_DIR=$(mktemp -d)
-EVIDENCE=<agent notes> +%F)-<topic>/evidence; mkdir -p "$EVIDENCE"
+EVIDENCE=$(mktemp -d)   # or any directory outside the checkout
 REAL=$(uv run python -c 'from vocal_analyzer.storage.paths import platform_data_root; print(platform_data_root())')
 MARKER=$(mktemp); touch "$MARKER"
 ```
@@ -26,7 +26,7 @@ uv run vocal-analyzer serve --port $PORT --no-open    # run_in_background; pick 
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$PORT/   # 200 when up
 ```
 
-The owner's own instance, if there is one, is described in `<agent notes>` on the owner's machine; that file is not in the repository. Read it before touching that instance. Read from the instance, never upload to it: it holds real sessions. The one write to it is the restore in section 6. It moves to a new commit only through `make service-deploy` (`docs/deploy/personal-server.md`).
+A personal instance (`docs/deploy/personal-server.md`) holds someone's real sessions; its address and host come from its owner. Read from it, never upload to it. The one write to it is the restore in section 6. It moves to a new commit only through `make service-deploy`.
 
 ## 3. CLI
 
@@ -54,16 +54,16 @@ For every page and its main states at 390, 1280 and 1920 px, dark and light, run
 
 ## 5. Evidence and teardown
 
-Save `page.screenshot({ path: `${EVIDENCE}/<surface>-<state>.png` })` for each path, plus `notes.md` beside them with the port, commit (`git rev-parse --short HEAD`), the data directory and what each screenshot shows. Then stop the server you started (on a copy of the owner's data, do section 6 first), delete the two temp directories and run `find "$REAL" -newer "$MARKER"`. Done means: every path in the table has a screenshot showing its Observe column, the server is down, and that `find` prints nothing.
+Save `page.screenshot({ path: `${EVIDENCE}/<surface>-<state>.png` })` for each path, plus `notes.md` beside them with the port, commit (`git rev-parse --short HEAD`), the data directory and what each screenshot shows. Then stop the server you started (on a copy of a personal instance's data, do section 6 first), delete the two temp directories and run `find "$REAL" -newer "$MARKER"`. Done means: every path in the table has a screenshot showing its Observe column, the server is down, and that `find` prints nothing.
 
 ## 6. Keep takes recorded on a test app
 
-A test app on a copy of the owner's data holds the takes the owner records there and nowhere else. `<agent notes>` gives the host and commands for each step on the owner's instance. Before stopping it:
+A test app on a copy of a personal instance's data holds the takes its owner records there and nowhere else. Run each step that touches the instance on the instance's host. Before stopping it:
 
-1. List the recordings on both apps with `GET /api/v1/sessions` (follow `next_cursor` to the end) and the practice records with `GET /api/v1/practice-records`. Compare their `id`s with the same lists from the owner's instance. If the copy has none that the instance lacks, stop it.
-2. Export a backup of the owner's instance first (`GET /api/v1/backup`), on its host, into a new folder `~/.local/share/vocal-analyzer-backups/<date>-<topic>/`.
+1. List the recordings on both apps with `GET /api/v1/sessions` (follow `next_cursor` to the end) and the practice records with `GET /api/v1/practice-records`. Compare their `id`s with the same lists from the instance. If the copy has none that the instance lacks, stop it.
+2. Export a backup of the instance first (`GET /api/v1/backup`), on its host, into a new folder `~/.local/share/vocal-analyzer-backups/<date>-<topic>/`.
 3. Export the test app's backup the same way: `GET http://127.0.0.1:$PORT/api/v1/backup`, then copy it into that folder on the instance's host.
-4. Dry-run its restore into the owner's instance, on its host. `dry_run` is a query parameter; sent as a form field it is ignored and the restore runs for real, as happened on 4 Nov 2026. A write needs a same-origin `Origin` header, plus `X-Vocal-Auth` with `VOCAL_WEB_SECRET` if the instance sets a non-empty one (`$INSTANCE` is its origin):
+4. Dry-run its restore into the instance, on its host. `dry_run` is a query parameter; sent as a form field it is ignored and the restore runs for real. A write needs a same-origin `Origin` header, plus `X-Vocal-Auth` with `VOCAL_WEB_SECRET` if the instance sets a non-empty one (`$INSTANCE` is its origin):
    ```sh
    curl -X POST -H "Origin: $INSTANCE" -H "X-Vocal-Auth: $VOCAL_WEB_SECRET" \
      -F file=@test.vab "$INSTANCE/api/v1/backup/restore?dry_run=true"
