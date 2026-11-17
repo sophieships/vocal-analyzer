@@ -163,10 +163,11 @@ test('the pill names a new state only after it has held for 150 ms', () => {
   gauge.render(frame(210, { atMs: 0 }));
   gauge.render(frame(210, { atMs: 150 }));
   assert.deepEqual([read(gauge).pill, read(gauge).status], ['inside your band', 'in']);
-  // 300 Hz is out; 149 ms later it is still the pending state, so the pill keeps "inside".
+  // 300 Hz is out; 149 ms later it is still the pending state, so the pill keeps "inside" and the
+  // number keeps the 210 Hz it describes.
   gauge.render(frame(300, { atMs: 1000 }));
   gauge.render(frame(300, { atMs: 1149 }));
-  assert.deepEqual([read(gauge).value, read(gauge).pill, read(gauge).status], ['300', 'inside your band', 'in']);
+  assert.deepEqual([read(gauge).value, read(gauge).pill, read(gauge).status], ['210', 'inside your band', 'in']);
   // A flicker back to the band and out again restarts the wait.
   gauge.render(frame(210, { atMs: 1160 }));
   gauge.render(frame(300, { atMs: 1200 }));
@@ -174,6 +175,30 @@ test('the pill names a new state only after it has held for 150 ms', () => {
   assert.equal(read(gauge).pill, 'inside your band');
   gauge.render(frame(300, { atMs: 1350 }));
   assert.deepEqual([read(gauge).pill, read(gauge).status], ['45 Hz over your band', 'out']);
+});
+
+test('during a fast pitch change the pill\'s distance is always the number\'s', () => {
+  const { gauge, frame } = pitchGauge({ low: 165, high: 255 });
+  // 109 Hz held for 200 ms ("56 Hz under your band"), then a glide up into the band to 175 Hz, a
+  // frame every 20 ms. Each rendered frame's pill must describe the number on show: for a number
+  // under 165 Hz, "N Hz under your band" with N = 165 - number (near when within 1 ST of the edge,
+  // 165 * 2^(-1/12) = 155.7 Hz), and "inside your band" for a number from 165 to 255 Hz.
+  const glide = [...Array(10).fill(109), 118, 127, 136, 145, 152, 158, 163, 168, 172, ...Array(12).fill(175)];
+  const seen: string[] = [];
+  glide.forEach((hz, i) => {
+    gauge.render(frame(hz, { atMs: i * 20 }));
+    const { value, pill } = read(gauge);
+    const shown = Number(value);
+    if (pill === '') return;
+    const expected = shown >= 165 ? 'inside your band'
+      : shown >= 155.7 ? `near your band, ${165 - shown} Hz under` : `${165 - shown} Hz under your band`;
+    assert.equal(pill, expected, `frame ${i} at ${hz} Hz shows ${value} Hz`);
+    seen.push(`${value} ${pill}`);
+  });
+  // The 150 ms hold still applies: the first eight frames (0-140 ms) show 109 Hz with no state yet.
+  assert.equal(seen.length, glide.length - 8);
+  assert.equal(seen[0], '109 56 Hz under your band');
+  assert.equal(seen.at(-1), '175 inside your band');
 });
 
 test('a silent frame dims the held number and pill and never shows 0', () => {

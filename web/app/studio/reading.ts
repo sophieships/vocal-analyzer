@@ -17,6 +17,7 @@ import type { HeaderBack } from '../components/header';
 import { CHANNEL_DISPLAY, channelRead } from '../metric-channels';
 import * as HL from '../metric-words';
 import * as SL from '../settings-logic';
+import { METRICS } from '../settings-metrics';
 import { el } from '../shared/dom-helpers';
 import { evidence } from '../application/catalog.json';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
@@ -74,14 +75,19 @@ export function syncHeader() {
 }
 window.addEventListener('hashchange', syncHeader);
 
-/** The Explain control for `metric`, opening its sheet with the guide's page and this take's conditions. */
+/** The Explain control for `metric`, opening its sheet with the guide's page and this take's conditions.
+ *  The sheet keeps the metric's row (a band-scale, or a cell of All measurements) and its value uncovered. */
 export function metricExplain(metric: Metric, docsLinks: DocsLinks, docsKey = metric.key, conditions: string[] = []) {
   if (!metric.tooltip) return null;
-  return explainControl({ metric: metric.label, onPress: opener => openExplainSheet({
-    key: metric.key, name: metric.label, explanation: L.explanationOf(metric), evidence, conditions,
-    hue: HUES[L.familyOf(metric)],
+  // A banded metric is named and colored as its row is ("Expressiveness", in its own hue) and
+  // explained in this version's words, as Settings explains it; a saved report keeps the words
+  // of the version that analyzed it.
+  const banded = METRICS.find(entry => entry.catalogKey === metric.key);
+  return explainControl({ metric: banded?.key ?? metric.label, onPress: opener => openExplainSheet({
+    key: metric.key, name: banded?.name ?? metric.label, explanation: banded?.explanation ?? L.explanationOf(metric), evidence, conditions,
+    hue: banded?.key ?? HUES[L.familyOf(metric)],
     readMore: Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null,
-  }, opener) });
+  }, opener, opener.closest<HTMLElement>('.va-band-scale, .va-measure')) });
 }
 
 /**

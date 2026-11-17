@@ -114,9 +114,9 @@ def test_reading_headline_names_every_banded_metric_with_its_status(studio_runs:
         ("Expressiveness", "2.0 ST", "1 ST under your band", ["3.0 ST", "6.0 ST"]),
     ]
     assert [h["explain"] for h in on["heroes"]] == [
-        "Explain Median pitch",
-        "Explain Formant dispersion",
-        "Explain Expressiveness",
+        "Explain pitch",
+        "Explain resonance",
+        "Explain expressiveness",
     ]
     assert on["provenance"] == "Bands from your reference profile. Edit bands"
     assert on["editBands"] == "#settings"
@@ -212,9 +212,12 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
     """
     cells = {cell["explain"]: cell for cell in studio_runs["readMore"]}
 
-    pitch = cells["Explain Median pitch"]
-    assert pitch["title"] == "Median pitch"
-    assert pitch["text"] == "Median pitch explained."
+    pitch = cells["Explain pitch"]
+    assert pitch["title"] == "Pitch"
+    # The saved report says "Median pitch explained."; a banded metric reads this version's words.
+    assert pitch["text"] == (
+        "How high or low your voice sits, as the middle of your speaking pitch across a recording."
+    )
     assert pitch["evidence"] == "Evidence: Externally anchored"
     assert pitch["lit"] == ["externally anchored"]
     assert pitch["closed"] is True
@@ -249,7 +252,7 @@ def test_rating_cell_shows_its_value_and_its_sheet_says_what_it_is(studio_runs: 
     assert rating["evidenceSentence"] == (
         "A predicted listener rating, checked against expert ratings of recorded voices."
     )
-    pitch = cells["Explain Median pitch"]
+    pitch = cells["Explain pitch"]
     assert pitch["evidenceSentence"] == (
         "Compared with reference measurements from outside the project."
     )

@@ -23,7 +23,9 @@ TOOLTIPS: Final[dict[str, str]] = {
         "it is the same measurement."
     ),
     "pitch_expressiveness": (
-        "How much your pitch moves while you speak, in semitones. It has no reference ranges."
+        "How much your pitch moves while you speak, in semitones. Every reference profile starts "
+        "with the same band, because expressiveness has no masculine or feminine range; you can "
+        "change it in Settings."
     ),
     "pitch_range": (
         "The lowest and highest pitch found in the recording. One creaky or squeaky moment "
