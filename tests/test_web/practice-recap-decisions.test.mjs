@@ -171,7 +171,7 @@ test('each failed Discard is announced once at the end of the recap and focus re
     assert.equal(c.hooks.ui.discardBtn.disabled, false, `attempt ${attempt}`);
     assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn, `attempt ${attempt}`);
   }
-  assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked.", "Couldn't discard — The browser storage is locked."]);
+  assert.deepEqual(alerts(), ["Couldn't discard: The browser storage is locked.", "Couldn't discard: The browser storage is locked."]);
   assert.deepEqual(shownAtFocus, [false, false]);
   assert.equal(c.hooks.ui.recapPanel.lastElementChild, c.hooks.ui.saveError);
   assert.equal([...c.hooks.ui.recapPanel.children].filter(n => n.getAttribute('role') === 'alert').length, 1);

@@ -197,7 +197,7 @@ export async function adaptiveTargetRun(page, mode) {
   await mode.seedHistory(page, historyBackup());
   await pickExercise(page, 'chant');
   await expect(aside(page)).toContainText('Anchor from your recordings (180 Hz)');
-  await expect(aside(page)).toContainText("This exercise's target180 Hz ±95 cents · about 170–190 Hz");
+  await expect(aside(page)).toContainText("This exercise's target180 Hz ±95 cents, about 170–190 Hz");
   const history = await stored();
 
   // A qualifying take at 180 Hz proposes 180 · 2^(50/1200) = 185.2744 Hz, shown and saved to a
@@ -220,7 +220,7 @@ export async function adaptiveTargetRun(page, mode) {
   await save(page);
   await expect(aside(page)).toContainText('Saved practice anchor (185.3 Hz)');
   // 185.3 / 2^(95/1200) = 175.4 and 185.3 · 2^(95/1200) = 195.8 Hz.
-  await expect(aside(page)).toContainText("This exercise's target185.3 Hz ±95 cents · about 175–196 Hz");
+  await expect(aside(page)).toContainText("This exercise's target185.3 Hz ±95 cents, about 175–196 Hz");
   const stepped = await stored();
   expect(stepped.records).toHaveLength(1);
   const [first] = stepped.records;

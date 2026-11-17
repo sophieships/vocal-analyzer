@@ -54,7 +54,7 @@ async function startChainTake(page, pin) {
   await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More complex', exact: true }).click();
-  await expect(page.getByText('oo · chain 2 · step 4 of 5', { exact: true })).toBeVisible();
+  await expect(page.getByText('oo, chain 2, step 4 of 5', { exact: true })).toBeVisible();
   // The snapshot's Pin controls are Take settings' Your mark.
   if (pin) {
     const sheet = await openTakeSettings(page);
@@ -77,7 +77,7 @@ async function changeSelectionAndSave(page) {
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('ee');
   await page.getByRole('button', { name: 'More complex', exact: true }).click();
-  await expect(page.getByText('ee · chain 1 · step 2 of 5', { exact: true })).toBeVisible();
+  await expect(page.getByText('ee, chain 1, step 2 of 5', { exact: true })).toBeVisible();
   const offer = page.getByRole('region', { name: 'Unsaved recordings' });
   await offer.getByRole('button', { name: 'Save and analyze' }).click();
   await expect(offer).toContainText('The take was saved');
@@ -131,5 +131,5 @@ test('switching chain, stair, chant and carryover shows only the chosen task\'s 
     await expect(exercise).toHaveValue(id);
   }
   await exercise.selectOption('resonance-target');
-  await expect(prompt).toContainText('oo · chain 1 · step 1 of 5');
+  await expect(prompt).toContainText('oo, chain 1, step 1 of 5');
 });

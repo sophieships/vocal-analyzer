@@ -8,7 +8,7 @@ import { button, extras, decision, library, numbers, qualifyingTake, recapText, 
 test('a qualifying take proposes the next target and saves it only with the take', async t => {
   const c = await setup(t);
   assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, '200–260 Hz');
-  assert.match(extras(c), /This exercise's target180 Hz ±95 cents · about 170–190 Hz/);
+  assert.match(extras(c), /This exercise's target180 Hz ±95 cents, about 170–190 Hz/);
   assert.match(extras(c), /Anchor from your recordings \(180 Hz\)/);
   await qualifyingTake(c, 'take-1');
   assert.equal(recapText(c).includes('185.3'), false, 'nothing about the outcome before the rating');

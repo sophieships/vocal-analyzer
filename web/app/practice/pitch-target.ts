@@ -82,7 +82,7 @@ function renderAside() {
   targetLine.hidden = !steps;
   if (steps && def.tolerance_unit === 'cents') {
     const spread = 2 ** (def.tolerance / 1200);
-    targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' cents · about ' + Math.round(value / spread) + '–' + Math.round(value * spread) + ' Hz';
+    targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' cents, about ' + Math.round(value / spread) + '–' + Math.round(value * spread) + ' Hz';
   } else if (steps) targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' Hz';
   anchorText.textContent = anchorSource(source, anchor);
   resetBtn.hidden = source !== 'saved' || takeLive(state);

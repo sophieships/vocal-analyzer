@@ -85,7 +85,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
     ['cents', 0, 0, 8, 180]);
   assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
   // 185.3 · 2^(∓95/1200) = 175.4 and 195.8 Hz.
-  assert.match(extras(c), /This exercise's target185\.3 Hz ±95 cents · about 175–196 Hz/);
+  assert.match(extras(c), /This exercise's target185\.3 Hz ±95 cents, about 175–196 Hz/);
   golden(c, 'saved-step');
 
   // Scored against 185.3 Hz: 240 frames on it and 160 at +519 cents center the median, but 3 in 5

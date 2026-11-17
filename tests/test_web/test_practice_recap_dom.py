@@ -261,7 +261,7 @@ def test_practice_guided_session_enters_from_the_entry_button(
     assert '<span class="va-session-header__caption">0 of 4 done</span>' in dom
     assert '<p class="va-caption">Warmup, 2 min</p>' in dom, "the stage's kind and length missing"
     assert '<h2 class="va-exercise-picker__title">Warmup, straw hum</h2>' in dom, "stage not armed"
-    assert "Bright &amp; steady — resonance" in dom, "plan title missing"
+    assert "Bright &amp; steady: resonance" in dom, "plan title missing"
     assert "leans brighter" in dom, "plan rationale missing"
 
 

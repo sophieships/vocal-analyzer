@@ -220,7 +220,7 @@ test('at desktop width Practice is one column and names your band under the stag
   const band = await page.locator('#practice-view .va-band-line__value').textContent();
   expect(band).toMatch(/^\d+–\d+ Hz$/);
   // A fresh profile has no recordings: Chant holds the default 180 Hz, ±95 cents is about 170–190 Hz.
-  await expect(extras).toContainText(`Your band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);
+  await expect(extras).toContainText(`Your band${band}This exercise's target180 Hz ±95 cents, about 170–190 HzDefault anchor (180 Hz)`);
   const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
   const box = await extras.boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(stage.y + stage.height);

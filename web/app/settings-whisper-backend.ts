@@ -49,7 +49,7 @@ export function populateBackendOptions(select: HTMLSelectElement, backends: stri
     var label = L.whisperOptionLabel(value);
     // Options can only hold text, so the annotation is appended to the
     // label text via textContent (never innerHTML).
-    var text = avail.available ? label : label + " — " + avail.annotation;
+    var text = avail.available ? label : label + ", " + avail.annotation;
     var opt = el("option", { text: text, attrs: { value: value } });
     if (!avail.available) opt.disabled = true;
     // Keep the saved backend visibly selected even if it is disabled, so the

@@ -148,7 +148,7 @@ export function renderSessionPlan(state: PracticeState, ui: PracticeUI) {
   ui.sessionContext.hidden = false;
   ui.sessionContext.textContent = v.complete
     ? SESSION_COMPLETE_COPY
-    : (v.title ? v.title + " — " : "") + (v.rationale || "");
+    : (v.title ? v.title + ": " : "") + (v.rationale || "");
 }
 
 // Point the exercise selection at the active stage's exercise (guided

@@ -258,7 +258,7 @@ def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> Non
 
 
 CONTEXT = (
-    "Bright & steady — resonance has been running on the darker side, so today leans brighter."
+    "Bright & steady: resonance has been running on the darker side, so today leans brighter."
 )
 
 
