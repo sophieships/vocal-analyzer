@@ -6,7 +6,7 @@ category: how-to
 
 # How exercises are scored
 
-The [pitch exercises](/docs/practice-exercises) in Practise check, moment by moment, whether your pitch is within a tolerance of the target line. This page gives each exercise's tolerance and explains how the **Constant Pitch** and **Chant** target moves between takes.
+The [pitch exercises](/docs/practice-exercises) in Practice check, moment by moment, whether your pitch is within a tolerance of the target line. This page gives each exercise's tolerance and explains how the **Constant Pitch** and **Chant** target moves between takes.
 
 ## Cents tolerance
 
@@ -37,7 +37,7 @@ For a pitch exercise, the recap's numbers add four lines:
 | **85% within ±115 cents of the target** | The share of scored moments within the exercise's tolerance. |
 | **Scored 7.4 s of clear voicing; silence and uncertain frames are left out** | How much sound the lines above rest on. |
 
-A centred median on its own is not a good take: a voice that sat a semitone and a half below the target for half the take and as far above it for the other half has a centred median and 0% within the tolerance.
+A centered median on its own is not a good take: a voice that sat a semitone and a half below the target for half the take and as far above it for the other half has a centered median and 0% within the tolerance.
 
 ## How the target steps
 
@@ -53,11 +53,11 @@ A step never takes the target outside 60–700 Hz, farther from your goal band t
 
 The step is saved only when you choose **Save and analyze**. **Discard** and **Keep today's target** leave the target as it was. Start waits until the exercise list carries the new target; if that list cannot load, **Retry** loads it again. When your goal band or anchor changes while a take runs, that take saves no step.
 
-The 50-cent step and the 75-cent window are chosen progression parameters; no study sets them. They aim for a step big enough to notice and small enough to hold, and a window that treats a median closer to the target than to the next step as centred.
+The 50-cent step and the 75-cent window are chosen progression parameters; no study sets them. They aim for a step big enough to notice and small enough to hold, and a window that treats a median closer to the target than to the next step as centered.
 
 ### Your first take
 
-With no recordings and no saved anchor, the target stays at 180 Hz and does not step. After a usable **Constant Pitch** or **Chant** take, the recap offers the pitch you centred on as your starting target, once you rate the take or skip the rating, for example **Your pitch sat near 120 Hz in this take.** **Use 120 Hz as my starting target** saves it as your practice anchor at once, whether you then save or discard the take; the take you just recorded stays scored against 180 Hz. **Keep the default 180 Hz** saves nothing, and the recap says **Next take: target stays at 180 Hz (you kept the default)**. If the anchor changes before you decide, for example because the recordings it came from were deleted in another tab, the recap says so and saves no step.
+With no recordings and no saved anchor, the target stays at 180 Hz and does not step. After a usable **Constant Pitch** or **Chant** take, the recap offers the pitch you centered on as your starting target, once you rate the take or skip the rating, for example **Your pitch sat near 120 Hz in this take.** **Use 120 Hz as my starting target** saves it as your practice anchor at once, whether you then save or discard the take; the take you just recorded stays scored against 180 Hz. **Keep the default 180 Hz** saves nothing, and the recap says **Next take: target stays at 180 Hz (you kept the default)**. If the anchor changes before you decide, for example because the recordings it came from were deleted in another tab, the recap says so and saves no step.
 
 ### Going back
 

@@ -10,15 +10,15 @@ Vocal Analyzer measures the sound of a recording: how high it is, how far apart 
 
 ## Reference bands, not targets
 
-No band in the app has been tested against listeners. The masculine, androgynous and feminine bands on pitch and resonance summarise published group averages, mostly from cisgender, English-speaking adults. A marker inside a band says where your number sits relative to those averages, not how a particular listener will hear you. A review of the listener studies found a significant risk of bias in them ([Leung 2018](/docs/sources#leung-2018)).
+No band in the app has been tested against listeners. The masculine, androgynous and feminine bands on pitch and resonance summarize published group averages, mostly from cisgender, English-speaking adults. A marker inside a band says where your number sits relative to those averages, not how a particular listener will hear you. A review of the listener studies found a significant risk of bias in them ([Leung 2018](/docs/sources#leung-2018)).
 
 The pitch bands have the most evidence behind them, and the published studies still disagree about where the edges lie: see [Pitch](/docs/pitch#reference-bands). The resonance bands rest on weaker evidence: see [Resonance](/docs/resonance#reference-bands). Your target band is your own choice and doesn't have to match either; see [Set your goal](/docs/goal).
 
 ## What listeners respond to
 
-A systematic review and meta-analysis of 38 studies found that speaking pitch (F0) accounted for 41.6% of the variance in listeners' judgements of speaker gender. Resonance, intonation, loudness and articulation were also associated with those judgements, but the studies did not allow their share to be measured, and the authors found a significant risk of bias in the research ([Leung 2018](/docs/sources#leung-2018)). In 25 trans women, pitch accounted for 41–49% of the variation in listeners' gender ratings, with individual exceptions ([Holmberg 2010](/docs/sources#holmberg-2010)).
+A systematic review and meta-analysis of 38 studies found that speaking pitch (F0) accounted for 41.6% of the variance in listeners' judgments of speaker gender. Resonance, intonation, loudness and articulation were also associated with those judgments, but the studies did not allow their share to be measured, and the authors found a significant risk of bias in the research ([Leung 2018](/docs/sources#leung-2018)). In 25 trans women, pitch accounted for 41–49% of the variation in listeners' gender ratings, with individual exceptions ([Holmberg 2010](/docs/sources#holmberg-2010)).
 
-So pitch is the only cue with a measured share, and it is less than half. There is no reliable ranking of the other cues and no percentage for them. Two voices with the same median pitch can be heard differently, and a number moving towards a band doesn't tell you how much a listener's judgement will change.
+So pitch is the only cue with a measured share, and it is less than half. There is no reliable ranking of the other cues and no percentage for them. Two voices with the same median pitch can be heard differently, and a number moving toward a band doesn't tell you how much a listener's judgment will change.
 
 ## How you hear your own voice
 
@@ -26,7 +26,7 @@ The numbers don't measure how you feel about your voice. In 34 trans women, scor
 
 ## What the app can't hear
 
-The app can't hear strain and can't tell whether a technique is safe for your voice. See [Practise safely](/docs/practice#practise-safely).
+The app can't hear strain and can't tell whether a technique is safe for your voice. See [Practice safely](/docs/practice#practice-safely).
 
 A voice teacher or speech-language pathologist hears things a measurement can't: tension you are holding, how you are using your breath, and whether a way of speaking will last or will tire your voice. The app is useful alongside that work, to follow your numbers over time, not instead of it.
 
@@ -43,4 +43,4 @@ The bands and the vowel classes come from English speakers. In tonal languages p
 
 ## Evidence dots
 
-The coloured dot on each cell in **Everything measured** says how well the measurement itself has been checked, for example against reference measurements from outside the project. It says nothing about how listeners hear your voice. The only listener-based measurement is **Voice quality, estimated**, which predicts voice-quality ratings, not gender; both versions show it in **Everything measured** ([Voice quality, estimated](/docs/quality#voice-quality-estimated)). [Your first result](/docs/first-result#evidence-dots) explains each dot.
+The colored dot on each cell in **Everything measured** says how well the measurement itself has been checked, for example against reference measurements from outside the project. It says nothing about how listeners hear your voice. The only listener-based measurement is **Voice quality, estimated**, which predicts voice-quality ratings, not gender; both versions show it in **Everything measured** ([Voice quality, estimated](/docs/quality#voice-quality-estimated)). [Your first result](/docs/first-result#evidence-dots) explains each dot.

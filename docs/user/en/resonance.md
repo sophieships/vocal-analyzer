@@ -14,15 +14,15 @@ category: explanation
 
 ## What you see
 
-Formants are tracked over the whole recording and summarised from the voiced moments. The app tries several settings for the highest formant frequency it looks for and keeps the one that tracks your formants most steadily.
+Formants are tracked over the whole recording and summarized from the voiced moments. The app tries several settings for the highest formant frequency it looks for and keeps the one that tracks your formants most steadily.
 
 ### Formant dispersion
 
-The spacing between neighbouring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a report in **Recordings**. The caption reads **primary resonance metric**, followed by how far it is from your target band when you have one. It needs at least three formants; otherwise the cell is missing.
+The spacing between neighboring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a report in **Recordings**. The caption reads **primary resonance metric**, followed by how far it is from your target band when you have one. It needs at least three formants; otherwise the cell is missing.
 
 ### Vocal tract length
 
-The same number converted to centimetres: the speed of sound divided by twice the dispersion. It always moves opposite to dispersion and adds no new information; a shorter length is the same as a higher dispersion. **Resonance unit** in Settings shows resonance this way across the app; see [Set your goal](/docs/goal#resonance-in-hz-or-cm). Values above 25 cm are discarded together with the dispersion, because a human vocal tract is not that long.
+The same number converted to centimeters: the speed of sound divided by twice the dispersion. It always moves opposite to dispersion and adds no new information; a shorter length is the same as a higher dispersion. **Resonance unit** in Settings shows resonance this way across the app; see [Set your goal](/docs/goal#resonance-in-hz-or-cm). Values above 25 cm are discarded together with the dispersion, because a human vocal tract is not that long.
 
 ### Formant medians
 
@@ -54,8 +54,8 @@ These bands come from the project's own review of published adult ranges, not fr
 
 ## When it's unreliable
 
-- **High pitch.** Above a median pitch of about 200 Hz, the harmonics are far apart and the formant tracker is less accurate, so the report shows **High pitch makes formant tracking less accurate** under **Recording quality**. Treat resonance as approximate. When your pitch comes close to F1, the estimate is less certain again. This affects exactly the people training towards a higher voice, so compare recordings made at a similar pitch.
+- **High pitch.** Above a median pitch of about 200 Hz, the harmonics are far apart and the formant tracker is less accurate, so the report shows **High pitch makes formant tracking less accurate** under **Recording quality**. Treat resonance as approximate. When your pitch comes close to F1, the estimate is less certain again. This affects exactly the people training toward a higher voice, so compare recordings made at a similar pitch.
 - **Sample rate below 16 kHz.** No resonance numbers are measured.
 - **Noise, clipping and compression.** Noise and clipping make resonance less certain. Video-call audio shifts the formants even when pitch is unaffected; see [Record a good sample](/docs/recording#no-video-call-audio).
 - **Few vowels.** A recording of a single vowel or a few words measures those vowels, not your resonance in general. Read the same passage each time.
-- **Live resonance in Practice** uses a different, quicker method and reads higher; see [Practise](/docs/practice#live-numbers-are-not-the-saved-analysis).
+- **Live resonance in Practice** uses a different, quicker method and reads higher; see [Practice](/docs/practice#live-numbers-are-not-the-saved-analysis).

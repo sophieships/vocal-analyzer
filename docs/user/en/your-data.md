@@ -28,7 +28,7 @@ A backup file is the only copy of your data outside this browser.
 
 ## Back up
 
-Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was cancelled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analysis runtime, which the app downloads again when it needs it, or the speaker model, which you install again in Settings.
+Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was canceled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analysis runtime, which the app downloads again when it needs it, or the speaker model, which you install again in Settings.
 
 Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice ([Backups](/docs/privacy#backups)). The backup is the only way to save data out of the browser version; there is no download for a single recording.
 

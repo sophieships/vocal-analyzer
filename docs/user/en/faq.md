@@ -30,7 +30,7 @@ The app measures the recording's level but doesn't show it. The level of a recor
 
 Testosterone lowers pitch over months. In one study, average pitch fell at 3, 6 and 12 months of treatment, with large differences between people ([Nygren 2016](/docs/sources#nygren-2016)). A meta-analysis of 19 studies found that after one year of testosterone, 21% of participants (95% CI 5–43%) had not reached the cisgender male norm of a pitch at or below 131 Hz; 21% reported that their voice did not fully match their gender, and 16% were not fully satisfied with it ([Ziegler 2018](/docs/sources#ziegler-2018)).
 
-Oestrogen has not been associated with measurable voice changes ([Coleman 2022](/docs/sources#coleman-2022), chapter 14), and hormone treatment for trans women does not affect the voice ([Leyns 2021](/docs/sources#leyns-2021)). Feminizing hormones alone won't raise your pitch or change your resonance.
+Estrogen has not been associated with measurable voice changes ([Coleman 2022](/docs/sources#coleman-2022), chapter 14), and hormone treatment for trans women does not affect the voice ([Leyns 2021](/docs/sources#leyns-2021)). Feminizing hormones alone won't raise your pitch or change your resonance.
 
 ### Is my audio uploaded anywhere?
 
@@ -38,7 +38,7 @@ No. Your recordings, transcripts and results stay on your device, or on the comp
 
 ### Does the app know my gender?
 
-No. It measures sound. It doesn't infer anyone's gender or identity, and the bands describe averages of other people's voices, not a judgement of yours. See [What it isn't](/docs/#what-it-isnt).
+No. It measures sound. It doesn't infer anyone's gender or identity, and the bands describe averages of other people's voices, not a judgment of yours. See [What it isn't](/docs/#what-it-isnt).
 
 ### Can I use it for languages other than English?
 

@@ -18,9 +18,9 @@ Speaker similarity needs the speaker model. In the browser version, install it o
 
 The report doesn't show a speaker-similarity cell.
 
-On **Progress**, once two or more recordings have been analysed with the speaker model, the trend's **Metric** control offers **Similarity**. It plots voice similarity for each take, compared with your earliest saved recording that used the same version of the model. The first point is always 1.00, because it is compared with itself. The caption under the chart ends **Higher means more alike; it is not a gender score.**
+On **Progress**, once two or more recordings have been analyzed with the speaker model, the trend's **Metric** control offers **Similarity**. It plots voice similarity for each take, compared with your earliest saved recording that used the same version of the model. The first point is always 1.00, because it is compared with itself. The caption under the chart ends **Higher means more alike; it is not a gender score.**
 
-In the installed app you can also compare one analysis with a recording you choose. Enroll that recording under Settings → **Analysis defaults** → **Speaker references**: type a name, press **Choose audio file** and pick the recording, whose name then shows beside the button, and press **Enroll**. Enrolling needs the speaker model. Name the reference when you analyse from the command line. The browser version has no **Speaker references** in Settings, because it has no control yet that names a reference for an analysis or for **Progress**. References already enrolled in this browser stay stored and go into backups. A reference keeps only the model's description of the voice, not the recording.
+In the installed app you can also compare one analysis with a recording you choose. Enroll that recording under Settings → **Analysis defaults** → **Speaker references**: type a name, press **Choose audio file** and pick the recording, whose name then shows beside the button, and press **Enroll**. Enrolling needs the speaker model. Name the reference when you analyze from the command line. The browser version has no **Speaker references** in Settings, because it has no control yet that names a reference for an analysis or for **Progress**. References already enrolled in this browser stay stored and go into backups. A reference keeps only the model's description of the voice, not the recording.
 
 Read the direction across several takes. A single value means little on its own, and the model's scale is not calibrated, so there is no value that counts as a match.
 
@@ -30,6 +30,6 @@ Read the direction across several takes. A single value means little on its own,
 - **The setup changes it.** A different microphone, room or distance lowers the value even when your voice hasn't changed. Record every take with the same setup and passage; see [Record a good sample](/docs/recording) and [Track progress](/docs/progress).
 - **Short recordings** give an unstable value. Use several seconds of continuous speech, for references too.
 - **Below 16 kHz** the recording isn't compared at all.
-- **A new model version** starts a new series. Takes analysed with an older version of the speaker model leave the chart until you analyse them again.
+- **A new model version** starts a new series. Takes analyzed with an older version of the speaker model leave the chart until you analyze them again.
 
 The model comes from the WeSpeaker toolkit ([Wang 2023](/docs/sources#wang-2023)).

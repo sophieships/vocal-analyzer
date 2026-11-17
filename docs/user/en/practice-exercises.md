@@ -6,7 +6,7 @@ category: how-to
 
 # The exercises
 
-Pick an exercise from the card at the top of [Practise](/docs/practice). [How exercises are scored](/docs/exercises) gives each scored exercise's tolerance.
+Pick an exercise from the card at the top of [Practice](/docs/practice). [How exercises are scored](/docs/exercises) gives each scored exercise's tolerance.
 
 | Exercise | What you do | Scored |
 |---|---|---|
