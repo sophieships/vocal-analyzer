@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { checkLimits, digest, localPath, MAX_FILE_BYTES } from '../../web/deploy/release.mjs';
+import { checkLimits, digest, inventory, localPath, MAX_FILE_BYTES, shellVersion } from '../../web/deploy/release.mjs';
 import { startPreview } from '../../web/deploy/preview.mjs';
 import { APP_LICENSE, assemble, LICENSE, NOTICES, writeAppFixture, writeDocsFixture, writeRuntimeFixture, writeSpeakerPackageFixture } from '../e2e/release-fixture.mjs';
 
@@ -129,6 +129,47 @@ test('the next release carries forward the runtime and revocations of a copy sav
       assert.equal(await digest(resolve(next.output, path.slice(1))), await digest(resolve(live.output, path.slice(1))), path);
     }
     assert.deepEqual(JSON.parse(await readFile(resolve(next.output, 'revoked-releases.json'))).shellVersions, [revoked]);
+    const checked = command('check.mjs', ['--dir', next.output]);
+    assert.equal(checked.status, 0, checked.stderr);
+  } finally {
+    await preview?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+// Rewrites an assembled release as the first one was published: release.json without transfer
+// sizes, and the inventories that pin it.
+async function withoutTransferSizes(output) {
+  const write = (name, value) => writeFile(resolve(output, name), JSON.stringify(value));
+  const { runtimeTransferBytes, ...release } = JSON.parse(await readFile(resolve(output, 'release.json')));
+  await write('release.json', release);
+  const shell = JSON.parse(await readFile(resolve(output, 'shell-manifest.json')));
+  const pinned = (await inventory(output)).find(file => file.path === 'release.json');
+  Object.assign(shell.files.find(file => file.path === '/release.json'), { sha256: pinned.sha256, size_bytes: pinned.size_bytes });
+  await write('shell-manifest.json', { ...shell, version: shellVersion(shell.files) });
+  const delivery = JSON.parse(await readFile(resolve(output, 'delivery.json')));
+  await write('delivery.json', { ...delivery, files: (await inventory(output)).filter(file => file.path !== 'delivery.json') });
+}
+
+test('a live deployment without transfer sizes is saved as the previous release, and is refused as a release to publish', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  let preview;
+  try {
+    const live = await fixtures(resolve(directory, 'live'));
+    assert.equal(assemble(live).status, 0);
+    await withoutTransferSizes(live.output);
+    const refused = command('check.mjs', ['--dir', live.output]);
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /Runtime transfer sizes name the downloaded files/);
+    preview = await startPreview({ dir: live.output });
+    await assert.rejects(execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url]), /Runtime transfer sizes name the downloaded files/);
+    const saved = resolve(directory, 'saved');
+    await execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url, '--save', saved]);
+    const next = { ...await fixtures(resolve(directory, 'next'), { runtimeId: 'next-runtime', fill: 7 }), previous: saved };
+    const assembled = assemble(next);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const old = JSON.parse(await readFile(resolve(live.output, 'release.json')));
+    assert.equal(await digest(resolve(next.output, old.runtimeManifestUrl.slice(1))), await digest(resolve(live.output, old.runtimeManifestUrl.slice(1))));
     const checked = command('check.mjs', ['--dir', next.output]);
     assert.equal(checked.status, 0, checked.stderr);
   } finally {
