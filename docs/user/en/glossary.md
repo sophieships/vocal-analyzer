@@ -10,8 +10,8 @@ Each measurement below shows the same text as its **?** button on the reading's 
 
 ## Terms
 
-- **[Compare](/docs/progress#compare)**: two recordings on one page, older and newer, with how far pitch, resonance and expressiveness moved against your bands.
 - **[All measurements](/docs/first-result#all-measurements)**: every measurement of a recording, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
+- **[Compare](/docs/progress#compare)**: two recordings on one page, older and newer, with how far pitch, resonance and expressiveness moved against your bands.
 - **[Evidence](/docs/first-result#evidence)**: the line under each measurement's name, which says how well the measurement itself has been checked, not how listeners hear your voice.
 - **[F0](/docs/pitch)**: fundamental frequency, how many times per second your vocal folds vibrate, which you hear as pitch.
 - **[Formant](/docs/resonance)**: a frequency your vocal tract amplifies; F1 is the lowest, and the spacing between formants is the resonance number.
@@ -22,7 +22,7 @@ Each measurement below shows the same text as its **?** button on the reading's 
 - **[Not measured](/docs/first-result#not-measured)**: the measurements a recording couldn't give, with the reasons.
 - **[On the contour, On the target](/docs/practice-exercises)**: in the recap, the share of time your live pitch stayed close to a scored exercise's target line.
 - **[Profile](/docs/goal#choose-a-profile)**: the setting that picks your bands, one of the three reference profiles or **Tracking only**.
-- **[Reading](/docs/first-result)**: what **Recordings** shows for one recording, from the sentence about each measurement that has a band down to **Everything measured**.
+- **[Reading](/docs/first-result)**: what **Recordings** shows for one recording, from the sentence about each measurement that has a band down to the **All measurements** button.
 - **[Recording](/docs/first-result#upload-or-record)**: anything listed in **Recordings**, either a file you added or a Practice take you saved.
 - **[Recording quality](/docs/first-result#recording-quality)**: a note under the reading's scales that names a problem with the recording itself, such as noise or clipping.
 - **[Reference band](/docs/limits#reference-bands-not-targets)**: a masculine, androgynous or feminine range that summarizes published group averages and has not been tested with listeners.
