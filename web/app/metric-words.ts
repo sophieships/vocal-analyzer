@@ -19,7 +19,7 @@ export interface MetricRead {
 }
 export type DeltaKind = 'inside' | 'toward' | 'away' | 'steady' | 'plain';
 
-/** A value with its unit: whole Hz, tenths of a centimetre or semitone ("223 Hz", "4.2 ST"). */
+/** A value with its unit: whole Hz, tenths of a centimeter or semitone ("223 Hz", "4.2 ST"). */
 export function valueText(value: number, unit: string) {
   return (unit === 'Hz' ? Math.round(value) : value.toFixed(1)) + ' ' + unit;
 }

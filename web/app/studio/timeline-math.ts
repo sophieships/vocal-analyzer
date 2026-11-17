@@ -239,7 +239,7 @@ export function laneBounds(values: number[], range: ReferenceRange | null | unde
 
 // Time-axis tick labels for a view of `span` seconds across `plotWidth` px:
 // the smallest interval that keeps labels at least 60 px apart. Sub-second
-// intervals label tenths ("0:00.5"), so neighbouring labels never repeat.
+// intervals label tenths ("0:00.5"), so neighboring labels never repeat.
 export function timeTicks(viewStart: number, viewEnd: number, plotWidth: number) {
   var span = viewEnd - viewStart;
   if (!(span > 0) || !(plotWidth > 0)) return [];

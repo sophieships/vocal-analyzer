@@ -33,7 +33,7 @@ case "$(uname -s) $(uname -m)" in
     ;;
 esac
 
-# rustup-init picks its behaviour from its file name, so the download keeps that name. It
+# rustup-init picks its behavior from its file name, so the download keeps that name. It
 # lands under RUSTUP_HOME, where the next attempt clears what a failed one left.
 dir="$RUSTUP_HOME/rustup-init"
 rm -rf -- "${dir:?}"

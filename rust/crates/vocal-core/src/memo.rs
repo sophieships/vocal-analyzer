@@ -91,7 +91,7 @@ thread_local! {
 }
 
 /// Run `run` with `caches` installed on this thread, then take them back, also when `run`
-/// panics. A call nested inside `run` with other caches restores these afterwards.
+/// panics. A call nested inside `run` with other caches restores these afterward.
 pub fn with_caches<T>(caches: &mut Caches, run: impl FnOnce() -> T) -> T {
     struct Restore<'a> {
         caches: &'a mut Caches,

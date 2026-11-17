@@ -168,7 +168,7 @@ fn band_flatness(freqs: &[f64], power: &[f64]) -> f64 {
     libm::exp(mean(&logs)) / mean(&band)
 }
 
-/// `sibilant_spectral_moments`: centre of gravity, spread, skewness and kurtosis of the
+/// `sibilant_spectral_moments`: center of gravity, spread, skewness and kurtosis of the
 /// power between `low_hz` and `high_hz`.
 pub fn sibilant_spectral_moments(
     freqs: &[f64],
@@ -346,7 +346,7 @@ fn median_of_medians(
     median(&medians)
 }
 
-/// The median over segments of each segment's median centre of gravity, spread, skewness
+/// The median over segments of each segment's median center of gravity, spread, skewness
 /// and kurtosis.
 fn segment_moment_medians(segments: &[SibilantSegment]) -> [f64; 4] {
     [

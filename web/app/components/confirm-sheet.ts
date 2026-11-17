@@ -16,7 +16,7 @@ interface ConfirmRequest {
   cancelLabel?: string;
   /** Primary makes the confirming button the view's one action, for a choice that loses nothing either way. */
   confirmKind?: 'primary' | 'secondary';
-  /** From 640 px a centred dialog over the scrim (the delete prompts) instead of a popover at the opener. */
+  /** From 640 px a centered dialog over the scrim (the delete prompts) instead of a popover at the opener. */
   dialog?: boolean;
 }
 

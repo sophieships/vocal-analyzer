@@ -2,7 +2,7 @@
  * What the timeline paints, as functions of a canvas context and the geometry timeline.ts
  * resolves (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): a lane's band strip with its
  * edge numbers, a contour, the words lane as words or as phrase blocks, the time axis and the
- * playhead line. Colours come from timeline-palette.ts; nothing here reads state.
+ * playhead line. Colors come from timeline-palette.ts; nothing here reads state.
  */
 import { strokeBandLaneEdges } from '../components/band-lane';
 import type { Overflow } from '../components/band-domain';
@@ -115,7 +115,7 @@ export function drawContour(
  * The words lane at a readable zoom: each word at its start time, a word that sat mostly outside
  * the band in the outside ink unless `plain` (most of the take's words did), the word being spoken on a --surface-2 box with --text-1 text. Where
  * two words would overlap the later one is left out, except that the word being spoken is always
- * drawn and its neighbours give way to it. Returns the left edge of the first word drawn
+ * drawn and its neighbors give way to it. Returns the left edge of the first word drawn
  * (Infinity when none is), so the lane's name is drawn only where no word is.
  */
 export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf, plain: boolean) {
@@ -157,7 +157,7 @@ export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, 
 /**
  * The words lane at a wide zoom: one block per phrase, its bottom part in the inside ink for the
  * share of its voiced time inside the band; the phrase being played is lit. A wordless stretch is
- * a short dash at mid-height, the first one in view labelled "No words".
+ * a short dash at mid-height, the first one in view labeled "No words".
  */
 export function drawPhraseBlocks(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf) {
   let labelled = false;
@@ -190,7 +190,7 @@ export function drawPhraseBlocks(ctx: CanvasRenderingContext2D, w: number, lane:
   }
 }
 
-/** The time axis under the lanes: labels centred on their ticks, the last kept inside the canvas. */
+/** The time axis under the lanes: labels centered on their ticks, the last kept inside the canvas. */
 export function drawTimeAxis(ctx: CanvasRenderingContext2D, w: number, y: number, ticks: Array<{ time: number; label: string }>, xOf: XOf) {
   ctx.font = AXIS_FONT;
   ctx.fillStyle = TL.axisText;

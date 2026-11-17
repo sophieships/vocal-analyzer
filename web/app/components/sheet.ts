@@ -10,7 +10,7 @@ interface SheetProps {
   initialFocus?: HTMLElement;
   /** A modifier class for the panel, e.g. "va-confirm". */
   className?: string;
-  /** False keeps the sheet off the opener from 640 px (a centred dialog, styled by the caller's class). */
+  /** False keeps the sheet off the opener from 640 px (a centered dialog, styled by the caller's class). */
   anchored?: boolean;
   onClose?(): void;
 }

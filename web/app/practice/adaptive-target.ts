@@ -1,21 +1,21 @@
 /*
  * Between-take pitch target steps for the held-note exercises (Constant Pitch and Chant), and the
  * first-use offer of a measured anchor. Pure decisions: `pitch-target.ts` shows and saves them.
- * The step size and the centre window are chosen progression parameters (docs/design/adaptive-pitch-target.md).
+ * The step size and the center window are chosen progression parameters (docs/design/adaptive-pitch-target.md).
  */
 import { median } from '../practice-logic';
 import type { TakeContext } from './take-context';
 
 /** One step is half an equal-tempered semitone. */
 const STEP_CENTS = 50;
-/** A median within this many cents of the target counts as centred. */
+/** A median within this many cents of the target counts as centered. */
 const CENTRE_WINDOW_CENTS = 75;
 const MIN_SCORED_MS = 2000;
 /** A take is usable when its scored frames cover at least 4/5 of the held-note interval. */
 const COVERAGE = [4, 5];
 /** An advance needs at least 4/5 of the scored frames within tolerance, compared by raw counts. */
 const WITHIN = [4, 5];
-/** A retreat needs at least 4/5 of the scored frames beyond the centre window on the side away from the goal. */
+/** A retreat needs at least 4/5 of the scored frames beyond the center window on the side away from the goal. */
 const MISS = [4, 5];
 const ANCHOR_BOUNDS_HZ = [60, 700] as const;
 

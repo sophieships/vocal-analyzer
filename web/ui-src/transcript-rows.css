@@ -208,7 +208,7 @@
   .va-transcript__all {
     justify-content: center;
   }
-  /* "Follow playback": centred over the edge of the window, its top set by the script; on a phone,
+  /* "Follow playback": centered over the edge of the window, its top set by the script; on a phone,
      fixed in the band of the page that follows, above the docked timeline. */
   .va-transcript .va-transcript__follow {
     position: absolute;

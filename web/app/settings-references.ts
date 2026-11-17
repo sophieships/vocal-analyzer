@@ -28,7 +28,7 @@ export function buildReferencesSection(): HTMLElement {
   referenceUi.name = el("input", { class: "sel", attrs: {
     id: "reference-name", name: "name", type: "text", maxlength: 64, autocomplete: "off",
     placeholder: "Name", "aria-label": "Reference name" } });
-  // The native input stays labelled in the DOM, visually hidden; the button opens its picker.
+  // The native input stays labeled in the DOM, visually hidden; the button opens its picker.
   referenceUi.file = el("input", { class: "sr-only", attrs: {
     id: "reference-file", name: "file", type: "file", accept: "audio/*", "aria-label": "Reference audio", tabindex: -1 },
     on: { change: showChosenFile } });

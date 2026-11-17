@@ -45,7 +45,7 @@ export function zoomSpan(span: number, direction: -1 | 1, duration: number) {
   return Math.max(Math.min(MIN_SPAN_SECONDS, duration), Math.min(duration, next));
 }
 
-/** The window of `span` seconds around `cursor`: centred on it, clamped to the recording. */
+/** The window of `span` seconds around `cursor`: centered on it, clamped to the recording. */
 export function viewFor(cursor: number, span: number, duration: number): View {
   if (!(duration > 0) || span >= duration) return { start: 0, end: Math.max(0, duration || 0) };
   const start = Math.max(0, Math.min(duration - span, cursor - span / 2));
@@ -53,9 +53,9 @@ export function viewFor(cursor: number, span: number, duration: number): View {
 }
 
 /**
- * The time the phone's Phrase window centres on: the playhead, except before the first row, where
+ * The time the phone's Phrase window centers on: the playhead, except before the first row, where
  * the window holds the row's start FIT_PAD_SECONDS inside its left edge, so a take that opens on
- * silence shows its first sound. The window moves with the playhead once it reaches that centre.
+ * silence shows its first sound. The window moves with the playhead once it reaches that center.
  */
 export function compactCentre(rows: readonly TranscriptRow[], time: number, span: number) {
   const first = rows[0];
@@ -157,7 +157,7 @@ export function valueAt(series: Series, time: number, window = READ_WINDOW_SECON
 export interface Readout {
   time: string;
   word: string | null;
-  /** The pitch with its band status ("172 Hz", "inside your band"); the state colours the value. */
+  /** The pitch with its band status ("172 Hz", "inside your band"); the state colors the value. */
   pitch: { text: string; status: string | null; state: BandReading['state'] } | null;
   resonance: string | null;
 }

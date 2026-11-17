@@ -29,7 +29,7 @@ function targetAt(exercise: Exercise, t: number): number | null {
   return points[points.length - 1].value;
 }
 
-/** The ribbon's area and centre line as SVG paths in the plot's 0–100 box, with "now" at `nowX` and exercise time `nowS`. */
+/** The ribbon's area and center line as SVG paths in the plot's 0–100 box, with "now" at `nowX` and exercise time `nowS`. */
 export function ribbonPaths(exercise: Exercise, nowS: number, domain: Domain, nowX: number) {
   const perS = nowX / CONTOUR_PAST_S;
   const y = (value: number) => (100 - L.pitchFraction(value, domain.min, domain.max) * 100).toFixed(1);

@@ -10,7 +10,7 @@ export interface StepResult {
   toleranceCents: number;
 }
 
-/** Within this many cents of the target, the median reads as centred. */
+/** Within this many cents of the target, the median reads as centered. */
 const CENTRED_WORDING_CENTS = 15;
 
 function semitones(cents: number) {
@@ -39,7 +39,7 @@ function lines({ score, toleranceCents }: StepResult) {
 
 // StepResults: each step of a cents-scored take, as where its frames sat against the target (the
 // median offset), how widely they spread, how many sat within tolerance and how much voicing that
-// rests on. A centred median says nothing about success on its own, so the four always show together.
+// rests on. A centered median says nothing about success on its own, so the four always show together.
 export function stepResults() {
   const root = el('div', { class: 'va-step-results' });
   return {

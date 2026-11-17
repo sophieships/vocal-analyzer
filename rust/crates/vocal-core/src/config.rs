@@ -4,7 +4,7 @@
 //! (`src/vocal_analyzer/realtime/models.py`) with the `_validate_*`, `_optional_*` and
 //! `_coerce_enabled_metrics` helpers they call: defaults, unknown-key rejection, type,
 //! range and cross-field checks in the reference's order, with its messages. A float
-//! setting is a Python `float` afterwards, so `-0.0` reads back as `0.0` and an integer
+//! setting is a Python `float` afterward, so `-0.0` reads back as `0.0` and an integer
 //! as a float.
 
 use std::cmp::Ordering;

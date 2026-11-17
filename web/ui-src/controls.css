@@ -131,7 +131,7 @@
     font: var(--text-caption);
   }
 
-  /* — Segmented: the chosen segment is raised, never coloured — */
+  /* — Segmented: the chosen segment is raised, never colored — */
   /* Each button starts from its label's width and shares the spare width. At large text the
      buttons wrap onto more rows, and a long label wraps in its button between words. */
   .va-seg {

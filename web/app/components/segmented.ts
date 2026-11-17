@@ -9,7 +9,7 @@ interface SegmentedProps<Value extends string> {
   onChange(value: Value): void;
 }
 
-// Segmented control: the chosen segment is raised, never coloured, and carries aria-pressed.
+// Segmented control: the chosen segment is raised, never colored, and carries aria-pressed.
 // aria-pressed is the chosen value, so a caller that shows a value chosen elsewhere sets it there.
 // Event: onChange(value) when the person picks a different segment.
 export function segmented<Value extends string>(props: SegmentedProps<Value>): HTMLElement {

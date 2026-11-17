@@ -23,7 +23,7 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // keep per-frame `raw` for the marker position so scales keep their instant
   // feel. stateFor reads the bands at call time through takeBands(), so band
   // edits apply between takes without rebuilding the reducers while a live
-  // take keeps its frozen pair. Both reducers always run — the trace colour
+  // take keeps its frozen pair. Both reducers always run — the trace color
   // and the summary stay correct even when a gauge is hidden.
   var pitchDisplay = L.createFeedbackDisplay({
     holdMs: 600,
@@ -34,7 +34,7 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
       return reading.state === "none" ? null : reading.state;
     },
   });
-  // A faint "centre" marker alongside the live pitch needle: the running median
+  // A faint "center" marker alongside the live pitch needle: the running median
   // speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
   // live to show contour — but the training outcome is where the median sits,
   // not whether every syllable is in the target band; this marks that central tendency
@@ -120,7 +120,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   }
   if (disp != null) state.dispersionSamples.push(disp);
 
-  // Both displays advance on every packet (trace colour + summary stay
+  // Both displays advance on every packet (trace color + summary stay
   // correct even when a gauge is hidden); visible gauges render from them.
   var pitchView = readouts.pitchDisplay.update(nowMs, voicedF0);
   var centerView = readouts.pitchCenter.update(nowMs, scoredPitchF0);
@@ -201,7 +201,7 @@ export function renderLive(surface: PracticeSurface) {
 }
 
 // One shared coalescer: rAF in the browser (and the jsdom harness), synchronous
-// when requestAnimationFrame is absent so behaviour is identical, uncoalesced.
+// when requestAnimationFrame is absent so behavior is identical, uncoalesced.
 var scheduleLiveRender = L.createFrameScheduler<PracticeSurface>(
   (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function")
     ? window.requestAnimationFrame.bind(window)

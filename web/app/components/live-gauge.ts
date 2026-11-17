@@ -1,7 +1,7 @@
 /*
  * The live gauge (DESIGN-COMPONENTS.md §4, live variant): the band-scale stood upright, higher
  * values higher. The band is a zone across the full width that fills while the value is inside;
- * outside it, the edge to reach shows as a line in the near or out colour. The marker is a dot at
+ * outside it, the edge to reach shows as a line in the near or out color. The marker is a dot at
  * the right-hand end of the trace with a guide line across the width. The domain follows D10 and
  * is set once per take (setScale), so it never moves while the person speaks; a value beyond it
  * pins the marker to the edge and keeps its own number with an over- or under-range cue.
@@ -43,7 +43,7 @@ export interface LiveFrame {
   spread?: Range | null;
   /** The trace as an SVG path in the plot's 0–100 box, from the host's trace samples. */
   trace: string;
-  /** A moving contour's tolerance ribbon and dashed centre line in the plot's 0–100 box; inside while the voice is on it. */
+  /** A moving contour's tolerance ribbon and dashed center line in the plot's 0–100 box; inside while the voice is on it. */
   ribbon?: { area: string; centre: string; inside: boolean } | null;
   /** The frame's time in ms, for the 150 ms state hold; Date.now() when left out. */
   atMs?: number;

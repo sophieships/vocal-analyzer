@@ -61,8 +61,8 @@ export function buildTransportControls(surface: PracticeSurface) {
     }
     state.exercise = (e.target as HTMLSelectElement).value;
     // A manual pick that diverges from the active rung drops the ladder to free practice, so a
-    // saved take never records a stage that was not practised. Mid-recap changes skip the
-    // switch: the pending advance must still land on the practised rung.
+    // saved take never records a stage that was not practiced. Mid-recap changes skip the
+    // switch: the pending advance must still land on the practiced rung.
     if (state.sessionMachine && !recapPending(state)) {
       var v = state.sessionMachine.view();
       if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
