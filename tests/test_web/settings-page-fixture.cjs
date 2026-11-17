@@ -99,7 +99,7 @@ function mergePreferences(stored, patch) {
 
 // The control named `name` by its aria-label (a band handle) or its <label> (a Select, a Field);
 // `byLabel` looks at the <label> first, for a field that shares its name with a band handle.
-function labelled(doc, name, byLabel = false) {
+function labeled(doc, name, byLabel = false) {
   const label = Array.from(doc.querySelectorAll('label')).find((item) => item.textContent === name);
   const node = doc.querySelector(`[aria-label="${name}"]`);
   if (label && (byLabel || !node)) return doc.getElementById(label.getAttribute('for'));
@@ -160,7 +160,7 @@ function bandEditors(doc) {
 function snapshotSettings(doc) {
   const radios = Array.from(doc.querySelectorAll('.va-settings-profile [role="radio"]'));
   const bands = doc.querySelector('.va-settings-profile__bands');
-  const pitchError = Array.from(labelled(doc, 'Pitch floor').closest('.va-setting').querySelectorAll('.va-field__message'))
+  const pitchError = Array.from(labeled(doc, 'Pitch floor').closest('.va-setting').querySelectorAll('.va-field__message'))
     .find((message) => !message.hidden) || null;
   const undo = doc.querySelector('.va-undo');
   return {
@@ -188,9 +188,9 @@ function snapshotSettings(doc) {
     undoBar: undo && !undo.hidden ? undo.querySelector('.va-undo__text').textContent : null,
     referencesShown: !doc.getElementById('reference-form').closest('.va-settings__group').hidden,
     analysis: Object.fromEntries(['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
-      .map((label) => [label, labelled(doc, label).value])),
+      .map((label) => [label, labeled(doc, label).value])),
     pitchError: textOf(pitchError),
-    backendWarning: textOf(labelled(doc, 'Whisper backend').closest('.va-setting').nextElementSibling),
+    backendWarning: textOf(labeled(doc, 'Whisper backend').closest('.va-setting').nextElementSibling),
     display: shownDisplay(doc),
     sections: Array.from(doc.querySelectorAll('.va-summary')).filter((node) => !node.hidden).map((node) => {
       const toggle = node.querySelector('.va-summary__toggle');
@@ -284,4 +284,4 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
   };
 }
 
-module.exports = { labelled, profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };
+module.exports = { labeled, profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };

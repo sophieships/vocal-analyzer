@@ -36,7 +36,7 @@ def test_labelled_frame_metrics_skip_ambiguous_frames_and_count_octave_errors() 
     labels = np.array([200.0, 200.0, np.nan, 0.0, 200.0])
     estimated = np.array([200.0, 400.0, 100.0, 0.0, 0.0])
 
-    metrics = neural_pitch.labelled_frame_metrics(labels, estimated)
+    metrics = neural_pitch.labeled_frame_metrics(labels, estimated)
 
     assert metrics["ambiguous_frames"] == 1
     assert metrics["frame_count"] == 4

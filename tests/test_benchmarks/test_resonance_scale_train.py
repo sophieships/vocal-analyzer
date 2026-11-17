@@ -18,7 +18,7 @@ def envelope_db(position_bins: np.ndarray) -> np.ndarray:
     """A made-up envelope on the 48-bins-per-octave grid from 80 Hz: three resonances."""
     peaks = ((110.0, 14.0), (176.0, 10.0), (212.0, 8.0))
     return sum(
-        height * np.exp(-0.5 * ((position_bins - centre) / 6.0) ** 2) for centre, height in peaks
+        height * np.exp(-0.5 * ((position_bins - center) / 6.0) ** 2) for center, height in peaks
     )
 
 

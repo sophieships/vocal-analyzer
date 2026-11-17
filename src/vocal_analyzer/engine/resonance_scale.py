@@ -131,13 +131,13 @@ def _usable_frames(
     f0 = np.where(np.isfinite(f0_hz) & (f0_hz > 0), f0_hz, 0.0)
     safe = np.where(f0 > 0, f0, 1.0)
     half = np.round(np.clip(2.0 / safe, 0.0125, 0.025) * rate)
-    centre = np.round(times_s * rate)
+    center = np.round(times_s * rate)
     fk = np.arange(1, MAX_HARMONICS + 1)[None, :] * f0[:, None]
     in_band = (fk >= F_LO_HZ) & (fk <= np.minimum(F_HI_HZ, rate / 2 - f0)[:, None])
     usable = (
         (f0 > 0)
-        & (centre - half >= 0)
-        & (centre + half <= len(samples))
+        & (center - half >= 0)
+        & (center + half <= len(samples))
         & (in_band.sum(1) >= MIN_HARMONICS)
     )
     return np.flatnonzero(usable)
@@ -156,9 +156,9 @@ def harmonic_frames(
     for row, frame in enumerate(index):
         f0 = float(f0_hz[frame])
         half = round(min(max(2.0 / f0, 0.0125), 0.025) * rate)
-        centre = round(float(times_s[frame]) * rate)
+        center = round(float(times_s[frame]) * rate)
         window = windows.setdefault(half, np.hanning(2 * half))
-        spectrum = np.abs(np.fft.rfft(samples[centre - half : centre + half] * window, N_FFT))
+        spectrum = np.abs(np.fft.rfft(samples[center - half : center + half] * window, N_FFT))
         fk = k * f0
         keep = (fk >= F_LO_HZ) & (fk <= min(F_HI_HZ, rate / 2 - f0))
         width = max(1, round(0.2 * f0 / step))

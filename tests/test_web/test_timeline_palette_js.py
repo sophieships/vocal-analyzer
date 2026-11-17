@@ -91,7 +91,7 @@ out.alphaCompose = resolve('rgba(255, 0, 0, 0.5)', 0.4); // 0.4 * 0.5 = 0.2
 out.transparentDirect = resolve('transparent', 0.4);
 // An INVALID assignment is rejected by the browser (sentinel survives) -> null,
 // NOT an arbitrary inherited color.
-out.invalidRejected = resolve('not-a-real-colour', 0.4);
+out.invalidRejected = resolve('not-a-real-color', 0.4);
 // The hex fast path never touches the DOM.
 out.hexFast = resolve('#3FD8A4', 0.4);
 

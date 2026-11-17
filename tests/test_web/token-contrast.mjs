@@ -26,7 +26,7 @@ export function themeTokens(css, theme) {
 }
 
 // #rrggbb, rgba(r,g,b,a) or `transparent` as [r, g, b, a] with channels 0-255.
-export function parseColour(value) {
+export function parseColor(value) {
   if (value === 'transparent') return [0, 0, 0, 0];
   const hex = value.match(/^#([0-9a-f]{6})$/i);
   if (hex) return [...hex[1].match(/../g).map((pair) => parseInt(pair, 16)), 1];

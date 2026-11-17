@@ -195,11 +195,11 @@ test('"now" sits at 86 % for free practice and at 62 % for a moving contour', ()
 
 test('a contour frame draws its ribbon and marks it while the voice is on the path', () => {
   const { gauge, show } = pitchGauge({ low: 150, high: 230 }, { low: 150, high: 230 });
-  show(190, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', centre: 'M 0 50 L 100 50', inside: true } });
+  show(190, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', center: 'M 0 50 L 100 50', inside: true } });
   const area = gauge.root.querySelector('.lg-ribbon')!;
   assert.deepEqual([area.getAttribute('d'), area.hasAttribute('data-inside')], ['M 0 40 L 100 40 L 100 60 L 0 60 Z', true]);
-  assert.equal(gauge.root.querySelector('.lg-ribbon-centre')!.getAttribute('d'), 'M 0 50 L 100 50');
-  show(229, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', centre: 'M 0 50 L 100 50', inside: false } });
+  assert.equal(gauge.root.querySelector('.lg-ribbon-center')!.getAttribute('d'), 'M 0 50 L 100 50');
+  show(229, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', center: 'M 0 50 L 100 50', inside: false } });
   assert.equal(area.hasAttribute('data-inside'), false);
   gauge.idle({ armed: false });
   assert.equal(area.getAttribute('d'), '');

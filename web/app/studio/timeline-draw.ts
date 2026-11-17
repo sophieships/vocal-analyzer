@@ -160,7 +160,7 @@ export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, 
  * a short dash at mid-height, the first one in view labeled "No words".
  */
 export function drawPhraseBlocks(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf) {
-  let labelled = false;
+  let labeled = false;
   ctx.font = AXIS_FONT;
   ctx.textBaseline = 'bottom';
   ctx.textAlign = 'left';
@@ -173,7 +173,7 @@ export function drawPhraseBlocks(ctx: CanvasRenderingContext2D, w: number, lane:
     if (row.kind === 'no-words') {
       ctx.fillStyle = TL.axisText;
       ctx.fillRect(x1, lane.y + lane.h / 2 - 1.5, width, 3);
-      if (!labelled) { ctx.fillText('No words', x1, lane.y + lane.h / 2 - 5); labelled = true; }
+      if (!labeled) { ctx.fillText('No words', x1, lane.y + lane.h / 2 - 5); labeled = true; }
       continue;
     }
     ctx.fillStyle = TL.wordBg;

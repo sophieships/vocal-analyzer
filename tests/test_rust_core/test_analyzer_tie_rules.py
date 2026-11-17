@@ -103,7 +103,7 @@ def test_the_slope_mutation_fails_and_the_tie_s_alternative_passes() -> None:
 SLOPE_STREAM, SLOPE_PACKET = "sine-220-48000-awkward", 9
 
 
-def test_the_recorded_slope_tie_allows_its_neighbouring_rounding_alone() -> None:
+def test_the_recorded_slope_tie_allows_its_neighboring_rounding_alone() -> None:
     stream = _stream("recorded run", SLOPE_STREAM)
     packets, ties, _carries = stream
     assert packets[SLOPE_PACKET]["quality"]["spectral_slope_db_per_octave"] == -16.934

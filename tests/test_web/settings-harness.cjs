@@ -16,7 +16,7 @@ let bundle;
 
 // The control a step names: by aria-label (a band handle) or by the text of its <label> (a
 // Select, a Field).
-const { labelled: control } = require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
+const { labeled: control } = require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
 const field = (doc, name) => control(doc, name, true);
 
 function buttonNamed(doc, text) {

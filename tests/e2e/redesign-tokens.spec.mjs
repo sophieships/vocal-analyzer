@@ -8,7 +8,7 @@ import { expect, test } from './fixtures.mjs';
 test.use({ baseURL: process.env.E2E_ORIGIN, contextOptions: { reducedMotion: 'no-preference' } });
 
 // [token, dark RGBA, light RGBA], from the hex and alpha values in #1078.
-const COLOURS = [
+const COLORS = [
   ['--surface-0', [20, 19, 25, 1], [242, 241, 246, 1]],
   ['--surface-1', [29, 28, 36, 1], [255, 255, 255, 1]],
   ['--surface-2', [40, 39, 47, 1], [232, 230, 238, 1]],
@@ -139,7 +139,7 @@ async function openWithTheme(page, theme) {
 for (const [theme, side] of [['dark', 1], ['light', 2]]) {
   test(`the ${theme} theme computes every redesign color, shadow and opacity token`, async ({ page }) => {
     await openWithTheme(page, theme);
-    for (const row of COLOURS) {
+    for (const row of COLORS) {
       expectNumbersClose(rgba((await computed(page, row[0], 'color')).value), row[side], `${theme} ${row[0]}`);
     }
     for (const row of SHADOWS) {

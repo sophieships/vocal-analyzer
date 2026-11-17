@@ -56,8 +56,8 @@ def _gain_tilt_basis(u: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.nd
     m = mask.astype(np.float64)
     n = m.sum(1, keepdims=True)
     gain = m / np.sqrt(n)
-    centred = (u - (u * m).sum(1, keepdims=True) / n) * m
-    tilt = centred / np.sqrt((centred**2).sum(1, keepdims=True))
+    centered = (u - (u * m).sum(1, keepdims=True) / n) * m
+    tilt = centered / np.sqrt((centered**2).sum(1, keepdims=True))
     return gain, tilt
 
 

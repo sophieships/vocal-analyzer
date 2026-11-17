@@ -107,8 +107,8 @@ pub fn estimate_live_quality_unrounded(
         return Ok(RealtimeQualityEstimate::unavailable(WARMING_UP));
     }
 
-    let centre = mean(samples);
-    let centered: Vec<f64> = samples.iter().map(|sample| sample - centre).collect();
+    let center = mean(samples);
+    let centered: Vec<f64> = samples.iter().map(|sample| sample - center).collect();
     let squares: Vec<f64> = centered.iter().map(|sample| sample * sample).collect();
     let rms = mean(&squares).sqrt();
     if rms <= 1e-4 {

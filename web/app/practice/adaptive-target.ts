@@ -9,7 +9,7 @@ import type { TakeContext } from './take-context';
 /** One step is half an equal-tempered semitone. */
 const STEP_CENTS = 50;
 /** A median within this many cents of the target counts as centered. */
-const CENTRE_WINDOW_CENTS = 75;
+const CENTER_WINDOW_CENTS = 75;
 const MIN_SCORED_MS = 2000;
 /** A take is usable when its scored frames cover at least 4/5 of the held-note interval. */
 const COVERAGE = [4, 5];
@@ -55,16 +55,16 @@ function corridor(initialHz: number, goal: Goal, toleranceCents: number) {
 /** The next take's anchor after a take scored against `anchorHz` toward `goal`. */
 export function nextAnchor(anchorHz: number, initialHz: number, goal: Goal, toleranceCents: number, evidence: TakeEvidence): StepDecision {
   const hold = (reason: HoldReason): StepDecision => ({ action: 'hold', nextHz: anchorHz, reason });
-  const centre = median(evidence.errors);
-  if (centre === null || !usable(evidence)) return hold('unusable');
+  const center = median(evidence.errors);
+  if (center === null || !usable(evidence)) return hold('unusable');
   if (anchorHz >= goal.low && anchorHz <= goal.high) return hold('inside');
   const toward = anchorHz < goal.low ? 1 : -1;
   let dir: number;
-  if (Math.abs(centre) <= CENTRE_WINDOW_CENTS) {
+  if (Math.abs(center) <= CENTER_WINDOW_CENTS) {
     if (!share(evidence.within, evidence.errors.length, WITHIN)) return hold('spread');
     dir = toward;
-  } else if (centre * toward < 0) {
-    const misses = evidence.errors.filter(error => error * toward < -CENTRE_WINDOW_CENTS).length;
+  } else if (center * toward < 0) {
+    const misses = evidence.errors.filter(error => error * toward < -CENTER_WINDOW_CENTS).length;
     if (!share(misses, evidence.errors.length, MISS)) return hold('unsteady');
     dir = -toward;
   } else return hold('overshoot');
@@ -76,9 +76,9 @@ export function nextAnchor(anchorHz: number, initialHz: number, goal: Goal, tole
 
 /** The measured anchor a first take offers, or null when the take is not usable. */
 export function offeredAnchor(anchorHz: number, evidence: TakeEvidence) {
-  const centre = median(evidence.errors);
-  if (centre === null || !usable(evidence)) return null;
-  const offered = roundAnchor(anchorHz * 2 ** (centre / 1200));
+  const center = median(evidence.errors);
+  if (center === null || !usable(evidence)) return null;
+  const offered = roundAnchor(anchorHz * 2 ** (center / 1200));
   return offered >= ANCHOR_BOUNDS_HZ[0] && offered <= ANCHOR_BOUNDS_HZ[1] ? offered : null;
 }
 

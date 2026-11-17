@@ -166,16 +166,16 @@ def _sentence_shape(sentence: tuple[tuple[str, float], ...], time_s: float) -> S
     index = min(int(position), len(sentence) - 1)
     offset = (position - index) * VOWEL_S - VOWEL_S / 2.0
     current = SHAPES[sentence[index][0]]
-    neighbour = index + (1 if offset > 0 else -1)
-    if abs(offset) <= STEADY_S / 2.0 or not 0 <= neighbour < len(sentence):
+    neighbor = index + (1 if offset > 0 else -1)
+    if abs(offset) <= STEADY_S / 2.0 or not 0 <= neighbor < len(sentence):
         return current
     travel = (abs(offset) - STEADY_S / 2.0) / (VOWEL_S - STEADY_S)
-    return blend(current, SHAPES[sentence[neighbour][0]], 0.5 - 0.5 * np.cos(np.pi * travel))
+    return blend(current, SHAPES[sentence[neighbor][0]], 0.5 - 0.5 * np.cos(np.pi * travel))
 
 
 def _sentence_semitones(sentence: tuple[tuple[str, float], ...], time_s: float) -> float:
-    centres = (np.arange(len(sentence)) + 0.5) * VOWEL_S
-    return float(np.interp(time_s, centres, [offset for _, offset in sentence]))
+    centers = (np.arange(len(sentence)) + 0.5) * VOWEL_S
+    return float(np.interp(time_s, centers, [offset for _, offset in sentence]))
 
 
 def render_sentence(
