@@ -30,7 +30,7 @@ The line under it, **Bands from your reference profile.**, says where the bands 
 
 Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this recording, and the value and status beside it. A value beyond the scale sits at its end, and the status says how far it is from your band. The **?** button beside each name explains the measurement.
 
-- **Pitch:** your median pitch, the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
+- **Pitch:** your median pitch, the middle of your pitch values over the voiced parts of the recording, in Hz. See [Pitch](/docs/pitch#median-f0).
 - **Resonance:** your formant dispersion, the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **cm** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
 - **Expressiveness:** how much your pitch moves around its median, in semitones. Higher means more varied intonation.
 
@@ -53,7 +53,7 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 
 The **Timeline** draws your pitch and your resonance across the recording, with your pitch band shaded. The resonance lane has no band: it draws the spacing of your first three formants, which your resonance band, a whole-recording measure over four, does not describe, so the lane is for following the line, not for reading it against the band. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. Where your voice went beyond a lane's range, the line runs dashed along that lane's edge: along the foot when it was under the range, along the top when it was over. The play bar sits under the timeline; on a wider screen, until you scroll down to it, it stays at the bottom of the window, so **Play** is on the first screen. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
 
-Below it, depending on the take and the version:
+Below it, depending on the recording and the version:
 
 - **Phrase consistency** shows, for each phrase, the share of its voiced time inside your pitch band. It appears when you have a pitch band.
 - **Transcript** shows the words, one row per sentence or breath group of at most 25 words and 10 seconds, in the installed app with transcription. In the browser version it shows them for a recording restored from the installed app's backup. Each row gives the share of the phrase inside your pitch band, and a word that sat mostly outside the band is bold, and the timeline draws it in the outside color; when more than two thirds of the recording's words sat outside it, no word is bold or in that color, and the caption reads "Most words sat outside your band." A stretch where you made sound but said no words is a short **No words** row. During playback the row and the word being spoken are marked, and the transcript scrolls to keep the playing line a third of the way down; on a phone the page does this while the timeline sits above the play bar. Scroll it yourself and it stays where you put it, with **Follow playback** to bring it back; any seek brings it back too. Clicking the timeline or the play bar brings the phrase there into view; clicking a word or a row's time leaves the transcript where it is. Click a row's time to play that phrase; with the transcript focused, ↑ and ↓ move to the phrase before or after. **Loop phrase**, the repeat button beside the speed, plays the current phrase over and over until you press it again. You can correct the words ([Correct the words](#correct-the-words)).
@@ -71,7 +71,7 @@ In the browser version the analyzer, which the reading already needed, also time
 
 ## Everything measured
 
-**Everything measured** counts what the take gave, such as "18 measurements in four families, two vowel charts, and 3 things this recording couldn't give." It has a button per family, **Pitch**, **Resonance**, **Weight & quality**, **Spectral & sibilants**, **Vowels** and **Not measured**, each with its count. A button opens that family below the card; pressed again, it closes it. **Show everything** opens every family at once.
+**Everything measured** counts what the recording gave, such as "18 measurements in four families, two vowel charts, and 3 things this recording couldn't give." It has a button per family, **Pitch**, **Resonance**, **Weight & quality**, **Spectral & sibilants**, **Vowels** and **Not measured**, each with its count. A button opens that family below the card; pressed again, it closes it. **Show everything** opens every family at once.
 
 Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your band. A measurement that couldn't be made for this recording usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each cell.
 
@@ -89,7 +89,7 @@ The last two share a color, so the legend lists them together as **Experimental 
 
 ## Not measured
 
-**Not measured** lists measurements the app can't produce for this take, each with its reason:
+**Not measured** lists measurements the app can't produce for this recording, each with its reason:
 
 - **Speaker similarity — speaker model not installed**, in the browser version until you install the model under Settings → **Analyzer** ([Speaker similarity](/docs/speaker-similarity)).
 - **Voice quality, estimated — model trained on other measurement methods**, on a recording analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** at the top of the reading to get a rating.

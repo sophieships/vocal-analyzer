@@ -22,7 +22,7 @@ On **Progress**, once two or more recordings have been analyzed with the speaker
 
 In the installed app you can also compare one analysis with a recording you choose. Enroll that recording under Settings → **Analysis defaults** → **Speaker references**: type a name, press **Choose audio file** and pick the recording, whose name then shows beside the button, and press **Enroll**. Enrolling needs the speaker model. Name the reference when you analyze from the command line. The browser version has no **Speaker references** in Settings, because it has no control yet that names a reference for an analysis or for **Progress**. References already enrolled in this browser stay stored and go into backups. A reference keeps only the model's description of the voice, not the recording.
 
-Read the direction across several takes. A single value means little on its own, and the model's scale is not calibrated, so there is no value that counts as a match.
+Read the direction across several recordings. A single value means little on its own, and the model's scale is not calibrated, so there is no value that counts as a match.
 
 ## When it's unreliable
 
@@ -30,6 +30,6 @@ Read the direction across several takes. A single value means little on its own,
 - **The setup changes it.** A different microphone, room or distance lowers the value even when your voice hasn't changed. Make every recording with the same setup and passage; see [Record a good sample](/docs/recording) and [Track progress](/docs/progress).
 - **Short recordings** give an unstable value. Use several seconds of continuous speech, for references too.
 - **Below 16 kHz** the recording isn't compared at all.
-- **A new model version** starts a new series. Takes analyzed with an older version of the speaker model leave the chart until you analyze them again.
+- **A new model version** starts a new series. Recordings analyzed with an older version of the speaker model leave the chart until you analyze them again.
 
 The model comes from the WeSpeaker toolkit ([Wang 2023](/docs/sources#wang-2023)).

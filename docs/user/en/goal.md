@@ -31,7 +31,7 @@ Each change saves as you make it, and **Saved** shows beside it. If a change doe
 
 ## Your older recordings
 
-Changing your goal or your bands never re-measures a recording. An older reading shows its measurements against your current profile and bands, as Progress, Compare and Practice do. Change your goal or your bands and the reading shows the new ones the next time it is drawn. The saved reading still records the profile and bands it was analyzed with. Press **Re-analyze** to measure the recording again under your current settings.
+Changing your goal or your bands never re-measures a recording. An older reading shows its measurements against your current profile and bands, as Progress, Compare and Practice do. Change your goal or your bands and the reading shows the new ones the next time it is drawn. The recording still keeps the profile and bands it was analyzed with. Press **Re-analyze** to measure the recording again under your current settings.
 
 ## Resonance in Hz or cm
 

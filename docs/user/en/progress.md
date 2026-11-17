@@ -18,7 +18,7 @@ Practice takes are a third kind of speech: held notes, glides and short phrases.
 
 ## How often
 
-One take can differ from the next for reasons that have nothing to do with training, a change in setup among them. Record a comparison reading at a regular interval, for example once a week, and look at the direction over several weeks rather than at one take.
+One recording can differ from the next for reasons that have nothing to do with training, a change in setup among them. Record a comparison reading at a regular interval, for example once a week, and look at the direction over several weeks rather than at one recording.
 
 ## The Progress trend
 
@@ -32,11 +32,11 @@ When an app update changes how a number is measured, the line is not joined acro
 
 In **Recordings**, press **Compare**, pick two recordings, then press **Compare these**; **Cancel** or Escape stops picking. Pick two readings of the same passage for a fair comparison. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
 
-- **Hear Oct 9** and **Hear Oct 15** switch the player between the takes at the same point in each, so you can play the same moment twice.
+- **Hear Oct 9** and **Hear Oct 15** switch the player between the recordings at the same point in each, so you can play the same moment twice.
 - **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.
-- **What moved** shows pitch, resonance and expressiveness on a scale with your band: the solid dot is the newer recording, the pale dot the older one, and a line such as **20 Hz toward your band since Oct 9** says how far the newer take moved.
+- **What moved** shows pitch, resonance and expressiveness on a scale with your band: the solid dot is the newer recording, the pale dot the older one, and a line such as **20 Hz toward your band since Oct 9** says how far the newer recording moved.
 
-A metric that reads **Method changed** was measured with different versions of the analysis in the two recordings, so their difference is not meaningful. **Re-analyze Oct 9 the same way** measures the older take again with the current version, and Compare opens again with the new result.
+A metric that reads **Method changed** was measured with different versions of the analysis in the two recordings, so their difference is not meaningful. **Re-analyze Oct 9 the same way** measures the older recording again with the current version, and Compare opens again with the new result.
 
 ## Hear the difference
 
