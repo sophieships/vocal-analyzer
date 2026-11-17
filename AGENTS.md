@@ -57,6 +57,12 @@ needs fixing.
   issue "Nightly CI failed on main".
 - A CPU-heavy step starts through `scripts/ci_heavy.sh`. On the runner host it waits for
   one of the host's two heavy-job slots, which the other repositories' runners share.
+- Each CI job has a time budget in seconds in `.repo-gates.toml`
+  (`[ci_budget.jobs."ci.yml"]`). The weekly `CI time audit` workflow compares it with
+  the job's median over the last 150 pull-request runs and reports a job over budget in
+  the open issue "CI over budget". Fix the job that got slower. Raising a budget needs
+  `ratchet-loosen`; `repo-gates ci-audit --workflow ci.yml --update` lowers budgets to
+  1.25 times the current medians and needs no label.
 - Agents never dispatch workflows on `main` or any other branch to confirm hosted
   behavior, and never add temporary diagnostic workflows.
 - Moving CI to GitHub-hosted runners is a human-only kill switch:
