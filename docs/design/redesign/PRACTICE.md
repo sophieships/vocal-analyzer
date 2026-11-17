@@ -48,7 +48,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 | No voice | Try again |
 | Microphone lost | Review the take |
 | Server refused | Open Settings (in the notice); Start is disabled until fixed |
-| Download consent | Download and continue (Practice then returns to Ready; the microphone doesn't start by itself, SYSTEM-STATES.md §4) |
+| Download consent | Download and continue (the take starts once the download finishes, SYSTEM-STATES.md §4) |
 | Between stages | Start stage N circle |
 | Session complete | Free practice circle; See it in Recordings is secondary |
 

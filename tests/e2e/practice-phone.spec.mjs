@@ -3,7 +3,7 @@
 // The running take hears a microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, openTakeSettings, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
+import { assembleRelease, chooseChipOption, chooseFeminineReference, openTakeSettings, site, agreeToRuntimeDownload, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -53,7 +53,7 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+  await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   const stop = page.getByRole('button', { name: 'Stop', exact: true });
   await expect(stop).toBeEnabled();

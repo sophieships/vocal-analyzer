@@ -1,6 +1,7 @@
 import { packageBase, packageCache, PACKAGE_CACHE_PREFIX } from './cache';
 import { holdLock } from '../shared/web-locks';
 import { sha256Hex } from '../application/sha256';
+import { browserPackageEnvironment, type PackageEnvironment } from './environment';
 import {
   fetchVerifiedAsset, packageAssets, packageId, parsePackageManifest, parseRuntimeManifest, verifyAsset,
   type Asset, type PackageManifest,
@@ -20,6 +21,11 @@ export interface InstallOptions {
   signal?: AbortSignal;
   expectedManifestSha256?: string;
   onProgress?: (progress: InstallProgress) => void;
+  /**
+   * Bytes the browser receives for each asset path when the host compresses it. Progress and
+   * `downloadSize` count these; an asset without an entry counts its stored size.
+   */
+  transferBytes?: Readonly<Record<string, number>>;
 }
 export interface InstalledPackage {
   id: string;
@@ -52,38 +58,13 @@ export interface PackageLease extends InstalledPackage {
   readAsset(path: string): Promise<Uint8Array>;
   release(): void;
 }
-export interface PackageEnvironment {
-  caches: CacheStorage;
-  locks: LockManager;
-  origin: string;
-  estimate: () => Promise<StorageEstimate>;
-  capabilities: ReadonlySet<string>;
-  /** Carries package changes between the application's tabs. */
-  channel: BroadcastChannel | null;
-}
-
-export function browserPackageEnvironment(): PackageEnvironment {
-  const capabilities = new Set(['cache-storage', 'crypto-subtle', 'worker', 'webassembly', 'web-locks']);
-  if (typeof WebAssembly === 'undefined') capabilities.delete('webassembly');
-  if (typeof WebAssembly !== 'undefined' && WebAssembly.validate(new Uint8Array([
-    0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123,
-    3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11,
-  ]))) capabilities.add('wasm-simd');
-  if (typeof Worker === 'undefined') capabilities.delete('worker');
-  if (!globalThis.crypto?.subtle) capabilities.delete('crypto-subtle');
-  if (!globalThis.caches) capabilities.delete('cache-storage');
-  if (!navigator.locks) capabilities.delete('web-locks');
-  if ('gpu' in navigator) capabilities.add('webgpu');
-  if (globalThis.crossOriginIsolated) capabilities.add('shared-array-buffer');
-  return { caches, locks: navigator.locks, origin: location.origin,
-    estimate: () => navigator.storage.estimate(), capabilities, channel: new BroadcastChannel('vocal-packages:changes') };
-}
-
 function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
   return left.byteLength === right.byteLength && left.every((value, index) => value === right[index]);
 }
 
 const sizeOf = (assets: Asset[]) => assets.reduce((sum, asset) => sum + asset.size_bytes, 0);
+const sentBytes = (asset: Asset, transfer?: Readonly<Record<string, number>>) => transfer?.[asset.path] ?? asset.size_bytes;
+const sentOf = (assets: Asset[], transfer?: Readonly<Record<string, number>>) => assets.reduce((sum, asset) => sum + sentBytes(asset, transfer), 0);
 
 function mime(path: string): string {
   if (/\.m?js$/.test(path)) return 'text/javascript';
@@ -237,14 +218,14 @@ export class PackageInstaller {
   /**
    * The bytes that `install` with the same arguments would download: 0 when the package is
    * installed, otherwise the size of the assets that an unfinished download of the same manifest
-   * has not stored. Downloads only the manifest.
+   * has not stored, counted with `transferBytes`. Downloads only the manifest.
    */
-  async downloadSize(manifestUrl: string, options: Pick<InstallOptions, 'packageId' | 'expectedManifestSha256' | 'signal'> = {}): Promise<number> {
+  async downloadSize(manifestUrl: string, options: Pick<InstallOptions, 'packageId' | 'expectedManifestSha256' | 'signal' | 'transferBytes'> = {}): Promise<number> {
     if (await this.installedMatch(options)) return 0;
     const { manifestBytes, manifest } = await this.fetchManifest(new URL(manifestUrl, this.environment.origin).href, options);
     const id = packageId(manifest);
     const partial = await this.resumable(id, manifestBytes);
-    return sizeOf(partial ? await this.missingAssets(id, partial, packageAssets(manifest)) : packageAssets(manifest));
+    return sentOf(partial ? await this.missingAssets(id, partial, packageAssets(manifest)) : packageAssets(manifest), options.transferBytes);
   }
 
   async install(manifestUrl: string, options: InstallOptions = {}): Promise<InstalledPackage> {
@@ -253,7 +234,7 @@ export class PackageInstaller {
     options.signal?.throwIfAborted();
     const cached = await this.installedMatch(options);
     if (cached) {
-      const totalBytes = sizeOf(packageAssets(cached.manifest));
+      const totalBytes = sentOf(packageAssets(cached.manifest), options.transferBytes);
       options.onProgress?.({ state: 'installed', id: cached.id, receivedBytes: totalBytes, totalBytes });
       return cached;
     }
@@ -265,7 +246,8 @@ export class PackageInstaller {
     const id = packageId(manifest);
     if (options.packageId && id !== options.packageId) throw new Error('Package manifest identity does not match the release');
     const assets = packageAssets(manifest);
-    const totalBytes = sizeOf(assets);
+    const { transferBytes } = options;
+    const totalBytes = sentOf(assets, transferBytes);
     let receivedBytes = 0;
     const publish = (state: InstallState, extra: Partial<InstallProgress> = {}) => options.onProgress?.({ state, id, receivedBytes, totalBytes, ...extra });
     const reuse = async () => {
@@ -293,18 +275,21 @@ export class PackageInstaller {
         const cache = await this.environment.caches.open(name);
         await cache.put(partial, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));
         const missing = await this.missingAssets(id, cache, assets);
-        receivedBytes = totalBytes - sizeOf(missing);
+        receivedBytes = totalBytes - sentOf(missing, transferBytes);
         const estimate = await this.environment.estimate();
         if (estimate.quota !== undefined && estimate.usage !== undefined && estimate.quota - estimate.usage < sizeOf(missing)) throw new DOMException('Not enough browser storage for this package', 'QuotaExceededError');
         for (const asset of missing) {
           options.signal?.throwIfAborted();
           publish('downloading', { asset: asset.path });
+          // The body arrives decompressed, so its bytes count in proportion to the bytes sent.
+          const sent = sentBytes(asset, transferBytes);
           const data = await fetchVerifiedAsset(remote, asset, { signal: options.signal,
-            onProgress: downloaded => publish('downloading', { asset: asset.path, receivedBytes: receivedBytes + downloaded }),
+            onProgress: downloaded => publish('downloading', { asset: asset.path,
+              receivedBytes: receivedBytes + (asset.size_bytes ? Math.round(downloaded * sent / asset.size_bytes) : 0) }),
           });
           publish('verifying', { asset: asset.path });
           await cache.put(new URL(asset.path, local), new Response(data as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': mime(asset.path), 'Content-Length': String(asset.size_bytes) } }));
-          receivedBytes += asset.size_bytes;
+          receivedBytes += sent;
         }
         options.signal?.throwIfAborted();
         await cache.put(local, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));

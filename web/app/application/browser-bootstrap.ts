@@ -23,10 +23,13 @@ interface BrowserRelease {
   runtimeManifestUrl: string;
   runtimeManifestSha256: string;
   runtimeId: string;
+  runtimeTransferBytes: Record<string, number>;
   noticesUrl: string;
   sourcesUrl: string;
   speakerPackage?: SpeakerPackageRelease;
 }
+const byteCounts = (value: unknown) => !!value && typeof value === 'object'
+  && Object.values(value).every(bytes => Number.isSafeInteger(bytes) && (bytes as number) >= 0);
 // The speaker package the release publishes (web/deploy/assemble.mjs), when it is the one this
 // application's speaker inference pins; Settings offers no other.
 function speakerPackageDescriptor(value: unknown): SpeakerPackageRelease | undefined {
@@ -46,7 +49,7 @@ function releaseDescriptor(value: unknown): BrowserRelease {
   const entry = value as Partial<BrowserRelease>;
   if (entry.schema_version !== 1 || !entry.releaseId || !entry.runtimeId || !entry.runtimeManifestUrl
     || !entry.runtimeManifestSha256 || !/^[a-f0-9]{64}$/.test(entry.runtimeManifestSha256)
-    || !entry.noticesUrl || !entry.sourcesUrl) {
+    || !byteCounts(entry.runtimeTransferBytes) || !entry.noticesUrl || !entry.sourcesUrl) {
     throw new ApplicationError('RELEASE_INVALID', 'Browser release metadata is invalid.');
   }
   const [runtimeManifestUrl, noticesUrl, sourcesUrl] = [entry.runtimeManifestUrl, entry.noticesUrl, entry.sourcesUrl].map(value => new URL(value, location.href));
@@ -88,7 +91,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       if (!(error instanceof PackageNotInstalledError || error instanceof PackageDamagedError)) throw error;
     }
     await packages.install(release.runtimeManifestUrl, {
-      packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256,
+      packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256, transferBytes: release.runtimeTransferBytes,
       onProgress: update => { for (const listener of downloadListeners) listener(update); },
     });
     const lease = await packages.acquire(release.runtimeId);

@@ -94,15 +94,11 @@ test('Space pressed on the page, with no control focused, starts a take and Esc 
     await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   };
-  // On a device without the analyzer, Space asks first like Start; after the download Practice is
-  // Ready again, so the take starts on the next Space.
+  // On a device without the analyzer, Space asks first like Start; after the download the take
+  // that Space asked for starts.
   await focusOnPage();
   await page.keyboard.press(' ');
   expect(await agreeToRuntimeDownload(page, transport(page).getByText('Recording', { exact: true }))).toBe(true);
-  await expect(transport(page)).not.toHaveAttribute('data-running');
-  await expect(start).toBeEnabled();
-  await focusOnPage();
-  await page.keyboard.press(' ');
   await expect(transport(page).getByText('Recording', { exact: true })).toBeVisible();
   await expect(transport(page)).toHaveAttribute('data-running');
   // A take stopped before Practice hears its voice ends as No voice was heard, with no recap.

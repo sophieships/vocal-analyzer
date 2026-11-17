@@ -6,7 +6,7 @@
 // running take is armed.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, chooseTakeSetting, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, site, agreeToRuntimeDownload } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -81,7 +81,7 @@ for (const size of [100, 125, 200]) {
       await page.evaluate(() => window.scrollTo(0, 0));
       const start = page.getByRole('button', { name: 'Start', exact: true });
       await start.click();
-      await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+      await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
       await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await expectTogether(page);
