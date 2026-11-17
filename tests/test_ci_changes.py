@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from scripts.ci_changes import (
+    changed_tests,
     needs_browser_e2e,
     needs_browser_runtime,
     needs_full_suite,
@@ -120,6 +121,39 @@ def test_rust_core_changes_run_the_server_tests_and_the_image_build() -> None:
     for path in ("rust/crates/vocal-core/src/analyzer.rs", "rust/Cargo.lock"):
         assert needs_full_suite([path]), path
         assert needs_packaged_artifacts([path]), path
+
+
+def test_the_local_gate_runs_the_changed_test_files_that_still_exist(tmp_path: Path) -> None:
+    for name in (
+        "tests/test_engine/test_pitch.py",
+        "tests/test_engine/pitch_cases.py",
+        "tests/test_web/practice.test.ts",
+        "tests/test_web/pages-release.test.mjs",
+        "tests/e2e/practice.spec.mjs",
+        "src/vocal_analyzer/engine/pitch.py",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+
+    pytest_files, node_files = changed_tests(
+        [
+            "tests/test_engine/test_pitch.py",
+            "tests/test_engine/test_deleted.py",
+            "tests/test_engine/pitch_cases.py",
+            "tests/test_web/practice.test.ts",
+            "tests/test_web/pages-release.test.mjs",
+            "tests/test_web/deleted.test.ts",
+            "tests/e2e/practice.spec.mjs",
+            "src/vocal_analyzer/engine/pitch.py",
+        ],
+        root=tmp_path,
+    )
+
+    assert pytest_files == ["tests/test_engine/test_pitch.py"]
+    assert node_files == [
+        "tests/test_web/practice.test.ts",
+        "tests/test_web/pages-release.test.mjs",
+    ]
 
 
 def test_practice_docs_only_skips_browser_runtime() -> None:

@@ -1,0 +1,20 @@
+#!/bin/bash
+# Git pre-push hook: the static checks CI's lint-and-test runs, so a push that would fail
+# them there fails here first. The test suite runs once, in CI.
+set -euo pipefail
+
+# A push that only deletes remote refs sends no commits.
+pushes_commits=false
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+    if [ "$local_sha" != "0000000000000000000000000000000000000000" ]; then
+        pushes_commits=true
+    fi
+done
+[ "$pushes_commits" = true ] || exit 0
+
+cd "$(git rev-parse --show-toplevel)"
+started=$SECONDS
+# Git exports GIT_DIR to hooks, and uv, which fetches repo-gates with git, would then
+# write to this repository's config instead of its cache.
+env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE make --no-print-directory static
+echo "pre-push: static checks passed in $((SECONDS - started)) s"

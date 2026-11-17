@@ -42,16 +42,19 @@ artifact when API sources change, and runs Ruff when Python, workflow, `pyprojec
 ## Verify
 
 ```text
-make verify  check-hooks, gates (guard, file-size cap, PR size against BASE_REF), Ruff, mypy,
-             import-contract fitness, tsc, Vite build, node tests, contract check, and pytest in
-             parallel without the performance tests (jsdom DOM goldens required). The local gate.
+make static  gates (guard, file-size cap, PR size against BASE_REF), Ruff, mypy, import-contract
+             fitness, contract check and tsc. The pre-push hook runs it.
+make verify  check-hooks, make static, a collection of the suite with CI's dependency set, and
+             the test files changed since BASE_REF. Run it before a push.
 make ci      Ruff, mypy, tsc, Vite build, node tests, contract check, CSS bundle check, baseline
              audit, OpenAPI check, and pytest in parallel without the performance tests.
-GitHub CI    also runs shellcheck, Playwright e2e (make web-e2e) and a Docker packaged-docs check.
+GitHub CI    runs the suite once per ready pull-request head, with shellcheck, Playwright e2e
+             (make web-e2e) and a Docker packaged-docs check. `CI success` is the gate.
 ```
 
-Run `make verify` before every push; run `make ci` too when you change `.github/`, the
-Makefile's CI targets, the OpenAPI schema or baselines. Two realtime performance tests are
+Run `make verify` before every push, and the tests that cover your change with
+`make test TEST_PATHS=...`. `make ci` reproduces a CI failure locally; run it when you
+change `.github/`, the Makefile's CI targets, the OpenAPI schema or baselines. Two realtime performance tests are
 timing-sensitive and can fail under parallel load; rerun a failure alone before treating it
 as a regression. Any process other than pytest that must not touch your real sessions (a
 script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and

@@ -15,7 +15,7 @@ Setup once per clone:
 make web-golden-install   # installs jsdom under tests/web_golden/node_modules
 ```
 
-After that they run in `make test` and `make verify`.
+After that they run in `make test`.
 
 `tests/test_web/test_dom_golden.py` diffs the analyzer render against the
 committed snapshot `tests/fixtures/web/analyzer_golden.html`. When the rendered

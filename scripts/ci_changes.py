@@ -3,6 +3,7 @@
 import fnmatch
 import os
 import subprocess
+import sys
 
 FRONTEND_PATHS = (
     "package.json",
@@ -220,11 +221,32 @@ def changed_paths(base, head):
     )
 
 
+def changed_tests(paths, root="."):
+    """The changed paths that are test files still in the tree: (pytest files, node files).
+    The local gate runs these; the suite runs in CI."""
+    present = [path for path in paths if os.path.isfile(os.path.join(root, path))]
+    pytest_files = [
+        path
+        for path in present
+        if path.startswith("tests/") and fnmatch.fnmatch(os.path.basename(path), "test_*.py")
+    ]
+    node_files = [
+        path
+        for path in present
+        if os.path.dirname(path) == "tests/test_web" and path.endswith((".test.ts", ".test.mjs"))
+    ]
+    return pytest_files, node_files
+
+
 def needs_rust_core(paths):
     return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in RUST_CORE_PATHS)
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--changed-tests"]:
+        pytest_files, node_files = changed_tests(changed_paths(os.environ["BASE_SHA"], None))
+        print("\n".join(pytest_files if sys.argv[2] == "pytest" else node_files))
+        sys.exit(0)
     full = True
     artifacts = True
     e2e = True
