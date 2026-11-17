@@ -24,7 +24,7 @@ Don't analyze a recording of a video call. In sustained vowels recorded at the s
 
 ## Level
 
-Keep your loudest moments below the top of the input meter. When samples are cut off at the maximum level, the recording is clipped and the reading shows **Recording appears clipped**. Practice shows your input level while you speak, with a readout that says **no clipping** until the signal clips; if it shows a clipping percentage, move the microphone further away or lower the input gain.
+Keep your loudest moments below the top of the input meter. When samples are cut off at the maximum level, the recording is clipped and the reading shows **Recording appears clipped**. Practice shows your input level while you speak, and its recap says when the microphone clipped; then move the microphone further away or lower the input gain.
 
 ## A standard passage
 
