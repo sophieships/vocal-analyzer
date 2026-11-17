@@ -64,7 +64,7 @@ def pitchmark_agreement(
 
 
 def offset_summary(offsets_s: np.ndarray) -> dict[str, float | int]:
-    """Summarise nearest-pitchmark minus EGG-closure offsets."""
+    """Summarize nearest-pitchmark minus EGG-closure offsets."""
     if offsets_s.size == 0:
         return {"closures": 0}
     median = float(np.median(offsets_s))

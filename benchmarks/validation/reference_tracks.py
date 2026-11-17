@@ -16,7 +16,7 @@ from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 @dataclass(frozen=True)
 class Track:
-    """Frame-centre times and F0 values; 0 marks an unvoiced frame."""
+    """Frame-center times and F0 values; 0 marks an unvoiced frame."""
 
     times_s: np.ndarray
     hz: np.ndarray
@@ -27,7 +27,7 @@ DEFAULT_AGREEMENT_CENTS = 50.0
 
 
 def nearest_frame_values(source: Track, target_times_s: np.ndarray) -> np.ndarray:
-    """Sample a track at target times by nearest frame centre.
+    """Sample a track at target times by nearest frame center.
 
     A target further than half a source hop from every source frame reads unvoiced (0).
     """

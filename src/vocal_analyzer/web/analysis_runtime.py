@@ -363,7 +363,7 @@ def _run_analysis(
 
     ``config`` defaults to a fresh ``AnalysisConfig()`` so background
     workers triggered without sidebar overrides keep the historical
-    behaviour. ``whisper_model`` defaults to the persisted user config so
+    behavior. ``whisper_model`` defaults to the persisted user config so
     the web flow mirrors the CLI default. ``attempt`` is the generation
     :func:`_submit_analysis` reserved for this worker; every write it makes is
     fenced on that value. With ``edited_transcript`` the analysis runs with the

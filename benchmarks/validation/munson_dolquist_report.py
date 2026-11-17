@@ -352,7 +352,7 @@ def render_markdown(report: Mapping[str, object]) -> str:
     lines = [
         "# Munson-Dolquist 2025 report",
         "",
-        f"{rows['analysed']} of {rows['stimuli']} stimuli analysed, {rows['rated']} rated, "
+        f"{rows['analysed']} of {rows['stimuli']} stimuli analyzed, {rows['rated']} rated, "
         f"{rows['speakers']} speakers. Conditions: "
         + ", ".join(f"{k} {v}" for k, v in dict(rows["by_condition"]).items())
         + ".",

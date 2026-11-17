@@ -153,7 +153,7 @@ class JobStore(JobStorage):
         return {row["record_id"]: row["id"] for row in rows}
 
     def reruns_with_saved_source(self) -> builtins.list[str]:
-        """The done re-runs whose source session is still saved (done and labelled), oldest
+        """The done re-runs whose source session is still saved (done and labeled), oldest
         finish first: each still owes the replacement of ADR 0004."""
         rows = self._connect().execute(
             "SELECT rerun.id FROM jobs AS rerun JOIN jobs AS source ON source.id = rerun.rerun_of "

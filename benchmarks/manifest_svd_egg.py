@@ -1,6 +1,6 @@
 """Saarbrücken Voice Database rows scored against an EGG-derived reference F0.
 
-High and rising-falling (glide) /i a u/ from normal-labelled sessions, balanced by
+High and rising-falling (glide) /i a u/ from normal-labeled sessions, balanced by
 sex and age band; ``benchmarks.validation.svd`` documents the selection and the
 download path. No baseline is blessed for this exploratory suite.
 """

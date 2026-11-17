@@ -69,7 +69,7 @@ def slope(true: Sequence[float], measured: Sequence[float]) -> float:
 
 
 def separation(unfiltered: Sequence[float], filtered: Sequence[float]) -> tuple[float, int]:
-    """The threshold, at a midpoint between neighbouring sorted values, that calls a value
+    """The threshold, at a midpoint between neighboring sorted values, that calls a value
     below it filtered with the fewest errors, and its error count."""
     values = np.sort(np.concatenate([unfiltered, filtered]))
     candidates = (values[1:] + values[:-1]) / 2.0

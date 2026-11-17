@@ -55,7 +55,7 @@ def blend(first: Shape, second: Shape, weight: float) -> Shape:
 
 
 def _smooth_step(position: np.ndarray, centre: float, width: float) -> np.ndarray:
-    """Raised-cosine step from 0 to 1 centred on ``centre``."""
+    """Raised-cosine step from 0 to 1 centered on ``centre``."""
     ramp = np.clip((position - centre) / width + 0.5, 0.0, 1.0)
     return 0.5 - 0.5 * np.cos(np.pi * ramp)
 

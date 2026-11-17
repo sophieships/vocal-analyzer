@@ -13,7 +13,7 @@ previously duplicated (or missing) across the codebase:
   directory entry durable by fsyncing the directory that holds it.
 - :func:`locked_file` — a process-local and OS-level advisory lock for the
   read-modify-write cycles around those files, with both a POSIX (``fcntl``) and
-  a Windows (``msvcrt``) implementation so concurrent writers are serialised on
+  a Windows (``msvcrt``) implementation so concurrent writers are serialized on
   every platform rather than silently last-write-wins off POSIX.
 - :func:`try_lock_root` — the non-blocking lock that keeps an index rebuild
   from running under a live server on the same data root.
@@ -179,11 +179,11 @@ def atomic_write_text(
 def locked_file(path: Path) -> Iterator[None]:
     """Hold a process-local and OS-level exclusive lock for ``path``.
 
-    Serialises read-modify-write cycles on a small user-data file both within
+    Serializes read-modify-write cycles on a small user-data file both within
     this process (a module-level :class:`threading.Lock`) and across processes
     (an advisory lock on a sibling ``<name>.lock`` file). The OS lock uses
     ``fcntl.flock`` on POSIX and ``msvcrt.locking`` on Windows, so concurrent
-    writers are serialised on both rather than racing to last-write-wins off
+    writers are serialized on both rather than racing to last-write-wins off
     POSIX.
     """
     lock_path = path.with_name(path.name + ".lock")
@@ -216,7 +216,7 @@ def locked_file(path: Path) -> Iterator[None]:
                 fcntl.flock(fileno, fcntl.LOCK_UN)
         else:  # pragma: no cover - exotic platform without flock/msvcrt
             # No OS-level file lock available; the process-local lock still
-            # serialises threads in this interpreter.
+            # serializes threads in this interpreter.
             yield
 
 

@@ -1,7 +1,7 @@
 """Measure how far the headline metrics move when one recording is re-encoded.
 
-Each public-seed corpus entry is analysed as its normalized 16 kHz WAV (the
-reference), analysed a second time, transcoded to MP3 at two bitrates and
+Each public-seed corpus entry is analyzed as its normalized 16 kHz WAV (the
+reference), analyzed a second time, transcoded to MP3 at two bitrates and
 resampled to three rates. The spread of each variant against the reference is the
 evidence for the band-edge tolerance documented in
 ``docs/design/band-edge-tolerance.md``. Analysis uses the default
@@ -242,7 +242,7 @@ def _crossed_ceilings(
 
 
 def measure_entry(entry_id: str, reference_path: Path, config: AnalysisConfig) -> dict[str, Any]:
-    """Analyse every original transform, keeping per-variant acoustic failures."""
+    """Analyze every original transform, keeping per-variant acoustic failures."""
     values = {}
     failures = []
     try:

@@ -48,7 +48,7 @@ def reference_member(track: int) -> str:
 
 
 def reference_sidecar_path(audio_path: Path) -> Path:
-    """Return where the F0 CSV is kept beside an extracted or normalised WAV."""
+    """Return where the F0 CSV is kept beside an extracted or normalized WAV."""
     return audio_path.with_name(f"{audio_path.stem}.f0.csv")
 
 

@@ -27,7 +27,7 @@ SESSION_PLAN_SCHEMA_VERSION: Final[str] = "session-plan-v1"
 LIVE_RESONANCE_TOLERANCE_HZ: Final[float] = 120.0
 
 # Which way the user's goal asks a lever to move: toward a higher band, toward
-# a lower band, or nowhere (tracking only, or already inside a centred band).
+# a lower band, or nowhere (tracking only, or already inside a centered band).
 Direction: TypeAlias = Literal["raise", "lower", "neutral"]
 
 # Suggested minutes-in-seconds per stage. Distinct from an exercise's per-rep
@@ -72,7 +72,7 @@ def _lever_direction(
 ) -> Direction:
     """Return which way ``goal`` asks the ``metric`` lever to move from ``anchor_hz``.
 
-    A centred goal (androgynous) has no fixed direction, so it follows the user's
+    A centered goal (androgynous) has no fixed direction, so it follows the user's
     recorded anchor; with no history the anchor is a default, not the user, so the
     direction stays neutral.
     """

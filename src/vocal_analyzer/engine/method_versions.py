@@ -74,7 +74,7 @@ CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_REDUCED_ORDER_METHOD_VERSION
 
 # How the person's edited words are timed (models/edited_transcript.py): unchanged words keep
 # Whisper's timing and changed runs share the replaced span by character count. Forced
-# alignment (#1236) will be method 2. A report analysed with edited words records it in its
+# alignment (#1236) will be method 2. A report analyzed with edited words records it in its
 # provenance under "transcript_edit", and the edited transcript in its consumed_by.
 TRANSCRIPT_EDIT_METHOD_VERSION: str = "1"
 

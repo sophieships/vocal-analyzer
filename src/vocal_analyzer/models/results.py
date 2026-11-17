@@ -272,7 +272,7 @@ class PerVowelEvidence:
     """Coverage evidence for a per-vowel formant analysis.
 
     Descriptive-only — captures how many segments / vowel classes a result
-    was built from, and which language model's vowel centres were used to
+    was built from, and which language model's vowel centers were used to
     group them. Attached to :class:`PerVowelFormantAnalysis` so renderers
     can flag narrow-coverage results without re-counting the lists.
     """
@@ -281,7 +281,7 @@ class PerVowelEvidence:
     vowel_class_count: int
     mean_stability: float | None = None
     # Name of the vowel-classification heuristic / language model whose
-    # centres were used to group segments. "english_heuristic" is the
+    # centers were used to group segments. "english_heuristic" is the
     # default today; kept as a field so future goal-profile work can
     # record that a non-English inventory was applied.
     language_model: str = "english_heuristic"
@@ -834,7 +834,7 @@ class VoiceQualityResult:
             raw_preferred = None
         if raw_preferred not in valid_metrics:
             logger.warning(
-                "Ignoring unrecognised preferred_metric %r during "
+                "Ignoring unrecognized preferred_metric %r during "
                 "deserialization; treating as None.",
                 raw_preferred,
             )
@@ -951,7 +951,7 @@ class SibilantResult:
             method = data.get("method", "energy")
             if method not in VALID_SIBILANT_METHODS:
                 logger.warning(
-                    "Ignoring unrecognised SibilantResult method %r; dropping record.",
+                    "Ignoring unrecognized SibilantResult method %r; dropping record.",
                     method,
                 )
                 return None
@@ -1085,7 +1085,7 @@ class MetricEvidence:
         raw_confidence = data.get("confidence")
         if raw_confidence not in VALID_CONFIDENCE_LEVELS:
             logger.warning(
-                "Ignoring unrecognised MetricEvidence confidence %r; treating as 'unavailable'.",
+                "Ignoring unrecognized MetricEvidence confidence %r; treating as 'unavailable'.",
                 raw_confidence,
             )
             raw_confidence = "unavailable"
@@ -1172,7 +1172,7 @@ class F0TiltCoherence:
         raw_classification = data.get("classification")
         if raw_classification not in VALID_F0_TILT_COHERENCE_CLASSES:
             logger.warning(
-                "Ignoring unrecognised F0TiltCoherence classification %r; dropping record.",
+                "Ignoring unrecognized F0TiltCoherence classification %r; dropping record.",
                 raw_classification,
             )
             return None
@@ -1184,12 +1184,12 @@ class F0TiltCoherence:
 class SpeakerSimilarityResult:
     """Cosine similarity between the current recording and an enrolled reference.
 
-    Descriptive only. This is not speaker verification, not a judgement of
+    Descriptive only. This is not speaker verification, not a judgment of
     the person, and not a substitute for acoustic measures. The reference is
     user-supplied; no default references ship with the project.
 
     ``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two
-    L2-normalised embeddings. The pair of model name/version fields lets the
+    L2-normalized embeddings. The pair of model name/version fields lets the
     UI (and future integrity checks) surface when the live recording and the
     stored enrollment were computed under different embedding models — a
     comparison across models is not meaningful and the analyzer treats it as
@@ -1375,7 +1375,7 @@ class AnalysisResult:
         if voice_quality is None and spectral_tilt is not None:
             # This legacy rehydration path converts a bare
             # `spectral_tilt` payload (produced before VoiceQualityResult
-            # existed) into a VoiceQualityResult, but must honour the high-F0
+            # existed) into a VoiceQualityResult, but must honor the high-F0
             # suppression rule: at pitch > HIGH_F0_SUPPRESSION_HZ the raw H1-H2
             # is no longer trustworthy, so promoting it to preferred_metric
             # would silently re-introduce the suppression-bypass bug.

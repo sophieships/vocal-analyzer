@@ -250,7 +250,7 @@ def _build_similarity_evidence(
     speaker_similarity_confidence: ConfidenceLevel
     if has_speaker_similarity:
         speaker_similarity_confidence = "moderate"
-        # Single reason token the UI can map to a non-judgemental caption
+        # Single reason token the UI can map to a non-judgmental caption
         # ("descriptive tracking cue, not speaker verification"). The cap
         # is deliberate: even a perfect cosine doesn't license higher
         # confidence when the reference is a user's own recording.

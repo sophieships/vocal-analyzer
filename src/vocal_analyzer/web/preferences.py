@@ -56,7 +56,7 @@ DEFAULT_TIMELINE_ZOOM: TimelineZoom = "phrase"
 # live gauges, "glance" dims them (hover-to-peek), "blind" hides them for an
 # ear-first take. Practice-only in meaning, but stored on the shared
 # SurfaceDisplayPrefs so the field is uniform across surfaces (other surfaces
-# simply never read it). Default "guide" keeps today's always-on behaviour.
+# simply never read it). Default "guide" keeps today's always-on behavior.
 FeedbackMode = Literal["guide", "glance", "blind"]
 FEEDBACK_MODES: tuple[FeedbackMode, ...] = get_args(FeedbackMode)
 DEFAULT_FEEDBACK_MODE: FeedbackMode = "guide"

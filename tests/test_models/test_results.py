@@ -99,7 +99,7 @@ def test_metric_evidence_from_dict_unknown_confidence_degrades(caplog):
     with caplog.at_level(logging.WARNING):
         restored = MetricEvidence.from_dict({"confidence": "spicy", "reasons": []})
     assert restored.confidence == "unavailable"
-    assert "Ignoring unrecognised MetricEvidence confidence" in caplog.text
+    assert "Ignoring unrecognized MetricEvidence confidence" in caplog.text
 
 
 def test_metric_evidence_from_dict_malformed_reasons_degrade():
@@ -110,7 +110,7 @@ def test_metric_evidence_from_dict_malformed_reasons_degrade():
 def test_metric_evidence_coerces_list_reasons_to_tuple():
     # Engine code builds reasons as a list then passes it to the
     # constructor; the frozen dataclass stores them as a tuple so callers
-    # can't mutate them in place afterwards.
+    # can't mutate them in place afterward.
     source_list = ["low_snr"]
     evidence = MetricEvidence(confidence="low", reasons=source_list)
     assert evidence.reasons == ("low_snr",)
@@ -508,7 +508,7 @@ def test_f0_tilt_coherence_from_dict_drops_unknown_classification(caplog):
     with caplog.at_level(logging.WARNING):
         restored = F0TiltCoherence.from_dict({"score": 0.8, "classification": "wibble"})
     assert restored is None
-    assert "unrecognised F0TiltCoherence classification" in caplog.text
+    assert "unrecognized F0TiltCoherence classification" in caplog.text
 
 
 def test_analysis_result_round_trips_f0_tilt_coherence():
@@ -935,7 +935,7 @@ def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
 
     assert result.preferred_metric is None
     assert result.raw_h1_h2_db == 4.8
-    assert "unrecognised preferred_metric" in caplog.text
+    assert "unrecognized preferred_metric" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -1226,7 +1226,7 @@ def test_voice_quality_round_trip_with_ltas_measures() -> None:
 
 def test_voice_quality_to_dict_omits_ltas_fields_when_none() -> None:
     """Match cpps_db convention: optional fields are absent from to_dict
-    output entirely when None, rather than serialising as null."""
+    output entirely when None, rather than serializing as null."""
     payload = VoiceQualityResult(raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2").to_dict()
 
     assert "alpha_ratio_db" not in payload

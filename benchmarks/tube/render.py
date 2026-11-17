@@ -2,7 +2,7 @@
 
 The source is generated at a multiple of the output rate, cut into overlapping
 windowed frames and filtered in the frequency domain by the transfer function of the
-tract at each frame's centre. Windows sum to one, so a tract that does not move is
+tract at each frame's center. Windows sum to one, so a tract that does not move is
 filtered exactly; a moving tract is filtered by the shape it had when each stretch of
 source was produced. The spectrum is cut at the output band before the inverse
 transform, which also resamples to the output rate. Radiated pressure is proportional
@@ -86,7 +86,7 @@ def render(
         spectrum = np.fft.rfft(segment, fft_size)[:bins] * responses[tract]
         start = index * (hop // OVERSAMPLE)
         output[start : start + out_size] += np.fft.irfft(spectrum, out_size) / OVERSAMPLE
-    # Frame ``index`` is centred on source time ``index * hop``; drop the lead-in hop.
+    # Frame ``index`` is centered on source time ``index * hop``; drop the lead-in hop.
     lead = hop // OVERSAMPLE
     samples = output[
         lead : lead + round(duration_s * sample_rate_hz) + round(TAIL_S * sample_rate_hz)

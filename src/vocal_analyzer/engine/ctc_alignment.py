@@ -18,7 +18,7 @@ The model's attention grows with the square of the frames in one call (measured 
 4.54 GB resident at 120 s, over 12 GB at 300 s). A take of ``CALL_LIMIT_SAMPLES`` (30 s) or
 less is one call. A longer take is read in calls of ``CHUNK_FRAMES`` frames that start on the
 frame grid, so a call's frame k is frame k of the whole take moved by the call's first frame.
-Neighbouring calls overlap by at least ``2 * CHUNK_MARGIN_FRAMES``, and each frame of an overlap
+Neighboring calls overlap by at least ``2 * CHUNK_MARGIN_FRAMES``, and each frame of an overlap
 comes from the call in which it lies farther from an inner edge (a tie goes to the later call);
 the take's own start and end have no margin. On the 310 s benchmark take (measured once), a
 frame within 5 frames of an inner edge had a different most likely token from the same frame
@@ -30,10 +30,10 @@ Frame times come from the feature encoder's geometry. Its seven convolutions hav
 
 - stride: 5 * 2**6 = 320 samples = 20 ms at 16 kHz;
 - receptive field: 1 + 9*1 + 2*5 + 2*10 + 2*20 + 2*40 + 1*80 + 1*160 = 400 samples = 25 ms;
-- frame k reads samples [320k, 320k + 400), centred at 320k + 200 samples = 20k + 12.5 ms;
+- frame k reads samples [320k, 320k + 400), centered at 320k + 200 samples = 20k + 12.5 ms;
 - a recording of N samples gives (N - 400) // 320 + 1 frames, which ``log_probs`` checks.
 
-Frame k therefore stands for the 20 ms cell centred on its window, [20k + 2.5, 20k + 22.5) ms,
+Frame k therefore stands for the 20 ms cell centered on its window, [20k + 2.5, 20k + 22.5) ms,
 and a frame index f (fractional at a split blank) is at ``FRAME_ORIGIN_S + f * FRAME_STEP_S``.
 """
 
@@ -280,7 +280,7 @@ class CtcWav2Vec2AlignmentBackend:
         self._vocab = vocab
 
     def load_samples(self, audio_path: Path) -> np.ndarray:
-        """The take at the model's 16 kHz, before the per-call normalisation."""
+        """The take at the model's 16 kHz, before the per-call normalization."""
         sound = preprocess_audio(load_audio(audio_path))
         if int(sound.sampling_frequency) != SAMPLE_RATE:
             raise AlignmentUnavailableError(

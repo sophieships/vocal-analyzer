@@ -7,7 +7,7 @@ each speaker's own shift removed (``artifacts/resonance_scale_templates_v1.json`
 speaker whose resonances are s times the reference presents every template shifted by
 log s. Each frame has a free gain and a free tilt in dB per log-Hz, projected out of the
 data and the templates, so source tilt and channel slope do not move the estimate. The
-scale is the shift, within a factor of 2**0.5 either way, that minimises the summed
+scale is the shift, within a factor of 2**0.5 either way, that minimizes the summed
 best-template residual over frames; its interval comes from resampling blocks of frames.
 
 Every harmonic of a frame sits at log F0 + log k, so the template values a frame needs at

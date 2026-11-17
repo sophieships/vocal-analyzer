@@ -9,7 +9,7 @@ it replaces.
 Every row is checked before the first change, so a backup with one bad row changes nothing.
 The change itself is recorded in ``storage/restore_journal.py`` before it starts; if any step
 fails, what was added is removed again and the preferences and settings are put back. Undo
-does the same afterwards, except that it keeps each preference section or setting changed
+does the same afterward, except that it keeps each preference section or setting changed
 since the restore. A restore the process stopped part way is rolled back by
 ``restore_recovery.py``.
 """

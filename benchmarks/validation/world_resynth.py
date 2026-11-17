@@ -1,10 +1,10 @@
 """WORLD resynthesis rows: an authored F0 contour imposed on a natural spectral envelope.
 
-Each row takes one recording already in the suite under a free or attribution licence, analyses
+Each row takes one recording already in the suite under a free or attribution license, analyses
 it with WORLD (Harvest F0, CheapTrick envelope, D4C aperiodicity) at 16 kHz, replaces the F0
-array with an authored contour on the frames Harvest found voiced, and resynthesises. The
+array with an authored contour on the frames Harvest found voiced, and resynthesizes. The
 imposed array is the pitch answer by construction. The signal is vocoded, so WORLD's own
-artefacts are part of what a row measures.
+artifacts are part of what a row measures.
 
 The generator needs pyworld from the benchmark-only ``pitch-bench`` dependency group.
 """
@@ -115,7 +115,7 @@ def rows() -> tuple[tuple[WorldSource, WorldContour], ...]:
 
 
 def reference_source(source: WorldSource, contour: WorldContour) -> dict[str, object]:
-    """Return manifest provenance for one resynthesised row."""
+    """Return manifest provenance for one resynthesized row."""
     return {
         "kind": REFERENCE_KIND,
         "method": METHOD,
@@ -202,7 +202,7 @@ def world_synthesis(
     )
     peak = float(np.max(np.abs(samples)))
     if not math.isfinite(peak) or peak <= 0.0:
-        raise ValueError("WORLD synthesised silent or non-finite audio")
+        raise ValueError("WORLD synthesized silent or non-finite audio")
     return parselmouth.Sound(samples / peak * OUTPUT_PEAK, sampling_frequency=SAMPLE_RATE_HZ)
 
 
@@ -222,7 +222,7 @@ def materialize_entry(
     source_path: Path,
     force: bool = False,
 ) -> None:
-    """Resynthesise one row from its materialised source and record the imposed F0."""
+    """Resynthesize one row from its materialized source and record the imposed F0."""
     if spec.format != "world_resynth":
         raise ValueError(f"Unsupported WORLD format: {spec.format}")
     if not force and is_entry_materialized(destination):

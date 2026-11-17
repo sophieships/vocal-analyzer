@@ -35,7 +35,7 @@ from pathlib import Path
 STATIC_DIR = Path(__file__).resolve().parent.parent / "src" / "vocal_analyzer" / "web" / "static"
 
 # The dark dashboard background and the masculine, androgynous and feminine
-# classification colours.
+# classification colors.
 BACKGROUND = "#0F1117"
 SPECTRUM = (("0", "#4A90D9"), ("0.5", "#E6C04A"), ("1", "#D94A8C"))
 
@@ -116,9 +116,9 @@ def _pack_ico(frames: list[tuple[int, bytes]]) -> bytes:
             "<BBBBHHII",
             size % 256,  # 0 encodes a 256px dimension
             size % 256,
-            0,  # palette colour count (0 for non-paletted)
+            0,  # palette color count (0 for non-paletted)
             0,  # reserved
-            1,  # colour planes
+            1,  # color planes
             32,  # bits per pixel
             len(png),
             offset,

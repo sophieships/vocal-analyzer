@@ -135,7 +135,7 @@ def boundary_summary(errors_ms: Sequence[float]) -> dict[str, float | None]:
 
 
 def scored_words(variant: TranscriptVariant) -> dict[str, set[int]]:
-    """Reference words scored for a variant: all kept words, and for an edit its neighbours."""
+    """Reference words scored for a variant: all kept words, and for an edit its neighbors."""
     kept = {i for i in variant.reference_index if i is not None}
     if variant.kind in ("substitute", "unknown"):
         kept.discard(variant.edit_at)

@@ -99,7 +99,7 @@ def _put_back_job_db_files(backups: list[tuple[Path, Path]]) -> list[str]:
 def _recover_interrupted_rebuild(root: Path) -> str | None:
     """Put back the original database that an interrupted rebuild left as ``.bak`` files.
 
-    Returns an error when a ``.bak`` file is still in place afterwards; the rebuild
+    Returns an error when a ``.bak`` file is still in place afterward; the rebuild
     must then stop, because backing up again would overwrite the original.
     """
     leftovers = [

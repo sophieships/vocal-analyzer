@@ -6,7 +6,7 @@ autocorrelation pitch. A frame is reference only where both read voiced within
 ``tolerance_cents`` of each other, or both read unvoiced; every other frame is
 ambiguous (NaN) and carries no reference. The agreed value is the dEGG reading.
 
-Callers choose the frame times (PTDB-TUG REF frame centres, a 10 ms grid shifted
+Callers choose the frame times (PTDB-TUG REF frame centers, a 10 ms grid shifted
 onto the EGG clock), so the same method serves every corpus. ``egg_f0_parameters``
 goes into each consumer's provenance.
 

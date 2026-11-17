@@ -1,7 +1,7 @@
 """Reference-band definitions for acoustic cues, based on published data.
 
 These ranges are **reference overlays** used to contextualize acoustic cues,
-not clinically validated predictors of listener judgement. Acoustic measures
+not clinically validated predictors of listener judgment. Acoustic measures
 are correlates of gender perception, not determinants of it; self-perception
 and listener perception are separate dimensions (Dacakis et al. 2017).
 

@@ -136,7 +136,7 @@ def _migration_3(conn: sqlite3.Connection) -> None:
 
 
 def _migration_4(conn: sqlite3.Connection) -> None:
-    """Index each re-run by the session it re-analysed (#1396).
+    """Index each re-run by the session it re-analyzed (#1396).
 
     The column is filled from ``input.rerun_of`` in ``jobs/<id>/job.json``; a blob
     that cannot be read leaves its row NULL until ``migrate --rebuild-index``.

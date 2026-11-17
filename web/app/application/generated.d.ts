@@ -1759,7 +1759,7 @@ export interface FormantAggregate {
  * Coverage evidence for a per-vowel formant analysis.
  *
  * Descriptive-only — captures how many segments / vowel classes a result
- * was built from, and which language model's vowel centres were used to
+ * was built from, and which language model's vowel centers were used to
  * group them. Attached to :class:`PerVowelFormantAnalysis` so renderers
  * can flag narrow-coverage results without re-counting the lists.
  */
@@ -1921,12 +1921,12 @@ export interface SibilantBandMoments {
 /**
  * Cosine similarity between the current recording and an enrolled reference.
  *
- * Descriptive only. This is not speaker verification, not a judgement of
+ * Descriptive only. This is not speaker verification, not a judgment of
  * the person, and not a substitute for acoustic measures. The reference is
  * user-supplied; no default references ship with the project.
  *
  * ``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two
- * L2-normalised embeddings. The pair of model name/version fields lets the
+ * L2-normalized embeddings. The pair of model name/version fields lets the
  * UI (and future integrity checks) surface when the live recording and the
  * stored enrollment were computed under different embedding models — a
  * comparison across models is not meaningful and the analyzer treats it as
