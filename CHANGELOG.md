@@ -10,6 +10,15 @@ front-end was then converted to Vite and strict TypeScript, and the same UI
 now also builds as a static browser product that analyzes on the user's
 device. Grouped by theme rather than one line per PR.
 
+### Installed server and doctor (#1486, #1487)
+
+- `vocal-analyzer serve` answers only requests addressed to a loopback name,
+  the `--host` address (except `0.0.0.0`) or a name allowed with
+  `VOCAL_ALLOWED_HOSTS` or `--allow-host <name>`, and warns when `--host` is
+  reachable from other devices and no access key is set (#1487).
+- `vocal-analyzer doctor` says whether the transcription model size chosen in
+  Settings is downloaded and what a missing ffmpeg disables (#1486).
+
 ### CLI and HTML report text (#1549)
 
 - The summary says "resonance" for formant dispersion, states each value once
