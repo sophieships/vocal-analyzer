@@ -12,7 +12,7 @@ Practice listens to your microphone and shows your pitch and resonance while you
 
 Choose **Free practice** or an exercise ([The exercises](/docs/practice-exercises)) from the card at the top of the page, press **Start**, speak, then press **Stop**. **Space** also starts a take and **Esc** stops it; while a take runs, **Space** never stops it. The take's time starts when you start speaking. The first time, the browser asks for the microphone: choose **Allow** in its prompt. If the microphone is blocked or missing, or a take stops on its own, see [Microphone messages](/docs/troubleshooting#microphone-messages).
 
-**Settings** beside **Start** opens **Take settings**: **Feedback** (below), **Show** to choose the pitch gauge, the resonance gauge or both, and **Microphone** to choose which microphone this browser uses.
+**Settings** beside **Start** opens **Take settings**: **Feedback** (below), **Show** to choose the pitch gauge, the resonance gauge or both in free practice, and **Microphone** to choose which microphone this browser uses.
 
 Practice measures against your band from [Set your goal](/docs/goal); with **Tracking only** it shows no band. In the browser version, **Start** first asks to download the analyzer once and shows its size. [Where your voice goes](/docs/privacy) says where each version keeps your voice.
 
@@ -54,11 +54,11 @@ After **Stop**, the **Take recap** takes the gauges' place:
 
 1. **Play** plays the take.
 2. "How close did that sound to the voice you're building?": rate it from 1 (**Far from it**) to 5 (**Very close**) by ear, or press **Skip to the numbers**. Once you have rated earlier takes of the same exercise, the line under the question gives your last three ratings.
-3. The numbers appear only once you rate or skip, so that you listen first. **Pitch** is the take's median against your band, with how it moved since your last take of the same exercise. **Time in your band** is the share of voiced time inside your band, and **Pitch through the take** draws your pitch across the take. A pitch exercise adds the lines in [What the recap says](/docs/exercises#what-the-recap-says). Resonance is measured when you save.
+3. The numbers appear only once you rate or skip, so that you listen first. **Pitch** is the take's median against your band, with how it moved since your last take with the same exercise, band, starting target and feedback. **Time in your band** is the share of voiced time inside your band, and **Pitch through the take** draws your pitch across the take. A pitch exercise adds the lines in [What the recap says](/docs/exercises#what-the-recap-says). Resonance is measured when you save.
 
 Then choose **Save and analyze** or **Discard**. Saving runs the full analysis and keeps your rating with it; a notice at the top of Practice shows its progress, and **Open** shows the reading when it is ready. **Recordings** lists the take at once. **Discard** asks first, because the take is kept nowhere else. When the take was mostly silence or the microphone clipped, the recap says so under the player; you can still save it.
 
-Until you save or discard a take, Practice keeps a copy of it in the browser, so it survives a closed tab: the next time the app opens, a notice offers it with **Save and analyze**, **Download** and **Discard**. If the browser blocks site storage, the installed app warns that an unsaved take is lost if the page closes, and the browser version doesn't start a take.
+Until you save or discard a take, Practice keeps a copy of it in the browser, so it survives a closed tab: the next time the app opens, a notice offers it with **Save and analyze**, **Download** and **Discard**. **Discard** there shows **Undo** for 8 seconds; the take is deleted when that ends or when you leave the page. If the browser blocks site storage, the installed app warns that an unsaved take is lost if the page closes, and the browser version doesn't start a take.
 
 ## Practice safely
 
