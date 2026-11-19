@@ -10,6 +10,15 @@ front-end was then converted to Vite and strict TypeScript, and the same UI
 now also builds as a static browser product that analyzes on the user's
 device. Grouped by theme rather than one line per PR.
 
+### Installed server and doctor (#1486, #1487)
+
+- `vocal-analyzer serve` answers only requests addressed to a loopback name,
+  the `--host` address (except `0.0.0.0`) or a name allowed with
+  `VOCAL_ALLOWED_HOSTS` or `--allow-host <name>`, and warns when `--host` is
+  reachable from other devices and no access key is set (#1487).
+- `vocal-analyzer doctor` says whether the transcription model size chosen in
+  Settings is downloaded and what a missing ffmpeg disables (#1486).
+
 ### CLI and HTML report text (#1549)
 
 - The summary says "resonance" for formant dispersion, states each value once
@@ -23,6 +32,24 @@ device. Grouped by theme rather than one line per PR.
   unchanged.
 - Speaker similarity is explained with the glossary's sentence, and the profile
   descriptions are shorter.
+
+### CLI and JSON report (#1321, #1425, #1474, #1491)
+
+- The JSON report from `vocal-analyzer analyze` adds `resonance_scale`: how
+  far the recording's whole spectral envelope sits above or below that of a
+  set of reference speakers (`scale`, 1.0 = their average), with its 95%
+  interval. It needs at least 3 seconds of voiced running speech; a sustained
+  vowel has no estimate. The app still shows formant dispersion (#1491).
+- The JSON report adds `sibilants.wide_band`: sibilant moments measured
+  between 1 and 11 kHz at the recording's own sample rate, for recordings at
+  22.05 kHz or more. The app's sibilant numbers stay at 1–8 kHz (#1474).
+- The JSON report's `provenance.analysis_settings` records the
+  `--max-formant` ceiling and whether `--no-preprocess` was used (#1321).
+- `vocal-analyzer migrate --rebuild-index` refuses to run while a server uses
+  the same data folder, and a server does not start during a rebuild. A
+  rebuild run again after one stopped partway puts the original index back
+  first and keeps the record of deleted recordings, so a later backup restore
+  does not bring them back (#1425).
 
 ### Vite/TypeScript front-end and browser product
 

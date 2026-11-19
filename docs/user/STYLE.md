@@ -21,7 +21,7 @@ Rules for the user guide in `docs/user/en/*.md`. Developer material belongs in
 6. **Edit in place.** When behavior changes, rewrite the sentence that describes it. Record
    the change on *What's new*, not in a paragraph added to the page. A What's new entry is one
    or two sentences, and only for a change a learner would notice: something new they can do,
-   a number that now reads differently, something removed, or a limit that moved. Fixes,
+   a number that now reads differently, something removed or a limit that moved. Fixes,
    layout changes, wording changes and CLI or JSON changes get no entry; CLI and JSON changes
    go to `CHANGELOG.md`.
 7. **Cite only checked sources**, inline as `([Author Year](/docs/sources#anchor))`. Every
