@@ -30,8 +30,8 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
         "Pitch 200 Hz inside your band",
         "Median live resonance 1110 Hz inside your band",
         "This exercise's target, about 1010\u20131190 Hz",
-        "Time in your band 75 % of 0:04 voiced time",
-        "On the contour 80 % within 90 Hz of the path",
+        "Time in your band 75% of 0:04 voiced time",
+        "On the contour 80% within 90 Hz of the path",
     ]
 
 
@@ -61,12 +61,12 @@ def test_an_unscored_exercise_after_a_narrow_stair_shows_no_adherence_reason(flo
 )
 def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_name) -> None:
     """A scored take (a wide Pitch stair, or the warmup, whose strip is hidden)
-    lands three of its four gated frames on the contour and recaps 75 % on
+    lands three of its four gated frames on the contour and recaps 75% on
     the contour. After it is discarded, a saved take of Resonance target, which
     the library serves unscored, has no On the contour cell and saves no
     adherence: the earlier take's tally does not carry over."""
     case = flow[case_name]
-    assert any(stat.startswith("On the contour 75 % within ") for stat in case["contourStats"])
+    assert any(stat.startswith("On the contour 75% within ") for stat in case["contourStats"])
     assert case["resonanceStats"] == UNSCORED_RESONANCE_STATS
     assert case["savedExercise"] == "resonance-target"
     assert case["savedAdherence"] is None
@@ -86,7 +86,7 @@ def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
     assert case["stats"] == [
         "Pitch 164 Hz inside your band",
         "This exercise's target, about 162\u2013218 Hz",
-        "Time in your band 100 % of 0:03 voiced time",
+        "Time in your band 100% of 0:03 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert case["savedExercise"] == "phrase-read"

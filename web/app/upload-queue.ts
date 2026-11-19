@@ -159,7 +159,7 @@ function fail(jobId: string, filename: string, error: {code: string; message?: s
   entry.status = 'error';
   entry.code = error.code;
   entry.message = error.code === 'CONNECTION_LOST'
-    ? 'Lost connection to the analyzer — reload to retry.'
+    ? 'Lost connection to the analyzer. Reload the page to see the result.'
     : error.message || 'Analysis failed';
   jobs.set(jobId, entry);
   settleBatch(jobId, 'failed', jobId, error.code);

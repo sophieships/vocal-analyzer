@@ -39,7 +39,7 @@ async function practiceNumbers(id: string, caption: string): Promise<HTMLElement
       statCell({label: 'Pitch', metric: 'pitch', value: pitch == null ? '—' : Math.round(pitch) + ' Hz', caption: 'median of the take'}),
       inBand == null
         ? statCell({label: 'Length', value: clock(record.duration_seconds) ?? '0:00', caption: 'no band to compare with'})
-        : statCell({label: 'Time in your band', value: Math.round(inBand) + ' %', caption: 'of voiced time'}),
+        : statCell({label: 'Time in your band', value: Math.round(inBand) + '%', caption: 'of voiced time'}),
     ]}),
     el('p', {class: 'va-caption', text: caption}),
   ];

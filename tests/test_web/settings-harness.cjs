@@ -179,7 +179,7 @@ async function render(scenario) {
     export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
     export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
     export {PackageInUseError}
-      from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
+      from ${JSON.stringify(path.join(root, 'web/app/packages/errors.ts'))};
     export {theme} from ${JSON.stringify(path.join(root, 'web/app/theme.ts'))};
     export {ApplicationError}
       from ${JSON.stringify(path.join(root, 'web/app/application/contracts.ts'))};

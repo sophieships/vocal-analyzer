@@ -15,7 +15,7 @@ test('a tab cannot remove the runtime while another tab analyzes with it, and bo
   await other.goto(process.env.E2E_ORIGIN);
   await openSettings(other);
   const runtime = runtimePackage(other);
-  await expect(runtime.getByRole('status')).toHaveText(/^Installed · /);
+  await expect(runtime.getByRole('status')).toHaveText(/^Installed\. /);
   // Twenty seconds of speech keep the analysis, and its hold on the runtime, running while the other tab acts.
   await upload(analyzing, repeatedSpeech(6));
   await expect.poll(() => packageUnused(other, runtimeId)).toBe(false);

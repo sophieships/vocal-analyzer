@@ -167,10 +167,7 @@ def test_an_unchosen_profile_shows_no_choice_until_one_is_picked(
     rendered = settings_page["unchosen_profile_picked"]
     before = rendered["snaps"]["unchosen"]
     assert before["profile"]["checked"] == []
-    assert before["trackingOnly"]["body"] == (
-        "Pick a profile above to set your bands. "
-        "Until then your three measurements show without one."
-    )
+    assert before["trackingOnly"]["body"] == "Pick a profile above to set your bands."
     assert rendered["configUpdates"] == [{"goal_profile": "feminine_reference"}]
     assert rendered["goalProfileChosen"] is True
     assert rendered["profile"]["checked"] == ["Feminine reference"]
@@ -307,10 +304,7 @@ def test_tracking_only_shows_the_three_measurements_without_a_band(
 ) -> None:
     rendered = settings_page["tracking_only"]
     assert rendered["editors"] == {}
-    assert rendered["trackingOnly"]["body"] == (
-        "Tracking only has no bands, so there is nothing to edit. "
-        "Your three measurements show without one."
-    )
+    assert rendered["trackingOnly"]["body"] == "Tracking only has no bands to edit."
     assert len(rendered["trackingOnly"]["rails"]) == 3
     assert all("No band" in rail for rail in rendered["trackingOnly"]["rails"])
 

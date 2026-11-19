@@ -178,7 +178,7 @@ for (const color of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)
   assert.ok(strokes.has(color), `the overlay strokes ${color}; it stroked ${[...strokes].join(", ")}`);
 }
 const texts = canvasCalls.filter(([name]) => name === "fillText").map(([, [text]]) => text);
-assert.ok(texts.includes("Pitch · Hz") && texts.includes("Resonance · F1–F3 spacing (Hz)"), `lane labels: ${texts}`);
+assert.ok(texts.includes("Pitch (Hz)") && texts.includes("Resonance, F1–F3 spacing (Hz)"), `lane labels: ${texts}`);
 const legend = (title) => [...section.querySelectorAll("section")].find((n) => n.getAttribute("aria-label") === title)
   .querySelector(".va-legend, [class*=legend]").textContent;
 assert.strictEqual(legend("Over the recording"), "Jul 4Jun 24");

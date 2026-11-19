@@ -102,17 +102,15 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ] });
   // The gauges live inside a zone CSS can dim (Glance) or hide (Blind); the tallies keep
   // running in every mode.
-  ui.glanceCaption = el("p", { class: "va-practice__glance", text: "Trust your ear. The gauge is here when you want it." });
   const peek = glancePeek(ui.main);
   ui.peekButton = peek.button;
-  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.glanceCaption, ui.gaugesRow, ui.peekButton, ui.contourStrip] });
+  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.peekButton, ui.contourStrip] });
   peek.hold(ui.gaugeZone);
   // Blind gives the ear something to attend to in place of the gauge (PRACTICE.md decision 13).
   ui.listenForLabel = el("p", { class: "va-blind__label", text: "Listen for" });
   ui.listenFor = el("p", { class: "va-blind__focus", text: LISTEN_FOR });
   ui.blindCard = el("div", { class: "va-blind", children: [
     el("p", { class: "va-blind__title", text: "Just you and your ear." }),
-    el("p", { class: "va-blind__lead", text: "Listen to yourself without the numbers. Easy and unhurried is enough." }),
     el("div", { class: "va-blind__card", children: [ui.listenForLabel, ui.listenFor] }),
   ] });
   // External-focus cue card: the exercise's coaching cue, in outward-facing language. Hidden for

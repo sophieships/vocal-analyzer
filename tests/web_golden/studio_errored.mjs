@@ -220,7 +220,7 @@ async function main() {
   );
   assert.ok(prunedRow.querySelector(".va-row__end"), "the ⋯ delete stays available");
   assert.ok(
-    prunedRow.textContent.includes("Audio no longer available — delete only."),
+    prunedRow.textContent.includes("The audio is gone, so this can only be deleted."),
     "the delete-only hint explains why Retry is missing",
   );
 

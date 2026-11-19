@@ -1,4 +1,5 @@
-import { PackageDamagedError, PackageInUseError, PackageInstaller, type InstallProgress } from './installer';
+import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
+import { PackageInUseError, PackageUnsupportedError, WorkerControlError } from './errors';
 import { errorMessage } from '../shared/dom-helpers';
 import { damagedPackageText, formatBytes, packageInUseText, packageSizes } from './device-logic';
 import { registerPackageWorker } from './register';
@@ -72,7 +73,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     remove.hidden = !installed;
     if (!installed) { status.textContent = manifestUrl ? 'Ready to install' : 'Removed'; return; }
     const { download, unpacked } = packageSizes(installed.manifest);
-    status.textContent = `Installed · ${formatBytes(download)} download · ${formatBytes(unpacked)} of files on this device`;
+    status.textContent = `Installed. ${formatBytes(download)} download, ${formatBytes(unpacked)} on this device.`;
   };
   install.addEventListener('click', () => {
     if (!manifestUrl) return;
@@ -87,8 +88,15 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
         await refresh();
         options.onChange?.();
       } catch (error) {
-        status.textContent = controller?.signal.aborted ? 'Download canceled' : errorMessage(error);
+        if (controller?.signal.aborted) status.textContent = 'Download canceled';
+        else {
+          // The installer's messages are written for developers; the row says what happened.
+          console.error(`${options.title} install failed`, error);
+          status.textContent = installFailedText(error);
+        }
         install.textContent = 'Retry';
+        // Retrying in a browser that lacks a capability cannot help (SYSTEM-STATES.md).
+        install.hidden = error instanceof PackageUnsupportedError;
       } finally {
         install.disabled = false;
         cancel.hidden = true;
@@ -106,4 +114,12 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   });
   const ready = refresh().catch(error => { status.textContent = errorMessage(error); });
   return { element: section, ready };
+}
+
+/** What a failed install says on the row: what happened, and what the person can do about it. */
+function installFailedText(error: unknown): string {
+  if (error instanceof DOMException && error.name === 'QuotaExceededError') return 'This browser has no room for the download. Free some space, then press Retry.';
+  if (error instanceof PackageUnsupportedError) return 'This browser cannot install this download. Use a current version of Chrome, Firefox or Safari.';
+  if (error instanceof WorkerControlError) return 'Reload the page, then press Install.';
+  return 'The download failed. Check your connection and free space, then press Retry.';
 }

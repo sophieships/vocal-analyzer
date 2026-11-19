@@ -23,11 +23,11 @@ def test_a_goal_saved_in_settings_shows_that_goals_cues_on_return_to_practice(fl
     assert flow["a_goal_saved_in_settings_brings_its_cues"] == {
         "before": {
             "cue": "Keep it bright.",
-            "plan": "Bright & steady \u2014 today leans brighter.",
+            "plan": "Bright & steady: today leans brighter.",
         },
         "after": {
             "cue": "Let it go warm and dark.",
-            "plan": "Bright & steady \u2014 today leans darker.",
+            "plan": "Bright & steady: today leans darker.",
         },
         "requests": 2,
     }
@@ -117,7 +117,7 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     assert case["recap"]["targetText"] == "165\u2013255 Hz"
     caption = "The median of the take, measured against your band, 165\u2013255 Hz."
     assert caption in case["recap"]["stats"]
-    assert "Time in your band 100 % of 0:04 voiced time" in case["recap"]["stats"]
+    assert "Time in your band 100% of 0:04 voiced time" in case["recap"]["stats"]
     assert case["afterDiscard"]["targetText"] == "300\u2013400 Hz"
 
     failed = flow["failed_startup_thaws_the_bands"]

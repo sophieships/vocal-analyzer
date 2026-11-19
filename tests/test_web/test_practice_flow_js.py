@@ -238,7 +238,7 @@ def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> Non
     case = flow["rail_describes_the_selected_exercise"]
     assert case["free"] == {
         "title": "Free practice",
-        "copy": "Speak naturally inside your band. No script, no set exercise.",
+        "copy": "Speak naturally inside your band.",
         "cueShown": False,
         "copyInPicker": True,
     }
@@ -258,7 +258,7 @@ def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> Non
 
 
 CONTEXT = (
-    "Bright & steady — resonance has been running on the darker side, so today leans brighter."
+    "Bright & steady: resonance has been running on the darker side, so today leans brighter."
 )
 
 

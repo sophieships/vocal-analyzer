@@ -115,7 +115,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
     interruption = { message, cause };
     releaseMicrophone(); awaitFinalization();
     callbacks.onInterrupted?.(interruption);
-    callbacks.onStatus?.(message + ' Saving the recorded take...');
+    callbacks.onStatus?.(message + ' Saving the recorded take…');
   }
   // A microphone-side failure after capture started finalizes the take like
   // Stop does. The PCM that revealed a gap is never sent, so the saved audio
@@ -173,7 +173,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
     if (state !== 'stopping') return;
     releaseMicrophone();
     if (!capture?.isOpen()) { cleanup(); callbacks.onError?.('Realtime connection was not ready to finalize.'); return; }
-    callbacks.onStatus?.('Final analysis running...');
+    callbacks.onStatus?.('Final analysis running…');
     capture.stop();
   }
   function receivePcm(data: unknown) {
@@ -210,7 +210,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       const token = ++generation; state = 'starting'; receivedFrames = 0; maxFrames = Number.MAX_SAFE_INTEGER; expectedSequence = 0; clockWarning = false;
       const cancelled = new Promise<never>((_, reject) => { rejectStart = reject; });
       const wait = <T>(pending: Promise<T>): Promise<T> => Promise.race([pending, cancelled]);
-      callbacks.onStatus?.('Requesting microphone...');
+      callbacks.onStatus?.('Requesting microphone…');
       try {
         const acquired = await wait(openMicrophone(options.deviceId).then(acquired => {
           if (token !== generation) { acquired.getTracks().forEach(track => track.stop()); throw new CaptureCancelledError(); }

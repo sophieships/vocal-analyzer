@@ -123,7 +123,7 @@ def test_step_two_shows_two_recordings_against_the_chosen_band(runs: dict[str, A
     ]
     assert step["exampleCaptions"] == [
         "Inside your band: the band fills in.",
-        "15 Hz under your band: a line shows how far. A distance, not a score.",
+        "15 Hz under your band: a line shows how far.",
     ]
     assert step["footer"] == [
         {"label": "Continue", "disabled": False},
@@ -205,7 +205,7 @@ def test_leaving_step_three_saves_the_profile_and_marks_it_chosen(runs: dict[str
         "Analyze a recording",
         "Open sample recording",
     ]
-    assert step["bodyNotes"] == ["You can run this setup again from Settings."]
+    assert step["bodyNotes"] == []
     assert step["footer"] == [
         {"label": "Back", "disabled": False},
         {"label": "Go to Practice instead", "disabled": False},
@@ -228,7 +228,7 @@ def test_a_failed_profile_save_stays_on_step_three_and_says_so(runs: dict[str, A
     end = runs["profile_save_fails"]["end"]
     assert end["stepOf"] == "Step 3 of 4"
     assert end["status"] == (
-        "Didn't save·RetryFeminine reference is not saved yet; you are on tracking only."
+        "Didn't save.RetryFeminine reference is not saved yet; you are on tracking only."
     )
 
 

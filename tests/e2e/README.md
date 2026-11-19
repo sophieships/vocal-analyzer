@@ -44,7 +44,7 @@ the take then runs the live analyzer without requesting a runtime file.
 
 `package-quota.spec.mjs` installs a 24 MiB fixture runtime from Settings in a profile whose
 storage quota cannot hold it, after importing a saved recording. The install must fail with
-"Not enough browser storage for this package" before any package file is requested, leave no
+"This browser has no room for the download. Free some space, then press Retry." before any package file is requested, leave no
 package cache, and keep the recording; started again on the same profile without the limit, the
 browser installs the package. Chromium's quota is set through the DevTools protocol
 (`Storage.overrideQuotaForOrigin`), Firefox's through the

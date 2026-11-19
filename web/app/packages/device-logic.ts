@@ -43,7 +43,7 @@ export function packageTitle(id: string, manifest: PackageManifest | null): stri
 export function runtimeHelp(unpackedBytes: number | null | 'damaged'): string {
   const about = 'Praat and Python compiled for the browser, released under the GPL. Vocal Analyzer needs it to analyze recordings.';
   if (unpackedBytes === 'damaged') return `${about} Its downloaded files no longer verify; it downloads again the next time you analyze a recording.`;
-  if (unpackedBytes === null) return `${about} It is not downloaded yet; it downloads the first time you analyze a recording.`;
+  if (unpackedBytes === null) return `${about} It downloads the first time you analyze a recording.`;
   return `${about} Removing the analyzer frees ${formatBytes(unpackedBytes)}. It downloads again the next time you analyze a recording.`;
 }
 

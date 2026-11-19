@@ -85,7 +85,7 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
       btn.setAttribute("aria-pressed", choice.value === effective ? "true" : "false");
       // A carryover stage locks the control to blind (ear-first by design).
       btn.disabled = forced;
-      btn.title = forced ? "This stage is ear-first — reviewed in the recap." : "";
+      btn.title = forced ? "This stage is always Blind." : "";
     });
     if (modeChoice) {
       const stageLocked = SP.stageForcesBlind(host.stageKind());

@@ -43,7 +43,7 @@ export function railLocked(state: PracticeState) {
 
 // Free practice HAS scoring (the target-band tallies run on every take) — what
 // it lacks is a script and an exercise contour to chase.
-export var FREE_PRACTICE_COPY = "Speak naturally inside your band. No script, no set exercise.";
+export var FREE_PRACTICE_COPY = "Speak naturally inside your band.";
 // What Blind asks the ear to notice when the exercise gives no focus of its own.
 export const LISTEN_FOR = "Where the sound sits, and whether it feels easy";
 
@@ -54,7 +54,7 @@ export function updateExerciseInfo(surface: PracticeSurface) {
   var exercise = takeBusy(state) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
   ui.exerciseCopy.textContent = exercise
-    ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
+    ? (exercise.summary || "The live gauge scores this exercise as you go.")
     : FREE_PRACTICE_COPY;
   // External-focus cue card: shown when the exercise carries a cue, hidden
   // for free practice (or an exercise without one).
@@ -148,7 +148,7 @@ export function renderSessionPlan(state: PracticeState, ui: PracticeUI) {
   ui.sessionContext.hidden = false;
   ui.sessionContext.textContent = v.complete
     ? SESSION_COMPLETE_COPY
-    : (v.title ? v.title + " — " : "") + (v.rationale || "");
+    : (v.title ? v.title + ": " : "") + (v.rationale || "");
 }
 
 // Point the exercise selection at the active stage's exercise (guided

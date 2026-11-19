@@ -41,7 +41,7 @@ _SCENARIOS = {
         "steps": [
             {"snap": "loaded"},
             {"open": "Layout and setup"},
-            {"press": "Reset all layouts"},
+            {"press": "Reset to the standard gauges"},
         ],
     },
     "phone_browser_device": {
@@ -117,7 +117,7 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
         "Storage and backup": "Checking storage use…",
         "Analyzer": "Checking the downloads…",
         "Remote access": "This server needs no key.",
-        "Layout and setup": "Every page uses its standard layout.",
+        "Layout and setup": "Practice shows the standard gauges.",
         "Help": "Recording tips, what each measurement means, and your data.",
         "Privacy": (
             "Where your recordings are kept, what the app downloads, and who can open them."
@@ -164,8 +164,8 @@ def test_the_summaries_name_changed_values_and_follow_a_layout_reset(
     assert loaded["Analysis defaults"] == (
         "Pitch range 90\u2013450 Hz. Formant mode Whole recording. Sibilant analysis Off."
     )
-    assert loaded["Layout and setup"] == "Practice uses your own order."
-    assert rendered["summaries"]["Layout and setup"] == "Every page uses its standard layout."
+    assert loaded["Layout and setup"] == "Practice shows your own choice of gauges."
+    assert rendered["summaries"]["Layout and setup"] == "Practice shows the standard gauges."
 
 
 def test_the_browser_summaries_name_storage_use_and_the_runtime(more: dict[str, dict]) -> None:

@@ -70,9 +70,9 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
     ]
     assert case["ends"] == ["Far from it", "Very close"]
     assert case["rating"] == {
-        "caption": "Go with your first impression after listening.",
+        "caption": "",
         "checked": [False] * 5,
-        "gate": "Your ear goes first. The numbers follow once you've rated.",
+        "gate": "Rate it by ear before you see the numbers.",
         "skipShown": True,
     }
     assert case["skip"] == "Skip to the numbers"
@@ -108,7 +108,7 @@ def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(f
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
-        "Time in your band 68 % of 0:52 voiced time",
+        "Time in your band 68% of 0:52 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert after["recap"]["recapDelta"] == "Into your band since last time"
@@ -138,7 +138,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     case = flow["skip_reveals_the_numbers_unrated"]
     after = case["after"]
     assert after["rating"] == {
-        "caption": "Go with your first impression after listening.",
+        "caption": "",
         "checked": [False] * 5,
         "gate": None,
         "skipShown": False,
@@ -148,7 +148,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
-        "Time in your band 100 % of 0:04 voiced time",
+        "Time in your band 100% of 0:04 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert after["recap"]["recapDelta"] == "Your first take with this band."
@@ -235,7 +235,7 @@ def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
     assert failed["after"]["recapShown"] is True
     assert failed["after"]["saveDisabled"] is False
     assert failed["after"]["discardDisabled"] is False
-    assert failed["after"]["saveError"] == "Couldn't save — check the server and try again."
+    assert failed["after"]["saveError"] == "Couldn't save. Check the server and try again."
 
 
 def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_id(flow) -> None:
@@ -246,11 +246,11 @@ def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_i
     without the previous failure."""
     case = flow["save_retry_and_refusal"]
     network = case["networkFailure"]
-    assert network["saveError"] == "Couldn't save — check the server and try again."
+    assert network["saveError"] == "Couldn't save. Check the server and try again."
     assert (network["saveDisabled"], network["discardDisabled"]) == (False, False)
     assert network["recapShown"] is True
     assert case["refused"]["saveError"] == (
-        "The server refused this session (HTTP 422) — it can't be saved as-is."
+        "The server refused this take (HTTP 422), so it can't be saved."
     )
     assert case["saved"]["savedNotice"] == QUEUED
     assert len(case["errors"]) == 2
@@ -266,7 +266,7 @@ def test_a_save_refused_by_the_upgraded_browser_store_says_to_reload(flow) -> No
     """The browser build has no server; a store error shows its own advice."""
     case = flow["save_after_another_tab_upgraded_the_store"]
     assert case["saveError"] == (
-        "Couldn't save — Vocal Analyzer was updated in another tab. Reload this page to continue."
+        "Couldn't save: Vocal Analyzer was updated in another tab. Reload this page to continue."
     )
     assert case["recapShown"] is True
     assert case["saveDisabled"] is False
@@ -280,7 +280,7 @@ def test_a_save_retried_after_the_record_write_failed_submits_the_take_once_in_t
     build then analyzes, so Discard is not the only way out of the recap."""
     case = flow["save_retry_after_the_record_write_failed"]
     assert case["failed"]["saveError"] == (
-        "Couldn't save — Storage is full. Export recordings, then delete recordings"
+        "Couldn't save: Storage is full. Export recordings, then delete recordings"
         " or downloaded models to free space."
     )
     assert case["failed"]["recapShown"] is True
@@ -330,7 +330,7 @@ def test_the_recap_holds_a_lock_on_its_held_take_until_the_next_recap(flow) -> N
 
 def test_a_failed_held_take_delete_keeps_the_recap_for_retry(flow) -> None:
     case = flow["discard_delete_failure"]
-    assert case["after"]["saveError"] == "Couldn't discard — Error: 503"
+    assert case["after"]["saveError"] == "Couldn't discard: Error: 503"
     assert case["after"]["recapShown"] is True
     assert case["after"]["startDisabled"] is True
 

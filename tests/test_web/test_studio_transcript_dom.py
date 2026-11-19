@@ -29,11 +29,11 @@ def test_rows_read_the_phrases_and_wordless_stretches_in_time_order(
     )
     # "Hello" sat inside the band, "there," under it: the phrase is half inside, the word bold.
     assert case["rows"] == [
-        {"kind": "phrase", "time": "0:01\u20130:02", "share": "50 % inside", "fill": "50%",
+        {"kind": "phrase", "time": "0:01\u20130:02", "share": "50% inside", "fill": "50%",
          "words": ["Hello", "there,*"], "text": "Hello there,"},
         {"kind": "no-words", "time": "0:30\u20130:48", "share": None, "fill": None,
          "words": [], "text": "No words"},
-        {"kind": "phrase", "time": "2:05\u20132:06", "share": "100 % inside", "fill": "100%",
+        {"kind": "phrase", "time": "2:05\u20132:06", "share": "100% inside", "fill": "100%",
          "words": ["Moon."], "text": "Moon."},
     ]
     assert case["collapsed"] is False
@@ -137,7 +137,7 @@ def test_a_take_mostly_outside_the_band_has_no_bold_word_and_says_so(
         "2 phrases, plus 1 part with no words. Most words sat outside your band."
     )
     assert [row["words"] for row in case["rows"]] == [["Hello", "there,"], [], ["Moon."]]
-    assert [row["share"] for row in case["rows"]] == ["0 % inside", None, "0 % inside"]
+    assert [row["share"] for row in case["rows"]] == ["0% inside", None, "0% inside"]
 
 
 def test_a_phone_shows_six_rows_until_show_all_or_playback_reaches_a_hidden_row(

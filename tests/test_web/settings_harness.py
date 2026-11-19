@@ -29,7 +29,7 @@ SAVED_STATUS = {"state": "saved", "text": "Saved", "inEffect": None}
 
 def failed_status(in_effect: str) -> dict:
     """The save status of a control whose save failed, naming what is still in effect."""
-    return {"state": "failed", "text": "Didn't save · Retry", "inEffect": in_effect}
+    return {"state": "failed", "text": "Didn't save. · Retry", "inEffect": in_effect}
 
 
 def _require_dom_runtime() -> None:

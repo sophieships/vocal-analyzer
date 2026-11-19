@@ -192,7 +192,7 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "Model speaker (version 2)",
     ]
     assert initial["packageStatus"][0] == (
-        "Installed · 11 MB download · 25 MB of files on this device"
+        "Installed. 11 MB download, 25 MB on this device."
     )
     assert initial["runtimeHelp"].endswith(
         "Removing the analyzer frees 25 MB. "
@@ -204,7 +204,9 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "It is in use by an analysis, a live recording or a download in this tab "
         "or another Vocal Analyzer tab. Remove it after that finishes."
     )
-    assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
+    assert device["afterRemoval"]["runtimeHelp"].endswith(
+        "It downloads the first time you analyze a recording."
+    )
     assert device["afterRemoval"]["runtimeInstallVisible"] is True
 
 
@@ -222,7 +224,7 @@ def test_removing_the_current_runtime_asks_first_and_keep_it_leaves_it_installed
     ]
     assert device["runtimeKept"] == {
         "removed": [],
-        "status": "Installed · 11 MB download · 25 MB of files on this device",
+        "status": "Installed. 11 MB download, 25 MB on this device.",
     }
     assert len(device["runtimeSheets"]) == 3
 
@@ -267,7 +269,7 @@ def test_browser_settings_removes_the_installed_speaker_model_through_speaker_in
     rendered = settings_device["browser_device_speaker_installed"]
     device = rendered["device"]
     assert device["initial"]["speakerStatus"] == (
-        "Installed · 39 MB download · 39 MB of files on this device"
+        "Installed. 39 MB download, 39 MB on this device."
     )
     assert device["initial"]["speakerButtons"] == ["Remove"]
     assert device["initial"]["speakerHelp"].endswith(

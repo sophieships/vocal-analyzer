@@ -67,7 +67,7 @@ Each measurement below shows the same text as its **?** button on the reading's 
 
 ## Weight & quality
 
-### HNR · clarity
+### HNR, clarity
 {{ tooltip_hnr_db }} See [Weight & quality](/docs/quality#hnr-clarity).
 ### CPPS
 {{ tooltip_cpps_db }} See [Weight & quality](/docs/quality#cpps).

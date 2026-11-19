@@ -14,7 +14,7 @@ category: explanation
 
 ## What you see
 
-### HNR · clarity
+### HNR, clarity
 
 The harmonics-to-noise ratio: how much of the voiced sound is regular vibration rather than noise, in dB, averaged over the recording. Higher means a clearer, more periodic voice; breathiness, roughness and creak lower it, and so does background noise. When it can't be measured, the cell shows **unavailable**.
 

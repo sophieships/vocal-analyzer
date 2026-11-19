@@ -244,12 +244,12 @@ async function uploadRows() {
   assert.deepStrictEqual(states(), [["a", "Queued", null], ["b", "QueuedWaits for 1 other", null]]);
   sources[0].emit("progress", JSON.stringify({ phase: "analyzing", fraction: 0.2, message: "Measuring resonance", filename: "a.wav" }));
   await drain(2);
-  assert.deepStrictEqual(states()[0], ["a", "Measuring resonance", "20 %"]);
+  assert.deepStrictEqual(states()[0], ["a", "Measuring resonance", "20%"]);
   const row = jobRow("a");
   const bar = row.querySelector(".va-row__progress");
   sources[0].emit("progress", JSON.stringify({ phase: "analyzing", fraction: 0.64, message: "Measuring pitch", filename: "a.wav" }));
   await drain(2);
-  assert.deepStrictEqual(states()[0], ["a", "Measuring pitch", "64 %"]);
+  assert.deepStrictEqual(states()[0], ["a", "Measuring pitch", "64%"]);
   assert.strictEqual(jobRow("a").querySelector(".va-row__bar > i").getAttribute("style"), "width:64%");
   assert.ok(row.isConnected && !bar.isConnected, "the progress slot is replaced, the row is kept");
   assert.strictEqual(jobRow("a").querySelector("button"), null, "the installed build offers no Cancel");

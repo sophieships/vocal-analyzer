@@ -127,7 +127,7 @@ function render() {
   less.disabled = off || position.step <= 1;
   more.disabled = off || position.step >= sequence.segments.length;
   const segment = sequence.segments[position.step - 1];
-  const words = [sequence.title + ' · chain ' + position.chainIndex + ' · step ' + position.step + ' of ' + sequence.segments.length,
+  const words = [sequence.title + ', chain ' + position.chainIndex + ', step ' + position.step + ' of ' + sequence.segments.length,
     segment.text ?? '', sequence.title + ' ' + (sequence.description ?? ''), segment.instruction ?? '',
     'Compare readings on “' + (sequence.segments[0].text ?? '') + '”: the sounds around it move the reading.'];
   [counter, text, note, instruction, compare].forEach((node, at) => setText(node, words[at]));

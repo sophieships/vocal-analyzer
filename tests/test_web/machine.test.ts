@@ -15,10 +15,10 @@ type Answer = 'accepted' | 'refused' | 'http' | 'unreachable';
 type Op = { type: 'change'; key: string } | { type: 'answer'; pick: number; answer: Answer };
 
 const SHOWN: Record<Answer, string> = {
-  accepted: 'Key accepted — saved on this device.',
-  refused: 'This server refused that key — check it and paste it again.',
-  http: "Saved on this device — couldn't verify it (HTTP 500).",
-  unreachable: "Saved on this device — couldn't reach the server to verify it.",
+  accepted: 'Key accepted and saved on this device.',
+  refused: 'This server refused that key. Check it and paste it again.',
+  http: "Saved on this device, but it couldn't be verified (HTTP 500).",
+  unreachable: "Saved on this device, but the server couldn't be reached to verify it.",
 };
 
 const op: fc.Arbitrary<Op> = fc.oneof(

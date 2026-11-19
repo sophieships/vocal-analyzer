@@ -48,7 +48,7 @@ export const FALLBACK_SHORT_LABEL: Record<string, string> = {
     vtl_cm: "Vocal tract length", f1_median: "F1 median", f2_median: "F2 median",
     f3_median: "F3 median", f4_median: "F4 median",
     formant_ceiling_hz: "Formant search limit", per_vowel_coverage: "Per-vowel coverage",
-    hnr_db: "HNR · clarity", cpps_db: "CPPS", voice_quality: "Voice quality H1*",
+    hnr_db: "HNR, clarity", cpps_db: "CPPS", voice_quality: "Voice quality H1*",
     voice_quality_perception: "Voice quality, estimated", jitter_local: "Jitter",
     shimmer_local: "Shimmer", alpha_ratio: "Alpha ratio",
     hammarberg_index: "Hammarberg", spectral_slope: "Spectral slope",

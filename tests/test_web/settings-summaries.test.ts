@@ -44,7 +44,7 @@ test('remote access says whether a key is saved here and whether the server asks
 });
 
 test('layout says whether Practice keeps its own order', () => {
-  assert.equal(S.layoutSummary(undefined), 'Every page uses its standard layout.');
-  assert.equal(S.layoutSummary({ practice: [] }), 'Every page uses its standard layout.');
-  assert.equal(S.layoutSummary({ practice: [{}] }), 'Practice uses your own order.');
+  assert.equal(S.layoutSummary(undefined), 'Practice shows the standard gauges.');
+  assert.equal(S.layoutSummary({ practice: [] }), 'Practice shows the standard gauges.');
+  assert.equal(S.layoutSummary({ practice: [{}] }), 'Practice shows your own choice of gauges.');
 });

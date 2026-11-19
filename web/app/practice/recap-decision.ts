@@ -117,7 +117,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
       await recovery.discardOwned(writer, jobId);
       host.releaseWriter();
-    })().then(() => null, (error: unknown) => "Couldn't discard — " + errorMessage(error));
+    })().then(() => null, (error: unknown) => "Couldn't discard: " + errorMessage(error));
     lockRecapDecision(false);
     if (failure !== null) {
       // Focus first, as Save does, then the alert.
@@ -183,7 +183,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       }
       if (await storedElsewhere(err, s.recordId)) {
         saveClosed = true;
-        failure = "Already saved — this take is in your practice log.";
+        failure = "This take is already in your practice log.";
         return;
       }
       // An auth refusal (401/403) is fixable — point at the key field instead
@@ -195,10 +195,10 @@ export function createRecapDecision(host: RecapDecisionHost) {
       var serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
       failure = authErrorMessage(status)
         || (status != null && status >= 400 && status < 500
-          ? "The server refused this session (HTTP " + status + ") — it can't be saved as-is."
+          ? "The server refused this take (HTTP " + status + "), so it can't be saved."
           : serverFailure
-            ? "Couldn't save — check the server and try again."
-            : "Couldn't save — " + errorMessage(err));
+            ? "Couldn't save. Check the server and try again."
+            : "Couldn't save: " + errorMessage(err));
     }).finally(() => {
       lockRecapDecision(false);
       if (failure === null) return;

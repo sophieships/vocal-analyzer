@@ -15,7 +15,7 @@ test('the analyzer installs from Settings, analyzes, and removing it frees its s
   await runtime.getByRole('button', { name: 'Install' }).click();
   // Settings draws the package again once it is installed, with the space it takes.
   await expect(runtime).toContainText(/Removing the analyzer frees [\d.]+\s*MB\./);
-  await expect(status).toHaveText(/^Installed · [\d.]+\s*MB download · [\d.]+\s*MB of files on this device$/);
+  await expect(status).toHaveText(/^Installed\. [\d.]+\s*MB download, [\d.]+\s*MB on this device\.$/);
   const downloadBytes = Number(/([\d.]+)\s*MB download/.exec(await status.textContent())[1]) * 1e6;
   expectSpeechMedian(await analyze(page, SPEECH_WAV));
   await openSettings(page);

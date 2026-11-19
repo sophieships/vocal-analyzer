@@ -20,7 +20,7 @@ export interface InterruptedTake {
   /** True when the user deleted the take's practice record: it can be downloaded or discarded. */
   deleted: boolean;
 }
-export const TAKE_RECORD_DELETED = "This take's record was deleted — it can't be saved again.";
+export const TAKE_RECORD_DELETED = "This take's record was deleted, so it can't be saved again.";
 const recordDeleted = () => new ApplicationError('practice_record_deleted', TAKE_RECORD_DELETED, 409);
 export interface TakeRecovery {
   list(): Promise<InterruptedTake[]>;

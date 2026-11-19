@@ -42,9 +42,9 @@ _SCENARIOS = {
         "layout": {"practice": [{"type": "log"}]},
         "steps": [
             {"open": "Layout and setup"},
-            {"press": "Reset all layouts", "snap": "pending"},
+            {"press": "Reset to the standard gauges", "snap": "pending"},
             {"undo": True, "snap": "undone"},
-            {"press": "Reset all layouts"},
+            {"press": "Reset to the standard gauges"},
             {"route": "#progress"},
         ],
     },
@@ -102,13 +102,13 @@ def test_reset_all_layouts_shows_the_undo_bar_and_saves_once_when_settings_is_le
 ) -> None:
     layouts = rendered["layouts_reset"]
     pending = layouts["snaps"]["pending"]
-    assert pending["undoBar"] == "Reset all layouts to the standard gauges"
-    assert pending["summaries"]["Layout and setup"] == "Every page uses its standard layout."
+    assert pending["undoBar"] == "Reset Practice to the standard gauges"
+    assert pending["summaries"]["Layout and setup"] == "Practice shows the standard gauges."
     assert pending["preferencePatches"] == []
     undone = layouts["snaps"]["undone"]
     assert undone["undoBar"] is None
-    assert undone["summaries"]["Layout and setup"] == "Practice uses your own order."
+    assert undone["summaries"]["Layout and setup"] == "Practice shows your own choice of gauges."
     assert undone["preferencePatches"] == []
     assert layouts["deviceLog"]["preferencePatches"] == [{"layout": {"practice": []}}]
     assert layouts["storedPreferences"]["layout"] == {"practice": []}
-    assert layouts["saves"]["Per-surface panel layout"] == SAVED_STATUS
+    assert layouts["saves"]["Practice layout"] == SAVED_STATUS

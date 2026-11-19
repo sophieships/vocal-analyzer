@@ -217,7 +217,7 @@ for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take who
   if (saved.session_id) await app.deleteSession(saved.session_id);
 
   await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'),
-    {code: 'practice_record_deleted', status: 409, message: "This take's record was deleted — it can't be saved again."});
+    {code: 'practice_record_deleted', status: 409, message: "This take's record was deleted, so it can't be saved again."});
   assert.deepEqual(finalized, ['first-analysis']);
   assert.equal((await store.listJobs()).length, 0);
   assert.equal((await store.listPracticeRecords()).length, 0);

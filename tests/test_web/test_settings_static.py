@@ -153,7 +153,7 @@ def test_the_head_names_the_page_the_save_model_and_the_build(
     loaded = settings_page["loaded"]
     assert loaded["head"] == {
         "title": "Settings",
-        "sentence": "Changes save as you make them, and confirm beside what you changed.",
+        "sentence": "Changes save as you make them.",
         "build": "Local server",
     }
     assert settings_page["browser"]["head"]["build"] == "Browser version"
@@ -308,7 +308,7 @@ def test_auto_disabled_only_when_no_backend_installed(
     nothing to pick — regardless of whether the saved backend is auto or a
     concrete one."""
     nothing_installed = (
-        "No Whisper backend is installed on this machine — transcription is unavailable."
+        "No Whisper backend is installed on this computer, so transcription is unavailable."
     )
     rendered = settings_page["no_backends_saved_auto"]
     for value in ("auto", "faster-whisper", "mlx"):
@@ -338,8 +338,8 @@ def test_persisted_unavailable_backend_warns_without_rewriting(
         "the unavailable saved backend stays selected even while disabled"
     )
     assert rendered["backendWarning"] == (
-        "Your saved Whisper backend (MLX (Apple Silicon)) isn't installed on this machine "
-        "— install it or pick another."
+        "Your saved Whisper backend (MLX (Apple Silicon)) isn't installed on this computer. "
+        "Install it or pick another."
     )
     assert rendered["configUpdates"] == []
 

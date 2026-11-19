@@ -1,11 +1,11 @@
 import { el } from './shared/dom-helpers';
 
 /**
- * A Settings row: a label and help text beside the row's control and its save status. A control
+ * A Settings row: a label and optional help text beside the row's control and its save status. A control
  * that carries its own label (a Select, a Field) passes a null label and stacks over its help.
  */
-export function settingRow(label: string | null, help: string, control: HTMLElement, status?: HTMLElement) {
-  const helpText = el("p", { class: "va-caption", text: help });
+export function settingRow(label: string | null, help: string | null, control: HTMLElement, status?: HTMLElement) {
+  const helpText = help ? el("p", { class: "va-caption", text: help }) : null;
   const controls = el("div", { class: "va-setting__control", children: [control, status || null] });
   if (!label) return el("div", { class: "va-setting va-setting--stacked", children: [controls, helpText] });
   return el("div", { class: "va-setting", children: [

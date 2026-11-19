@@ -47,7 +47,7 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
     assert '<p class="va-recap__take">Pitch glide take, 0:45</p>' in recap_html
     assert '<audio preload="none" src="/api/v1/jobs/held-abc123/audio"></audio>' in recap_html
     assert 'aria-label="Play the take"' in recap_html
-    assert "Your ear goes first. The numbers follow once you've rated." in recap_html
+    assert "Rate it by ear before you see the numbers." in recap_html
     assert re.search(
         r'<button class="va-btn va-btn--quiet" type="button">Skip to the numbers</button>',
         recap_html,
@@ -98,8 +98,7 @@ def test_practice_rating_is_one_named_radio_group(
         body,
     )
     assert re.search(
-        rf'<p class="va-rating__caption" id="{described}">'
-        r"Go with your first impression after listening\.</p>",
+        rf'<p class="va-rating__caption" hidden="" id="{described}"></p>',
         body,
     )
     radios = re.findall(r"<input[^>]*>", body)

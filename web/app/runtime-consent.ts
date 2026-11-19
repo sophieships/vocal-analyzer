@@ -77,7 +77,6 @@ function consentSheet(bytes: number, opener: HTMLElement | null): Promise<boolea
     const sheet = openSheet({ label: title, opener, initialFocus: agree, className: 'va-consent va-sheet--dialog', anchored: false, onClose: () => resolve(yes),
       content: [
         el('h2', { class: 'va-sheet__title', text: title }),
-        el('p', { class: 'va-sheet__body', text: 'Practice and analysis run in this browser, so they need this one download first.' }),
         factList([
           { label: 'Size', text: formatBytes(bytes) + ', once' },
           kept, privacy,

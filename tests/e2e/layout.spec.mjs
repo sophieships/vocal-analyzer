@@ -33,7 +33,6 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   const gauge = page.locator('#practice-view .gauge-zone');
   const readout = page.locator('#practice-view .va-gauge__readout');
   const card = page.getByText('Just you and your ear.', { exact: true });
-  const caption = page.getByText('Trust your ear. The gauge is here when you want it.', { exact: true });
   await chooseTakeSetting(page, 'Feedback', 'Guide');
   await expect(gauge).toBeVisible();
   await expect(readout).toBeVisible();
@@ -43,7 +42,7 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   // Closing the sheet left the mouse over the gauge, where hovering peeks.
   await page.mouse.move(1, 1);
   await expect(readout).toBeHidden();
-  await expect(caption).toBeVisible();
+  await expect(gauge).toBeVisible();
 
   await chooseTakeSetting(page, 'Feedback', 'Blind');
   await expect(gauge).toBeHidden();
@@ -221,7 +220,7 @@ test('at desktop width Practice is one column and names your band under the stag
   const band = await page.locator('#practice-view .va-band-line__value').textContent();
   expect(band).toMatch(/^\d+–\d+ Hz$/);
   // A fresh profile has no recordings: Chant holds the default 180 Hz, ±95 cents is about 170–190 Hz.
-  await expect(extras).toContainText(`Your band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);
+  await expect(extras).toContainText(`Your band${band}This exercise's target180 Hz ±95 cents, about 170–190 HzDefault anchor (180 Hz)`);
   const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
   const box = await extras.boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(stage.y + stage.height);

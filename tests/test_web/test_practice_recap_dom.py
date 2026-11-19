@@ -83,7 +83,7 @@ def test_practice_summary_renders_recap_for_voiced_take(
         dom,
     )
     assert '<p class="va-caption">This exercise\'s target, about 165\u2013255 Hz</p>' in dom
-    assert _stat(dom, "Time in your band") == ("88 %", "of 1:00 voiced time")
+    assert _stat(dom, "Time in your band") == ("88%", "of 1:00 voiced time")
     assert _stat(dom, "Resonance") == (RESONANCE_PLACEHOLDER, "Measured when you save and analyze.")
     assert _stat(dom, "Voiced time") is None
     assert re.search(
@@ -133,7 +133,7 @@ def test_practice_summary_scores_no_resonance_against_the_offline_band(
         "the recap placed live resonance on a band"
     )
     assert '<span class="bs-label">Pitch</span>' in dom
-    assert _stat(dom, "Time in your band") == ("88 %", "of 0:35 voiced time")
+    assert _stat(dom, "Time in your band") == ("88%", "of 0:35 voiced time")
 
 
 def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
@@ -152,8 +152,6 @@ def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
     assert 'data-fb="blind"' in dom, "blind feedback mode did not set data-fb"
     assert 'class="va-blind"' in dom, "the ear-first blind card is not in the DOM"
     assert "Just you and your ear." in dom, "blind card copy missing"
-    lead = '<p class="va-blind__lead">Listen to yourself without the numbers.'
-    assert lead + " Easy and unhurried is enough.</p>" in dom, "blind card lead missing"
     assert '<span class="va-transport__band" hidden="">' in dom, "Blind showed time inside the band"
     # Take settings, opened from the transport, renders the three modes.
     for label in ("Guide", "Glance", "Blind"):
@@ -168,12 +166,12 @@ def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
     gate drops the first, so the take has 0:03 of voiced time."""
     dom = scenario_dom(rendered_scenarios, "practice_pitch_ambiguity.json")
 
-    assert _stat(dom, "Time in your band") == ("50 %", "of 0:03 voiced time")
+    assert _stat(dom, "Time in your band") == ("50%", "of 0:03 voiced time")
     assert re.search(
         r'<span class="bs-label">Pitch</span>\s*<span class="bs-value">240 Hz</span>',
         dom,
     ), "ambiguous pitch leaked into the saved-summary median"
-    assert ">67 %<" not in dom
+    assert ">67%<" not in dom
 
 
 def test_practice_live_contour_score_renders_from_packets(
@@ -263,7 +261,7 @@ def test_practice_guided_session_enters_from_the_entry_button(
     assert '<span class="va-session-header__caption">0 of 4 done</span>' in dom
     assert '<p class="va-caption">Warmup, 2 min</p>' in dom, "the stage's kind and length missing"
     assert '<h2 class="va-exercise-picker__title">Warmup, straw hum</h2>' in dom, "stage not armed"
-    assert "Bright &amp; steady — resonance" in dom, "plan title missing"
+    assert "Bright &amp; steady: resonance" in dom, "plan title missing"
     assert "leans brighter" in dom, "plan rationale missing"
 
 
@@ -284,8 +282,8 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
         re.S,
     ), "the locked Blind chip is missing"
     assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
-    # Take settings' control is locked: every mode button disabled with the ear-first hint.
-    assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
+    # Take settings' control is locked: every mode button disabled with the always-Blind hint.
+    assert dom.count("This stage is always Blind.") >= 3, "feedback control not locked"
     # The selected pill tells the truth: Blind is enacted, so Blind reads
     # pressed — a disabled Guide showing aria-pressed="true" told the user
     # (and their screen reader) the opposite of what the gauges were doing.
