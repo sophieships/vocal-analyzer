@@ -22,7 +22,7 @@ The middle of your pitch values over the voiced parts of the recording. It is th
 
 ### Expressiveness
 
-How much your pitch moves around its median, as a standard deviation in semitones. Semitones are used because the same step in semitones sounds like the same change in pitch whether your voice is low or high, while the same step in Hz does not ([Pépiot 2014](/docs/sources#pepiot-2014)). The caption compares it with your expressiveness target. The default target is the same for every profile: a broad range for following your own change, not a gendered or clinical reference.
+How much your pitch moves around its median, as a standard deviation in semitones. Semitones are used because the same step in semitones sounds like the same change in pitch whether your voice is low or high, while the same step in Hz does not ([Pépiot 2014](/docs/sources#pepiot-2014)). The caption compares it with your expressiveness band. The default band is the same for every profile: a broad range for following your own change, not a gendered or clinical reference.
 
 ### Distribution
 

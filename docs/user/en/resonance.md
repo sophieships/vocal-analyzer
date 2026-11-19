@@ -18,7 +18,7 @@ Formants are tracked over the whole recording and summarized from the voiced mom
 
 ### Formant dispersion
 
-The spacing between neighboring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a reading in **Recordings**. The caption says how far it is from your band when you have one, and reads **primary resonance metric** when you have none. It needs at least three formants; otherwise the cell is missing.
+The spacing between neighboring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a reading in **Recordings**. Its status says how far it is from your band, or reads **no band** when you have none. It needs at least three formants; otherwise the cell is missing.
 
 ### Vocal tract length
 
@@ -34,7 +34,7 @@ The highest formant frequency the tracker looked for in this recording. It is a 
 
 ### Per-vowel coverage
 
-With **Formant mode** set to **Both** in Settings, the app also finds vowels in the recording, groups them by vowel and measures each group. The cell shows how many vowel segments and vowel classes it found, and a stability score from 0 to 1 (higher is steadier). The **Vowel space, F1 by F2** and **Per-vowel resonance, F2** charts draw these groups. The vowel classes are English, loosely based on a standard American English vowel set ([Hillenbrand 1995](/docs/sources#hillenbrand-1995)). If a recording of 3 seconds or more has fewer than three different vowel classes, treat the per-vowel numbers as a rough guide.
+With **Formant mode** set to **Both** in Settings, the app also finds vowels in the recording, groups them by vowel and measures each group. The cell shows how many vowel segments and vowel classes it found, and a stability score from 0 to 1 (higher is steadier). The **Vowel space** and **F2 per vowel** charts on **All measurements** draw these groups. The vowel classes are English, loosely based on a standard American English vowel set ([Hillenbrand 1995](/docs/sources#hillenbrand-1995)). If a recording of 3 seconds or more has fewer than three different vowel classes, treat the per-vowel numbers as a rough guide.
 
 ### Whole recording and per vowel
 

@@ -13,8 +13,7 @@ The installed app can transcribe a recording with Whisper, a speech-recognition 
 
 When transcription is installed, the server transcribes every analysis before measuring it. The result then has:
 
-- a **Transcript** in the reading, and words on the **Timeline**;
-- word names at the dips in **Phrase consistency**;
+- a **Transcript** in the reading, one row per phrase with its share inside your pitch band, and words on the **Timeline**;
 - the **Word-gated** option for sibilant analysis (Settings → **Analysis defaults**), which measures only inside words whose spelling suggests an /s/ or /z/.
 
 You can correct the words on the reading, and analyze the recording again with them ([Correct the words](/docs/first-result#correct-the-words)).
@@ -25,7 +24,7 @@ On the command line, `vocal-analyzer analyze` transcribes only when the sibilant
 
 ## Model size and backend
 
-Settings → **Transcription** chooses the model size and the backend; `vocal-analyzer config set whisper-model` and `whisper-backend` do the same. The sizes are `tiny`, `base`, `small` (the default) and `medium`. Larger models make fewer mistakes but are slower, especially without a GPU. The backend `auto` uses MLX on Apple Silicon Macs when it is installed and faster-whisper everywhere else, including Docker.
+Settings → **Analysis defaults** → **Transcription** chooses the model size and the backend; `vocal-analyzer config set whisper-model` and `whisper-backend` do the same. The sizes are `tiny`, `base`, `small` (the default) and `medium`. Larger models make fewer mistakes but are slower, especially without a GPU. The backend `auto` uses MLX on Apple Silicon Macs when it is installed and faster-whisper everywhere else, including Docker.
 
 ## First use downloads the model
 

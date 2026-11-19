@@ -14,7 +14,7 @@ A change between two recordings means something only when the recordings were ma
 - **Same setup.** Same microphone, distance and room; see [Record a good sample](/docs/recording).
 - **Same kind of speech.** Reading and conversation give different numbers. Across 16 studies of voice training, the average pitch gain was 39 Hz in reading but 25 Hz in spontaneous speech ([Schwarz 2023](/docs/sources#schwarz-2023)). Compare readings with readings. To see how your voice carries into everyday speech, record conversation as well and compare it only with other conversation.
 
-Practice takes are a third kind of speech: held notes, glides and short phrases. The **Progress** trend plots every analyzed recording together, including saved Practice takes, so the line mixes kinds of speech. For a clean comparison, compare two readings: in **Recordings**, press **Compare** and pick both.
+Practice takes are a third kind of speech: held notes, glides and short phrases. The **Progress** trend plots every analyzed recording together, including saved Practice takes, so the line mixes kinds of speech. For a clean comparison, compare two readings: in **Recordings**, press **Select**, choose both and press **Compare**.
 
 ## How often
 
@@ -22,7 +22,7 @@ One recording can differ from the next for reasons that have nothing to do with 
 
 ## The Progress trend
 
-**Progress** draws one chart, **How your pitch has moved**. On a screen 640 px or wider the chart spans the page and takes the height of the window. It plots **Pitch**, **Resonance** or **Expressiveness** over time. **Range** shows the last **30 days**, the last **90 days** or **All** of your recordings. Your band is the gray lane, and the numbers at its right are its edges. The scale is your band and one band width above and below it, the same as the reading's scales. A recording beyond that scale sits on its edge. With **Tracking only** there is no lane, and the numbers at the right are your lowest and highest value.
+**Progress** draws one chart, **How your pitch has moved**. It plots **Pitch**, **Resonance** or **Expressiveness** over time. **Range** shows the last **30 days**, the last **90 days** or **All** of your recordings. Your band is the gray lane, and the numbers at its right are its edges. The scale is your band and one band width above and below it, the same as the reading's scales. A recording beyond that scale sits on its edge. With **Tracking only** there is no lane, and the numbers at the right are your lowest and highest value.
 
 The solid line is your analyzed recordings. On the pitch view, the dashed line shows the median live pitch of each practice day; it comes from the live estimate, not the saved analysis, so it can differ from the recordings line (see [Live numbers are not the saved analysis](/docs/practice#live-numbers-are-not-the-saved-analysis)). Practice is plotted on the pitch view only. A legend appears when both lines are drawn. With one recording the trend reads **Your trend starts with your next recording.**
 
@@ -30,7 +30,7 @@ When an app update changes how a number is measured, the line is not joined acro
 
 ## Compare
 
-In **Recordings**, press **Compare**, pick two recordings, then press **Compare these**; **Cancel** or Escape stops picking. Pick two readings of the same passage for a fair comparison. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
+In **Recordings**, press **Select**, choose two recordings and press **Compare**. Pick two readings of the same passage for a fair comparison. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
 
 - **Hear Oct 9** and **Hear Oct 15** switch the player between the recordings at the same point in each, so you can play the same moment twice.
 - **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.

@@ -10,7 +10,7 @@ category: explanation
 
 - The **Spectral & sibilants** family describes where the energy of your voice lies across frequencies, and the shape of your /s/ and /z/ sounds.
 - These numbers move with breathiness and brightness, with your articulation, and strongly with the microphone, the room and compression.
-- No reference band is drawn for any of them. They are descriptions for following your own change.
+- They have no reference bands; they describe the sound so you can follow your own change.
 
 ## What you see
 

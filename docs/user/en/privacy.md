@@ -59,7 +59,7 @@ While you record a take in **Practice**, the browser on the device you practice 
 
 The app has no accounts and no password for your recordings.
 
-- **Browser version:** anyone who uses the same browser profile on this device can open **Recordings** and play your takes. To keep them separate, give each person their own browser profile, or their own account on the device. A private or incognito window keeps nothing after it closes.
+- **Browser version:** anyone who uses the same browser profile on this device can open **Recordings** and play your recordings. To keep them separate, give each person their own browser profile, or their own account on the device. A private or incognito window keeps nothing after it closes.
 - **Installed app:** anyone using the computer while the program runs can open its page and your recordings, from any account on that computer, and so can anyone on your private network if you set up remote access. Stop the program when someone else uses the computer.
 
 ## Backups

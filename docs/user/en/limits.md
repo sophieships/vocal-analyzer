@@ -26,9 +26,9 @@ The numbers don't measure how you feel about your voice. In 34 trans women, scor
 
 ## What the app can't hear
 
-The app can't hear strain and can't tell whether a technique is safe for your voice. See [Practice safely](/docs/practice#practice-safely).
+For strain, and when to stop, see [Practice safely](/docs/practice#practice-safely).
 
-A voice teacher or speech-language pathologist hears things a measurement can't: tension you are holding, how you are using your breath, and whether a way of speaking will last or will tire your voice. The app is useful alongside that work, to follow your numbers over time, not instead of it.
+A voice teacher or speech-language pathologist hears things a measurement can't: tension you are holding, how you are using your breath and whether a way of speaking will last or will tire your voice. The app is useful alongside that work, to follow your numbers over time, not instead of it.
 
 ## Other languages
 
@@ -43,4 +43,4 @@ The bands and the vowel classes come from English speakers. In tonal languages p
 
 ## Evidence
 
-The line under each measurement's name in **All measurements** says how well the measurement itself has been checked, for example against reference measurements from outside the project. It says nothing about how listeners hear your voice. The only listener-based measurement is **Voice quality, estimated**, which predicts voice-quality ratings, not gender; both versions show it in **All measurements** ([Voice quality, estimated](/docs/quality#voice-quality-estimated)). [Your first result](/docs/first-result#evidence) explains each level.
+The line under each measurement's name in **All measurements** says how well the measurement itself has been checked; [Evidence](/docs/first-result#evidence) explains each level.
