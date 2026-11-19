@@ -148,6 +148,21 @@ export const RUNTIME_CONSENT_CASES = {
     return { firstTake, afterRemove, downloads: runtime.downloads.length };
   },
 
+  // A device that stores an earlier release's runtime: Start downloads this release's runtime
+  // behind the download's notice without the sheet, and the take begins once it finishes.
+  async earlier_runtime_updates_without_asking() {
+    const ctx = await boot();
+    const doc = ctx.window.document;
+    const runtime = absentRuntime(320_000, { earlier: true });
+    ctx.M.installDevice(runtime.device);
+    const slot = ctx.ui.noticeSlot;
+    await ctx.click(ctx.ui.transportBtn);
+    const updating = { sheet: readConsent(doc) !== null, notices: downloadNotices(slot), clients: ctx.clients.length, downloads: runtime.downloads.length };
+    runtime.downloads[0].finish();
+    await drain();
+    return { updating, finished: { notices: downloadNotices(slot), clients: ctx.clients.length } };
+  },
+
   // An installed runtime needs no download, so Start begins the take at once.
   async installed_runtime_starts_without_asking() {
     const ctx = await boot();
