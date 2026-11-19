@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Annotated
 
 import typer
@@ -92,6 +93,7 @@ def serve(
         raise typer.Exit(1) from None
 
     from vocal_analyzer.web.security import (
+        PUBLISHED_HOST_ENV_VAR,
         SHARED_SECRET_ENV_VAR,
         is_loopback_address,
         load_allowed_hosts,
@@ -103,9 +105,10 @@ def serve(
         f"[bold]Vocal Analyzer[/bold] web interface starting at [cyan]http://{host}:{port}[/cyan]"
     )
     _print_capability_banner()
-    if app.state.shared_secret is None and not is_loopback_address(host):
+    reachable_at = os.environ.get(PUBLISHED_HOST_ENV_VAR) or host
+    if app.state.shared_secret is None and not is_loopback_address(reachable_at):
         console.print(
-            f"[yellow]Warning:[/yellow] {host} is reachable from other devices and "
+            f"[yellow]Warning:[/yellow] {reachable_at} is reachable from other devices and "
             f"{SHARED_SECRET_ENV_VAR} is not set, so anyone who can reach this port can read, "
             "change and delete your recordings. Bind 127.0.0.1 and use Tailscale, or set "
             f"{SHARED_SECRET_ENV_VAR} (see /docs/remote-access)."

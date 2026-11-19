@@ -73,6 +73,7 @@ AUTH_HEADER: Final[str] = "X-Vocal-Auth"
 API_PATH_PREFIX: Final[str] = "/api/"
 MUTATING_METHODS: Final[frozenset[str]] = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 ALLOWED_HOSTS_ENV_VAR: Final[str] = "VOCAL_ALLOWED_HOSTS"
+PUBLISHED_HOST_ENV_VAR: Final[str] = "VOCAL_PUBLISHED_HOST"
 LOOPBACK_HOST_NAMES: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
 WILDCARD_BIND_ADDRESSES: Final[frozenset[str]] = frozenset({"", "0.0.0.0", "::"})
 

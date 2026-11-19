@@ -146,6 +146,7 @@ def test_serve_on_all_interfaces_does_not_answer_every_name(monkeypatch) -> None
 
 def test_serve_warns_on_a_reachable_address_without_an_access_key(monkeypatch) -> None:
     monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
+    monkeypatch.delenv("VOCAL_PUBLISHED_HOST", raising=False)
     _, output = _serve(["--host", "0.0.0.0"])
     assert "0.0.0.0 is reachable from other devices" in output
     assert "VOCAL_WEB_SECRET is not set" in output
@@ -153,9 +154,20 @@ def test_serve_warns_on_a_reachable_address_without_an_access_key(monkeypatch) -
 
 def test_serve_does_not_warn_on_loopback_or_with_an_access_key(monkeypatch) -> None:
     monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
+    monkeypatch.delenv("VOCAL_PUBLISHED_HOST", raising=False)
     for host in ("127.0.0.1", "localhost", "::1", "127.0.0.2"):
         _, output = _serve(["--host", host])
         assert "reachable from other devices" not in output, host
     monkeypatch.setenv("VOCAL_WEB_SECRET", "s3cret")
     _, output = _serve(["--host", "0.0.0.0"])
     assert "reachable from other devices" not in output
+
+
+def test_serve_in_a_container_warns_by_the_published_address(monkeypatch) -> None:
+    monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
+    monkeypatch.setenv("VOCAL_PUBLISHED_HOST", "127.0.0.1")
+    _, output = _serve(["--host", "0.0.0.0"])
+    assert "reachable from other devices" not in output
+    monkeypatch.setenv("VOCAL_PUBLISHED_HOST", "192.168.1.20")
+    _, output = _serve(["--host", "0.0.0.0"])
+    assert "192.168.1.20 is reachable from other devices" in output
