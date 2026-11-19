@@ -7,6 +7,7 @@ import logging
 import os
 import sqlite3
 import threading
+from collections.abc import Iterable
 from contextlib import suppress
 from os import PathLike
 from pathlib import PurePath
@@ -56,10 +57,13 @@ from vocal_analyzer.web.realtime_api import realtime_router
 from vocal_analyzer.web.references_api import references_router
 from vocal_analyzer.web.restore_recovery import settle_restore_journal
 from vocal_analyzer.web.security import (
+    HostAllowlistMiddleware,
     add_same_origin_write_guard,
     add_shared_secret_middleware,
+    load_allowed_hosts,
     load_shared_secret,
     log_guard_posture,
+    served_host_names,
 )
 from vocal_analyzer.web.sessions_api import sessions_router
 from vocal_analyzer.web.transcript_api import transcript_router
@@ -253,9 +257,15 @@ def settle_goal_profile() -> None:
         logger.exception("Failed to settle the unchosen goal profile on startup.")
 
 
-def create_app(shared_secret: str | None = None) -> FastAPI:
+def create_app(
+    shared_secret: str | None = None,
+    allowed_hosts: Iterable[str] | None = None,
+    bind_host: str | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application.
 
+    Requests are served only for a loopback Host, ``bind_host`` when it is a specific
+    address, and ``allowed_hosts`` (read from ``VOCAL_ALLOWED_HOSTS`` when omitted).
     ``shared_secret`` opts into remote-exposure hardening (see
     ``web.security``); when omitted it is read from ``VOCAL_WEB_SECRET``.
     Unset (the localhost default) leaves every route open and adds no
@@ -280,6 +290,13 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         add_shared_secret_middleware(app, secret)
     add_same_origin_write_guard(app)
     app.middleware("http")(_add_nosniff)
+    # Added last, so it runs first: a request for another host reaches no other code.
+    app.add_middleware(
+        HostAllowlistMiddleware,
+        allowed=served_host_names(
+            load_allowed_hosts() if allowed_hosts is None else allowed_hosts, bind_host
+        ),
+    )
     app.add_exception_handler(
         StarletteHTTPException,
         _http_exception_handler,  # type: ignore[arg-type]

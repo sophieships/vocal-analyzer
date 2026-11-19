@@ -184,6 +184,8 @@ CODE_AUTH_REQUIRED = "auth_required"
 CODE_AUTH_INVALID = "auth_invalid"
 # Always on: an API write from another origin's page (see web.security).
 CODE_CROSS_SITE_REQUEST = "cross_site_request"
+# Always on: a request whose Host is not one of the app's own names (see web.security).
+CODE_HOST_NOT_ALLOWED = "host_not_allowed"
 
 # 5xx
 CODE_INTERNAL_ERROR = "internal_error"

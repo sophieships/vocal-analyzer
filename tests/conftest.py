@@ -17,6 +17,9 @@ if not all(os.environ.get(name, "").strip() for name in _ISOLATION_ENV_VARS):
     atexit.register(shutil.rmtree, _isolated_root, ignore_errors=True)
     os.environ.setdefault("VOCAL_ANALYZER_DATA_DIR", str(_isolated_root / "data"))
     os.environ.setdefault("VOCAL_ANALYZER_CONFIG_DIR", str(_isolated_root / "config"))
+# Starlette's TestClient sends ``Host: testserver``; the app serves only the names it is
+# told to (web.security), so tests name it the way an operator names a tailnet host.
+os.environ.setdefault("VOCAL_ALLOWED_HOSTS", "testserver")
 
 import numpy as np  # noqa: E402
 import parselmouth  # noqa: E402

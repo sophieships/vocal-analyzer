@@ -360,3 +360,65 @@ def test_multipart_upload_with_key_streams_body_through_middleware(
     audio = store.resolve_audio_path(job.id, job.audio_path)
     assert audio is not None
     assert audio.read_bytes() == payload
+
+
+# ── Host allowlist: a page on another name that resolves to loopback ────────
+
+REBOUND = "http://attacker.example:8642"
+
+
+def test_backup_read_for_a_foreign_host_is_refused() -> None:
+    # A DNS-rebinding page sends its own name as Host and as Origin.
+    with TestClient(create_app(shared_secret=None), base_url=REBOUND) as client:
+        resp = client.get("/api/v1/backup", headers={"Origin": REBOUND})
+    assert resp.status_code == 400
+    body = resp.json()
+    assert body["code"] == "host_not_allowed"
+    assert body["error"] == body["message"]
+    assert "attacker.example" in body["message"]
+
+
+def test_write_for_a_foreign_host_is_refused_and_changes_nothing(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr("vocal_analyzer.config.get_config_path", lambda: config_path)
+    with TestClient(create_app(shared_secret=None), base_url=REBOUND) as rebound:
+        refused = rebound.put(
+            "/api/v1/config",
+            json={"goal_profile": "masculine_reference"},
+            headers={"Origin": REBOUND},
+        )
+    assert refused.status_code == 400
+    assert refused.json()["code"] == "host_not_allowed"
+    assert not config_path.exists()
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    ["http://127.0.0.1:8642", "http://localhost:9000", "http://[::1]:8642", "http://LOCALHOST."],
+)
+def test_loopback_names_on_any_port_are_served(base_url: str) -> None:
+    with TestClient(create_app(shared_secret=None), base_url=base_url) as client:
+        assert client.get("/api/v1/health").status_code == 200
+
+
+def test_configured_host_is_served_and_others_are_not() -> None:
+    app = create_app(shared_secret=None, allowed_hosts=["Phone.Tail.ts.net"])
+    with TestClient(app, base_url="https://phone.tail.ts.net") as client:
+        assert client.get("/api/v1/health").status_code == 200
+    with TestClient(app, base_url="https://laptop.tail.ts.net") as client:
+        assert client.get("/api/v1/health").status_code == 400
+
+
+def test_allowed_hosts_env_is_read_when_no_list_is_passed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("VOCAL_ALLOWED_HOSTS", "phone.tail.ts.net, 192.168.1.20")
+    app = create_app(shared_secret=None)
+    with TestClient(app, base_url="http://192.168.1.20:8642") as client:
+        assert client.get("/api/v1/health").status_code == 200
+    with TestClient(app, base_url="https://phone.tail.ts.net") as client:
+        assert client.get("/api/v1/health").status_code == 200
+    with TestClient(app, base_url="http://attacker.example") as client:
+        assert client.get("/api/v1/health").status_code == 400
