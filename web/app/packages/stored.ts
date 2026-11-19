@@ -9,10 +9,10 @@ export function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
   return left.byteLength === right.byteLength && left.every((value, index) => value === right[index]);
 }
 
-/** True when `text` is an acoustic runtime's manifest: false for a model package's, or for a copy that storage damaged. */
-function isRuntimeManifest(text: string): boolean {
+/** True when `stored` is an acoustic runtime's manifest: false for a model package's, or for a copy that storage damaged. */
+async function isRuntimeManifest(stored: Response): Promise<boolean> {
   try {
-    parseRuntimeManifest(JSON.parse(text));
+    parseRuntimeManifest(JSON.parse(await stored.text()));
     return true;
   } catch {
     return false;
@@ -75,30 +75,43 @@ export class StoredPackages {
   async copyOf(id: string, asset: Asset): Promise<Uint8Array | null> {
     for (const other of await this.ids()) {
       if (other === id) continue;
-      const release = await holdLock(this.environment.locks, this.lockName(other), { mode: 'shared', ifAvailable: true });
-      if (!release) continue;
-      try {
-        const name = packageCache(other);
-        if (!(await this.environment.caches.has(name))) continue;
-        const stored = await (await this.environment.caches.open(name)).match(new URL(asset.path, this.manifestUrl(other)));
-        const data = stored ? new Uint8Array(await stored.arrayBuffer()) : null;
-        if (data && await verifyAsset(data, asset).then(() => true, () => false)) return data;
-      } finally {
-        await release();
-      }
+      const data = await this.readOther(other, async cache => {
+        const stored = await cache.match(new URL(asset.path, this.manifestUrl(other)));
+        return stored ? new Uint8Array(await stored.arrayBuffer()) : null;
+      });
+      if (data && await verifyAsset(data, asset).then(() => true, () => false)) return data;
     }
     return null;
   }
 
-  /** True when an acoustic runtime other than `id` is stored, installed or partly downloaded. */
+  /** True when an acoustic runtime other than `id` finished installing. */
   async holdsOtherRuntime(id: string): Promise<boolean> {
     for (const other of await this.ids()) {
       if (other === id) continue;
-      const cache = await this.environment.caches.open(packageCache(other));
-      const stored = await cache.match(this.manifestUrl(other)) ?? await cache.match(this.partialManifestUrl(other));
-      if (stored && isRuntimeManifest(await stored.text())) return true;
+      const runtime = await this.readOther(other, async cache => {
+        const stored = await cache.match(this.manifestUrl(other));
+        return stored !== undefined && await isRuntimeManifest(stored);
+      });
+      if (runtime) return true;
     }
     return false;
+  }
+
+  /**
+   * Reads package `other`'s cache under its shared lock, or returns null when an installation
+   * holds the package or it is gone. Opening only an existing cache keeps the read from creating
+   * an empty one.
+   */
+  private async readOther<T>(other: string, read: (cache: Cache) => Promise<T>): Promise<T | null> {
+    const release = await holdLock(this.environment.locks, this.lockName(other), { mode: 'shared', ifAvailable: true });
+    if (!release) return null;
+    try {
+      const name = packageCache(other);
+      if (!(await this.environment.caches.has(name))) return null;
+      return await read(await this.environment.caches.open(name));
+    } finally {
+      await release();
+    }
   }
 
   /** Acoustic runtimes whose download failed or is still running. */
@@ -108,7 +121,7 @@ export class StoredPackages {
       const cache = await this.environment.caches.open(packageCache(id));
       if (await cache.match(this.manifestUrl(id))) continue;
       const stored = await cache.match(this.partialManifestUrl(id));
-      if (stored && isRuntimeManifest(await stored.text())) ids.push(id);
+      if (stored && await isRuntimeManifest(stored)) ids.push(id);
     }
     return ids;
   }

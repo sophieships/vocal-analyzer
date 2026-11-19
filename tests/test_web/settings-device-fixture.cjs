@@ -37,8 +37,17 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
     assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26500000 }, { path: 'ort.wasm', sha256: '', size_bytes: 12700000 }],
   } });
   let unindexed = ['file-a', 'file-b'];
+  const runtime = installed.get(RUNTIME_ID);
+  const downloadWatchers = new Set();
   return {
-    state: { runtimeInUse: true },
+    state: {
+      runtimeInUse: true,
+      // Installs the runtime as a download another surface started does, and reports it.
+      finishRuntimeDownload() {
+        installed.set(RUNTIME_ID, runtime);
+        for (const watcher of downloadWatchers) watcher({ state: 'installed', id: RUNTIME_ID, receivedBytes: 1, totalBytes: 1 });
+      },
+    },
     release: { runtimeId: RUNTIME_ID, runtimeManifestUrl: 'http://localhost/runtime/manifest.json',
       runtimeManifestSha256: 'a'.repeat(64), noticesUrl: 'http://localhost/runtime/NOTICES.md',
       sourcesUrl: 'http://localhost/sources.html',
@@ -46,7 +55,8 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
         manifestSha256: 'b'.repeat(64), downloadBytes: 39262493 } },
     speakerCapability: async () => ({ state: installed.has(SPEAKER_ID) ? 'available' : 'uninstalled' }),
     removeSpeakerModel: async () => { log.removedSpeakerModels += 1; installed.delete(SPEAKER_ID); },
-    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
+    watchRuntimeDownload: (watcher) => { downloadWatchers.add(watcher); return () => downloadWatchers.delete(watcher); },
+    downloadRuntime: async () => {},
     packages: {
       status: async (id) => installed.get(id) || null,
       list: async () => [...installed.values()],
@@ -215,6 +225,15 @@ async function driveDevice(window, scenario, device, log) {
     runtimeHelp: help(RUNTIME_ID),
     runtimeInstallVisible: !!button(entry(RUNTIME_ID), 'Install'),
   };
+  // A download that an analysis or the update at startup finishes shows in the open section.
+  if (scenario.device.download_elsewhere) {
+    device.state.finishRuntimeDownload();
+    await settle(24);
+    out.afterDownloadElsewhere = {
+      status: runtimeStatus(),
+      removeVisible: !!button(entry(RUNTIME_ID), 'Remove'),
+    };
+  }
   // An older package goes with the undo bar: Undo keeps it, and the bar ending removes it.
   const modelShown = () => ({ undoBar: barText(), entryShown: !!entry(MODEL_ID) && !entry(MODEL_ID).hidden,
     removed: [...log.removedPackages] });

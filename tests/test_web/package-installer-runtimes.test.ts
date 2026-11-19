@@ -102,25 +102,41 @@ test('a runtime update downloads a file whose stored copy no longer verifies', a
     ['/runtime/runtime-update-second/pyodide/pyodide.asm.wasm', '/runtime/runtime-update-second/application.zip']);
 });
 
-test('another runtime counts as stored when it is installed or partly downloaded, and a model package does not', async t => {
+test('another runtime counts as stored once it finished installing, and a partial download or a model package does not', async t => {
   const earlier = runtimeManifest('runtime-earlier', 'first');
   const update = runtimeManifest('runtime-update', 'second');
   serveRuntimes(t, earlier, update);
   const serve = globalThis.fetch;
+  let offline = true;
   globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/runtime-earlier-first/application.zip')) throw new TypeError('Network connection lost');
+    if (offline && String(input).endsWith('/runtime-earlier-first/application.zip')) throw new TypeError('Network connection lost');
     return serve(input, init);
   };
   const installer = new PackageInstaller(environment());
   await installer.install(update.url);
   assert.equal(await installer.storesOtherRuntime('runtime-update'), false);
   await assert.rejects(installer.install(earlier.url), /Network connection lost/);
+  assert.equal(await installer.storesOtherRuntime('runtime-update'), false);
+  offline = false;
+  await installer.install(earlier.url);
   assert.equal(await installer.storesOtherRuntime('runtime-update'), true);
   await installer.remove('runtime-earlier');
   globalThis.fetch = async input => String(input).endsWith('manifest.json') ? new Response(JSON.stringify(manifest)) : new Response(contents);
   await installer.install(remote);
   assert.equal(await installer.storesOtherRuntime('runtime-update'), false);
   assert.equal(await installer.storesOtherRuntime('runtime-earlier'), true);
+});
+
+test('an update reports progress in downloaded bytes, leaving out the files it copied', async t => {
+  const earlier = runtimeManifest('runtime-earlier', 'first');
+  const update = runtimeManifest('runtime-update', 'second');
+  serveRuntimes(t, earlier, update);
+  const installer = new PackageInstaller(environment());
+  await installer.install(earlier.url);
+  const reported: string[] = [];
+  await installer.install(update.url, { onProgress: item => reported.push(`${item.state} ${item.receivedBytes}/${item.totalBytes}`) });
+  assert.equal(reported[0], 'downloading 0/6');
+  assert.equal(reported.at(-1), 'installed 6/6');
 });
 
 test('removing unused runtimes also removes a failed download of another runtime, and leaves models', async t => {

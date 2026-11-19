@@ -56,6 +56,13 @@ _DOM_SCENARIOS = {
         "whisper_backend": "auto",
         "device": {"grant": True, "speaker_installed": True},
     },
+    # The same, where an analysis or the update at startup installs the runtime after its removal.
+    "browser_device_download_elsewhere": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "download_elsewhere": True},
+    },
     # The same, but the browser refuses persistent storage.
     "browser_device_denied": {
         "environment": "browser",
@@ -208,6 +215,16 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "It downloads the first time you analyze a recording."
     )
     assert device["afterRemoval"]["runtimeInstallVisible"] is True
+
+
+def test_the_analyzer_section_shows_a_runtime_that_another_surface_installed(
+    settings_device: dict[str, dict],
+) -> None:
+    device = settings_device["browser_device_download_elsewhere"]["device"]
+    assert device["afterDownloadElsewhere"] == {
+        "status": "Installed. 11 MB download, 25 MB on this device.",
+        "removeVisible": True,
+    }
 
 
 def test_removing_the_current_runtime_asks_first_and_keep_it_leaves_it_installed(

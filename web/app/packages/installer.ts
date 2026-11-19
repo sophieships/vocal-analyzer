@@ -225,7 +225,8 @@ export class PackageInstaller {
     if (options.packageId && id !== options.packageId) throw new Error('Package manifest identity does not match the release');
     const assets = packageAssets(manifest);
     const { transferBytes } = options;
-    const totalBytes = sentOf(assets, transferBytes);
+    // Assets copied from another stored package leave the total, so progress counts downloaded bytes.
+    let totalBytes = sentOf(assets, transferBytes);
     let receivedBytes = 0;
     const publish = (state: InstallState, extra: Partial<InstallProgress> = {}) => options.onProgress?.({ state, id, receivedBytes, totalBytes, ...extra });
     const reuse = async () => {
@@ -262,7 +263,7 @@ export class PackageInstaller {
           const copy = await this.stored.copyOf(id, asset);
           if (!copy) { fetched.push(asset); continue; }
           await cache.put(new URL(asset.path, local), assetResponse(copy, asset));
-          receivedBytes += sentBytes(asset, transferBytes);
+          totalBytes -= sentBytes(asset, transferBytes);
         }
         for (const asset of fetched) {
           options.signal?.throwIfAborted();
@@ -299,8 +300,8 @@ export class PackageInstaller {
   }
 
   /**
-   * True when an acoustic runtime other than `id` is stored, installed or partly downloaded:
-   * the visitor agreed to download the analyzer on this device before. Reads only local storage.
+   * True when an acoustic runtime other than `id` finished installing: the visitor agreed to
+   * download the analyzer on this device before. Reads only local storage.
    */
   storesOtherRuntime(id: string): Promise<boolean> { return this.stored.holdsOtherRuntime(id); }
 

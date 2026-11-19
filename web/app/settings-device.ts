@@ -110,10 +110,18 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
   return { storage, runtime };
 }
 
+// The runtime download that another surface or the update at startup runs, followed so the
+// Analyzer section shows the runtime once it is installed.
+let unwatchRuntimeDownload: (() => void) | null = null;
+
 export function loadDevice() {
   if (!device) return;
   return device().then(function (operations) {
     deviceOps = operations;
+    unwatchRuntimeDownload?.();
+    unwatchRuntimeDownload = operations.watchRuntimeDownload(function (progress) {
+      if (progress.state === "installed") { renderPackages(); refreshUsage(); }
+    });
     refreshUsage();
     renderUnindexed();
     return renderPackages();

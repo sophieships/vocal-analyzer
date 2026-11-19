@@ -30,8 +30,8 @@ export async function runtimeUsableWithoutAsking(): Promise<boolean> {
  * Resolves true when an action that needs the analysis runtime may go ahead: at once in the
  * native build or when the runtime is installed. Otherwise the consent sheet asks (SYSTEM-STATES.md
  * §4); after "Download and continue" `place` puts the download's progress notice on the page and
- * the promise resolves true once the runtime is installed. On a device that stores an earlier
- * release's runtime the visitor has agreed already, so the update downloads behind the same notice
+ * the promise resolves true once the runtime is installed. On a device where an earlier release's
+ * runtime is installed the visitor has agreed already, so the update downloads behind the same notice
  * without the sheet. "Not now", in the sheet or on a failed download, resolves false. Only the
  * runtime manifest, which gives the size, is downloaded first.
  */

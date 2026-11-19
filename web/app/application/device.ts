@@ -52,13 +52,16 @@ export interface DeviceOperations {
   watchRuntimeDownload(listener: (progress: InstallProgress) => void): () => void;
   /** Downloads and verifies this release's runtime, resuming an unfinished download; reports through `watchRuntimeDownload`. */
   downloadRuntime(): Promise<void>;
-  /** Bytes the first analysis or report would transfer for this release's runtime; 0 once it is installed. */
+  /**
+   * Bytes the first analysis or report would transfer for this release's runtime: 0 once it is
+   * installed, or when every file it lacks can be copied from another stored package.
+   */
   runtimeDownloadSize(): Promise<number>;
   /** True when this release's runtime is installed; reads only local storage. */
   runtimeInstalled(): Promise<boolean>;
   /**
-   * True when this device stores another release's runtime, so the visitor agreed to the analyzer
-   * download before and this release's runtime is an update; reads only local storage.
+   * True when another release's runtime finished installing on this device, so the visitor agreed
+   * to the analyzer download before and this release's runtime is an update; reads only local storage.
    */
   earlierRuntimeStored(): Promise<boolean>;
   /** Whether new analyses can use the speaker model, and why not. */
