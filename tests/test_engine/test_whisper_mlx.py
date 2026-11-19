@@ -153,7 +153,7 @@ def test_concurrent_transcriptions_serialize_backend_and_keep_own_segments():
     mock_module = _make_mock_mlx_whisper({})
 
     # The backend region runs from the mlx_whisper import to the end of transcribe.
-    def import_backend(name):
+    def import_backend():
         nonlocal active, peak
         with counting:
             active += 1
@@ -184,7 +184,7 @@ def test_concurrent_transcriptions_serialize_backend_and_keep_own_segments():
     mock_module.transcribe.side_effect = transcribe
     with (
         patch(
-            "vocal_analyzer.engine._whisper_mlx.importlib.import_module",
+            "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
             side_effect=import_backend,
         ),
         ThreadPoolExecutor(max_workers=2) as executor,
@@ -249,3 +249,17 @@ def test_transcribe_raises_payload_error_on_non_numeric_timing():
         pytest.raises(TranscriptionPayloadError, match="non-numeric"),
     ):
         transcribe_mlx_whisper(Path("clip.wav"), "tiny")
+
+
+@pytest.mark.usefixtures("network_blocked")
+def test_a_cached_model_is_passed_to_mlx_as_its_cache_folder(hf_cache):
+    snapshot = hf_cache("mlx-community/whisper-base-mlx", ("config.json", "weights.npz"))
+    mock_module = _make_mock_mlx_whisper({"segments": [], "language": "en"})
+
+    with patch(
+        "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
+        return_value=mock_module,
+    ):
+        transcribe_mlx_whisper(Path("clip.wav"), "base")
+
+    assert mock_module.transcribe.call_args.kwargs["path_or_hf_repo"] == str(snapshot)

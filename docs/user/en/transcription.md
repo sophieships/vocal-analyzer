@@ -29,12 +29,14 @@ Settings → **Transcription** chooses the model size and the backend; `vocal-an
 
 ## First use downloads the model
 
-The first analysis with a given model size downloads it from Hugging Face: about 75 MB for `tiny`, 140 MB for `base` and 460 MB for `small`. Later analyses use the downloaded copy. The download sends none of your audio: transcription runs on the computer that runs Vocal Analyzer, the same one that measures your voice.
+The first analysis with a given model size downloads it from Hugging Face: about 75 MB for `tiny`, 140 MB for `base`, 460 MB for `small` and 1.5 GB for `medium`. Later analyses load the downloaded copy without contacting the internet, so transcription works offline once the model is downloaded. `vocal-analyzer doctor` says whether the model size chosen in Settings is downloaded. The download sends none of your audio: transcription runs on the computer that runs Vocal Analyzer, the same one that measures your voice.
 
 Models are kept in the Hugging Face cache: `$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`. In Docker this is `/cache/huggingface/hub` in the `vocal-cache` volume, so the download happens once per volume.
 
 To download ahead of time, for example before going offline, run `uv run vocal-analyzer warm-whisper --model small`, or `make warm-whisper MODEL=small` for Docker.
 
+The app turns off Hugging Face's usage telemetry (`HF_HUB_DISABLE_TELEMETRY=1`) unless you set that variable yourself.
+
 ## When it is slow or unavailable
 
-If transcription is not installed, the analysis runs without it and the reading says transcription was unavailable. An analysis that makes no progress for 30 minutes stops with **Analysis stalled after 30 minutes with no progress.** Use a shorter recording or a smaller model. On Docker Desktop, transcription speed depends on the CPUs given to Docker in its Resources settings.
+If transcription is not installed, the analysis runs without it and the reading says transcription was unavailable. The MLX backend also needs [ffmpeg](https://ffmpeg.org) installed. An analysis that makes no progress for 30 minutes stops with **Analysis stalled after 30 minutes with no progress.** Use a shorter recording or a smaller model. On Docker Desktop, transcription speed depends on the CPUs given to Docker in its Resources settings.

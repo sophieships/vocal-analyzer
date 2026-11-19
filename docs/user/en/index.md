@@ -26,7 +26,7 @@ Vocal Analyzer comes in two versions with the same Practice, Recordings and meas
 | Where recordings are kept | In this browser, for this web address only | In a data folder on that computer |
 | Longest recording analyzed | 5 minutes | No length limit; uploads up to 500 MB |
 | Longest live take | 5 minutes | 10 minutes |
-| Without a network | Works once the analyzer is downloaded | Needs the server running, not the internet |
+| Without a network | Works once the analyzer is downloaded | Needs the server running; the internet only for the first download of each transcription model |
 | Transcript and speaker similarity | No | Optional extras |
 | Backups | **Export backup** and **Restore backup** in Settings → **Storage and backup** | A backup file from the server, or a copy of the data folder |
 | Command line and config file | No | Yes |

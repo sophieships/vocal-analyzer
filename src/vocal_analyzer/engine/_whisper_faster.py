@@ -33,6 +33,7 @@ from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
+from vocal_analyzer.engine.whisper_models import cached_whisper_model
 from vocal_analyzer.models.transcription import TranscriptResult, joined_text
 
 _DEFAULT_DEVICE = "cpu"
@@ -121,10 +122,13 @@ def _get_cached_model(
             if cached is not None:
                 _MODEL_CACHE.move_to_end(key)
                 return cached
+        # faster-whisper loads an existing folder without contacting the Hub. Given a
+        # size name it downloads the model on first use and checks the Hub on every load.
+        model_dir = cached_whisper_model("faster-whisper", model_name)
         try:
             cached = _CachedWhisperModel(
                 model=faster_whisper.WhisperModel(
-                    model_name,
+                    str(model_dir) if model_dir is not None else model_name,
                     device=device,
                     compute_type=compute_type,
                 ),

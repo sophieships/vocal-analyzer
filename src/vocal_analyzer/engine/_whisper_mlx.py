@@ -15,7 +15,7 @@ import importlib
 from collections.abc import Mapping
 from pathlib import Path
 from threading import Lock
-from typing import Any, Final, Protocol, cast
+from typing import Any, Protocol, cast
 
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
@@ -31,14 +31,9 @@ from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
+from vocal_analyzer.engine.whisper_models import cached_whisper_model, whisper_model_repo
 from vocal_analyzer.models.transcription import TranscriptResult, joined_text
 
-_MLX_MODEL_REPOS: Final[dict[str, str]] = {
-    "tiny": "mlx-community/whisper-tiny-mlx",
-    "base": "mlx-community/whisper-base-mlx",
-    "small": "mlx-community/whisper-small-mlx",
-    "medium": "mlx-community/whisper-medium-mlx",
-}
 _MLX_TRANSCRIPTION_LOCK = Lock()
 
 
@@ -54,16 +49,6 @@ def _require_mlx_whisper() -> _MlxWhisperModule:
     except ImportError as e:
         raise WhisperNotAvailableError(
             f"mlx-whisper is not installed. {TRANSCRIPTION_INSTALL_HINT}"
-        ) from e
-
-
-def _model_repo_for_size(model_name: str) -> str:
-    try:
-        return _MLX_MODEL_REPOS[model_name]
-    except KeyError as e:
-        raise ValueError(
-            f"Unsupported MLX Whisper model '{model_name}'. "
-            f"Choose from: {', '.join(_MLX_MODEL_REPOS)}"
         ) from e
 
 
@@ -141,12 +126,15 @@ def transcribe_mlx_whisper(
     decoded without the previous window's text, so one repetition loop cannot seed the next,
     and hallucinated segments and non-words are dropped (``transcript_cleanup``).
     """
-    model_repo = _model_repo_for_size(model_name)
+    model_repo = whisper_model_repo("mlx", model_name)
     with _MLX_TRANSCRIPTION_LOCK:
         mlx_whisper = _require_mlx_whisper()
+        # mlx-whisper loads an existing folder without contacting the Hub. Given a repo
+        # name it downloads the model on first use and checks the Hub on every load.
+        cached = cached_whisper_model("mlx", model_name)
         payload = mlx_whisper.transcribe(
             str(audio_path),
-            path_or_hf_repo=model_repo,
+            path_or_hf_repo=str(cached) if cached is not None else model_repo,
             word_timestamps=True,
             verbose=None,
             language=language,

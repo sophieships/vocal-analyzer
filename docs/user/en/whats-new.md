@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- In the installed app, a transcription model that is already downloaded now loads without contacting Hugging Face, so transcription works offline, and the app turns off Hugging Face's telemetry. `vocal-analyzer doctor` now says whether the transcription model chosen in Settings is downloaded and what a missing ffmpeg stops working.
 - The installed app answers only requests addressed to `localhost`, `127.0.0.1`, `[::1]`, the address given to `serve --host`, and names you allow with `VOCAL_ALLOWED_HOSTS` or `serve --allow-host`. A tailnet install must allow its tailnet name once: `VOCAL_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net make service-install`. Before, a web page on another site could read every recording, including a full backup, by pointing its own name at your computer. `serve --host` with an address other devices can reach now warns when no access key is set.
 - On a phone, a recording without a transcript, as every recording you make in the browser version is, shows the **Timeline** in the page under your three numbers. Before, a phone showed no timeline for it ([Timeline](/docs/first-result#timeline)).
 - Practice and Progress compare an exercise take only with takes saved after this update. From now on, rewording an exercise no longer stops its takes from being compared ([The recap](/docs/practice#the-recap)).
