@@ -27,11 +27,12 @@ Vocal Analyzer comes in two versions with the same Practice, Recordings and meas
 | Longest recording analyzed | 5 minutes | No length limit; uploads up to 500 MB |
 | Longest live take | 5 minutes | 10 minutes |
 | Without a network | Works once the analyzer is downloaded | Needs the server running; the internet only for the first download of each transcription model |
-| Transcript and speaker similarity | No | Optional extras |
+| Transcript | No | Optional extra |
+| Speaker similarity | After a one-time download in Settings | Optional extra |
 | Backups | **Export backup** and **Restore backup** in Settings → **Storage and backup** | A backup file from the server, or a copy of the data folder |
 | Command line and config file | No | Yes |
 
-Most people should start with the browser version. The installed app is for people who want transcripts, speaker similarity, longer recordings or the command line, and who can run a server.
+Most people should start with the browser version. The installed app is for people who want transcripts, longer recordings or the command line, and who can run a server.
 
 ## Installing it on a phone
 

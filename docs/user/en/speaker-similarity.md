@@ -12,7 +12,7 @@ category: explanation
 - It moves with your voice, but also with the microphone, the room, the kind of speech and the length of the recording.
 - It is not an identity check and not a gender score, and no reference band is drawn for it.
 
-Speaker similarity needs the speaker model. In the browser version, install it once under Settings → **Analyzer** → **Speaker similarity model**; Settings shows the download size, about 39 MB. Until it is installed, each new analysis goes without it and the reading's **Not measured** list shows **Speaker similarity: speaker model not installed**. **Remove** deletes the model and keeps your results and references; later analyses go without it until you install it again. If this browser can't run the model, the text under it in Settings says so. In the installed app the model is a file that you download once; the installed app's guide explains how, under Install and run.
+Speaker similarity needs the speaker model. In the browser version, install it once under Settings → **Analyzer** → **Speaker similarity model**; Settings shows the download size, about 39 MB. Until it is installed, each new analysis goes without it and the reading's **Not measured** list shows **Speaker similarity** with "speaker model not installed". **Remove** deletes the model and keeps your results and references; later analyses go without it until you install it again. If this browser can't run the model, the text under it in Settings says so. In the installed app the model is a file that you download once; the installed app's guide explains how, under Install and run.
 
 ## What you see
 

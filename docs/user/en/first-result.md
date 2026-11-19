@@ -21,9 +21,9 @@ A short recording takes a few seconds. When it finishes, the reading opens. If t
 
 The reading opens with the recording's name and date, then one sentence about every measurement that has a band, such as "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over."
 
-- **Inside your band**: the value is between the band's two edges.
-- **At the edge of your band**: the value is very close to an edge. Small differences in the recording can move it that far, so the app doesn't place it on either side.
-- **Near your band**, with the distance: just outside the band, within one semitone of a pitch or resonance band, or half a semitone of an expressiveness band.
+- **inside your band**: the value is between the band's two edges.
+- **at the edge of your band**: the value is very close to an edge. Small differences in the recording can move it that far, so the app doesn't place it on either side.
+- **near your band**, with the distance: just outside the band, within one semitone of a pitch or resonance band, or half a semitone of an expressiveness band.
 - A distance on its own, such as **46 Hz under your band**: further outside.
 
 The line under it, **Bands from your reference profile.**, says where the bands come from, and **Edit bands** opens Settings, where you change them. A saved recording is always read against your current bands.
@@ -68,7 +68,7 @@ In the browser version the analyzer, which the reading already needed, also time
 
 ## All measurements
 
-**All measurements**, a button at the top of the reading (at the end of the page on a phone), opens a page with every measurement of the recording in the reading's place. **Back**, or your browser's back button, returns to the reading where you left it.
+**All measurements**, a button at the top of the reading (at the end of the page on a phone), opens a page with every measurement of the recording in the reading's place. The button with the recording's name at the top, or your browser's back button, returns to the reading where you left it.
 
 The page has a section per family, **Pitch**, **Resonance**, **Weight & quality**, **Spectral & sibilants**, **Vowels** and **Not measured**. Each family starts with its main number: pitch, expressiveness and resonance as scales like the reading's, the others as the first row. Each row has a **?** button that explains the measurement in a sentence, the value, and under the name how well the measurement has been checked ([Evidence](#evidence)). A measurement that couldn't be made for this recording usually has no row; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each measurement.
 
@@ -86,8 +86,8 @@ The line under each measurement's name says how well the measurement itself has 
 
 **Not measured** lists measurements the app can't produce for this recording, each with its reason:
 
-- **Speaker similarity: speaker model not installed**, in the browser version until you install the model under Settings → **Analyzer** ([Speaker similarity](/docs/speaker-similarity)).
-- **Voice quality, estimated: model trained on other measurement methods**, on a recording analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** at the top of the reading to get a rating.
+- **Speaker similarity** with "speaker model not installed", in the browser version until you install the model under Settings → **Analyzer** ([Speaker similarity](/docs/speaker-similarity)).
+- **Voice quality, estimated** with "model trained on other measurement methods", on a recording analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** at the top of the reading to get a rating.
 
 ## Next
 

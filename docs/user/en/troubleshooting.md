@@ -12,7 +12,7 @@ Find the message you see, or the symptom, and what to do about it.
 
 | Message | What to do |
 |---|---|
-| **… cannot be analyzed. Use WAV, MP3, AIFF, M4A or FLAC.** | Convert the file to one of those formats first. See [Accepted files](/docs/recording#accepted-files). |
+| **… cannot be analyzed** with "Use WAV, MP3, AIFF, M4A or FLAC." | Convert the file to one of those formats first. See [Accepted files](/docs/recording#accepted-files). |
 | **This recording cannot be analyzed. This browser could not read the .m4a file.** | The browser could not decode the file. Open it in another browser, or convert it to WAV. |
 | **Reading .m4a files needs ffmpeg. Install ffmpeg, or convert the file to WAV.** (installed app) | Install [ffmpeg](https://ffmpeg.org) with your package manager (`brew install ffmpeg` on macOS), or convert the file to WAV. |
 | **This recording is … long. The browser analyzes up to 5 minutes of audio.** | The browser version offers to analyze the first 5 minutes and keep only that part. To keep a longer recording whole, split it before uploading. |
@@ -116,8 +116,8 @@ Tell the person who shared the app with you, and include:
 | **Sample rate is below 16 kHz** | `sample_rate_below_16khz` |
 | **Recording appears clipped** | `clipping_detected` |
 | **High pitch makes formant tracking less accurate** | `high_f0_burg_instability` |
-| **Voice quality, estimated: model trained on other measurement methods** | `incompatible_model` |
-| **Voice quality, estimated: low signal quality** | `low_signal_quality` |
-| **Voice quality, estimated: insufficient features** | `insufficient_features` |
-| **Speaker similarity: speaker model not installed** | `model_not_installed` |
+| **Voice quality, estimated** with "model trained on other measurement methods" | `incompatible_model` |
+| **Voice quality, estimated** with "low signal quality" | `low_signal_quality` |
+| **Voice quality, estimated** with "insufficient features" | `insufficient_features` |
+| **Speaker similarity** with "speaker model not installed" | `model_not_installed` |
 | **Analysis stalled after 30 minutes …** | `job_not_complete` |
