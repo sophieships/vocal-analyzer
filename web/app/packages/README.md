@@ -4,7 +4,9 @@
 marker. Downloads use one asset buffer at a time; progress reports downloaded
 bytes. Cancellation and quota failures discard the incomplete version. Any other
 failure keeps the assets already verified, and the next `install` of the same manifest
-downloads only the rest; `downloadSize` reports that remainder. `status` checks cached content again: it returns null for a package that is
+downloads only the rest; `downloadSize` reports that remainder. An installation also copies each asset that another stored
+package holds a verified copy of at the same path, so a release that changes only the application bundle downloads only
+that bundle. `status` checks cached content again: it returns null for a package that is
 absent or never finished installing, and throws `PackageDamagedError` for a finished
 installation that no longer verifies; `install` repairs both. A page hashes a package's
 assets once for each stored manifest; later `status` and `acquire` calls compare the stored

@@ -30,8 +30,10 @@ export async function runtimeUsableWithoutAsking(): Promise<boolean> {
  * Resolves true when an action that needs the analysis runtime may go ahead: at once in the
  * native build or when the runtime is installed. Otherwise the consent sheet asks (SYSTEM-STATES.md
  * §4); after "Download and continue" `place` puts the download's progress notice on the page and
- * the promise resolves true once the runtime is installed. "Not now", in the sheet or on a failed
- * download, resolves false. Only the runtime manifest, which gives the size, is downloaded first.
+ * the promise resolves true once the runtime is installed. On a device where an earlier release's
+ * runtime is installed the visitor has agreed already, so the update downloads behind the same notice
+ * without the sheet. "Not now", in the sheet or on a failed download, resolves false. Only the
+ * runtime manifest, which gives the size, is downloaded first.
  */
 export async function confirmRuntimeDownload(place: (notice: HTMLElement) => void): Promise<boolean> {
   if (!device) return true;
@@ -42,8 +44,10 @@ export async function confirmRuntimeDownload(place: (notice: HTMLElement) => voi
   const bytes = await size;
   if (bytes === 0) return true;
   if (pending) return joined(pending, place);
+  const update = await operations.earlierRuntimeStored();
+  if (pending) return joined(pending, place);
   const question: Pending = { answered: Promise.resolve(false), notice: null, place };
-  question.answered = ask(operations, bytes, opener, question).finally(() => { pending = null; });
+  question.answered = ask(operations, bytes, opener, question, update).finally(() => { pending = null; });
   pending = question;
   return question.answered;
 }
@@ -54,8 +58,8 @@ function joined(question: Pending, place: (notice: HTMLElement) => void) {
   return question.answered;
 }
 
-async function ask(operations: DeviceOperations, bytes: number, opener: HTMLElement | null, question: Pending): Promise<boolean> {
-  if (!await consentSheet(bytes, opener)) return false;
+async function ask(operations: DeviceOperations, bytes: number, opener: HTMLElement | null, question: Pending, update: boolean): Promise<boolean> {
+  if (!update && !await consentSheet(bytes, opener)) return false;
   const installed = await download(operations, bytes, node => {
     question.notice?.remove();
     question.place(node);

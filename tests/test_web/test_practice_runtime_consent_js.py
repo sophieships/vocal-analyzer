@@ -107,6 +107,20 @@ def test_start_asks_again_after_settings_removed_the_runtime(flow) -> None:
     assert case["downloads"] == 1
 
 
+def test_start_after_an_update_downloads_it_without_asking(flow) -> None:
+    """A device that stores an earlier release's runtime agreed to the analyzer
+    with that download: Start shows the download's notice without the sheet, and
+    the take begins once the update is installed."""
+    case = flow["earlier_runtime_updates_without_asking"]
+    assert case["updating"] == {
+        "sheet": False,
+        "notices": [["progress", "Downloading the analyzer", "0 of 320 KB", []]],
+        "clients": 0,
+        "downloads": 1,
+    }
+    assert case["finished"] == {"notices": [], "clients": 1}
+
+
 def test_start_with_the_runtime_installed_does_not_ask(flow) -> None:
     assert flow["installed_runtime_starts_without_asking"] == {"sheet": False, "clients": 1}
 

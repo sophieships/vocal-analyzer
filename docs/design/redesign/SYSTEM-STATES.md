@@ -44,6 +44,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - After consent the sheet becomes a progress notice ("Downloading the analyzer", "5.0 of 16 MB") on the surface that asked, and the waiting job continues once the download ends. Recordings analyses automatically; Practice starts the take its Start asked for, while Practice is still on screen.
   - After "Not now", a saved reading shows the warning "This reading opens with the analyzer" with Download and open, and Play and Download for the recording. Deleting it still works from the library. Practice asks again on the next Start. Opening Practice never asks: an exercise list built from saved recordings waits for the download, with free practice until then.
   - If the download fails: "The download stopped at 8.0 of 16 MB", "Check the connection, then try again.", with Try again (continues the download without asking again) and Not now (as above).
+  - A device where an earlier release's analyzer finished downloading agreed with that download, so nothing asks again. When the app opens it downloads this release's analyzer, copying the files that did not change, then removes the earlier one; an action that needs the analyzer before that finishes shows the progress notice without the sheet. Remove in Settings takes the agreement with it.
 - **Take recovery:**
   - A warning notice at the top of Practice. Its body is the take: play, a waveform, the duration and a download icon. Actions: Save and analyze / Discard.
   - Discard acts at once with undo. No question first.

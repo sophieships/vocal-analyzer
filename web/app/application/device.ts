@@ -52,10 +52,18 @@ export interface DeviceOperations {
   watchRuntimeDownload(listener: (progress: InstallProgress) => void): () => void;
   /** Downloads and verifies this release's runtime, resuming an unfinished download; reports through `watchRuntimeDownload`. */
   downloadRuntime(): Promise<void>;
-  /** Bytes the first analysis or report would transfer for this release's runtime; 0 once it is installed. */
+  /**
+   * Bytes the first analysis or report would transfer for this release's runtime: 0 once it is
+   * installed, or when every file it lacks can be copied from another stored package.
+   */
   runtimeDownloadSize(): Promise<number>;
   /** True when this release's runtime is installed; reads only local storage. */
   runtimeInstalled(): Promise<boolean>;
+  /**
+   * True when another release's runtime finished installing on this device, so the visitor agreed
+   * to the analyzer download before and this release's runtime is an update; reads only local storage.
+   */
+  earlierRuntimeStored(): Promise<boolean>;
   /** Whether new analyses can use the speaker model, and why not. */
   speakerCapability(): Promise<SpeakerCapability>;
   /** Removes the speaker model package once its running inferences have stopped; saved results and references stay. */
@@ -111,6 +119,7 @@ export function createDeviceOperations(options: {
     runtimeInstalled: () => options.packages.installed({
       packageId: options.release.runtimeId, expectedManifestSha256: options.release.runtimeManifestSha256,
     }),
+    earlierRuntimeStored: () => options.packages.storesOtherRuntime(options.release.runtimeId),
     speakerCapability: () => options.speaker.capability(),
     removeSpeakerModel: () => options.speaker.remove(),
     watchSessions: listener => store.subscribe(change => { if (change.kind === 'sessions') listener(); }),

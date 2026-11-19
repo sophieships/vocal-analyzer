@@ -156,6 +156,17 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; },
   });
   const history = new BrowserSpeakerHistory(store, speaker);
+  // A visitor who installed an earlier release's runtime agreed to the analyzer, so this release's
+  // runtime, mostly copied from the stored one, is fetched now while the page is online. The
+  // earlier runtime then goes at once: left until the first analysis, it would let Settings'
+  // Remove of this runtime keep the agreement.
+  void packages.installed({packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256})
+    .then(async installed => {
+      if (installed || !await packages.storesOtherRuntime(release.runtimeId)) return;
+      (await acquireRuntime()).release();
+      await packages.removeUnusedRuntimes(release.runtimeId);
+    })
+    .catch(error => console.warn('Updating the acoustic runtime failed:', error));
   return {
     store,
     identity: {id: release.runtimeId, version: release.runtimeManifestSha256},
