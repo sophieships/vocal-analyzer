@@ -84,8 +84,9 @@ def enroll_reference(
 
     console.print(f"[green]Enrolled[/green] reference [bold]{name}[/bold] -> {enrollment.name}")
     console.print(
-        "This is a descriptive tracking cue against your own reference, "
-        "not a judgment or verification."
+        f"Add [bold]--speaker-reference {enrollment.name}[/bold] to "
+        "[bold]vocal-analyzer analyze[/bold] to see how alike a recording and this "
+        "reference sound to a speaker-recognition model."
     )
 
 

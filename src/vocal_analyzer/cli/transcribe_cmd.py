@@ -191,8 +191,7 @@ def _render_transcription(transcript: TranscriptResult) -> None:
         console.print(f"  Measured vowel-formant windows: {total}")
         console.print()
         console.print(
-            "[dim]Tip: Treat these per-word F1/F2/F3 values as descriptive resonance "
-            "detail, not gender labels. Compare similar vowels over time to see whether "
-            "your brighter, more forward placements are becoming easier to repeat.[/dim]"
+            "[dim]Tip: F1, F2 and F3 depend on the vowel, so compare the same vowels "
+            "over time.[/dim]"
         )
         console.print()

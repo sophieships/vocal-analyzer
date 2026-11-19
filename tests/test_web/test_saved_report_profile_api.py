@@ -120,4 +120,4 @@ def test_a_pitch_override_moves_the_target_without_reclassifying_the_report(
     f0 = next(metric for metric in report["metrics"] if metric["key"] == "f0")
     assert f0["classification"] == "feminine"
     assert f0["extras"]["target_state"] == "below"
-    assert "feminine-labeled reference band" in report["summary"]
+    assert "feminine reference range" in report["summary"]

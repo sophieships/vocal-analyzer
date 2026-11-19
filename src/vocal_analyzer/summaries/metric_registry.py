@@ -442,7 +442,7 @@ def build_metric_displays(
         displays.append(
             MetricDisplay(
                 key="formant_dispersion",
-                label="Resonance Proxy (Formant Dispersion)",
+                label="Resonance",
                 category=MetricCategory.PRIMARY,
                 value=whole.formant_dispersion_hz,
                 unit="Hz",
