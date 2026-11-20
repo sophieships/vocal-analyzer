@@ -25,6 +25,7 @@ def test_full_band_moments_reach_energy_the_16k_path_cannot_see() -> None:
     assert moments is not None
     assert moments["cog_16k_hz"] == pytest.approx(6000, abs=400)
     assert moments["cog_full_hz"] == pytest.approx(10000, abs=400)
+    assert moments["cog_native_hz"] == pytest.approx(10000, abs=400)
 
 
 def test_wide_band_moments_stop_at_11_khz() -> None:

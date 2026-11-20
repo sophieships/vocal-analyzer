@@ -26,18 +26,24 @@ from __future__ import annotations
 
 import hashlib
 import json
+import tempfile
 import urllib.request
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
+from zipfile import ZipFile, is_zipfile
 
-from benchmarks.models import ArchiveSpec
+from benchmarks.models import ArchiveSpec, CorpusEntry
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR
 from benchmarks.transfer import download_with_retries, hash_file
 
 OSF_NODE: Final = "n3twm"
 OSF_PROJECT_URL: Final = f"https://osf.io/{OSF_NODE}/"
+OSF_ARCHIVE_KEY: Final = "munson_dolquist_osf"
+OSF_STORAGE_ZIP: Final = (
+    f"https://files.osf.io/v1/resources/{OSF_NODE}/providers/osfstorage/?zip="
+)
 OSF_FILES_API_URL: Final = (
     f"https://api.osf.io/v2/nodes/{OSF_NODE}/files/osfstorage/?page%5Bsize%5D=100"
 )
@@ -300,3 +306,41 @@ def build_stimuli(destination: Path, workbook: Path | None = None) -> None:
     partial = destination.with_suffix(".partial")
     partial.write_text(json.dumps(payload, indent=1, ensure_ascii=False) + "\n")
     partial.replace(destination)
+
+
+def materialize_wavs_from_zip(
+    targets: list[tuple[CorpusEntry, Path]], *, force: bool = False
+) -> None:
+    """Fetch the OSF folder as one ZIP and check each WAV against the pinned listing."""
+    spec = ArchiveSpec(key=OSF_ARCHIVE_KEY, url=OSF_STORAGE_ZIP, format="zip")
+    archive_path = DOWNLOADS_DIR / f"{spec.key}.zip"
+    if force or not is_zipfile(archive_path):
+        archive_path.parent.mkdir(parents=True, exist_ok=True)
+        download_with_retries(spec, archive_path)
+    with ZipFile(archive_path) as archive:
+        for entry, destination in targets:
+            _copy_pinned_wav(archive, entry, destination)
+
+
+def _copy_pinned_wav(archive: ZipFile, entry: CorpusEntry, destination: Path) -> None:
+    # OSF streams the folder ZIP on request. The pins cover member bytes rather
+    # than the ZIP container, whose headers may vary between downloads.
+    pin = entry.reference_source or {}
+    try:
+        member = archive.getinfo(entry.source_name)
+    except KeyError as exc:
+        raise FileNotFoundError(f"OSF ZIP lacks pinned WAV {entry.source_name}") from exc
+    if member.file_size != pin.get("size_bytes"):
+        raise ValueError(f"Unexpected size for OSF WAV {entry.source_name}")
+    content = archive.read(member)
+    if hashlib.sha256(content).hexdigest() != pin.get("sha256"):
+        raise ValueError(f"SHA-256 mismatch for OSF WAV {entry.source_name}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            handle.write(content)
+            handle.close()
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)

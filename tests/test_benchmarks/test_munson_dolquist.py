@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -221,3 +222,33 @@ def test_suite_rows_download_their_own_pinned_file() -> None:
     assert unrated.bucket == "munson_dolquist_unrated"
     assert unrated.expected_stressor == "resynthesised stimulus (F0 and formants raised 10%)"
     assert suite_lane("munson-dolquist", manifest) == "public-open"
+
+
+@pytest.mark.parametrize("body", [b"matching WAV bytes", b"different content!", b"short"])
+def test_bulk_osf_download_checks_each_wav_before_installing_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: bytes
+) -> None:
+    monkeypatch.setattr(md, "DOWNLOADS_DIR", tmp_path)
+    expected = b"matching WAV bytes"
+    name = "POV_123_sent01_X.wav"
+    listing = [
+        _listing_row(name)
+        | {"sha256": hashlib.sha256(expected).hexdigest(), "size": len(expected)}
+    ]
+    payload = md.build_manifest_payload(listing, {})
+    (entry,) = manifest_munson_dolquist.build_manifest(
+        md.Stimulus(**row) for row in payload["stimuli"]  # type: ignore[union-attr]
+    ).entries
+    with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:
+        archive.writestr(name, body)
+        archive.writestr("../outside.wav", b"unrelated")
+    destination = tmp_path / "raw" / name
+
+    if body == expected:
+        md.materialize_wavs_from_zip([(entry, destination)])
+        assert destination.read_bytes() == expected
+    else:
+        with pytest.raises(ValueError, match=r"(Unexpected size|SHA-256 mismatch)"):
+            md.materialize_wavs_from_zip([(entry, destination)])
+        assert not destination.exists()
+    assert not (tmp_path / "outside.wav").exists()

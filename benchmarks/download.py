@@ -34,6 +34,7 @@ from benchmarks.transfer import (
 )
 from benchmarks.validation import (
     klattwerk_anchors,
+    munson_dolquist,
     ptdb_tug,
     svd,
     synthetic_formants,
@@ -207,6 +208,11 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
             continue
         if spec.format == "mendeley_public_dataset":
             resolved.update(_copy_mendeley_entries(spec, manifest, pending))
+            continue
+        if spec.key == munson_dolquist.OSF_ARCHIVE_KEY:
+            targets = [(entry, _raw_entry_path(manifest, entry)) for entry in pending]
+            munson_dolquist.materialize_wavs_from_zip(targets, force=force)
+            resolved.update({entry.entry_id: str(path) for entry, path in targets})
             continue
         if spec.format in PER_ENTRY_MATERIALIZERS:
             for entry in pending:

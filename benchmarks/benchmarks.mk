@@ -4,6 +4,18 @@
 bench: ## Run the benchmark harness (BENCH_ARGS accepts suite/corridor options)
 	uv run python -m benchmarks.run $(BENCH_ARGS)
 
+.PHONY: bench-munson-dolquist
+bench-munson-dolquist: ## Run the OSF stimulus suite, including workbook support for a cold cache
+	uv run --extra perception python -m benchmarks.run --suite munson-dolquist $(BENCH_ARGS)
+
+.PHONY: bench-munson-dolquist-report
+bench-munson-dolquist-report: ## Report workbook comparisons, perturbations and /s/ bands (RUN_DIR=...)
+	uv run --extra perception python -m benchmarks.validation.munson_dolquist_report "$(RUN_DIR)"
+
+.PHONY: bench-palette-vowels
+bench-palette-vowels: ## Compare the local Palette run's vowel nuclei with TextGrid intervals (RUN_DIR=...)
+	@uv run python -m benchmarks.validation.palette_vowels "$(RUN_DIR)"
+
 .PHONY: bench-compare
 bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed CORRIDOR=off)
 	@command -v jq >/dev/null 2>&1 || { echo "bench-compare requires jq"; exit 1; }

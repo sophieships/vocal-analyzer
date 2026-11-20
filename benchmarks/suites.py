@@ -28,6 +28,7 @@ Suite = Literal[
     "klattwerk-anchors",
     "pvqd-pilot",
     "munson-dolquist",
+    "palette",
     "world-resynth",
     "vocadito",
     "svd-egg",
@@ -43,6 +44,7 @@ SUITE_NAMES: tuple[Suite, ...] = (
     "klattwerk-anchors",
     "pvqd-pilot",
     "munson-dolquist",
+    "palette",
     "world-resynth",
     "vocadito",
     "svd-egg",
@@ -173,6 +175,8 @@ def baseline_root(suite_name: str) -> Path:
         return PUBLIC_BASELINES_DIR
     if suite == "private-local":
         return PRIVATE_LOCAL_DIR / "baselines"
+    if suite == "palette":
+        return PRIVATE_LOCAL_DIR / "palette" / "baselines"
     assert_never(suite)
 
 
@@ -195,6 +199,10 @@ def get_suite_manifest(suite_name: str) -> SuiteManifest:
         return PVQD_PILOT_MANIFEST
     if suite == "munson-dolquist":
         return load_munson_dolquist_manifest()
+    if suite == "palette":
+        from benchmarks.manifest_palette import load_manifest as load_palette_manifest
+
+        return load_palette_manifest()
     if suite == "world-resynth":
         return WORLD_RESYNTH_MANIFEST
     if suite == "vocadito":

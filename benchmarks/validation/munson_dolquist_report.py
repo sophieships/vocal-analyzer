@@ -6,8 +6,8 @@ Four tables, none of which feeds a metric, tolerance or baseline:
   same files (a cross-lab comparator, not a reference);
 - perturbation: within-pair ratios where one speaker's sentence appears in two
   resynthesis conditions, against the nominal 10% change;
-- /s/ band: spectral moments on the frames our 16 kHz detector accepts, computed
-  again at 1 kHz to the Nyquist frequency of the 44.1 kHz source;
+- /s/ band: spectral moments on the frames our 16 kHz detector accepts, measured
+  again on the 44.1 kHz source with several frequency windows;
 - listener association: Spearman correlation between our readings and each listener
   group's answer shares, with a 95% interval from resampling speakers.
 """
@@ -27,16 +27,20 @@ from benchmarks.download import materialize_entry
 from benchmarks.manifest_munson_dolquist import build_manifest
 from benchmarks.metric_lookup import numeric_metric
 from benchmarks.validation import munson_dolquist as md
+from benchmarks.validation.munson_dolquist_markdown import render_markdown
 from benchmarks.validation.munson_dolquist_sibilant_band import sibilant_band_moments
 
-COMPARATOR_PAIRS: tuple[tuple[str, str], ...] = (
-    ("pitch.median", "f0_hz"),
-    ("pitch.mean", "f0_hz"),
-    ("formants.vtl_cm", "avtl_cm"),
-    ("voice_quality.raw_h1_h2_db", "h1_h2_db"),
-    ("voice_quality.corrected_h1_h2_db", "h1_h2_db"),
-    ("sibilants.center_of_gravity_hz", "s_m1_hz"),
-    ("sibilants.spread_hz", "s_m2_hz"),
+COMPARATOR_PAIRS: tuple[tuple[str | None, str, str], ...] = (
+    ("pitch.median", "f0_hz", "Hz"),
+    ("pitch.mean", "f0_hz", "Hz"),
+    ("formants.vtl_cm", "avtl_cm", "cm"),
+    ("voice_quality.raw_h1_h2_db", "h1_h2_db", "dB"),
+    ("voice_quality.corrected_h1_h2_db", "h1_h2_db", "dB"),
+    ("sibilants.center_of_gravity_hz", "s_m1_hz", "Hz"),
+    ("sibilants.spread_hz", "s_m2_hz", "Hz"),
+    (None, "vot_ms", "ms"),
+    (None, "rate_syll_per_s", "syllables/s"),
+    (None, "vsd_hz", "Hz"),
 )
 PERTURBATION_METRICS: tuple[str, ...] = (
     "pitch.median",
@@ -49,11 +53,12 @@ PERTURBATION_METRICS: tuple[str, ...] = (
 # (numerator condition, denominator condition, the one factor they differ in). Every
 # contrast differs in F0 alone or in the formants alone; f0_formants_raised over
 # formants_lowered would differ in both and is left out.
-CONTRASTS: tuple[tuple[md.Condition, md.Condition, str], ...] = (
-    ("f0_lowered", "original", "F0 lowered 10% (A over X)"),
-    ("formants_lowered", "original", "formants lowered 10% (Z over X)"),
-    ("f0_raised", "f0_lowered", "F0 raised 10% over lowered 10% (Y over A)"),
-    ("f0_formants_raised", "f0_raised", "formants raised 10%, F0 raised in both (B over Y)"),
+CONTRASTS: tuple[tuple[md.Condition, md.Condition, str, float], ...] = (
+    ("f0_lowered", "original", "F0 lowered (A over X)", 0.90),
+    ("f0_raised", "original", "F0 raised (Y over X)", 1.10),
+    ("formants_lowered", "original", "formants lowered (Z over X)", 0.90),
+    ("f0_raised", "f0_lowered", "F0 raised over lowered (Y over A)", 1.10 / 0.90),
+    ("f0_formants_raised", "f0_raised", "formants raised, F0 raised in both (B over Y)", 1.10),
 )
 ASSOCIATION_PREDICTORS: tuple[tuple[str, str], ...] = (
     ("ours", "pitch.median"),
@@ -143,22 +148,34 @@ def comparator_table(
 ) -> list[dict[str, object]]:
     """Ours minus workbook, per metric pair, over rated rows where both exist."""
     table: list[dict[str, object]] = []
-    for metric, column in COMPARATOR_PAIRS:
+    for metric, column, unit in COMPARATOR_PAIRS:
         ours: list[float] = []
         theirs: list[float] = []
+        workbook: list[float] = []
+        speakers: set[str] = set()
         for stimulus in stimuli:
-            row = rows.get(stimulus.stem)
-            value = numeric_metric(row, metric) if row is not None else None
             reference = (stimulus.acoustics or {}).get(column)
-            if value is not None and reference is not None:
+            if reference is None:
+                continue
+            workbook.append(reference)
+            value = _metric(rows, stimulus.stem, metric) if metric is not None else None
+            if value is not None:
                 ours.append(value)
                 theirs.append(reference)
+                speakers.add(stimulus.speaker)
         table.append(
             {
                 "metric": metric,
                 "workbook": column,
+                "unit": unit,
+                "workbook_available": spread(workbook),
+                "ours_paired": spread(ours),
+                "workbook_paired": spread(theirs),
+                "speakers_paired": len(speakers),
                 "difference": spread([a - b for a, b in zip(ours, theirs, strict=True)]),
-                "ratio": spread([a / b for a, b in zip(ours, theirs, strict=True) if b != 0]),
+                "ratio": spread(
+                    [a / b for a, b in zip(ours, theirs, strict=True) if b != 0 and unit != "dB"]
+                ),
                 "spearman": _rounded(spearman(ours, theirs)),
             }
         )
@@ -173,7 +190,7 @@ def perturbation_table(
     for stimulus in stimuli:
         by_pair[(stimulus.speaker, stimulus.sentence)][stimulus.condition] = stimulus
     table: list[dict[str, object]] = []
-    for numerator, denominator, label in CONTRASTS:
+    for numerator, denominator, label, nominal_ratio in CONTRASTS:
         pairs = [
             (conditions[numerator], conditions[denominator])
             for conditions in by_pair.values()
@@ -202,6 +219,7 @@ def perturbation_table(
             {
                 "contrast": f"{numerator}/{denominator}",
                 "change": label,
+                "nominal_ratio": round(nominal_ratio, 4),
                 "pairs": len(pairs),
                 "speakers": len({top.speaker for top, _ in pairs}),
                 "ratios": metrics,
@@ -219,6 +237,12 @@ def _ratios(pairs: Sequence[tuple[float | None, float | None]]) -> list[float]:
     return [top / bottom for top, bottom in pairs if top is not None and bottom]
 
 
+def _band_difference(
+    rows: Sequence[Mapping[str, object]], upper: str, lower: str
+) -> dict[str, float | int | None]:
+    return spread([_f(r[upper]) - _f(r[lower]) for r in rows if None not in (r[upper], r[lower])])
+
+
 def sibilant_table(
     stimuli: Sequence[md.Stimulus], rows: Mapping[str, Mapping[str, object]]
 ) -> dict[str, object]:
@@ -226,15 +250,23 @@ def sibilant_table(
     manifest = build_manifest(stimuli)
     entries = {entry.source_name: entry for entry in manifest.entries}
     per_row: dict[str, dict[str, object]] = {}
+    source_rates: dict[float, int] = defaultdict(int)
     for stimulus in stimuli:
         raw = materialize_entry(manifest, entries[stimulus.filename])
-        moments = sibilant_band_moments(parselmouth.Sound(str(raw)))
+        sound = parselmouth.Sound(str(raw))
+        source_rates[float(sound.sampling_frequency)] += 1
+        moments = sibilant_band_moments(sound)
         if moments is not None:
             moments["run_cog_hz"] = _metric(rows, stimulus.stem, "sibilants.center_of_gravity_hz")
             moments["workbook_m1_hz"] = (stimulus.acoustics or {}).get("s_m1_hz")
+            moments["workbook_m2_hz"] = (stimulus.acoustics or {}).get("s_m2_hz")
             per_row[stimulus.stem] = moments
-    full = [r for r in per_row.values() if r["cog_full_hz"] is not None]
-    with_m1 = [r for r in full if r["workbook_m1_hz"] is not None]
+    measured = list(per_row.values())
+    band_keys = (
+        f"{measure}_{band}_hz"
+        for band in ("16k", "wide", "full", "native")
+        for measure in ("cog", "spread")
+    )
     m1_values = [
         s.acoustics["s_m1_hz"]
         for s in stimuli
@@ -243,24 +275,25 @@ def sibilant_table(
     return {
         "rows_with_segments": len(per_row),
         "rows_matching_run_cog": sum(r["cog_16k_hz"] == r["run_cog_hz"] for r in per_row.values()),
-        "full_minus_16k_cog_hz": spread([_f(r["cog_full_hz"]) - _f(r["cog_16k_hz"]) for r in full]),
-        "full_minus_16k_spread_hz": spread(
-            [_f(r["spread_full_hz"]) - _f(r["spread_16k_hz"]) for r in full]
-        ),
-        "cog_16k_hz": spread([_f(r["cog_16k_hz"]) for r in full]),
-        "cog_wide_hz": spread([_f(r["cog_wide_hz"]) for r in full]),
-        "cog_full_hz": spread([_f(r["cog_full_hz"]) for r in full]),
+        "speakers_with_segments": len({s.speaker for s in stimuli if s.stem in per_row}),
+        "source_rates_hz": dict(sorted(source_rates.items())),
+        **{key: spread([_f(r[key]) for r in measured if r[key] is not None]) for key in band_keys},
+        **{
+            f"{band}_minus_16k_{measure}_hz": _band_difference(
+                measured, f"{measure}_{band}_hz", f"{measure}_16k_hz"
+            )
+            for band in ("wide", "full", "native")
+            for measure in ("cog", "spread")
+        },
         "workbook_m1_hz": spread([float(v) for v in m1_values if v is not None]),
         "workbook_m1_above_8k": sum(1 for v in m1_values if v is not None and v > 8000.0),
-        "16k_minus_workbook_m1_hz": spread(
-            [_f(r["cog_16k_hz"]) - _f(r["workbook_m1_hz"]) for r in with_m1]
-        ),
-        "wide_minus_workbook_m1_hz": spread(
-            [_f(r["cog_wide_hz"]) - _f(r["workbook_m1_hz"]) for r in with_m1]
-        ),
-        "full_minus_workbook_m1_hz": spread(
-            [_f(r["cog_full_hz"]) - _f(r["workbook_m1_hz"]) for r in with_m1]
-        ),
+        **{
+            f"{band}_minus_workbook_{moment}_hz": _band_difference(
+                measured, f"{measure}_{band}_hz", f"workbook_{moment}_hz"
+            )
+            for band in ("16k", "wide", "full", "native")
+            for moment, measure in (("m1", "cog"), ("m2", "spread"))
+        },
         "per_row": per_row,
     }
 
@@ -336,6 +369,7 @@ def build_report(
             "rated": len(rated),
             "analysed": sum(1 for s in stimuli if s.stem in rows),
             "speakers": len({s.speaker for s in stimuli}),
+            "rated_speakers": len({s.speaker for s in rated}),
             "by_condition": dict(sorted(conditions.items())),
         },
         "comparator": comparator_table(rated, rows),
@@ -345,84 +379,6 @@ def build_report(
     }
 
 
-def render_markdown(report: Mapping[str, object]) -> str:
-    """Render the report's summary tables as Markdown."""
-    rows = report["rows"]
-    assert isinstance(rows, Mapping)
-    lines = [
-        "# Munson-Dolquist 2025 report",
-        "",
-        f"{rows['analysed']} of {rows['stimuli']} stimuli analyzed, {rows['rated']} rated, "
-        f"{rows['speakers']} speakers. Conditions: "
-        + ", ".join(f"{k} {v}" for k, v in dict(rows["by_condition"]).items())
-        + ".",
-        "",
-        "## Comparator (ours minus workbook, rated rows)",
-        "",
-        "| Ours | Workbook | n | median diff | IQR | median ratio | Spearman |",
-        "| --- | --- | ---: | ---: | --- | ---: | ---: |",
-    ]
-    for item in _items(report["comparator"]):
-        diff, ratio = _mapping(item["difference"]), _mapping(item["ratio"])
-        lines.append(
-            f"| `{item['metric']}` | `{item['workbook']}` | {diff['n']} | {diff['median']} | "
-            f"{diff['p25']} to {diff['p75']} | {ratio['median']} | {item['spearman']} |"
-        )
-    lines += [
-        "",
-        "## Perturbation (ratio of paired conditions, median [IQR])",
-        "",
-        "| Contrast | pairs | speakers | "
-        + " | ".join(
-            f"`{m}`" for m in (*PERTURBATION_METRICS, "workbook.f0_hz", "workbook.avtl_cm")
-        )
-        + " |",
-        "| --- | ---: | ---: | "
-        + " | ".join("---" for _ in range(len(PERTURBATION_METRICS) + 2))
-        + " |",
-    ]
-    for item in _items(report["perturbation"]):
-        ratios = _mapping(item["ratios"])
-        cells = []
-        for value in ratios.values():
-            stats = _mapping(value)
-            cells.append(f"{stats['median']} [{stats['p25']}, {stats['p75']}] n={stats['n']}")
-        lines.append(
-            f"| {item['change']} | {item['pairs']} | {item['speakers']} | "
-            + " | ".join(cells)
-            + " |"
-        )
-    band = report.get("sibilant_band")
-    if isinstance(band, Mapping):
-        lines += ["", "## /s/ band", ""]
-        for key, value in band.items():
-            if key != "per_row":
-                lines.append(f"- `{key}`: {json.dumps(value)}")
-    lines += [
-        "",
-        "## Listener association (Spearman rho, 95% speaker-bootstrap interval)",
-        "",
-        "| Predictor | Group | Answer | n | rho | 95% CI |",
-        "| --- | --- | --- | ---: | ---: | --- |",
-    ]
-    for item in _items(report["listener_association"]):
-        lines.append(
-            f"| `{item['predictor']}` | {item['group']} | {item['answer']} | {item['n']} | "
-            f"{item['spearman']} | {item['ci95']} |"
-        )
-    return "\n".join(lines) + "\n"
-
-
-def _items(value: object) -> list[Mapping[str, object]]:
-    assert isinstance(value, list)
-    return [item for item in value if isinstance(item, Mapping)]
-
-
-def _mapping(value: object) -> Mapping[str, object]:
-    assert isinstance(value, Mapping)
-    return value
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", type=Path)
@@ -430,6 +386,9 @@ def main() -> None:
     parser.add_argument("--markdown", type=Path)
     parser.add_argument("--skip-sibilant-band", action="store_true")
     args = parser.parse_args()
+    metadata = json.loads((args.run_dir / "metadata.json").read_text())
+    if metadata["suite"] != "munson-dolquist":
+        parser.error("expected a munson-dolquist benchmark run")
     results = json.loads((args.run_dir / "results.json").read_text())
     report = build_report(
         results, md.load_stimuli(), include_sibilant_band=not args.skip_sibilant_band

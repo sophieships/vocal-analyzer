@@ -74,6 +74,9 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
 - `pvqd-pilot`: all 296 PVQD v4 human-rated connected-speech files, downloaded on demand from
   Mendeley Data and verified by per-file SHA256 and size. Natural-speech acoustic coverage for
   voice quality, not perceptual or clinical validation.
+- `munson-dolquist` and `palette`: connected-speech continuity, offline acoustic comparison
+  and research-local vowel interval checks. Commands and terms are in
+  [Corpus Sourcing](benchmarks/validation/CORPUS_SOURCING.md#connected-speech-companion-studies).
 - `world-resynth`: 56 pitch rows generated on demand: seven free-license `public-open` and
   `sustained-vowel` recordings resynthesized with WORLD under eight authored F0 contours (flat,
   glides, voicing gaps, note steps, vibrato). The imposed F0 is the reference. Generation needs

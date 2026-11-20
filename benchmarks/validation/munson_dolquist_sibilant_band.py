@@ -1,8 +1,6 @@
-"""Sibilant moments of one Munson-Dolquist source at 16 kHz, 1-11 kHz and full band.
+"""Sibilant moments of the same accepted frames at the analysis and native rates.
 
-The 16 kHz values come through our analysis path. The wide-band values are the
-engine's 1-11 kHz moments of the same accepted frames from the 44.1 kHz source, and
-the full-band values measure those frames again from 1 kHz to Nyquist.
+The native-rate summaries use 1-11 kHz, 1 kHz to Nyquist, and 0 Hz to Nyquist.
 """
 
 from __future__ import annotations
@@ -41,6 +39,10 @@ def sibilant_band_moments(source: parselmouth.Sound) -> dict[str, object] | None
     full = aggregate_sibilant_segments(
         remeasure_sibilant_segments(segments, source, high_hz=rate / 2.0), method="energy"
     )
+    native = aggregate_sibilant_segments(
+        remeasure_sibilant_segments(segments, source, low_hz=0.0, high_hz=rate / 2.0),
+        method="energy",
+    )
     return {
         "segments": at_16k.segment_count,
         "cog_16k_hz": at_16k.center_of_gravity_hz,
@@ -49,5 +51,7 @@ def sibilant_band_moments(source: parselmouth.Sound) -> dict[str, object] | None
         "spread_wide_hz": None if wide is None else wide.spread_hz,
         "cog_full_hz": None if full is None else full.center_of_gravity_hz,
         "spread_full_hz": None if full is None else full.spread_hz,
+        "cog_native_hz": None if native is None else native.center_of_gravity_hz,
+        "spread_native_hz": None if native is None else native.spread_hz,
         "source_rate_hz": rate,
     }

@@ -445,12 +445,15 @@ def aggregate_sibilant_segments(
 
 
 def remeasure_sibilant_segments(
-    segments: list[SibilantSegment], sound: parselmouth.Sound, *, high_hz: float
+    segments: list[SibilantSegment],
+    sound: parselmouth.Sound,
+    *,
+    high_hz: float,
+    low_hz: float = MOMENT_BAND_LOW_HZ,
 ) -> list[SibilantSegment]:
     """Measure each frame's moments again from *sound* at its own rate.
 
-    The band runs from ``MOMENT_BAND_LOW_HZ`` to *high_hz*. A frame with no power in
-    it is left out, and so is a segment left with no frames.
+    A frame with no power in the band is left out, and so is a segment left with no frames.
     """
     rate = float(sound.sampling_frequency)
     samples = _mono_samples(sound)
@@ -464,7 +467,7 @@ def remeasure_sibilant_segments(
             band = (
                 None
                 if view is None
-                else sibilant_spectral_moments(*view, MOMENT_BAND_LOW_HZ, high_hz)
+                else sibilant_spectral_moments(*view, low_hz, high_hz)
             )
             if band is not None:
                 cog, spread, skewness, kurtosis = band
