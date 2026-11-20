@@ -35,9 +35,12 @@ least 0.90 over 50 ms and masks frames outside this verified region. A sentence
 needs 0.15 s of verified waveform to enter the pitch comparison.
 
 The first three normal sentences in each session identify the microphone channel
-and resolve competing originals for the same speaker. The winning original and
-channel must provide at least 0.15 s of verified waveform and lead the runner-up by
-0.05 s. The audit records evidence for both candidates and any excluded sentences.
+and resolve competing originals for the same speaker. A candidate needs at least two
+verified anchors per session. The midpoint between the ordered median anchor starts
+defines a split on both sample grids. Whole-cut and short-block searches then stay
+inside the cut's session interval. The winning channel must provide at least 0.15 s
+of in-session verified anchors and lead the runner-up by 0.05 s. The audit records
+the search intervals in original samples and any excluded sentences.
 
 For each session the suite measures the EGG-to-microphone lag using the speech LPC
 residual at dEGG closures over 0–3 ms, as in the ARCTIC EGG derivation. It uses the
@@ -60,22 +63,23 @@ instrumental pitch reference and effort labels. The suite has no pass thresholds
 
 ### Cached validation result
 
-One 20-speaker run from the verified local ZIP on November 20, 2026 scored
-800 of 800 sentences and all 80 paragraphs. It scored
-47,014 of 92,805 candidate sentence frames
-(50.66%) after waveform and EGG agreement checks.
+One 20-speaker pitch replay from the verified local ZIP on November 20, 2026
+retained 796 of 800 sentences, with no cross-session overlaps.
+It scored 46,779 of 92,346 candidate sentence frames
+(50.66%) after waveform and EGG agreement checks. The 80
+whole-recording paragraph analyses are unchanged from the preceding run.
 
 | Group | Speakers (n) | Sentences (n) | Frames (n) | Scored frames (n) | Mutually voiced frames (n) | Octave errors (%) | Fine MAE (Hz) | V/UV agreement (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| female soft | 10 | 100 | 12620 | 5317 | 3367 | 2.55 | 2.24 | 89.54 |
-| female normal | 10 | 100 | 11567 | 5243 | 4059 | 0.76 | 2.20 | 93.32 |
-| female loud | 10 | 100 | 12073 | 5664 | 4855 | 0.16 | 2.33 | 95.44 |
-| female very loud | 10 | 100 | 12022 | 5420 | 4777 | 0.36 | 2.38 | 95.22 |
+| female soft | 10 | 99 | 12525 | 5260 | 3377 | 2.55 | 2.24 | 89.39 |
+| female normal | 10 | 99 | 11450 | 5193 | 4038 | 0.77 | 2.19 | 93.43 |
+| female loud | 10 | 99 | 11944 | 5647 | 4855 | 0.16 | 2.33 | 95.57 |
+| female very loud | 10 | 99 | 11904 | 5339 | 4699 | 0.32 | 2.38 | 95.02 |
 | male soft | 10 | 100 | 11129 | 7054 | 4614 | 0.91 | 1.22 | 93.92 |
 | male normal | 10 | 100 | 10585 | 6273 | 5084 | 0.16 | 1.27 | 97.48 |
 | male loud | 10 | 100 | 11181 | 6061 | 5243 | 0.42 | 1.48 | 97.56 |
-| male very loud | 10 | 100 | 11628 | 5982 | 5201 | 0.19 | 1.59 | 95.75 |
+| male very loud | 10 | 100 | 11628 | 5952 | 5180 | 0.19 | 1.60 | 95.78 |
 | female soft, loud EGG mean >250 Hz | 4 | 40 | 4685 | 1991 | 1117 | 0.98 | 2.55 | 85.23 |
-| female normal, loud EGG mean >250 Hz | 4 | 40 | 4359 | 1998 | 1449 | 0.62 | 2.85 | 90.99 |
-| female loud, loud EGG mean >250 Hz | 4 | 40 | 4712 | 2240 | 1840 | 0.05 | 3.07 | 94.11 |
-| female very loud, loud EGG mean >250 Hz | 4 | 40 | 4629 | 1946 | 1659 | 0.06 | 3.05 | 94.09 |
+| female normal, loud EGG mean >250 Hz | 4 | 40 | 4359 | 1998 | 1449 | 0.62 | 2.84 | 90.99 |
+| female loud, loud EGG mean >250 Hz | 4 | 40 | 4712 | 2239 | 1840 | 0.05 | 3.07 | 94.10 |
+| female very loud, loud EGG mean >250 Hz | 4 | 40 | 4629 | 1913 | 1634 | 0.06 | 3.05 | 94.15 |

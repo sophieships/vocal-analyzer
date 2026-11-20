@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from time import monotonic
 from zipfile import ZipFile
@@ -112,33 +112,64 @@ def speaker_pitch(
 ) -> tuple[list[avid_report.PitchRow], list[dict[str, object]]]:
     clips = {segment: read_speech(archive, segment) for segment in sentences}
     anchors = [row for row in sentences if row.number <= 3 and row.intensity == "normal"]
-    candidates: dict[int, list[tuple[float, str, int, np.ndarray, np.ndarray]]] = {1: [], 2: []}
+    candidates: dict[int, list[tuple[float, str, int, np.ndarray, np.ndarray, int]]] = {
+        1: [],
+        2: [],
+    }
     for name in originals:
         _, raw = avid.read_wav(archive, name, 2)
         for mic in (0, 1):
             coarse = avid.resample(
                 avid.float_samples(raw[mic]), ORIGINAL_RATE_HZ, avid.SEARCH_RATE_HZ
             )
+            verified = []
+            for anchor in anchors:
+                found = locate_sentence(anchor, clips[anchor], raw[mic], coarse)
+                if found.matched_s >= avid.MIN_MATCH_SECONDS:
+                    verified.append(found)
+            first, second = (
+                [row.start for row in verified if row.segment.session == session]
+                for session in (1, 2)
+            )
+            if min(len(first), len(second)) < 2:
+                continue
+            earlier, later = np.median(first), np.median(second)
+            # A whole second is on both sample grids, preserving the resampling phase.
+            split_s = round(float(earlier + later) / (2 * ORIGINAL_RATE_HZ))
+            split = split_s * ORIGINAL_RATE_HZ
+            if not earlier < split < later:
+                continue
             for session in (1, 2):
                 score = sum(
-                    locate_sentence(anchor, clips[anchor], raw[mic], coarse).matched_s
-                    for anchor in anchors
-                    if anchor.session == session
+                    row.matched_s
+                    for row in verified
+                    if row.segment.session == session
+                    and (row.end <= split if session == 1 else row.start >= split)
                 )
-                candidates[session].append((score, name, mic, raw, coarse))
+                candidates[session].append((score, name, mic, raw, coarse, split_s))
 
     pitch = []
     audits = []
     for session in (1, 2):
         segments = [row for row in sentences if row.session == session]
-        best, alternate, *_ = sorted(candidates[session], key=lambda item: -item[0])
-        score, name, mic, raw, coarse = best
-        runner_up = alternate[0]
+        ranked = sorted(candidates[session], key=lambda item: -item[0])
+        if not ranked:
+            raise ValueError(f"No ordered AVID session anchors for {segments[0]}")
+        score, name, mic, raw, coarse, split_s = ranked[0]
+        runner_up = ranked[1][0] if len(ranked) > 1 else 0.0
         if score < avid.MIN_MATCH_SECONDS or score - runner_up < 0.05:
             raise ValueError(
                 f"Ambiguous AVID original/channel for {segments[0]}: {score}, {runner_up}"
             )
-        matches = [locate_sentence(row, clips[row], raw[mic], coarse) for row in segments]
+        split = split_s * ORIGINAL_RATE_HZ
+        left, right = (0, split) if session == 1 else (split, raw.shape[1])
+        coarse_split = split_s * avid.SEARCH_RATE_HZ
+        raw_window = raw[mic, left:right]
+        coarse_window = coarse[:coarse_split] if session == 1 else coarse[coarse_split:]
+        matches = []
+        for row in segments:
+            found = locate_sentence(row, clips[row], raw_window, coarse_window)
+            matches.append(replace(found, start=found.start + left, end=found.end + left))
         accepted = [row for row in matches if row.matched_s >= avid.MIN_MATCH_SECONDS]
         rows, audit = score_session(accepted, raw, mic)
         pitch.extend(rows)
@@ -151,6 +182,7 @@ def speaker_pitch(
                 "original_member": name,
                 "microphone_channel": mic + 1,
                 "egg_channel": 2 - mic,
+                "search_interval_samples": [left, right],
                 "anchor_verified_s": score,
                 "next_anchor_verified_s": runner_up,
                 "rejected_matches": {
