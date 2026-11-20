@@ -1,0 +1,147 @@
+"""Fixture-only checks for KEELE/FDA parsing and research-local scoring."""
+
+from __future__ import annotations
+
+import hashlib
+from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from benchmarks.keele_fda import AlignedRecording, audit_high_passage, compare, score
+from benchmarks.validation import egg_f0, keele_fda
+from benchmarks.validation.reference_tracks import Track
+
+
+def _npy(rows: list[tuple[float, float]]) -> bytes:
+    buffer = BytesIO()
+    np.save(buffer, np.array(rows, dtype=[("time", "<f8"), ("pitch", "<f8")]))
+    return buffer.getvalue()
+
+
+def test_archive_requires_the_pinned_content_even_at_the_expected_size(tmp_path: Path) -> None:
+    payload = b"fixture"
+    spec = keele_fda.CorpusArchive("sample.zip", len(payload), hashlib.sha256(payload).hexdigest())
+    path = tmp_path / spec.filename
+    path.write_bytes(payload)
+    assert spec.checked_path(tmp_path) == path
+    path.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        spec.checked_path(tmp_path)
+
+
+def test_keele_reads_timestamps_and_preserves_both_uncertainty_codes() -> None:
+    track = keele_fda.parse_keele_pitch(
+        _npy([(0, 210), (0.01, 0), (0.02, -170), (0.03, -1), (0.04, -20_000)])
+    )
+    assert track.times_s.tolist() == [0, 0.01, 0.02, 0.03, 0.04]
+    assert track.hz.tolist() == [210, 0, -170, -1, -1]
+
+
+def test_keele_rejects_non_10ms_grid() -> None:
+    with pytest.raises(ValueError, match="10 ms"):
+        keele_fda.parse_keele_pitch(_npy([(0, 210), (0.015, 0)]))
+
+
+def test_keele_rejects_pickled_arrays() -> None:
+    buffer = BytesIO()
+    np.save(buffer, np.asarray([None], dtype=object))
+    with pytest.raises(ValueError, match="allow_pickle=False"):
+        keele_fda.parse_keele_pitch(buffer.getvalue())
+
+
+def test_fda_interpolates_only_between_events_in_each_segment() -> None:
+    segments = keele_fda.parse_fda_fx(
+        "XAO1\r\nYMin 120\f\r\n10 200\r\n30 240\r\n=\r\n70 300\r\n85 330"
+    )
+    grid = np.arange(10) * 0.01
+    assert len(segments) == 2
+    np.testing.assert_allclose(
+        keele_fda.fda_on_grid(segments, grid), [0, 200, 220, 240, 0, 0, 0, 300, 320, 0]
+    )
+
+
+def test_fda_does_not_extend_single_event_to_neighboring_frames() -> None:
+    segments = keele_fda.parse_fda_fx("XAO1\f\n20 220\n=\n")
+    assert keele_fda.fda_on_grid(segments, np.array([0.01, 0.02, 0.03])).tolist() == [0, 220, 0]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("XAO1\n10 200", "form-feed"),
+        ("XAO1\f\n10 0", "positive F0"),
+        ("XAO1\f\n20 220\n=\n10 210", "must increase"),
+    ],
+)
+def test_fda_rejects_invalid_events(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        keele_fda.parse_fda_fx(text)
+
+
+def test_fda_decodes_signed_big_endian_shorts() -> None:
+    samples = keele_fda.decode_pcm16(b"\x80\x00\x00\x00\x40\x00\xc0\x00", byte_order=">")
+    assert samples.tolist() == [-1, 0, 0.5, -0.5]
+    with pytest.raises(ValueError, match="complete samples"):
+        keele_fda.decode_pcm16(b"\x80", byte_order=">")
+
+
+def test_keele_masked_scoring_has_a_separate_line_for_each_uncertain_state() -> None:
+    row = AlignedRecording(
+        "passage",
+        "speaker",
+        "f",
+        np.arange(6) * 0.01,
+        np.array([200, 200, 0, 0, -200, -1]),
+        np.array([100, 0, 210, 0, 200, 0]),
+    )
+    result = compare([row], keele=True)
+    masked = result["metrics"]
+    assert masked["frame_count"] == 4
+    assert masked["voiced_precision"] == masked["voiced_recall"] == 0.5
+    assert masked["vuv_agreement"] == 0.5
+    assert masked["octave_error_rate"] == 1.0
+    unmasked = result["uncertain_as_unvoiced"]
+    assert unmasked["frame_count"] == 6
+    assert unmasked["voiced_precision"] == pytest.approx(1 / 3, abs=1e-6)
+    assert unmasked["voiced_recall"] == 0.5
+    assert result["uncertainty"] == {
+        "periodic_egg_only": {"frames": 1, "estimated_voiced_frames": 1},
+        "periodic_speech_only": {"frames": 1, "estimated_voiced_frames": 0},
+    }
+
+
+def test_score_refuses_mismatched_frames() -> None:
+    with pytest.raises(ValueError, match="aligned"):
+        score(np.zeros(3), np.zeros(4))
+
+
+def test_high_band_audit_covers_both_supplied_and_egg_band(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    times = np.arange(6) * 0.01
+    reference = np.array([270, 270, 135, 135, 200, 270])
+    estimate = np.array([270, 135, 270, 270, 200, 270])
+    egg = np.array([270, 135, 270, 270, 200, np.nan])
+    monkeypatch.setattr(egg_f0, "egg_reference", lambda *_: SimpleNamespace(f0_hz=egg))
+    recording = keele_fda.Recording(
+        "p", "s", "f", np.zeros(1), np.zeros(1), Track(times, reference)
+    )
+    result = audit_high_passage(
+        recording, AlignedRecording("p", "s", "f", times, reference, estimate)
+    )
+
+    assert result["supplied_high"]["octave_error_rate"] == pytest.approx(1 / 3, abs=1e-6)
+    assert result["egg_supported_supplied_high"]["frame_count"] == 1
+    assert result["egg_high"]["octave_error_rate"] == 0.0
+    assert result["audit"]["reference_doubling_candidate"] == {
+        "frames": 1,
+        "intervals_s": [(0.01, 0.01)],
+    }
+    assert result["audit"]["reference_halving_candidate"] == {
+        "frames": 2,
+        "intervals_s": [(0.02, 0.03)],
+    }
+    assert result["audit"]["supplied_high_egg_ambiguous"]["frames"] == 1
