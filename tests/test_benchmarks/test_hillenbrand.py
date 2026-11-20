@@ -1,0 +1,238 @@
+"""Research-local formant suite tests using invented rows and generated audio."""
+
+import hashlib
+import io
+import wave
+from dataclasses import replace
+from pathlib import Path
+from zipfile import ZipFile
+
+import numpy as np
+import parselmouth
+import pytest
+
+from benchmarks import transfer
+from benchmarks.validation import hillenbrand
+from benchmarks.validation.hillenbrand import Acoustics, Identification, Timing, Token
+from benchmarks.validation.hillenbrand_analysis import CONFIG, Comparison, f0_bin, score_token
+from benchmarks.validation.hillenbrand_report import _f4_flags, _metric
+from vocal_analyzer.engine.analyzer import analyze_workspace, prepare_analysis_workspace
+from vocal_analyzer.models.timeline import AlignedVowelSegment
+
+COARSE = "w99ei 301 241 431 2111 3111 0 420 2100 3100 430 0 3200 440 2220 3300"
+FINE = (
+    "w99ey 302 242 432 2112 3112 401 2001 3001 402 2002 3002 403 2003 3003 "
+    "404 2004 3004 405 0 3005 406 2006 3006 407 2007 3007 408 2008 3008"
+)
+TIMING = "w99ei 80 381 172 212"
+IDENTIFICATION = "w99ei.w 20 0 1 4 13 2 0 0 0 0 0 0 0 eh *"
+
+
+def test_parses_every_acoustic_column_with_missingness() -> None:
+    coarse = hillenbrand.parse_acoustics(f"Invented header\n\n{COARSE}\n")["w99ey"]
+    assert coarse == Acoustics(
+        "w99ei",
+        301,
+        241,
+        (431, 2111, 3111, None),
+        {20: (420, 2100, 3100), 50: (430, None, 3200), 80: (440, 2220, 3300)},
+    )
+    fine = hillenbrand.parse_acoustics(FINE, fine=True)["w99ey"]
+    assert fine == Acoustics(
+        "w99ey",
+        302,
+        242,
+        (432, 2112, 3112),
+        {
+            10: (401, 2001, 3001),
+            20: (402, 2002, 3002),
+            30: (403, 2003, 3003),
+            40: (404, 2004, 3004),
+            50: (405, None, 3005),
+            60: (406, 2006, 3006),
+            70: (407, 2007, 3007),
+            80: (408, 2008, 3008),
+        },
+    )
+
+
+def test_parses_all_timing_and_listener_columns() -> None:
+    timing = hillenbrand.parse_timing(TIMING)["w99ey"]
+    assert timing == Timing("w99ei", 80, 381, 172, 212)
+    assert timing.steady_window_s() == pytest.approx((0.172, 0.212))
+    assert timing.at_percent_s(20) == pytest.approx(0.1402)
+    near_onset = replace(timing, judge_1_ms=76, judge_2_ms=82)
+    assert near_onset.steady_window_s() == pytest.approx((0.080, 0.120))
+    coincident = replace(timing, judge_1_ms=212)
+    assert coincident.steady_window_s() == pytest.approx((0.192, 0.232))
+
+    assert hillenbrand.parse_identifications(IDENTIFICATION)["w99ey"] == Identification(
+        "w99ei.w",
+        20,
+        {
+            "iy": 0,
+            "ih": 1,
+            "ey": 4,
+            "eh": 13,
+            "ae": 2,
+            "ah": 0,
+            "aw": 0,
+            "oa": 0,
+            "oo": 0,
+            "uw": 0,
+            "uh": 0,
+            "er": 0,
+        },
+        "eh",
+        True,
+    )
+    assert hillenbrand.parse_identifications(IDENTIFICATION[:-4] + "ei")["w99ey"].majority == "ey"
+
+
+def test_rejects_a_duplicate_after_normalization_and_a_short_row() -> None:
+    with pytest.raises(ValueError, match="Duplicate token w99ey"):
+        hillenbrand.parse_acoustics(f"{COARSE}\n{COARSE.replace('ei', 'ey', 1)}")
+    with pytest.raises(ValueError, match="column count"):
+        hillenbrand.parse_acoustics(COARSE.rsplit(maxsplit=1)[0])
+
+
+def _zip(files: dict[str, str | bytes]) -> bytes:
+    stream = io.BytesIO()
+    with ZipFile(stream, "w") as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return stream.getvalue()
+
+
+def test_joins_nested_audio_to_annotations_without_extraction(tmp_path: Path) -> None:
+    archive = tmp_path / "fixture.zip"
+    archive.write_bytes(
+        _zip(
+            {
+                "vowdata.dat": COARSE,
+                "bigdata.dat": FINE,
+                "timedata.dat": TIMING,
+                "iddata.dat": IDENTIFICATION,
+                "men.zip": _zip({}),
+                "kids.zip": _zip({}),
+                "women.zip": _zip(
+                    {"nested/W99EY.WAV": b"invented audio bytes", "readme.txt": "ignored"}
+                ),
+            }
+        )
+    )
+    [row] = hillenbrand.iter_tokens(archive)
+    assert (row.token_id, row.group, row.vowel) == ("w99ey", "women", "ey")
+    assert row.wav == b"invented audio bytes"
+    assert row.timing.judge_2_ms == 212
+    assert row.coarse.steady_hz[3] is None
+    assert row.fine.contour_hz[80] == (408, 2008, 3008)
+    assert row.identification.misidentified
+    assert list(tmp_path.iterdir()) == [archive]
+
+
+def test_reuses_verified_cache_and_rejects_tampering(monkeypatch, tmp_path: Path) -> None:
+    expected = hashlib.sha256(b"fixture").hexdigest()
+    monkeypatch.setattr(hillenbrand, "CORPUS_DIR", tmp_path)
+    monkeypatch.setattr(
+        hillenbrand, "ARCHIVE", replace(hillenbrand.ARCHIVE, expected_digest=expected)
+    )
+    fetches = []
+
+    def download(request, *, timeout):
+        fetches.append(request.full_url)
+        return io.BytesIO(b"fixture")
+
+    monkeypatch.setattr(transfer.urllib.request, "urlopen", download)
+    path = hillenbrand.corpus_archive()
+    assert path == tmp_path / "research-local" / "hillenbrand" / "h95-alldata.zip"
+    assert hillenbrand.corpus_archive() == path
+    path.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="Digest mismatch"):
+        hillenbrand.corpus_archive()
+    assert fetches == [hillenbrand.ARCHIVE.url]
+
+
+def test_download_cap_discards_oversized_partial_archive(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(
+        transfer.urllib.request, "urlopen", lambda *_, **__: io.BytesIO(b"oversized")
+    )
+    with pytest.raises(RuntimeError, match="exceeds the 3-byte download limit"):
+        transfer._attempt_download(hillenbrand.ARCHIVE, tmp_path / "corpus.zip", max_bytes=3)
+    assert list(tmp_path.iterdir()) == []
+
+
+def _synthetic_token() -> tuple[Token, parselmouth.Sound]:
+    times = np.arange(19_200) / 16_000
+    samples = sum(np.sin(2 * np.pi * 130 * i * times) / i for i in range(1, 21))
+    pcm = np.rint(8000 * samples).astype("<i2")
+    wav = io.BytesIO()
+    with wave.open(wav, "wb") as stream:
+        stream.setparams((1, 2, 16_000, 0, "NONE", "not compressed"))
+        stream.writeframes(pcm.tobytes())
+    token = Token(
+        "w99ey",
+        "women",
+        "ey",
+        wav.getvalue(),
+        hillenbrand.parse_acoustics(COARSE)["w99ey"],
+        hillenbrand.parse_acoustics(FINE, fine=True)["w99ey"],
+        hillenbrand.parse_timing(TIMING)["w99ey"],
+        hillenbrand.parse_identifications(IDENTIFICATION)["w99ey"],
+    )
+    return token, parselmouth.Sound(pcm.astype(float) / 32768.0, 16_000)
+
+
+def test_reuses_production_saved_and_aligned_formants() -> None:
+    token, sound = _synthetic_token()
+    start, end = token.timing.steady_window_s()
+    workspace = prepare_analysis_workspace(sound, CONFIG)
+    production = analyze_workspace(
+        workspace,
+        CONFIG,
+        aligned_vowel_segments=[AlignedVowelSegment(token.vowel, start, end)],
+    ).formants
+    observed = score_token(token)
+    assert observed.ceiling_hz == production.formant_ceiling_hz
+    assert observed.comparisons["saved"].estimate_hz == (
+        production.f1_median or None,
+        production.f2_median or None,
+        production.f3_median or None,
+        production.f4_median,
+    )
+    assert production.per_vowel is not None
+    [vowel] = production.per_vowel.vowel_segments
+    assert observed.comparisons["judge window"].estimate_hz[:3] == (vowel.f1, vowel.f2, vowel.f3)
+    assert observed.comparisons["20% point"].reference_hz == (420, 2100, 3100)
+
+
+def test_error_denominators_and_f0_boundaries() -> None:
+    rows = [
+        Comparison((None,), (300,)),
+        Comparison((400,), (None,)),
+        Comparison((400,), (420,)),
+        Comparison((400,), (300,)),
+    ]
+    assert _metric(rows, 0) == "-40.0 / 60.0 / 72.1 / 25.0% / 33.3% / 50.0%"
+    assert [f0_bin(value) for value in (179, 180, 220, 260, 261, None)] == [
+        "<180 Hz",
+        "180-<220 Hz",
+        "220-260 Hz",
+        "220-260 Hz",
+        ">260 Hz",
+        "missing",
+    ]
+
+
+def test_f4_signature_requires_bandwidth_and_matching_f3_and_f5() -> None:
+    token, _ = _synthetic_token()
+    result = replace(
+        score_token(token),
+        f5_hz=4150,
+        f4_bandwidth_hz=1300,
+        comparisons={"saved": Comparison((400, 1800, 3000, 4250), (401, 1798, 2960, 3200))},
+    )
+    assert _f4_flags(result) == (True, True, True, True, True)
+    no_bandwidth = replace(result, f4_bandwidth_hz=None)
+    assert _f4_flags(no_bandwidth) == (False, True, True, True, False)
+    assert _f4_flags(replace(result, f5_hz=4700)) == (True, True, True, False, False)

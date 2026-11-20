@@ -22,7 +22,7 @@ of those default lanes until the terms are captured here.
 | Palette of Transmasculine Voices | https://doi.org/10.13020/0fas-n510 (University of Minnesota) | `CC-BY-NC-ND-3.0` | No | Non-commercial, no derivatives | **Research-local only, not wired.** Use as a local companion waits on Sophie's decision 1 in tracker #1363. Its notice forbids identifying or contacting speakers. |
 | Saarbrücken Voice Database (SVD) | Zenodo mirror https://zenodo.org/records/16874898 — original creators Manfred Pützer (project leader) and William J. Barry at the Institute of Phonetics, Saarland University (the institute itself has since been dissolved); Zenodo record contributed by René Hosch, Essen University Hospital; browse UI at https://stimmdb.coli.uni-saarland.de | `CC-BY-4.0` | Yes | Yes (attribution required) | **`public-open` eligible; `svd-egg` suite** (#1365). Download-on-demand from the Zenodo record: selected `healthy.zip` members are read with HTTP range requests after one committed SHA-256 over their names, CRC-32 and sizes matches the archive. Committed rows carry session id, sex, age band and our computed numbers; birth and recording dates and every diagnosis or pathology field stay out because diagnoses are attached to voices. No participant consent text was recovered; the site describes clinical research use. Audio may ship as CC-BY fixtures with attribution; none are committed. |
 | Stable Vowel Corpus | https://zenodo.org/records/10228174 | `CC-BY-NC-ND-4.0` | No | Non-commercial, no derivatives | **Blocked from the default gold-standard lane.** Private-local review only unless a separate license permits commercial redistribution and derivative fixture use. |
-| Hillenbrand 1995 vowels | http://homepages.wmich.edu/~hillenbr/voweldata.html (TLS certificate currently broken; data also hosted with-permission at https://github.com/santiagobarreda/hillenbrand_et_al_1995) | **unresolved — no formal license on the primary site; third-party R packages (phonTools, soundgen) redistribute the data under their own GPL terms but that license belongs to the package, not the underlying data** | Unknown | Unknown | **Blocked from the default gold-standard lane.** Two unblock paths: (a) obtain explicit written permission from James Hillenbrand covering redistribution of the audio and table data, or (b) swap in **SpAA-LAB Vowels** or another CC-BY-licensed vowel corpus as the formant anchor after evaluating vowel coverage. |
+| Hillenbrand 1995 vowels | The pinned [mirror README](https://github.com/santiagobarreda/hillenbrand_et_al_1995/blob/7fee5b548ad3898b1d0be3755253f1cb33ad083d/README.md) states that the corpus is hosted with permission. See the formant-ground-truth lane §3 and usage-rights row 1 in the [corpus survey #1363](https://github.com/sophieships/vocal-analyzer/issues/1363). | MIT for the mirror repository. Original audio and table terms are unstated. | Unknown for the original data | Computed aggregate results only | **`research-local`**, download on demand and compare descriptively. Audio and source tables stay in the local cache pending confirmation of the MIT scope. See the [validation report](HILLENBRAND.md). |
 | VoiceSauce | https://phonetics.ucla.edu/voicesauce/ | methodology/tool reference | N/A | N/A | **Methodology/cross-tool reference only.** Do not add a MATLAB dependency or redistribute VoiceSauce outputs as a public corpus without a separate source-data license. |
 | openSMILE | https://audeering.github.io/opensmile/ | methodology/tool reference | N/A | N/A | **Offline-export comparator only.** Do not add an openSMILE runtime dependency to the default benchmark harness; convert selected outputs into the CSV schema documented in `VOICE_QUALITY_OFFLINE_EXPORT.md`. |
 | Vocadito | https://zenodo.org/records/5578807 (Bittner et al. 2021) | `CC-BY-4.0` | Yes | Yes (attribution required) | **`vocadito` suite.** The 58 MB ZIP is downloaded on demand and pinned by SHA-256; audio and F0 CSVs stay in the local cache. |
@@ -84,7 +84,18 @@ of those default lanes until the terms are captured here.
   voice-quality fixtures, while CPPS remains an analyzer-captured continuity
   seed until a VoiceSauce/COVAREP-style export is added.
 
-Manifest metadata (`benchmarks/manifest_public.py`, `benchmarks/manifest_sustained_vowel.py`, and any future gold-standard manifest) is the executable source of lane classification; this file is the audit trail for the reasoning.
+Manifest metadata classifies suites in the public harness. The research-local
+Hillenbrand suite runs through its dedicated Make target.
+
+## Research-local cache
+
+Run `make bench-hillenbrand` to fetch the pinned 21.7 MB archive on demand.
+It is kept at `research-local/hillenbrand/h95-alldata.zip` inside the benchmark
+corpus cache (`benchmarks/.cache/corpus` by default). Machines with a shared
+benchmark cache can set `VOCAL_ANALYZER_CORPUS_CACHE` to its corpus directory.
+The suite verifies SHA-256 on every run and reads the audio and tables directly
+from the ZIP. Keep the cache local. The default report and per-token diagnostics
+are written to `benchmarks/.artifacts/hillenbrand`.
 
 ## References
 
