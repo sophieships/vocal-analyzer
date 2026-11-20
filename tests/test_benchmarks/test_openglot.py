@@ -1,0 +1,119 @@
+"""OPENGLOT fixtures are authored here and require no corpus cache or network."""
+
+from io import BytesIO
+from zipfile import ZipFile
+
+import numpy as np
+import parselmouth
+import pytest
+from scipy.io import wavfile
+
+from benchmarks.validation import openglot
+from benchmarks.validation.openglot_report import (
+    harmonic_differences,
+    measure_leg,
+    measure_row,
+    source_frequency,
+)
+
+
+@pytest.mark.parametrize(
+    ("repository", "name", "vowel", "f0_hz", "phonation", "model"),
+    [
+        ("I", "vowels/O_whispery_340Hz.wav", "o", 340, "whispery", None),
+        ("II", "Female_U_294Hz_medium.wav", "u", 294, "medium", "female"),
+        ("II", "Male_I_82Hz_small.wav", "i", 82, "small", "male"),
+        ("III", "Female_A/Female_A_490Hz.wav", "a", 490, None, "female"),
+    ],
+)
+def test_index_preserves_filename_metadata(repository, name, vowel, f0_hz, phonation, model):
+    row = openglot.parse_stimulus(repository, name)
+    assert (row["vowel"], row["nominal_f0_hz"], row["phonation"], row["model"]) == (
+        vowel,
+        f0_hz,
+        phonation,
+        model,
+    )
+
+
+def _wav(samples, rate):
+    data = BytesIO()
+    wavfile.write(data, rate, samples)
+    return data.getvalue()
+
+
+def test_female_model_reads_only_pressure_and_flow_and_crops_segment_d():
+    rate = 44_100
+    samples = np.full((rate, 3), (100, 200, 300), dtype=np.int16)
+    samples[round(0.70 * rate) : round(0.90 * rate)] *= -1
+    with ZipFile(BytesIO(), "w") as archive:
+        member = "Female_I_220Hz_large.wav"
+        archive.writestr(member, _wav(samples, rate))
+        (row,) = openglot.index_stimuli(archive, "II", 1)
+        pressure, flow = openglot.read_pair(archive, row)
+    assert row["phonation"] == "large" and row["nominal_f0_hz"] == 220
+    assert pressure.n_channels == flow.n_channels == 1
+    assert pressure.get_total_duration() == pytest.approx(0.2)
+    np.testing.assert_array_equal(pressure.values, -100 / 32768)
+    np.testing.assert_array_equal(flow.values, -200 / 32768)
+
+
+def test_natural_mic_is_distinguished_from_the_egg_and_video():
+    rate = 44_100
+    with ZipFile(BytesIO(), "w") as archive:
+        member = "F03_breathy_high_mic.wav"
+        archive.writestr(member, _wav(np.full(rate // 5, 100, dtype=np.int16), rate))
+        archive.writestr("F03_breathy_high_EGG.wav", b"companion, never decoded")
+        with pytest.raises(ValueError, match="Incomplete OPENGLOT IV trio"):
+            openglot.index_stimuli(archive, "IV", 1)
+        archive.writestr("F03_breathy_high.avi", b"companion, never decoded")
+        (row,) = openglot.index_stimuli(archive, "IV", 1)
+        pressure, source = openglot.read_pair(archive, row)
+    assert row["nominal_f0_hz"] is None
+    assert (row["phonation"], row["model"], row["register"]) == ("breathy", "female", "high")
+    assert row["egg_member"] == "F03_breathy_high_EGG.wav"
+    assert row["video_member"] == "F03_breathy_high.avi"
+    assert source is None
+    np.testing.assert_array_equal(pressure.values, 100 / 32768)
+
+
+def _tone(rate, f0, h2_scale):
+    phase = np.arange(rate // 5) * (2 * np.pi * f0 / rate)
+    return np.sin(phase) + h2_scale * np.sin(2 * phase)
+
+
+def test_transfer_uses_frequency_weighted_source_harmonics():
+    rate = 16_000
+    f0 = 180
+    source = parselmouth.Sound(_tone(rate, f0, 0.25), rate)
+    mic = parselmouth.Sound(_tone(rate, f0, 1.0), rate)
+    assert source_frequency(source, 175) == pytest.approx(180, abs=1)
+    leg = measure_leg(mic, source, f0)
+    assert leg["cpps_in_band"]
+    assert leg["source"]["flow_h1_h2_db"] == pytest.approx(12.0412, abs=0.001)
+    assert leg["source"]["h1_h2_db"] == pytest.approx(6.0206, abs=0.001)
+    assert leg["projected_pressure_h1_h2_db"] == pytest.approx(0.0, abs=0.001)
+    assert leg["observed_transfer_h1_h2_db"] == pytest.approx(-6.0206, abs=0.001)
+    assert 25 not in harmonic_differences(source, 360, 25)
+
+
+@pytest.mark.parametrize(
+    ("repository", "rate", "name", "analysis_rate"),
+    [
+        ("I", 8_000, "A_normal_360Hz.wav", 8_000),
+        ("III", 44_100, "Female_E_360Hz.wav", 16_000),
+    ],
+)
+def test_rate_comparison_keeps_pressure_and_source_separate(repository, rate, name, analysis_rate):
+    samples = np.column_stack((_tone(rate, 360, 1.0), _tone(rate, 360, 0.25)))
+    with ZipFile(BytesIO(), "w") as archive:
+        archive.writestr(name, _wav((8_000 * samples).astype(np.int16), rate))
+        (stimulus,) = openglot.index_stimuli(archive, repository, 1)
+        row = measure_row(archive, stimulus)
+
+    assert row["native"]["rate_hz"] == rate
+    assert row["analysis"]["rate_hz"] == analysis_rate
+    assert not row["analysis"]["cpps_in_band"]
+    assert row["analysis"]["observed_transfer_h1_h2_db"] == pytest.approx(-6.0206, abs=0.01)
+    hammarberg = row["analysis"]["pressure"]["hammarberg_index_db"]
+    assert (hammarberg is None) == (repository == "I")

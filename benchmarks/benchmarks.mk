@@ -110,3 +110,7 @@ bench-audit: ## Validate registry-pinned baseline bundles and provenance
 .PHONY: bench-sensitivity
 bench-sensitivity: ## Run registered synthetic sensitivity diagnostics (requires published freeze)
 	uv run python -m benchmarks.sensitivity $(SENSITIVITY_ARGS)
+
+.PHONY: bench-openglot
+bench-openglot: ## Compare OPENGLOT pressure/source pairs in the research-local cache (about 183 MB)
+	uv run python -m benchmarks.validation.openglot_report $(OPENGLOT_ARGS)
