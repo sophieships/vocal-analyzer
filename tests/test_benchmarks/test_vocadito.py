@@ -25,6 +25,17 @@ def test_reference_keeps_annotation_timestamps_and_unvoiced_zeros(tmp_path: Path
     assert sampled.tolist() == [0.0, 220.0, 221.0, 0.0, 0.0]
 
 
+def test_reference_prefers_an_eligible_center_when_the_other_nearly_ties(tmp_path: Path) -> None:
+    audio = tmp_path / "vocadito.wav"
+    vocadito.reference_sidecar_path(audio).write_text(
+        "0,170\n0.01,180\n0.020000002,200\n0.030000002,210\n"
+    )
+
+    sampled = vocadito.reference_on_grid(audio, np.array([0.0150000007, 0.0150000013]))
+
+    assert sampled.tolist() == [180.0, 200.0]
+
+
 def test_reference_without_voiced_frames_is_refused() -> None:
     with pytest.raises(ValueError, match="no voiced frames"):
         vocadito.parse_reference("0.0,0.0\n0.0058,0.0\n")

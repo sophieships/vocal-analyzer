@@ -27,9 +27,15 @@ label tables stay in the local cache.
 Both corpora provide speech and laryngograph signals at 20 kHz. The shipped
 adaptive estimator reads speech downsampled to 16 kHz. The study pairs each
 10 ms reference center with its nearest analyzer frame within half a hop of
-the track. Distances equal within 1 ns favor the earlier frame. FDA F0 is
-interpolated within each uninterrupted pulse-spacing segment. Gaps and times
-outside the segments read as unvoiced.
+the track. Among eligible frames, distances equal within 1 ns favor the
+earlier frame. FDA F0 is interpolated within each uninterrupted pulse-spacing
+segment. Gaps and times outside the segments read as unvoiced.
+
+FDA speech and laryngograph amplitudes use signed 16-bit storage-word full
+scale. The archive README describes 12-bit laryngograph sampling. A scan of
+6,632,000 samples across all 100 laryngograph files found 91,617 samples in 51
+files outside the signed 12-bit range. Stored values ranged from -5,075 to
++7,651 sample counts. FDA pitch scores use the speech and supplied F0 events.
 
 Missing rates divide by reference-voiced frames, false voiced rates divide by
 reference-unvoiced frames, and voiced precision and recall use the positive

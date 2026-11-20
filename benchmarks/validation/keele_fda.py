@@ -138,11 +138,11 @@ def fda_on_grid(segments: list[Track], times_s: np.ndarray) -> np.ndarray:
     return hz
 
 
-def decode_pcm16(payload: bytes, *, byte_order: str, full_scale: int = 32_768) -> np.ndarray:
-    """Decode signed PCM stored in 16-bit words and normalize to its full scale."""
+def decode_pcm16(payload: bytes, *, byte_order: str) -> np.ndarray:
+    """Decode signed PCM relative to the full scale of its 16-bit storage words."""
     if not payload or len(payload) % 2:
         raise ValueError("Expected nonempty 16-bit PCM with complete samples")
-    return np.frombuffer(payload, dtype=f"{byte_order}i2").astype(float) / full_scale
+    return np.frombuffer(payload, dtype=f"{byte_order}i2").astype(float) / 32_768
 
 
 def _read_keele_wav(payload: bytes) -> np.ndarray:
@@ -197,7 +197,8 @@ def fda_recordings(directory: Path = CACHE) -> Iterator[Recording]:
     for speaker, utterance in FDA_UTTERANCES:
         prefix = f"{speaker}/{utterance}"
         speech = decode_pcm16(payloads[f"{prefix}.sig"], byte_order=">")
-        egg = decode_pcm16(payloads[f"{prefix}.lar"], byte_order=">", full_scale=2_048)
+        # FDA describes 12-bit sampling, but stored EGG words exceed that range.
+        egg = decode_pcm16(payloads[f"{prefix}.lar"], byte_order=">")
         segments = parse_fda_fx(payloads[f"{prefix}.fx"].decode("ascii"))
         duration_s = len(speech) / SAMPLE_RATE_HZ
         if len(speech) != len(egg) or (segments and segments[-1].times_s[-1] >= duration_s):

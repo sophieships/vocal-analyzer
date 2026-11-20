@@ -136,10 +136,10 @@ def test_fda_decodes_signed_big_endian_shorts() -> None:
         keele_fda.decode_pcm16(b"\x80", byte_order=">")
 
 
-def test_fda_uses_12_bit_full_scale_for_egg_and_16_bit_for_speech(
+def test_fda_uses_signed_word_scale_for_egg_and_speech(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    pcm = np.array([-2048, 0, 1680, 2047], dtype=">i2").tobytes()
+    pcm = np.array([-5075, 0, 1680, 7651], dtype=">i2").tobytes()
     members = {"sb/sb001.sig": pcm, "sb/sb001.lar": pcm, "sb/sb001.fx": b"XAO1\f\n"}
     monkeypatch.setattr(keele_fda, "FDA_UTTERANCES", (("sb", "sb001"),))
     monkeypatch.setattr(keele_fda.CorpusArchive, "checked_path", lambda *_: tmp_path)
@@ -147,8 +147,9 @@ def test_fda_uses_12_bit_full_scale_for_egg_and_16_bit_for_speech(
 
     row = next(keele_fda.fda_recordings(tmp_path))
 
-    assert row.speech.tolist() == [-2048 / 32768, 0, 1680 / 32768, 2047 / 32768]
-    assert row.egg.tolist() == [-1, 0, 1680 / 2048, 2047 / 2048]
+    expected = [-5075 / 32768, 0, 1680 / 32768, 7651 / 32768]
+    assert row.speech.tolist() == expected
+    assert row.egg.tolist() == expected
 
 
 def test_keele_masked_scoring_has_a_separate_line_for_each_uncertain_state() -> None:
