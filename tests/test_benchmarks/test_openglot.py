@@ -15,6 +15,7 @@ from benchmarks.validation.openglot_report import (
     measure_row,
     source_frequency,
 )
+from benchmarks.validation.openglot_tables import render_tables
 
 
 @pytest.mark.parametrize(
@@ -98,22 +99,58 @@ def test_transfer_uses_frequency_weighted_source_harmonics():
 
 
 @pytest.mark.parametrize(
-    ("repository", "rate", "name", "analysis_rate"),
+    ("repository", "rate", "name", "nominal_hz", "source_hz", "analysis_rate", "cpps_in_band"),
     [
-        ("I", 8_000, "A_normal_360Hz.wav", 8_000),
-        ("III", 44_100, "Female_E_360Hz.wav", 16_000),
+        ("I", 8_000, "A_normal_360Hz.wav", 360, 347.826, 8_000, False),
+        ("III", 44_100, "Male_A_220Hz.wav", 220, 228.497, 16_000, True),
     ],
 )
-def test_rate_comparison_keeps_pressure_and_source_separate(repository, rate, name, analysis_rate):
-    samples = np.column_stack((_tone(rate, 360, 1.0), _tone(rate, 360, 0.25)))
+def test_rate_comparison_measures_source_f0(
+    repository, rate, name, nominal_hz, source_hz, analysis_rate, cpps_in_band
+):
+    samples = np.column_stack((_tone(rate, source_hz, 1.0), _tone(rate, source_hz, 0.25)))
     with ZipFile(BytesIO(), "w") as archive:
         archive.writestr(name, _wav((8_000 * samples).astype(np.int16), rate))
         (stimulus,) = openglot.index_stimuli(archive, repository, 1)
         row = measure_row(archive, stimulus)
 
+    assert row["nominal_f0_hz"] == nominal_hz
+    assert row["source_f0_hz"] == pytest.approx(source_hz, abs=0.01)
     assert row["native"]["rate_hz"] == rate
     assert row["analysis"]["rate_hz"] == analysis_rate
-    assert not row["analysis"]["cpps_in_band"]
-    assert row["analysis"]["observed_transfer_h1_h2_db"] == pytest.approx(-6.0206, abs=0.01)
+    for leg in (row["native"], row["analysis"]):
+        assert leg["cpps_in_band"] is cpps_in_band
+        assert leg["source"]["h1_h2_db"] == pytest.approx(6.0206, abs=0.01)
+        assert leg["observed_transfer_h1_h2_db"] == pytest.approx(-6.0206, abs=0.01)
     hammarberg = row["analysis"]["pressure"]["hammarberg_index_db"]
     assert (hammarberg is None) == (repository == "I")
+
+
+def test_periodicity_and_tilt_aggregates_keep_ltas_fit_bands_separate():
+    rows = []
+    for repository, name, rate_hz, pressure_slope in (
+        ("I", "A_normal_200Hz.wav", 8_000, -6.0),
+        ("III", "Male_A_200Hz.wav", 16_000, -11.0),
+    ):
+        leg = openglot.MeasurementLeg(
+            rate_hz=rate_hz,
+            pressure={"spectral_slope_db_per_oct": pressure_slope},
+            source={"spectral_slope_db_per_oct": -10.0},
+            cpps_in_band=True,
+            a3_harmonic=None,
+        )
+        rows.append(
+            openglot.MeasurementRow(
+                **openglot.parse_stimulus(repository, name),
+                source_f0_hz=200.0,
+                duration_s=0.2,
+                native=leg,
+                analysis=leg,
+            )
+        )
+
+    descriptors = render_tables(rows).split("## Pressure and source", 1)[1].split("##", 1)[0]
+    aggregates = [line for line in descriptors.splitlines() if line.startswith("| All |")]
+    assert len(aggregates) == 2
+    assert "100-4000" in aggregates[0] and "-6.00 / -10.00 / 4.00 (1)" in aggregates[0]
+    assert "100-5000" in aggregates[1] and "-11.00 / -10.00 / -1.00 (1)" in aggregates[1]

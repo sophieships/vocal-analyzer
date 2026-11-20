@@ -62,11 +62,12 @@ periodicity and spectral changes through each tract and sample-rate path.
   measure correction in-band. Its 4 kHz Nyquist cannot cover the upper
   Hammarberg or alpha-ratio band, which extends to 5 kHz.
 - Pressure analysis uses the analyzer's adaptive pitch and formant methods.
-  The source reference projects mean-removed, Hann-windowed samples at
-  the fundamental and its harmonics. I and III use the filename F0,
-  and II uses the source's strongest spectral peak within ±20% of nominal
-  F0 from the native-rate segment. Both rate legs use that same source F0.
-- The [validation convention](../../docs/validation.md#openglot-known-source-vowels-189-rows-1-and-3)
+  For I–III the benchmark measures F0 on the native-rate source within ±20%
+  of the filename F0. It refines the strongest peak on a 0.1 Hz FFT grid with
+  a quadratic fit to the log magnitudes. Both rate legs project mean-removed,
+  Hann-windowed samples at the measured fundamental and its harmonics.
+  The filename F0 remains the nominal grouping label.
+- The [source convention](#source-convention)
   defines pressure-equivalent harmonics on the derivative. Raw and corrected
   H1–H2 errors use the same available pressure/source pairs. For H1–A3 the
   analyzer selects the F3 harmonic and the source supplies the amplitudes
@@ -78,6 +79,8 @@ periodicity and spectral changes through each tract and sample-rate path.
   a fixed 75 Hz floor. The microphone HNR uses the analyzer's adaptive floor.
   CPPS results outside the 60–330 Hz search band are excluded from summaries
   based on source F0, or microphone F0 for IV. Per-clip results retain the flag.
+  LTAS slope fits from 100 Hz to the lower of 5,000 Hz and Nyquist. Aggregate
+  pressure/source rows use a common fit band, shown in the table.
 - Production preprocessing converts 44.1 kHz to 16 kHz and preserves
   the 8 kHz input. It runs independently on pressure and source. The
   rate comparison counts clips with both measurements and holds the
@@ -85,29 +88,35 @@ periodicity and spectral changes through each tract and sample-rate path.
 
 ## Results for #189 rows 1 and 3
 
-One cold-cache run of `make bench-openglot` measured 779 pressure clips and
-719 source pairs. The harmonic table uses the bench analysis rate (8 kHz
-for I, 16 kHz for II–IV). Mean absolute errors compare pressure readings
-with the differentiated source. The transfer column compares the correction
-applied by the analyzer with the transfer measured from the pair.
+One cache-only run of `make bench-openglot` measured 779 pressure clips and
+719 source pairs with the `openglot-source-v2` method. The harmonic table
+uses the bench analysis rate (8 kHz for I, 16 kHz for II–IV). Mean absolute
+errors compare pressure readings with the differentiated source. The transfer
+column compares the analyzer's correction with the transfer measured from the pair.
 
 | Repository | Matched pairs | Raw H1–H2 MAE (dB) | Corrected H1–H2 MAE (dB) | Transfer MAE (dB) | Corrected H1–A3 MAE (dB) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| I, linear synthetic | 336 | 15.68 | 8.79 | 4.49 | 50.22 |
+| I, linear synthetic | 336 | 7.86 | 4.80 | 4.48 | 14.38 |
 | II, coupled model | 96 | 3.93 | 2.16 | 2.22 | 20.24 |
-| III, physical tubes | 287 | 13.24 | 14.29 | 12.91 | 21.53 |
-| I–III | 719 | 13.14 | 10.10 | 7.54 | 34.76 |
+| III, physical tubes | 287 | 12.26 | 12.99 | 12.92 | 9.01 |
+| I–III | 719 | 9.09 | 7.71 | 7.55 | 13.02 |
 
 For II's female model, corrected H1–H2 MAE was 2.20–3.18 dB across
 the three adduction settings at 220 Hz and 1.87–4.85 dB at 294 Hz
-(four vowels per setting). In III, the corrected MAE was 12.77 dB
-against the unweighted source and 14.29 dB under the derivative convention.
+(four vowels per setting). In III, the corrected MAE was 10.80 dB
+against the unweighted source and 12.99 dB under the derivative convention.
 The transfer and source errors show why results from the coupled model
 should be reported separately from the physical apparatus.
 
+Measuring source F0 lowered corrected H1–A3 MAE from 50.22 to 14.38 dB in I
+and from 21.53 to 9.01 dB in III. The previous run used the filename F0 for
+those repositories. On the 336 pairs fit over 100–4,000 Hz, the median
+pressure-minus-source LTAS slope was +4.12 dB/octave. On the 383 pairs
+fit over 100–5,000 Hz it was −0.90 dB/octave.
+
 The 44.1 kHz to 16 kHz pass moved median microphone H1–H2 by
 0.45–0.49 dB for II and III, using the corrected field. The maximum
-absolute shift in the matched source harmonic difference was 0.03 dB
+absolute shift in the matched source H1–H2 difference was below 0.01 dB
 across those two repositories. Across the 60 natural vowels in IV,
 53 fell inside the CPPS search band, and the maximum paired CPPS shift
 was 0.09 dB (median shift 0.00 dB). These rate deltas measure stability

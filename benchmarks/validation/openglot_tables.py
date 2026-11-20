@@ -7,6 +7,7 @@ from statistics import median
 
 from benchmarks.metric_lookup import numeric_metric
 from benchmarks.validation.openglot import MeasurementRow as Row
+from vocal_analyzer.engine.voice_quality_primitives import _SLOPE_HIGH_HZ, _SLOPE_LOW_HZ
 
 PERIODICITY_AND_TILT = (
     ("cpps_db", "CPPS (dB)"),
@@ -136,9 +137,15 @@ def _rate_comparison(groups: dict[str, list[Row]]) -> str:
     )
 
 
+def _ltas_fit_band(row: Row) -> str:
+    upper_hz = min(_SLOPE_HIGH_HZ, row["analysis"]["rate_hz"] / 2)
+    return f"{_SLOPE_LOW_HZ:g}-{upper_hz:g}"
+
+
 def render_tables(rows: list[Row]) -> str:
     by_repository = defaultdict(list)
     by_frequency = defaultdict(list)
+    by_ltas_band = defaultdict(list)
     natural = defaultdict(list)
     for row in rows:
         repository = row["repository"]
@@ -146,6 +153,7 @@ def render_tables(rows: list[Row]) -> str:
         if repository == "IV":
             natural[row["model"], row["phonation"], row["register"]].append(row)
         else:
+            by_ltas_band[_ltas_fit_band(row)].append(row)
             model = row["model"] if repository == "II" else "-"
             key = repository, model, row["nominal_f0_hz"], row["phonation"] or "-"
             by_frequency[key].append(row)
@@ -175,12 +183,21 @@ def render_tables(rows: list[Row]) -> str:
         ]
         + [(*key, *_agreement(group)) for key, group in frequencies],
     )
-    known_descriptors = _descriptors(known_rows, descriptor_metrics, paired=True)
     descriptors = _table(
-        (*key_columns, *descriptor_columns),
-        [("I-III", "All", "All", "All", *known_descriptors)]
+        (*key_columns, "LTAS fit band (Hz)", *descriptor_columns),
+        [
+            (
+                "All",
+                "All",
+                "All",
+                "All",
+                band,
+                *_descriptors(group, descriptor_metrics, paired=True),
+            )
+            for band, group in sorted(by_ltas_band.items())
+        ]
         + [
-            (*key, *_descriptors(group, descriptor_metrics, paired=True))
+            (*key, _ltas_fit_band(group[0]), *_descriptors(group, descriptor_metrics, paired=True))
             for key, group in frequencies
         ],
     )

@@ -30,7 +30,7 @@ from vocal_analyzer.engine.voice_quality import (
 )
 from vocal_analyzer.engine.voice_quality_primitives import _extract_median_formants
 
-VERSION = "openglot-source-v1"
+VERSION = "openglot-source-v2"
 logger = logging.getLogger(__name__)
 
 
@@ -40,12 +40,20 @@ def _windowed_samples(sound: parselmouth.Sound) -> np.ndarray:
 
 
 def source_frequency(sound: parselmouth.Sound, nominal_hz: int) -> float:
-    """Find II's flow fundamental close to the filename setting, without the mic track."""
+    """Measure native source F0 near the filename setting, with sub-bin refinement."""
     samples = _windowed_samples(sound)
-    size = next_fast_len(max(len(samples), round(sound.sampling_frequency)))
+    size = next_fast_len(max(len(samples), 10 * round(sound.sampling_frequency)))
     frequencies = rfftfreq(size, sound.dx)
-    band = (frequencies >= 0.8 * nominal_hz) & (frequencies <= 1.2 * nominal_hz)
-    return float(frequencies[band][np.abs(rfft(samples, n=size)[band]).argmax()])
+    amplitudes = np.abs(rfft(samples, n=size))
+    band = np.flatnonzero((frequencies >= 0.8 * nominal_hz) & (frequencies <= 1.2 * nominal_hz))
+    peak = band[amplitudes[band].argmax()]
+    offset = 0.0
+    if 0 < peak < len(amplitudes) - 1:
+        neighbors = amplitudes[peak - 1 : peak + 2]
+        if min(neighbors) > 0 and neighbors[1] > max(neighbors[0], neighbors[2]):
+            left, center, right = np.log(neighbors)
+            offset = 0.5 * (left - right) / (left - 2 * center + right)
+    return float((peak + offset) * frequencies[1])
 
 
 def harmonic_differences(
@@ -156,9 +164,9 @@ def measure_leg(
 def measure_row(archive: ZipFile, stimulus: openglot.Stimulus) -> openglot.MeasurementRow:
     pressure, source = openglot.read_pair(archive, stimulus)
     nominal_hz = stimulus["nominal_f0_hz"]
-    f0_hz: float | None = nominal_hz
-    if stimulus["repository"] == "II":
-        assert source is not None and nominal_hz is not None
+    f0_hz = None
+    if source is not None:
+        assert nominal_hz is not None
         f0_hz = source_frequency(source, nominal_hz)
 
     pressure_analysis = preprocess_audio(pressure)
