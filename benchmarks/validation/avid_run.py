@@ -1,0 +1,215 @@
+"""Run the exploratory AVID effort suite with published speech cuts and paired EGG."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from time import monotonic
+from zipfile import ZipFile
+
+import numpy as np
+import parselmouth
+
+from benchmarks.paths import ARTIFACTS_DIR
+from benchmarks.reporting import write_json
+from benchmarks.validation import avid, avid_report, egg_f0
+from benchmarks.validation.arctic_egg_derive import DELAY_SEARCH_S, acoustic_delay
+from benchmarks.validation.avid import ORIGINAL_RATE_HZ, Segment
+from benchmarks.validation.reference_tracks import score_masked_reference
+from vocal_analyzer.engine.analyzer import analyze_sound
+from vocal_analyzer.engine.audio import preprocess_audio
+from vocal_analyzer.engine.pitch import extract_pitch_frame_track
+
+logger = logging.getLogger(__name__)
+F0_HOP_S = 0.01
+
+
+@dataclass(frozen=True)
+class Located:
+    segment: Segment
+    sound: parselmouth.Sound
+    start: int
+    end: int
+    verified: np.ndarray
+
+    def aligned(self, times_s: np.ndarray) -> np.ndarray:
+        indices = np.clip(
+            (times_s * self.sound.sampling_frequency).astype(int), 0, len(self.verified) - 1
+        )
+        return self.verified[indices]
+
+    @property
+    def matched_s(self) -> float:
+        return float(self.verified.sum()) / self.sound.sampling_frequency
+
+
+def read_speech(archive: ZipFile, segment: Segment) -> parselmouth.Sound:
+    rate, data = avid.read_wav(archive, segment.member, 1)
+    return parselmouth.Sound(avid.float_samples(data[0]), sampling_frequency=rate)
+
+
+def locate_sentence(
+    segment: Segment, sound: parselmouth.Sound, raw: np.ndarray, coarse: np.ndarray
+) -> Located:
+    start, end, verified = avid.locate(
+        raw, coarse, sound.values[0].astype(np.float32), int(sound.sampling_frequency)
+    )
+    return Located(segment, sound, start, end, verified)
+
+
+def sentence_result(found: Located, egg: np.ndarray, delay_s: float) -> avid_report.PitchRow:
+    track = extract_pitch_frame_track(preprocess_audio(found.sound), time_step=F0_HOP_S)
+    reference = egg_f0.egg_reference(
+        avid.float_samples(egg[found.start : found.end]), ORIGINAL_RATE_HZ, track.times_s - delay_s
+    )
+    aligned = found.aligned(track.times_s)
+    return avid_report.PitchRow(
+        found.segment,
+        np.where(aligned, reference.f0_hz, np.nan),
+        track.frequencies_hz,
+        found.start,
+        found.end,
+        int((~aligned).sum()),
+    )
+
+
+def score_session(
+    located: list[Located], raw: np.ndarray, mic: int
+) -> tuple[list[avid_report.PitchRow], dict[str, object]]:
+    egg = raw[1 - mic]
+    delays = []
+    for found in located:
+        samples = slice(found.start, found.end)
+        closures = egg_f0.closure_instants(avid.float_samples(egg[samples]), ORIGINAL_RATE_HZ)
+        speech = avid.float_samples(raw[mic, samples])
+        delays.append(acoustic_delay(speech, closures[found.aligned(closures)], ORIGINAL_RATE_HZ))
+    valid = [delay for delay in delays if delay is not None]
+    if not valid:
+        raise ValueError(f"No usable acoustic delay estimates for {located[0].segment}")
+    low, median, high = np.percentile(valid, [25, 50, 75]).tolist()
+    rows = [sentence_result(found, egg, median) for found in located]
+    return rows, {
+        "sentence_delay_count": len(valid),
+        "delay_ms": 1000 * median,
+        "delay_iqr_ms": [1000 * low, 1000 * high],
+        "delay_boundary_count": sum(
+            round(delay * ORIGINAL_RATE_HZ) in {0, round(DELAY_SEARCH_S[1] * ORIGINAL_RATE_HZ)}
+            for delay in valid
+        ),
+        "minimum_verified_s": min(row.matched_s for row in located),
+    }
+
+
+def speaker_pitch(
+    archive: ZipFile, originals: list[str], sentences: list[Segment]
+) -> tuple[list[avid_report.PitchRow], list[dict[str, object]]]:
+    clips = {segment: read_speech(archive, segment) for segment in sentences}
+    anchors = [row for row in sentences if row.number <= 3 and row.intensity == "normal"]
+    candidates: dict[int, list[tuple[float, str, int, np.ndarray, np.ndarray]]] = {1: [], 2: []}
+    for name in originals:
+        _, raw = avid.read_wav(archive, name, 2)
+        for mic in (0, 1):
+            coarse = avid.resample(
+                avid.float_samples(raw[mic]), ORIGINAL_RATE_HZ, avid.SEARCH_RATE_HZ
+            )
+            for session in (1, 2):
+                score = sum(
+                    locate_sentence(anchor, clips[anchor], raw[mic], coarse).matched_s
+                    for anchor in anchors
+                    if anchor.session == session
+                )
+                candidates[session].append((score, name, mic, raw, coarse))
+
+    pitch = []
+    audits = []
+    for session in (1, 2):
+        segments = [row for row in sentences if row.session == session]
+        best, alternate, *_ = sorted(candidates[session], key=lambda item: -item[0])
+        score, name, mic, raw, coarse = best
+        runner_up = alternate[0]
+        if score < avid.MIN_MATCH_SECONDS or score - runner_up < 0.05:
+            raise ValueError(
+                f"Ambiguous AVID original/channel for {segments[0]}: {score}, {runner_up}"
+            )
+        matches = [locate_sentence(row, clips[row], raw[mic], coarse) for row in segments]
+        accepted = [row for row in matches if row.matched_s >= avid.MIN_MATCH_SECONDS]
+        rows, audit = score_session(accepted, raw, mic)
+        pitch.extend(rows)
+        audits.append(
+            {
+                **audit,
+                "speaker": segments[0].speaker,
+                "sex": segments[0].sex,
+                "session": session,
+                "original_member": name,
+                "microphone_channel": mic + 1,
+                "egg_channel": 2 - mic,
+                "anchor_verified_s": score,
+                "next_anchor_verified_s": runner_up,
+                "rejected_matches": {
+                    row.segment.filename: row.matched_s
+                    for row in matches
+                    if row.matched_s < avid.MIN_MATCH_SECONDS
+                },
+            }
+        )
+    return pitch, audits
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ARTIFACTS_DIR / "avid")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
+    started = monotonic()
+    pitch, paragraphs, audits = [], [], []
+    with ZipFile(avid.cache_archive()) as archive:
+        selection = avid.select_segments(
+            row
+            for name in avid.LABEL_FILES
+            for row in avid.parse_labels(archive.read(name).decode("utf-8-sig").splitlines())
+        )
+        originals = avid.originals_by_speaker(archive.namelist())
+        for speaker, segments in selection.items():
+            logger.info("Scoring AVID speaker %s", speaker)
+            sentences = [row for row in segments if row.task == "sen"]
+            rows, speaker_audit = speaker_pitch(archive, originals[speaker], sentences)
+            pitch.extend(rows)
+            audits.extend(speaker_audit)
+            for row in (segment for segment in segments if segment.task == "para"):
+                result = analyze_sound(read_speech(archive, row), file_path=row.filename)
+                quality = result.voice_quality
+                dispersion = result.formants.formant_dispersion_hz
+                cpps = quality.cpps_db if quality else None
+                h1_h2 = quality.corrected_h1_h2_db if quality else None
+                paragraphs.append(avid_report.ParagraphRow(row, dispersion, cpps, h1_h2))
+
+    write_json(args.out / "sessions.json", audits)
+    write_json(
+        args.out / "rows.json",
+        {
+            "archive": asdict(avid.ARCHIVE),
+            "egg": egg_f0.egg_f0_parameters(),
+            "wall_seconds": round(monotonic() - started, 2),
+            "pitch": [
+                {
+                    **asdict(row.segment),
+                    "start_sample": row.start,
+                    "end_sample": row.end,
+                    "alignment_masked_frames": row.alignment_masked_frames,
+                    "metrics": score_masked_reference(row.reference, row.estimated)
+                    if np.isfinite(row.reference).any()
+                    else {"masked_frames": int(row.reference.size)},
+                }
+                for row in pitch
+            ],
+            "paragraphs": [asdict(row) for row in paragraphs],
+        },
+    )
+    (args.out / "summary.md").write_text(avid_report.render(pitch, paragraphs))
+
+
+if __name__ == "__main__":
+    main()
