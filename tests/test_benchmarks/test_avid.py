@@ -5,10 +5,11 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+import parselmouth
 import pytest
 
-from benchmarks import transfer
-from benchmarks.validation import avid, avid_report
+from benchmarks import download, transfer
+from benchmarks.validation import avid, avid_report, avid_run
 
 HEADER = "Filename,Speaker_ID,Intensity_category_label,Gender,L_eqZF"
 
@@ -43,20 +44,28 @@ def test_parse_avid_rejects_invalid_identity(row: str) -> None:
 
 def test_selection_pairs_same_text_at_all_efforts_in_each_session() -> None:
     labels = [HEADER]
+    expected = {}
     for speaker, sex in [(1, "Female"), (2, "Male")]:
         tasks = [(session, f"sen{n}") for session in (1, 2) for n in range(1, 6)]
+        expected[speaker] = {
+            f"sp{speaker}_s{session}_{task}_{effort}.wav"
+            for session, task in [*tasks, (1, "para1")]
+            for effort in avid.INTENSITIES
+        }
         for session, task in [*tasks, (1, "para1")]:
-            for effort in ("soft", "normal", "loud", "veryloud"):
+            for effort in avid.INTENSITIES:
                 labels.append(
                     f"sp{speaker}_s{session}_{task}_{effort}.wav,{speaker},{effort},{sex},80"
                 )
+        for session, task in [(1, "sen6"), (2, "sen25"), (1, "para2"), (2, "para1")]:
+            labels.append(f"sp{speaker}_s{session}_{task}_soft.wav,{speaker},soft,{sex},80")
     labels.extend(["sp4_s2_sen4_loud.wav,4,loud,Male,80", "sp4_s2_sen4_loud 2.wav,4,loud,Male,80"])
     segments = avid.parse_labels(labels)
     selected = avid.select_segments(reversed(segments), 1)
     assert list(selected) == [1, 2]
-    assert len(selected[1]) == len(selected[2]) == 44
-    assert [row.task for row in selected[1][-4:]] == ["para"] * 4
-    assert sum(row.session == 2 for row in selected[1]) == 20
+    for speaker, cuts in selected.items():
+        assert len(cuts) == len(expected[speaker])
+        assert {row.filename for row in cuts} == expected[speaker]
     with pytest.raises(ValueError, match="Duplicate"):
         avid.select_segments([*segments, segments[0]], 1)
 
@@ -92,35 +101,62 @@ def test_locate_masks_the_unmatched_part_of_a_published_cut() -> None:
     assert not np.any(verified[-(rate // 4) :])
 
 
+def test_locate_recovers_verified_block_from_a_misleading_whole_cut_peak() -> None:
+    rate = avid.ORIGINAL_RATE_HZ
+    rng = np.random.default_rng(1366)
+    clip = rng.normal(0, 0.02, rate).astype(np.float32)
+    original = rng.normal(0, 0.02, 6 * rate).astype(np.float32)
+    copied = 3 * rate // 5
+    original[rate : rate + copied] = clip[:copied]
+    original[4 * rate : 5 * rate] = 0.75 * clip + np.sqrt(1 - 0.75**2) * rng.normal(0, 0.02, rate)
+    coarse = avid.resample(original, rate, avid.SEARCH_RATE_HZ)
+
+    start, end, verified = avid.locate(original, coarse, clip, rate)
+
+    assert (start, end) == (rate, 2 * rate)
+    assert verified.sum() / rate > 0.55
+    assert not verified[-rate // 4 :].any()
+
+
+def test_sentence_reference_keeps_egg_context_at_both_cut_edges() -> None:
+    rate = avid.ORIGINAL_RATE_HZ
+    time_s = np.arange(2 * rate) / rate
+    egg = np.exp(-4 * ((time_s * 200.0) % 1.0))
+    start, end = rate // 4, rate + rate // 4
+    speech = np.sin(2 * np.pi * 200.0 * time_s[start:end])
+    sound = parselmouth.Sound(speech, sampling_frequency=rate)
+    segment = avid.Segment("test.wav", 1, "female", 1, "sen", 1, "normal")
+    found = avid_run.Located(segment, sound, start, end, np.ones(speech.size, dtype=bool))
+
+    row = avid_run.sentence_result(found, egg, delay_s=0.001)
+
+    np.testing.assert_allclose(row.reference[[0, -1]], 200.0, atol=2.0)
+
+
 def test_archive_cold_cache_and_size_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     source = tmp_path / "source.zip"
     content = b"handwritten download fixture"
     source.write_bytes(content)
     cache = tmp_path / "downloads"
-    monkeypatch.setattr(avid, "DOWNLOADS_DIR", cache)
-    monkeypatch.setattr(avid, "ARCHIVE_SIZE_BYTES", len(content))
-    monkeypatch.setattr(
-        avid,
-        "ARCHIVE",
-        replace(
-            avid.ARCHIVE,
-            url=source.as_uri(),
-            expected_digest=hashlib.sha256(content).hexdigest(),
-        ),
+    monkeypatch.setattr(download, "DOWNLOADS_DIR", cache)
+    monkeypatch.setattr(download, "ensure_layout", lambda: cache.mkdir(exist_ok=True))
+    archive = replace(
+        avid.ARCHIVE, url=source.as_uri(), expected_digest=hashlib.sha256(content).hexdigest()
     )
 
-    cached = avid.cache_archive()
+    cached = download.download_archive(archive, expected_size_bytes=len(content))
     assert cached.read_bytes() == content
     source.unlink()
-    assert avid.cache_archive().read_bytes() == content
-    monkeypatch.setattr(avid, "ARCHIVE_SIZE_BYTES", len(content) - 1)
+    assert (
+        download.download_archive(archive, expected_size_bytes=len(content)).read_bytes() == content
+    )
     with pytest.raises(ValueError, match="bytes"):
-        avid.cache_archive()
+        download.download_archive(archive, expected_size_bytes=len(content) - 1)
     cached.unlink()
     source.write_bytes(content)
     monkeypatch.setattr(transfer, "ARCHIVE_DOWNLOAD_ATTEMPTS", 1)
     with pytest.raises(RuntimeError, match="Archive body exceeds"):
-        avid.cache_archive()
+        download.download_archive(archive, expected_size_bytes=len(content) - 1)
     assert list(cache.iterdir()) == []
 
 
@@ -151,4 +187,18 @@ def test_pitch_pool_uses_reference_masks_and_shared_metrics() -> None:
     assert avid_report.pitch_line("female loud", [row]) == (
         "| female loud | 1 | 1 | 4 | 3 | 2 | 50.00 | 3.00 | 100.00 |"
     )
-    assert avid_report.pitch_cells([row])[-2][1] == [row]
+
+
+def test_pitch_cells_follow_the_same_high_f0_women_at_all_efforts() -> None:
+    rows = []
+    for speaker, pitches in [(1, [220, 230, 260, 240]), (2, [170, 200, 240, 280])]:
+        for effort, f0 in zip(avid.INTENSITIES, pitches, strict=True):
+            segment = avid.Segment("test.wav", speaker, "female", 1, "sen", 1, effort)
+            track = np.array([float(f0)])
+            rows.append(avid_report.PitchRow(segment, track, track, 0, 1, 0))
+
+    high = [cell for label, cell in avid_report.pitch_cells(rows) if "250 Hz" in label]
+
+    assert [[(row.segment.speaker, row.segment.intensity) for row in cell] for cell in high] == [
+        [(1, effort)] for effort in avid.INTENSITIES
+    ]

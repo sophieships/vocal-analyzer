@@ -46,27 +46,21 @@ def pitch_cells(rows: Sequence[PitchRow]) -> list[tuple[str, list[PitchRow]]]:
         for sex in SEXES
         for effort in INTENSITIES
     ]
-    for effort in ("loud", "veryloud"):
-        female = [
-            row for row in rows if row.segment.sex == "female" and row.segment.intensity == effort
-        ]
-        selected = set()
-        for speaker in {row.segment.speaker for row in female}:
-            voiced = np.concatenate(
-                [
-                    row.reference[row.reference > 0]
-                    for row in female
-                    if row.segment.speaker == speaker
-                ]
-            )
-            if voiced.size and voiced.mean() >= 250:
-                selected.add(speaker)
-        cells.append(
-            (
-                f"female {effort}, mean EGG ≥250 Hz",
-                [row for row in female if row.segment.speaker in selected],
-            )
+    loud = next(group for label, group in cells if label == "female loud")
+    selected = set()
+    for speaker in {row.segment.speaker for row in loud}:
+        voiced = np.concatenate(
+            [row.reference[row.reference > 0] for row in loud if row.segment.speaker == speaker]
         )
+        if voiced.size and voiced.mean() > 250:
+            selected.add(speaker)
+    cells.extend(
+        (
+            f"{label}, loud EGG mean >250 Hz",
+            [row for row in group if row.segment.speaker in selected],
+        )
+        for label, group in cells[: len(INTENSITIES)]
+    )
     return cells
 
 
@@ -74,20 +68,20 @@ def pitch_line(label: str, rows: Sequence[PitchRow]) -> str:
     label = label.replace("veryloud", "very loud")
     speakers = len({row.segment.speaker for row in rows})
     if not rows:
-        return f"| {label} | 0 | 0 | 0 | 0 | 0 | — | — | — |"
+        return f"| {label} | 0 | 0 | 0 | 0 | 0 | - | - | - |"
     ref = np.concatenate([row.reference for row in rows])
     estimated = np.concatenate([row.estimated for row in rows])
     scored = int(np.isfinite(ref).sum())
     counts = f"| {label} | {speakers} | {len(rows)} | {ref.size} | {scored} |"
     if not scored:
-        return f"{counts} 0 | — | — | — |"
+        return f"{counts} 0 | - | - | - |"
     metrics = score_masked_reference(ref, estimated)
     mutual = int(metrics["mutually_voiced_frames"])
-    octave = f"{100 * metrics['octave_error_rate']:.2f}" if mutual else "—"
+    octave = f"{100 * metrics['octave_error_rate']:.2f}" if mutual else "-"
     fine = (
         f"{metrics['fine_pitch_mae_hz']:.2f}"
         if mutual and metrics["gross_pitch_error_rate"] < 1
-        else "—"
+        else "-"
     )
     return f"{counts} {mutual} | {octave} | {fine} | {100 * metrics['vuv_agreement']:.2f} |"
 
@@ -131,7 +125,7 @@ def render(
         "",
         "Octave error uses mutually voiced frames. Fine MAE excludes gross errors above 20% "
         "relative F0 error. V/UV agreement uses verified, finite EGG reference frames. "
-        "The ≥250 Hz rows group women by their mean voiced EGG F0 within each effort.",
+        "The >250 Hz rows follow women whose mean voiced EGG F0 in loud speech exceeds 250 Hz.",
         "",
         "## Paired paragraph deltas",
         "",
@@ -145,8 +139,8 @@ def render(
             for metric, name in enumerate(METRICS):
                 deltas = paired_deltas(rows, effort, metric)
                 interval = bootstrap(deltas)
-                mean = f"{np.mean(deltas):+.2f}" if deltas else "—"
-                ci = f"{interval[0]:+.2f} to {interval[1]:+.2f}" if interval else "—"
+                mean = f"{np.mean(deltas):+.2f}" if deltas else "-"
+                ci = f"{interval[0]:+.2f} to {interval[1]:+.2f}" if interval else "-"
                 lines.append(f"| {group} | {label} | {name} | {len(deltas)} | {mean} | {ci} |")
     lines.extend(
         [

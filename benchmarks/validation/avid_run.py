@@ -12,6 +12,7 @@ from zipfile import ZipFile
 import numpy as np
 import parselmouth
 
+from benchmarks.download import download_archive
 from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.reporting import write_json
 from benchmarks.validation import avid, avid_report, egg_f0
@@ -24,6 +25,7 @@ from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 logger = logging.getLogger(__name__)
 F0_HOP_S = 0.01
+EGG_CONTEXT_S = 0.2
 
 
 @dataclass(frozen=True)
@@ -61,8 +63,11 @@ def locate_sentence(
 
 def sentence_result(found: Located, egg: np.ndarray, delay_s: float) -> avid_report.PitchRow:
     track = extract_pitch_frame_track(preprocess_audio(found.sound), time_step=F0_HOP_S)
+    padding = round(EGG_CONTEXT_S * ORIGINAL_RATE_HZ)
+    left = max(0, found.start - padding)
+    query = track.times_s + (found.start - left) / ORIGINAL_RATE_HZ - delay_s
     reference = egg_f0.egg_reference(
-        avid.float_samples(egg[found.start : found.end]), ORIGINAL_RATE_HZ, track.times_s - delay_s
+        avid.float_samples(egg[left : found.end + padding]), ORIGINAL_RATE_HZ, query
     )
     aligned = found.aligned(track.times_s)
     return avid_report.PitchRow(
@@ -165,7 +170,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     started = monotonic()
     pitch, paragraphs, audits = [], [], []
-    with ZipFile(avid.cache_archive()) as archive:
+    with ZipFile(
+        download_archive(avid.ARCHIVE, expected_size_bytes=avid.ARCHIVE_SIZE_BYTES)
+    ) as archive:
         selection = avid.select_segments(
             row
             for name in avid.LABEL_FILES

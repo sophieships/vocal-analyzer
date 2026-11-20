@@ -8,14 +8,11 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
 
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import DOWNLOADS_DIR
-from benchmarks.transfer import download_with_retries, verify_digest
 
 ARCHIVE = ArchiveSpec(
     key="avid_v4",
@@ -54,19 +51,6 @@ class Segment:
     def member(self) -> str:
         directory = "SENT" if self.task == "sen" else "PARA"
         return f"{RELEASE}/{directory}/{self.filename}"
-
-
-def cache_archive() -> Path:
-    """Keep one size- and digest-checked ZIP in the benchmark download cache."""
-    path = DOWNLOADS_DIR / f"{ARCHIVE.key}.zip"
-    if path.exists():
-        if path.stat().st_size != ARCHIVE_SIZE_BYTES:
-            raise ValueError(f"{path} must be {ARCHIVE_SIZE_BYTES} bytes")
-        verify_digest(ARCHIVE, path)
-    else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        download_with_retries(ARCHIVE, path, expected_size_bytes=ARCHIVE_SIZE_BYTES)
-    return path
 
 
 def parse_labels(lines: Iterable[str]) -> list[Segment]:
@@ -184,20 +168,22 @@ def match(samples: np.ndarray, clip: np.ndarray) -> tuple[int, float]:
     return start, min(float(scores[start]), 1.0)
 
 
-def locate(
-    original: np.ndarray, search_signal: np.ndarray, clip: np.ndarray, rate: int
+def _refine(
+    original: np.ndarray, clip: np.ndarray, rate: int, coarse: int, block: slice
 ) -> tuple[int, int, np.ndarray]:
-    """Return original sample bounds and the locally verified portion of the release clip."""
+    """Refine one coarse offset against its seed and verify the entire cut locally."""
     from scipy.ndimage import uniform_filter1d
 
-    coarse, _ = match(search_signal, resample(clip, rate, SEARCH_RATE_HZ))
-    rough_start = round(coarse * ORIGINAL_RATE_HZ / SEARCH_RATE_HZ)
     sample_count = round(clip.size * ORIGINAL_RATE_HZ / rate)
+    rough_start = min(
+        max(0, round(coarse * ORIGINAL_RATE_HZ / SEARCH_RATE_HZ)), original.size - sample_count
+    )
     margin = ORIGINAL_RATE_HZ // 200  # 5 ms on either side of the rough start.
     left = max(0, rough_start - margin)
     right = min(original.size, rough_start + sample_count + margin)
     window = resample(float_samples(original[left:right]), ORIGINAL_RATE_HZ, rate)
-    offset, _ = match(window, clip)
+    lo, hi, _ = block.indices(clip.size)
+    offset, _ = match(window[lo : hi + window.size - clip.size], clip[block])
     start = min(left + round(offset * ORIGINAL_RATE_HZ / rate), original.size - sample_count)
     mic = window[offset : offset + clip.size]
     width = rate // 20
@@ -209,3 +195,27 @@ def locate(
     denominator = np.sqrt(np.maximum(mic_power, 0) * np.maximum(clip_power, 0))
     verified = (denominator > 1e-10) & (np.abs(covariance) >= 0.90 * denominator)
     return start, start + sample_count, verified
+
+
+def locate(
+    original: np.ndarray, search_signal: np.ndarray, clip: np.ndarray, rate: int
+) -> tuple[int, int, np.ndarray]:
+    """Return original sample bounds and the locally verified portion of the release clip."""
+    template = resample(clip, rate, SEARCH_RATE_HZ)
+    coarse, _ = match(search_signal, template)
+    best = _refine(original, clip, rate, coarse, slice(clip.size))
+    verified_samples = int(best[2].sum())
+    if verified_samples >= MIN_MATCH_SECONDS * rate:
+        return best
+
+    width = SEARCH_RATE_HZ // 5  # 200 ms seeds, at 100 ms intervals.
+    for start in range(0, template.size - width + 1, width // 2):
+        peak, _ = match(search_signal, template[start : start + width])
+        block = slice(
+            round(start * rate / SEARCH_RATE_HZ), round((start + width) * rate / SEARCH_RATE_HZ)
+        )
+        candidate = _refine(original, clip, rate, peak - start, block)
+        count = int(candidate[2].sum())
+        if count > verified_samples:
+            best, verified_samples = candidate, count
+    return best

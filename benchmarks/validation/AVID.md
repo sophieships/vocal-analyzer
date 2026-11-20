@@ -28,8 +28,9 @@ label affect a speaker outside this sample.
 
 To recover the same cut in the stereo originals, the suite finds the published
 waveform by normalized cross-correlation at 2 kHz and refines the match at the
-published clip's rate. Some released cuts match only part of the original at the
-recovered offset. The suite verifies sample times with a local correlation of at
+published clip's rate. If the whole-cut offset verifies less than 0.15 s, the suite
+tries 200 ms blocks at 100 ms intervals and keeps the offset with the most verified
+samples. The suite verifies sample times with a local correlation of at
 least 0.90 over 50 ms and masks frames outside this verified region. A sentence
 needs 0.15 s of verified waveform to enter the pitch comparison.
 
@@ -41,16 +42,40 @@ channel must provide at least 0.15 s of verified waveform and lead the runner-up
 For each session the suite measures the EGG-to-microphone lag using the speech LPC
 residual at dEGG closures over 0–3 ms, as in the ARCTIC EGG derivation. It uses the
 median lag to query the shared dEGG/Praat EGG reference on the analyzer's 10 ms
-frame centers. Positive lag means the acoustic signal follows EGG. Ambiguous EGG
+frame centers. Reference extraction uses up to 200 ms of original EGG on each
+side of the cut. Positive lag means the acoustic signal follows EGG. Ambiguous EGG
 frames are masked. The output includes the per-session channel, delay distribution,
 search boundary count and alignment coverage.
 
 ## Results
 
-`summary.md` pools sentence pitch by corpus sex label and effort, with additional
-loud and very-loud cells for women whose voiced EGG mean reaches 250 Hz. For paragraph
+`summary.md` pools sentence pitch by corpus sex label and effort. It also follows
+the same women across all four efforts, selecting them by a mean voiced EGG F0
+above 250 Hz in loud speech. For paragraph
 rows, it reports mean paired differences from normal effort for whole-recording
 formant dispersion, CPPS and corrected H1\*–H2\*, with speaker-bootstrap 95% intervals.
 `rows.json` and `sessions.json` hold the local measurements and audit. The paragraph
 contrasts describe metric sensitivity to effort under this protocol. AVID supplies an
 instrumental pitch reference and effort labels. The suite has no pass thresholds.
+
+### Cached validation result
+
+One 20-speaker run from the verified local ZIP on November 20, 2026 scored
+800 of 800 sentences and all 80 paragraphs. It scored
+47,014 of 92,805 candidate sentence frames
+(50.66%) after waveform and EGG agreement checks.
+
+| Group | Speakers (n) | Sentences (n) | Frames (n) | Scored frames (n) | Mutually voiced frames (n) | Octave errors (%) | Fine MAE (Hz) | V/UV agreement (%) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| female soft | 10 | 100 | 12620 | 5317 | 3367 | 2.55 | 2.24 | 89.54 |
+| female normal | 10 | 100 | 11567 | 5243 | 4059 | 0.76 | 2.20 | 93.32 |
+| female loud | 10 | 100 | 12073 | 5664 | 4855 | 0.16 | 2.33 | 95.44 |
+| female very loud | 10 | 100 | 12022 | 5420 | 4777 | 0.36 | 2.38 | 95.22 |
+| male soft | 10 | 100 | 11129 | 7054 | 4614 | 0.91 | 1.22 | 93.92 |
+| male normal | 10 | 100 | 10585 | 6273 | 5084 | 0.16 | 1.27 | 97.48 |
+| male loud | 10 | 100 | 11181 | 6061 | 5243 | 0.42 | 1.48 | 97.56 |
+| male very loud | 10 | 100 | 11628 | 5982 | 5201 | 0.19 | 1.59 | 95.75 |
+| female soft, loud EGG mean >250 Hz | 4 | 40 | 4685 | 1991 | 1117 | 0.98 | 2.55 | 85.23 |
+| female normal, loud EGG mean >250 Hz | 4 | 40 | 4359 | 1998 | 1449 | 0.62 | 2.85 | 90.99 |
+| female loud, loud EGG mean >250 Hz | 4 | 40 | 4712 | 2240 | 1840 | 0.05 | 3.07 | 94.11 |
+| female very loud, loud EGG mean >250 Hz | 4 | 40 | 4629 | 1946 | 1659 | 0.06 | 3.05 | 94.09 |
