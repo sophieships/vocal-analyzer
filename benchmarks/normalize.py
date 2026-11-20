@@ -5,14 +5,17 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import parselmouth
 
 from benchmarks.download import materialize_manifest
+from benchmarks.download_io import _provenance_path, _write_json_atomic
 from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.paths import NORMALIZED_DIR, ensure_layout
 from benchmarks.reporting import write_json
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
+from benchmarks.transfer import hash_file
 from benchmarks.validation import csl, ptdb_tug, svd_reference, synthetic_formants, vocadito
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
 
@@ -51,6 +54,9 @@ def normalize_entry(
     """Convert a raw file to a mono WAV at production's analysis rate (16 kHz at most)."""
     ensure_layout()
     destination = normalized_path(manifest, entry)
+    if entry.dataset == "munson_dolquist":
+        _normalize_pinned_audio(raw_path, destination, force=force)
+        return destination
     anchor_provenance = None
     if entry.dataset == "klattwerk_anchors":
         anchor_provenance = json.loads(synthetic_formants.provenance_path(raw_path).read_text())
@@ -102,6 +108,30 @@ def normalize_entry(
             },
         )
     return destination
+
+
+def _normalize_pinned_audio(raw_path: Path, destination: Path, *, force: bool) -> None:
+    sidecar = _provenance_path(destination)
+    source = {
+        "raw_sha256": hash_file(raw_path, "sha256"),
+        "sample_rate_hz": TARGET_SAMPLE_RATE,
+        "peak": TARGET_PEAK,
+    }
+    if destination.is_file() and not force:
+        try:
+            cached = json.loads(sidecar.read_bytes())
+        except (FileNotFoundError, ValueError):
+            cached = None
+        if cached == {**source, "sha256": hash_file(destination, "sha256")}:
+            return
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination.parent) as scratch:
+        temporary = Path(scratch) / destination.name
+        save_normalized_audio(parselmouth.Sound(str(raw_path)), temporary)
+        digest = hash_file(temporary, "sha256")
+        temporary.replace(destination)
+    _write_json_atomic(sidecar, {**source, "sha256": digest})
 
 
 def _copy_ptdb_sidecars(raw_path: Path, normalized: Path) -> None:

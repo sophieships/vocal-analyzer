@@ -155,7 +155,7 @@ def load_stimuli(path: Path | None = None) -> tuple[Stimulus, ...]:
     if digest != LISTING_SHA256:
         raise ValueError(f"{manifest} lists other files than the pinned OSF listing; delete it")
     workbook = DOWNLOADS_DIR / WORKBOOK_FILENAME
-    if not _workbook_matches_pin(workbook):
+    if not _workbook_matches_pin(workbook) and not _restore_workbook_from_zip(workbook):
         build_stimuli(manifest, workbook)
     listing = [
         {"name": s.filename, "download": s.url, "sha256": s.sha256, "size": s.size_bytes}
@@ -302,7 +302,7 @@ def build_stimuli(destination: Path, workbook: Path | None = None) -> None:
     if digest != LISTING_SHA256:
         raise ValueError(f"OSF listing for {OSF_NODE} changed: SHA256 {digest}")
     workbook_path = workbook or DOWNLOADS_DIR / WORKBOOK_FILENAME
-    if not _workbook_matches_pin(workbook_path):
+    if not _workbook_matches_pin(workbook_path) and not _restore_workbook_from_zip(workbook_path):
         row = next(row for row in listing if row["name"] == WORKBOOK_FILENAME)
         workbook_path.parent.mkdir(parents=True, exist_ok=True)
         spec = ArchiveSpec(
@@ -334,16 +334,34 @@ def _wav_zip_path() -> Path:
     return DOWNLOADS_DIR / f"{OSF_ARCHIVE_KEY}.zip"
 
 
+def _restore_workbook_from_zip(destination: Path) -> bool:
+    path = _wav_zip_path()
+    if not is_zipfile(path):
+        return False
+    with ZipFile(path) as archive:
+        try:
+            content = archive.read(WORKBOOK_FILENAME)
+        except KeyError:
+            return False
+    if hashlib.sha256(content).hexdigest() != WORKBOOK_SHA256:
+        raise ValueError(f"SHA-256 mismatch for OSF workbook {WORKBOOK_FILENAME}")
+    _write_cached_member(destination, content)
+    return True
+
+
 def materialize_wav(
     spec: ArchiveSpec, entry: CorpusEntry, path: Path, *, force: bool
 ) -> None:
     """Reuse a verified WAV or extract it from the local ZIP before requesting it."""
     if not force and cached_wav_matches(entry, path):
         return
-    if not force and is_zipfile(_wav_zip_path()):
-        materialize_wavs_from_zip([(entry, path)])
-    else:
-        download_pinned_file(spec, entry, path, force=True)
+    archive_path = _wav_zip_path()
+    if not force and is_zipfile(archive_path):
+        with ZipFile(archive_path) as archive:
+            if entry.source_name in archive.namelist():
+                _copy_pinned_wav(archive, entry, path)
+                return
+    download_pinned_file(spec, entry, path, force=True)
 
 
 def materialize_wavs_from_zip(
@@ -373,6 +391,10 @@ def _copy_pinned_wav(archive: ZipFile, entry: CorpusEntry, destination: Path) ->
     content = archive.read(member)
     if hashlib.sha256(content).hexdigest() != pin.get("sha256"):
         raise ValueError(f"SHA-256 mismatch for OSF WAV {entry.source_name}")
+    _write_cached_member(destination, content)
+
+
+def _write_cached_member(destination: Path, content: bytes) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as handle:
         temporary = Path(handle.name)

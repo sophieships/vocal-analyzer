@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -205,6 +206,34 @@ def test_normalize_entry_skips_existing_unless_force(monkeypatch, tmp_path: Path
     # With force: should reprocess
     normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav", force=True)
     assert sound_created
+
+
+@pytest.mark.parametrize("stale", ["legacy", "raw", "normalized"])
+def test_munson_normalization_rebuilds_stale_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stale: str
+) -> None:
+    fake = _setup(monkeypatch, tmp_path)
+    manifest = _manifest()
+    entry = replace(manifest.entries[0], dataset="munson_dolquist")
+    raw = tmp_path / "raw.wav"
+    raw.write_bytes(b"initial raw")
+    destination = normalize.normalized_path(manifest, entry)
+    if stale == "legacy":
+        destination.parent.mkdir(parents=True)
+        destination.write_bytes(b"legacy wav")
+    else:
+        normalize.normalize_entry(manifest, entry, raw)
+        if stale == "raw":
+            raw.write_bytes(b"repaired raw")
+        else:
+            destination.write_bytes(b"substitute wav")
+    fake.calls.clear()
+
+    assert normalize.normalize_entry(manifest, entry, raw) == destination
+    assert fake.calls.count("save") == 1
+    assert destination.read_bytes() == b"fake-wav"
+    normalize.normalize_entry(manifest, entry, raw)
+    assert fake.calls.count("save") == 1
 
 
 def test_normalize_entry_copies_synthetic_provenance_sidecar(

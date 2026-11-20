@@ -30,8 +30,11 @@ checks it against the pinned digest, fetches the workbook
 (`MunsonDolquist2025_SummaryPerceptionData.xlsx`) and checks its SHA256, and writes the joined
 stimulus manifest (workbook rows joined to the WAVs by basename) to
 `benchmarks/.cache/corpus/munson-dolquist/stimuli-v1.json`. On later loads, the reader rebuilds
-the join from the verified workbook and the pinned WAV metadata. Batch runs and reports can
-extract from the local OSF ZIP. Both extraction and reuse check each WAV's size and SHA256.
+the join from the verified workbook and the pinned WAV metadata. A cached OSF ZIP can
+restore the workbook by its SHA256 and supply WAVs to batch runs. Single-file requests
+can use the pinned URL when the archive lacks the WAV. Both extraction and reuse check
+each WAV's size and SHA256. Normalized WAVs are reused when their recorded raw and
+normalized SHA256 digests match the current files. Legacy cache entries rebuild once.
 Reading the workbook needs openpyxl from the `perception` extra. 240 rows are rated;
 `POV_003_sent16_Y` and `POV_009_sent12_Z` have no workbook row and stay out of every perception
 join. Empty workbook cells stay null. The manifest keeps the listeners' gender categorization

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 from pathlib import Path
 from zipfile import ZipFile
@@ -221,6 +222,29 @@ def test_cached_join_is_rebuilt_from_the_verified_workbook(
     assert md.load_stimuli(cache)[0].acoustics["f0_hz"] == 138.2
 
 
+@pytest.mark.parametrize("valid", [True, False])
+def test_warm_join_can_read_only_a_pinned_workbook_from_local_zip(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, valid: bool
+) -> None:
+    workbook = _pin_listing(monkeypatch, tmp_path)
+    monkeypatch.setattr(md, "_osf_listing", _osf_files)
+    cache = tmp_path / "stimuli.json"
+    md.build_stimuli(cache, workbook)
+    pinned = workbook.read_bytes()
+    workbook.unlink()
+    with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:
+        archive.writestr(md.WORKBOOK_FILENAME, pinned if valid else b"wrong workbook")
+    monkeypatch.setattr(md, "_osf_listing", lambda: pytest.fail("requested the OSF listing"))
+
+    if valid:
+        assert md.load_stimuli(cache)[0].acoustics["f0_hz"] == 138.2
+        assert workbook.read_bytes() == pinned
+    else:
+        with pytest.raises(ValueError, match="SHA-256 mismatch"):
+            md.load_stimuli(cache)
+        assert not workbook.exists()
+
+
 def test_suite_rows_download_their_own_pinned_file() -> None:
     listing = [_listing_row("POV_001_sent03_Y.wav"), _listing_row("POV_002_sent04_B.wav")]
     workbook = {"POV_001_sent03_Y": _workbook_row("POV_001_sent03_Y")}
@@ -300,3 +324,30 @@ def test_raw_materialization_repairs_same_size_wav_from_local_zip(
         path = download.materialize_entry(manifest, entry)
 
     assert path.read_bytes() == expected
+
+
+def test_single_wav_falls_back_to_its_pin_when_local_zip_lacks_member(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(md, "DOWNLOADS_DIR", tmp_path)
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(md, "download_with_retries", lambda *args: pytest.fail("downloaded ZIP"))
+    expected = b"matching WAV bytes"
+    pin = {"sha256": hashlib.sha256(expected).hexdigest(), "size": len(expected)}
+    payload = md.build_manifest_payload([_listing_row("POV_123_sent01_X.wav") | pin], {})
+    manifest = manifest_munson_dolquist.build_manifest(
+        md.Stimulus(**row) for row in payload["stimuli"]  # type: ignore[union-attr]
+    )
+    (entry,) = manifest.entries
+    with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:
+        archive.writestr("POV_123_sent02_X.wav", b"unrelated")
+    urls = []
+
+    def serve(request, **kwargs):
+        urls.append(request.full_url)
+        return io.BytesIO(expected)
+
+    monkeypatch.setattr(transfer.urllib.request, "urlopen", serve)
+
+    assert download.materialize_entry(manifest, entry).read_bytes() == expected
+    assert urls == [entry.reference_source["url"]]
