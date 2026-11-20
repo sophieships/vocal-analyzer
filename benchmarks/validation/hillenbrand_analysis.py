@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import io
-import wave
 from collections.abc import Iterable
 from dataclasses import dataclass
 from math import isfinite
@@ -13,6 +11,7 @@ import numpy as np
 import parselmouth
 
 from benchmarks.tolerances import METRIC_TOLERANCES
+from benchmarks.validation import arctic_egg_derive
 from benchmarks.validation.hillenbrand import Readings, Token
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.audio import preprocess_audio
@@ -53,6 +52,9 @@ class TokenResult:
     reduced_order_search_ran: bool
     f5_hz: float | None
     f4_bandwidth_hz: float | None
+    broad_pole_in_window: bool | None
+    judge_difference_ms: float
+    judge_marks_outside_nucleus: int
 
 
 def f0_bin(f0_hz: float | None) -> str:
@@ -68,11 +70,10 @@ def f0_bin(f0_hz: float | None) -> str:
 
 
 def _read_wav(token: Token) -> parselmouth.Sound:
-    with wave.open(io.BytesIO(token.wav), "rb") as wav:
-        if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, 16_000):
-            raise ValueError(f"Unexpected WAV format for {token.token_id}")
-        samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2") / 32768.0
-    return parselmouth.Sound(samples, sampling_frequency=16_000)
+    samples, rate = arctic_egg_derive.read_wav(token.wav)
+    if samples.shape[0] != 1 or rate != 16_000:
+        raise ValueError(f"Unexpected WAV format for {token.token_id}")
+    return parselmouth.Sound(samples, sampling_frequency=rate)
 
 
 def _at(analysis: PreparedFormantAnalysis, index: int, time_s: float) -> float | None:
@@ -115,6 +116,34 @@ def _steady_window(
     return (vowel.f1, vowel.f2, vowel.f3, f4) if vowel else (None, None, None, f4)
 
 
+def _broad_pole_in_window(
+    token: Token, analysis: PreparedFormantAnalysis, voiced: VoicedFrameInfo
+) -> bool | None:
+    """Return whether the four conditions coincide at a voiced time in the judge window."""
+    f3_ref, f4_ref = token.coarse.steady_hz[2:]
+    if f3_ref is None or f4_ref is None:
+        return None
+    tol_f3, tol_f4 = TOLERANCES[2].allowed_delta(f3_ref), TOLERANCES[3].allowed_delta(f4_ref)
+    start, end = token.timing.steady_window_s()
+    match = None
+    for time in voiced.voiced_times:
+        if not start <= time < end:
+            continue
+        f3, f4, f5 = (_at(analysis, index, time) for index in (3, 4, 5))
+        b4 = analysis.formant.get_bandwidth_at_time(4, time)
+        if f3 is None or f4 is None or f5 is None or not isfinite(b4) or b4 <= 0:
+            continue
+        match = (
+            b4 >= 900
+            and abs(f3 - f3_ref) <= tol_f3
+            and f4_ref - f4 > tol_f4
+            and abs(f5 - f4_ref) <= tol_f4
+        )
+        if match:
+            break
+    return match
+
+
 def score_token(token: Token) -> TokenResult:
     # Corpus clips are too short for the app's recording intake. Use its acoustic stages
     # directly so that the original samples, pitch timestamps and vowel timing stay intact.
@@ -127,7 +156,7 @@ def score_token(token: Token) -> TokenResult:
     )
     analysis = heuristic = None
     saved = steady = fixed = (None,) * 4
-    f5 = b4 = None
+    f5 = b4 = broad_pole = None
     if len(voiced.voiced_times):
         analysis = prepare_formant_analysis(
             sound,
@@ -145,6 +174,7 @@ def score_token(token: Token) -> TokenResult:
             for time in voiced.voiced_times
             if _at(analysis, 4, time) is not None
         )
+        broad_pole = _broad_pole_in_window(token, analysis, voiced)
     reference = token.coarse.steady_hz
     comparisons = {
         "saved": Comparison(reference, saved),
@@ -155,6 +185,8 @@ def score_token(token: Token) -> TokenResult:
         time = token.timing.at_percent_s(percent)
         observed = tuple(_at(analysis, i, time) for i in range(1, 4)) if analysis else (None,) * 3
         comparisons[f"{percent}% point"] = Comparison(expected, observed)
+    timing = token.timing
+    marks = (timing.judge_1_ms, timing.judge_2_ms)
     return TokenResult(
         token.token_id,
         token.group,
@@ -168,4 +200,7 @@ def score_token(token: Token) -> TokenResult:
         bool(analysis and analysis.reduced_order_search_ran),
         f5,
         b4,
+        broad_pole,
+        abs(marks[0] - marks[1]),
+        sum(not timing.onset_ms <= mark <= timing.offset_ms for mark in marks),
     )

@@ -5,6 +5,7 @@ import io
 import wave
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from zipfile import ZipFile
 
 import numpy as np
@@ -12,11 +13,13 @@ import parselmouth
 import pytest
 
 from benchmarks import transfer
-from benchmarks.validation import hillenbrand
+from benchmarks.validation import arctic_egg_derive, hillenbrand, hillenbrand_analysis
 from benchmarks.validation.hillenbrand import Acoustics, Identification, Timing, Token
 from benchmarks.validation.hillenbrand_analysis import CONFIG, Comparison, f0_bin, score_token
-from benchmarks.validation.hillenbrand_report import _f4_flags, _metric
+from benchmarks.validation.hillenbrand_report import _f4_flags, _metric, render_report
 from vocal_analyzer.engine.analyzer import analyze_workspace, prepare_analysis_workspace
+from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis
+from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.models.timeline import AlignedVowelSegment
 
 COARSE = "w99ei 301 241 431 2111 3111 0 420 2100 3100 430 0 3200 440 2220 3300"
@@ -203,7 +206,26 @@ def test_reuses_production_saved_and_aligned_formants() -> None:
     assert production.per_vowel is not None
     [vowel] = production.per_vowel.vowel_segments
     assert observed.comparisons["judge window"].estimate_hz[:3] == (vowel.f1, vowel.f2, vowel.f3)
-    assert observed.comparisons["20% point"].reference_hz == (420, 2100, 3100)
+
+
+def test_trajectory_reads_three_distinct_points_on_the_selected_track(monkeypatch) -> None:
+    class Track:
+        def get_value_at_time(self, index, time):
+            return index * 1000 + round(time * 10_000)
+
+        def get_bandwidth_at_time(self, index, time):
+            return 100
+
+    monkeypatch.setattr(
+        hillenbrand_analysis,
+        "prepare_formant_analysis",
+        lambda *args, **kwargs: PreparedFormantAnalysis(Track(), 6500),
+    )
+    token, _ = _synthetic_token()
+    observed = score_token(token).comparisons
+    assert observed["20% point"].estimate_hz == (2402, 3402, 4402)
+    assert observed["50% point"].estimate_hz == (3305, 4305, 5305)
+    assert observed["80% point"].estimate_hz == (4208, 5208, 6208)
 
 
 def test_error_denominators_and_f0_boundaries() -> None:
@@ -236,3 +258,80 @@ def test_f4_signature_requires_bandwidth_and_matching_f3_and_f5() -> None:
     no_bandwidth = replace(result, f4_bandwidth_hz=None)
     assert _f4_flags(no_bandwidth) == (False, True, True, True, False)
     assert _f4_flags(replace(result, f5_hz=4700)) == (True, True, True, False, False)
+
+
+def test_broad_pole_requires_coincidence_inside_the_judge_window(monkeypatch) -> None:
+    f5_matches = {0.18, 0.30}
+
+    class Track:
+        def get_value_at_time(self, index, time):
+            if index == 5:
+                return 4250 if time in f5_matches else 5100
+            return (400, 1800, 3000, 3200)[index - 1]
+
+        def get_bandwidth_at_time(self, index, time):
+            return 1300 if time in (0.20, 0.30) else 100
+
+    voiced = VoicedFrameInfo(np.array([0.18, 0.20, 0.30]), np.ones(3, dtype=bool), 3)
+    monkeypatch.setattr(
+        hillenbrand_analysis,
+        "extract_pitch",
+        lambda *args, **kwargs: (SimpleNamespace(median=130), voiced),
+    )
+    monkeypatch.setattr(
+        hillenbrand_analysis,
+        "prepare_formant_analysis",
+        lambda *args, **kwargs: PreparedFormantAnalysis(Track(), 6500),
+    )
+    token, _ = _synthetic_token()
+    token = replace(token, coarse=replace(token.coarse, steady_hz=(400, 1800, 3000, 4250)))
+    candidate = score_token(token)
+    assert _f4_flags(candidate)[-1] is True
+    assert candidate.broad_pole_in_window is False
+
+    f5_matches.add(0.20)
+    assert score_token(token).broad_pole_in_window is True
+    missing_label = replace(token, coarse=replace(token.coarse, steady_hz=(400, 1800, 3000, None)))
+    assert score_token(missing_label).broad_pole_in_window is None
+
+
+def test_report_counts_judge_marks_outside_the_nucleus() -> None:
+    token, _ = _synthetic_token()
+    timing = replace(token.timing, judge_1_ms=76, judge_2_ms=92)
+    assert timing.steady_window_s() == pytest.approx((0.080, 0.120))
+    report = render_report([score_token(replace(token, timing=timing))])
+    assert "Mean absolute judge difference: 16.00 ms." in report
+    assert "Judge marks outside the nucleus: 1." in report
+
+
+def test_report_compares_ceiling_mae_on_shared_f4_pairs() -> None:
+    token, _ = _synthetic_token()
+    result = score_token(token)
+    rows = []
+    for saved, heuristic in ((4350, 4050), (None, 5000), (None, 4800)):
+        comparisons = dict(result.comparisons)
+        ref = (400, 1800, 3000, 4250)
+        comparisons["saved"] = Comparison(ref, (400, 1800, 3000, saved))
+        comparisons["saved, heuristic ceiling"] = Comparison(ref, (400, 1800, 3000, heuristic))
+        rows.append(replace(result, comparisons=comparisons))
+    assert "| women | 3 | 1 | 100.0 | 200.0 | 66.7% | 0.0% |" in render_report(rows)
+
+
+def test_wav_decoder_reuses_shared_pcm_and_checks_corpus_format(monkeypatch) -> None:
+    token, sound = _synthetic_token()
+    read_wav = arctic_egg_derive.read_wav
+    calls = []
+
+    def decode(payload):
+        calls.append(payload)
+        return read_wav(payload)
+
+    monkeypatch.setattr(arctic_egg_derive, "read_wav", decode)
+    assert np.array_equal(hillenbrand_analysis._read_wav(token).values, sound.values)
+    assert calls == [token.wav]
+
+    for channels, rate in ((2, 16000), (1, 8000)):
+        decoded = np.zeros((channels, 32)), rate
+        monkeypatch.setattr(arctic_egg_derive, "read_wav", lambda _, decoded=decoded: decoded)
+        with pytest.raises(ValueError, match="Unexpected WAV format"):
+            hillenbrand_analysis._read_wav(token)

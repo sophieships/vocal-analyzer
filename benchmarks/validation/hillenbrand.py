@@ -57,7 +57,7 @@ class Timing:
         return (self.onset_ms + (self.offset_ms - self.onset_ms) * percent / 100) / 1000
 
     def steady_window_s(self) -> tuple[float, float]:
-        """Span the judge marks with at least 40 ms support inside the vowel."""
+        """Build a window around the judge marks, constrained to the vowel nucleus."""
         judges = sorted((self.judge_1_ms, self.judge_2_ms))
         width = min(max(judges[1] - judges[0], 40), self.offset_ms - self.onset_ms)
         start = min(max(sum(judges) / 2 - width / 2, self.onset_ms), self.offset_ms - width)
