@@ -19,6 +19,35 @@ the server (and the browser release's application layer) stamps this ID as its
 `dispersion_estimator`; clients cannot set it. A record without it has an
 unknown estimator.
 
+## Live and saved spacing on recorded speech
+
+Practice replayed the three CMU ARCTIC utterances in `web/app/sample/sample.wav`
+through Chromium's fake microphone, three times as uncompressed PCM and three
+times after one wideband Bluetooth speech codec (mSBC) encode/decode cycle.
+Both inputs were 16 kHz mono. Practice streamed 44.1 kHz mono and saved each
+capture for analysis. Waveform alignment placed the source phrase boundaries
+at 3.21 s and 6.98 s on each capture's clock, relative to the source onset.
+
+Each difference is the median of the accepted live packet spacings minus the
+median of the saved timeline spacings for the same phrase. The table gives the
+median difference across the three replays of each input.
+
+| Source phrase | Uncompressed | After mSBC |
+|---|---:|---:|
+| `arctic_a0001` | −229 Hz | −226 Hz |
+| `arctic_a0002` | −220 Hz | −296 Hz |
+| `arctic_a0003` | −156 Hz | −179 Hz |
+| Median across phrases | −220 Hz | −226 Hz |
+| 25th to 75th percentile across phrases | −225 to −188 Hz | −261 to −203 Hz |
+
+The live estimate read lower on every uncompressed phrase. The differences
+shifted by +3 Hz, −75 Hz and −23 Hz respectively in the encoded replays. In a
+separate replay of the uncompressed waveform through the live engine at 16, 24,
+44.1 and 48 kHz (one run per rate), the whole-clip live median ranged from 981
+to 1,020 Hz.
+Measuring a physical headset's contribution requires simultaneous headset and
+wired recordings of the same performance.
+
 ## Live peak filter and pole bandwidth
 
 The live frame estimator fits an order-18 autocorrelation LPC to each 30 ms
