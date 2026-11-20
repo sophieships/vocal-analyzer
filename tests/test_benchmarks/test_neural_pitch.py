@@ -32,6 +32,14 @@ def test_nearest_frame_values_takes_the_nearest_center_and_drops_far_targets() -
     assert sampled.tolist() == [100.0, 200.0, 200.0, 0.0]
 
 
+def test_nearest_frame_values_takes_the_earlier_center_at_a_half_hop() -> None:
+    source = Track(np.array([1.025, 1.035]), np.array([0.0, 130.0]))
+
+    sampled = nearest_frame_values(source, np.array([1.029, 1.030, 1.031]))
+
+    assert sampled.tolist() == [0.0, 0.0, 130.0]
+
+
 def test_labelled_frame_metrics_skip_ambiguous_frames_and_count_octave_errors() -> None:
     labels = np.array([200.0, 200.0, np.nan, 0.0, 200.0])
     estimated = np.array([200.0, 400.0, 100.0, 0.0, 0.0])

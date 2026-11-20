@@ -23,7 +23,11 @@ from benchmarks.validation.keele_fda import (
     fda_recordings,
     keele_recordings,
 )
-from benchmarks.validation.reference_tracks import Track, nearest_frame_values
+from benchmarks.validation.reference_tracks import (
+    FRAME_TIME_TOLERANCE_S,
+    Track,
+    nearest_frame_values,
+)
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
@@ -47,7 +51,7 @@ def align(recording: Recording) -> AlignedRecording:
     raw = parselmouth.Sound(recording.speech, sampling_frequency=SAMPLE_RATE_HZ)
     track = extract_pitch_frame_track(preprocess_audio(raw), time_step=HOP_S)
     reference = recording.reference
-    half_hop = HOP_S / 2 + 1e-9
+    half_hop = HOP_S / 2 + FRAME_TIME_TOLERANCE_S
     covered = (reference.times_s >= track.times_s[0] - half_hop) & (
         reference.times_s <= track.times_s[-1] + half_hop
     )
@@ -183,7 +187,9 @@ def main() -> None:
     result = {
         "git": git_metadata(),
         "parselmouth_version": parselmouth.__version__,
-        "archive_sha256": {archive.filename: archive.sha256 for archive in (KEELE, FDA)},
+        "archive_sha256": {
+            archive.spec.key: archive.spec.expected_digest for archive in (KEELE, FDA)
+        },
         "hop_s": HOP_S,
         "input_sample_rate_hz": SAMPLE_RATE_HZ,
         "speech_analysis_sample_rate_hz": PREPROCESS_TARGET_HZ,

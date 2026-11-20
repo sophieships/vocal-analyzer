@@ -24,25 +24,27 @@ class Track:
 
 # AC and CC agree when they read within this many cents of each other; an octave split is 1200.
 DEFAULT_AGREEMENT_CENTS = 50.0
+FRAME_TIME_TOLERANCE_S = 1e-9
 
 
 def nearest_frame_values(source: Track, target_times_s: np.ndarray) -> np.ndarray:
     """Sample a track at target times by nearest frame center.
 
-    A target further than half a source hop from every source frame reads unvoiced (0).
+    Centers equidistant within the time tolerance favor the earlier frame. A target
+    further than half a source hop from every source frame reads unvoiced (0).
     """
     if source.times_s.size < 2:
         raise ValueError("nearest_frame_values needs a source track of at least two frames")
     hop = float(np.median(np.diff(source.times_s)))
     index = np.clip(np.searchsorted(source.times_s, target_times_s), 1, source.times_s.size - 1)
     left = index - 1
-    take_left = np.abs(target_times_s - source.times_s[left]) <= np.abs(
-        source.times_s[index] - target_times_s
-    )
+    left_distance = np.abs(target_times_s - source.times_s[left])
+    right_distance = np.abs(source.times_s[index] - target_times_s)
+    take_left = left_distance <= right_distance + FRAME_TIME_TOLERANCE_S
     nearest = np.where(take_left, left, index)
     values = np.nan_to_num(source.hz[nearest], nan=0.0)
     distance = np.abs(source.times_s[nearest] - target_times_s)
-    return np.where(distance <= hop / 2 + 1e-9, values, 0.0)
+    return np.where(distance <= hop / 2 + FRAME_TIME_TOLERANCE_S, values, 0.0)
 
 
 def agreement_labels(

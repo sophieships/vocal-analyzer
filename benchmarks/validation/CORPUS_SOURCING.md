@@ -94,6 +94,7 @@ Place both original archives in `benchmarks/.cache/downloads/research-local/`.
 The adapter checks the archive sizes and pinned SHA-256 hashes before reading
 the speech, EGG, and reference members. The downloads total 39,879,246 bytes.
 The study runs outside the default suites and baseline registry.
+The [KEELE and FDA study report](KEELE_FDA.md) records the aggregate measurements.
 
 ```sh
 cache=benchmarks/.cache/downloads/research-local

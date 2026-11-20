@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import tarfile
-import wave
 import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -12,8 +11,10 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks import transfer
+from benchmarks.models import ArchiveSpec
 from benchmarks.paths import DOWNLOADS_DIR
-from benchmarks.transfer import hash_file
+from benchmarks.validation import arctic_egg_derive
 from benchmarks.validation.reference_tracks import Track
 
 CACHE = DOWNLOADS_DIR / "research-local"
@@ -27,28 +28,38 @@ FDA_UTTERANCES = tuple(
 
 @dataclass(frozen=True)
 class CorpusArchive:
-    filename: str
+    spec: ArchiveSpec
     size_bytes: int
-    sha256: str
 
     def checked_path(self, directory: Path) -> Path:
-        path = directory / self.filename
+        path = directory / self.spec.key
         if not path.is_file():
             raise FileNotFoundError(
                 f"Missing {path}. See benchmarks/validation/CORPUS_SOURCING.md."
             )
-        if path.stat().st_size != self.size_bytes or hash_file(path, "sha256") != self.sha256:
-            raise ValueError(f"Size or SHA-256 mismatch for {path}")
+        if path.stat().st_size != self.size_bytes:
+            raise ValueError(f"Size mismatch for {path}: expected {self.size_bytes} bytes")
+        transfer.verify_digest(self.spec, path)
         return path
 
 
 KEELE = CorpusArchive(
-    "KEELE.zip", 22_782_212, "0c0292cf7838cf837bc6515fdbcdced0f725a47d7281e0280afdd87dab9e88c8"
+    ArchiveSpec(
+        key="KEELE.zip",
+        url="https://zenodo.org/records/3921794/files/KEELE.zip?download=1",
+        format="zip",
+        expected_digest="0c0292cf7838cf837bc6515fdbcdced0f725a47d7281e0280afdd87dab9e88c8",
+    ),
+    size_bytes=22_782_212,
 )
 FDA = CorpusArchive(
-    "fda_eval.tar.gz",
-    17_097_034,
-    "7f619d673c6ac09e698da9c57df76ad28f48638697fbfaf81db9759c6bd8b512",
+    ArchiveSpec(
+        key="fda_eval.tar.gz",
+        url="https://www.cstr.ed.ac.uk/research/projects/fda/fda_eval.tar.gz",
+        format="tar.gz",
+        expected_digest="7f619d673c6ac09e698da9c57df76ad28f48638697fbfaf81db9759c6bd8b512",
+    ),
+    size_bytes=17_097_034,
 )
 
 
@@ -127,25 +138,20 @@ def fda_on_grid(segments: list[Track], times_s: np.ndarray) -> np.ndarray:
     return hz
 
 
-def decode_pcm16(payload: bytes, *, byte_order: str) -> np.ndarray:
-    """Decode signed 16-bit PCM as full-scale-normalized samples."""
+def decode_pcm16(payload: bytes, *, byte_order: str, full_scale: int = 32_768) -> np.ndarray:
+    """Decode signed PCM stored in 16-bit words and normalize to its full scale."""
     if not payload or len(payload) % 2:
         raise ValueError("Expected nonempty 16-bit PCM with complete samples")
-    return np.frombuffer(payload, dtype=f"{byte_order}i2").astype(float) / 32768
+    return np.frombuffer(payload, dtype=f"{byte_order}i2").astype(float) / full_scale
 
 
 def _read_keele_wav(payload: bytes) -> np.ndarray:
-    with wave.open(BytesIO(payload)) as audio:
-        if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (
-            1,
-            2,
-            SAMPLE_RATE_HZ,
-        ):
-            raise ValueError("Expected mono 16-bit KEELE WAV at 20 kHz")
-        frames = audio.readframes(audio.getnframes())
-        if len(frames) != 2 * audio.getnframes():
-            raise ValueError("Truncated KEELE WAV")
-    return decode_pcm16(frames, byte_order="<")
+    samples, rate = arctic_egg_derive.read_wav(payload)
+    if samples.shape[0] != 1 or rate != SAMPLE_RATE_HZ:
+        raise ValueError("Expected mono 16-bit KEELE WAV at 20 kHz")
+    if not samples.size:
+        raise ValueError("Expected nonempty KEELE WAV")
+    return samples[0]
 
 
 def keele_recordings(directory: Path = CACHE) -> Iterator[Recording]:
@@ -191,7 +197,7 @@ def fda_recordings(directory: Path = CACHE) -> Iterator[Recording]:
     for speaker, utterance in FDA_UTTERANCES:
         prefix = f"{speaker}/{utterance}"
         speech = decode_pcm16(payloads[f"{prefix}.sig"], byte_order=">")
-        egg = decode_pcm16(payloads[f"{prefix}.lar"], byte_order=">")
+        egg = decode_pcm16(payloads[f"{prefix}.lar"], byte_order=">", full_scale=2_048)
         segments = parse_fda_fx(payloads[f"{prefix}.fx"].decode("ascii"))
         duration_s = len(speech) / SAMPLE_RATE_HZ
         if len(speech) != len(egg) or (segments and segments[-1].times_s[-1] >= duration_s):

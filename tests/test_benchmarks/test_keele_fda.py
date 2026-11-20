@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import hashlib
+import re
+import wave
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
+from benchmarks import transfer
 from benchmarks.keele_fda import AlignedRecording, audit_high_passage, compare, score
-from benchmarks.validation import egg_f0, keele_fda
+from benchmarks.models import ArchiveSpec
+from benchmarks.paths import BENCHMARKS_DIR
+from benchmarks.validation import arctic_egg_derive, egg_f0, keele_fda
 from benchmarks.validation.reference_tracks import Track
 
 
@@ -21,15 +27,38 @@ def _npy(rows: list[tuple[float, float]]) -> bytes:
     return buffer.getvalue()
 
 
-def test_archive_requires_the_pinned_content_even_at_the_expected_size(tmp_path: Path) -> None:
+def test_report_records_aggregate_results_and_measurement_provenance() -> None:
+    report = (BENCHMARKS_DIR / "validation/KEELE_FDA.md").read_text()
+
+    assert "make bench-keele-fda" in report
+    assert "SHA-256" in report
+    assert all(
+        re.search(rf"^\| {label} \| [^|]*\d", report, re.MULTILINE)
+        for label in ("f2nw0000", "f4nw0000", "f5nw0000", "KEELE all", "FDA all")
+    )
+
+
+def test_archive_requires_the_pinned_content_even_at_the_expected_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    verify = Mock(wraps=transfer.verify_digest)
+    monkeypatch.setattr(transfer, "verify_digest", verify)
     payload = b"fixture"
-    spec = keele_fda.CorpusArchive("sample.zip", len(payload), hashlib.sha256(payload).hexdigest())
-    path = tmp_path / spec.filename
+    path = tmp_path / "sample.zip"
+    spec = ArchiveSpec(path.name, path.as_uri(), "zip", hashlib.sha256(payload).hexdigest())
+    archive = keele_fda.CorpusArchive(spec, len(payload))
     path.write_bytes(payload)
-    assert spec.checked_path(tmp_path) == path
+    assert archive.checked_path(tmp_path) == path
+    verify.assert_called_once_with(spec, path)
     path.write_bytes(b"corrupt")
-    with pytest.raises(ValueError, match="SHA-256 mismatch"):
-        spec.checked_path(tmp_path)
+    with pytest.raises(ValueError, match="Digest mismatch"):
+        archive.checked_path(tmp_path)
+
+    verify.reset_mock()
+    path.write_bytes(b"short")
+    with pytest.raises(ValueError, match="Size mismatch"):
+        archive.checked_path(tmp_path)
+    verify.assert_not_called()
 
 
 def test_keele_reads_timestamps_and_preserves_both_uncertainty_codes() -> None:
@@ -50,6 +79,25 @@ def test_keele_rejects_pickled_arrays() -> None:
     np.save(buffer, np.asarray([None], dtype=object))
     with pytest.raises(ValueError, match="allow_pickle=False"):
         keele_fda.parse_keele_pitch(buffer.getvalue())
+
+
+def test_keele_delegates_wav_decoding_and_rejects_truncated_pcm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    buffer = BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(20_000)
+        handle.writeframes(np.array([-32768, -8192, 0, 8192, 32767], dtype="<i2").tobytes())
+    payload = buffer.getvalue()
+    read = Mock(wraps=arctic_egg_derive.read_wav)
+    monkeypatch.setattr(arctic_egg_derive, "read_wav", read)
+
+    assert keele_fda._read_keele_wav(payload).tolist() == [-1, -0.25, 0, 0.25, 32767 / 32768]
+    read.assert_called_once_with(payload)
+    with pytest.raises(ValueError, match="truncated PCM WAV"):
+        keele_fda._read_keele_wav(payload[:-2])
 
 
 def test_fda_interpolates_only_between_events_in_each_segment() -> None:
@@ -86,6 +134,21 @@ def test_fda_decodes_signed_big_endian_shorts() -> None:
     assert samples.tolist() == [-1, 0, 0.5, -0.5]
     with pytest.raises(ValueError, match="complete samples"):
         keele_fda.decode_pcm16(b"\x80", byte_order=">")
+
+
+def test_fda_uses_12_bit_full_scale_for_egg_and_16_bit_for_speech(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pcm = np.array([-2048, 0, 1680, 2047], dtype=">i2").tobytes()
+    members = {"sb/sb001.sig": pcm, "sb/sb001.lar": pcm, "sb/sb001.fx": b"XAO1\f\n"}
+    monkeypatch.setattr(keele_fda, "FDA_UTTERANCES", (("sb", "sb001"),))
+    monkeypatch.setattr(keele_fda.CorpusArchive, "checked_path", lambda *_: tmp_path)
+    monkeypatch.setattr(keele_fda, "_fda_members", lambda _: members)
+
+    row = next(keele_fda.fda_recordings(tmp_path))
+
+    assert row.speech.tolist() == [-2048 / 32768, 0, 1680 / 32768, 2047 / 32768]
+    assert row.egg.tolist() == [-1, 0, 1680 / 2048, 2047 / 2048]
 
 
 def test_keele_masked_scoring_has_a_separate_line_for_each_uncertain_state() -> None:
