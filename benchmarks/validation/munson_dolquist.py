@@ -29,14 +29,16 @@ import json
 import tempfile
 import urllib.request
 from collections.abc import Iterable
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 from zipfile import ZipFile, is_zipfile
 
+from benchmarks.download_io import _write_json_atomic
 from benchmarks.models import ArchiveSpec, CorpusEntry
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR
-from benchmarks.transfer import download_with_retries, hash_file
+from benchmarks.transfer import download_pinned_file, download_with_retries, hash_file
 
 OSF_NODE: Final = "n3twm"
 OSF_PROJECT_URL: Final = f"https://osf.io/{OSF_NODE}/"
@@ -141,7 +143,7 @@ def listing_digest(files: Iterable[tuple[str, str, int]]) -> str:
 
 
 def load_stimuli(path: Path | None = None) -> tuple[Stimulus, ...]:
-    """Read the joined stimulus manifest from the cache, building it from OSF on first use."""
+    """Rejoin the pinned list of WAVs with the verified workbook."""
     manifest = path or stimuli_cache_path()
     if not manifest.exists():
         build_stimuli(manifest)
@@ -152,7 +154,16 @@ def load_stimuli(path: Path | None = None) -> tuple[Stimulus, ...]:
     digest = listing_digest((s.filename, s.sha256, s.size_bytes) for s in stimuli)
     if digest != LISTING_SHA256:
         raise ValueError(f"{manifest} lists other files than the pinned OSF listing; delete it")
-    return stimuli
+    workbook = DOWNLOADS_DIR / WORKBOOK_FILENAME
+    if not _workbook_matches_pin(workbook):
+        build_stimuli(manifest, workbook)
+    listing = [
+        {"name": s.filename, "download": s.url, "sha256": s.sha256, "size": s.size_bytes}
+        for s in stimuli
+    ]
+    joined = build_manifest_payload(listing, read_workbook_rows(workbook))["stimuli"]
+    assert isinstance(joined, list)
+    return tuple(Stimulus(**row) for row in joined)
 
 
 def build_manifest_payload(
@@ -244,17 +255,17 @@ def read_workbook_rows(path: Path) -> dict[str, dict[str, object]]:
             "run with `uv run --extra perception`"
         ) from exc
 
-    sheet = load_workbook(path, read_only=True, data_only=True)["Data"]
-    rows = sheet.iter_rows(values_only=True)
-    header = [str(cell) for cell in next(rows)]
-    first_index: dict[str, int] = {}
-    for index, name in enumerate(header):
-        first_index.setdefault(name, index)
-    result: dict[str, dict[str, object]] = {}
-    for values in rows:
-        if values[0] is None:
-            continue
-        result[str(values[0])] = {name: values[index] for name, index in first_index.items()}
+    with closing(load_workbook(path, read_only=True, data_only=True)) as workbook:
+        rows = workbook["Data"].iter_rows(values_only=True)
+        header = [str(cell) for cell in next(rows)]
+        first_index: dict[str, int] = {}
+        for index, name in enumerate(header):
+            first_index.setdefault(name, index)
+        result: dict[str, dict[str, object]] = {}
+        for values in rows:
+            if values[0] is None:
+                continue
+            result[str(values[0])] = {name: values[index] for name, index in first_index.items()}
     return result
 
 
@@ -291,7 +302,7 @@ def build_stimuli(destination: Path, workbook: Path | None = None) -> None:
     if digest != LISTING_SHA256:
         raise ValueError(f"OSF listing for {OSF_NODE} changed: SHA256 {digest}")
     workbook_path = workbook or DOWNLOADS_DIR / WORKBOOK_FILENAME
-    if not workbook_path.exists() or hash_file(workbook_path, "sha256") != WORKBOOK_SHA256:
+    if not _workbook_matches_pin(workbook_path):
         row = next(row for row in listing if row["name"] == WORKBOOK_FILENAME)
         workbook_path.parent.mkdir(parents=True, exist_ok=True)
         spec = ArchiveSpec(
@@ -302,10 +313,37 @@ def build_stimuli(destination: Path, workbook: Path | None = None) -> None:
         )
         download_with_retries(spec, workbook_path)
     payload = build_manifest_payload(listing, read_workbook_rows(workbook_path))
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    partial = destination.with_suffix(".partial")
-    partial.write_text(json.dumps(payload, indent=1, ensure_ascii=False) + "\n")
-    partial.replace(destination)
+    _write_json_atomic(destination, payload)
+
+
+def _workbook_matches_pin(path: Path) -> bool:
+    return path.is_file() and hash_file(path, "sha256") == WORKBOOK_SHA256
+
+
+def cached_wav_matches(entry: CorpusEntry, path: Path) -> bool:
+    """Check the size and SHA-256 of a previously materialized WAV."""
+    pin = entry.reference_source or {}
+    return (
+        path.is_file()
+        and path.stat().st_size == pin.get("size_bytes")
+        and hash_file(path, "sha256") == pin.get("sha256")
+    )
+
+
+def _wav_zip_path() -> Path:
+    return DOWNLOADS_DIR / f"{OSF_ARCHIVE_KEY}.zip"
+
+
+def materialize_wav(
+    spec: ArchiveSpec, entry: CorpusEntry, path: Path, *, force: bool
+) -> None:
+    """Reuse a verified WAV or extract it from the local ZIP before requesting it."""
+    if not force and cached_wav_matches(entry, path):
+        return
+    if not force and is_zipfile(_wav_zip_path()):
+        materialize_wavs_from_zip([(entry, path)])
+    else:
+        download_pinned_file(spec, entry, path, force=True)
 
 
 def materialize_wavs_from_zip(
@@ -313,7 +351,7 @@ def materialize_wavs_from_zip(
 ) -> None:
     """Fetch the OSF folder as one ZIP and check each WAV against the pinned listing."""
     spec = ArchiveSpec(key=OSF_ARCHIVE_KEY, url=OSF_STORAGE_ZIP, format="zip")
-    archive_path = DOWNLOADS_DIR / f"{spec.key}.zip"
+    archive_path = _wav_zip_path()
     if force or not is_zipfile(archive_path):
         archive_path.parent.mkdir(parents=True, exist_ok=True)
         download_with_retries(spec, archive_path)

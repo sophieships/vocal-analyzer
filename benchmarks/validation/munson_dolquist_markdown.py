@@ -72,6 +72,7 @@ def render_markdown(report: Mapping[str, object]) -> str:
             f"The workbook has {band['workbook_m1_above_8k']} centers of gravity above 8 kHz.",
             "The 16 kHz path uses 1-8 kHz. At the native rate, wide means 1-11 kHz, "
             "full means 1 kHz to Nyquist, and native means 0 Hz to Nyquist.",
+            "Comparisons with the 16 kHz path change both the sample rate and frequency window.",
             "",
             "| Measurement | Recordings | Median [IQR] (Hz) |",
             "| --- | ---: | --- |",

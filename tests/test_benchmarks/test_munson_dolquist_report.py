@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -160,3 +161,43 @@ def test_association_is_negative_when_higher_pitch_draws_fewer_man_answers() -> 
         and item["answer"] == "man"
     )
     assert (cell["n"], cell["speakers"], cell["spearman"]) == (6, 6, -1.0)
+
+
+def test_sibilant_report_materializes_one_batch(monkeypatch: pytest.MonkeyPatch) -> None:
+    stimuli = [_stimulus("POV_123_sent01_X"), _stimulus("POV_123_sent02_X")]
+    batches = []
+
+    def materialize(manifest):
+        batches.append(manifest.entries)
+        return {entry.entry_id: entry.source_name for entry in manifest.entries}
+
+    monkeypatch.setattr(report, "materialize_manifest", materialize, raising=False)
+    monkeypatch.setattr(
+        report,
+        "materialize_entry",
+        lambda *args: pytest.fail("requested individual WAV"),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        report.parselmouth, "Sound", lambda path: SimpleNamespace(sampling_frequency=44_100)
+    )
+    monkeypatch.setattr(report, "sibilant_band_moments", lambda sound: None)
+
+    assert report.sibilant_table(stimuli, {})["source_rates_hz"] == {44_100: 2}
+    assert [len(batch) for batch in batches] == [2]
+
+
+def test_band_report_explains_the_two_analysis_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        report,
+        "sibilant_table",
+        lambda *args: {
+            "rows_with_segments": 1,
+            "speakers_with_segments": 1,
+            "rows_matching_run_cog": 1,
+            "workbook_m1_above_8k": 0,
+        },
+    )
+    rendered = report.render_markdown(report.build_report([], []))
+
+    assert "change both the sample rate and frequency window" in rendered

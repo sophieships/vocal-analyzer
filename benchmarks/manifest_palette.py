@@ -7,9 +7,8 @@ from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
+from benchmarks.archive_cache import download_archive
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
-from benchmarks.paths import DOWNLOADS_DIR
-from benchmarks.transfer import download_with_retries, verify_digest
 
 SUITE_NAME = "palette"
 DATASET_DOI = "10.13020/0fas-n510"
@@ -36,13 +35,7 @@ _SENTENCES_PER_SPEAKER = 27
 
 def ensure_archive() -> Path:
     """Fetch the pinned ZIP into the benchmark downloads cache."""
-    path = DOWNLOADS_DIR / f"{ARCHIVE.key}.zip"
-    if path.exists():
-        verify_digest(ARCHIVE, path)
-    else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        download_with_retries(ARCHIVE, path)
-    return path
+    return download_archive(ARCHIVE)
 
 
 def build_manifest(members: Iterable[str]) -> SuiteManifest:

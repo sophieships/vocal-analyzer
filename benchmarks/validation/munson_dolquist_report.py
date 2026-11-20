@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import parselmouth
 
-from benchmarks.download import materialize_entry
+from benchmarks.download import materialize_manifest
 from benchmarks.manifest_munson_dolquist import build_manifest
 from benchmarks.metric_lookup import numeric_metric
 from benchmarks.validation import munson_dolquist as md
@@ -249,11 +249,11 @@ def sibilant_table(
     """Per-row band moments and their summary against the run and the workbook."""
     manifest = build_manifest(stimuli)
     entries = {entry.source_name: entry for entry in manifest.entries}
+    raw_paths = materialize_manifest(manifest)
     per_row: dict[str, dict[str, object]] = {}
     source_rates: dict[float, int] = defaultdict(int)
     for stimulus in stimuli:
-        raw = materialize_entry(manifest, entries[stimulus.filename])
-        sound = parselmouth.Sound(str(raw))
+        sound = parselmouth.Sound(raw_paths[entries[stimulus.filename].entry_id])
         source_rates[float(sound.sampling_frequency)] += 1
         moments = sibilant_band_moments(sound)
         if moments is not None:

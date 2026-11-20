@@ -13,16 +13,16 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from benchmarks.manifest_palette import SUITE_NAME, build_manifest, ensure_archive
-from benchmarks.normalize import normalized_path
+from benchmarks.normalize import save_normalized_audio
 from benchmarks.paths import CORPUS_DIR
-from benchmarks.result_payloads import AnalysisPayload
 from benchmarks.run import analysis_config_for_corridor
 from vocal_analyzer.engine.alignment import parse_mfa_textgrid_words
 from vocal_analyzer.engine.analyzer import AnalysisWorkspace, prepare_analysis_workspace
 from vocal_analyzer.engine.audio import load_audio
+from vocal_analyzer.engine.formants import extract_per_vowel_formants
 from vocal_analyzer.engine.pronunciation import base, stress, vowel_class
 from vocal_analyzer.engine.vowel_segments import measure_aligned_vowel_segments
-from vocal_analyzer.models.results import FormantResult, VowelSegment
+from vocal_analyzer.models.results import VowelSegment
 from vocal_analyzer.models.timeline import AlignedVowelSegment
 
 
@@ -83,9 +83,14 @@ def _measure_vowels(
     samples: dict[str, VowelSamples],
     workspace: AnalysisWorkspace,
     intervals: list[AlignedVowelSegment],
-    detected: list[VowelSegment],
 ) -> None:
     analysis = workspace.formant_analysis
+    automatic = (
+        extract_per_vowel_formants(workspace.sound, workspace.voiced_info, analysis=analysis)
+        if analysis is not None
+        else None
+    )
+    detected = automatic.vowel_segments if automatic else []
     for interval in intervals:
         aligned = (
             measure_aligned_vowel_segments(
@@ -113,8 +118,8 @@ def _render(samples: dict[str, VowelSamples], files: int, total: int, speakers: 
         "# Palette vowel formants",
         "",
         f"{files} of {total} sentence recordings analyzed across {speakers} speakers.",
-        "The TextGrids supply phone labels and intervals. Both formant readings use the same",
-        "benchmark analysis configuration and normalized recordings. A nucleus matches when",
+        "The TextGrids supply phone labels and intervals. Both readings are recomputed from",
+        "the pinned WAVs using the run's corridor setting. A nucleus matches when",
         "its center falls inside the labeled interval. If several qualify, the one with the",
         "greatest overlap is used. Stress levels are pooled within each ARPAbet vowel.",
         "",
@@ -142,10 +147,7 @@ def report_for_run(run_dir: Path) -> str:
     if metadata["suite"] != SUITE_NAME:
         raise ValueError("Expected a Palette benchmark run")
     config = analysis_config_for_corridor(metadata.get("corridor", "off"))
-    rows: dict[str, AnalysisPayload] = {
-        row["entry_id"]: row["result"]
-        for row in json.loads((run_dir / "results.json").read_text())
-    }
+    entry_ids = {row["entry_id"] for row in json.loads((run_dir / "results.json").read_text())}
     samples: dict[str, VowelSamples] = defaultdict(VowelSamples)
     speakers = set()
     files = 0
@@ -154,26 +156,24 @@ def report_for_run(run_dir: Path) -> str:
         scratch_root = CORPUS_DIR / SUITE_NAME
         scratch_root.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=scratch_root) as scratch:
-            grid = Path(scratch) / "phone_intervals.TextGrid"
+            scratch_path = Path(scratch)
+            grid = scratch_path / "phone_intervals.TextGrid"
+            source = scratch_path / "source.wav"
+            path = scratch_path / "analysis.wav"
             for entry in manifest.entries:
-                result = rows.get(entry.entry_id)
-                if result is None:
+                if entry.entry_id not in entry_ids:
                     continue
                 files += 1
                 speakers.add(entry.speaker_id)
                 reference = entry.reference_source or {}
-                grid.write_bytes(archive.read(str(reference["textgrid_member"])))
-                path = normalized_path(manifest, entry)
+                grid_member = str(reference["textgrid_member"])
+                grid.write_bytes(archive.read(grid_member))
+                source.write_bytes(archive.read(grid_member.removesuffix(".TextGrid") + ".wav"))
+                save_normalized_audio(load_audio(source), path)
                 workspace = prepare_analysis_workspace(
                     load_audio(path), config=config, file_path=str(path)
                 )
-                automatic = FormantResult.from_dict(dict(result["formants"])).per_vowel
-                _measure_vowels(
-                    samples,
-                    workspace,
-                    read_vowels(grid),
-                    automatic.vowel_segments if automatic else [],
-                )
+                _measure_vowels(samples, workspace, read_vowels(grid))
     return _render(samples, files, len(manifest.entries), len(speakers))
 
 

@@ -29,9 +29,10 @@ Two values are committed: the workbook's SHA256 and one SHA256 over the OSF list
 checks it against the pinned digest, fetches the workbook
 (`MunsonDolquist2025_SummaryPerceptionData.xlsx`) and checks its SHA256, and writes the joined
 stimulus manifest (workbook rows joined to the WAVs by basename) to
-`benchmarks/.cache/corpus/munson-dolquist/stimuli-v1.json`. Each WAV is then downloaded on
-demand from its OSF URL and checked against its listed SHA256 (the `pinned_http_files` archive
-format). Reading the workbook needs openpyxl from the `perception` extra. 240 rows are rated;
+`benchmarks/.cache/corpus/munson-dolquist/stimuli-v1.json`. On later loads, the reader rebuilds
+the join from the verified workbook and the pinned WAV metadata. Batch runs and reports can
+extract from the local OSF ZIP. Both extraction and reuse check each WAV's size and SHA256.
+Reading the workbook needs openpyxl from the `perception` extra. 240 rows are rated;
 `POV_003_sent16_Y` and `POV_009_sent12_Z` have no workbook row and stay out of every perception
 join. Empty workbook cells stay null. The manifest keeps the listeners' gender categorization
 shares (three listener groups) and leaves out the orientation columns.
@@ -50,9 +51,9 @@ holds everything that compares against the workbook or the listeners:
   comparator tier, like the openSMILE export;
 - perturbation: per-token ratios between two conditions of one speaker's sentence that differ
   in F0 alone or in the formants alone, for pitch, formant dispersion, F1–F3 and VTL;
-- /s/ band: sibilant moments at 16 kHz through our path, the engine's wide-band moments
-  (1–11 kHz, `sibilants.wide_band`) and full band (1 kHz to Nyquist) on the 44.1 kHz source,
-  over the same accepted frames;
+- /s/ band: sibilant moments at 16 kHz using 1–8 kHz, compared with moments at 44.1 kHz
+  using 1–11 kHz, 1 kHz to Nyquist, and 0 Hz to Nyquist. These comparisons reuse the
+  accepted frames and change both the sample rate and the frequency window;
 - listener association: Spearman rank correlation of our readings and the workbook's with
   each listener group's share, with 95 % intervals from a bootstrap over speakers.
 

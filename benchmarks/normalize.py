@@ -28,6 +28,19 @@ def normalized_path(manifest: SuiteManifest, entry: CorpusEntry) -> Path:
     return NORMALIZED_DIR / manifest.name / entry.dataset / entry.normalized_name
 
 
+def save_normalized_audio(sound: parselmouth.Sound, destination: Path) -> None:
+    """Write mono WAV samples at the production analysis rate and peak limit."""
+    if sound.n_channels > 1:
+        sound = sound.convert_to_mono()
+    sound = preprocess_audio(sound)
+    if sound.values.size > 0 and float(abs(sound.values).max()) >= TARGET_PEAK:
+        sound.scale_peak(TARGET_PEAK)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    # 32-bit PCM keeps the resampled samples production analyses in memory; 16-bit
+    # rounds quiet stretches to digital silence, which drags the dB-mean intensity.
+    sound.save(str(destination), parselmouth.SoundFileFormat.WAV_32)
+
+
 def normalize_entry(
     manifest: SuiteManifest,
     entry: CorpusEntry,
@@ -70,16 +83,7 @@ def normalize_entry(
         return destination
 
     sound = csl.read_sound(raw_path) if entry.dataset == "svd" else parselmouth.Sound(str(raw_path))
-    if sound.n_channels > 1:
-        sound = sound.convert_to_mono()
-    sound = preprocess_audio(sound)
-    if sound.values.size > 0 and float(abs(sound.values).max()) >= TARGET_PEAK:
-        sound.scale_peak(TARGET_PEAK)
-
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    # 32-bit PCM keeps the resampled samples production analyses in memory; 16-bit
-    # rounds quiet stretches to digital silence, which drags the dB-mean intensity.
-    sound.save(str(destination), parselmouth.SoundFileFormat.WAV_32)
+    save_normalized_audio(sound, destination)
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
     if entry.dataset == "svd":
