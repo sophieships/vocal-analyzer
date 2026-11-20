@@ -126,6 +126,34 @@ def test_rate_comparison_measures_source_f0(
     assert (hammarberg is None) == (repository == "I")
 
 
+@pytest.mark.parametrize(
+    ("nominal_hz", "source_gain", "in_band"),
+    [
+        pytest.param(330, 1, True, id="exact-ceiling"),
+        pytest.param(340, 0, False, id="silent-source"),
+    ],
+)
+def test_paired_cpps_requires_source_f0_in_the_inclusive_band(nominal_hz, source_gain, in_band):
+    rate = 44_100
+    # Repeating this period makes the quantized source exactly periodic at 330 Hz.
+    phase = np.arange(1470) * (2 * np.pi * 11 / 1470)
+    pressure = 8_000 * (np.sin(phase) + np.sin(2 * phase))
+    source = 8_000 * source_gain * (np.sin(phase) + 0.25 * np.sin(2 * phase))
+    samples = np.tile(np.column_stack((pressure, source)).astype(np.int16), (6, 1))
+    with ZipFile(BytesIO(), "w") as archive:
+        member = f"Male_A_{nominal_hz}Hz.wav"
+        archive.writestr(member, _wav(samples, rate))
+        row = measure_row(archive, openglot.parse_stimulus("III", member))
+
+    if in_band:
+        assert row["source_f0_hz"] == pytest.approx(330, abs=0.0001)
+    else:
+        assert row["source_f0_hz"] is None
+    for leg in (row["native"], row["analysis"]):
+        assert leg["pressure"]["f0_hz"] == pytest.approx(330, abs=0.1)
+        assert leg["cpps_in_band"] is in_band
+
+
 def test_periodicity_and_tilt_aggregates_keep_ltas_fit_bands_separate():
     rows = []
     for repository, name, rate_hz, pressure_slope in (

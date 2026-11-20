@@ -31,6 +31,7 @@ from vocal_analyzer.engine.voice_quality import (
 from vocal_analyzer.engine.voice_quality_primitives import _extract_median_formants
 
 VERSION = "openglot-source-v2"
+_CPPS_BAND_TOLERANCE_HZ = 0.0001
 logger = logging.getLogger(__name__)
 
 
@@ -39,9 +40,11 @@ def _windowed_samples(sound: parselmouth.Sound) -> np.ndarray:
     return (samples - samples.mean()) * np.hanning(len(samples))
 
 
-def source_frequency(sound: parselmouth.Sound, nominal_hz: int) -> float:
+def source_frequency(sound: parselmouth.Sound, nominal_hz: int) -> float | None:
     """Measure native source F0 near the filename setting, with sub-bin refinement."""
     samples = _windowed_samples(sound)
+    if not samples.any():
+        return None
     size = next_fast_len(max(len(samples), 10 * round(sound.sampling_frequency)))
     frequencies = rfftfreq(size, sound.dx)
     amplitudes = np.abs(rfft(samples, n=size))
@@ -130,12 +133,15 @@ def measure_leg(
                 assert f3_hz is not None
                 a3_harmonic = max(1, round(f3_hz / pitch.median))
 
-    cpps_f0 = f0_hz if f0_hz is not None else pressure_readings["f0_hz"]
+    cpps_f0 = pressure_readings["f0_hz"] if source is None else f0_hz
     leg: openglot.MeasurementLeg = {
         "rate_hz": int(pressure.sampling_frequency),
         "pressure": pressure_readings,
         "cpps_in_band": (
-            cpps_f0 is not None and _CPPS_PITCH_FLOOR_HZ <= cpps_f0 <= _CPPS_PITCH_CEILING_HZ
+            cpps_f0 is not None
+            and _CPPS_PITCH_FLOOR_HZ - _CPPS_BAND_TOLERANCE_HZ
+            <= cpps_f0
+            <= _CPPS_PITCH_CEILING_HZ + _CPPS_BAND_TOLERANCE_HZ
         ),
         "a3_harmonic": a3_harmonic,
     }

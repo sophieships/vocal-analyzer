@@ -77,8 +77,10 @@ periodicity and spectral changes through each tract and sample-rate path.
 - CPPS, HNR and LTAS descriptors on the recorded source describe how those
   same-method measurements change through the tract. The source HNR uses
   a fixed 75 Hz floor. The microphone HNR uses the analyzer's adaptive floor.
-  CPPS results outside the 60–330 Hz search band are excluded from summaries
-  based on source F0, or microphone F0 for IV. Per-clip results retain the flag.
+  CPPS summaries use the 60–330 Hz search band with a 0.0001 Hz tolerance at
+  each boundary for F0 estimation. Paired clips require measured source F0,
+  so a silent source stays out of paired CPPS summaries. IV uses microphone
+  F0. Per-clip results retain the eligibility flag.
   LTAS slope fits from 100 Hz to the lower of 5,000 Hz and Nyquist. Aggregate
   pressure/source rows use a common fit band, shown in the table.
 - Production preprocessing converts 44.1 kHz to 16 kHz and preserves
@@ -93,6 +95,8 @@ One cache-only run of `make bench-openglot` measured 779 pressure clips and
 uses the bench analysis rate (8 kHz for I, 16 kHz for II–IV). Mean absolute
 errors compare pressure readings with the differentiated source. The transfer
 column compares the analyzer's correction with the transfer measured from the pair.
+A cache-only repeat after the CPPS boundary and silence fixes reproduced
+both the row data and tables byte for byte.
 
 | Repository | Matched pairs | Raw H1–H2 MAE (dB) | Corrected H1–H2 MAE (dB) | Transfer MAE (dB) | Corrected H1–A3 MAE (dB) |
 | --- | ---: | ---: | ---: | ---: | ---: |
