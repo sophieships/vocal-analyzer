@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from tests.test_engine.formant_helpers import (
+    _CeilingFormant,
     _search_scored_table,
 )
 from vocal_analyzer.engine.formant_analysis import (
@@ -35,6 +36,69 @@ _LOW_F0_FRONT_BANDWIDTHS = {
     6250: (161.0, 144.0, 270.0),
     6500: (162.0, 131.0, 235.0),
 }
+
+
+def _search_f4(
+    monkeypatch, *, winner_width=900.0, refit_width=800.0, refit_f4=4250.0,
+    refit_medians=(625.0, 1500.0, 2500.0), coarse_retry=False,
+):
+    def width(fit, index, time):
+        if index != 4 or fit.ceiling != 5250:
+            return 100.0
+        if time < 0.2:
+            return float("nan")
+        return winner_width if fit.max_number_of_formants == 5 else refit_width
+
+    monkeypatch.setattr(_CeilingFormant, "get_bandwidth_at_time", width)
+    monkeypatch.setattr(_CeilingFormant, "get_value_at_time", lambda fit, index, t: refit_f4)
+    table = {c: (abs(c - 5250) / 1000, (500.0, 1500.0, 2500.0)) for c in CORRIDOR_CEILINGS_HZ}
+    reduced = {c: (cost + 10, refit_medians) for c, (cost, _) in table.items()}
+    widths = {c: (100.0, 601.0, 100.0) for c in table} if coarse_retry else None
+    return _search_scored_table(monkeypatch, table, widths, reduced_table=reduced)
+
+
+@pytest.mark.parametrize("cached", [False, True], ids=["new-fit", "cached-fit"])
+def test_broad_f4_retries_four_formants_at_refined_winner(monkeypatch, cached):
+    # 625 / 500 = 1.25, the inclusive identity limit. 800 Hz is narrower than 900 Hz.
+    selection, sound = _search_f4(monkeypatch, coarse_retry=cached)
+
+    assert selection.formant_ceiling_hz == 5250.0
+    assert selection.formant.max_number_of_formants == 4
+    assert selection.f4_retry_ran
+    assert selection.reduced_order_search_ran
+    reduced_ceilings = [c for order, c in sound.requested_fits if order == 4]
+    assert reduced_ceilings.count(5250.0) == 1
+    if not cached:
+        assert reduced_ceilings == [5250.0]
+
+
+@pytest.mark.parametrize("width", [600.0, float("nan")], ids=["at-limit", "undefined"])
+def test_f4_retry_requires_broad_selected_bandwidth(monkeypatch, width):
+    selection, sound = _search_f4(monkeypatch, winner_width=width)
+
+    assert selection.formant.max_number_of_formants == 5
+    assert not selection.f4_retry_ran
+    assert [order for order, _ in sound.requested_fits if order == 4] == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"refit_f4": float("nan")},
+        {"refit_f4": 5251.0},
+        {"refit_width": 900.0},
+        {"refit_width": float("nan")},
+        {"refit_medians": (500.0, 1875.0, 2000.0)},
+        {"refit_medians": (399.0, 1500.0, 2500.0)},
+    ],
+    ids=["missing-f4", "above-ceiling", "equal-width", "missing-width", "spacing", "identity"],
+)
+def test_rejected_f4_retry_keeps_original_fit_and_records_attempt(monkeypatch, overrides):
+    selection, _ = _search_f4(monkeypatch, **overrides)
+
+    assert selection.formant_ceiling_hz == 5250.0
+    assert selection.formant.max_number_of_formants == 5
+    assert selection.f4_retry_ran
 
 
 def test_uniformly_wide_bandwidths_leave_the_choice_to_roughness(

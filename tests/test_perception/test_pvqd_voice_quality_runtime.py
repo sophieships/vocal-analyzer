@@ -449,6 +449,19 @@ def test_shipped_artifact_refuses_other_measurement_method(field):
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
+def test_shipped_artifact_withholds_ratings_after_broad_f4_retry():
+    from vocal_analyzer.engine.method_versions import analysis_method_versions
+
+    result = _result()
+    result.analysis_method_version = analysis_method_versions(
+        ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False,
+        f4_retry_ran=True,
+    )
+
+    assert predict_pvqd_voice_quality(result) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+
+
 SPEECH_WAV = Path(__file__).resolve().parents[2] / "spikes" / "fixtures" / "cmu-slt-a0001.wav"
 
 

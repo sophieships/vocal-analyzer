@@ -3,6 +3,11 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
+- On the SpAA-LAB sustained female /e/, retrying a broad F4 with a four-formant
+  fit changed the saved F4 from 3,382 Hz to 3,947 Hz (#1351).
+  An independent cepstral envelope placed F4 at 3,866 Hz and autocorrelation LPC
+  placed it at 3,912 Hz. The earlier estimate fell in the trough between F3 and
+  F4, and the refit was 81 Hz from the cepstral peak and 35 Hz from the LPC pole.
 - Corrected H1-H2 and H1-A3 use the DC-normalized conjugate-pole response of Iseli,
   Shue & Alwan (2007), Eq. 1 (DOI 10.1121/1.2697522), at the 16 kHz preprocessing
   rate (#526). Tests check it against an independent polynomial transfer function

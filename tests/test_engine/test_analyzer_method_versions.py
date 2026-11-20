@@ -107,3 +107,31 @@ def test_expanded_search_comparison_distinguishes_whole_from_per_vowel_formants(
     assert [name for name, line in rows.items() if "Method" in line] == [
         "F1 median", "F2 median", "F3 median",
     ]
+
+
+@pytest.mark.parametrize(("mode", "flat_f1"), [("both", "7"), ("per_vowel", "8")])
+def test_f4_retry_stamps_downstream_methods(sine_200hz, mode, flat_f1):
+    from vocal_analyzer.engine.method_versions import method_version
+
+    config = AnalysisConfig(formant_mode=mode)
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    analysis = replace(workspace.formant_analysis, reduced_order_search_ran=True, f4_retry_ran=True)
+    result = analyze_workspace(replace(workspace, formant_analysis=analysis), config=config)
+    versions = result.analysis_method_version
+
+    for field, expected in {
+        "formants.f1_median": flat_f1,
+        "formants.whole_recording.f1_median": "7",
+        "formants.f4_median": "3",
+        "formants.formant_ceiling_hz": "3",
+        "formants.formant_dispersion_hz": "4",
+        "formants.whole_recording.vtl_cm": "4",
+        "formants.per_vowel.aggregate.f1_median": "8",
+        "formants.per_vowel.evidence.mean_stability": "5",
+        "formants.per_vowel.vowel_segments.f1": "3",
+        "formants.per_vowel.vowel_summaries.f2_std": "3",
+        "voice_quality.corrected_h1_h2_db": "4",
+        "voice_quality.h1_a3_db": "4",
+        "f0_tilt_coherence.score": "3",
+    }.items():
+        assert method_version(versions, field) == expected

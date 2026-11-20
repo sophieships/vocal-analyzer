@@ -37,10 +37,11 @@ class _ConstantFormant(_NarrowBandFormant):
         return self.values.get(formant_index, float("nan"))
 
 
-class _CeilingFormant:
+class _CeilingFormant(_ConstantFormant):
     """Fake formant that records the ceiling and model order it was analyzed at."""
 
     def __init__(self, ceiling: float, max_number_of_formants: int = 5) -> None:
+        super().__init__({4: 3500.0})
         self.ceiling = ceiling
         self.max_number_of_formants = max_number_of_formants
 

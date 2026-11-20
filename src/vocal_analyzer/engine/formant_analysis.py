@@ -65,6 +65,7 @@ class PreparedFormantAnalysis:
     # ``max_formant`` or the pitch heuristic leaves it False.
     ceiling_search_ran: bool = False
     reduced_order_search_ran: bool = False
+    f4_retry_ran: bool = False
 
     def __post_init__(self) -> None:
         if self.formant_ceiling_hz <= 0:
@@ -92,6 +93,7 @@ class _CorridorSelection:
     plausible: int = 0
     evaluated: int = 0
     reduced_order_search_ran: bool = False
+    f4_retry_ran: bool = False
 
 
 def _select_formant_analysis_corridor(
@@ -129,7 +131,8 @@ def _select_formant_analysis_corridor(
     scored candidate is plausible, the search ranks all of them by roughness
     alone and logs a warning rather than failing. Candidates are ranked by
     ``(cost, grid index, descending model order)``, so an exact tie resolves to
-    the lower ceiling and then the original order.
+    the lower ceiling and then the original order. A five-formant winner with
+    a broad F4 gets one four-formant comparison at that ceiling (#1351).
     """
     scored: dict[tuple[int, int], formant_scoring._CorridorCandidate | None] = {}
     consensus_by_order: dict[int, formant_scoring.FormantMedians | None] = {}
@@ -271,6 +274,31 @@ def _select_formant_analysis_corridor(
         )
         return None
 
+    order, index = best_index
+    best = scored[best_index]
+    assert best is not None
+    f4_retry_ran = False
+    if order == 5:
+        width = formant_scoring._f4_median(best.formant.get_bandwidth_at_time, voiced_times)
+        if width > formant_scoring.FORMANT_BANDWIDTH_LIMIT_HZ:
+            f4_retry_ran = True
+            evaluate(4, index)
+            refit = scored[4, index]
+            if (
+                refit is not None
+                and best.plausible
+                and refit.plausible
+                and formant_scoring._identity_cost(refit.track.medians, best.track.medians) == 0
+                and is_formant_within_ceiling(
+                    formant_scoring._f4_median(refit.formant.get_value_at_time, voiced_times),
+                    best.formant_ceiling_hz,
+                )
+                and formant_scoring._f4_median(refit.formant.get_bandwidth_at_time, voiced_times)
+                < width
+            ):
+                best = refit
+                order = 4
+
     evaluated = [candidate for candidate in scored.values() if candidate is not None]
     plausible_count = sum(candidate.plausible for candidate in evaluated)
     if plausible_count == 0:
@@ -279,10 +307,8 @@ def _select_formant_analysis_corridor(
             "ranking by roughness alone.",
             len(evaluated),
         )
-    best = scored[best_index]
-    assert best is not None
     identity = (
-        formant_scoring._identity_cost(best.track.medians, consensus_by_order[best_index[0]])
+        formant_scoring._identity_cost(best.track.medians, consensus_by_order.get(order))
         if best.plausible
         else 0.0
     )
@@ -305,7 +331,8 @@ def _select_formant_analysis_corridor(
         bandwidth=bandwidth,
         plausible=plausible_count,
         evaluated=len(evaluated),
-        reduced_order_search_ran=len(orders) > 1,
+        reduced_order_search_ran=len(orders) > 1 or f4_retry_ran,
+        f4_retry_ran=f4_retry_ran,
     )
 
 
@@ -403,6 +430,7 @@ def prepare_formant_analysis(
                 formant_ceiling_hz=corridor_selection.formant_ceiling_hz,
                 ceiling_search_ran=True,
                 reduced_order_search_ran=corridor_selection.reduced_order_search_ran,
+                f4_retry_ran=corridor_selection.f4_retry_ran,
             )
         logger.info("Falling back to heuristic formant ceiling after corridor failure.")
     elif optimize_ceiling:

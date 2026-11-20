@@ -82,30 +82,38 @@ refinement or rescue pass and its final identity cost. The final ranking
 retains every evaluated fit. Ranking keeps the existing squared,
 median-normalized F1–F3 roughness, missing-frame penalty,
 plausibility floor, identity cost and bandwidth cost. Ties prefer the lower
-ceiling, then the original order. The winning Burg object supplies every
-downstream formant measurement. Whole-recording dispersion remains the fitted
+ceiling, then the original order.
+
+If the winner has five formants and its median F4 bandwidth exceeds 600 Hz,
+the search tries four formants at that same ceiling (#1351), reusing a cached
+fit when available. The refit's median F4 must be in-band and narrower in
+bandwidth. Both fits must have plausible F1–F3 medians, and each refit median
+must be within a factor of 1.25 of the corresponding original median.
+The selected Burg object supplies every downstream formant measurement.
+Whole-recording dispersion remains the fitted
 slope over the available F1–F4 medians, with at least three usable formants, and
 VTL remains its existing unit conversion.
 
-The new versions apply only when the additional order is evaluated, recorded
-by `PreparedFormantAnalysis.reduced_order_search_ran`. They also apply when the
-original order wins, because the additional order participated in selection.
-An ordinary corridor search retains its previous methods; fixed ceilings and
-the pitch heuristic retain theirs.
+The method records which retry ran, including when the original fit wins.
+`PreparedFormantAnalysis.reduced_order_search_ran` records either retry.
+When `f4_retry_ran` is set, the F4 column applies even if the earlier search
+already evaluated the four-formant fit. With neither retry, the corridor
+search uses its ordinary versions. Fixed ceilings and the pitch heuristic
+keep their existing versions.
 
-| Stored measurement under the expanded search | Method |
-|---|---:|
-| Whole-recording F1–F3, including the flat `formants.f1_median`–`f3_median` aliases | 5 |
-| Flat F1–F3 aliases backed only by per-vowel aggregates | 6 |
-| Whole-recording F4 and selected ceiling, including their flat aliases | 2 |
-| Whole-recording dispersion and VTL, including their flat aliases | 3 |
-| Per-vowel aggregate F1–F3 | 6 |
-| Per-vowel selected ceiling | 2 |
-| Per-vowel segment counts, vowel-class counts and mean stability | 4 |
-| Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 2 |
-| Per-vowel class-summary medians, F1/F2 spread, class and count | 2 |
-| Corrected H1–H2 and H1–A3 | 3 |
-| F0/tilt coherence score and classification | 2 |
+| Stored measurement | F1–F3 retry alone | F4 retry |
+|---|---:|---:|
+| Whole-recording F1–F3, including the flat `formants.f1_median`–`f3_median` aliases | 5 | 7 |
+| Flat F1–F3 aliases backed only by per-vowel aggregates | 6 | 8 |
+| Whole-recording F4 and selected ceiling, including their flat aliases | 2 | 3 |
+| Whole-recording dispersion and VTL, including their flat aliases | 3 | 4 |
+| Per-vowel aggregate F1–F3 | 6 | 8 |
+| Per-vowel selected ceiling | 2 | 3 |
+| Per-vowel segment counts, vowel-class counts and mean stability | 4 | 5 |
+| Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 2 | 3 |
+| Per-vowel class-summary medians, F1/F2 spread, class and count | 2 | 3 |
+| Corrected H1–H2 and H1–A3 | 3 | 4 |
+| F0/tilt coherence score and classification | 2 | 3 |
 
 The segment gate, stability weights, class assignment and merging all depend
 on the selected formant tracks, so the per-vowel changes include their coverage
@@ -115,17 +123,12 @@ timeline and transcript-segment formants also reuse that fit and carry its
 analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
 pitch use independent extraction paths and retain their methods.
 
-Per-vowel aggregate method 6 also matches its flat aliases. It differs from
-whole-recording method 5 so comparisons that read the nested aggregate can
-identify the estimator change.
-
-The packaged PVQD perception model pins the earlier harmonic, dispersion/VTL
-and per-vowel methods and lists the expanded-order versions as
-`experimental_method_versions` (#1128). After an expanded-order search, available
-CAPE-V predictions (severity, roughness, breathiness and strain) carry the
-experimental evidence status, because the artifact was validated only on the
-earlier input methods (`docs/validation.md`). Ordinary corridor analyses retain
-their prior model compatibility.
+The packaged PVQD perception model lists the F1–F3 retry's input methods in
+`experimental_method_versions` (#1128). Eligible analyses using those methods
+receive CAPE-V predictions marked experimental. The F4 retry's inputs await
+a separate compatibility decision. An analysis carrying those versions gets
+`incompatible_model` and all four predictions (severity, roughness, breathiness
+and strain) are withheld, even if the retry retained the original fit.
 
 The phase-1 C measurements for #1129 found expanded-search stamps on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.

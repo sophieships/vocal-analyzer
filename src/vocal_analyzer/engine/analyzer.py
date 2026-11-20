@@ -274,13 +274,14 @@ def analyze_workspace(
     clipping_fraction = workspace.clipping_fraction
     pitch_result = workspace.pitch_result
     voiced_info = workspace.voiced_info
+    formant_analysis = workspace.formant_analysis
 
     voice_quality_skip_reason: HarmonicSkipReason | None = None
     if audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
         formant_result = FormantResult()
         voice_quality = None
     else:
-        if workspace.formant_analysis is None:
+        if formant_analysis is None:
             raise RuntimeError(
                 "AnalysisWorkspace is missing formant analysis for sample rate "
                 f"{audio_info.sample_rate} Hz."
@@ -292,7 +293,7 @@ def analyze_workspace(
             max_formant=config.max_formant,
             mode=config.formant_mode,
             optimize_ceiling=config.optimize_formant_ceiling,
-            analysis=workspace.formant_analysis,
+            analysis=formant_analysis,
             aligned_vowel_segments=aligned_vowel_segments,
         )
         # The spectrum comes from the preprocessed sound, so its rate sets Nyquist.
@@ -302,7 +303,7 @@ def analyze_workspace(
         voice_quality = extract_corrected_voice_quality(
             sound,
             pitch_median_hz=pitch_result.median,
-            formant=workspace.formant_analysis.formant,
+            formant=formant_analysis.formant,
             voiced_times=voiced_info.voiced_times,
         )
     has_harmonic_quality = voice_quality is not None
@@ -384,14 +385,14 @@ def analyze_workspace(
     # ceiling-search stamp follows the config.
     method_versions = analysis_method_versions(
         ceiling_search_ran=(
-            workspace.formant_analysis.ceiling_search_ran
-            if workspace.formant_analysis is not None
+            formant_analysis.ceiling_search_ran
+            if formant_analysis is not None
             else config.optimize_formant_ceiling
         ),
         reduced_order_search_ran=(
-            workspace.formant_analysis is not None
-            and workspace.formant_analysis.reduced_order_search_ran
+            formant_analysis is not None and formant_analysis.reduced_order_search_ran
         ),
+        f4_retry_ran=formant_analysis is not None and formant_analysis.f4_retry_ran,
         per_vowel_only=(
             formant_result.whole_recording is None and formant_result.per_vowel is not None
         ),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -105,6 +106,26 @@ class _TrackScore:
     bandwidths: FormantMedians
 
 
+def _sample_track(
+    read: Callable[[int, float], float], index: int, times: np.ndarray
+) -> np.ndarray:
+    return np.array([read(index, t) for t in times])
+
+
+def _median_or_nan(values: np.ndarray) -> float:
+    return float(np.median(values)) if len(values) else math.nan
+
+
+def _f4_median(read: Callable[[int, float], float], voiced_times: np.ndarray) -> float:
+    """Median usable F4 frequency or bandwidth on the selected ceiling's voiced frames."""
+    try:
+        values = _sample_track(read, 4, voiced_times)
+    except parselmouth.PraatError:
+        # An unreadable fourth track cannot support a refit decision.
+        return math.nan
+    return _median_or_nan(values[np.isfinite(values) & (values > 0)])
+
+
 def _score_formant_track(
     formant: parselmouth.Formant,
     voiced_times: np.ndarray,
@@ -144,15 +165,15 @@ def _score_formant_track(
     bandwidths: list[float] = []
 
     for formant_index in (1, 2, 3):
-        values = np.array([formant.get_value_at_time(formant_index, t) for t in voiced_times])
+        values = _sample_track(formant.get_value_at_time, formant_index, voiced_times)
         nan_mask = np.isnan(values)
         total_cost += float(np.sum(nan_mask)) * FORMANT_TRACK_NAN_PENALTY
         valid = values[~nan_mask]
-        median = float(np.median(valid)) if len(valid) else math.nan
+        median = _median_or_nan(valid)
         medians.append(median)
         defined_times = voiced_times[~nan_mask]
-        widths = np.array([formant.get_bandwidth_at_time(formant_index, t) for t in defined_times])
-        bandwidths.append(float(np.median(widths)) if len(widths) else math.nan)
+        widths = _sample_track(formant.get_bandwidth_at_time, formant_index, defined_times)
+        bandwidths.append(_median_or_nan(widths))
         if len(valid) > 1:
             diffs = np.diff(valid)
             # Normalize per formant so tracks are compared on relative
