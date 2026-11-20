@@ -45,6 +45,8 @@ excluded from its window. The aligned per-vowel path measures F1–F3 there. The
 column for the same window uses a diagnostic median sampled on the 5 ms grid with
 pitch voicing and the same ceiling. The 20%, 50% and 80% rows sample in-band formants
 from the same Burg track at the specified fractions of the annotated vowel duration.
+The trajectory test gives the selected and heuristic tracks distinct outputs
+and checks the selected track's F1–F3 estimates at all three fractions.
 `vowdata.dat` supplies all scoring references and F0 bins. All listener outcomes
 are included. The adapter retains the other tables for local inspection. The
 pinned data use `ei` in table and WAV token IDs. The mirror README spells it

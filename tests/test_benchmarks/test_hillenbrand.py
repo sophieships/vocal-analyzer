@@ -210,17 +210,19 @@ def test_reuses_production_saved_and_aligned_formants() -> None:
 
 def test_trajectory_reads_three_distinct_points_on_the_selected_track(monkeypatch) -> None:
     class Track:
+        def __init__(self, offset):
+            self.offset = offset
+
         def get_value_at_time(self, index, time):
-            return index * 1000 + round(time * 10_000)
+            return index * 1000 + round(time * 10_000) + self.offset
 
         def get_bandwidth_at_time(self, index, time):
             return 100
 
-    monkeypatch.setattr(
-        hillenbrand_analysis,
-        "prepare_formant_analysis",
-        lambda *args, **kwargs: PreparedFormantAnalysis(Track(), 6500),
-    )
+    def prepare(*args, optimize_ceiling=False, **kwargs):
+        return PreparedFormantAnalysis(Track(0 if optimize_ceiling else -100), 6500)
+
+    monkeypatch.setattr(hillenbrand_analysis, "prepare_formant_analysis", prepare)
     token, _ = _synthetic_token()
     observed = score_token(token).comparisons
     assert observed["20% point"].estimate_hz == (2402, 3402, 4402)
