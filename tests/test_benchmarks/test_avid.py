@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 
 import numpy as np
@@ -177,32 +178,60 @@ def test_sentence_reference_is_blank_where_the_cut_is_unverified() -> None:
     assert np.isfinite(row.reference[(times_s > 0.26) & (times_s < 0.6)]).all()
 
 
-def test_score_session_takes_egg_from_the_channel_opposite_the_microphone() -> None:
+def resonant_session(delay_samples: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
+    """1.5 s of 200 Hz EGG (row 0) and microphone speech (row 1).
+
+    Each EGG closure reaches the microphone ``delay_samples(closures)`` samples later as a
+    damped 700 Hz resonance, so the two channels carry different waveforms.
+    """
     from scipy.signal import lfilter
 
     rate = avid.ORIGINAL_RATE_HZ
-    rng = np.random.default_rng(1366)
     size = 3 * rate // 2
     egg = sawtooth_egg(np.full(size, 200.0))
-    # Each EGG closure reaches the microphone 44 samples (0.998 ms) later as a damped
-    # 700 Hz resonance, so the two channels carry different waveforms.
+    closures = np.flatnonzero(np.diff(egg) > 0.5) + 1
+    arrivals = closures + delay_samples(closures)
     pulses = np.zeros(size)
-    arrivals = np.flatnonzero(np.diff(egg) > 0.5) + 1 + 44
     pulses[arrivals[arrivals < size]] = 1.0
     pole = 0.97 * np.exp(2j * np.pi * 700.0 / rate)
     speech = lfilter([1.0], [1.0, -2 * pole.real, abs(pole) ** 2], pulses)
-    speech += rng.normal(0, 1e-4, size)
-    raw = np.stack([egg, speech]).astype(np.float32)
+    speech += np.random.default_rng(1366).normal(0, 1e-4, size)
+    return np.stack([egg, speech]).astype(np.float32)
+
+
+def session_cut(raw: np.ndarray, verified: np.ndarray) -> avid_run.Located:
+    """The microphone cut from 0.25 s to 1.25 s of ``raw``."""
+    rate = avid.ORIGINAL_RATE_HZ
     start, end = rate // 4, 5 * rate // 4
     sound = parselmouth.Sound(raw[1, start:end].astype(float), rate)
     segment = avid.Segment("test.wav", 1, "female", 1, "sen", 1, "normal")
-    found = avid_run.Located(segment, sound, start, end, np.ones(end - start, dtype=bool))
+    return avid_run.Located(segment, sound, start, end, verified)
+
+
+def test_score_session_takes_egg_from_the_channel_opposite_the_microphone() -> None:
+    raw = resonant_session(lambda closures: np.full(closures.size, 44))
+    found = session_cut(raw, np.ones(avid.ORIGINAL_RATE_HZ, dtype=bool))
 
     rows, audit = avid_run.score_session([found], raw, mic=1)
 
-    # The band-pass and the resonance move the detected peaks by up to 3 samples.
+    # 44 samples at 44.1 kHz is 0.998 ms. The band-pass and the resonance move the
+    # detected peaks by up to 3 samples.
     assert audit["delay_ms"] == pytest.approx(0.998, abs=0.07)
     assert np.nanmedian(rows[0].reference) == pytest.approx(200.0, abs=2.0)
+
+
+def test_score_session_estimates_the_delay_from_verified_closures_only() -> None:
+    rate = avid.ORIGINAL_RATE_HZ
+    # The cut starts at 0.25 s and its first 0.6 s is unverified. There the speech follows
+    # each closure by 110 samples (2.494 ms); in the verified 0.4 s, by 44 (0.998 ms).
+    boundary = rate // 4 + 3 * rate // 5
+    raw = resonant_session(lambda closures: np.where(closures < boundary, 110, 44))
+    verified = np.ones(rate, dtype=bool)
+    verified[: 3 * rate // 5] = False
+
+    _, audit = avid_run.score_session([session_cut(raw, verified)], raw, mic=1)
+
+    assert audit["delay_ms"] == pytest.approx(0.998, abs=0.07)
 
 
 def two_session_clips(rate: int, raw: np.ndarray) -> dict[avid.Segment, np.ndarray]:
@@ -253,6 +282,83 @@ def test_speaker_pitch_rejects_cuts_that_overlap_in_the_original(
 
     with pytest.raises(ValueError, match=r"sp1_s2_sen4_normal\.wav.*sp1_s2_sen5_normal\.wav"):
         avid_run.speaker_pitch(None, ["original.wav"], list(clips))
+
+
+def span(filename: str, start: int, end: int) -> avid_run.Located:
+    segment = avid.Segment(filename, 1, "female", 2, "sen", 4, "normal")
+    sound = parselmouth.Sound(np.zeros(end - start), sampling_frequency=avid.ORIGINAL_RATE_HZ)
+    return avid_run.Located(segment, sound, start, end, np.ones(end - start, dtype=bool))
+
+
+def test_cuts_may_touch_but_not_share_a_sample_of_the_original() -> None:
+    selected = [span("a.wav", 0, 100)]
+
+    avid_run.reject_overlaps("original.wav", selected, [span("b.wav", 100, 200)])
+
+    assert [row.segment.filename for row in selected] == ["a.wav", "b.wav"]
+    with pytest.raises(ValueError, match=r"b\.wav \[100, 200\) and c\.wav \[199, 300\)"):
+        avid_run.reject_overlaps("original.wav", selected, [span("c.wav", 199, 300)])
+
+
+def fake_archive(
+    monkeypatch: pytest.MonkeyPatch,
+    raws: dict[str, np.ndarray],
+    clips: dict[avid.Segment, np.ndarray],
+) -> None:
+    rate = avid.ORIGINAL_RATE_HZ
+    monkeypatch.setattr(avid, "read_wav", lambda _, name, __: (rate, raws[name]))
+    monkeypatch.setattr(
+        avid_run,
+        "read_speech",
+        lambda _, cut: parselmouth.Sound(clips[cut], sampling_frequency=rate),
+    )
+    monkeypatch.setattr(avid_run, "score_session", lambda matches, *_: (matches, {}))
+
+
+def test_speaker_pitch_needs_two_verified_anchors_in_each_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rate = avid.ORIGINAL_RATE_HZ
+    rng = np.random.default_rng(1366)
+    raw = rng.normal(0, 0.02, (2, 16 * rate)).astype(np.float32)
+    clips = two_session_clips(rate, raw)
+    # Session-2 anchors 2 and 3 become noise that occurs nowhere in the original.
+    for cut in clips:
+        if cut.session == 2 and cut.number > 1:
+            clips[cut] = rng.normal(0, 0.02, rate).astype(np.float32)
+    fake_archive(monkeypatch, {"original.wav": raw}, clips)
+
+    with pytest.raises(ValueError, match="No ordered AVID session anchors"):
+        avid_run.speaker_pitch(None, ["original.wav"], list(clips))
+
+
+def test_speaker_pitch_scores_anchors_only_inside_their_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rate = avid.ORIGINAL_RATE_HZ
+    rng = np.random.default_rng(1366)
+    cuts = [
+        avid.Segment("anchor.wav", 1, "female", session, "sen", number, "normal")
+        for session in (1, 2)
+        for number in (1, 2, 3)
+    ]
+    clips = {cut: rng.normal(0, 0.02, rate).astype(np.float32) for cut in cuts}
+    # Anchor start seconds in the order of ``cuts``. In shifted.wav the third session-1
+    # anchor sits among the session-2 anchors, after the 7 s split between the medians
+    # (3 s and 11.5 s), and the third session-2 anchor is missing. In session 1,
+    # complete.wav verifies three anchors inside the session and shifted.wav two.
+    layouts = {"shifted.wav": [1, 3, 11, 10, 13, None], "complete.wav": [1, 3, 5, 10, 12, 14]}
+    raws = {}
+    for name, starts in layouts.items():
+        raws[name] = rng.normal(0, 0.02, (2, 16 * rate)).astype(np.float32)
+        for cut, start in zip(cuts, starts, strict=True):
+            if start is not None:
+                raws[name][0, start * rate : (start + 1) * rate] = clips[cut]
+    fake_archive(monkeypatch, raws, clips)
+
+    _, audits = avid_run.speaker_pitch(None, list(layouts), cuts)
+
+    assert [audit["original_member"] for audit in audits] == ["complete.wav", "complete.wav"]
 
 
 def test_speaker_pitch_rejects_a_cut_that_matches_only_the_other_session(
