@@ -60,8 +60,8 @@ needs fixing.
 - A CPU-heavy step starts through `scripts/ci_heavy.sh`, which waits for a heavy-job slot
   on a runner host that has `ci-slot` and runs the command at once anywhere else.
 - Each CI job has a time budget in seconds in `.repo-gates.toml`
-  (`[ci_budget.jobs."ci.yml"]`). The weekly `CI time audit` workflow compares it with
-  the job's median over the last 150 pull-request runs and reports a job over budget in
+  (`[ci_budget.jobs."ci.yml"]`). The daily `CI time audit` workflow compares it with
+  the job's median over the last 60 pull-request runs and reports a job over budget in
   the open issue "CI over budget". Fix the job that got slower. Raising a budget needs
   `ratchet-loosen`; `repo-gates ci-audit --workflow ci.yml --update` lowers budgets to
   1.25 times the current medians and needs no label.
