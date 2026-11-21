@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import json
 import sys
 import types
@@ -72,8 +71,7 @@ def test_each_mutant_is_located_at_the_original_line_it_changes(tmp_path: Path) 
     cache = tmp_path / "cache"
     cache.mkdir()
     code, names = mutants.add_stub_mutants(TRAMPOLINED)
-    key = __import__("hashlib").sha256(source.read_bytes()).hexdigest()[:16]
-    (cache / f"mod-{key}.json").write_text(
+    mutants.cache_file(source, SOURCE, cache).write_text(
         json.dumps({"code": code, "mutants": ["x_f__mutmut_1", *names]})
     )
 
@@ -164,11 +162,14 @@ def _ablate(
     outcomes: dict[tuple[str, str], str | None],
     *args: str,
     sources: dict[str, str] | None = None,
+    plans: dict[str, dict[tuple[str, str], str | None]] | None = None,
+    hits: dict[str, list[str]] | None = None,
 ) -> dict[str, str]:
     """Run ablate on ``src/m.py`` (SOURCE) with each run's outcome taken from ``outcomes``.
 
     ``outcomes[(mutant, test)]`` defaults to "passed"; mutant "*" is any mutant and "" the
-    control run; None is no outcome. ``sources`` are more files, which get no mutants.
+    control run; None is no outcome. ``plans[name]`` overrides ``outcomes`` in that plan.
+    ``sources`` are more files, which get no mutants; ``hits`` is the collect-only result.
     Returns each candidate's verdict: deletable, needed or the reason it is undecided.
     """
     root, out = tmp_path / "root", tmp_path / "out"
@@ -179,18 +180,18 @@ def _ablate(
     for path, (source, mutated, names) in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(source)
-        key = hashlib.sha256(source.encode()).hexdigest()[:16]
-        (out / "mutant-cache" / f"{Path(path).stem}-{key}.json").write_text(
+        mutants.cache_file(root / path, source, out / "mutant-cache").write_text(
             json.dumps({"code": mutated, "mutants": names})
         )
 
     def run_plan(name: str, plan: list[dict], *_: object) -> list[dict]:
+        table = {**outcomes, **(plans or {}).get(name, {})}
         results = []
         for entry in plan:
             found = []
             for test in entry["tests"]:
-                fallback = outcomes.get(("*", test), "passed") if entry["mutant"] else "passed"
-                outcome = outcomes.get((entry["mutant"], test), fallback)
+                fallback = table.get(("*", test), "passed") if entry["mutant"] else "passed"
+                outcome = table.get((entry["mutant"], test), fallback)
                 if outcome is not None:
                     found.append({"test": test, "outcome": outcome, "seconds": 0.1})
                 if outcome in mutation.FAILURES and entry["mode"] == "first":
@@ -199,6 +200,7 @@ def _ablate(
         return results
 
     monkeypatch.setattr(ablate, "run_plan", run_plan)
+    monkeypatch.setattr(ablate, "collection_hits", lambda *_: hits or {})
     matrix = _matrix(tmp_path / "matrix", runs, candidates)
     ablate.main(["--matrix", str(matrix), "--out", str(out), "--root", str(root), *args])
     verdicts = {t: "deletable" for t in (out / "deletable.txt").read_text().splitlines()}
@@ -228,6 +230,38 @@ def test_a_skip_under_a_mutant_kills_it_for_a_candidate_but_not_for_a_kept_test(
     }
     verdicts = _ablate(tmp_path, monkeypatch, runs, ["t.py::skips", "t.py::quiet"], outcomes)
     assert verdicts == {"t.py::skips": "needed", "t.py::quiet": "deletable"}
+
+
+@pytest.mark.parametrize(
+    ("confirm", "strong", "confirmed"),
+    [
+        ({}, "deletable", 4),
+        ({("*", "t.py::kept"): "passed"}, "needed", 0),
+        ({("", "t.py::kept"): "failed"}, "needed", 0),
+    ],
+)
+def test_a_kept_test_kills_a_mutant_only_when_its_rerun_and_a_run_without_it_agree(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    confirm: dict[tuple[str, str], str | None],
+    strong: str,
+    confirmed: int,
+) -> None:
+    line = [("src/m.py", 5)]
+    runs = {"t.py::kept": line, "t.py::strong": line}
+    outcomes: dict[tuple[str, str], str | None] = {
+        ("*", "t.py::kept"): "failed",
+        ("*", "t.py::strong"): "failed",
+    }
+    verdicts = _ablate(
+        tmp_path, monkeypatch, runs, ["t.py::strong"], outcomes, plans={"confirm": confirm}
+    )
+    report = json.loads((tmp_path / "out" / "report.json").read_text())
+    assert verdicts == {"t.py::strong": strong}
+    assert (report["kept_kills_confirmed"], report["kept_kills_unconfirmed"]) == (
+        confirmed,
+        4 - confirmed,
+    )
 
 
 def test_candidates_the_runs_cannot_judge_are_undecided_with_the_reason(
@@ -270,6 +304,27 @@ def test_candidates_the_runs_cannot_judge_are_undecided_with_the_reason(
         "t.py::weak": "deletable",
         "t.py::rust": "runs the Rust binding",
         "t.py::outside": "runs src/o.py, which is not mutated",
+    }
+
+
+def test_a_candidate_whose_module_or_conftest_runs_a_mutant_at_collection_is_undecided(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tests = [
+        "tests/kept.py::kept",
+        "tests/a/t.py::below_conftest",
+        "tests/ab/t.py::beside_conftest",
+        "tests/t.py::own_module",
+        "tests/u.py::unmutated_call",
+    ]
+    runs = {t: [("src/m.py", 5)] for t in tests}
+    hits = {"tests/a/conftest.py": ["m.x_f"], "tests/t.py": ["m.x_f"], "tests/u.py": ["m.x_h"]}
+    verdicts = _ablate(tmp_path, monkeypatch, runs, tests[1:], {}, hits=hits)
+    assert verdicts == {
+        "tests/a/t.py::below_conftest": "its module runs src/m.py::f at collection",
+        "tests/ab/t.py::beside_conftest": "deletable",
+        "tests/t.py::own_module": "its module runs src/m.py::f at collection",
+        "tests/u.py::unmutated_call": "deletable",
     }
 
 
@@ -331,10 +386,29 @@ UNTOUCHED = (
 )
 
 
+def test_a_name_defined_twice_at_one_level_gets_no_stub_guards() -> None:
+    source = (
+        "import sys\n"
+        "\n"
+        "if sys.platform:\n"
+        "    def score(): return 17\n"
+        "else:\n"
+        "    def score():\n"
+        "        return 23\n"
+        "\n"
+        "\n"
+        "def other():\n"
+        "    return 1\n"
+    )
+    assert mutants.add_stub_mutants(source)[1] == ["x_other__mutmut_stub_1"]
+
+
 def test_functions_mutmut_left_as_they_are_get_stub_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     active = {"name": ""}
+    hits: list[str] = []
     trampoline = types.ModuleType("mutmut.mutation.trampoline")
     trampoline.get_mutant_under_test = lambda: active["name"]  # type: ignore[attr-defined]
+    trampoline.record_trampoline_hit = hits.append  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "mutmut.mutation.trampoline", trampoline)
     code, names = mutants.add_stub_mutants(UNTOUCHED)
     assert names == [
@@ -361,6 +435,9 @@ def test_functions_mutmut_left_as_they_are_get_stub_guards(monkeypatch: pytest.M
     assert observe("m.xǁCǁsize__mutmut_stub_3") == (1, "file", 1)
     assert observe("m.xǁCǁopened__mutmut_stub_1") == (5, "not entered", 1)
     assert observe("other.xǁCǁsize__mutmut_stub_3") == (5, "file", 1)
+    assert hits == []
+    assert observe("stats") == (5, "file", 1)
+    assert hits == ["m.xǁCǁopened", "m.xǁCǁsize"]
     assert namespace["C"].size.__doc__ == "Doc."  # type: ignore[attr-defined]
 
 
@@ -369,8 +446,7 @@ def test_stub_guards_are_located_at_the_function_they_change(tmp_path: Path) -> 
     source.write_text(UNTOUCHED)
     (tmp_path / "cache").mkdir()
     code, names = mutants.add_stub_mutants(UNTOUCHED)
-    key = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
-    (tmp_path / "cache" / f"mod-{key}.json").write_text(
+    mutants.cache_file(source, UNTOUCHED, tmp_path / "cache").write_text(
         json.dumps({"code": code, "mutants": names})
     )
     located = mutants.locate_mutants(source, tmp_path / "cache")

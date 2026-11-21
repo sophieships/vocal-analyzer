@@ -14,9 +14,17 @@ wave of candidates (``--tests``: the candidates under some test paths):
    several waves' results together stays safe, provided the waves use disjoint
    ``--tests`` paths: two runs over overlapping paths can each delete a test the other
    relies on. A kept test kills a mutant only by failing, crashing or timing out.
-3. ``drop``: each mutant the kept tests miss, against every wave candidate on its line. A
+3. ``confirm``: each kept test's kill again, the mutant against that test alone, and each
+   such test without a mutant. The kill counts only when the first fails and the second
+   passes: state an earlier test left, or a timing flake, can fail a kept test.
+4. ``drop``: each mutant the kept tests miss, against every wave candidate on its line. A
    candidate also kills a mutant by skipping or xfailing, since it passed without one.
-4. ``report``: the candidates needed to kill what the kept tests miss are re-added by a
+5. ``collect``: the wave's test files collected only, noting the mutated functions test
+   code calls during collection. That code runs before any mutant is active, so a
+   candidate whose module, or a conftest above it, calls a function with a mutant then is
+   undecided. A value a library module computes at import is also computed before any
+   mutant is active, so a test that only asserts such a value can be judged deletable.
+6. ``report``: the candidates needed to kill what the kept tests miss are re-added by a
    greedy cover over those mutants (``needed.txt``); every other decided wave candidate
    can be deleted without losing an arc or a killed mutant (``deletable.txt``). The rest
    go to ``undecided.txt`` with the reason. Mutants nobody killed are listed as
@@ -52,7 +60,7 @@ from scripts.test_audit.mutants import (
     rust_binding_lines,
     sample_per_line,
 )
-from scripts.test_audit.mutation import FAILURES, run_plan
+from scripts.test_audit.mutation import FAILURES, collection_hits, run_plan
 
 EXCLUDED_MARKERS = {"frontend", "requires_node", "live_python", "performance"}
 EXCLUDED_PATHS = ("tests/test_rust_core/", "tests/e2e/")
@@ -309,9 +317,33 @@ def main(argv: list[str] | None = None) -> int:
                     "timeout": timeout(chosen, control_seconds),
                 }
             )
-    keep_results = run_plan("keep", keep_plan, out, mutate, args.jobs, args.root)
+    killer = {
+        r["mutant"]: next(o["test"] for o in r["outcomes"] if o["outcome"] in FAILURES)
+        for r in run_plan("keep", keep_plan, out, mutate, args.jobs, args.root)
+        if any(o["outcome"] in FAILURES for o in r["outcomes"])
+    }
+
+    def alone(mutant: str, test: str) -> dict[str, object]:
+        return {
+            "mutant": mutant,
+            "mode": "all",
+            "tests": [test],
+            "timeout": timeout([test], control_seconds),
+        }
+
+    # The runs without a mutant go last, so state the mutant runs leave fails them rather
+    # than confirming a kill.
+    confirm_plan = [alone(m, t) for m, t in killer.items()]
+    confirm_plan += [alone("", t) for t in sorted(set(killer.values()))]
+    confirm = {
+        (r["mutant"], o["test"]): o["outcome"]
+        for r in run_plan("confirm", confirm_plan, out, mutate, args.jobs, args.root)
+        for o in r["outcomes"]
+    }
     killed_by_keep = {
-        r["mutant"] for r in keep_results if any(o["outcome"] in FAILURES for o in r["outcomes"])
+        m
+        for m, t in killer.items()
+        if confirm.get((m, t)) in FAILURES and confirm.get(("", t)) == "passed"
     }
 
     drop_tests = {
@@ -338,6 +370,23 @@ def main(argv: list[str] | None = None) -> int:
             if test not in seen:
                 reasons.setdefault(test, f"no outcome under {name}")
 
+    function_of = {
+        f"{module_name(f)}.{str(m['mutant']).partition('__mutmut_')[0]}": f"{f}::{m['function']}"
+        for f, found in located.items()
+        for m in found
+    }
+    decided = [audit.tests[i] for i in np.flatnonzero(wave).tolist()]
+    files = sorted({t.split("::")[0] for t in decided})
+    hits = collection_hits(files, out, mutate, args.root) if files else {}
+    for where, names in sorted(hits.items()):
+        calls = sorted(function_of[n] for n in names if n in function_of)
+        folder, _, base = where.rpartition("/")
+        for test in decided:
+            file = test.split("::")[0]
+            below = base == "conftest.py" and file.startswith(f"{folder}/" if folder else "")
+            if calls and (where in ("", file) or below):
+                reasons.setdefault(test, f"its module runs {calls[0]} at collection")
+
     needed = greedy(killers, durations)
     undecided = {t: reason for t, reason in reasons.items() if t not in needed}
     deletable = sorted(wave_tests - needed - undecided.keys())
@@ -355,7 +404,8 @@ def main(argv: list[str] | None = None) -> int:
         "max_tests": args.max_tests,
         "per_line": args.per_line,
         "mutants": len(mutants),
-        "killed_by_kept_tests": len(killed_by_keep),
+        "kept_kills_confirmed": len(killed_by_keep),
+        "kept_kills_unconfirmed": len(killer) - len(killed_by_keep),
         "killed_only_by_candidates": len([k for k in killers.values() if k]),
         "survivors": len(survivors),
         "candidates": len(wave_tests),
