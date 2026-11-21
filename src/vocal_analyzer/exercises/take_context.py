@@ -42,7 +42,7 @@ UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 StoredRecordId = Annotated[str, StringConstraints(pattern=f"^({UUID_PATTERN}|[0-9a-f]{{12}})$")]
 SegmentId = Annotated[str, MinLen(1), MaxLen(32)]
 NonEmpty = Annotated[str, MinLen(1)]
-# Sixteen hex characters: effective_goal_fingerprint and definition_digest.
+# Sixteen hex characters: goal_fingerprint and definition_digest.
 Fingerprint = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
 PositiveHz = Annotated[float, Gt(0)]
 
