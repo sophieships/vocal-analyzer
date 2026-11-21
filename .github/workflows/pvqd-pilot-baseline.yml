@@ -64,6 +64,19 @@ jobs:
           echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; from benchmarks.suites import manifest_for_subset; print(corpus_cache_key("pvqd-pilot", "all", manifest_for_subset("pvqd-pilot", "all")))')" >> "$GITHUB_ENV"
           echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; from benchmarks.suites import manifest_for_subset; print(normalized_cache_key("pvqd-pilot", "all", manifest_for_subset("pvqd-pilot", "all")))')" >> "$GITHUB_ENV"
 
+      # GitHub deletes a cache that no run has read for seven days. This job runs once
+      # a week, so it found its cache only when it started earlier in the week than the
+      # run before it: the runs of 2026-11-01, 11-08 and 11-15 found none and
+      # downloaded the 296 files again (47 minutes on 2026-11-15). A self-hosted
+      # runner keeps the files on its own disk (scripts/ci_corpus_store.py), where a
+      # job that fails or times out still saves what it downloaded. Hosted runners keep
+      # GitHub's cache.
+      - name: Restore corpus files from the runner's disk
+        if: runner.environment == 'self-hosted'
+        run: |
+          python3 scripts/ci_corpus_store.py restore "$CORPUS_KEY" benchmarks/.cache/downloads benchmarks/.cache/corpus
+          python3 scripts/ci_corpus_store.py restore "$NORMALIZED_KEY" benchmarks/.cache/normalized
+
       # Restore/save are split (instead of actions/cache) so a failed or
       # timed-out run still checkpoints whatever it materialized — entries
       # already on disk are skipped by materialize, so progress accumulates
@@ -76,6 +89,7 @@ jobs:
       # prefix match.
       - name: Restore corpus archives
         id: corpus-cache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -87,6 +101,7 @@ jobs:
 
       - name: Restore normalized corpus
         id: normalized-cache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@v4
         with:
           path: benchmarks/.cache/normalized
@@ -146,8 +161,14 @@ jobs:
           echo "CORPUS_FILES_AFTER=$(find benchmarks/.cache/downloads benchmarks/.cache/corpus -type f 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
           echo "NORMALIZED_FILES_AFTER=$(find benchmarks/.cache/normalized -type f 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
 
+      - name: Save corpus files to the runner's disk
+        if: always() && runner.environment == 'self-hosted' && env.CORPUS_KEY != '' && env.NORMALIZED_KEY != ''
+        run: |
+          python3 scripts/ci_corpus_store.py save "$CORPUS_KEY" benchmarks/.cache/downloads benchmarks/.cache/corpus
+          python3 scripts/ci_corpus_store.py save "$NORMALIZED_KEY" benchmarks/.cache/normalized
+
       - name: Save corpus archives
-        if: always() && env.CORPUS_FILES_AFTER != env.CORPUS_FILES_BEFORE
+        if: always() && runner.environment == 'github-hosted' && env.CORPUS_FILES_AFTER != env.CORPUS_FILES_BEFORE
         uses: actions/cache/save@v4
         with:
           path: |
@@ -156,7 +177,7 @@ jobs:
           key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}
 
       - name: Save normalized corpus
-        if: always() && env.NORMALIZED_FILES_AFTER != env.NORMALIZED_FILES_BEFORE
+        if: always() && runner.environment == 'github-hosted' && env.NORMALIZED_FILES_AFTER != env.NORMALIZED_FILES_BEFORE
         uses: actions/cache/save@v4
         with:
           path: benchmarks/.cache/normalized
