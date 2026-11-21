@@ -3,6 +3,8 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import sys
+import types
 from pathlib import Path
 
 import numpy as np
@@ -277,15 +279,15 @@ def test_a_candidate_that_runs_a_function_without_a_mutant_is_undecided(
     f, g, d = ("src/m.py", 5), ("src/m.py", 10), ("src/d.py", 2)
     runs = {
         "t.py::kept": [f, g, d],
-        "t.py::decorated": [f, g],
+        "t.py::unmutated_function": [f, g],
         "t.py::unmutated_file": [f, d],
         "t.py::plain": [f],
     }
-    candidates = ["t.py::decorated", "t.py::unmutated_file", "t.py::plain"]
+    candidates = ["t.py::unmutated_function", "t.py::unmutated_file", "t.py::plain"]
     sources = {"src/d.py": "def d():\n    return 1\n"}
     verdicts = _ablate(tmp_path, monkeypatch, runs, candidates, {}, sources=sources)
     assert verdicts == {
-        "t.py::decorated": "runs src/m.py::g, which has no mutant",
+        "t.py::unmutated_function": "runs src/m.py::g, which has no mutant",
         "t.py::unmutated_file": "runs src/d.py::d, which has no mutant",
         "t.py::plain": "deletable",
     }
@@ -306,3 +308,75 @@ def test_functions_include_redefinitions_and_definitions_inside_blocks() -> None
         "    def inner(): ...\n"
     )
     assert [key for key, _ in mutants.functions(tree)] == ["C.x", "C.x", "fallback", "outer"]
+
+
+UNTOUCHED = (
+    '"""Module."""\n'
+    "from __future__ import annotations\n"
+    "\n"
+    "import contextlib\n"
+    "\n"
+    "\n"
+    "class C:\n"
+    "    @property\n"
+    "    def size(self) -> int:\n"  # 9
+    '        """Doc."""\n'
+    "        return 5\n"
+    "\n"
+    "    @contextlib.contextmanager\n"
+    "    def opened(self):\n"  # 14
+    '        yield "file"\n'
+    "\n"
+    "    def one(self): return 1\n"
+)
+
+
+def test_functions_mutmut_left_as_they_are_get_stub_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    active = {"name": ""}
+    trampoline = types.ModuleType("mutmut.mutation.trampoline")
+    trampoline.get_mutant_under_test = lambda: active["name"]  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "mutmut.mutation.trampoline", trampoline)
+    code, names = mutants.add_stub_mutants(UNTOUCHED)
+    assert names == [
+        "xǁCǁsize__mutmut_stub_1",
+        "xǁCǁsize__mutmut_stub_2",
+        "xǁCǁsize__mutmut_stub_3",
+        "xǁCǁopened__mutmut_stub_1",
+    ]
+    namespace: dict[str, object] = {"__name__": "m"}
+    exec(code, namespace)
+    item = namespace["C"]()  # type: ignore[operator]
+
+    def observe(mutant: str) -> tuple[object, object, object]:
+        active["name"] = mutant
+        try:
+            with item.opened() as opened:
+                pass
+        except RuntimeError:
+            opened = "not entered"
+        return item.size, opened, item.one()
+
+    assert observe("") == (5, "file", 1)
+    assert observe("m.xǁCǁsize__mutmut_stub_1") == (None, "file", 1)
+    assert observe("m.xǁCǁsize__mutmut_stub_3") == (1, "file", 1)
+    assert observe("m.xǁCǁopened__mutmut_stub_1") == (5, "not entered", 1)
+    assert observe("other.xǁCǁsize__mutmut_stub_3") == (5, "file", 1)
+    assert namespace["C"].size.__doc__ == "Doc."  # type: ignore[attr-defined]
+
+
+def test_stub_guards_are_located_at_the_function_they_change(tmp_path: Path) -> None:
+    source = tmp_path / "mod.py"
+    source.write_text(UNTOUCHED)
+    (tmp_path / "cache").mkdir()
+    code, names = mutants.add_stub_mutants(UNTOUCHED)
+    key = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
+    (tmp_path / "cache" / f"mod-{key}.json").write_text(
+        json.dumps({"code": code, "mutants": names})
+    )
+    located = mutants.locate_mutants(source, tmp_path / "cache")
+    assert [(m["mutant"], m["function"], m["kind"], m["line"]) for m in located] == [
+        ("xǁCǁsize__mutmut_stub_1", "C.size", "stub", 9),
+        ("xǁCǁsize__mutmut_stub_2", "C.size", "stub", 9),
+        ("xǁCǁsize__mutmut_stub_3", "C.size", "stub", 9),
+        ("xǁCǁopened__mutmut_stub_1", "C.opened", "stub", 14),
+    ]

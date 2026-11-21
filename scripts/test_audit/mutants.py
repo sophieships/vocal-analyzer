@@ -3,7 +3,9 @@
 mutmut generates the mutants: each function becomes a trampoline that calls the
 original or one mutated copy, picked at call time. Next to mutmut's mutants this adds
 *stub* mutants, whose whole body returns a constant (extreme mutation): a function whose
-stubs no test notices is executed by the suite but not checked by it.
+stubs no test notices is executed by the suite but not checked by it. A function mutmut
+leaves as it is (decorated, with a non-literal default, or with nothing to mutate) gets
+its stubs as guards at the top of its body that return while that stub is active.
 """
 
 from __future__ import annotations
@@ -58,13 +60,20 @@ def _annotation_names(node: ast.expr | None) -> list[str]:
     return []
 
 
+def _generator(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    return any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(function))
+
+
+def _stub_values(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+    values = ["None"]
+    for name in _annotation_names(function.returns):
+        values.extend(v for v in STUB_VALUES.get(name, []) if v not in values)
+    return values
+
+
 def stub_bodies(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
     """Return the stub definitions (without names) to try for one function."""
-    generator = any(
-        isinstance(n, (ast.Yield, ast.YieldFrom))
-        for n in ast.walk(function)
-        if not isinstance(n, ast.Lambda)
-    )
+    generator = _generator(function)
     if isinstance(function, ast.AsyncFunctionDef):
         return (
             ["async def {name}(*args, **kwargs):\n    return\n    yield\n"]
@@ -73,14 +82,61 @@ def stub_bodies(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
         )
     if generator:
         return ["def {name}(*args, **kwargs):\n    return iter(())\n"]
-    values = ["None"]
-    for name in _annotation_names(function.returns):
-        values.extend(v for v in STUB_VALUES.get(name, []) if v not in values)
-    return [f"def {{name}}(*args, **kwargs):\n    return {value}\n" for value in values]
+    return [f"def {{name}}(*args, **kwargs):\n    return {v}\n" for v in _stub_values(function)]
+
+
+def _docstring(node: ast.stmt) -> bool:
+    return (
+        isinstance(node, ast.Expr)
+        and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, str)
+    )
+
+
+def _add_stub_guards(code: str, tree: ast.Module, taken: dict[str, int]) -> tuple[str, list[str]]:
+    """Stub guards for every function mutmut left as it is; ``taken`` counts used stubs."""
+    lines = (code.rstrip("\n") + "\n").splitlines(keepends=True)
+    inserts: list[tuple[int, str]] = []
+    names = []
+    for key, node in functions(tree):
+        trampolined = any(
+            getattr(getattr(d, "func", None), "id", "") == "_mutmut_mutated"
+            for d in node.decorator_list
+        )
+        first = node.body[0]
+        indent = lines[first.lineno - 1][: first.col_offset]
+        if "__mutmut_" in node.name or trampolined or indent.strip():
+            continue  # generated, trampolined, or a body that starts on the ``def`` line
+        cls, _, name = key.rpartition(".")
+        prefix = f"xǁ{cls}ǁ{name}__mutmut" if cls else f"x_{name}__mutmut"
+        plain = not _generator(node) and isinstance(node, ast.FunctionDef)
+        guards = []
+        for value in _stub_values(node) if plain else [""]:
+            taken[prefix] = taken.get(prefix, 0) + 1
+            names.append(f"{prefix}{STUB_PREFIX}{taken[prefix]}")
+            check = f"_mutmut_active() == __name__ + {'.' + names[-1]!r}"
+            guards.append(f"{indent}if {check}:\n{indent}    {f'return {value}'.strip()}\n")
+        at = first.end_lineno if _docstring(first) else first.lineno - 1
+        inserts.append((at or 0, "".join(guards)))
+    if not inserts:
+        return code, []
+    for at, text in sorted(inserts, reverse=True):
+        lines.insert(at, text)
+    head = 0
+    for statement in tree.body:
+        future = isinstance(statement, ast.ImportFrom) and statement.module == "__future__"
+        if not (future or (head == 0 and _docstring(statement))):
+            break
+        head = statement.end_lineno or 0
+    lines.insert(
+        head, "from mutmut.mutation.trampoline import get_mutant_under_test as _mutmut_active\n"
+    )
+    return "".join(lines), names
 
 
 def add_stub_mutants(code: str) -> tuple[str, list[str]]:
-    """Append stub mutants for every trampolined function in mutmut's output."""
+    """Add stub mutants to mutmut's output: in the mutant dict of every trampolined function,
+    and as guards at the top of every function mutmut left as it is (see the module doc)."""
     tree = ast.parse(code)
     origs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
     classmethods: set[str] = set()
@@ -95,8 +151,9 @@ def add_stub_mutants(code: str) -> tuple[str, list[str]]:
                     and any(k.arg == "is_classmethod" for k in decorator.keywords)
                 ):
                     classmethods.add(node.name)
-    lines = [code.rstrip("\n"), ""]
+    lines: list[str] = []
     names = []
+    taken: dict[str, int] = {}
     for prefix, orig in origs.items():
         if prefix.rpartition("ǁ")[2].removesuffix("__mutmut") in classmethods:
             continue  # the trampoline looks classmethod mutants up on the class
@@ -105,7 +162,9 @@ def add_stub_mutants(code: str) -> tuple[str, list[str]]:
             lines.append(body.replace("{name}", name))
             lines.append(f"mutants_{prefix}[{name!r}] = {name}\n")
             names.append(name)
-    return "\n".join(lines), names
+            taken[prefix] = n
+    guarded, guards = _add_stub_guards(code, tree, taken)
+    return "\n".join([guarded.rstrip("\n"), "", *lines]), [*names, *guards]
 
 
 def mutated_source(path: Path, cache: Path) -> tuple[str, list[str]]:
@@ -122,11 +181,8 @@ def mutated_source(path: Path, cache: Path) -> tuple[str, list[str]]:
     if mutmut.configuration._config is None:
         mutmut.configuration._config = type("Config", (), {"do_not_mutate_patterns": []})()
     mutated = mutate_file_contents(str(path), code)
-    if not mutated.mutant_names:
-        source, names = code, []
-    else:
-        source, stubs = add_stub_mutants(mutated.code)
-        names = [*mutated.mutant_names, *stubs]
+    source, stubs = add_stub_mutants(mutated.code if mutated.mutant_names else code)
+    names = [*mutated.mutant_names, *stubs]
     cache.mkdir(parents=True, exist_ok=True)
     cached.write_text(json.dumps({"code": source, "mutants": names}))
     return source, names
@@ -212,15 +268,17 @@ def locate_mutants(path: Path, cache: Path) -> list[dict[str, object]]:
         mangled, _, rest = name.partition("__mutmut_")
         key = _original_key(mangled)
         cls = key.rpartition(".")[0]
-        orig = generated.get(f"{cls}.{mangled}__mutmut_orig" if cls else f"{mangled}__mutmut_orig")
         original = originals.get(key)
-        if orig is None or original is None:
+        if original is None:
             continue
         if rest.startswith(STUB_PREFIX.strip("_")):
             line, kind = original.lineno, "stub"
         else:
+            orig = generated.get(
+                f"{cls}.{mangled}__mutmut_orig" if cls else f"{mangled}__mutmut_orig"
+            )
             mutant = generated.get(f"{cls}.{name}" if cls else name)
-            if mutant is None:
+            if orig is None or mutant is None:
                 continue
             offset = next(
                 (
