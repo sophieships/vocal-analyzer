@@ -58,6 +58,10 @@ bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (N
 bench-ptdb-expansion: ## Score 400 PTDB-TUG rows with EGG screening; downloads about 600 MB (PTDB_EXPANSION_ARGS="--workers 3")
 	uv run python -m benchmarks.ptdb_expansion $(PTDB_EXPANSION_ARGS)
 
+.PHONY: bench-keele-fda
+bench-keele-fda: ## Compare KEELE and FDA pitch references from the research-local cache
+	uv run python -m benchmarks.keele_fda $(KEELE_FDA_ARGS)
+
 .PHONY: bench-hillenbrand
 bench-hillenbrand: ## Score the research-local Hillenbrand vowel corpus; downloads about 22 MB
 	uv run python -m benchmarks.validation.hillenbrand_report $(HILLENBRAND_ARGS)
