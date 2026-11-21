@@ -4,7 +4,6 @@ export type Series = TimelineData['pitch_contour'];
 export type Grid = { step: number; values: Array<number | null> };
 export type Envelope = { step: number; mins: number[]; maxs: number[]; peak: number };
 export type ReferenceRange = NonNullable<AnalysisReport["ranges"]>[string];
-export const dispersionEstimator = 'timeline_burg_f1_f3_v1';
 /*
  * Pure time-series math for the Studio timeline — extracted so the smoothing
  * behavior (the difference between legible contours and per-frame spike noise)
