@@ -20,7 +20,7 @@ from vocal_analyzer.realtime.models import (
     RealtimePacket,
     RealtimeStatus,
 )
-from vocal_analyzer.realtime.transport import decode_float32_pcm, status_reasons
+from vocal_analyzer.realtime.transport import status_reasons
 
 DEFAULT_MAX_QUEUE_CHUNKS: Final[int] = 8
 DEFAULT_MAX_OUTPUT_PACKETS: Final[int] = 128
@@ -154,14 +154,6 @@ class RealtimeSession:
     def stats(self) -> RealtimeSessionStats:
         with self._guarded_lock():
             return self._stats_unlocked()
-
-    def enqueue_pcm(self, frame: bytes) -> RealtimeSessionStats:
-        """Decode and enqueue a binary little-endian float32 PCM frame."""
-        samples = decode_float32_pcm(
-            frame,
-            channel_count=self.config.channel_count,
-        )
-        return self.enqueue_samples(samples)
 
     def enqueue_samples(self, samples: np.ndarray) -> RealtimeSessionStats:
         """Enqueue already-decoded mono samples for analysis.

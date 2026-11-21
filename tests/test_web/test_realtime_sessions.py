@@ -42,9 +42,8 @@ class _BlockingAnalyzer:
         return self._inner.accept_samples(*args, **kwargs)
 
 
-def _pcm_frame(*, duration_s: float = 0.040) -> bytes:
-    fixture = sine_wave(sample_rate_hz=16_000, duration_s=duration_s)
-    return fixture.samples.astype("<f4").tobytes()
+def _mono_samples(*, duration_s: float = 0.040) -> np.ndarray:
+    return sine_wave(sample_rate_hz=16_000, duration_s=duration_s).samples
 
 
 def _wait_for(predicate, *, timeout_s: float = 1.0) -> None:
@@ -72,11 +71,11 @@ def test_realtime_session_drops_stale_pcm_when_analyzer_is_slow() -> None:
         max_queue_chunks=1,
     )
     try:
-        session.enqueue_pcm(_pcm_frame())
+        session.enqueue_samples(_mono_samples())
         assert started.wait(timeout=1.0)
 
-        session.enqueue_pcm(_pcm_frame())
-        stats = session.enqueue_pcm(_pcm_frame())
+        session.enqueue_samples(_mono_samples())
+        stats = session.enqueue_samples(_mono_samples())
 
         assert stats.queue_depth <= 1
         assert stats.dropped_packets >= 1
@@ -99,7 +98,7 @@ def test_realtime_session_close_cleans_queues_and_releases_manager_slot() -> Non
     session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
 
     assert manager.active_count == 1
-    session.enqueue_pcm(_pcm_frame())
+    session.enqueue_samples(_mono_samples())
     session.close(discard=True)
 
     stats = session.stats()
@@ -135,7 +134,7 @@ def test_realtime_session_close_releases_manager_slot_before_worker_join() -> No
     )
     replacement: RealtimeSession | None = None
     try:
-        session.enqueue_pcm(_pcm_frame())
+        session.enqueue_samples(_mono_samples())
         assert started.wait(timeout=1.0)
         close_thread.start()
 
@@ -167,9 +166,9 @@ def test_realtime_session_graceful_close_does_not_drop_full_queue() -> None:
         max_queue_chunks=1,
     )
     try:
-        session.enqueue_pcm(_pcm_frame())
+        session.enqueue_samples(_mono_samples())
         assert started.wait(timeout=1.0)
-        session.enqueue_pcm(_pcm_frame())
+        session.enqueue_samples(_mono_samples())
 
         close_thread = Thread(
             target=lambda: (session.close(discard=False), closed.set()),
