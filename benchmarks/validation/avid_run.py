@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 from dataclasses import asdict, dataclass, replace
+from itertools import pairwise
 from pathlib import Path
 from time import monotonic
 from zipfile import ZipFile
@@ -107,6 +108,19 @@ def score_session(
     }
 
 
+def reject_overlaps(original: str, selected: list[Located], accepted: list[Located]) -> None:
+    """Add ``accepted`` to the cuts already selected in ``original``; no two may share audio."""
+    selected.extend(accepted)
+    ordered = sorted(selected, key=lambda row: row.start)
+    for first, second in pairwise(ordered):
+        if first.end > second.start:
+            raise ValueError(
+                f"Overlapping AVID cuts in {original}: {first.segment.filename} "
+                f"[{first.start}, {first.end}) and {second.segment.filename} "
+                f"[{second.start}, {second.end})"
+            )
+
+
 def speaker_pitch(
     archive: ZipFile, originals: list[str], sentences: list[Segment]
 ) -> tuple[list[avid_report.PitchRow], list[dict[str, object]]]:
@@ -150,6 +164,7 @@ def speaker_pitch(
 
     pitch = []
     audits = []
+    selected: dict[str, list[Located]] = {}
     for session in (1, 2):
         segments = [row for row in sentences if row.session == session]
         ranked = sorted(candidates[session], key=lambda item: -item[0])
@@ -171,6 +186,7 @@ def speaker_pitch(
             found = locate_sentence(row, clips[row], raw_window, coarse_window)
             matches.append(replace(found, start=found.start + left, end=found.end + left))
         accepted = [row for row in matches if row.matched_s >= avid.MIN_MATCH_SECONDS]
+        reject_overlaps(name, selected.setdefault(name, []), accepted)
         rows, audit = score_session(accepted, raw, mic)
         pitch.extend(rows)
         audits.append(

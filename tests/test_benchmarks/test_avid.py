@@ -236,6 +236,28 @@ def test_speaker_pitch_rejects_two_originals_that_match_equally_well(
         avid_run.speaker_pitch(None, ["first.wav", "copy.wav"], list(clips))
 
 
+def test_speaker_pitch_rejects_cuts_that_overlap_in_the_original(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rate = avid.ORIGINAL_RATE_HZ
+    raw = np.random.default_rng(1366).normal(0, 0.02, (2, 18 * rate)).astype(np.float32)
+    clips = two_session_clips(rate, raw)
+    first = avid.Segment("sp1_s2_sen4_normal.wav", 1, "female", 2, "sen", 4, "normal")
+    second = avid.Segment("sp1_s2_sen5_normal.wav", 1, "female", 2, "sen", 5, "normal")
+    clips[first] = raw[0, 16 * rate : 17 * rate]
+    clips[second] = raw[0, 33 * rate // 2 : 35 * rate // 2]
+    monkeypatch.setattr(avid, "read_wav", lambda *_: (rate, raw))
+    monkeypatch.setattr(
+        avid_run,
+        "read_speech",
+        lambda _, cut: parselmouth.Sound(clips[cut], sampling_frequency=rate),
+    )
+    monkeypatch.setattr(avid_run, "score_session", lambda matches, *_: (matches, {}))
+
+    with pytest.raises(ValueError, match=r"sp1_s2_sen4_normal\.wav.*sp1_s2_sen5_normal\.wav"):
+        avid_run.speaker_pitch(None, ["original.wav"], list(clips))
+
+
 def test_speaker_pitch_rejects_a_cut_that_matches_only_the_other_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
