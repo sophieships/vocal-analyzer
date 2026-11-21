@@ -25,15 +25,18 @@ Environment (read when the plugin is imported, before conftest files import the 
 - ``VOCAL_TEST_AUDIT_RESULTS``: JSON lines file the parent appends results to: each
   entry's mutant, mode, tests and timeout with its ``status`` and ``outcomes``.
 - ``VOCAL_TEST_AUDIT_COLLECT``: JSON file to write after collection, in place of a plan:
-  with every mutated function reporting its calls, which ran while each test file was
-  collected (keyed by the file), while a conftest was imported (by the conftest's path) or
-  elsewhere before the tests ran (by ``""``).
+  with every mutated function reporting its calls, which calls test code made while each
+  test file was collected (keyed by the file), while a conftest was imported (by the
+  conftest's path) or elsewhere before the tests ran (by ``""``). A call is test code's
+  when, going outward from it, a file under ``tests/`` comes before any module body; a
+  library module calling one in its own body as it is imported is left out.
 
 :func:`run_plan` and :func:`collection_hits` set these and start the pytest process.
 """
 
 from __future__ import annotations
 
+import functools
 import importlib.abc
 import importlib.machinery
 import importlib.util
@@ -213,19 +216,30 @@ _FINDER = _install_finder()
 #: Collect mode: the calls by where they ran, and the test file being collected.
 _COLLECTED: dict[str, set[str]] = defaultdict(set)
 _COLLECTING = [""]
+_TESTS = os.path.join(os.path.realpath(os.getcwd()), "tests", "")  # pytest runs in the root
+
+
+@functools.cache
+def _in_tests(file: str) -> bool:
+    return os.path.realpath(file).startswith(_TESTS)
 
 
 def _record_hit(name: str, caller: str | None = None) -> None:
-    """Collect mode: note a mutated function's call where it ran (see the module doc)."""
-    where = _COLLECTING[-1]
+    """Collect mode: note a mutated function's call if test code made it (see the module doc)."""
+    codes = []
     frame: FrameType | None = sys._getframe(1)
     while frame is not None:
-        code = frame.f_code
-        if code.co_name == "<module>" and os.path.basename(code.co_filename) == "conftest.py":
-            where = code.co_filename
-            break
+        codes.append(frame.f_code)
         frame = frame.f_back
-    _COLLECTED[where].add(name)
+    side = next((c for c in codes if c.co_name == "<module>" or _in_tests(c.co_filename)), None)
+    if side is None or not _in_tests(side.co_filename):
+        return
+    conftests = [
+        c.co_filename
+        for c in codes
+        if c.co_name == "<module>" and os.path.basename(c.co_filename) == "conftest.py"
+    ]
+    _COLLECTED[conftests[0] if conftests else _COLLECTING[-1]].add(name)
 
 
 if os.environ.get("VOCAL_TEST_AUDIT_COLLECT"):

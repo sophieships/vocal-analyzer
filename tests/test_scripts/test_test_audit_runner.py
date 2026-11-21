@@ -239,3 +239,22 @@ def test_collection_notes_the_mutated_functions_each_test_file_and_conftest_ran(
         "tests/deep/conftest.py": ["toy.x_f"],
         "": ["toy.x_f"],
     }
+
+
+def test_collection_leaves_out_calls_a_library_module_makes_in_its_own_body_on_import(
+    toy: Path, tmp_path: Path
+) -> None:
+    (toy / "lib.py").write_text("from toy import f\n\nVALUE = f()\n")
+    (toy / "tests/test_lib.py").write_text(
+        "from lib import VALUE\n\n\ndef test_lib():\n    assert VALUE == 1\n"
+    )
+    (toy / "tests/helper.py").write_text("from toy import f\n\nHELPER = f()\n")
+    (toy / "tests/test_helper.py").write_text(
+        "from helper import HELPER\n\n\ndef test_helper():\n    assert HELPER == 1\n"
+    )
+    (toy / "tests/test_snapshot.py").write_text(
+        "from toy import f\n\nSNAPSHOT = f()\n\n\ndef test_snapshot():\n    assert SNAPSHOT == 1\n"
+    )
+    files = ["tests/test_lib.py", "tests/test_helper.py", "tests/test_snapshot.py"]
+    hits = mutation.collection_hits(files, tmp_path, tmp_path / "mutate.json", toy)
+    assert hits == {"tests/test_helper.py": ["toy.x_f"], "tests/test_snapshot.py": ["toy.x_f"]}

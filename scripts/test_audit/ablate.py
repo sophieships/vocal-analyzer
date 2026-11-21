@@ -19,9 +19,11 @@ wave of candidates (``--tests``: the candidates under some test paths):
    passes: state an earlier test left, or a timing flake, can fail a kept test.
 4. ``drop``: each mutant the kept tests miss, against every wave candidate on its line. A
    candidate also kills a mutant by skipping or xfailing, since it passed without one.
-5. ``collect``: the wave's test files collected only, noting the mutated functions their
-   collection runs. That code runs before any mutant is active, so a candidate whose
-   module, or a conftest above it, runs a function with a mutant then is undecided.
+5. ``collect``: the wave's test files collected only, noting the mutated functions test
+   code calls during collection. That code runs before any mutant is active, so a
+   candidate whose module, or a conftest above it, calls a function with a mutant then is
+   undecided. A value a library module computes at import is also computed before any
+   mutant is active, so a test that only asserts such a value can be judged deletable.
 6. ``report``: the candidates needed to kill what the kept tests miss are re-added by a
    greedy cover over those mutants (``needed.txt``); every other decided wave candidate
    can be deleted without losing an arc or a killed mutant (``deletable.txt``). The rest
