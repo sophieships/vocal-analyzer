@@ -199,9 +199,6 @@ class TakeContext(_ContextFields):
                     f"context.feedback.intervals[{index}].end_s must not precede start_s"
                 )
 
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> TakeContext:
         cls.validate_dict(data)
