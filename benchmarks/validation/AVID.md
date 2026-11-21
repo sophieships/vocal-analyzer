@@ -23,8 +23,10 @@ the suite orders speakers by SHA-256 of `avid-v4:<speaker-id>` and takes the fir
 It uses sentences 1–5 in each of the two sessions and paragraph 1 in session 1, at all
 four efforts, for 800 sentences and 80 paragraphs. Paragraph 1 has common text across
 speakers and efforts. The suite uses the published mono cuts as analyzer input.
-Each selected cut needs one matching label. A duplicate and a missing sentence
-label affect a speaker outside this sample.
+Each selected cut needs exactly one label row, and the run stops otherwise. In the
+published tables, speaker 35, who is outside this sample, has two labels for
+session-2 sentence 4 loud (`sp35_s2_sen4_loud.wav` and `sp35_s2_sen4_loud 2.wav`)
+and none for session-1 sentence 4 loud.
 
 To recover the same cut in the stereo originals, the suite finds the published
 waveform by normalized cross-correlation at 2 kHz and refines the match at the
@@ -32,7 +34,9 @@ published clip's rate. If the whole-cut offset verifies less than 0.15 s, the su
 tries 200 ms blocks at 100 ms intervals and keeps the offset with the most verified
 samples. The suite verifies sample times with a local correlation of at
 least 0.90 over 50 ms and masks frames outside this verified region. A sentence
-needs 0.15 s of verified waveform to enter the pitch comparison.
+needs 0.15 s of verified waveform to enter the pitch comparison. No two accepted
+cuts may share samples of one original recording; if two do, the run stops with an
+error that names both.
 
 The first three normal sentences in each session identify the microphone channel
 and resolve competing originals for the same speaker. A candidate needs at least two
@@ -63,11 +67,11 @@ instrumental pitch reference and effort labels. The suite has no pass thresholds
 
 ### Cached validation result
 
-One 20-speaker pitch replay from the verified local ZIP on November 20, 2026
-retained 796 of 800 sentences, with no cross-session overlaps.
-It scored 46,779 of 92,346 candidate sentence frames
-(50.66%) after waveform and EGG agreement checks. The 80
-whole-recording paragraph analyses are unchanged from the preceding run.
+One run of the 20 speakers from the verified local ZIP on November 20, 2026 retained
+796 of 800 sentences and all 80 paragraphs. The four excluded sentences are speaker
+31's session-1 sentence 1 at all four efforts: each verified 0.05 to 0.10 s of
+waveform, under the 0.15 s minimum. The run scored 46,779 of 92,346 candidate
+sentence frames (50.66%) after waveform and EGG agreement checks.
 
 | Group | Speakers (n) | Sentences (n) | Frames (n) | Scored frames (n) | Mutually voiced frames (n) | Octave errors (%) | Fine MAE (Hz) | V/UV agreement (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -83,3 +87,39 @@ whole-recording paragraph analyses are unchanged from the preceding run.
 | female normal, loud EGG mean >250 Hz | 4 | 40 | 4359 | 1998 | 1449 | 0.62 | 2.84 | 90.99 |
 | female loud, loud EGG mean >250 Hz | 4 | 40 | 4712 | 2239 | 1840 | 0.05 | 3.07 | 94.10 |
 | female very loud, loud EGG mean >250 Hz | 4 | 40 | 4629 | 1913 | 1634 | 0.06 | 3.05 | 94.15 |
+
+Octave error uses mutually voiced frames. Fine MAE excludes gross errors above 20% relative F0 error. V/UV agreement uses verified, finite EGG reference frames. The >250 Hz rows follow women whose mean voiced EGG F0 in loud speech exceeds 250 Hz.
+
+Paired paragraph differences from normal effort in the same run:
+
+| Group | Effort minus normal | Metric | Speaker pairs (n) | Mean delta | 95% interval |
+| --- | --- | --- | ---: | ---: | ---: |
+| all | soft | Dispersion (Hz) | 20 | +35.46 | +2.58 to +79.44 |
+| all | soft | CPPS (dB) | 20 | -1.40 | -1.78 to -1.04 |
+| all | soft | H1\*-H2\* (dB) | 20 | +3.25 | +1.66 to +4.87 |
+| all | loud | Dispersion (Hz) | 20 | -16.20 | -45.29 to +17.39 |
+| all | loud | CPPS (dB) | 20 | +0.69 | +0.39 to +1.06 |
+| all | loud | H1\*-H2\* (dB) | 20 | -1.21 | -1.98 to -0.38 |
+| all | very loud | Dispersion (Hz) | 20 | -34.20 | -67.87 to +7.12 |
+| all | very loud | CPPS (dB) | 20 | +0.65 | +0.32 to +0.99 |
+| all | very loud | H1\*-H2\* (dB) | 20 | -1.97 | -3.30 to -0.73 |
+| female | soft | Dispersion (Hz) | 10 | +62.40 | +5.01 to +141.18 |
+| female | soft | CPPS (dB) | 10 | -1.43 | -1.88 to -0.98 |
+| female | soft | H1\*-H2\* (dB) | 10 | +3.09 | +0.63 to +5.18 |
+| female | loud | Dispersion (Hz) | 10 | -2.25 | -39.47 to +52.77 |
+| female | loud | CPPS (dB) | 10 | +0.53 | +0.25 to +0.79 |
+| female | loud | H1\*-H2\* (dB) | 10 | -2.20 | -3.28 to -1.14 |
+| female | very loud | Dispersion (Hz) | 10 | -21.26 | -78.54 to +50.64 |
+| female | very loud | CPPS (dB) | 10 | +0.51 | +0.10 to +0.96 |
+| female | very loud | H1\*-H2\* (dB) | 10 | -3.66 | -5.45 to -2.04 |
+| male | soft | Dispersion (Hz) | 10 | +8.52 | -14.92 to +29.57 |
+| male | soft | CPPS (dB) | 10 | -1.37 | -1.94 to -0.81 |
+| male | soft | H1\*-H2\* (dB) | 10 | +3.41 | +1.21 to +5.62 |
+| male | loud | Dispersion (Hz) | 10 | -30.15 | -65.75 to +8.66 |
+| male | loud | CPPS (dB) | 10 | +0.84 | +0.30 to +1.49 |
+| male | loud | H1\*-H2\* (dB) | 10 | -0.22 | -1.18 to +0.71 |
+| male | very loud | Dispersion (Hz) | 10 | -47.13 | -79.54 to -13.45 |
+| male | very loud | CPPS (dB) | 10 | +0.78 | +0.27 to +1.28 |
+| male | very loud | H1\*-H2\* (dB) | 10 | -0.28 | -1.51 to +0.84 |
+
+Each speaker contributes one paired difference per metric and effort. Intervals use 2,000 speaker-level bootstrap resamples with seed 1366.
