@@ -10,6 +10,12 @@ test used to ``<VOCAL_TEST_AUDIT_OUT>/fixtures-<worker>.jsonl``, with the
 test's outcome, duration and markers and whether the test or one of its shared fixtures
 started a subprocess (seen through the interpreter's audit events).
 :mod:`scripts.test_audit.matrix` joins the two.
+
+Two cases are credited imprecisely. A shared instance's teardown branches go to every test
+that used it, including tests whose actions did not decide them, so a test can look
+coverage-redundant while it is the only one that drives a teardown branch; mutation
+ablation runs each mutant against only the tests it names and so still sees what that test
+checks. A fixture first fetched during a test's teardown is not credited to the test.
 """
 
 from __future__ import annotations
