@@ -17,6 +17,8 @@ of those default lanes until the terms are captured here.
 | Thorsten-Voice 44 kHz | https://datacollective.mozillafoundation.org/datasets/cmm4de9w500ntmh073nx14k7p | `CC0-1.0` | Yes | Yes | `public-open` eligible |
 | SpAA-LAB Vowels | https://zenodo.org/records/17611711 | `CC-BY-4.0` | Yes | Yes | `public-open` eligible |
 | PTDB-TUG | https://www.spsc.tugraz.at/databases-and-tools/ptdb-tug-pitch-tracking-database-from-graz-university-of-technology.html — ODbL-1.0 (database) plus DbCL-1.0 (contents) per the project page | `ODbL-1.0` | Yes (ODbL §3.1: "These rights explicitly include commercial use, and do not exclude any field of endeavour.") | Attribution + share-alike on publicly redistributed derivative databases (ODbL §4.4) | **Eligible under our reading** that per-entry `expected_values` tables shipped next to code are "Produced Works" (§4.5), not a "Derivative Database" (§4.4(b)). Manifest-side mapping: `license_spdx="ODbL-1.0"`, `commercial_use=True`, `redistribution="attribution"` — the `suite_lane()` classifier has no ODbL-specific branch, so share-alike is enforced by our usage pattern (download-on-demand), not by the classifier. Any future PR that ships a bulk derivative database must release it under ODbL or a compatible license. |
+| KEELE (adult passages) | [Zenodo 3921794](https://zenodo.org/records/3921794), `KEELE.zip` (DOI [10.21437/Eurospeech.1995-191](https://doi.org/10.21437/Eurospeech.1995-191)) | Unresolved. Zenodo labels the record "Other (Non-Commercial)" and describes KEELE as "free for noncommercial use". The same record says each corpus in its collection "allows redistribution" and also states "© 2020, Bastian Bechtold. All rights reserved". The original grant from the corpus authors is unverified. | Noncommercial use per the mirror | Original grant unverified | **Research-local only.** The mirror supplies 10 adult passages. `KEELE_mod.zip` is a separate modified release. Audio and supplied labels stay in the local cache. |
+| FDA | [University of Edinburgh project page](https://www.cstr.ed.ac.uk/research/projects/fda/) and [original-host archive](https://www.cstr.ed.ac.uk/research/projects/fda/fda_eval.tar.gz) (DOI [10.21437/Eurospeech.1993-241](https://doi.org/10.21437/Eurospeech.1993-241)) | Unresolved. The host describes files "used in the evaluation of fundamental frequency determination algorithms" and states "Unless explicitly stated otherwise, all material is copyright © The University of Edinburgh". | Unverified. The host offers the files for research evaluation. | Permission unverified | **Research-local only.** The archive supplies 100 utterances. Audio and supplied labels stay in the local cache. |
 | PVQD | https://data.mendeley.com/datasets/9dz247gnyb/4 (Walden, Monmouth University, Voice Foundation) | `CC-BY-4.0` | Yes | Yes (attribution required) | **Gold-standard lane eligible.** The `pvqd-pilot` suite now downloads the full 296-file human-rated connected-speech cohort through the Mendeley public API and verifies file-level SHA256/size metadata. |
 | Munson–Dolquist 2025 | https://osf.io/n3twm/ (Munson and Dolquist, JSLHR, DOI 10.1044/2025_JSLHR-24-00756) | `CC-BY-4.0` | Yes | Yes (attribution required) | **`public-open` eligible.** The `munson-dolquist` suite downloads all 242 WAVs on demand and checks each against its SHA256 in the OSF listing, whose digest is pinned; the stimulus manifest built in the cache at download time carries the workbook's acoustics and listener shares for the offline report only. Speakers gave explicit public-sharing consent. |
 | Palette of Transmasculine Voices | https://doi.org/10.13020/0fas-n510 (University of Minnesota) | `CC-BY-NC-ND-3.0-US` | No | Non-commercial with attribution, no derivatives | **Research-local only.** The opt-in `palette` suite reads 540 sentence WAVs and their paired Praat TextGrids. The archive includes the public-sharing consent form. Do not identify or contact speakers. |
@@ -117,6 +119,39 @@ are written to `benchmarks/.artifacts/hillenbrand`.
   Keep the audio, workbook, annotations and per-recording artifacts local. Palette
   baseline paths resolve inside the ignored `benchmarks/private_local/palette/`
   directory.
+
+## KEELE and FDA local pitch validation
+
+Place both original archives in `benchmarks/.cache/downloads/research-local/`.
+The adapter checks the archive sizes and pinned SHA-256 hashes before reading
+the speech, KEELE EGG and reference members. The downloads total 39,879,246 bytes.
+The study runs outside the default suites and baseline registry.
+The [KEELE and FDA study report](KEELE_FDA.md) records the aggregate measurements.
+
+```sh
+cache=benchmarks/.cache/downloads/research-local
+mkdir -p "$cache"
+curl -fL --max-filesize 22782212 'https://zenodo.org/records/3921794/files/KEELE.zip?download=1' -o "$cache/KEELE.zip"
+curl -fL --max-filesize 17097034 'https://www.cstr.ed.ac.uk/research/projects/fda/fda_eval.tar.gz' -o "$cache/fda_eval.tar.gz"
+make bench-keele-fda
+```
+
+Use `KEELE_FDA_ARGS="--output path/to/results.json"` to save the aggregate
+JSON. The command uses the shipped adaptive pitch estimator and PTDB-TUG
+frame metrics with a 10 ms hop. KEELE is scored at its label times. FDA F0 is
+interpolated at the analyzer's frame times between events within each
+uninterrupted contour. Gaps are scored as unvoiced. Its original
+reference floor is 50 Hz for the male speaker and 120 Hz for the female
+speaker, so the latter offers no female vocal fry coverage.
+
+KEELE's primary scores exclude both negative-F0 uncertainty states. The adapter
+restores the original speech-only flag of −1 from the mirror's −20,000 value.
+The JSON reports the states separately and shows the effect of counting them
+as unvoiced. It reports the three high-F0 passages separately and checks the
+supplied 250–300 Hz annotations against raw EGG cycle spacing and
+autocorrelation. The report covers both directions of octave disagreement.
+Corpus materials stay in the research-local cache, and no thresholds are
+set from this study.
 
 ## References
 

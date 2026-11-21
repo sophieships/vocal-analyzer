@@ -97,7 +97,10 @@ def read_wav(payload: bytes) -> tuple[np.ndarray, int]:
             raise ValueError(f"expected 16-bit PCM, got {8 * handle.getsampwidth()}-bit")
         channels = handle.getnchannels()
         rate = handle.getframerate()
-        frames = handle.readframes(handle.getnframes())
+        frame_count = handle.getnframes()
+        frames = handle.readframes(frame_count)
+        if len(frames) != frame_count * channels * 2:
+            raise ValueError("truncated PCM WAV")
     samples = np.frombuffer(frames, dtype="<i2").astype(float) / 32768.0
     return samples.reshape(-1, channels).T, rate
 
