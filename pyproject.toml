@@ -183,6 +183,11 @@ pitch-bench = [
     "pyworld-prebuilt==0.3.6.post1",
     "swift-f0==0.3.0",
 ]
+# Mutant generation for scripts/test_audit/mutation.py (`make test-audit-mutation`). CI does
+# not install it.
+test-audit = [
+    "mutmut==3.8.1",
+]
 
 [tool.uv.sources]
 vocal-analyzer-core = { path = "rust/crates/vocal-core-py" }
