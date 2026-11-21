@@ -198,6 +198,9 @@ jobs:
           --cov-report=term-missing
           -q
 
+      # Workers: one per CPU on macOS, at most 8 (the Mac runners have 8 performance
+      # cores: 8 workers ran the suite in 81 to 84 s there, 4 in 130 to 131 s, 12 in
+      # 87 to 88 s). The Linux runners keep 4, because the heavy-job slots share their cores.
       - name: Run tests
         id: tests
         background: true
@@ -207,7 +210,8 @@ jobs:
         run: >
           scripts/ci_heavy.sh uv run pytest
           -m "not regression and not performance${{ needs.changes.outputs.ui == 'false' && ' and not frontend' || '' }}"
-          -n 4
+          -n ${{ runner.os == 'macOS' && 'auto' || '4' }}
+          --maxprocesses 8
           --dist loadgroup
           -q
 
