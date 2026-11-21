@@ -25,6 +25,8 @@ import pytest
 
 from toy import f
 
+DATA = Path(os.environ["VOCAL_ANALYZER_DATA_DIR"])  # bound once, in the plan's process
+
 
 def test_hang():
     if f() != 1:
@@ -60,6 +62,12 @@ def test_fresh_dirs():
         marker = Path(os.environ[name]) / "marker"
         assert not marker.exists()
         marker.write_text("x")
+
+
+def test_collection_dir():
+    marker = DATA / "collection-marker"
+    assert not marker.exists()
+    marker.write_text("x")
 """
 
 Run = Callable[..., list[dict[str, object]]]
@@ -127,6 +135,12 @@ def test_each_mutant_child_starts_with_empty_home_and_data_directories(run: Run)
     plan = [entry(MUTANT, ["test_fresh_dirs"]), entry("", ["test_fresh_dirs"])]
     results = run(plan, jobs=1)
     assert [o["outcome"] for r in results for o in r["outcomes"]] == ["passed", "passed"]
+
+
+def test_each_plan_starts_with_an_empty_run_directory(run: Run) -> None:
+    first = run([entry("", ["test_collection_dir"])], name="first")
+    second = run([entry("", ["test_collection_dir"])], name="second")
+    assert [o["outcome"] for r in first + second for o in r["outcomes"]] == ["passed", "passed"]
 
 
 def test_a_rerun_reuses_only_results_whose_whole_plan_entry_is_unchanged(

@@ -98,6 +98,7 @@ def run_plan(
     tests = sorted({t for entry in plan for t in entry["tests"]})
     if tests:
         files = sorted({t.split("::")[0] for t in tests})
+        _remove(out / "sandbox")  # paths bound at collection must not see an earlier plan's files
         env = {
             **os.environ,
             **_sandbox(out / "sandbox"),
