@@ -37,6 +37,20 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
 - `ptdb_expansion.py`: 400-row PTDB-TUG pitch study with EGG screening and speaker-bootstrap
   thresholds ([benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md)).
 - `corridor_survey.py`: per-WAV formant-ceiling selection survey (see [benchmarks/CORRIDOR_LEGS.md](benchmarks/CORRIDOR_LEGS.md)).
+- `ceiling_scorecard.py`: the scorecard a change to formant-ceiling selection (#1191) is judged
+  by (`make bench-ceiling-scorecard`, which needs the `anchors` group). It measures each
+  recording through the saved analysis in windows (the full recording, the first 60 s and
+  90 s, the middle third, the last 90 s and both halves; a fixed-length window only when the
+  recording is longer) and reports each window's ceiling and dispersion and the median and
+  largest absolute gap to the full recording. Inputs: 24 sketch renders with configured F4
+  (F4 and D4 error), 16 LibriSpeech test-clean utterances pinned by SHA-256, and the long
+  recordings in `--private-dir`, which is skipped when absent. Its acceptance rows are the
+  sustained-vowel baselines in both corridor legs and the female /a/ F4 within the F4 limit of
+  an LPC measurement made independently of the analyzer. Given two
+  `make bench-hillenbrand` outputs (`--hillenbrand-candidate`, `--hillenbrand-baseline`), it
+  compares them per token with `benchmarks/validation/hillenbrand_compare.py`: F1-F4 MAE,
+  tokens better or worse by more than `--margin-hz` (default 20 Hz), for all tokens, children
+  and the #1357 broad-pole candidates. `--sections` picks a subset.
 - `perf/`: speed and memory harness. `validation/`: external acoustic anchors and comparators
   (PTDB-TUG, SpAA-LAB, synthetic formants, PVQD, openSMILE exports). `perception/`: PVQD CAPE-V
   voice-quality model training (`[perception]` extra).
