@@ -341,3 +341,21 @@ def test_shared_fixtures_a_test_reaches_at_run_time_are_credited_to_it(serial: A
         "tests/test_b.py::test_indirect[True]": {"knob_on"},
         "tests/test_b.py::test_indirect[False]": {"knob_off"},
     }
+
+
+def test_each_test_is_credited_with_the_shared_fixture_instance_it_used(
+    serial: Audit, two_workers: Audit
+) -> None:
+    # One conftest fixture, set up once per module, takes a different branch in each.
+    assert _rows(
+        serial, "test_b.py::test_module_instance_b", "test_c.py::test_module_instance_c"
+    ) == {
+        "tests/test_b.py::test_module_instance_b": {"module_b"},
+        "tests/test_c.py::test_module_instance_c": {"module_c"},
+    }
+    # One module fixture, set up on each of two workers, takes a different branch on each.
+    on_one, on_two = _rows(two_workers, "test_a.py::test_on_one", "test_a.py::test_on_two").values()
+    assert {frozenset(on_one), frozenset(on_two)} == {
+        frozenset({"worker_first"}),
+        frozenset({"worker_other"}),
+    }

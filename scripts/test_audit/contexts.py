@@ -3,9 +3,10 @@
 Load it with ``-p scripts.test_audit.contexts`` next to ``--cov`` (and without
 ``--cov-context``). A test's own setup and call run under the context ``<nodeid>|run``,
 where ``<nodeid>`` is the pytest node id without the ``@<group>`` suffix xdist adds under
-``--dist loadgroup``. A fixture wider than function scope runs once for many tests, so its
-setup runs under ``fixture|<id>`` instead, and the plugin writes which of those fixture
-contexts each test used to ``<VOCAL_TEST_AUDIT_OUT>/fixtures-<worker>.jsonl``, with the
+``--dist loadgroup``. A fixture wider than function scope runs once for many tests, so
+each instance of it (one setup on one xdist worker) runs under its own
+``fixture|<worker>:<n>|<id>`` context instead, and the plugin writes which instances each
+test used to ``<VOCAL_TEST_AUDIT_OUT>/fixtures-<worker>.jsonl``, with the
 test's outcome, duration and markers and whether the test or one of its shared fixtures
 started a subprocess (seen through the interpreter's audit events). Teardown is not
 recorded. :mod:`scripts.test_audit.matrix` joins the two.
@@ -13,6 +14,7 @@ recorded. :mod:`scripts.test_audit.matrix` joins the two.
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import sys
@@ -29,6 +31,7 @@ _needs: dict[str, set[str]] = {}  # instance -> instances its setup fetched by n
 _stack: list[str] = [""]
 _spawned: set[str] = set()
 _SPAWN_EVENTS = {"subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.spawn"}
+_setups = itertools.count()
 
 
 def _audit(event: str, args: tuple[object, ...]) -> None:
@@ -55,10 +58,15 @@ def _pop() -> None:
     _switch(_stack[-1])
 
 
+def _worker() -> str:
+    return os.environ.get("PYTEST_XDIST_WORKER", "main")
+
+
 def fixture_context(fixturedef: Any, param_index: int | None) -> str:
-    """Name the context one instance of a shared fixture runs under."""
+    """Name a new instance of a shared fixture: each setup on each worker is a separate one."""
     suffix = "" if param_index is None else f"[{param_index}]"
-    return f"fixture|{fixturedef.baseid}::{fixturedef.argname}{suffix}"
+    instance = f"{_worker()}:{next(_setups)}"
+    return f"fixture|{instance}|{fixturedef.baseid}::{fixturedef.argname}{suffix}"
 
 
 def _shared_instances(request: Any, fixturedefs: Iterable[Any]) -> set[str]:
@@ -159,8 +167,7 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     out = os.environ.get("VOCAL_TEST_AUDIT_OUT")
     if not out or not _records:
         return
-    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
-    path = Path(out) / f"fixtures-{worker}.jsonl"
+    path = Path(out) / f"fixtures-{_worker()}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as handle:
         for record in _records.values():
