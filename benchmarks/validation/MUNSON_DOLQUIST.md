@@ -65,5 +65,25 @@ holds everything that compares against the workbook or the listeners:
 No workbook value or listener share enters a metric, tolerance or baseline, and the suite
 makes no perceived-gender claim.
 
+## Formant perturbation result
+
+The two formant contrasts below are median ratios over pairs of one speaker's sentence
+(12 pairs from 12 speakers each; the workbook's aVTL has 11 pairs for B over Y), from one
+Linux x86-64 run of the suite and the offline report. The F0 contrasts A over X (13 pairs)
+and Y over A (12 pairs) move our pitch median by 0.8995 and 1.2215 against nominal 0.9 and
+1.2222, and leave our formant readings within 0.8 %.
+
+| Contrast | Nominal ratio | Formant dispersion | F1 | F2 | F3 | VTL | Workbook aVTL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Formants lowered (Z over X) | 0.9 | 0.9526 | 0.9186 | 0.9258 | 0.9363 | 1.05 | 1.0356 |
+| Formants raised, F0 raised in both (B over Y) | 1.1 | 1.0514 | 1.1266 | 1.0911 | 1.0748 | 0.9513 | 0.9084 |
+
+Formant dispersion moves in the direction of the shift but by about half of it: 4.7 % and
+5.1 % for nominal 10 % shifts. F1 to F3 each move 6.4 % to 12.7 %, and the workbook's aVTL,
+computed by another lab, moves 3.6 % and 9.2 %. Formant dispersion is a least-squares slope
+over the F1–F4 medians, which with all four present weights F1 and F4 three times as much as
+F2 and F3. The report does not list F4, and why dispersion moves less than F1 to F3 is not
+yet established.
+
 The registry baseline is `munson-dolquist-v1-16khz`, blessed on the Mac. It gates each row's
 whole-recording readings against the blessed values; no CI job runs the suite (#1463).
