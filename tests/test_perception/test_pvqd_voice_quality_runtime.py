@@ -449,13 +449,13 @@ def test_shipped_artifact_refuses_other_measurement_method(field):
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
-def test_shipped_artifact_withholds_ratings_after_broad_f4_retry():
+def test_shipped_artifact_withholds_ratings_after_an_adopted_f4_refit():
     from vocal_analyzer.engine.method_versions import analysis_method_versions
 
     result = _result()
     result.analysis_method_version = analysis_method_versions(
         ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False,
-        f4_retry_ran=True,
+        f4_refit_adopted=True,
     )
 
     assert predict_pvqd_voice_quality(result) is None

@@ -116,13 +116,18 @@ def _median_or_nan(values: np.ndarray) -> float:
     return float(np.median(values)) if len(values) else math.nan
 
 
-def _f4_median(read: Callable[[int, float], float], voiced_times: np.ndarray) -> float:
-    """Median usable F4 frequency or bandwidth on the selected ceiling's voiced frames."""
+def _sample_upper_track(
+    read: Callable[[int, float], float], index: int, voiced_times: np.ndarray
+) -> np.ndarray:
+    """Sample an F4 or F5 frequency or bandwidth track; NaN where Praat cannot read it."""
     try:
-        values = _sample_track(read, 4, voiced_times)
+        return _sample_track(read, index, voiced_times)
     except parselmouth.PraatError:
-        # An unreadable fourth track cannot support a refit decision.
-        return math.nan
+        # An unreadable upper track is undefined, which the F4 retry treats as no support.
+        return np.full(len(voiced_times), math.nan)
+
+
+def _positive_median(values: np.ndarray) -> float:
     return _median_or_nan(values[np.isfinite(values) & (values > 0)])
 
 
@@ -246,12 +251,72 @@ class _CorridorCandidate:
     plausible: bool
 
 
+# Same-ceiling F4 retry (#1351). A five-formant Burg fit can put a broad pole in the
+# fourth slot and the fourth resonance in the fifth. The retry looks for that pattern in
+# the winning fit (median F4 bandwidth above 900 Hz, median F5 bandwidth at most the
+# 600 Hz limit) and refits with four formants at the same ceiling. On the 1,668
+# Hillenbrand vowels a 600 Hz trigger with no F5 check changed 237 tokens and raised
+# saved F4 and F3 error; all thresholds here were chosen on that corpus (see
+# docs/validation-method-changes.md).
+F4_RETRY_BANDWIDTH_HZ = 900.0
+# The refit's F4 must be usable on at least this share of the frames where the
+# five-formant F4 was usable.
+F4_RETRY_MIN_SUPPORT = 0.5
+# Largest rise in roughness plus F1-F3 bandwidth cost (the ranking cost without its
+# identity term) that the refit may bring.
+F4_RETRY_MAX_COST_RISE = 12.0
+
+
+def _has_broad_f4(best: _CorridorCandidate, voiced_times: np.ndarray) -> bool:
+    """True when the winner's F4 is broad and a narrow resonance sits in the fifth slot."""
+    width = best.formant.get_bandwidth_at_time
+    b4 = _positive_median(_sample_upper_track(width, 4, voiced_times))
+    b5 = _positive_median(_sample_upper_track(width, 5, voiced_times))
+    return b4 > F4_RETRY_BANDWIDTH_HZ and b5 <= FORMANT_BANDWIDTH_LIMIT_HZ
+
+
 def _ranking_cost(candidate: _CorridorCandidate, consensus: FormantMedians | None) -> float:
     """Roughness plus identity-continuity plus bandwidth cost of a plausible candidate."""
     return (
         candidate.track.roughness
         + _identity_cost(candidate.track.medians, consensus)
         + _bandwidth_cost(candidate.track.bandwidths)
+    )
+
+
+def _adopt_f4_refit(
+    best: _CorridorCandidate,
+    refit: _CorridorCandidate,
+    voiced_times: np.ndarray,
+    *,
+    in_band: Callable[[float, float], bool],
+) -> bool:
+    """Return whether the four-formant refit replaces the five-formant winner.
+
+    The refit must keep plausible F1-F3 identities, put an in-band F4 that is narrower
+    than the winner's, keep F4 support on enough frames, and not raise the roughness
+    plus bandwidth cost by more than ``F4_RETRY_MAX_COST_RISE``. *in_band* is
+    ``formant_analysis.is_formant_within_ceiling``, which decides whether an F4 reading
+    is usable at the winner's ceiling.
+    """
+    ceiling = best.formant_ceiling_hz
+
+    def f4(candidate: _CorridorCandidate) -> tuple[np.ndarray, float]:
+        values = _sample_upper_track(candidate.formant.get_value_at_time, 4, voiced_times)
+        widths = _sample_upper_track(candidate.formant.get_bandwidth_at_time, 4, voiced_times)
+        usable = np.array([in_band(value, ceiling) for value in values], dtype=bool)
+        return values[usable], _positive_median(widths)
+
+    base_values, base_width = f4(best)
+    refit_values, refit_width = f4(refit)
+    cost_rise = _ranking_cost(refit, None) - _ranking_cost(best, None)
+    return (
+        refit.plausible
+        and _identity_cost(refit.track.medians, best.track.medians) == 0
+        and in_band(_median_or_nan(refit_values), ceiling)
+        and refit_width < base_width
+        and len(refit_values) >= F4_RETRY_MIN_SUPPORT * len(base_values)
+        and cost_rise <= F4_RETRY_MAX_COST_RISE
     )
 
 

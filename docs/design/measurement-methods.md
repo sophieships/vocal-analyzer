@@ -84,24 +84,36 @@ median-normalized F1–F3 roughness, missing-frame penalty,
 plausibility floor, identity cost and bandwidth cost. Ties prefer the lower
 ceiling, then the original order.
 
-If the winner has five formants and its median F4 bandwidth exceeds 600 Hz,
-the search tries four formants at that same ceiling (#1351), reusing a cached
-fit when available. The refit's median F4 must be in-band and narrower in
-bandwidth. Both fits must have plausible F1–F3 medians, and each refit median
-must be within a factor of 1.25 of the corresponding original median.
-The selected Burg object supplies every downstream formant measurement.
-Whole-recording dispersion remains the fitted
+If the winner has five formants, its median F4 bandwidth exceeds 900 Hz and
+its median F5 bandwidth is at most 600 Hz, the search fits four formants at
+that same ceiling (#1351), reusing a cached fit when available. This is the
+case where a broad pole sits in the F4 slot and the real F4 is reported as F5.
+The four-formant fit replaces the winner only when all of these hold:
+
+- its F1–F3 medians are plausible and each is within a factor of 1.25 of the
+  winner's;
+- its median F4 is in-band and its median F4 bandwidth is narrower;
+- its F4 is defined on at least half as many voiced frames as the winner's F4;
+- its F1–F3 roughness plus bandwidth cost, the ranking cost without the
+  identity term, is at most 12 above the winner's.
+
+The last two checks reject refits that remove the broad F4 by losing F4
+altogether or by moving a broad pole into F3. The 900 Hz trigger and the
+support and cost limits were chosen on the Hillenbrand vowels
+(`docs/validation-method-changes.md`). The selected Burg object supplies every
+downstream formant measurement. Whole-recording dispersion remains the fitted
 slope over the available F1–F4 medians, with at least three usable formants, and
 VTL remains its existing unit conversion.
 
-The method records which retry ran, including when the original fit wins.
-`PreparedFormantAnalysis.reduced_order_search_ran` records either retry.
-When `f4_retry_ran` is set, the F4 column applies even if the earlier search
-already evaluated the four-formant fit. With neither retry, the corridor
-search uses its ordinary versions. Fixed ceilings and the pitch heuristic
-keep their existing versions.
+The F1–F3 order search changes the method whenever it runs, including when the
+original order wins. The F4 retry changes it only when its four-formant fit is
+adopted; a rejected retry leaves the result and its versions as the ordinary
+search would. `PreparedFormantAnalysis.reduced_order_search_ran` records the
+F1–F3 search or an adopted F4 refit, and `f4_refit_adopted` selects the F4
+column. With neither, the corridor search uses its ordinary versions. Fixed
+ceilings and the pitch heuristic keep their existing versions.
 
-| Stored measurement | F1–F3 retry alone | F4 retry |
+| Stored measurement | F1–F3 retry alone | Adopted F4 refit |
 |---|---:|---:|
 | Whole-recording F1–F3, including the flat `formants.f1_median`–`f3_median` aliases | 5 | 7 |
 | Flat F1–F3 aliases backed only by per-vowel aggregates | 6 | 8 |
@@ -125,10 +137,10 @@ pitch use independent extraction paths and retain their methods.
 
 The packaged PVQD perception model lists the F1–F3 retry's input methods in
 `experimental_method_versions` (#1128). Eligible analyses using those methods
-receive CAPE-V predictions marked experimental. The F4 retry's inputs await
-a separate compatibility decision. An analysis carrying those versions gets
-`incompatible_model` and all four predictions (severity, roughness, breathiness
-and strain) are withheld, even if the retry retained the original fit.
+receive CAPE-V predictions marked experimental. The adopted F4 refit's inputs
+await a separate compatibility decision. An analysis carrying those versions
+gets `incompatible_model` and all four predictions (severity, roughness,
+breathiness and strain) are withheld. A rejected F4 retry keeps the rating.
 
 The phase-1 C measurements for #1129 found expanded-search stamps on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.

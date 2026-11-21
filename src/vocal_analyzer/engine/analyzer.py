@@ -392,7 +392,7 @@ def analyze_workspace(
         reduced_order_search_ran=(
             formant_analysis is not None and formant_analysis.reduced_order_search_ran
         ),
-        f4_retry_ran=formant_analysis is not None and formant_analysis.f4_retry_ran,
+        f4_refit_adopted=formant_analysis is not None and formant_analysis.f4_refit_adopted,
         per_vowel_only=(
             formant_result.whole_recording is None and formant_result.per_vowel is not None
         ),

@@ -31,7 +31,7 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "formants.per_vowel.evidence.mean_stability": "3",
 }
 
-# Versions for the F1-F3 order search and the same-ceiling F4 retry, respectively.
+# Versions for the F1-F3 order search and for an adopted same-ceiling F4 refit.
 _REDUCED_ORDER_METHOD_VERSIONS: dict[str, tuple[str, str]] = {
     **{f"formants.f{i}_median": ("5", "7") for i in (1, 2, 3)},
     **{f"formants.whole_recording.f{i}_median": ("5", "7") for i in (1, 2, 3)},
@@ -106,12 +106,13 @@ TRANSCRIPTION_METHOD_VERSIONS: dict[str, str] = {
 
 def analysis_method_versions(
     *, ceiling_search_ran: bool, reduced_order_search_ran: bool, per_vowel_only: bool,
-    f4_retry_ran: bool = False,
+    f4_refit_adopted: bool = False,
 ) -> dict[str, str]:
     """Return the method versions an analysis stamps on its result.
 
-    Either order retry changes the method when it runs, even if the original
-    fit wins. Flat F1-F3 aliases follow the source of the reported medians.
+    The F1-F3 order search (#878) changes the method when it runs, even if the
+    original order wins. The F4 retry (#1351) changes it only when its refit is
+    adopted. Flat F1-F3 aliases follow the source of the reported medians.
     """
     method_versions = dict(ANALYSIS_METHOD_VERSIONS)
     if ceiling_search_ran:
@@ -122,7 +123,7 @@ def analysis_method_versions(
         })
     if reduced_order_search_ran:
         method_versions.update({
-            field: f4 if f4_retry_ran else coarse
+            field: f4 if f4_refit_adopted else coarse
             for field, (coarse, f4) in _REDUCED_ORDER_METHOD_VERSIONS.items()
         })
     if per_vowel_only:

@@ -1,6 +1,7 @@
 """Method provenance from the analyzer's executed formant-search path."""
 
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -115,7 +116,9 @@ def test_f4_retry_stamps_downstream_methods(sine_200hz, mode, flat_f1):
 
     config = AnalysisConfig(formant_mode=mode)
     workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-    analysis = replace(workspace.formant_analysis, reduced_order_search_ran=True, f4_retry_ran=True)
+    analysis = replace(
+        workspace.formant_analysis, reduced_order_search_ran=True, f4_refit_adopted=True
+    )
     result = analyze_workspace(replace(workspace, formant_analysis=analysis), config=config)
     versions = result.analysis_method_version
 
@@ -135,3 +138,38 @@ def test_f4_retry_stamps_downstream_methods(sine_200hz, mode, flat_f1):
         "f0_tilt_coherence.score": "3",
     }.items():
         assert method_version(versions, field) == expected
+
+
+SPEECH_WAV = Path(__file__).resolve().parents[2] / "spikes" / "fixtures" / "cmu-slt-a0001.wav"
+
+
+def test_rejected_f4_retry_keeps_the_method_stamps_and_the_rating(monkeypatch):
+    from vocal_analyzer.engine import formant_scoring
+    from vocal_analyzer.engine.analyzer import analyze_sound
+    from vocal_analyzer.engine.audio import load_audio
+    from vocal_analyzer.perception.pvqd_voice_quality import (
+        _load_default_pvqd_voice_quality_artifact,
+        load_pvqd_voice_quality_artifact,
+        predict_pvqd_voice_quality,
+    )
+
+    _load_default_pvqd_voice_quality_artifact.cache_clear()
+    artifact = load_pvqd_voice_quality_artifact()
+    sound = load_audio(SPEECH_WAV)
+    ordinary = analyze_sound(sound, file_path=str(SPEECH_WAV))
+    refits = []
+
+    def reject(best, refit, voiced_times, *, in_band):
+        refits.append(refit.formant)
+        return False
+
+    monkeypatch.setattr(formant_scoring, "_has_broad_f4", lambda best, voiced_times: True)
+    monkeypatch.setattr(formant_scoring, "_adopt_f4_refit", reject)
+    rejected = analyze_sound(sound, file_path=str(SPEECH_WAV))
+
+    assert len(refits) == 1
+    assert rejected.formants == ordinary.formants
+    assert rejected.analysis_method_version == ordinary.analysis_method_version
+    prediction = predict_pvqd_voice_quality(rejected, artifact)
+    assert prediction is not None
+    assert prediction.model_version == "pvqd-perception-v3"

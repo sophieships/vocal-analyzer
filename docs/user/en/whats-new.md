@@ -10,7 +10,7 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## November 2026
 
-- Saved resonance readings can change when the analyzer retries a broad fourth formant. On recordings that trigger this retry, the four estimated voice-quality ratings appear under **Not measured** ([Voice quality, estimated](/docs/quality#voice-quality-estimated)).
+- Saved resonance readings can change when the analyzer replaces a broad fourth formant with a four-formant fit. On recordings where it does, the four estimated voice-quality ratings appear under **Not measured** ([Voice quality, estimated](/docs/quality#voice-quality-estimated)).
 - In the browser version, an update of the app no longer asks you to download the whole analyzer again (about 23 MB); the app downloads only the parts that changed when you open it, usually well under 1 MB ([Where your voice goes](/docs/privacy)).
 - In the installed app, a transcription model you have already downloaded loads without contacting Hugging Face, so transcription works offline, and the app turns off Hugging Face's telemetry.
 - The installed app answers only requests addressed to its own names (`localhost`, `127.0.0.1`, `[::1]`, the `serve --host` address and names you allow), so a web page on another site can no longer read your recordings by pointing its own name at your computer. A tailnet install must allow its tailnet name once: `VOCAL_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net make service-install`.
