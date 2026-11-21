@@ -36,8 +36,9 @@ and supply WAVs to batch runs. Single-file requests
 can use the pinned URL when the archive lacks the WAV. Both extraction and reuse check
 each WAV's size and SHA256. Normalized WAVs are reused when their recorded raw and
 normalized SHA256 digests match the current files. Legacy cache entries rebuild once.
-Building the manifest and running the offline report read the workbook, which needs openpyxl
-from the `perception` extra. 240 rows are rated;
+Only the first manifest build reads the workbook, which needs openpyxl from the `perception`
+extra. The stimulus pin also covers each WAV's OSF URL, so a change of OSF's link format
+fails the first build until the pin is updated. 240 rows are rated;
 `POV_003_sent16_Y` and `POV_009_sent12_Z` have no workbook row and stay out of every perception
 join. Empty workbook cells stay null. The manifest keeps the listeners' gender categorization
 shares (three listener groups) and leaves out the orientation columns.
@@ -81,9 +82,10 @@ and Y over A (12 pairs) move our pitch median by 0.8995 and 1.2215 against nomin
 Formant dispersion moves in the direction of the shift but by about half of it: 4.7 % and
 5.1 % for nominal 10 % shifts. F1 to F3 each move 6.4 % to 12.7 %, and the workbook's aVTL,
 computed by another lab, moves 3.6 % and 9.2 %. Formant dispersion is a least-squares slope
-over the F1–F4 medians, which with all four present weights F1 and F4 three times as much as
-F2 and F3. The report does not list F4, and why dispersion moves less than F1 to F3 is not
-yet established.
+over the F1–F4 medians; with all four present it equals 0.3 × (F4 − F1) + 0.1 × (F3 − F2),
+so a proportional shift of F1 to F3 moves it by the same proportion only if F4 shifts by that
+proportion too. The report does not list F4, and why dispersion moves less than F1 to F3 is
+not yet established.
 
 The registry baseline is `munson-dolquist-v1-16khz`, blessed on the Mac. It gates each row's
 whole-recording readings against the blessed values; no CI job runs the suite (#1463).
