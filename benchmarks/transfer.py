@@ -47,7 +47,9 @@ def verify_digest(spec: ArchiveSpec, path: Path) -> None:
         )
 
 
-def _attempt_download(spec: ArchiveSpec, destination: Path) -> None:
+def _attempt_download(
+    spec: ArchiveSpec, destination: Path, *, max_bytes: int | None = None
+) -> None:
     """Fetch one archive into ``destination``, verifying the pinned digest."""
     request = urllib.request.Request(spec.url, headers={"User-Agent": "vocal-analyzer-benchmarks"})
     with tempfile.NamedTemporaryFile(
@@ -70,8 +72,10 @@ def _attempt_download(spec: ArchiveSpec, destination: Path) -> None:
                     chunk = response.read(ARCHIVE_CHUNK_BYTES)
                     if not chunk:
                         break
-                    output.write(chunk)
                     received += len(chunk)
+                    if max_bytes is not None and received > max_bytes:
+                        raise ValueError(f"Archive exceeds the {max_bytes}-byte download limit")
+                    output.write(chunk)
         except Exception as exc:
             raise RuntimeError(
                 f"Failed to download archive {spec.key} from {spec.url}: {exc}"
@@ -91,11 +95,13 @@ def _attempt_download(spec: ArchiveSpec, destination: Path) -> None:
         raise
 
 
-def download_with_retries(spec: ArchiveSpec, destination: Path) -> None:
+def download_with_retries(
+    spec: ArchiveSpec, destination: Path, *, max_bytes: int | None = None
+) -> None:
     last_error: Exception | None = None
     for attempt in range(1, ARCHIVE_DOWNLOAD_ATTEMPTS + 1):
         try:
-            _attempt_download(spec, destination)
+            _attempt_download(spec, destination, max_bytes=max_bytes)
             return
         except (RuntimeError, ValueError) as exc:
             # RuntimeError covers transport faults (including the read-timeout

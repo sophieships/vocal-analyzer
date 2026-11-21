@@ -62,6 +62,10 @@ bench-ptdb-expansion: ## Score 400 PTDB-TUG rows with EGG screening; downloads a
 bench-keele-fda: ## Compare KEELE and FDA pitch references from the research-local cache
 	uv run python -m benchmarks.keele_fda $(KEELE_FDA_ARGS)
 
+.PHONY: bench-hillenbrand
+bench-hillenbrand: ## Score the research-local Hillenbrand vowel corpus; downloads about 22 MB
+	uv run python -m benchmarks.validation.hillenbrand_report $(HILLENBRAND_ARGS)
+
 .PHONY: bench-phone-aligner
 bench-phone-aligner: ## Score phone aligners on LibriSpeech test-clean; downloads about 1.2 GB (PHONE_ALIGNER_ARGS="--per-speaker 20")
 	uv run --extra transcribe --extra neural python -m benchmarks.phone_aligner.run $(PHONE_ALIGNER_ARGS)
