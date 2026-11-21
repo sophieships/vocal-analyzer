@@ -37,11 +37,6 @@ def decode_pcm_frame(
     return interleaved, mono
 
 
-def decode_float32_pcm(frame: bytes | memoryview, *, channel_count: int) -> np.ndarray:
-    """Decode interleaved little-endian float32 PCM and downmix to mono."""
-    return decode_pcm_frame(frame, channel_count=channel_count)[1]
-
-
 def status_reasons(
     existing: tuple[RealtimeReasonCode, ...],
     *,

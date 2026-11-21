@@ -15,7 +15,7 @@ from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
 from vocal_analyzer.realtime.recorder import PcmRecorder
-from vocal_analyzer.realtime.transport import decode_float32_pcm, decode_pcm_frame
+from vocal_analyzer.realtime.transport import decode_pcm_frame
 from vocal_analyzer.web.realtime_sessions import (
     ActiveRealtimeSessionLimitError,
     RealtimeSession,
@@ -358,18 +358,18 @@ def test_realtime_session_manager_enforces_active_session_limit() -> None:
         session.close()
 
 
-def test_decode_float32_pcm_downmixes_stereo_and_rejects_bad_frames() -> None:
+def test_decode_pcm_frame_downmixes_stereo_and_rejects_bad_frames() -> None:
     stereo = np.array([1.0, -1.0, 0.25, 0.75], dtype="<f4")
 
-    assert decode_float32_pcm(stereo.tobytes(), channel_count=2).tolist() == [0.0, 0.5]
+    assert decode_pcm_frame(stereo.tobytes(), channel_count=2)[1].tolist() == [0.0, 0.5]
 
     with pytest.raises(ValueError, match="finite"):
-        decode_float32_pcm(
+        decode_pcm_frame(
             np.array([np.nan], dtype="<f4").tobytes(),
             channel_count=1,
         )
     with pytest.raises(ValueError, match="float32"):
-        decode_float32_pcm(b"\x00", channel_count=1)
+        decode_pcm_frame(b"\x00", channel_count=1)
 
 
 def test_decode_pcm_frame_returns_interleaved_and_mono() -> None:
