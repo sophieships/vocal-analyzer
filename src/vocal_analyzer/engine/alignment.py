@@ -5,8 +5,7 @@ timestamps already exposed as :class:`TranscriptSegment` values. The MFA
 backend is deliberately experimental and dependency-light: it shells out to a
 caller-installed ``mfa`` command and caller-supplied dictionary/acoustic model
 paths instead of adding forced-alignment packages to the base environment.
-The CTC phone aligner (``engine/ctc_alignment.py``) needs the ``neural`` extra;
-``engine/alignment_backends.py`` picks a backend by name.
+The CTC phone aligner (``engine/ctc_alignment.py``) needs the ``neural`` extra.
 """
 
 from __future__ import annotations

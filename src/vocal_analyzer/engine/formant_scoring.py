@@ -125,7 +125,7 @@ def _score_formant_track(
     systematically accrues a smaller raw-Hz cost — biasing the corridor search
     toward lower ceilings regardless of true track smoothness (issue #432). This
     matches the per-formant normalization in the Escudero et al. corridor
-    method that ``select_formant_ceiling_corridor`` implements. Median (rather
+    method that ``_select_formant_analysis_corridor`` implements. Median (rather
     than per-frame log-Hz) normalization uses one robust scale per track, so a
     single outlier frame cannot rescale its neighbors' contributions.
 

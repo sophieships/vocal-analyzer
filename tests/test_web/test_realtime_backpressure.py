@@ -441,6 +441,4 @@ def test_realtime_finalization_failure_discards_temp_audio(
 
     assert message["error"]["code"] == "audio_save_failed"
     assert created_recorders
-    recorder = created_recorders[0]
-    assert not recorder.raw_path.exists()
-    assert recorder.finalized_path is None or not recorder.finalized_path.exists()
+    assert not list(tmp_path.glob("vocal-analyzer-realtime-*"))

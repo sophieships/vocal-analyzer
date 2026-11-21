@@ -302,7 +302,6 @@ def test_extract_formants_uses_aligned_vowels_when_available():
     )
 
     assert result.whole_recording is not None
-    assert result.primary_source() == "whole-recording"
     assert result.per_vowel is not None
     assert result.per_vowel.evidence is not None
     assert result.per_vowel.evidence.language_model == "aligned_vowel_segments"
@@ -477,7 +476,9 @@ def test_corridor_whole_recording_stays_primary_source(sine_200hz: parselmouth.S
     result = extract_formants(
         sine_200hz, voiced_info=voiced_info, mode="both", optimize_ceiling=True
     )
-    assert result.primary_source() == "whole-recording"
+    assert result.whole_recording is not None
+    assert result.per_vowel is not None
+    assert result.f1_median == result.whole_recording.f1_median
 
 
 def test_per_vowel_ceiling_roundtrip_guards_segment_readings(caplog):

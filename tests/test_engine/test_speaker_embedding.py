@@ -30,15 +30,13 @@ def _make_sound(duration_s: float = 2.0, sample_rate: int = 16_000) -> parselmou
     return parselmouth.Sound(samples, sampling_frequency=sample_rate)
 
 
-def _manifest_for(path: Path, embedding_dim: int = 256) -> NeuralModelManifest:
+def _manifest_for(path: Path) -> NeuralModelManifest:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return NeuralModelManifest(
         name="stub_embedder",
         version="v1",
         sha256=digest,
         filename=path.name,
-        input_spec="float32[1, T, 80]",
-        output_spec=f"float32[1, {embedding_dim}]",
     )
 
 

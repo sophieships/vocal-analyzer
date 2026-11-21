@@ -516,14 +516,6 @@ class FormantResult:
             return self.per_vowel.aggregate
         return None
 
-    def primary_source(self) -> str:
-        """Return the analysis mode currently backing the flat aggregate fields."""
-        if self.whole_recording is not None:
-            return "whole-recording"
-        if self.per_vowel is not None:
-            return "per-vowel"
-        return "unavailable"
-
     @property
     def f1_median(self) -> float:
         aggregate = self.primary_aggregate()

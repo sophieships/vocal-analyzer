@@ -143,11 +143,6 @@ def metric_family(metric_key: str) -> MetricFamily:
     return _METRIC_FAMILIES.get(metric_key, MetricFamily.OTHER)
 
 
-def family_default_key(family: MetricFamily) -> str | None:
-    """Return the canonical default field key for a family, if any."""
-    return _FAMILY_DEFAULT_KEYS.get(family)
-
-
 def is_family_default(metric_key: str) -> bool:
     """Whether ``metric_key`` is the canonical default for its own family."""
     return _FAMILY_DEFAULT_KEYS.get(metric_family(metric_key)) == metric_key

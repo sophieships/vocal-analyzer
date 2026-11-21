@@ -18,7 +18,6 @@ from vocal_analyzer.engine.audio import (
     too_short_message,
 )
 
-_FLOAT32_BYTES: Final[int] = np.dtype("<f4").itemsize
 _INT16_MAX: Final[float] = float(np.iinfo(np.int16).max)
 
 
@@ -59,16 +58,8 @@ class PcmRecorder:
         self._finalize_failed = False
 
     @property
-    def raw_path(self) -> Path:
-        return self._raw_path
-
-    @property
     def duration_s(self) -> float:
         return self._sample_frames / self.sample_rate_hz
-
-    @property
-    def finalized_path(self) -> Path | None:
-        return self._final_wav_path
 
     def append_samples(self, samples: np.ndarray) -> None:
         """Append mono or shaped float32 samples in the recorder's channel count."""
@@ -83,18 +74,6 @@ class PcmRecorder:
         int16 = np.round(np.clip(frames, -1.0, 1.0) * _INT16_MAX).astype("<i2")
         self._raw_handle.write(int16.tobytes())
         self._sample_frames += len(frames)
-
-    def append_float32_pcm(self, frame: bytes) -> None:
-        """Append interleaved little-endian float32 PCM bytes."""
-        self._ensure_open()
-        if not frame:
-            return
-        if len(frame) % _FLOAT32_BYTES:
-            raise ValueError("audio frame must contain little-endian float32 PCM samples")
-        samples = np.frombuffer(frame, dtype="<f4")
-        if len(samples) % self.channel_count:
-            raise ValueError("audio frame sample count must align to channel_count")
-        self.append_samples(samples.reshape(-1, self.channel_count))
 
     def finalize_wav(self, destination: Path | None = None) -> Path:
         """Write a WAV file and return its path."""

@@ -5,7 +5,6 @@ import pytest
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
-    Range,
 )
 
 
@@ -70,14 +69,6 @@ def test_dispersion_classification_boundary_androgynous_feminine():
     """Per #75 the androgynous→feminine boundary moved from 1150 to 1175 Hz."""
     assert FORMANT_DISPERSION_RANGES.classify(1175.0) == "feminine"
     assert FORMANT_DISPERSION_RANGES.classify(1174.9) == "androgynous"
-
-
-def test_range_contains():
-    r = Range("test", 100, 200)
-    assert r.contains(150)
-    assert r.contains(100)  # inclusive low
-    assert not r.contains(200)  # exclusive high
-    assert not r.contains(99)
 
 
 def test_classify_rejects_none_with_explicit_typeerror():

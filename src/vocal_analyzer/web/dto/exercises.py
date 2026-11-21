@@ -16,15 +16,12 @@ from vocal_analyzer.exercises.models import (
     ExerciseDefinition,
     ExerciseKind,
     ExerciseMetric,
-    ExerciseTargetPoint,
     SeparationPolicy,
     StageKind,
 )
 from vocal_analyzer.exercises.segments import (
     FeedbackVisibility,
-    Segment,
     SegmentAdvance,
-    SegmentSequence,
     SequenceEnd,
     SequenceStart,
 )
@@ -56,10 +53,6 @@ class ExerciseTargetPointView(BaseDTO):
     time_s: float
     value: float
 
-    @classmethod
-    def from_domain(cls, point: ExerciseTargetPoint) -> ExerciseTargetPointView:
-        return cls(**point.to_dict())
-
 
 class SegmentView(BaseDTO):
     id: str = Field(min_length=1, max_length=32)
@@ -71,10 +64,6 @@ class SegmentView(BaseDTO):
     shows_supplied_text: bool = False
     advance: SegmentAdvance = "manual"
 
-    @classmethod
-    def from_domain(cls, segment: Segment) -> SegmentView:
-        return cls.model_validate(segment.to_dict())
-
 
 class SegmentSequenceView(BaseDTO):
     id: str
@@ -85,10 +74,6 @@ class SegmentSequenceView(BaseDTO):
     description: str = ""
     group: str | None = None
     supplied_group: str | None = None
-
-    @classmethod
-    def from_domain(cls, sequence: SegmentSequence) -> SegmentSequenceView:
-        return cls.model_validate(sequence.to_dict())
 
 
 class ExerciseDefinitionView(BaseDTO):

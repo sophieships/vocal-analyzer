@@ -1880,37 +1880,6 @@ def test_formant_result_primary_aggregate_uses_per_vowel_when_needed() -> None:
     assert aggregate.f3_median is None
 
 
-def test_formant_result_primary_source_reports_selected_mode() -> None:
-    assert FormantResult().primary_source() == "unavailable"
-    assert (
-        FormantResult(
-            whole_recording=WholeRecordingFormantAnalysis(
-                f1_median=550.0,
-                f2_median=1650.0,
-                f3_median=2800.0,
-                num_voiced_frames=100,
-                f4_median=3600.0,
-                formant_ceiling_hz=5250.0,
-                formant_dispersion_hz=1125.0,
-                vtl_cm=15.56,
-            )
-        ).primary_source()
-        == "whole-recording"
-    )
-    assert (
-        FormantResult(
-            per_vowel=PerVowelFormantAnalysis(
-                aggregate=FormantAggregate(
-                    f1_median=510.0,
-                    f2_median=1680.0,
-                    f3_median=None,
-                ),
-            )
-        ).primary_source()
-        == "per-vowel"
-    )
-
-
 def test_formant_result_round_trip_preserves_optional_whole_recording_metadata() -> None:
     original = FormantResult(
         whole_recording=WholeRecordingFormantAnalysis(
@@ -2067,10 +2036,12 @@ def test_invalid_persisted_formants_degrade_with_warning(vtl_cm, caplog):
                             "f3_median": 2500.0, "num_voiced_frames": 12,
                             "formant_dispersion_hz": 1125.0, "vtl_cm": vtl_cm},
     })
-    assert result.primary_source() == "unavailable"
+    assert result.whole_recording is None
+    assert result.per_vowel is None
     assert "Invalid stored formants" in caplog.text
     payload = _make_result().to_dict()
     payload["formants"]["whole_recording"]["vtl_cm"] = vtl_cm
     restored = AnalysisResult.from_dict(payload)
     assert restored.pitch.median == payload["pitch"]["median"]
-    assert restored.formants.primary_source() == "unavailable"
+    assert restored.formants.whole_recording is None
+    assert restored.formants.per_vowel is None
