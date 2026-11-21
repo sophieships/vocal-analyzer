@@ -54,7 +54,7 @@ def normalize_entry(
     """Convert a raw file to a mono WAV at production's analysis rate (16 kHz at most)."""
     ensure_layout()
     destination = normalized_path(manifest, entry)
-    if entry.dataset == "munson_dolquist":
+    if entry.dataset in {"munson_dolquist", "vctk"}:
         _normalize_pinned_audio(raw_path, destination, force=force)
         return destination
     anchor_provenance = None

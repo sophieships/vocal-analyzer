@@ -102,6 +102,9 @@ bench-ceiling-scorecard: ## Score formant-ceiling window stability and acceptanc
 .PHONY: bench-avid
 bench-avid: ## Run the local AVID effort suite; caches a 9.95 GB ZIP (AVID_ARGS="--out <dir>")
 	uv run python -m benchmarks.validation.avid_run $(AVID_ARGS)
+.PHONY: bench-vctk-report
+bench-vctk-report: ## Summarize a VCTK continuity run (VCTK_REPORT_ARGS="<run-dir> --rows <output.json>")
+	@uv run python -m benchmarks.validation.vctk_report $(VCTK_REPORT_ARGS)
 
 .PHONY: bench-phone-aligner
 bench-phone-aligner: ## Score phone aligners on LibriSpeech test-clean; downloads about 1.2 GB (PHONE_ALIGNER_ARGS="--per-speaker 20")

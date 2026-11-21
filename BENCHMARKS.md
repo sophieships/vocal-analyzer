@@ -100,6 +100,24 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
   scored against the musician-corrected F0 CSVs. Both pitch suites record
   `result.pitch_reference` per row with the PTDB-TUG frame metrics
   ([benchmarks/PITCH_REFERENCES.md](benchmarks/PITCH_REFERENCES.md)).
+- `vctk-continuity`: 40 female-labeled and 20 male-labeled VCTK 0.92 speakers.
+  Eligibility requires mic1 audio and matching transcript entries for all 19
+  Rainbow clips (006–024) and at least ten newspaper sentences. Four release-noted
+  mixed endings are excluded. Each eligible sex-by-accent cell receives one seat.
+  The remaining seats go to the largest eligible cell size divided by its current
+  seats plus one, with ties in accent order. A versioned hash of the speaker ID
+  orders candidates within each cell. Each speaker contributes one concatenated
+  Rainbow row and the first ten available newspaper sentences in numeric order.
+  The official ZIP is read by byte range into the local corpus cache. The engine's
+  normal benchmark preprocessing converts the 48 kHz mono source to 16 kHz. Run
+  `make bench BENCH_ARGS="--suite vctk-continuity --corridor on"` and then
+  `make bench-vctk-report VCTK_REPORT_ARGS="<run-dir> --rows <output.json>"`.
+  The report checks saved cohort provenance and includes each displayed F0
+  distribution and per-vowel coverage component. Cache writers hash the audio
+  before publishing it. The next analysis run refreshes legacy cache receipts.
+  Reporting can reuse the original run.
+  Published notes document low-frequency noise on mic1. The suite has no blessed
+  baseline or independent acoustic references.
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`.
 
 The [OPENGLOT research-local suite](benchmarks/validation/OPENGLOT.md) runs with

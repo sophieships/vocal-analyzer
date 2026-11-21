@@ -33,6 +33,7 @@ from benchmarks.validation import (
     ptdb_tug,
     svd,
     synthetic_formants,
+    vctk,
     world_resynth,
 )
 
@@ -52,6 +53,9 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
     spec = manifest.archive(entry.archive_key)
     if spec.key == munson_dolquist.OSF_ARCHIVE_KEY:
         munson_dolquist.materialize_wav(spec, entry, raw_path, force=force)
+        return raw_path
+    if spec.format == "vctk_zip":
+        vctk.materialize_entries(spec, [(entry, raw_path)], force=force)
         return raw_path
     if spec.format == "klattwerk_anchors":
         klattwerk_anchors.materialize_entry(spec, entry, raw_path, force=force)
@@ -122,6 +126,11 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
 
     for archive_key, archive_entries in entries_by_archive.items():
         spec = manifest.archive(archive_key)
+        if spec.format == "vctk_zip":
+            targets = [(entry, _raw_entry_path(manifest, entry)) for entry in archive_entries]
+            vctk.materialize_entries(spec, targets, force=force)
+            resolved.update({entry.entry_id: str(path) for entry, path in targets})
+            continue
         if spec.format in {"klattwerk_anchors", "world_resynth"}:
             for entry in archive_entries:
                 resolved[entry.entry_id] = str(materialize_entry(manifest, entry, force=force))
