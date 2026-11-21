@@ -309,31 +309,6 @@ def _select_formant_analysis_corridor(
     )
 
 
-def select_formant_ceiling_corridor(
-    sound: parselmouth.Sound,
-    voiced_times: np.ndarray,
-    *,
-    max_number_of_formants: int = 5,
-) -> float:
-    """Pick the Burg ceiling that produces the smoothest formant tracks.
-
-    Runs a coarse-to-fine search over CORRIDOR_CEILINGS_HZ (see
-    ``_select_formant_analysis_corridor``) and returns the plausible grid
-    ceiling with the lowest roughness plus identity-continuity and bandwidth
-    cost (Escudero et al. corridor method, with a plausibility floor).
-
-    Raises ``parselmouth.PraatError`` if every candidate ceiling fails.
-    """
-    selection = _select_formant_analysis_corridor(
-        sound,
-        voiced_times,
-        max_number_of_formants=max_number_of_formants,
-    )
-    if selection is None:
-        raise parselmouth.PraatError("Corridor ceiling search failed for all candidates.")
-    return selection.formant_ceiling_hz
-
-
 def select_formant_ceiling(
     pitch_median_hz: float | None,
     *,
