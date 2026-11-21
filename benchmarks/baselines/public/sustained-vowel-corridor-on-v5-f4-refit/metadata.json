@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "corridor": "on",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
+    "python_version": "3.11.16"
+  },
+  "git": {
+    "branch": "detached-fa1a74a6",
+    "dirty": false,
+    "sha": "fa1a74a63e56aead4d259efc07ffaede611cd5f1",
+    "short_sha": "fa1a74a6"
+  },
+  "subset": "all",
+  "suite": "sustained-vowel",
+  "timestamp": "2026-11-21T04:24:02.395789+00:00"
+}
