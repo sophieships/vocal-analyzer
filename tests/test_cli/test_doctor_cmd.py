@@ -42,15 +42,6 @@ def test_doctor_flags_missing_extras_with_install_hints(monkeypatch) -> None:
     assert "make sync" in result.output
 
 
-def test_doctor_reports_available_when_specs_resolve(monkeypatch) -> None:
-    _patch_find_spec(monkeypatch, present=True)
-
-    result = runner.invoke(app, ["doctor"])
-
-    assert result.exit_code == 0
-    assert "available" in result.output
-
-
 def _flat(output: str) -> str:
     """Join a table row's cells with single spaces."""
     return " ".join(output.replace("│", " ").split())

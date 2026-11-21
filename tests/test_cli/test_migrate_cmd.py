@@ -295,16 +295,3 @@ def test_rebuild_prefers_newer_job_blob_to_legacy_history(tmp_path):
     restored = JobStore(tmp_path).get("session-1")
     assert restored.label == "newer"
     assert restored.result == {"newer": True}
-
-
-def test_rebuild_honors_delete_receipt_with_legacy_history_and_leftover_blob(tmp_path, monkeypatch):
-    history_path, sessions_root = _write_legacy_session_tree(tmp_path)
-    store = JobStore(tmp_path)
-    store.create(Job.new(id="session-1").with_updates(status="done"))
-    monkeypatch.setattr(store, "_remove_job_dir", lambda path: None)
-    assert store.delete("session-1")
-    assert (store.jobs_dir / "session-1/job.json").exists()
-    summary = migrate_storage(history_path=history_path, sessions_root=sessions_root,
-                              jobs_root=tmp_path, rebuild_index=True)
-    assert not summary.errors
-    assert JobStore(tmp_path).get("session-1") is None

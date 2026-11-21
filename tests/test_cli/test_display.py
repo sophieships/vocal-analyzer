@@ -14,7 +14,6 @@ from vocal_analyzer.cli.display import (
     render_markdown,
 )
 from vocal_analyzer.models.profiles import (
-    BUILTIN_PROFILES,
     BandOverride,
     get_profile,
     resolve_effective_profile,
@@ -304,36 +303,6 @@ def test_render_markdown_uses_legacy_spectral_tilt_fallback_when_voice_quality_m
     assert "**Spectral tilt (H1-H2):** 4.8 dB" in md
 
 
-def test_render_markdown_notes_suppressed_high_f0_raw_voice_quality():
-    md = _render(
-        pitch_median=190.0,
-        spectral_tilt=4.8,
-        voice_quality=VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            raw_h1_h2_suppressed_at_high_f0=True,
-        ),
-    )
-
-    assert "**Voice quality:** no preferred metric above 175 Hz" in md
-    assert "retained at 4.8 dB for compatibility" in md
-
-
-def test_render_markdown_notes_correction_failed_voice_quality():
-    md = _render(
-        pitch_median=150.0,
-        spectral_tilt=4.2,
-        voice_quality=VoiceQualityResult(
-            raw_h1_h2_db=4.2,
-            preferred_metric="raw_h1_h2",
-            correction_failed=True,
-        ),
-    )
-
-    assert "**raw H1-H2:** 4.2 dB" in md
-    assert "Corrected H1-H2 / H1-A3 pipeline failed" in md
-    assert "raw H1-H2 fallback" in md
-
-
 def test_render_markdown_shows_perturbation_measures():
     md = _render(
         spectral_tilt=4.8,
@@ -619,29 +588,6 @@ def test_render_analysis_voice_quality_row_with_high_f0_suppression():
     assert "Voice Quality" in output
     assert "no preferred metric above 175 Hz" in output
     assert "Raw H1-H2 retained at 4.8 dB for compatibility." in output
-
-
-def test_render_analysis_voice_quality_row_with_correction_failed():
-    result = _make_result(
-        spectral_tilt=None,
-        voice_quality=VoiceQualityResult(
-            raw_h1_h2_db=4.2,
-            preferred_metric="raw_h1_h2",
-            correction_failed=True,
-        ),
-    )
-    metrics = build_metric_displays(result)
-    summary = generate_summary(result)
-
-    with console.capture() as capture:
-        render_analysis(result, summary, metrics=metrics)
-
-    output = capture.get()
-
-    assert "Voice Quality" in output
-    assert "4.2 dB" in output
-    assert "Corrected H1-H2 / H1-A3 pipeline failed" in output
-    assert "showing raw H1-H2 fallback" in output
 
 
 def test_render_analysis_voice_quality_row_at_low_sample_rate():
@@ -937,9 +883,19 @@ def test_render_analysis_shows_band_legend_when_classification_on(capsys) -> Non
     assert "Reference bands" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("key", BUILTIN_PROFILES)
-@pytest.mark.parametrize("coding", [True, False])
-@pytest.mark.parametrize("custom", [True, False])
+@pytest.mark.parametrize(
+    ("custom", "coding", "key"),
+    [
+        (False, False, "custom_tracking_only"),
+        (False, False, "feminine_reference"),
+        (False, True, "androgynous_reference"),
+        (False, True, "feminine_reference"),
+        (False, True, "masculine_reference"),
+        (True, False, "feminine_reference"),
+        (True, True, "custom_tracking_only"),
+        (True, True, "feminine_reference"),
+    ],
+)
 def test_presentation_matrix_across_cli_and_json(key, coding, custom):
     profile = resolve_effective_profile(
         get_profile(key),

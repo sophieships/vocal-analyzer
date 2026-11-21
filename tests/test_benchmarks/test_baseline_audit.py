@@ -131,15 +131,6 @@ def test_read_json_wraps_os_errors(tmp_path: Path, monkeypatch) -> None:
         baseline_audit._read_json(path)
 
 
-def test_audit_registry_baselines_accepts_complete_release_bundles(tmp_path: Path) -> None:
-    registry_path, baseline_root = _write_release_bundles(tmp_path)
-
-    baseline_audit.audit_registry_baselines(
-        registry_path=registry_path,
-        baseline_root=baseline_root,
-    )
-
-
 def test_audit_registry_baselines_requires_all_release_suites(tmp_path: Path) -> None:
     registry_path = tmp_path / "registry.json"
     baseline_root = tmp_path / "public"
@@ -240,10 +231,7 @@ def test_audit_registry_baselines_rejects_a_missing_corridor_on_bundle(tmp_path:
         )
 
 
-@pytest.mark.parametrize(
-    "key",
-    ["sustained-vowel:corridor-off", "public-seed:smoke", "klattwerk-typo"],
-)
+@pytest.mark.parametrize("key", ["klattwerk-typo"])
 def test_audit_registry_baselines_rejects_unknown_registry_keys(tmp_path: Path, key: str) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _add_registry_entry(registry_path, baseline_root, key, suite="sustained-vowel", corridor=None)

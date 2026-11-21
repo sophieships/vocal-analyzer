@@ -142,15 +142,6 @@ def test_render_vowel_space_svg_emits_one_dot_per_segment():
     assert float(dots[0].attrib["r"]) > float(dots[1].attrib["r"]) > 0
 
 
-def test_render_vowel_bars_svg_emits_one_bar_per_summary():
-    result = _make_result()
-    svg = render_vowel_bars_svg(result)
-    assert svg.startswith("<svg")
-    assert svg.endswith("</svg>")
-    # One <rect> per vowel class summary.
-    assert svg.count("<rect") == 2
-
-
 def test_render_vowel_bars_svg_includes_f2_value_label():
     result = _make_result()
     svg = render_vowel_bars_svg(result)

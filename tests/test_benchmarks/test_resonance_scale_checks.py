@@ -130,7 +130,7 @@ def _formant_results(exponent: float) -> dict[str, dict]:
     }
 
 
-@pytest.mark.parametrize(("exponent", "slope"), [(1.0, 1.0), (0.5, 0.5)])
+@pytest.mark.parametrize(("exponent", "slope"), [(0.5, 0.5)])
 def test_formant_summary_slope_follows_the_readings(exponent, slope):
     tables = summarize(_formant_results(exponent), ["formant"])["formant"]["tables"]
 

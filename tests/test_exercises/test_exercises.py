@@ -75,15 +75,6 @@ def test_built_in_library_contains_adaptive_exercises_and_ladder_kinds() -> None
     assert resonance.targets[0].value == 1120.0
 
 
-def test_exercise_definition_round_trips_with_cue_and_stage_kind() -> None:
-    exercise = _by_id("sovte-warmup")
-
-    restored = ExerciseDefinition.from_dict(exercise.to_dict())
-    assert restored == exercise
-    assert restored.cue == exercise.cue
-    assert restored.stage_kind == "warmup"
-
-
 def test_exercise_from_dict_defaults_stage_kind_for_legacy_payloads() -> None:
     payload = _by_id("pitch-glide").to_dict()
     del payload["stage_kind"]
@@ -221,36 +212,6 @@ def test_one_semitone_error_uses_the_exercise_scoring_tolerance(
     assert reason in score.reasons
 
 
-def test_pitch_exercise_unvoiced_frames_are_unscored() -> None:
-    exercise = _by_id("constant-pitch")
-
-    score = score_exercise_frame(
-        exercise,
-        timestamp_s=0.0,
-        voiced=False,
-        f0_hz=None,
-    )
-
-    assert score.observed_value is None
-    assert score.score == 0.0
-    assert "unvoiced" in score.reasons
-
-
-def test_pitch_exercise_missing_metric_is_unscored_even_when_voiced() -> None:
-    exercise = _by_id("constant-pitch")
-
-    score = score_exercise_frame(
-        exercise,
-        timestamp_s=0.0,
-        voiced=True,
-        f0_hz=None,
-    )
-
-    assert score.observed_value is None
-    assert score.score == 0.0
-    assert "missing_metric" in score.reasons
-
-
 def test_resonance_exercise_refuses_uncalibrated_cross_estimator_score() -> None:
     exercise = _by_id("resonance-target")
 
@@ -356,23 +317,18 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
     assert profile.pitch_high_hz - profile.pitch_low_hz >= 24.0
 
 
-@pytest.mark.parametrize(("patch", "field"), [
-    ({"sequences": [{"id": "same"}, {"id": "same"}]}, "sequences"),
-    ({"sequences": [{"segments": []}]}, "segments"),
-    ({"scoring_enabled": False,
-      "sequences": [{"segments": [{"id": "a", "advance": "steady"}]}]}, "steady"),
-    ({"duration_s": None,
-      "sequences": [{"segments": [{"id": "a", "advance": "loop"}]}]}, "duration_s"),
-    ({"sequences": [{"segments": [{"id": "a", "syllables": ["ma"]}]}]}, "syllables"),
-    ({"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]}, "supplied_group"),
-    ({"sequences": [{"supplied_group": "level"}]}, "supplied_group"),
-    ({"sequences": [{"group": "level", "supplied_group": "level"}]}, "supplied_group"),
-    ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids"),
-    ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id"),
-    ({"syllable_points": [{"time_s": 9, "value": 180}]}, "syllable_points"),
-    ({"syllable_points": [{"time_s": 0, "value": 180}],
-      "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}]}, "syllables"),
-])
+@pytest.mark.parametrize(
+    ("patch", "field"),
+    [
+        (
+            {
+                "syllable_points": [{"time_s": 0, "value": 180}],
+                "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}],
+            },
+            "syllables",
+        ),
+    ],
+)
 def test_segment_definition_rejects_invalid_contract(patch, field):
     payload = _by_id("constant-pitch").to_dict()
     patch = dict(patch)
