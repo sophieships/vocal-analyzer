@@ -13,7 +13,7 @@ from zipfile import ZipFile
 import numpy as np
 import parselmouth
 
-from benchmarks.download import download_archive
+from benchmarks.archive_cache import download_archive
 from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.reporting import write_json
 from benchmarks.validation import avid, avid_report, egg_f0
@@ -219,7 +219,7 @@ def main() -> None:
     started = monotonic()
     pitch, paragraphs, audits = [], [], []
     with ZipFile(
-        download_archive(avid.ARCHIVE, expected_size_bytes=avid.ARCHIVE_SIZE_BYTES)
+        download_archive(avid.ARCHIVE, max_bytes=avid.ARCHIVE_SIZE_BYTES)
     ) as archive:
         selection = avid.select_segments(
             row

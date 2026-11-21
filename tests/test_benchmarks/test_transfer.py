@@ -122,3 +122,30 @@ def test_download_archive_retries_a_truncated_body_then_gives_up(
 
     assert attempts["count"] == transfer.ARCHIVE_DOWNLOAD_ATTEMPTS
     assert list(tmp_path.iterdir()) == []
+
+
+def test_download_archive_cache_hit_leaves_other_benchmark_directories_alone(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A verified cached archive is served when the other benchmark directories are read-only."""
+    content = b"existing archive"
+    monkeypatch.setattr(archive_cache, "DOWNLOADS_DIR", tmp_path)
+    spec = ArchiveSpec(
+        key="archive",
+        url="https://example.test/archive.zip",
+        format="zip",
+        expected_digest=hashlib.sha256(content).hexdigest(),
+    )
+    cached = tmp_path / "archive.zip"
+    cached.write_bytes(content)
+
+    def readonly_layout() -> None:
+        raise PermissionError("benchmark layout is read-only")
+
+    monkeypatch.setattr(archive_cache, "ensure_layout", readonly_layout)
+
+    assert download.download_archive(spec) == cached
+    cached.write_bytes(b"tampered archive")
+    with pytest.raises(ValueError, match="Digest mismatch for archive"):
+        download.download_archive(spec)

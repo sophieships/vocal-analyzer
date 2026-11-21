@@ -1,14 +1,11 @@
 from __future__ import annotations
 
-import hashlib
 from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 import parselmouth
 import pytest
 
-from benchmarks import download, transfer
 from benchmarks.validation import avid, avid_report, avid_run
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
@@ -285,49 +282,6 @@ def test_speaker_pitch_rejects_a_cut_that_matches_only_the_other_session(
     assert audits[0]["rejected_matches"]["repeated.wav"] < avid.MIN_MATCH_SECONDS
     repeated_matches = [row for row in rows if row.segment.filename == "repeated.wav"]
     assert [(row.segment.session, row.start) for row in repeated_matches] == [(2, 16 * rate)]
-
-
-def test_archive_cold_cache_and_size_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    source = tmp_path / "source.zip"
-    content = b"handwritten download fixture"
-    source.write_bytes(content)
-    cache = tmp_path / "downloads"
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", cache)
-    monkeypatch.setattr(download, "ensure_layout", lambda: cache.mkdir(exist_ok=True))
-    archive = replace(
-        avid.ARCHIVE, url=source.as_uri(), expected_digest=hashlib.sha256(content).hexdigest()
-    )
-
-    cached = download.download_archive(archive, expected_size_bytes=len(content))
-    assert cached.read_bytes() == content
-    source.unlink()
-    assert (
-        download.download_archive(archive, expected_size_bytes=len(content)).read_bytes() == content
-    )
-    with pytest.raises(ValueError, match="bytes"):
-        download.download_archive(archive, expected_size_bytes=len(content) - 1)
-    cached.unlink()
-    source.write_bytes(content)
-    monkeypatch.setattr(transfer, "ARCHIVE_DOWNLOAD_ATTEMPTS", 1)
-    with pytest.raises(RuntimeError, match="Archive body exceeds"):
-        download.download_archive(archive, expected_size_bytes=len(content) - 1)
-    assert list(cache.iterdir()) == []
-
-
-def test_archive_cache_hit_does_not_initialize_layout(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    content = b"existing archive"
-    archive = replace(avid.ARCHIVE, expected_digest=hashlib.sha256(content).hexdigest())
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
-    cached = download.archive_path(archive)
-    cached.write_bytes(content)
-
-    def readonly_layout() -> None:
-        raise PermissionError("unrelated layout is read-only")
-
-    monkeypatch.setattr(download, "ensure_layout", readonly_layout)
-    assert download.download_archive(archive, expected_size_bytes=len(content)) == cached
 
 
 def test_metric_deltas_drop_only_missing_metric_pairs() -> None:
