@@ -1,7 +1,7 @@
 """Build the tests x branches matrix from a per-test coverage run and rank redundant tests.
 
-Input is a coverage database recorded with :mod:`scripts.test_audit.contexts`, the
-plugin's ``fixtures-*.jsonl`` files and pytest's JUnit XML. A test covers the branches
+Input is a coverage database recorded with :mod:`scripts.test_audit.contexts` and the
+plugin's ``fixtures-*.jsonl`` files. A test covers the branches
 (coverage.py arcs) that ran in its own context plus those of every shared fixture it
 used. Only arcs inside function bodies count: module-level code runs once per process at
 import, so which test it lands on is an accident of scheduling.
@@ -30,7 +30,6 @@ import csv
 import heapq
 import json
 import sqlite3
-import xml.etree.ElementTree as ET
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,32 +87,8 @@ def innermost_function_by_line(functions: list[Function], line_count: int) -> np
     return owner
 
 
-def junit_key(nodeid: str) -> str:
-    """The ``classname.name`` JUnit gives a test, from its pytest node id."""
-    path, _, rest = nodeid.partition("::")
-    module = path.removesuffix(".py").replace("/", ".")
-    return f"{module}.{rest.replace('::', '.')}"
-
-
-def read_junit(path: Path, nodeids: list[str]) -> dict[str, tuple[float, str]]:
-    known = {junit_key(nodeid): nodeid for nodeid in nodeids}
-    results: dict[str, tuple[float, str]] = {}
-    for case in ET.parse(path).iter("testcase"):
-        nodeid = known.get(f"{case.get('classname', '')}.{case.get('name', '')}")
-        if nodeid is None:
-            continue
-        outcome = "passed"
-        for child in case:
-            if child.tag in {"failure", "error"}:
-                outcome = "failed"
-            elif child.tag == "skipped":
-                outcome = "skipped"
-        results[nodeid] = (float(case.get("time", 0.0)), outcome)
-    return results
-
-
 def read_test_records(directory: Path) -> dict[str, dict[str, object]]:
-    """Each test's shared fixtures, markers and subprocess flag from the plugin's files."""
+    """Each test's shared fixtures, outcome, duration, markers and subprocess flag."""
     records: dict[str, dict[str, object]] = {}
     for path in sorted(directory.glob("fixtures-*.jsonl")):
         for line in path.read_text().splitlines():
@@ -274,7 +249,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--fixtures", type=Path, required=True, help="directory of fixtures-*.jsonl"
     )
-    parser.add_argument("--junit", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cluster-threshold", type=float, default=0.95)
@@ -282,9 +256,8 @@ def main(argv: list[str] | None = None) -> int:
 
     records = read_test_records(args.fixtures)
     matrix = build_matrix(args.coverage, {t: r["fixtures"] for t, r in records.items()}, args.root)
-    results = read_junit(args.junit, matrix.tests)
-    durations = np.array([results.get(t, (0.0, "missing"))[0] for t in matrix.tests])
-    outcomes = [results.get(t, (0.0, "missing"))[1] for t in matrix.tests]
+    durations = np.array([records[t]["seconds"] for t in matrix.tests], dtype=float)
+    outcomes = [str(records[t]["outcome"]) for t in matrix.tests]
     passing = np.array([o == "passed" for o in outcomes])
 
     # Failing and skipped tests neither need covering nor count as covering.

@@ -315,10 +315,9 @@ test-audit: web-build $(GOLDEN_DEPS) ## Per-test branch coverage: redundant-test
 	mkdir -p "$(AUDIT_OUT)/coverage"
 	VOCAL_REQUIRE_GOLDEN=1 VOCAL_TEST_AUDIT_OUT="$(AUDIT_OUT)/coverage" COVERAGE_FILE="$(AUDIT_OUT)/coverage/.coverage" \
 		uv run pytest -q -m "$(PYTEST_MARKERS)" -n $(PYTEST_WORKERS) --dist loadgroup -p scripts.test_audit.contexts \
-		--cov=vocal_analyzer --cov=benchmarks --cov=scripts --cov-branch --cov-report= --cov-fail-under=0 \
-		--junitxml="$(AUDIT_OUT)/coverage/junit.xml" || [ $$? -eq 1 ]
+		--cov=vocal_analyzer --cov=benchmarks --cov=scripts --cov-branch --cov-report= --cov-fail-under=0 || [ $$? -eq 1 ]
 	uv run python -m scripts.test_audit.matrix --coverage "$(AUDIT_OUT)/coverage/.coverage" \
-		--fixtures "$(AUDIT_OUT)/coverage" --junit "$(AUDIT_OUT)/coverage/junit.xml" --out "$(AUDIT_OUT)/matrix"
+		--fixtures "$(AUDIT_OUT)/coverage" --out "$(AUDIT_OUT)/matrix"
 	uv run python -m scripts.test_audit.static --out "$(AUDIT_OUT)"
 
 .PHONY: audit-deps

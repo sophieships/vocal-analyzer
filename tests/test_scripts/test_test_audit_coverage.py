@@ -59,13 +59,6 @@ def test_a_line_belongs_to_the_innermost_function_around_it(tmp_path: Path) -> N
     assert [int(owner[line]) for line in (1, 4, 5, 6, 7, 8)] == [-1, -1, -1, 0, 1, 0]
 
 
-def test_junit_cases_map_to_node_ids_for_functions_and_class_methods() -> None:
-    assert (
-        matrix.junit_key("tests/test_x/test_y.py::test_a[1-b]") == "tests.test_x.test_y.test_a[1-b]"
-    )
-    assert matrix.junit_key("tests/test_y.py::TestK::test_b") == "tests.test_y.TestK.test_b"
-
-
 def _classify(source: str) -> list[str]:
     tree = ast.parse(source)
     return static.classify(tree.body[-1], static._asserting_helpers(tree))

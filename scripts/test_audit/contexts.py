@@ -5,8 +5,9 @@ Load it with ``-p scripts.test_audit.contexts`` next to ``--cov`` (and without
 ``<nodeid>|run``. A fixture wider than function scope runs once for many tests, so its
 setup runs under ``fixture|<id>`` instead, and the plugin writes which of those fixture
 contexts each test used to ``<VOCAL_TEST_AUDIT_OUT>/fixtures-<worker>.jsonl``, with the
-test's markers and whether the test or one of its shared fixtures started a subprocess
-(seen through the interpreter's audit events). Teardown is not recorded.
+test's outcome, duration and markers and whether the test or one of its shared fixtures
+started a subprocess (seen through the interpreter's audit events). Teardown is not
+recorded.
 :mod:`scripts.test_audit.matrix` joins the two.
 """
 
@@ -22,8 +23,7 @@ from typing import Any
 import coverage
 import pytest
 
-_used: dict[str, list[str]] = {}
-_markers: dict[str, list[str]] = {}
+_records: dict[str, dict[str, Any]] = {}  # by item.nodeid, which the reports carry
 _stack: list[str] = [""]
 _spawned: set[str] = set()
 _SPAWN_EVENTS = {"subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.spawn"}
@@ -90,8 +90,13 @@ def _shared_fixture_contexts(item: pytest.Item) -> list[str]:
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_setup(item: pytest.Item) -> Generator[None, None, None]:
-    _used[item.nodeid] = _shared_fixture_contexts(item)
-    _markers[item.nodeid] = sorted({mark.name for mark in item.iter_markers()})
+    _records[item.nodeid] = {
+        "test": item.nodeid,
+        "fixtures": _shared_fixture_contexts(item),
+        "markers": sorted({mark.name for mark in item.iter_markers()}),
+        "outcome": "passed",
+        "seconds": 0.0,
+    }
     _stack[:] = ["", f"{item.nodeid}|run"]
     _switch(_stack[-1])
     yield
@@ -104,24 +109,26 @@ def pytest_runtest_teardown(item: pytest.Item) -> Generator[None, None, None]:
     yield
 
 
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Sum the phases' durations and keep the worst outcome; an xfail counts as skipped."""
+    record = _records.get(report.nodeid)
+    if record is None:  # the xdist controller, which also sees the workers' reports
+        return
+    record["seconds"] += report.duration
+    if report.failed:
+        record["outcome"] = "failed"
+    elif report.skipped and record["outcome"] == "passed":
+        record["outcome"] = "skipped"
+
+
 def pytest_sessionfinish(session: pytest.Session) -> None:
     out = os.environ.get("VOCAL_TEST_AUDIT_OUT")
-    if not out or not _used:
+    if not out or not _records:
         return
     worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
     path = Path(out) / f"fixtures-{worker}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as handle:
-        for nodeid, contexts in _used.items():
-            spawned = nodeid in _spawned or any(c in _spawned for c in contexts)
-            handle.write(
-                json.dumps(
-                    {
-                        "test": nodeid,
-                        "fixtures": contexts,
-                        "markers": _markers[nodeid],
-                        "subprocess": spawned,
-                    }
-                )
-                + "\n"
-            )
+        for record in _records.values():
+            spawned = record["test"] in _spawned or any(c in _spawned for c in record["fixtures"])
+            handle.write(json.dumps({**record, "subprocess": spawned}) + "\n")
