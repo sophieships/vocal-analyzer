@@ -65,13 +65,25 @@ FDA = CorpusArchive(
 
 @dataclass(frozen=True)
 class Recording:
+    """One KEELE passage; its 10 ms reference retains negative uncertainty codes."""
+
     id: str
     speaker: str
     sex: str
     speech: np.ndarray
     egg: np.ndarray
-    # KEELE retains negative uncertainty codes; FDA has only voiced and unvoiced.
     reference: Track
+
+
+@dataclass(frozen=True)
+class FdaRecording:
+    """One FDA utterance; its contour segments are voiced only and read at any time."""
+
+    id: str
+    speaker: str
+    sex: str
+    speech: np.ndarray
+    segments: list[Track]
 
 
 def parse_keele_pitch(payload: bytes) -> Track:
@@ -172,7 +184,7 @@ def _fda_members(path: Path) -> dict[str, bytes]:
     names = {
         f"{speaker}/{utterance}.{extension}"
         for speaker, utterance in FDA_UTTERANCES
-        for extension in ("sig", "lar", "fx")
+        for extension in ("sig", "fx")
     }
     payloads: dict[str, bytes] = {}
     with tarfile.open(path, "r|gz") as archive:
@@ -191,18 +203,13 @@ def _fda_members(path: Path) -> dict[str, bytes]:
     return payloads
 
 
-def fda_recordings(directory: Path = CACHE) -> Iterator[Recording]:
-    """Yield the 100 FDA utterances with their reference projected onto a 10 ms grid."""
+def fda_recordings(directory: Path = CACHE) -> Iterator[FdaRecording]:
+    """Yield the 100 FDA utterances with their speech and reference contour segments."""
     payloads = _fda_members(FDA.checked_path(directory))
     for speaker, utterance in FDA_UTTERANCES:
         prefix = f"{speaker}/{utterance}"
         speech = decode_pcm16(payloads[f"{prefix}.sig"], byte_order=">")
-        # FDA describes 12-bit sampling, but stored EGG words exceed that range.
-        egg = decode_pcm16(payloads[f"{prefix}.lar"], byte_order=">")
         segments = parse_fda_fx(payloads[f"{prefix}.fx"].decode("ascii"))
-        duration_s = len(speech) / SAMPLE_RATE_HZ
-        if len(speech) != len(egg) or (segments and segments[-1].times_s[-1] >= duration_s):
-            raise ValueError(f"FDA waveforms or reference do not align for {utterance}")
-        times = np.arange(0.0, duration_s, HOP_S)
-        reference = Track(times, fda_on_grid(segments, times))
-        yield Recording(utterance, speaker, "f" if speaker == "sb" else "m", speech, egg, reference)
+        if segments and segments[-1].times_s[-1] >= len(speech) / SAMPLE_RATE_HZ:
+            raise ValueError(f"FDA reference extends past the speech for {utterance}")
+        yield FdaRecording(utterance, speaker, "f" if speaker == "sb" else "m", speech, segments)

@@ -25,17 +25,14 @@ label tables stay in the local cache.
 | fda_eval.tar.gz | 17,097,034 | `7f619d673c6ac09e698da9c57df76ad28f48638697fbfaf81db9759c6bd8b512` |
 
 Both corpora provide speech and laryngograph signals at 20 kHz. The shipped
-adaptive estimator reads speech downsampled to 16 kHz. The study pairs each
-10 ms reference center with its nearest analyzer frame within half a hop of
-the track. Among eligible frames, distances equal within 1 ns favor the
-earlier frame. FDA F0 is interpolated within each uninterrupted pulse-spacing
-segment. Gaps and times outside the segments read as unvoiced.
-
-FDA speech and laryngograph amplitudes use signed 16-bit storage-word full
-scale. The archive README describes 12-bit laryngograph sampling. A scan of
-6,632,000 samples across all 100 laryngograph files found 91,617 samples in 51
-files outside the signed 12-bit range. Stored values ranged from -5,075 to
-+7,651 sample counts. FDA pitch scores use the speech and supplied F0 events.
+adaptive estimator reads speech downsampled to 16 kHz and returns one frame
+every 10 ms. KEELE is scored at its 10 ms reference centers: each center takes
+its nearest analyzer frame within half a hop of the track. FDA is scored at the
+analyzer's own frame times: its F0 is interpolated between events within each
+uninterrupted pulse-spacing segment, and gaps and times outside the segments
+read as unvoiced. FDA scores use the speech, read at signed 16-bit full scale,
+and the supplied F0 events; the benchmark does not read the FDA laryngograph
+files.
 
 Missing rates divide by reference-voiced frames, false voiced rates divide by
 reference-unvoiced frames, and voiced precision and recall use the positive
@@ -127,9 +124,9 @@ Benchmark command above. One cache-only benchmark run.
 | KEELE all | 10 / 10 | 32,491 | 16,960 | 15,399 | 15,190 | 93.91 | 98.64 | 89.56 | 10.44 | 1.35 |
 | KEELE female | 5 / 5 | 16,229 | 8,604 | 7,946 | 7,891 | 95.27 | 99.31 | 91.71 | 8.29 | 0.72 |
 | KEELE male | 5 / 5 | 16,262 | 8,356 | 7,453 | 7,299 | 92.55 | 97.93 | 87.35 | 12.65 | 1.95 |
-| FDA all | 100 / 2 | 32,686 | 12,340 | 12,065 | 11,486 | 95.62 | 95.20 | 93.08 | 6.92 | 2.85 |
-| FDA female | 50 / 1 | 18,354 | 6,549 | 6,429 | 6,169 | 96.51 | 95.96 | 94.20 | 5.80 | 2.20 |
-| FDA male | 50 / 1 | 14,332 | 5,791 | 5,636 | 5,317 | 94.47 | 94.34 | 91.81 | 8.19 | 3.73 |
+| FDA all | 100 / 2 | 32,659 | 12,347 | 12,063 | 11,499 | 95.68 | 95.32 | 93.13 | 6.87 | 2.78 |
+| FDA female | 50 / 1 | 18,352 | 6,547 | 6,429 | 6,163 | 96.46 | 95.86 | 94.13 | 5.87 | 2.25 |
+| FDA male | 50 / 1 | 14,307 | 5,800 | 5,634 | 5,336 | 94.67 | 94.71 | 92.00 | 8.00 | 3.50 |
 
 Benchmark command above. One cache-only benchmark run.
 
@@ -138,9 +135,9 @@ Benchmark command above. One cache-only benchmark run.
 | KEELE all | 0.90 | 0.61% (93/15,190) | +0.17 | 0.17 | 2.19 | 4.11 |
 | KEELE female | 1.09 | 0.71% (56/7,891) | +0.42 | 0.42 | 2.57 | 4.99 |
 | KEELE male | 0.70 | 0.51% (37/7,299) | -0.09 | 0.09 | 1.79 | 2.88 |
-| FDA all | 0.53 | 0.06% (7/11,486) | +0.57 | 0.57 | 2.70 | 4.79 |
-| FDA female | 0.62 | 0.11% (7/6,169) | +0.48 | 0.48 | 3.55 | 5.95 |
-| FDA male | 0.43 | 0.00% (0/5,317) | +0.67 | 0.67 | 1.73 | 2.92 |
+| FDA all | 0.50 | 0.07% (8/11,499) | +0.45 | 0.45 | 2.54 | 4.63 |
+| FDA female | 0.60 | 0.13% (8/6,163) | +0.47 | 0.47 | 3.49 | 5.86 |
+| FDA male | 0.37 | 0.00% (0/5,336) | +0.42 | 0.42 | 1.44 | 2.59 |
 
 
 ## Limits

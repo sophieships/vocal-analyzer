@@ -13,8 +13,9 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
+from benchmarks import keele_fda as keele_fda_benchmark
 from benchmarks import transfer
-from benchmarks.keele_fda import AlignedRecording, audit_high_passage, compare, score
+from benchmarks.keele_fda import AlignedRecording, align_fda, audit_high_passage, compare, score
 from benchmarks.models import ArchiveSpec
 from benchmarks.paths import BENCHMARKS_DIR
 from benchmarks.validation import arctic_egg_derive, egg_f0, keele_fda
@@ -136,20 +137,48 @@ def test_fda_decodes_signed_big_endian_shorts() -> None:
         keele_fda.decode_pcm16(b"\x80", byte_order=">")
 
 
-def test_fda_uses_signed_word_scale_for_egg_and_speech(
+def test_fda_recordings_label_speaker_sex_and_refuse_references_past_the_speech(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    pcm = np.array([-5075, 0, 1680, 7651], dtype=">i2").tobytes()
-    members = {"sb/sb001.sig": pcm, "sb/sb001.lar": pcm, "sb/sb001.fx": b"XAO1\f\n"}
-    monkeypatch.setattr(keele_fda, "FDA_UTTERANCES", (("sb", "sb001"),))
-    monkeypatch.setattr(keele_fda.CorpusArchive, "checked_path", lambda *_: tmp_path)
-    monkeypatch.setattr(keele_fda, "_fda_members", lambda _: members)
+    speech = np.zeros(400, dtype=">i2").tobytes()  # 20 ms at 20 kHz
+    payloads = {
+        "rl/rl001.sig": speech,
+        "rl/rl001.fx": b"XAO1\f\n5 100\n15 110\n",
+        "sb/sb001.sig": speech,
+        "sb/sb001.fx": b"XAO1\f\n5 200\n15 210\n",
+    }
+    monkeypatch.setattr(keele_fda, "FDA_UTTERANCES", (("rl", "rl001"), ("sb", "sb001")))
+    monkeypatch.setattr(keele_fda, "FDA", SimpleNamespace(checked_path=lambda directory: directory))
+    monkeypatch.setattr(keele_fda, "_fda_members", lambda path: payloads)
 
-    row = next(keele_fda.fda_recordings(tmp_path))
+    recordings = list(keele_fda.fda_recordings(tmp_path))
 
-    expected = [-5075 / 32768, 0, 1680 / 32768, 7651 / 32768]
-    assert row.speech.tolist() == expected
-    assert row.egg.tolist() == expected
+    assert [(row.id, row.speaker, row.sex) for row in recordings] == [
+        ("rl001", "rl", "m"),
+        ("sb001", "sb", "f"),
+    ]
+    assert len(recordings[1].speech) == 400
+    payloads["sb/sb001.fx"] = b"XAO1\f\n5 200\n20 210\n"
+    with pytest.raises(ValueError, match="extends past the speech for sb001"):
+        list(keele_fda.fda_recordings(tmp_path))
+
+
+def test_fda_reference_is_read_at_the_analyzer_frame_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    track = SimpleNamespace(
+        times_s=np.array([0.005, 0.015, 0.025, 0.035]),
+        frequencies_hz=np.array([np.nan, 204.0, 216.0, np.nan]),
+    )
+    monkeypatch.setattr(keele_fda_benchmark, "_pitch_track", lambda _: track)
+    segments = keele_fda.parse_fda_fx("XAO1\f\n10 200\n30 220\n")
+    recording = keele_fda.FdaRecording("sb001", "sb", "f", np.zeros(800), segments)
+
+    row = align_fda(recording)
+
+    assert row.times_s.tolist() == [0.005, 0.015, 0.025, 0.035]
+    np.testing.assert_allclose(row.reference_hz, [0, 205, 215, 0])
+    assert row.estimated_hz.tolist() == [0.0, 204.0, 216.0, 0.0]
 
 
 def test_keele_masked_scoring_has_a_separate_line_for_each_uncertain_state() -> None:

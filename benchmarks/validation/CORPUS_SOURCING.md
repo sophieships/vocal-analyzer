@@ -92,7 +92,7 @@ Manifest metadata (`benchmarks/manifest_public.py`, `benchmarks/manifest_sustain
 
 Place both original archives in `benchmarks/.cache/downloads/research-local/`.
 The adapter checks the archive sizes and pinned SHA-256 hashes before reading
-the speech, EGG, and reference members. The downloads total 39,879,246 bytes.
+the speech, KEELE EGG and reference members. The downloads total 39,879,246 bytes.
 The study runs outside the default suites and baseline registry.
 The [KEELE and FDA study report](KEELE_FDA.md) records the aggregate measurements.
 
@@ -106,8 +106,9 @@ make bench-keele-fda
 
 Use `KEELE_FDA_ARGS="--output path/to/results.json"` to save the aggregate
 JSON. The command uses the shipped adaptive pitch estimator and PTDB-TUG
-frame metrics on a 10 ms grid. FDA F0 is interpolated between events within
-each uninterrupted contour. Gaps are scored as unvoiced. Its original
+frame metrics with a 10 ms hop. KEELE is scored at its label times. FDA F0 is
+interpolated at the analyzer's frame times between events within each
+uninterrupted contour. Gaps are scored as unvoiced. Its original
 reference floor is 50 Hz for the male speaker and 120 Hz for the female
 speaker, so the latter offers no female vocal fry coverage.
 

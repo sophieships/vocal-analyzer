@@ -19,17 +19,15 @@ from benchmarks.validation.keele_fda import (
     HOP_S,
     KEELE,
     SAMPLE_RATE_HZ,
+    FdaRecording,
     Recording,
+    fda_on_grid,
     fda_recordings,
     keele_recordings,
 )
-from benchmarks.validation.reference_tracks import (
-    FRAME_TIME_TOLERANCE_S,
-    Track,
-    nearest_frame_values,
-)
+from benchmarks.validation.reference_tracks import Track, nearest_frame_values
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
-from vocal_analyzer.engine.pitch import extract_pitch_frame_track
+from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
 
 HIGH_PASSAGES = ("f2nw0000", "f4nw0000", "f5nw0000")
 HIGH_BAND_HZ = (250, 300)
@@ -46,12 +44,16 @@ class AlignedRecording:
     estimated_hz: np.ndarray
 
 
+def _pitch_track(speech: np.ndarray) -> PitchFrameTrack:
+    raw = parselmouth.Sound(speech, sampling_frequency=SAMPLE_RATE_HZ)
+    return extract_pitch_frame_track(preprocess_audio(raw), time_step=HOP_S)
+
+
 def align(recording: Recording) -> AlignedRecording:
-    """Read the shipped 10 ms pitch track at reference times with analyzer frame support."""
-    raw = parselmouth.Sound(recording.speech, sampling_frequency=SAMPLE_RATE_HZ)
-    track = extract_pitch_frame_track(preprocess_audio(raw), time_step=HOP_S)
+    """Read the shipped 10 ms pitch track at KEELE reference times with analyzer frame support."""
+    track = _pitch_track(recording.speech)
     reference = recording.reference
-    half_hop = HOP_S / 2 + FRAME_TIME_TOLERANCE_S
+    half_hop = HOP_S / 2 + 1e-9
     covered = (reference.times_s >= track.times_s[0] - half_hop) & (
         reference.times_s <= track.times_s[-1] + half_hop
     )
@@ -59,6 +61,19 @@ def align(recording: Recording) -> AlignedRecording:
     estimated = nearest_frame_values(Track(track.times_s, track.frequencies_hz), times)
     return AlignedRecording(
         recording.id, recording.speaker, recording.sex, times, reference.hz[covered], estimated
+    )
+
+
+def align_fda(recording: FdaRecording) -> AlignedRecording:
+    """Read the FDA reference contour at the shipped pitch track's own frame times."""
+    track = _pitch_track(recording.speech)
+    return AlignedRecording(
+        recording.id,
+        recording.speaker,
+        recording.sex,
+        track.times_s,
+        fda_on_grid(recording.segments, track.times_s),
+        np.nan_to_num(track.frequencies_hz, nan=0.0),
     )
 
 
@@ -160,21 +175,25 @@ def audit_high_passage(recording: Recording, aligned: AlignedRecording) -> dict[
     }
 
 
-def _score_corpus(
-    recordings: Iterable[Recording], *, keele: bool
+def _by_sex(aligned: list[AlignedRecording], *, keele: bool) -> dict[str, object]:
+    return {
+        "all": compare(aligned, keele=keele),
+        "female": compare([row for row in aligned if row.sex == "f"], keele=keele),
+        "male": compare([row for row in aligned if row.sex == "m"], keele=keele),
+    }
+
+
+def _score_keele(
+    recordings: Iterable[Recording],
 ) -> tuple[dict[str, object], list[dict[str, object]]]:
     aligned = []
     high_passages = []
     for recording in recordings:
         row = align(recording)
         aligned.append(row)
-        if keele and recording.id in HIGH_PASSAGES:
+        if recording.id in HIGH_PASSAGES:
             high_passages.append(audit_high_passage(recording, row))
-    return {
-        "all": compare(aligned, keele=keele),
-        "female": compare([row for row in aligned if row.sex == "f"], keele=keele),
-        "male": compare([row for row in aligned if row.sex == "m"], keele=keele),
-    }, high_passages
+    return _by_sex(aligned, keele=True), high_passages
 
 
 def main() -> None:
@@ -182,8 +201,8 @@ def main() -> None:
     parser.add_argument("--cache", type=Path, default=CACHE, help="Directory with both archives.")
     parser.add_argument("--output", type=Path, help="Write aggregate JSON to this path.")
     args = parser.parse_args()
-    keele, high_passages = _score_corpus(keele_recordings(args.cache), keele=True)
-    fda, _ = _score_corpus(fda_recordings(args.cache), keele=False)
+    keele, high_passages = _score_keele(keele_recordings(args.cache))
+    fda = _by_sex([align_fda(recording) for recording in fda_recordings(args.cache)], keele=False)
     result = {
         "git": git_metadata(),
         "parselmouth_version": parselmouth.__version__,
