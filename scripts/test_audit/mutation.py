@@ -93,7 +93,7 @@ def run_plan(
             str(jobs),
             *files,
         ]
-        subprocess.run(command, cwd=root, env=env, check=False)
+        subprocess.run(command, cwd=root, env=env, check=True)
     if not results.exists():
         return []
     return [json.loads(line) for line in results.read_text().splitlines()]
@@ -132,15 +132,38 @@ class _MutatedFinder(importlib.abc.MetaPathFinder):
         return spec
 
 
-def _install_finder() -> None:
+def _install_finder() -> _MutatedFinder:
     config = os.environ.get("VOCAL_TEST_AUDIT_MUTATE")
     if not config:
-        return
+        return _MutatedFinder({}, Path())
     data = json.loads(Path(config).read_text())
-    sys.meta_path.insert(0, _MutatedFinder(data["modules"], Path(data["cache"])))
+    finder = _MutatedFinder(data["modules"], Path(data["cache"]))
+    sys.meta_path.insert(0, finder)
+    return finder
 
 
-_install_finder()
+_FINDER = _install_finder()
+
+
+def _check_activation(plan: list[dict[str, Any]]) -> None:
+    """Refuse a plan whose mutants would not take effect, which would read as passes."""
+    for name in _FINDER.modules:
+        module = sys.modules.get(name)
+        if module is not None and not isinstance(
+            getattr(module, "__loader__", None), _MutatedLoader
+        ):
+            raise pytest.UsageError(
+                f"{name} was imported before the mutation finder was installed, "
+                "so its tests would run the original code"
+            )
+    wanted = {entry["mutant"] for entry in plan} - {""}
+    known = {
+        f"{module}.{mutant}"
+        for module in {name.rpartition(".")[0] for name in wanted} & _FINDER.modules.keys()
+        for mutant in mutated_source(_FINDER.modules[module], _FINDER.cache)[1]
+    }
+    if unknown := sorted(wanted - known):
+        raise pytest.UsageError(f"unknown mutants: {', '.join(unknown)}")
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -220,6 +243,7 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
         finished = {json.loads(line)["id"] for line in results.read_text().splitlines()}
     plan = [json.loads(line) for line in Path(plan_path).read_text().splitlines()]
     plan = [entry for entry in plan if entry.get("id", entry["mutant"]) not in finished]
+    _check_activation(plan)
     items = {item.nodeid: item for item in session.items}
     jobs = session.config.getoption("--audit-jobs")
     work = results.parent / f"{results.stem}.progress"

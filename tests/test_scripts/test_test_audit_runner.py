@@ -1,0 +1,123 @@
+"""The mutation plugin run end to end on a toy package, with a stand-in for mutmut's
+trampoline, so the tests need no mutmut install."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from scripts.test_audit import mutation
+
+REPO = Path(__file__).resolve().parents[2]
+MUTANT = "toy.x_f__mutmut_1"
+
+TOY_TESTS = """
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+from toy import f
+
+
+def test_hang():
+    if f() != 1:
+        time.sleep(60)
+
+
+def test_crash():
+    if f() != 1:
+        os._exit(7)
+
+
+def test_check():
+    assert f() == 1
+
+
+def test_skip():
+    if f() != 1:
+        pytest.skip("changed")
+
+
+def test_xfail():
+    if f() != 1:
+        pytest.xfail("changed")
+
+
+@pytest.mark.xfail(strict=False)
+def test_marked():
+    assert f() == 1
+
+
+def test_fresh_dirs():
+    for name in ("HOME", "XDG_CACHE_HOME", "VOCAL_ANALYZER_DATA_DIR"):
+        marker = Path(os.environ[name]) / "marker"
+        assert not marker.exists()
+        marker.write_text("x")
+"""
+
+Run = Callable[..., list[dict[str, object]]]
+
+
+def entry(mutant: str, tests: list[str], mode: str = "all", timeout: float = 60) -> dict:
+    return {
+        "mutant": mutant,
+        "mode": mode,
+        "tests": [f"tests/test_toy.py::{t}" for t in tests],
+        "timeout": timeout,
+    }
+
+
+@pytest.fixture
+def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Run:
+    """Run a plan on the toy package, whose one mutant makes ``f()`` return 2."""
+    toy = tmp_path / "toy"
+    (toy / "tests").mkdir(parents=True)
+    (toy / "pyproject.toml").write_text('[tool.pytest.ini_options]\npythonpath = ["."]\n')
+    (toy / "tests/test_toy.py").write_text(TOY_TESTS)
+    source = toy / "toy.py"
+    source.write_text("def f():\n    return 1\n")
+    (toy / "mutmut/mutation").mkdir(parents=True)
+    (toy / "mutmut/__init__.py").write_text("")
+    (toy / "mutmut/mutation/__init__.py").write_text("")
+    (toy / "mutmut/mutation/trampoline.py").write_text(
+        "import os\n\n\ndef set_mutant_under_test(name):\n"
+        '    os.environ["MUTANT_UNDER_TEST"] = name\n'
+    )
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    mutated = (
+        "import os\n\n\ndef f():\n"
+        f'    return 2 if os.environ.get("MUTANT_UNDER_TEST") == "{MUTANT}" else 1\n'
+    )
+    key = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
+    (cache / f"toy-{key}.json").write_text(
+        json.dumps({"code": mutated, "mutants": ["x_f__mutmut_1"]})
+    )
+    mutate = tmp_path / "mutate.json"
+    mutate.write_text(json.dumps({"modules": {"toy": str(source)}, "cache": str(cache)}))
+    monkeypatch.setenv("PYTHONPATH", f"{REPO}:{toy}")
+
+    def run(plan: list[dict], name: str = "plan", jobs: int = 2) -> list[dict[str, object]]:
+        return mutation.run_plan(name, plan, tmp_path, mutate, jobs, toy)
+
+    return run
+
+
+def test_mutants_that_cannot_take_effect_stop_the_run(
+    run: Run, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(subprocess.CalledProcessError):
+        run([entry("toy.x_f__mutmut_9", ["test_check"])])
+    assert "unknown mutants: toy.x_f__mutmut_9" in capfd.readouterr().err
+
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-p toy")
+    with pytest.raises(subprocess.CalledProcessError):
+        run([entry(MUTANT, ["test_check"])])
+    assert "toy was imported before the mutation finder was installed" in capfd.readouterr().err
