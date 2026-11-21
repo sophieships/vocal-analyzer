@@ -1,13 +1,25 @@
 """Formant ceiling scorecard: window cutting, per-token Hillenbrand comparison, private skip."""
 
+import io
+import wave
+from itertools import cycle
 from pathlib import Path
 
 import numpy as np
 import parselmouth
 import pytest
 
-from benchmarks.ceiling_scorecard import cut_windows, female_a_check, gap_summary, private_section
+from benchmarks import ceiling_scorecard
+from benchmarks.ceiling_scorecard import (
+    cut_windows,
+    female_a_check,
+    gap_summary,
+    private_section,
+    render_markdown,
+    synthetic_section,
+)
 from benchmarks.validation.hillenbrand_compare import compare_runs, read_tokens
+from vocal_analyzer.synthesis import SketchParams
 
 RATE = 16_000
 HEADER = (
@@ -145,6 +157,35 @@ def test_gained_tokens_and_unequal_token_sets(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="do not cover the same tokens"):
         compare_runs(extra, baseline, labels, margin_hz=20.0)
 
+    # A shared token: F4 errors are 300 (baseline) and 10 (candidate). The candidate's
+    # own-token MAE is (50 + 10) / 2 = 30, but the shared-token MAE uses w01iy only.
+    shared = f"w01iy,women,iy,{filler},440.0,2800.0,3300.0"
+    baseline = read_tokens(
+        _write_run(
+            tmp_path / "b2.csv",
+            [
+                f"m01ae,men,ae,{filler},700.0,1800.0,2600.0,,3700.0,,,{flags}",
+                f"{shared},4600.0,4900.0,300.0,300.0,{flags}",
+            ],
+        )
+    )
+    candidate = read_tokens(
+        _write_run(
+            tmp_path / "c2.csv",
+            [
+                f"m01ae,men,ae,{filler},700.0,1800.0,2600.0,3650.0,3700.0,300.0,50.0,{flags}",
+                f"{shared},4310.0,4900.0,300.0,10.0,{flags}",
+            ],
+        )
+    )
+    labels = {**labels, "w01iy": (440.0, 2800.0, 3300.0, 4300.0)}
+
+    f4 = compare_runs(candidate, baseline, labels, margin_hz=20.0)["cohorts"]["all"]["f4"]
+
+    assert f4["candidate"]["mae_hz"] == pytest.approx(30.0)
+    assert (f4["gained"], f4["matched"]) == (1, 1)
+    assert f4["matched_mae_hz"] == {"baseline": 300.0, "candidate": 10.0}
+
 
 def test_gap_summary_lists_every_window_and_counts_short_recordings() -> None:
     def gaps(**windows: tuple[float | None, float]) -> dict:
@@ -200,6 +241,16 @@ def test_gap_summary_lists_every_window_and_counts_short_recordings() -> None:
             "F4 4311.0 Hz, off by +180.0 Hz",
         ),
         (
+            [{"entry_id": "spaa-female-a", "result": {"formants": {"f4_median": 4312.0}}}],
+            False,
+            "F4 4312.0 Hz, off by +181.0 Hz",
+        ),
+        (
+            [{"entry_id": "spaa-female-a", "result": {"formants": {"f4_median": 3951.0}}}],
+            True,
+            "F4 3951.0 Hz, off by -180.0 Hz",
+        ),
+        (
             [{"entry_id": "spaa-female-a", "result": {"formants": {"f4_median": 3950.0}}}],
             False,
             "F4 3950.0 Hz, off by -181.0 Hz",
@@ -232,3 +283,95 @@ def test_private_section_skips_without_audio(tmp_path: Path, directory) -> None:
     assert section["status"] == "skipped"
     assert section["reason"].startswith("Private recordings skipped: ")
     assert "rows" not in section
+
+
+def test_recording_row_shows_the_largest_absolute_gap_and_its_window() -> None:
+    record = {
+        "recording": "clip-1",
+        "duration_s": 20.0,
+        "windows": {"full": {"ceiling_hz": 5000.0, "dispersion_hz": 1000.0}},
+        "gaps": {
+            "middle_third": {"dispersion_hz": None, "ceiling_hz": 0.0},
+            "first_half": {"dispersion_hz": 30.0, "ceiling_hz": 250.0},
+            "second_half": {"dispersion_hz": -40.0, "ceiling_hz": -500.0},
+        },
+    }
+    skipped = {"status": "skipped", "reason": "skipped here"}
+    card = {
+        "synthetic": skipped,
+        "librispeech": {"status": "measured", "rows": [record], "summary": gap_summary([record])},
+        "private": skipped,
+        "acceptance": skipped,
+        "hillenbrand": skipped,
+    }
+
+    markdown = render_markdown(card)
+
+    assert "| clip-1 | 20.0 | 5000.0 | 1000.0 | -40.0 (second_half) | -500.0 (second_half) |" in (
+        markdown.splitlines()
+    )
+
+
+def _silent_wav() -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as writer:
+        writer.setnchannels(1)
+        writer.setsampwidth(2)
+        writer.setframerate(16_000)
+        writer.writeframes(bytes(3_200))
+    return buffer.getvalue()
+
+
+def test_synthetic_d4_error_uses_the_saved_dispersion(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Configured F1-F4 are 500, 1500, 2500 and 3500 Hz: a 1000 Hz dispersion.
+    params = SketchParams(
+        f0_hz=110.0,
+        formants_hz=(500.0, 1500.0, 2500.0, 3500.0, 4500.0),
+        bandwidths_hz=(80.0, 90.0, 120.0, 150.0, 200.0),
+        oq=0.6,
+        tilt_db=0.0,
+        ah_db=-60.0,
+        duration_s=4.0,
+        vowel="a",
+    )
+    # The second analysis has all four medians but no saved dispersion (a discarded VTL).
+    saved = cycle(
+        [
+            {
+                "ceiling_hz": 5000.0,
+                "dispersion_hz": 1100.0,
+                "f1": 500.0,
+                "f2": 1500.0,
+                "f3": 2500.0,
+                "f4": 3600.0,
+            },
+            {
+                "ceiling_hz": 5000.0,
+                "dispersion_hz": None,
+                "f1": 500.0,
+                "f2": 1500.0,
+                "f3": 2500.0,
+                "f4": 3400.0,
+            },
+        ]
+    )
+    monkeypatch.setattr("vocal_analyzer.synthesis.sketch_from_targets", lambda *a, **k: params)
+    monkeypatch.setattr("vocal_analyzer.synthesis.render_sketch", lambda *a, **k: _silent_wav())
+    monkeypatch.setattr(ceiling_scorecard, "measure", lambda sound: next(saved))
+
+    summary = synthetic_section()["summary"]
+
+    assert summary["d4_error_hz"] == {
+        "n": 12,
+        "missing": 12,
+        "signed_median_hz": 100.0,
+        "abs_median_hz": 100.0,
+        "abs_p90_hz": 100.0,
+    }
+    assert summary["f4_error_hz"] == {
+        "n": 24,
+        "missing": 0,
+        "signed_median_hz": 0.0,
+        "abs_median_hz": 100.0,
+        "abs_p90_hz": 100.0,
+    }

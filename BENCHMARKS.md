@@ -48,9 +48,10 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
   sustained-vowel baselines in both corridor legs and the female /a/ F4 within the F4 limit of
   an LPC measurement made independently of the analyzer. Given two
   `make bench-hillenbrand` outputs (`--hillenbrand-candidate`, `--hillenbrand-baseline`), it
-  compares them per token with `benchmarks/validation/hillenbrand_compare.py`: F1-F4 MAE,
-  tokens better or worse by more than `--margin-hz` (default 20 Hz), for all tokens, children
-  and the #1357 broad-pole candidates. `--sections` picks a subset.
+  compares them per token with `benchmarks/validation/hillenbrand_compare.py`: F1-F4 MAE over
+  each run's tokens and over the tokens both runs measured, tokens better or worse by more
+  than `--margin-hz` (default 20 Hz), for all tokens, children and the #1357 broad-pole
+  candidates. `--sections` picks a subset.
 - `perf/`: speed and memory harness. `validation/`: external acoustic anchors and comparators
   (PTDB-TUG, SpAA-LAB, synthetic formants, PVQD, openSMILE exports). `perception/`: PVQD CAPE-V
   voice-quality model training (`[perception]` extra).
