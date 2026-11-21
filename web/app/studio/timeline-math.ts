@@ -160,12 +160,6 @@ export function niceTicks(lo: number | null, hi: number | null, count: number) {
   return ticks;
 }
 
-// The axis tick plan for one lane. With the gender reference overlay ON, ticks
-// are the reference band edges (masc.low / andro.low / fem.low / fem.high) and
-// `labelOrder` is priority-ordered so a band edge wins a label collision (e.g.
-// 165 beats a crowding 155). With it OFF, both are neutral round numbers
-// (niceTicks) so the Hz axis never leaks the gender bands. `lo`/`hi` are the
-// lane's padded value range.
 // [min, max] of a series' non-null values; [] when it has none.
 export function seriesExtent(series: Series | null): number[] {
   var lo = Infinity, hi = -Infinity;
