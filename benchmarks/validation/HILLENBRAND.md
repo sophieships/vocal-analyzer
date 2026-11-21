@@ -3,8 +3,11 @@
 The research-local suite scored 1,668 isolated /hVd/ tokens (925.75 s) from 139
 speakers. The cohort includes 45 men, 48 women and 46 children. Each table is
 from one complete run of `make bench-hillenbrand` on 20 Nov 2026 on Linux
-x86-64 with Python 3.11.16 and Parselmouth 0.4.7. The corpus
-provides human-edited LPC formant references. [1995 vowel study](https://doi.org/10.1121/1.411872)
+x86-64 with Python 3.11.16 and Parselmouth 0.4.7. A run on macOS arm64 gives
+values that match or differ by up to 0.9 Hz and diagnostic counts that differ by one or
+two tokens: for example, 90 of 759 evaluable tokens have a matching judge-window
+sample on macOS, against 89 of 760 here.
+The corpus provides human-edited LPC formant references. [1995 vowel study](https://doi.org/10.1121/1.411872)
 
 ## Findings
 

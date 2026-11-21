@@ -1,6 +1,7 @@
 # Hillenbrand 1995 ceiling comparisons
 
-Each table is from one full run of `make bench-hillenbrand` on 20 Nov 2026.
+Each table is from one full run of `make bench-hillenbrand` on 20 Nov 2026 on Linux x86-64
+([platform differences](HILLENBRAND.md)).
 The matched F4 comparison uses tokens measured by both ceiling legs for
 MAE and uses all F4 labels for each missing rate. The heuristic error
 table describes that leg over its own available pairs.

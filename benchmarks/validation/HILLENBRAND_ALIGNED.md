@@ -1,6 +1,7 @@
 # Hillenbrand 1995 judge-window formants
 
-Each table is from one full run of `make bench-hillenbrand` on 20 Nov 2026. The aligned path
+Each table is from one full run of `make bench-hillenbrand` on 20 Nov 2026 on Linux x86-64
+([platform differences](HILLENBRAND.md)). The aligned path
 measures F1–F3 in each judge window. F4 is the voiced Burg track median on
 the same window. [Method and units](HILLENBRAND.md#method)
 

@@ -1,6 +1,7 @@
 # Hillenbrand 1995 vowel trajectory formants
 
-Each table is from one full run of `make bench-hillenbrand` on 20 Nov 2026. The selected
+Each table is from one full run of `make bench-hillenbrand` on 20 Nov 2026 on Linux x86-64
+([platform differences](HILLENBRAND.md)). The selected
 Burg track is evaluated at the 20%, 50% and 80% points of the labeled vowel.
 [Method and units](HILLENBRAND.md#method)
 
