@@ -17,7 +17,7 @@ manifest object here and passes it into :func:`load_inference_session`.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
@@ -33,22 +33,13 @@ class ModelIntegrityError(RuntimeError):
 
 @dataclass(frozen=True)
 class NeuralModelManifest:
-    """Static, versioned description of a single neural model artifact.
-
-    ``input_spec`` and ``output_spec`` are plain strings so the
-    manifest stays JSON-friendly and easy to diff; strict shape
-    checking is the caller's responsibility once the ONNX session
-    is live.
-    """
+    """Static, versioned description of a single neural model artifact."""
 
     name: str
     version: str
     sha256: str
     filename: str
     description: str = ""
-    input_spec: str = ""
-    output_spec: str = ""
-    tags: tuple[str, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         if not self.name:
@@ -82,9 +73,6 @@ WESPEAKER_VOXCELEB_RESNET34_MANIFEST: Final[NeuralModelManifest] = NeuralModelMa
         "embedder (256-d). Accepts an 80-bin log-mel fbank feature "
         "matrix; returns a single 256-d embedding."
     ),
-    input_spec="float32[1, T, 80]",
-    output_spec="float32[1, 256]",
-    tags=("speaker-embedding", "wespeaker", "voxceleb"),
 )
 
 
