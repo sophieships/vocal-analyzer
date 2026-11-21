@@ -260,8 +260,10 @@ def main(argv: list[str] | None = None) -> int:
     outcomes = [str(records[t]["outcome"]) for t in matrix.tests]
     passing = np.array([o == "passed" for o in outcomes])
 
-    # Failing and skipped tests neither need covering nor count as covering.
+    # Failing and skipped tests neither need covering nor count as covering. Masking leaves
+    # their entries stored as zeros, which would count as holders of each arc below.
     covered = sparse.csc_matrix(matrix.covered.multiply(passing[:, None]), dtype=bool)
+    covered.eliminate_zeros()
     executed = set(matrix.arc_function[np.diff(covered.indptr) > 0].tolist())
     shared = np.diff(covered.indptr) >= ENVIRONMENT_SHARE * passing.sum()
     covered = sparse.csr_matrix(covered.multiply(~shared[None, :]), dtype=bool)
