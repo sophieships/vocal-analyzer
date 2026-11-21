@@ -10,6 +10,8 @@ import pytest
 
 from benchmarks import download, transfer
 from benchmarks.validation import avid, avid_report, avid_run
+from vocal_analyzer.engine.audio import preprocess_audio
+from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 HEADER = "Filename,Speaker_ID,Intensity_category_label,Gender,L_eqZF"
 
@@ -131,6 +133,107 @@ def test_sentence_reference_keeps_egg_context_at_both_cut_edges() -> None:
     row = avid_run.sentence_result(found, egg, delay_s=0.001)
 
     np.testing.assert_allclose(row.reference[[0, -1]], 200.0, atol=2.0)
+
+
+def sawtooth_egg(f0_hz: np.ndarray) -> np.ndarray:
+    """EGG-like wave that jumps up once per cycle, at the start of each period."""
+    phase = np.cumsum(f0_hz) / avid.ORIGINAL_RATE_HZ
+    return np.exp(-4 * (phase % 1.0))
+
+
+def frame_times(sound: parselmouth.Sound) -> np.ndarray:
+    return extract_pitch_frame_track(preprocess_audio(sound), time_step=avid_run.F0_HOP_S).times_s
+
+
+def step_egg_cut() -> tuple[avid_run.Located, np.ndarray]:
+    """A 1 s cut at 0.5 s, EGG stepping from 150 to 250 Hz at 1.0 s, first 0.25 s unverified."""
+    rate = avid.ORIGINAL_RATE_HZ
+    time_s = np.arange(5 * rate // 2) / rate
+    egg = sawtooth_egg(np.where(time_s < 1.0, 150.0, 250.0))
+    start, end = rate // 2, 3 * rate // 2
+    sound = parselmouth.Sound(np.sin(2 * np.pi * 200.0 * time_s[: end - start]), rate)
+    verified = np.ones(end - start, dtype=bool)
+    verified[: rate // 4] = False
+    segment = avid.Segment("test.wav", 1, "female", 1, "sen", 1, "normal")
+    return avid_run.Located(segment, sound, start, end, verified), egg
+
+
+def test_sentence_reference_reads_the_egg_earlier_by_the_acoustic_delay() -> None:
+    found, egg = step_egg_cut()
+    times_s = frame_times(found.sound)
+
+    row = avid_run.sentence_result(found, egg, delay_s=0.2)
+
+    # Cut time t is original time 0.5 + t; the EGG 0.2 s earlier is at 0.3 + t, so the
+    # 150 Hz to 250 Hz step at 1.0 s appears at cut time 0.7 s.
+    np.testing.assert_allclose(row.reference[(times_s >= 0.4) & (times_s <= 0.6)], 150.0, atol=3.0)
+    np.testing.assert_allclose(row.reference[(times_s >= 0.8) & (times_s <= 0.95)], 250.0, atol=3.0)
+
+
+def test_sentence_reference_is_blank_where_the_cut_is_unverified() -> None:
+    found, egg = step_egg_cut()
+    times_s = frame_times(found.sound)
+
+    row = avid_run.sentence_result(found, egg, delay_s=0.2)
+
+    assert np.isnan(row.reference[times_s < 0.24]).all()
+    assert np.isfinite(row.reference[(times_s > 0.26) & (times_s < 0.6)]).all()
+
+
+def test_score_session_takes_egg_from_the_channel_opposite_the_microphone() -> None:
+    from scipy.signal import lfilter
+
+    rate = avid.ORIGINAL_RATE_HZ
+    rng = np.random.default_rng(1366)
+    size = 3 * rate // 2
+    egg = sawtooth_egg(np.full(size, 200.0))
+    # Each EGG closure reaches the microphone 44 samples (0.998 ms) later as a damped
+    # 700 Hz resonance, so the two channels carry different waveforms.
+    pulses = np.zeros(size)
+    arrivals = np.flatnonzero(np.diff(egg) > 0.5) + 1 + 44
+    pulses[arrivals[arrivals < size]] = 1.0
+    pole = 0.97 * np.exp(2j * np.pi * 700.0 / rate)
+    speech = lfilter([1.0], [1.0, -2 * pole.real, abs(pole) ** 2], pulses)
+    speech += rng.normal(0, 1e-4, size)
+    raw = np.stack([egg, speech]).astype(np.float32)
+    start, end = rate // 4, 5 * rate // 4
+    sound = parselmouth.Sound(raw[1, start:end].astype(float), rate)
+    segment = avid.Segment("test.wav", 1, "female", 1, "sen", 1, "normal")
+    found = avid_run.Located(segment, sound, start, end, np.ones(end - start, dtype=bool))
+
+    rows, audit = avid_run.score_session([found], raw, mic=1)
+
+    # The band-pass and the resonance move the detected peaks by up to 3 samples.
+    assert audit["delay_ms"] == pytest.approx(0.998, abs=0.07)
+    assert np.nanmedian(rows[0].reference) == pytest.approx(200.0, abs=2.0)
+
+
+def two_session_clips(rate: int, raw: np.ndarray) -> dict[avid.Segment, np.ndarray]:
+    """Three anchors per session in channel 0 of ``raw``, at 1/3/5 s and 10/12/14 s."""
+    clips = {}
+    for session, starts in [(1, (1, 3, 5)), (2, (10, 12, 14))]:
+        for number, start in enumerate(starts, 1):
+            cut = avid.Segment("anchor.wav", 1, "female", session, "sen", number, "normal")
+            clips[cut] = raw[0, start * rate : (start + 1) * rate]
+    return clips
+
+
+def test_speaker_pitch_rejects_two_originals_that_match_equally_well(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rate = avid.ORIGINAL_RATE_HZ
+    raw = np.random.default_rng(1366).normal(0, 0.02, (2, 16 * rate)).astype(np.float32)
+    clips = two_session_clips(rate, raw)
+    monkeypatch.setattr(avid, "read_wav", lambda *_: (rate, raw))
+    monkeypatch.setattr(
+        avid_run,
+        "read_speech",
+        lambda _, cut: parselmouth.Sound(clips[cut], sampling_frequency=rate),
+    )
+    monkeypatch.setattr(avid_run, "score_session", lambda matches, *_: (matches, {}))
+
+    with pytest.raises(ValueError, match="Ambiguous AVID original"):
+        avid_run.speaker_pitch(None, ["first.wav", "copy.wav"], list(clips))
 
 
 def test_speaker_pitch_rejects_a_cut_that_matches_only_the_other_session(
