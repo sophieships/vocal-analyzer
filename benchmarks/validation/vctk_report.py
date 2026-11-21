@@ -248,6 +248,14 @@ def render(rows: list[Row]) -> str:
     )
 
 
+def check_run_metadata(metadata: dict[str, object]) -> None:
+    """Refuse a run of another manifest, or one whose ceilings were not searched."""
+    if metadata.get("suite") != vctk.SUITE or metadata.get("baseline_version") != vctk.VERSION:
+        raise ValueError("The run must use the current VCTK continuity manifest")
+    if metadata.get("corridor") != "on":
+        raise ValueError("The run must use --corridor on, or the ceiling table has no spread")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", type=Path)
@@ -255,9 +263,7 @@ def main() -> None:
         "--rows", type=Path, required=True, help="Output JSON path for continuity rows."
     )
     args = parser.parse_args()
-    metadata = json.loads((args.run_dir / "metadata.json").read_text())
-    if metadata["suite"] != vctk.SUITE or metadata["baseline_version"] != vctk.VERSION:
-        raise ValueError("The run must use the current VCTK continuity manifest")
+    check_run_metadata(json.loads((args.run_dir / "metadata.json").read_text()))
     results = json.loads((args.run_dir / "results.json").read_text())
     failures = json.loads((args.run_dir / "failures.json").read_text())
     try:

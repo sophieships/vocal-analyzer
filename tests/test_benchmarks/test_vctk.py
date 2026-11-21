@@ -337,3 +337,11 @@ def test_report_joins_failures_to_their_cells_and_does_not_turn_nulls_into_zero(
     assert "| Welsh | F | 1 | 1 | 1/1 (100.0%) | 1/1 (100.0%) | - |" in report
     assert "Descriptive only (<5 speakers)" in report
     assert "| Vocal tract length | cm | F | sentence | 0 | 0 |" in report
+
+
+@pytest.mark.parametrize("corridor", ["off", None])
+def test_report_refuses_a_run_without_corridor_search(corridor: str | None) -> None:
+    metadata = {"suite": "vctk-continuity", "baseline_version": "vctk-0.92-mic1-v1"}
+    vctk_report.check_run_metadata({**metadata, "corridor": "on"})
+    with pytest.raises(ValueError, match="--corridor on"):
+        vctk_report.check_run_metadata({**metadata, "corridor": corridor})
