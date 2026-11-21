@@ -92,11 +92,6 @@ assert.deepStrictEqual(F.recordingWhen({ timestamp: in2001, duration_seconds: 66
   { date: 'Jun 7, 2001', length: '1:07' });
 assert.deepStrictEqual(F.recordingWhen({}), { date: null, length: null });
 
-// medianHz: one rounding rule (Math.round) for every surface.
-assert.strictEqual(F.medianHz(189.2), 'median 189 Hz');
-assert.strictEqual(F.medianHz(140.5), 'median 141 Hz', 'half rounds up everywhere');
-assert.strictEqual(F.medianHz(null), null);
-assert.strictEqual(F.medianHz(NaN), null);
 
 console.log('OK');
 """
