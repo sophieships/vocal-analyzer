@@ -111,9 +111,9 @@ analyzer's correction with the transfer measured from the pair.
 
 The corrected MAE measures how far the analyzer's formant-corrected H1*–H2*
 lands from the source derivative's H1–H2 on the same clip. For I it depends
-strongly on F0. Below 180 Hz the corrected MAE was 0.30–2.26 dB in every
-phonation group. From 260 to 360 Hz it was 3.89–11.00 dB, and 7.91–10.86 dB
-for normal phonation. The pooled 4.80 dB averages over that range. The cause
+strongly on F0. At each F0 setting from 100 to 160 Hz, the corrected MAE for
+each phonation was 0.30–2.26 dB. From 260 to 360 Hz it was 3.89–11.00 dB, and 7.91–10.86 dB
+for normal phonation. The pooled 4.80 dB averages over all 14 F0 settings from 100 to 360 Hz. The cause
 is not established. I's correction takes F1 and F2 from the same Burg call
 that labels F2 as F3 on the 100 Hz clips, and that call's tracking at higher
 F0 was not checked. The I diagnostic also corrects 8 kHz audio, which the

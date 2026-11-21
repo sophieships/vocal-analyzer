@@ -225,12 +225,14 @@ def test_source_agreement_scores_against_the_derivative_and_leaves_out_iii():
     assert "| III |" not in agreement
 
 
-def _two_rate_row(repository, name, native, analysis, *, analysis_cpps_in_band=True):
+def _two_rate_row(
+    repository, name, native, analysis, *, analysis_cpps_in_band=True, native_cpps_in_band=True
+):
     return openglot.MeasurementRow(
         **openglot.parse_stimulus(repository, name),
         source_f0_hz=None,
         duration_s=0.2,
-        native=openglot.MeasurementLeg(rate_hz=44_100, cpps_in_band=True, **native),
+        native=openglot.MeasurementLeg(rate_hz=44_100, cpps_in_band=native_cpps_in_band, **native),
         analysis=openglot.MeasurementLeg(
             rate_hz=16_000, cpps_in_band=analysis_cpps_in_band, **analysis
         ),
@@ -265,6 +267,19 @@ def test_rate_comparison_reports_analysis_minus_native_and_skips_out_of_band_cpp
             analysis_cpps_in_band=False,
         ),
         _two_rate_row(
+            "II",
+            "Female_U_220Hz_medium.wav",
+            {
+                "pressure": {"raw_h1_h2_db": 5.0, "corrected_h1_h2_db": 4.0, "cpps_db": 11.0},
+                "source": {"h1_h2_db": 1.0},
+            },
+            {
+                "pressure": {"raw_h1_h2_db": 3.5, "corrected_h1_h2_db": 4.0, "cpps_db": 11.5},
+                "source": {"h1_h2_db": 1.0},
+            },
+            native_cpps_in_band=False,
+        ),
+        _two_rate_row(
             "IV",
             "F01_normal_low_mic.wav",
             {"pressure": {"raw_h1_h2_db": 8.0}},
@@ -273,34 +288,38 @@ def test_rate_comparison_reports_analysis_minus_native_and_skips_out_of_band_cpp
     ]
 
     shifts = _section(render_tables(rows), "Analysis rate minus native rate")
-    # Raw shifts 0.5 and 1.0, corrected 0.25 and 0.75. The second clip's CPPS is out of
-    # band at the analysis rate, so only the first clip's 0.25 dB CPPS shift counts.
-    assert "| II | pressure | Raw H1-H2 (dB) | 2 | 0.75 | 1.00 |" in shifts
-    assert "| II | pressure | Corrected H1-H2 (dB) | 2 | 0.50 | 0.75 |" in shifts
+    # Raw shifts 0.5, 1.0 and -1.5 (median 0.5, largest size 1.5); corrected 0.25, 0.75
+    # and 0. The second clip's CPPS is out of band at the analysis rate and the third
+    # clip's at the native rate, so only the first clip's 0.25 dB CPPS shift counts.
+    assert "| II | pressure | Raw H1-H2 (dB) | 3 | 0.50 | 1.50 |" in shifts
+    assert "| II | pressure | Corrected H1-H2 (dB) | 3 | 0.25 | 0.75 |" in shifts
     assert "| II | pressure | CPPS (dB) | 1 | 0.25 | 0.25 |" in shifts
-    assert "| II | source | Derivative H1-H2 (dB) | 2 | 0.00 | 0.00 |" in shifts
+    assert "| II | source | Derivative H1-H2 (dB) | 3 | 0.00 | 0.00 |" in shifts
     assert "| IV | pressure | Raw H1-H2 (dB) | 1 | 0.50 | 0.50 |" in shifts
     assert "| IV | source |" not in shifts
 
 
 def test_natural_vowel_table_groups_iv_by_cohort_phonation_and_register():
     def natural(name, f0, raw, corrected, cpps, in_band=True):
-        leg = openglot.MeasurementLeg(
-            rate_hz=16_000,
-            cpps_in_band=in_band,
-            pressure={
-                "f0_hz": f0,
-                "raw_h1_h2_db": raw,
-                "corrected_h1_h2_db": corrected,
-                "cpps_db": cpps,
-            },
-        )
+        def leg(rate_hz, offset):
+            return openglot.MeasurementLeg(
+                rate_hz=rate_hz,
+                cpps_in_band=in_band,
+                pressure={
+                    "f0_hz": f0 + offset,
+                    "raw_h1_h2_db": raw + offset,
+                    "corrected_h1_h2_db": corrected + offset,
+                    "cpps_db": cpps + offset,
+                },
+            )
+
+        # The native leg is 100 higher everywhere, so a table that read it would show it.
         return openglot.MeasurementRow(
             **openglot.parse_stimulus("IV", name),
             source_f0_hz=None,
             duration_s=1.0,
-            native=leg,
-            analysis=leg,
+            native=leg(44_100, 100.0),
+            analysis=leg(16_000, 0.0),
         )
 
     rows = [
