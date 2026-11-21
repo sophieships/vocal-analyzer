@@ -143,11 +143,6 @@ class RealtimeSession:
         self._worker.start()
 
     @property
-    def closed(self) -> bool:
-        with self._guarded_lock():
-            return self._closed
-
-    @property
     def error(self) -> BaseException | None:
         with self._guarded_lock():
             return self._error
