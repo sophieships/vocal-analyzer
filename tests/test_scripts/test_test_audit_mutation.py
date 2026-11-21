@@ -107,20 +107,28 @@ def test_sampling_keeps_every_stub_and_at_most_n_mutmut_mutants_per_line() -> No
     assert mutants.sample_per_line(located, 0) == located
 
 
-def test_rust_binding_lines_cover_the_bodies_of_functions_that_name_the_binding(
+def test_rust_binding_lines_cover_the_bodies_of_functions_that_use_the_binding(
     tmp_path: Path,
 ) -> None:
     (tmp_path / "m.py").write_text(
-        "import vocal_analyzer_core\n"  # 1
+        "import vocal_analyzer_core as core\n"  # 1
+        "from vocal_analyzer_core import LIVE as L\n"
         "\n"
-        "def uses():\n"  # 3
+        "def by_alias():\n"  # 4
+        "    return core.run()\n"
+        "\n"
+        "def by_imported_name():\n"  # 7
+        "    return L\n"
+        "\n"
+        "def by_module_name():\n"  # 10
+        "    import vocal_analyzer_core\n"
         "    return vocal_analyzer_core.run()\n"
         "\n"
-        "def other():\n"  # 6
+        "def other():\n"  # 14
         "    return 1\n"
     )
     (tmp_path / "n.py").write_text("def f():\n    return 2\n")
-    assert mutants.rust_binding_lines(tmp_path, ["m.py", "n.py"]) == {"m.py": {4}}
+    assert mutants.rust_binding_lines(tmp_path, ["m.py", "n.py"]) == {"m.py": {5, 8, 11, 12}}
 
 
 def _matrix(directory: Path, runs: dict[str, list[tuple[str, int]]], candidates: list[str]) -> Path:

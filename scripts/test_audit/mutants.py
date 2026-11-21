@@ -245,15 +245,36 @@ def locate_mutants(path: Path, cache: Path) -> list[dict[str, object]]:
 
 
 def rust_binding_lines(root: Path, files: list[str]) -> dict[str, set[int]]:
-    """Body lines of every function that names the Rust binding module, by file."""
+    """Body lines of every function that uses the Rust binding module, by file.
+
+    A function uses it when it names the module or a name an import binds from it: an
+    alias (``import vocal_analyzer_core as core``) or an imported name.
+    """
     found: dict[str, set[int]] = defaultdict(set)
     for relative in files:
         source = (root / relative).read_text()
         if RUST_BINDING not in source:
             continue
-        for node in _function_nodes(ast.parse(source)).values():
-            if RUST_BINDING in ast.unparse(node):
-                found[relative].update(range(node.body[0].lineno, (node.end_lineno or 0) + 1))
+        tree = ast.parse(source)
+        names = {RUST_BINDING}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names.update(
+                    a.asname or RUST_BINDING
+                    for a in node.names
+                    if a.name.partition(".")[0] == RUST_BINDING
+                )
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and (node.module or "").partition(".")[0] == RUST_BINDING
+            ):
+                names.update(a.asname or a.name for a in node.names)
+        for _, function in functions(tree):
+            used = {n.id for n in ast.walk(function) if isinstance(n, ast.Name)}
+            if used & names or RUST_BINDING in ast.unparse(function):
+                found[relative].update(
+                    range(function.body[0].lineno, (function.end_lineno or 0) + 1)
+                )
     return found
 
 
