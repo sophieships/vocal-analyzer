@@ -237,13 +237,12 @@ def main(argv: list[str] | None = None) -> int:
         "control",
         [
             {
-                "id": f"control-{n}",
                 "mutant": "",
                 "mode": "all",
                 "tests": [audit.tests[i] for i in chunk],
                 "timeout": 600 + 10 * len(chunk),
             }
-            for n, chunk in enumerate(chunks)
+            for chunk in chunks
             if chunk
         ],
         out,

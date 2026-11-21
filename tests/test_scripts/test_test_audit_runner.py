@@ -127,3 +127,13 @@ def test_each_mutant_child_starts_with_empty_home_and_data_directories(run: Run)
     plan = [entry(MUTANT, ["test_fresh_dirs"]), entry("", ["test_fresh_dirs"])]
     results = run(plan, jobs=1)
     assert [o["failed"] for r in results for o in r["outcomes"]] == [False, False]
+
+
+def test_a_rerun_reuses_only_results_whose_whole_plan_entry_is_unchanged(
+    run: Run, tmp_path: Path
+) -> None:
+    unchanged = entry(MUTANT, ["test_check"])
+    run([unchanged])
+    results = run([entry(MUTANT, ["test_check", "test_marked"]), unchanged])
+    assert sorted(len(r["outcomes"]) for r in results) == [1, 2]  # type: ignore[arg-type]
+    assert len((tmp_path / "plan.results.jsonl").read_text().splitlines()) == 2

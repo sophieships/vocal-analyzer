@@ -13,10 +13,11 @@ Environment (read when the plugin is imported, before conftest files import the 
 
 - ``VOCAL_TEST_AUDIT_MUTATE``: JSON file with ``{"modules": {name: path}, "cache": dir}``
   naming the modules to load mutated; :func:`mutated_source` writes the cache.
-- ``VOCAL_TEST_AUDIT_PLAN``: JSON lines ``{"id", "mutant", "tests", "mode", "timeout"}``;
-  ``id`` defaults to the mutant name, and entries already in the results file are skipped,
-  so an interrupted run resumes.
-- ``VOCAL_TEST_AUDIT_RESULTS``: JSON lines file the parent appends results to.
+- ``VOCAL_TEST_AUDIT_PLAN``: JSON lines ``{"mutant", "tests", "mode", "timeout"}``. An
+  entry whose mutant, mode and tests match a result already in the results file is
+  skipped, so an interrupted run resumes.
+- ``VOCAL_TEST_AUDIT_RESULTS``: JSON lines file the parent appends results to: each
+  entry's mutant, mode and tests with its ``status`` and ``outcomes``.
 
 :func:`run_plan` sets these and starts the pytest process.
 """
@@ -68,12 +69,21 @@ def _remove(directory: Path) -> None:
         shutil.rmtree(directory)
 
 
+def _key(entry: dict[str, Any]) -> str:
+    return json.dumps([entry["mutant"], entry["mode"], entry["tests"]])
+
+
+def _jsonl(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
 def run_plan(
     name: str, plan: list[dict[str, object]], out: Path, mutate: Path, jobs: int, root: Path
 ) -> list[dict[str, object]]:
     """Run one plan through this plugin in a fresh pytest process and return its results.
 
-    Writes ``<name>.plan.jsonl`` and ``<name>.results.jsonl`` in ``out``; a rerun resumes.
+    Writes ``<name>.plan.jsonl`` and ``<name>.results.jsonl`` in ``out``; a rerun reuses
+    the stored result of each entry whose mutant, mode and tests are unchanged.
     """
     plan_path = out / f"{name}.plan.jsonl"
     results = out / f"{name}.results.jsonl"
@@ -107,9 +117,8 @@ def run_plan(
             *files,
         ]
         subprocess.run(command, cwd=root, env=env, check=True)
-    if not results.exists():
-        return []
-    return [json.loads(line) for line in results.read_text().splitlines()]
+    keys = {_key(entry) for entry in plan}  # type: ignore[arg-type]
+    return [result for result in _jsonl(results) if _key(result) in keys]
 
 
 class _MutatedLoader(importlib.abc.Loader):
@@ -236,8 +245,9 @@ def _finish(entry: dict[str, Any], progress: Path, status: str, results: Path) -
         handle.write(
             json.dumps(
                 {
-                    "id": entry.get("id", entry["mutant"]),
                     "mutant": entry["mutant"],
+                    "mode": entry["mode"],
+                    "tests": entry["tests"],
                     "status": status,
                     "outcomes": outcomes,
                 }
@@ -253,11 +263,8 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
     if not plan_path:
         return None
     results = Path(os.environ["VOCAL_TEST_AUDIT_RESULTS"])
-    finished = set()
-    if results.exists():
-        finished = {json.loads(line)["id"] for line in results.read_text().splitlines()}
-    plan = [json.loads(line) for line in Path(plan_path).read_text().splitlines()]
-    plan = [entry for entry in plan if entry.get("id", entry["mutant"]) not in finished]
+    finished = {_key(result) for result in _jsonl(results)}
+    plan = [entry for entry in _jsonl(Path(plan_path)) if _key(entry) not in finished]
     _check_activation(plan)
     items = {item.nodeid: item for item in session.items}
     jobs = session.config.getoption("--audit-jobs")
