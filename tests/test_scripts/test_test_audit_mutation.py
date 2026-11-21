@@ -4,12 +4,12 @@ import ast
 import json
 from pathlib import Path
 
-from scripts.test_audit import ablate, mutation
+from scripts.test_audit import ablate, mutants
 
 
 def test_stub_mutants_return_constants_that_fit_the_return_annotation() -> None:
     def bodies(source: str) -> list[str]:
-        return mutation.stub_bodies(ast.parse(source).body[0])  # type: ignore[arg-type]
+        return mutants.stub_bodies(ast.parse(source).body[0])  # type: ignore[arg-type]
 
     assert [b.splitlines()[1].strip() for b in bodies("def f() -> int | None: ...")] == [
         "return None",
@@ -47,7 +47,7 @@ mutants_x_f__mutmut['x_f__mutmut_1'] = x_f__mutmut_1
 
 
 def test_stub_mutants_join_the_mutant_dict_of_their_function() -> None:
-    code, names = mutation.add_stub_mutants(TRAMPOLINED)
+    code, names = mutants.add_stub_mutants(TRAMPOLINED)
     assert names == ["x_f__mutmut_stub_1", "x_f__mutmut_stub_2", "x_f__mutmut_stub_3"]
     namespace: dict[str, object] = {"MutantDict": dict, "_mutmut_mutated": lambda d: lambda f: f}
     exec(code.replace(TRAMPOLINED.splitlines()[1], ""), namespace)
@@ -60,13 +60,13 @@ def test_each_mutant_is_located_at_the_original_line_it_changes(tmp_path: Path) 
     source.write_text("import os\n\n\ndef f(a) -> bool:\n    return a > 1\n")
     cache = tmp_path / "cache"
     cache.mkdir()
-    code, names = mutation.add_stub_mutants(TRAMPOLINED)
+    code, names = mutants.add_stub_mutants(TRAMPOLINED)
     key = __import__("hashlib").sha256(source.read_bytes()).hexdigest()[:16]
     (cache / f"mod-{key}.json").write_text(
         json.dumps({"code": code, "mutants": ["x_f__mutmut_1", *names]})
     )
 
-    located = {m["mutant"]: m for m in ablate.locate_mutants(source, cache)}
+    located = {m["mutant"]: m for m in mutants.locate_mutants(source, cache)}
     assert located["x_f__mutmut_1"]["line"] == 5
     assert located["x_f__mutmut_1"]["kind"] == "mutmut"
     assert located["x_f__mutmut_stub_1"]["kind"] == "stub"
@@ -79,9 +79,10 @@ def test_ablation_re_adds_the_cheapest_candidates_that_kill_what_the_kept_tests_
 
 
 def test_module_names_follow_the_import_path() -> None:
-    assert ablate.module_name("src/vocal_analyzer/engine/pitch.py") == "vocal_analyzer.engine.pitch"
-    assert ablate.module_name("src/vocal_analyzer/web/__init__.py") == "vocal_analyzer.web"
-    assert ablate.module_name("benchmarks/compare.py") == "benchmarks.compare"
+    name = mutants.module_name("src/vocal_analyzer/engine/pitch.py")
+    assert name == "vocal_analyzer.engine.pitch"
+    assert mutants.module_name("src/vocal_analyzer/web/__init__.py") == "vocal_analyzer.web"
+    assert mutants.module_name("benchmarks/compare.py") == "benchmarks.compare"
 
 
 def test_sampling_keeps_every_stub_and_at_most_n_mutmut_mutants_per_line() -> None:
@@ -90,11 +91,11 @@ def test_sampling_keeps_every_stub_and_at_most_n_mutmut_mutants_per_line() -> No
         for n in range(6)
     ]
     located.append({"mutant": "x_f__mutmut_stub_1", "line": 4, "kind": "stub"})
-    sampled = ablate.sample_per_line(located, 2)
+    sampled = mutants.sample_per_line(located, 2)
     lines = [m["line"] for m in sampled if m["kind"] == "mutmut"]
     assert sorted(lines) == [5, 5, 6, 6]
     assert {"mutant": "x_f__mutmut_stub_1", "line": 4, "kind": "stub"} in sampled
-    assert ablate.sample_per_line(located, 0) == located
+    assert mutants.sample_per_line(located, 0) == located
 
 
 def test_rust_binding_lines_cover_the_bodies_of_functions_that_name_the_binding(
@@ -110,4 +111,4 @@ def test_rust_binding_lines_cover_the_bodies_of_functions_that_name_the_binding(
         "    return 1\n"
     )
     (tmp_path / "n.py").write_text("def f():\n    return 2\n")
-    assert ablate.rust_binding_lines(tmp_path, ["m.py", "n.py"]) == {"m.py": {4}}
+    assert mutants.rust_binding_lines(tmp_path, ["m.py", "n.py"]) == {"m.py": {4}}

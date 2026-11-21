@@ -1,11 +1,8 @@
 """Pytest plugin: run chosen tests against chosen mutants and record which tests fail.
 
-mutmut generates the mutants: each function becomes a trampoline that calls the
-original or one mutated copy, picked at call time. This plugin loads those trampolined
-modules in place of the originals through an import hook, so tests run in the real
-checkout with its data files and nothing is copied. Next to mutmut's mutants it adds
-*stub* mutants, whose whole body returns a constant (extreme mutation): a function whose
-stubs no test notices is executed by the suite but not checked by it.
+This plugin loads the trampolined modules of :mod:`scripts.test_audit.mutants` in place
+of the originals through an import hook, so tests run in the real checkout with its data
+files and nothing is copied.
 
 After collection the plugin replaces pytest's run loop. For each entry of the plan it
 forks a child, activates the entry's mutant, runs the entry's tests in order and
@@ -26,8 +23,6 @@ Environment (read when the plugin is imported, before conftest files import the 
 
 from __future__ import annotations
 
-import ast
-import hashlib
 import importlib.abc
 import importlib.machinery
 import importlib.util
@@ -43,120 +38,7 @@ from typing import Any
 
 import pytest
 
-STUB_PREFIX = "_stub_"
-
-#: Constants a stub returns, by the outer name of the function's return annotation.
-STUB_VALUES = {
-    "bool": ["True", "False"],
-    "int": ["0", "1"],
-    "float": ["0.0", "1.0"],
-    "str": ["''", "'A'"],
-    "list": ["[]"],
-    "Sequence": ["[]"],
-    "Iterable": ["[]"],
-    "dict": ["{}"],
-    "Mapping": ["{}"],
-    "tuple": ["()"],
-    "set": ["set()"],
-    "frozenset": ["frozenset()"],
-}
-
-
-def _annotation_names(node: ast.expr | None) -> list[str]:
-    """Outer names in a return annotation: ``int | None`` gives ``["int", "None"]``."""
-    if node is None:
-        return []
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
-        return _annotation_names(node.left) + _annotation_names(node.right)
-    if isinstance(node, ast.Constant):
-        if node.value is None:
-            return ["None"]
-        if isinstance(node.value, str):
-            try:
-                return _annotation_names(ast.parse(node.value, mode="eval").body)
-            except SyntaxError:
-                return []
-    if isinstance(node, ast.Subscript):
-        return _annotation_names(node.value)
-    if isinstance(node, ast.Attribute):
-        return [node.attr]
-    if isinstance(node, ast.Name):
-        return [node.id]
-    return []
-
-
-def stub_bodies(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
-    """Return the stub definitions (without names) to try for one function."""
-    generator = any(
-        isinstance(n, (ast.Yield, ast.YieldFrom))
-        for n in ast.walk(function)
-        if not isinstance(n, ast.Lambda)
-    )
-    if isinstance(function, ast.AsyncFunctionDef):
-        return (
-            ["async def {name}(*args, **kwargs):\n    return\n    yield\n"]
-            if generator
-            else ["async def {name}(*args, **kwargs):\n    return None\n"]
-        )
-    if generator:
-        return ["def {name}(*args, **kwargs):\n    return iter(())\n"]
-    values = ["None"]
-    for name in _annotation_names(function.returns):
-        values.extend(v for v in STUB_VALUES.get(name, []) if v not in values)
-    return [f"def {{name}}(*args, **kwargs):\n    return {value}\n" for value in values]
-
-
-def add_stub_mutants(code: str) -> tuple[str, list[str]]:
-    """Append stub mutants for every trampolined function in mutmut's output."""
-    tree = ast.parse(code)
-    origs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
-    classmethods: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if node.name.endswith("__mutmut_orig"):
-                origs[node.name.removesuffix("_orig")] = node
-            for decorator in node.decorator_list:
-                if (
-                    isinstance(decorator, ast.Call)
-                    and getattr(decorator.func, "id", "") == "_mutmut_mutated"
-                    and any(k.arg == "is_classmethod" for k in decorator.keywords)
-                ):
-                    classmethods.add(node.name)
-    lines = [code.rstrip("\n"), ""]
-    names = []
-    for prefix, orig in origs.items():
-        if prefix.rpartition("ǁ")[2].removesuffix("__mutmut") in classmethods:
-            continue  # the trampoline looks classmethod mutants up on the class
-        for n, body in enumerate(stub_bodies(orig), start=1):
-            name = f"{prefix}{STUB_PREFIX}{n}"
-            lines.append(body.replace("{name}", name))
-            lines.append(f"mutants_{prefix}[{name!r}] = {name}\n")
-            names.append(name)
-    return "\n".join(lines), names
-
-
-def mutated_source(path: Path, cache: Path) -> tuple[str, list[str]]:
-    """Return mutmut's trampolined source for ``path`` plus stubs, and the mutant names."""
-    code = path.read_text()
-    key = hashlib.sha256(code.encode()).hexdigest()[:16]
-    cached = cache / f"{path.stem}-{key}.json"
-    if cached.exists():
-        data = json.loads(cached.read_text())
-        return data["code"], data["mutants"]
-    import mutmut.configuration
-    from mutmut.mutation.file_mutation import mutate_file_contents
-
-    if mutmut.configuration._config is None:
-        mutmut.configuration._config = type("Config", (), {"do_not_mutate_patterns": []})()
-    mutated = mutate_file_contents(str(path), code)
-    if not mutated.mutant_names:
-        source, names = code, []
-    else:
-        source, stubs = add_stub_mutants(mutated.code)
-        names = [*mutated.mutant_names, *stubs]
-    cache.mkdir(parents=True, exist_ok=True)
-    cached.write_text(json.dumps({"code": source, "mutants": names}))
-    return source, names
+from scripts.test_audit.mutants import mutated_source
 
 
 def run_plan(

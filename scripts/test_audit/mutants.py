@@ -1,0 +1,257 @@
+"""Generate mutants and find the original line and function each one changes.
+
+mutmut generates the mutants: each function becomes a trampoline that calls the
+original or one mutated copy, picked at call time. Next to mutmut's mutants this adds
+*stub* mutants, whose whole body returns a constant (extreme mutation): a function whose
+stubs no test notices is executed by the suite but not checked by it.
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+from collections import defaultdict
+from pathlib import Path
+
+RUST_BINDING = "vocal_analyzer_core"
+STUB_PREFIX = "_stub_"
+
+#: Constants a stub returns, by the outer name of the function's return annotation.
+STUB_VALUES = {
+    "bool": ["True", "False"],
+    "int": ["0", "1"],
+    "float": ["0.0", "1.0"],
+    "str": ["''", "'A'"],
+    "list": ["[]"],
+    "Sequence": ["[]"],
+    "Iterable": ["[]"],
+    "dict": ["{}"],
+    "Mapping": ["{}"],
+    "tuple": ["()"],
+    "set": ["set()"],
+    "frozenset": ["frozenset()"],
+}
+
+
+def _annotation_names(node: ast.expr | None) -> list[str]:
+    """Outer names in a return annotation: ``int | None`` gives ``["int", "None"]``."""
+    if node is None:
+        return []
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return _annotation_names(node.left) + _annotation_names(node.right)
+    if isinstance(node, ast.Constant):
+        if node.value is None:
+            return ["None"]
+        if isinstance(node.value, str):
+            try:
+                return _annotation_names(ast.parse(node.value, mode="eval").body)
+            except SyntaxError:
+                return []
+    if isinstance(node, ast.Subscript):
+        return _annotation_names(node.value)
+    if isinstance(node, ast.Attribute):
+        return [node.attr]
+    if isinstance(node, ast.Name):
+        return [node.id]
+    return []
+
+
+def stub_bodies(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+    """Return the stub definitions (without names) to try for one function."""
+    generator = any(
+        isinstance(n, (ast.Yield, ast.YieldFrom))
+        for n in ast.walk(function)
+        if not isinstance(n, ast.Lambda)
+    )
+    if isinstance(function, ast.AsyncFunctionDef):
+        return (
+            ["async def {name}(*args, **kwargs):\n    return\n    yield\n"]
+            if generator
+            else ["async def {name}(*args, **kwargs):\n    return None\n"]
+        )
+    if generator:
+        return ["def {name}(*args, **kwargs):\n    return iter(())\n"]
+    values = ["None"]
+    for name in _annotation_names(function.returns):
+        values.extend(v for v in STUB_VALUES.get(name, []) if v not in values)
+    return [f"def {{name}}(*args, **kwargs):\n    return {value}\n" for value in values]
+
+
+def add_stub_mutants(code: str) -> tuple[str, list[str]]:
+    """Append stub mutants for every trampolined function in mutmut's output."""
+    tree = ast.parse(code)
+    origs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
+    classmethods: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name.endswith("__mutmut_orig"):
+                origs[node.name.removesuffix("_orig")] = node
+            for decorator in node.decorator_list:
+                if (
+                    isinstance(decorator, ast.Call)
+                    and getattr(decorator.func, "id", "") == "_mutmut_mutated"
+                    and any(k.arg == "is_classmethod" for k in decorator.keywords)
+                ):
+                    classmethods.add(node.name)
+    lines = [code.rstrip("\n"), ""]
+    names = []
+    for prefix, orig in origs.items():
+        if prefix.rpartition("ǁ")[2].removesuffix("__mutmut") in classmethods:
+            continue  # the trampoline looks classmethod mutants up on the class
+        for n, body in enumerate(stub_bodies(orig), start=1):
+            name = f"{prefix}{STUB_PREFIX}{n}"
+            lines.append(body.replace("{name}", name))
+            lines.append(f"mutants_{prefix}[{name!r}] = {name}\n")
+            names.append(name)
+    return "\n".join(lines), names
+
+
+def mutated_source(path: Path, cache: Path) -> tuple[str, list[str]]:
+    """Return mutmut's trampolined source for ``path`` plus stubs, and the mutant names."""
+    code = path.read_text()
+    key = hashlib.sha256(code.encode()).hexdigest()[:16]
+    cached = cache / f"{path.stem}-{key}.json"
+    if cached.exists():
+        data = json.loads(cached.read_text())
+        return data["code"], data["mutants"]
+    import mutmut.configuration
+    from mutmut.mutation.file_mutation import mutate_file_contents
+
+    if mutmut.configuration._config is None:
+        mutmut.configuration._config = type("Config", (), {"do_not_mutate_patterns": []})()
+    mutated = mutate_file_contents(str(path), code)
+    if not mutated.mutant_names:
+        source, names = code, []
+    else:
+        source, stubs = add_stub_mutants(mutated.code)
+        names = [*mutated.mutant_names, *stubs]
+    cache.mkdir(parents=True, exist_ok=True)
+    cached.write_text(json.dumps({"code": source, "mutants": names}))
+    return source, names
+
+
+def module_name(relative: str) -> str:
+    """``src/vocal_analyzer/a/b.py`` is ``vocal_analyzer.a.b``; packages drop ``__init__``."""
+    parts = Path(relative.removeprefix("src/")).with_suffix("").parts
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts)
+
+
+def _function_nodes(tree: ast.AST) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
+    """Top-level functions by name and methods by ``Class.method``, as mutmut mangles them."""
+    found: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
+
+    def visit(node: ast.AST, owner: str | None) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                found.setdefault(f"{owner}.{child.name}" if owner else child.name, child)
+            elif isinstance(child, ast.ClassDef):
+                visit(child, child.name)
+
+    visit(tree, None)
+    return found
+
+
+def _start(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
+    return min([node.lineno, *(d.lineno for d in node.decorator_list)])
+
+
+def _statement_line(function: ast.AST, line: int) -> int:
+    """The first line of the innermost statement holding ``line`` (coverage reports those)."""
+    starts = [
+        node.lineno
+        for node in ast.walk(function)
+        if isinstance(node, ast.stmt) and node.lineno <= line <= (node.end_lineno or node.lineno)
+    ]
+    return max([getattr(function, "lineno", line), *starts])
+
+
+def _original_key(mangled: str) -> str:
+    """``x_f`` is ``f``; ``xǁCǁm`` is ``C.m``."""
+    if mangled.startswith("xǁ"):
+        _, cls, method = mangled.split("ǁ", 2)
+        return f"{cls}.{method}"
+    return mangled.removeprefix("x_")
+
+
+def locate_mutants(path: Path, cache: Path) -> list[dict[str, object]]:
+    """Name every mutant of one file with the original line and function it changes."""
+    source, names = mutated_source(path, cache)
+    if not names:
+        return []
+    generated = _function_nodes(ast.parse(source))
+    lines = source.splitlines()
+    original_tree = ast.parse(path.read_text())
+    originals = _function_nodes(original_tree)
+
+    def body(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+        return lines[_start(node) - 1 : node.end_lineno][1:]
+
+    located = []
+    for name in names:
+        mangled, _, rest = name.partition("__mutmut_")
+        key = _original_key(mangled)
+        cls = key.rpartition(".")[0]
+        orig = generated.get(f"{cls}.{mangled}__mutmut_orig" if cls else f"{mangled}__mutmut_orig")
+        original = originals.get(key)
+        if orig is None or original is None:
+            continue
+        if rest.startswith(STUB_PREFIX.strip("_")):
+            line, kind = original.lineno, "stub"
+        else:
+            mutant = generated.get(f"{cls}.{name}" if cls else name)
+            if mutant is None:
+                continue
+            offset = next(
+                (
+                    i
+                    for i, (a, b) in enumerate(zip(body(orig), body(mutant), strict=False))
+                    if a != b
+                ),
+                0,
+            )
+            line = _statement_line(original, _start(original) + 1 + offset)
+            kind = "mutmut"
+        located.append(
+            {
+                "mutant": name,
+                "line": line,
+                "function": key,
+                "kind": kind,
+                "function_start": original.lineno,
+            }
+        )
+    return located
+
+
+def rust_binding_lines(root: Path, files: list[str]) -> dict[str, set[int]]:
+    """Body lines of every function that names the Rust binding module, by file."""
+    found: dict[str, set[int]] = defaultdict(set)
+    for relative in files:
+        source = (root / relative).read_text()
+        if RUST_BINDING not in source:
+            continue
+        for node in _function_nodes(ast.parse(source)).values():
+            if RUST_BINDING in ast.unparse(node):
+                found[relative].update(range(node.body[0].lineno, (node.end_lineno or 0) + 1))
+    return found
+
+
+def sample_per_line(located: list[dict[str, object]], per_line: int) -> list[dict[str, object]]:
+    """Keep every stub mutant and ``per_line`` mutmut mutants per line, chosen by name hash."""
+    if per_line <= 0:
+        return located
+    by_line: dict[object, list[dict[str, object]]] = defaultdict(list)
+    for m in located:
+        if m["kind"] == "mutmut":
+            by_line[m["line"]].append(m)
+    chosen = {
+        id(m)
+        for group in by_line.values()
+        for m in sorted(group, key=lambda m: hashlib.sha1(str(m["mutant"]).encode()).hexdigest())[
+            :per_line
+        ]
+    }
+    return [m for m in located if m["kind"] == "stub" or id(m) in chosen]
