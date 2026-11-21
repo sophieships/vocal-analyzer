@@ -65,6 +65,20 @@ def test_serves_the_tail_buffer_without_a_request(monkeypatch: pytest.MonkeyPatc
     assert requested == []
 
 
+def test_fetches_a_read_that_starts_before_the_tail(monkeypatch: pytest.MonkeyPatch) -> None:
+    requested = _serve(
+        monkeypatch,
+        lambda _call, start, end: Response(PAYLOAD[start : end + 1], f"bytes {start}-{end}/1024"),
+    )
+    reader = range_reader.RangeReader(URL, len(PAYLOAD), tail=PAYLOAD[1000:])
+    reader.seek(990)
+    buffer = bytearray(20)
+
+    assert reader.readinto(buffer) == 20
+    assert bytes(buffer) == bytes(range(222, 242))  # bytes 990 to 1009
+    assert requested == [(990, 1009)]
+
+
 def test_retries_a_range_that_drops_mid_body(monkeypatch: pytest.MonkeyPatch) -> None:
     sleeps: list[float] = []
 
@@ -114,18 +128,26 @@ def test_gives_up_after_four_short_bodies(monkeypatch: pytest.MonkeyPatch) -> No
     assert len(requested) == 4
 
 
-def test_refuses_a_different_content_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Same length, wrong offset: a server that ignores the start would hand back other bytes.
-    _serve(monkeypatch, lambda _call, _start, _end: Response(PAYLOAD[0:8], "bytes 0-7/1024"))
+@pytest.mark.parametrize(
+    "content_range", ["bytes 0-7/1024", "bytes 101-107/1024", "bytes 100-108/1024"]
+)
+def test_refuses_a_different_content_range(
+    monkeypatch: pytest.MonkeyPatch, content_range: str
+) -> None:
+    # Same length, other bytes: a server that ignores the start would hand back the wrong data.
+    requested = _serve(
+        monkeypatch, lambda _call, _start, _end: Response(PAYLOAD[0:8], content_range)
+    )
     reader = range_reader.RangeReader(URL, len(PAYLOAD))
     reader.seek(100)
 
     with pytest.raises(RuntimeError, match="expected 'bytes 100-107/1024'"):
         reader.readinto(bytearray(8))
+    assert requested == [(100, 107)]  # refused at once, not retried
 
 
 def test_refuses_a_resource_of_another_size(monkeypatch: pytest.MonkeyPatch) -> None:
-    _serve(
+    requested = _serve(
         monkeypatch,
         lambda _call, start, end: Response(PAYLOAD[start : end + 1], f"bytes {start}-{end}/2048"),
     )
@@ -133,10 +155,11 @@ def test_refuses_a_resource_of_another_size(monkeypatch: pytest.MonkeyPatch) -> 
 
     with pytest.raises(RuntimeError, match="returned 'bytes 0-7/2048'"):
         reader.readinto(bytearray(8))
+    assert requested == [(0, 7)]
 
 
 def test_refuses_an_oversized_body(monkeypatch: pytest.MonkeyPatch) -> None:
-    _serve(
+    requested = _serve(
         monkeypatch,
         lambda _call, start, end: Response(PAYLOAD[start : end + 5], f"bytes {start}-{end}/1024"),
     )
@@ -144,11 +167,13 @@ def test_refuses_an_oversized_body(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(RuntimeError, match="oversized"):
         reader.readinto(bytearray(8))
+    assert requested == [(0, 7)]
 
 
 def test_refuses_a_full_response(monkeypatch: pytest.MonkeyPatch) -> None:
-    _serve(monkeypatch, lambda *_args: Response(PAYLOAD, None, status=200))
+    requested = _serve(monkeypatch, lambda *_args: Response(PAYLOAD, None, status=200))
     reader = range_reader.RangeReader(URL, len(PAYLOAD))
 
     with pytest.raises(RuntimeError, match="HTTP 200"):
         reader.readinto(bytearray(8))
+    assert requested == [(0, 7)]
