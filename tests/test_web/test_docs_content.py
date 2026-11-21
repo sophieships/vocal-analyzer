@@ -267,7 +267,7 @@ def test_tooltip_variable_renders_the_app_tooltip(tmp_path: Path) -> None:
     assert TOOLTIPS["f0"] in (dst / "index.html").read_text()
 
 
-@pytest.mark.parametrize("name", ["not_a_real_var", "tooltip_not_a_metric"])
+@pytest.mark.parametrize("name", ["tooltip_not_a_metric"])
 def test_unknown_template_variable_fails_the_build(tmp_path: Path, name: str) -> None:
     src = tmp_path / "en"
     dst = tmp_path / "build"

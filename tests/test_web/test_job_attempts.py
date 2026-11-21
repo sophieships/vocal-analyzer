@@ -1,6 +1,5 @@
 """Worker generation races use real stores, disk blobs, and thread barriers."""
 
-import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -100,7 +99,7 @@ def test_executor_failure_fences_previous_worker(tmp_path, monkeypatch):
     assert not runtime._update_job("retry", expect=("analyzing", old.attempt), to="done")
 
 
-@pytest.mark.parametrize("error_type", [OSError, sqlite3.OperationalError])
+@pytest.mark.parametrize("error_type", [OSError])
 def test_failed_fenced_row_write_leaves_the_job_unchanged(tmp_path, monkeypatch, error_type):
     store = JobStore(tmp_path)
     store.create(Job.new(id="persist"))

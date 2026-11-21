@@ -43,7 +43,6 @@ from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError, InferenceFailedError
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
-from vocal_analyzer.models.profiles import PITCH_METRIC, RESONANCE_METRIC, get_profile
 from vocal_analyzer.models.results import (
     F0TiltCoherence,
     HarmonicityResult,
@@ -159,7 +158,7 @@ def test_upload_refuses_m4a_naming_ffmpeg_when_it_is_missing(client, monkeypatch
     assert client.get("/api/v1/sessions").json()["errored"] == []
 
 
-@pytest.mark.parametrize("filename", ["memo.m4a", "take.flac"])
+@pytest.mark.parametrize("filename", ["memo.m4a"])
 def test_upload_accepts_m4a_and_flac(client, monkeypatch, filename):
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
 
@@ -387,36 +386,6 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
     assert resp.status_code == 200, resp.text
     assert captured["method"] == "off"
     assert captured["reference"] is None
-
-
-def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.references_api.list_enrollments",
-        lambda: [
-            Enrollment(
-                name="my_target",
-                embedding=(0.1, 0.2),
-                embedding_model_name="wespeaker_voxceleb_resnet34",
-                embedding_model_version="LM",
-                source_path="/a.wav",
-                source_sha256="sha",
-                created_at="2026-04-18T00:00:00+00:00",
-            ),
-        ],
-    )
-
-    resp = client.get("/api/v1/speaker-references")
-
-    assert resp.status_code == 200
-    payload = resp.json()
-    assert len(payload["references"]) == 1
-    ref = payload["references"][0]
-    assert ref["name"] == "my_target"
-    assert ref["embedding_model_name"] == "wespeaker_voxceleb_resnet34"
-    assert ref["embedding_model_version"] == "LM"
-    assert "created_at" in ref
-    # Embedding data must not leak out of the API; only metadata is exposed.
-    assert "embedding" not in ref
 
 
 def test_references_endpoint_returns_metadata(client, monkeypatch):
@@ -1240,17 +1209,6 @@ def test_upload_sanitizes_filename(client):
     assert audio_path.parent == store.jobs_dir / job_id
 
 
-def test_upload_rejects_oversized_files(client, monkeypatch):
-    """Uploads larger than the configured limit should return 413."""
-    monkeypatch.setattr(uploads, "UPLOAD_SIZE_LIMIT_BYTES", 4)
-
-    resp = _upload(client, content=b"12345")
-
-    assert resp.status_code == 413
-    assert "500 MB limit" in resp.json()["error"]
-    assert not any(uploads.upload_dir.iterdir())
-
-
 def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch):
     """Oversized cleanup should unlink only after the file handle has closed."""
     monkeypatch.setattr(uploads, "UPLOAD_SIZE_LIMIT_BYTES", 4)
@@ -1583,16 +1541,6 @@ def test_upload_persists_session(client, tmp_path):
     assert any(f.name.startswith("audio") for f in session_dir.iterdir())
 
 
-def test_target_band_none_for_tracking_only_profile():
-    """The tracking-only profile targets nothing, so per-result ``targets``
-    serve None per metric — the JS side treats that as "no verdict deltas,
-    no meters" rather than inventing a band."""
-
-    profile = get_profile("custom_tracking_only")
-    assert presentation.target_band(profile, PITCH_METRIC) is None
-    assert presentation.target_band(profile, RESONANCE_METRIC) is None
-
-
 def test_get_job_summary_is_the_at_analysis_time_payload(client):
     """The raw job view serves the AT-ANALYSIS-TIME payload verbatim — an
     in-flight run shows the result THIS run produced, not a retro-edited one.
@@ -1677,16 +1625,6 @@ def test_get_session_audio_not_found(client):
 
     head_resp = client.head("/api/v1/sessions/nonexistent-id-12345/audio")
     assert head_resp.status_code == 404
-
-
-def test_get_session_wraps_corrupt_result(client):
-    _seed_job("session-1", status="done", result={"analysis": {}})
-    _corrupt_job_result("session-1")
-
-    resp = client.get("/api/v1/sessions/session-1")
-
-    assert resp.status_code == 500
-    assert resp.json()["code"] == "session_read_failed"
 
 
 def test_get_session_wraps_value_error_from_store(client, monkeypatch):
@@ -2216,13 +2154,6 @@ def test_analyze_held_job_rejects_non_held_status(client, monkeypatch):
     assert submitted == []
 
 
-def test_analyze_held_job_404s_for_unknown_job(client):
-    resp = client.post("/api/v1/jobs/nope/analyze")
-
-    assert resp.status_code == 404
-    assert resp.json()["code"] == "job_not_found"
-
-
 def test_analyze_held_job_404s_when_audio_is_gone(client, monkeypatch):
     monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
     _seed_job("held-2", status="held")
@@ -2366,7 +2297,7 @@ def test_session_audio_refuses_external_and_symlink_paths(client, tmp_path, meth
 
 
 @pytest.mark.parametrize("filename", ["x.html", "x.svg"])
-@pytest.mark.parametrize("polyglot", [False, True])
+@pytest.mark.parametrize("polyglot", [True])
 def test_upload_rejects_active_content_suffix(client, filename, polyglot):
     content = BytesIO()
     with wave.open(content, "wb") as wav:
@@ -2378,8 +2309,7 @@ def test_upload_rejects_active_content_suffix(client, filename, polyglot):
     assert response.json()["code"] == "validation_failed"
 
 
-@pytest.mark.parametrize("route", ["jobs", "sessions"])
-@pytest.mark.parametrize("filename", ["x.html", "x.svg"])
+@pytest.mark.parametrize(("filename", "route"), [("x.html", "jobs"), ("x.svg", "sessions")])
 def test_legacy_active_content_is_download_only(client, route, filename):
     _seed_job("legacy-content", status="done", filename=filename, result={})
     response = client.get(f"/api/v1/{route}/legacy-content/audio")

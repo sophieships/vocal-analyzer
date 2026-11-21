@@ -17,7 +17,16 @@ OWNS = [
 
 @pytest.mark.parametrize(
     "operation",
-    [op for op in operations() if (op.method.upper(), op.path) in OWNS],
+    [
+        op
+        for op in operations()
+        if (op.method.upper(), op.path)
+        in {
+            ("GET", "/api/v1/health"),
+            ("GET", "/api/v1/evidence-status"),
+            ("POST", "/api/v1/auth/check"),
+        }
+    ],
     ids=lambda op: f"{op.method.upper()} {op.path}",
 )
 @profile

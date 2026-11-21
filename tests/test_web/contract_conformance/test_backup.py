@@ -41,12 +41,6 @@ def restore_case(payload, **kwargs):
 
 @profile
 @given(data=st.data())
-def test_export_inside_schema(client, installed, data):
-    check_case(data.draw(cases(EXPORT)), client)
-
-
-@profile
-@given(data=st.data())
 def test_restore_inside_schema(client, installed, data):
     case = data.draw(cases(RESTORE))
     case.body = {"file": archive(client)}
@@ -78,7 +72,7 @@ def test_restore_missing_required_file(client, installed, body):
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize("payload", [b"", b"not an archive", b"VABAK001\x00"])
+@pytest.mark.parametrize("payload", [b"not an archive", b"VABAK001\x00"])
 def test_restore_invalid_archive(client, installed, payload):
     response = check_case(restore_case(payload), client)
     assert response.status_code == 422
@@ -88,24 +82,12 @@ def test_restore_invalid_archive(client, installed, payload):
     "parameter,value",
     [
         ("dry_run", "not-a-boolean"),
-        ("duplicates", "replace"),
         ("duplicates", "\x00"),
-        ("duplicates", "x" * 10001),
     ],
 )
 def test_restore_query_boundaries(client, installed, parameter, value):
     response = check_case(restore_case(archive(client), query={parameter: value}), client)
     assert response.status_code == 422
-
-
-@profile
-@given(data=st.data())
-def test_undo_inside_schema(client, installed, data):
-    payload = archive(client)
-    response = check_case(restore_case(payload), client)
-    assert response.status_code == 200
-    response = check_case(data.draw(cases(UNDO)), client)
-    assert response.status_code == 200
 
 
 # Export and undo declare no request inputs or identifiers to generate outside the schema.

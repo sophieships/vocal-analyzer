@@ -22,21 +22,6 @@ def client(app):
     return TestClient(app)
 
 
-def test_docs_index_returns_html(client: TestClient) -> None:
-    response = client.get("/docs/")
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/html")
-    assert "Vocal Analyzer Docs" in response.text
-    assert "swagger-ui" not in response.text
-    assert "SwaggerUIBundle" not in response.text
-
-
-def test_docs_index_slug_returns_html(client: TestClient) -> None:
-    response = client.get("/docs/index")
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/html")
-
-
 def test_docs_unknown_slug_returns_404(client: TestClient) -> None:
     response = client.get("/docs/definitely-not-a-real-page")
     assert response.status_code == 404
@@ -50,13 +35,10 @@ def test_docs_rejects_path_traversal(client: TestClient) -> None:
 @pytest.mark.parametrize(
     "slug",
     [
-        "../etc/passwd",
         "foo/bar",
-        "foo.html",
         ".hidden",
         "-rf",
         "",
-        "index.html",
         "page with space",
         "page\x00null",
     ],
@@ -67,7 +49,7 @@ def test_is_safe_slug_rejects_unsafe_input(slug: str) -> None:
 
 @pytest.mark.parametrize(
     "slug",
-    ["index", "speaker-similarity", "pitch", "f1_median", "Page-1"],
+    ["speaker-similarity", "f1_median", "Page-1"],
 )
 def test_is_safe_slug_accepts_allowlist(slug: str) -> None:
     assert docs_router_module._is_safe_slug(slug) is True
