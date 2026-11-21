@@ -4,7 +4,6 @@ from vocal_analyzer.perception.dependencies import (
     OPTIONAL_PERCEPTION_DEPENDENCIES,
     PerceptionDependencyError,
     missing_perception_dependencies,
-    perception_extra_available,
     require_perception_dependencies,
 )
 from vocal_analyzer.perception.features import (
@@ -49,7 +48,6 @@ __all__ = [
     "grouped_train_test_split",
     "held_out_ridge_score",
     "missing_perception_dependencies",
-    "perception_extra_available",
     "require_perception_dependencies",
     "score_predictions",
 ]
