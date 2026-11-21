@@ -32,6 +32,7 @@
 | `world-resynth` | `world_resynth` | `LicenseRef-CMU-ARCTIC AND CC0-1.0 AND CC-BY-4.0` | true | `attribution` |
 | `vocadito` | `vocadito` | `CC-BY-4.0` | true | `attribution` |
 | `svd-egg` | `svd_healthy` | `CC-BY-4.0` | true | `attribution` |
+| `avid` | `avid_v4` | `CC-BY-4.0` | true | `attribution` |
 | `phone-aligner` | `cmudict` | `BSD-2-Clause` | true | `attribution` |
 | `phone-aligner` | `librispeech_alignments` | `CC-BY-4.0` | true | `attribution` |
 | `phone-aligner` | `librispeech_test_clean` | `CC-BY-4.0` | true | `attribution` |

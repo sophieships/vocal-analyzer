@@ -78,6 +78,10 @@ bench-keele-fda: ## Compare KEELE and FDA pitch references from the research-loc
 bench-hillenbrand: ## Score the research-local Hillenbrand vowel corpus; downloads about 22 MB
 	uv run python -m benchmarks.validation.hillenbrand_report $(HILLENBRAND_ARGS)
 
+.PHONY: bench-avid
+bench-avid: ## Run the local AVID effort suite; caches a 9.95 GB ZIP (AVID_ARGS="--out <dir>")
+	uv run python -m benchmarks.validation.avid_run $(AVID_ARGS)
+
 .PHONY: bench-phone-aligner
 bench-phone-aligner: ## Score phone aligners on LibriSpeech test-clean; downloads about 1.2 GB (PHONE_ALIGNER_ARGS="--per-speaker 20")
 	uv run --extra transcribe --extra neural python -m benchmarks.phone_aligner.run $(PHONE_ALIGNER_ARGS)
