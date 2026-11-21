@@ -101,23 +101,23 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
   `result.pitch_reference` per row with the PTDB-TUG frame metrics
   ([benchmarks/PITCH_REFERENCES.md](benchmarks/PITCH_REFERENCES.md)).
 - `vctk-continuity`: 40 female-labeled and 20 male-labeled VCTK 0.92 speakers.
-  Eligibility requires mic1 audio and matching transcript entries for all 19
-  Rainbow clips (006–024) and at least ten newspaper sentences. Four release-noted
-  mixed endings are excluded. Each eligible sex-by-accent cell receives one seat.
-  The remaining seats go to the largest eligible cell size divided by its current
-  seats plus one, with ties in accent order. A versioned hash of the speaker ID
-  orders candidates within each cell. Each speaker contributes one concatenated
-  Rainbow row and the first ten available newspaper sentences in numeric order.
-  The official ZIP is read by byte range into the local corpus cache. The engine's
-  normal benchmark preprocessing converts the 48 kHz mono source to 16 kHz. Run
-  `make bench BENCH_ARGS="--suite vctk-continuity --corridor on"` and then
+  A speaker needs mic1 audio and transcripts for all 19 Rainbow clips (006–024)
+  and at least ten newspaper sentences. A speaker is excluded when a Rainbow
+  transcript has words before or after the sentence most transcripts share
+  (p270, p282 and p284 carry a joined newspaper line). Of 63 women, 42 are
+  eligible; the 19-clip rule removes 21, including English 18 to 9 and Scottish 5
+  to 1. Of 47 men, 35 are eligible: one lacks ten sentences, the 19-clip rule
+  removes 9 and joined text 2. Each eligible sex-by-accent cell gets one seat; the
+  rest go to the largest cell size divided by its seats plus one, ties in accent
+  order. A versioned hash of the speaker ID orders speakers within a cell. Each
+  speaker gives one joined Rainbow row and the first ten newspaper sentences.
+  The ZIP is read by byte range into the local corpus cache; preprocessing
+  converts the 48 kHz source to 16 kHz. Run
+  `make bench BENCH_ARGS="--suite vctk-continuity --corridor on"`, then
   `make bench-vctk-report VCTK_REPORT_ARGS="<run-dir> --rows <output.json>"`.
-  The report checks saved cohort provenance and includes each displayed F0
-  distribution and per-vowel coverage component. Cache writers hash the audio
-  before publishing it. The next analysis run refreshes legacy cache receipts.
-  Reporting can reuse the original run.
-  Published notes document low-frequency noise on mic1. The suite has no blessed
-  baseline or independent acoustic references.
+  The report refuses a run without corridor search or of another cohort. Published
+  notes document low-frequency noise on mic1. The suite has no blessed baseline or
+  independent acoustic references.
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`.
 
 The [OPENGLOT research-local suite](benchmarks/validation/OPENGLOT.md) runs with
