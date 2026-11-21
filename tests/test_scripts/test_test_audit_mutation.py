@@ -11,7 +11,9 @@ from scipy import sparse
 
 from scripts.test_audit import ablate, mutants, mutation
 
-SOURCE = "import os\n\n\ndef f(a) -> bool:\n    return a > 1\n"
+SOURCE = (
+    "import os\n\n\ndef f(a) -> bool:\n    return a > 1\n\n\n@property\ndef g(a):\n    return a\n"
+)
 
 
 def test_stub_mutants_return_constants_that_fit_the_return_annotation() -> None:
@@ -259,3 +261,40 @@ def test_candidates_the_runs_cannot_judge_are_undecided_with_the_reason(
         "t.py::rust": "runs the Rust binding",
         "t.py::outside": "runs src/o.py, which is not mutated",
     }
+
+
+def test_a_candidate_that_runs_a_function_without_a_mutant_is_undecided(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    f, g, d = ("src/m.py", 5), ("src/m.py", 10), ("src/d.py", 2)
+    runs = {
+        "t.py::kept": [f, g, d],
+        "t.py::decorated": [f, g],
+        "t.py::unmutated_file": [f, d],
+        "t.py::plain": [f],
+    }
+    candidates = ["t.py::decorated", "t.py::unmutated_file", "t.py::plain"]
+    sources = {"src/d.py": "def d():\n    return 1\n"}
+    verdicts = _ablate(tmp_path, monkeypatch, runs, candidates, {}, sources=sources)
+    assert verdicts == {
+        "t.py::decorated": "runs src/m.py::g, which has no mutant",
+        "t.py::unmutated_file": "runs src/d.py::d, which has no mutant",
+        "t.py::plain": "deletable",
+    }
+
+
+def test_functions_include_redefinitions_and_definitions_inside_blocks() -> None:
+    tree = ast.parse(
+        "class C:\n"
+        "    @property\n"
+        "    def x(self): ...\n"
+        "    @x.setter\n"
+        "    def x(self, v): ...\n"
+        "try:\n"
+        "    import fast\n"
+        "except ImportError:\n"
+        "    def fallback(): ...\n"
+        "def outer():\n"
+        "    def inner(): ...\n"
+    )
+    assert [key for key, _ in mutants.functions(tree)] == ["C.x", "C.x", "fallback", "outer"]

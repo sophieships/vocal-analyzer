@@ -45,6 +45,7 @@ import numpy as np
 from scipy import sparse
 
 from scripts.test_audit.mutants import (
+    function_bodies,
     locate_mutants,
     module_name,
     rust_binding_lines,
@@ -158,10 +159,13 @@ def main(argv: list[str] | None = None) -> int:
     def files_run(i: int) -> set[int]:
         return set(audit.arc_file[rows.indices[rows.indptr[i] : rows.indptr[i + 1]]].tolist())
 
+    def on_line(relative: str, line: int) -> set[int]:
+        return set(by_line.get((file_index[relative], line), np.array([], int)).tolist())
+
     rust_tests: set[int] = set()
     for relative, lines in rust_binding_lines(args.root, audit.files).items():
         for line in lines:
-            rust_tests.update(by_line.get((file_index[relative], line), np.array([], int)).tolist())
+            rust_tests |= on_line(relative, line)
     excluded = audit.excluded(rust_tests)
     eligible = np.array(
         [t in audit.candidates and i not in excluded for i, t in enumerate(audit.tests)]
@@ -212,23 +216,27 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
 
-    # Which tests run each mutant's line; a stub changes the whole function.
+    # A candidate is decided only when every function whose body it runs has a mutant. A
+    # stub changes the whole function, so every test that runs a line of it runs the stub.
     function_tests: dict[tuple[str, str], set[int]] = defaultdict(set)
     for relative, found in located.items():
-        for m in found:
-            function_tests[(relative, str(m["function"]))].update(
-                by_line.get((file_index[relative], int(m["line"])), np.array([], int)).tolist()
-            )
+        mutated = {str(m["function"]) for m in found}
+        for key, body in function_bodies(args.root / relative):
+            tests = set().union(*(on_line(relative, line) for line in body))
+            if key in mutated:
+                function_tests[(relative, key)] |= tests
+                continue
+            for i in sorted(tests):
+                if wave[i]:
+                    undecide(i, f"runs {relative}::{key}, which has no mutant")
     mutants: dict[str, dict[str, object]] = {}
     for relative, found in located.items():
         module = module_name(relative)
         for m in sample_per_line(found, args.per_line):
             if m["kind"] == "stub":
-                tests = function_tests.get((relative, str(m["function"])), set())
+                tests = function_tests[(relative, str(m["function"]))]
             else:
-                tests = set(
-                    by_line.get((file_index[relative], int(m["line"])), np.array([], int)).tolist()
-                )
+                tests = on_line(relative, int(m["line"]))
             if any(wave[i] for i in tests):
                 mutants[f"{module}.{m['mutant']}"] = {**m, "file": relative, "tests": sorted(tests)}
     (out / "mutants.json").write_text(json.dumps(mutants))

@@ -12,6 +12,7 @@ import ast
 import hashlib
 import json
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 
 RUST_BINDING = "vocal_analyzer_core"
@@ -139,18 +140,35 @@ def module_name(relative: str) -> str:
     return ".".join(parts)
 
 
+def functions(
+    tree: ast.AST, owner: str = ""
+) -> Iterator[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
+    """Functions not nested in another, by name or ``Class.method`` as mutmut mangles them.
+
+    Redefinitions are all yielded (a property's getter and setter share a key), and so are
+    functions inside module- or class-level blocks such as ``if``, which mutmut skips.
+    """
+    for child in ast.iter_child_nodes(tree):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield (f"{owner}.{child.name}" if owner else child.name), child
+        elif isinstance(child, ast.ClassDef):
+            yield from functions(child, child.name)
+        elif not isinstance(child, ast.expr):
+            yield from functions(child, owner)
+
+
+def function_bodies(path: Path) -> list[tuple[str, range]]:
+    """Each of :func:`functions`' keys with the body lines of that definition."""
+    return [
+        (key, range(node.body[0].lineno, (node.end_lineno or 0) + 1))
+        for key, node in functions(ast.parse(path.read_text()))
+    ]
+
+
 def _function_nodes(tree: ast.AST) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
-    """Top-level functions by name and methods by ``Class.method``, as mutmut mangles them."""
     found: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
-
-    def visit(node: ast.AST, owner: str | None) -> None:
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                found.setdefault(f"{owner}.{child.name}" if owner else child.name, child)
-            elif isinstance(child, ast.ClassDef):
-                visit(child, child.name)
-
-    visit(tree, None)
+    for key, node in functions(tree):
+        found.setdefault(key, node)
     return found
 
 
