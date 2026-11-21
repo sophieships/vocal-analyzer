@@ -6,7 +6,6 @@ import argparse
 import csv
 import logging
 from collections import Counter, defaultdict
-from math import sqrt
 from pathlib import Path
 from statistics import mean, median
 
@@ -18,6 +17,7 @@ from benchmarks.validation.hillenbrand_analysis import (
     TokenResult,
     score_token,
 )
+from benchmarks.validation_report import error_statistics
 
 GROUPS = ("men", "women", "children")
 
@@ -34,8 +34,8 @@ def _metric(rows: list[Comparison], index: int) -> str:
     within = sum(abs(obs - ref) <= TOLERANCES[index].allowed_delta(ref) for ref, obs in valid)
     error_stats = "- / - / -"
     if errors:
-        bias, mae, rmse = mean(errors), mean(map(abs, errors)), sqrt(mean(e**2 for e in errors))
-        error_stats = f"{bias:+.1f} / {mae:.1f} / {rmse:.1f}"
+        stats = error_statistics(errors)
+        error_stats = f"{stats['bias']:+.1f} / {stats['mae']:.1f} / {stats['rmse']:.1f}"
     reference_missing = _percent(len(pairs) - len(with_reference), len(pairs))
     estimate_missing = _percent(len(with_reference) - len(valid), len(with_reference))
     return " / ".join(
