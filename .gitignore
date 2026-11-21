@@ -46,7 +46,8 @@ htmlcov/
 .timings/
 
 # Scratch
-tmp/
+/tmp/
+.wrangler/
 
 # Audio test files (keep repo clean)
 *.wav
