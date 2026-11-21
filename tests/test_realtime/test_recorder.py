@@ -30,7 +30,7 @@ def test_pcm_recorder_final_wav_loads_through_existing_audio_loader(tmp_path: Pa
     info = validate_audio(sound, wav_path)
 
     assert wav_path.exists()
-    assert not recorder.raw_path.exists()
+    assert not list(tmp_path.glob("*.pcm"))
     assert info.sample_rate == fixture.sample_rate_hz
     assert info.duration_seconds == pytest.approx(1.1, abs=0.01)
 
@@ -71,14 +71,12 @@ def test_pcm_recorder_rejects_non_finite_samples(tmp_path: Path) -> None:
 def test_pcm_recorder_discard_removes_raw_and_final_wav(tmp_path: Path) -> None:
     recorder = PcmRecorder(sample_rate_hz=16_000, temp_dir=tmp_path)
     recorder.append_samples(sine_wave(sample_rate_hz=16_000, duration_s=1.0).samples)
-    raw_path = recorder.raw_path
     wav_path = recorder.finalize_wav(tmp_path / "discard-me.wav")
 
     assert wav_path.exists()
     recorder.discard()
 
-    assert not raw_path.exists()
-    assert not wav_path.exists()
+    assert not list(tmp_path.iterdir())
 
 
 def test_pcm_recorder_discard_removes_partial_wav_after_finalize_failure(
@@ -87,7 +85,6 @@ def test_pcm_recorder_discard_removes_partial_wav_after_finalize_failure(
 ) -> None:
     recorder = PcmRecorder(sample_rate_hz=16_000, temp_dir=tmp_path)
     recorder.append_samples(sine_wave(sample_rate_hz=16_000, duration_s=1.0).samples)
-    raw_path = recorder.raw_path
     wav_path = tmp_path / "partial.wav"
 
     def fail_open(path: str, mode: str):
@@ -99,22 +96,21 @@ def test_pcm_recorder_discard_removes_partial_wav_after_finalize_failure(
     with pytest.raises(OSError, match="disk full"):
         recorder.finalize_wav(wav_path)
 
-    assert raw_path.exists()
+    assert len(list(tmp_path.glob("*.pcm"))) == 1
     assert wav_path.exists()
     with pytest.raises(ValueError, match="finalization failed"):
         recorder.finalize_wav(wav_path)
     recorder.discard()
 
-    assert not raw_path.exists()
-    assert not wav_path.exists()
+    assert not list(tmp_path.iterdir())
 
 
-def test_pcm_recorder_accepts_interleaved_float32_pcm(tmp_path: Path) -> None:
+def test_pcm_recorder_writes_stereo_samples(tmp_path: Path) -> None:
     recorder = PcmRecorder(sample_rate_hz=16_000, channel_count=2, temp_dir=tmp_path)
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.0)
     stereo = np.column_stack((fixture.samples, fixture.samples * 0.5)).astype("<f4")
 
-    recorder.append_float32_pcm(stereo.tobytes())
+    recorder.append_samples(stereo)
     wav_path = recorder.finalize_wav(tmp_path / "stereo.wav")
     sound = load_audio(wav_path)
 
