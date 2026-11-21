@@ -162,11 +162,13 @@ def _ablate(
     outcomes: dict[tuple[str, str], str | None],
     *args: str,
     sources: dict[str, str] | None = None,
+    plans: dict[str, dict[tuple[str, str], str | None]] | None = None,
 ) -> dict[str, str]:
     """Run ablate on ``src/m.py`` (SOURCE) with each run's outcome taken from ``outcomes``.
 
     ``outcomes[(mutant, test)]`` defaults to "passed"; mutant "*" is any mutant and "" the
-    control run; None is no outcome. ``sources`` are more files, which get no mutants.
+    control run; None is no outcome. ``plans[name]`` overrides ``outcomes`` in that plan.
+    ``sources`` are more files, which get no mutants.
     Returns each candidate's verdict: deletable, needed or the reason it is undecided.
     """
     root, out = tmp_path / "root", tmp_path / "out"
@@ -182,12 +184,13 @@ def _ablate(
         )
 
     def run_plan(name: str, plan: list[dict], *_: object) -> list[dict]:
+        table = {**outcomes, **(plans or {}).get(name, {})}
         results = []
         for entry in plan:
             found = []
             for test in entry["tests"]:
-                fallback = outcomes.get(("*", test), "passed") if entry["mutant"] else "passed"
-                outcome = outcomes.get((entry["mutant"], test), fallback)
+                fallback = table.get(("*", test), "passed") if entry["mutant"] else "passed"
+                outcome = table.get((entry["mutant"], test), fallback)
                 if outcome is not None:
                     found.append({"test": test, "outcome": outcome, "seconds": 0.1})
                 if outcome in mutation.FAILURES and entry["mode"] == "first":
@@ -225,6 +228,38 @@ def test_a_skip_under_a_mutant_kills_it_for_a_candidate_but_not_for_a_kept_test(
     }
     verdicts = _ablate(tmp_path, monkeypatch, runs, ["t.py::skips", "t.py::quiet"], outcomes)
     assert verdicts == {"t.py::skips": "needed", "t.py::quiet": "deletable"}
+
+
+@pytest.mark.parametrize(
+    ("confirm", "strong", "confirmed"),
+    [
+        ({}, "deletable", 4),
+        ({("*", "t.py::kept"): "passed"}, "needed", 0),
+        ({("", "t.py::kept"): "failed"}, "needed", 0),
+    ],
+)
+def test_a_kept_test_kills_a_mutant_only_when_its_rerun_and_a_run_without_it_agree(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    confirm: dict[tuple[str, str], str | None],
+    strong: str,
+    confirmed: int,
+) -> None:
+    line = [("src/m.py", 5)]
+    runs = {"t.py::kept": line, "t.py::strong": line}
+    outcomes: dict[tuple[str, str], str | None] = {
+        ("*", "t.py::kept"): "failed",
+        ("*", "t.py::strong"): "failed",
+    }
+    verdicts = _ablate(
+        tmp_path, monkeypatch, runs, ["t.py::strong"], outcomes, plans={"confirm": confirm}
+    )
+    report = json.loads((tmp_path / "out" / "report.json").read_text())
+    assert verdicts == {"t.py::strong": strong}
+    assert (report["kept_kills_confirmed"], report["kept_kills_unconfirmed"]) == (
+        confirmed,
+        4 - confirmed,
+    )
 
 
 def test_candidates_the_runs_cannot_judge_are_undecided_with_the_reason(

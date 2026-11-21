@@ -14,9 +14,12 @@ wave of candidates (``--tests``: the candidates under some test paths):
    several waves' results together stays safe, provided the waves use disjoint
    ``--tests`` paths: two runs over overlapping paths can each delete a test the other
    relies on. A kept test kills a mutant only by failing, crashing or timing out.
-3. ``drop``: each mutant the kept tests miss, against every wave candidate on its line. A
+3. ``confirm``: each kept test's kill again, the mutant against that test alone, and each
+   such test without a mutant. The kill counts only when the first fails and the second
+   passes: state an earlier test left, or a timing flake, can fail a kept test.
+4. ``drop``: each mutant the kept tests miss, against every wave candidate on its line. A
    candidate also kills a mutant by skipping or xfailing, since it passed without one.
-4. ``report``: the candidates needed to kill what the kept tests miss are re-added by a
+5. ``report``: the candidates needed to kill what the kept tests miss are re-added by a
    greedy cover over those mutants (``needed.txt``); every other decided wave candidate
    can be deleted without losing an arc or a killed mutant (``deletable.txt``). The rest
    go to ``undecided.txt`` with the reason. Mutants nobody killed are listed as
@@ -309,9 +312,33 @@ def main(argv: list[str] | None = None) -> int:
                     "timeout": timeout(chosen, control_seconds),
                 }
             )
-    keep_results = run_plan("keep", keep_plan, out, mutate, args.jobs, args.root)
+    killer = {
+        r["mutant"]: next(o["test"] for o in r["outcomes"] if o["outcome"] in FAILURES)
+        for r in run_plan("keep", keep_plan, out, mutate, args.jobs, args.root)
+        if any(o["outcome"] in FAILURES for o in r["outcomes"])
+    }
+
+    def alone(mutant: str, test: str) -> dict[str, object]:
+        return {
+            "mutant": mutant,
+            "mode": "all",
+            "tests": [test],
+            "timeout": timeout([test], control_seconds),
+        }
+
+    # The runs without a mutant go last, so state the mutant runs leave fails them rather
+    # than confirming a kill.
+    confirm_plan = [alone(m, t) for m, t in killer.items()]
+    confirm_plan += [alone("", t) for t in sorted(set(killer.values()))]
+    confirm = {
+        (r["mutant"], o["test"]): o["outcome"]
+        for r in run_plan("confirm", confirm_plan, out, mutate, args.jobs, args.root)
+        for o in r["outcomes"]
+    }
     killed_by_keep = {
-        r["mutant"] for r in keep_results if any(o["outcome"] in FAILURES for o in r["outcomes"])
+        m
+        for m, t in killer.items()
+        if confirm.get((m, t)) in FAILURES and confirm.get(("", t)) == "passed"
     }
 
     drop_tests = {
@@ -355,7 +382,8 @@ def main(argv: list[str] | None = None) -> int:
         "max_tests": args.max_tests,
         "per_line": args.per_line,
         "mutants": len(mutants),
-        "killed_by_kept_tests": len(killed_by_keep),
+        "kept_kills_confirmed": len(killed_by_keep),
+        "kept_kills_unconfirmed": len(killer) - len(killed_by_keep),
         "killed_only_by_candidates": len([k for k in killers.values() if k]),
         "survivors": len(survivors),
         "candidates": len(wave_tests),
