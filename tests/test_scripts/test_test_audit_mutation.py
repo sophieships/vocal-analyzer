@@ -1,0 +1,382 @@
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import sys
+import types
+from pathlib import Path
+
+import numpy as np
+import pytest
+from scipy import sparse
+
+from scripts.test_audit import ablate, mutants, mutation
+
+SOURCE = (
+    "import os\n\n\ndef f(a) -> bool:\n    return a > 1\n\n\n@property\ndef g(a):\n    return a\n"
+)
+
+
+def test_stub_mutants_return_constants_that_fit_the_return_annotation() -> None:
+    def bodies(source: str) -> list[str]:
+        return mutants.stub_bodies(ast.parse(source).body[0])  # type: ignore[arg-type]
+
+    assert [b.splitlines()[1].strip() for b in bodies("def f() -> int | None: ...")] == [
+        "return None",
+        "return 0",
+        "return 1",
+    ]
+    assert [b.splitlines()[1].strip() for b in bodies("def f() -> 'bool': ...")] == [
+        "return None",
+        "return True",
+        "return False",
+    ]
+    assert bodies("def f():\n    yield 1\n") == [
+        "def {name}(*args, **kwargs):\n    return iter(())\n"
+    ]
+    assert bodies("async def f() -> int: ...")[0].startswith("async def")
+
+
+TRAMPOLINED = """
+from mutmut.mutation.trampoline import wrap_in_trampoline as _mutmut_mutated, MutantDict
+mutants_x_f__mutmut: MutantDict = {}
+
+@_mutmut_mutated(mutants_x_f__mutmut)
+def f(a) -> bool:
+    return a > 1
+
+def x_f__mutmut_orig(a) -> bool:
+    return a > 1
+
+def x_f__mutmut_1(a) -> bool:
+    return a >= 1
+
+mutants_x_f__mutmut['_mutmut_orig'] = x_f__mutmut_orig
+mutants_x_f__mutmut['x_f__mutmut_1'] = x_f__mutmut_1
+"""
+
+
+def test_stub_mutants_join_the_mutant_dict_of_their_function() -> None:
+    code, names = mutants.add_stub_mutants(TRAMPOLINED)
+    assert names == ["x_f__mutmut_stub_1", "x_f__mutmut_stub_2", "x_f__mutmut_stub_3"]
+    namespace: dict[str, object] = {"MutantDict": dict, "_mutmut_mutated": lambda d: lambda f: f}
+    exec(code.replace(TRAMPOLINED.splitlines()[1], ""), namespace)
+    stubs = namespace["mutants_x_f__mutmut"]
+    assert [stubs[n](5) for n in names] == [None, True, False]  # type: ignore[index]
+
+
+def test_each_mutant_is_located_at_the_original_line_it_changes(tmp_path: Path) -> None:
+    source = tmp_path / "mod.py"
+    source.write_text(SOURCE)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    code, names = mutants.add_stub_mutants(TRAMPOLINED)
+    key = __import__("hashlib").sha256(source.read_bytes()).hexdigest()[:16]
+    (cache / f"mod-{key}.json").write_text(
+        json.dumps({"code": code, "mutants": ["x_f__mutmut_1", *names]})
+    )
+
+    located = {m["mutant"]: m for m in mutants.locate_mutants(source, cache)}
+    assert located["x_f__mutmut_1"]["line"] == 5
+    assert located["x_f__mutmut_1"]["kind"] == "mutmut"
+    assert located["x_f__mutmut_stub_1"]["kind"] == "stub"
+    assert {m["function"] for m in located.values()} == {"f"}
+
+
+def test_ablation_re_adds_the_cheapest_candidates_that_kill_what_the_kept_tests_miss() -> None:
+    killers = {"m1": {"slow", "fast"}, "m2": {"fast", "other"}, "m3": {"other"}, "m4": set()}
+    assert ablate.greedy(killers, {"slow": 5.0, "fast": 0.1, "other": 0.1}) == {"fast", "other"}
+
+
+def test_module_names_follow_the_import_path() -> None:
+    name = mutants.module_name("src/vocal_analyzer/engine/pitch.py")
+    assert name == "vocal_analyzer.engine.pitch"
+    assert mutants.module_name("src/vocal_analyzer/web/__init__.py") == "vocal_analyzer.web"
+    assert mutants.module_name("benchmarks/compare.py") == "benchmarks.compare"
+
+
+def test_sampling_keeps_every_stub_and_at_most_n_mutmut_mutants_per_line() -> None:
+    located = [
+        {"mutant": f"x_f__mutmut_{n}", "line": 5 if n < 4 else 6, "kind": "mutmut"}
+        for n in range(6)
+    ]
+    located.append({"mutant": "x_f__mutmut_stub_1", "line": 4, "kind": "stub"})
+    sampled = mutants.sample_per_line(located, 2)
+    lines = [m["line"] for m in sampled if m["kind"] == "mutmut"]
+    assert sorted(lines) == [5, 5, 6, 6]
+    assert {"mutant": "x_f__mutmut_stub_1", "line": 4, "kind": "stub"} in sampled
+    assert mutants.sample_per_line(located, 0) == located
+
+
+def test_rust_binding_lines_cover_the_bodies_of_functions_that_use_the_binding(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "m.py").write_text(
+        "import vocal_analyzer_core as core\n"  # 1
+        "from vocal_analyzer_core import LIVE as L\n"
+        "\n"
+        "def by_alias():\n"  # 4
+        "    return core.run()\n"
+        "\n"
+        "def by_imported_name():\n"  # 7
+        "    return L\n"
+        "\n"
+        "def by_module_name():\n"  # 10
+        "    import vocal_analyzer_core\n"
+        "    return vocal_analyzer_core.run()\n"
+        "\n"
+        "def other():\n"  # 14
+        "    return 1\n"
+    )
+    (tmp_path / "n.py").write_text("def f():\n    return 2\n")
+    assert mutants.rust_binding_lines(tmp_path, ["m.py", "n.py"]) == {"m.py": {5, 8, 11, 12}}
+
+
+def _matrix(directory: Path, runs: dict[str, list[tuple[str, int]]], candidates: list[str]) -> Path:
+    """A matrix in which each test runs the (file, line) pairs ``runs`` gives it."""
+    tests = list(runs)
+    files = sorted({f for lines in runs.values() for f, _ in lines})
+    columns = sorted({pair for lines in runs.values() for pair in lines})
+    directory.mkdir()
+    np.savez(
+        directory / "matrix.npz",
+        tests=np.array(tests),
+        files=np.array(files),
+        arc_file=np.array([files.index(f) for f, _ in columns]),
+        arc_from=np.array([line for _, line in columns]),
+        arc_to=np.full(len(columns), -1),
+        passing=np.ones(len(tests), dtype=bool),
+    )
+    covered = np.array([[pair in runs[t] for pair in columns] for t in tests], dtype=bool)
+    sparse.save_npz(directory / "covered.npz", sparse.csc_matrix(covered))
+    rows = "".join(f'"{t}",{1.0 if t in candidates else 0.1},,0\n' for t in tests)
+    (directory / "tests.csv").write_text("test,seconds,markers,subprocess\n" + rows)
+    (directory / "candidates.txt").write_text("".join(f"{t}\n" for t in candidates) + "\n")
+    return directory
+
+
+def _ablate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    runs: dict[str, list[tuple[str, int]]],
+    candidates: list[str],
+    outcomes: dict[tuple[str, str], str | None],
+    *args: str,
+    sources: dict[str, str] | None = None,
+) -> dict[str, str]:
+    """Run ablate on ``src/m.py`` (SOURCE) with each run's outcome taken from ``outcomes``.
+
+    ``outcomes[(mutant, test)]`` defaults to "passed"; mutant "*" is any mutant and "" the
+    control run; None is no outcome. ``sources`` are more files, which get no mutants.
+    Returns each candidate's verdict: deletable, needed or the reason it is undecided.
+    """
+    root, out = tmp_path / "root", tmp_path / "out"
+    (out / "mutant-cache").mkdir(parents=True)
+    code, stubs = mutants.add_stub_mutants(TRAMPOLINED)
+    files = {"src/m.py": (SOURCE, code, ["x_f__mutmut_1", *stubs])}
+    files.update({path: (source, source, []) for path, source in (sources or {}).items()})
+    for path, (source, mutated, names) in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(source)
+        key = hashlib.sha256(source.encode()).hexdigest()[:16]
+        (out / "mutant-cache" / f"{Path(path).stem}-{key}.json").write_text(
+            json.dumps({"code": mutated, "mutants": names})
+        )
+
+    def run_plan(name: str, plan: list[dict], *_: object) -> list[dict]:
+        results = []
+        for entry in plan:
+            found = []
+            for test in entry["tests"]:
+                fallback = outcomes.get(("*", test), "passed") if entry["mutant"] else "passed"
+                outcome = outcomes.get((entry["mutant"], test), fallback)
+                if outcome is not None:
+                    found.append({"test": test, "outcome": outcome, "seconds": 0.1})
+                if outcome in mutation.FAILURES and entry["mode"] == "first":
+                    break
+            results.append({**entry, "status": "ok", "outcomes": found})
+        return results
+
+    monkeypatch.setattr(ablate, "run_plan", run_plan)
+    matrix = _matrix(tmp_path / "matrix", runs, candidates)
+    ablate.main(["--matrix", str(matrix), "--out", str(out), "--root", str(root), *args])
+    verdicts = {t: "deletable" for t in (out / "deletable.txt").read_text().splitlines()}
+    for line in (out / "needed.txt").read_text().splitlines():
+        verdicts[line.split("\t")[0]] = "needed"
+    for line in (out / "undecided.txt").read_text().splitlines():
+        test, reason = line.split("\t")
+        verdicts[test] = reason
+    return verdicts
+
+
+def test_candidate_ids_with_spaces_in_their_parameters_stay_whole(tmp_path: Path) -> None:
+    spaced = "tests/a.py::test_f4[results0-True-F4 4311.0 Hz, off by +180.0 Hz]"
+    runs = {spaced: [("src/m.py", 5)], "tests/a.py::test_kept": [("src/m.py", 5)]}
+    matrix = _matrix(tmp_path / "matrix", runs, [spaced])
+    assert ablate.Audit(matrix, tmp_path, tmp_path).candidates == {spaced}
+
+
+def test_a_skip_under_a_mutant_kills_it_for_a_candidate_but_not_for_a_kept_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = [("src/m.py", 5)]
+    runs = {"t.py::kept": line, "t.py::skips": line, "t.py::quiet": line}
+    outcomes: dict[tuple[str, str], str | None] = {
+        ("*", "t.py::kept"): "skipped",
+        ("*", "t.py::skips"): "xfailed",
+    }
+    verdicts = _ablate(tmp_path, monkeypatch, runs, ["t.py::skips", "t.py::quiet"], outcomes)
+    assert verdicts == {"t.py::skips": "needed", "t.py::quiet": "deletable"}
+
+
+def test_candidates_the_runs_cannot_judge_are_undecided_with_the_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = [("src/m.py", 5)]
+    runs = {
+        "t.py::kept": line,
+        "t.py::kept_skips": line,
+        "t.py::skipped": line,
+        "t.py::uncollected": line,
+        "t.py::silent": line,
+        "t.py::strong": line,
+        "t.py::weak": line,
+        "t.py::rust": [("src/r.py", 5)],
+        "t.py::outside": [("src/o.py", 2)],
+    }
+    outcomes: dict[tuple[str, str], str | None] = {
+        ("", "t.py::kept_skips"): "skipped",
+        ("*", "t.py::kept_skips"): "failed",
+        ("", "t.py::skipped"): "skipped",
+        ("", "t.py::uncollected"): None,
+        ("*", "t.py::silent"): None,
+        ("*", "t.py::strong"): "failed",
+    }
+    sources = {
+        "src/r.py": "import vocal_analyzer_core\n\n\ndef r():\n"
+        "    return vocal_analyzer_core.run()\n",
+        "src/o.py": "def o():\n    return 1\n",
+    }
+    candidates = [t for t in runs if not t.startswith("t.py::kept")]
+    verdicts = _ablate(
+        tmp_path, monkeypatch, runs, candidates, outcomes, "--only", "src/m.py", sources=sources
+    )
+    assert verdicts == {
+        "t.py::skipped": "control run: skipped",
+        "t.py::uncollected": "control run: not run",
+        "t.py::silent": "no outcome under m.x_f__mutmut_1",
+        "t.py::strong": "needed",
+        "t.py::weak": "deletable",
+        "t.py::rust": "runs the Rust binding",
+        "t.py::outside": "runs src/o.py, which is not mutated",
+    }
+
+
+def test_a_candidate_that_runs_a_function_without_a_mutant_is_undecided(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    f, g, d = ("src/m.py", 5), ("src/m.py", 10), ("src/d.py", 2)
+    runs = {
+        "t.py::kept": [f, g, d],
+        "t.py::unmutated_function": [f, g],
+        "t.py::unmutated_file": [f, d],
+        "t.py::plain": [f],
+    }
+    candidates = ["t.py::unmutated_function", "t.py::unmutated_file", "t.py::plain"]
+    sources = {"src/d.py": "def d():\n    return 1\n"}
+    verdicts = _ablate(tmp_path, monkeypatch, runs, candidates, {}, sources=sources)
+    assert verdicts == {
+        "t.py::unmutated_function": "runs src/m.py::g, which has no mutant",
+        "t.py::unmutated_file": "runs src/d.py::d, which has no mutant",
+        "t.py::plain": "deletable",
+    }
+
+
+def test_functions_include_redefinitions_and_definitions_inside_blocks() -> None:
+    tree = ast.parse(
+        "class C:\n"
+        "    @property\n"
+        "    def x(self): ...\n"
+        "    @x.setter\n"
+        "    def x(self, v): ...\n"
+        "try:\n"
+        "    import fast\n"
+        "except ImportError:\n"
+        "    def fallback(): ...\n"
+        "def outer():\n"
+        "    def inner(): ...\n"
+    )
+    assert [key for key, _ in mutants.functions(tree)] == ["C.x", "C.x", "fallback", "outer"]
+
+
+UNTOUCHED = (
+    '"""Module."""\n'
+    "from __future__ import annotations\n"
+    "\n"
+    "import contextlib\n"
+    "\n"
+    "\n"
+    "class C:\n"
+    "    @property\n"
+    "    def size(self) -> int:\n"  # 9
+    '        """Doc."""\n'
+    "        return 5\n"
+    "\n"
+    "    @contextlib.contextmanager\n"
+    "    def opened(self):\n"  # 14
+    '        yield "file"\n'
+    "\n"
+    "    def one(self): return 1\n"
+)
+
+
+def test_functions_mutmut_left_as_they_are_get_stub_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    active = {"name": ""}
+    trampoline = types.ModuleType("mutmut.mutation.trampoline")
+    trampoline.get_mutant_under_test = lambda: active["name"]  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "mutmut.mutation.trampoline", trampoline)
+    code, names = mutants.add_stub_mutants(UNTOUCHED)
+    assert names == [
+        "xǁCǁsize__mutmut_stub_1",
+        "xǁCǁsize__mutmut_stub_2",
+        "xǁCǁsize__mutmut_stub_3",
+        "xǁCǁopened__mutmut_stub_1",
+    ]
+    namespace: dict[str, object] = {"__name__": "m"}
+    exec(code, namespace)
+    item = namespace["C"]()  # type: ignore[operator]
+
+    def observe(mutant: str) -> tuple[object, object, object]:
+        active["name"] = mutant
+        try:
+            with item.opened() as opened:
+                pass
+        except RuntimeError:
+            opened = "not entered"
+        return item.size, opened, item.one()
+
+    assert observe("") == (5, "file", 1)
+    assert observe("m.xǁCǁsize__mutmut_stub_1") == (None, "file", 1)
+    assert observe("m.xǁCǁsize__mutmut_stub_3") == (1, "file", 1)
+    assert observe("m.xǁCǁopened__mutmut_stub_1") == (5, "not entered", 1)
+    assert observe("other.xǁCǁsize__mutmut_stub_3") == (5, "file", 1)
+    assert namespace["C"].size.__doc__ == "Doc."  # type: ignore[attr-defined]
+
+
+def test_stub_guards_are_located_at_the_function_they_change(tmp_path: Path) -> None:
+    source = tmp_path / "mod.py"
+    source.write_text(UNTOUCHED)
+    (tmp_path / "cache").mkdir()
+    code, names = mutants.add_stub_mutants(UNTOUCHED)
+    key = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
+    (tmp_path / "cache" / f"mod-{key}.json").write_text(
+        json.dumps({"code": code, "mutants": names})
+    )
+    located = mutants.locate_mutants(source, tmp_path / "cache")
+    assert [(m["mutant"], m["function"], m["kind"], m["line"]) for m in located] == [
+        ("xǁCǁsize__mutmut_stub_1", "C.size", "stub", 9),
+        ("xǁCǁsize__mutmut_stub_2", "C.size", "stub", 9),
+        ("xǁCǁsize__mutmut_stub_3", "C.size", "stub", 9),
+        ("xǁCǁopened__mutmut_stub_1", "C.opened", "stub", 14),
+    ]
