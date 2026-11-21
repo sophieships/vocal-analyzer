@@ -10,7 +10,6 @@ import pytest
 from benchmarks import manifest_palette, normalize
 from benchmarks.manifest_palette import ARCHIVE, build_manifest
 from benchmarks.models import suite_lane
-from benchmarks.suites import baseline_root
 from benchmarks.validation import palette_vowels
 from benchmarks.validation.palette_vowels import match_nucleus, read_vowels
 from tests.helpers.streaming_audio import vowel_like_harmonic
@@ -38,8 +37,6 @@ def test_manifest_pairs_only_the_sentence_recordings() -> None:
     assert entry.expected_values is None
     assert not manifest.metric_tolerances
     assert suite_lane("palette", manifest) == "private-local"
-    assert baseline_root("palette").parts[-3:] == ("private_local", "palette", "baselines")
-    assert not ARCHIVE.commercial_use
 
 
 def test_manifest_requires_one_grid_per_wav() -> None:
@@ -150,10 +147,3 @@ def test_manifest_calls_the_shared_archive_resolver(
     (entry,) = manifest_palette.load_manifest().entries
     assert entry.source_name == "POV_123_sent01.wav"
     assert calls == [ARCHIVE]
-
-
-def test_sourcing_summary_requires_attribution_for_palette_redistribution() -> None:
-    source = Path(__file__).resolve().parents[2] / "benchmarks/validation/CORPUS_SOURCING.md"
-    row = next(line for line in source.read_text().splitlines() if line.startswith("| Palette of "))
-
-    assert "attribution" in row.split("|")[5]

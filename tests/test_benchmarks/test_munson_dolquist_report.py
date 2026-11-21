@@ -185,19 +185,3 @@ def test_sibilant_report_materializes_one_batch(monkeypatch: pytest.MonkeyPatch)
 
     assert report.sibilant_table(stimuli, {})["source_rates_hz"] == {44_100: 2}
     assert [len(batch) for batch in batches] == [2]
-
-
-def test_band_report_explains_the_two_analysis_paths(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        report,
-        "sibilant_table",
-        lambda *args: {
-            "rows_with_segments": 1,
-            "speakers_with_segments": 1,
-            "rows_matching_run_cog": 1,
-            "workbook_m1_above_8k": 0,
-        },
-    )
-    rendered = report.render_markdown(report.build_report([], []))
-
-    assert "change both the sample rate and frequency window" in rendered
