@@ -17,7 +17,7 @@ export const SPEAKER_RUNTIME_HASHES = Object.freeze({
 });
 /** The worker protocol's `[vector, model name, model version]` embedding; the vector has exactly 256 values. */
 export type PipelineEmbedding = NonNullable<Extract<WorkerRequest, { type: 'analyze' }>['speakerEmbedding']>;
-export type SpeakerVector = PipelineEmbedding[0];
+type SpeakerVector = PipelineEmbedding[0];
 const isSpeakerVector = (values: number[]): values is SpeakerVector => values.length === 256;
 export interface SpeakerEmbedding {
   schema_version: 2;

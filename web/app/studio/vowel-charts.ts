@@ -12,8 +12,8 @@ import type { VowelSegment, VowelClassSummary } from '../application/generated';
  */
 
 // Bars read back-to-front (u · o · a · e · i), mid-central (ə) last when detected.
-export const VOWEL_ORDER = ["close-back", "mid-back", "open", "mid-front", "close-front", "mid-central"];
-export const VOWEL_GLYPH: Record<string, string> = {
+const VOWEL_ORDER = ["close-back", "mid-back", "open", "mid-front", "close-front", "mid-central"];
+const VOWEL_GLYPH: Record<string, string> = {
   "close-back": "u",
   "mid-back": "o",
   open: "a",

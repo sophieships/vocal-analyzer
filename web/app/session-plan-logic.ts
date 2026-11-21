@@ -1,8 +1,8 @@
 export interface Stage { exerciseId: string; stageKind: string; title: string; durationS: number | null }
 export interface Plan { planId: string; title: string; rationale: string; stages: Stage[] }
 export type FeedbackMode = 'guide' | 'glance' | 'blind';
-export type StageStatus = 'done' | 'active' | 'upcoming';
-export var STAGE_STATUS: Record<string, StageStatus> = { DONE: "done", ACTIVE: "active", UPCOMING: "upcoming" };
+type StageStatus = 'done' | 'active' | 'upcoming';
+var STAGE_STATUS: Record<string, StageStatus> = { DONE: "done", ACTIVE: "active", UPCOMING: "upcoming" };
 export var FEEDBACK_MODES: string[] = ["guide", "glance", "blind"];
 export function normalizePlan(payload: unknown): Plan | null {
   if (!payload || typeof payload !== "object") return null;

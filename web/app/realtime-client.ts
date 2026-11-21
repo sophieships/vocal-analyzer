@@ -8,7 +8,7 @@ import type { LiveCapture, LiveEvent } from './application/operations';
 import microphoneWorkletUrl from './mic-capture-worklet.ts?worker&url';
 import { audioConstructor, detectSupport, microphoneError, openMicrophone } from './microphone-access';
 
-export type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping';
+type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping';
 /**
  * Why capture ended before Stop while the audio recorded so far was kept. `tab-hidden` is the
  * person leaving the tab; `failure` is something that broke: the microphone disconnecting or
@@ -31,7 +31,7 @@ export interface RealtimeCallbacks {
   // The take is being saved.
   onSaving?(): void;
 }
-export interface RealtimeStartOptions {
+interface RealtimeStartOptions {
   packetDurationMs?: number;
   config?: Contracts['RealtimeStart'];
   take?: TakeWriter;

@@ -18,8 +18,8 @@ export interface ReminderOptions {
   url: string;
 }
 
-export const REMINDER_SUMMARY = "A few minutes of voice practice";
-export const REMINDER_DESCRIPTION =
+const REMINDER_SUMMARY = "A few minutes of voice practice";
+const REMINDER_DESCRIPTION =
   "Open Practice when you are ready. Skipping a day is fine; nothing is counted.";
 
 const ICS_DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];

@@ -1,9 +1,9 @@
 import type { AnalysisReport, MetricDisplay, SessionSummary, TimelineData } from '../application/generated';
 export type Band = NonNullable<NonNullable<AnalysisReport["targets"]>[string]>;
-export type Targets = NonNullable<AnalysisReport["targets"]>;
-export type Ranges = NonNullable<AnalysisReport["ranges"]>;
-export type NearMargins = NonNullable<AnalysisReport["near_margins"]>;
-export interface EvidenceDefinition { label?: string; tier?: string; description?: string }
+type Targets = NonNullable<AnalysisReport["targets"]>;
+type Ranges = NonNullable<AnalysisReport["ranges"]>;
+type NearMargins = NonNullable<AnalysisReport["near_margins"]>;
+interface EvidenceDefinition { label?: string; tier?: string; description?: string }
 export interface Metric extends MetricDisplay {
   parts?: { jitter?: string; shimmer?: string };
   extras?: MetricDisplay['extras'] & {
