@@ -9,6 +9,8 @@ meaningfully biased by low SNR.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import parselmouth
 
@@ -27,6 +29,13 @@ SNR_WARNING_THRESHOLD_DB = 30.0
 # and exercised on a clipped fixture by test_engine/test_quality.py. Listed in
 # docs/validation.md among the uncited-but-tested thresholds.
 CLIPPING_WARNING_FRACTION = 0.001
+
+# A run of samples at the rail counts as clipping only when it lasts at least
+# this long (and at least 2 samples). At 96 and 192 kHz the samples beside a
+# smooth low-pitched crest round onto the rail in pairs or threes; 40 us is
+# 2 samples up to 50 kHz, 4 at 96 kHz and 8 at 192 kHz. Chosen on constructed
+# signals, not cited; docs/validation-method-changes.md records the check.
+_MIN_CLIP_RUN_US = 40
 
 # 25 ms frames at 50% hop are the same scale as Praat's intensity
 # analysis — short enough to track per-syllable energy variation, long
@@ -50,28 +59,36 @@ _MAX_SNR_DB = 80.0
 def estimate_clipping_fraction(sound: parselmouth.Sound) -> float:
     """Return the fraction of mono samples pinned at either waveform rail.
 
-    The estimate is intentionally simple and deterministic: it looks for a
-    pile-up of adjacent samples at the recording's positive peak and at its
-    negative peak. That catches flat-topped clips without flagging a clean
-    full-scale sine wave just because each cycle has an isolated crest. It is
-    a recording-quality warning cue, not a repair step or a complete clipping
-    detector.
+    The estimate is intentionally simple and deterministic: it counts runs of
+    consecutive samples at the recording's positive peak and at its negative
+    peak that last at least 40 microseconds and at least 2 samples (2 samples
+    up to 50 kHz, 4 at 96 kHz, 8 at 192 kHz). That catches flat-topped clips
+    without flagging a clean sine wave whose crest lands on one sample, or on
+    a few neighboring samples at a high sample rate. It is a recording-quality
+    warning cue, not a repair step or a complete clipping detector.
 
-    The two rails are found separately because they differ in magnitude:
-    16-bit PCM loads as +32767/32768 and -1.0.
+    A sample is at the rail within numpy's ``isclose`` tolerance (1e-8 plus
+    0.001% of the rail), where the rail is the recording's extreme sample. A
+    plateau stays one run only while every sample on it stays that close to
+    the extreme, so 16-bit dither added after a clip below full scale breaks
+    it into short runs. The two rails are found separately because
+    they differ in magnitude: 16-bit PCM loads as +32767/32768 and -1.0.
     """
     samples = np.asarray(sound.values[0])
     if samples.size == 0:
         return 0.0
+    min_run = max(2, math.ceil(sound.sampling_frequency * _MIN_CLIP_RUN_US / 1_000_000))
     plateau_mask = np.zeros(samples.size, dtype=bool)
     # A recording with no positive (or no negative) samples has no rail on that side.
     for rail in (max(float(np.max(samples)), 0.0), min(float(np.min(samples)), 0.0)):
         if rail == 0.0:
             continue
-        rail_mask = np.isclose(samples, rail, atol=1e-8)
-        adjacent = rail_mask[:-1] & rail_mask[1:]
-        plateau_mask[:-1] |= adjacent
-        plateau_mask[1:] |= adjacent
+        padded = np.zeros(samples.size + 2, dtype=bool)
+        padded[1:-1] = np.isclose(samples, rail, atol=1e-8)
+        edges = np.flatnonzero(padded[1:] != padded[:-1])
+        for start, stop in zip(edges[::2], edges[1::2], strict=True):
+            if stop - start >= min_run:
+                plateau_mask[start:stop] = True
     return round(float(np.mean(plateau_mask)), 6)
 
 

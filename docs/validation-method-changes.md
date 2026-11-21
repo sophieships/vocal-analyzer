@@ -66,3 +66,38 @@ The evidence tiers themselves are in [validation.md](validation.md).
   formants (`docs/design/measurement-methods.md`). Its baseline is
   `sustained-vowel-corridor-on-v1`; the evidence for that bless is in
   `benchmarks/baselines/deltas/sustained-vowel-corridor-on-v1-bless.md`.
+- The clipping fraction (`engine/quality.py:estimate_clipping_fraction`) counts a
+  run of samples at the rail only when it lasts at least 40 microseconds and at
+  least 2 samples (#1522): 2 samples up to 50 kHz, 4 at 88.2 and 96 kHz, 8 at 176.4
+  and 192 kHz. Before, 2 samples counted at every rate, so the crest of a clean
+  low-pitched sine at 96 or 192 kHz read as clipping. The rail tolerance is
+  unchanged. The fraction is not serialized and has no method version, but it sets
+  the clipping warning and the `clipped` evidence flag, and that flag withholds the
+  PVQD rating (`low_signal_quality`). The 40 microseconds were chosen on constructed
+  signals and then checked on new ones and on 96 public speech recordings
+  (RAVDESS, CMU ARCTIC, VCTK, Palette), clipped at 1%, 5% and 10% of samples
+  (rows of 2 s signals or whole recordings):
+  - At 50 kHz and below every value is unchanged (3,240 of 3,240 rows).
+  - At 88.2 to 192 kHz, clean sines that warn fell from 145 to 28 of 288. The 28
+    are all 16-bit, low-pitched (55 or 82 Hz) or quiet (peak 0.01), with a crest
+    that stays on one code for at least 4 or 8 samples. Sines whose crest falls
+    midway between two samples fell from 16 to 0 of 16, and sines with vibrato
+    from 6 to 0 of 16. The clean 110 Hz sine at 192 kHz reported in #1522, one
+    of the signals the 40 microseconds were chosen on, read 0.002812 and reads 0.
+  - Clean speech warns on 0 of 864 rows under either rule. Clipped speech warns
+    on all 2,592 rows stored as float, 24-bit or 16-bit, and on all 864 rows
+    with noise within 0.0005% of the peak added after the clip.
+  - Loss: clipped speech dithered to 16 bits (TPDF) at 96 and 192 kHz warns on
+    192 of 576 rows, against 576 before: all 192 are at 96 kHz, and none of the
+    288 at 192 kHz warn. Dither breaks a plateau below full scale into runs
+    shorter than 4 or 8 samples; the old rule caught pairs of the top dithered
+    code. With 24-bit dither it warns on 576 of 576. Without the warning the
+    PVQD model rates these recordings. Constructed signals clipped at full scale
+    with 16-bit dither still warn (16 of 16 at 88.2 to 192 kHz), because the
+    dither is clipped at the code range.
+  - Loss: mild hard clipping at a high rate. In a separate synthetic check, a
+    clipped 200 Hz cosine with 3-sample plateaus at 96 kHz or 7-sample plateaus
+    at 192 kHz reads 0, against 0.0125 and 0.014583 before.
+  - Clipping followed by resampling warns on 0 of 888 rows under either rule.
+  - Over the 7,712 rows scored (resampled rows excluded), the warning is wrong
+    on 463, against 218 before.

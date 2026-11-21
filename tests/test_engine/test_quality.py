@@ -12,7 +12,6 @@ import pytest
 from vocal_analyzer.engine.analyzer import analyze_file
 from vocal_analyzer.engine.audio import load_audio
 from vocal_analyzer.engine.quality import (
-    CLIPPING_WARNING_FRACTION,
     SNR_WARNING_THRESHOLD_DB,
     estimate_clipping_fraction,
     estimate_snr_db,
@@ -28,7 +27,48 @@ def test_estimate_clipping_fraction_counts_flat_topped_samples() -> None:
 
     fraction = estimate_clipping_fraction(_make_sound(samples))
 
-    assert fraction > CLIPPING_WARNING_FRACTION
+    assert fraction == 6 / 8
+
+
+def test_estimate_clipping_fraction_counts_samples_within_float32_spacing_of_the_rail() -> None:
+    # The float32 just below 0.125 is 0.125 - 2**-27 (about 7.5e-9 below), so a
+    # clip stored as float32 next to its rail value still forms a 2-sample plateau.
+    below = np.nextafter(np.float32(0.125), np.float32(0.0))
+    samples = np.tile(np.array([0.0, 0.125, below, 0.0], dtype=np.float32), 100)
+
+    fraction = estimate_clipping_fraction(_make_sound(samples, 48_000))
+
+    assert fraction == 0.5
+
+
+@pytest.mark.parametrize(
+    ("rate_hz", "min_run", "expected"),
+    [(48_000, 2, 2 / 6), (96_000, 4, 4 / 10), (176_400, 8, 8 / 18), (192_000, 8, 8 / 18)],
+)
+def test_estimate_clipping_fraction_counts_runs_of_at_least_40_us(
+    rate_hz: int, min_run: int, expected: float
+) -> None:
+    # 40 us is 1.92 samples at 48 kHz, 3.84 at 96 kHz, 7.056 at 176.4 kHz and 7.68 at
+    # 192 kHz, rounded up. The run on +1 starts at the first sample and is long enough;
+    # the run on -1 is one sample short.
+    samples = np.array([1.0] * min_run + [0.0] * 2 + [-1.0] * (min_run - 1) + [0.0])
+
+    fraction = estimate_clipping_fraction(_make_sound(samples, rate_hz))
+
+    assert fraction == pytest.approx(expected, abs=1e-6)
+
+
+@pytest.mark.parametrize(("below_rail", "expected"), [(9e-6, 0.5), (1.1e-5, 0.0)])
+def test_estimate_clipping_fraction_counts_samples_within_0_001_percent_of_the_rail(
+    below_rail: float, expected: float
+) -> None:
+    # The tolerance at the 0.5 rail is 1e-8 + 1e-5 * 0.5 = 5.01e-6. A sample 4.5e-6
+    # below the rail is on it; one 5.5e-6 below is not, which leaves the rail sample alone.
+    samples = np.tile(np.array([0.0, 0.5, 0.5 * (1 - below_rail), 0.0]), 100)
+
+    fraction = estimate_clipping_fraction(_make_sound(samples, 48_000))
+
+    assert fraction == expected
 
 
 def test_estimate_clipping_fraction_ignores_isolated_full_scale_crests() -> None:
@@ -39,21 +79,35 @@ def test_estimate_clipping_fraction_ignores_isolated_full_scale_crests() -> None
     assert fraction == 0.0
 
 
+@pytest.mark.parametrize("pcm16", [False, True])
+@pytest.mark.parametrize("rate_hz", [16_000, 48_000, 96_000, 192_000])
+def test_estimate_clipping_fraction_ignores_smooth_crests(rate_hz: int, pcm16: bool) -> None:
+    t = np.arange(3 * rate_hz) / rate_hz
+    phase = 2 * np.pi * 110 * t
+    samples = np.sin(phase) + 0.001 * sum(np.sin(k * phase) / k for k in range(2, 21))
+    samples = 0.9 * samples / np.abs(samples).max()
+    if pcm16:
+        # Rounding to 16-bit codes puts 2 or 3 neighbors of each crest on one code.
+        samples = np.round(samples * 32768) / 32768
+
+    assert estimate_clipping_fraction(_make_sound(samples, rate_hz)) == 0.0
+
+
 _PCM_RATE_HZ = 16_000
 
 
-def _write_pcm16(path: Path, samples: np.ndarray) -> Path:
+def _write_pcm16(path: Path, samples: np.ndarray, rate_hz: int = _PCM_RATE_HZ) -> Path:
     with wave.open(str(path), "wb") as handle:
         handle.setnchannels(1)
         handle.setsampwidth(2)
-        handle.setframerate(_PCM_RATE_HZ)
+        handle.setframerate(rate_hz)
         handle.writeframes(samples.astype("<i2").tobytes())
     return path
 
 
-def _sine_200hz(seconds: float = 2.0) -> np.ndarray:
+def _sine_200hz(rate_hz: int = _PCM_RATE_HZ) -> np.ndarray:
     # 200 Hz at 16 kHz is 80 samples per cycle, so sample k of each cycle sits at k * 4.5 degrees.
-    t = np.arange(int(_PCM_RATE_HZ * seconds)) / _PCM_RATE_HZ
+    t = np.arange(2 * rate_hz) / rate_hz
     return np.sin(2 * np.pi * 200 * t)
 
 
@@ -76,16 +130,19 @@ def test_estimate_clipping_fraction_counts_positive_rail_when_negative_rail_is_f
     assert fraction == pytest.approx(8402 / 32000, abs=1e-6)
 
 
+@pytest.mark.parametrize(("rate_hz", "expected"), [(16_000, 42 / 80), (48_000, 130 / 240)])
 def test_estimate_clipping_fraction_counts_both_rails_of_symmetric_clipping(
-    tmp_path: Path,
+    tmp_path: Path, rate_hz: int, expected: float
 ) -> None:
-    # 1.5 sin clips wherever |sin| >= 2/3: cycle samples 10-30 on +32767 and 50-70 on -32768.
-    pcm = np.clip(np.round(1.5 * _sine_200hz() * 32768), -32768, 32767).astype(np.int16)
+    # 1.5 sin clips wherever |sin| >= 2/3. At 16 kHz that is samples 10 to 30 of each
+    # 40-sample half-cycle (21 per rail, 42 of 80 per cycle); at 48 kHz samples 28 to 92
+    # of each 120-sample half-cycle (65 per rail, 130 of 240 per cycle).
+    pcm = np.clip(np.round(1.5 * _sine_200hz(rate_hz) * 32768), -32768, 32767).astype(np.int16)
 
-    fraction = estimate_clipping_fraction(load_audio(_write_pcm16(tmp_path / "clip.wav", pcm)))
+    path = _write_pcm16(tmp_path / "clip.wav", pcm, rate_hz)
+    fraction = estimate_clipping_fraction(load_audio(path))
 
-    # 8,400 samples on each rail, out of 32,000.
-    assert fraction == pytest.approx(16800 / 32000, abs=1e-6)
+    assert fraction == pytest.approx(expected, abs=1e-6)
 
 
 def test_analyze_file_warns_when_16_bit_recording_clips_on_positive_rail(

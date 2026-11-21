@@ -346,8 +346,8 @@ center-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
 (`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
 plausibility bands and identity-continuity weight and tolerance
 (`engine/formant_analysis.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
-`FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction
-(`engine/quality.py`: `CLIPPING_WARNING_FRACTION`).
+`FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction and minimum
+clipping run (`engine/quality.py`: `CLIPPING_WARNING_FRACTION`, `_MIN_CLIP_RUN_US`).
 
 ### Deferred
 
