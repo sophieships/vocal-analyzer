@@ -82,7 +82,9 @@ def archive_path(spec: ArchiveSpec) -> Path:
     return DOWNLOADS_DIR / f"{spec.key}{_archive_suffix(spec)}"
 
 
-def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
+def download_archive(
+    spec: ArchiveSpec, *, force: bool = False, max_bytes: int | None = None
+) -> Path:
     """Download one archive and verify its digest when pinned."""
     if spec.format in DIRECT_SOURCE_FORMATS:
         raise ValueError(f"{spec.format} sources do not materialize a local archive file")
@@ -91,7 +93,7 @@ def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
     if destination.exists() and not force:
         verify_digest(spec, destination)
         return destination
-    download_with_retries(spec, destination)
+    download_with_retries(spec, destination, max_bytes=max_bytes)
     return destination
 
 
