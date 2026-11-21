@@ -4,7 +4,6 @@ Jitter/shimmer have frozen independent openSMILE eGeMAPSv02 comparator
 exports for synthetic gold-standard rows (cross-tool acoustic agreement only).
 CPPS has blessed continuity rows and seeded-noise direction checks; its frozen
 comparator is analyzer-derived, so it is NOT an independent external anchor.
-The research-local vowel benchmark compares F1-F4 with human-edited labels.
 F1/F2/F3 have known-resonance synthetic checks; reviewed SpAA medians alone are
 reproducibility references, not independent measurements. PVQD perception is
 PVQD-internal speaker-grouped held-out evidence, not cross-corpus validation.
@@ -49,7 +48,6 @@ EVIDENCE_TIERS: dict[str, str] = {
     "f1_median": "externally anchored",
     "f2_median": "externally anchored",
     "f3_median": "externally anchored",
-    "f4_median": "externally anchored",
     "formant_dispersion": "continuity-tested",
     "pitch_expressiveness": "continuity-tested",
     "pitch_range": "continuity-tested",
@@ -63,6 +61,7 @@ EVIDENCE_TIERS: dict[str, str] = {
     "sibilant_spread": "continuity-tested",
     "sibilant_skewness": "continuity-tested",
     "sibilant_kurtosis": "continuity-tested",
+    "f4_median": "continuity-tested",
     "formant_ceiling_hz": "continuity-tested",
     "f0_distribution": "descriptive only",
     "f0_tilt_coherence": "descriptive only",

@@ -20,7 +20,6 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 | `f1_median` | externally anchored |
 | `f2_median` | externally anchored |
 | `f3_median` | externally anchored |
-| `f4_median` | externally anchored |
 | `jitter_local` | externally anchored |
 | `shimmer_local` | externally anchored |
 
@@ -57,12 +56,13 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   channel. One run on 8 Nov 2026: octave errors on 0.31% of high-vowel frames
   (95% interval 0.04 to 0.67%; women 0.14%, men 0.47%) and 0.63% of glide
   frames. Details in `benchmarks/validation/SVD_EGG.md`.
-- The [Hillenbrand 1995 report](../benchmarks/validation/HILLENBRAND.md) is the
-  natural-speech formant anchor. It compares saved F1–F4 medians with human-edited
-  steady-state references on 1,668 /hVd/ tokens from men, women and children. It
-  compares aligned F1–F3 on a judge-timed window and samples the Burg track at
-  20%, 50% and 80% of the vowel interval. The research-local suite reports
-  errors and missingness for isolated English vowels, including high-F0 tokens.
+- The [Hillenbrand 1995 report](../benchmarks/validation/HILLENBRAND.md) is a
+  research-local natural-speech formant comparison. It compares saved F1–F4
+  medians with human-edited steady-state references on 1,668 /hVd/ tokens from
+  men, women and children. It compares aligned F1–F3 on a judge-timed window and
+  samples the Burg track at 20%, 50% and 80% of the vowel interval. The suite
+  reports errors and missingness for isolated English vowels, including high-F0
+  tokens.
 - SpAA-LAB Vowels supplies v0.3 gold-standard continuity checks. Review-pinned
   whole-recording F1–F3 medians on licensed sustained vowels check reproducibility
   alongside the sustained-vowel baseline.
@@ -107,6 +107,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 | Metric key | Evidence tier |
 | --- | --- |
 | `cpps_db` | continuity-tested |
+| `f4_median` | continuity-tested |
 | `formant_ceiling_hz` | continuity-tested |
 | `formant_dispersion` | continuity-tested |
 | `hnr_db` | continuity-tested |
