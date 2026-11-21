@@ -56,13 +56,16 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   channel. One run on 8 Nov 2026: octave errors on 0.31% of high-vowel frames
   (95% interval 0.04 to 0.67%; women 0.14%, men 0.47%) and 0.63% of glide
   frames. Details in `benchmarks/validation/SVD_EGG.md`.
-- Formants have a first v0.3 gold-standard acoustic anchor through SpAA-LAB
-  Vowels: licensed sustained-vowel recordings carry review-pinned
-  whole-recording F1/F2/F3 medians for drift review. These are reproducibility
-  anchors derived from a reviewed acoustic benchmark run, not independent
-  published formant measurements. This is additive to the sustained-vowel
-  continuity baseline and is not perception, gender-classification, or clinical
-  validation.
+- The [Hillenbrand 1995 report](../benchmarks/validation/HILLENBRAND.md) is a
+  research-local natural-speech formant comparison. It compares saved F1–F4
+  medians with human-edited steady-state references on 1,668 /hVd/ tokens from
+  men, women and children. It compares aligned F1–F3 on a judge-timed window and
+  samples the Burg track at 20%, 50% and 80% of the vowel interval. The suite
+  reports errors and missingness for isolated English vowels, including high-F0
+  tokens.
+- SpAA-LAB Vowels supplies v0.3 gold-standard continuity checks. Review-pinned
+  whole-recording F1–F3 medians on licensed sustained vowels check reproducibility
+  alongside the sustained-vowel baseline.
 - Project-generated Praat KlattGrid vowels add v0.5 synthetic formant
   expected-value checks across low/mid/high F0 bands and male-like/female-like
   formant-interval stressors. These check the acoustic extraction pipeline
