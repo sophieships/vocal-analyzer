@@ -148,3 +148,18 @@ def test_a_crash_or_timeout_counts_against_the_test_that_was_running(run: Run) -
     )
     outcomes = {o["test"].split("::")[1]: o["outcome"] for r in results for o in r["outcomes"]}
     assert outcomes == {"test_hang": "timeout", "test_crash": "crashed", "test_check": "failed"}
+
+
+def test_a_skip_or_xfail_under_a_mutant_is_reported_as_such(run: Run) -> None:
+    plan = [entry(MUTANT, ["test_skip", "test_xfail", "test_marked"]), entry("", ["test_marked"])]
+    outcomes = {
+        (r["mutant"], o["test"].split("::")[1]): o["outcome"]
+        for r in run(plan)
+        for o in r["outcomes"]  # type: ignore[attr-defined]
+    }
+    assert outcomes == {
+        (MUTANT, "test_skip"): "skipped",
+        (MUTANT, "test_xfail"): "xfailed",
+        (MUTANT, "test_marked"): "xfailed",
+        ("", "test_marked"): "passed",
+    }

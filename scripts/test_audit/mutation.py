@@ -6,10 +6,11 @@ files and nothing is copied.
 
 After collection the plugin replaces pytest's run loop. For each entry of the plan it
 forks a child, activates the entry's mutant, runs the entry's tests in order and
-reports each outcome; mode ``first`` stops at the first failing test. A test that crashes
-the child or outlives the entry's timeout gets the outcome ``crashed`` or ``timeout``, and
-in mode ``all`` a new child runs the tests after it. The empty mutant name is the control
-run. Run it without xdist; ``--audit-jobs`` children run at once.
+reports each outcome: ``passed``, ``failed``, ``skipped`` or ``xfailed`` (a non-strict
+xfail that passes is ``passed``). Mode ``first`` stops at the first failing test. A test
+that crashes the child or outlives the entry's timeout gets the outcome ``crashed`` or
+``timeout``, and in mode ``all`` a new child runs the tests after it. The empty mutant
+name is the control run. Run it without xdist; ``--audit-jobs`` children run at once.
 
 Environment (read when the plugin is imported, before conftest files import the code):
 
@@ -228,8 +229,7 @@ def _run_job(
             handle.write(json.dumps({"test": item.nodeid}) + "\n")
             handle.flush()
             started = time.monotonic()
-            reports = _run_item(item, nextitem)
-            outcome = "failed" if any(r.failed for r in reports) else "passed"
+            outcome = _outcome(_run_item(item, nextitem))
             seconds = round(time.monotonic() - started, 3)
             handle.write(json.dumps({"test": item.nodeid, "outcome": outcome, "seconds": seconds}))
             handle.write("\n")
@@ -243,6 +243,14 @@ def _run_item(item: pytest.Item, nextitem: pytest.Item | None) -> list[pytest.Te
     from _pytest.runner import runtestprotocol
 
     return runtestprotocol(item, nextitem=nextitem, log=False)
+
+
+def _outcome(reports: list[pytest.TestReport]) -> str:
+    if any(r.failed for r in reports):
+        return "failed"
+    if any(r.skipped for r in reports):
+        return "xfailed" if any(hasattr(r, "wasxfail") for r in reports) else "skipped"
+    return "passed"
 
 
 def _finish(job: _Job, progress: Path, status: str, results: Path, pending: list[_Job]) -> None:

@@ -10,8 +10,10 @@ wave of candidates (``--tests``: the candidates under some test paths):
 2. ``keep``: each mutant on a line a wave candidate runs, against the kept tests that run
    its line, fastest first, at most ``--max-tests`` of them, stopping at the first failure.
    Kept tests are the passing tests that are no candidate in any wave, so deleting
-   several waves' results together stays safe.
-3. ``drop``: each mutant the kept tests miss, against every wave candidate on its line.
+   several waves' results together stays safe. A kept test kills a mutant only by failing,
+   crashing or timing out.
+3. ``drop``: each mutant the kept tests miss, against every wave candidate on its line. A
+   candidate also kills a mutant by skipping or xfailing, since it passed without one.
 4. ``report``: the candidates needed to kill what the kept tests miss are re-added by a
    greedy cover over those mutants; every other wave candidate can be deleted without
    losing an arc or a killed mutant. Mutants nobody killed are listed as survivors, and
@@ -289,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
             )
     drop_results = run_plan("drop", drop_plan, out, mutate, args.jobs, args.root)
     killers = {
-        r["mutant"]: {o["test"] for o in r["outcomes"] if o["outcome"] in FAILURES}
+        r["mutant"]: {o["test"] for o in r["outcomes"] if o["outcome"] != "passed"}
         for r in drop_results
     }
 

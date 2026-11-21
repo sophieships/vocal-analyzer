@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy import sparse
 
-from scripts.test_audit import ablate, mutants
+from scripts.test_audit import ablate, mutants, mutation
+
+SOURCE = "import os\n\n\ndef f(a) -> bool:\n    return a > 1\n"
 
 
 def test_stub_mutants_return_constants_that_fit_the_return_annotation() -> None:
@@ -60,7 +64,7 @@ def test_stub_mutants_join_the_mutant_dict_of_their_function() -> None:
 
 def test_each_mutant_is_located_at_the_original_line_it_changes(tmp_path: Path) -> None:
     source = tmp_path / "mod.py"
-    source.write_text("import os\n\n\ndef f(a) -> bool:\n    return a > 1\n")
+    source.write_text(SOURCE)
     cache = tmp_path / "cache"
     cache.mkdir()
     code, names = mutants.add_stub_mutants(TRAMPOLINED)
@@ -117,26 +121,92 @@ def test_rust_binding_lines_cover_the_bodies_of_functions_that_name_the_binding(
     assert mutants.rust_binding_lines(tmp_path, ["m.py", "n.py"]) == {"m.py": {4}}
 
 
-def _matrix(directory: Path, tests: list[str], candidates: list[str]) -> Path:
-    """A matrix directory in which every test covers the one arc 1->2 of ``src/m.py``."""
+def _matrix(directory: Path, runs: dict[str, list[tuple[str, int]]], candidates: list[str]) -> Path:
+    """A matrix in which each test runs the (file, line) pairs ``runs`` gives it."""
+    tests = list(runs)
+    files = sorted({f for lines in runs.values() for f, _ in lines})
+    columns = sorted({pair for lines in runs.values() for pair in lines})
     directory.mkdir()
     np.savez(
         directory / "matrix.npz",
         tests=np.array(tests),
-        files=np.array(["src/m.py"]),
-        arc_file=np.array([0]),
-        arc_from=np.array([1]),
-        arc_to=np.array([2]),
+        files=np.array(files),
+        arc_file=np.array([files.index(f) for f, _ in columns]),
+        arc_from=np.array([line for _, line in columns]),
+        arc_to=np.full(len(columns), -1),
         passing=np.ones(len(tests), dtype=bool),
     )
-    sparse.save_npz(directory / "covered.npz", sparse.csc_matrix(np.ones((len(tests), 1), bool)))
-    rows = "".join(f'"{t}",0.1,,0\n' for t in tests)
+    covered = np.array([[pair in runs[t] for pair in columns] for t in tests], dtype=bool)
+    sparse.save_npz(directory / "covered.npz", sparse.csc_matrix(covered))
+    rows = "".join(f'"{t}",{1.0 if t in candidates else 0.1},,0\n' for t in tests)
     (directory / "tests.csv").write_text("test,seconds,markers,subprocess\n" + rows)
     (directory / "candidates.txt").write_text("".join(f"{t}\n" for t in candidates) + "\n")
     return directory
 
 
+def _ablate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    runs: dict[str, list[tuple[str, int]]],
+    candidates: list[str],
+    outcomes: dict[tuple[str, str], str | None],
+    *args: str,
+) -> dict[str, str]:
+    """Run ablate on ``src/m.py`` (SOURCE) with each run's outcome taken from ``outcomes``.
+
+    ``outcomes[(mutant, test)]`` defaults to "passed"; mutant "*" is any mutant and "" the
+    control run; None is no outcome. Returns each decided candidate's verdict.
+    """
+    root, out = tmp_path / "root", tmp_path / "out"
+    (root / "src").mkdir(parents=True)
+    (root / "src/m.py").write_text(SOURCE)
+    (out / "mutant-cache").mkdir(parents=True)
+    code, stubs = mutants.add_stub_mutants(TRAMPOLINED)
+    key = hashlib.sha256(SOURCE.encode()).hexdigest()[:16]
+    (out / "mutant-cache" / f"m-{key}.json").write_text(
+        json.dumps({"code": code, "mutants": ["x_f__mutmut_1", *stubs]})
+    )
+
+    def run_plan(name: str, plan: list[dict], *_: object) -> list[dict]:
+        results = []
+        for entry in plan:
+            found = []
+            for test in entry["tests"]:
+                fallback = outcomes.get(("*", test), "passed") if entry["mutant"] else "passed"
+                outcome = outcomes.get((entry["mutant"], test), fallback)
+                if outcome is not None:
+                    found.append({"test": test, "outcome": outcome, "seconds": 0.1})
+                if outcome in mutation.FAILURES and entry["mode"] == "first":
+                    break
+            results.append({**entry, "status": "ok", "outcomes": found})
+        return results
+
+    monkeypatch.setattr(ablate, "run_plan", run_plan)
+    matrix = _matrix(tmp_path / "matrix", runs, candidates)
+    ablate.main(["--matrix", str(matrix), "--out", str(out), "--root", str(root), *args])
+    verdicts = {t: "deletable" for t in (out / "deletable.txt").read_text().splitlines()}
+    for line in (out / "needed.txt").read_text().splitlines():
+        verdicts[line.split("\t")[0]] = "needed"
+    for line in (out / "undecided.txt").read_text().splitlines():
+        verdicts[line] = "undecided"
+    return verdicts
+
+
 def test_candidate_ids_with_spaces_in_their_parameters_stay_whole(tmp_path: Path) -> None:
     spaced = "tests/a.py::test_f4[results0-True-F4 4311.0 Hz, off by +180.0 Hz]"
-    matrix = _matrix(tmp_path / "matrix", [spaced, "tests/a.py::test_kept"], [spaced])
+    runs = {spaced: [("src/m.py", 5)], "tests/a.py::test_kept": [("src/m.py", 5)]}
+    matrix = _matrix(tmp_path / "matrix", runs, [spaced])
     assert ablate.Audit(matrix, tmp_path, tmp_path).candidates == {spaced}
+
+
+def test_a_skip_under_a_mutant_kills_it_for_a_candidate_but_not_for_a_kept_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = [("src/m.py", 5)]
+    runs = {"t.py::kept": line, "t.py::skips": line, "t.py::quiet": line}
+    outcomes: dict[tuple[str, str], str | None] = {
+        ("*", "t.py::kept"): "skipped",
+        ("*", "t.py::skips"): "xfailed",
+    }
+    verdicts = _ablate(tmp_path, monkeypatch, runs, ["t.py::skips", "t.py::quiet"], outcomes)
+    assert verdicts == {"t.py::skips": "needed", "t.py::quiet": "deletable"}
