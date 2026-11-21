@@ -1,10 +1,9 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
-recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live take" /
-"median N Hz" language rendered in the Recordings library's rows and
-the reading's header. Before consolidation the three hand-copied sets had
-drifted (null/negative durations, toFixed-vs-Math.round medians) — these
-tests pin the one behavior. Skips without node.
+recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live take"
+language rendered in the Recordings library's rows and the reading's header.
+Before consolidation the three hand-copied sets had drifted (null/negative
+durations) — these tests pin the one behavior. Skips without node.
 """
 
 from __future__ import annotations
