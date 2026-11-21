@@ -121,3 +121,9 @@ def test_mutants_that_cannot_take_effect_stop_the_run(
     with pytest.raises(subprocess.CalledProcessError):
         run([entry(MUTANT, ["test_check"])])
     assert "toy was imported before the mutation finder was installed" in capfd.readouterr().err
+
+
+def test_each_mutant_child_starts_with_empty_home_and_data_directories(run: Run) -> None:
+    plan = [entry(MUTANT, ["test_fresh_dirs"]), entry("", ["test_fresh_dirs"])]
+    results = run(plan, jobs=1)
+    assert [o["failed"] for r in results for o in r["outcomes"]] == [False, False]

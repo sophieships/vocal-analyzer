@@ -28,6 +28,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -39,6 +40,32 @@ from typing import Any
 import pytest
 
 from scripts.test_audit.mutants import mutated_source
+
+#: Directories the run and each mutant child get fresh, by environment variable: a mutant
+#: in the path helpers can defeat tests/conftest.py's isolation, and one mutant's writes
+#: must not reach the next.
+HOMES = {
+    "HOME": "home",
+    "XDG_CONFIG_HOME": "home/.config",
+    "XDG_DATA_HOME": "home/.local/share",
+    "XDG_CACHE_HOME": "home/.cache",
+    "XDG_STATE_HOME": "home/.local/state",
+    "VOCAL_ANALYZER_DATA_DIR": "data",
+    "VOCAL_ANALYZER_CONFIG_DIR": "config",
+}
+
+
+def _sandbox(root: Path) -> dict[str, str]:
+    """Create the :data:`HOMES` directories under ``root`` and return their variables."""
+    root = root.resolve()
+    for directory in HOMES.values():
+        (root / directory).mkdir(parents=True, exist_ok=True)
+    return {key: str(root / directory) for key, directory in HOMES.items()}
+
+
+def _remove(directory: Path) -> None:
+    if directory.exists():
+        shutil.rmtree(directory)
 
 
 def run_plan(
@@ -54,23 +81,9 @@ def run_plan(
     tests = sorted({t for entry in plan for t in entry["tests"]})  # type: ignore[attr-defined]
     if tests:
         files = sorted({t.split("::")[0] for t in tests})
-        # A mutant in the path helpers can defeat tests/conftest.py's isolation, so the run
-        # gets its own home, XDG and data directories as a second line.
-        sandbox = (out / "sandbox").resolve()
-        homes = {
-            "HOME": "home",
-            "XDG_CONFIG_HOME": "home/.config",
-            "XDG_DATA_HOME": "home/.local/share",
-            "XDG_CACHE_HOME": "home/.cache",
-            "XDG_STATE_HOME": "home/.local/state",
-            "VOCAL_ANALYZER_DATA_DIR": "data",
-            "VOCAL_ANALYZER_CONFIG_DIR": "config",
-        }
-        for directory in homes.values():
-            (sandbox / directory).mkdir(parents=True, exist_ok=True)
         env = {
             **os.environ,
-            **{key: str(sandbox / directory) for key, directory in homes.items()},
+            **_sandbox(out / "sandbox"),
             "VOCAL_TEST_AUDIT_MUTATE": str(mutate),
             "VOCAL_TEST_AUDIT_PLAN": str(plan_path),
             "VOCAL_TEST_AUDIT_RESULTS": str(results),
@@ -180,6 +193,7 @@ def _run_entry(
     session: pytest.Session, items: dict[str, pytest.Item], entry: dict[str, Any], progress: Path
 ) -> None:
     """Child process: activate the mutant and run the entry's tests, one line per test."""
+    os.environ.update(_sandbox(progress.with_suffix(".home")))
     _set_mutant(entry["mutant"])
     tests = [items[t] for t in entry["tests"] if t in items]
     with progress.open("a") as handle:
@@ -231,6 +245,7 @@ def _finish(entry: dict[str, Any], progress: Path, status: str, results: Path) -
             + "\n"
         )
     progress.unlink(missing_ok=True)
+    _remove(progress.with_suffix(".home"))
 
 
 def pytest_runtestloop(session: pytest.Session) -> bool | None:
@@ -256,6 +271,7 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
             entry = pending.pop()
             progress = work / f"{len(pending)}.jsonl"
             progress.unlink(missing_ok=True)
+            _remove(progress.with_suffix(".home"))
             pid = os.fork()
             if pid == 0:
                 status = 0
