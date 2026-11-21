@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from collections import Counter
 from copy import deepcopy
@@ -265,7 +266,7 @@ def test_select_entries_requires_paired_mic1_and_complete_rainbow() -> None:
     names.remove("txt/p3/p3_025.txt")
     names.remove("wav48_silence_trimmed/p3/p3_026_mic1.flac")
 
-    entries = vctk.select_entries(speakers, names, {"F": 2, "M": 1})
+    entries = vctk.select_entries(speakers, names, {}, {"F": 2, "M": 1})
 
     assert Counter(entry.speaker_id for entry in entries) == {"p1": 11, "p3": 11, "p4": 11}
     welsh = [entry for entry in entries if entry.speaker_id == "p3"]
@@ -276,6 +277,59 @@ def test_select_entries_requires_paired_mic1_and_complete_rainbow() -> None:
     assert welsh[0].reference_source["audio_members"] == [
         f"wav48_silence_trimmed/p3/p3_{number:03d}_mic1.flac" for number in range(6, 25)
     ]
+
+
+def test_select_entries_drops_a_speaker_whose_rainbow_transcript_runs_past_its_sentence() -> None:
+    speakers = vctk.parse_speakers(
+        HEADER + "p1 23 F Irish\np2 23 F Irish\np3 23 F Irish\np4 23 F Irish\np5 23 F Irish"
+    )
+    names = {
+        name
+        for speaker in speakers
+        for number in range(6, 37)
+        for name in (
+            vctk.audio_member(speaker.id, number),
+            f"txt/{speaker.id}/{speaker.id}_{number:03d}.txt",
+        )
+    }
+    transcripts = {
+        "txt/p1/p1_024.txt": "Red and yellow, with no blue.",
+        "txt/p2/p2_024.txt": "Red and yellow with no blue",
+        # A word misread inside the sentence is still the sentence.
+        "txt/p3/p3_024.txt": "Red and yellow, with little blue.",
+        # Release text with another prompt joined after the sentence.
+        "txt/p4/p4_024.txt": "Red and yellow, with no blue.It's nice to hear.",
+        "txt/p5/p5_024.txt": "Well, red and yellow, with no blue.",
+        "txt/p1/p1_023.txt": "Rain falls.",
+        "txt/p4/p4_023.txt": "Rain falls.",
+    }
+
+    entries = vctk.select_entries(speakers, names, transcripts, {"F": 3, "M": 0})
+
+    assert sorted({entry.speaker_id for entry in entries}) == ["p1", "p2", "p3"]
+
+
+def test_rainbow_transcripts_are_cached_and_a_changed_cache_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("txt/p1/p1_006.txt", "Rain falls.\n")
+        archive.writestr("txt/p1/p1_025.txt", "Not a Rainbow clip.\n")
+    monkeypatch.setattr(vctk, "_source_dir", lambda: tmp_path)
+    monkeypatch.setattr(
+        vctk, "RangeReader", lambda *args, **kwargs: io.BytesIO(archive_bytes.getvalue())
+    )
+    speakers = [vctk.Speaker("p1", 23, "F", "Irish")]
+    names = {"txt/p1/p1_006.txt", "txt/p1/p1_025.txt"}
+
+    assert vctk._rainbow_transcripts(b"", speakers, names) == {"txt/p1/p1_006.txt": "Rain falls.\n"}
+    cache = tmp_path / "rainbow-transcripts.json"
+    assert json.loads(cache.read_text()) == {"txt/p1/p1_006.txt": "Rain falls.\n"}
+
+    cache.write_text(json.dumps({"txt/p1/p1_006.txt": "Snow falls.\n"}))
+    with pytest.raises(ValueError, match="does not match the ZIP index"):
+        vctk._rainbow_transcripts(b"", speakers, names)
 
 
 def test_range_reader_uses_pinned_tail_and_rejects_a_substituted_range(

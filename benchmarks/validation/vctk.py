@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import logging
 import re
 import tempfile
 import zipfile
 import zlib
-from collections import defaultdict
-from collections.abc import Collection, Iterable
+from collections import Counter, defaultdict
+from collections.abc import Collection, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from pathlib import Path
 from threading import Lock
 
@@ -45,8 +47,8 @@ SPEAKER_INFO = "speaker-info.txt"
 SPEAKERS_PER_SEX = {"F": 40, "M": 20}
 RAINBOW = range(6, 25)
 SENTENCES_PER_SPEAKER = 10
-# Release update.txt flags these clips for a newspaper line joined to Rainbow part 024.
-MIXED_ENDINGS = frozenset({"p246", "p271", "p275", "p277"})
+# Every txt/ member lies in the ZIP's first 4.6 MB, so one buffer fill reads them all.
+TRANSCRIPT_BUFFER_BYTES = 8 * 1024 * 1024
 logger = logging.getLogger(__name__)
 _PRAAT_LOCK = Lock()
 
@@ -88,9 +90,36 @@ def _eligible_sentences(speaker: str, names: Collection[str]) -> list[int]:
     return [
         number
         for number in range(1, 1000)
-        if audio_member(speaker, number) in names
-        and f"txt/{speaker}/{speaker}_{number:03d}.txt" in names
+        if audio_member(speaker, number) in names and transcript_member(speaker, number) in names
     ]
+
+
+def transcript_member(speaker: str, number: int) -> str:
+    return f"txt/{speaker}/{speaker}_{number:03d}.txt"
+
+
+def _words(text: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"[a-z0-9']+", text.lower()))
+
+
+def speakers_with_joined_text(transcripts: Mapping[str, str]) -> set[str]:
+    """Speakers whose Rainbow transcript has words before or after its sentence.
+
+    A clip's sentence is the word sequence most speakers' transcripts share. Words a
+    speaker misread inside the sentence are kept; a newspaper line joined to a clip is not.
+    """
+    readings: dict[str, list[tuple[str, tuple[str, ...]]]] = defaultdict(list)
+    for member, text in transcripts.items():
+        speaker, number = Path(member).stem.split("_")
+        readings[number].append((speaker, _words(text)))
+    joined = set()
+    for clip in readings.values():
+        sentence = Counter(words for _, words in clip).most_common(1)[0][0]
+        for speaker, words in clip:
+            opcodes = SequenceMatcher(None, sentence, words, autojunk=False).get_opcodes()
+            if "insert" in (opcodes[0][0], opcodes[-1][0]):
+                joined.add(speaker)
+    return joined
 
 
 def _sample_cells(cells: dict[str, list[Speaker]], count: int) -> list[Speaker]:
@@ -116,15 +145,17 @@ def _sample_cells(cells: dict[str, list[Speaker]], count: int) -> list[Speaker]:
 def select_entries(
     speakers: Iterable[Speaker],
     names: Collection[str],
+    transcripts: Mapping[str, str],
     counts: dict[str, int] = SPEAKERS_PER_SEX,
 ) -> tuple[CorpusEntry, ...]:
     cells: dict[str, dict[str, list[Speaker]]] = defaultdict(lambda: defaultdict(list))
     sentences: dict[str, list[int]] = {}
+    joined = speakers_with_joined_text(transcripts)
     for speaker in speakers:
         available = _eligible_sentences(speaker.id, names)
         news = [number for number in available if number > RAINBOW.stop - 1]
         if (
-            speaker.id not in MIXED_ENDINGS
+            speaker.id not in joined
             and set(RAINBOW).issubset(available)
             and len(news) >= SENTENCES_PER_SPEAKER
         ):
@@ -194,7 +225,7 @@ def _zip_index(url: str) -> bytes:
 
 
 def build_manifest() -> SuiteManifest:
-    """Resolve the cohort from the pinned ZIP index and the original speaker sidecar."""
+    """Resolve the cohort from the pinned ZIP index, speaker sidecar and Rainbow transcripts."""
     index = _zip_index(ARCHIVE.url)
     sidecar = _source_dir() / SPEAKER_INFO
     with (
@@ -208,10 +239,42 @@ def build_manifest() -> SuiteManifest:
             _write_bytes_atomic(sidecar, metadata)
         if zlib.crc32(metadata) != archive.getinfo(SPEAKER_INFO).CRC:
             raise ValueError("VCTK speaker-info CRC-32 mismatch")
-        entries = select_entries(parse_speakers(metadata.decode()), set(archive.namelist()))
+        speakers = parse_speakers(metadata.decode())
+        names = set(archive.namelist())
+    transcripts = _rainbow_transcripts(index, speakers, names)
+    entries = select_entries(speakers, names, transcripts)
     return SuiteManifest(
         name=SUITE, version=VERSION, archives={ARCHIVE.key: ARCHIVE}, entries=entries
     )
+
+
+def _rainbow_transcripts(
+    index: bytes, speakers: Iterable[Speaker], names: Collection[str]
+) -> dict[str, str]:
+    """Read every speaker's Rainbow transcripts once, then check the cache by CRC-32."""
+    path = _source_dir() / "rainbow-transcripts.json"
+    members = [
+        member
+        for speaker in speakers
+        for number in RAINBOW
+        if (member := transcript_member(speaker.id, number)) in names
+    ]
+    reader = RangeReader(ARCHIVE.url, ZIP_BYTES, tail=index)
+    with (
+        io.BufferedReader(reader, TRANSCRIPT_BUFFER_BYTES) as source,
+        zipfile.ZipFile(source) as archive,
+    ):
+        if path.is_file():
+            transcripts = json.loads(path.read_text())
+        else:
+            transcripts = {member: archive.read(member).decode() for member in members}
+            _write_bytes_atomic(path, json.dumps(transcripts, indent=1).encode())
+        if sorted(transcripts) != sorted(members) or any(
+            zlib.crc32(transcripts[member].encode()) != archive.getinfo(member).CRC
+            for member in members
+        ):
+            raise ValueError(f"VCTK transcript cache {path} does not match the ZIP index")
+    return transcripts
 
 
 def _read_flac(archive: zipfile.ZipFile, member: str) -> bytes:
