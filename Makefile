@@ -304,8 +304,8 @@ ci: lint typecheck fitness web-typecheck web-build web-test check-contracts benc
 test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
 	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
-# Test-suite audit (scripts/test_audit/): tests that add no branch coverage the other
-# tests miss, near-duplicate tests, and code no test runs. Results go to AUDIT_OUT. pytest
+# Test-suite audit (scripts/test_audit/): tests that add no branch coverage or kill no
+# mutant the other tests miss, and code no test checks. Results go to AUDIT_OUT. pytest
 # exit 1 (failed tests) does not stop it: the matrix leaves failing tests out.
 AUDIT_OUT ?= .test-audit
 
@@ -319,6 +319,11 @@ test-audit: web-build $(GOLDEN_DEPS) ## Per-test branch coverage: redundant-test
 	uv run python -m scripts.test_audit.matrix --coverage "$(AUDIT_OUT)/coverage/.coverage" \
 		--fixtures "$(AUDIT_OUT)/coverage" --out "$(AUDIT_OUT)/matrix"
 	uv run python -m scripts.test_audit.static --out "$(AUDIT_OUT)"
+
+.PHONY: test-audit-mutation
+test-audit-mutation: ## Mutation ablation of test-audit's candidates under TESTS (test paths): which can go, which code no test checks
+	uv run --group test-audit python -m scripts.test_audit.ablate --matrix "$(AUDIT_OUT)/matrix" \
+		--out "$(AUDIT_OUT)/ablate" $(if $(TESTS),--tests $(TESTS))
 
 .PHONY: audit-deps
 audit-deps: ## Check the locked dependencies (all extras, dev and docs) for known vulnerabilities
