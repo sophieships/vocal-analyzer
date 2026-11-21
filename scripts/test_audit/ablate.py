@@ -11,8 +11,9 @@ wave of candidates (``--tests``: the candidates under some test paths):
 2. ``keep``: each mutant on a line a wave candidate runs, against the kept tests that run
    its line, fastest first, at most ``--max-tests`` of them, stopping at the first failure.
    Kept tests are the passing tests that are no candidate in any wave, so deleting
-   several waves' results together stays safe. A kept test kills a mutant only by failing,
-   crashing or timing out.
+   several waves' results together stays safe, provided the waves use disjoint
+   ``--tests`` paths: two runs over overlapping paths can each delete a test the other
+   relies on. A kept test kills a mutant only by failing, crashing or timing out.
 3. ``drop``: each mutant the kept tests miss, against every wave candidate on its line. A
    candidate also kills a mutant by skipping or xfailing, since it passed without one.
 4. ``report``: the candidates needed to kill what the kept tests miss are re-added by a
@@ -133,7 +134,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     parser.add_argument(
-        "--tests", nargs="*", default=[], help="decide only the candidates under these test paths"
+        "--tests",
+        nargs="*",
+        default=[],
+        help="decide only the candidates under these test paths; separate runs must use "
+        "disjoint paths",
     )
     parser.add_argument(
         "--only",
