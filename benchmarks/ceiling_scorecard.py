@@ -130,14 +130,21 @@ def _absolute_summary(values: list[float | None]) -> dict[str, object]:
 
 
 def gap_summary(records: list[dict]) -> dict[str, object]:
-    """Median and largest absolute gap to the full recording, per window and over all windows."""
+    """Median and largest absolute gap to the full recording, per window and over all windows.
+
+    Every window is listed; ``too_short`` counts recordings too short to have it.
+    """
     names = [name for name in window_bounds(1, 1) if name != "full"]
     groups = {name: [r["gaps"][name] for r in records if name in r["gaps"]] for name in names}
+    short = {name: len(records) - len(groups[name]) for name in names}
     groups["all windows"] = [gap for r in records for gap in r["gaps"].values()]
+    short["all windows"] = sum(short.values())
     return {
-        name: {key: _absolute_summary([g[key] for g in gaps]) for key in GAP_KEYS}
+        name: {
+            "too_short": short[name],
+            **{key: _absolute_summary([g[key] for g in gaps]) for key in GAP_KEYS},
+        }
         for name, gaps in groups.items()
-        if gaps
     }
 
 
@@ -212,9 +219,7 @@ def synthetic_section() -> dict[str, object]:
             sound = parselmouth.Sound(samples / 32768.0, sampling_frequency=reader.getframerate())
         saved = measure(sound)
         truth = dict(zip(FORMANTS, params.formants_hz[:4], strict=True))
-        medians = {key: saved[key] for key in FORMANTS}
-        d_saved = None if None in medians.values() else _compute_formant_dispersion_hz(**medians)
-        d_true = _compute_formant_dispersion_hz(**truth)
+        d_saved, d_true = saved["dispersion_hz"], _compute_formant_dispersion_hz(**truth)
         rows.append(
             {
                 "vowel": vowel or "neutral",
@@ -233,6 +238,20 @@ def synthetic_section() -> dict[str, object]:
     return {"status": "measured", "rows": rows, "summary": summary}
 
 
+def female_a_check(results: list[dict]) -> dict[str, object]:
+    """Female /a/ F4 against its independent measurement; a missing entry or F4 fails."""
+    row = next((r for r in results if r["entry_id"] == FEMALE_A_ENTRY), None)
+    f4 = None if row is None else numeric_metric(row["result"], "formants.f4_median")
+    allowed = F4_TOLERANCE.allowed_delta(FEMALE_A_F4_HZ)
+    return {
+        "check": f"{FEMALE_A_ENTRY} F4 within {allowed:.0f} Hz of {FEMALE_A_F4_HZ:.0f} Hz",
+        "passed": f4 is not None and abs(f4 - FEMALE_A_F4_HZ) <= allowed,
+        "detail": "F4 missing"
+        if f4 is None
+        else f"F4 {f4:.1f} Hz, off by {f4 - FEMALE_A_F4_HZ:+.1f} Hz",
+    }
+
+
 def acceptance_section() -> dict[str, object]:
     """Sustained-vowel baselines in both corridor legs; female /a/ F4 against its measurement."""
     rows = []
@@ -249,20 +268,7 @@ def acceptance_section() -> dict[str, object]:
             }
         )
         if corridor == "on":  # The saved analysis runs the ceiling search.
-            results = json.loads((run_dir / "results.json").read_text())
-            row = next(r for r in results if r["entry_id"] == FEMALE_A_ENTRY)
-            f4 = numeric_metric(row["result"], "formants.f4_median")
-            allowed = F4_TOLERANCE.allowed_delta(FEMALE_A_F4_HZ)
-            rows.append(
-                {
-                    "check": f"{FEMALE_A_ENTRY} F4 within {allowed:.0f} Hz"
-                    f" of {FEMALE_A_F4_HZ:.0f} Hz",
-                    "passed": f4 is not None and abs(f4 - FEMALE_A_F4_HZ) <= allowed,
-                    "detail": "F4 missing"
-                    if f4 is None
-                    else f"F4 {f4:.1f} Hz, off by {f4 - FEMALE_A_F4_HZ:+.1f} Hz",
-                }
-            )
+            rows.append(female_a_check(json.loads((run_dir / "results.json").read_text())))
     rows.append(
         {
             "check": "public-seed and gold-standard baselines",
@@ -286,33 +292,30 @@ def _table(header: list[str], rows: list[list[object]]) -> list[str]:
     return ["| " + " | ".join(map(str, line)) + " |" for line in (header, align, *rows)] + [""]
 
 
+def _largest_gap(gaps: dict, key: str) -> str:
+    measured = {w: g[key] for w, g in gaps.items() if g[key] is not None}
+    worst = max(measured, key=lambda w: abs(measured[w]), default=None)
+    return "-" if worst is None else f"{measured[worst]:+.1f} ({worst})"
+
+
 def _window_tables(section: dict) -> list[str]:
     summary = [
-        [window, s["dispersion_hz"]["n"]]
+        [window, s["too_short"], s["dispersion_hz"]["n"], s["dispersion_hz"]["missing"]]
         + [f"{_hz(s[k]['median_abs_hz'])} / {_hz(s[k]['max_abs_hz'])}" for k in GAP_KEYS]
         for window, s in section["summary"].items()
     ]
-    recordings = []
-    for row in section["rows"]:
-        gaps = {
-            w: g["dispersion_hz"] for w, g in row["gaps"].items() if g["dispersion_hz"] is not None
-        }
-        worst = max(gaps, key=lambda w: abs(gaps[w]), default=None)
-        full = row["windows"]["full"]
-        recordings.append(
-            [
-                row["recording"],
-                f"{row['duration_s']:.1f}",
-                _hz(full["ceiling_hz"]),
-                _hz(full["dispersion_hz"]),
-                "-" if worst is None else f"{gaps[worst]:+.1f} ({worst})",
-            ]
-        )
+    recordings = [
+        [row["recording"], f"{row['duration_s']:.1f}"]
+        + [_hz(row["windows"]["full"][key]) for key in ("ceiling_hz", "dispersion_hz")]
+        + [_largest_gap(row["gaps"], key) for key in GAP_KEYS]
+        for row in section["rows"]
+    ]
+    gap_columns = [f"{name} median / max abs. gap (Hz)" for name in ("Dispersion", "Ceiling")]
+    largest_columns = [f"Largest {name} gap (Hz)" for name in ("dispersion", "ceiling")]
     return _table(
-        ["Window", "Gaps", "Dispersion median / max abs. gap (Hz)", "Ceiling median / max (Hz)"],
-        summary,
+        ["Window", "Too short", "Dispersion gaps", "Dispersion missing", *gap_columns], summary
     ) + _table(
-        ["Recording", "Duration (s)", "Ceiling (Hz)", "Dispersion (Hz)", "Largest gap (Hz)"],
+        ["Recording", "Duration (s)", "Ceiling (Hz)", "Dispersion (Hz)", *largest_columns],
         recordings,
     )
 
@@ -330,6 +333,8 @@ def _hillenbrand_table(section: dict) -> list[str]:
                     s["labeled"],
                     _hz(old["mae_hz"]),
                     _hz(new["mae_hz"]),
+                    f"{s['matched']}: {_hz(s['matched_mae_hz']['baseline'])}"
+                    f" / {_hz(s['matched_mae_hz']['candidate'])}",
                     f"{_percent(old['within_tolerance'])} / {_percent(new['within_tolerance'])}",
                     s["better"],
                     s["worse"],
@@ -339,7 +344,8 @@ def _hillenbrand_table(section: dict) -> list[str]:
             )
     note = (
         f"Better or worse: a token's absolute error moved by more than {section['margin_hz']:.0f}"
-        " Hz. MAE and the tolerance rate use each run's own pairs."
+        " Hz. Shared-token MAE uses the tokens both runs measured; the other MAE and"
+        " tolerance columns use each run's own tokens."
     )
     header = [
         "Cohort",
@@ -347,6 +353,7 @@ def _hillenbrand_table(section: dict) -> list[str]:
         "Labeled",
         "Baseline MAE (Hz)",
         "Candidate MAE (Hz)",
+        "Shared tokens: MAE baseline / candidate (Hz)",
         "Within tolerance, baseline / candidate",
         "Better",
         "Worse",

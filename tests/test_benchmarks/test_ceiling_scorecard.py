@@ -6,7 +6,7 @@ import numpy as np
 import parselmouth
 import pytest
 
-from benchmarks.ceiling_scorecard import cut_windows, private_section
+from benchmarks.ceiling_scorecard import cut_windows, female_a_check, gap_summary, private_section
 from benchmarks.validation.hillenbrand_compare import compare_runs, read_tokens
 
 RATE = 16_000
@@ -106,6 +106,9 @@ def test_per_token_comparison_counts_better_worse_and_lost_tokens(tmp_path: Path
         "labeled": 2,
         "candidate": {"compared": 1, "missing": 1, "mae_hz": 20.0, "within_tolerance": 1.0},
         "baseline": {"compared": 2, "missing": 0, "mae_hz": 400.0, "within_tolerance": 0.5},
+        # Only b01iy has F4 in both runs, so the shared-token MAE is 700 -> 20.
+        "matched": 1,
+        "matched_mae_hz": {"baseline": 700.0, "candidate": 20.0},
         "better": 1,
         "worse": 0,
         "lost": 1,
@@ -118,8 +121,112 @@ def test_per_token_comparison_counts_better_worse_and_lost_tokens(tmp_path: Path
     assert (broad["tokens"], broad["f4"]["baseline"]["mae_hz"]) == (1, 700.0)
 
 
-@pytest.mark.parametrize("directory", [None, Path("absent")])
-def test_private_section_skips_without_a_directory(tmp_path: Path, directory) -> None:
+def test_gained_tokens_and_unequal_token_sets(tmp_path: Path) -> None:
+    filler = "<180 Hz,5000.0,5000.0,True,False"
+    flags = "False,False,False,False,False,False"
+    baseline = read_tokens(
+        _write_run(
+            tmp_path / "b.csv", [f"m01ae,men,ae,{filler},700.0,1800.0,2600.0,,3700.0,,,{flags}"]
+        )
+    )
+    candidate = read_tokens(
+        _write_run(
+            tmp_path / "c.csv",
+            [f"m01ae,men,ae,{filler},700.0,1800.0,2600.0,3650.0,3700.0,300.0,50.0,{flags}"],
+        )
+    )
+    labels = {"m01ae": (700.0, 1800.0, 2600.0, 3600.0)}
+
+    f4 = compare_runs(candidate, baseline, labels, margin_hz=20.0)["cohorts"]["all"]["f4"]
+
+    assert (f4["gained"], f4["lost"], f4["matched"]) == (1, 0, 0)
+    assert f4["matched_mae_hz"] == {"baseline": None, "candidate": None}
+    extra = {**candidate, "w01ae": candidate["m01ae"]}
+    with pytest.raises(ValueError, match="do not cover the same tokens"):
+        compare_runs(extra, baseline, labels, margin_hz=20.0)
+
+
+def test_gap_summary_lists_every_window_and_counts_short_recordings() -> None:
+    def gaps(**windows: tuple[float | None, float]) -> dict:
+        return {
+            "gaps": {
+                name: {"dispersion_hz": d, "ceiling_hz": c} for name, (d, c) in windows.items()
+            }
+        }
+
+    long = gaps(
+        first_60_s=(30.0, 250.0),
+        first_90_s=(-10.0, 0.0),
+        middle_third=(None, -500.0),
+        last_90_s=(20.0, 0.0),
+        first_half=(5.0, 0.0),
+        second_half=(-40.0, 250.0),
+    )
+    short = gaps(middle_third=(50.0, 0.0), first_half=(-15.0, -250.0), second_half=(0.0, 0.0))
+
+    summary = gap_summary([long, short])
+
+    assert summary["first_60_s"] == {
+        "too_short": 1,
+        "dispersion_hz": {"n": 1, "missing": 0, "median_abs_hz": 30.0, "max_abs_hz": 30.0},
+        "ceiling_hz": {"n": 1, "missing": 0, "median_abs_hz": 250.0, "max_abs_hz": 250.0},
+    }
+    assert summary["middle_third"]["dispersion_hz"] == {
+        "n": 1,
+        "missing": 1,
+        "median_abs_hz": 50.0,
+        "max_abs_hz": 50.0,
+    }
+    assert summary["middle_third"]["ceiling_hz"]["median_abs_hz"] == 250.0
+    # Absolute dispersion gaps over all windows: 0, 5, 10, 15, 20, 30, 40, 50.
+    assert summary["all windows"]["too_short"] == 3
+    assert summary["all windows"]["dispersion_hz"] == {
+        "n": 8,
+        "missing": 1,
+        "median_abs_hz": 17.5,
+        "max_abs_hz": 50.0,
+    }
+    only_short = gap_summary([short])
+    assert only_short["last_90_s"]["too_short"] == 1
+    assert only_short["last_90_s"]["dispersion_hz"]["n"] == 0
+
+
+@pytest.mark.parametrize(
+    ("results", "passed", "detail"),
+    [
+        (
+            [{"entry_id": "spaa-female-a", "result": {"formants": {"f4_median": 4311.0}}}],
+            True,
+            "F4 4311.0 Hz, off by +180.0 Hz",
+        ),
+        (
+            [{"entry_id": "spaa-female-a", "result": {"formants": {"f4_median": 3950.0}}}],
+            False,
+            "F4 3950.0 Hz, off by -181.0 Hz",
+        ),
+        (
+            [{"entry_id": "spaa-female-a", "result": {"formants": {"f4_median": None}}}],
+            False,
+            "F4 missing",
+        ),
+        ([], False, "F4 missing"),
+    ],
+)
+def test_female_a_check_passes_within_180_hz_of_4131_hz(results, passed, detail) -> None:
+    row = female_a_check(results)
+
+    assert row == {
+        "check": "spaa-female-a F4 within 180 Hz of 4131 Hz",
+        "passed": passed,
+        "detail": detail,
+    }
+
+
+@pytest.mark.parametrize("directory", [None, Path("absent"), Path("no-audio")])
+def test_private_section_skips_without_audio(tmp_path: Path, directory) -> None:
+    (tmp_path / "no-audio").mkdir()
+    (tmp_path / "no-audio" / "notes.txt").write_text("not audio", encoding="utf-8")
+
     section = private_section(None if directory is None else tmp_path / directory)
 
     assert section["status"] == "skipped"

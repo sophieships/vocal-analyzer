@@ -77,6 +77,11 @@ def _formant_comparison(
         "labeled": len(labeled),
         "candidate": run_summary(new),
         "baseline": run_summary(old),
+        "matched": len(both),
+        "matched_mae_hz": {
+            name: error_statistics([run[t] for t in both])["mae"] if both else None
+            for name, run in (("baseline", old), ("candidate", new))
+        },
         "better": sum(abs(new[t]) < abs(old[t]) - margin_hz for t in both),
         "worse": sum(abs(new[t]) > abs(old[t]) + margin_hz for t in both),
         "lost": len(old.keys() - new.keys()),
