@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 import numpy as np
 from scipy import sparse
 
-from scripts.test_audit import matrix
+from scripts.test_audit import matrix, static
 
 
 def _rows(*tests: list[int], arcs: int) -> sparse.csr_matrix:
@@ -63,3 +64,18 @@ def test_junit_cases_map_to_node_ids_for_functions_and_class_methods() -> None:
         matrix.junit_key("tests/test_x/test_y.py::test_a[1-b]") == "tests.test_x.test_y.test_a[1-b]"
     )
     assert matrix.junit_key("tests/test_y.py::TestK::test_b") == "tests.test_y.TestK.test_b"
+
+
+def _classify(source: str) -> list[str]:
+    tree = ast.parse(source)
+    return static.classify(tree.body[-1], static._asserting_helpers(tree))
+
+
+def test_static_signals_tell_weak_and_missing_checks_from_real_ones() -> None:
+    assert _classify("def test_a():\n    run()\n") == ["no_assert"]
+    assert _classify("def test_a():\n    assert run() is not None\n") == ["weak_only"]
+    assert _classify("def test_a():\n    m.assert_called_once()\n") == ["mock_only"]
+    assert _classify("def test_a():\n    assert run() == 3\n") == []
+    assert _classify("def test_a():\n    with pytest.raises(E):\n        run()\n") == []
+    helper = "def check(x):\n    assert x == 1\n\ndef wrap(x):\n    check(x)\n\n"
+    assert _classify(helper + "def test_a():\n    wrap(run())\n") == []
