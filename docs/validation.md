@@ -175,6 +175,11 @@ passed as 0.001 s to 0 (Praat 6.1.38 treats a maximum at or below the minimum as
 the full quefrency range), exponential-decay trend line and robust fit. A change to
 the Praat version or any of these settings is a method change (see below).
 
+#### OPENGLOT
+
+[OPENGLOT](../benchmarks/validation/OPENGLOT.md) compares H1-H2 with
+differentiated glottal flow (#189).
+
 ### Descriptive only
 
 | Metric key | Evidence tier |
@@ -242,28 +247,8 @@ baselines remain outside commits.
 
 ## Platform differences
 
-Native arm64 macOS and x86_64 (Linux, Docker, Rosetta) builds of the same
-versions (Python 3.13.11, NumPy 2.2.5, Parselmouth 0.4.7) agree on which values
-are missing for all 17 browser-parity fixtures, but give slightly different
-values on 9 of them (measured in #616). The likely cause is fused multiply-add
-contraction in Praat's LPC and cepstrum code in the arm64 wheel, the same
-per-platform divergence tracked in #421. The project accepts these differences
-rather than building its own Parselmouth wheel, so the native Mac CLI and server
-can show numbers that differ from Linux, Docker and the browser by up to:
-
-| Output | Largest arm64 vs x86_64 difference |
-|---|---|
-| Serialized formant tracks | 15.6 Hz (CMU speech); 12.9 Hz with a fixed ceiling; 1.4 Hz at 48 kHz without preprocessing; 0.7 Hz on the noisy vowel |
-| `voice_quality.cpps_db` | 0.01 dB (speech; 250 Hz stereo vowel) |
-| `formants.f2_median` | 0.2 Hz (48 kHz without preprocessing) |
-| `formants.f3_median`, `formants.per_vowel.aggregate.f3_median` | 0.1 Hz (speech, per-vowel mode) |
-| `formants.f4_median` | 0.1 Hz (noisy vowel) |
-| `voice_quality.h1_a3_db` | 0.01 dB (48 kHz without preprocessing) |
-| `intensity_contour` | 0.1 dB at one point (speech with fixed pitch) |
-
-The median, CPPS and H1-A3 differences are within their tolerances in
-`benchmarks/tolerances.py`; serialized tracks and individual `intensity_contour`
-points have no tolerance there.
+Differences between native arm64 macOS and x86_64 builds of the same versions
+are listed in [validation-platform-differences.md](validation-platform-differences.md).
 
 ## Validation reports
 

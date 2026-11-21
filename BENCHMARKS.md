@@ -87,6 +87,10 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
   ([benchmarks/PITCH_REFERENCES.md](benchmarks/PITCH_REFERENCES.md)).
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`.
 
+The [OPENGLOT research-local suite](benchmarks/validation/OPENGLOT.md) runs with
+`make bench-openglot`. It compares the pressure and source channels at native
+and analysis rates and reports instrumented natural vowels separately.
+
 ## Commands
 
 ```bash
