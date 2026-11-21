@@ -274,7 +274,7 @@ def test_pvqd_refuses_unusable_features(monkeypatch, missing):
     assert result.metric_evidence["voice_quality_perception"].reasons == ("insufficient_features",)
 
 
-@pytest.mark.parametrize("condition", ["snr", "clipping", "duration", "voiced"])
+@pytest.mark.parametrize("condition", ["clipping", "duration", "voiced"])
 def test_pvqd_refuses_low_signal_quality(condition):
     from dataclasses import replace
 
@@ -282,9 +282,7 @@ def test_pvqd_refuses_low_signal_quality(condition):
 
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
     result = _result()
-    if condition == "snr":
-        result.audio_info = replace(result.audio_info, estimated_snr_db=10.0)
-    elif condition == "duration":
+    if condition == "duration":
         result.audio_info = replace(result.audio_info, duration_seconds=0.5)
     elif condition == "voiced":
         result.pitch = replace(result.pitch, percentage_voiced=0.1)

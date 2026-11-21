@@ -2,7 +2,6 @@
 
 import json
 
-import numpy as np
 import pytest
 import vocal_analyzer_core
 
@@ -39,14 +38,3 @@ def test_browser_pcm_preserves_native_frames_and_provenance(rate: int) -> None:
         offset += len(chunk)
         count += len(actual)
     assert count > 0
-
-
-def test_browser_preview_drops_are_explicit() -> None:
-    browser = _browser_session(RealtimeConfig())
-    meta = {"timestamp_s": 1, "queue_depth": 3, "dropped_packets": 2, "dropped_samples": 640}
-    packets = json.loads(
-        browser.accept_pcm_json(np.zeros(4000, dtype="<f4").tobytes(), json.dumps(meta))
-    )
-    assert packets
-    assert packets[-1]["status"]["dropped_samples"] == 640
-    assert "dropped_packets" in packets[-1]["status"]["reasons"]

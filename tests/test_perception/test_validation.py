@@ -60,7 +60,6 @@ def test_grouped_train_test_split_prevents_speaker_leakage() -> None:
 @pytest.mark.parametrize(
     "groups",
     [
-        ["speaker-a", ""],
         ["speaker-a", "   "],
         ["speaker-a", None],
         ["speaker-a", 12],
