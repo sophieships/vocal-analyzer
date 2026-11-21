@@ -1,14 +1,14 @@
 """Pytest plugin: record coverage per test, crediting shared fixtures to every user.
 
 Load it with ``-p scripts.test_audit.contexts`` next to ``--cov`` (and without
-``--cov-context``). A test's own setup and call run under the context
-``<nodeid>|run``. A fixture wider than function scope runs once for many tests, so its
+``--cov-context``). A test's own setup and call run under the context ``<nodeid>|run``,
+where ``<nodeid>`` is the pytest node id without the ``@<group>`` suffix xdist adds under
+``--dist loadgroup``. A fixture wider than function scope runs once for many tests, so its
 setup runs under ``fixture|<id>`` instead, and the plugin writes which of those fixture
 contexts each test used to ``<VOCAL_TEST_AUDIT_OUT>/fixtures-<worker>.jsonl``, with the
 test's outcome, duration and markers and whether the test or one of its shared fixtures
 started a subprocess (seen through the interpreter's audit events). Teardown is not
-recorded.
-:mod:`scripts.test_audit.matrix` joins the two.
+recorded. :mod:`scripts.test_audit.matrix` joins the two.
 """
 
 from __future__ import annotations
@@ -88,16 +88,22 @@ def _shared_fixture_contexts(item: pytest.Item) -> list[str]:
     return contexts
 
 
+def _node_id(item: pytest.Item) -> str:
+    """The item's pytest node id; ``--dist loadgroup`` appends ``@<group>`` to ``item.nodeid``."""
+    return f"{item.parent.nodeid}::{item.name}" if item.parent else item.nodeid
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_setup(item: pytest.Item) -> Generator[None, None, None]:
+    test = _node_id(item)
     _records[item.nodeid] = {
-        "test": item.nodeid,
+        "test": test,
         "fixtures": _shared_fixture_contexts(item),
         "markers": sorted({mark.name for mark in item.iter_markers()}),
         "outcome": "passed",
         "seconds": 0.0,
     }
-    _stack[:] = ["", f"{item.nodeid}|run"]
+    _stack[:] = ["", f"{test}|run"]
     _switch(_stack[-1])
     yield
 

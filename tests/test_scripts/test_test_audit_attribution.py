@@ -302,3 +302,15 @@ def test_each_node_id_gets_the_outcome_pytest_reported(serial: Audit) -> None:
     # A passing test whose id holds "::" and spaces keeps its arcs.
     assert serial.arcs["tests/test_b.py::test_punct[http://[::1]:8642]"] == 2
     assert serial.arcs["tests/test_b.py::test_punct[two words]"] == 2
+
+
+@pytest.fixture(scope="module")
+def two_workers(tmp_path_factory: pytest.TempPathFactory) -> Audit:
+    return _audit(tmp_path_factory.mktemp("xdist"), "-n", "2", "--dist", "loadgroup")
+
+
+def test_tests_in_an_xdist_group_are_written_under_their_pytest_node_id(
+    two_workers: Audit,
+) -> None:
+    assert two_workers.written == set(OUTCOMES)
+    assert two_workers.outcomes == OUTCOMES
