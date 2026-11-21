@@ -223,3 +223,103 @@ def test_source_agreement_scores_against_the_derivative_and_leaves_out_iii():
     assert "| I | All | All | All | 1/1 | 5.00 | 3.00 | 3.00 | 3.00 | 1.00 |" in agreement
     assert "| II | All | All | All | 1/1 | 0.00 | -1.00 | 1.00 | 7.00 | 1.50 |" in agreement
     assert "| III |" not in agreement
+
+
+def _two_rate_row(repository, name, native, analysis, *, analysis_cpps_in_band=True):
+    return openglot.MeasurementRow(
+        **openglot.parse_stimulus(repository, name),
+        source_f0_hz=None,
+        duration_s=0.2,
+        native=openglot.MeasurementLeg(rate_hz=44_100, cpps_in_band=True, **native),
+        analysis=openglot.MeasurementLeg(
+            rate_hz=16_000, cpps_in_band=analysis_cpps_in_band, **analysis
+        ),
+    )
+
+
+def test_rate_comparison_reports_analysis_minus_native_and_skips_out_of_band_cpps():
+    rows = [
+        _two_rate_row(
+            "II",
+            "Female_A_220Hz_medium.wav",
+            {
+                "pressure": {"raw_h1_h2_db": 4.0, "corrected_h1_h2_db": 3.0, "cpps_db": 10.0},
+                "source": {"h1_h2_db": 2.0},
+            },
+            {
+                "pressure": {"raw_h1_h2_db": 4.5, "corrected_h1_h2_db": 3.25, "cpps_db": 10.25},
+                "source": {"h1_h2_db": 2.0},
+            },
+        ),
+        _two_rate_row(
+            "II",
+            "Female_I_220Hz_medium.wav",
+            {
+                "pressure": {"raw_h1_h2_db": 6.0, "corrected_h1_h2_db": 5.0, "cpps_db": 12.0},
+                "source": {"h1_h2_db": 3.0},
+            },
+            {
+                "pressure": {"raw_h1_h2_db": 7.0, "corrected_h1_h2_db": 5.75, "cpps_db": 20.0},
+                "source": {"h1_h2_db": 3.0},
+            },
+            analysis_cpps_in_band=False,
+        ),
+        _two_rate_row(
+            "IV",
+            "F01_normal_low_mic.wav",
+            {"pressure": {"raw_h1_h2_db": 8.0}},
+            {"pressure": {"raw_h1_h2_db": 8.5}},
+        ),
+    ]
+
+    shifts = _section(render_tables(rows), "Analysis rate minus native rate")
+    # Raw shifts 0.5 and 1.0, corrected 0.25 and 0.75. The second clip's CPPS is out of
+    # band at the analysis rate, so only the first clip's 0.25 dB CPPS shift counts.
+    assert "| II | pressure | Raw H1-H2 (dB) | 2 | 0.75 | 1.00 |" in shifts
+    assert "| II | pressure | Corrected H1-H2 (dB) | 2 | 0.50 | 0.75 |" in shifts
+    assert "| II | pressure | CPPS (dB) | 1 | 0.25 | 0.25 |" in shifts
+    assert "| II | source | Derivative H1-H2 (dB) | 2 | 0.00 | 0.00 |" in shifts
+    assert "| IV | pressure | Raw H1-H2 (dB) | 1 | 0.50 | 0.50 |" in shifts
+    assert "| IV | source |" not in shifts
+
+
+def test_natural_vowel_table_groups_iv_by_cohort_phonation_and_register():
+    def natural(name, f0, raw, corrected, cpps, in_band=True):
+        leg = openglot.MeasurementLeg(
+            rate_hz=16_000,
+            cpps_in_band=in_band,
+            pressure={
+                "f0_hz": f0,
+                "raw_h1_h2_db": raw,
+                "corrected_h1_h2_db": corrected,
+                "cpps_db": cpps,
+            },
+        )
+        return openglot.MeasurementRow(
+            **openglot.parse_stimulus("IV", name),
+            source_f0_hz=None,
+            duration_s=1.0,
+            native=leg,
+            analysis=leg,
+        )
+
+    rows = [
+        natural("F01_normal_low_mic.wav", 200.0, 8.0, 6.0, 15.0),
+        natural("F02_normal_low_mic.wav", 220.0, 10.0, 7.0, 17.0),
+        natural("M01_breathy_high_mic.wav", 180.0, 4.0, 3.0, 30.0, in_band=False),
+    ]
+
+    table = _section(render_tables(rows), "Repository IV natural vowels")
+    empty = "- (0) | - (0) | - (0) | - (0) |"
+    # Medians: F0 200 of (200, 220, 180), raw 8, corrected 6; CPPS 16 over the two
+    # in-band clips. The male clip's CPPS is out of band, so its cell is empty.
+    assert f"| All | All | All | 3 | 200.00 (3) | 8.00 (3) | 6.00 (3) | 16.00 (2) | {empty}" in (
+        table
+    )
+    assert (
+        f"| female | normal | low | 2 | 210.00 (2) | 9.00 (2) | 6.50 (2) | 16.00 (2) | {empty}"
+        in (table)
+    )
+    assert f"| male | breathy | high | 1 | 180.00 (1) | 4.00 (1) | 3.00 (1) | - (0) | {empty}" in (
+        table
+    )
