@@ -193,12 +193,12 @@ def main(argv: list[str] | None = None) -> int:
             for f in audit.files
         ]
     )
-    for i in np.flatnonzero(wave):
+    for i in np.flatnonzero(wave).tolist():
         # A candidate is decided only when every file it runs gets mutants.
         outside = [audit.files[f] for f in sorted(files_run(i)) if not mutable[f]]
         if outside:
             undecide(i, f"runs {outside[0]}, which is not mutated")
-    touched = sorted(set().union(*(files_run(i) for i in np.flatnonzero(wave))))
+    touched = sorted(set().union(*(files_run(i) for i in np.flatnonzero(wave).tolist())))
     targets = [audit.files[f] for f in touched]
 
     with ProcessPoolExecutor() as pool:
@@ -290,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     control_outcome = {o["test"]: o["outcome"] for r in control for o in r["outcomes"]}
     control_ok = {t for t, outcome in control_outcome.items() if outcome == "passed"}
-    for i in np.flatnonzero(wave):
+    for i in np.flatnonzero(wave).tolist():
         if audit.tests[i] not in control_ok:
             undecide(i, f"control run: {control_outcome.get(audit.tests[i], 'not run')}")
 
@@ -299,14 +299,14 @@ def main(argv: list[str] | None = None) -> int:
 
     keep_plan = []
     for name, m in mutants.items():
-        tests = tests_of(m, keep)[: args.max_tests]
-        if tests:
+        chosen = tests_of(m, keep)[: args.max_tests]
+        if chosen:
             keep_plan.append(
                 {
                     "mutant": name,
                     "mode": "first",
-                    "tests": tests,
-                    "timeout": timeout(tests, control_seconds),
+                    "tests": chosen,
+                    "timeout": timeout(chosen, control_seconds),
                 }
             )
     keep_results = run_plan("keep", keep_plan, out, mutate, args.jobs, args.root)
@@ -314,28 +314,29 @@ def main(argv: list[str] | None = None) -> int:
         r["mutant"] for r in keep_results if any(o["outcome"] in FAILURES for o in r["outcomes"])
     }
 
-    drop_plan = []
-    for name, m in mutants.items():
-        tests = tests_of(m, wave)
-        if name not in killed_by_keep and tests:
-            drop_plan.append(
-                {
-                    "mutant": name,
-                    "mode": "all",
-                    "tests": tests,
-                    "timeout": timeout(tests, control_seconds),
-                }
-            )
+    drop_tests = {
+        name: tests_of(m, wave) for name, m in mutants.items() if name not in killed_by_keep
+    }
+    drop_plan = [
+        {
+            "mutant": name,
+            "mode": "all",
+            "tests": chosen,
+            "timeout": timeout(chosen, control_seconds),
+        }
+        for name, chosen in drop_tests.items()
+        if chosen
+    ]
     drop_outcomes: dict[str, dict[str, str]] = defaultdict(dict)
     for r in run_plan("drop", drop_plan, out, mutate, args.jobs, args.root):
         drop_outcomes[r["mutant"]].update({o["test"]: o["outcome"] for o in r["outcomes"]})
-    killers = {}
-    for entry in drop_plan:
-        found = drop_outcomes[entry["mutant"]]
-        killers[entry["mutant"]] = {t for t, outcome in found.items() if outcome != "passed"}
-        for test in entry["tests"]:
-            if test not in found:
-                reasons.setdefault(test, f"no outcome under {entry['mutant']}")
+    killers: dict[str, set[str]] = {}
+    for name, chosen in drop_tests.items():
+        seen = drop_outcomes[name]
+        killers[name] = {t for t, outcome in seen.items() if outcome != "passed"}
+        for test in chosen:
+            if test not in seen:
+                reasons.setdefault(test, f"no outcome under {name}")
 
     needed = greedy(killers, durations)
     undecided = {t: reason for t, reason in reasons.items() if t not in needed}

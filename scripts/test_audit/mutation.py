@@ -85,8 +85,8 @@ def _jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def run_plan(
-    name: str, plan: list[dict[str, object]], out: Path, mutate: Path, jobs: int, root: Path
-) -> list[dict[str, object]]:
+    name: str, plan: list[dict[str, Any]], out: Path, mutate: Path, jobs: int, root: Path
+) -> list[dict[str, Any]]:
     """Run one plan through this plugin in a fresh pytest process and return its results.
 
     Writes ``<name>.plan.jsonl`` and ``<name>.results.jsonl`` in ``out``; a rerun reuses
@@ -95,7 +95,7 @@ def run_plan(
     plan_path = out / f"{name}.plan.jsonl"
     results = out / f"{name}.results.jsonl"
     plan_path.write_text("".join(json.dumps(entry) + "\n" for entry in plan))
-    tests = sorted({t for entry in plan for t in entry["tests"]})  # type: ignore[attr-defined]
+    tests = sorted({t for entry in plan for t in entry["tests"]})
     if tests:
         files = sorted({t.split("::")[0] for t in tests})
         env = {
@@ -124,7 +124,7 @@ def run_plan(
             *files,
         ]
         subprocess.run(command, cwd=root, env=env, check=True)
-    keys = {_key(entry) for entry in plan}  # type: ignore[arg-type]
+    keys = {_key(entry) for entry in plan}
     return [result for result in _jsonl(results) if _key(result) in keys]
 
 
