@@ -149,8 +149,9 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   analyzer-captured CPPS continuity row. Reports include analyzer-minus-
   comparator agreement with bias, MAE, RMSE, max absolute error, pass/fail
   counts, unchecked counts, and missing rates. The default benchmark harness
-  still has no MATLAB/openSMILE runtime dependency. The CPPS row checks
-  continuity. Natural-speech and perceptual validation have separate evidence.
+  still has no MATLAB/openSMILE runtime dependency, CPPS has no external
+  anchor (see the CPPS reference paragraph below), and these rows do not
+  constitute natural-speech or perceptual validation.
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
@@ -174,13 +175,10 @@ passed as 0.001 s to 0 (Praat 6.1.38 treats a maximum at or below the minimum as
 the full quefrency range), exponential-decay trend line and robust fit. A change to
 the Praat version or any of these settings is a method change (see below).
 
-#### OPENGLOT known-source vowels (#189 rows 1 and 3)
+#### OPENGLOT
 
-The [OPENGLOT validation report](../benchmarks/validation/OPENGLOT.md) gives
-the source convention, scope, results, and reproduction command for rows 1 and 3. The CPPS, HNR
-and tilt rows use the known source as a same-method control.
-Repository IV adds instrumented natural sustained vowels. Connected-speech
-comparisons and independent CPPS references remain open under #189.
+[OPENGLOT](../benchmarks/validation/OPENGLOT.md) compares H1-H2 with
+differentiated glottal flow (#189).
 
 ### Descriptive only
 
