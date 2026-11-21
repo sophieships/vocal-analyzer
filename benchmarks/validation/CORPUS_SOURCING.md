@@ -87,14 +87,13 @@ of those default lanes until the terms are captured here.
 Manifest metadata classifies suites in the public harness. The research-local
 Hillenbrand suite runs through its dedicated Make target.
 
-## Research-local cache
+## Hillenbrand archive cache
 
 Run `make bench-hillenbrand` to fetch the pinned 21.7 MB archive on demand.
-It is kept at `research-local/hillenbrand/h95-alldata.zip` inside the benchmark
-corpus cache (`benchmarks/.cache/corpus` by default). Machines with a shared
-benchmark cache can set `VOCAL_ANALYZER_CORPUS_CACHE` to its corpus directory.
-The suite verifies SHA-256 on every run and reads the audio and tables directly
-from the ZIP. Keep the cache local. The default report and per-token diagnostics
+It is kept with the other downloaded archives as
+`benchmarks/.cache/downloads/hillenbrand.zip`. The suite verifies SHA-256 on
+every run and reads the audio and tables directly from the ZIP. Keep the cache
+local. The default report and per-token diagnostics
 are written to `benchmarks/.artifacts/hillenbrand`.
 
 ## References

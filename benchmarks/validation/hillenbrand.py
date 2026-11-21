@@ -1,8 +1,7 @@
-"""Read the digest-pinned 1995 vowel corpus from the research-local cache."""
+"""Read the digest-pinned 1995 vowel corpus from the shared archive cache."""
 
 from __future__ import annotations
 
-import fcntl
 import io
 import re
 import zipfile
@@ -11,9 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TypeVar
 
+from benchmarks.download import download_archive
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import CORPUS_DIR
-from benchmarks.transfer import download_with_retries, verify_digest
 
 REVISION = "7fee5b548ad3898b1d0be3755253f1cb33ad083d"
 ARCHIVE = ArchiveSpec(
@@ -160,17 +158,8 @@ def parse_identifications(text: str) -> dict[str, Identification]:
 
 
 def corpus_archive() -> Path:
-    """Get the verified ZIP once, including when runs share a cache."""
-    directory = CORPUS_DIR / "research-local" / ARCHIVE.key
-    directory.mkdir(parents=True, exist_ok=True)
-    archive = directory / "h95-alldata.zip"
-    with (directory / "download.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if archive.exists():
-            verify_digest(ARCHIVE, archive)
-        else:
-            download_with_retries(ARCHIVE, archive, max_bytes=ARCHIVE_BYTES)
-    return archive
+    """Return the verified ZIP, downloading it once into the shared archive cache."""
+    return download_archive(ARCHIVE, max_bytes=ARCHIVE_BYTES)
 
 
 def iter_tokens(path: Path) -> Iterator[Token]:

@@ -84,7 +84,7 @@ with the median screen.
 The archive at mirror revision `7fee5b548ad3898b1d0be3755253f1cb33ad083d` is
 21,748,822 bytes. Its SHA-256 is
 `2560548591e3a726c88549b6dc9d226995616c26874d601c69fee8b9eee9d730`.
-See the [research-local cache convention](CORPUS_SOURCING.md#research-local-cache).
+See the [archive cache](CORPUS_SOURCING.md#hillenbrand-archive-cache).
 The archive stays local. This report publishes computed aggregates.
 
 See the [judge-window table](HILLENBRAND_ALIGNED.md) and the

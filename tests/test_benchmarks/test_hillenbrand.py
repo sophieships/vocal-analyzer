@@ -12,7 +12,7 @@ import numpy as np
 import parselmouth
 import pytest
 
-from benchmarks import transfer
+from benchmarks import download, transfer
 from benchmarks.validation import arctic_egg_derive, hillenbrand, hillenbrand_analysis
 from benchmarks.validation.hillenbrand import Acoustics, Identification, Timing, Token
 from benchmarks.validation.hillenbrand_analysis import CONFIG, Comparison, f0_bin, score_token
@@ -134,26 +134,42 @@ def test_joins_nested_audio_to_annotations_without_extraction(tmp_path: Path) ->
     assert list(tmp_path.iterdir()) == [archive]
 
 
-def test_reuses_verified_cache_and_rejects_tampering(monkeypatch, tmp_path: Path) -> None:
-    expected = hashlib.sha256(b"fixture").hexdigest()
-    monkeypatch.setattr(hillenbrand, "CORPUS_DIR", tmp_path)
+def _serve_archive(monkeypatch, tmp_path: Path, body: bytes) -> list[str]:
+    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
+    monkeypatch.setattr(download, "ensure_layout", lambda: None)
+    monkeypatch.setattr(transfer, "ARCHIVE_RETRY_DELAY_SECONDS", 0.0)
     monkeypatch.setattr(
-        hillenbrand, "ARCHIVE", replace(hillenbrand.ARCHIVE, expected_digest=expected)
+        hillenbrand,
+        "ARCHIVE",
+        replace(hillenbrand.ARCHIVE, expected_digest=hashlib.sha256(b"fixture").hexdigest()),
     )
-    fetches = []
+    fetches: list[str] = []
 
-    def download(request, *, timeout):
+    def serve(request, *, timeout):
         fetches.append(request.full_url)
-        return io.BytesIO(b"fixture")
+        return io.BytesIO(body)
 
-    monkeypatch.setattr(transfer.urllib.request, "urlopen", download)
+    monkeypatch.setattr(transfer.urllib.request, "urlopen", serve)
+    return fetches
+
+
+def test_reuses_verified_cache_and_rejects_tampering(monkeypatch, tmp_path: Path) -> None:
+    fetches = _serve_archive(monkeypatch, tmp_path, b"fixture")
     path = hillenbrand.corpus_archive()
-    assert path == tmp_path / "research-local" / "hillenbrand" / "h95-alldata.zip"
+    assert path == tmp_path / "hillenbrand.zip"
     assert hillenbrand.corpus_archive() == path
     path.write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="Digest mismatch"):
         hillenbrand.corpus_archive()
     assert fetches == [hillenbrand.ARCHIVE.url]
+
+
+def test_corpus_download_stops_at_the_archive_size(monkeypatch, tmp_path: Path) -> None:
+    _serve_archive(monkeypatch, tmp_path, b"fixture plus trailing bytes")
+    monkeypatch.setattr(hillenbrand, "ARCHIVE_BYTES", 7)
+    with pytest.raises(RuntimeError, match="exceeds the 7-byte download limit"):
+        hillenbrand.corpus_archive()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_download_cap_discards_oversized_partial_archive(monkeypatch, tmp_path: Path) -> None:
