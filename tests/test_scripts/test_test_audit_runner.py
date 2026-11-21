@@ -3,7 +3,6 @@ trampoline, so the tests need no mutmut install."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 from collections.abc import Callable
@@ -11,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.test_audit import mutation
+from scripts.test_audit import mutants, mutation
 
 REPO = Path(__file__).resolve().parents[2]
 MUTANT = "toy.x_f__mutmut_1"
@@ -114,8 +113,7 @@ def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Run:
         "import os\n\n\ndef f():\n"
         f'    return 2 if os.environ.get("MUTANT_UNDER_TEST") == "{MUTANT}" else 1\n'
     )
-    key = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
-    (cache / f"toy-{key}.json").write_text(
+    mutants.cache_file(source, source.read_text(), cache).write_text(
         json.dumps({"code": mutated, "mutants": ["x_f__mutmut_1"]})
     )
     mutate = tmp_path / "mutate.json"

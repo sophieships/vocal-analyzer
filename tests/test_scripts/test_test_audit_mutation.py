@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import json
 import sys
 import types
@@ -72,8 +71,7 @@ def test_each_mutant_is_located_at_the_original_line_it_changes(tmp_path: Path) 
     cache = tmp_path / "cache"
     cache.mkdir()
     code, names = mutants.add_stub_mutants(TRAMPOLINED)
-    key = __import__("hashlib").sha256(source.read_bytes()).hexdigest()[:16]
-    (cache / f"mod-{key}.json").write_text(
+    mutants.cache_file(source, SOURCE, cache).write_text(
         json.dumps({"code": code, "mutants": ["x_f__mutmut_1", *names]})
     )
 
@@ -179,8 +177,7 @@ def _ablate(
     for path, (source, mutated, names) in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(source)
-        key = hashlib.sha256(source.encode()).hexdigest()[:16]
-        (out / "mutant-cache" / f"{Path(path).stem}-{key}.json").write_text(
+        mutants.cache_file(root / path, source, out / "mutant-cache").write_text(
             json.dumps({"code": mutated, "mutants": names})
         )
 
@@ -331,6 +328,23 @@ UNTOUCHED = (
 )
 
 
+def test_a_name_defined_twice_at_one_level_gets_no_stub_guards() -> None:
+    source = (
+        "import sys\n"
+        "\n"
+        "if sys.platform:\n"
+        "    def score(): return 17\n"
+        "else:\n"
+        "    def score():\n"
+        "        return 23\n"
+        "\n"
+        "\n"
+        "def other():\n"
+        "    return 1\n"
+    )
+    assert mutants.add_stub_mutants(source)[1] == ["x_other__mutmut_stub_1"]
+
+
 def test_functions_mutmut_left_as_they_are_get_stub_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     active = {"name": ""}
     trampoline = types.ModuleType("mutmut.mutation.trampoline")
@@ -369,8 +383,7 @@ def test_stub_guards_are_located_at_the_function_they_change(tmp_path: Path) -> 
     source.write_text(UNTOUCHED)
     (tmp_path / "cache").mkdir()
     code, names = mutants.add_stub_mutants(UNTOUCHED)
-    key = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
-    (tmp_path / "cache" / f"mod-{key}.json").write_text(
+    mutants.cache_file(source, UNTOUCHED, tmp_path / "cache").write_text(
         json.dumps({"code": code, "mutants": names})
     )
     located = mutants.locate_mutants(source, tmp_path / "cache")

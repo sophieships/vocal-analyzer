@@ -5,7 +5,8 @@ original or one mutated copy, picked at call time. Next to mutmut's mutants this
 *stub* mutants, whose whole body returns a constant (extreme mutation): a function whose
 stubs no test notices is executed by the suite but not checked by it. A function mutmut
 leaves as it is (decorated, with a non-literal default, or with nothing to mutate) gets
-its stubs as guards at the top of its body that return while that stub is active.
+its stubs as guards at the top of its body that return while that stub is active, unless
+its name is defined more than once at one level, since the guards cannot tell those apart.
 """
 
 from __future__ import annotations
@@ -13,12 +14,14 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from pathlib import Path
 
 RUST_BINDING = "vocal_analyzer_core"
 STUB_PREFIX = "_stub_"
+#: Changes with the generated code, so a cache that older code wrote is not reused.
+GENERATOR = "2"
 
 #: Constants a stub returns, by the outer name of the function's return annotation.
 STUB_VALUES = {
@@ -98,6 +101,7 @@ def _add_stub_guards(code: str, tree: ast.Module, taken: dict[str, int]) -> tupl
     lines = (code.rstrip("\n") + "\n").splitlines(keepends=True)
     inserts: list[tuple[int, str]] = []
     names = []
+    defined = Counter(key for key, node in functions(tree) if "__mutmut_" not in node.name)
     for key, node in functions(tree):
         trampolined = any(
             getattr(getattr(d, "func", None), "id", "") == "_mutmut_mutated"
@@ -105,8 +109,8 @@ def _add_stub_guards(code: str, tree: ast.Module, taken: dict[str, int]) -> tupl
         )
         first = node.body[0]
         indent = lines[first.lineno - 1][: first.col_offset]
-        if "__mutmut_" in node.name or trampolined or indent.strip():
-            continue  # generated, trampolined, or a body that starts on the ``def`` line
+        if "__mutmut_" in node.name or trampolined or indent.strip() or defined[key] > 1:
+            continue  # generated, trampolined, a body on the ``def`` line, or a reused name
         cls, _, name = key.rpartition(".")
         prefix = f"xǁ{cls}ǁ{name}__mutmut" if cls else f"x_{name}__mutmut"
         plain = not _generator(node) and isinstance(node, ast.FunctionDef)
@@ -167,11 +171,16 @@ def add_stub_mutants(code: str) -> tuple[str, list[str]]:
     return "\n".join([guarded.rstrip("\n"), "", *lines]), [*names, *guards]
 
 
+def cache_file(path: Path, code: str, cache: Path) -> Path:
+    """Where :func:`mutated_source` keeps the mutants of ``path`` whose source is ``code``."""
+    key = hashlib.sha256(f"{GENERATOR}\n{code}".encode()).hexdigest()[:16]
+    return cache / f"{path.stem}-{key}.json"
+
+
 def mutated_source(path: Path, cache: Path) -> tuple[str, list[str]]:
     """Return mutmut's trampolined source for ``path`` plus stubs, and the mutant names."""
     code = path.read_text()
-    key = hashlib.sha256(code.encode()).hexdigest()[:16]
-    cached = cache / f"{path.stem}-{key}.json"
+    cached = cache_file(path, code, cache)
     if cached.exists():
         data = json.loads(cached.read_text())
         return data["code"], data["mutants"]
