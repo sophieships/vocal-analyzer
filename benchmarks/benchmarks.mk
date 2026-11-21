@@ -95,6 +95,10 @@ bench-keele-fda: ## Compare KEELE and FDA pitch references from the research-loc
 bench-hillenbrand: ## Score the research-local Hillenbrand vowel corpus; downloads about 22 MB
 	uv run python -m benchmarks.validation.hillenbrand_report $(HILLENBRAND_ARGS)
 
+.PHONY: bench-ceiling-scorecard
+bench-ceiling-scorecard: ## Score formant-ceiling window stability and acceptance rows (CEILING_SCORECARD_ARGS="--private-dir DIR")
+	uv run --group anchors python -m benchmarks.ceiling_scorecard $(CEILING_SCORECARD_ARGS)
+
 .PHONY: bench-avid
 bench-avid: ## Run the local AVID effort suite; caches a 9.95 GB ZIP (AVID_ARGS="--out <dir>")
 	uv run python -m benchmarks.validation.avid_run $(AVID_ARGS)
