@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import replace
+from types import SimpleNamespace
+
 import pytest
 
 from benchmarks.validation import munson_dolquist as md
@@ -127,6 +130,19 @@ def test_comparator_differences_only_use_rows_where_both_sides_exist() -> None:
     median = next(item for item in table if item["metric"] == "pitch.median")
     assert median["difference"]["n"] == 2
     assert (median["difference"]["min"], median["difference"]["max"]) == (-10.0, 6.0)
+    assert median["speakers_paired"] == 2
+
+
+def test_workbook_only_value_is_reported_without_a_paired_analyzer_reading() -> None:
+    stimulus = _stimulus("POV_001_sent01_X", shares_man=42.0)
+    stimulus = replace(stimulus, acoustics={"vot_ms": 35.0})
+
+    table = report.comparator_table([stimulus], {})
+
+    vot = next(item for item in table if item["workbook"] == "vot_ms")
+    assert vot["metric"] is None
+    assert vot["workbook_available"]["median"] == 35.0
+    assert vot["difference"]["n"] == 0
 
 
 def test_association_is_negative_when_higher_pitch_draws_fewer_man_answers() -> None:
@@ -145,3 +161,27 @@ def test_association_is_negative_when_higher_pitch_draws_fewer_man_answers() -> 
         and item["answer"] == "man"
     )
     assert (cell["n"], cell["speakers"], cell["spearman"]) == (6, 6, -1.0)
+
+
+def test_sibilant_report_materializes_one_batch(monkeypatch: pytest.MonkeyPatch) -> None:
+    stimuli = [_stimulus("POV_123_sent01_X"), _stimulus("POV_123_sent02_X")]
+    batches = []
+
+    def materialize(manifest):
+        batches.append(manifest.entries)
+        return {entry.entry_id: entry.source_name for entry in manifest.entries}
+
+    monkeypatch.setattr(report, "materialize_manifest", materialize, raising=False)
+    monkeypatch.setattr(
+        report,
+        "materialize_entry",
+        lambda *args: pytest.fail("requested individual WAV"),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        report.parselmouth, "Sound", lambda path: SimpleNamespace(sampling_frequency=44_100)
+    )
+    monkeypatch.setattr(report, "sibilant_band_moments", lambda sound: None)
+
+    assert report.sibilant_table(stimuli, {})["source_rates_hz"] == {44_100: 2}
+    assert [len(batch) for batch in batches] == [2]

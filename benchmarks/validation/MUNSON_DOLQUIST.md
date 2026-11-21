@@ -24,14 +24,21 @@ both (11 pairs), while B's formant dispersion is 1.05 times Y's. The report's pe
 contrasts therefore compare conditions that differ in one factor: A over X, Z over X, Y over A
 (F0) and B over Y (formants, with F0 raised in both).
 
-Two values are committed: the workbook's SHA256 and one SHA256 over the OSF listing's
-(name, sha256, size) for the 242 WAVs. On first use the suite fetches the OSF file listing,
-checks it against the pinned digest, fetches the workbook
-(`MunsonDolquist2025_SummaryPerceptionData.xlsx`) and checks its SHA256, and writes the joined
-stimulus manifest (workbook rows joined to the WAVs by basename) to
-`benchmarks/.cache/corpus/munson-dolquist/stimuli-v1.json`. Each WAV is then downloaded on
-demand from its OSF URL and checked against its listed SHA256 (the `pinned_http_files` archive
-format). Reading the workbook needs openpyxl from the `perception` extra. 240 rows are rated;
+Three values are committed: the workbook's SHA256, one SHA256 over the OSF listing's
+(name, sha256, size) for the 242 WAVs, and one SHA256 over the joined stimulus rows. On first
+use the suite fetches the OSF file listing, checks it against the pinned digest, fetches the
+workbook (`MunsonDolquist2025_SummaryPerceptionData.xlsx`) and checks its SHA256, checks the
+joined stimulus manifest (workbook rows joined to the WAVs by basename) against its pin, and
+writes it to `benchmarks/.cache/corpus/munson-dolquist/stimuli-v1.json`. Later loads check the
+cached rows against the same pin and read neither the workbook nor the network, so a warm
+cache runs after a plain `make sync`. A cached OSF ZIP can restore the workbook by its SHA256
+and supply WAVs to batch runs. Single-file requests
+can use the pinned URL when the archive lacks the WAV. Both extraction and reuse check
+each WAV's size and SHA256. Normalized WAVs are reused when their recorded raw and
+normalized SHA256 digests match the current files. Legacy cache entries rebuild once.
+Only the first manifest build reads the workbook, which needs openpyxl from the `perception`
+extra. The stimulus pin also covers each WAV's OSF URL, so a change of OSF's link format
+fails the first build until the pin is updated. 240 rows are rated;
 `POV_003_sent16_Y` and `POV_009_sent12_Z` have no workbook row and stay out of every perception
 join. Empty workbook cells stay null. The manifest keeps the listeners' gender categorization
 shares (three listener groups) and leaves out the orientation columns.
@@ -50,14 +57,35 @@ holds everything that compares against the workbook or the listeners:
   comparator tier, like the openSMILE export;
 - perturbation: per-token ratios between two conditions of one speaker's sentence that differ
   in F0 alone or in the formants alone, for pitch, formant dispersion, F1–F3 and VTL;
-- /s/ band: sibilant moments at 16 kHz through our path, the engine's wide-band moments
-  (1–11 kHz, `sibilants.wide_band`) and full band (1 kHz to Nyquist) on the 44.1 kHz source,
-  over the same accepted frames;
+- /s/ band: sibilant moments at 16 kHz using 1–8 kHz, compared with moments at 44.1 kHz
+  using 1–11 kHz, 1 kHz to Nyquist, and 0 Hz to Nyquist. These comparisons reuse the
+  accepted frames and change both the sample rate and the frequency window;
 - listener association: Spearman rank correlation of our readings and the workbook's with
   each listener group's share, with 95 % intervals from a bootstrap over speakers.
 
 No workbook value or listener share enters a metric, tolerance or baseline, and the suite
 makes no perceived-gender claim.
+
+## Formant perturbation result
+
+The two formant contrasts below are median ratios over pairs of one speaker's sentence
+(12 pairs from 12 speakers each; the workbook's aVTL has 11 pairs for B over Y), from one
+Linux x86-64 run of the suite and the offline report. The F0 contrasts A over X (13 pairs)
+and Y over A (12 pairs) move our pitch median by 0.8995 and 1.2215 against nominal 0.9 and
+1.2222, and leave our formant readings within 0.8 %.
+
+| Contrast | Nominal ratio | Formant dispersion | F1 | F2 | F3 | VTL | Workbook aVTL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Formants lowered (Z over X) | 0.9 | 0.9526 | 0.9186 | 0.9258 | 0.9363 | 1.05 | 1.0356 |
+| Formants raised, F0 raised in both (B over Y) | 1.1 | 1.0514 | 1.1266 | 1.0911 | 1.0748 | 0.9513 | 0.9084 |
+
+Formant dispersion moves in the direction of the shift but by about half of it: 4.7 % and
+5.1 % for nominal 10 % shifts. F1 to F3 each move 6.4 % to 12.7 %, and the workbook's aVTL,
+computed by another lab, moves 3.6 % and 9.2 %. Formant dispersion is a least-squares slope
+over the F1–F4 medians; with all four present it equals 0.3 × (F4 − F1) + 0.1 × (F3 − F2),
+so a proportional shift of F1 to F3 moves it by the same proportion only if F4 shifts by that
+proportion too. The report does not list F4, and why dispersion moves less than F1 to F3 is
+not yet established.
 
 The registry baseline is `munson-dolquist-v1-16khz`, blessed on the Mac. It gates each row's
 whole-recording readings against the blessed values; no CI job runs the suite (#1463).

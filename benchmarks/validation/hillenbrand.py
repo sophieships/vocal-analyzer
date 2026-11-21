@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TypeVar
 
-from benchmarks.download import download_archive
+from benchmarks.archive_cache import download_archive
 from benchmarks.models import ArchiveSpec
 
 REVISION = "7fee5b548ad3898b1d0be3755253f1cb33ad083d"

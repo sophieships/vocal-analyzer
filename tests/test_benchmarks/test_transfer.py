@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks import download, transfer
+from benchmarks import archive_cache, download, transfer
 from benchmarks.models import ArchiveSpec
 from tests.helpers.http_responses import AudioResponse, BrokenResponse
 
@@ -17,9 +17,9 @@ def test_download_archive_cleans_up_partial_temp_file_and_adds_context(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
+    monkeypatch.setattr(archive_cache, "DOWNLOADS_DIR", tmp_path)
     monkeypatch.setattr(
-        download,
+        archive_cache,
         "ensure_layout",
         lambda: tmp_path.mkdir(parents=True, exist_ok=True),
     )
@@ -52,9 +52,9 @@ def test_download_archive_bounds_reads_and_retries_a_stalled_mirror(
 ) -> None:
     """A mirror that stalls costs one bounded attempt, not the whole job."""
     payload = b"archive-bytes"
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
+    monkeypatch.setattr(archive_cache, "DOWNLOADS_DIR", tmp_path)
     monkeypatch.setattr(
-        download,
+        archive_cache,
         "ensure_layout",
         lambda: tmp_path.mkdir(parents=True, exist_ok=True),
     )
@@ -94,9 +94,9 @@ def test_download_archive_retries_a_truncated_body_then_gives_up(
     tmp_path: Path,
 ) -> None:
     """A digest mismatch is a truncated transfer, so it is retried, then raised."""
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
+    monkeypatch.setattr(archive_cache, "DOWNLOADS_DIR", tmp_path)
     monkeypatch.setattr(
-        download,
+        archive_cache,
         "ensure_layout",
         lambda: tmp_path.mkdir(parents=True, exist_ok=True),
     )

@@ -9,6 +9,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+from benchmarks.archive_cache import DIRECT_SOURCE_FORMATS, archive_path, download_archive
 from benchmarks.archive_members import (
     _copy_tar_member,
     _copy_tar_members,
@@ -18,22 +19,17 @@ from benchmarks.archive_members import (
 )
 from benchmarks.hf_rows_source import _copy_hf_rows_entries
 from benchmarks.mendeley_source import _copy_mendeley_entries
-from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
-from benchmarks.paths import DOWNLOADS_DIR, ensure_layout
+from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.suites import (
     get_suite_manifest,
     manifest_for_subset,
     subset_choices,
     suite_choices,
 )
-from benchmarks.transfer import (
-    download_pinned_file,
-    download_with_retries,
-    hash_file,
-    verify_digest,
-)
+from benchmarks.transfer import download_pinned_file, hash_file
 from benchmarks.validation import (
     klattwerk_anchors,
+    munson_dolquist,
     ptdb_tug,
     svd,
     synthetic_formants,
@@ -41,18 +37,6 @@ from benchmarks.validation import (
 )
 
 logger = logging.getLogger(__name__)
-
-DIRECT_SOURCE_FORMATS = {
-    "pinned_http_files",
-    "hf_rows",
-    "mendeley_public_dataset",
-    "ptdb_tug_http",
-    "svd_zenodo_zip",
-    "synthetic_formants",
-    "klattwerk_anchors",
-    "world_resynth",
-}
-
 
 # Formats whose entries each come from their own source rather than one archive.
 PER_ENTRY_MATERIALIZERS = {
@@ -62,45 +46,13 @@ PER_ENTRY_MATERIALIZERS = {
 }
 
 
-def _archive_suffix(spec: ArchiveSpec) -> str:
-    return {
-        "tar.bz2": ".tar.bz2",
-        "tar.gz": ".tar.gz",
-        "zip": ".zip",
-        "hf_rows": ".json",
-        "mendeley_public_dataset": ".json",
-        "pinned_http_files": ".json",
-        "ptdb_tug_http": ".json",
-        "svd_zenodo_zip": ".json",
-        "synthetic_formants": ".json",
-        "klattwerk_anchors": ".json",
-        "world_resynth": ".json",
-    }[spec.format]
-
-
-def archive_path(spec: ArchiveSpec) -> Path:
-    return DOWNLOADS_DIR / f"{spec.key}{_archive_suffix(spec)}"
-
-
-def download_archive(
-    spec: ArchiveSpec, *, force: bool = False, max_bytes: int | None = None
-) -> Path:
-    """Download one archive and verify its digest when pinned."""
-    if spec.format in DIRECT_SOURCE_FORMATS:
-        raise ValueError(f"{spec.format} sources do not materialize a local archive file")
-    ensure_layout()
-    destination = archive_path(spec)
-    if destination.exists() and not force:
-        verify_digest(spec, destination)
-        return destination
-    download_with_retries(spec, destination, max_bytes=max_bytes)
-    return destination
-
-
 def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: bool = False) -> Path:
     """Download the source archive and extract the requested raw file."""
     raw_path = _raw_entry_path(manifest, entry)
     spec = manifest.archive(entry.archive_key)
+    if spec.key == munson_dolquist.OSF_ARCHIVE_KEY:
+        munson_dolquist.materialize_wav(spec, entry, raw_path, force=force)
+        return raw_path
     if spec.format == "klattwerk_anchors":
         klattwerk_anchors.materialize_entry(spec, entry, raw_path, force=force)
         return raw_path
@@ -169,14 +121,20 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
         entries_by_archive.setdefault(entry.archive_key, []).append(entry)
 
     for archive_key, archive_entries in entries_by_archive.items():
-        if manifest.archive(archive_key).format in {"klattwerk_anchors", "world_resynth"}:
+        spec = manifest.archive(archive_key)
+        if spec.format in {"klattwerk_anchors", "world_resynth"}:
             for entry in archive_entries:
                 resolved[entry.entry_id] = str(materialize_entry(manifest, entry, force=force))
             continue
         pending: list[CorpusEntry] = []
         for entry in archive_entries:
             raw_path = _raw_entry_path(manifest, entry)
-            spec = manifest.archive(entry.archive_key)
+            if spec.key == munson_dolquist.OSF_ARCHIVE_KEY:
+                if not force and munson_dolquist.cached_wav_matches(entry, raw_path):
+                    resolved[entry.entry_id] = str(raw_path)
+                else:
+                    pending.append(entry)
+                continue
             if (
                 spec.format == "ptdb_tug_http"
                 and ptdb_tug.is_entry_materialized(raw_path)
@@ -203,12 +161,16 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
         if not pending:
             continue
 
-        spec = manifest.archive(archive_key)
         if spec.format == "hf_rows":
             resolved.update(_copy_hf_rows_entries(spec, manifest, pending))
             continue
         if spec.format == "mendeley_public_dataset":
             resolved.update(_copy_mendeley_entries(spec, manifest, pending))
+            continue
+        if spec.key == munson_dolquist.OSF_ARCHIVE_KEY:
+            targets = [(entry, _raw_entry_path(manifest, entry)) for entry in pending]
+            munson_dolquist.materialize_wavs_from_zip(targets, force=force)
+            resolved.update({entry.entry_id: str(path) for entry, path in targets})
             continue
         if spec.format in PER_ENTRY_MATERIALIZERS:
             for entry in pending:

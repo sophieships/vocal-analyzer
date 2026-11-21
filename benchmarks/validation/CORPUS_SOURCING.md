@@ -21,7 +21,7 @@ of those default lanes until the terms are captured here.
 | FDA | [University of Edinburgh project page](https://www.cstr.ed.ac.uk/research/projects/fda/) and [original-host archive](https://www.cstr.ed.ac.uk/research/projects/fda/fda_eval.tar.gz) (DOI [10.21437/Eurospeech.1993-241](https://doi.org/10.21437/Eurospeech.1993-241)) | Unresolved. The host describes files "used in the evaluation of fundamental frequency determination algorithms" and states "Unless explicitly stated otherwise, all material is copyright © The University of Edinburgh". | Unverified. The host offers the files for research evaluation. | Permission unverified | **Research-local only.** The archive supplies 100 utterances. Audio and supplied labels stay in the local cache. |
 | PVQD | https://data.mendeley.com/datasets/9dz247gnyb/4 (Walden, Monmouth University, Voice Foundation) | `CC-BY-4.0` | Yes | Yes (attribution required) | **Gold-standard lane eligible.** The `pvqd-pilot` suite now downloads the full 296-file human-rated connected-speech cohort through the Mendeley public API and verifies file-level SHA256/size metadata. |
 | Munson–Dolquist 2025 | https://osf.io/n3twm/ (Munson and Dolquist, JSLHR, DOI 10.1044/2025_JSLHR-24-00756) | `CC-BY-4.0` | Yes | Yes (attribution required) | **`public-open` eligible.** The `munson-dolquist` suite downloads all 242 WAVs on demand and checks each against its SHA256 in the OSF listing, whose digest is pinned; the stimulus manifest built in the cache at download time carries the workbook's acoustics and listener shares for the offline report only. Speakers gave explicit public-sharing consent. |
-| Palette of Transmasculine Voices | https://doi.org/10.13020/0fas-n510 (University of Minnesota) | `CC-BY-NC-ND-3.0` | No | Non-commercial, no derivatives | **Research-local only, not wired.** Use as a local companion waits on Sophie's decision 1 in tracker #1363. Its notice forbids identifying or contacting speakers. |
+| Palette of Transmasculine Voices | https://doi.org/10.13020/0fas-n510 (University of Minnesota) | `CC-BY-NC-ND-3.0-US` | No | Non-commercial with attribution, no derivatives | **Research-local only.** The opt-in `palette` suite reads 540 sentence WAVs and their paired Praat TextGrids. The archive includes the public-sharing consent form. Do not identify or contact speakers. |
 | Saarbrücken Voice Database (SVD) | Zenodo mirror https://zenodo.org/records/16874898 — original creators Manfred Pützer (project leader) and William J. Barry at the Institute of Phonetics, Saarland University (the institute itself has since been dissolved); Zenodo record contributed by René Hosch, Essen University Hospital; browse UI at https://stimmdb.coli.uni-saarland.de | `CC-BY-4.0` | Yes | Yes (attribution required) | **`public-open` eligible; `svd-egg` suite** (#1365). Download-on-demand from the Zenodo record: selected `healthy.zip` members are read with HTTP range requests after one committed SHA-256 over their names, CRC-32 and sizes matches the archive. Committed rows carry session id, sex, age band and our computed numbers; birth and recording dates and every diagnosis or pathology field stay out because diagnoses are attached to voices. No participant consent text was recovered; the site describes clinical research use. Audio may ship as CC-BY fixtures with attribution; none are committed. |
 | Stable Vowel Corpus | https://zenodo.org/records/10228174 | `CC-BY-NC-ND-4.0` | No | Non-commercial, no derivatives | **Blocked from the default gold-standard lane.** Private-local review only unless a separate license permits commercial redistribution and derivative fixture use. |
 | Hillenbrand 1995 vowels | http://homepages.wmich.edu/~hillenbr/voweldata.html (unreachable in November 2026). The suite downloads the copy pinned at commit `7fee5b5` of https://github.com/santiagobarreda/hillenbrand_et_al_1995, whose [README](https://github.com/santiagobarreda/hillenbrand_et_al_1995/blob/7fee5b548ad3898b1d0be3755253f1cb33ad083d/README.md) says "Hosted with permission from Jim Hillenbrand". Usage-rights row 1 of the [corpus survey #1363](https://github.com/sophieships/vocal-analyzer/issues/1363). | **None for the data.** The data files open with "(c) 1995 James Hillenbrand". The mirror repository's MIT license covers the mirror's own code. | Unknown | Computed aggregate results only | **`research-local`**, download on demand and compare descriptively. Audio and source tables stay in the local cache; the repository holds aggregate results only. See the [validation report](HILLENBRAND.md). |
@@ -97,6 +97,28 @@ It is kept with the other downloaded archives as
 every run and reads the audio and tables directly from the ZIP. Keep the cache
 local. The default report and per-token diagnostics
 are written to `benchmarks/.artifacts/hillenbrand`.
+
+## Connected-speech companion studies
+
+- Run `make bench-munson-dolquist` to fetch the pinned OSF listing, workbook and WAVs
+  from a cold cache. Then run `make bench-munson-dolquist-report RUN_DIR=<run-directory>`.
+  The batch run uses the OSF folder ZIP and verifies the length and SHA-256 of each WAV
+  against the pinned listing before writing it to the corpus cache.
+  The two unrated WAVs are continuity rows. The report pairs workbook acoustics by
+  filename when both measurements exist. Its listener association is offline and
+  supplies no target or tolerance. The F0 and acoustic VTL definitions and the
+  resynthesis conditions are documented in the [study](https://doi.org/10.1044/2025_JSLHR-24-00756).
+- Run `make bench BENCH_ARGS="--suite palette"` for the research-local continuity
+  run and `make bench-palette-vowels RUN_DIR=<run-directory>` for the comparison
+  against the TextGrid phone intervals. The intervals supply timing and ARPAbet
+  labels. The report recomputes both formant measurements from the pinned WAVs
+  using the run's corridor setting. The 186,965,639-byte ZIP is downloaded
+  directly without an account and pinned by
+  SHA-256 in `benchmarks/manifest_palette.py`.
+- Both studies use the ignored benchmark download, corpus and normalization caches.
+  Keep the audio, workbook, annotations and per-recording artifacts local. Palette
+  baseline paths resolve inside the ignored `benchmarks/private_local/palette/`
+  directory.
 
 ## KEELE and FDA local pitch validation
 

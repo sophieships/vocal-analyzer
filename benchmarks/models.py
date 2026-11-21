@@ -692,7 +692,7 @@ class SuiteManifest:
 
 def suite_lane(suite_name: str, manifest: SuiteManifest) -> Lane:
     """Classify a suite by the most restrictive archive license its manifest uses."""
-    if suite_name == "private-local":
+    if suite_name in {"private-local", "palette"}:
         return "private-local"
     if suite_name in {"gold-standard", "pvqd-pilot", "klattwerk-anchors"}:
         return "gold-standard"

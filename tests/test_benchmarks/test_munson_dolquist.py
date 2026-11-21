@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
-from benchmarks import manifest_munson_dolquist
+from benchmarks import archive_members, download, manifest_munson_dolquist, transfer
 from benchmarks.models import suite_lane
 from benchmarks.validation import munson_dolquist as md
 
@@ -138,8 +140,9 @@ def _osf_files(sha_x: str = "ab" * 32) -> list[dict[str, object]]:
 
 
 def _pin_listing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    workbook = tmp_path / "book.xlsx"
+    workbook = tmp_path / md.WORKBOOK_FILENAME
     workbook.write_bytes(b"workbook bytes")
+    monkeypatch.setattr(md, "DOWNLOADS_DIR", tmp_path)
     monkeypatch.setattr(
         md,
         "read_workbook_rows",
@@ -153,7 +156,15 @@ def _pin_listing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
             [("POV_001_sent01_X.wav", "ab" * 32, 1000), ("POV_003_sent16_Y.wav", "cd" * 32, 2000)]
         ),
     )
+    joined = md.build_manifest_payload(_osf_files(), md.read_workbook_rows(workbook))["stimuli"]
+    monkeypatch.setattr(md, "STIMULI_SHA256", md.stimuli_digest(joined))
     return workbook
+
+
+def test_stimuli_digest_hashes_sorted_compact_json() -> None:
+    rows = [{"b": 1.5, "a": None}]
+
+    assert md.stimuli_digest(rows) == hashlib.sha256(b'[{"a":null,"b":1.5}]').hexdigest()
 
 
 def test_first_load_checks_the_pinned_listing_and_caches_the_joined_manifest(
@@ -189,19 +200,82 @@ def test_a_listing_that_differs_from_the_pin_writes_no_manifest(
     assert not cache.exists()
 
 
-def test_a_cached_manifest_that_lists_other_files_is_refused(
+def test_a_join_that_differs_from_the_pin_writes_no_manifest(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    workbook = _pin_listing(monkeypatch, tmp_path)
+    monkeypatch.setattr(md, "_osf_listing", _osf_files)
+    monkeypatch.setattr(
+        md,
+        "read_workbook_rows",
+        lambda path: {"POV_001_sent01_X": _workbook_row("POV_001_sent01_X", f0=140.0)},
+    )
+    cache = tmp_path / "stimuli.json"
+
+    with pytest.raises(ValueError, match="Joined Munson-Dolquist stimuli changed"):
+        md.build_stimuli(cache, workbook)
+    assert not cache.exists()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"), [("sha256", "00" * 32), ("acoustics", {"f0_hz": 238.2})]
+)
+def test_a_cached_manifest_that_differs_from_the_pinned_join_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, field: str, value: object
 ) -> None:
     workbook = _pin_listing(monkeypatch, tmp_path)
     monkeypatch.setattr(md, "_osf_listing", _osf_files)
     cache = tmp_path / "stimuli.json"
     md.build_stimuli(cache, workbook)
     payload = json.loads(cache.read_text())
-    payload["stimuli"][0]["sha256"] = "00" * 32
+    payload["stimuli"][0][field] = value
     cache.write_text(json.dumps(payload))
 
-    with pytest.raises(ValueError, match="pinned OSF listing"):
+    with pytest.raises(ValueError, match="pinned stimulus join"):
         md.load_stimuli(cache)
+
+
+def test_warm_load_reads_neither_the_workbook_nor_the_network(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    workbook = _pin_listing(monkeypatch, tmp_path)
+    monkeypatch.setattr(md, "_osf_listing", _osf_files)
+    cache = tmp_path / "stimuli.json"
+    md.build_stimuli(cache, workbook)
+    workbook.unlink()
+    monkeypatch.setattr(md, "read_workbook_rows", lambda path: pytest.fail("read the workbook"))
+    monkeypatch.setattr(md, "_osf_listing", lambda: pytest.fail("requested the OSF listing"))
+
+    stimuli = md.load_stimuli(cache)
+
+    assert stimuli[0].acoustics is not None and stimuli[0].acoustics["f0_hz"] == 138.2
+    assert [s.filename for s in stimuli] == ["POV_001_sent01_X.wav", "POV_003_sent16_Y.wav"]
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_first_build_takes_the_workbook_only_from_a_pinned_local_zip(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, valid: bool
+) -> None:
+    workbook = _pin_listing(monkeypatch, tmp_path)
+    pinned = workbook.read_bytes()
+    workbook.unlink()
+    with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:
+        archive.writestr(md.WORKBOOK_FILENAME, pinned if valid else b"wrong workbook")
+    monkeypatch.setattr(md, "_osf_listing", _osf_files)
+    monkeypatch.setattr(
+        md, "download_with_retries", lambda *args: pytest.fail("downloaded the workbook")
+    )
+    cache = tmp_path / "stimuli.json"
+
+    if valid:
+        md.build_stimuli(cache)
+        assert workbook.read_bytes() == pinned
+        assert md.load_stimuli(cache)[0].acoustics["f0_hz"] == 138.2
+    else:
+        with pytest.raises(ValueError, match="SHA-256 mismatch"):
+            md.build_stimuli(cache)
+        assert not workbook.exists()
+        assert not cache.exists()
 
 
 def test_suite_rows_download_their_own_pinned_file() -> None:
@@ -221,3 +295,92 @@ def test_suite_rows_download_their_own_pinned_file() -> None:
     assert unrated.bucket == "munson_dolquist_unrated"
     assert unrated.expected_stressor == "resynthesised stimulus (F0 and formants raised 10%)"
     assert suite_lane("munson-dolquist", manifest) == "public-open"
+
+
+@pytest.mark.parametrize("body", [b"matching WAV bytes", b"different content!", b"short"])
+def test_bulk_osf_download_checks_each_wav_before_installing_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: bytes
+) -> None:
+    monkeypatch.setattr(md, "DOWNLOADS_DIR", tmp_path)
+    expected = b"matching WAV bytes"
+    name = "POV_123_sent01_X.wav"
+    listing = [
+        _listing_row(name) | {"sha256": hashlib.sha256(expected).hexdigest(), "size": len(expected)}
+    ]
+    payload = md.build_manifest_payload(listing, {})
+    (entry,) = manifest_munson_dolquist.build_manifest(
+        md.Stimulus(**row)
+        for row in payload["stimuli"]  # type: ignore[union-attr]
+    ).entries
+    with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:
+        archive.writestr(name, body)
+        archive.writestr("../outside.wav", b"unrelated")
+    destination = tmp_path / "raw" / name
+
+    if body == expected:
+        md.materialize_wavs_from_zip([(entry, destination)])
+        assert destination.read_bytes() == expected
+    else:
+        with pytest.raises(ValueError, match=r"(Unexpected size|SHA-256 mismatch)"):
+            md.materialize_wavs_from_zip([(entry, destination)])
+        assert not destination.exists()
+    assert not (tmp_path / "outside.wav").exists()
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_raw_materialization_repairs_same_size_wav_from_local_zip(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, batch: bool
+) -> None:
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(md, "DOWNLOADS_DIR", tmp_path)
+    monkeypatch.setattr(md, "download_with_retries", lambda *args: pytest.fail("downloaded ZIP"))
+    monkeypatch.setattr(
+        transfer, "download_with_retries", lambda *args: pytest.fail("downloaded WAV")
+    )
+    expected = b"matching WAV bytes"
+    name = "POV_123_sent01_X.wav"
+    pin = {"sha256": hashlib.sha256(expected).hexdigest(), "size": len(expected)}
+    payload = md.build_manifest_payload([_listing_row(name) | pin], {})
+    manifest = manifest_munson_dolquist.build_manifest(
+        md.Stimulus(**row) for row in payload["stimuli"]  # type: ignore[union-attr]
+    )
+    (entry,) = manifest.entries
+    with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:
+        archive.writestr(name, expected)
+    cached = archive_members._raw_entry_path(manifest, entry)
+    cached.parent.mkdir(parents=True)
+    cached.write_bytes(expected[:-1] + b"!")
+
+    if batch:
+        path = Path(download.materialize_manifest(manifest)[entry.entry_id])
+    else:
+        path = download.materialize_entry(manifest, entry)
+
+    assert path.read_bytes() == expected
+
+
+def test_single_wav_falls_back_to_its_pin_when_local_zip_lacks_member(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(md, "DOWNLOADS_DIR", tmp_path)
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(md, "download_with_retries", lambda *args: pytest.fail("downloaded ZIP"))
+    expected = b"matching WAV bytes"
+    pin = {"sha256": hashlib.sha256(expected).hexdigest(), "size": len(expected)}
+    payload = md.build_manifest_payload([_listing_row("POV_123_sent01_X.wav") | pin], {})
+    manifest = manifest_munson_dolquist.build_manifest(
+        md.Stimulus(**row) for row in payload["stimuli"]  # type: ignore[union-attr]
+    )
+    (entry,) = manifest.entries
+    with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:
+        archive.writestr("POV_123_sent02_X.wav", b"unrelated")
+    urls = []
+
+    def serve(request, **kwargs):
+        urls.append(request.full_url)
+        return io.BytesIO(expected)
+
+    monkeypatch.setattr(transfer.urllib.request, "urlopen", serve)
+
+    assert download.materialize_entry(manifest, entry).read_bytes() == expected
+    assert urls == [entry.reference_source["url"]]

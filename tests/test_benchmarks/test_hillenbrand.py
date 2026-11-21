@@ -12,7 +12,7 @@ import numpy as np
 import parselmouth
 import pytest
 
-from benchmarks import download, transfer
+from benchmarks import archive_cache, transfer
 from benchmarks.validation import arctic_egg_derive, hillenbrand, hillenbrand_analysis
 from benchmarks.validation.hillenbrand import Acoustics, Identification, Timing, Token
 from benchmarks.validation.hillenbrand_analysis import CONFIG, Comparison, f0_bin, score_token
@@ -135,8 +135,8 @@ def test_joins_nested_audio_to_annotations_without_extraction(tmp_path: Path) ->
 
 
 def _serve_archive(monkeypatch, tmp_path: Path, body: bytes) -> list[str]:
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
-    monkeypatch.setattr(download, "ensure_layout", lambda: None)
+    monkeypatch.setattr(archive_cache, "DOWNLOADS_DIR", tmp_path)
+    monkeypatch.setattr(archive_cache, "ensure_layout", lambda: None)
     monkeypatch.setattr(transfer, "ARCHIVE_RETRY_DELAY_SECONDS", 0.0)
     monkeypatch.setattr(
         hillenbrand,
