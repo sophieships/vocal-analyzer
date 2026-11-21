@@ -235,6 +235,18 @@ def test_parse_speakers_rejects_invalid_rows(text: str, message: str) -> None:
         vctk.parse_speakers(text)
 
 
+def test_seats_go_to_cells_by_size_over_seats_plus_one_then_hash_order() -> None:
+    def cell(accent: str, count: int) -> list[vctk.Speaker]:
+        return [vctk.Speaker(f"{accent}{n}", 30, "F", accent) for n in range(1, count + 1)]
+
+    chosen = vctk._sample_cells({"a": cell("a", 6), "b": cell("b", 3), "c": cell("c", 1)}, 6)
+
+    # One seat each, then a 6/2 > b 3/2, a 6/3 > b 3/2, a 6/4 = b 3/2 (tie to a): a 4, b 1, c 1.
+    # Within a cell, SHA-256 of "vctk-0.92-mic1-v1:<id>" orders a3, a4, a2, a6, a1, a5 and
+    # b1, b3, b2 (worked out with shasum).
+    assert [speaker.id for speaker in chosen] == ["a3", "a4", "a2", "a6", "b1", "c1"]
+
+
 def test_select_entries_requires_paired_mic1_and_complete_rainbow() -> None:
     speakers = vctk.parse_speakers(
         HEADER + "p1 23 F English\np2 23 F Welsh\np3 23 F Welsh\np4 24 M English"
