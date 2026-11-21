@@ -6,7 +6,8 @@ candidates. This script runs mutants through :mod:`scripts.test_audit.mutation` 
 wave of candidates (``--tests``: the candidates under some test paths):
 
 1. ``control``: every involved test once with no mutant active, through the same
-   trampolines; a test that fails here neither counts as a killer nor is deleted.
+   trampolines. Only a test that passes here is used: a kept test that fails, skips,
+   xfails or is not collected leaves the kept set, and such a candidate is undecided.
 2. ``keep``: each mutant on a line a wave candidate runs, against the kept tests that run
    its line, fastest first, at most ``--max-tests`` of them, stopping at the first failure.
    Kept tests are the passing tests that are no candidate in any wave, so deleting
@@ -15,9 +16,10 @@ wave of candidates (``--tests``: the candidates under some test paths):
 3. ``drop``: each mutant the kept tests miss, against every wave candidate on its line. A
    candidate also kills a mutant by skipping or xfailing, since it passed without one.
 4. ``report``: the candidates needed to kill what the kept tests miss are re-added by a
-   greedy cover over those mutants; every other wave candidate can be deleted without
-   losing an arc or a killed mutant. Mutants nobody killed are listed as survivors, and
-   functions whose stub mutants nobody noticed as pseudo-tested.
+   greedy cover over those mutants (``needed.txt``); every other decided wave candidate
+   can be deleted without losing an arc or a killed mutant (``deletable.txt``). The rest
+   go to ``undecided.txt`` with the reason. Mutants nobody killed are listed as
+   survivors, and functions whose stub mutants nobody noticed as pseudo-tested.
 
 The cap and the per-line sample (``--per-line`` mutmut mutants per line, plus every stub)
 bound the cost. The cap can only add kills the kept tests miss, so it errs toward keeping
@@ -25,8 +27,8 @@ candidates; it also means a survivor is unkilled by the kept tests that ran, whi
 lists it as a gap more often than a full run would.
 
 Tests that start a subprocess, carry a frontend or node marker, or exercise the Rust
-binding check code the Python mutants cannot reach, so they are never candidates. Each
-phase resumes where an interrupted run stopped.
+binding check code the Python mutants cannot reach, so they stay undecided. Each phase
+resumes where an interrupted run stopped.
 """
 
 from __future__ import annotations
@@ -86,19 +88,26 @@ class Audit:
                     by_line[(int(self.arc_file[arc]), int(line))].update(holders.tolist())
         return {key: np.array(sorted(value)) for key, value in by_line.items()}
 
-    def eligible(self, rust_tests: set[int]) -> np.ndarray:
-        ok = np.zeros(len(self.tests), dtype=bool)
+    def excluded(self, rust_tests: set[int]) -> dict[int, str]:
+        """Why each candidate no wave can decide checks code the mutants cannot reach."""
+        reasons = {}
         for i, test in enumerate(self.tests):
             row = self.rows[test]
-            markers = set(filter(None, row.get("markers", "").split(";")))
-            ok[i] = (
-                test in self.candidates
-                and row.get("subprocess") != "1"
-                and not markers & EXCLUDED_MARKERS
-                and not test.startswith(EXCLUDED_PATHS)
-                and i not in rust_tests
+            markers = sorted(set(row.get("markers", "").split(";")) & EXCLUDED_MARKERS)
+            reason = (
+                "starts a subprocess"
+                if row.get("subprocess") == "1"
+                else f"marked {markers[0]}"
+                if markers
+                else "in an excluded test path"
+                if test.startswith(EXCLUDED_PATHS)
+                else "runs the Rust binding"
+                if i in rust_tests
+                else ""
             )
-        return ok
+            if test in self.candidates and reason:
+                reasons[i] = reason
+        return reasons
 
 
 def greedy(needed: dict[str, set[str]], cost: dict[str, float]) -> set[str]:
@@ -153,13 +162,22 @@ def main(argv: list[str] | None = None) -> int:
     for relative, lines in rust_binding_lines(args.root, audit.files).items():
         for line in lines:
             rust_tests.update(by_line.get((file_index[relative], line), np.array([], int)).tolist())
-    eligible = audit.eligible(rust_tests)
+    excluded = audit.excluded(rust_tests)
+    eligible = np.array(
+        [t in audit.candidates and i not in excluded for i, t in enumerate(audit.tests)]
+    )
     # Every candidate stays out of the kept set, so waves over different test paths decide
     # their deletions independently of each other.
     keep = audit.passing & ~eligible
-    wave = eligible.copy()
-    if args.tests:
-        wave &= np.array([t.startswith(tuple(args.tests)) for t in audit.tests])
+    in_wave = np.array([t.startswith(tuple(args.tests) or ("",)) for t in audit.tests])
+    wave_tests = {t for i, t in enumerate(audit.tests) if in_wave[i] and t in audit.candidates}
+    wave = eligible & in_wave
+    reasons = {audit.tests[i]: reason for i, reason in excluded.items() if in_wave[i]}
+
+    def undecide(i: int, reason: str) -> None:
+        reasons[audit.tests[i]] = reason
+        wave[i] = False
+
     mutable = np.array(
         [
             f.endswith(".py") and (not args.only or f.startswith(tuple(args.only)))
@@ -168,7 +186,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     for i in np.flatnonzero(wave):
         # A candidate is decided only when every file it runs gets mutants.
-        wave[i] = bool(mutable[sorted(files_run(i))].all())
+        outside = [audit.files[f] for f in sorted(files_run(i)) if not mutable[f]]
+        if outside:
+            undecide(i, f"runs {outside[0]}, which is not mutated")
     touched = sorted(set().union(*(files_run(i) for i in np.flatnonzero(wave))))
     targets = [audit.files[f] for f in touched]
 
@@ -255,7 +275,11 @@ def main(argv: list[str] | None = None) -> int:
     control_seconds = {
         o["test"]: float(o.get("seconds", 0.0)) for r in control for o in r["outcomes"]
     }
-    control_ok = {o["test"] for r in control for o in r["outcomes"] if o["outcome"] not in FAILURES}
+    control_outcome = {o["test"]: o["outcome"] for r in control for o in r["outcomes"]}
+    control_ok = {t for t, outcome in control_outcome.items() if outcome == "passed"}
+    for i in np.flatnonzero(wave):
+        if audit.tests[i] not in control_ok:
+            undecide(i, f"control run: {control_outcome.get(audit.tests[i], 'not run')}")
 
     def tests_of(m: dict[str, object], mask: np.ndarray) -> list[str]:
         return [audit.tests[i] for i in ranked(m, mask) if audit.tests[i] in control_ok]
@@ -289,16 +313,20 @@ def main(argv: list[str] | None = None) -> int:
                     "timeout": timeout(tests, control_seconds),
                 }
             )
-    drop_results = run_plan("drop", drop_plan, out, mutate, args.jobs, args.root)
-    killers = {
-        r["mutant"]: {o["test"] for o in r["outcomes"] if o["outcome"] != "passed"}
-        for r in drop_results
-    }
+    drop_outcomes: dict[str, dict[str, str]] = defaultdict(dict)
+    for r in run_plan("drop", drop_plan, out, mutate, args.jobs, args.root):
+        drop_outcomes[r["mutant"]].update({o["test"]: o["outcome"] for o in r["outcomes"]})
+    killers = {}
+    for entry in drop_plan:
+        found = drop_outcomes[entry["mutant"]]
+        killers[entry["mutant"]] = {t for t, outcome in found.items() if outcome != "passed"}
+        for test in entry["tests"]:
+            if test not in found:
+                reasons.setdefault(test, f"no outcome under {entry['mutant']}")
 
     needed = greedy(killers, durations)
-    wave_tests = {audit.tests[i] for i in np.flatnonzero(wave)}
-    decided = wave_tests & control_ok
-    deletable = sorted(decided - needed)
+    undecided = {t: reason for t, reason in reasons.items() if t not in needed}
+    deletable = sorted(wave_tests - needed - undecided.keys())
     survivors = sorted(
         name for name in mutants if name not in killed_by_keep and not killers.get(name)
     )
@@ -317,13 +345,13 @@ def main(argv: list[str] | None = None) -> int:
         "killed_only_by_candidates": len([k for k in killers.values() if k]),
         "survivors": len(survivors),
         "candidates": len(wave_tests),
-        "undecided": len(wave_tests - decided),
+        "undecided": len(undecided),
         "candidates_needed": len(needed),
         "deletable": len(deletable),
         "deletable_seconds": round(sum(durations[t] for t in deletable), 1),
     }
     (out / "deletable.txt").write_text("".join(f"{t}\n" for t in deletable))
-    (out / "undecided.txt").write_text("".join(f"{t}\n" for t in sorted(wave_tests - decided)))
+    (out / "undecided.txt").write_text("".join(f"{t}\t{r}\n" for t, r in sorted(undecided.items())))
     (out / "needed.txt").write_text(
         "".join(f"{t}\t{sum(t in k for k in killers.values())}\n" for t in sorted(needed))
     )

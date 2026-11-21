@@ -151,21 +151,26 @@ def _ablate(
     candidates: list[str],
     outcomes: dict[tuple[str, str], str | None],
     *args: str,
+    sources: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Run ablate on ``src/m.py`` (SOURCE) with each run's outcome taken from ``outcomes``.
 
     ``outcomes[(mutant, test)]`` defaults to "passed"; mutant "*" is any mutant and "" the
-    control run; None is no outcome. Returns each decided candidate's verdict.
+    control run; None is no outcome. ``sources`` are more files, which get no mutants.
+    Returns each candidate's verdict: deletable, needed or the reason it is undecided.
     """
     root, out = tmp_path / "root", tmp_path / "out"
-    (root / "src").mkdir(parents=True)
-    (root / "src/m.py").write_text(SOURCE)
     (out / "mutant-cache").mkdir(parents=True)
     code, stubs = mutants.add_stub_mutants(TRAMPOLINED)
-    key = hashlib.sha256(SOURCE.encode()).hexdigest()[:16]
-    (out / "mutant-cache" / f"m-{key}.json").write_text(
-        json.dumps({"code": code, "mutants": ["x_f__mutmut_1", *stubs]})
-    )
+    files = {"src/m.py": (SOURCE, code, ["x_f__mutmut_1", *stubs])}
+    files.update({path: (source, source, []) for path, source in (sources or {}).items()})
+    for path, (source, mutated, names) in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(source)
+        key = hashlib.sha256(source.encode()).hexdigest()[:16]
+        (out / "mutant-cache" / f"{Path(path).stem}-{key}.json").write_text(
+            json.dumps({"code": mutated, "mutants": names})
+        )
 
     def run_plan(name: str, plan: list[dict], *_: object) -> list[dict]:
         results = []
@@ -188,7 +193,8 @@ def _ablate(
     for line in (out / "needed.txt").read_text().splitlines():
         verdicts[line.split("\t")[0]] = "needed"
     for line in (out / "undecided.txt").read_text().splitlines():
-        verdicts[line] = "undecided"
+        test, reason = line.split("\t")
+        verdicts[test] = reason
     return verdicts
 
 
@@ -210,3 +216,46 @@ def test_a_skip_under_a_mutant_kills_it_for_a_candidate_but_not_for_a_kept_test(
     }
     verdicts = _ablate(tmp_path, monkeypatch, runs, ["t.py::skips", "t.py::quiet"], outcomes)
     assert verdicts == {"t.py::skips": "needed", "t.py::quiet": "deletable"}
+
+
+def test_candidates_the_runs_cannot_judge_are_undecided_with_the_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = [("src/m.py", 5)]
+    runs = {
+        "t.py::kept": line,
+        "t.py::kept_skips": line,
+        "t.py::skipped": line,
+        "t.py::uncollected": line,
+        "t.py::silent": line,
+        "t.py::strong": line,
+        "t.py::weak": line,
+        "t.py::rust": [("src/r.py", 5)],
+        "t.py::outside": [("src/o.py", 2)],
+    }
+    outcomes: dict[tuple[str, str], str | None] = {
+        ("", "t.py::kept_skips"): "skipped",
+        ("*", "t.py::kept_skips"): "failed",
+        ("", "t.py::skipped"): "skipped",
+        ("", "t.py::uncollected"): None,
+        ("*", "t.py::silent"): None,
+        ("*", "t.py::strong"): "failed",
+    }
+    sources = {
+        "src/r.py": "import vocal_analyzer_core\n\n\ndef r():\n"
+        "    return vocal_analyzer_core.run()\n",
+        "src/o.py": "def o():\n    return 1\n",
+    }
+    candidates = [t for t in runs if not t.startswith("t.py::kept")]
+    verdicts = _ablate(
+        tmp_path, monkeypatch, runs, candidates, outcomes, "--only", "src/m.py", sources=sources
+    )
+    assert verdicts == {
+        "t.py::skipped": "control run: skipped",
+        "t.py::uncollected": "control run: not run",
+        "t.py::silent": "no outcome under m.x_f__mutmut_1",
+        "t.py::strong": "needed",
+        "t.py::weak": "deletable",
+        "t.py::rust": "runs the Rust binding",
+        "t.py::outside": "runs src/o.py, which is not mutated",
+    }
