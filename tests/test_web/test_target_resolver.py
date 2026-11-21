@@ -120,3 +120,12 @@ def test_exercises_from_analysis_sections_match_full_reports(
     assert json.loads(entry.exercises_json(_exercises_request(projected))) == full
     assert full != json.loads(entry.exercises_json(_exercises_request([])))
 
+
+def test_the_digest_fixture_is_a_definition_the_server_serves():
+    # goal-fingerprint.test.ts digests this fixture as the definition the server serves.
+    from vocal_analyzer.exercises.models import ExerciseDefinition
+
+    payload = json.loads((REPO_ROOT / "tests/fixtures/web/digest_definition.json").read_text())
+    served = ExerciseDefinition.from_dict(payload).to_dict()
+    assert served.pop("separation_policy") is None
+    assert served == payload
