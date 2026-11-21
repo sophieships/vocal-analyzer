@@ -11,8 +11,8 @@ xfail that passes is ``passed``). Mode ``first`` stops at the first failing test
 that crashes the child or outlives the entry's timeout gets the outcome ``crashed`` or
 ``timeout``, and in mode ``all`` a new child runs the tests after it. A test that ends the
 child with status 0 gets ``exited``, which kills nothing (plain pytest would exit 0 too),
-and the tests after it run in either mode. The empty mutant
-name is the control run. Run it without xdist; ``--audit-jobs`` children run at once.
+and the tests after it run in either mode. The empty mutant name is the control run. Run
+it without xdist; ``--audit-jobs`` children run at once.
 
 Environment (read when the plugin is imported, before conftest files import the code):
 
@@ -24,8 +24,12 @@ Environment (read when the plugin is imported, before conftest files import the 
   under a shorter timeout than planned (0 for results that store none).
 - ``VOCAL_TEST_AUDIT_RESULTS``: JSON lines file the parent appends results to: each
   entry's mutant, mode, tests and timeout with its ``status`` and ``outcomes``.
+- ``VOCAL_TEST_AUDIT_COLLECT``: JSON file to write after collection, in place of a plan:
+  with every mutated function reporting its calls, which ran while each test file was
+  collected (keyed by the file), while a conftest was imported (by the conftest's path) or
+  elsewhere before the tests ran (by ``""``).
 
-:func:`run_plan` sets these and starts the pytest process.
+:func:`run_plan` and :func:`collection_hits` set these and start the pytest process.
 """
 
 from __future__ import annotations
@@ -40,9 +44,11 @@ import signal
 import subprocess
 import sys
 import time
+from collections import defaultdict
+from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import ModuleType
+from types import FrameType, ModuleType
 from typing import Any
 
 import pytest
@@ -103,6 +109,34 @@ def _reusable(plan: list[dict[str, Any]], results: Path) -> dict[str, dict[str, 
     return found
 
 
+def _pytest(out: Path, mutate: Path, root: Path, env: dict[str, str], args: list[str]) -> None:
+    """Run pytest with this plugin and ``env`` on ``args``, in a fresh sandbox under ``out``."""
+    _remove(out / "sandbox")  # paths bound at collection must not see an earlier run's files
+    environment = {
+        **os.environ,
+        **_sandbox(out / "sandbox"),
+        "VOCAL_TEST_AUDIT_MUTATE": str(mutate),
+        "OBJC_DISABLE_INITIALIZE_FORK_SAFETY": "YES",
+        **env,
+    }
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "scripts.test_audit.mutation",
+        "-p",
+        "no:xdist",
+        "-p",
+        "no:cacheprovider",
+        "-m",
+        "not performance",
+        *args,
+    ]
+    subprocess.run(command, cwd=root, env=environment, check=True)
+
+
 def run_plan(
     name: str, plan: list[dict[str, Any]], out: Path, mutate: Path, jobs: int, root: Path
 ) -> list[dict[str, Any]]:
@@ -118,34 +152,18 @@ def run_plan(
     tests = sorted({t for entry in plan for t in entry["tests"]})
     if tests:
         files = sorted({t.split("::")[0] for t in tests})
-        _remove(out / "sandbox")  # paths bound at collection must not see an earlier plan's files
-        env = {
-            **os.environ,
-            **_sandbox(out / "sandbox"),
-            "VOCAL_TEST_AUDIT_MUTATE": str(mutate),
-            "VOCAL_TEST_AUDIT_PLAN": str(plan_path),
-            "VOCAL_TEST_AUDIT_RESULTS": str(results),
-            "OBJC_DISABLE_INITIALIZE_FORK_SAFETY": "YES",
-        }
-        command = [
-            sys.executable,
-            "-m",
-            "pytest",
-            "-q",
-            "-p",
-            "scripts.test_audit.mutation",
-            "-p",
-            "no:xdist",
-            "-p",
-            "no:cacheprovider",
-            "-m",
-            "not performance",
-            "--audit-jobs",
-            str(jobs),
-            *files,
-        ]
-        subprocess.run(command, cwd=root, env=env, check=True)
+        env = {"VOCAL_TEST_AUDIT_PLAN": str(plan_path), "VOCAL_TEST_AUDIT_RESULTS": str(results)}
+        _pytest(out, mutate, root, env, ["--audit-jobs", str(jobs), *files])
     return list(_reusable(plan, results).values())
+
+
+def collection_hits(files: list[str], out: Path, mutate: Path, root: Path) -> dict[str, list[str]]:
+    """Collect ``files`` only and return the mutated functions that ran, by where they ran
+    (``VOCAL_TEST_AUDIT_COLLECT`` in the module doc), as ``module.x_function`` names."""
+    hits = out / "collect.json"
+    _pytest(out, mutate, root, {"VOCAL_TEST_AUDIT_COLLECT": str(hits)}, ["--collect-only", *files])
+    found: dict[str, list[str]] = json.loads(hits.read_text())
+    return found
 
 
 class _MutatedLoader(importlib.abc.Loader):
@@ -192,6 +210,58 @@ def _install_finder() -> _MutatedFinder:
 
 
 _FINDER = _install_finder()
+#: Collect mode: the calls by where they ran, and the test file being collected.
+_COLLECTED: dict[str, set[str]] = defaultdict(set)
+_COLLECTING = [""]
+
+
+def _record_hit(name: str, caller: str | None = None) -> None:
+    """Collect mode: note a mutated function's call where it ran (see the module doc)."""
+    where = _COLLECTING[-1]
+    frame: FrameType | None = sys._getframe(1)
+    while frame is not None:
+        code = frame.f_code
+        if code.co_name == "<module>" and os.path.basename(code.co_filename) == "conftest.py":
+            where = code.co_filename
+            break
+        frame = frame.f_back
+    _COLLECTED[where].add(name)
+
+
+if os.environ.get("VOCAL_TEST_AUDIT_COLLECT"):
+    from mutmut.mutation import trampoline
+
+    trampoline.record_trampoline_hit = _record_hit
+    trampoline.set_mutant_under_test("stats")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_make_collect_report(
+    collector: pytest.Collector,
+) -> Generator[None, pytest.CollectReport, pytest.CollectReport]:
+    in_file = collector.path.is_file()
+    if in_file:
+        _COLLECTING.append(collector.nodeid.split("::")[0])
+    try:
+        return (yield)
+    finally:
+        if in_file:
+            _COLLECTING.pop()
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_finish(session: pytest.Session) -> None:
+    out = os.environ.get("VOCAL_TEST_AUDIT_COLLECT")
+    if not out:
+        return
+    _check_activation([])
+    found: dict[str, set[str]] = defaultdict(set)
+    for where, names in _COLLECTED.items():
+        if os.path.isabs(where):  # a conftest; one outside the root counts for every file
+            where = Path(os.path.relpath(where, session.config.rootpath)).as_posix()
+            where = "" if where.startswith("..") else where
+        found[where] |= names
+    Path(out).write_text(json.dumps({where: sorted(names) for where, names in found.items()}))
 
 
 def _check_activation(plan: list[dict[str, Any]]) -> None:

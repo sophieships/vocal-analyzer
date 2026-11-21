@@ -92,8 +92,9 @@ def entry(mutant: str, tests: list[str], mode: str = "all", timeout: float = 60)
 
 
 @pytest.fixture
-def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Run:
-    """Run a plan on the toy package, whose one mutant makes ``f()`` return 2."""
+def toy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A toy package whose one mutant makes ``f()`` return 2; ``tmp_path/mutate.json``
+    names it."""
     toy = tmp_path / "toy"
     (toy / "tests").mkdir(parents=True)
     (toy / "pyproject.toml").write_text('[tool.pytest.ini_options]\npythonpath = ["."]\n')
@@ -110,7 +111,9 @@ def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Run:
     cache = tmp_path / "cache"
     cache.mkdir()
     mutated = (
-        "import os\n\n\ndef f():\n"
+        "import os\n\nfrom mutmut.mutation import trampoline\n\n\ndef f():\n"
+        '    if os.environ.get("MUTANT_UNDER_TEST") == "stats":\n'
+        '        trampoline.record_trampoline_hit("toy.x_f")\n'
         f'    return 2 if os.environ.get("MUTANT_UNDER_TEST") == "{MUTANT}" else 1\n'
     )
     mutants.cache_file(source, source.read_text(), cache).write_text(
@@ -119,9 +122,15 @@ def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Run:
     mutate = tmp_path / "mutate.json"
     mutate.write_text(json.dumps({"modules": {"toy": str(source)}, "cache": str(cache)}))
     monkeypatch.setenv("PYTHONPATH", f"{REPO}:{toy}")
+    return toy
+
+
+@pytest.fixture
+def run(toy: Path, tmp_path: Path) -> Run:
+    """Run a plan on the toy package."""
 
     def run(plan: list[dict], name: str = "plan", jobs: int = 2) -> list[dict[str, object]]:
-        return mutation.run_plan(name, plan, tmp_path, mutate, jobs, toy)
+        return mutation.run_plan(name, plan, tmp_path, tmp_path / "mutate.json", jobs, toy)
 
     return run
 
@@ -209,4 +218,24 @@ def test_a_skip_or_xfail_under_a_mutant_is_reported_as_such(run: Run) -> None:
         (MUTANT, "test_xfail"): "xfailed",
         (MUTANT, "test_marked"): "xfailed",
         ("", "test_marked"): "passed",
+    }
+
+
+def test_collection_notes_the_mutated_functions_each_test_file_and_conftest_ran(
+    toy: Path, tmp_path: Path
+) -> None:
+    (toy / "tests/test_snapshot.py").write_text(
+        "from toy import f\n\nSNAPSHOT = f()\n\n\ndef test_snapshot():\n    assert SNAPSHOT == 1\n"
+    )
+    (toy / "tests/deep").mkdir()
+    (toy / "tests/deep/conftest.py").write_text(
+        "from toy import f\n\nf()\n\n\ndef pytest_collection_modifyitems(items):\n    f()\n"
+    )
+    (toy / "tests/deep/test_deep.py").write_text("def test_deep():\n    pass\n")
+    files = ["tests/test_toy.py", "tests/test_snapshot.py", "tests/deep/test_deep.py"]
+    hits = mutation.collection_hits(files, tmp_path, tmp_path / "mutate.json", toy)
+    assert hits == {
+        "tests/test_snapshot.py": ["toy.x_f"],
+        "tests/deep/conftest.py": ["toy.x_f"],
+        "": ["toy.x_f"],
     }

@@ -163,12 +163,13 @@ def _ablate(
     *args: str,
     sources: dict[str, str] | None = None,
     plans: dict[str, dict[tuple[str, str], str | None]] | None = None,
+    hits: dict[str, list[str]] | None = None,
 ) -> dict[str, str]:
     """Run ablate on ``src/m.py`` (SOURCE) with each run's outcome taken from ``outcomes``.
 
     ``outcomes[(mutant, test)]`` defaults to "passed"; mutant "*" is any mutant and "" the
     control run; None is no outcome. ``plans[name]`` overrides ``outcomes`` in that plan.
-    ``sources`` are more files, which get no mutants.
+    ``sources`` are more files, which get no mutants; ``hits`` is the collect-only result.
     Returns each candidate's verdict: deletable, needed or the reason it is undecided.
     """
     root, out = tmp_path / "root", tmp_path / "out"
@@ -199,6 +200,7 @@ def _ablate(
         return results
 
     monkeypatch.setattr(ablate, "run_plan", run_plan)
+    monkeypatch.setattr(ablate, "collection_hits", lambda *_: hits or {})
     matrix = _matrix(tmp_path / "matrix", runs, candidates)
     ablate.main(["--matrix", str(matrix), "--out", str(out), "--root", str(root), *args])
     verdicts = {t: "deletable" for t in (out / "deletable.txt").read_text().splitlines()}
@@ -305,6 +307,27 @@ def test_candidates_the_runs_cannot_judge_are_undecided_with_the_reason(
     }
 
 
+def test_a_candidate_whose_module_or_conftest_runs_a_mutant_at_collection_is_undecided(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tests = [
+        "tests/kept.py::kept",
+        "tests/a/t.py::below_conftest",
+        "tests/ab/t.py::beside_conftest",
+        "tests/t.py::own_module",
+        "tests/u.py::unmutated_call",
+    ]
+    runs = {t: [("src/m.py", 5)] for t in tests}
+    hits = {"tests/a/conftest.py": ["m.x_f"], "tests/t.py": ["m.x_f"], "tests/u.py": ["m.x_h"]}
+    verdicts = _ablate(tmp_path, monkeypatch, runs, tests[1:], {}, hits=hits)
+    assert verdicts == {
+        "tests/a/t.py::below_conftest": "its module runs src/m.py::f at collection",
+        "tests/ab/t.py::beside_conftest": "deletable",
+        "tests/t.py::own_module": "its module runs src/m.py::f at collection",
+        "tests/u.py::unmutated_call": "deletable",
+    }
+
+
 def test_a_candidate_that_runs_a_function_without_a_mutant_is_undecided(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -382,8 +405,10 @@ def test_a_name_defined_twice_at_one_level_gets_no_stub_guards() -> None:
 
 def test_functions_mutmut_left_as_they_are_get_stub_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     active = {"name": ""}
+    hits: list[str] = []
     trampoline = types.ModuleType("mutmut.mutation.trampoline")
     trampoline.get_mutant_under_test = lambda: active["name"]  # type: ignore[attr-defined]
+    trampoline.record_trampoline_hit = hits.append  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "mutmut.mutation.trampoline", trampoline)
     code, names = mutants.add_stub_mutants(UNTOUCHED)
     assert names == [
@@ -410,6 +435,9 @@ def test_functions_mutmut_left_as_they_are_get_stub_guards(monkeypatch: pytest.M
     assert observe("m.xǁCǁsize__mutmut_stub_3") == (1, "file", 1)
     assert observe("m.xǁCǁopened__mutmut_stub_1") == (5, "not entered", 1)
     assert observe("other.xǁCǁsize__mutmut_stub_3") == (5, "file", 1)
+    assert hits == []
+    assert observe("stats") == (5, "file", 1)
+    assert hits == ["m.xǁCǁopened", "m.xǁCǁsize"]
     assert namespace["C"].size.__doc__ == "Doc."  # type: ignore[attr-defined]
 
 

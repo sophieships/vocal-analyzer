@@ -7,6 +7,7 @@ stubs no test notices is executed by the suite but not checked by it. A function
 leaves as it is (decorated, with a non-literal default, or with nothing to mutate) gets
 its stubs as guards at the top of its body that return while that stub is active, unless
 its name is defined more than once at one level, since the guards cannot tell those apart.
+Like mutmut's trampolines, the guards report each call while the mutant ``stats`` is active.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from pathlib import Path
 RUST_BINDING = "vocal_analyzer_core"
 STUB_PREFIX = "_stub_"
 #: Changes with the generated code, so a cache that older code wrote is not reused.
-GENERATOR = "2"
+GENERATOR = "3"
 
 #: Constants a stub returns, by the outer name of the function's return annotation.
 STUB_VALUES = {
@@ -114,7 +115,11 @@ def _add_stub_guards(code: str, tree: ast.Module, taken: dict[str, int]) -> tupl
         cls, _, name = key.rpartition(".")
         prefix = f"xǁ{cls}ǁ{name}__mutmut" if cls else f"x_{name}__mutmut"
         plain = not _generator(node) and isinstance(node, ast.FunctionDef)
-        guards = []
+        mangled = "." + prefix.removesuffix("__mutmut")
+        guards = [
+            f"{indent}if _mutmut_active() == 'stats':\n"
+            f"{indent}    _mutmut_hit(__name__ + {mangled!r})\n"
+        ]
         for value in _stub_values(node) if plain else [""]:
             taken[prefix] = taken.get(prefix, 0) + 1
             names.append(f"{prefix}{STUB_PREFIX}{taken[prefix]}")
@@ -133,7 +138,9 @@ def _add_stub_guards(code: str, tree: ast.Module, taken: dict[str, int]) -> tupl
             break
         head = statement.end_lineno or 0
     lines.insert(
-        head, "from mutmut.mutation.trampoline import get_mutant_under_test as _mutmut_active\n"
+        head,
+        "from mutmut.mutation.trampoline import get_mutant_under_test as _mutmut_active, "
+        "record_trampoline_hit as _mutmut_hit\n",
     )
     return "".join(lines), names
 
