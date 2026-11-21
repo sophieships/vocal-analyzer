@@ -28,9 +28,8 @@ from vocal_analyzer.engine.voice_quality import (
     extract_cpps,
     extract_ltas_measures,
 )
-from vocal_analyzer.engine.voice_quality_primitives import _extract_median_formants
 
-VERSION = "openglot-source-v2"
+VERSION = "openglot-source-v3"
 _CPPS_BAND_TOLERANCE_HZ = 0.0001
 logger = logging.getLogger(__name__)
 
@@ -59,32 +58,16 @@ def source_frequency(sound: parselmouth.Sound, nominal_hz: int) -> float | None:
     return float((peak + offset) * frequencies[1])
 
 
-def harmonic_differences(
-    sound: parselmouth.Sound, f0_hz: float, a3_harmonic: int | None
-) -> dict[int, float]:
-    """Hann-windowed H1 minus each requested harmonic at the same known F0."""
+def h1_h2_difference(sound: parselmouth.Sound, f0_hz: float) -> float | None:
+    """Hann-windowed H1 minus H2 at the same known F0."""
+    if 2 * f0_hz >= sound.sampling_frequency / 2:
+        return None
     samples = _windowed_samples(sound)
     phase = -2j * np.pi * f0_hz * sound.dx * np.arange(len(samples))
-    harmonics = {1, 2}
-    if a3_harmonic is not None:
-        harmonics.add(a3_harmonic)
-    magnitudes = {
-        harmonic: abs(np.dot(samples, np.exp(phase * harmonic)))
-        for harmonic in harmonics
-        if harmonic * f0_hz < sound.sampling_frequency / 2
-    }
-    h1 = magnitudes.get(1, 0)
-    return {
-        harmonic: float(20 * np.log10(h1 / magnitude))
-        for harmonic, magnitude in magnitudes.items()
-        if h1 > 0 and magnitude > 0
-    }
-
-
-def _derivative_difference(differences: dict[int, float], harmonic: int | None) -> float | None:
-    if harmonic is None or harmonic not in differences:
+    h1, h2 = (abs(np.dot(samples, np.exp(phase * harmonic))) for harmonic in (1, 2))
+    if h1 == 0 or h2 == 0:
         return None
-    return differences[harmonic] - float(20 * np.log10(harmonic))
+    return float(20 * np.log10(h1 / h2))
 
 
 def _complements(sound: parselmouth.Sound, pitch_floor_hz: float) -> dict[str, float | None]:
@@ -107,7 +90,6 @@ def measure_leg(
     assert floor_hz is not None
     pressure_readings = _complements(pressure, floor_hz)
     pressure_readings["f0_hz"] = pitch.median if len(voiced.voiced_times) else None
-    a3_harmonic = None
     if len(voiced.voiced_times):
         # The application skips formant correction at 8 kHz. For I, expose the
         # extractor diagnostically with an in-band Burg ceiling.
@@ -127,11 +109,6 @@ def measure_leg(
         if harmonic:
             pressure_readings["raw_h1_h2_db"] = harmonic.raw_h1_h2_db
             pressure_readings["corrected_h1_h2_db"] = harmonic.corrected_h1_h2_db
-            pressure_readings["h1_a3_db"] = harmonic.h1_a3_db
-            if harmonic.h1_a3_db is not None:
-                _, _, f3_hz = _extract_median_formants(formant, voiced.voiced_times)
-                assert f3_hz is not None
-                a3_harmonic = max(1, round(f3_hz / pitch.median))
 
     cpps_f0 = pressure_readings["f0_hz"] if source is None else f0_hz
     leg: openglot.MeasurementLeg = {
@@ -143,20 +120,18 @@ def measure_leg(
             <= cpps_f0
             <= _CPPS_PITCH_CEILING_HZ + _CPPS_BAND_TOLERANCE_HZ
         ),
-        "a3_harmonic": a3_harmonic,
     }
     if source is None or f0_hz is None:
         return leg
 
-    flow = harmonic_differences(source, f0_hz, a3_harmonic)
-    pressure_projection = harmonic_differences(pressure, f0_hz, None).get(2)
-    h1_h2 = _derivative_difference(flow, 2)
+    flow_h1_h2 = h1_h2_difference(source, f0_hz)
+    pressure_projection = h1_h2_difference(pressure, f0_hz)
+    # Differentiating the flow scales harmonic k by k, so H1-H2 drops by 20 log10(2).
+    h1_h2 = flow_h1_h2 - float(20 * np.log10(2)) if flow_h1_h2 is not None else None
     leg["source"] = {
         **_complements(source, DEFAULT_PITCH_FLOOR_HZ),
-        "flow_h1_h2_db": flow.get(2),
-        "flow_h1_a3_db": flow.get(a3_harmonic) if a3_harmonic is not None else None,
+        "flow_h1_h2_db": flow_h1_h2,
         "h1_h2_db": h1_h2,
-        "h1_a3_db": _derivative_difference(flow, a3_harmonic),
     }
     leg["projected_pressure_h1_h2_db"] = pressure_projection
     leg["observed_transfer_h1_h2_db"] = (

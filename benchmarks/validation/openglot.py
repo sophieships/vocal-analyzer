@@ -63,7 +63,6 @@ class MeasurementLeg(TypedDict):
     rate_hz: int
     pressure: dict[str, float | None]
     cpps_in_band: bool
-    a3_harmonic: int | None
     source: NotRequired[dict[str, float | None]]
     projected_pressure_h1_h2_db: NotRequired[float | None]
     observed_transfer_h1_h2_db: NotRequired[float | None]

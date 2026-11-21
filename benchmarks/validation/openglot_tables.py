@@ -16,6 +16,9 @@ PERIODICITY_AND_TILT = (
     ("alpha_ratio_db", "Alpha ratio (dB)"),
     ("hammarberg_index_db", "Hammarberg (dB)"),
 )
+# III's source channel swings from -28 to +39 dB of H1-H2 with F0, which no glottal
+# source does, so source agreement and pooled pressure/source rows leave it out.
+SOURCE_REFERENCE_REPOSITORIES = ("I", "II")
 
 
 def _table(headings: tuple[str, ...], rows: list[tuple[object, ...]]) -> str:
@@ -52,7 +55,6 @@ def _agreement(group: list[Row]) -> tuple[object, ...]:
     raw_errors = _differences(matched, raw, reference)
     corrected_errors = _differences(matched, corrected, reference)
     flow_errors = _differences(matched, corrected, "analysis.source.flow_h1_h2_db")
-    a3_errors = _differences(group, "analysis.pressure.h1_a3_db", "analysis.source.h1_a3_db")
     # Applied (raw - corrected) minus observed (projection - source).
     transfer_errors = [
         p - q - t
@@ -68,9 +70,6 @@ def _agreement(group: list[Row]) -> tuple[object, ...]:
         _mae(corrected_errors),
         _mae(flow_errors),
         _mae(transfer_errors),
-        f"{len(a3_errors)}/{len(group)}",
-        _median(a3_errors),
-        _mae(a3_errors),
     )
 
 
@@ -101,27 +100,16 @@ def _descriptors(
 def _rate_comparison(groups: dict[str, list[Row]]) -> str:
     rows = []
     for repository, group in sorted(groups.items()):
-        source_harmonics = (
-            ("h1_h2_db", "Derivative H1-H2 (dB)"),
-            ("h1_a3_db", "Derivative H1-A3 (dB)"),
-        )
+        source_harmonics = (("h1_h2_db", "Derivative H1-H2 (dB)"),)
         pressure_harmonics = (
             ("raw_h1_h2_db", "Raw H1-H2 (dB)"),
             ("corrected_h1_h2_db", "Corrected H1-H2 (dB)"),
-            ("h1_a3_db", "Corrected H1-A3 (dB)"),
         )
         for role, harmonics in (("pressure", pressure_harmonics), ("source", source_harmonics)):
             if role == "source" and repository == "IV":
                 continue
             for metric, label in (*harmonics, *PERIODICITY_AND_TILT):
                 selected = group
-                if metric == "h1_a3_db":
-                    selected = [
-                        row
-                        for row in selected
-                        if numeric_metric(row, "analysis.a3_harmonic")
-                        == numeric_metric(row, "native.a3_harmonic")
-                    ]
                 if metric == "cpps_db":
                     selected = [
                         r
@@ -153,12 +141,13 @@ def render_tables(rows: list[Row]) -> str:
         if repository == "IV":
             natural[row["model"], row["phonation"], row["register"]].append(row)
         else:
-            by_ltas_band[_ltas_fit_band(row)].append(row)
+            if repository in SOURCE_REFERENCE_REPOSITORIES:
+                by_ltas_band[_ltas_fit_band(row)].append(row)
             model = row["model"] if repository == "II" else "-"
             key = repository, model, row["nominal_f0_hz"], row["phonation"] or "-"
             by_frequency[key].append(row)
     frequencies = sorted(by_frequency.items())
-    known_rows = [r for r in rows if r["repository"] != "IV"]
+    reference_rows = [r for r in rows if r["repository"] in SOURCE_REFERENCE_REPOSITORIES]
     key_columns = ("Repo", "Model", "Nominal F0 (Hz)", "Phonation / adduction")
     descriptor_metrics = tuple(metric for metric, _ in PERIODICITY_AND_TILT)
     descriptor_columns = tuple(label for _, label in PERIODICITY_AND_TILT)
@@ -171,17 +160,17 @@ def render_tables(rows: list[Row]) -> str:
             "Corrected MAE (dB)",
             "Corrected MAE vs. flow (dB)",
             "Transfer MAE (dB)",
-            "H1-A3 n/N",
-            "H1-A3 median error (dB)",
-            "H1-A3 MAE (dB)",
         ),
-        [("I-III", "All", "All", "All", *_agreement(known_rows))]
+        [("I-II", "All", "All", "All", *_agreement(reference_rows))]
         + [
-            (repo, "All", "All", "All", *_agreement(group))
-            for repo, group in sorted(by_repository.items())
-            if repo != "IV"
+            (repo, "All", "All", "All", *_agreement(by_repository[repo]))
+            for repo in SOURCE_REFERENCE_REPOSITORIES
         ]
-        + [(*key, *_agreement(group)) for key, group in frequencies],
+        + [
+            (*key, *_agreement(group))
+            for key, group in frequencies
+            if key[0] in SOURCE_REFERENCE_REPOSITORIES
+        ],
     )
     descriptors = _table(
         (*key_columns, "LTAS fit band (Hz)", *descriptor_columns),
@@ -205,7 +194,6 @@ def render_tables(rows: list[Row]) -> str:
         "f0_hz",
         "raw_h1_h2_db",
         "corrected_h1_h2_db",
-        "h1_a3_db",
         *descriptor_metrics,
     )
     natural_groups = [
@@ -221,7 +209,6 @@ def render_tables(rows: list[Row]) -> str:
             "Measured F0 (Hz)",
             "Raw H1-H2 (dB)",
             "Corrected H1-H2 (dB)",
-            "Corrected H1-A3 (dB)",
             *descriptor_columns,
         ),
         [
@@ -233,7 +220,8 @@ def render_tables(rows: list[Row]) -> str:
         "## Harmonic agreement at the analysis rate\n\n"
         + agreement
         + "\n## Pressure and source periodicity and tilt at the analysis rate\n\n"
-        + "Cells give median pressure / median source / median paired difference (pair count).\n\n"
+        + "Cells give median pressure / median source / median paired difference (pair count).\n"
+        + "The All rows pool repositories I and II.\n\n"
         + descriptors
         + "\n## Analysis rate minus native rate on the same clips\n\n"
         + _rate_comparison(by_repository)

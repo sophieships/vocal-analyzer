@@ -10,7 +10,7 @@ from scipy.io import wavfile
 
 from benchmarks.validation import openglot
 from benchmarks.validation.openglot_report import (
-    harmonic_differences,
+    h1_h2_difference,
     measure_leg,
     measure_row,
     source_frequency,
@@ -95,7 +95,7 @@ def test_transfer_uses_frequency_weighted_source_harmonics():
     assert leg["source"]["h1_h2_db"] == pytest.approx(6.0206, abs=0.001)
     assert leg["projected_pressure_h1_h2_db"] == pytest.approx(0.0, abs=0.001)
     assert leg["observed_transfer_h1_h2_db"] == pytest.approx(-6.0206, abs=0.001)
-    assert 25 not in harmonic_differences(source, 360, 25)
+    assert h1_h2_difference(source, 4_000) is None
 
 
 @pytest.mark.parametrize(
@@ -154,31 +154,72 @@ def test_paired_cpps_requires_source_f0_in_the_inclusive_band(nominal_hz, source
         assert leg["cpps_in_band"] is in_band
 
 
-def test_periodicity_and_tilt_aggregates_keep_ltas_fit_bands_separate():
-    rows = []
-    for repository, name, rate_hz, pressure_slope in (
-        ("I", "A_normal_200Hz.wav", 8_000, -6.0),
-        ("III", "Male_A_200Hz.wav", 16_000, -11.0),
-    ):
-        leg = openglot.MeasurementLeg(
-            rate_hz=rate_hz,
-            pressure={"spectral_slope_db_per_oct": pressure_slope},
-            source={"spectral_slope_db_per_oct": -10.0},
-            cpps_in_band=True,
-            a3_harmonic=None,
-        )
-        rows.append(
-            openglot.MeasurementRow(
-                **openglot.parse_stimulus(repository, name),
-                source_f0_hz=200.0,
-                duration_s=0.2,
-                native=leg,
-                analysis=leg,
-            )
-        )
+def _row(repository, name, rate_hz, pressure, source, observed_transfer=None):
+    leg = openglot.MeasurementLeg(
+        rate_hz=rate_hz,
+        pressure=pressure,
+        source=source,
+        cpps_in_band=True,
+        observed_transfer_h1_h2_db=observed_transfer,
+    )
+    return openglot.MeasurementRow(
+        **openglot.parse_stimulus(repository, name),
+        source_f0_hz=200.0,
+        duration_s=0.2,
+        native=leg,
+        analysis=leg,
+    )
 
-    descriptors = render_tables(rows).split("## Pressure and source", 1)[1].split("##", 1)[0]
+
+def _section(tables, heading):
+    return tables.split(f"## {heading}", 1)[1].split("##", 1)[0]
+
+
+def test_periodicity_and_tilt_aggregates_keep_ltas_fit_bands_separate():
+    rows = [
+        _row(
+            repository,
+            name,
+            rate_hz,
+            {"spectral_slope_db_per_oct": pressure_slope},
+            {"spectral_slope_db_per_oct": -10.0},
+        )
+        for repository, name, rate_hz, pressure_slope in (
+            ("I", "A_normal_200Hz.wav", 8_000, -6.0),
+            ("II", "Female_A_220Hz_medium.wav", 16_000, -11.0),
+            ("III", "Male_A_200Hz.wav", 16_000, 30.0),
+        )
+    ]
+
+    descriptors = _section(render_tables(rows), "Pressure and source")
     aggregates = [line for line in descriptors.splitlines() if line.startswith("| All |")]
     assert len(aggregates) == 2
     assert "100-4000" in aggregates[0] and "-6.00 / -10.00 / 4.00 (1)" in aggregates[0]
     assert "100-5000" in aggregates[1] and "-11.00 / -10.00 / -1.00 (1)" in aggregates[1]
+    assert "| III | - | 200 | - | 100-5000 | " in descriptors
+
+
+def test_source_agreement_scores_against_the_derivative_and_leaves_out_iii():
+    def harmonics(raw, corrected, derivative, flow, observed_transfer):
+        return {
+            "pressure": {"raw_h1_h2_db": raw, "corrected_h1_h2_db": corrected},
+            "source": {"h1_h2_db": derivative, "flow_h1_h2_db": flow},
+            "observed_transfer": observed_transfer,
+        }
+
+    rows = [
+        _row(repository, name, rate_hz, **harmonics(*values))
+        for repository, name, rate_hz, values in (
+            ("I", "A_normal_200Hz.wav", 8_000, (10.0, 8.0, 5.0, 11.0, 1.0)),
+            ("II", "Female_A_220Hz_medium.wav", 16_000, (2.0, 1.0, 2.0, 8.0, -0.5)),
+            ("III", "Male_A_200Hz.wav", 16_000, (40.0, 40.0, -20.0, -14.0, 0.0)),
+        )
+    ]
+
+    agreement = _section(render_tables(rows), "Harmonic agreement")
+    # Errors against the derivative: raw 5 and 0, corrected 3 and -1; against flow
+    # -3 and -7; applied minus observed transfer 2 - 1 = 1 and 1 + 0.5 = 1.5.
+    assert "| I-II | All | All | All | 2/2 | 2.50 | 1.00 | 2.00 | 5.00 | 1.25 |" in agreement
+    assert "| I | All | All | All | 1/1 | 5.00 | 3.00 | 3.00 | 3.00 | 1.00 |" in agreement
+    assert "| II | All | All | All | 1/1 | 0.00 | -1.00 | 1.00 | 7.00 | 1.50 |" in agreement
+    assert "| III |" not in agreement
