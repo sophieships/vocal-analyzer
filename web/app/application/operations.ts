@@ -5,7 +5,7 @@ export type JobEvent =
   | { type: 'done'; jobId: string }
   | { type: 'reconnecting'; attempt: number }
   | { type: 'error'; error: ErrorInfo };
-export interface Subscription {
+interface Subscription {
   close(): void;
 }
 export interface AudioArtifact {

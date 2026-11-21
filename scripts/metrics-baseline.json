@@ -7,7 +7,7 @@
   "python.clone_tokens": 3019,
   "web.clone_tokens": 1062,
   "python.vulture_findings": 164,
-  "web.knip_findings": 113,
+  "web.knip_findings": 54,
   "repo.over_cap_files": 82,
   "python.mutation_score": 0.7352,
   "web.mutation_score": 0.4495,

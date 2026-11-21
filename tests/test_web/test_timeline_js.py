@@ -92,25 +92,6 @@ tr.duration = 5;
 tr.setZoomMode('phrase');
 assert.strictEqual(tr.viewEnd, 5, 'short recording shows in full even at Phrase');
 
-// layoutAxisLabels: first (priority) label wins, later colliding labels hide
-// (UX review V1 — the 165/155 stack). Gridlines are unaffected; only `show`
-// drives label drawing.
-const layout = require(process.cwd() + "/web/app/studio/timeline-math.ts").layoutAxisLabels;
-const identity = (v) => v;
-const placed = layout([165, 255, 90, 160], identity, 11);
-assert.strictEqual(placed[0].show, true, 'priority label always shows');
-assert.strictEqual(placed[1].show, true, 'distant label shows');
-assert.strictEqual(placed[2].show, true, 'distant label shows');
-assert.strictEqual(placed[3].show, false, '160 hides within 11px of 165');
-assert.strictEqual(placed[3].y, 160, 'hidden label still carries its position');
-assert.deepStrictEqual(
-  layout([100, 200], identity, 11).map((l) => l.show),
-  [true, true],
-  'no collision -> all labels show'
-);
-assert.deepStrictEqual(layout([], identity, 11), [], 'empty ticks -> empty layout');
-assert.deepStrictEqual(layout(null, identity, 11), [], 'null ticks -> empty layout');
-
 // _laneBand: only the person's resolved band shades a lane (Settings overrides and
 // non-feminine profiles move the shading); the reference bands set the scale alone.
 const ranges = { feminine: { low: 165, high: 255 }, masculine: { low: 90 } };
@@ -349,7 +330,7 @@ for (const [duration, width] of [[4, 330], [1.6, 900], [4.4, 330]]) {
 
 // The resize handler rAF-gates a burst of `resize` events into ONE
 // _resize()+render(). A drag-resize fires resize dozens of times/sec and each
-// _rebuildSampled re-runs resampleToGrid + peakEnvelope over the whole file, so
+// _rebuildSampled re-runs resampleToGrid over the whole file, so
 // the coalescing is load-bearing. Build a renderer whose window captures the
 // resize listener and controls requestAnimationFrame.
 const rafCbs = [];

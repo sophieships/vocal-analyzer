@@ -17,7 +17,7 @@ import { pendingDeletes } from './pending-deletes';
 import { clock, dateLabel, timeLabel } from './recordings-format';
 
 /** One offered take and what its row's buttons do. */
-export interface RecoverableTake {
+interface RecoverableTake {
   description: string;
   /** Null when the take cannot be analyzed; it can still be downloaded or discarded. */
   save: (() => Promise<unknown>) | null;

@@ -48,7 +48,7 @@ export function apply(theme: Theme) {
   }
 }
 
-export function set(theme: Theme) {
+function set(theme: Theme) {
   const next: Theme = theme === "light" ? "light" : "dark";
   // Saved before it applies, so a va-theme-change listener reads the new appearance.
   try {
@@ -61,7 +61,7 @@ export function set(theme: Theme) {
 }
 
 /** Saves Settings' Appearance; "system" forgets the saved theme and follows the device. */
-export function setAppearance(choice: Appearance) {
+function setAppearance(choice: Appearance) {
   if (choice !== "system") return set(choice);
   try {
     localStorage.removeItem(STORAGE_KEY);
@@ -72,13 +72,13 @@ export function setAppearance(choice: Appearance) {
   return get();
 }
 
-export function get(): Theme {
+function get(): Theme {
   return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
 }
 
 /** The header toggle switches between dark and light; a switch to the device's own theme follows
  * the system again, so two presses from System end on System (Sophie, #1300). */
-export function toggle() {
+function toggle() {
   const next: Theme = get() === "dark" ? "light" : "dark";
   return next === deviceTheme() ? setAppearance("system") : set(next);
 }

@@ -93,7 +93,7 @@ export function canTryAgain(job: Pick<FailedJob, 'code' | 'has_audio'>): boolean
   return !job.code || jobFailure({code: job.code}).retryable;
 }
 
-export const NO_AUDIO_HINT = 'The audio is gone, so this can only be deleted.';
+const NO_AUDIO_HINT = 'The audio is gone, so this can only be deleted.';
 
 /** The reason line and, when the audio is gone, the delete-only hint. */
 export function failureDetails(job: FailedJob, classes: {reason: string; hint: string}): HTMLElement[] {
