@@ -3,12 +3,14 @@
 The OSF project n3twm (CC BY 4.0) holds 242 sentence WAVs from the 20 speakers of the
 Palette of Voices and a workbook with one row per rated stimulus: the authors' own
 Praat-based acoustics and the share of each listener group giving each answer to the
-gender question. Two values are pinned here: the workbook's SHA256 and one SHA256 over
-the OSF listing's (name, sha256, size) of the 242 WAVs. On first use the OSF listing is
-fetched and checked against the pinned digest, the workbook is fetched and checked
-against its pin, and the joined stimulus manifest (per WAV: OSF URL, SHA256, size,
-condition, workbook acoustics with empty cells kept as null, listener shares) is written
-into the benchmark cache. Each WAV is then checked against its listed SHA256 on download.
+gender question. Three values are pinned here: the workbook's SHA256, one SHA256 over
+the OSF listing's (name, sha256, size) of the 242 WAVs, and one SHA256 over the joined
+stimulus rows. On first use the OSF listing is fetched and checked against the pinned
+digest, the workbook is fetched and checked against its pin, and the joined stimulus
+manifest (per WAV: OSF URL, SHA256, size, condition, workbook acoustics with empty cells
+kept as null, listener shares) is checked against its pin and written into the benchmark
+cache. Later loads check the cached rows against the same pin, so they need neither the
+workbook nor openpyxl. Each WAV is then checked against its listed SHA256 on download.
 
 The workbook's suffix legend is blank. The paper (Method, "Acoustic Manipulation of the
 Stimuli") describes five stimulus types made with Darwin's (2005) Praat script, each with
@@ -61,6 +63,8 @@ WORKBOOK_FILENAME: Final = "MunsonDolquist2025_SummaryPerceptionData.xlsx"
 WORKBOOK_SHA256: Final = "53bc44cfd50cf304d830e70d5d3dae99ef090c642ee625568bcc8352da6284e5"
 # SHA256 of the UTF-8 lines "<name>\t<sha256>\t<size>\n" for the 242 OSF WAVs, sorted by name.
 LISTING_SHA256: Final = "b1f70199409b95e8a457893ab94577533b93259805f15b7704a3e43a8377d169"
+# stimuli_digest of the rows that build_manifest_payload joins from the pinned listing and workbook.
+STIMULI_SHA256: Final = "079d2ce4d4b2cfb027a01cef7b7f7d83dfb8b329b2272bb5e6d4baccdc589b7e"
 MANIFEST_SCHEMA_VERSION: Final = "munson-dolquist-stimuli-v1"
 
 Condition = Literal["original", "f0_lowered", "f0_raised", "formants_lowered", "f0_formants_raised"]
@@ -142,28 +146,28 @@ def listing_digest(files: Iterable[tuple[str, str, int]]) -> str:
     return hashlib.sha256(lines.encode()).hexdigest()
 
 
+def stimuli_digest(rows: object) -> str:
+    """SHA256 over the joined stimulus rows as sorted, compact JSON; ``STIMULI_SHA256`` pins it."""
+    return hashlib.sha256(
+        json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
 def load_stimuli(path: Path | None = None) -> tuple[Stimulus, ...]:
-    """Rejoin the pinned list of WAVs with the verified workbook."""
+    """Read the joined stimulus manifest from the cache, building it from OSF on first use.
+
+    The cached rows must match the pinned join, so a warm load reads neither the workbook
+    nor the network.
+    """
     manifest = path or stimuli_cache_path()
     if not manifest.exists():
         build_stimuli(manifest)
     payload = json.loads(manifest.read_text())
     if payload.get("schema_version") != MANIFEST_SCHEMA_VERSION:
         raise ValueError(f"{manifest} is not a {MANIFEST_SCHEMA_VERSION} manifest")
-    stimuli = tuple(Stimulus(**row) for row in payload["stimuli"])
-    digest = listing_digest((s.filename, s.sha256, s.size_bytes) for s in stimuli)
-    if digest != LISTING_SHA256:
-        raise ValueError(f"{manifest} lists other files than the pinned OSF listing; delete it")
-    workbook = DOWNLOADS_DIR / WORKBOOK_FILENAME
-    if not _workbook_matches_pin(workbook) and not _restore_workbook_from_zip(workbook):
-        build_stimuli(manifest, workbook)
-    listing = [
-        {"name": s.filename, "download": s.url, "sha256": s.sha256, "size": s.size_bytes}
-        for s in stimuli
-    ]
-    joined = build_manifest_payload(listing, read_workbook_rows(workbook))["stimuli"]
-    assert isinstance(joined, list)
-    return tuple(Stimulus(**row) for row in joined)
+    if stimuli_digest(payload["stimuli"]) != STIMULI_SHA256:
+        raise ValueError(f"{manifest} differs from the pinned stimulus join; delete it")
+    return tuple(Stimulus(**row) for row in payload["stimuli"])
 
 
 def build_manifest_payload(
@@ -313,6 +317,9 @@ def build_stimuli(destination: Path, workbook: Path | None = None) -> None:
         )
         download_with_retries(spec, workbook_path)
     payload = build_manifest_payload(listing, read_workbook_rows(workbook_path))
+    joined = stimuli_digest(payload["stimuli"])
+    if joined != STIMULI_SHA256:
+        raise ValueError(f"Joined Munson-Dolquist stimuli changed: SHA256 {joined}")
     _write_json_atomic(destination, payload)
 
 
