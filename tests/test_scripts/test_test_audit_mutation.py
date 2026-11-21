@@ -4,6 +4,9 @@ import ast
 import json
 from pathlib import Path
 
+import numpy as np
+from scipy import sparse
+
 from scripts.test_audit import ablate, mutants
 
 
@@ -112,3 +115,28 @@ def test_rust_binding_lines_cover_the_bodies_of_functions_that_name_the_binding(
     )
     (tmp_path / "n.py").write_text("def f():\n    return 2\n")
     assert mutants.rust_binding_lines(tmp_path, ["m.py", "n.py"]) == {"m.py": {4}}
+
+
+def _matrix(directory: Path, tests: list[str], candidates: list[str]) -> Path:
+    """A matrix directory in which every test covers the one arc 1->2 of ``src/m.py``."""
+    directory.mkdir()
+    np.savez(
+        directory / "matrix.npz",
+        tests=np.array(tests),
+        files=np.array(["src/m.py"]),
+        arc_file=np.array([0]),
+        arc_from=np.array([1]),
+        arc_to=np.array([2]),
+        passing=np.ones(len(tests), dtype=bool),
+    )
+    sparse.save_npz(directory / "covered.npz", sparse.csc_matrix(np.ones((len(tests), 1), bool)))
+    rows = "".join(f'"{t}",0.1,,0\n' for t in tests)
+    (directory / "tests.csv").write_text("test,seconds,markers,subprocess\n" + rows)
+    (directory / "candidates.txt").write_text("".join(f"{t}\n" for t in candidates) + "\n")
+    return directory
+
+
+def test_candidate_ids_with_spaces_in_their_parameters_stay_whole(tmp_path: Path) -> None:
+    spaced = "tests/a.py::test_f4[results0-True-F4 4311.0 Hz, off by +180.0 Hz]"
+    matrix = _matrix(tmp_path / "matrix", [spaced, "tests/a.py::test_kept"], [spaced])
+    assert ablate.Audit(matrix, tmp_path, tmp_path).candidates == {spaced}

@@ -68,7 +68,9 @@ class Audit:
         self.passing = data["passing"]
         with (matrix_dir / "tests.csv").open() as handle:
             self.rows = {row["test"]: row for row in csv.DictReader(handle)}
-        self.candidates = set((matrix_dir / "candidates.txt").read_text().split())
+        self.candidates = set(
+            filter(None, (matrix_dir / "candidates.txt").read_text().splitlines())
+        )
 
     def line_tests(self) -> dict[tuple[int, int], np.ndarray]:
         """Which tests run each (file, line), from the arcs that start or end there."""
