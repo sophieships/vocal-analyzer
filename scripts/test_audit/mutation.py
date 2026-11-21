@@ -20,9 +20,10 @@ Environment (read when the plugin is imported, before conftest files import the 
   naming the modules to load mutated; :func:`mutated_source` writes the cache.
 - ``VOCAL_TEST_AUDIT_PLAN``: JSON lines ``{"mutant", "tests", "mode", "timeout"}``. An
   entry whose mutant, mode and tests match a result already in the results file is
-  skipped, so an interrupted run resumes.
+  skipped, so an interrupted run resumes, unless that result has a ``timeout`` outcome
+  under a shorter timeout than planned (0 for results that store none).
 - ``VOCAL_TEST_AUDIT_RESULTS``: JSON lines file the parent appends results to: each
-  entry's mutant, mode and tests with its ``status`` and ``outcomes``.
+  entry's mutant, mode, tests and timeout with its ``status`` and ``outcomes``.
 
 :func:`run_plan` sets these and starts the pytest process.
 """
@@ -86,13 +87,30 @@ def _jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
+def _deadline(entry: dict[str, Any]) -> float:
+    return float(entry.get("timeout", 120))
+
+
+def _reusable(plan: list[dict[str, Any]], results: Path) -> dict[str, dict[str, Any]]:
+    """The stored result each plan entry reuses, by key (see the module doc)."""
+    planned = {_key(entry): _deadline(entry) for entry in plan}
+    found = {}
+    for result in _jsonl(results):
+        key = _key(result)
+        timed_out = any(o["outcome"] == "timeout" for o in result["outcomes"])
+        if key in planned and (not timed_out or result.get("timeout", 0) >= planned[key]):
+            found[key] = result
+    return found
+
+
 def run_plan(
     name: str, plan: list[dict[str, Any]], out: Path, mutate: Path, jobs: int, root: Path
 ) -> list[dict[str, Any]]:
     """Run one plan through this plugin in a fresh pytest process and return its results.
 
     Writes ``<name>.plan.jsonl`` and ``<name>.results.jsonl`` in ``out``; a rerun reuses
-    the stored result of each entry whose mutant, mode and tests are unchanged.
+    the stored result of each entry whose mutant, mode and tests are unchanged, as the
+    module doc says.
     """
     plan_path = out / f"{name}.plan.jsonl"
     results = out / f"{name}.results.jsonl"
@@ -127,8 +145,7 @@ def run_plan(
             *files,
         ]
         subprocess.run(command, cwd=root, env=env, check=True)
-    keys = {_key(entry) for entry in plan}
-    return [result for result in _jsonl(results) if _key(result) in keys]
+    return list(_reusable(plan, results).values())
 
 
 class _MutatedLoader(importlib.abc.Loader):
@@ -276,6 +293,7 @@ def _finish(job: _Job, progress: Path, status: str, results: Path, pending: list
             pending.append(_Job(job.entry, rest, job.outcomes, job.statuses))
             return
     entry = {key: job.entry[key] for key in ("mutant", "mode", "tests")}
+    entry["timeout"] = _deadline(job.entry)
     with results.open("a") as handle:
         status = ", ".join(job.statuses)
         handle.write(json.dumps({**entry, "status": status, "outcomes": job.outcomes}) + "\n")
@@ -286,8 +304,9 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
     if not plan_path:
         return None
     results = Path(os.environ["VOCAL_TEST_AUDIT_RESULTS"])
-    finished = {_key(result) for result in _jsonl(results)}
-    plan = [entry for entry in _jsonl(Path(plan_path)) if _key(entry) not in finished]
+    plan = _jsonl(Path(plan_path))
+    reused = _reusable(plan, results)
+    plan = [entry for entry in plan if _key(entry) not in reused]
     _check_activation(plan)
     items = {item.nodeid: item for item in session.items}
     jobs = session.config.getoption("--audit-jobs")
@@ -317,7 +336,7 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
         if pid == 0:
             now = time.monotonic()
             for child, (job, started, progress) in list(running.items()):
-                if now - started > job.entry.get("timeout", 120):
+                if now - started > _deadline(job.entry):
                     os.kill(child, signal.SIGKILL)
                     os.waitpid(child, 0)
                     del running[child]

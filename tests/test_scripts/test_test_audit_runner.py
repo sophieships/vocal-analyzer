@@ -33,6 +33,11 @@ def test_hang():
         time.sleep(60)
 
 
+def test_slow():
+    if f() != 1:
+        time.sleep(1)
+
+
 def test_crash():
     if f() != 1:
         os._exit(7)
@@ -156,6 +161,25 @@ def test_a_rerun_reuses_only_results_whose_whole_plan_entry_is_unchanged(
     results = run([entry(MUTANT, ["test_check", "test_marked"]), unchanged])
     assert sorted(len(r["outcomes"]) for r in results) == [1, 2]  # type: ignore[arg-type]
     assert len((tmp_path / "plan.results.jsonl").read_text().splitlines()) == 2
+
+
+def test_a_stored_timeout_is_reused_only_under_a_deadline_no_longer_than_its_own(
+    run: Run, tmp_path: Path
+) -> None:
+    slow = entry(MUTANT, ["test_slow"], timeout=0.5)
+    test = slow["tests"][0]
+    results = tmp_path / "plan.results.jsonl"
+    legacy = {"mutant": MUTANT, "mode": "all", "tests": [test], "status": "timeout"}
+    timed_out = [{"test": test, "outcome": "timeout"}]
+    results.write_text(json.dumps({**legacy, "outcomes": timed_out}) + "\n")  # stores no timeout
+
+    def outcomes(plan_entry: dict) -> list[object]:
+        return [o["outcome"] for r in run([plan_entry]) for o in r["outcomes"]]  # type: ignore[attr-defined]
+
+    assert outcomes(slow) == ["timeout"]
+    assert outcomes(slow) == ["timeout"]
+    assert len(results.read_text().splitlines()) == 2
+    assert outcomes({**slow, "timeout": 30}) == ["passed"]
 
 
 def test_a_crash_or_timeout_counts_against_the_test_that_was_running(run: Run) -> None:
