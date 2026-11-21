@@ -314,3 +314,30 @@ def test_tests_in_an_xdist_group_are_written_under_their_pytest_node_id(
 ) -> None:
     assert two_workers.written == set(OUTCOMES)
     assert two_workers.outcomes == OUTCOMES
+
+
+def _rows(audit: Audit, *tests: str) -> dict[str, set[str]]:
+    return {f"tests/{test}": audit.rows[f"tests/{test}"] for test in tests}
+
+
+def test_shared_fixtures_a_test_reaches_at_run_time_are_credited_to_it(serial: Audit) -> None:
+    assert _rows(
+        serial,
+        "test_b.py::test_dynamic_anchor",
+        "test_b.py::test_dynamic_user",
+        "test_b.py::test_dynamic_user_again",
+        "test_b.py::test_body_dynamic",
+        "test_b.py::test_override",
+        "test_b.py::test_indirect[True]",
+        "test_b.py::test_indirect[False]",
+    ) == {
+        "tests/test_b.py::test_dynamic_anchor": {"dynamic_setup"},
+        # uses_dynamic fetches dynamic by name; the second user finds it cached.
+        "tests/test_b.py::test_dynamic_user": {"dynamic_setup"},
+        "tests/test_b.py::test_dynamic_user_again": {"dynamic_setup"},
+        "tests/test_b.py::test_body_dynamic": {"body_dynamic_setup"},
+        # The function-scoped override requests the module-scoped fixture it overrides.
+        "tests/test_b.py::test_override": {"base_setup", "child_setup"},
+        "tests/test_b.py::test_indirect[True]": {"knob_on"},
+        "tests/test_b.py::test_indirect[False]": {"knob_off"},
+    }

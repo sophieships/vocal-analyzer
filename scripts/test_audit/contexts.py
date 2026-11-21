@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,8 @@ import coverage
 import pytest
 
 _records: dict[str, dict[str, Any]] = {}  # by item.nodeid, which the reports carry
+_instance: dict[Any, str] = {}  # shared FixtureDef -> context of its latest instance
+_needs: dict[str, set[str]] = {}  # instance -> instances its setup fetched by name
 _stack: list[str] = [""]
 _spawned: set[str] = set()
 _SPAWN_EVENTS = {"subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.spawn"}
@@ -59,33 +61,53 @@ def fixture_context(fixturedef: Any, param_index: int | None) -> str:
     return f"fixture|{fixturedef.baseid}::{fixturedef.argname}{suffix}"
 
 
+def _shared_instances(request: Any, fixturedefs: Iterable[Any]) -> set[str]:
+    """The shared-fixture instances among ``fixturedefs``, with the overridden ones they request.
+
+    ``request._fixture_defs`` keeps one fixture per name, so an overriding fixture that
+    requests its own name hides the parent it got; walk up the override chain for those.
+    """
+    found: set[str] = set()
+    for fixturedef in fixturedefs:
+        chain = request._arg2fixturedefs[fixturedef.argname]
+        position = chain.index(fixturedef)
+        while position >= 0:
+            fixturedef = chain[position]
+            if fixturedef in _instance:
+                found.add(_instance[fixturedef])
+            position = position - 1 if fixturedef.argname in fixturedef.argnames else -1
+    return found
+
+
+def _with_needs(instances: set[str]) -> list[str]:
+    """``instances`` and every instance their setups fetched, transitively."""
+    found: set[str] = set()
+    todo = list(instances)
+    while todo:
+        instance = todo.pop()
+        if instance not in found:
+            found.add(instance)
+            todo.extend(_needs.get(instance, ()))
+    return sorted(found)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_fixture_setup(fixturedef: Any, request: Any) -> Generator[None, None, None]:
     if fixturedef.scope == "function":
         yield
         return
-    index = getattr(request, "param_index", None) if hasattr(request, "param") else None
-    _push(fixture_context(fixturedef, index))
+    index = request.param_index if hasattr(request, "param") else None
+    context = _instance[fixturedef] = fixture_context(fixturedef, index)
+    resolved = dict(request._fixture_defs)
+    _push(context)
     try:
         yield
     finally:
         _pop()
-
-
-def _shared_fixture_contexts(item: pytest.Item) -> list[str]:
-    info = getattr(item, "_fixtureinfo", None)
-    if info is None:
-        return []
-    indices = getattr(getattr(item, "callspec", None), "indices", {})
-    contexts = []
-    for name in item.fixturenames:  # type: ignore[attr-defined]
-        defs = info.name2fixturedefs.get(name)
-        if not defs or defs[-1].scope == "function":
-            continue
-        fixturedef = defs[-1]
-        index = indices.get(name) if fixturedef.params is not None else None
-        contexts.append(fixture_context(fixturedef, index))
-    return contexts
+        # Fixtures this setup fetched with request.getfixturevalue(); a later test that
+        # finds this instance cached does not fetch them again.
+        fetched = [d for name, d in request._fixture_defs.items() if resolved.get(name) is not d]
+        _needs[context] = _shared_instances(request, fetched)
 
 
 def _node_id(item: pytest.Item) -> str:
@@ -98,7 +120,7 @@ def pytest_runtest_setup(item: pytest.Item) -> Generator[None, None, None]:
     test = _node_id(item)
     _records[item.nodeid] = {
         "test": test,
-        "fixtures": _shared_fixture_contexts(item),
+        "fixtures": [],
         "markers": sorted({mark.name for mark in item.iter_markers()}),
         "outcome": "passed",
         "seconds": 0.0,
@@ -110,6 +132,12 @@ def pytest_runtest_setup(item: pytest.Item) -> Generator[None, None, None]:
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_teardown(item: pytest.Item) -> Generator[None, None, None]:
+    # Every fixture the test resolved, including through request.getfixturevalue(), is
+    # still set up here.
+    request = getattr(item, "_request", None)
+    if request:
+        used = _shared_instances(request, request._fixture_defs.values())
+        _records[item.nodeid]["fixtures"] = _with_needs(used)
     _stack[:] = [""]
     _switch("")
     yield
