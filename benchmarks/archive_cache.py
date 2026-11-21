@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from pathlib import Path
 
+from benchmarks.download_io import _provenance_path, _write_json_atomic
 from benchmarks.models import ArchiveSpec
 from benchmarks.paths import DOWNLOADS_DIR, ensure_layout
-from benchmarks.transfer import download_with_retries, verify_digest
+from benchmarks.transfer import download_with_retries, hash_file, verify_digest
 
 DIRECT_SOURCE_FORMATS = {
     "pinned_http_files",
@@ -53,3 +56,21 @@ def download_archive(
     ensure_layout()
     download_with_retries(spec, destination, max_bytes=max_bytes)
     return destination
+
+
+def cached_file_matches(path: Path, source: Mapping[str, object]) -> bool:
+    """Check a cached file against the receipt ``publish_with_receipt`` wrote for it."""
+    if not path.is_file():
+        return False
+    try:
+        receipt = json.loads(_provenance_path(path).read_bytes())
+    except (FileNotFoundError, ValueError):
+        return False
+    return receipt == {**source, "sha256": hash_file(path, "sha256")}
+
+
+def publish_with_receipt(temporary: Path, destination: Path, source: Mapping[str, object]) -> None:
+    """Move a finished file into place beside a receipt of its bytes, hashed before the move."""
+    digest = hash_file(temporary, "sha256")
+    temporary.replace(destination)
+    _write_json_atomic(_provenance_path(destination), {**source, "sha256": digest})

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import logging
 import re
 import tempfile
@@ -19,11 +18,10 @@ from threading import Lock
 
 import parselmouth
 
-from benchmarks.download_io import _provenance_path, _write_json_atomic
+from benchmarks.archive_cache import cached_file_matches, publish_with_receipt
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import CORPUS_DIR
 from benchmarks.range_reader import RangeReader
-from benchmarks.transfer import hash_file
 from benchmarks.validation.ptdb_tug import _write_bytes_atomic
 
 SUITE = "vctk-continuity"
@@ -43,7 +41,6 @@ ZIP_BYTES = 11_747_302_977
 INDEX_BYTES = 12_911_844
 INDEX_SHA256 = "ff07294e20e89207c2620a5fb0ce8a404478268b80788ce29c6c9837ce2fafac"
 SOURCE_RATE_HZ = 48_000
-CACHE_RECEIPT_VERSION = 2
 SPEAKER_INFO = "speaker-info.txt"
 SPEAKERS_PER_SEX = {"F": 40, "M": 20}
 RAINBOW = range(6, 25)
@@ -232,55 +229,29 @@ def _read_flac(archive: zipfile.ZipFile, member: str) -> bytes:
     return data
 
 
-def _materialize_recording(archive: zipfile.ZipFile, entry: CorpusEntry, target: Path) -> str:
+def _materialize_recording(archive: zipfile.ZipFile, entry: CorpusEntry, target: Path) -> None:
     members = (entry.reference_source or {}).get("audio_members")
     if not isinstance(members, list) or not members:
         raise ValueError(f"VCTK entry {entry.entry_id} has no source members")
-    if len(members) == 1:
-        data = _read_flac(archive, members[0])
-        digest = hashlib.sha256(data).hexdigest()
-        _write_bytes_atomic(target, data)
-        return digest
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=f"{target.stem}-") as scratch:
-        paths = []
-        for number, member in enumerate(members):
-            clip = Path(scratch) / f"{number}.flac"
-            clip.write_bytes(_read_flac(archive, member))
-            paths.append(clip)
-        passage = Path(scratch) / "rainbow.wav"
-        # Download workers can run concurrently. Keep Praat calls serial.
-        with _PRAAT_LOCK:
-            sound = parselmouth.Sound.concatenate([parselmouth.Sound(str(path)) for path in paths])
-            sound.save(str(passage), parselmouth.SoundFileFormat.WAV)
-        digest = hash_file(passage, "sha256")
-        passage.replace(target)
-        return digest
-
-
-def cached_audio_sha256(path: Path, source: object) -> str | None:
-    """Return a digest only when the cached bytes and their source match the receipt."""
-    try:
-        receipt = json.loads(_provenance_path(path).read_text())
-        if (
-            isinstance(receipt, dict)
-            and receipt.get("version") == CACHE_RECEIPT_VERSION
-            and receipt.get("source") == source
-        ):
-            digest = hash_file(path, "sha256")
-            if receipt.get("sha256") == digest:
-                return digest
-    except (FileNotFoundError, ValueError):
-        pass
-    return None
-
-
-def write_audio_receipt(path: Path, source: object, sha256: str) -> None:
-    """Record the digest computed from the verified bytes before publication."""
-    _write_json_atomic(
-        _provenance_path(path),
-        {"version": CACHE_RECEIPT_VERSION, "source": source, "sha256": sha256},
-    )
+        if len(members) == 1:
+            recording = Path(scratch) / target.name
+            recording.write_bytes(_read_flac(archive, members[0]))
+        else:
+            paths = []
+            for number, member in enumerate(members):
+                clip = Path(scratch) / f"{number}.flac"
+                clip.write_bytes(_read_flac(archive, member))
+                paths.append(clip)
+            recording = Path(scratch) / "rainbow.wav"
+            # Download workers can run concurrently. Keep Praat calls serial.
+            with _PRAAT_LOCK:
+                sound = parselmouth.Sound.concatenate(
+                    [parselmouth.Sound(str(path)) for path in paths]
+                )
+                sound.save(str(recording), parselmouth.SoundFileFormat.WAV)
+        publish_with_receipt(recording, target, entry.reference_source or {})
 
 
 def materialize_entries(
@@ -289,7 +260,7 @@ def materialize_entries(
     """Fetch only selected members using bounded workers sharing the pinned index bytes."""
     by_speaker: dict[str, list[tuple[CorpusEntry, Path]]] = defaultdict(list)
     for entry, path in targets:
-        if force or cached_audio_sha256(path, entry.reference_source) is None:
+        if force or not cached_file_matches(path, entry.reference_source or {}):
             by_speaker[entry.speaker_id].append((entry, path))
     if not by_speaker:
         return
@@ -304,8 +275,7 @@ def materialize_entries(
         ):
             for speaker in batch:
                 for entry, path in by_speaker[speaker]:
-                    digest = _materialize_recording(archive, entry, path)
-                    write_audio_receipt(path, entry.reference_source, digest)
+                    _materialize_recording(archive, entry, path)
                 logger.info("Cached VCTK mic1 recordings for %s", speaker)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:

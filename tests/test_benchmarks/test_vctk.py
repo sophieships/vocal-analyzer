@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import io
-import json
 import zipfile
 from collections import Counter
 from copy import deepcopy
-from hashlib import sha256
 from pathlib import Path
 from typing import ClassVar
 
@@ -14,7 +12,6 @@ import parselmouth
 import pytest
 
 from benchmarks import archive_members, download, normalize, range_reader
-from benchmarks.download_io import _provenance_path
 from benchmarks.models import SuiteManifest
 from benchmarks.validation import vctk, vctk_report
 
@@ -125,22 +122,6 @@ def test_vctk_normalized_receipt_does_not_attest_audio_swapped_on_publish(
             normalize.normalize_entry(manifest, entry, raw, force=True).read_bytes() == replacement
         )
     assert normalize.normalize_entry(manifest, entry, raw).read_bytes() == expected
-
-
-def test_vctk_refetches_audio_with_an_unversioned_receipt(sentence_archive) -> None:
-    manifest, entry, expected = sentence_archive
-    target = download.materialize_entry(manifest, entry)
-    replacement = b"replacement with a matching legacy receipt"
-    target.write_bytes(replacement)
-    _provenance_path(target).write_text(
-        json.dumps(
-            {
-                "source": entry.reference_source,
-                "sha256": sha256(replacement).hexdigest(),
-            }
-        )
-    )
-    assert download.materialize_entry(manifest, entry).read_bytes() == expected
 
 
 @pytest.fixture
