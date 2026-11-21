@@ -34,7 +34,9 @@ needs fixing.
   their own server and data directory.
 - `make web-build` compiles the CSS bundle from `web/ui-src/`; it is a build output and never committed.
 - A benchmark suite runs for several minutes; start it in the background and resume on
-  its completion notification.
+  its completion notification. A new worktree has no corpora: run `make bench-cache-link`
+  in it first, so the suite reads the ones the machine already holds in
+  `~/.cache/vocal-analyzer/benchmarks` and adds the ones it downloads.
 
 ## Pull requests
 

@@ -4,6 +4,23 @@
 bench: ## Run the benchmark harness (BENCH_ARGS accepts suite/corridor options)
 	uv run python -m benchmarks.run $(BENCH_ARGS)
 
+BENCH_SHARED_CACHE ?= $(HOME)/.cache/vocal-analyzer/benchmarks
+
+.PHONY: bench-cache-link
+bench-cache-link: ## Read and keep downloaded corpora in BENCH_SHARED_CACHE, so a new worktree downloads none of them again
+	@mkdir -p benchmarks/.cache
+	@for name in downloads corpus; do \
+		if [ -L "benchmarks/.cache/$$name" ]; then \
+			echo "benchmarks/.cache/$$name is linked to $$(readlink "benchmarks/.cache/$$name")"; \
+		elif [ -e "benchmarks/.cache/$$name" ]; then \
+			echo "benchmarks/.cache/$$name holds this checkout's own files; move them away to link it"; exit 1; \
+		else \
+			mkdir -p "$(BENCH_SHARED_CACHE)/$$name" && \
+			ln -s "$(BENCH_SHARED_CACHE)/$$name" "benchmarks/.cache/$$name" && \
+			echo "benchmarks/.cache/$$name -> $(BENCH_SHARED_CACHE)/$$name"; \
+		fi; \
+	done
+
 .PHONY: bench-munson-dolquist
 bench-munson-dolquist: ## Run the OSF stimulus suite, including workbook support for a cold cache
 	uv run --extra perception python -m benchmarks.run --suite munson-dolquist $(BENCH_ARGS)
