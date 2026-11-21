@@ -1,19 +1,20 @@
 """Pytest plugin: record coverage per test, crediting shared fixtures to every user.
 
 Load it with ``-p scripts.test_audit.contexts`` next to ``--cov`` (and without
-``--cov-context``). A test's own setup and call run under the context ``<nodeid>|run``,
+``--cov-context``). A test's setup, call and teardown run under the context ``<nodeid>|run``,
 where ``<nodeid>`` is the pytest node id without the ``@<group>`` suffix xdist adds under
 ``--dist loadgroup``. A fixture wider than function scope runs once for many tests, so
-each instance of it (one setup on one xdist worker) runs under its own
+each instance of it (one setup on one xdist worker) and its teardown run under their own
 ``fixture|<worker>:<n>|<id>`` context instead, and the plugin writes which instances each
 test used to ``<VOCAL_TEST_AUDIT_OUT>/fixtures-<worker>.jsonl``, with the
 test's outcome, duration and markers and whether the test or one of its shared fixtures
-started a subprocess (seen through the interpreter's audit events). Teardown is not
-recorded. :mod:`scripts.test_audit.matrix` joins the two.
+started a subprocess (seen through the interpreter's audit events).
+:mod:`scripts.test_audit.matrix` joins the two.
 """
 
 from __future__ import annotations
 
+import functools
 import itertools
 import json
 import os
@@ -107,11 +108,14 @@ def pytest_fixture_setup(fixturedef: Any, request: Any) -> Generator[None, None,
     index = request.param_index if hasattr(request, "param") else None
     context = _instance[fixturedef] = fixture_context(fixturedef, index)
     resolved = dict(request._fixture_defs)
+    # A fixture's finalizers run last in, first out, so these two bracket its teardown.
+    fixturedef.addfinalizer(_pop)
     _push(context)
     try:
         yield
     finally:
         _pop()
+        fixturedef.addfinalizer(functools.partial(_push, context))
         # Fixtures this setup fetched with request.getfixturevalue(); a later test that
         # finds this instance cached does not fetch them again.
         fetched = [d for name, d in request._fixture_defs.items() if resolved.get(name) is not d]
@@ -146,9 +150,9 @@ def pytest_runtest_teardown(item: pytest.Item) -> Generator[None, None, None]:
     if request:
         used = _shared_instances(request, request._fixture_defs.values())
         _records[item.nodeid]["fixtures"] = _with_needs(used)
+    yield
     _stack[:] = [""]
     _switch("")
-    yield
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:

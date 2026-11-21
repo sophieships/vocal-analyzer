@@ -359,3 +359,27 @@ def test_each_test_is_credited_with_the_shared_fixture_instance_it_used(
         frozenset({"worker_first"}),
         frozenset({"worker_other"}),
     }
+
+
+@pytest.mark.parametrize("mode", ["serial", "two_workers"])
+def test_teardown_is_credited_to_the_tests_that_used_what_it_tears_down(
+    mode: str, request: pytest.FixtureRequest
+) -> None:
+    audit: Audit = request.getfixturevalue(mode)
+    assert _rows(
+        audit, "test_b.py::test_teardowns", "test_b.py::TestClass::test_class_teardown"
+    ) == {
+        "tests/test_b.py::test_teardowns": {
+            "function_teardown",
+            "module_teardown",
+            "package_teardown",
+            "session_teardown",
+        },
+        "tests/test_b.py::TestClass::test_class_teardown": {"class_teardown"},
+    }
+    teardowns = {"module_teardown", "package_teardown", "session_teardown", "class_teardown"}
+    others = {t for t, row in audit.rows.items() if row & teardowns} - {
+        "tests/test_b.py::test_teardowns",
+        "tests/test_b.py::TestClass::test_class_teardown",
+    }
+    assert others == set()
