@@ -19,13 +19,9 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import http.client
 import io
 import json
 import math
-import time
-import urllib.error
-import urllib.request
 import zipfile
 from collections import Counter
 from collections.abc import Iterable, Mapping
@@ -37,6 +33,7 @@ import numpy as np
 
 from benchmarks.download_io import _write_json_atomic
 from benchmarks.models import ArchiveSpec, CorpusEntry
+from benchmarks.range_reader import RangeReader
 from benchmarks.validation import csl, egg_f0
 from benchmarks.validation.ptdb_tug import _write_bytes_atomic
 from vocal_analyzer.engine.audio import MIN_DURATION_SECONDS
@@ -76,66 +73,6 @@ REFERENCE_TIME_STEP_S = 0.01
 # Enough of a member's start to hold the CSL header chunks before SDA_.
 CSL_HEAD_BYTES = 4096
 RANGE_BUFFER_BYTES = 512 * 1024
-HTTP_TIMEOUT_S = 60
-# Zenodo drops an occasional range response mid-body (IncompleteRead after a few
-# hundred sessions in the first full fetch); a fresh request for the same range
-# succeeds, so each range read gets a few attempts with a growing pause.
-RANGE_ATTEMPTS = 4
-RANGE_RETRY_DELAY_S = 2.0
-
-
-class RangeReader(io.RawIOBase):
-    """A seekable read-only file over an HTTP resource that serves byte ranges."""
-
-    def __init__(self, url: str, size: int) -> None:
-        self.url = url
-        self.size = size
-        self.position = 0
-
-    def readable(self) -> bool:
-        return True
-
-    def seekable(self) -> bool:
-        return True
-
-    def tell(self) -> int:
-        return self.position
-
-    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
-        base = {io.SEEK_SET: 0, io.SEEK_CUR: self.position, io.SEEK_END: self.size}[whence]
-        self.position = base + offset
-        return self.position
-
-    def readinto(self, buffer: bytearray | memoryview) -> int:  # type: ignore[override]
-        if self.position >= self.size or len(buffer) == 0:
-            return 0
-        end = min(self.size, self.position + len(buffer)) - 1
-        request = urllib.request.Request(
-            self.url,
-            headers={
-                "Range": f"bytes={self.position}-{end}",
-                "User-Agent": "vocal-analyzer-benchmarks",
-            },
-        )
-        payload = self._fetch(request)
-        buffer[: len(payload)] = payload
-        self.position += len(payload)
-        return len(payload)
-
-    def _fetch(self, request: urllib.request.Request) -> bytes:
-        for attempt in range(1, RANGE_ATTEMPTS + 1):
-            try:
-                with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_S) as response:
-                    if response.status != 206:
-                        raise RuntimeError(
-                            f"{self.url} ignored the range request (HTTP {response.status})"
-                        )
-                    return bytes(response.read())
-            except (http.client.IncompleteRead, urllib.error.URLError, TimeoutError):
-                if attempt == RANGE_ATTEMPTS:
-                    raise
-                time.sleep(RANGE_RETRY_DELAY_S * attempt)
-        raise AssertionError("unreachable")
 
 
 def open_remote_zip(url: str = HEALTHY_ZIP_URL, size: int = HEALTHY_ZIP_SIZE) -> zipfile.ZipFile:

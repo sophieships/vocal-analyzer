@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import http.client
 import io
 import json
 import struct
@@ -13,6 +12,7 @@ import numpy as np
 import parselmouth
 import pytest
 
+from benchmarks import range_reader
 from benchmarks.models import ArchiveSpec
 from benchmarks.validation import csl, egg_f0, svd, svd_reference
 
@@ -129,58 +129,21 @@ def test_range_reader_reads_a_member_through_byte_ranges(
 
     class Response(io.BytesIO):
         status = 206
+        headers: dict[str, str]
 
     def fake_urlopen(request: object, timeout: float) -> Response:
         header = request.get_header("Range")  # type: ignore[attr-defined]
         requested.append(header)
         start, end = (int(v) for v in header.removeprefix("bytes=").split("-"))
-        return Response(payload[start : end + 1])
+        response = Response(payload[start : end + 1])
+        response.headers = {"Content-Range": f"bytes {start}-{end}/{len(payload)}"}
+        return response
 
-    monkeypatch.setattr(svd.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(range_reader.urllib.request, "urlopen", fake_urlopen)
 
     with svd.open_remote_zip("https://example.test/healthy.zip", len(payload)) as archive:
         assert archive.read("a/b.txt") == b"hello " * 1000
     assert requested and all(h.startswith("bytes=") for h in requested)
-
-
-def test_range_reader_retries_a_truncated_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    payload = bytes(range(256)) * 4
-    sleeps: list[float] = []
-    calls = 0
-
-    class Response(io.BytesIO):
-        status = 206
-
-    def fake_urlopen(request: object, timeout: float) -> Response:
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            raise http.client.IncompleteRead(b"partial", 10)
-        header = request.get_header("Range")  # type: ignore[attr-defined]
-        start, end = (int(v) for v in header.removeprefix("bytes=").split("-"))
-        return Response(payload[start : end + 1])
-
-    monkeypatch.setattr(svd.urllib.request, "urlopen", fake_urlopen)
-    monkeypatch.setattr(svd.time, "sleep", sleeps.append)
-
-    reader = svd.RangeReader("https://example.test/healthy.zip", len(payload))
-    reader.seek(100)
-    buffer = bytearray(8)
-    assert reader.readinto(buffer) == 8
-    assert bytes(buffer) == bytes(range(100, 108))
-    assert sleeps == [2.0]
-
-
-def test_range_reader_gives_up_after_its_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_urlopen(request: object, timeout: float) -> object:
-        raise http.client.IncompleteRead(b"", 10)
-
-    monkeypatch.setattr(svd.urllib.request, "urlopen", fake_urlopen)
-    monkeypatch.setattr(svd.time, "sleep", lambda _seconds: None)
-
-    reader = svd.RangeReader("https://example.test/healthy.zip", 64)
-    with pytest.raises(http.client.IncompleteRead):
-        reader.readinto(bytearray(8))
 
 
 def _synthetic_egg(f0_hz: float, seconds: float) -> np.ndarray:
