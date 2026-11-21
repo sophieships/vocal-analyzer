@@ -6,8 +6,10 @@ files and nothing is copied.
 
 After collection the plugin replaces pytest's run loop. For each entry of the plan it
 forks a child, activates the entry's mutant, runs the entry's tests in order and
-reports each outcome; mode ``first`` stops at the first failing test. The empty mutant
-name is the control run. Run it without xdist; ``--audit-jobs`` children run at once.
+reports each outcome; mode ``first`` stops at the first failing test. A test that crashes
+the child or outlives the entry's timeout gets the outcome ``crashed`` or ``timeout``, and
+in mode ``all`` a new child runs the tests after it. The empty mutant name is the control
+run. Run it without xdist; ``--audit-jobs`` children run at once.
 
 Environment (read when the plugin is imported, before conftest files import the code):
 
@@ -34,6 +36,7 @@ import signal
 import subprocess
 import sys
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -41,6 +44,9 @@ from typing import Any
 import pytest
 
 from scripts.test_audit.mutants import mutated_source
+
+#: Test outcomes that kill a mutant whatever the test did before.
+FAILURES = frozenset({"failed", "crashed", "timeout"})
 
 #: Directories the run and each mutant child get fresh, by environment variable: a mutant
 #: in the path helpers can defeat tests/conftest.py's isolation, and one mutant's writes
@@ -198,31 +204,37 @@ def _set_mutant(name: str) -> None:
     set_mutant_under_test(name)
 
 
-def _run_entry(
-    session: pytest.Session, items: dict[str, pytest.Item], entry: dict[str, Any], progress: Path
+@dataclass
+class _Job:
+    """One child's share of a plan entry, with what earlier children of the entry recorded."""
+
+    entry: dict[str, Any]
+    tests: list[str]
+    outcomes: list[dict[str, Any]] = field(default_factory=list)
+    statuses: list[str] = field(default_factory=list)
+
+
+def _run_job(
+    session: pytest.Session, items: dict[str, pytest.Item], job: _Job, progress: Path
 ) -> None:
-    """Child process: activate the mutant and run the entry's tests, one line per test."""
+    """Child process: activate the mutant and run the job's tests, writing each test's id
+    before it runs and its outcome after, so the parent sees which test a crash hit."""
     os.environ.update(_sandbox(progress.with_suffix(".home")))
-    _set_mutant(entry["mutant"])
-    tests = [items[t] for t in entry["tests"] if t in items]
+    _set_mutant(job.entry["mutant"])
+    tests = [items[t] for t in job.tests if t in items]
     with progress.open("a") as handle:
         for index, item in enumerate(tests):
             nextitem = tests[index + 1] if index + 1 < len(tests) else None
+            handle.write(json.dumps({"test": item.nodeid}) + "\n")
+            handle.flush()
             started = time.monotonic()
             reports = _run_item(item, nextitem)
-            failed = any(r.failed for r in reports)
-            handle.write(
-                json.dumps(
-                    {
-                        "test": item.nodeid,
-                        "failed": failed,
-                        "seconds": round(time.monotonic() - started, 3),
-                    }
-                )
-                + "\n"
-            )
+            outcome = "failed" if any(r.failed for r in reports) else "passed"
+            seconds = round(time.monotonic() - started, 3)
+            handle.write(json.dumps({"test": item.nodeid, "outcome": outcome, "seconds": seconds}))
+            handle.write("\n")
             handle.flush()
-            if failed and entry.get("mode") == "first":
+            if outcome == "failed" and job.entry["mode"] == "first":
                 session._setupstate.teardown_exact(None)
                 break
 
@@ -233,29 +245,30 @@ def _run_item(item: pytest.Item, nextitem: pytest.Item | None) -> list[pytest.Te
     return runtestprotocol(item, nextitem=nextitem, log=False)
 
 
-def _finish(entry: dict[str, Any], progress: Path, status: str, results: Path) -> None:
-    lines = progress.read_text().splitlines() if progress.exists() else []
-    outcomes = [json.loads(line) for line in lines]
-    done = {o["test"] for o in outcomes}
-    if status == "timeout":
-        hung = next((t for t in entry["tests"] if t not in done), None)
-        if hung is not None:
-            outcomes.append({"test": hung, "failed": True, "timeout": True})
-    with results.open("a") as handle:
-        handle.write(
-            json.dumps(
-                {
-                    "mutant": entry["mutant"],
-                    "mode": entry["mode"],
-                    "tests": entry["tests"],
-                    "status": status,
-                    "outcomes": outcomes,
-                }
-            )
-            + "\n"
-        )
+def _finish(job: _Job, progress: Path, status: str, results: Path, pending: list[_Job]) -> None:
+    """Record a child's outcomes, or queue a new child for the tests after a crashed one."""
+    running = None
+    for record in _jsonl(progress):
+        if "outcome" in record:
+            job.outcomes.append(record)
+            running = None
+        else:
+            running = record["test"]
     progress.unlink(missing_ok=True)
     _remove(progress.with_suffix(".home"))
+    job.statuses.append(status)
+    if running is not None:
+        job.outcomes.append(
+            {"test": running, "outcome": "timeout" if status == "timeout" else "crashed"}
+        )
+        rest = job.tests[job.tests.index(running) + 1 :]
+        if rest and job.entry["mode"] == "all":
+            pending.append(_Job(job.entry, rest, job.outcomes, job.statuses))
+            return
+    entry = {key: job.entry[key] for key in ("mutant", "mode", "tests")}
+    with results.open("a") as handle:
+        status = ", ".join(job.statuses)
+        handle.write(json.dumps({**entry, "status": status, "outcomes": job.outcomes}) + "\n")
 
 
 def pytest_runtestloop(session: pytest.Session) -> bool | None:
@@ -270,38 +283,40 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
     jobs = session.config.getoption("--audit-jobs")
     work = results.parent / f"{results.stem}.progress"
     work.mkdir(parents=True, exist_ok=True)
-    running: dict[int, tuple[dict[str, Any], float, Path]] = {}
-    pending = list(reversed(plan))
+    running: dict[int, tuple[_Job, float, Path]] = {}
+    pending = [_Job(entry, entry["tests"]) for entry in reversed(plan)]
     total = len(plan)
+    children = 0
     while pending or running:
         while pending and len(running) < jobs:
-            entry = pending.pop()
-            progress = work / f"{len(pending)}.jsonl"
+            job = pending.pop()
+            children += 1
+            progress = work / f"{children}.jsonl"
             progress.unlink(missing_ok=True)
             _remove(progress.with_suffix(".home"))
             pid = os.fork()
             if pid == 0:
                 status = 0
                 try:
-                    _run_entry(session, items, entry, progress)
+                    _run_job(session, items, job, progress)
                 except BaseException:  # the child must never return into pytest
                     status = 1
                 os._exit(status)
-            running[pid] = (entry, time.monotonic(), progress)
+            running[pid] = (job, time.monotonic(), progress)
         pid, status = os.waitpid(-1, os.WNOHANG)
         if pid == 0:
             now = time.monotonic()
-            for child, (entry, started, progress) in list(running.items()):
-                if now - started > entry.get("timeout", 120):
+            for child, (job, started, progress) in list(running.items()):
+                if now - started > job.entry.get("timeout", 120):
                     os.kill(child, signal.SIGKILL)
                     os.waitpid(child, 0)
                     del running[child]
-                    _finish(entry, progress, "timeout", results)
+                    _finish(job, progress, "timeout", results, pending)
             time.sleep(0.02)
             continue
-        entry, _, progress = running.pop(pid)
+        job, _, progress = running.pop(pid)
         code = os.waitstatus_to_exitcode(status)
-        _finish(entry, progress, "ok" if code == 0 else f"exit {code}", results)
+        _finish(job, progress, "ok" if code == 0 else f"exit {code}", results, pending)
         done = total - len(pending) - len(running)
         if done % 200 == 0:
             print(f"test-audit: {done}/{total} mutants", file=sys.stderr, flush=True)

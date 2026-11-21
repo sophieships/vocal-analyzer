@@ -46,7 +46,7 @@ from scripts.test_audit.mutants import (
     rust_binding_lines,
     sample_per_line,
 )
-from scripts.test_audit.mutation import run_plan
+from scripts.test_audit.mutation import FAILURES, run_plan
 
 EXCLUDED_MARKERS = {"frontend", "requires_node", "live_python", "performance"}
 EXCLUDED_PATHS = ("tests/test_rust_core/", "tests/e2e/")
@@ -253,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     control_seconds = {
         o["test"]: float(o.get("seconds", 0.0)) for r in control for o in r["outcomes"]
     }
-    control_ok = {o["test"] for r in control for o in r["outcomes"] if not o["failed"]}
+    control_ok = {o["test"] for r in control for o in r["outcomes"] if o["outcome"] not in FAILURES}
 
     def tests_of(m: dict[str, object], mask: np.ndarray) -> list[str]:
         return [audit.tests[i] for i in ranked(m, mask) if audit.tests[i] in control_ok]
@@ -271,7 +271,9 @@ def main(argv: list[str] | None = None) -> int:
                 }
             )
     keep_results = run_plan("keep", keep_plan, out, mutate, args.jobs, args.root)
-    killed_by_keep = {r["mutant"] for r in keep_results if any(o["failed"] for o in r["outcomes"])}
+    killed_by_keep = {
+        r["mutant"] for r in keep_results if any(o["outcome"] in FAILURES for o in r["outcomes"])
+    }
 
     drop_plan = []
     for name, m in mutants.items():
@@ -286,7 +288,10 @@ def main(argv: list[str] | None = None) -> int:
                 }
             )
     drop_results = run_plan("drop", drop_plan, out, mutate, args.jobs, args.root)
-    killers = {r["mutant"]: {o["test"] for o in r["outcomes"] if o["failed"]} for r in drop_results}
+    killers = {
+        r["mutant"]: {o["test"] for o in r["outcomes"] if o["outcome"] in FAILURES}
+        for r in drop_results
+    }
 
     needed = greedy(killers, durations)
     wave_tests = {audit.tests[i] for i in np.flatnonzero(wave)}

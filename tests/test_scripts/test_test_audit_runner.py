@@ -126,7 +126,7 @@ def test_mutants_that_cannot_take_effect_stop_the_run(
 def test_each_mutant_child_starts_with_empty_home_and_data_directories(run: Run) -> None:
     plan = [entry(MUTANT, ["test_fresh_dirs"]), entry("", ["test_fresh_dirs"])]
     results = run(plan, jobs=1)
-    assert [o["failed"] for r in results for o in r["outcomes"]] == [False, False]
+    assert [o["outcome"] for r in results for o in r["outcomes"]] == ["passed", "passed"]
 
 
 def test_a_rerun_reuses_only_results_whose_whole_plan_entry_is_unchanged(
@@ -137,3 +137,14 @@ def test_a_rerun_reuses_only_results_whose_whole_plan_entry_is_unchanged(
     results = run([entry(MUTANT, ["test_check", "test_marked"]), unchanged])
     assert sorted(len(r["outcomes"]) for r in results) == [1, 2]  # type: ignore[arg-type]
     assert len((tmp_path / "plan.results.jsonl").read_text().splitlines()) == 2
+
+
+def test_a_crash_or_timeout_counts_against_the_test_that_was_running(run: Run) -> None:
+    results = run(
+        [
+            entry(MUTANT, ["test_missing", "test_hang"], timeout=0.5),
+            entry(MUTANT, ["test_crash", "test_check"]),
+        ]
+    )
+    outcomes = {o["test"].split("::")[1]: o["outcome"] for r in results for o in r["outcomes"]}
+    assert outcomes == {"test_hang": "timeout", "test_crash": "crashed", "test_check": "failed"}
