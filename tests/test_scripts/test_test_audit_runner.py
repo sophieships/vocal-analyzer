@@ -38,6 +38,11 @@ def test_crash():
         os._exit(7)
 
 
+def test_exit():
+    if f() != 1:
+        os._exit(0)
+
+
 def test_check():
     assert f() == 1
 
@@ -162,6 +167,12 @@ def test_a_crash_or_timeout_counts_against_the_test_that_was_running(run: Run) -
     )
     outcomes = {o["test"].split("::")[1]: o["outcome"] for r in results for o in r["outcomes"]}
     assert outcomes == {"test_hang": "timeout", "test_crash": "crashed", "test_check": "failed"}
+
+
+def test_a_test_that_ends_the_child_with_status_0_kills_nothing(run: Run) -> None:
+    results = run([entry(MUTANT, ["test_exit", "test_check"], mode="first")])
+    outcomes = {o["test"].split("::")[1]: o["outcome"] for r in results for o in r["outcomes"]}
+    assert outcomes == {"test_exit": "exited", "test_check": "failed"}
 
 
 def test_a_skip_or_xfail_under_a_mutant_is_reported_as_such(run: Run) -> None:

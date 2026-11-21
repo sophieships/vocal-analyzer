@@ -9,7 +9,9 @@ forks a child, activates the entry's mutant, runs the entry's tests in order and
 reports each outcome: ``passed``, ``failed``, ``skipped`` or ``xfailed`` (a non-strict
 xfail that passes is ``passed``). Mode ``first`` stops at the first failing test. A test
 that crashes the child or outlives the entry's timeout gets the outcome ``crashed`` or
-``timeout``, and in mode ``all`` a new child runs the tests after it. The empty mutant
+``timeout``, and in mode ``all`` a new child runs the tests after it. A test that ends the
+child with status 0 gets ``exited``, which kills nothing (plain pytest would exit 0 too),
+and the tests after it run in either mode. The empty mutant
 name is the control run. Run it without xdist; ``--audit-jobs`` children run at once.
 
 Environment (read when the plugin is imported, before conftest files import the code):
@@ -267,11 +269,10 @@ def _finish(job: _Job, progress: Path, status: str, results: Path, pending: list
     _remove(progress.with_suffix(".home"))
     job.statuses.append(status)
     if running is not None:
-        job.outcomes.append(
-            {"test": running, "outcome": "timeout" if status == "timeout" else "crashed"}
-        )
+        outcome = "timeout" if status == "timeout" else "exited" if status == "ok" else "crashed"
+        job.outcomes.append({"test": running, "outcome": outcome})
         rest = job.tests[job.tests.index(running) + 1 :]
-        if rest and job.entry["mode"] == "all":
+        if rest and (job.entry["mode"] == "all" or outcome not in FAILURES):
             pending.append(_Job(job.entry, rest, job.outcomes, job.statuses))
             return
     entry = {key: job.entry[key] for key in ("mutant", "mode", "tests")}
