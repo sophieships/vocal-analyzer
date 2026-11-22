@@ -294,3 +294,113 @@ def test_regression_score_macro_mae_fails_when_no_valid_target_scores() -> None:
 
     with pytest.raises(ValueError, match="no valid target MAE scores"):
         _ = score.macro_mae
+
+
+_GROUPS = ["a", "a", "b", "b", "c", "c"]
+
+
+@pytest.mark.parametrize(
+    ("call", "message"),
+    [
+        (lambda: grouped_train_test_split(["a", "a"]), "At least two groups are required"),
+        (
+            lambda: grouped_train_test_split(_GROUPS, test_fraction=1.0),
+            "test_fraction must be between 0 and 1",
+        ),
+        (lambda: grouped_k_fold_indices(_GROUPS, n_splits=1), "n_splits must be at least 2"),
+        (
+            lambda: grouped_k_fold_indices(_GROUPS, n_splits=4),
+            "n_splits cannot exceed the number of unique groups",
+        ),
+        (lambda: grouped_k_fold_indices([["a"], ["b"]]), "groups must be a 1D array"),
+        (lambda: grouped_k_fold_indices([]), "groups must not be empty"),
+        (
+            lambda: score_predictions([[1.0, 2.0]], [[1.0, 2.0]], target_names=("x",)),
+            "target_names length must match target columns",
+        ),
+        (
+            lambda: score_predictions(np.empty((0, 1)), np.empty((0, 1)), target_names=("x",)),
+            "At least one held-out sample is required",
+        ),
+        (
+            lambda: score_predictions([1.0, np.nan], [1.0, 2.0], target_names=("x",)),
+            "Scores require finite truth and predictions",
+        ),
+        (
+            lambda: score_predictions(np.ones((1, 1, 1)), np.ones((1, 1, 1)), target_names=("x",)),
+            "targets must be a 2D array",
+        ),
+        (
+            lambda: held_out_ridge_score(
+                [1.0, 2.0, 3.0], [1.0], groups=["a"], feature_names=("f", "g"), target_names=("x",)
+            ),
+            "1D features length must match feature_names",
+        ),
+        (
+            lambda: held_out_ridge_score(
+                np.ones((2, 2, 1)),
+                [1.0, 2.0],
+                groups=["a", "b"],
+                feature_names=("f", "g"),
+                target_names=("x",),
+            ),
+            "features must be a 2D array",
+        ),
+        (
+            lambda: held_out_ridge_score(
+                np.ones((2, 3)),
+                [1.0, 2.0],
+                groups=["a", "b"],
+                feature_names=("f", "g"),
+                target_names=("x",),
+            ),
+            "features column count must match feature_names",
+        ),
+        (
+            lambda: cross_validate_ridge(
+                np.ones((3, 1)),
+                [1.0, 2.0],
+                groups=["a", "b", "c"],
+                feature_names=("f",),
+                target_names=("x",),
+            ),
+            "features and targets must have the same row count",
+        ),
+        (
+            lambda: cross_validate_ridge(
+                np.ones((2, 1)),
+                [1.0, 2.0],
+                groups=["a", "b", "c"],
+                feature_names=("f",),
+                target_names=("x",),
+            ),
+            "groups length must match row count",
+        ),
+        (
+            lambda: RegressionScore((_metric("x", 0.5, 1.0),), 1, schema_version="v0"),
+            "Unsupported validation schema 'v0'",
+        ),
+        (lambda: RegressionScore((_metric("x", 0.5, 1.0),), 0), "n_samples must be positive"),
+        (lambda: RegressionScore((), 1), "target_metrics must not be empty"),
+    ],
+)
+def test_validation_refuses_inputs_it_cannot_score(call, message: str) -> None:
+    with pytest.raises(ValueError) as refused:
+        call()
+
+    assert str(refused.value).startswith(message)
+
+
+def test_a_cross_validation_report_refuses_unusable_settings() -> None:
+    score = RegressionScore((_metric("x", 0.5, 1.0),), 4)
+    for settings, message in (
+        ({"n_splits": 1, "alpha": 1.0, "groups": ("a",)}, "n_splits must be at least 2"),
+        ({"n_splits": 2, "alpha": -0.1, "groups": ("a",)}, "alpha must be non-negative"),
+        ({"n_splits": 2, "alpha": 1.0, "groups": ()}, "groups must not be empty"),
+        (
+            {"n_splits": 2, "alpha": 1.0, "groups": ("a",), "schema_version": "v0"},
+            "Unsupported validation schema 'v0'",
+        ),
+    ):
+        with pytest.raises(ValueError, match=message):
+            validation_module.CrossValidationReport(score=score, **settings)
