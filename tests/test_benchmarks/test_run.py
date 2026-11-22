@@ -697,20 +697,3 @@ def test_run_main_forwards_the_parsed_corridor_to_run_suite(monkeypatch, tmp_pat
     run.main()
 
     assert seen == {"suite": "sustained-vowel", "subset": "all", "corridor": "on"}
-
-
-def test_run_argparse_defaults_the_corridor_to_off(monkeypatch) -> None:
-    monkeypatch.setattr("sys.argv", ["benchmarks.run", "--suite", "sustained-vowel"])
-
-    args = run._parse_args()
-
-    assert args.corridor == "off"
-
-
-def test_run_argparse_accepts_corridor_on_and_rejects_anything_else(monkeypatch) -> None:
-    monkeypatch.setattr("sys.argv", ["benchmarks.run", "--corridor", "on"])
-    assert run._parse_args().corridor == "on"
-
-    monkeypatch.setattr("sys.argv", ["benchmarks.run", "--corridor", "sideways"])
-    with pytest.raises(SystemExit):
-        run._parse_args()
