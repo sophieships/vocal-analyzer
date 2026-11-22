@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Literal, NotRequired, TypeAlias, TypedDict
 
-from benchmarks.archive_formats import VALID_ARCHIVE_FORMATS, ArchiveFormat
+from benchmarks.archive_formats import ARCHIVE_FORMATS, ArchiveFormat
 from benchmarks.result_payloads import AnalysisPayload, CorpusEntryMetadata
 
 ControlFormat = Literal["wav", "mp3"]
@@ -534,7 +534,7 @@ class ArchiveSpec:
             raise ValueError("ArchiveSpec.key must be non-empty")
         if not self.url:
             raise ValueError(f"ArchiveSpec '{self.key}' must define a URL")
-        if self.format not in VALID_ARCHIVE_FORMATS:
+        if self.format not in ARCHIVE_FORMATS:
             raise ValueError(f"ArchiveSpec '{self.key}' uses unsupported format '{self.format}'")
         if not self.digest_algorithm:
             raise ValueError(f"ArchiveSpec '{self.key}' must define a digest algorithm")

@@ -102,6 +102,9 @@ bench-ceiling-scorecard: ## Score formant-ceiling window stability and acceptanc
 .PHONY: bench-avid
 bench-avid: ## Run the local AVID effort suite; caches a 9.95 GB ZIP (AVID_ARGS="--out <dir>")
 	uv run python -m benchmarks.validation.avid_run $(AVID_ARGS)
+.PHONY: bench-vctk-report
+bench-vctk-report: ## Summarize a VCTK continuity run (VCTK_REPORT_ARGS="<run-dir> --rows <output.json>")
+	@uv run python -m benchmarks.validation.vctk_report $(VCTK_REPORT_ARGS)
 
 .PHONY: bench-reed-gender
 bench-reed-gender: ## Run the research-local Reed EGG and formant study (downloads about 2.5 GB)
