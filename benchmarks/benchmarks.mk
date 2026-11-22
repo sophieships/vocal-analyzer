@@ -103,6 +103,10 @@ bench-ceiling-scorecard: ## Score formant-ceiling window stability and acceptanc
 bench-avid: ## Run the local AVID effort suite; caches a 9.95 GB ZIP (AVID_ARGS="--out <dir>")
 	uv run python -m benchmarks.validation.avid_run $(AVID_ARGS)
 
+.PHONY: bench-reed-gender
+bench-reed-gender: ## Run the research-local Reed EGG and formant study (downloads about 2.5 GB)
+	uv run python -m benchmarks.validation.reed_gender_report
+
 .PHONY: bench-phone-aligner
 bench-phone-aligner: ## Score phone aligners on LibriSpeech test-clean; downloads about 1.2 GB (PHONE_ALIGNER_ARGS="--per-speaker 20")
 	uv run --extra transcribe --extra neural python -m benchmarks.phone_aligner.run $(PHONE_ALIGNER_ARGS)
