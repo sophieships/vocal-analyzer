@@ -301,8 +301,13 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 ci: lint typecheck fitness web-typecheck web-build web-test check-contracts bench-audit check-openapi test ## Run local equivalent of the GitHub Actions PR checks
 
 .PHONY: test-coverage
-test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
+test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage: src/vocal_analyzer against its floor, then benchmarks
 	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
+	$(MAKE) coverage-benchmarks
+
+.PHONY: coverage-benchmarks
+coverage-benchmarks: ## Report benchmarks/ coverage from the last coverage run; it has no floor
+	uv run coverage report --include="benchmarks/*" --fail-under=0 --skip-covered
 
 # Test-suite audit (scripts/test_audit/): tests that add no branch coverage or kill no
 # mutant the other tests miss, and code no test checks. Results go to AUDIT_OUT. pytest

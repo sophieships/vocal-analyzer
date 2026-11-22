@@ -94,9 +94,10 @@ first workflow run of each new contributor.
 
 Branch coverage runs on the Python 3.11 leg of the weekly and manual `ci.yml` runs of main;
 pull requests skip it. Run `make test-coverage` locally when a change adds or removes
-branches. It and the scheduled leg share `fail_under` in `pyproject.toml`. When coverage
-rises by a whole point, raise the floor in the same pull request; never lower it to admit
-untested code.
+branches. It and the scheduled leg share `fail_under` in `pyproject.toml`, which applies
+to `src/vocal_analyzer`; both also print the coverage of `benchmarks/`, which has no
+floor. When coverage of `src/vocal_analyzer` rises by a whole point, raise the floor in
+the same pull request; never lower it to admit untested code.
 
 ## Size limits
 
