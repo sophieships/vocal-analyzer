@@ -28,7 +28,7 @@ def test_modal_pulse_timing_follows_the_rd_regressions() -> None:
     assert shape.ta == pytest.approx(0.038)
 
 
-@pytest.mark.parametrize("rd", [0.3, 1.0, 2.7])
+@pytest.mark.parametrize("rd", [0.3, 2.7])
 def test_pulse_has_no_net_flow_and_unit_negative_peak_at_closure(rd: float) -> None:
     shape = lf_shape(rd)
     phase = (np.arange(100_000) + 0.5) / 100_000

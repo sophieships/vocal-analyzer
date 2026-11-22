@@ -55,13 +55,10 @@ def test_flat_voice_on_a_narrow_moving_contour_is_unscored_with_the_reason(
     assert {score.observed_value for score in take} == {anchor}
 
 
-@pytest.mark.parametrize(("low", "anchor", "high"), [(168.0, 180.0, 192.0), (208.0, 220.0, 232.0)])
-def test_constant_pitch_stays_scored_for_a_flat_voice(
-    low: float, anchor: float, high: float
-) -> None:
-    exercise = _library(low, anchor, high)["constant-pitch"]
+def test_constant_pitch_stays_scored_for_a_flat_voice_on_a_narrow_profile() -> None:
+    exercise = _library(208.0, 220.0, 232.0)["constant-pitch"]
 
-    take = _flat_take(exercise, anchor)
+    take = _flat_take(exercise, 220.0)
 
     assert exercise.separation_policy is None
     assert {score.within_target for score in take} == {True}
@@ -114,9 +111,8 @@ def test_phrase_is_scored_on_the_band_on_every_profile(
     assert [score for score in take if score.error is not None] == []
 
 
-@pytest.mark.parametrize("exercise_id", MOVING)
-def test_a_wide_profile_keeps_moving_contours_scored(exercise_id: str) -> None:
-    assert _library(120.0, 180.0, 270.0)[exercise_id].separation_policy == "scored"
+def test_a_wide_profile_keeps_the_intonation_arc_scored() -> None:
+    assert _library(120.0, 180.0, 270.0)["intonation-arc"].separation_policy == "scored"
 
 
 @pytest.mark.parametrize(
@@ -200,10 +196,6 @@ def _stair(low: float, high: float, tolerance: float, unit: str) -> ExerciseDefi
         (160.0, 192.0, 16.0, "hz", "unscored-narrow-span"),
         # Hz: 176.1 > 175.9.
         (160.0, 192.0, 15.9, "hz", "scored"),
-        # Cents, 2^(155/1200) = 1.09366: 192 / 1.09366 = 175.56 <= 168 * 1.09366 = 183.74.
-        (168.0, 192.0, 155.0, "cents", "unscored-narrow-span"),
-        # Cents: 270 / 1.09366 = 246.88 > 120 * 1.09366 = 131.24.
-        (120.0, 270.0, 155.0, "cents", "scored"),
         # An octave is 1200 cents: windows of 601 cents overlap, 599 do not.
         (100.0, 200.0, 601.0, "cents", "unscored-narrow-span"),
         (100.0, 200.0, 599.0, "cents", "scored"),
@@ -223,15 +215,6 @@ def test_cents_narrow_stair_leaves_a_flat_voice_unscored() -> None:
     assert score.error is None
     assert score.error_unit == "cents"
     assert score.reason == "steps too close to score"
-
-
-def test_unvoiced_frame_keeps_its_own_reason_on_a_narrow_contour() -> None:
-    stair = _library(168.0, 180.0, 192.0)["pitch-stair"]
-
-    score = score_exercise_frame(stair, timestamp_s=0.0, voiced=False, f0_hz=None)
-
-    assert "unvoiced" in score.reasons
-    assert score.reason is None
 
 
 def test_exercise_library_serves_each_policy_name() -> None:

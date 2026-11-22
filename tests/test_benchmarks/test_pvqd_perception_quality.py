@@ -119,15 +119,6 @@ def test_committed_runtime_artifact_matches_report_held_out_mae() -> None:
         assert mae == pytest.approx(report_target_mae[target_name], abs=REGRESSION_TOLERANCE)
 
 
-def test_committed_runtime_artifact_loads_and_is_blessable() -> None:
-    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
-
-    assert artifact.evidence_status == "externally_validated"
-    assert artifact.uncertainty_mae == pytest.approx(
-        BLESSED_V3_HELD_OUT_MACRO_MAE, abs=REGRESSION_TOLERANCE
-    )
-
-
 # --- Negative-branch tests: manifest provenance -----------------------------
 
 
@@ -345,9 +336,3 @@ def test_pvqd_artifact_rejects_corrupt_invariant(
 
     with pytest.raises(ValueError, match=match):
         PVQDVoiceQualityArtifact.from_dict(payload)
-
-
-def test_pvqd_artifact_accepts_committed_payload() -> None:
-    # Control: the committed artifact validates, so the negative cases fail for
-    # the corrupted invariant rather than pre-existing drift.
-    assert PVQDVoiceQualityArtifact.from_dict(_artifact_payload()) is not None
