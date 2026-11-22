@@ -38,19 +38,13 @@ export function deniedMicrophone() {
   }, { scope: 'worker' }];
 }
 
-// Muted launch options (a worker fixture for `test.use`) for a device whose own setting asks for
-// the `scheme` color scheme ('light' or 'dark'). Playwright's Firefox stops applying its emulated
-// color scheme once a page sent with Cross-Origin-Opener-Policy: same-origin opens, as every page
-// of a release is, and the page then reads the browser's own setting; Firefox launches with that
-// setting. The other engines keep the emulated scheme (`colorScheme`), so their launch is unchanged.
-export function deviceColorScheme(scheme) {
-  return [async ({ browserName }, use) => {
-    if (browserName === 'chromium') {
-      await use(MUTED.chromium);
-    } else if (browserName === 'firefox') {
-      await use({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'ui.systemUsesDarkTheme': scheme === 'dark' ? 1 : 0 } });
-    } else await use({});
-  }, { scope: 'worker' }];
+// Launches Firefox (`playwright.firefox`) muted, as a device whose own setting asks for the
+// `scheme` color scheme ('light' or 'dark'). Playwright's Firefox stops applying its emulated color
+// scheme once a page sent with Cross-Origin-Opener-Policy: same-origin opens, as every page of a
+// release is, and the page then reads the browser's own setting. Chromium and WebKit keep the
+// emulated scheme, so `page.emulateMedia` serves them.
+export function launchFirefoxWithColorScheme(firefox, scheme) {
+  return firefox.launch({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'ui.systemUsesDarkTheme': scheme === 'dark' ? 1 : 0 } });
 }
 
 // An init script (for `context.addInitScript`) that makes the microphone a synthetic voice: a
