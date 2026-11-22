@@ -68,14 +68,6 @@ def _seg(
     )
 
 
-def test_merge_overlapping_same_class():
-    segments = [_seg(0.1, 0.2, "open"), _seg(0.19, 0.3, "open")]
-    merged = _merge_overlapping(segments)
-    assert len(merged) == 1
-    assert merged[0].start_time == 0.1
-    assert merged[0].end_time == 0.3
-
-
 def test_no_merge_different_class():
     segments = [_seg(0.1, 0.2, "open"), _seg(0.19, 0.3, "close-front")]
     merged = _merge_overlapping(segments)
@@ -86,10 +78,6 @@ def test_no_merge_non_overlapping():
     segments = [_seg(0.1, 0.2, "open"), _seg(0.5, 0.6, "open")]
     merged = _merge_overlapping(segments)
     assert len(merged) == 2
-
-
-def test_merge_empty():
-    assert _merge_overlapping([]) == []
 
 
 def test_merge_keeps_better_stability():

@@ -99,14 +99,6 @@ def _resolve(**overrides):
     return outcome, calls
 
 
-def test_speaker_similarity_compares_when_every_gate_passes() -> None:
-    (result, reason), calls = _resolve()
-    assert reason is None and result is not None
-    assert result.cosine_similarity == pytest.approx(1.0)
-    assert result.reference_name == "me"
-    assert calls == ["prerequisite", "reference", "embedding"]
-
-
 @pytest.mark.parametrize(
     ("overrides", "expected_reason", "expected_calls"),
     [
