@@ -45,10 +45,9 @@ def test_secret_matches_is_constant_time_equality() -> None:
     assert secret_matches("", SECRET) is False
 
 
-@pytest.mark.parametrize("method", ["PATCH"])
-def test_is_mutating_api_request_flags_writes_under_api(method: str) -> None:
-    assert is_mutating_api_request(method, "/api/v1/jobs") is True
-    assert is_mutating_api_request(method.lower(), "/api/v1/jobs") is True
+def test_is_mutating_api_request_flags_patch_in_either_case() -> None:
+    assert is_mutating_api_request("PATCH", "/api/v1/jobs") is True
+    assert is_mutating_api_request("patch", "/api/v1/jobs") is True
 
 
 @pytest.mark.parametrize("method", ["HEAD", "OPTIONS"])
@@ -159,13 +158,12 @@ def test_cross_site_write_refused_without_a_secret(
 
 
 @pytest.mark.parametrize("method", MUTATING_METHODS)
-@pytest.mark.parametrize("headers", [{"Origin": "http://testserver"}])
-def test_same_origin_or_originless_write_reaches_routing(
-    method: str, headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_same_origin_write_reaches_routing(method: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
     with TestClient(create_app()) as client:
-        resp = client.request(method, "/api/v1/nonexistent", headers=headers)
+        resp = client.request(
+            method, "/api/v1/nonexistent", headers={"Origin": "http://testserver"}
+        )
         # Routing answers for the made-up path (405: only the static GET route matches).
         assert resp.status_code == 405
 

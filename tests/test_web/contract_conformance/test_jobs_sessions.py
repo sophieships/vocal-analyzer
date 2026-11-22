@@ -225,10 +225,9 @@ def test_pin_invalid_cursor(client, world):
     check_case(case, client, pin=[("server-error", _bad_cursor)])
 
 
-@pytest.mark.parametrize("filename", ["x" * 300 + ".wav"])
-def test_upload_filename_boundaries(client, world, filename):
+def test_upload_filename_of_304_characters(client, world):
     case = _op("POST", "/api/v1/jobs").Case(
         body={"file": "RIFF....WAVE"},
         media_type="multipart/form-data",
     )
-    check_case(case, client, file_names={"file": filename})
+    check_case(case, client, file_names={"file": "x" * 300 + ".wav"})

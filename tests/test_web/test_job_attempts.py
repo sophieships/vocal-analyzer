@@ -99,18 +99,17 @@ def test_executor_failure_fences_previous_worker(tmp_path, monkeypatch):
     assert not runtime._update_job("retry", expect=("analyzing", old.attempt), to="done")
 
 
-@pytest.mark.parametrize("error_type", [OSError])
-def test_failed_fenced_row_write_leaves_the_job_unchanged(tmp_path, monkeypatch, error_type):
+def test_failed_fenced_row_write_leaves_the_job_unchanged(tmp_path, monkeypatch):
     store = JobStore(tmp_path)
     store.create(Job.new(id="persist"))
     job = _start(store, "persist")
     before = (tmp_path / "jobs/persist/job.json").read_bytes()
 
     def fail_before_write(*_args, **_kwargs):
-        raise error_type("injected")
+        raise OSError("injected")
 
     monkeypatch.setattr(store, "_write_row", fail_before_write)
-    with pytest.raises(error_type, match="injected"):
+    with pytest.raises(OSError, match="injected"):
         store.advance(
             "persist", expect=("analyzing", job.attempt), to="done", result={"partial": True}
         )

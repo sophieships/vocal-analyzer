@@ -27,9 +27,8 @@ def test_tolerates_surrounding_whitespace(monkeypatch):
     assert resolve_analysis_workers() == 4
 
 
-@pytest.mark.parametrize("value", ["   "])
-def test_blank_values_fall_back_to_default(monkeypatch, value):
-    monkeypatch.setenv(ANALYSIS_WORKERS_ENV_VAR, value)
+def test_whitespace_only_value_falls_back_to_default(monkeypatch):
+    monkeypatch.setenv(ANALYSIS_WORKERS_ENV_VAR, "   ")
     assert resolve_analysis_workers() == DEFAULT_ANALYSIS_WORKERS
 
 

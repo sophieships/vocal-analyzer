@@ -158,16 +158,15 @@ def test_upload_refuses_m4a_naming_ffmpeg_when_it_is_missing(client, monkeypatch
     assert client.get("/api/v1/sessions").json()["errored"] == []
 
 
-@pytest.mark.parametrize("filename", ["memo.m4a"])
-def test_upload_accepts_m4a_and_flac(client, monkeypatch, filename):
+def test_upload_accepts_m4a_when_ffmpeg_is_present(client, monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        resp = _upload(client, filename=filename, content=b"audio", content_type="audio/mp4")
+        resp = _upload(client, filename="memo.m4a", content=b"audio", content_type="audio/mp4")
 
     assert resp.status_code == 200
-    assert [item["filename"] for item in _session_items(client)] == [filename]
+    assert [item["filename"] for item in _session_items(client)] == ["memo.m4a"]
 
 
 def test_evidence_status_endpoint_returns_catalog(client):
@@ -2297,14 +2296,12 @@ def test_session_audio_refuses_external_and_symlink_paths(client, tmp_path, meth
 
 
 @pytest.mark.parametrize("filename", ["x.html", "x.svg"])
-@pytest.mark.parametrize("polyglot", [True])
-def test_upload_rejects_active_content_suffix(client, filename, polyglot):
+def test_upload_rejects_active_content_suffix_on_valid_wav_bytes(client, filename):
     content = BytesIO()
     with wave.open(content, "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
         wav.writeframes(b"\0\0" * 16000)
-    payload = content.getvalue() if polyglot else b"<svg onload='alert(1)'></svg>"
-    response = _upload(client, filename=filename, content=payload)
+    response = _upload(client, filename=filename, content=content.getvalue())
     assert response.status_code == 422
     assert response.json()["code"] == "validation_failed"
 

@@ -60,15 +60,9 @@ def test_outside_schema_queries(client, operation, data):
     check_case(case, client)
 
 
-@pytest.mark.parametrize("value,suffix,name", [("a" * 1024, "/runs/{run_id}/results", "entry_id")])
-def test_query_string_boundaries(client, suffix, name, value):
-    operation = next(op for op in OPS if op.path == PREFIX + suffix)
-    case = (
-        compare_case(RUN_ID)
-        if suffix == "/compare"
-        else operation.Case(path_parameters={"run_id": RUN_ID} if operation.path_parameters else {})
-    )
-    case.query = {**(case.query or {}), name: value}
+def test_results_entry_id_of_1024_characters(client):
+    operation = next(op for op in OPS if op.path == PREFIX + "/runs/{run_id}/results")
+    case = operation.Case(path_parameters={"run_id": RUN_ID}, query={"entry_id": "a" * 1024})
     check_case(case, client)
 
 
