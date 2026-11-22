@@ -127,6 +127,26 @@ pub struct ExerciseTargetPoint {
     pub value: f64,
 }
 
+/// `ExerciseDefinition.__post_init__`'s checks on `targets`, sorted by `time_s`: an
+/// unscored exercise may prescribe no value, a scored one needs a target, and the targets
+/// run from 0.0 s to at most `duration_s`.
+pub fn check_targets(
+    targets: &[ExerciseTargetPoint],
+    scoring_enabled: bool,
+    duration_s: f64,
+) -> Result<(), InvalidArgument> {
+    if targets.is_empty() && scoring_enabled {
+        return Err(InvalidArgument("a scored exercise needs targets"));
+    }
+    if targets.first().is_some_and(|first| first.time_s != 0.0) {
+        return Err(InvalidArgument("first target must start at 0.0s"));
+    }
+    if targets.last().is_some_and(|last| last.time_s > duration_s) {
+        return Err(InvalidArgument("target times must not exceed duration_s"));
+    }
+    Ok(())
+}
+
 /// The `ExerciseDefinition` fields scoring reads.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExerciseDefinition {

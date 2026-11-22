@@ -9,7 +9,7 @@ use crate::exercise_parsing::{
     Result, array, boolean, fail, finite, has_duplicate, mapping, one_of, py_str, string,
 };
 use crate::exercise_scoring::{
-    ErrorUnit, ExerciseDefinition, ExerciseKind, ExerciseMetric, ExerciseTargetPoint,
+    ErrorUnit, ExerciseDefinition, ExerciseKind, ExerciseMetric, ExerciseTargetPoint, check_targets,
 };
 use crate::json::{Json, WireError, object};
 use crate::segments::{Segment, SegmentSequence, sequence};
@@ -99,16 +99,7 @@ impl ExerciseConfig {
                 .partial_cmp(&b.time_s)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
-        // An unscored exercise may prescribe no value; a scored one needs a target.
-        if targets.is_empty() && scoring_enabled {
-            return fail("a scored exercise needs targets");
-        }
-        if targets.first().is_some_and(|first| first.time_s != 0.0) {
-            return fail("first target must start at 0.0s");
-        }
-        if targets.last().is_some_and(|last| last.time_s > duration_s) {
-            return fail("target times must not exceed duration_s");
-        }
+        check_targets(&targets, scoring_enabled, duration_s)?;
         let tolerance_unit = match tolerance_unit {
             None => Some("hz"),
             value => one_of(value, &["cents", "hz"]),
