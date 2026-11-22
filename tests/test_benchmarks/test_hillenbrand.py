@@ -360,13 +360,27 @@ def test_written_result_has_the_report_and_one_csv_row_per_token(tmp_path: Path)
     result = score_token(_synthetic_token()[0])
     ref = (400, 1800, 3000, 4250)
     rows = []
-    for estimate in ((410, 1790, 3010, 4300.04), (410, 1790, 3010, None)):
+    for estimate, searched in (
+        ((410, 1790, 3010, 4300.04), True),
+        ((410, 1790, 3010, None), False),
+    ):
         comparisons = {**result.comparisons, "saved": Comparison(ref, estimate)}
-        rows.append(replace(result, comparisons=comparisons, f5_hz=4260.0))
+        rows.append(
+            replace(
+                result,
+                comparisons=comparisons,
+                f5_hz=4260.0,
+                duration_s=1.25,
+                ceiling_search_ran=searched,
+                reduced_order_search_ran=False,
+            )
+        )
 
     write_result(tmp_path / "out", rows)
 
-    assert "Mean absolute judge difference" in (tmp_path / "out" / "report.md").read_text()
+    report = (tmp_path / "out" / "report.md").read_text()
+    assert "The suite measured 2 /hVd/ tokens (2.50 s)." in report
+    assert "a ceiling for 1 tokens and tried reduced order on 0 tokens." in report
     with (tmp_path / "out" / "tokens.csv").open(newline="") as handle:
         written = list(csv.DictReader(handle))
     assert [row["token"] for row in written] == ["w99ey", "w99ey"]
@@ -377,3 +391,4 @@ def test_written_result_has_the_report_and_one_csv_row_per_token(tmp_path: Path)
     ]
     assert [row["f5_matches"] for row in written] == ["True", "True"]
     assert written[0]["group"] == "women"
+    assert [row["ceiling_search_ran"] for row in written] == ["True", "False"]
