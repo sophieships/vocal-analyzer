@@ -110,10 +110,10 @@ def test_corridor_prefers_honest_nan_sibling_over_421_out_of_band_track():
                 def get_value_at_time(self, formant_index: int, time: float) -> float:
                     frame = self._time_index.setdefault(time, len(self._time_index) % 4)
                     if ceiling == 5500.0:
-                        return {1: 500.0, 2: 14050.9, 3: 15000.0}[formant_index]
+                        return {1: 500.0, 2: 14050.9, 3: 15000.0}.get(formant_index, float("nan"))
                     if formant_index == 2 and frame == 1:
                         return float("nan")
-                    return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+                    return {1: 500.0, 2: 1500.0, 3: 2500.0}.get(formant_index, float("nan"))
 
             return _Formant()
 
