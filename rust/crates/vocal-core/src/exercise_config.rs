@@ -99,13 +99,14 @@ impl ExerciseConfig {
                 .partial_cmp(&b.time_s)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
-        let (Some(first), Some(last)) = (targets.first(), targets.last()) else {
-            return fail("targets must not be empty");
-        };
-        if first.time_s != 0.0 {
+        // An unscored exercise may prescribe no value; a scored one needs a target.
+        if targets.is_empty() && scoring_enabled {
+            return fail("a scored exercise needs targets");
+        }
+        if targets.first().is_some_and(|first| first.time_s != 0.0) {
             return fail("first target must start at 0.0s");
         }
-        if last.time_s > duration_s {
+        if targets.last().is_some_and(|last| last.time_s > duration_s) {
             return fail("target times must not exceed duration_s");
         }
         let tolerance_unit = match tolerance_unit {

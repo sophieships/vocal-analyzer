@@ -52,13 +52,38 @@ fn the_target_interpolates_and_loops() {
         100.0,
         &[(0.0, 100.0), (2.0, 200.0)],
     );
-    assert_eq!(target_value_at(&glide, 1.0), 150.0);
+    assert_eq!(target_value_at(&glide, 1.0), Some(150.0));
     // The end of a pass is the start of the next: 2.0 % 2.0 is 0.0.
-    assert_eq!(target_value_at(&glide, 2.0), 100.0);
-    assert_eq!(target_value_at(&glide, 3.0), 150.0);
-    assert_eq!(target_value_at(&glide, 4.0), 100.0);
+    assert_eq!(target_value_at(&glide, 2.0), Some(100.0));
+    assert_eq!(target_value_at(&glide, 3.0), Some(150.0));
+    assert_eq!(target_value_at(&glide, 4.0), Some(100.0));
     // Python's -0.5 % 2.0 is 1.5.
-    assert_eq!(target_value_at(&glide, -0.5), 175.0);
+    assert_eq!(target_value_at(&glide, -0.5), Some(175.0));
+}
+
+#[test]
+fn an_unscored_exercise_without_targets_has_no_target_value() {
+    let free = ExerciseDefinition {
+        targets: Vec::new(),
+        ..resonance(false)
+    };
+    assert_eq!(target_value_at(&free, 0.5), None);
+    let frame = ExerciseFrame {
+        timestamp_s: 0.5,
+        formant_dispersion_hz: Some(1170.0),
+        ..ExerciseFrame::default()
+    };
+    let score = score_exercise_frame(&free, &frame);
+    assert_eq!(score.target_value, None);
+    assert_eq!(
+        score.reasons,
+        [
+            "live_preview",
+            "experimental_resonance",
+            "uncalibrated_estimator"
+        ]
+    );
+    assert_eq!(free.separation_policy(), None);
 }
 
 #[test]
@@ -68,7 +93,7 @@ fn a_zero_span_takes_the_later_target() {
         100.0,
         &[(0.0, 100.0), (0.0, 300.0), (2.0, 200.0)],
     );
-    assert_eq!(target_value_at(&step, 0.0), 300.0);
+    assert_eq!(target_value_at(&step, 0.0), Some(300.0));
 }
 
 #[test]

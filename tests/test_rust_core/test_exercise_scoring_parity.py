@@ -2,14 +2,14 @@
 
 The replay set carries no exercise, so the definitions come from the repo's own catalog,
 ``build_exercise_library`` on the profile ``tests/test_realtime/test_analyzer.py`` uses
-(150/180/220 Hz, resonance anchor 1120 Hz), plus the narrow profile of
+(150/180/220 Hz), plus the narrow profile of
 ``tests/test_exercises/test_separation_policy.py`` (168/180/192 Hz):
 
 - ``constant-pitch`` and ``chant`` (cents, no separation policy);
 - ``pitch-stair`` (cents, ``scored``) and the narrow ``pitch-glide``
   (``unscored-narrow-span``), ``phrase-read`` (``band-only``);
-- ``resonance-target`` as shipped (``scoring_enabled=False``) and with scoring enabled
-  (``formant_dispersion_hz`` in Hz);
+- ``resonance-target`` as shipped (``scoring_enabled=False``, no targets) and with
+  scoring enabled on a constant 1120 Hz target (``formant_dispersion_hz`` in Hz);
 - ``intonation-arc`` squeezed to 1 s, so its target loops several times in each stream.
 
 Inputs: the arguments of every ``score_exercise_frame`` call the Python reference analyzer
@@ -69,6 +69,7 @@ from vocal_analyzer.exercises.models import (
     MOVING_PITCH_KINDS,
     ExerciseDefinition,
     ExerciseFrameScore,
+    ExerciseTargetPoint,
 )
 
 U = 2.0**-53
@@ -101,7 +102,12 @@ def exercises() -> tuple[ExerciseDefinition, ...]:
         exercise_library(168.0, 180.0, 192.0)["pitch-glide"],
         library["phrase-read"],
         resonance,
-        replace(resonance, id="resonance-target-scored", scoring_enabled=True),
+        replace(
+            resonance,
+            id="resonance-target-scored",
+            scoring_enabled=True,
+            targets=(ExerciseTargetPoint(0.0, 1120.0), ExerciseTargetPoint(10.0, 1120.0)),
+        ),
         _looping(library["intonation-arc"], 1.0),
     )
 

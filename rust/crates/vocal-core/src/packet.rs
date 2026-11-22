@@ -205,7 +205,7 @@ fn exercise_wire(score: &ExerciseFrameScore) -> Json {
         ("exercise_id", text(&score.exercise_id)),
         ("timestamp_s", Json::Float(score.timestamp_s)),
         ("metric", text(score.metric)),
-        ("target_value", Json::Float(score.target_value)),
+        ("target_value", optional(score.target_value)),
         ("observed_value", optional(score.observed_value)),
         ("error", optional(score.error)),
         ("error_unit", text(score.error_unit)),

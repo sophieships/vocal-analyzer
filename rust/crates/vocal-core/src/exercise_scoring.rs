@@ -136,7 +136,7 @@ pub struct ExerciseDefinition {
     pub duration_s: f64,
     pub tolerance: f64,
     /// Sorted by `time_s`, the first at 0.0, as the reference's `__post_init__` leaves
-    /// them.
+    /// them. Empty only when `scoring_enabled` is false.
     pub targets: Vec<ExerciseTargetPoint>,
     pub scoring_enabled: bool,
     pub tolerance_unit: ErrorUnit,
@@ -149,7 +149,7 @@ impl ExerciseDefinition {
         if self.kind == ExerciseKind::PhraseRead {
             return Some("band-only");
         }
-        if !self.kind.is_moving_pitch() {
+        if !self.kind.is_moving_pitch() || self.targets.is_empty() {
             return None;
         }
         let low = self
@@ -184,7 +184,7 @@ pub struct ExerciseFrameScore {
     pub exercise_id: String,
     pub timestamp_s: f64,
     pub metric: &'static str,
-    pub target_value: f64,
+    pub target_value: Option<f64>,
     pub observed_value: Option<f64>,
     pub error: Option<f64>,
     pub error_unit: &'static str,
@@ -207,22 +207,23 @@ fn python_mod(x: f64, y: f64) -> f64 {
 }
 
 /// `target_value_at`: the target interpolated at `timestamp_s`, looping after the
-/// exercise duration.
-pub fn target_value_at(exercise: &ExerciseDefinition, timestamp_s: f64) -> f64 {
+/// exercise duration; `None` for an exercise that prescribes no value.
+pub fn target_value_at(exercise: &ExerciseDefinition, timestamp_s: f64) -> Option<f64> {
+    let (&first, rest) = exercise.targets.split_first()?;
     let t = python_mod(timestamp_s, exercise.duration_s);
-    let mut previous = exercise.targets[0];
-    for &current in &exercise.targets[1..] {
+    let mut previous = first;
+    for &current in rest {
         if t <= current.time_s {
             let span = current.time_s - previous.time_s;
             if span <= 0.0 {
-                return current.value;
+                return Some(current.value);
             }
             let fraction = (t - previous.time_s) / span;
-            return previous.value + ((current.value - previous.value) * fraction);
+            return Some(previous.value + ((current.value - previous.value) * fraction));
         }
         previous = current;
     }
-    exercise.targets[exercise.targets.len() - 1].value
+    Some(previous.value)
 }
 
 /// What one live packet offers the scorer (`score_exercise_frame`'s keyword arguments).
@@ -252,7 +253,9 @@ pub fn score_exercise_frame(
     if exercise.metric == ExerciseMetric::FormantDispersionHz {
         reasons.push("experimental_resonance");
     }
-    let unscored_reason = if !exercise.scoring_enabled {
+    // A scored exercise always has targets (`ExerciseConfig`), so `target` is `None`
+    // only on an unscored one.
+    let unscored_reason = if !exercise.scoring_enabled || target.is_none() {
         Some("uncalibrated_estimator")
     } else if pitch && !frame.voiced {
         // Voicing is checked first: a silent frame is "unvoiced" even while a pitch
@@ -286,6 +289,7 @@ pub fn score_exercise_frame(
         return score(None, None, false, 0.0, reasons, None);
     }
     let observed = observed.expect("a missing metric is unscored above");
+    let target = target.expect("an exercise without targets is unscored above");
     let policy = exercise.separation_policy();
     if let Some(&(_, reason)) = UNSCORED_REASONS
         .iter()

@@ -17,7 +17,7 @@ struct ExerciseFrameScore {
     exercise_id: String,
     timestamp_s: f64,
     metric: &'static str,
-    target_value: f64,
+    target_value: Option<f64>,
     observed_value: Option<f64>,
     error: Option<f64>,
     error_unit: &'static str,
@@ -72,9 +72,9 @@ fn definition(exercise: &Bound<'_, PyAny>) -> PyResult<ExerciseDefinition> {
     })
 }
 
-/// Interpolate the target value, looping after the exercise duration.
+/// Interpolate the target value, looping after the exercise duration; None without targets.
 #[pyfunction]
-fn target_value_at(exercise: &Bound<'_, PyAny>, timestamp_s: f64) -> PyResult<f64> {
+fn target_value_at(exercise: &Bound<'_, PyAny>, timestamp_s: f64) -> PyResult<Option<f64>> {
     Ok(exercise_scoring::target_value_at(
         &definition(exercise)?,
         timestamp_s,
