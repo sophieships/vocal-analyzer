@@ -396,8 +396,8 @@
     .lg-note--wide {
       display: none;
     }
-    /* Resonance on a phone: at rest one row, "Live resonance · F1–F3 Experimental – – – Hz live estimate,
-       no band", wrapping when it is full; from Start the name row "Live resonance · F1–F3 Experimental ?",
+    /* Resonance on a phone: at rest one row, "Live resonance (F1–F3) Experimental – – – Hz live estimate,
+       no band", wrapping when it is full; from Start the name row "Live resonance (F1–F3) Experimental ?",
        wrapping the same way, the number under it, the plot, then the note. */
     .va-gauge[data-metric="resonance"] .lg-name {
       display: contents;

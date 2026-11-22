@@ -36,7 +36,7 @@ The recap is the same in every mode. **Carryover, say it like you'd say it** alw
 
 **Live pitch** shows your pitch as a number above a vertical scale. The dot is your pitch now, at the end of a line through the last 8 seconds, and the hollow ring is your median over the last 4 seconds. Gaps in the line are moments when the pitch was uncertain; they don't count toward any score. Your band is a zone across the scale that fills green while you are inside it. Outside it, the edge you need to reach lights up: amber within a semitone of the band, blue further out. A pitch beyond the scale sits at its end, marked **above the scale** or **below the scale**. In an exercise, the target line and a ribbon around it run through the gauge and fill green while you are on them.
 
-**Live resonance · F1–F3** shows half the distance from F1 to F3 over the last 3 seconds, with a ribbon for how much it varied. It has no band and no score, because the live estimate is rougher than the saved analysis (see the next section).
+**Live resonance (F1–F3)** shows half the distance from F1 to F3 over the last 3 seconds, with a ribbon for how much it varied. It has no band and no score, because the live estimate is rougher than the saved analysis (see the next section).
 
 **Your mark** in **Take settings** draws a gray reference line on the resonance gauge: **Snapshot** freezes the current reading, and **Pin matching take** uses your newest saved take of the same vowel chain step. The live reading moves with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, lasts until you leave the page and isn't saved.
 
