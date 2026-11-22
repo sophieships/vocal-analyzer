@@ -155,8 +155,10 @@ test('on a phone a take without a transcript shows its timeline in the page, and
   await expect(timeline).toBeVisible();
   await expect(timeline.getByRole('heading', { name: 'Timeline' })).toBeVisible();
   // Under the three numbers and above the buttons at the page's end, inside the 16 px gutters.
-  expect(await topOf(page, 'timeline-container')).toBeGreaterThanOrEqual(await bottomOf(page, 'studio-top'));
-  expect(await bottomOf(page, 'timeline-container')).toBeLessThanOrEqual(await topOf(page, 'studio-end'));
+  // Firefox can give the shared edge of two touching boxes as two different floats (202.89999 and
+  // 202.90002 px on Linux), so the edges are compared to 0.01 px.
+  expect(await topOf(page, 'timeline-container')).toBeGreaterThanOrEqual(await bottomOf(page, 'studio-top') - 0.01);
+  expect(await bottomOf(page, 'timeline-container')).toBeLessThanOrEqual(await topOf(page, 'studio-end') + 0.01);
   const canvas = await page.locator('#timeline-canvas').boundingBox();
   expect([Math.round(canvas.x), Math.round(canvas.width)]).toEqual([16, 358]);
   // The pitch lane's name, the 100 and 72 px lanes 20 px apart and the axis, with no words lane.

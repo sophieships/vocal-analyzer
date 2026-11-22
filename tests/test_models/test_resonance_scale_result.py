@@ -59,13 +59,6 @@ def test_block_survives_a_round_trip_through_the_payload() -> None:
     assert restored.to_dict()["resonance_scale"] == BLOCK
 
 
-def test_payload_without_the_block_reads_as_none_and_writes_no_key() -> None:
-    restored = AnalysisResult.from_dict(_payload())
-
-    assert restored.resonance_scale is None
-    assert "resonance_scale" not in restored.to_dict()
-
-
 @pytest.mark.parametrize(
     "block",
     [

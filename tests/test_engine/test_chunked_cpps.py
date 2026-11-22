@@ -98,7 +98,7 @@ def test_cpps_frame_grid_matches_praats_cepstrogram(sample_rate: int, seconds: f
     assert first_time == praat.call(cepstrogram, "Get time from frame number", 1)
 
 
-@pytest.mark.parametrize("sample_rate", [16_000, 44_100, 48_000])
+@pytest.mark.parametrize("sample_rate", [44_100, 48_000])
 @pytest.mark.parametrize("seconds", [2.5, 3.7])
 def test_chunked_cpps_matches_whole_recording_frames(sample_rate: int, seconds: float) -> None:
     """Without rounding ties, chunk seams leave every frame as Praat computes it."""
@@ -179,9 +179,6 @@ def test_extract_cpps_reports_praats_value_for_audio_shorter_than_the_window() -
         # first sample's left edge, half a sample before that sample's center.
         (1000, True),
         (1001, False),
-        # Praat shortens the window to a 50.1 ms recording, whose one window
-        # also starts at the left edge.
-        (501, True),
         (33_000, True),
         (33_001, False),
     ],

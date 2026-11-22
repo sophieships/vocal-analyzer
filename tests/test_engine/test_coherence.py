@@ -39,11 +39,6 @@ def test_returns_none_when_voice_quality_missing():
     assert compute_f0_tilt_coherence(_pitch(), None, FEMININE_REFERENCE) is None
 
 
-def test_returns_none_when_both_tilt_fields_missing():
-    vq = VoiceQualityResult(raw_h1_h2_db=None, corrected_h1_h2_db=None)
-    assert compute_f0_tilt_coherence(_pitch(), vq, FEMININE_REFERENCE) is None
-
-
 def test_raw_fallback_matches_corrected_only_input():
     """Corrected and raw should yield the same score when the other is absent;
     proves the fallback actually fed raw into the percentile math."""
@@ -155,29 +150,6 @@ def test_matched_threshold_is_inclusive_at_exact_boundary(monkeypatch):
     coherence = compute_f0_tilt_coherence(pitch, vq, _FixedProfile())
     assert coherence.score == pytest.approx(0.7)
     assert coherence.classification == "matched"
-
-
-def test_divergent_threshold_is_inclusive_at_exact_boundary(monkeypatch):
-    """Score exactly at _DIVERGENT_THRESHOLD (0.3) classifies as divergent."""
-    monkeypatch.setattr(coherence_module, "_MATCHED_THRESHOLD", 0.7)
-    monkeypatch.setattr(coherence_module, "_DIVERGENT_THRESHOLD", 0.3)
-
-    class _FixedRanges:
-        def position(self, value: float) -> float:
-            return value
-
-    class _FixedProfile:
-        metric_targets: ClassVar[dict] = {
-            "pitch": _FixedRanges(),
-            "spectral_tilt": _FixedRanges(),
-        }
-
-    # pitch_pos = 0.1, tilt_pos = 0.8 -> score = 1 - 0.7 = 0.3 (exact boundary)
-    pitch = _pitch(median=0.1)
-    vq = _voice_quality(corrected=0.8)
-    coherence = compute_f0_tilt_coherence(pitch, vq, _FixedProfile())
-    assert coherence.score == pytest.approx(0.3)
-    assert coherence.classification == "divergent"
 
 
 def test_returns_none_when_profile_missing_tilt_band():

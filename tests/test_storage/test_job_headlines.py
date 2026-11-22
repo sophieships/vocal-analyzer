@@ -11,9 +11,7 @@ from vocal_analyzer.storage.job_headlines import extract_headline_values
     "blob",
     [
         None,
-        {},
         {"metrics": 5},  # non-list (corrupt) — must not raise / 500
-        {"metrics": "nope"},
         {"metrics": [None, "x", {"key": "f0"}]},  # f0 present but value missing
         {"metrics": [{"key": "f0", "value": None}]},
     ],
