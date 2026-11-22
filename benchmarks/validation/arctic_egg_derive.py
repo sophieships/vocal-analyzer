@@ -31,7 +31,7 @@ import wave
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import TypedDict
+from typing import BinaryIO, TypedDict
 
 import numpy as np
 import parselmouth
@@ -90,9 +90,9 @@ class ChannelAudit(TypedDict):
     acoustic_delay_s: float | None
 
 
-def read_wav(payload: bytes) -> tuple[np.ndarray, int]:
-    """Decode 16-bit PCM WAV bytes into a (channels, samples) float array."""
-    with wave.open(io.BytesIO(payload)) as handle:
+def read_wav(payload: bytes | BinaryIO, *, normalize: bool = True) -> tuple[np.ndarray, int]:
+    """Decode PCM16 WAV bytes or a stream into a (channels, samples) array."""
+    with wave.open(io.BytesIO(payload) if isinstance(payload, bytes) else payload) as handle:
         if handle.getsampwidth() != 2:
             raise ValueError(f"expected 16-bit PCM, got {8 * handle.getsampwidth()}-bit")
         channels = handle.getnchannels()
@@ -101,8 +101,8 @@ def read_wav(payload: bytes) -> tuple[np.ndarray, int]:
         frames = handle.readframes(frame_count)
         if len(frames) != frame_count * channels * 2:
             raise ValueError("truncated PCM WAV")
-    samples = np.frombuffer(frames, dtype="<i2").astype(float) / 32768.0
-    return samples.reshape(-1, channels).T, rate
+    samples = np.frombuffer(frames, dtype="<i2").reshape(-1, channels).T
+    return (samples.astype(float) / 32768.0 if normalize else samples), rate
 
 
 def parse_pitchmarks(text: str) -> np.ndarray:
