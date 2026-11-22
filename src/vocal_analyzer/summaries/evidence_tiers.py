@@ -129,7 +129,7 @@ DISPLAY_METRIC_PATHS: dict[str, tuple[str, ...]] = {
         "formants.per_vowel.aggregate.f3_median",
     ),
     "intensity": ("intensity.mean_db",),
-    # Practice's live F1-F3 estimate: no saved report field holds it.
+    # Practice's live F1-F3 estimate, which no benchmarked report field holds.
     "resonance_f1_f3": (),
 }
 
