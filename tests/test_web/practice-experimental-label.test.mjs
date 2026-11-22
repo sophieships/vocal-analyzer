@@ -1,11 +1,18 @@
 // The Experimental label on the live resonance gauge and on Resonance target, in the booted
-// Practice surface, with the resonance gauge chosen by a saved layout.
+// Practice surface, with the resonance gauge chosen by a saved layout. The exercise list is the
+// shipped feminine library from catalog.json, whose Resonance target is unscored and has no
+// targets, so a Practice that dropped unscored exercises would fail the picker tests.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { boot, drain } from './practice-registry-fixture.mjs';
+
+const catalog = JSON.parse(readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url)));
+const shipped = catalog.exercises.feminine_reference;
 
 async function setup(t) {
   const c = await boot(t);
+  c.bodies.exercises = structuredClone(shipped);
   // A saved Practice layout with both gauges in the ring block, as the gauge picker saves it.
   c.bodies.preferences.layout = { practice: [{ id: 'ring', type: 'ring', fields: ['f0', 'formant_dispersion'] }] };
   await c.activate();
@@ -39,7 +46,9 @@ test('the picker labels Resonance target Experimental and drops the label for a 
   assert.equal(pickerTag(), null);
 });
 
-test('the picker offers Resonance target by hand', async t => {
+test('the picker offers the shipped, unscored Resonance target by hand', async t => {
+  const resonance = shipped.items.find(item => item.id === 'resonance-target');
+  assert.deepEqual([resonance.scoring_enabled, resonance.targets], [false, []]);
   const { c } = await setup(t);
   const options = [...c.hooks.ui.exerciseSelect.options].map(option => [option.value, option.textContent]);
   assert.ok(options.some(([value, text]) => value === 'resonance-target' && text === 'Resonance target'), JSON.stringify(options));
