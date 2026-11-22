@@ -78,6 +78,7 @@ EVIDENCE_TIERS: dict[str, str] = {
     "speaker_similarity": "experimental",
     "per_vowel_formants": "continuity-tested",
     "intensity": "continuity-tested",
+    "resonance_f1_f3": "experimental",
 }
 
 DISPLAY_METRIC_PATHS: dict[str, tuple[str, ...]] = {
@@ -128,6 +129,8 @@ DISPLAY_METRIC_PATHS: dict[str, tuple[str, ...]] = {
         "formants.per_vowel.aggregate.f3_median",
     ),
     "intensity": ("intensity.mean_db",),
+    # Practice's live F1-F3 estimate: no saved report field holds it.
+    "resonance_f1_f3": (),
 }
 
 PATH_EVIDENCE_TIERS = {

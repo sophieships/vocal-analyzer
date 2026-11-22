@@ -132,4 +132,9 @@ TOOLTIPS: Final[dict[str, str]] = {
         "How alike two recordings sound to a speaker-recognition model, such as this one and "
         "a reference you enrolled. Higher means more alike; it is not a gender score."
     ),
+    "resonance_f1_f3": (
+        "How bright or dark your voice sounds as you speak, from the spacing of your first "
+        "three formants over the last few seconds. It also moves with pitch and with the "
+        "sounds around each vowel, and reads higher than a saved recording's resonance."
+    ),
 }
