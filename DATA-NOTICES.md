@@ -170,6 +170,27 @@ The browser release also carries those two `src/` JSON files, in its `applicatio
   under CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/). Changes:
   measurements computed from the recordings."
 
+## Reed Linguistics Gender and Language Project
+
+- Source: Kara Becker, Sameer ud Dowla Khan and Lal Zimman, "Reed Linguistics Gender and
+  Language Project", Harvard Dataverse, release 1.1, <https://doi.org/10.7910/DVN/M1EKER>.
+- License: CC BY-NC-SA 4.0, <https://creativecommons.org/licenses/by-nc-sa/4.0/>.
+  Non-commercial use only; adaptations are shared under the same license. Files the
+  participants did not permit to be shared are restricted, and the benchmark does not
+  download them.
+- What the repository ships: the SHA-256 of the demographics CSV and of the public WAV
+  inventory in `benchmarks/validation/reed_gender.py`, and the aggregate group results in
+  `benchmarks/validation/REED_GENDER.md`. No audio, speaker codes, demographic rows or
+  per-frame tracks are committed.
+- Release discrepancies: the dataset description says data were gathered from 69
+  participants, and its universe field says "Young adults (18-30 years old)". The
+  demographics CSV has 68 rows with birth years from 1933 to 1995; one row, born 1933, falls
+  outside 1980 to 1995. The benchmark does not select or match on age.
+- Attribution: "Contains measurements computed from the Reed Linguistics Gender and Language
+  Project, Kara Becker, Sameer ud Dowla Khan and Lal Zimman, doi:10.7910/DVN/M1EKER, licensed
+  under CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/). Changes:
+  aggregate measurements computed from the recordings."
+
 ## Other corpora
 
 The licenses of the other benchmark corpora whose per-file measurements are committed
