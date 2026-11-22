@@ -14,7 +14,7 @@ export function chainSequences(exercise: Exercise | null | undefined): SegmentSe
   return (exercise?.sequences ?? []).filter(sequence => isChainId(sequence.id));
 }
 
-export function chainPosition(sequence: SegmentSequenceView | null | undefined, segmentId: string | null | undefined): ChainPosition | null {
+function chainPosition(sequence: SegmentSequenceView | null | undefined, segmentId: string | null | undefined): ChainPosition | null {
   const match = sequence && CHAIN_ID.exec(sequence.id);
   const index = match ? sequence.segments.findIndex(segment => segment.id === segmentId) : -1;
   return match && index >= 0 ? { vowel: match[1], chainIndex: Number(match[2]), step: index + 1 } : null;

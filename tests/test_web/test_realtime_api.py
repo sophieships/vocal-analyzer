@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -242,7 +243,7 @@ def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
     assert sent[0]["packets"] == [{"index": 0}, {"index": 1}, {"index": 2}]
 
 
-def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
+def test_disconnect_during_started_ack_releases_the_session_slot(tmp_path: Path) -> None:
     """A client that vanishes during the ``started`` acknowledgment must not
     leak the manager slot, worker thread, or recorder tempfile (H4).
 
@@ -262,7 +263,7 @@ def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
     original_recorder = realtime_api.PcmRecorder
 
     def _tracking_recorder(**kwargs: object) -> PcmRecorder:
-        recorder = original_recorder(**kwargs)
+        recorder = original_recorder(**kwargs, temp_dir=tmp_path)
         created_recorders.append(recorder)
         return recorder
 
@@ -301,7 +302,7 @@ def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
     assert manager.active_count == 0
     # The recorder's temp .pcm file was discarded, not leaked.
     assert created_recorders
-    assert not created_recorders[0].raw_path.exists()
+    assert not list(tmp_path.iterdir())
 
 
 def test_recorder_writer_flushes_every_frame_in_submission_order() -> None:

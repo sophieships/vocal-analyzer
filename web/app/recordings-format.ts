@@ -84,10 +84,3 @@ export function recordingWhen(item: { timestamp?: string | number | Date | null;
 export function pairLabels(older: {date: string | null; name: string}, newer: {date: string | null; name: string}) {
   return older.date && newer.date && older.date !== newer.date ? [older.date, newer.date] : [older.name, newer.name];
 }
-
-// "median 189 Hz" — one rounding rule (Math.round) everywhere; toFixed(0)
-// on another surface could disagree by 1 Hz on the same recording.
-export function medianHz(f0: number | null | undefined) {
-  if (f0 == null || isNaN(f0)) return null;
-  return "median " + Math.round(f0) + " Hz";
-}

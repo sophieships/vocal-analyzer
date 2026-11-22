@@ -17,6 +17,6 @@ test('definition digest sorts keys by code point and keeps full-precision number
   assert.notEqual(await definitionDigest({ time_s: 0.21 }), await definitionDigest({ time_s: 0.24 }));
   await assert.rejects(definitionDigest({ value: Number.POSITIVE_INFINITY }), /finite/);
 });
-test('definition digest of a served definition matches Python', async () => {
+test('definition digest of an exercise definition', async () => {
   assert.equal(await definitionDigest(definition), '022bc25f298329b5');
 });

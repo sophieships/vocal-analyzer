@@ -32,7 +32,7 @@ export const FALLBACK_FAMILY: Record<string, string> = {
     sibilant_spread: "Spectral & sibilants", sibilant_skewness: "Spectral & sibilants",
     sibilant_kurtosis: "Spectral & sibilants",
   };
-export const FALLBACK_DEFAULT: Record<string, string> = {
+const FALLBACK_DEFAULT: Record<string, string> = {
     Pitch: "f0", Resonance: "formant_dispersion",
     "Weight & quality": "hnr_db", "Spectral & sibilants": "alpha_ratio",
   };

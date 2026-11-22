@@ -9,7 +9,7 @@ import {
 } from './manifest';
 import { sameBytes, StoredPackages } from './stored';
 
-export type InstallState = 'downloading' | 'verifying' | 'installed' | 'cancelled' | 'failed';
+type InstallState = 'downloading' | 'verifying' | 'installed' | 'cancelled' | 'failed';
 export interface InstallProgress {
   state: InstallState;
   id: string;

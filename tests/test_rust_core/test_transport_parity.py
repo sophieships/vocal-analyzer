@@ -1,6 +1,7 @@
 """The core's PCM decoding and status reasons reproduce ``realtime/transport.py``.
 
-``decode_float32_pcm`` is compared bit for bit, as float32 sample patterns: the mono
+The mono half of ``decode_pcm_frame`` is compared bit for bit with the core's
+``decode_float32_pcm``, as float32 sample patterns: the mono
 path copies the samples, and the stereo downmix is NumPy's float32 mean of two channels,
 one float32 addition and an exact halving, so no rounding can differ. The inputs are
 random float32 values over the full range (sums that overflow to infinity included),
@@ -19,7 +20,7 @@ import pytest
 import vocal_analyzer_core
 
 from tests.test_rust_core.replay import replay_streams
-from vocal_analyzer.realtime.transport import decode_float32_pcm, status_reasons
+from vocal_analyzer.realtime.transport import decode_pcm_frame, status_reasons
 
 
 def _frames() -> list[bytes]:
@@ -42,7 +43,7 @@ def test_decoded_samples_are_bit_identical(
 ) -> None:
     frame = buffer(_frames()[index])
     with np.errstate(over="ignore"):
-        expected = decode_float32_pcm(frame, channel_count=channel_count)
+        _, expected = decode_pcm_frame(frame, channel_count=channel_count)
     actual = vocal_analyzer_core.decode_float32_pcm(frame, channel_count=channel_count)
     assert actual.dtype == np.float32
     assert actual.view(np.uint32).tolist() == expected.view(np.uint32).tolist()
@@ -61,7 +62,7 @@ def test_decoded_samples_are_bit_identical(
 def test_invalid_frames_raise_the_reference_message(frame: bytes, channel_count: int) -> None:
     frame = memoryview(frame)
     with pytest.raises(ValueError) as expected:
-        decode_float32_pcm(frame, channel_count=channel_count)
+        decode_pcm_frame(frame, channel_count=channel_count)
     with pytest.raises(ValueError, match=f"^{expected.value}$"):
         vocal_analyzer_core.decode_float32_pcm(frame, channel_count=channel_count)
 
@@ -69,7 +70,7 @@ def test_invalid_frames_raise_the_reference_message(frame: bytes, channel_count:
 def test_a_non_contiguous_view_raises_the_reference_error() -> None:
     frame = memoryview(np.zeros(8, dtype="<f4").tobytes())[::2]
     with pytest.raises(BufferError) as expected:
-        decode_float32_pcm(frame, channel_count=1)
+        decode_pcm_frame(frame, channel_count=1)
     with pytest.raises(BufferError, match=f"^{expected.value}$"):
         vocal_analyzer_core.decode_float32_pcm(frame, channel_count=1)
 

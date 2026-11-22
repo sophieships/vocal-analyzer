@@ -27,8 +27,8 @@ from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status,
     build_metric_displays,
     evidence_status_for_metric,
-    family_default_key,
     is_family_default,
+    known_metric_keys,
     metric_display_to_dict,
     metric_family,
     metrics_by_category,
@@ -914,16 +914,13 @@ def test_vtl_and_formant_medians_are_resonance_but_not_default():
 
 def test_each_family_has_exactly_one_default_metric():
     """Every non-OTHER family declares exactly one canonical default."""
-    for family in (
+    defaults = [metric_family(key) for key in known_metric_keys() if is_family_default(key)]
+    assert sorted(defaults) == sorted([
         MetricFamily.PITCH,
         MetricFamily.RESONANCE,
         MetricFamily.WEIGHT_QUALITY,
         MetricFamily.SPECTRAL,
-    ):
-        default = family_default_key(family)
-        assert default is not None
-        assert metric_family(default) is family
-        assert is_family_default(default) is True
+    ])
 
 
 def test_metric_display_to_dict_carries_family_fields():

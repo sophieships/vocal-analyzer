@@ -87,17 +87,6 @@ def _require_faster_whisper() -> _FasterWhisperModule:
         ) from e
 
 
-def clear_whisper_model_cache() -> None:
-    """Clear the process-local faster-whisper model cache.
-
-    Intended for tests and explicit lifecycle hooks. Normal CLI/web calls keep
-    the warm model in memory so repeated local transcriptions avoid reloading.
-    """
-    with _MODEL_CACHE_LOCK:
-        _MODEL_CACHE.clear()
-        _MODEL_CONSTRUCTION_LOCKS.clear()
-
-
 def _get_cached_model(
     model_name: str,
     *,

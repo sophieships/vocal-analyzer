@@ -148,7 +148,7 @@ export function readableModels(models: unknown): AnalysisProvenance['models'] {
 }
 function invalid(): never { throw new ApplicationError('PROVENANCE_INVALID', 'Saved analysis provenance is incomplete.'); }
 
-export const PRACTICE_DETAILS_DEFAULTS = {
+const PRACTICE_DETAILS_DEFAULTS = {
     error_unit: null, median_offset: null, offset_iqr: null, scored_seconds: null,
     segment_scores: null, phrase_text: null, chain_vowel: null, chain_index: null,
     chain_step: null, context: null,

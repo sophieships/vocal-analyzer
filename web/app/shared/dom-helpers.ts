@@ -61,10 +61,6 @@ export function setAttr(node: Element, name: string, value: string): void {
   if (node.getAttribute(name) !== value) node.setAttribute(name, value);
 }
 
-export function setClass(node: HTMLElement, className: string): void {
-  if (node.className !== className) node.className = className;
-}
-
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

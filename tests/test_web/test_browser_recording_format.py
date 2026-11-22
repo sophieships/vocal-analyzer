@@ -18,6 +18,7 @@ import pytest
 from tests.helpers.streaming_audio import vowel_like_harmonic
 from vocal_analyzer.engine.analyzer import analyze_file, analyze_sound
 from vocal_analyzer.realtime.recorder import PcmRecorder
+from vocal_analyzer.realtime.transport import decode_pcm_frame
 
 WAV_TS = Path("web/app/application/wav.ts").resolve()
 SAMPLE_RATE_HZ = 16_000
@@ -63,7 +64,8 @@ def _browser_wav(tmp_path: Path, samples: np.ndarray, *, chunk_size: int = 1_000
 
 def _native_wav(tmp_path: Path, samples: np.ndarray) -> Path:
     recorder = PcmRecorder(sample_rate_hz=SAMPLE_RATE_HZ, temp_dir=tmp_path / "raw")
-    recorder.append_float32_pcm(samples.astype("<f4").tobytes())
+    interleaved, _ = decode_pcm_frame(samples.astype("<f4").tobytes(), channel_count=1)
+    recorder.append_samples(interleaved)
     return recorder.finalize_wav(tmp_path / "native.wav")
 
 

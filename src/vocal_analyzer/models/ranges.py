@@ -54,9 +54,6 @@ class Range:
     low: float
     high: float
 
-    def contains(self, value: float) -> bool:
-        return self.low <= value < self.high
-
 
 @dataclass(frozen=True)
 class MetricRanges:

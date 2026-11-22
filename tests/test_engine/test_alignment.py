@@ -33,13 +33,6 @@ def _transcript() -> TranscriptResult:
     )
 
 
-def test_transcript_alignment_backend_requires_transcript() -> None:
-    with pytest.raises(AlignmentUnavailableError, match="Transcript alignment"):
-        TranscriptSegmentAlignmentBackend().align(
-            AlignmentRequest(audio_path=Path("a.wav"), transcript=None)  # type: ignore[arg-type]
-        )
-
-
 def test_build_alignment_data_uses_transcript_words_as_fallback() -> None:
     data = build_alignment_data(
         transcript=_transcript(),

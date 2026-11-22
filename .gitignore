@@ -42,6 +42,8 @@ Thumbs.db
 .coverage
 coverage.xml
 htmlcov/
+# make test-audit output.
+.test-audit/
 # Generated verification timing records (NDJSON and pytest sidecars).
 .timings/
 

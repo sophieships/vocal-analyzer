@@ -12,8 +12,8 @@ import type { RowWord, TranscriptRow } from './transcript-rows-logic';
 
 /** The canvas text face: the design system's sans (--va-font-sans). */
 const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
-export const LABEL_FONT = '500 13px ' + FONT;
-export const AXIS_FONT = '12px ' + FONT;
+const LABEL_FONT = '500 13px ' + FONT;
+const AXIS_FONT = '12px ' + FONT;
 const WORD_FONT = '14px ' + FONT;
 /** The least space between two words in the words lane. */
 const WORD_GAP = 8;

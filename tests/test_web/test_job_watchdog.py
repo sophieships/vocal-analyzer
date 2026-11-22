@@ -184,9 +184,9 @@ def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status)
 
     job_maintenance.watchdog_check(now=now)
 
-    snapshot = analysis_runtime._get_job_snapshot("boundary")
-    assert snapshot is not None
-    assert snapshot["status"] == expected_status
+    job = analysis_runtime._get_job_store().get("boundary")
+    assert job is not None
+    assert job.status == expected_status
 
 
 def test_watchdog_handles_mixed_state_in_one_pass(client):
@@ -213,10 +213,10 @@ def test_watchdog_handles_mixed_state_in_one_pass(client):
 
     job_maintenance.watchdog_check(now=now)
 
-    assert analysis_runtime._get_job_snapshot("stuck_a")["status"] == "error"
-    assert analysis_runtime._get_job_snapshot("stuck_b")["status"] == "error"
-    assert analysis_runtime._get_job_snapshot("fresh")["status"] == "analyzing"
-    assert analysis_runtime._get_job_snapshot("terminal")["status"] == "done"
+    assert analysis_runtime._get_job_store().get("stuck_a").status == "error"
+    assert analysis_runtime._get_job_store().get("stuck_b").status == "error"
+    assert analysis_runtime._get_job_store().get("fresh").status == "analyzing"
+    assert analysis_runtime._get_job_store().get("terminal").status == "done"
 
 
 def test_watchdog_scan_does_not_read_result_blobs(client, monkeypatch):
@@ -242,7 +242,7 @@ def test_watchdog_scan_does_not_read_result_blobs(client, monkeypatch):
 
     # No completed blob was opened; only the flipped job was read.
     assert not any(job_id.startswith("done-") for job_id in read_ids)
-    assert analysis_runtime._get_job_snapshot("stale")["status"] == "error"
+    assert analysis_runtime._get_job_store().get("stale").status == "error"
 
 
 def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client, monkeypatch):
@@ -339,7 +339,7 @@ def test_watchdog_held_delete_db_error_does_not_abort_the_sweep(client, monkeypa
     job_maintenance.watchdog_check(now=now)
 
     # The other stale job is still flipped — the sweep was not aborted.
-    assert analysis_runtime._get_job_snapshot("stuck-after")["status"] == "error"
+    assert analysis_runtime._get_job_store().get("stuck-after").status == "error"
 
 
 def test_watchdog_leaves_fresh_held_jobs_alone(client):

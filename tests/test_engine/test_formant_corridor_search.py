@@ -12,7 +12,6 @@ from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
     CORRIDOR_COARSE_STRIDE,
     _select_formant_analysis_corridor,
-    select_formant_ceiling_corridor,
 )
 from vocal_analyzer.engine.formant_scoring import _score_formant_track
 from vocal_analyzer.engine.pitch import extract_pitch
@@ -80,8 +79,11 @@ def test_coarse_to_fine_winner_is_always_a_grid_ceiling(frequency: float):
     sound = parselmouth.Sound(samples, sampling_frequency=sr)
     _, voiced_info = extract_pitch(sound)
 
-    ceiling = select_formant_ceiling_corridor(sound, voiced_info.voiced_times)
-    assert ceiling in CORRIDOR_CEILINGS_HZ
+    selection = _select_formant_analysis_corridor(
+        sound, voiced_info.voiced_times, max_number_of_formants=5
+    )
+    assert selection is not None
+    assert selection.formant_ceiling_hz in CORRIDOR_CEILINGS_HZ
 
 
 def test_coarse_to_fine_matches_full_sweep_on_unimodal_scores():

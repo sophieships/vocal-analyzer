@@ -43,12 +43,12 @@ export interface TranscriptRow {
 }
 
 /** A row ends at a pause longer than this, between one word's end and the next word's start. */
-export const ROW_PAUSE_SECONDS = 0.6;
+const ROW_PAUSE_SECONDS = 0.6;
 /** A row also ends after a sentence's last word followed by a pause longer than this. */
-export const SENTENCE_PAUSE_SECONDS = 0.2;
+const SENTENCE_PAUSE_SECONDS = 0.2;
 /** A row longer than either cap splits at its best break. */
-export const ROW_MAX_SECONDS = 10;
-export const ROW_MAX_WORDS = 25;
+const ROW_MAX_SECONDS = 10;
+const ROW_MAX_WORDS = 25;
 /** Whisper's probability under which a word reads as unsure. */
 const UNSURE_BELOW = 0.5;
 /** The fewest words a split leaves on each side, where the row has them. */
