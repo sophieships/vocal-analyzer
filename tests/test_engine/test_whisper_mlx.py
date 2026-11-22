@@ -52,7 +52,7 @@ def test_transcribe_extracts_word_segments():
 
     with (
         patch("vocal_analyzer.engine.transcription._is_macos_arm64", return_value=True),
-        patch("vocal_analyzer.engine.transcription._is_mlx_whisper_installed", return_value=True),
+        patch("vocal_analyzer.engine.transcription.module_installed", return_value=True),
         patch(
             "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
             return_value=mock_module,

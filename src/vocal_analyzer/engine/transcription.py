@@ -7,7 +7,6 @@ Install with::
 
 from __future__ import annotations
 
-import importlib.util
 import platform
 from pathlib import Path
 from typing import Final, Literal, get_args
@@ -16,6 +15,7 @@ from vocal_analyzer.engine._whisper_faster import transcribe_faster_whisper
 from vocal_analyzer.engine._whisper_mlx import transcribe_mlx_whisper
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
+from vocal_analyzer.engine.optional_modules import module_installed
 from vocal_analyzer.engine.transcript_cleanup import whisper_language
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
@@ -59,10 +59,6 @@ def _is_macos_arm64() -> bool:
     return platform.system() == "Darwin" and platform.machine() == "arm64"
 
 
-def _is_mlx_whisper_installed() -> bool:
-    return importlib.util.find_spec("mlx_whisper") is not None
-
-
 def resolve_whisper_backend(
     backend: str = DEFAULT_BACKEND,
 ) -> ResolvedWhisperBackendName:
@@ -78,14 +74,14 @@ def resolve_whisper_backend(
         )
 
     if backend == "auto":
-        return "mlx" if _is_macos_arm64() and _is_mlx_whisper_installed() else "faster-whisper"
+        return "mlx" if _is_macos_arm64() and module_installed("mlx_whisper") else "faster-whisper"
 
     if backend == "mlx":
         if not _is_macos_arm64():
             raise WhisperNotAvailableError(
                 "mlx-whisper is only supported on macOS arm64 Apple Silicon hosts."
             )
-        if not _is_mlx_whisper_installed():
+        if not module_installed("mlx_whisper"):
             raise WhisperNotAvailableError(
                 f"mlx-whisper is not installed. {TRANSCRIPTION_INSTALL_HINT}"
             )
