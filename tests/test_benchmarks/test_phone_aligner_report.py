@@ -12,6 +12,18 @@ def _edge(median: float | None, *shares: float | None) -> dict[str, object]:
     }
 
 
+def _group(vowels: int, missed_share: float) -> dict[str, object]:
+    edge = _edge(20.0, 0.25, 0.5, 0.6, 0.9)
+    return {
+        "vowels": vowels,
+        "onset": edge,
+        "offset": edge,
+        "missed_share": missed_share,
+        "merged_share": 0.01,
+        "pronunciation_mismatch_words": 0,
+    }
+
+
 REPORT = {
     "utterances": 40,
     "speakers": 4,
@@ -19,7 +31,7 @@ REPORT = {
     "reference_pronunciations": 7,
     "boundaries": {
         "ctc": {
-            "exact": {
+            "clean": {
                 "all": {
                     "vowels": 812,
                     "onset": _edge(14.0, 0.4, 0.71, 0.8, 0.955),
@@ -28,8 +40,13 @@ REPORT = {
                     "merged_share": None,
                     "pronunciation_mismatch_words": 3,
                 }
-            }
-        }
+            },
+            "substitute": {
+                "all": _group(790, 0.05),
+                "next_to_edit": _group(61, 0.25),
+            },
+        },
+        "whisper": {"clean": {"all": _group(805, 0.0)}},
     },
     "spread": {
         "ctc": {
@@ -68,10 +85,15 @@ def test_the_report_has_one_row_per_candidate_transcript_and_group() -> None:
         "40 LibriSpeech test-clean utterances, 4 speakers, 300.5 s; 7 word tokens outside "
         "CMUdict took the reference alignment's pronunciation."
     )
-    assert (
-        "| ctc | exact | all | 812 | 40.0% / 71.0% / 80.0% / 95.5% | 14.0 ms | - / - / - / - "
-        "| - ms | 1.2% | - | 3 |"
-    ) in lines
+    edges = "25.0% / 50.0% / 60.0% / 90.0% | 20.0 ms"
+    boundary_rows = [line for line in lines if line.startswith(("| ctc | ", "| whisper | "))]
+    assert boundary_rows[:4] == [
+        "| ctc | clean | all | 812 | 40.0% / 71.0% / 80.0% / 95.5% | 14.0 ms | - / - / - / - "
+        "| - ms | 1.2% | - | 3 |",
+        f"| ctc | substitute | all | 790 | {edges} | {edges} | 5.0% | 1.0% | 0 |",
+        f"| ctc | substitute | next_to_edit | 61 | {edges} | {edges} | 25.0% | 1.0% | 0 |",
+        f"| whisper | clean | all | 805 | {edges} | {edges} | 0.0% | 1.0% | 0 |",
+    ]
     assert "| ctc | stressed | 12 | 300 | 8.5 | - | 6.25 |" in lines
 
 
