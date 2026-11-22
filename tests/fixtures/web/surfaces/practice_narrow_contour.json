@@ -7,8 +7,7 @@
         "history_count": 4,
         "pitch_anchor_hz": 180,
         "pitch_low_hz": 168,
-        "pitch_high_hz": 192,
-        "resonance_anchor_hz": 1100
+        "pitch_high_hz": 192
       },
       "items": [
         {
@@ -52,9 +51,9 @@
       ],
       "session_plan": {
         "schema_version": "session-plan-v1",
-        "plan_id": "guided-x",
-        "title": "Bright & steady",
-        "rationale": "leans brighter",
+        "plan_id": "guided-lift",
+        "title": "Higher pitch",
+        "rationale": "From your recent practice. Today works on raising pitch toward your band.",
         "stages": [
           {
             "exercise_id": "pitch-stair",

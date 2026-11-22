@@ -160,6 +160,6 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - While a take runs or its recap waits for Save or Discard, the sheet's stages and "Switch to free practice" are disabled, and the sheet says they open again once the take is saved or discarded.
   - A goal chosen in Settings while a take runs or its recap waits keeps the header and the picker on the take's plan and exercise. Its own plan replaces today's once the take is saved or discarded, and starts in free practice with the entry button (#1412).
   - Only Save advances; Discard keeps the stage. The session-complete screen that lists each stage as saved or discarded is not built yet.
-  - In free practice the entry is a Secondary Dense button under the picker: "Today's session is ready: Brighter resonance", then "Today's session: Brighter resonance, 1 of 3 done" once a stage is saved.
+  - In free practice the entry is a Secondary Dense button under the picker: "Today's session is ready: Higher pitch", then "Today's session: Higher pitch, 1 of 3 done" once a stage is saved.
   - The Stepper's segments follow the library's Stepper on every surface, first run included: done in ink, current in text.3, upcoming in surface.2.
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.

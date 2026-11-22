@@ -33,6 +33,13 @@
     gap: var(--space-1);
     min-width: 0;
   }
+  /* The title, with the Experimental chip after it on a resonance exercise. */
+  .va-exercise-picker__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
   .va-exercise-picker__title {
     font-size: 1.05rem;
     font-weight: 600;

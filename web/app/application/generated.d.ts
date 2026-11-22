@@ -308,7 +308,6 @@ export type PitchAnchorHz = number;
 export type PitchAnchorSource = "default" | "history" | "saved" | "assessment";
 export type PitchHighHz = number;
 export type PitchLowHz = number;
-export type ResonanceAnchorHz = number;
 export type SchemaVersion1 = string;
 export type PlanId = string;
 export type Rationale = string;
@@ -611,7 +610,7 @@ export type Reasons1 = (
 )[];
 export type SchemaVersion5 = string;
 export type Score1 = number;
-export type TargetValue = number;
+export type TargetValue = number | null;
 export type TimestampS = number;
 export type WithinTarget = boolean;
 export type ClippingFraction = number;
@@ -2297,7 +2296,6 @@ export interface ExerciseTargetProfileView {
   pitch_anchor_source?: PitchAnchorSource;
   pitch_high_hz: PitchHighHz;
   pitch_low_hz: PitchLowHz;
-  resonance_anchor_hz: ResonanceAnchorHz;
 }
 export interface SessionPlanView {
   plan_id: PlanId;

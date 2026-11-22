@@ -286,6 +286,7 @@
     "pitch_dynamism_quotient": "/docs/pitch#relative-pitch-variation",
     "pitch_expressiveness": "/docs/pitch#expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
+    "resonance_f1_f3": "/docs/practice#live-numbers-are-not-the-saved-analysis",
     "sample_rate": "/docs/recording#accepted-files",
     "shimmer_local": "/docs/quality#jitter-shimmer",
     "sibilant_cog": "/docs/spectral#sibilant-cog",
@@ -437,6 +438,12 @@
         "key": "pitch_range",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
+      },
+      {
+        "description": "An early-stage measurement with less evidence behind it.",
+        "key": "resonance_f1_f3",
+        "label": "Experimental",
+        "tier": "experimental"
       },
       {
         "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
@@ -1461,16 +1468,7 @@
           "stage_kind": "drill",
           "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 1100.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 1100.0
-            }
-          ],
+          "targets": [],
           "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
@@ -1508,8 +1506,7 @@
         "pitch_anchor_hz": 180.0,
         "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0,
-        "resonance_anchor_hz": 1100.0
+        "pitch_low_hz": 160.0
       },
       "schema_version": "exercise-library-v1",
       "session_plan": {
@@ -2469,16 +2466,7 @@
           "stage_kind": "drill",
           "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 1100.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 1100.0
-            }
-          ],
+          "targets": [],
           "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
@@ -2516,8 +2504,7 @@
         "pitch_anchor_hz": 180.0,
         "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0,
-        "resonance_anchor_hz": 1100.0
+        "pitch_low_hz": 160.0
       },
       "schema_version": "exercise-library-v1",
       "session_plan": {
@@ -3477,16 +3464,7 @@
           "stage_kind": "drill",
           "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 1100.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 1100.0
-            }
-          ],
+          "targets": [],
           "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
@@ -3524,8 +3502,7 @@
         "pitch_anchor_hz": 180.0,
         "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0,
-        "resonance_anchor_hz": 1100.0
+        "pitch_low_hz": 160.0
       },
       "schema_version": "exercise-library-v1",
       "session_plan": {
@@ -4485,16 +4462,7 @@
           "stage_kind": "drill",
           "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 1100.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 1100.0
-            }
-          ],
+          "targets": [],
           "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
@@ -4532,8 +4500,7 @@
         "pitch_anchor_hz": 180.0,
         "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0,
-        "resonance_anchor_hz": 1100.0
+        "pitch_low_hz": 160.0
       },
       "schema_version": "exercise-library-v1",
       "session_plan": {
@@ -4710,7 +4677,8 @@
   "tooltips": {
     "f0": "How high or low your voice sits, as the middle of your speaking pitch across a recording.",
     "formant_dispersion": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. You can show it in centimeters of vocal tract instead, under Display; it is the same measurement.",
-    "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. Every reference profile starts with the same band, because expressiveness has no masculine or feminine range; you can change it in Settings."
+    "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. Every reference profile starts with the same band, because expressiveness has no masculine or feminine range; you can change it in Settings.",
+    "resonance_f1_f3": "How bright or dark your voice sounds as you speak, from the spacing of your first three formants over the last few seconds. It also moves with pitch and with the sounds around each vowel, and reads higher than a saved recording's resonance."
   },
   "transcription_method_versions": {
     "faster-whisper": "1",

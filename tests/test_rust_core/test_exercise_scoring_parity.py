@@ -2,14 +2,14 @@
 
 The replay set carries no exercise, so the definitions come from the repo's own catalog,
 ``build_exercise_library`` on the profile ``tests/test_realtime/test_analyzer.py`` uses
-(150/180/220 Hz, resonance anchor 1120 Hz), plus the narrow profile of
+(150/180/220 Hz), plus the narrow profile of
 ``tests/test_exercises/test_separation_policy.py`` (168/180/192 Hz):
 
 - ``constant-pitch`` and ``chant`` (cents, no separation policy);
 - ``pitch-stair`` (cents, ``scored``) and the narrow ``pitch-glide``
   (``unscored-narrow-span``), ``phrase-read`` (``band-only``);
-- ``resonance-target`` as shipped (``scoring_enabled=False``) and with scoring enabled
-  (``formant_dispersion_hz`` in Hz);
+- ``resonance-target`` as shipped (``scoring_enabled=False``, no targets) and with
+  scoring enabled on a constant 1120 Hz target (``formant_dispersion_hz`` in Hz);
 - ``intonation-arc`` squeezed to 1 s, so its target loops several times in each stream.
 
 Inputs: the arguments of every ``score_exercise_frame`` call the Python reference analyzer
@@ -57,6 +57,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, replace
 from functools import cache
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -69,6 +70,7 @@ from vocal_analyzer.exercises.models import (
     MOVING_PITCH_KINDS,
     ExerciseDefinition,
     ExerciseFrameScore,
+    ExerciseTargetPoint,
 )
 
 U = 2.0**-53
@@ -101,7 +103,12 @@ def exercises() -> tuple[ExerciseDefinition, ...]:
         exercise_library(168.0, 180.0, 192.0)["pitch-glide"],
         library["phrase-read"],
         resonance,
-        replace(resonance, id="resonance-target-scored", scoring_enabled=True),
+        replace(
+            resonance,
+            id="resonance-target-scored",
+            scoring_enabled=True,
+            targets=(ExerciseTargetPoint(0.0, 1120.0), ExerciseTargetPoint(10.0, 1120.0)),
+        ),
         _looping(library["intonation-arc"], 1.0),
     )
 
@@ -270,3 +277,31 @@ def test_edge_frames_match_the_reference(
     expected = scoring.score_exercise_frame(exercise, **kwargs)
     actual = vocal_analyzer_core.score_exercise_frame(exercise, **kwargs)
     _assert_score_matches(exercise, expected, actual)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"scoring_enabled": True}, "a scored exercise needs targets"),
+        ({"targets": (ExerciseTargetPoint(0.5, 1120.0),)}, "first target must start at 0.0s"),
+        (
+            {"targets": (ExerciseTargetPoint(0.0, 1120.0), ExerciseTargetPoint(11.0, 1120.0))},
+            "target times must not exceed duration_s",
+        ),
+    ],
+    ids=["scored without targets", "late first target", "target past the duration"],
+)
+def test_the_binding_refuses_targets_the_definition_refuses(
+    changes: dict[str, Any], message: str
+) -> None:
+    # The reference refuses these in __post_init__, so the binding gets them only from a
+    # caller that builds the attributes by hand.
+    shipped = exercise_library(150.0, 180.0, 220.0)["resonance-target"]
+    assert shipped.targets == ()
+    raw = SimpleNamespace(**{**vars(shipped), **changes})
+    with pytest.raises(ValueError, match=message):
+        vocal_analyzer_core.target_value_at(raw, 0.0)
+    with pytest.raises(ValueError, match=message):
+        vocal_analyzer_core.score_exercise_frame(
+            raw, timestamp_s=0.0, voiced=True, formant_dispersion_hz=1120.0
+        )

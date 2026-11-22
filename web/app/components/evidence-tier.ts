@@ -5,6 +5,13 @@ const TIER_ORDER = [
   'externally anchored', 'externally validated perception', 'continuity-tested', 'descriptive only', 'experimental',
 ];
 
+export interface EvidenceEntry { key: string; tier: string; label: string; description: string }
+
+/** A metric's entry in an evidence catalog (catalog.json `evidence`, or a result's `evidence_status`). */
+export function evidenceEntry(evidence: { metrics: readonly EvidenceEntry[] }, key: string): EvidenceEntry | undefined {
+  return evidence.metrics.find(metric => metric.key === key);
+}
+
 // Evidence tier: a five-step strip with this metric's tier lit, its name and the sentence on
 // what that tier buys. It does not read as a score: no "n of 5" and no partial fill.
 export function evidenceTier(props: { tier: string; label: string; sentence: string }): HTMLElement {

@@ -1,6 +1,7 @@
+use vocal_core::InvalidArgument;
 use vocal_core::exercise_scoring::{
     ErrorUnit, ExerciseDefinition, ExerciseFrame, ExerciseKind, ExerciseMetric,
-    ExerciseTargetPoint, score_exercise_frame, target_value_at,
+    ExerciseTargetPoint, check_targets, score_exercise_frame, target_value_at,
 };
 
 fn points(values: &[(f64, f64)]) -> Vec<ExerciseTargetPoint> {
@@ -52,13 +53,65 @@ fn the_target_interpolates_and_loops() {
         100.0,
         &[(0.0, 100.0), (2.0, 200.0)],
     );
-    assert_eq!(target_value_at(&glide, 1.0), 150.0);
+    assert_eq!(target_value_at(&glide, 1.0), Some(150.0));
     // The end of a pass is the start of the next: 2.0 % 2.0 is 0.0.
-    assert_eq!(target_value_at(&glide, 2.0), 100.0);
-    assert_eq!(target_value_at(&glide, 3.0), 150.0);
-    assert_eq!(target_value_at(&glide, 4.0), 100.0);
+    assert_eq!(target_value_at(&glide, 2.0), Some(100.0));
+    assert_eq!(target_value_at(&glide, 3.0), Some(150.0));
+    assert_eq!(target_value_at(&glide, 4.0), Some(100.0));
     // Python's -0.5 % 2.0 is 1.5.
-    assert_eq!(target_value_at(&glide, -0.5), 175.0);
+    assert_eq!(target_value_at(&glide, -0.5), Some(175.0));
+}
+
+#[test]
+fn an_unscored_exercise_without_targets_has_no_target_value() {
+    let free = ExerciseDefinition {
+        targets: Vec::new(),
+        ..resonance(false)
+    };
+    assert_eq!(target_value_at(&free, 0.5), None);
+    let frame = ExerciseFrame {
+        timestamp_s: 0.5,
+        formant_dispersion_hz: Some(1170.0),
+        ..ExerciseFrame::default()
+    };
+    let score = score_exercise_frame(&free, &frame);
+    assert_eq!(score.target_value, None);
+    assert_eq!(
+        score.reasons,
+        [
+            "live_preview",
+            "experimental_resonance",
+            "uncalibrated_estimator"
+        ]
+    );
+}
+
+#[test]
+fn an_unscored_moving_pitch_exercise_without_targets_has_no_separation_policy() {
+    let glide = ExerciseDefinition {
+        scoring_enabled: false,
+        ..pitch(ExerciseKind::PitchGlide, 100.0, &[])
+    };
+    assert_eq!(glide.separation_policy(), None);
+}
+
+#[test]
+fn a_scored_exercise_needs_targets() {
+    let points = points(&[(0.0, 200.0), (2.0, 300.0)]);
+    assert_eq!(check_targets(&points, true, 2.0), Ok(()));
+    assert_eq!(check_targets(&[], false, 2.0), Ok(()));
+    assert_eq!(
+        check_targets(&[], true, 2.0),
+        Err(InvalidArgument("a scored exercise needs targets"))
+    );
+    assert_eq!(
+        check_targets(&points[1..], false, 2.0),
+        Err(InvalidArgument("first target must start at 0.0s"))
+    );
+    assert_eq!(
+        check_targets(&points, false, 1.5),
+        Err(InvalidArgument("target times must not exceed duration_s"))
+    );
 }
 
 #[test]
@@ -68,7 +121,7 @@ fn a_zero_span_takes_the_later_target() {
         100.0,
         &[(0.0, 100.0), (0.0, 300.0), (2.0, 200.0)],
     );
-    assert_eq!(target_value_at(&step, 0.0), 300.0);
+    assert_eq!(target_value_at(&step, 0.0), Some(300.0));
 }
 
 #[test]

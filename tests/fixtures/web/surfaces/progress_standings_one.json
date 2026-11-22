@@ -19,14 +19,13 @@
         "history_count": 2,
         "pitch_anchor_hz": 200,
         "pitch_low_hz": 165,
-        "pitch_high_hz": 255,
-        "resonance_anchor_hz": 1200
+        "pitch_high_hz": 255
       },
       "session_plan": {
         "schema_version": "session-plan-v1",
-        "plan_id": "guided-bright",
-        "title": "Bright & steady",
-        "rationale": "",
+        "plan_id": "guided-lift",
+        "title": "Higher pitch",
+        "rationale": "From your recent practice. Today works on raising pitch toward your band.",
         "stages": [
           {
             "exercise_id": "sovte-warmup",
@@ -35,16 +34,10 @@
             "duration_s": 120.0
           },
           {
-            "exercise_id": "brightness",
+            "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Brightness",
+            "title": "Pitch glide",
             "duration_s": 180.0
-          },
-          {
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line",
-            "duration_s": 120.0
           },
           {
             "exercise_id": "carryover-prompt",

@@ -97,12 +97,12 @@ function stateHold(holdMs: number) {
 
 /**
  * `numeral` writes a canonical value (Hz) in the unit on show, and `unit` names that unit. The name
- * row carries the metric's name and `explain`; `notes` are the lines under the readout, each with
- * a `data-when` listing the phases it shows in.
+ * row carries the metric's name, `tag` (a chip such as "Experimental") and `explain`; `notes` are
+ * the lines under the readout, each with a `data-when` listing the phases it shows in.
  */
 export function liveGauge(props: {
   metric: 'pitch' | 'resonance'; numeral: (value: number) => string; unit: () => string;
-  explain?: HTMLElement | null; notes?: HTMLElement[];
+  tag?: HTMLElement | null; explain?: HTMLElement | null; notes?: HTMLElement[];
 }): LiveGauge {
   const format = (v: number) => props.numeral(v) + ' ' + props.unit();
   let domain: Domain = { min: 0, max: 1 };
@@ -140,7 +140,7 @@ export function liveGauge(props: {
   const pill = statusPill({ state: 'none', side: null, text: '', near: null });
   const root = el('div', { class: 'va-gauge', attrs: { 'data-metric': props.metric, 'data-status': 'none', 'data-phase': 'idle' }, children: [
     el('p', { class: 'lg-name', children: [
-      el('span', { class: 'lg-name__label', text: props.metric === 'pitch' ? 'Pitch' : 'Resonance' }), props.explain ?? null,
+      el('span', { class: 'lg-name__label', text: props.metric === 'pitch' ? 'Pitch' : 'Resonance' }), props.tag ?? null, props.explain ?? null,
     ] }),
     el('div', { class: 'va-gauge__readout', children: [
       el('span', { class: 'lg-number', children: [

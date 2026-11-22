@@ -68,7 +68,7 @@ export function defaultBootBodies() {
     exercises: {
       items: [],
       profile: { history_count: 0, pitch_anchor_hz: 200, pitch_low_hz: 165,
-        pitch_high_hz: 255, resonance_anchor_hz: 1200 },
+        pitch_high_hz: 255 },
       // The server always sends a plan with at least one stage; Practice
       // warns about a plan without stages.
       session_plan: {

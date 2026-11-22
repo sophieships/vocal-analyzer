@@ -19,12 +19,11 @@ ENABLED_METRICS: tuple[RealtimeMetricName, ...] = (
 
 
 def exercise_library(low: float, anchor: float, high: float) -> dict[str, ExerciseDefinition]:
-    """The catalog on a profile (resonance anchor 1120 Hz), by exercise id."""
+    """The catalog on a profile, by exercise id."""
     profile = ExerciseTargetProfile(
         pitch_anchor_hz=anchor,
         pitch_low_hz=low,
         pitch_high_hz=high,
-        resonance_anchor_hz=1120.0,
         history_count=2,
     )
     return {item.id: item for item in build_exercise_library(profile, FEMININE_REFERENCE)}

@@ -10,6 +10,7 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## November 2026
 
+- **Today's session** in Practice always drills **Pitch glide**. It no longer picks **Resonance target** from your saved resonance, which tests on synthetic voices found less reliable than it looked. For the androgynous profile, the cue of **Resonance target** stays neutral. **Resonance target** no longer has a target taken from your saved recordings; your **Snapshot** under **Your mark** in **Take settings** is its reference. The live resonance gauge and **Resonance target** are labeled **Experimental** ([Today's session](/docs/practice#todays-session)).
 - In the browser version, an update of the app no longer asks you to download the whole analyzer again (about 23 MB); the app downloads only the parts that changed when you open it, usually well under 1 MB ([Where your voice goes](/docs/privacy)).
 - In the installed app, a transcription model you have already downloaded loads without contacting Hugging Face, so transcription works offline, and the app turns off Hugging Face's telemetry.
 - The installed app answers only requests addressed to its own names (`localhost`, `127.0.0.1`, `[::1]`, the `serve --host` address and names you allow), so a web page on another site can no longer read your recordings by pointing its own name at your computer. A tailnet install must allow its tailnet name once: `VOCAL_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net make service-install`.

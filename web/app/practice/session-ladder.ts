@@ -53,6 +53,7 @@ export function updateExerciseInfo(surface: PracticeSurface) {
   if (!ui.exerciseTitle) return;
   var exercise = takeBusy(state) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
+  ui.exerciseTag.hidden = exercise?.metric !== "formant_dispersion_hz";
   ui.exerciseCopy.textContent = exercise
     ? (exercise.summary || "The live gauge scores this exercise as you go.")
     : FREE_PRACTICE_COPY;

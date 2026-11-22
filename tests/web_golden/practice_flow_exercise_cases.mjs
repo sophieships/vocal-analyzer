@@ -24,7 +24,6 @@ const WIDE_STAIR = {
 // Resonance target, which the library serves unscored.
 async function contourTakeThenResonanceTarget(exerciseId) {
   const bodies = guidedBodies();
-  bodies.exercises.items.find((item) => item.id === "resonance-target").scoring_enabled = false;
   bodies.exercises.items.push(WIDE_STAIR);
   const ctx = await boot({ bodies });
   await ctx.pick(exerciseId);
@@ -65,8 +64,14 @@ async function stopAndReadStats(ctx, jobId) {
 
 export const EXERCISE_CASES = {
   async resonance_exercise_scores_against_its_dispersion_range() {
-    const ctx = await boot({ bodies: guidedBodies() });
-    await ctx.pick("resonance-target"); // targets 1100 Hz dispersion, tolerance 90
+    // No served exercise scores resonance; this one is Resonance target with scoring on and a
+    // constant 1100 Hz target, tolerance 90.
+    const bodies = guidedBodies();
+    Object.assign(bodies.exercises.items.find((item) => item.id === "resonance-target"), {
+      scoring_enabled: true, tolerance: 90, targets: [{ time_s: 0, value: 1100 }, { time_s: 10, value: 1100 }],
+    });
+    const ctx = await boot({ bodies });
+    await ctx.pick("resonance-target");
     const take = async (jobId) => {
       await ctx.startTake();
       [1100, 1110, 1090, 1400, 1105].forEach((hz, i) => {
@@ -93,10 +98,7 @@ export const EXERCISE_CASES = {
   },
 
   async narrow_stair_then_resonance_target() {
-    // The library serves Resonance target unscored, as the real one is.
     const bodies = guidedBodies();
-    const resonance = bodies.exercises.items.find((item) => item.id === "resonance-target");
-    resonance.scoring_enabled = false;
     bodies.exercises.items.push(NARROW_STAIR);
     const ctx = await boot({ bodies });
     await ctx.pick("pitch-stair");
