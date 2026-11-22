@@ -267,7 +267,12 @@ def test_resonance_exercise_refuses_uncalibrated_cross_estimator_score() -> None
 
     assert score.metric == "formant_dispersion_hz"
     assert score.target_value is None
-    assert ExerciseFrameScore.from_dict(score.to_dict()).target_value is None
+    payload = score.to_dict()
+    assert "target_value" in payload
+    assert ExerciseFrameScore.from_dict(payload).target_value is None
+    del payload["target_value"]
+    with pytest.raises(KeyError, match="target_value"):
+        ExerciseFrameScore.from_dict(payload)
     assert exercise.scoring_enabled is False
     assert ExerciseDefinition.from_dict(exercise.to_dict()).scoring_enabled is False
     assert score.observed_value is None

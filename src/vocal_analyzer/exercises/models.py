@@ -343,7 +343,7 @@ class ExerciseFrameScore:
             metric=string(data, "metric"),  # type: ignore[arg-type]
             target_value=(
                 finite("target_value", data["target_value"])
-                if data.get("target_value") is not None
+                if data["target_value"] is not None
                 else None
             ),
             observed_value=(
