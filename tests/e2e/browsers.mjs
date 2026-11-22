@@ -38,6 +38,21 @@ export function deniedMicrophone() {
   }, { scope: 'worker' }];
 }
 
+// Muted launch options (a worker fixture for `test.use`) for a device whose own setting asks for
+// the `scheme` color scheme ('light' or 'dark'). Playwright's Firefox stops applying its emulated
+// color scheme once a page sent with Cross-Origin-Opener-Policy: same-origin opens, as every page
+// of a release is, and the page then reads the browser's own setting; Firefox launches with that
+// setting. The other engines keep the emulated scheme (`colorScheme`), so their launch is unchanged.
+export function deviceColorScheme(scheme) {
+  return [async ({ browserName }, use) => {
+    if (browserName === 'chromium') {
+      await use(MUTED.chromium);
+    } else if (browserName === 'firefox') {
+      await use({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'ui.systemUsesDarkTheme': scheme === 'dark' ? 1 : 0 } });
+    } else await use({});
+  }, { scope: 'worker' }];
+}
+
 // An init script (for `context.addInitScript`) that makes the microphone a synthetic voice: a
 // sawtooth with a peak of 0.15 whose pitch follows `window.e2eTone`, a list of [Hz, seconds] steps
 // that repeats, read each time the page opens the microphone; a 0 Hz step is silence. The
