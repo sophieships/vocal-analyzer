@@ -1,11 +1,11 @@
 # Benchmark Run
 
-- Timestamp: 2026-11-21T04:24:02.395789+00:00
+- Timestamp: 2026-11-22T09:26:02.227355+00:00
 - Suite: sustained-vowel
 - Lane: public-open
 - Corridor ceiling search: on
-- Git SHA: fa1a74a63e56aead4d259efc07ffaede611cd5f1
-- Branch: detached-fa1a74a6
+- Git SHA: 7ab924daa3d0ed6b1a86f64bc67a5c88bb89e1ff
+- Branch: detached-7ab924da
 - Dirty worktree: False
 - Machine: <machine>
 - Python: 3.11.16

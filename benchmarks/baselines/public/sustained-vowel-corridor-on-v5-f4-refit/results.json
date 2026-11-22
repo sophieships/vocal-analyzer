@@ -74,7 +74,7 @@
         "duration_seconds": 5.68,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:02.529081+00:00",
+        "recording_date": "2026-11-22T09:26:02.332950+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -211,46 +211,23 @@
     "result": {
       "analysis_method_version": {
         "center_of_gravity_hz": "4",
-        "corrected_h1_h2_db": "4",
-        "f0_tilt_coherence.classification": "3",
-        "f0_tilt_coherence.score": "3",
-        "formants.f1_median": "7",
-        "formants.f2_median": "7",
-        "formants.f3_median": "7",
+        "corrected_h1_h2_db": "2",
+        "formants.f1_median": "3",
+        "formants.f2_median": "3",
+        "formants.f3_median": "3",
         "formants.f4_median": "3",
-        "formants.formant_ceiling_hz": "3",
         "formants.formant_dispersion_hz": "4",
-        "formants.per_vowel.aggregate.f1_median": "8",
-        "formants.per_vowel.aggregate.f2_median": "8",
-        "formants.per_vowel.aggregate.f3_median": "8",
-        "formants.per_vowel.evidence.mean_stability": "5",
-        "formants.per_vowel.evidence.segment_count": "5",
-        "formants.per_vowel.evidence.vowel_class_count": "5",
-        "formants.per_vowel.formant_ceiling_hz": "3",
-        "formants.per_vowel.vowel_segments.duration": "3",
-        "formants.per_vowel.vowel_segments.end_time": "3",
-        "formants.per_vowel.vowel_segments.f1": "3",
-        "formants.per_vowel.vowel_segments.f2": "3",
-        "formants.per_vowel.vowel_segments.f3": "3",
-        "formants.per_vowel.vowel_segments.stability_score": "3",
-        "formants.per_vowel.vowel_segments.start_time": "3",
-        "formants.per_vowel.vowel_segments.vowel_class": "3",
-        "formants.per_vowel.vowel_summaries.count": "3",
-        "formants.per_vowel.vowel_summaries.f1_median": "3",
-        "formants.per_vowel.vowel_summaries.f1_std": "3",
-        "formants.per_vowel.vowel_summaries.f2_median": "3",
-        "formants.per_vowel.vowel_summaries.f2_std": "3",
-        "formants.per_vowel.vowel_summaries.f3_median": "3",
-        "formants.per_vowel.vowel_summaries.vowel_class": "3",
+        "formants.per_vowel.aggregate.f1_median": "4",
+        "formants.per_vowel.aggregate.f2_median": "4",
+        "formants.per_vowel.aggregate.f3_median": "4",
+        "formants.per_vowel.evidence.mean_stability": "3",
+        "formants.per_vowel.evidence.segment_count": "3",
+        "formants.per_vowel.evidence.vowel_class_count": "3",
         "formants.vtl_cm": "4",
-        "formants.whole_recording.f1_median": "7",
-        "formants.whole_recording.f2_median": "7",
-        "formants.whole_recording.f3_median": "7",
         "formants.whole_recording.f4_median": "3",
-        "formants.whole_recording.formant_ceiling_hz": "3",
         "formants.whole_recording.formant_dispersion_hz": "4",
         "formants.whole_recording.vtl_cm": "4",
-        "h1_a3_db": "4",
+        "h1_a3_db": "2",
         "kurtosis": "4",
         "resonance_scale.fit_rms_db": "2",
         "resonance_scale.interval_high": "2",
@@ -269,7 +246,7 @@
         "duration_seconds": 5.06,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:02.589080+00:00",
+        "recording_date": "2026-11-22T09:26:02.384949+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -277,31 +254,31 @@
           "whole_recording",
           "per_vowel"
         ],
-        "f1_median": 664.1,
-        "f2_median": 2212.5,
-        "f3_median": 2934.8,
+        "f1_median": 647.1,
+        "f2_median": 2166.9,
+        "f3_median": 2867.6,
         "f4_median": 3947.1,
         "formant_ceiling_hz": 5500.0,
-        "formant_dispersion_hz": 1057.1,
+        "formant_dispersion_hz": 1060.1,
         "num_voiced_frames": 1027,
         "per_vowel": {
           "aggregate": {
-            "f1_median": 663.1,
-            "f2_median": 2214.8,
-            "f3_median": 2935.4
+            "f1_median": 647.1,
+            "f2_median": 2169.7,
+            "f3_median": 2868.9
           },
           "formant_ceiling_hz": 5500.0
         },
-        "vtl_cm": 16.55,
+        "vtl_cm": 16.51,
         "whole_recording": {
-          "f1_median": 664.1,
-          "f2_median": 2212.5,
-          "f3_median": 2934.8,
+          "f1_median": 647.1,
+          "f2_median": 2166.9,
+          "f3_median": 2867.6,
           "f4_median": 3947.1,
           "formant_ceiling_hz": 5500.0,
-          "formant_dispersion_hz": 1057.1,
+          "formant_dispersion_hz": 1060.1,
           "num_voiced_frames": 1027,
-          "vtl_cm": 16.55
+          "vtl_cm": 16.51
         }
       },
       "harmonicity": {
@@ -337,9 +314,9 @@
       "timestamp": "<timestamp>",
       "voice_quality": {
         "alpha_ratio_db": -10.02,
-        "corrected_h1_h2_db": 10.32,
+        "corrected_h1_h2_db": 10.93,
         "cpps_db": 15.58,
-        "h1_a3_db": 15.9,
+        "h1_a3_db": 16.07,
         "hammarberg_index_db": 5.33,
         "jitter_local_percent": 0.463,
         "preferred_metric": "h1_a3",
@@ -350,7 +327,7 @@
     },
     "source_kind": "public",
     "speaker_id": "spaa-female",
-    "summary": "Your median pitch (217 Hz) falls within the feminine reference range. Your resonance falls within the masculine reference range. Pitch and resonance can change separately.\n\nVoice quality is described with H1*-A3* at 15.9 dB. It is less reliable when median pitch is above 175 Hz.\n\nMeasurement confidence: Resonance (low confidence: high F0 above 200 Hz, low SNR); Voice quality (low confidence: high F0 above the suppression threshold, low SNR).\n\nMeasurement cautions: High pitch makes formant tracking less accurate (median pitch above 200 Hz), so read resonance numbers with caution. With a median pitch above 175 Hz, voice-quality measures depend more on the vowel being spoken and are less certain. Recording appears noisy (signal-to-noise ratio about 26 dB). Pitch is the most reliable number here. Read resonance with caution; voice-quality numbers, including HNR, are the most likely to be off.\n\nPer-vowel analysis found 1 vowel segment across 1 vowel class. F1, F2 and F3 depend on which vowels were spoken. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 212 Hz."
+    "summary": "Your median pitch (217 Hz) falls within the feminine reference range. Your resonance falls within the masculine reference range. Pitch and resonance can change separately.\n\nVoice quality is described with H1*-A3* at 16.1 dB. It is less reliable when median pitch is above 175 Hz.\n\nMeasurement confidence: Resonance (low confidence: high F0 above 200 Hz, low SNR); Voice quality (low confidence: high F0 above the suppression threshold, low SNR).\n\nMeasurement cautions: High pitch makes formant tracking less accurate (median pitch above 200 Hz), so read resonance numbers with caution. With a median pitch above 175 Hz, voice-quality measures depend more on the vowel being spoken and are less certain. Recording appears noisy (signal-to-noise ratio about 26 dB). Pitch is the most reliable number here. Read resonance with caution; voice-quality numbers, including HNR, are the most likely to be off.\n\nPer-vowel analysis found 1 vowel segment across 1 vowel class. F1, F2 and F3 depend on which vowels were spoken. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 212 Hz."
   },
   {
     "analysis_modes": [
@@ -427,7 +404,7 @@
         "duration_seconds": 5.5,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:02.665079+00:00",
+        "recording_date": "2026-11-22T09:26:02.439948+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -586,7 +563,7 @@
         "duration_seconds": 6.04,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:02.772077+00:00",
+        "recording_date": "2026-11-22T09:26:02.528947+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -754,7 +731,7 @@
         "duration_seconds": 5.15,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:02.846076+00:00",
+        "recording_date": "2026-11-22T09:26:02.588946+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -912,7 +889,7 @@
         "duration_seconds": 6.59,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:02.955074+00:00",
+        "recording_date": "2026-11-22T09:26:02.667945+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -1076,7 +1053,7 @@
         "duration_seconds": 7.04,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:03.067073+00:00",
+        "recording_date": "2026-11-22T09:26:02.758944+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -1240,7 +1217,7 @@
         "duration_seconds": 6.14,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:03.203071+00:00",
+        "recording_date": "2026-11-22T09:26:02.840385+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -1396,7 +1373,7 @@
         "duration_seconds": 6.14,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:03.342069+00:00",
+        "recording_date": "2026-11-22T09:26:02.919941+00:00",
         "sample_rate": 16000
       },
       "formants": {
@@ -1560,7 +1537,7 @@
         "duration_seconds": 7.28,
         "file_path": "<audio-path>",
         "num_channels": 1,
-        "recording_date": "2026-11-21T04:24:03.500066+00:00",
+        "recording_date": "2026-11-22T09:26:03.010940+00:00",
         "sample_rate": 16000
       },
       "formants": {
