@@ -132,6 +132,7 @@ def _saved_medians(selection):
             4250.0,
         ),
         (False, {"refit_width": [300.0] * 9 + [float("nan")]}, 4250.0),
+        (False, {"refit_f4": 2501.0}, 2501.0),
     ],
     ids=[
         "new-fit",
@@ -140,6 +141,7 @@ def _saved_medians(selection):
         "identity-at-limit",
         "f4-above-ceiling-ignored",
         "refit-width-partly-undefined",
+        "f4-just-above-f3",
     ],
 )
 def test_adopted_refit_supplies_only_f4(monkeypatch, coarse_retry, overrides, saved_f4):
@@ -213,8 +215,19 @@ def test_f4_refit_runs_only_on_the_broad_f4_pattern(monkeypatch, overrides, retr
         {"refit_medians": (500.0, 1500.0, 3126.0)},
         # Within the identity limit of the winner, but F3 - F2 = 290 Hz is implausible.
         {"refit_medians": (500.0, 1800.0, 2090.0)},
+        # The winner's F3 median is 2500 Hz and stays the saved F3.
+        {"refit_f4": 2500.0},
+        {"refit_f4": 2400.0},
     ],
-    ids=["missing-f4", "above-ceiling", "equal-width", "identity", "implausible"],
+    ids=[
+        "missing-f4",
+        "above-ceiling",
+        "equal-width",
+        "identity",
+        "implausible",
+        "f4-at-f3",
+        "f4-below-f3",
+    ],
 )
 def test_rejected_refit_leaves_the_ordinary_result(monkeypatch, overrides, coarse_retry):
     # With *coarse_retry* the reduced-order search ran before the refit; a rejected refit

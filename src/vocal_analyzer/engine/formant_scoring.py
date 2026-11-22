@@ -321,13 +321,17 @@ def _adopt_f4_refit(
 
     The refit must have plausible F1-F3 medians, each within
     ``FORMANT_IDENTITY_TOLERANCE_RATIO`` of the winner's, so that its fourth slot holds
-    the next resonance above the same F3. Its median F4 bandwidth over usable frames must
-    be below the winner's; a refit with no usable F4 has a NaN median and fails.
+    the next resonance above the same F3. Its median F4 over usable frames must be above
+    the winner's median F3, which stays the saved F3, and its median F4 bandwidth over
+    those frames must be below the winner's; a refit with no usable F4 has NaN medians
+    and fails.
     """
     if not refit.plausible or _identity_cost(refit.track.medians, best.track.medians) > 0:
         return False
-    base = _usable_formant(best, 4, voiced_times, in_band)
-    return _usable_formant(refit, 4, voiced_times, in_band).bandwidth_hz < base.bandwidth_hz
+    f4 = _usable_formant(refit, 4, voiced_times, in_band)
+    if not _median_or_nan(f4.values) > best.track.medians[2]:
+        return False
+    return f4.bandwidth_hz < _usable_formant(best, 4, voiced_times, in_band).bandwidth_hz
 
 
 def _consensus_medians(candidates: list[_CorridorCandidate]) -> FormantMedians | None:
