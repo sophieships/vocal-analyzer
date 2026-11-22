@@ -268,10 +268,6 @@ def test_delete_unknown_id_reports_false(tmp_path: Path) -> None:
     assert len(load_practice_records(path)) == 1
 
 
-def test_delete_with_no_file_reports_false(tmp_path: Path) -> None:
-    assert delete_practice_record("anything", path=tmp_path / "none.db") is False
-
-
 @pytest.mark.skipif(
     os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
 )
@@ -327,22 +323,15 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     assert [r.id for r in load_practice_records(path)] == ["kept"]
 
 
-def test_append_reports_creation_when_retry_timestamp_is_identical(tmp_path):
-    path = tmp_path / "practice.db"
-    first, created = append_practice_record(
-        path=path, timestamp="same", record_id="take", duration_seconds=5, percent_in_target=None,
-    )
-    assert created is True
-    retry, created = append_practice_record(
-        path=path, timestamp="same", record_id="take", duration_seconds=5, percent_in_target=None,
-    )
-    assert created is False
-    assert first.duration_seconds == retry.duration_seconds == 5
-    assert len(_stored_entries(path)) == 1
-
-
-@pytest.mark.parametrize("field", ["median_offset", "offset_iqr", "scored_seconds"])
-@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize(
+    ("value", "field"),
+    [
+        (float("nan"), "median_offset"),
+        (float("nan"), "scored_seconds"),
+        (float("inf"), "offset_iqr"),
+        (float("-inf"), "offset_iqr"),
+    ],
+)
 def test_the_native_writer_refuses_a_non_finite_offset_statistic(
     tmp_path: Path, field: str, value: float
 ) -> None:

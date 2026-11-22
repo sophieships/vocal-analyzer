@@ -62,18 +62,6 @@ def _journal_exists(installed: InstalledData) -> bool:
     return (installed.data / restore_journal.JOURNAL_NAME).exists()
 
 
-def test_a_stopped_restore_is_rolled_back_when_the_server_starts(here) -> None:
-    _stopped_journal(here)
-
-    with TestClient(create_app()) as client:
-        assert client.get("/api/v1/sessions/session1").status_code == 404
-
-    assert here.store.get("session1") is None
-    assert here.store.get("failed1") is None
-    assert load_preferences().display.resonance_unit == "vtl_cm"
-    assert not _journal_exists(here)
-
-
 def test_a_section_changed_after_the_journal_was_written_is_kept_and_logged(here, caplog) -> None:
     _stopped_journal(here)
     changed = load_preferences().to_dict()

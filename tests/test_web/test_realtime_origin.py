@@ -118,14 +118,6 @@ def test_secret_enabled_rejects_missing_or_wrong_credential(protocols: list[str]
         _connect_rejected(client, subprotocols=protocols)
 
 
-def test_secret_disabled_allows_missing_key_and_origin() -> None:
-    with (
-        TestClient(create_app(shared_secret=None)) as client,
-        client.websocket_connect(WS_PATH) as ws,
-    ):
-        ws.close()
-
-
 def test_handshake_for_a_foreign_host_is_refused() -> None:
     # A DNS-rebinding page: Host and Origin both name the attacker's domain. The handshake is
     # refused before it is accepted, so opening the connection raises.

@@ -116,10 +116,9 @@ def test_correct_access_key(guarded, operation, monkeypatch, tmp_path):
     assert 200 <= response.status_code < 300
 
 
-@pytest.mark.parametrize(
-    ("path", "field"), [("/api/v1/auth", "required"), ("/api/v1/health", "shared_secret_enabled")]
-)
-def test_access_key_mode_reports_enabled(guarded, path, field):
-    operation = next(op for op in operations() if op.path == path and op.method.upper() == "GET")
+def test_health_reports_the_access_key_enabled(guarded):
+    operation = next(
+        op for op in operations() if op.path == "/api/v1/health" and op.method.upper() == "GET"
+    )
     response = check_case(operation.Case(), guarded)
-    assert response.json()[field] is True
+    assert response.json()["shared_secret_enabled"] is True

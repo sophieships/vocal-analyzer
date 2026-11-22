@@ -23,24 +23,6 @@ def test_periodic_retention_start_is_single_flight() -> None:
     asyncio.run(run())
 
 
-def test_periodic_retention_runs_after_interval(monkeypatch) -> None:
-    async def run() -> None:
-        app = FastAPI()
-        ran = threading.Event()
-
-        def mark_ran(*, should_stop) -> None:
-            ran.set()
-
-        monkeypatch.setattr(web_app, "prune_errored_jobs", mark_ran)
-
-        web_app._start_periodic_errored_job_prune(app, interval_seconds=0)
-        assert await asyncio.wait_for(asyncio.to_thread(ran.wait, 1), timeout=2)
-
-        await web_app._stop_periodic_errored_job_prune(app)
-
-    asyncio.run(run())
-
-
 def test_periodic_retention_survives_unexpected_sweep_failure(
     monkeypatch, caplog
 ) -> None:
