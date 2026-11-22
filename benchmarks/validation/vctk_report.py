@@ -49,6 +49,7 @@ class Row:
     task: str
     metrics: dict[str, float | None]
     warnings: list[str]
+    warning_reasons: list[str]
     metric_evidence: dict[str, dict]
     error: str | None
 
@@ -73,6 +74,7 @@ def continuity_rows(
         conditions = entry.recording_conditions or {}
         metrics: dict[str, float | None] = dict.fromkeys((*METRIC_KEYS, *METRIC_TOLERANCES))
         warnings: list[str] = []
+        warning_reasons: list[str] = []
         evidence: dict[str, dict] = {}
         if (row := result_by_id.get(entry.entry_id)) is not None:
             metadata = row["metadata"]
@@ -88,7 +90,9 @@ def continuity_rows(
             metrics.update({path: numeric_metric(payload, path) for path in METRIC_TOLERANCES})
             result = AnalysisResult.from_dict(dict(payload))
             for display in build_metric_displays(result):
-                if display.category != MetricCategory.WARNING:
+                if display.category == MetricCategory.WARNING:
+                    warning_reasons.append(display.extras.get("reason", display.formatted_value))
+                else:
                     value = display.value
                     metrics[display.key] = (
                         value if value is not None and math.isfinite(value) else None
@@ -106,6 +110,7 @@ def continuity_rows(
                 entry.bucket,
                 metrics,
                 warnings,
+                warning_reasons,
                 evidence,
                 error_by_id.get(entry.entry_id),
             )
@@ -144,6 +149,22 @@ def _coverage_table(cells: dict[tuple[str, str], list[Row]]) -> list[str]:
             f"{_rate(len(cell) - len(succeeded), len(cell))} | {_rate(unavailable, len(cell))} | "
             f"{_rate(warned, len(succeeded))} | {scope} |"
         )
+    return lines
+
+
+def _warning_reasons_table(cells: dict[tuple[str, str], list[Row]]) -> list[str]:
+    lines = [
+        "| Accent | Release sex label | Speakers | Warning | Successful analyses with it |",
+        "| --- | --- | ---: | --- | ---: |",
+    ]
+    for (accent, sex), cell in sorted(cells.items()):
+        succeeded = [row for row in cell if row.error is None]
+        reasons = Counter(reason for row in succeeded for reason in set(row.warning_reasons))
+        for reason, count in sorted(reasons.items(), key=lambda item: (-item[1], item[0])):
+            lines.append(
+                f"| {accent} | {sex} | {_speaker_count(cell)} | {reason} | "
+                f"{_rate(count, len(succeeded))} |"
+            )
     return lines
 
 
@@ -221,6 +242,14 @@ def render(rows: list[Row]) -> str:
             "Cells under five speakers are descriptive only.",
             "",
             *_coverage_table(cells),
+            "",
+            "## Measurement warnings by reason",
+            "",
+            "Recording-quality warnings are listed by reason code; any other warning by its",
+            "text. A recording with several warnings counts once under each. Cells with no",
+            "warning have no rows.",
+            "",
+            *_warning_reasons_table(cells),
             "",
             "## Missing values by display field",
             "",

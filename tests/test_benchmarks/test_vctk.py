@@ -211,6 +211,26 @@ def test_report_exports_displayed_compound_parts_and_counts_missing(successful_r
     assert "`formants.per_vowel.evidence.mean_stability` 1/1 (100.0%)" in table
 
 
+def test_report_counts_warnings_by_recording_quality_reason_or_text(successful_row) -> None:
+    manifest, row = successful_row
+    coupling = (
+        "F0 is close to F1, which increases source-filter coupling and can bias formant "
+        "and voice-quality measurements."
+    )
+    row["result"]["measurement_warnings"] = [
+        "Recording appears noisy (signal-to-noise ratio about 12 dB). Pitch is the most "
+        "reliable number here.",
+        coupling,
+    ]
+
+    table = vctk_report.render(vctk_report.continuity_rows(manifest, [row], []))
+
+    assert (
+        f"| Welsh | F | 1 | {coupling} | 1/1 (100.0%) |\n| Welsh | F | 1 | low_snr | 1/1 (100.0%) |"
+        in table
+    )
+
+
 def test_parse_speakers_preserves_release_labels_and_ignores_trailing_fields() -> None:
     speakers = vctk.parse_speakers(
         HEADER + "p1\t21  F NorthernIrish  Northern Ireland\n\ns2   31 M Indian\n"
