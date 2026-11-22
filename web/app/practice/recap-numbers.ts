@@ -9,12 +9,12 @@ import { PLACEHOLDER } from '../components/live-gauge';
 import { statCell } from '../components/stat-cell';
 import type * as L from '../practice-logic';
 import { clock } from '../recordings-format';
+import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
 import { STEPPING_KINDS, anchorSource } from './adaptive-target';
 import { recapDeltas } from './recap-comparison';
 import { recapLane } from './recap-lane';
 import { recapScales } from './recap-scales';
-import { resonanceUnitLabel } from './resonance-unit';
 import { bandText } from './band-line';
 import type { Exercise, PracticeState, PracticeUI, Recap } from './types';
 
@@ -62,7 +62,7 @@ export function recapNumbers(ui: PracticeUI, state: PracticeState, recap: Recap,
     if (exercise) cells.push(exercise.cell);
     // Live resonance has no band outside a resonance exercise; the saved analysis measures it (#662).
     if (!resonanceBand) cells.push(statCell({ label: 'Resonance', metric: 'resonance', placeholder: true,
-      value: PLACEHOLDER + ' ' + resonanceUnitLabel(state.resonanceUnit), caption: 'Measured when you save and analyze.' }));
+      value: PLACEHOLDER + ' ' + SL.resonanceUnitLabel(state.resonanceUnit), caption: 'Measured when you save and analyze.' }));
     ui.recapDelta.replaceChildren(...recapDeltas(state, bands.target, exercise?.where ?? 'on the contour').map(delta));
     const caption = standingCaption(state, takeExercise, takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target, loadFailed);
     ui.recapScales.replaceChildren(...recapScales({ ...summary, pitchBand: bands.target, margins: state.targets.near_margins,

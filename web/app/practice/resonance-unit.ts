@@ -10,7 +10,7 @@ function isResCm(def: GaugeDefinition, unit: string) {
   return def.key === "formant_dispersion" && unit === "vtl_cm";
 }
 export function gaugeUnitLabel(def: GaugeDefinition, unit: string) {
-  return isResCm(def, unit) ? "cm" : def.unit;
+  return def.key === "formant_dispersion" ? SL.resonanceUnitLabel(unit) : def.unit;
 }
 /** The gauge's big readout: dispersion Hz rounded to the def's step, or VTL cm to one decimal; "—" without a value. */
 export function gaugeNumeralText(def: GaugeDefinition, value: number | null | undefined, unit: string) {
@@ -26,5 +26,3 @@ const DISPERSION = { key: "formant_dispersion", unit: "Hz", round: 10 } as Gauge
 export function resonanceText(hz: number, unit: string) {
   return gaugeNumeralText(DISPERSION, hz, unit) + " " + gaugeUnitLabel(DISPERSION, unit);
 }
-/** Resonance's unit as the page writes it: "Hz" or "cm". */
-export const resonanceUnitLabel = (unit: string) => gaugeUnitLabel(DISPERSION, unit);
