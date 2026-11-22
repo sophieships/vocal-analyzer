@@ -19,7 +19,6 @@ from vocal_analyzer.exercises.scoring import (
     target_value_at,
 )
 from vocal_analyzer.exercises.targets import (
-    DEFAULT_PITCH_ANCHOR_HZ,
     ExerciseTargetProfile,
     derive_exercise_target_profile,
 )
@@ -319,9 +318,9 @@ def test_exercise_summary_rejects_bool_frame_counts() -> None:
 def test_target_profile_uses_defaults_without_history() -> None:
     profile = derive_exercise_target_profile([])
 
-    assert profile.pitch_anchor_hz == DEFAULT_PITCH_ANCHOR_HZ
-    assert profile.pitch_low_hz == DEFAULT_PITCH_ANCHOR_HZ - 20.0
-    assert profile.pitch_high_hz == DEFAULT_PITCH_ANCHOR_HZ + 20.0
+    assert profile.pitch_anchor_hz == 180.0
+    assert profile.pitch_low_hz == 160.0
+    assert profile.pitch_high_hz == 200.0
     assert profile.history_count == 0
 
 
