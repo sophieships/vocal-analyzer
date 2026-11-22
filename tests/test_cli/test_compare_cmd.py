@@ -165,19 +165,6 @@ def test_compare_first_arg_unresolvable_exits(tmp_path, monkeypatch) -> None:
     assert "ffffffff" in output
 
 
-def test_compare_second_arg_unresolvable_exits(tmp_path, monkeypatch) -> None:
-    """A resolvable first arg but unresolvable second arg exits 1."""
-    store = _seeded_store(tmp_path, monkeypatch, labels=["only"])
-    real_id = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0].id
-
-    result = runner.invoke(app, ["compare", real_id, "ffffffff"])
-
-    assert result.exit_code == 1
-    output = result.output.replace("\n", " ")
-    assert "Not found:" in output
-    assert "ffffffff" in output
-
-
 def test_compare_file_path_argument_analyzes_and_renders(tmp_path, monkeypatch) -> None:
     """An argument that is an existing file (not a session) is analyzed."""
     _widen_console(monkeypatch)

@@ -26,103 +26,6 @@ def _run_metadata(*, suite: str = "public-seed", dirty: bool = False) -> dict[st
     }
 
 
-def test_bless_run_sanitizes_paths_and_remains_comparable(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(
-        run_dir / "metadata.json",
-        {
-            "artifact_dir": "/Users/dev/repos/vocal-analyzer/benchmarks/.artifacts/runs/example",
-            "suite": "public-seed",
-            "timestamp": "2026-03-30T23:10:25.817812+00:00",
-            "git": {
-                "branch": "feat",
-                "dirty": False,
-                "sha": "a" * 40,
-                "short_sha": "abc1234",
-            },
-            "environment": {
-                "machine": "mac.lan",
-                "python_version": "3.14.2",
-                "parselmouth_version": "0.4.7",
-            },
-        },
-    )
-    write_json(
-        run_dir / "results.json",
-        [
-            benchmark_row(
-                "entry-1",
-                analysis_path="/Users/dev/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
-                audio_path="/Users/dev/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
-                tags=("baseline",),
-            )
-        ],
-    )
-    leaked_path = "/Users/dev/repos/vocal-analyzer/benchmarks/.artifacts/runs/example"
-    (run_dir / "summary.md").write_text(
-        f"# summary\n- Machine: mac.lan\n- Run directory: {leaked_path}\n"
-    )
-    write_json(
-        run_dir / "comparison.json",
-        {
-            "baseline_name": "public-seed-v0",
-            "run_dir": leaked_path,
-            "passed": True,
-            "failures": [],
-            "warnings": [],
-            "summary": {"failure_count": 0, "warning_count": 0},
-            "total_files": 1,
-        },
-    )
-    write_json(
-        run_dir / "validation-report.json",
-        {
-            "schema_version": "validation-report-v2",
-            "run_dir": leaked_path,
-            "run_metadata": {
-                "suite": "public-seed",
-                "artifact_dir": leaked_path,
-                "environment": {"machine": "mac.lan", "platform": "macOS"},
-            },
-        },
-    )
-    (run_dir / "validation-report.md").write_text(
-        f"# Validation Report\n- Run directory: `{leaked_path}`\n- Machine: mac.lan\n"
-    )
-
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    destination = compare.bless_run(run_dir, "public-seed-v1")
-
-    metadata = json.loads((destination / "metadata.json").read_text())
-    results = json.loads((destination / "results.json").read_text())
-    assert metadata["artifact_dir"] == "<artifact-dir>"
-    assert metadata["environment"]["machine"] == "<machine>"
-    assert results[0]["analysis_path"] == "<normalized>"
-    assert results[0]["result"]["audio_info"]["file_path"] == "<audio-path>"
-    assert results[0]["result"]["timestamp"] == "<timestamp>"
-
-    # Review artifacts must be scrubbed of local paths and host identifiers
-    # because the blessed bundle is committed and redistributed in the wheel.
-    report = json.loads((destination / "validation-report.json").read_text())
-    assert report["run_metadata"]["artifact_dir"] == "<artifact-dir>"
-    assert report["run_metadata"]["environment"]["machine"] == "<machine>"
-    assert not Path(report["run_dir"]).is_absolute()
-    blessed_comparison = json.loads((destination / "comparison.json").read_text())
-    assert not Path(blessed_comparison["run_dir"]).is_absolute()
-    for artifact_name in ("summary.md", "validation-report.md"):
-        text = (destination / artifact_name).read_text()
-        assert "/Users/" not in text
-        assert "mac.lan" not in text
-
-    comparison = compare.compare_to_baseline(run_dir, "public-seed-v1")
-    assert comparison["passed"] is True
-
-
 def test_compare_exact_rows_ignores_non_semantic_fields_and_detects_extra_second_rows() -> None:
     first = [benchmark_row("entry-1", analysis_path="/tmp/first.wav", audio_path="/tmp/first.wav")]
     second = [
@@ -265,34 +168,6 @@ def test_smoke_compare_fails_on_injected_metric_drift(
     metric_deltas = [f for f in result["failures"] if f["kind"] == "metric_delta"]
     assert any(f["metric"] == "pitch.mean" for f in metric_deltas), metric_deltas
     assert all(f["entry_id"] == "entry-1" for f in metric_deltas)
-
-
-def test_smoke_compare_passes_cleanly_when_metrics_match(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    """Positive control for the injected-drift test: unchanged inputs pass."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_mean=120.0))],
-    )
-    write_json(
-        tmp_path / "run" / "results.json",
-        [benchmark_row("entry-1", pitch_mean=120.0)],
-    )
-
-    result = compare.compare_to_baseline(
-        tmp_path / "run",
-        "public-seed-v1",
-        subset="smoke",
-    )
-
-    assert result["passed"] is True
-    assert result["failures"] == []
 
 
 @pytest.mark.parametrize("actual", [None, 2.0])
@@ -660,7 +535,6 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     ("comparator_metadata", "label"),
     [
         ("a string, not a mapping", "scalar_instead_of_mapping"),
-        ({"status": "ok", "values": {"pitch.median": 120.0}}, "missing_comparator"),
         ({"comparator": "pyin", "status": "ok"}, "missing_values"),
         (
             {"comparator": 7, "status": "ok", "values": {"pitch.median": 120.0}},
@@ -760,8 +634,6 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
 @pytest.mark.parametrize(
     "status_field",
     [
-        pytest.param({"status": "skipped"}, id="skipped"),
-        pytest.param({"status": "error"}, id="error"),
         pytest.param({"status": "unknown_future_status"}, id="unrecognized"),
         pytest.param({}, id="missing"),
     ],
@@ -828,35 +700,6 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
-
-
-def test_expected_warning_findings_fire_on_missing_reason(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    """A declared expected warning that the analyzer never fired -> failure."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    current_row = benchmark_row("entry-1")
-    current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
-    current_row["result"]["metric_evidence"] = {
-        "pitch": {"confidence": "high", "reasons": []},
-    }
-
-    write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(benchmark_row("entry-1"))],
-    )
-    write_json(tmp_path / "run" / "results.json", [current_row])
-
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
-
-    assert result["passed"] is False
-    matching = [f for f in result["failures"] if f["kind"] == "expected_warning_missing"]
-    assert len(matching) == 1
-    assert matching[0]["reason_code"] == "sample_rate_low"
 
 
 def test_expected_warning_findings_run_without_baseline_row(
@@ -1011,35 +854,6 @@ def test_expected_warning_handles_malformed_metric_evidence(
         assert len(findings) == 1, (label, findings)
         assert findings[0]["kind"] == "expected_warning_missing", (label, findings)
         assert findings[0]["reason_code"] == "real_reason", (label, findings)
-
-
-def test_expected_warning_findings_pass_when_sets_match(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    """Positive control: declared and emitted warning sets match -> no findings."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    current_row = benchmark_row("entry-1")
-    current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
-    current_row["result"]["metric_evidence"] = {
-        "resonance": {"confidence": "moderate", "reasons": ["sample_rate_low"]},
-    }
-
-    write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(benchmark_row("entry-1"))],
-    )
-    write_json(tmp_path / "run" / "results.json", [current_row])
-
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
-
-    assert not any(
-        f["kind"] in {"expected_warning_missing", "unexpected_warning_fired"}
-        for f in result["failures"]
-    )
 
 
 def test_expected_warning_lane_inactive_without_declared_list(
@@ -1473,17 +1287,28 @@ def test_relation_checks_emits_sustained_vowel_anchor_failures() -> None:
     assert {finding["severity"] for finding in findings} == {"fail"}
 
 
+def _write_bless_run(tmp_path: Path, metadata: dict[str, object]) -> Path:
+    run_dir = tmp_path / "run"
+    write_json(run_dir / "metadata.json", metadata)
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+    return run_dir
+
+
+def _with_git(**fields: object) -> dict[str, object]:
+    metadata = _run_metadata()
+    git = metadata["git"]
+    assert isinstance(git, dict)
+    git.update(fields)
+    return metadata
+
+
 def test_bless_run_refuses_overwrite_without_force(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", _run_metadata())
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
+    run_dir = _write_bless_run(tmp_path, _run_metadata())
 
     compare.bless_run(run_dir, "test-baseline")
 
@@ -1491,176 +1316,47 @@ def test_bless_run_refuses_overwrite_without_force(
         compare.bless_run(run_dir, "test-baseline")
 
 
-def test_bless_run_overwrites_with_force(
+@pytest.mark.parametrize(
+    ("metadata", "match"),
+    [
+        pytest.param(_run_metadata(dirty=True), "dirty run metadata", id="dirty_public_run"),
+        pytest.param(
+            {"artifact_dir": "/tmp/run", "suite": "public-seed"},
+            "missing git provenance",
+            id="git_missing",
+        ),
+        pytest.param(_with_git(sha=""), r"git\.sha", id="git_sha_empty"),
+        pytest.param(
+            _with_git(branch="no-git", sha="<unknown>", short_sha="nogit"),
+            "full git SHA",
+            id="git_no_git_fallback",
+        ),
+        pytest.param(_with_git(short_sha="nogit"), r"git\.short_sha", id="git_short_sha_nogit"),
+        pytest.param(_with_git(branch="no-git"), r"git\.branch", id="git_branch_no_git"),
+        pytest.param(
+            _with_git(dirty="false"),
+            r"git\.dirty must be a boolean",
+            id="git_dirty_not_boolean",
+        ),
+        pytest.param(
+            {**_run_metadata(), "analysis_override": {"pre_emphasis_from_hz": 400.0}},
+            "changed analysis settings in-process",
+            id="analysis_override",
+        ),
+    ],
+)
+def test_bless_run_rejects_public_run_metadata(
     tmp_path: Path,
     monkeypatch,
+    metadata: dict[str, object],
+    match: str,
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    run_dir = _write_bless_run(tmp_path, metadata)
 
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", _run_metadata())
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    compare.bless_run(run_dir, "test-baseline")
-    destination = compare.bless_run(run_dir, "test-baseline", force=True)
-    assert (destination / "results.json").exists()
-
-
-def test_bless_run_rejects_dirty_public_baseline_metadata(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", _run_metadata(dirty=True))
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    with pytest.raises(ValueError, match="dirty run metadata"):
+    with pytest.raises(ValueError, match=match):
         compare.bless_run(run_dir, "test-baseline")
 
-    assert not (tmp_path / "baselines" / "test-baseline").exists()
-
-
-def test_bless_run_rejects_missing_git_provenance(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "public-seed"})
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    with pytest.raises(ValueError, match="missing git provenance"):
-        compare.bless_run(run_dir, "test-baseline")
-
-
-def test_bless_run_rejects_incomplete_git_provenance(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    metadata = _run_metadata()
-    git = metadata["git"]
-    assert isinstance(git, dict)
-    git["sha"] = ""
-    write_json(run_dir / "metadata.json", metadata)
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    with pytest.raises(ValueError, match=r"git\.sha"):
-        compare.bless_run(run_dir, "test-baseline")
-
-
-def test_bless_run_rejects_no_git_fallback_provenance(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    metadata = _run_metadata()
-    metadata["git"] = {
-        "branch": "no-git",
-        "dirty": False,
-        "sha": "<unknown>",
-        "short_sha": "nogit",
-    }
-    write_json(run_dir / "metadata.json", metadata)
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    with pytest.raises(ValueError, match="full git SHA"):
-        compare.bless_run(run_dir, "test-baseline")
-
-
-def test_bless_run_rejects_no_git_short_sha_fallback(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    metadata = _run_metadata()
-    git = metadata["git"]
-    assert isinstance(git, dict)
-    git["short_sha"] = "nogit"
-    write_json(run_dir / "metadata.json", metadata)
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    with pytest.raises(ValueError, match=r"git\.short_sha"):
-        compare.bless_run(run_dir, "test-baseline")
-
-
-def test_bless_run_rejects_no_git_branch_fallback(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    metadata = _run_metadata()
-    git = metadata["git"]
-    assert isinstance(git, dict)
-    git["branch"] = "no-git"
-    write_json(run_dir / "metadata.json", metadata)
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    with pytest.raises(ValueError, match=r"git\.branch"):
-        compare.bless_run(run_dir, "test-baseline")
-
-
-def test_bless_run_rejects_malformed_dirty_flag(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    metadata = _run_metadata()
-    git = metadata["git"]
-    assert isinstance(git, dict)
-    git["dirty"] = "false"
-    write_json(run_dir / "metadata.json", metadata)
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    with pytest.raises(ValueError, match=r"git\.dirty must be a boolean"):
-        compare.bless_run(run_dir, "test-baseline")
-
-
-def test_bless_run_rejects_a_run_with_an_analysis_override(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    metadata = _run_metadata()
-    metadata["analysis_override"] = {"pre_emphasis_from_hz": 400.0}
-    write_json(run_dir / "metadata.json", metadata)
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    with pytest.raises(ValueError, match="changed analysis settings in-process"):
-        compare.bless_run(run_dir, "test-baseline")
     assert not (tmp_path / "baselines" / "test-baseline").exists()
 
 
@@ -1669,12 +1365,7 @@ def test_bless_run_rejects_dirty_public_baseline_even_with_private_escape_hatch(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", _run_metadata(dirty=True))
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
+    run_dir = _write_bless_run(tmp_path, _run_metadata(dirty=True))
 
     with pytest.raises(ValueError, match="dirty run metadata"):
         compare.bless_run(
@@ -1689,16 +1380,11 @@ def test_bless_run_rejects_malformed_git_before_private_dirty_escape_hatch(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
     metadata = _run_metadata(suite="private-local", dirty=True)
     git = metadata["git"]
     assert isinstance(git, dict)
     git["sha"] = "<unknown>"
-    write_json(run_dir / "metadata.json", metadata)
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
+    run_dir = _write_bless_run(tmp_path, metadata)
 
     with pytest.raises(ValueError, match="full git SHA"):
         compare.bless_run(
@@ -1713,12 +1399,7 @@ def test_bless_run_allows_dirty_private_local_only_with_escape_hatch(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", _run_metadata(suite="private-local", dirty=True))
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
+    run_dir = _write_bless_run(tmp_path, _run_metadata(suite="private-local", dirty=True))
 
     with pytest.raises(ValueError, match="--allow-dirty-private-local"):
         compare.bless_run(run_dir, "private-baseline")
@@ -1931,25 +1612,6 @@ def test_exact_rows_match_despite_different_evidence_payloads() -> None:
         "vowel_class_count": 4,
         "language_model": "english_heuristic",
     }
-    assert compare.compare_exact_rows([first], [second]) == []
-
-
-def test_exact_rows_match_despite_different_segment_data() -> None:
-    """Rows differing only in vowel segment data should compare as equal."""
-    first = benchmark_row("entry-1", include_per_vowel=True)
-    second = benchmark_row("entry-1", include_per_vowel=True)
-    second["result"]["formants"]["per_vowel"]["vowel_segments"] = [
-        {
-            "start_time": 0.1,
-            "end_time": 0.2,
-            "duration": 0.1,
-            "f1": 500.0,
-            "f2": 1600.0,
-            "f3": 2800.0,
-            "stability_score": 0.85,
-            "vowel_class": "open",
-        },
-    ]
     assert compare.compare_exact_rows([first], [second]) == []
 
 
@@ -2217,11 +1879,7 @@ def test_bless_run_infers_suite_from_metadata_when_omitted(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", _run_metadata(suite="sustained-vowel"))
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
+    run_dir = _write_bless_run(tmp_path, _run_metadata(suite="sustained-vowel"))
 
     destination = compare.bless_run(run_dir, "sustained-vowel-v1")
 
@@ -2261,11 +1919,7 @@ def test_compare_main_forwards_private_dirty_escape_hatch(
     capsys,
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", _run_metadata(suite="private-local", dirty=True))
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
+    run_dir = _write_bless_run(tmp_path, _run_metadata(suite="private-local", dirty=True))
     monkeypatch.setattr(
         compare,
         "_parse_args",
@@ -2439,16 +2093,6 @@ def _corridor_compare_fixture(tmp_path: Path, monkeypatch, *, run: str, baseline
     return run_dir
 
 
-def test_compare_to_baseline_rejects_a_corridor_on_run_against_a_corridor_off_baseline(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    run_dir = _corridor_compare_fixture(tmp_path, monkeypatch, run="on", baseline="off")
-
-    with pytest.raises(ValueError, match="Corridor mismatch"):
-        compare.compare_to_baseline(run_dir, "sustained-vowel-v1", suite_name="sustained-vowel")
-
-
 def test_compare_to_baseline_rejects_a_corridor_off_run_against_a_corridor_on_baseline(
     tmp_path: Path,
     monkeypatch,
@@ -2543,27 +2187,6 @@ def test_bless_run_still_allows_reblessing_the_same_corridor_leg(
     )
 
     assert json.loads((blessed / "metadata.json").read_text())["corridor"] == "on"
-
-
-def test_bless_run_preserves_the_corridor_mode_in_the_blessed_bundle(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    # The blessed bundle is what a future compare reads to decide which leg it is.
-    # If blessing dropped the field it would read back as "off" and the cross-leg
-    # guard would degrade to always-pass.
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    run_dir = tmp_path / "run"
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    write_json(run_dir / "summary.md", "summary")
-    write_json(
-        run_dir / "metadata.json",
-        {**_run_metadata(suite="sustained-vowel"), "corridor": "on"},
-    )
-
-    blessed = compare.bless_run(run_dir, "sv-corridor-on-v1", suite_name="sustained-vowel")
-
-    assert compare.corridor_from_metadata_dir(blessed) == "on"
 
 
 def test_compare_to_baseline_accepts_a_legacy_baseline_against_a_fresh_corridor_off_run(

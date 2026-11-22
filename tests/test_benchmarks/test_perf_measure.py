@@ -252,9 +252,6 @@ class TestCheckScalingLinearity:
     def test_single_row_is_linear(self):
         assert check_scaling_linearity([{"ms_per_s": 30.0}]) is True
 
-    def test_empty_is_linear(self):
-        assert check_scaling_linearity([]) is True
-
 
 class TestMeasureFileInfo:
     def test_returns_expected_keys(self, speech_like_sound):

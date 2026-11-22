@@ -9,7 +9,6 @@ optional dependency. It always exits 0 — it is a report, not a gate.
 
 from __future__ import annotations
 
-import importlib.util
 import platform
 import shutil
 
@@ -19,6 +18,7 @@ from vocal_analyzer.capabilities import wespeaker_model_present
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.install_hints import INSTALL_ALL_EXTRAS, WESPEAKER_MODEL_HINT
+from vocal_analyzer.engine.optional_modules import module_installed
 from vocal_analyzer.engine.transcription import resolve_whisper_backend
 from vocal_analyzer.engine.transcription_errors import WhisperNotAvailableError
 from vocal_analyzer.engine.whisper_models import WHISPER_DOWNLOAD_SIZES, cached_whisper_model
@@ -27,13 +27,6 @@ _FFMPEG_MISSING = (
     "install ffmpeg via your OS package manager. Without it .m4a files cannot be "
     "read and MLX transcription fails."
 )
-
-
-def _module_installed(module: str) -> bool:
-    try:
-        return importlib.util.find_spec(module) is not None
-    except (ImportError, ValueError):
-        return False
 
 
 def _status(ok: bool) -> str:
@@ -87,19 +80,19 @@ def doctor() -> None:
         "" if ffmpeg_ok else _FFMPEG_MISSING,
     )
 
-    web_ok = _module_installed("fastapi") and _module_installed("uvicorn")
+    web_ok = module_installed("fastapi") and module_installed("uvicorn")
     table.add_row(
         "web UI (fastapi + uvicorn)", _status(web_ok), "" if web_ok else INSTALL_ALL_EXTRAS
     )
 
-    faster_ok = _module_installed("faster_whisper")
+    faster_ok = module_installed("faster_whisper")
     table.add_row(
         "transcription — faster-whisper",
         _status(faster_ok),
         "" if faster_ok else INSTALL_ALL_EXTRAS,
     )
 
-    mlx_installed = _module_installed("mlx_whisper")
+    mlx_installed = module_installed("mlx_whisper")
     is_apple = platform.system() == "Darwin" and platform.machine() == "arm64"
     if is_apple:
         table.add_row(
@@ -114,7 +107,7 @@ def doctor() -> None:
             "[dim]only on darwin/arm64[/dim]",
         )
 
-    onnx_ok = _module_installed("onnxruntime")
+    onnx_ok = module_installed("onnxruntime")
     table.add_row(
         "speaker similarity — onnxruntime",
         _status(onnx_ok),

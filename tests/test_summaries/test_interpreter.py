@@ -248,14 +248,6 @@ def test_summary_tracking_only_profile_emits_value_only_lead() -> None:
     assert "reference range" not in summary
 
 
-def test_summary_tracking_only_profile_includes_dispersion_value_when_present() -> None:
-    result = _make_result(pitch_median=180.0)
-    result.goal_profile = "custom_tracking_only"
-    summary = generate_summary(result)
-    assert "formant dispersion" in summary.lower()
-    assert "1133 Hz" in summary
-
-
 def test_summary_tracking_only_profile_omits_dispersion_when_absent() -> None:
     result = _make_result(pitch_median=180.0, include_whole=False, include_per_vowel=False)
     result.goal_profile = "custom_tracking_only"

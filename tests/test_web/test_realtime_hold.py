@@ -3,6 +3,7 @@ session ends with analyzable audio writes a held job and queues no analysis."""
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.helpers.realtime_caps import set_caps_after_first_frame
@@ -116,57 +117,46 @@ def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> N
         assert submitted == ["analysis"]
 
 
-def test_realtime_duration_cap_with_hold_finalizes_held_job(tmp_path, monkeypatch) -> None:
-    """A hold-mode session that hits the absolute (wall) cap — without an
-    explicit stop — must still create a *held* job, exactly like explicit stop.
+@pytest.mark.parametrize(
+    ("idle_timeout_s", "wall_timeout_s", "reason"),
+    [
+        # The wall cap trips shortly after the first audio frame; the idle cap stays
+        # high so the fired cap is the duration cap (timeout_s = min(idle, wall_remaining)).
+        pytest.param(5.0, 0.2, "duration_cap", id="duration_cap"),
+        # The idle cap trips first; the wall cap stays high so the fired cap is idle.
+        pytest.param(0.2, 5.0, "idle_timeout", id="idle_cap"),
+    ],
+)
+def test_realtime_cap_with_hold_finalizes_held_job(
+    tmp_path,
+    monkeypatch,
+    idle_timeout_s: float,
+    wall_timeout_s: float,
+    reason: str,
+) -> None:
+    """A hold-mode session that hits the absolute (wall) cap or the idle cap,
+    without an explicit stop, must still create a *held* job, exactly like
+    explicit stop.
 
     This pins ``hold_final_audio``'s promise that *every* finalize path (explicit
     stop AND the idle/duration caps) holds the take. Only explicit stop was
     covered before. If this regressed, a practice take that hit a cap would be
     auto-analyzed and persisted as a ``queued`` job without the user's Save, and
     the client's Discard DELETE would 404 because the job is queued, not held.
+    The two caps are distinct trigger paths, so each case guards against a
+    regression that special-cased only one cap's finalize/hold handling.
     """
-    # Lower the wall cap so the receive loop trips the absolute-duration cap
-    # shortly after the first audio frame; keep the idle cap high so the fired cap is
-    # unambiguously the duration cap (timeout_s = min(idle, wall_remaining)).
     store, submitted, message = _run_held_session_until_cap_finalizes(
         tmp_path,
         monkeypatch,
-        idle_timeout_s=5.0,
-        wall_timeout_s=0.2,
+        idle_timeout_s=idle_timeout_s,
+        wall_timeout_s=wall_timeout_s,
     )
 
     # The cap-triggered finalize held the take and labeled the stopped frame
     # with the cap reason, just like explicit stop holds it.
     assert message["held"] is True
-    assert message["reason"] == "duration_cap"
-
-    job = store.get(message["job_id"])
-    assert job is not None
-    assert job.status == "held"
-    assert job.label == "Pitch glide"
-    assert store.resolve_audio_path(job.id, job.audio_path) is not None
-    assert submitted == []  # a held take is never auto-analyzed by a cap
-
-
-def test_realtime_idle_cap_with_hold_finalizes_held_job(tmp_path, monkeypatch) -> None:
-    """The idle cap is a distinct trigger path from the wall cap, but it too must
-    hold a hold-mode take (symmetry with ``..._duration_cap_with_hold...``).
-
-    Guards against a regression that special-cased only one cap's finalize/hold
-    handling. The wall cap is kept high so the fired cap is unambiguously idle.
-    """
-    # Lower the idle cap and keep the wall cap high so the receive loop times out
-    # on idle (not duration); the fired cap is unambiguously the idle cap.
-    store, submitted, message = _run_held_session_until_cap_finalizes(
-        tmp_path,
-        monkeypatch,
-        idle_timeout_s=0.2,
-        wall_timeout_s=5.0,
-    )
-
-    assert message["held"] is True
-    assert message["reason"] == "idle_timeout"
+    assert message["reason"] == reason
 
     job = store.get(message["job_id"])
     assert job is not None

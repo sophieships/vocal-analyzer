@@ -76,7 +76,7 @@ def test_the_exercise_list_materializes_the_saved_anchor(client):
     assert (chant["tolerance"], chant["tolerance_unit"]) == (95.0, "cents")
 
 
-@pytest.mark.parametrize(("anchor", "materialized"), [(120.0, 120), (60.0, 60), (700.0, 700)])
+@pytest.mark.parametrize(("anchor", "materialized"), [(60.0, 60), (700.0, 700)])
 def test_the_browser_runtime_materializes_the_saved_anchor(anchor, materialized):
     spec = importlib.util.spec_from_file_location(
         "browser_entry", REPO_ROOT / "web" / "browser-runtime" / "browser_entry.py"

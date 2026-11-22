@@ -267,8 +267,7 @@ def test_tooltip_variable_renders_the_app_tooltip(tmp_path: Path) -> None:
     assert TOOLTIPS["f0"] in (dst / "index.html").read_text()
 
 
-@pytest.mark.parametrize("name", ["not_a_real_var", "tooltip_not_a_metric"])
-def test_unknown_template_variable_fails_the_build(tmp_path: Path, name: str) -> None:
+def test_unknown_tooltip_variable_fails_the_build(tmp_path: Path) -> None:
     src = tmp_path / "en"
     dst = tmp_path / "build"
     src.mkdir(parents=True)
@@ -278,12 +277,12 @@ def test_unknown_template_variable_fails_the_build(tmp_path: Path, name: str) ->
         "slug: index\n"
         "category: reference\n"
         "---\n\n"
-        f"Unknown var {{{{ {name} }}}}\n",
+        "Unknown var {{ tooltip_not_a_metric }}\n",
         encoding="utf-8",
     )
     with pytest.raises(SystemExit) as excinfo:
         build_docs.build(source_root=src, build_root=dst, nav_path=tmp_path / "missing.yml")
-    assert name in str(excinfo.value)
+    assert "tooltip_not_a_metric" in str(excinfo.value)
 
 
 def test_every_built_page_has_single_h1(built_site: Mapping[str, str]) -> None:

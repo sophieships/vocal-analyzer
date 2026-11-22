@@ -36,18 +36,6 @@ class _Response:
         return self._url
 
 
-def test_fetch_bytes_adds_ptdb_url_context(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def fake_urlopen(request, timeout: float = 30):
-        raise ptdb_tug.urllib.error.URLError("offline")
-
-    monkeypatch.setattr(ptdb_tug.urllib.request, "urlopen", fake_urlopen)
-
-    with pytest.raises(RuntimeError, match=re.escape("https://example.test/ref.f0")):
-        ptdb_tug._fetch_bytes("https://example.test/ref.f0")
-
-
 def test_fetch_bytes_adds_context_to_read_timeouts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

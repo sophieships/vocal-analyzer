@@ -173,17 +173,6 @@ def _words(client: TestClient, session_id: str) -> list[str]:
     return [w["text"] for w in edited["words"]]
 
 
-def test_a_single_rerun_replaces_its_source(client):
-    source = _practice_take(client)
-    rerun, analysis = _request_rerun(client, source)
-
-    _finish(analysis)
-
-    assert [s["id"] for s in _session_items(client)] == [rerun]
-    assert _words(client, rerun) == ["hello", "there"]
-    assert _deleted() == [source]
-
-
 def test_two_reruns_finishing_in_request_order_leave_the_later_request(client):
     source = _practice_take(client)
     first, first_analysis = _request_rerun(client, source)

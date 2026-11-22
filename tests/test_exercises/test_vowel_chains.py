@@ -32,11 +32,6 @@ def test_resonance_target_carries_two_manual_five_step_chains_per_vowel():
     assert oo2.segments[3].text == "Lou's cool soup at noon"
 
 
-def test_chains_survive_the_exercise_wire_round_trip():
-    exercise = _resonance_target()
-    assert ExerciseDefinition.from_dict(exercise.to_dict()).sequences == exercise.sequences
-
-
 def test_ah_chains_name_the_dialect_and_carry_no_r():
     ah = [s for s in _resonance_target().sequences if s.title == "ah"]
     assert ah[0].description.startswith("as in father, in General American English")

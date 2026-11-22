@@ -303,42 +303,51 @@ def test_voice_quality_offline_reference_skips_missing_file(tmp_path: Path) -> N
     assert result["reason"] == "reference_file_missing"
 
 
-def test_voice_quality_offline_reference_errors_on_missing_entry(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("csv_text", "entry_id", "reason"),
+    [
+        pytest.param(
+            "entry_id,comparator,metric_path,value\n"
+            "other,voice_quality_offline,voice_quality.cpps_db,10.0\n",
+            "missing",
+            "entry_missing: missing",
+            id="entry_missing",
+        ),
+        pytest.param(
+            "entry_id,comparator,metric_path,value\n"
+            "entry,voice_quality_offline,voice_quality.cpps_db,not-a-number\n",
+            "entry",
+            "non_numeric_value: voice_quality.cpps_db",
+            id="non_numeric_value",
+        ),
+        pytest.param(
+            "entry_id,comparator,metric_path,value\n"
+            "entry,voice_quality_offline,voice_quality.cpps_db\n",
+            "entry",
+            "missing_value: voice_quality.cpps_db",
+            id="short_row_missing_value",
+        ),
+        pytest.param(
+            "entry_id,comparator,value\nentry,voice_quality_offline,10.0\n",
+            "entry",
+            "missing_columns: metric_path",
+            id="missing_columns",
+        ),
+    ],
+)
+def test_voice_quality_offline_reference_reports_csv_error(
+    tmp_path: Path,
+    csv_text: str,
+    entry_id: str,
+    reason: str,
+) -> None:
     reference_csv = tmp_path / "refs.csv"
-    reference_csv.write_text(
-        "entry_id,comparator,metric_path,value\n"
-        "other,voice_quality_offline,voice_quality.cpps_db,10.0\n"
-    )
+    reference_csv.write_text(csv_text)
 
-    result = comparators.voice_quality_offline_reference("missing", reference_csv)
+    result = comparators.voice_quality_offline_reference(entry_id, reference_csv)
 
     assert result["status"] == "error"
-    assert result["reason"] == "entry_missing: missing"
-
-
-def test_voice_quality_offline_reference_rejects_malformed_csv(tmp_path: Path) -> None:
-    reference_csv = tmp_path / "refs.csv"
-    reference_csv.write_text(
-        "entry_id,comparator,metric_path,value\n"
-        "entry,voice_quality_offline,voice_quality.cpps_db,not-a-number\n"
-    )
-
-    result = comparators.voice_quality_offline_reference("entry", reference_csv)
-
-    assert result["status"] == "error"
-    assert result["reason"] == "non_numeric_value: voice_quality.cpps_db"
-
-
-def test_voice_quality_offline_reference_handles_short_rows(tmp_path: Path) -> None:
-    reference_csv = tmp_path / "refs.csv"
-    reference_csv.write_text(
-        "entry_id,comparator,metric_path,value\nentry,voice_quality_offline,voice_quality.cpps_db\n"
-    )
-
-    result = comparators.voice_quality_offline_reference("entry", reference_csv)
-
-    assert result["status"] == "error"
-    assert result["reason"] == "missing_value: voice_quality.cpps_db"
+    assert result["reason"] == reason
 
 
 def test_voice_quality_offline_reference_reports_all_row_errors(tmp_path: Path) -> None:
@@ -357,16 +366,6 @@ def test_voice_quality_offline_reference_reports_all_row_errors(tmp_path: Path) 
     assert "unsupported_comparator: bogus" in result["reason"]
     assert "missing_metric_path" in result["reason"]
     assert "non_finite_value: voice_quality.jitter_local_percent" in result["reason"]
-
-
-def test_voice_quality_offline_reference_rejects_missing_columns(tmp_path: Path) -> None:
-    reference_csv = tmp_path / "refs.csv"
-    reference_csv.write_text("entry_id,comparator,value\nentry,voice_quality_offline,10.0\n")
-
-    result = comparators.voice_quality_offline_reference("entry", reference_csv)
-
-    assert result["status"] == "error"
-    assert result["reason"] == "missing_columns: metric_path"
 
 
 def test_voice_quality_offline_reference_reports_read_failure(tmp_path: Path) -> None:

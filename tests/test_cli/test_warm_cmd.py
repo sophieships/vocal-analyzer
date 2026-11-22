@@ -67,7 +67,7 @@ def test_warm_whisper_auto_warms_mlx_on_apple_silicon(monkeypatch):
     monkeypatch.setitem(sys.modules, "huggingface_hub", _fake_hf(calls))
     monkeypatch.setattr("vocal_analyzer.engine.transcription._is_macos_arm64", lambda: True)
     monkeypatch.setattr(
-        "vocal_analyzer.engine.transcription._is_mlx_whisper_installed", lambda: True
+        "vocal_analyzer.engine.transcription.module_installed", lambda _module: True
     )
     result = runner.invoke(app, ["warm-whisper", "--model", "tiny"])
     assert result.exit_code == 0, result.output
@@ -79,7 +79,7 @@ def test_warm_whisper_warms_the_configured_backend(monkeypatch):
     monkeypatch.setitem(sys.modules, "huggingface_hub", _fake_hf(calls))
     monkeypatch.setattr("vocal_analyzer.engine.transcription._is_macos_arm64", lambda: True)
     monkeypatch.setattr(
-        "vocal_analyzer.engine.transcription._is_mlx_whisper_installed", lambda: True
+        "vocal_analyzer.engine.transcription.module_installed", lambda _module: True
     )
     monkeypatch.setattr(
         "vocal_analyzer.cli.warm_cmd.load_config",

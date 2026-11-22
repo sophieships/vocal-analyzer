@@ -5,13 +5,39 @@ the three high KEELE passages, the analyzer made 0 octave errors in 1,312
 mutually voiced frames in the supplied 250–300 Hz band and returned no estimate
 on 51 other frames in the band.
 
-## Measurement provenance
+## Running the study
 
-Use the research-local caches documented in [Corpus Sourcing](CORPUS_SOURCING.md).
+Place both original archives in `benchmarks/.cache/downloads/research-local/`.
+The adapter checks the archive sizes and pinned SHA-256 hashes before reading
+the speech, KEELE EGG and reference members. The downloads total 39,879,246 bytes.
+The study runs outside the default suites and baseline registry.
 
 ```sh
-make bench-keele-fda KEELE_FDA_ARGS="--output benchmarks/.artifacts/keele-fda.json"
+cache=benchmarks/.cache/downloads/research-local
+mkdir -p "$cache"
+curl -fL --max-filesize 22782212 'https://zenodo.org/records/3921794/files/KEELE.zip?download=1' -o "$cache/KEELE.zip"
+curl -fL --max-filesize 17097034 'https://www.cstr.ed.ac.uk/research/projects/fda/fda_eval.tar.gz' -o "$cache/fda_eval.tar.gz"
+make bench-keele-fda
 ```
+
+Use `KEELE_FDA_ARGS="--output path/to/results.json"` to save the aggregate
+JSON. The command uses the shipped adaptive pitch estimator and PTDB-TUG
+frame metrics with a 10 ms hop. KEELE is scored at its label times. FDA F0 is
+interpolated at the analyzer's frame times between events within each
+uninterrupted contour. Gaps are scored as unvoiced. Its original
+reference floor is 50 Hz for the male speaker and 120 Hz for the female
+speaker, so the latter offers no female vocal fry coverage.
+
+KEELE's primary scores exclude both negative-F0 uncertainty states. The adapter
+restores the original speech-only flag of −1 from the mirror's −20,000 value.
+The JSON reports the states separately and shows the effect of counting them
+as unvoiced. It reports the three high-F0 passages separately and checks the
+supplied 250–300 Hz annotations against raw EGG cycle spacing and
+autocorrelation. The report covers both directions of octave disagreement.
+Corpus materials stay in the research-local cache, and no thresholds are
+set from this study.
+
+## Measurement provenance
 
 The aggregates came from one cache-only run on November 20, 2026, with
 Parselmouth 0.4.7 and the shipped pitch estimator at analyzer

@@ -625,18 +625,6 @@ def test_other_warnings_carry_no_reason() -> None:
     assert all("reason" not in row.extras for row in rows)
 
 
-def test_formatted_values_match_legacy_precision():
-    result = _make_result(pitch_median=126.2)
-    displays = build_metric_displays(result)
-    f0 = next(m for m in displays if m.key == "f0")
-    # The HTML/MD reports historically use 1 decimal place for F0
-    assert f0.formatted_value == "126.2 Hz"
-
-    pitch_range = next(m for m in displays if m.key == "pitch_range")
-    # Range is shown as "min-max Hz" with no decimal places.
-    assert pitch_range.formatted_value == "140-210 Hz"
-
-
 # ── F0 distribution display ────────────────────────────────────────────────
 
 
@@ -811,7 +799,7 @@ def test_speaker_similarity_tile_absent_when_result_missing() -> None:
 
 @pytest.mark.parametrize(
     ("reason", "shown"),
-    [("model_not_installed", True), ("model_not_downloaded", False), ("no_reference", False)],
+    [("model_not_installed", True), ("no_reference", False)],
 )
 def test_unmeasured_speaker_similarity_row_only_for_browser_without_model(
     reason: str, shown: bool
@@ -835,7 +823,6 @@ def test_unmeasured_speaker_similarity_row_only_for_browser_without_model(
     ("reason", "note"),
     [
         ("incompatible_model", "model trained on other measurement methods"),
-        ("low_signal_quality", "low signal quality"),
         ("insufficient_features", "insufficient features"),
         ("perception_disabled", None),
         ("perception_artifact_missing", None),

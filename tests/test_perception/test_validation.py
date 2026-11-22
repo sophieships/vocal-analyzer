@@ -403,3 +403,47 @@ def test_a_cross_validation_report_refuses_unusable_settings() -> None:
     ):
         with pytest.raises(ValueError, match=message):
             validation_module.CrossValidationReport(score=score, **settings)
+
+
+def test_score_predictions_reports_the_mean_absolute_error() -> None:
+    score = score_predictions(
+        [1.0, 2.0, 3.0],
+        [2.0, 2.0, 5.0],
+        target_names=("severity",),
+        bootstrap_iterations=0,
+    )
+
+    metric = score.target_metrics[0]
+    assert metric.mae == pytest.approx(1.0)
+    assert metric.r2 == pytest.approx(-1.5)
+    assert score.macro_mae == pytest.approx(1.0)
+
+
+def test_regression_score_serializes_each_target_with_its_metrics() -> None:
+    score = score_predictions(
+        [[1.0, 0.0], [2.0, 0.0], [3.0, 3.0]],
+        [[2.0, 0.0], [2.0, 1.0], [5.0, 3.0]],
+        target_names=("severity", "breathiness"),
+        bootstrap_iterations=0,
+    )
+
+    assert score.to_dict()["target_metrics"] == [
+        {
+            "target_name": "severity",
+            "r2": pytest.approx(-1.5),
+            "mae": pytest.approx(1.0),
+            "r2_ci_low": pytest.approx(-1.5),
+            "r2_ci_high": pytest.approx(-1.5),
+            "mae_ci_low": pytest.approx(1.0),
+            "mae_ci_high": pytest.approx(1.0),
+        },
+        {
+            "target_name": "breathiness",
+            "r2": pytest.approx(5.0 / 6.0),
+            "mae": pytest.approx(1.0 / 3.0),
+            "r2_ci_low": pytest.approx(5.0 / 6.0),
+            "r2_ci_high": pytest.approx(5.0 / 6.0),
+            "mae_ci_low": pytest.approx(1.0 / 3.0),
+            "mae_ci_high": pytest.approx(1.0 / 3.0),
+        },
+    ]

@@ -12,7 +12,7 @@ def test_resolve_auto_prefers_mlx_on_macos_arm64_when_installed():
     with (
         patch("vocal_analyzer.engine.transcription._is_macos_arm64", return_value=True),
         patch(
-            "vocal_analyzer.engine.transcription._is_mlx_whisper_installed",
+            "vocal_analyzer.engine.transcription.module_installed",
             return_value=True,
         ),
     ):
@@ -23,7 +23,7 @@ def test_resolve_auto_falls_back_to_faster_whisper_when_mlx_missing():
     with (
         patch("vocal_analyzer.engine.transcription._is_macos_arm64", return_value=True),
         patch(
-            "vocal_analyzer.engine.transcription._is_mlx_whisper_installed",
+            "vocal_analyzer.engine.transcription.module_installed",
             return_value=False,
         ),
     ):
@@ -34,7 +34,7 @@ def test_resolve_auto_falls_back_to_faster_whisper_off_apple_silicon():
     with (
         patch("vocal_analyzer.engine.transcription._is_macos_arm64", return_value=False),
         patch(
-            "vocal_analyzer.engine.transcription._is_mlx_whisper_installed",
+            "vocal_analyzer.engine.transcription.module_installed",
             return_value=True,
         ),
     ):
@@ -56,7 +56,7 @@ def test_resolve_explicit_mlx_rejects_missing_dependency():
     with (
         patch("vocal_analyzer.engine.transcription._is_macos_arm64", return_value=True),
         patch(
-            "vocal_analyzer.engine.transcription._is_mlx_whisper_installed",
+            "vocal_analyzer.engine.transcription.module_installed",
             return_value=False,
         ),
         pytest.raises(WhisperNotAvailableError, match="mlx-whisper is not installed"),
