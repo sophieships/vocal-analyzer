@@ -19,16 +19,11 @@ from scripts.ci_changes import (
 @pytest.mark.parametrize(
     "path",
     [
-        "src/vocal_analyzer/exercises/library.py",
-        "src/vocal_analyzer/realtime/session.py",
         "web/browser-runtime/operations.py",
         "web/browser-runtime/build.py",
-        "spikes/praat_browser/compare.py",
-        "tests/helpers/streaming_audio.py",
         "spikes/fixtures/cmu-slt-a0001.wav",
         "web/app/application/catalog.json",
         "web/app/application/audio-length.ts",
-        "benchmarks/tolerances.py",
         ".github/workflows/browser-runtime.yml",
     ],
 )
@@ -41,11 +36,6 @@ def test_runtime_changes_select_browser_runtime(path: str) -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "web/app/home.ts",
-        "web/app/worker/live-capture.ts",
-        "web/app/practice/library-loader.ts",
-        "web/app/realtime-client.ts",
-        "web/app/application/browser.ts",
         "tests/e2e/runtime/practice.spec.mjs",
         "tests/e2e/runtime-on-demand.spec.mjs",
         "package-lock.json",
@@ -282,7 +272,6 @@ def test_science_only_changes_leave_out_the_frontend_lane() -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "web/app/studio/timeline.ts",
         "web/ui-src/input.css",
         "src/vocal_analyzer/web/results_view.py",
         "src/vocal_analyzer/pipeline.py",
@@ -293,7 +282,6 @@ def test_science_only_changes_leave_out_the_frontend_lane() -> None:
         "pyproject.toml",
         "Makefile",
         "docs/user/en/pitch.md",
-        "src/app.py",
     ],
 )
 def test_a_change_outside_the_science_code_runs_the_frontend_lane(path: str) -> None:

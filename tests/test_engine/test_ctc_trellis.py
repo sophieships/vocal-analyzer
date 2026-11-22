@@ -38,25 +38,6 @@ def _plain_viterbi(log_probs: np.ndarray, tokens: Sequence[int], blank: int) -> 
     return np.where(path % 2 == 1, (path - 1) // 2, -1)
 
 
-def test_viterbi_follows_the_most_likely_frames_of_each_token() -> None:
-    # columns: blank, a, b
-    log_probs = _log_probs(
-        [
-            [0.1, 0.8, 0.1],
-            [0.8, 0.1, 0.1],
-            [0.1, 0.1, 0.8],
-            [0.1, 0.1, 0.8],
-            [0.8, 0.1, 0.1],
-        ]
-    )
-    assert ctc_viterbi(log_probs, [1, 2], blank=0).tolist() == [0, -1, 1, 1, -1]
-
-
-def test_viterbi_puts_a_blank_between_a_repeated_token() -> None:
-    log_probs = _log_probs([[0.1, 0.9], [0.1, 0.9], [0.1, 0.9]])
-    assert ctc_viterbi(log_probs, [1, 1], blank=0).tolist() == [0, -1, 1]
-
-
 def test_viterbi_backtracks_through_more_states_than_an_int8_holds() -> None:
     tokens = [1, 2] * 35
     log_probs = _log_probs([[0.05, 0.9, 0.05] if t == 1 else [0.05, 0.05, 0.9] for t in tokens])

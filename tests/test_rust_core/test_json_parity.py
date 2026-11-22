@@ -8,6 +8,11 @@ form, which both sides derive from the shortest digits that round-trip: compared
 and on the boundaries of the positional range, where ``repr`` switches to scientific
 notation below 1e-4 and from 1e16. Strings are written ASCII-only with lowercase
 ``\\u`` escapes and surrogate pairs; integers of any size are written as given.
+
+The core rejects the text ``json.loads`` rejects, and its error messages are the ones
+Python 3.11's ``json`` raises, the floor of the supported versions. Python 3.12 adds the
+value to the non-finite float message and 3.13 reports a trailing comma with its own
+message at the comma, so the messages are written out here as 3.11 words them.
 """
 
 from __future__ import annotations
@@ -98,7 +103,7 @@ def test_reading_follows_json_loads(text: str, expected: str) -> None:
 
 
 def test_a_non_finite_float_is_refused_without_allow_nan() -> None:
-    with pytest.raises(ValueError, match=r"^Out of range float values are not JSON compliant$"):
+    with pytest.raises(ValueError, match=r"^Out of range float values are not JSON compliant"):
         json.dumps([math.inf], allow_nan=False)
     with pytest.raises(ValueError, match=r"^Out of range float values are not JSON compliant$"):
         vocal_analyzer_core._json_roundtrip("[Infinity]", allow_nan=False)
@@ -106,19 +111,42 @@ def test_a_non_finite_float_is_refused_without_allow_nan() -> None:
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "message"),
     [
-        *("", " ", "[1,]", "[01]", "nul", '"\\x"', '"a\nb"', "1 2", "-", "1.", "{"),
-        *("[1,\n  2,\n  x]", '{"\u00e9": 1, }', "\n\n  ]", '"\\u12"', '"ab\\uZZZZ"'),
-        *('"\\ud800\\u12"', '"abc', '["x', '"\\', "-a", "[-]", '"\u00e9\\q"'),
+        ("", "Expecting value: line 1 column 1 (char 0)"),
+        (" ", "Expecting value: line 1 column 2 (char 1)"),
+        ("[1,]", "Expecting value: line 1 column 4 (char 3)"),
+        ("[01]", "Expecting ',' delimiter: line 1 column 3 (char 2)"),
+        ("nul", "Expecting value: line 1 column 1 (char 0)"),
+        ('"\\x"', "Invalid \\escape: line 1 column 2 (char 1)"),
+        ('"a\nb"', "Invalid control character at: line 1 column 3 (char 2)"),
+        ("1 2", "Extra data: line 1 column 3 (char 2)"),
+        ("-", "Expecting value: line 1 column 1 (char 0)"),
+        ("1.", "Extra data: line 1 column 2 (char 1)"),
+        ("{", "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"),
+        ("[1,\n  2,\n  x]", "Expecting value: line 3 column 3 (char 11)"),
+        (
+            '{"\u00e9": 1, }',
+            "Expecting property name enclosed in double quotes: line 1 column 10 (char 9)",
+        ),
+        ("\n\n  ]", "Expecting value: line 3 column 3 (char 4)"),
+        ('"\\u12"', "Invalid \\uXXXX escape: line 1 column 3 (char 2)"),
+        ('"ab\\uZZZZ"', "Invalid \\uXXXX escape: line 1 column 5 (char 4)"),
+        ('"\\ud800\\u12"', "Invalid \\uXXXX escape: line 1 column 9 (char 8)"),
+        ('"abc', "Unterminated string starting at: line 1 column 1 (char 0)"),
+        ('["x', "Unterminated string starting at: line 1 column 2 (char 1)"),
+        ('"\\', "Unterminated string starting at: line 1 column 1 (char 0)"),
+        ("-a", "Expecting value: line 1 column 1 (char 0)"),
+        ("[-]", "Expecting value: line 1 column 2 (char 1)"),
+        ('"\u00e9\\q"', "Invalid \\escape: line 1 column 3 (char 2)"),
     ],
 )
-def test_malformed_text_is_rejected_as_json_loads_rejects_it(text: str) -> None:
-    with pytest.raises(json.JSONDecodeError) as expected:
+def test_malformed_text_is_rejected_as_json_loads_rejects_it(text: str, message: str) -> None:
+    with pytest.raises(json.JSONDecodeError):
         json.loads(text)
-    with pytest.raises(ValueError) as actual:
+    with pytest.raises(ValueError) as rejected:
         _roundtrip(text)
-    assert str(actual.value) == str(expected.value)
+    assert str(rejected.value) == message
 
 
 def test_a_lone_surrogate_is_rejected() -> None:

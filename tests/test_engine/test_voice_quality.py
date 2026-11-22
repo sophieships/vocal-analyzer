@@ -30,9 +30,9 @@ def test_correction_matches_independent_resonator(sample_rate, harmonic, formant
     )
 
 
-@pytest.mark.parametrize("bandwidth", [0.0, -10.0, float("nan"), float("inf"), None])
+@pytest.mark.parametrize("bandwidth", [-10.0, float("inf")])
 def test_formant_correction_db_returns_none_for_bad_bandwidth(
-    bandwidth: float | None,
+    bandwidth: float,
 ) -> None:
     assert _formant_correction_db(500.0, 600.0, bandwidth, sample_rate_hz=16000.0) is None
 

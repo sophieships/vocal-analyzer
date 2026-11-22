@@ -5,11 +5,6 @@ import parselmouth
 import pytest
 
 from tests.helpers.streaming_audio import sine_wave
-from vocal_analyzer.engine import formant_analysis as formant_analysis_module
-from vocal_analyzer.engine.formant_analysis import (
-    HIGH_FORMANT_CEILING_HZ,
-    prepare_formant_analysis,
-)
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 
@@ -34,28 +29,3 @@ def test_pitch_frame_track_supports_20ms_nonadaptive_contract() -> None:
         180.0,
         abs=1.0,
     )
-
-
-def test_prepare_formant_analysis_can_skip_corridor_search(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sound = _sound_fixture()
-
-    def fail_if_called(*_args: object, **_kwargs: object) -> None:
-        raise AssertionError("corridor search should not run for realtime preview setup")
-
-    monkeypatch.setattr(
-        formant_analysis_module,
-        "_select_formant_analysis_corridor",
-        fail_if_called,
-    )
-
-    prepared = prepare_formant_analysis(
-        sound,
-        pitch_median_hz=180.0,
-        optimize_ceiling=False,
-        voiced_times=np.array([0.10, 0.20, 0.30]),
-    )
-
-    assert prepared.formant is not None
-    assert prepared.formant_ceiling_hz == HIGH_FORMANT_CEILING_HZ

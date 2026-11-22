@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -9,7 +8,10 @@ import pytest
 from benchmarks.manifest_pvqd_pilot import rated_cohort_manifest
 from benchmarks.validation import pvqd
 
-openpyxl = pytest.importorskip("openpyxl")
+
+def _workbook():
+    """A new workbook; only the workbook tests need the perception extra's openpyxl."""
+    return pytest.importorskip("openpyxl").Workbook()
 
 
 class _WorkbookResponse:
@@ -42,7 +44,7 @@ class _WorkbookResponse:
 
 
 def _save_ratings_workbook(path: Path) -> None:
-    workbook = openpyxl.Workbook()
+    workbook = _workbook()
     cape_v = workbook.active
     cape_v.title = "CAPE-V"
     header = [
@@ -68,7 +70,7 @@ def _save_ratings_workbook(path: Path) -> None:
 
 
 def _save_demographics_workbook(path: Path) -> None:
-    workbook = openpyxl.Workbook()
+    workbook = _workbook()
     sheet = workbook.active
     sheet.title = "Sheet1"
     sheet.append(["Participant ID ", "Gender", "Age", "Diagnosis "])
@@ -120,7 +122,7 @@ def test_parse_ratings_workbook_rejects_missing_schema(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     path = tmp_path / "Ratings_both_scales.xlsx"
-    workbook = openpyxl.Workbook()
+    workbook = _workbook()
     workbook.active.title = "CAPE-V"
     workbook.active.append(["File"])
     workbook.create_sheet("GRBAS").append(["File"])
@@ -151,57 +153,135 @@ def test_parse_demographics_workbook(
     )
 
 
+_PAYLOAD = b"workbook-bytes"
+# sha256 of b"workbook-bytes", worked out once with ``shasum -a 256``.
+_PAYLOAD_SHA256 = "977ae00c34126a1c073815f483d1869ee09894533641771199f8803ff0967cc1"
+
+
+def _pinned_workbook() -> pvqd.PVQDWorkbookFile:
+    return pvqd.PVQDWorkbookFile(
+        filename="Ratings_both_scales.xlsx",
+        file_id="file-1",
+        sha256=_PAYLOAD_SHA256,
+        size_bytes=14,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+def _serve(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    metadata: dict[str, object] | None = None,
+    payload: bytes = _PAYLOAD,
+) -> list[str]:
+    """Serve the dataset listing and the download; returns the URLs downloaded."""
+    file_payload: dict[str, object] = {
+        "filename": "Ratings_both_scales.xlsx",
+        "id": "file-1",
+        "status": "COMPLETED",
+        "content_details": {
+            "sha256_hash": _PAYLOAD_SHA256,
+            "size": 14,
+            "download_url": "https://data.mendeley.test/file_downloaded",
+        },
+    }
+    file_payload.update(metadata or {})
+    downloads: list[str] = []
+
+    def urlopen(request) -> _WorkbookResponse:
+        downloads.append(request.full_url)
+        return _WorkbookResponse(payload, url="https://cdn.mendeley.test/file_downloaded")
+
+    monkeypatch.setattr(pvqd, "_fetch_json", lambda _url: {"files": [file_payload]})
+    monkeypatch.setattr(pvqd.urllib.request, "urlopen", urlopen)
+    return downloads
+
+
 def test_materialize_workbook_verifies_identity_and_writes_provenance(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    payload = b"workbook-bytes"
-    workbook = pvqd.PVQDWorkbookFile(
-        filename="Ratings_both_scales.xlsx",
-        file_id="file-1",
-        sha256=hashlib.sha256(payload).hexdigest(),
-        size_bytes=len(payload),
-        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
+    downloads = _serve(monkeypatch)
 
-    monkeypatch.setattr(
-        pvqd,
-        "_fetch_json",
-        lambda _url: {
-            "files": [
-                {
-                    "filename": "Ratings_both_scales.xlsx",
-                    "id": "file-1",
-                    "status": "COMPLETED",
-                    "content_details": {
-                        "sha256_hash": workbook.sha256,
-                        "size": len(payload),
-                        "download_url": "https://data.mendeley.test/file_downloaded",
-                    },
-                }
-            ]
-        },
-    )
-    monkeypatch.setattr(
-        pvqd.urllib.request,
-        "urlopen",
-        lambda _request: _WorkbookResponse(
-            payload,
-            url="https://cdn.mendeley.test/file_downloaded",
-        ),
-    )
+    path = pvqd.materialize_workbook(_pinned_workbook(), cache_dir=tmp_path)
 
-    path = pvqd.materialize_workbook(workbook, cache_dir=tmp_path)
-
+    assert downloads == ["https://data.mendeley.test/file_downloaded"]
     assert path == tmp_path / "pvqd" / "v4" / "Ratings_both_scales.xlsx"
-    assert path.read_bytes() == payload
+    assert path.read_bytes() == b"workbook-bytes"
     provenance = json.loads(path.with_suffix(".xlsx.provenance.json").read_text())
     assert provenance["source_type"] == "mendeley_public_dataset"
     assert provenance["dataset_doi"] == pvqd.PVQD_DATASET_DOI
     assert provenance["schema_version"] == pvqd.PVQD_RATING_SCHEMA_VERSION
     assert provenance["file"]["id"] == "file-1"
-    assert provenance["file"]["sha256"] == workbook.sha256
-    assert provenance["file"]["size_bytes"] == len(payload)
+    assert provenance["file"]["response_url"] == "https://cdn.mendeley.test/file_downloaded"
+    assert provenance["file"]["sha256"] == _PAYLOAD_SHA256
+    assert provenance["file"]["size_bytes"] == 14
+
+
+@pytest.mark.parametrize(
+    ("metadata", "message"),
+    [
+        ({"id": "file-2"}, "id mismatch"),
+        (
+            {"content_details": {"sha256_hash": "0" * 64, "size": 14, "download_url": "https://x"}},
+            "SHA256 mismatch in metadata",
+        ),
+        (
+            {
+                "content_details": {
+                    "sha256_hash": _PAYLOAD_SHA256,
+                    "size": 15,
+                    "download_url": "https://x",
+                }
+            },
+            "size mismatch in metadata",
+        ),
+        ({"status": "DRAFT"}, "is not completed"),
+    ],
+)
+def test_materialize_workbook_refuses_metadata_that_differs_from_the_pin(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    metadata: dict[str, object],
+    message: str,
+) -> None:
+    downloads = _serve(monkeypatch, metadata=metadata)
+
+    with pytest.raises(ValueError, match=message):
+        pvqd.materialize_workbook(_pinned_workbook(), cache_dir=tmp_path)
+
+    assert downloads == []
+    assert not (tmp_path / "pvqd").exists()
+
+
+@pytest.mark.parametrize("payload", [b"workbook-bytez", b"workbook-bytes!"])
+def test_materialize_workbook_refuses_downloaded_bytes_that_differ_from_the_pin(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    payload: bytes,
+) -> None:
+    downloads = _serve(monkeypatch, payload=payload)
+
+    with pytest.raises(ValueError, match=r"SHA256 mismatch for Ratings_both_scales\.xlsx"):
+        pvqd.materialize_workbook(_pinned_workbook(), cache_dir=tmp_path)
+
+    assert len(downloads) == 1
+    assert list((tmp_path / "pvqd" / "v4").iterdir()) == []
+
+
+def test_materialize_workbook_refuses_a_cached_file_that_differs_from_the_pin(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    downloads = _serve(monkeypatch)
+    cached = tmp_path / "pvqd" / "v4" / "Ratings_both_scales.xlsx"
+    cached.parent.mkdir(parents=True)
+    cached.write_bytes(b"workbook-bytez")
+
+    with pytest.raises(ValueError, match="SHA256 mismatch"):
+        pvqd.materialize_workbook(_pinned_workbook(), cache_dir=tmp_path)
+
+    assert downloads == []
 
 
 def test_rated_natural_speech_anchors_build_manifest_entries(

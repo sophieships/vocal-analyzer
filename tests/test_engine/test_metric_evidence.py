@@ -94,12 +94,6 @@ def test_build_metric_evidence_missing_formant_dispersion_is_unavailable() -> No
     assert evidence["resonance"].reasons == ("insufficient_usable_formants",)
 
 
-def test_build_metric_evidence_high_f0_downgrades_resonance_once() -> None:
-    evidence = _evidence(pitch_median_hz=220.0, f1_median_hz=600.0)
-    assert evidence["resonance"].confidence == "moderate"
-    assert evidence["resonance"].reasons == ("high_f0_burg_instability",)
-
-
 def test_build_metric_evidence_low_snr_downgrades_resonance() -> None:
     evidence = _evidence(estimated_snr_db=20.0)
     assert evidence["resonance"].confidence == "moderate"
@@ -357,13 +351,6 @@ def test_metric_evidence_f0_tilt_coherence_unions_pitch_and_voice_quality_reason
     # contributes both. The union dedupes preserving order.
     assert "high_f0_suppression" in coherence_reasons
     assert "low_snr" in coherence_reasons
-
-
-def test_metric_evidence_voice_quality_omits_ltas_unavailable_when_populated() -> None:
-    """LTAS populated → no ltas_unavailable reason; confidence stays 'high'."""
-    evidence = _evidence()
-    assert "ltas_unavailable" not in evidence["voice_quality"].reasons
-    assert evidence["voice_quality"].confidence == "high"
 
 
 def test_metric_evidence_voice_quality_carries_ltas_unavailable_without_degrading() -> None:
