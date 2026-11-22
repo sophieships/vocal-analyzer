@@ -9,7 +9,10 @@ import pytest
 from benchmarks.manifest_pvqd_pilot import rated_cohort_manifest
 from benchmarks.validation import pvqd
 
-openpyxl = pytest.importorskip("openpyxl")
+
+def _workbook():
+    """A new workbook; only the workbook tests need the perception extra's openpyxl."""
+    return pytest.importorskip("openpyxl").Workbook()
 
 
 class _WorkbookResponse:
@@ -42,7 +45,7 @@ class _WorkbookResponse:
 
 
 def _save_ratings_workbook(path: Path) -> None:
-    workbook = openpyxl.Workbook()
+    workbook = _workbook()
     cape_v = workbook.active
     cape_v.title = "CAPE-V"
     header = [
@@ -68,7 +71,7 @@ def _save_ratings_workbook(path: Path) -> None:
 
 
 def _save_demographics_workbook(path: Path) -> None:
-    workbook = openpyxl.Workbook()
+    workbook = _workbook()
     sheet = workbook.active
     sheet.title = "Sheet1"
     sheet.append(["Participant ID ", "Gender", "Age", "Diagnosis "])
@@ -120,7 +123,7 @@ def test_parse_ratings_workbook_rejects_missing_schema(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     path = tmp_path / "Ratings_both_scales.xlsx"
-    workbook = openpyxl.Workbook()
+    workbook = _workbook()
     workbook.active.title = "CAPE-V"
     workbook.active.append(["File"])
     workbook.create_sheet("GRBAS").append(["File"])
