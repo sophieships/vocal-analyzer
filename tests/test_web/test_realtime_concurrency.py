@@ -9,7 +9,7 @@ analysis is checked in ``tests/test_rust_core/test_analyzer_detach.py``.
 
 from __future__ import annotations
 
-from threading import Event
+import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -31,8 +31,8 @@ def _two_seconds_voiced() -> bytes:
 
 
 def test_requests_complete_while_a_long_frame_is_analyzed(monkeypatch) -> None:
-    call_started = Event()
-    request_completed = Event()
+    call_started = threading.Event()
+    request_completed = threading.Event()
     released: list[bool] = []
 
     class GatedBinding:
@@ -50,24 +50,36 @@ def test_requests_complete_while_a_long_frame_is_analyzed(monkeypatch) -> None:
         core_analyzer, "vocal_analyzer_core", SimpleNamespace(StreamingAnalyzer=GatedBinding)
     )
 
-    with (
-        TestClient(create_app()) as client,
-        client.websocket_connect("/api/v1/realtime/ws") as websocket,
-    ):
-        config = RealtimeConfig(sample_rate_hz=RATE_HZ, enabled_metrics=METRICS)
-        websocket.send_json({"type": "start", "config": config.to_dict()})
-        assert websocket.receive_json()["type"] == "started"
-        websocket.send_bytes(_two_seconds_voiced())
-        assert call_started.wait(timeout=5.0)
-        assert client.get("/api/v1/health").status_code == 200
-        request_completed.set()
-        packets = 0
-        while packets < 100:
-            message = websocket.receive_json()
-            assert message["type"] == "packet_batch"
-            packets += len(message["packets"])
-        websocket.send_json({"type": "discard"})
-        while websocket.receive_json()["type"] != "discarded":
-            pass
+    threads_before = set(threading.enumerate())
+    try:
+        with (
+            TestClient(create_app()) as client,
+            client.websocket_connect("/api/v1/realtime/ws") as websocket,
+        ):
+            try:
+                config = RealtimeConfig(sample_rate_hz=RATE_HZ, enabled_metrics=METRICS)
+                websocket.send_json({"type": "start", "config": config.to_dict()})
+                assert websocket.receive_json()["type"] == "started"
+                websocket.send_bytes(_two_seconds_voiced())
+                assert call_started.wait(timeout=5.0)
+                assert client.get("/api/v1/health").status_code == 200
+                request_completed.set()
+                packets = 0
+                while packets < 100:
+                    message = websocket.receive_json()
+                    assert message["type"] == "packet_batch"
+                    packets += len(message["packets"])
+                websocket.send_json({"type": "discard"})
+                while websocket.receive_json()["type"] != "discarded":
+                    pass
+            finally:
+                # A failed assertion leaves the call waiting; release it while the server
+                # still runs, so the session closes when the socket does.
+                request_completed.set()
+    finally:
+        # Wait for the session's threads, so a failed test leaves none running.
+        for thread in set(threading.enumerate()) - threads_before:
+            if thread.name.startswith("realtime-"):
+                thread.join(timeout=30.0)
 
     assert released == [True]
