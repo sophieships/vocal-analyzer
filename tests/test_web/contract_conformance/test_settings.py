@@ -51,6 +51,8 @@ KNOWN = [("accepts-invalid", scalar_coercion)]
         in {
             ("GET", "/api/v1/config"),
             ("GET", "/api/v1/exercises"),
+            ("GET", "/api/v1/profiles"),
+            ("GET", "/api/v1/targets"),
             ("PATCH", "/api/v1/preferences"),
         }
     ],

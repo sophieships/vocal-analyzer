@@ -41,7 +41,7 @@ def identifiers(operation):
 
 @pytest.mark.parametrize(
     "operation",
-    [op for op in OPS if op.path == PREFIX + "/perf/runs/{run_id}"],
+    [op for op in OPS if op.path in {PREFIX + "/perf/runs/{run_id}", PREFIX + "/tolerances"}],
     ids=lambda op: op.path,
 )
 @profile

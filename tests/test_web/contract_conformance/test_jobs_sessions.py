@@ -89,6 +89,7 @@ def world(client):
     [
         _op(method, path)
         for method, path in [
+            ("GET", "/api/v1/jobs/{job_id}"),
             ("GET", "/api/v1/jobs/{job_id}/audio"),
             ("GET", "/api/v1/jobs/{job_id}/events"),
             ("GET", "/api/v1/sessions"),
