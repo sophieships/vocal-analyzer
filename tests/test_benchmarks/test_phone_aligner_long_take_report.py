@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from benchmarks.phone_aligner import long_take_report
+from tests.helpers.benchmark_rows import write_json
 
 # A 40 s take is read in two model calls starting at frames 0 and 500; the join between them
 # is at frame (0 + 1,499 + 500) // 2 = 999, which is 0.0025 + 999 * 0.02 = 19.9825 s.
@@ -18,16 +19,12 @@ TAKE = {
 RUN = {"model_calls": 2, "seconds": 3.5, "model_seconds": 2.0, "trellis_seconds": 0.5}
 
 
-def _write(path: Path, payload: object) -> None:
-    path.write_text(json.dumps(payload))
-
-
 def _write_take(out_dir: Path, per_utterance: list, chunked: list) -> None:
-    _write(
+    write_json(
         out_dir / "take0-per-utterance.json",
         {**RUN, "peak_rss_bytes": 1e9, "phones": per_utterance},
     )
-    _write(out_dir / "take0-chunked.json", {**RUN, "peak_rss_bytes": 2e9, "phones": chunked})
+    write_json(out_dir / "take0-chunked.json", {**RUN, "peak_rss_bytes": 2e9, "phones": chunked})
 
 
 def test_a_take_is_scored_for_all_vowels_and_for_those_near_the_join(tmp_path: Path) -> None:
@@ -78,9 +75,9 @@ def test_a_take_without_matching_vowels_has_no_summary(tmp_path: Path) -> None:
 
 def test_the_report_scores_accuracy_takes_and_lists_resource_takes(tmp_path: Path) -> None:
     resource_take = {"kind": "resources", "speakers": ["2"], "duration_s": 600.004, "parts": [{}]}
-    _write(tmp_path / long_take_report.TAKES_FILE, {"takes": [TAKE, resource_take]})
+    write_json(tmp_path / long_take_report.TAKES_FILE, {"takes": [TAKE, resource_take]})
     _write_take(tmp_path, [["AE1", 5.0, 5.1, 0]], [["AE1", 5.0, 5.1, 0]])
-    _write(
+    write_json(
         tmp_path / "take1-chunked.json",
         {**RUN, "model_calls": 21, "peak_rss_bytes": 3.5e9, "phones": []},
     )
@@ -92,7 +89,7 @@ def test_the_report_scores_accuracy_takes_and_lists_resource_takes(tmp_path: Pat
             {"from_frames": 50, "to_frames": None, "pairs": 30, "differs": None},
         ],
     }
-    _write(tmp_path / "take0-margin.json", margin)
+    write_json(tmp_path / "take0-margin.json", margin)
 
     path = long_take_report.report(tmp_path, "int8", 2)
 

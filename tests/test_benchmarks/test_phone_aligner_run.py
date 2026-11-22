@@ -6,13 +6,13 @@ import argparse
 import json
 from pathlib import Path
 
-import numpy as np
 import parselmouth
 import pytest
 
 from benchmarks.phone_aligner import lexicon
 from benchmarks.phone_aligner import run as aligner_run
 from benchmarks.phone_aligner.corpus import ReferencePhone, Utterance
+from tests.helpers.streaming_audio import harmonic_complex
 from vocal_analyzer.models.transcription import TranscriptSegment
 
 SAMPLE_RATE = 16_000
@@ -26,8 +26,12 @@ REFERENCE = (
 
 
 def _utterance(tmp_path: Path) -> Utterance:
-    t = np.arange(SAMPLE_RATE) / SAMPLE_RATE
-    voice = sum(0.2 / k * np.sin(2 * np.pi * k * 200.0 * t) for k in range(1, 20))
+    voice = harmonic_complex(
+        frequency_hz=200.0,
+        sample_rate_hz=SAMPLE_RATE,
+        duration_s=1.0,
+        amplitudes=[0.2 / k for k in range(1, 20)],
+    ).samples
     audio = tmp_path / "u1.wav"
     parselmouth.Sound(voice, sampling_frequency=SAMPLE_RATE).save(str(audio), "WAV")
     words = (TranscriptSegment("the", 0.10, 0.30), TranscriptSegment("cat", 0.30, 0.80))
