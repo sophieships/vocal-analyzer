@@ -14,6 +14,7 @@ from tests.test_engine.formant_helpers import (
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
     CORRIDOR_COARSE_STRIDE,
+    PreparedFormantAnalysis,
     _select_formant_analysis_corridor,
     prepare_formant_analysis,
 )
@@ -360,3 +361,13 @@ def test_prepare_formant_analysis_logs_and_reraises_praat_errors(
         prepare_formant_analysis(_FakeSound(), pitch_median_hz=160.0)
 
     assert "Burg formant analysis failed at 5250 Hz ceiling." in caplog.text
+
+
+@pytest.mark.parametrize("ceiling_hz", [0.0, -1.0])
+def test_prepared_analysis_rejects_a_non_positive_ceiling(
+    sine_200hz: parselmouth.Sound, ceiling_hz: float
+):
+    formant = sine_200hz.to_formant_burg(maximum_formant=5500.0)
+
+    with pytest.raises(ValueError, match="formant_ceiling_hz must be positive"):
+        PreparedFormantAnalysis(formant=formant, formant_ceiling_hz=ceiling_hz)
