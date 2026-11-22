@@ -66,6 +66,7 @@ def test_migrate_storage_upgrades_versions_and_rebuilds_index(tmp_path: Path) ->
     assert job is not None
     assert job.status == "done"
     assert job.result == {"analysis": {"pitch": {}}}
+    assert job.audio_path == str(sessions_root / "session-1" / "audio.wav")
 
 
 def test_rebuild_index_backfills_headline_columns(tmp_path: Path) -> None:
