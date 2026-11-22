@@ -231,10 +231,11 @@ def test_audit_registry_baselines_rejects_a_missing_corridor_on_bundle(tmp_path:
         )
 
 
-@pytest.mark.parametrize("key", ["klattwerk-typo"])
-def test_audit_registry_baselines_rejects_unknown_registry_keys(tmp_path: Path, key: str) -> None:
+def test_audit_registry_baselines_rejects_a_key_that_names_no_suite(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
-    _add_registry_entry(registry_path, baseline_root, key, suite="sustained-vowel", corridor=None)
+    _add_registry_entry(
+        registry_path, baseline_root, "klattwerk-typo", suite="sustained-vowel", corridor=None
+    )
 
     with pytest.raises(baseline_audit.BaselineAuditError, match="not a known suite"):
         baseline_audit.audit_registry_baselines(

@@ -317,27 +317,17 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
     assert profile.pitch_high_hz - profile.pitch_low_hz >= 24.0
 
 
-@pytest.mark.parametrize(
-    ("patch", "field"),
-    [
-        (
-            {
-                "syllable_points": [{"time_s": 0, "value": 180}],
-                "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}],
-            },
-            "syllables",
-        ),
-    ],
-)
-def test_segment_definition_rejects_invalid_contract(patch, field):
+def test_two_syllables_against_one_syllable_point_are_rejected():
     payload = _by_id("constant-pitch").to_dict()
-    patch = dict(patch)
-    if "sequences" in patch:
-        patch["sequences"] = [
-            {"id": "sequence", "title": "Sequence", "end": "stop", "start": "first",
-             "segments": [{"id": "a"}], **row} for row in patch["sequences"]
-        ]
-    with pytest.raises(ValueError, match=field):
+    sequence = {
+        "id": "sequence",
+        "title": "Sequence",
+        "end": "stop",
+        "start": "first",
+        "segments": [{"id": "a", "syllables": ["ma", "ma"]}],
+    }
+    patch = {"syllable_points": [{"time_s": 0, "value": 180}], "sequences": [sequence]}
+    with pytest.raises(ValueError, match="one syllable per syllable_points entry"):
         ExerciseDefinition.from_dict({**payload, **patch})
 
 
