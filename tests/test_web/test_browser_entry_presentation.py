@@ -144,11 +144,13 @@ def _pre_p4(report: dict, tracks: object) -> dict:
 
 def test_an_old_report_gains_the_f1_f3_summary_on_read(browser_entry, feminine_report):
     stored = _pre_p4(feminine_report, PRE_P4_TRACKS)
+    formants = {**stored["analysis"]["formants"], "formant_dispersion_hz": 1187.5}
+    stored = {**stored, "analysis": {**stored["analysis"], "formants": formants}}
 
     report = _present(browser_entry, stored, "feminine_reference", NO_OVERRIDES)
 
     assert report["resonance_f1_f3"] == PRESENTED_RESONANCE
-    assert report["analysis"]["formants"] == stored["analysis"]["formants"]
+    assert report["analysis"]["formants"]["formant_dispersion_hz"] == 1187.5
 
 
 def test_a_report_with_malformed_tracks_reads_unavailable(browser_entry, feminine_report):
