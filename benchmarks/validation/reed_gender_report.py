@@ -119,10 +119,10 @@ def _analyze_speaker(
         )
         if task == "RAI":
             continue
+        task_features = signals.speech_features(
+            sound.values[0] * 32768, int(sound.sampling_frequency)
+        )
         try:
-            task_features = signals.speech_features(
-                sound.values[0] * 32768, int(sound.sampling_frequency)
-            )
             alignments[task] = (signals.find_alignment(features, task_features), sound.duration)
         except ValueError as exc:
             alignments[task] = str(exc)
