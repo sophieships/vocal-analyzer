@@ -39,6 +39,24 @@ def test_config_endpoint_reports_capabilities(client):
         assert all(isinstance(v, bool) for v in group.values())
 
 
+def test_config_reports_the_speaker_model_once_its_file_is_in_the_cache(
+    client, tmp_path, monkeypatch
+):
+    cache = tmp_path / "model-cache"
+    monkeypatch.setenv("VOCAL_ANALYZER_MODEL_CACHE", str(cache))
+
+    def model_present() -> bool:
+        return client.get("/api/v1/config").json()["capabilities"]["speaker_similarity"][
+            "model_present"
+        ]
+
+    assert model_present() is False
+    model = cache / "wespeaker_voxceleb_resnet34" / "LM" / "voxceleb_resnet34_LM.onnx"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"")
+    assert model_present() is True
+
+
 def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
