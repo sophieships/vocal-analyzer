@@ -258,7 +258,7 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
     manifest = get_suite_manifest(suite_name)
     if subset == "all":
         return manifest
-    if subset not in {"smoke", "robustness"}:
+    if subset not in SUBSET_NAMES:
         raise ValueError(f"Unsupported benchmark subset: {subset}")
     if suite_name == "klattwerk-anchors" and subset == "smoke":
         return replace(

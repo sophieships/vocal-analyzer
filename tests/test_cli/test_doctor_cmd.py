@@ -37,7 +37,10 @@ def test_doctor_flags_missing_extras_with_install_hints(monkeypatch) -> None:
     result = runner.invoke(app, ["doctor"])
 
     assert result.exit_code == 0
-    assert "missing" in result.output
+    output = _flat(result.output)
+    assert "web UI (fastapi + uvicorn) missing" in output
+    assert "transcription — faster-whisper missing" in output
+    assert "speaker similarity — onnxruntime missing" in output
     # Missing extras point at the command that installs all of them together.
     assert "make sync" in result.output
 

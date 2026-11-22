@@ -11,7 +11,7 @@ import html
 import math
 
 from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
-from vocal_analyzer.cli.display import safe_strftime
+from vocal_analyzer.cli.display import format_optional_hz, safe_strftime
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES, vowel_class_label
 from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
@@ -763,10 +763,6 @@ def _html_vowel_table(result: AnalysisResult) -> str:
     )
 
 
-def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
-    return f"{value:.{precision}f} Hz" if value is not None else "unavailable"
-
-
 def _html_detailed(result: AnalysisResult) -> str:
     parts = ['<h2>Detailed Results</h2>\n<div class="card">\n']
 
@@ -794,7 +790,7 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append(f"<dt>F2 median</dt><dd>{wr.f2_median:.1f} Hz</dd>\n")
         parts.append(f"<dt>F3 median</dt><dd>{wr.f3_median:.1f} Hz</dd>\n")
         parts.append(
-            f"<dt>Formant dispersion</dt><dd>{_format_optional_hz(wr.formant_dispersion_hz)}</dd>\n"
+            f"<dt>Formant dispersion</dt><dd>{format_optional_hz(wr.formant_dispersion_hz)}</dd>\n"
         )
         parts.append(
             "<dt>Estimated VTL</dt><dd>"
@@ -808,7 +804,7 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append("<h3>Per-Vowel Formants (Aggregate)</h3>\n<dl>\n")
         parts.append(f"<dt>F1</dt><dd>{agg.f1_median:.1f} Hz</dd>\n")
         parts.append(f"<dt>F2</dt><dd>{agg.f2_median:.1f} Hz</dd>\n")
-        f3 = _format_optional_hz(agg.f3_median)
+        f3 = format_optional_hz(agg.f3_median)
         parts.append(f"<dt>F3</dt><dd>{f3}</dd>\n")
         parts.append("</dl>\n")
 
