@@ -17,8 +17,9 @@ The evidence tiers themselves are in [validation.md](validation.md).
   162.1 Hz to 150.7 Hz (children 167.0 Hz to 157.2 Hz) and F4 within tolerance
   rose from 77.9% to 79.5%. F1-F3 are unchanged on every token. On the 1,388
   labeled tokens that are not candidates, F4 mean absolute error stayed at
-  151.7 Hz; of the 25 such tokens the refit changed, F4 error fell on 7 and rose
-  on 8. The two separator limits were chosen on this corpus, so these figures
+  151.7 Hz. The refit also changed 25 tokens that are not candidates: 15 of them
+  are in that labeled set, with F4 error lower on 7 and higher on 8, and the
+  other 10 have no F4 label. The two separator limits were chosen on this corpus, so these figures
   are in-sample. On synthetic klattwerk renders with a configured F4, which the
   limits were not chosen on, median absolute F4 error fell from 850 Hz to 38 Hz
   on 24 S1 renders (F4 changed on 18) and from 388 Hz to 31 Hz on 36 H1 renders (F4 changed on 25). The PVQD perception model lists
