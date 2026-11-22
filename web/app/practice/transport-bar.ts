@@ -10,7 +10,7 @@ import { phoneLayout } from '../phone-layout';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { blindForStageChip, FEEDBACK_CHOICES } from './feedback-fading';
-import { experimentalChip } from './gauge-defs';
+import { liveResonanceTierChip } from './gauge-defs';
 import { choiceChip, runningHeader } from './practice-controls';
 import { sessionHeader } from './session-header';
 import { enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, updateExerciseInfo } from './session-ladder';
@@ -85,7 +85,7 @@ export function buildTransportControls(surface: PracticeSurface) {
 export function buildSessionControls(surface: PracticeSurface) {
   const { ui } = surface;
   ui.exerciseTitle = el("h2", { class: "va-exercise-picker__title", text: "Free practice" });
-  ui.exerciseTag = experimentalChip();
+  ui.exerciseTag = liveResonanceTierChip();
   ui.exerciseTag.hidden = true;
   ui.exerciseCopy = el("p", { class: "va-exercise-picker__caption", text: FREE_PRACTICE_COPY });
   ui.sessionEntryBtn = button({ label: "", kind: "secondary", dense: true, onPress: function () { enterGuidedSession(surface); } });

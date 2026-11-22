@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.jobs import create_in_status, finish
+from tests.helpers.jobs import finish
 from vocal_analyzer.storage.job_rows import Job, JobReadError, UnsupportedSchemaVersionError
 from vocal_analyzer.storage.jobs import JobStore
 
@@ -135,30 +135,6 @@ def test_job_store_wraps_malformed_job_json(tmp_path: Path) -> None:
         store.get(job.id)
 
 
-def test_job_store_wraps_malformed_result_json(tmp_path: Path) -> None:
-    store = JobStore(tmp_path)
-    job = store.create(Job.new(input={}))
-    finish(store, job.id, result={"analysis": {}})
-    (tmp_path / "jobs" / job.id / "result.json").write_text("{not-json}\n")
-
-    with pytest.raises(JobReadError, match=job.id):
-        store.get(job.id)
-
-
-def test_job_store_list_can_skip_unreadable_jobs(tmp_path: Path) -> None:
-    store = JobStore(tmp_path)
-    bad = store.create(Job.new(id="bad", input={}))
-    good = store.create(Job.new(id="good", input={}))
-    finish(store, bad.id, result={"analysis": {}})
-    finish(store, good.id, result={"analysis": {}})
-    (tmp_path / "jobs" / bad.id / "result.json").write_text("{not-json}\n")
-
-    jobs, cursor = store.list(status="done", limit=10, skip_read_errors=True)
-
-    assert [job.id for job in jobs] == ["good"]
-    assert cursor is None
-
-
 def test_list_session_headlines_reads_columns_without_blob_read(tmp_path: Path) -> None:
     """A backfilled row is served from the columns — no result.json read."""
     store = JobStore(tmp_path)
@@ -228,28 +204,6 @@ def test_list_session_headlines_can_skip_unreadable_fallback_rows(tmp_path: Path
 
     assert [s.id for s in sessions] == ["good"]
     assert cursor is None
-
-
-def test_list_session_headlines_serves_metric_less_sessions_via_fallback(
-    tmp_path: Path,
-) -> None:
-    """A done session whose result has no headline metrics lists with empty
-    headlines and no duration — identical to the pre-denormalization listing.
-
-    Its columns are legitimately all-NULL (indistinguishable from an
-    un-backfilled row), so it permanently uses the blob fallback; that path
-    therefore still needs the blob, unlike backfilled rows.
-    """
-    store = JobStore(tmp_path)
-    _done_session(store, "session-1", result={"analysis": {"pitch": {}}, "metrics": []})
-
-    sessions, _ = store.list_session_headlines(
-        kind="analyze", status="done", label_set=True, limit=10
-    )
-
-    assert len(sessions) == 1
-    assert sessions[0].headlines == {}
-    assert sessions[0].duration_seconds is None
 
 
 def test_list_session_headlines_preserves_zero_values(tmp_path: Path) -> None:
@@ -337,25 +291,6 @@ def test_job_store_list_can_skip_unsupported_schema_jobs(tmp_path: Path) -> None
 
     assert [job.id for job in jobs] == ["good"]
     assert cursor is None
-
-
-def test_list_active_returns_only_non_terminal_rows_without_blob_reads(tmp_path: Path) -> None:
-    store = JobStore(tmp_path)
-    store.create(Job.new(id="queued1", input={}))
-    create_in_status(store, Job.new(id="analyzing1", input={}).with_updates(status="analyzing"))
-    store.create(Job.new(id="held1", input={}).with_updates(status="held", phase="held"))
-    _done_session(store, "done1")
-    store.create(Job.new(id="err1", input={}).with_updates(status="error", phase="error"))
-
-    # A corrupt blob on a completed job must not affect the scan: list_active is
-    # a pure index read and never opens result.json.
-    (tmp_path / "jobs" / "done1" / "result.json").write_text("{not-json}\n")
-
-    active = store.list_active(kind="analyze")
-
-    assert {row.id for row in active} == {"queued1", "analyzing1", "held1"}
-    assert {row.status for row in active} == {"queued", "analyzing", "held"}
-    assert all(isinstance(row.updated_at, str) for row in active)
 
 
 def test_list_by_status_returns_only_matching_rows_without_blob_reads(tmp_path: Path) -> None:

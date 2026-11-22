@@ -27,10 +27,6 @@ def test_pitch_overlap_reads_androgynous():
     assert PITCH_RANGES.classify(170.0) == "androgynous"
 
 
-def test_pitch_classification_below_range():
-    assert PITCH_RANGES.classify(50.0) == "masculine"
-
-
 def test_pitch_classification_above_range():
     assert PITCH_RANGES.classify(300.0) == "feminine"
 

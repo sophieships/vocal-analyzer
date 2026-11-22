@@ -3,9 +3,9 @@
  * hidden polite live region that tells a screen reader what a sighted person reads. The gauge's
  * domain comes from the take's bands (updateBand), which stay frozen while a take runs, so the
  * scale holds still for the whole take. Each gauge names its metric with the Explain control; the
- * pitch gauge carries the band line, resonance says why it has no band and is labeled Experimental.
+ * pitch gauge carries the band line, resonance says why it has no band and carries its evidence tier.
  */
-import { docs_links as docsLinks, evidence } from '../application/catalog.json';
+import { docs_links as docsLinks, evidence, tooltips } from '../application/catalog.json';
 import { explainControl } from '../components/explain-control';
 import { openExplainSheet } from '../components/explain-sheet';
 import { liveGauge } from '../components/live-gauge';
@@ -15,7 +15,7 @@ import { el } from '../shared/dom-helpers';
 import { METRICS } from '../settings-metrics';
 import { bandLine } from './band-line';
 import { CONTOUR_PAST_S } from './contour-ribbon';
-import { experimentalChip, RESONANCE_NO_BAND } from './gauge-defs';
+import { LIVE_RESONANCE_KEY, liveResonanceTierChip, RESONANCE_NO_BAND } from './gauge-defs';
 import { registry } from './registry';
 import { gaugeNumeralText, gaugeUnitLabel } from './resonance-unit';
 import type { Gauge, GaugeDefinition, GaugeOptions, PracticeState } from './types';
@@ -33,12 +33,17 @@ function padded(samples: ReadonlyArray<number | null>, slots: number) {
   return Array<number | null>(slots - recent.length).fill(null).concat(recent);
 }
 
-/** The "?" beside the gauge's name: the metric's Explain sheet, as Settings shows it. */
-function explain(key: 'pitch' | 'resonance') {
-  const metric = METRICS.find(m => m.key === key)!;
-  return explainControl({ metric: key, onPress: opener => openExplainSheet({
-    key: metric.catalogKey, name: metric.name, hue: key, explanation: metric.explanation, evidence,
-    readMore: (docsLinks as Record<string, string>)[metric.catalogKey] ?? null,
+/**
+ * The "?" beside the gauge's name. Pitch opens the f0 sheet Settings shows; resonance opens the
+ * live F1–F3 estimate's own entry, whose tier is the chip beside the name.
+ */
+function explain(metric: 'pitch' | 'resonance') {
+  const pitch = METRICS.find(m => m.key === 'pitch')!;
+  const content = metric === 'pitch'
+    ? { key: pitch.catalogKey, name: pitch.name, explanation: pitch.explanation }
+    : { key: LIVE_RESONANCE_KEY, name: 'Live resonance', explanation: tooltips[LIVE_RESONANCE_KEY] };
+  return explainControl({ metric, onPress: opener => openExplainSheet({
+    ...content, hue: metric, evidence, readMore: (docsLinks as Record<string, string>)[content.key] ?? null,
   }, opener) });
 }
 
@@ -55,7 +60,7 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
     // On a phone the idle resonance gauge is one row that wraps: "Live resonance (F1–F3) Experimental – – – Hz live estimate, no band".
     : [note('Live estimate, so it has no band.', 'idle', 'wide'), note('live estimate, no band', 'idle', 'narrow'),
       note(RESONANCE_NO_BAND, 'armed live')];
-  const tag = band ? null : experimentalChip();
+  const tag = band ? null : liveResonanceTierChip();
   const view = liveGauge({ metric, numeral, unit, tag, explain: explain(metric), notes });
   const g = { def, view, hz: view.value, pill: view.pill, format: { numeral, unit }, bandLine: band } as Gauge;
   g.live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });

@@ -105,7 +105,7 @@ export interface PracticeUI {
   storageNotice: HTMLParagraphElement;
   exerciseSelect: HTMLSelectElement;
   exerciseTitle: HTMLHeadingElement;
-  /** The Experimental chip beside the title, shown for a resonance exercise. */
+  /** The live resonance estimate's evidence tier chip beside the title, shown for a resonance exercise. */
   exerciseTag: HTMLElement;
   exerciseCopy: HTMLParagraphElement;
   gaugesRow: HTMLDivElement;

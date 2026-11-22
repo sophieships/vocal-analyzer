@@ -1,7 +1,8 @@
 // The redesign tokens (#1078) as each engine computes them on the assembled page, in both themes,
 // beside the shipped tokens and Tailwind's theme variables, whose values must not change. jsdom
 // cannot resolve var(), so this runs in a browser against the release (see README.md).
-import { expect, test } from './fixtures.mjs';
+import { launchFirefoxWithColorScheme } from './browsers.mjs';
+import { expect, skipFirstRun, test } from './fixtures.mjs';
 
 // The config reduces motion for every spec; these tests read the full durations, and the
 // reduced-motion test asks for reduce itself.
@@ -152,19 +153,31 @@ for (const [theme, side] of [['dark', 1], ['light', 2]]) {
 // The browser's own bar (theme-color) takes the page's background in the theme shown, whether the
 // device's setting or a saved choice decides it.
 for (const [device, saved, background] of [['light', null, 'rgb(242, 241, 246)'], ['dark', null, 'rgb(20, 19, 25)'], ['dark', 'light', 'rgb(242, 241, 246)']]) {
-  test(`on a ${device} device${saved ? ` with ${saved} saved` : ''} the browser bar matches the page background`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: device });
-    if (saved) await page.addInitScript(value => localStorage.setItem('va-theme', value), saved);
-    await page.goto('/', { waitUntil: 'load' });
-    const [bar, body] = await page.evaluate(() => {
-      const probe = document.createElement('div');
-      probe.style.color = document.querySelector('meta[name="theme-color"]').content;
-      document.body.append(probe);
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return [color, getComputedStyle(document.body).backgroundColor];
-    });
-    expect([bar, body]).toEqual([background, background]);
+  test(`on a ${device} device${saved ? ` with ${saved} saved` : ''} the browser bar matches the page background`, async ({ page: emulated, browserName, playwright }) => {
+    // Firefox gets a browser of its own that has the device's setting (launchFirefoxWithColorScheme).
+    const browser = browserName === 'firefox' ? await launchFirefoxWithColorScheme(playwright.firefox, device) : null;
+    try {
+      let page = emulated;
+      if (browser) {
+        const context = await browser.newContext({ baseURL: process.env.E2E_ORIGIN });
+        await context.addInitScript(skipFirstRun);
+        page = await context.newPage();
+      }
+      await page.emulateMedia({ colorScheme: device });
+      if (saved) await page.addInitScript(value => localStorage.setItem('va-theme', value), saved);
+      await page.goto('/', { waitUntil: 'load' });
+      const [bar, body] = await page.evaluate(() => {
+        const probe = document.createElement('div');
+        probe.style.color = document.querySelector('meta[name="theme-color"]').content;
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return [color, getComputedStyle(document.body).backgroundColor];
+      });
+      expect([bar, body]).toEqual([background, background]);
+    } finally {
+      await browser?.close();
+    }
   });
 }
 

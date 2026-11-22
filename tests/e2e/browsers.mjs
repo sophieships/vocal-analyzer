@@ -38,6 +38,15 @@ export function deniedMicrophone() {
   }, { scope: 'worker' }];
 }
 
+// Launches Firefox (`playwright.firefox`) muted, as a device whose own setting asks for the
+// `scheme` color scheme ('light' or 'dark'). Playwright's Firefox stops applying its emulated color
+// scheme once a page sent with Cross-Origin-Opener-Policy: same-origin opens, as every page of a
+// release is, and the page then reads the browser's own setting. Chromium and WebKit keep the
+// emulated scheme, so `page.emulateMedia` serves them.
+export function launchFirefoxWithColorScheme(firefox, scheme) {
+  return firefox.launch({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'ui.systemUsesDarkTheme': scheme === 'dark' ? 1 : 0 } });
+}
+
 // An init script (for `context.addInitScript`) that makes the microphone a synthetic voice: a
 // sawtooth with a peak of 0.15 whose pitch follows `window.e2eTone`, a list of [Hz, seconds] steps
 // that repeats, read each time the page opens the microphone; a 0 Hz step is silence. The

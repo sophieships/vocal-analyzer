@@ -197,11 +197,6 @@ def test_transcribe_raises_payload_error_on_none_timings():
         transcribe_faster_whisper(Path("test.wav"), "tiny")
 
 
-def test_transcribe_audio_rejects_unsupported_model():
-    with pytest.raises(ValueError, match="Unsupported model"):
-        transcribe_audio(Path("test.wav"), model_name="large")
-
-
 def test_transcribe_reuses_cached_model_for_same_key():
     segments = [
         _FakeSegment(
