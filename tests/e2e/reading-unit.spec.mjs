@@ -5,7 +5,7 @@
 import { expect, test } from './fixtures.mjs';
 import { openFoldReading } from './phone-fold.mjs';
 import { assembleRelease, site } from './releases.mjs';
-import { longSpeechReport } from './seed.mjs';
+import { longSpeechReport, untranscribedReport } from './seed.mjs';
 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
@@ -140,23 +140,69 @@ test('on a phone the play bar reads the time of the total, and the timeline dock
   await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBe(178);
   // The caption names the window, here the whole 3.4 s take; the title, Explain and the zoom steps
   // stay off the dock.
-  await expect(timeline.locator('.va-timeline__caption')).toHaveText('Whole take, 0:03');
+  await expect(timeline.locator('.va-timeline__caption')).toHaveText('Whole recording, 0:03');
   expect((await timeline.getByRole('heading', { name: 'Timeline' }).boundingBox()).width).toBeLessThanOrEqual(1);
 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(timeline).toBeHidden();
 });
 
-test('the Everything measured card shares the reading column\'s edges with the transcript', async ({ page }) => {
-  await openFoldReading(page, server.url, { width: 1280, height: 800 });
-  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 763 }]) {
-    await page.setViewportSize(viewport);
-    const card = page.getByRole('region', { name: 'Everything measured' });
-    await expect(card).toBeVisible();
-    const [measured, transcript] = await Promise.all([card.boundingBox(), page.locator('#transcript-card').boundingBox()]);
-    expect([Math.round(measured.x), Math.round(measured.x + measured.width)])
-      .toEqual([Math.round(transcript.x), Math.round(transcript.x + transcript.width)]);
-  }
+test('on a phone a take without a transcript shows its timeline in the page, and it never docks', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 844 }, untranscribedReport());
+  await expect(page.locator('#transcript-card')).toBeHidden();
+  const timeline = page.locator('#timeline-container');
+  await timeline.scrollIntoViewIfNeeded();
+  await expect(timeline).toBeVisible();
+  await expect(timeline.getByRole('heading', { name: 'Timeline' })).toBeVisible();
+  // Under the three numbers and above the buttons at the page's end, inside the 16 px gutters.
+  expect(await topOf(page, 'timeline-container')).toBeGreaterThanOrEqual(await bottomOf(page, 'studio-top'));
+  expect(await bottomOf(page, 'timeline-container')).toBeLessThanOrEqual(await topOf(page, 'studio-end'));
+  const canvas = await page.locator('#timeline-canvas').boundingBox();
+  expect([Math.round(canvas.x), Math.round(canvas.width)]).toEqual([16, 358]);
+  // The pitch lane's name, the 100 and 72 px lanes 20 px apart and the axis, with no words lane.
+  await expect.poll(() => page.locator('#timeline-canvas').evaluate(node => node.offsetHeight)).toBe(234);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // Keyboard focus in the timeline leaves it in the page.
+  await timeline.getByRole('button', { name: 'Zoom in' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(timeline).not.toHaveAttribute('data-docked', '');
+});
+
+test('on a phone the docked timeline covers the footer links that scroll under it', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 844 });
+  await showTranscript(page);
+  const timeline = page.locator('#timeline-container');
+  await expect(timeline).toHaveAttribute('data-docked', '');
+  await expect(page.locator('#release-links a')).toHaveCount(2);
+  // What the window shows at the middle of each footer link the dock's box contains.
+  const shown = await page.evaluate(() => {
+    const dock = document.getElementById('timeline-container');
+    const box = dock.getBoundingClientRect();
+    return [...document.querySelectorAll('#release-links a')].map(link => {
+      const { left, top, width, height } = link.getBoundingClientRect();
+      const [x, y] = [left + width / 2, top + height / 2];
+      return y > box.top && y < box.bottom ? dock.contains(document.elementFromPoint(x, y)) : 'clear of the dock';
+    });
+  });
+  expect(shown).toEqual([true, true]);
+});
+
+// All measurements takes the reading's place and Back returns to the reading where it was left.
+test("All measurements opens in the reading's place and Back returns to the same scroll position", async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 763 });
+  // The phone's button is at the page's end, so pressing it leaves the reading scrolled.
+  const open = page.locator('.va-reading__actions[data-place="end"]').getByRole('button', { name: 'All measurements' });
+  await open.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  await open.click();
+  const measures = page.getByRole('region', { name: 'All measurements' });
+  await expect(measures).toBeVisible();
+  await expect(page.locator('#transcript-card')).toBeHidden();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.locator('body > header.va-header').getByRole('button', { name: /^Back to / }).click();
+  await expect(measures).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
 });
 
 // In Select mode the checkbox stands left of the row; the name, the caption and the value with its

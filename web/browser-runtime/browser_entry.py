@@ -77,7 +77,7 @@ def _embedding(value):
 
 
 def analyze_json(encoded, progress, cancelled):
-    """Analyse ``request["path"]``; with ``editedTranscript`` (the EditedTranscript contract) the
+    """Analyze ``request["path"]``; with ``editedTranscript`` (the EditedTranscript contract) the
     report's transcript is the person's edited words."""
     request = json.loads(encoded)
 
@@ -130,7 +130,7 @@ def analyze_json(encoded, progress, cancelled):
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as error:
         return json.dumps({"error": {"code": "INVALID_AUDIO", "message": str(error)}})
     except PipelineCancelledError:
-        return json.dumps({"error": {"code": "CANCELLED", "message": "Analysis cancelled."}})
+        return json.dumps({"error": {"code": "CANCELLED", "message": "Analysis canceled."}})
     except MemoryError:
         return json.dumps(
             {

@@ -8,7 +8,7 @@ import { button, extras, decision, library, numbers, qualifyingTake, recapText, 
 test('a qualifying take proposes the next target and saves it only with the take', async t => {
   const c = await setup(t);
   assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, '200–260 Hz');
-  assert.match(extras(c), /This exercise's target180 Hz ±95 cents · about 170–190 Hz/);
+  assert.match(extras(c), /This exercise's target180 Hz ±95 cents, about 170–190 Hz/);
   assert.match(extras(c), /Anchor from your recordings \(180 Hz\)/);
   await qualifyingTake(c, 'take-1');
   assert.equal(recapText(c).includes('185.3'), false, 'nothing about the outcome before the rating');
@@ -86,7 +86,7 @@ for (const action of ['discardBtn', 'saveBtn']) for (const refreshFails of [fals
     await c.click(button(c, 'Use my recordings'));
     assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 200, high: 260 } } }]);
     assert.equal(c.window.document.activeElement.getAttribute('role'), 'status');
-    assert.equal(decision(c), 'Your goal band or anchor changed during this take, so the next target is not moved');
+    assert.equal(decision(c), 'Your band or anchor changed during this take, so the next target is not moved');
     await (action === 'discardBtn' ? c.discard() : c.click(c.hooks.ui.saveBtn));
     await drain();
     assert.equal(c.patches.length, 1, 'no anchor write after the reset');
@@ -118,7 +118,7 @@ test('a goal refresh during capture keeps the frozen target and saves no step', 
   assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, '130–140 Hz');
   await c.stop('take-1');
   await reveal(c);
-  assert.match(decision(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
+  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
   await c.click(c.hooks.ui.saveBtn);
   assert.deepEqual(c.patches, []);
 });
@@ -133,14 +133,14 @@ test('deleting the source recording during capture keeps the frozen target and s
   assert.match(extras(c), /Anchor from your recordings \(120 Hz\)/);
   await c.stop('take-1');
   await reveal(c);
-  assert.match(decision(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
+  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, []);
   assert.match(extras(c), /Default anchor \(180 Hz\)/);
 });
 
-// A 3 s take centred an octave and a fifth's worth of cents (−701.955) under 180 Hz: 120 Hz.
+// A 3 s take centered an octave and a fifth's worth of cents (−701.955) under 180 Hz: 120 Hz.
 async function firstUseTake(c, id) {
   await c.start();
   sing(c, [150, -701.955, false]);
@@ -263,7 +263,7 @@ test('before the rating, recaps that differ only in outcome offer the same actio
     for (const node of [copy, ...copy.querySelectorAll('[class]')]) node.setAttribute('class', [...node.classList].sort().join(' '));
     return copy.outerHTML;
   };
-  // A centred take, 80% within tolerance, that steps the target; then a bimodal take with none within.
+  // A centered take, 80% within tolerance, that steps the target; then a bimodal take with none within.
   await qualifyingTake(c, 'take-1');
   const stepping = { actions: actions(), dom: recap() };
   assert.ok(stepping.actions.includes("Keep today's target"));

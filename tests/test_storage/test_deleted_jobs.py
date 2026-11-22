@@ -16,8 +16,10 @@ from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web.rerun_completion import replace_rerun_source
 
 
-def _saved(store: JobStore, job_id: str) -> None:
-    store.create(Job.new(id=job_id, label="Take").with_updates(status="done", phase="done"))
+def _saved(store: JobStore, job_id: str, **job_input: str) -> None:
+    store.create(
+        Job.new(id=job_id, label="Take", input=job_input).with_updates(status="done", phase="done")
+    )
 
 
 def _deleted(root: Path) -> list[str]:
@@ -27,9 +29,9 @@ def _deleted(root: Path) -> list[str]:
 def test_a_re_analysis_that_replaces_its_source_records_the_source(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     _saved(store, "source")
-    _saved(store, "rerun")
+    _saved(store, "rerun", rerun_of="source")
 
-    replace_rerun_source(store, "rerun", "source")
+    replace_rerun_source(store, "rerun")
 
     assert store.get("source") is None
     assert _deleted(tmp_path) == ["source"]

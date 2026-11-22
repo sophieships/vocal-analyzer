@@ -9,7 +9,7 @@
         {
           "schema_version": "exercise-definition-v2", "tolerance_unit": "hz", "sequences": [], "syllable_points": [],
           "id": "resonance-target",
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "kind": "pitch_glide",
           "metric": "formant_dispersion_hz",
           "stage_kind": "drill",

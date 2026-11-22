@@ -13,7 +13,7 @@ export interface AnalysisProvenance {
   models: Array<{ id: string; version: string; sha256: string }>;
   /** SHA-256 of the bytes the person gave the app, before any conversion or trim; null when unknown. Absent on rows written before ADR 0004. */
   input_sha256?: string | null;
-  /** SHA-256 of the analysed bytes when they differ from the input (a decoded or trimmed file), else null. */
+  /** SHA-256 of the analyzed bytes when they differ from the input (a decoded or trimmed file), else null. */
   stored_sha256?: string | null;
   /** The session this analysis reruns, or null. */
   rerun_of?: string | null;
@@ -39,7 +39,7 @@ export interface StoredSession {
  * the full row and written in the same transaction, so listing sessions never reads full reports.
  * `headlineKeys` records the catalog's `session_headline_keys` the headlines were computed for; listing
  * rebuilds a summary whose keys differ. `analysis` is null for a session saved without an analysis
- * (`has_analysis` false) and for one whose saved row could not be summarised: either is listed by
+ * (`has_analysis` false) and for one whose saved row could not be summarized: either is listed by
  * its identity and has no analysis for the exercise library.
  */
 export interface StoredSessionSummary {
@@ -62,7 +62,7 @@ export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
     headlineKeys: [...session_headline_keys],
   };
 }
-/** The summary of a stored session row, or null when the row is too malformed to summarise. */
+/** The summary of a stored session row, or null when the row is too malformed to summarize. */
 export function readableSummaryOf(row: unknown): StoredSessionSummary | null {
   try {
     const stored = summaryOf((row as StoredSession).session);
@@ -148,7 +148,7 @@ export function readableModels(models: unknown): AnalysisProvenance['models'] {
 }
 function invalid(): never { throw new ApplicationError('PROVENANCE_INVALID', 'Saved analysis provenance is incomplete.'); }
 
-export const PRACTICE_DETAILS_DEFAULTS = {
+const PRACTICE_DETAILS_DEFAULTS = {
     error_unit: null, median_offset: null, offset_iqr: null, scored_seconds: null,
     segment_scores: null, phrase_text: null, chain_vowel: null, chain_index: null,
     chain_step: null, context: null,

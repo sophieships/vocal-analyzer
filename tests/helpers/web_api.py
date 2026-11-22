@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from contextlib import ExitStack
+from dataclasses import replace
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -13,6 +14,7 @@ from unittest.mock import patch
 import numpy as np
 from fastapi.testclient import TestClient
 
+from tests.helpers.jobs import create_in_status
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -389,6 +391,7 @@ def _seed_job(
     error: str | None = None,
     completed_at: float | None = None,
     last_heartbeat: float | None = None,
+    attempt: int = 0,
 ) -> None:
     path = audio_path or analysis_runtime._get_job_store().artifact_path(job_id, filename)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -398,7 +401,8 @@ def _seed_job(
         last_heartbeat if last_heartbeat is not None else time.time(),
         tz=UTC,
     ).isoformat()
-    job = Job.new(id=job_id, input={}, audio_path=str(path), filename=filename)
+    job = replace(Job.new(id=job_id, input={}, audio_path=str(path), filename=filename),
+                  attempt=attempt)
     job = job.with_updates(
         status=status,
         phase=status,
@@ -409,7 +413,7 @@ def _seed_job(
         created_at=created_at,
         updated_at=created_at,
     )
-    analysis_runtime._get_job_store().create(job)
+    create_in_status(analysis_runtime._get_job_store(), job)
 
 
 def _corrupt_job_result(job_id: str) -> None:

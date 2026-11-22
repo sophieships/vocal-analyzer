@@ -63,11 +63,11 @@ def test_feature_vector_matches_committed_golden_fixture() -> None:
                 3600.0,
                 1125.0,
                 15.56,
-                100.0,
+                20.0,
                 570.0,
                 1725.0,
                 2820.0,
-                6.0,
+                1.2,
                 3.0,
                 0.88,
                 -12.2,
@@ -122,3 +122,24 @@ def test_feature_vector_from_dict_rejects_boolean_value() -> None:
 
     with pytest.raises(ValueError, match="Unsupported feature value"):
         FeatureVector.from_dict(payload)
+
+
+def test_feature_vector_reports_counts_per_second_of_recording() -> None:
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    longer = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    longer.audio_info = replace(longer.audio_info, duration_seconds=50.0)
+    assert longer.formants.whole_recording is not None
+    assert longer.formants.per_vowel is not None and longer.formants.per_vowel.evidence is not None
+    longer.formants.whole_recording = replace(
+        longer.formants.whole_recording, num_voiced_frames=1000
+    )
+    longer.formants.per_vowel.evidence = replace(
+        longer.formants.per_vowel.evidence, segment_count=60
+    )
+
+    short_values = dict(zip(FEATURE_NAMES, export_feature_vector(result).values, strict=True))
+    long_values = dict(zip(FEATURE_NAMES, export_feature_vector(longer).values, strict=True))
+
+    assert long_values["whole_voiced_frames_per_second"] == 20.0
+    assert long_values["per_vowel_segments_per_second"] == 1.2
+    assert long_values == short_values

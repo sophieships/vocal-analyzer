@@ -5,7 +5,7 @@ import test from 'node:test';
 import { deferred, drain } from './practice-registry-fixture.mjs';
 import { decision, extras, library, qualifyingTake, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
-// Constant Pitch scores within ±115 cents; the goal band is 165–255 Hz.
+// Constant pitch scores within ±115 cents; the goal band is 165–255 Hz.
 const corridor = (anchor, pitch = { anchor }) =>
   ({ anchor, source: 'saved', goal: [165, 255], pitch, exercise: 'constant-pitch' });
 
@@ -63,7 +63,7 @@ test('a band edit during the recap cancels the pending step', async t => {
   assert.match(decision(c), /Next take: target steps up to 185\.3 Hz when you save/);
   await c.M.prefs.patch({ target_overrides: { pitch: { low: 210, high: 270 } } });
   await drain();
-  assert.match(decision(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
+  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 210, high: 270 } } }]);

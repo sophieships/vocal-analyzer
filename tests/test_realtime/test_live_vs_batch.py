@@ -3,6 +3,7 @@
 import numpy as np
 import parselmouth
 import pytest
+from vocal_analyzer_core import StreamingSibilantAccumulator, estimate_live_resonance
 
 from tests.helpers.streaming_audio import chunk_20ms, fricative_like_noise, vowel_like_harmonic
 from vocal_analyzer.engine.pitch import (
@@ -10,15 +11,10 @@ from vocal_analyzer.engine.pitch import (
     extract_pitch_frame_track,
     summarize_pitch_frame_track,
 )
-from vocal_analyzer.engine.sibilants import (
-    FRAME_DURATION_S,
-    HOP_DURATION_S,
-    extract_sibilant_moments,
-)
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.engine.sibilant_stage import extract_sibilant_moments
+from vocal_analyzer.engine.sibilants import FRAME_DURATION_S, HOP_DURATION_S
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
-from vocal_analyzer.realtime.resonance import estimate_live_resonance
-from vocal_analyzer.realtime.sibilants import StreamingSibilantAccumulator
 
 
 def _sound(samples: np.ndarray, sample_rate_hz: int) -> parselmouth.Sound:
@@ -43,7 +39,7 @@ def test_live_pitch_distribution_tracks_batch_pitch_on_vowel_fixture() -> None:
     batch_pitch, _voicing = summarize_pitch_frame_track(
         extract_pitch_frame_track(sound, adaptive=False, time_step=0.020)
     )
-    analyzer = StreamingAnalyzer(
+    analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=fixture.sample_rate_hz,
             enabled_metrics=("levels", "pitch", "rolling_pitch"),

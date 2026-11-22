@@ -9,7 +9,7 @@ import { chip } from './chip';
 import { domainFor, overflowText, place, type Domain } from './band-domain';
 import { statusPill, type BandReading, type Range } from './status-pill';
 
-export type BandScaleSize = 'inline' | 'standing' | 'hero';
+type BandScaleSize = 'inline' | 'standing' | 'hero';
 export interface BandScaleProps {
   /** Sets the hue of the value and the dot. */
   metric: 'pitch' | 'resonance' | 'expressiveness';

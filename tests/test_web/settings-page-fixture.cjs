@@ -1,7 +1,7 @@
 // The stub application the Settings DOM harness (settings-harness.cjs) installs, with its
 // profiles, preferences and the server's preferences merge, and readers for what the page shows:
 // the head, the save statuses, the profile, the band editors and the other sections' controls.
-const { waitFor } = require('./settings-device-fixture.cjs');
+const { settle, waitFor } = require('./settings-device-fixture.cjs');
 
 const profilesDoc = {
   profiles: [{
@@ -35,13 +35,17 @@ const prefsDoc = {
   display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
 };
 
-// Enrolls "alto" through the form, then deletes the first listed reference,
-// reading the list and the status line after each step.
+// Enrolls "alto" through the form, then deletes the first listed reference: reads the list,
+// the undo bar and the calls while the bar is up and after Undo, then deletes it again and
+// leaves Settings, which sends the delete.
 async function driveReferences(window, log) {
   const doc = window.document;
   const names = () => Array.from(doc.querySelectorAll('#reference-list li'))
     .map((row) => row.querySelector('.va-setting__label').textContent);
   const status = () => doc.getElementById('reference-status').textContent;
+  const bar = doc.querySelector('.va-undo');
+  const barText = () => (bar && !bar.hidden ? bar.querySelector('.va-undo__text').textContent : null);
+  const shown = () => ({ names: names(), undoBar: barText(), calls: log.referenceCalls.map((call) => call.join(' ')) });
   const out = { listed: names(), listedStatus: status() };
   doc.querySelector('input[aria-label="Reference name"]').value = 'alto';
   const file = doc.querySelector('input[aria-label="Reference audio"]');
@@ -59,9 +63,18 @@ async function driveReferences(window, log) {
   await waitFor(() => status() === 'Reference enrolled.');
   out.enrolled = { names: names(), status: status() };
   doc.querySelector('#reference-list li button').click();
+  await settle();
+  out.pending = shown();
+  const undo = Array.from(bar.querySelectorAll('button')).find((b) => b.textContent === 'Undo');
+  if (!bar.hidden) undo.click();
+  await settle();
+  out.undone = shown();
+  doc.querySelector('#reference-list li button').click();
+  await settle();
+  window.location.hash = 'progress';
   await waitFor(() => status() === 'Reference deleted.');
   out.deleted = { names: names(), status: status() };
-  out.calls = log.referenceCalls;
+  out.calls = log.referenceCalls.map((call) => call.join(' '));
   return out;
 }
 
@@ -86,7 +99,7 @@ function mergePreferences(stored, patch) {
 
 // The control named `name` by its aria-label (a band handle) or its <label> (a Select, a Field);
 // `byLabel` looks at the <label> first, for a field that shares its name with a band handle.
-function labelled(doc, name, byLabel = false) {
+function labeled(doc, name, byLabel = false) {
   const label = Array.from(doc.querySelectorAll('label')).find((item) => item.textContent === name);
   const node = doc.querySelector(`[aria-label="${name}"]`);
   if (label && (byLabel || !node)) return doc.getElementById(label.getAttribute('for'));
@@ -147,7 +160,7 @@ function bandEditors(doc) {
 function snapshotSettings(doc) {
   const radios = Array.from(doc.querySelectorAll('.va-settings-profile [role="radio"]'));
   const bands = doc.querySelector('.va-settings-profile__bands');
-  const pitchError = Array.from(labelled(doc, 'Pitch floor').closest('.va-setting').querySelectorAll('.va-field__message'))
+  const pitchError = Array.from(labeled(doc, 'Pitch floor').closest('.va-setting').querySelectorAll('.va-field__message'))
     .find((message) => !message.hidden) || null;
   const undo = doc.querySelector('.va-undo');
   return {
@@ -173,10 +186,11 @@ function snapshotSettings(doc) {
       rails: Array.from(bands.querySelectorAll('.va-band-scale'), (scale) => scale.textContent),
     },
     undoBar: undo && !undo.hidden ? undo.querySelector('.va-undo__text').textContent : null,
+    referencesShown: !doc.getElementById('reference-form').closest('.va-settings__group').hidden,
     analysis: Object.fromEntries(['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
-      .map((label) => [label, labelled(doc, label).value])),
+      .map((label) => [label, labeled(doc, label).value])),
     pitchError: textOf(pitchError),
-    backendWarning: textOf(labelled(doc, 'Whisper backend').closest('.va-setting').nextElementSibling),
+    backendWarning: textOf(labeled(doc, 'Whisper backend').closest('.va-setting').nextElementSibling),
     display: shownDisplay(doc),
     sections: Array.from(doc.querySelectorAll('.va-summary')).filter((node) => !node.hidden).map((node) => {
       const toggle = node.querySelector('.va-summary__toggle');
@@ -192,9 +206,11 @@ function snapshotSettings(doc) {
 
 // The application Settings talks to, backed by configDoc, localPrefs, deviceLog and
 // configUpdates (which the harness reads back), failing where the scenario asks.
-// `faults` names the writes that fail right now (config, prefs) and
+// `faults` names the writes that fail right now (config, prefs), `slow_config_ms` delays each
+// config write, which then fails or not as `config` said when it was sent, `hold_config` keeps
+// each config write unanswered until a step releases it (pushing its release onto `held`), and
 // `slow_first_prefs_patch_ms` delays the first preferences write; a step can change them.
-function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }) {
+function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults, held }) {
   let capabilityReads = 0;
   let references = (scenario.references || []).map((name) => ({ name }));
   return {
@@ -210,7 +226,10 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
       if (scenario.environment === 'browser' && whisper) {
         throw new Error('Native transcription settings is unavailable in this browser.');
       }
-      if (faults.config) {
+      const fails = faults.config;
+      if (faults.slow_config_ms) await new Promise((resolve) => setTimeout(resolve, faults.slow_config_ms));
+      if (faults.hold_config) await new Promise((resolve) => held.push(resolve));
+      if (fails) {
         throw new Error('config write failed');
       }
       if ('goal_profile' in update) configDoc.goal_profile_chosen = true;
@@ -265,4 +284,4 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
   };
 }
 
-module.exports = { labelled, profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };
+module.exports = { labeled, profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };

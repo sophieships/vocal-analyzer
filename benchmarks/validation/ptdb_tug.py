@@ -2,7 +2,9 @@
 
 The PTDB-TUG anchor uses the official per-file HTTP tree instead of the
 multi-gigabyte ZIP bundle. Each selected row downloads one microphone WAV and
-its paired laryngograph-derived REF ``.f0`` sidecar.
+its paired laryngograph-derived REF ``.f0`` sidecar; a row whose
+``reference_source`` names an ``egg_url`` also downloads the raw laryngograph
+(EGG) WAV from the corpus LAR tree.
 """
 
 from __future__ import annotations
@@ -23,12 +25,30 @@ import numpy as np
 import parselmouth
 
 from benchmarks.models import ArchiveSpec, CorpusEntry
-from vocal_analyzer.engine.pitch import extract_pitch_frame_track
+from benchmarks.validation.pitch_frame_metrics import (
+    GROSS_PITCH_ERROR_THRESHOLD,
+    pitch_reference_metrics,
+)
+from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
 
 PTDB_TUG_BASE_URL = "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA"
 PTDB_TUG_LICENSE = "ODbL-1.0"
 REFERENCE_TIME_STEP_S = 0.01
-GROSS_PITCH_ERROR_THRESHOLD = 0.20
+# The four whitespace-separated REF columns, in file order.
+REFERENCE_COLUMNS = ("f0_hz", "voicing_probability", "rms", "peak_correlation")
+REFERENCE_WINDOW_S = 0.032
+# How the corpus authors made the REF files. The adapter reads the supplied files
+# as they are; the Kaiser beta is the 2011 report's value, and the 2024
+# re-extraction paper prints 5 instead.
+REFERENCE_EXTRACTION = {
+    "highpass": "Kaiser window, 25 Hz cutoff for women, 15 Hz for men",
+    "kaiser_beta_assumed": 0.5,
+    "kaiser_beta_alternative": 5.0,
+    "tracker": "RAPT (Snack/ESPS)",
+    "window_s": REFERENCE_WINDOW_S,
+    "hop_s": REFERENCE_TIME_STEP_S,
+    "source": "Pirker et al. 2011 report; Zhang, Wang and Wang 2024 (JASA 10.1121/10.0034445)",
+}
 PITCH_REFERENCE_THRESHOLDS: dict[str, dict[str, float]] = {
     "vuv_agreement": {"min": 0.83},
     "gross_pitch_error_rate": {"max": 0.32},
@@ -74,6 +94,17 @@ def reference_source_name(speaker_id: str, utterance_id: str) -> str:
     return f"ref_{speaker_id}_{utterance_id}.f0"
 
 
+def egg_source_name(speaker_id: str, utterance_id: str) -> str:
+    """Return the official PTDB-TUG laryngograph WAV filename."""
+    return f"lar_{speaker_id}_{utterance_id}.wav"
+
+
+def egg_url(speaker_id: str, utterance_id: str) -> str:
+    """Return the official per-file raw laryngograph (EGG) WAV URL."""
+    filename = urllib.parse.quote(egg_source_name(speaker_id, utterance_id))
+    return f"{PTDB_TUG_BASE_URL}/{speaker_partition(speaker_id)}/LAR/{speaker_id}/{filename}"
+
+
 def audio_url(speaker_id: str, utterance_id: str) -> str:
     """Return the official per-file microphone WAV URL."""
     filename = urllib.parse.quote(audio_source_name(speaker_id, utterance_id))
@@ -102,18 +133,58 @@ def reference_sidecar_path(audio_path: Path) -> Path:
     return audio_path.with_name(f"{audio_path.stem}.ref.f0")
 
 
+def egg_sidecar_path(audio_path: Path) -> Path:
+    """Return the local raw EGG sidecar path for a downloaded MIC WAV."""
+    return audio_path.with_name(f"{audio_path.stem}.lar.wav")
+
+
+def wants_egg(entry: CorpusEntry) -> bool:
+    """Return whether the entry asks for the raw EGG sidecar."""
+    return isinstance(entry.reference_source, dict) and "egg_url" in entry.reference_source
+
+
 def provenance_path(audio_path: Path) -> Path:
     """Return the local provenance sidecar path for a downloaded PTDB entry."""
     return audio_path.with_suffix(f"{audio_path.suffix}.ptdb-tug.provenance.json")
 
 
 def is_entry_materialized(audio_path: Path) -> bool:
-    """Return whether MIC WAV, REF F0, and provenance sidecars are present."""
+    """Return whether MIC WAV, REF F0, and provenance sidecars are present.
+
+    Provenance is written last, after any requested EGG sidecar, so its presence
+    means the row finished downloading.
+    """
     return (
         audio_path.exists()
         and reference_sidecar_path(audio_path).exists()
         and provenance_path(audio_path).exists()
     )
+
+
+def parse_reference_frames(text: str) -> np.ndarray:
+    """Parse every PTDB-TUG REF frame into a ``(frames, 4)`` array of ``REFERENCE_COLUMNS``.
+
+    A non-finite F0 reads as unvoiced (0); a missing auxiliary column reads as NaN.
+    """
+    rows: list[list[float]] = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        tokens = line.split()
+        if not tokens:
+            continue
+        try:
+            values = [float(token) for token in tokens[: len(REFERENCE_COLUMNS)]]
+        except ValueError as exc:
+            raise ValueError(
+                f"Malformed PTDB-TUG REF F0 value on line {line_number}: {line.strip()!r}"
+            ) from exc
+        values += [math.nan] * (len(REFERENCE_COLUMNS) - len(values))
+        if not math.isfinite(values[0]):
+            values[0] = 0.0
+        rows.append(values)
+    frames = np.asarray(rows, dtype=float).reshape(-1, len(REFERENCE_COLUMNS))
+    if not (frames[:, 0] > 0.0).any():
+        raise ValueError("PTDB-TUG REF F0 file contains no voiced frames")
+    return frames
 
 
 def parse_reference_f0(text: str) -> list[float]:
@@ -122,43 +193,13 @@ def parse_reference_f0(text: str) -> list[float]:
     PTDB-TUG stores one frame per line. Zero and negative values mark unvoiced
     frames and are excluded from pitch-summary expected values.
     """
-    voiced: list[float] = []
-    for line_number, line in enumerate(text.splitlines(), start=1):
-        stripped = line.strip()
-        if not stripped:
-            continue
-        token = stripped.split()[0]
-        try:
-            value = float(token)
-        except ValueError as exc:
-            raise ValueError(
-                f"Malformed PTDB-TUG REF F0 value on line {line_number}: {token!r}"
-            ) from exc
-        if math.isfinite(value) and value > 0.0:
-            voiced.append(value)
-    if not voiced:
-        raise ValueError("PTDB-TUG REF F0 file contains no voiced frames")
-    return voiced
+    f0 = parse_reference_frames(text)[:, 0]
+    return [float(value) for value in f0[f0 > 0.0]]
 
 
 def parse_reference_track(text: str) -> list[float]:
     """Parse every PTDB-TUG REF frame, preserving unvoiced zeros."""
-    values: list[float] = []
-    for line_number, line in enumerate(text.splitlines(), start=1):
-        stripped = line.strip()
-        if not stripped:
-            continue
-        token = stripped.split()[0]
-        try:
-            value = float(token)
-        except ValueError as exc:
-            raise ValueError(
-                f"Malformed PTDB-TUG REF F0 value on line {line_number}: {token!r}"
-            ) from exc
-        values.append(value if math.isfinite(value) else 0.0)
-    if not any(value > 0.0 for value in values):
-        raise ValueError("PTDB-TUG REF F0 file contains no voiced frames")
-    return values
+    return [float(value) for value in parse_reference_frames(text)[:, 0]]
 
 
 def reference_pitch_values(text: str) -> dict[str, dict[str, float]]:
@@ -214,120 +255,55 @@ def reference_source(anchor: PTDBPitchAnchor) -> dict[str, object]:
     }
 
 
-def _center_align(
-    estimated: np.ndarray,
-    reference: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Align REF and analyzer tracks by center-trimming the longer vector."""
+@dataclass(frozen=True)
+class AlignedReferenceFrames:
+    """REF frames and the analyzer track for one row, center-trimmed to the same length.
+
+    ``reference`` holds the ``REFERENCE_COLUMNS``; ``first_reference_frame`` is the
+    index in the REF file of its first row, so REF frame times can be recovered.
+    """
+
+    reference: np.ndarray
+    estimated_hz: np.ndarray
+    first_reference_frame: int
+    track: PitchFrameTrack
+
+
+def aligned_reference_frames(audio_path: Path) -> AlignedReferenceFrames:
+    """Run the analyzer pitch track on one materialized row and align it to its REF frames."""
+    ref_path = reference_sidecar_path(audio_path)
+    if not ref_path.exists():
+        raise FileNotFoundError(f"PTDB-TUG REF sidecar not found: {ref_path}")
+    track = extract_pitch_frame_track(
+        parselmouth.Sound(str(audio_path)),
+        time_step=REFERENCE_TIME_STEP_S,
+    )
+    reference = parse_reference_frames(ref_path.read_text())
+    estimated = np.asarray(track.frequencies_hz, dtype=float)
     target = min(len(estimated), len(reference))
     if target == 0:
         raise ValueError("Cannot align empty PTDB-TUG pitch tracks")
-
-    def trim(values: np.ndarray) -> np.ndarray:
-        extra = len(values) - target
-        start = extra // 2
-        return values[start : start + target]
-
-    return trim(estimated), trim(reference)
-
-
-def pitch_reference_metrics(
-    reference_values: list[float],
-    estimated_values: np.ndarray,
-) -> dict[str, float | int]:
-    """Return frame-level REF-vs-analyzer pitch evaluation metrics."""
-    estimated, reference = _center_align(
-        np.asarray(estimated_values, dtype=float),
-        np.asarray(reference_values, dtype=float),
+    ref_start = (len(reference) - target) // 2
+    est_start = (len(estimated) - target) // 2
+    return AlignedReferenceFrames(
+        reference=reference[ref_start : ref_start + target],
+        estimated_hz=estimated[est_start : est_start + target],
+        first_reference_frame=ref_start,
+        track=track,
     )
-    ref_voiced = np.isfinite(reference) & (reference > 0.0)
-    est_voiced = np.isfinite(estimated) & (estimated > 0.0)
-    mutually_voiced = ref_voiced & est_voiced
-    total_frames = int(reference.size)
-    ref_voiced_count = int(ref_voiced.sum())
-    est_voiced_count = int(est_voiced.sum())
-    missing_count = int((ref_voiced & ~est_voiced).sum())
-    false_voiced_count = int((~ref_voiced & est_voiced).sum())
-    unvoiced_count = int((~ref_voiced).sum())
-
-    metrics: dict[str, float | int] = {
-        "frame_count": total_frames,
-        "reference_voiced_frames": ref_voiced_count,
-        "estimated_voiced_frames": est_voiced_count,
-        "mutually_voiced_frames": int(mutually_voiced.sum()),
-        "vuv_agreement": round(float(np.mean(ref_voiced == est_voiced)), 6),
-        "missing_rate": round(
-            missing_count / ref_voiced_count if ref_voiced_count else 0.0,
-            6,
-        ),
-        "false_voiced_rate": round(
-            false_voiced_count / unvoiced_count if unvoiced_count else 0.0,
-            6,
-        ),
-    }
-    if not mutually_voiced.any():
-        metrics.update(
-            {
-                "gross_pitch_error_rate": 1.0,
-                "fine_pitch_bias_hz": 0.0,
-                "fine_pitch_abs_bias_hz": 0.0,
-                "fine_pitch_mae_hz": 0.0,
-                "fine_pitch_rmse_hz": 0.0,
-                "octave_error_rate": 0.0,
-            }
-        )
-        return metrics
-
-    error = estimated[mutually_voiced] - reference[mutually_voiced]
-    relative_error = np.abs(error) / reference[mutually_voiced]
-    gross = relative_error > GROSS_PITCH_ERROR_THRESHOLD
-    ratio = estimated[mutually_voiced] / reference[mutually_voiced]
-    octave = ((ratio >= 1.8) & (ratio <= 2.2)) | ((ratio >= 0.45) & (ratio <= 0.55))
-    fine_error = error[~gross]
-    metrics["gross_pitch_error_rate"] = round(float(np.mean(gross)), 6)
-    metrics["octave_error_rate"] = round(float(np.mean(octave)), 6)
-    if fine_error.size:
-        bias = float(np.mean(fine_error))
-        metrics["fine_pitch_bias_hz"] = round(bias, 6)
-        metrics["fine_pitch_abs_bias_hz"] = round(abs(bias), 6)
-        metrics["fine_pitch_mae_hz"] = round(float(np.mean(np.abs(fine_error))), 6)
-        metrics["fine_pitch_rmse_hz"] = round(
-            float(np.sqrt(np.mean(fine_error * fine_error))),
-            6,
-        )
-    else:
-        metrics.update(
-            {
-                "fine_pitch_bias_hz": 0.0,
-                "fine_pitch_abs_bias_hz": 0.0,
-                "fine_pitch_mae_hz": 0.0,
-                "fine_pitch_rmse_hz": 0.0,
-            }
-        )
-    return metrics
 
 
 def evaluate_reference_pitch(audio_path: Path) -> dict[str, object]:
     """Compute frame-level PTDB-TUG REF metrics for one materialized row."""
-    ref_path = reference_sidecar_path(audio_path)
-    if not ref_path.exists():
-        raise FileNotFoundError(f"PTDB-TUG REF sidecar not found: {ref_path}")
-    sound = parselmouth.Sound(str(audio_path))
-    track = extract_pitch_frame_track(
-        sound,
-        time_step=REFERENCE_TIME_STEP_S,
-    )
-    metrics = pitch_reference_metrics(
-        parse_reference_track(ref_path.read_text()),
-        track.frequencies_hz,
-    )
+    frames = aligned_reference_frames(audio_path)
+    metrics = pitch_reference_metrics(list(frames.reference[:, 0]), frames.estimated_hz)
     return {
         "method": "ptdb_tug_ref_frame_metrics_v1",
         "time_step_s": REFERENCE_TIME_STEP_S,
         "gross_pitch_error_threshold": GROSS_PITCH_ERROR_THRESHOLD,
         "alignment": "center_trim_to_shorter_track",
-        "effective_floor_hz": track.effective_floor_hz,
-        "effective_ceiling_hz": track.effective_ceiling_hz,
+        "effective_floor_hz": frames.track.effective_floor_hz,
+        "effective_ceiling_hz": frames.track.effective_ceiling_hz,
         "metrics": metrics,
     }
 
@@ -395,30 +371,6 @@ def _write_bytes_atomic(path: Path, payload: bytes) -> None:
         raise
 
 
-def _write_json_atomic(path: Path, payload: dict[str, object]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        "w",
-        delete=False,
-        dir=path.parent,
-        prefix=f"{path.name}.",
-        suffix=".tmp",
-        encoding="utf-8",
-    ) as handle:
-        temporary_path = Path(handle.name)
-        try:
-            json.dump(payload, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-        except Exception:
-            temporary_path.unlink(missing_ok=True)
-            raise
-    try:
-        temporary_path.replace(path)
-    except OSError:
-        temporary_path.unlink(missing_ok=True)
-        raise
-
-
 def materialize_entry(
     spec: ArchiveSpec,
     entry: CorpusEntry,
@@ -426,7 +378,7 @@ def materialize_entry(
     *,
     force: bool = False,
 ) -> None:
-    """Download one PTDB-TUG MIC WAV and paired REF F0 sidecar."""
+    """Download one PTDB-TUG MIC WAV, its REF F0 sidecar and, when requested, its EGG WAV."""
     if is_entry_materialized(destination) and not force:
         return
 
@@ -442,40 +394,53 @@ def materialize_entry(
     _verify_reference_identity(entry, ref_payload)
     reference_pitch_values(ref_payload.decode("utf-8"))
 
+    lar_url = egg_url(entry.speaker_id, utterance_id)
+    egg = _fetch_bytes(lar_url) if wants_egg(entry) else None
+    provenance: dict[str, object] = {
+        "source_type": spec.format,
+        "archive_key": spec.key,
+        "base_url": spec.url,
+        "dataset": entry.dataset,
+        "entry_id": entry.entry_id,
+        "speaker_id": entry.speaker_id,
+        "source_name": entry.source_name,
+        "reference_name": reference_source_name(entry.speaker_id, utterance_id),
+        "downloaded_at": datetime.now(UTC).isoformat(),
+        "license_spdx": spec.license_spdx,
+        "audio": {
+            "requested_url": mic_url,
+            "response_url": mic_response_url,
+            **mic_headers,
+            "sha256": _hash_bytes(mic_payload),
+            "size_bytes": len(mic_payload),
+        },
+        "reference": {
+            "requested_url": ref_url,
+            "response_url": ref_response_url,
+            **ref_headers,
+            "sha256": _hash_bytes(ref_payload),
+            "size_bytes": len(ref_payload),
+        },
+    }
+
     try:
         _write_bytes_atomic(destination, mic_payload)
         _write_bytes_atomic(ref_path, ref_payload)
-        _write_json_atomic(
-            provenance_path(destination),
-            {
-                "source_type": spec.format,
-                "archive_key": spec.key,
-                "base_url": spec.url,
-                "dataset": entry.dataset,
-                "entry_id": entry.entry_id,
-                "speaker_id": entry.speaker_id,
-                "source_name": entry.source_name,
-                "reference_name": reference_source_name(entry.speaker_id, utterance_id),
-                "downloaded_at": datetime.now(UTC).isoformat(),
-                "license_spdx": spec.license_spdx,
-                "audio": {
-                    "requested_url": mic_url,
-                    "response_url": mic_response_url,
-                    **mic_headers,
-                    "sha256": _hash_bytes(mic_payload),
-                    "size_bytes": len(mic_payload),
-                },
-                "reference": {
-                    "requested_url": ref_url,
-                    "response_url": ref_response_url,
-                    **ref_headers,
-                    "sha256": _hash_bytes(ref_payload),
-                    "size_bytes": len(ref_payload),
-                },
-            },
-        )
+        if egg is not None:
+            egg_payload, egg_response_url, egg_headers = egg
+            _write_bytes_atomic(egg_sidecar_path(destination), egg_payload)
+            provenance["egg"] = {
+                "requested_url": lar_url,
+                "response_url": egg_response_url,
+                **egg_headers,
+                "sha256": _hash_bytes(egg_payload),
+                "size_bytes": len(egg_payload),
+            }
+        payload = json.dumps(provenance, indent=2, sort_keys=True) + "\n"
+        _write_bytes_atomic(provenance_path(destination), payload.encode("utf-8"))
     except Exception:
         destination.unlink(missing_ok=True)
         ref_path.unlink(missing_ok=True)
+        egg_sidecar_path(destination).unlink(missing_ok=True)
         provenance_path(destination).unlink(missing_ok=True)
         raise

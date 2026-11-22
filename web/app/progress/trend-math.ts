@@ -1,4 +1,5 @@
 import { contextKey } from '../practice/take-context';
+import { exerciseName } from '../recordings-format';
 import type { Contracts } from '../application/contracts';
 import type { SessionSummary } from '../application/generated';
 export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> & Partial<Contracts['PracticeRecord']>;
@@ -93,7 +94,8 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
     var parsed = Date.parse(rec.timestamp);
     var at = isNaN(parsed) ? 0 : parsed;
     var dayKey = at ? dayKeyOf(at) : "undated";
-    var exercise = rec.exercise == null ? null : rec.exercise;
+    // Takes saved before exercise titles moved to sentence case store the old title.
+    var exercise = rec.exercise == null ? null : exerciseName(rec.exercise);
     var key = dayKey + "|" + (exercise == null ? "" : exercise) + (rec.context ? "|" + contextKey(rec.context) : "");
     var c = groups[key];
     if (!c) {
@@ -147,7 +149,7 @@ export function practiceSeries(clusters: PracticeCluster[], field: string) {
     .sort(function (a, b) { return a.at - b.at; });
 }
 
-// Eligibility for the trend's compare link ("Hear 1 Sep against 14 Oct"): A/B compare only earns a
+// Eligibility for the trend's compare link ("Hear Sep 1 against Oct 14"): A/B compare only earns a
 // trend button once there are two analyzed sessions far enough apart that the
 // change is likely audible. Returns { aId, bId } — the EARLIEST and LATEST
 // analyzed session (so the button opens the widest arc) — when at least two

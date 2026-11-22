@@ -1,4 +1,4 @@
-"""Behaviour tests for the Practice take lifecycle, driven through jsdom.
+"""Behavior tests for the Practice take lifecycle, driven through jsdom.
 
 ``tests/web_golden/practice_flow.mjs`` boots the real Practice surface and
 drives it the way a user and the realtime transport would: it clicks Start,
@@ -174,7 +174,7 @@ def test_leaving_during_startup_cancels_on_every_terminal(flow) -> None:
         assert case["afterAck"]["status"] != "The clock starts when you speak.", name
         assert case["afterAck"]["stopDisabled"] is True, name
         after = case["after"]
-        assert after["status"] == "Practice take cancelled.", name
+        assert after["status"] == "Practice take canceled.", name
         assert after["recapShown"] is False, name
         assert after["startDisabled"] is False, name
     assert flow["leave_during_startup_cancels"]["stopped"]["deletes"] == [["job-5"]]
@@ -238,7 +238,7 @@ def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> Non
     case = flow["rail_describes_the_selected_exercise"]
     assert case["free"] == {
         "title": "Free practice",
-        "copy": "Speak naturally inside your band. No script, no set exercise.",
+        "copy": "Speak naturally inside your band.",
         "cueShown": False,
         "copyInPicker": True,
     }
@@ -258,7 +258,7 @@ def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> Non
 
 
 CONTEXT = (
-    "Bright & steady — resonance has been running on the darker side, so today leans brighter."
+    "Bright & steady: resonance has been running on the darker side, so today leans brighter."
 )
 
 
@@ -294,7 +294,7 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
     ]
     assert opened["rows"] == [
         ["1", "Warmup, straw hum", "Warmup, 2 min", "Now"],
-        ["2", "Resonance Target", "Drill, 3 min", ""],
+        ["2", "Resonance target", "Drill, 3 min", ""],
         ["3", "Phrase, read a line", "Phrase, 2 min", ""],
         ["4", "Carryover, say it like you'd say it", "Carryover, 2 min, gauges off", ""],
     ]
@@ -363,16 +363,18 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert case["record"]["stage_kind"] == "warmup"
     assert case["record"]["plan_id"] == "guided-bright"
     assert case["record"]["exercise_id"] == "sovte-warmup"
-    assert case["afterSave"] == "Resonance Target"
+    assert case["afterSave"] == "Resonance target"
     assert case["afterSaveHeader"] == {
         "line": ["Today's session", "1 of 4 done"],
         "steps": ["done", "current", "upcoming", "upcoming"],
     }
     assert case["emptySaveShown"] is False
-    assert case["afterEmptyDiscard"] == "Resonance Target"
-    assert case["afterRealDiscard"] == "Resonance Target"
+    assert case["afterEmptyDiscard"] == "Resonance target"
+    assert case["afterRealDiscard"] == "Resonance target"
     assert case["afterSaveAfterDiscards"] == "Phrase, read a line"
-    assert case["completeContext"].startswith("Session complete: every stage is done.")
+    assert case["completeContext"] == (
+        "Session complete. Open the session to go back to a stage, or switch to free practice."
+    )
     assert case["completeHeader"] == {
         "line": ["Today's session", "All 4 stages done"],
         "steps": ["done", "done", "done", "done"],

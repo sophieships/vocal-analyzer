@@ -9,10 +9,9 @@ import type { Hover, TimelineRenderer } from './timeline';
 import type { Zoom } from './timeline-view';
 
 const EXPLANATION = 'Pitch and resonance over the recording, with its words. The shading on the pitch lane '
-  + 'is your band. The resonance lane has none: it draws the spacing of your first three formants, which '
-  + 'your resonance band, a whole-recording measure, does not describe. The line across the lanes is where playback is. Press a lane to play from there; on the scrub, '
-  + '← and → move 1 s and Shift with them 5 s. '
-  + "A dashed line along a lane's edge: the voice was beyond the lane's range there, under it at the foot or over it at the top.";
+  + 'is your band. The resonance lane has no band, because it draws the spacing of your first three formants and '
+  + 'your resonance band is a whole-recording measure. Press a lane to play from there. '
+  + "A dashed line along a lane's edge means the voice went beyond the lane's range.";
 // Why the lane's number differs from the report's Resonance (decision B, 5 Nov 2026).
 const NOT_IS = 'Resonance (F1–F3) is not the Resonance number at the top of the report. The lane is half the distance from F1 to F3 '
   + 'at each moment; Resonance fits a line through F1 to F4 over the whole recording, so the two can differ.';

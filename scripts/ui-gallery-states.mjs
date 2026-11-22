@@ -1,5 +1,5 @@
 // The scenes `make ui-gallery` shoots (scripts/ui-gallery.mjs): every page and its main states.
-// Each entry runs on the page the previous entry left, once per width and colour scheme, so a
+// Each entry runs on the page the previous entry left, once per width and color scheme, so a
 // state that needs another one first (the recap after a running take) follows it. An entry
 // throws `Skip` when the data or the run cannot produce it.
 

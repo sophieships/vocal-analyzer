@@ -11,8 +11,10 @@
 // - `seedHistory(page, file)`: saves the recordings of a backup file as the learner's history.
 // - `exportAndImport(page)`: exports a backup after the step and imports it where the step
 //   context can be read back; returns the preferences read there.
-// - `startTake(page, press)`: presses Start, agreeing to any download the take needs first.
+// - `startTake(page, press)`: presses Start once the take can begin, agreeing to any download the
+//   take needs first.
 import { createHash } from 'node:crypto';
+import { test } from '@playwright/test';
 import { expect } from './releases.mjs';
 import { backupFile, SPEECH_REPORT } from './seed.mjs';
 
@@ -29,7 +31,7 @@ export const RUNS = [
 const GOAL = { low: 200, high: 260 };
 
 // A saved recording whose pitch held 178-182 Hz around a median of 180 Hz: the history anchor is
-// 180 Hz, and its span, narrower than 24 Hz, puts Pitch Stair at the anchor and 12 Hz either
+// 180 Hz, and its span, narrower than 24 Hz, puts Pitch stair at the anchor and 12 Hz either
 // side, 168/180/192 Hz, steps too close for its ±155-cent tolerance.
 export function historyBackup() {
   const result = structuredClone(SPEECH_REPORT);
@@ -49,7 +51,8 @@ export function backupBody(buffer) {
 // it. Then presses `key`.
 export async function press(page, control, key = 'Enter') {
   await expect(control).toBeEnabled();
-  await control.focus();
+  // A control gone after the check fails here; an action has no time limit of its own.
+  await control.focus({ timeout: 10_000 });
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expect(control).toBeFocused();
@@ -100,14 +103,31 @@ async function pickExercise(page, id) {
 
 // Records a take of the tone `steps` ([Hz, seconds] repeating) for `seconds` and stops it at the
 // recap, which shows no number until the rating or Skip.
+//
+// Capture holds 640 ms of audio the page has not taken. A machine busy enough to stall the page for
+// longer ends the take with "Microphone capture fell behind.", which is the application's answer to
+// a starved page. The run then discards that take, which writes nothing, and records it again, up
+// to three attempts in all.
 async function take(page, mode, steps, seconds = 4) {
-  await page.evaluate(plan => { window.e2eTone = plan; }, steps);
-  await mode.startTake(page, control => press(page, control));
-  const stop = button(page, 'Stop');
-  await expect(stop).toBeVisible();
-  await expect(page.locator('.va-transport__time').filter({ visible: true }).first()).toHaveText(new RegExp(`^0:0[${seconds}-9]$`));
-  await press(page, stop);
-  await expect(rating(page)).toBeVisible();
+  const behind = page.getByRole('alert').filter({ hasText: 'Microphone capture fell behind.' });
+  for (let attempt = 1; ; attempt += 1) {
+    await page.evaluate(plan => { window.e2eTone = plan; }, steps);
+    await mode.startTake(page, control => press(page, control));
+    const stop = button(page, 'Stop');
+    const elapsed = page.locator('.va-transport__time').filter({ visible: true }).first()
+      .filter({ hasText: new RegExp(`^0:0[${seconds}-9]$`) });
+    await expect(elapsed.or(behind).first()).toBeVisible();
+    if (!await behind.isVisible()) {
+      await press(page, stop).catch(async error => { if (!await behind.isVisible()) throw error; });
+      await expect(rating(page).or(behind).first()).toBeVisible();
+      if (!await behind.isVisible()) return;
+    }
+    expect(attempt, 'capture fell behind on every attempt').toBeLessThan(3);
+    test.info().annotations.push({ type: 'retake', description: `attempt ${attempt}: capture fell behind` });
+    await press(page, button(behind, 'Discard'));
+    await press(page, button(page.locator('.va-confirm'), 'Discard the take'));
+    await expect(behind).toBeHidden();
+  }
 }
 
 async function skipRating(page) {
@@ -177,7 +197,7 @@ export async function adaptiveTargetRun(page, mode) {
   await mode.seedHistory(page, historyBackup());
   await pickExercise(page, 'chant');
   await expect(aside(page)).toContainText('Anchor from your recordings (180 Hz)');
-  await expect(aside(page)).toContainText("This exercise's target180 Hz ±95 cents · about 170–190 Hz");
+  await expect(aside(page)).toContainText("This exercise's target180 Hz ±95 cents, about 170–190 Hz");
   const history = await stored();
 
   // A qualifying take at 180 Hz proposes 180 · 2^(50/1200) = 185.2744 Hz, shown and saved to a
@@ -200,7 +220,7 @@ export async function adaptiveTargetRun(page, mode) {
   await save(page);
   await expect(aside(page)).toContainText('Saved practice anchor (185.3 Hz)');
   // 185.3 / 2^(95/1200) = 175.4 and 185.3 · 2^(95/1200) = 195.8 Hz.
-  await expect(aside(page)).toContainText("This exercise's target185.3 Hz ±95 cents · about 175–196 Hz");
+  await expect(aside(page)).toContainText("This exercise's target185.3 Hz ±95 cents, about 175–196 Hz");
   const stepped = await stored();
   expect(stepped.records).toHaveLength(1);
   const [first] = stepped.records;
@@ -214,7 +234,7 @@ export async function adaptiveTargetRun(page, mode) {
   });
 
   // The next take is scored against 185.3 Hz. Three fifths of it at 185.3 Hz and two at 250 Hz
-  // (+519 cents) centre the median but leave 3 in 5 frames within tolerance: the target holds.
+  // (+519 cents) center the median but leave 3 in 5 frames within tolerance: the target holds.
   // Its only earlier take has a different anchor, so nothing is comparable yet.
   await take(page, mode, [[185.3, 0.6], [250, 0.4]], 5);
   await skipRating(page);
@@ -258,7 +278,7 @@ export async function adaptiveTargetRun(page, mode) {
     `${contour} points more on the contour than your last take`,
   ]);
 
-  // Pitch Stair at 173.3/185.3/197.3 Hz (the saved anchor and 12 Hz either side) has steps too
+  // Pitch stair at 173.3/185.3/197.3 Hz (the saved anchor and 12 Hz either side) has steps too
   // close for its tolerance, so a flat take is left unscored with that reason.
   await pickExercise(page, 'pitch-stair');
   await take(page, mode, [[185.3, 1]]);

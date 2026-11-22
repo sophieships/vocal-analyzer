@@ -4,7 +4,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 
 | File | What it specifies |
 |---|---|
-| [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, colour, type), DESIGN-COMPONENTS.md (band-scale, components), DESIGN-SHELL.md (app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
+| [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, color, type), DESIGN-COMPONENTS.md (band-scale, components), DESIGN-SHELL.md (app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
 | [PROGRESS.md](PROGRESS.md) | Progress, the trend page (29 Oct 2026; it took Home's trend when Home was removed) |
 | [LIBRARY.md](LIBRARY.md) | The Recordings library: the list, Select mode and the delete prompts (the 29 Oct 2026 frames) |
 | [RECORDINGS-COMPONENTS.md](RECORDINGS-COMPONENTS.md) | The Recordings components: Recording row, Select bar, Confirm delete, Transcript row, Timeline, Cursor readout (split from DESIGN-COMPONENTS.md §5) |
@@ -15,16 +15,16 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3): the live gauge's rules, contour exercises, the primary action per screen |
 | [PRACTICE-SCREENS.md](PRACTICE-SCREENS.md) | Practice's screens on the 29 Oct 2026 frames: Idle, Take settings, Waiting, Running, Recap, Blocked |
 | [PRACTICE-COMPONENTS.md](PRACTICE-COMPONENTS.md) | Practice's component classes (ActionBar, LiveGauge, Transport, TakeSettings, …) |
-| [PRACTICE-RESONANCE.md](PRACTICE-RESONANCE.md) | Practice without the saved resonance: today's session always drills Pitch Glide, the resonance cues, Resonance Target's targets, the Experimental labels |
+| [PRACTICE-RESONANCE.md](PRACTICE-RESONANCE.md) | Practice without the saved resonance: today's session always drills Pitch glide, the resonance cues, Resonance target's targets, the Experimental labels |
 | [SETTINGS.md](SETTINGS.md) | Settings and first run (Session 4) |
 | [SYSTEM-STATES.md](SYSTEM-STATES.md) | Notices, undo, sheets, empty states and the shell (Session 5) |
-| [FIGMA.md](FIGMA.md) | How the Figma files are organised and how they map to these files |
+| [FIGMA.md](FIGMA.md) | How the Figma files are organized and how they map to these files |
 
 ## Rollout
 
 The redesign ships surface by surface. For a redesigned surface the spec leads and the code follows.
 
-- A PR that changes a redesigned surface's behaviour amends the spec in the same PR.
+- A PR that changes a redesigned surface's behavior amends the spec in the same PR.
 - Old and new CSS coexist during the rollout. Each surface PR deletes the old CSS rules that surface stops using.
 - Every value in the design system is a CSS custom property in [`src/vocal_analyzer/web/static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css), beside the shipped tokens. `docs/design/design-system.md` maps the shipped names to the redesign names.
 - The CSS pipeline is unchanged: component classes are written in `web/ui-src/input.css` and compile to `src/vocal_analyzer/web/static/dist/app.css`. The Design System's "bundle.css" is a canvas file; the repo has no file of that name.
@@ -47,6 +47,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 
 | Component | Root class | Variant modifiers | Parts |
 |---|---|---|---|
+| AllMeasurements (Recordings reading) | `.va-measures` (`#studio-measurements`) | | `__head`, `__back`, `__family` (`data-family`), `__scale`, `__list`, `__charts`, `__chart`, `__chart-title`; rows `.va-measure` (`data-metric`, `data-lead`) with `__name`, `__value`, `__note`, `__detail`; charts `.va-chart` with `__grid`, `__axis`, `__tick`, `__name`, `__dot`, `__median`, `__label`, `__bar`, `__value` |
 | BandLane (charts) | `.va-band-lane` (SVG group) | | `__fill`, `__edge` |
 | BandScale | `.va-band-scale` (`data-size`: `inline`, `standing`, `hero`; `data-metric`) | | `.bs-head`, `.bs-title` (the label and its ExplainControl, when it has one), `.bs-label`, `.bs-value`, `.bs-track`, `.bs-rail`, `.bs-band`, `.bs-connector` (`data-status`), `.bs-dot` (`data-confidence="low"`: hollow; `.bs-dot--older`: Compare's older take at `--chart-older-take-alpha`), `.bs-edge` (`.bs-edge--low`), `.bs-overflow`; a low-confidence value adds the neutral Chip "Lower confidence" |
 | BandEditor (Settings) | `.va-band-editor` (`data-metric`), around a hero `.va-band-scale` | | `__head`, `__name`, `__detail`, `__ref` (the profile's band as an outline), `__handle` (`role="slider"`), `__last`, `__note`; the two fields `.va-band-fields` with `__to` |
@@ -59,12 +60,11 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | ConfirmSheet | `.va-confirm`, inside a Sheet | | `__actions`; title and body are the Sheet's `__title` and `__body` |
 | Delta | `.va-delta` | `--toward`, `--away`, `--steady`, `--inside`, `--plain` | `__glyph` |
 | EmptyState | `.va-empty` | | `__title`, `__body`, `__note` |
-| EverythingMeasured (Recordings reading) | `.va-measured` | | `__head`, `__title`, `__families` (a Secondary Dense Button per family); the families it opens are `.va-family` (`data-family`, `data-open`) |
 | ExplainControl | `.va-explain` | `--word` | |
 | ExplainSheet | `.va-explain-sheet`, inside a Sheet | | `__dot` (`--<metric>`), `__section`, `__links`; evidence block `.va-evidence` (`__strip`, `__step` with `data-tier` and `data-lit`, `__label`, `__sentence`); conditions `.va-conditions` *planned* |
 | Header (phones, under 640 px) | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark` |
 | ListRow | `.va-row` (`data-row-state`: `done`, `uploading`, `queued`, `analyzing`, `failed`, `cancelled`, `practice`, `practice-day`), in a `.va-rows` list | | `__main`, `__name`, `__caption`, `__status`, `__reason`, `__pick`, `__value`, `__num` (`data-status`), `__progress`, `__bar`, `__pct`, `__retry`, `__end` |
-| LiveGauge | `.va-gauge` (`data-metric`, `data-status`, `data-voiced`, `data-phase`: `idle`, `armed` from Start until the first reading, `live`; `--lg-now` is the now position) | `--light-in` *planned*; Glance and Blind are set by the page (`.va-practice[data-fb]`, and `data-peek` during a peek) | `__readout`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-ribbon` (`data-inside`), `.lg-ribbon-centre`, `.lg-overflow`, `.lg-value`, `.lg-unit` |
+| LiveGauge | `.va-gauge` (`data-metric`, `data-status`, `data-voiced`, `data-phase`: `idle`, `armed` from Start until the first reading, `live`; `--lg-now` is the now position) | `--light-in` *planned*; Glance and Blind are set by the page (`.va-practice[data-fb]`, and `data-peek` during a peek) | `__readout`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-ribbon` (`data-inside`), `.lg-ribbon-center`, `.lg-overflow`, `.lg-value`, `.lg-unit` |
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot, Practice's in `.va-practice__notices` and Recordings' in `.va-studio-notices` | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body` (a row of buttons in it is `__controls`), `__actions` (each action Secondary unless it says Primary or Quiet) |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
 | Player (Recordings reading) | `.va-player`: the Transport card from 640 px, the strip docked above the TabBar below it | | `__play`, `__actions` (`__speed`), `__track`, `__scrub` (`role="slider"`), `__rail`, `__fill`, `__knob`, `__times` (`__now`, `__total`) |
@@ -84,7 +84,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | StatCell | `.va-stat` | | `__label`, `__value` (`.va-num`), `__caption` |
 | StandingsRow | `.va-standings` | | |
 | Stepper | `.va-stepper` (an `ol`; the current step has `aria-current="step"`; steps before the current one are done unless the caller says which are) | | `__step` (`data-state`: `done`, `current`, `upcoming`), `__segment` (done in ink, current in text.3, upcoming in surface.2), `__label` |
-| SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
+| SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help, Privacy and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | TabBar (phones, under 640 px) | `.va-tabbar`, a `nav` (`aria-label="Main"`) of four links | | tabs `.va-tab` (`__icon`, `__label`; the current one `.is-current` and `aria-current="page"`) |
 | Timeline (Recordings reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl, the caption `__caption` in its title row, Zoom out and Zoom in (icon Buttons) and Zoom (a Segmented), then `__plot` with the canvas lanes and the Cursor readout | | `#timeline-canvas`; `__readout` (`hidden` until the pointer is on the lanes): `__readout-line` (`data-state` on the pitch line), `__readout-time`, `__readout-word`, `__readout-name`, `__readout-value`, `__readout-status` |
 | Transcript (Recordings reading) | `.va-transcript`: a SectionHeader with the count caption, then the rows `__rows` (`data-collapsed` while a phone shows the first rows that count to six, a "No words" row as half) and `__all` (Show all N rows) | | each row `.va-trow` (`data-kind`: `phrase`, `no-words`; `data-beyond` past the rows a collapsed phone list shows; `.is-playing`): `__time` (a button that plays from the phrase), `__share` (`__pct`, `__bar`, `__fill`), `__words` (`--none` for No words), `__word` (`.is-outside`, `.is-current`) |
@@ -96,7 +96,7 @@ Shared classes that belong to no single component (all *planned* except `.va-ico
 
 - Root and figures: `.va` (the app root), `.va-num` (tabular figures), `.va-unit`.
 - Type roles: `.va-live`, `.va-hnum`, `.va-page` (page title), `.va-section`, `.va-body`, `.va-caption`, `.va-label`, `.va-link`.
-- Colour text: `.va-metric-pitch`, `.va-metric-resonance`, `.va-metric-expressiveness`; `.va-status-in`, `.va-status-near`, `.va-status-out` (status ink on text, distinct from the `.va-status-pill`).
+- Color text: `.va-metric-pitch`, `.va-metric-resonance`, `.va-metric-expressiveness`; `.va-status-in`, `.va-status-near`, `.va-status-out` (status ink on text, distinct from the `.va-status-pill`).
 - `.va-card` (a card surface), and `.va-icon`, which shipped with its size set by the SVG's `width` and `height` rather than `--20` / `--18` modifiers.
 
 A component the library adds later gets a row here in the PR that adds it, and a planned row loses its mark in the PR that ships it.

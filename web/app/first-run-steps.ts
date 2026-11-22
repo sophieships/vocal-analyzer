@@ -1,11 +1,13 @@
 // First run's four steps (SETTINGS.md "First run", #1083 items 2–5): each gives its heading and
 // its content, and first-run.ts draws the top bar, the step progress and the footer around them.
 import type { Contracts } from './application/contracts';
+import { SAMPLE_ROUTE } from './adapters/sample-recording';
 import { privacyFacts } from './audio-privacy';
 import { bandReading } from './band-status';
 import { bandScale } from './components/band-scale';
 import { factList } from './components/fact-list';
 import { radioGroup } from './components/radio-option';
+import { readMoreLink } from './components/read-more';
 import { startChoice } from './components/start-choice';
 import type { Range } from './components/status-pill';
 import { profileOption } from './settings-logic';
@@ -19,8 +21,8 @@ export interface StepContext {
   /** The chosen profile's key, or '' while nothing is chosen. */
   choice: string;
   choose(key: string): void;
-  /** Leaves first run for Practice, ready and not recording, or for Recordings' upload picker. */
-  start(route: 'practice' | 'recordings'): void;
+  /** Leaves first run for Practice, ready and not recording, for Recordings' upload picker or for the sample's reading. */
+  start(route: 'practice' | 'recordings' | typeof SAMPLE_ROUTE): void;
 }
 
 export interface Step {
@@ -38,8 +40,8 @@ const chosenBand = (ctx: StepContext): Range | null => chosenProfile(ctx)?.targe
 
 export function chooseStep(ctx: StepContext): Step {
   return { heading: 'Choose a starting point', body: [
-    el('p', { class: 'va-body', text: 'A profile sets your bands, the ranges you practise toward. Each reference describes voices '
-      + 'listeners tend to hear that way, not you, and you can change it any time.' }),
+    el('p', { class: 'va-body', text: 'A profile sets your bands, the ranges you practice toward. A reference profile uses ranges '
+      + 'from published voice research. It describes those ranges, not you, and you can change it any time.' }),
     el('div', { class: 'va-card va-first-run__choices', children: [radioGroup({
       label: 'Starting point', rows: true, value: ctx.choice, onChange: ctx.choose, options: ctx.profiles.map(profileOption),
     })] }),
@@ -62,7 +64,7 @@ export function bandStep(ctx: StepContext): Step {
   const band = chosenBand(ctx);
   const examples = el('div', { class: 'va-first-run__examples', children: band ? [
     ...example(Math.round((band.low + band.high) / 2), band, 'Inside your band: the band fills in.'),
-    ...example(band.low - UNDER_BY_HZ, band, `${UNDER_BY_HZ} Hz under your band: a line shows how far. A distance, not a score.`),
+    ...example(band.low - UNDER_BY_HZ, band, `${UNDER_BY_HZ} Hz under your band: a line shows how far.`),
   ] : example(TRACKING_EXAMPLE_HZ, null, 'No band: the dot shows where a recording sits.') });
   if (!band) {
     return { heading: 'How your numbers read', body: [
@@ -78,20 +80,20 @@ export function bandStep(ctx: StepContext): Step {
   ] };
 }
 
-/** Where the voice stays in this build, with no controls of its own. */
+/** Where the voice stays in this build, and a link to the guide's privacy page. */
 export function privacyStep(): Step {
   const { heading, facts } = privacyFacts();
-  return { heading, body: [factList(facts, 'va-card va-first-run__facts')] };
+  return { heading, body: [factList(facts, 'va-card va-first-run__facts'), readMoreLink('/docs/privacy', 'where your voice goes')] };
 }
 
 export function startStep(ctx: StepContext): Step {
   const live = chosenBand(ctx) ? 'Speak and watch your pitch move against your band.' : 'Speak and watch your pitch move as you go.';
   return { heading: 'Where would you like to start?', body: [
-    el('p', { class: 'va-body', text: 'Either works, and you can do the other any time.' }),
-    startChoice({ icon: 'mic', title: 'Practise live', onPress: () => ctx.start('practice'),
-      caption: live + ' Uses your microphone; nothing is kept unless you save it.' }),
+    startChoice({ icon: 'mic', title: 'Practice live', onPress: () => ctx.start('practice'),
+      caption: live + ' Uses your microphone; each take is kept in this browser until you save or discard it.' }),
     startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('recordings'),
       caption: 'Read a short passage into any recorder app, then add the file. Recordings gives you the full reading.' }),
-    el('p', { class: 'va-caption', text: 'You can run this setup again from Settings.' }),
+    startChoice({ icon: 'chart-line', title: 'Open sample recording', onPress: () => ctx.start(SAMPLE_ROUTE),
+      caption: 'See the full reading of three short sentences, with no microphone or file.' }),
   ] };
 }

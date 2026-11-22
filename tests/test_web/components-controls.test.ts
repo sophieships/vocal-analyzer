@@ -166,9 +166,9 @@ test('a stepper given which steps are done marks those, in any order, and none c
 
 test('a start choice is one button named by its title, described by its caption, that runs on press', () => {
   const pressed: string[] = [];
-  const choice = mount(startChoice({ icon: 'mic', title: 'Practise live', caption: 'Uses your microphone.',
+  const choice = mount(startChoice({ icon: 'mic', title: 'Practice live', caption: 'Uses your microphone.',
     onPress: () => pressed.push('practice') }));
-  assert.equal(nameOf(choice), 'Practise live');
+  assert.equal(nameOf(choice), 'Practice live');
   assert.equal(doc.getElementById(choice.getAttribute('aria-describedby')!)!.textContent, 'Uses your microphone.');
   assert.equal(choice.querySelectorAll('button').length, 0);
   choice.click();
@@ -185,7 +185,7 @@ test('the save status says Saving, then Saved, and a failure offers Retry and wh
   assert.equal(save.root.textContent, 'Saved');
   const retries: string[] = [];
   save.failed('Your band is still 165–255 Hz.', () => retries.push('retry'));
-  assert.equal(save.root.textContent, "Didn't save·RetryYour band is still 165–255 Hz.");
+  assert.equal(save.root.textContent, "Didn't save.RetryYour band is still 165–255 Hz.");
   (save.root.querySelector('button') as HTMLButtonElement).click();
   assert.deepEqual(retries, ['retry']);
 });

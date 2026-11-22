@@ -38,7 +38,7 @@ class _ConstantFormant(_NarrowBandFormant):
 
 
 class _CeilingFormant:
-    """Fake formant that records the ceiling and model order it was analysed at."""
+    """Fake formant that records the ceiling and model order it was analyzed at."""
 
     def __init__(self, ceiling: float, max_number_of_formants: int = 5) -> None:
         self.ceiling = ceiling

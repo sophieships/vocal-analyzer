@@ -1,4 +1,4 @@
-"""Behaviour of the browser runtime build's flag check, build record, Pyodide copy and cache."""
+"""Behavior of the browser runtime build's flag check, build record, Pyodide copy and cache."""
 
 from __future__ import annotations
 

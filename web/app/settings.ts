@@ -3,7 +3,7 @@ import { el } from './shared/dom-helpers';
 import { prefs } from './prefs';
 import { application } from './application/bootstrap';
 import { accessKeyRow, loadAuthStatus } from './settings-access-key';
-import { buildReferencesSection, refreshReferences } from './settings-references';
+import { buildReferencesSection, showReferences } from './settings-references';
 import { buildDeviceSections, deviceState, loadDevice } from './settings-device';
 import { buildReminderSection } from './settings-reminder';
 import { optionLabel, populateOptions, settingRow } from './settings-row';
@@ -12,11 +12,10 @@ import type { Contracts } from './application/contracts';
 import { analysisDefaults, FORMANT_MODES, SIBILANT_METHODS, type AnalysisDefaults } from './settings-analysis-defaults';
 import { buildProfileSection, loadProfileSection } from './settings-profile';
 import { buildDisplaySection, displayState, loadDisplay } from './settings-display';
-import { saveChange } from './settings-save';
+import { loadedValue, saveChange } from './settings-save';
 import * as S from './settings-summaries';
 import { skeleton } from './components/skeleton';
 import { settingsLayout, type SettingsLayout } from './settings-index';
-import { button } from './components/button';
 import { chip } from './components/chip';
 import { numberField } from './components/field';
 import { select } from './components/select';
@@ -24,6 +23,7 @@ import { summaryRow, type SummaryRow } from './components/summary-row';
 import { notice } from './components/notice';
 import { saveStatus, type SaveStatus } from './components/save-status';
 import { parseRoute } from './studio/routes';
+import { buildLayoutResetRow, layoutResetSummary } from './settings-layout-reset';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls {
@@ -83,18 +83,16 @@ const rows: Record<string, SummaryRow> = {};
 const status = {
   whisperModel: saveStatus(),
   whisperBackend: saveStatus(), pitchRange: saveStatus(), formantMode: saveStatus(), sibilant: saveStatus(),
-  layouts: saveStatus(),
 };
 
 // Shows `next` at once and saves it; a failed save puts back the value the stores hold.
 function saveSetting<T>(saving: SaveStatus, read: () => T, write: (value: T) => void, next: T,
   persist: (value: T) => Promise<unknown>, stillInEffect: (value: T) => string) {
-  const previous = read();
   return saveChange(saving, {
-    apply() { write(next); syncControls(); },
+    value: next, read,
+    show(value) { write(value); syncControls(); },
     save: () => persist(next),
-    revert() { write(previous); syncControls(); },
-    inEffect: () => stillInEffect(previous),
+    inEffect: stillInEffect,
   });
 }
 
@@ -157,7 +155,7 @@ function build() {
       el("h1", { class: "va-page", text: "Settings" }),
       ui.buildChip = el("span", {}),
     ] }),
-    el("p", { class: "va-body", text: "Changes save as you make them, and confirm beside what you changed." }),
+    el("p", { class: "va-body", text: "Changes save as you make them." }),
   ] }));
   ui.loadNotice = main.appendChild(el("div", {}));
   ui.body = main.appendChild(el("div", { attrs: { hidden: true } }));
@@ -182,8 +180,8 @@ function build() {
     section("display", "Display", buildDisplaySection(refreshSummaries)),
     section("analysis", "Analysis defaults", [
       el("p", { class: "va-caption", text:
-        "Used by every new analysis and re-analysis from Recordings and Practice. "
-        + "Results you already have keep the settings they were analyzed with. Most voices need no change." }),
+        "Used for new analyses. Earlier results keep the settings they were analyzed with. "
+        + "Most voices need no change." }),
       settingRow("Pitch range",
         "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
         + "raise the ceiling if your highest pitch is cut off.",
@@ -191,8 +189,7 @@ function build() {
           floor, el("span", { class: "va-band-fields__to", text: "to" }), ceiling,
         ] }), status.pitchRange.root),
       settingRow(null,
-        "Whole recording measures F1–F3 across every voiced frame, which keeps results comparable with older "
-        + "sessions. Both adds a set for each vowel.", formantMode.root, status.formantMode.root),
+        "Whole recording measures the formants across all voiced sound. Both also measures each vowel.", formantMode.root, status.formantMode.root),
       settingRow(null,
         "Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside "
         + "transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.",
@@ -201,13 +198,11 @@ function build() {
       buildReferencesSection(),
     ]),
     section("storage", "Storage and backup", device.storage, "browser"),
-    section("runtime", "Analysis runtime", device.runtime, "browser"),
+    section("runtime", "Analyzer", device.runtime, "browser"),
     section("remote", "Remote access", [accessKey.root], "native"),
     section("layout", "Layout and setup", [
       buildReminderSection(),
-      settingRow("Per-surface panel layout",
-        "Practice remembers which live gauges it shows. Reset puts it back to the standard gauges.",
-        button({ label: "Reset all layouts", kind: "secondary", dense: true, onPress: resetLayouts }), status.layouts.root),
+      buildLayoutResetRow(refreshSummaries),
     ]),
   ];
 
@@ -233,9 +228,11 @@ function refreshSummaries() {
   rows.storage.setSummary(S.storageSummary(shown.usage, shown.unindexed));
   rows.runtime.setSummary(S.runtimeSummary(shown.runtime, online));
   rows.remote.setSummary(S.remoteSummary(!!ui.authKeyInput.value.trim(), state.authRequired));
-  rows.layout.setSummary(S.layoutSummary(prefs.get()?.layout ?? undefined));
+  rows.layout.setSummary(layoutResetSummary());
   ui.layout.showOnline(online);
 }
+
+const range = (a: AnalysisDefaults) => ({ pitch_floor: a.pitch_floor, pitch_ceiling: a.pitch_ceiling });
 
 // ── interactions ────────────────────────────────────────────────────────────
 // The pitch range as typed, for the field being validated or saved to pair with the other one.
@@ -245,20 +242,8 @@ function typedPitchRange() {
 
 // Saves a range both fields accept; a field that does not says why under it (pitchField).
 function savePitchRange(next: { pitch_floor: number; pitch_ceiling: number }) {
-  var range = (a: AnalysisDefaults) => ({ pitch_floor: a.pitch_floor, pitch_ceiling: a.pitch_ceiling });
   void saveSetting(status.pitchRange, () => range(state.analysis), r => { Object.assign(state.analysis, r); }, next,
     r => application.updateConfig(r), r => "Still " + r.pitch_floor + "–" + r.pitch_ceiling + " Hz.");
-}
-
-function resetLayouts() {
-  status.layouts.saving();
-  prefs.patch({ layout: { practice: [] } }).then(function () {
-    status.layouts.saved();
-    refreshSummaries();
-  }).catch(function (err) {
-    console.warn("Layout reset failed", err);
-    status.layouts.failed("Your layouts are unchanged.", resetLayouts);
-  });
 }
 
 // ── sync controls to state ──────────────────────────────────────────────────
@@ -290,7 +275,11 @@ function showLoadFailure(failed: boolean) {
   })] : []));
 }
 
+// A load that a newer one has replaced draws nothing, so the newer stored values win.
+let latestLoad = 0;
+
 function load() {
+  const call = ++latestLoad;
   var prefsState = prefs.get();
   return Promise.all([
     application.getConfig(),
@@ -298,6 +287,7 @@ function load() {
     prefsState ? Promise.resolve(prefsState) : prefs.load(),
     application.getCapabilities(),
   ]).then(function ([cfg, prof, pr, capabilities]) {
+    if (call !== latestLoad) return;
     state.environment = capabilities.environment;
     ui.buildChip.replaceChildren(chip({ text: state.environment === "http" ? "Local server" : "Browser version" }));
     view.querySelectorAll<HTMLElement>("[data-native-settings]").forEach(section => {
@@ -307,16 +297,24 @@ function load() {
       section.hidden = state.environment !== "browser";
     });
     const deviceLoaded = state.environment === "browser" ? loadDevice() : undefined;
-    refreshReferences();
+    // The browser build reports speaker_similarity.references false until a control names an
+    // enrolled reference for an analysis or Progress (#633, #1253); the installed app omits it.
+    showReferences(cfg.capabilities?.speaker_similarity?.references !== false);
     state.supportedWhisperModels = Array.isArray(cfg.supported_models) && cfg.supported_models.length
       ? cfg.supported_models
       : [WHISPER_MODEL_FALLBACK];
     state.supportedWhisperBackends = Array.isArray(cfg.supported_backends) && cfg.supported_backends.length
       ? cfg.supported_backends
       : [WHISPER_BACKEND_FALLBACK];
-    state.whisperModel = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
-    state.whisperBackend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
-    state.analysis = analysisDefaults(cfg.analysis_settings || {});
+    // A control whose save is in flight keeps showing that save's value.
+    const model = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
+    if (loadedValue(status.whisperModel, model)) state.whisperModel = model;
+    const backend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
+    if (loadedValue(status.whisperBackend, backend)) state.whisperBackend = backend;
+    const analysis = analysisDefaults(cfg.analysis_settings || {});
+    if (loadedValue(status.pitchRange, range(analysis))) Object.assign(state.analysis, range(analysis));
+    if (loadedValue(status.formantMode, analysis.formant_mode)) state.analysis.formant_mode = analysis.formant_mode;
+    if (loadedValue(status.sibilant, analysis.sibilant_method)) state.analysis.sibilant_method = analysis.sibilant_method;
     // A server that predates the capabilities field leaves this null, which
     // backendAvailability reads as all-available (never brick the selector).
     // A PRESENT-but-malformed report gets the same all-available treatment,
@@ -348,7 +346,7 @@ function load() {
     })]);
   }).catch(function (err) {
     console.warn("Settings load failed", err);
-    showLoadFailure(true);
+    if (call === latestLoad) showLoadFailure(true);
   });
 }
 

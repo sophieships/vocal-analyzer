@@ -55,7 +55,7 @@ test('a steady goal holds the D10 domain: 165-255 Hz draws 75-345 with the zone 
   assert.equal(q(gauge, '.lg-guide').style.top, '50%');
 });
 
-test('outside the band the edge to reach lights in the near or out colour', () => {
+test('outside the band the edge to reach lights in the near or out color', () => {
   const { gauge, show } = pitchGauge({ low: 165, high: 255 });
   show(160);
   const target = q(gauge, '.lg-target');
@@ -64,7 +64,7 @@ test('outside the band the edge to reach lights in the near or out colour', () =
     ['near your band, 5 Hz under', false, '66.67%', 'near']);
   assert.equal(q(gauge, '.lg-zone').hasAttribute('data-inside'), false);
   show(300);
-  // 300 Hz is 45 Hz over 255, past the near reach (270.16 Hz): the high edge at 33.33 % in the out colour.
+  // 300 Hz is 45 Hz over 255, past the near reach (270.16 Hz): the high edge at 33.33 % in the out color.
   assert.deepEqual([read(gauge).pill, target.style.top, target.getAttribute('data-status')], ['45 Hz over your band', '33.33%', 'out']);
 });
 
@@ -163,10 +163,11 @@ test('the pill names a new state only after it has held for 150 ms', () => {
   gauge.render(frame(210, { atMs: 0 }));
   gauge.render(frame(210, { atMs: 150 }));
   assert.deepEqual([read(gauge).pill, read(gauge).status], ['inside your band', 'in']);
-  // 300 Hz is out; 149 ms later it is still the pending state, so the pill keeps "inside".
+  // 300 Hz is out; 149 ms later it is still the pending state, so the pill keeps "inside" and the
+  // number keeps the 210 Hz it describes.
   gauge.render(frame(300, { atMs: 1000 }));
   gauge.render(frame(300, { atMs: 1149 }));
-  assert.deepEqual([read(gauge).value, read(gauge).pill, read(gauge).status], ['300', 'inside your band', 'in']);
+  assert.deepEqual([read(gauge).value, read(gauge).pill, read(gauge).status], ['210', 'inside your band', 'in']);
   // A flicker back to the band and out again restarts the wait.
   gauge.render(frame(210, { atMs: 1160 }));
   gauge.render(frame(300, { atMs: 1200 }));
@@ -174,6 +175,30 @@ test('the pill names a new state only after it has held for 150 ms', () => {
   assert.equal(read(gauge).pill, 'inside your band');
   gauge.render(frame(300, { atMs: 1350 }));
   assert.deepEqual([read(gauge).pill, read(gauge).status], ['45 Hz over your band', 'out']);
+});
+
+test('during a fast pitch change the pill\'s distance is always the number\'s', () => {
+  const { gauge, frame } = pitchGauge({ low: 165, high: 255 });
+  // 109 Hz held for 200 ms ("56 Hz under your band"), then a glide up into the band to 175 Hz, a
+  // frame every 20 ms. Each rendered frame's pill must describe the number on show: for a number
+  // under 165 Hz, "N Hz under your band" with N = 165 - number (near when within 1 ST of the edge,
+  // 165 * 2^(-1/12) = 155.7 Hz), and "inside your band" for a number from 165 to 255 Hz.
+  const glide = [...Array(10).fill(109), 118, 127, 136, 145, 152, 158, 163, 168, 172, ...Array(12).fill(175)];
+  const seen: string[] = [];
+  glide.forEach((hz, i) => {
+    gauge.render(frame(hz, { atMs: i * 20 }));
+    const { value, pill } = read(gauge);
+    const shown = Number(value);
+    if (pill === '') return;
+    const expected = shown >= 165 ? 'inside your band'
+      : shown >= 155.7 ? `near your band, ${165 - shown} Hz under` : `${165 - shown} Hz under your band`;
+    assert.equal(pill, expected, `frame ${i} at ${hz} Hz shows ${value} Hz`);
+    seen.push(`${value} ${pill}`);
+  });
+  // The 150 ms hold still applies: the first eight frames (0-140 ms) show 109 Hz with no state yet.
+  assert.equal(seen.length, glide.length - 8);
+  assert.equal(seen[0], '109 56 Hz under your band');
+  assert.equal(seen.at(-1), '175 inside your band');
 });
 
 test('a silent frame dims the held number and pill and never shows 0', () => {
@@ -195,11 +220,11 @@ test('"now" sits at 86 % for free practice and at 62 % for a moving contour', ()
 
 test('a contour frame draws its ribbon and marks it while the voice is on the path', () => {
   const { gauge, show } = pitchGauge({ low: 150, high: 230 }, { low: 150, high: 230 });
-  show(190, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', centre: 'M 0 50 L 100 50', inside: true } });
+  show(190, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', center: 'M 0 50 L 100 50', inside: true } });
   const area = gauge.root.querySelector('.lg-ribbon')!;
   assert.deepEqual([area.getAttribute('d'), area.hasAttribute('data-inside')], ['M 0 40 L 100 40 L 100 60 L 0 60 Z', true]);
-  assert.equal(gauge.root.querySelector('.lg-ribbon-centre')!.getAttribute('d'), 'M 0 50 L 100 50');
-  show(229, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', centre: 'M 0 50 L 100 50', inside: false } });
+  assert.equal(gauge.root.querySelector('.lg-ribbon-center')!.getAttribute('d'), 'M 0 50 L 100 50');
+  show(229, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', center: 'M 0 50 L 100 50', inside: false } });
   assert.equal(area.hasAttribute('data-inside'), false);
   gauge.idle({ armed: false });
   assert.equal(area.getAttribute('d'), '');

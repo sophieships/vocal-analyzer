@@ -1,4 +1,4 @@
-// Vowel chains and the live snapshot reference on Resonance Target, in the booted Practice surface.
+// Vowel chains and the live snapshot reference on Resonance target, in the booted Practice surface.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -36,7 +36,7 @@ test('the chain setup is an h3 section that names the dialect and the target wor
   assert.deepEqual([...vowel.options].map(option => option.textContent),
     ['ee, as in see', 'eh, as in bed', 'ay, as in day', 'ah, as in father', 'oh, as in go', 'oo, as in too']);
   await pick('ah');
-  assert.deepEqual(text(), ['ah · chain 1 · step 1 of 5', 'hot']);
+  assert.deepEqual(text(), ['ah, chain 1, step 1 of 5', 'hot']);
   const notes = [...doc.querySelectorAll('.va-vowel-chains p')].map(node => node.textContent);
   assert.deepEqual(notes, [
     'ah as in father, in General American English; no r follows the vowel, because r moves the reading',
@@ -51,7 +51,7 @@ test('Start freezes oo, chain 2, step 4 into the take; the controls lock and Sav
   await c.click(button('Chain 2'));
   assert.equal(button('Chain 2').getAttribute('aria-pressed'), 'true');
   for (let i = 0; i < 3; i++) await c.click(button('More complex'));
-  assert.deepEqual(text(), ['oo · chain 2 · step 4 of 5', 'Lou’s cool soup at noon'.replace('’', "'")]);
+  assert.deepEqual(text(), ['oo, chain 2, step 4 of 5', 'Lou’s cool soup at noon'.replace('’', "'")]);
   await c.start();
   const supplied = c.clients.at(-1).storedAtStart.context.supplied;
   assert.deepEqual([supplied.chain_vowel, supplied.chain_index, supplied.chain_step, supplied.start_segment_id], ['oo', 2, 4, 'oo-2-4']);
@@ -62,7 +62,7 @@ test('Start freezes oo, chain 2, step 4 into the take; the controls lock and Sav
   c.hooks.state.segmentCursors.set('chain-ee-1', 2);
   await pick('ee');
   assert.equal(vowel.value, 'oo');
-  assert.equal(text()[0], 'oo · chain 2 · step 4 of 5');
+  assert.equal(text()[0], 'oo, chain 2, step 4 of 5');
   await c.stop('chain-held');
   const recordId = c.hooks.state.take.record_id;
   await c.click(c.hooks.ui.saveBtn);
@@ -95,7 +95,7 @@ test('the chosen chain and step are still selected after another exercise and ba
   await c.click(button('More complex'));
   await c.pick('phrase-read');
   await c.pick('resonance-target');
-  assert.deepEqual(text(), ['oo · chain 1 · step 2 of 5', 'blue moon']);
+  assert.deepEqual(text(), ['oo, chain 1, step 2 of 5', 'blue moon']);
 });
 
 test('Pin reads the newest take of the current vowel and step from the live estimator', async t => {

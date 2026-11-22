@@ -1,7 +1,7 @@
 """Tests for the data-only summary generator.
 
 See the metric registry tests (``test_metric_registry.py``) for
-value-extraction coverage. The behaviour covered here is the prose summary
+value-extraction coverage. The behavior covered here is the prose summary
 paragraph that :func:`generate_summary` builds from an
 :class:`AnalysisResult`.
 """
@@ -128,8 +128,8 @@ def _make_result(
 def test_summary_mentions_dual_mode_when_per_vowel_available():
     result = _make_result(include_vowel_summary=True, vowel_summary_count=3)
     summary = generate_summary(result)
-    assert "whole-recording" in summary.lower()
-    assert "per-vowel" in summary.lower()
+    assert "Per-vowel analysis found" in summary
+    assert "F1, F2 and F3 depend on which vowels were spoken." in summary
 
 
 def test_summary_low_voicing_warning():
@@ -241,11 +241,11 @@ def test_summary_tracking_only_profile_emits_value_only_lead() -> None:
     result.goal_profile = "custom_tracking_only"
     summary = generate_summary(result)
     assert "None-labeled" not in summary
-    assert "Your median F0 is 180 Hz." in summary
-    assert "values are shown without a reference-band overlay" in summary.lower()
-    assert "without a reference-band overlay" in summary
+    assert summary.startswith(
+        "Your median pitch is 180 Hz. Your resonance (formant dispersion) is 1133 Hz.\n\n"
+    )
     # Classification phrasing must be absent from the lead paragraph.
-    assert "falls within the current" not in summary
+    assert "reference range" not in summary
 
 
 def test_summary_tracking_only_profile_includes_dispersion_value_when_present() -> None:
@@ -260,9 +260,8 @@ def test_summary_tracking_only_profile_omits_dispersion_when_absent() -> None:
     result = _make_result(pitch_median=180.0, include_whole=False, include_per_vowel=False)
     result.goal_profile = "custom_tracking_only"
     summary = generate_summary(result)
-    assert "Your median F0 is 180 Hz." in summary
+    assert summary.startswith("Your median pitch is 180 Hz.\n\n")
     assert "formant dispersion" not in summary.lower()
-    assert "values are shown without a reference-band overlay" in summary.lower()
 
 
 def test_summary_masculine_reference_uses_classification_lead() -> None:
@@ -270,8 +269,7 @@ def test_summary_masculine_reference_uses_classification_lead() -> None:
     result = _make_result(pitch_median=120.0)
     result.goal_profile = "masculine_reference"
     summary = generate_summary(result)
-    assert "falls within the current" in summary
-    assert "values are shown without a reference-band overlay" not in summary.lower()
+    assert "Your median pitch (120 Hz) falls within the masculine reference range." in summary
 
 
 def test_summary_profile_override_drives_classification_language() -> None:
@@ -288,11 +286,11 @@ def test_summary_profile_override_drives_classification_language() -> None:
     result.goal_profile = "feminine_reference"
 
     feminine = generate_summary(result, profile=get_profile("feminine_reference"))
-    assert "falls within the current" in feminine
+    assert "reference range" in feminine
 
     tracking = generate_summary(result, profile=get_profile("custom_tracking_only"))
-    assert "falls within the current" not in tracking
-    assert "without a reference-band overlay" in tracking
+    assert "reference range" not in tracking
+    assert tracking.startswith("Your median pitch is 210 Hz.")
 
     # Omitting profile falls back to the stored goal_profile (behavior-preserving).
     assert generate_summary(result) == feminine
@@ -322,7 +320,7 @@ def test_summary_mentions_suppressed_high_f0_raw_voice_quality() -> None:
         ),
     )
     summary = generate_summary(result)
-    assert "median f0 is above 175 hz" in summary.lower()
+    assert "median pitch is above 175 hz" in summary.lower()
     assert "retained for compatibility" in summary.lower()
 
 
@@ -349,7 +347,7 @@ def test_summary_correction_failed_under_suppression_uses_also_failed_phrasing()
         ),
     )
     summary = generate_summary(result)
-    assert "median f0 is above 175 hz" in summary.lower()
+    assert "median pitch is above 175 hz" in summary.lower()
     assert "retained for compatibility" in summary.lower()
     assert "corrected h1-h2 / h1-a3 pipeline also failed" in summary.lower()
     assert "best-effort raw fallback" not in summary.lower()
@@ -422,9 +420,11 @@ def test_summary_includes_measurement_warning_text() -> None:
 def test_summary_reports_when_formants_are_unavailable():
     result = _make_result(include_whole=False, include_per_vowel=False)
     summary = generate_summary(result)
-    assert "couldn't extract usable formant data" in summary.lower()
-    assert "whole-recording formants are present" not in summary.lower()
-    assert "predates whole-recording dispersion/vtl" not in summary.lower()
+    message = "This recording gave no usable formants, so resonance is not measured."
+    assert summary.count(message) == 1
+    assert "Try a longer recording." in summary
+    assert "did not give a reliable resonance value" not in summary
+    assert "saved before whole-recording resonance was measured" not in summary
 
 
 def test_summary_explains_when_whole_recording_lacks_usable_dispersion():
@@ -433,8 +433,11 @@ def test_summary_explains_when_whole_recording_lacks_usable_dispersion():
     result.formants.whole_recording.formant_dispersion_hz = None
     result.formants.whole_recording.vtl_cm = None
     summary = generate_summary(result)
-    assert "not enough usable formants" in summary.lower()
-    assert "descriptively" in summary.lower()
+    explanation = (
+        "The formants found did not give a reliable resonance value, so resonance is not measured."
+    )
+    assert summary.count(explanation) == 1
+    assert "reference range" in summary.split("\n\n")[0]
 
 
 def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
@@ -461,9 +464,9 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
         ),
     ]
     summary = generate_summary(result)
-    assert "predates whole-recording dispersion/vtl" in summary.lower()
-    assert "descriptive only" in summary
-    assert "couldn't extract usable formant data" not in summary.lower()
+    assert "saved before whole-recording resonance was measured" in summary
+    assert "per-vowel formants only" in summary
+    assert "gave no usable formants" not in summary
     assert "weighted by stability and duration" in summary
 
 
@@ -474,9 +477,8 @@ def test_summary_reports_both_feminine_pitch_and_resonance():
     result.formants.whole_recording.vtl_cm = 14.58
     summary = generate_summary(result)
     lowered = summary.lower()
-    assert "median f0 (210 hz)" in lowered
-    assert "resonance proxy" in lowered
-    assert "feminine-labeled reference band" in lowered
+    assert "median pitch (210 hz) and resonance both fall within" in lowered
+    assert "feminine reference range" in lowered
 
 
 def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
@@ -485,8 +487,20 @@ def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
     result.formants.whole_recording.formant_dispersion_hz = 1000.0
     result.formants.whole_recording.vtl_cm = 17.5
     summary = generate_summary(result)
-    lowered = summary.lower()
-    assert "median f0 (210 hz)" in lowered
-    assert "feminine-labeled reference band" in lowered
-    assert "resonance proxy" in lowered
-    assert "masculine-labeled reference band" in lowered
+    assert summary.startswith(
+        "Your median pitch (210 Hz) falls within the feminine reference range. "
+        "Your resonance falls within the masculine reference range. "
+        "Pitch and resonance can change separately.\n\n"
+    )
+
+
+def test_summary_androgynous_pitch_names_each_range_once():
+    result = _make_result(pitch_median=160.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1000.0
+    summary = generate_summary(result)
+    assert summary.startswith(
+        "Your median pitch (160 Hz) falls within the androgynous reference range. "
+        "Your resonance falls within the masculine reference range. "
+        "Pitch and resonance can change separately.\n\n"
+    )

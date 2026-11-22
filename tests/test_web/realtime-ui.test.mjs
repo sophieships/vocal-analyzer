@@ -3,7 +3,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { microphone, moduleCode, tick } from './realtime-ui-fixture.mjs';
 
-test('microphone uses actual source rate, resumes context, flushes final PCM before stop and retains finalization hint', async () => {
+test('microphone uses actual source rate, resumes context and flushes final PCM before stop', async () => {
   const h = await microphone(); const statuses = []; let started = false; let resolved = false;
   const client = h.api.create({ onStarted(config) { assert.equal(resolved, false); assert.equal(config.sample_rate_hz, 48000); started = true; }, onStatus: value => statuses.push(value) });
   await h.start(client); resolved = true;
@@ -13,17 +13,15 @@ test('microphone uses actual source rate, resumes context, flushes final PCM bef
   h.worklet().port.onmessage({ data: { type: 'pcm', buffer: new Float32Array([.2,.3]).buffer, sequence: 1, startFrame: 2, frameCount: 2, sampleRate: 48000 } });
   h.worklet().port.onmessage({ data: { type: 'flushed', totalFrames: 4 } });
   assert.equal(h.sent.length, 2); assert.equal(h.controls.includes('stop'), true);
-  [...h.timers.values()].find(timer => timer.delay === 30000).fn();
-  assert.match(statuses.at(-1), /still running/);
-  assert.ok([...h.timers.values()].some(timer => timer.delay === 120000));
+  assert.equal(statuses.at(-1), 'Final analysis running…');
   h.event({ type: 'stopped', jobId: 'saved' }); assert.equal(client.getState(), 'idle');
 });
 
-test('cancelled startup ignores late acknowledgement and microphone permission resolution', async () => {
+test('cancelled startup ignores late acknowledgment and microphone permission resolution', async () => {
   const h = await microphone({ autoStart: false }); let starts = 0;
   const client = h.api.create({ onStarted() { starts++; } });
-  const starting = client.start(); const rejected = assert.rejects(starting, /cancelled/);
-  await tick(); client.discard(); await rejected;
+  const starting = client.start(); const rejected = assert.rejects(starting, /canceled/);
+  await tick(); client.stop(); await rejected;
   h.event({ type: 'started', config: {} });
   assert.equal(starts, 0); assert.equal(client.getState(), 'idle'); assert.equal(h.worklet(), undefined);
   assert.ok(h.stopped() > 0);
@@ -39,7 +37,6 @@ test('worker readiness alone does not announce Listening; the first PCM settles 
   h.pcm(); await starting;
   assert.equal(client.getState(), 'running'); assert.equal(starts, 1); assert.equal(h.sent.length, 1);
   h.pcm(1, 2); assert.equal(starts, 1);
-  client.discard();
 });
 
 for (const mode of ['suspended', 'no-pcm', 'worker']) {
@@ -69,7 +66,6 @@ test('PCM cannot announce readiness while resume is still pending', async () => 
   assert.equal(starts, 0); assert.equal(client.getState(), 'starting');
   resume(); await starting;
   assert.equal(starts, 1); assert.equal(client.getState(), 'running');
-  client.discard();
 });
 
 test('an audio interruption before the ready continuation cannot announce Listening', async () => {
@@ -90,26 +86,24 @@ test('resume rejection reaches the caller and releases capture', async () => {
   assert.equal(h.context().state, 'closed'); assert.equal(h.timers.size, 0);
 });
 
-for (const action of ['stop', 'discard']) {
-  test(`${action} cancels a pending resume without a late Listening event`, async () => {
-    let resume;
-    const h = await microphone({ resume: () => new Promise(resolve => { resume = resolve; }) });
-    let starts = 0; let discards = 0;
-    const client = h.api.create({ onStarted() { starts++; }, onDiscarded() { discards++; } });
-    const starting = client.start(); const rejected = assert.rejects(starting, /cancelled/);
-    await tick(); client[action](); await rejected;
-    resume(); await tick();
-    assert.equal(starts, 0); assert.equal(discards, 1); assert.equal(client.getState(), 'idle');
-    assert.equal(h.worklet().port.onmessage, null); assert.equal(h.timers.size, 0);
-  });
-}
+test('stop cancels a pending resume without a late Listening event', async () => {
+  let resume;
+  const h = await microphone({ resume: () => new Promise(resolve => { resume = resolve; }) });
+  let starts = 0; let discards = 0;
+  const client = h.api.create({ onStarted() { starts++; }, onDiscarded() { discards++; } });
+  const starting = client.start(); const rejected = assert.rejects(starting, /canceled/);
+  await tick(); client.stop(); await rejected;
+  resume(); await tick();
+  assert.equal(starts, 0); assert.equal(discards, 1); assert.equal(client.getState(), 'idle');
+  assert.equal(h.worklet().port.onmessage, null); assert.equal(h.timers.size, 0);
+});
 
 test('cancellation during the permission prompt stops a later granted stream', async () => {
   const h = await microphone(); let grant;
   const allowed = h.sandbox.navigator.mediaDevices.getUserMedia;
   h.sandbox.navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { grant = resolve; });
   const client = h.api.create(); const starting = client.start();
-  const rejected = assert.rejects(starting, /cancelled/);
+  const rejected = assert.rejects(starting, /canceled/);
   client.stop(); await rejected;
   grant(await allowed()); await tick();
   assert.ok(h.stopped() > 0); assert.equal(h.context(), undefined); assert.equal(client.getState(), 'idle');
@@ -120,21 +114,21 @@ test('cancellation between permission delivery and startup continuation releases
   const stream = await h.sandbox.navigator.mediaDevices.getUserMedia();
   h.sandbox.navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { grant = resolve; });
   const client = h.api.create(); const starting = client.start();
-  const rejected = assert.rejects(starting, /cancelled/);
+  const rejected = assert.rejects(starting, /canceled/);
   grant(stream);
   queueMicrotask(() => queueMicrotask(() => client.stop()));
   await rejected; await tick();
   assert.ok(h.stopped() > 0); assert.equal(h.context(), undefined); assert.equal(client.getState(), 'idle');
 });
 
-for (const action of ['stop', 'discard', 'error']) {
+for (const action of ['stop', 'error']) {
   test(`startup ${action} closes an HTTP transport that is not open`, async () => {
     const h = await microphone({ autoStart: false, isOpen: () => false });
     const client = h.api.create(); const starting = client.start();
-    const rejected = assert.rejects(starting, action === 'error' ? /connection failed/ : /cancelled/);
+    const rejected = assert.rejects(starting, action === 'error' ? /connection failed/ : /canceled/);
     await tick();
     if (action === 'error') h.event({ type: 'error', error: { message: 'connection failed' } });
-    else client[action]();
+    else client.stop();
     await rejected;
     assert.equal(client.getState(), 'idle'); assert.ok(h.stopped() > 0);
     assert.equal(h.controls.includes('close'), true); assert.equal(h.controls.includes('discard'), false);
@@ -172,19 +166,20 @@ test('an interruption before capture runs keeps nothing', async () => {
   const h = await microphone({ autoStart: false }); const errors = [];
   const client = h.api.create({ onError: error => errors.push(error) });
   const starting = client.start(); await tick();
-  h.track.onended(); await assert.rejects(starting, /cancelled/);
+  h.track.onended(); await assert.rejects(starting, /canceled/);
   assert.equal(client.getState(), 'idle'); assert.equal(h.controls.includes('stop'), false);
   assert.match(errors[0], /not saved/);
 });
 
-test('discard is ignored while an interrupted take is being saved', async () => {
+test('Stop is ignored while an interrupted take is being saved', async () => {
   const h = await microphone(); let saving = 0; let discards = 0; const errors = [];
   const client = h.api.create({ onSaving() { saving++; }, onDiscarded() { discards++; }, onError: (message, recording) => errors.push([message, recording]) });
   await h.start(client);
   h.sandbox.document.visibilityState = 'hidden'; h.sandbox.document.emit('visibilitychange');
   assert.equal(saving, 1);
-  client.discard();
-  assert.equal(client.getState(), 'stopping'); assert.equal(discards, 0); assert.equal(h.controls.includes('close'), false);
+  client.stop();
+  assert.equal(client.getState(), 'stopping'); assert.equal(discards, 0); assert.equal(saving, 1);
+  assert.equal(h.controls.filter(control => control === 'stop').length, 1); assert.equal(h.controls.includes('close'), false);
   const recording = { name: 'realtime-session.wav' };
   h.event({ type: 'error', error: { code: 'STORAGE_QUOTA', message: 'The recording could not be saved.' }, recording });
   assert.deepEqual(errors, [['Recording stopped when the tab became inactive. The recording could not be saved.', recording]]);
@@ -250,7 +245,6 @@ test('permission denial leaves capture idle and a later start can recover', asyn
   assert.equal(client.getState(), 'idle');
   h.sandbox.navigator.mediaDevices.getUserMedia = allowed;
   await h.start(client); assert.equal(client.getState(), 'running');
-  client.discard(); assert.equal(client.getState(), 'idle');
 });
 
 test('injected take writer receives metadata; failed stopped write reports status and preserves the job callback', async () => {
@@ -285,7 +279,7 @@ test('a take log that cannot be written during startup cancels the take', async 
   const client = h.api.create({ onError: error => errors.push(error) });
   const starting = client.start(); await tick();
   client.interrupt(new Error('QuotaExceededError'));
-  await assert.rejects(starting, /cancelled/);
+  await assert.rejects(starting, /canceled/);
   assert.equal(client.getState(), 'idle');
   assert.deepEqual(errors, ['The recording could not be written to browser storage. QuotaExceededError The interrupted recording was not saved.']);
 });

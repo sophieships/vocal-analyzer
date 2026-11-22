@@ -213,7 +213,7 @@ def test_train_pvqd_voice_quality_model_reports_validation_boundary() -> None:
     assert "not perceived gender" in report.validation_boundary
     assert payload["schema_version"] == PVQD_PERCEPTION_MODEL_SCHEMA_VERSION
     assert payload["model_name"] == "pvqd-voice-quality"
-    assert payload["model_version"] == "pvqd-perception-v2"
+    assert payload["model_version"] == "pvqd-perception-v3"
     assert payload["target_names"] == list(PVQD_VOICE_QUALITY_TARGET_NAMES)
     assert payload["cross_validation"]["n_splits"] == 3
     assert payload["held_out"]["n_samples"] >= 1
@@ -329,3 +329,42 @@ def test_training_refuses_rows_measured_with_different_methods() -> None:
 
     with pytest.raises(ValueError, match="mix measurement method versions"):
         build_feature_target_table(rows, targets)
+
+
+# What the reduced-order formant retry stamps on the pinned measurements.
+RETRY_PIPELINE_METHODS = {
+    **CURRENT_PIPELINE_METHODS,
+    "corrected_h1_h2_db": "3",
+    "h1_a3_db": "3",
+    "formants.formant_dispersion_hz": "3",
+    "formants.vtl_cm": "3",
+    "formants.per_vowel.aggregate.f1_median": "6",
+    "formants.per_vowel.aggregate.f2_median": "6",
+    "formants.per_vowel.aggregate.f3_median": "6",
+    "formants.per_vowel.evidence.segment_count": "4",
+    "formants.per_vowel.evidence.vowel_class_count": "4",
+    "formants.per_vowel.evidence.mean_stability": "4",
+}
+
+
+def test_training_keeps_retry_rows_and_lists_them() -> None:
+    file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
+    rows = tuple(
+        _row(
+            file_id,
+            analysis_method_version=RETRY_PIPELINE_METHODS
+            if file_id == "BL03"
+            else CURRENT_PIPELINE_METHODS,
+        )
+        for file_id in file_ids
+    )
+    targets = tuple(_target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids))
+
+    report = train_pvqd_voice_quality_model(
+        rows, targets, n_splits=3, bootstrap_iterations=5, random_seed=7
+    )
+
+    assert report.file_count == 6
+    assert report.method_versions["h1_a3_db"] == "2"
+    assert report.method_versions["formants.per_vowel.evidence.segment_count"] == "3"
+    assert report.to_dict()["reduced_order_retry_file_ids"] == ["BL03"]

@@ -95,7 +95,7 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
       cursor.onsuccess = () => {
         const entry = cursor.result;
         if (!entry) return;
-        // A row that cannot be summarised gets its summary when the session list is next read.
+        // A row that cannot be summarized gets its summary when the session list is next read.
         const summary = readableSummaryOf(entry.value);
         if (summary) summaries.put(summary, entry.primaryKey);
         entry.continue();

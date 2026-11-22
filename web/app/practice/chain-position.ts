@@ -14,7 +14,7 @@ export function chainSequences(exercise: Exercise | null | undefined): SegmentSe
   return (exercise?.sequences ?? []).filter(sequence => isChainId(sequence.id));
 }
 
-export function chainPosition(sequence: SegmentSequenceView | null | undefined, segmentId: string | null | undefined): ChainPosition | null {
+function chainPosition(sequence: SegmentSequenceView | null | undefined, segmentId: string | null | undefined): ChainPosition | null {
   const match = sequence && CHAIN_ID.exec(sequence.id);
   const index = match ? sequence.segments.findIndex(segment => segment.id === segmentId) : -1;
   return match && index >= 0 ? { vowel: match[1], chainIndex: Number(match[2]), step: index + 1 } : null;
@@ -26,7 +26,7 @@ export function chainFields(exercise: Exercise | null, sequenceId: string | null
   return { chain_vowel: position?.vowel ?? null, chain_index: position?.chainIndex ?? null, chain_step: position?.step ?? null };
 }
 
-/** The chain a take practises: the frozen take's position while it lives, the selection otherwise. */
+/** The chain a take practices: the frozen take's position while it lives, the selection otherwise. */
 export function currentChain(state: PracticeState): ChainPosition | null {
   if (state.take) {
     const { chain_vowel, chain_index, chain_step } = state.take.supplied;

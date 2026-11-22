@@ -40,7 +40,3 @@ class TakeContextView(BaseDTO):
     def _validate_context(cls, data: Any) -> Any:
         TakeContext.validate_dict(data)
         return data
-
-    @classmethod
-    def from_domain(cls, context: TakeContext) -> "TakeContextView":
-        return cls.model_validate(context.to_dict())

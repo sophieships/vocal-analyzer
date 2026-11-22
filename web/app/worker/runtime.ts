@@ -3,19 +3,12 @@ import { mappedError } from './errors';
 import { parseRuntimeManifest, fetchVerifiedAsset } from '../packages/manifest';
 import type { Asset } from '../packages/manifest';
 
-/** A JavaScript reference to a Python object. Python keeps the object alive until `destroy`. */
-export interface PyProxy {
-  (...args: unknown[]): unknown;
-  get(key: unknown): unknown;
-  destroy(): void;
-}
 export interface Pyodide {
   FS: { writeFile(path: string, bytes: Uint8Array): void; unlink(path: string): void; mkdirTree(path: string): void };
   globals: { set(name: string, value: unknown): void; delete(name: string): void };
   loadPackage(name: string): Promise<void>;
   unpackArchive(bytes: Uint8Array, format: 'zip', options: { extractDir: string }): void;
   runPythonAsync(code: string): Promise<unknown>;
-  toPy(value: unknown): PyProxy;
   /** The Emscripten module; `HEAP8` views the whole WebAssembly memory, which only grows. */
   _module: { HEAP8: { length: number } };
 }
@@ -40,7 +33,7 @@ export function getRuntime(manifestUrl: string, expectedApplicationSha256?: stri
 
 /** SHA-256 of the loaded application package; reports carry it so browser results are distinguishable from native ones. */
 export function loadedApplicationSha256(): string {
-  if (!applicationSha256) throw new ApplicationError('PACKAGE_FAILURE', 'The acoustic runtime is not loaded.');
+  if (!applicationSha256) throw new ApplicationError('PACKAGE_FAILURE', 'The analyzer is not loaded.');
   return applicationSha256;
 }
 
@@ -54,7 +47,7 @@ async function loadRuntime(manifestUrl: string, expectedHash?: string, progress?
   if (manifest.versions.pyodide !== '0.29.5' || manifest.versions.python !== '3.13.2' || manifest.versions.numpy !== '2.2.5' ||
       manifest.versions.parselmouth !== '0.4.7' || manifest.versions.praat !== '6.1.38' ||
       (expectedHash && expectedHash !== manifest.application.sha256)) {
-    throw new ApplicationError('PACKAGE_FAILURE', 'The acoustic runtime and application versions are incompatible.');
+    throw new ApplicationError('PACKAGE_FAILURE', 'The analyzer does not match this version of Vocal Analyzer.');
   }
   const asset = (name: string): Asset => {
     const found = manifest.pyodide.files.find(file => file.path === `${manifest.pyodide.index_url}${name}`);
@@ -63,7 +56,7 @@ async function loadRuntime(manifestUrl: string, expectedHash?: string, progress?
   };
   const numpy = manifest.pyodide.files.find(file => /\/numpy-.*\.whl$/.test(file.path));
   if (!numpy) throw new ApplicationError('PACKAGE_FAILURE', 'NumPy runtime package is missing.');
-  progress?.('Verifying acoustic runtime packages');
+  progress?.('Verifying the analyzer');
   const required = [asset('pyodide.mjs'), asset('pyodide.asm.js'), asset('pyodide.asm.wasm'),
     asset('python_stdlib.zip'), asset('pyodide-lock.json'), numpy, manifest.parselmouth, manifest.application];
   const verified = new Map<string, Uint8Array>();
@@ -87,7 +80,7 @@ async function loadRuntime(manifestUrl: string, expectedHash?: string, progress?
     throw new ApplicationError('PACKAGE_FAILURE', `Unverified runtime asset requested: ${url}`);
   };
   try {
-    progress?.('Starting acoustic runtime');
+    progress?.('Starting the analyzer');
     await import(/* @vite-ignore */ moduleUrl(asset('pyodide.asm.js')));
     const loader = await import(/* @vite-ignore */ moduleUrl(asset('pyodide.mjs'))) as {
       loadPyodide(options: Record<string, unknown>): Promise<Pyodide>;
@@ -107,7 +100,7 @@ json.dumps([platform.python_version(), numpy.__version__, parselmouth.__version_
 `);
     const expectedVersions = [manifest.versions.python, manifest.versions.numpy, manifest.versions.parselmouth, manifest.versions.praat];
     if (typeof actual !== 'string' || JSON.stringify(JSON.parse(actual)) !== JSON.stringify(expectedVersions)) {
-      throw new ApplicationError('PACKAGE_FAILURE', 'Loaded acoustic runtime versions do not match the manifest.');
+      throw new ApplicationError('PACKAGE_FAILURE', 'The loaded analyzer does not match its manifest.');
     }
     applicationSha256 = manifest.application.sha256;
     return py;

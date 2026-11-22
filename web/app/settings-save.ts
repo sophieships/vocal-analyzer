@@ -6,32 +6,56 @@ import { ApplicationError } from './application/contracts';
 import type { SaveStatus } from './components/save-status';
 import { prefs, type PreferencesPatch } from './prefs';
 
-export interface Change {
-  /** Shows the new value. */
-  apply(): void;
+export interface Change<T> {
+  /** The value this change saves. */
+  value: T;
+  /** Reads the value the control shows. */
+  read(): T;
+  /** Shows a value: the change's own at once, the saved one after a failed save. */
+  show(value: T): void;
   save(): Promise<unknown>;
-  /** Shows the value the stores still hold. */
-  revert(): void;
-  /** What is still in effect after a failed save, as a sentence. */
-  inEffect(): string;
+  /** What is still in effect after a failed save, given the saved value, as a sentence. */
+  inEffect(saved: T): string;
 }
 
-// The newest change per status; an older change that settles later leaves the control alone.
-const latest = new WeakMap<SaveStatus, Change>();
+// Per status: the newest change, whether it is still in flight, and the value the stores hold. An
+// older change that settles later leaves the control alone, and a failed one puts back the saved
+// value, which changes only on a successful save and on a load.
+interface Latest { pending: boolean; saved: unknown }
+const latest = new WeakMap<SaveStatus, Latest>();
 
-export function saveChange(status: SaveStatus, change: Change): Promise<void> {
-  latest.set(status, change);
-  change.apply();
+export function saveChange<T>(status: SaveStatus, change: Change<T>): Promise<void> {
+  const before = latest.get(status);
+  // With no save in flight the control shows the saved value.
+  const entry: Latest = { pending: true, saved: before?.pending ? before.saved : change.read() };
+  latest.set(status, entry);
+  const current = () => latest.get(status)!;
+  change.show(change.value);
   status.saving();
   return change.save().then(() => {
-    if (latest.get(status) === change) status.saved();
+    current().saved = change.value;
+    if (current() !== entry) return;
+    entry.pending = false;
+    status.saved();
   }, (error: unknown) => {
     console.warn('Settings save failed', error);
-    if (latest.get(status) !== change) return;
-    change.revert();
+    if (current() !== entry) return;
+    entry.pending = false;
+    change.show(entry.saved as T);
     const refused = authApi.authErrorMessage(error instanceof ApplicationError ? error.status : undefined);
-    status.failed(refused || change.inEffect(), () => { void saveChange(status, change); });
+    status.failed(refused || change.inEffect(entry.saved as T), () => { void saveChange(status, change); });
   });
+}
+
+/**
+ * Records a value a load read from the stores. Returns whether the control may show it, which it
+ * may not while a save on it is in flight: that save shows its own value and then its outcome.
+ */
+export function loadedValue(status: SaveStatus, value: unknown): boolean {
+  const entry = latest.get(status);
+  if (!entry?.pending) return true;
+  entry.saved = value;
+  return false;
 }
 
 /**

@@ -165,7 +165,7 @@ async def upload_audio(
     store = analysis_runtime._get_job_store()
     audio_path = store.artifact_path(job_id, filename)
     try:
-        store.create(
+        created = store.create(
             Job.new(
                 id=job_id,
                 input=settings.model_dump(mode="json", exclude_none=True),
@@ -220,7 +220,9 @@ async def upload_audio(
             store.delete(job_id)
         job_id = accepted
     else:
-        analysis_runtime._submit_analysis(job_id, audio_path, plan)
+        analysis_runtime._submit_analysis(
+            job_id, audio_path, plan, expect=(created.status, created.attempt)
+        )
 
     return JSONResponse({"job_id": job_id})
 
@@ -392,9 +394,12 @@ _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 #: Keys a job's ``input`` carries beside its analysis settings: the practice
 #: record a take belongs to, and for a rerun the original session, its input
 #: hash and whether it analyses Whisper's words or the edited ones, which a
-#: retried rerun keeps (ADR 0004).
+#: retried rerun keeps (ADR 0004), and when it took the edited words.
 JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
-    {"record_id", "rerun_of", "input_sha256", "transcript_source"}
+    {
+        "record_id", "rerun_of", "input_sha256", "transcript_source", "transcript_taken_at",
+        "requested_at",
+    }
 )
 
 
@@ -459,13 +464,15 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
             plan = replace(
                 plan, rerun_of=job.input["rerun_of"], input_sha256=job.input["input_sha256"]
             )
+        retried_input = job.input
         if job.input.get("transcript_source") == "edited":
-            # The source session keeps its edited transcript until a rerun completes.
+            # The source session keeps its edited transcript until a rerun completes, and
+            # the retry takes its words again now.
             plan = replace(
                 plan,
                 edited_transcript=transcript_api.rerun_transcript_edit(job.input["rerun_of"]),
-                edited_taken_at=utc_now(),
             )
+            retried_input = {**job.input, "transcript_taken_at": utc_now()}
     except (TypeError, ValueError, ValidationError) as exc:
         logger.exception("Job %s carries unusable analysis settings.", job_id)
         raise RaisedApiError(
@@ -476,20 +483,15 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
             ),
         ) from exc
 
-    # The transition IS the gate: two concurrent Saves/retries both read the
-    # same submittable status above, but only one wins this status-guarded flip
-    # — the loser answers from the job's actual state instead of double-
-    # submitting the executor. ``error=None`` clears the prior failure so a
-    # retried job carries no stale error dict once it re-queues.
-    transitioned = analysis_runtime._get_job_store().transition(
-        job_id,
-        from_status=job.status,
-        status="queued",
-        phase="queued",
-        message="Queued for analysis",
-        error=None,
+    # The status-and-attempt check IS the gate: two concurrent Saves/retries both read the
+    # same submittable job above, but only one queues it under a new attempt; the loser
+    # answers from the job's actual state instead of double-submitting the executor. The
+    # prior failure is cleared, so a retried job carries no stale error once it re-queues.
+    submitted = analysis_runtime._submit_analysis(
+        job_id, audio_path, plan, expect=(job.status, job.attempt),
+        message="Queued for analysis", input=retried_input,
     )
-    if transitioned is None:
+    if submitted is None:
         current = analysis_runtime._get_job_store().get(job_id)
         if current is None:
             raise RaisedApiError(
@@ -507,8 +509,4 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 details={"status": current.status},
             ),
         )
-    # If this submit raises after the transition above, the job is stranded
-    # queued-with-no-worker; the watchdog's stale-heartbeat sweep is the
-    # designed recovery (it flips the job to error, where retry/delete apply).
-    analysis_runtime._submit_analysis(job_id, audio_path, plan)
     return JSONResponse({"job_id": job_id}, status_code=202)

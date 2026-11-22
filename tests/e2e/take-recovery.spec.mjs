@@ -1,9 +1,8 @@
-// A live take whose tab is killed mid-capture is offered on the next load. The release's
-// fixture runtime has a stand-in Pyodide loader that is enough to start live capture
-// (release-fixture.mjs); Chromium supplies a fake microphone.
+// A live take whose tab is killed mid-capture is offered on the next load. Live capture runs the
+// application's WebAssembly analyzer; Chromium supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, site, agreeToRuntimeDownload, takeLogged } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -17,10 +16,10 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
-    await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+    await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     // The crash loses audio the log has not written yet.
-    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+    await takeLogged(page);
     const devtools = await context.newCDPSession(page);
     const crashed = page.waitForEvent('crash');
     // The crashed renderer never answers the command, so only the crash event is awaited.
@@ -34,10 +33,11 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     await expect(offer.getByRole('button', { name: 'Save and analyze' })).toBeVisible();
     const [download] = await Promise.all([reopened.waitForEvent('download'), offer.getByRole('button', { name: 'Download' }).click()]);
     expect(download.suggestedFilename()).toBe('unsaved-take.wav');
-    // A downloaded take is removed without a confirmation.
+    // A downloaded take is removed without a confirmation, when the undo bar closes 8 s later.
     await offer.getByRole('button', { name: 'Remove from this browser' }).click();
     await expect(offer).toBeHidden();
-    const logged = await reopened.evaluate(() => new Promise((resolve, reject) => {
+    await expect(reopened.locator('.va-undo')).toContainText('Removed the take from this browser');
+    const logged = () => reopened.evaluate(() => new Promise((resolve, reject) => {
       const opening = indexedDB.open('vocal-analyzer-takes');
       opening.onerror = () => reject(opening.error);
       opening.onsuccess = () => {
@@ -46,7 +46,7 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
         count.onerror = () => reject(count.error);
       };
     }));
-    expect(logged).toBe(0);
+    await expect.poll(logged, { timeout: 20000 }).toBe(0);
   } finally {
     await server.close();
   }

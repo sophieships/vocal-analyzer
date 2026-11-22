@@ -36,6 +36,6 @@ export function rowProgress(fraction: number): HTMLElement {
   const percent = Math.max(0, Math.min(100, Math.round(fraction * 100)));
   return el('div', { class: 'va-row__progress', children: [
     el('span', { class: 'va-row__bar', attrs: { 'aria-hidden': 'true' }, children: [el('i', { style: 'width:' + percent + '%' })] }),
-    el('span', { class: 'va-row__pct', text: percent + ' %' }),
+    el('span', { class: 'va-row__pct', text: percent + '%' }),
   ] });
 }

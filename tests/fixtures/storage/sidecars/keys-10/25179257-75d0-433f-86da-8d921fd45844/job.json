@@ -1,0 +1,16 @@
+{
+  "audio_path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "created_at": "2020-01-01T00:04:57.188753+00:00",
+  "error": null,
+  "filename": "xxxxxxxxxxxxxxxxx",
+  "id": "25179257-75d0-433f-86da-8d921fd45844",
+  "input": {},
+  "kind": "analyze",
+  "label": "xxxxxxxxxxxxxxxxx",
+  "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "phase": "done",
+  "result_path": "result.json",
+  "schema_version": "2",
+  "status": "done",
+  "updated_at": "2020-01-01T00:04:57.188753+00:00"
+}

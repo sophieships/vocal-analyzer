@@ -1,5 +1,5 @@
 // The two committed browser backups (ADR 0003 point 5, decision 18) import into a fresh
-// profile. They are substitutes exported from Playwright profiles that analysed the public
+// profile. They are substitutes exported from Playwright profiles that analyzed the public
 // cmu-slt-a0001.wav fixture: version 1 from the September preview, version 2 from main.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

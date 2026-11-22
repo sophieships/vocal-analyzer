@@ -15,6 +15,7 @@ sections:
       - index
       - recording
       - first-result
+      - privacy
 
   - label: Your voice over time
     category: how-to

@@ -1,0 +1,24 @@
+[package]
+name = "vocal-core-py"
+description = "Python binding of vocal-core, imported as vocal_analyzer_core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "vocal_analyzer_core"
+crate-type = ["cdylib"]
+# Its tests are tests/test_rust_core/ through the installed module; a Rust test harness
+# would link libpython, which maturin's extension build leaves unlinked.
+test = false
+doctest = false
+
+[dependencies]
+vocal-core.workspace = true
+pyo3.workspace = true
+numpy.workspace = true
+
+[lints]
+workspace = true

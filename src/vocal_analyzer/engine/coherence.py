@@ -40,7 +40,7 @@ def _select_tilt_value(voice_quality: VoiceQualityResult) -> float | None:
     Skip the raw fallback when ``raw_h1_h2_suppressed_at_high_f0`` is set
     — the extractor has already flagged that raw value as unreliable at
     high F0, and feeding it into coherence would silently contradict the
-    suppression contract honoured elsewhere (e.g. ``preferred_h1_h2_db``).
+    suppression contract honored elsewhere (e.g. ``preferred_h1_h2_db``).
     """
     if voice_quality.corrected_h1_h2_db is not None:
         return voice_quality.corrected_h1_h2_db

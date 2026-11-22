@@ -14,7 +14,7 @@ import textwrap
 
 def _run_without_onnxruntime(code: str) -> subprocess.CompletedProcess:
     # Block onnxruntime from the child interpreter so we exercise the
-    # "extra not installed" behaviour even when the dev environment
+    # "extra not installed" behavior even when the dev environment
     # happens to have it available.
     script = textwrap.dedent(
         f"""

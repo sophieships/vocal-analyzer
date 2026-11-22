@@ -11,7 +11,8 @@ import parselmouth
 import pytest
 
 from benchmarks import neural_pitch
-from benchmarks.neural_pitch import Segment, Track
+from benchmarks.neural_pitch import Segment
+from benchmarks.validation.reference_tracks import Track, nearest_frame_values
 
 SAMPLE_RATE = 16_000
 
@@ -22,36 +23,20 @@ def _harmonic_tone(f0_hz: float, seconds: float = 1.5) -> parselmouth.Sound:
     return parselmouth.Sound(0.3 * values / np.max(np.abs(values)), SAMPLE_RATE)
 
 
-def test_nearest_frame_values_takes_the_nearest_centre_and_drops_far_targets() -> None:
+def test_nearest_frame_values_takes_the_nearest_center_and_drops_far_targets() -> None:
     source = Track(np.array([0.0, 0.016, 0.032]), np.array([100.0, 200.0, 300.0]))
 
-    sampled = neural_pitch.nearest_frame_values(source, np.array([0.0, 0.01, 0.02, 0.05]))
+    sampled = nearest_frame_values(source, np.array([0.0, 0.01, 0.02, 0.05]))
 
-    # 0.05 s is 18 ms from the last centre, beyond half the 16 ms hop.
+    # 0.05 s is 18 ms from the last center, beyond half the 16 ms hop.
     assert sampled.tolist() == [100.0, 200.0, 200.0, 0.0]
-
-
-def test_agreement_labels_keep_agreed_frames_and_mark_disagreement_ambiguous() -> None:
-    ac = np.array([200.0, 200.0, 200.0, 0.0, 200.0, np.nan])
-    cc = np.array([201.0, 400.0, 0.0, 0.0, 206.0, 0.0])
-
-    labels = neural_pitch.agreement_labels(ac, cc, tolerance_cents=50.0)
-
-    # 200 vs 201 Hz is 8.6 cents (agreed); 200 vs 206 Hz is 51.2 cents (ambiguous);
-    # an octave split or one-sided voicing is ambiguous; both unvoiced is 0.
-    assert labels[0] == 200.0
-    assert np.isnan(labels[1])
-    assert np.isnan(labels[2])
-    assert labels[3] == 0.0
-    assert np.isnan(labels[4])
-    assert labels[5] == 0.0
 
 
 def test_labelled_frame_metrics_skip_ambiguous_frames_and_count_octave_errors() -> None:
     labels = np.array([200.0, 200.0, np.nan, 0.0, 200.0])
     estimated = np.array([200.0, 400.0, 100.0, 0.0, 0.0])
 
-    metrics = neural_pitch.labelled_frame_metrics(labels, estimated)
+    metrics = neural_pitch.labeled_frame_metrics(labels, estimated)
 
     assert metrics["ambiguous_frames"] == 1
     assert metrics["frame_count"] == 4

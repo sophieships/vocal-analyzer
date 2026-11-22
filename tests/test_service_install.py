@@ -18,6 +18,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def saved_env(path: Path) -> dict[str, str]:
+    """The variables in a service env file, parsed the way systemd reads its quoted values."""
+    return {
+        name: json.loads(value)
+        for name, value in (line.split("=", 1) for line in path.read_text().splitlines())
+    }
+
+
 def run_installer(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     """Run the installer; a hang fails the test instead of stalling the suite.
 
@@ -82,11 +90,15 @@ def test_installer_persists_private_environment(tmp_path: Path, platform: str) -
         "USER": "test-user",
         "PATH": f"{mocks}:{os.environ['PATH']}",
         "VOCAL_WEB_SECRET": secret,
+        "VOCAL_ALLOWED_HOSTS": "phone.tail.ts.net",
     }
     result = run_installer(env)
     env_file = home / ".config/vocal-analyzer/service.env"
     assert env_file.stat().st_mode & 0o777 == 0o600
-    assert json.loads(env_file.read_text().split("=", 1)[1]) == secret
+    assert saved_env(env_file) == {
+        "VOCAL_WEB_SECRET": secret,
+        "VOCAL_ALLOWED_HOSTS": "phone.tail.ts.net",
+    }
     config = home / (
         "Library/LaunchAgents/com.vocal-analyzer.serve.plist"
         if platform == "Darwin"
@@ -102,25 +114,58 @@ def test_installer_persists_private_environment(tmp_path: Path, platform: str) -
     if platform == "Darwin":
         runner = ROOT / "scripts/run_service.py"
         capture = repo / "capture.py"
-        capture.write_text("import os; print(os.environ['VOCAL_WEB_SECRET'])")
+        capture.write_text(
+            "import os; print(os.environ['VOCAL_WEB_SECRET']); "
+            "print(os.environ['VOCAL_ALLOWED_HOSTS'])"
+        )
         restarted = subprocess.run(
             [sys.executable, str(runner), str(env_file), sys.executable, str(capture)],
-            env={k: v for k, v in env.items() if k != "VOCAL_WEB_SECRET"},
+            env={k: v for k, v in env.items() if not k.startswith("VOCAL_")},
             capture_output=True,
             text=True,
             check=True,
         )
-        assert restarted.stdout.rstrip("\n") == secret
-    # Reinstall without a supplied replacement preserves the credential.
+        assert restarted.stdout == secret + "\nphone.tail.ts.net\n"
+    # Reinstall without a supplied replacement preserves both values.
     env.pop("VOCAL_WEB_SECRET")
+    env.pop("VOCAL_ALLOWED_HOSTS")
     run_installer(env)
-    assert json.loads(env_file.read_text().split("=", 1)[1]) == secret
+    assert saved_env(env_file) == {
+        "VOCAL_WEB_SECRET": secret,
+        "VOCAL_ALLOWED_HOSTS": "phone.tail.ts.net",
+    }
     # An empty value disables the guard (the documented opt-out) and names the
     # key it cleared, so a stale empty export is not a silent downgrade.
     env["VOCAL_WEB_SECRET"] = ""
     cleared = run_installer(env)
     assert "VOCAL_WEB_SECRET is empty" in cleared.stdout
-    assert json.loads(env_file.read_text().split("=", 1)[1]) == ""
+    assert saved_env(env_file) == {
+        "VOCAL_WEB_SECRET": "",
+        "VOCAL_ALLOWED_HOSTS": "phone.tail.ts.net",
+    }
+
+
+def test_runner_reads_a_service_env_written_before_allowed_hosts(tmp_path: Path) -> None:
+    env_file = tmp_path / "service.env"
+    env_file.write_text('VOCAL_WEB_SECRET="old key"\n')
+    capture = tmp_path / "capture.py"
+    capture.write_text(
+        "import os; print(os.environ['VOCAL_WEB_SECRET'], 'VOCAL_ALLOWED_HOSTS' in os.environ)"
+    )
+    restarted = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts/run_service.py"),
+            str(env_file),
+            sys.executable,
+            str(capture),
+        ],
+        env={k: v for k, v in os.environ.items() if not k.startswith("VOCAL_")},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert restarted.stdout == "old key False\n"
 
 
 def test_compose_forwards_secret() -> None:
@@ -135,6 +180,7 @@ def test_verify_requires_rejection_and_authenticated_success(
     monkeypatch: pytest.MonkeyPatch,
     guard_enabled: bool,
 ) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     spec = importlib.util.spec_from_file_location(
         "verify_service", ROOT / "scripts/verify_service.py"
     )

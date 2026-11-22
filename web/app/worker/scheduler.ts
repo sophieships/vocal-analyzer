@@ -61,13 +61,22 @@ type Pending = {
   detach: () => void;
 };
 type LivePending = { resolve: (lease: LiveLease) => void; reject: (error: unknown) => void; detach: () => void };
-const cancelled = () => new ApplicationError('CANCELLED', 'Analysis cancelled.');
+const cancelled = () => new ApplicationError('CANCELLED', 'Analysis canceled.');
 /**
  * A worker whose WebAssembly memory has grown past this size after an operation is terminated,
  * and the next operation starts a new one. The memory never shrinks, so an idle worker would keep
  * the peak of its largest analysis.
  */
 const HEAP_RECYCLE_BYTES = 384 * 2 ** 20;
+/**
+ * An operation whose worker sends no event for this long fails, and its worker is terminated, so a
+ * hung worker does not hold back queued analyses and live capture. The worker reports progress once
+ * per analysis stage. On an iPhone 13 Pro a 180 s take of continuous speech took 253 s to analyze
+ * whole (#581), so a continuous 300 s take is estimated at about 420 s whole, and each of its
+ * stages takes less; the longest stage of a 120 s take is estimated at about 76 s in headless
+ * Chromium, about 190 s for a 300 s take if it grows with duration.
+ */
+const WORKER_INACTIVITY_MS = 600_000;
 
 /** One acoustic owner. Source Files remain with callers and survive transfers/restarts. */
 export class BrowserAnalysisRuntime {
@@ -78,6 +87,7 @@ export class BrowserAnalysisRuntime {
   private closed = false;
   private live: LivePending[] = [];
   private liveActive = false;
+  private inactivity?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly options: RuntimeOptions) {}
 
@@ -180,7 +190,7 @@ export class BrowserAnalysisRuntime {
 
   private getWorker(): WorkerPort {
     if (!this.worker) {
-      if (!this.options.createWorker && typeof Worker === 'undefined') throw new ApplicationError('UNSUPPORTED_BROWSER', 'This browser cannot start an acoustic worker.');
+      if (!this.options.createWorker && typeof Worker === 'undefined') throw new ApplicationError('UNSUPPORTED_BROWSER', 'This browser cannot start the analyzer.');
       this.worker = this.options.createWorker?.() ?? new Worker(new URL('./acoustic.worker.ts', import.meta.url), { type: 'module' });
     }
     return this.worker;
@@ -197,6 +207,7 @@ export class BrowserAnalysisRuntime {
   private finish(report?: Result, error?: unknown): void {
     const pending = this.active;
     this.active = undefined;
+    clearTimeout(this.inactivity);
     if (this.worker) this.idle(this.worker);
     if (pending) {
       pending.detach();
@@ -238,10 +249,20 @@ export class BrowserAnalysisRuntime {
     this.active = pending;
     const epoch = this.epoch;
     const current = () => this.active === pending && this.epoch === epoch && !this.closed;
+    const restartLimit = () => {
+      clearTimeout(this.inactivity);
+      this.inactivity = setTimeout(() => {
+        if (!current()) return;
+        this.resetWorker();
+        this.finish(undefined, new ApplicationError('WORKER_TIMEOUT', 'The analyzer stopped responding.'));
+      }, WORKER_INACTIVITY_MS);
+    };
+    restartLimit();
     try {
       const worker = this.getWorker();
       worker.onmessage = ({ data }) => {
         if (!current()) return;
+        restartLimit();
         try {
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
@@ -266,7 +287,7 @@ export class BrowserAnalysisRuntime {
       worker.onerror = (event) => {
         if (!current()) return;
         this.resetWorker();
-        this.finish(undefined, new ApplicationError('ENGINE_ERROR', event.message || 'Acoustic worker crashed.'));
+        this.finish(undefined, new ApplicationError('ENGINE_ERROR', event.message || 'The analyzer crashed.'));
       };
       worker.onmessageerror = () => {
         if (!current()) return;

@@ -2,8 +2,8 @@
 // apply. Runs against the assembled browser release (see README.md); layout.spec.mjs holds the
 // other layout tests.
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, takeLogged } from './releases.mjs';
 import { defineElementNames, pageProblems, placementProblems, setTextSize, unreachedControls } from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
 import { restoreBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
@@ -16,7 +16,7 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 // text size. In each state:
 // - the page does not scroll sideways;
 // - each primary action is inside the viewport and, scrolled to the middle of the viewport, is
-//   the element under its own centre rather than a sticky bar;
+//   the element under its own center rather than a sticky bar;
 // - the sticky bars stack from the top of the viewport without gaps or overlap;
 // - no control reaches into the side padding of the page's <main>;
 // - no text is cut off by its own box or by an ancestor that hides overflow;
@@ -26,12 +26,13 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 //   Practice's transport from Start until the recap resolves.
 // A failure lists every problem of the test by text size and element.
 test.describe('phone layout of every route', () => {
-  // Opening a saved report and starting a take run on the stand-in Pyodide loader of this
-  // release's fixture runtime (release-fixture.mjs).
+  // Opening a saved report runs on the stand-in Pyodide loader of this release's fixture runtime
+  // (release-fixture.mjs).
   let server;
-  // A voiced take, so the recap offers Save.
-  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
   test.afterAll(async () => { await server?.close(); });
+  // A take hears a steady 200 Hz tone, so it records and its recap offers Save.
+  test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
   const HEIGHTS = { 375: 667, 390: 844 };
 
@@ -44,7 +45,7 @@ test.describe('phone layout of every route', () => {
     await expect(start).toBeEnabled();
     await start.click();
     const listening = page.getByRole('button', { name: 'Stop', exact: true });
-    await startAfterRuntimeDownload(page, listening);
+    await agreeToRuntimeDownload(page, listening);
     await expect(listening).toBeVisible();
   }
 
@@ -92,18 +93,32 @@ test.describe('phone layout of every route', () => {
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
-        // The metric cards and vowel charts sit in families "Everything measured" opens; open them all
-        // to include them.
-        await page.getByRole('button', { name: 'Show everything' }).click();
-        await expect(page.locator('#studio-bays .cell').first()).toBeVisible();
-        await expect(page.locator('#vowel-space-host svg')).toBeVisible();
       },
       actions: page => [
         button(page, 'Play'),
         ['seek bar', page.getByRole('slider', { name: 'Seek within recording' })],
         ['speed button', page.locator('#speed-btn')],
-        button(page, 'Show everything'),
+        ['All measurements button', page.locator('.va-reading__actions[data-place="end"]').getByRole('button', { name: 'All measurements' })],
         ['Edit bands link', page.getByRole('link', { name: 'Edit bands' })],
+      ],
+    },
+    {
+      name: 'All measurements',
+      textSizes: [100, 125, 200],
+      // The header's Back names the recording while the page is open.
+      shell: 'back',
+      backTo: 'take-3',
+      async open(page) {
+        await page.goto(`${server.url}#recordings/take-3`);
+        const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
+        await agreeToRuntimeDownload(page, loaded);
+        await expect(loaded).toBeVisible();
+        await page.locator('.va-reading__actions[data-place="end"]').getByRole('button', { name: 'All measurements' }).click();
+        await expect(page.locator('#studio-measurements .va-measure').first()).toBeVisible();
+        await expect(page.locator('#studio-measurements .va-chart').first()).toBeVisible();
+      },
+      actions: page => [
+        ['first Explain control', page.locator('#studio-measurements .va-explain').first()],
       ],
     },
     {
@@ -135,7 +150,7 @@ test.describe('phone layout of every route', () => {
       async open(page) {
         await openPracticeTake(page);
         // A take shorter than one second of audio is not kept.
-        await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+        await takeLogged(page);
         await page.getByRole('button', { name: 'Stop', exact: true }).click();
         await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
       },
@@ -195,7 +210,7 @@ test.describe('phone layout of every route', () => {
             // cross-origin isolated pages, so the theme is also chosen as the theme toggle does.
             await page.evaluate(theme => { localStorage.setItem('va-theme', theme); }, colorScheme);
             await page.reload();
-            // Three takes 19 days apart: enough for the Progress trend and its "Hear 1 Sep against 20 Sep" link.
+            // Three takes 19 days apart: enough for the Progress trend and its "Hear Sep 1 against Sep 20" link.
             await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
             await route.open(page);
             await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
@@ -206,7 +221,7 @@ test.describe('phone layout of every route', () => {
               const at = `${textSize}% text:`;
               await scrollToTop(page, route.shell);
               for (const problem of await shellControlProblems(page)) problems.push(`${at} ${problem}`);
-              for (const [label, action] of [...shell(page, route.shell), ...route.actions(page)]) {
+              for (const [label, action] of [...shell(page, route.shell, route.backTo), ...route.actions(page)]) {
                 if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
                 else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
               }

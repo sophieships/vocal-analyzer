@@ -29,11 +29,11 @@ function targetAt(exercise: Exercise, t: number): number | null {
   return points[points.length - 1].value;
 }
 
-/** The ribbon's area and centre line as SVG paths in the plot's 0–100 box, with "now" at `nowX` and exercise time `nowS`. */
+/** The ribbon's area and center line as SVG paths in the plot's 0–100 box, with "now" at `nowX` and exercise time `nowS`. */
 export function ribbonPaths(exercise: Exercise, nowS: number, domain: Domain, nowX: number) {
   const perS = nowX / CONTOUR_PAST_S;
   const y = (value: number) => (100 - L.pitchFraction(value, domain.min, domain.max) * 100).toFixed(1);
-  const upper: string[] = [], lower: string[] = [], centre: string[] = [];
+  const upper: string[] = [], lower: string[] = [], center: string[] = [];
   const steps = Math.floor((CONTOUR_PAST_S + (100 - nowX) / perS) / STEP_S + 1e-9);
   for (let i = 0; i <= steps; i++) {
     const s = i * STEP_S - CONTOUR_PAST_S;
@@ -43,8 +43,8 @@ export function ribbonPaths(exercise: Exercise, nowS: number, domain: Domain, no
     const edge = L.toleranceRange(exercise, value);
     upper.push(x + ' ' + y(edge.high));
     lower.unshift(x + ' ' + y(edge.low));
-    centre.push(x + ' ' + y(value));
+    center.push(x + ' ' + y(value));
   }
-  if (!centre.length) return { area: '', centre: '' };
-  return { area: 'M ' + upper.concat(lower).join(' L ') + ' Z', centre: 'M ' + centre.join(' L ') };
+  if (!center.length) return { area: '', center: '' };
+  return { area: 'M ' + upper.concat(lower).join(' L ') + ' Z', center: 'M ' + center.join(' L ') };
 }

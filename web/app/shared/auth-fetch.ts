@@ -1,5 +1,5 @@
 export const STORAGE_KEY = 'va.remoteAuthKey';
-export const HEADER = 'X-Vocal-Auth';
+const HEADER = 'X-Vocal-Auth';
 const MUTATING = ['POST', 'PUT', 'PATCH', 'DELETE'];
 type StorageWindow = Pick<Window, 'localStorage'>;
 
@@ -40,11 +40,11 @@ export function setKey(win: StorageWindow, value: string | null | undefined) {
 
 export function authErrorMessage(status: number | undefined) {
   if (status === 401) {
-    return 'This server needs your access key on writes — set it in '
+    return 'This server needs your access key to save. Set it in '
       + 'Settings → Remote access, then try again.';
   }
   if (status === 403) {
-    return 'Your access key was refused — update it in '
+    return 'Your access key was refused. Update it in '
       + 'Settings → Remote access, then try again.';
   }
   return null;

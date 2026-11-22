@@ -1,4 +1,4 @@
-"""Behaviour coverage for the browser build's storage controls in Settings (settings-device.ts).
+"""Behavior coverage for the browser build's storage controls in Settings (settings-device.ts).
 
 These tests boot settings.ts under jsdom with a stubbed application and its
 browser storage operations, click every storage, backup, package and
@@ -55,6 +55,13 @@ _DOM_SCENARIOS = {
         "capabilities": _TRANSCRIPTION_NONE,
         "whisper_backend": "auto",
         "device": {"grant": True, "speaker_installed": True},
+    },
+    # The same, where an analysis or the update at startup installs the runtime after its removal.
+    "browser_device_download_elsewhere": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "download_elsewhere": True},
     },
     # The same, but the browser refuses persistent storage.
     "browser_device_denied": {
@@ -189,32 +196,76 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
     # The section's heading names the runtime, so only the other packages have their own.
     assert initial["packageTitles"] == [
         "Speaker similarity model",
-        "Model package speaker (version 2)",
+        "Model speaker (version 2)",
     ]
     assert initial["packageStatus"][0] == (
-        "Installed · 11 MB download · 25 MB of files on this device"
+        "Installed. 11 MB download, 25 MB on this device."
     )
     assert initial["runtimeHelp"].endswith(
-        "Removing the analysis runtime frees 25 MB. "
+        "Removing the analyzer frees 25 MB. "
         "It downloads again the next time you analyze a recording."
     )
     assert "frees 26 MB" in initial["modelHelp"]
     # Removal while an analysis or live recording holds the runtime says what is using it.
     assert device["inUseStatus"] == (
-        "This package is in use by an analysis, a live recording or a download in this tab "
+        "It is in use by an analysis, a live recording or a download in this tab "
         "or another Vocal Analyzer tab. Remove it after that finishes."
     )
-    assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
+    assert device["afterRemoval"]["runtimeHelp"].endswith(
+        "It downloads the first time you analyze a recording."
+    )
     assert device["afterRemoval"]["runtimeInstallVisible"] is True
-    # A model package this release does not publish can only be removed.
-    assert device["modelButtons"] == ["Remove package"]
-    assert device["modelEntryPresent"] is False
-    assert settings_device["browser_device"]["deviceLog"]["removedPackages"] == [
-        "runtime-1",
-        "runtime-1",
-        "speaker@2",
-    ]
 
+
+def test_the_analyzer_section_shows_a_runtime_that_another_surface_installed(
+    settings_device: dict[str, dict],
+) -> None:
+    device = settings_device["browser_device_download_elsewhere"]["device"]
+    assert device["afterDownloadElsewhere"] == {
+        "status": "Installed. 11 MB download, 25 MB on this device.",
+        "removeVisible": True,
+    }
+
+
+def test_removing_the_current_runtime_asks_first_and_keep_it_leaves_it_installed(
+    settings_device: dict[str, dict],
+) -> None:
+    device = settings_device["browser_device"]["device"]
+    assert device["runtimeSheets"][:1] == [
+        {
+            "title": "Remove the analyzer?",
+            "body": "It downloads again the next time you analyze a recording.",
+            "buttons": ["Keep it", "Remove the analyzer"],
+            "focused": "Keep it",
+        }
+    ]
+    assert device["runtimeKept"] == {
+        "removed": [],
+        "status": "Installed. 11 MB download, 25 MB on this device.",
+    }
+    assert len(device["runtimeSheets"]) == 3
+
+
+def test_removing_an_older_package_shows_the_undo_bar_and_removes_it_once_the_bar_ends(
+    settings_device: dict[str, dict],
+) -> None:
+    rendered = settings_device["browser_device"]
+    device = rendered["device"]
+    # A model package this release does not publish can only be removed.
+    assert device["modelButtons"] == ["Remove"]
+    removed_runtime = ["runtime-1", "runtime-1"]
+    assert device["modelPending"] == {
+        "undoBar": "Removed Model speaker (version 2)",
+        "entryShown": False,
+        "removed": removed_runtime,
+    }
+    assert device["modelUndone"] == {
+        "undoBar": None,
+        "entryShown": True,
+        "removed": removed_runtime,
+    }
+    assert device["modelEntryPresent"] is False
+    assert rendered["deviceLog"]["removedPackages"] == [*removed_runtime, "speaker@2"]
 
 
 def test_browser_settings_offers_the_releases_speaker_model_with_its_download_size(
@@ -235,9 +286,9 @@ def test_browser_settings_removes_the_installed_speaker_model_through_speaker_in
     rendered = settings_device["browser_device_speaker_installed"]
     device = rendered["device"]
     assert device["initial"]["speakerStatus"] == (
-        "Installed · 39 MB download · 39 MB of files on this device"
+        "Installed. 39 MB download, 39 MB on this device."
     )
-    assert device["initial"]["speakerButtons"] == ["Remove package"]
+    assert device["initial"]["speakerButtons"] == ["Remove"]
     assert device["initial"]["speakerHelp"].endswith(
         "Removing it keeps your results and references; "
         "analyses go without it until you install it again."
@@ -254,7 +305,8 @@ def test_browser_settings_removes_the_installed_speaker_model_through_speaker_in
         "buttons": ["Install"],
     }
 
-def test_browser_settings_downloads_unindexed_files_and_deletes_only_after_confirmation(
+
+def test_browser_settings_downloads_stray_files_and_deletes_them_with_the_undo_bar(
     settings_device: dict[str, dict],
 ) -> None:
     rendered = settings_device["browser_device"]
@@ -266,12 +318,17 @@ def test_browser_settings_downloads_unindexed_files_and_deletes_only_after_confi
         "vocal-analyzer-file-file-b.ogg",
     ]
     assert device["unindexedStatus"] == "Downloaded 2 files."
-    assert device["confirms"][0] == {
-        "title": "Delete 2 stored files?",
-        "body": "Files you have not downloaded cannot be recovered.",
-        "buttons": ["Keep it", "Delete 2 stored files"],
-        "focused": "Keep it",
+    assert device["strayPending"] == {
+        "sheet": False,
+        "undoBar": "Deleted 2 stray files",
+        "rowHidden": True,
+        "removed": [],
     }
-    assert device["removedAfterDeclining"] == []
+    assert device["strayUndone"] == {
+        "sheet": False,
+        "undoBar": None,
+        "rowHidden": False,
+        "removed": [],
+    }
     assert rendered["deviceLog"]["removedFiles"] == ["file-a", "file-b"]
     assert device["unindexedHiddenAfterDelete"] is True

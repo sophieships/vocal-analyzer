@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from math import isfinite
-from typing import Literal, TypeAlias, cast
+from typing import Literal, TypeAlias, TypeVar, cast
 
 import numpy as np
 
@@ -21,8 +22,12 @@ from vocal_analyzer.models.coercion import (
     deserialize_optional_positive,
 )
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, LEGACY_RESULT_PROFILE_KEY
+from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
+from vocal_analyzer.models.sibilant_moments import SibilantBandMoments, check_spectral_moments
 
 logger = logging.getLogger(__name__)
+
+_Block = TypeVar("_Block")
 
 VowelClassName: TypeAlias = Literal[
     "close-front",
@@ -267,7 +272,7 @@ class PerVowelEvidence:
     """Coverage evidence for a per-vowel formant analysis.
 
     Descriptive-only — captures how many segments / vowel classes a result
-    was built from, and which language model's vowel centres were used to
+    was built from, and which language model's vowel centers were used to
     group them. Attached to :class:`PerVowelFormantAnalysis` so renderers
     can flag narrow-coverage results without re-counting the lists.
     """
@@ -276,7 +281,7 @@ class PerVowelEvidence:
     vowel_class_count: int
     mean_stability: float | None = None
     # Name of the vowel-classification heuristic / language model whose
-    # centres were used to group segments. "english_heuristic" is the
+    # centers were used to group segments. "english_heuristic" is the
     # default today; kept as a field so future goal-profile work can
     # record that a non-English inventory was applied.
     language_model: str = "english_heuristic"
@@ -510,14 +515,6 @@ class FormantResult:
         if self.per_vowel is not None:
             return self.per_vowel.aggregate
         return None
-
-    def primary_source(self) -> str:
-        """Return the analysis mode currently backing the flat aggregate fields."""
-        if self.whole_recording is not None:
-            return "whole-recording"
-        if self.per_vowel is not None:
-            return "per-vowel"
-        return "unavailable"
 
     @property
     def f1_median(self) -> float:
@@ -829,7 +826,7 @@ class VoiceQualityResult:
             raw_preferred = None
         if raw_preferred not in valid_metrics:
             logger.warning(
-                "Ignoring unrecognised preferred_metric %r during "
+                "Ignoring unrecognized preferred_metric %r during "
                 "deserialization; treating as None.",
                 raw_preferred,
             )
@@ -910,23 +907,16 @@ class SibilantResult:
     segment_count: int
     total_duration_s: float
     method: SibilantMethodName = "energy"
+    wide_band: SibilantBandMoments | None = None
 
     def __post_init__(self) -> None:
-        positive_metrics = {
-            "center_of_gravity_hz": self.center_of_gravity_hz,
-            "spread_hz": self.spread_hz,
-            "total_duration_s": self.total_duration_s,
-        }
-        for name, value in positive_metrics.items():
-            if not isfinite(value) or value <= 0:
-                raise ValueError(f"{name} must be finite and positive, got {value!r}")
-        finite_metrics = {
-            "skewness": self.skewness,
-            "kurtosis": self.kurtosis,
-        }
-        for name, value in finite_metrics.items():
-            if not isfinite(value):
-                raise ValueError(f"{name} must be finite, got {value!r}")
+        check_spectral_moments(
+            self.center_of_gravity_hz, self.spread_hz, self.skewness, self.kurtosis
+        )
+        if not isfinite(self.total_duration_s) or self.total_duration_s <= 0:
+            raise ValueError(
+                f"total_duration_s must be finite and positive, got {self.total_duration_s!r}"
+            )
         if self.segment_count <= 0:
             raise ValueError(f"segment_count must be positive, got {self.segment_count!r}")
         if self.method not in VALID_SIBILANT_METHODS:
@@ -943,7 +933,7 @@ class SibilantResult:
             "segment_count": self.segment_count,
             "total_duration_s": self.total_duration_s,
             "method": self.method,
-        }
+        } | ({} if self.wide_band is None else {"wide_band": self.wide_band.to_dict()})
 
     @classmethod
     def from_dict(cls, data: dict) -> SibilantResult | None:
@@ -953,7 +943,7 @@ class SibilantResult:
             method = data.get("method", "energy")
             if method not in VALID_SIBILANT_METHODS:
                 logger.warning(
-                    "Ignoring unrecognised SibilantResult method %r; dropping record.",
+                    "Ignoring unrecognized SibilantResult method %r; dropping record.",
                     method,
                 )
                 return None
@@ -965,6 +955,7 @@ class SibilantResult:
                 segment_count=segment_count,
                 total_duration_s=float(data["total_duration_s"]),
                 method=method,
+                wide_band=SibilantBandMoments.from_dict(data.get("wide_band")),
             )
         except (KeyError, TypeError, ValueError):
             logger.warning(
@@ -1086,7 +1077,7 @@ class MetricEvidence:
         raw_confidence = data.get("confidence")
         if raw_confidence not in VALID_CONFIDENCE_LEVELS:
             logger.warning(
-                "Ignoring unrecognised MetricEvidence confidence %r; treating as 'unavailable'.",
+                "Ignoring unrecognized MetricEvidence confidence %r; treating as 'unavailable'.",
                 raw_confidence,
             )
             raw_confidence = "unavailable"
@@ -1173,7 +1164,7 @@ class F0TiltCoherence:
         raw_classification = data.get("classification")
         if raw_classification not in VALID_F0_TILT_COHERENCE_CLASSES:
             logger.warning(
-                "Ignoring unrecognised F0TiltCoherence classification %r; dropping record.",
+                "Ignoring unrecognized F0TiltCoherence classification %r; dropping record.",
                 raw_classification,
             )
             return None
@@ -1185,12 +1176,12 @@ class F0TiltCoherence:
 class SpeakerSimilarityResult:
     """Cosine similarity between the current recording and an enrolled reference.
 
-    Descriptive only. This is not speaker verification, not a judgement of
+    Descriptive only. This is not speaker verification, not a judgment of
     the person, and not a substitute for acoustic measures. The reference is
     user-supplied; no default references ship with the project.
 
     ``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two
-    L2-normalised embeddings. The pair of model name/version fields lets the
+    L2-normalized embeddings. The pair of model name/version fields lets the
     UI (and future integrity checks) surface when the live recording and the
     stored enrollment were computed under different embedding models — a
     comparison across models is not meaningful and the analyzer treats it as
@@ -1252,6 +1243,14 @@ class SpeakerSimilarityResult:
             return None
 
 
+def _optional_block(data: dict, key: str, reader: Callable[[dict], _Block | None]) -> _Block | None:
+    """``reader`` applied to the dict under ``key``; ``None`` when it is absent or not a dict."""
+    payload = data.get(key)
+    if payload is not None and not isinstance(payload, dict):
+        logger.warning("%s payload is %s, not dict; ignoring.", key, type(payload).__name__)
+    return reader(payload) if isinstance(payload, dict) else None
+
+
 @dataclass
 class AnalysisResult:
     """Complete analysis result for a single audio recording."""
@@ -1265,6 +1264,7 @@ class AnalysisResult:
     sibilants: SibilantResult | None = None
     voice_quality_perception: VoiceQualityPerceptionResult | None = None
     speaker_similarity: SpeakerSimilarityResult | None = None
+    resonance_scale: ResonanceScaleResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
     # Structured per-metric confidence — parallel to
     # ``measurement_warnings``, keyed by metric name (``"pitch"``,
@@ -1335,6 +1335,8 @@ class AnalysisResult:
             result["voice_quality_perception"] = self.voice_quality_perception.to_dict()
         if self.speaker_similarity is not None:
             result["speaker_similarity"] = self.speaker_similarity.to_dict()
+        if self.resonance_scale is not None:
+            result["resonance_scale"] = self.resonance_scale.to_dict()
         if self.measurement_warnings:
             result["measurement_warnings"] = list(self.measurement_warnings)
         if self.metric_evidence:
@@ -1351,70 +1353,21 @@ class AnalysisResult:
 
     @classmethod
     def from_dict(cls, data: dict) -> AnalysisResult:
-        voice_quality_payload = data.get("voice_quality")
-        if voice_quality_payload is not None and not isinstance(voice_quality_payload, dict):
-            logger.warning(
-                "voice_quality payload is %s, not dict; ignoring.",
-                type(voice_quality_payload).__name__,
-            )
-        voice_quality = (
-            VoiceQualityResult.from_dict(voice_quality_payload)
-            if isinstance(voice_quality_payload, dict)
-            else None
+        voice_quality = _optional_block(data, "voice_quality", VoiceQualityResult.from_dict)
+        intensity = _optional_block(data, "intensity", IntensityResult.from_dict)
+        sibilants = _optional_block(data, "sibilants", SibilantResult.from_dict)
+        voice_quality_perception = _optional_block(
+            data, "voice_quality_perception", VoiceQualityPerceptionResult.from_dict
         )
-        intensity_payload = data.get("intensity")
-        if intensity_payload is not None and not isinstance(intensity_payload, dict):
-            logger.warning(
-                "intensity payload is %s, not dict; ignoring.",
-                type(intensity_payload).__name__,
-            )
-        intensity = (
-            IntensityResult.from_dict(intensity_payload)
-            if isinstance(intensity_payload, dict)
-            else None
+        speaker_similarity = _optional_block(
+            data, "speaker_similarity", SpeakerSimilarityResult.from_dict
         )
-        sibilants_payload = data.get("sibilants")
-        if sibilants_payload is not None and not isinstance(sibilants_payload, dict):
-            logger.warning(
-                "sibilants payload is %s, not dict; ignoring.",
-                type(sibilants_payload).__name__,
-            )
-        sibilants = (
-            SibilantResult.from_dict(sibilants_payload)
-            if isinstance(sibilants_payload, dict)
-            else None
-        )
-        voice_quality_perception_payload = data.get("voice_quality_perception")
-        if voice_quality_perception_payload is not None and not isinstance(
-            voice_quality_perception_payload, dict
-        ):
-            logger.warning(
-                "voice_quality_perception payload is %s, not dict; ignoring.",
-                type(voice_quality_perception_payload).__name__,
-            )
-        voice_quality_perception = (
-            VoiceQualityPerceptionResult.from_dict(voice_quality_perception_payload)
-            if isinstance(voice_quality_perception_payload, dict)
-            else None
-        )
-        speaker_similarity_payload = data.get("speaker_similarity")
-        if speaker_similarity_payload is not None and not isinstance(
-            speaker_similarity_payload, dict
-        ):
-            logger.warning(
-                "speaker_similarity payload is %s, not dict; ignoring.",
-                type(speaker_similarity_payload).__name__,
-            )
-        speaker_similarity = (
-            SpeakerSimilarityResult.from_dict(speaker_similarity_payload)
-            if isinstance(speaker_similarity_payload, dict)
-            else None
-        )
+        resonance_scale = _optional_block(data, "resonance_scale", ResonanceScaleResult.from_dict)
         spectral_tilt = deserialize_optional_finite(data.get("spectral_tilt"))
         if voice_quality is None and spectral_tilt is not None:
             # This legacy rehydration path converts a bare
             # `spectral_tilt` payload (produced before VoiceQualityResult
-            # existed) into a VoiceQualityResult, but must honour the high-F0
+            # existed) into a VoiceQualityResult, but must honor the high-F0
             # suppression rule: at pitch > HIGH_F0_SUPPRESSION_HZ the raw H1-H2
             # is no longer trustworthy, so promoting it to preferred_metric
             # would silently re-introduce the suppression-bypass bug.
@@ -1465,15 +1418,7 @@ class AnalysisResult:
                 LEGACY_RESULT_PROFILE_KEY,
             )
             raw_profile = LEGACY_RESULT_PROFILE_KEY
-        coherence_payload = data.get("f0_tilt_coherence")
-        f0_tilt_coherence: F0TiltCoherence | None = None
-        if isinstance(coherence_payload, dict):
-            f0_tilt_coherence = F0TiltCoherence.from_dict(coherence_payload)
-        elif coherence_payload is not None:
-            logger.warning(
-                "f0_tilt_coherence payload is %s, not dict; ignoring.",
-                type(coherence_payload).__name__,
-            )
+        f0_tilt_coherence = _optional_block(data, "f0_tilt_coherence", F0TiltCoherence.from_dict)
         return cls(
             audio_info=AudioInfo.from_dict(data["audio_info"]),
             pitch=PitchResult.from_dict(data["pitch"]),
@@ -1484,6 +1429,7 @@ class AnalysisResult:
             sibilants=sibilants,
             voice_quality_perception=voice_quality_perception,
             speaker_similarity=speaker_similarity,
+            resonance_scale=resonance_scale,
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
             goal_profile=raw_profile,

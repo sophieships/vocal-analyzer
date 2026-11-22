@@ -254,12 +254,12 @@ def _speaker_similarity(**overrides) -> SpeakerSimilarityResult:
 def test_render_markdown_shows_speaker_similarity_when_present():
     md = _render(speaker_similarity=_speaker_similarity())
 
-    assert "### Speaker Similarity (Descriptive Cue)" in md
+    assert "### Speaker Similarity" in md
     assert "**Cosine similarity:** 0.842" in md
     assert "`my_target`" in md
     assert "wespeaker_voxceleb_resnet34@LM" in md
-    assert "not speaker verification" in md.lower()
-    assert "judgement" in md.lower()
+    assert "speaker-recognition model" in md
+    assert "not a gender score" in md
 
 
 def test_render_markdown_omits_speaker_similarity_when_absent():
@@ -282,7 +282,7 @@ def test_render_analysis_shows_speaker_similarity_cue(capsys):
     assert "cosine 0.842" in captured.out
     assert "my_target" in captured.out
     assert "wespeaker_voxceleb_resnet34@LM" in captured.out
-    assert "not speaker verification" in captured.out.lower()
+    assert "speaker-recognition" in captured.out
 
 
 def test_render_analysis_omits_speaker_similarity_when_absent(capsys):
@@ -384,20 +384,17 @@ def test_render_markdown_legacy_pitch_expressiveness_fallback():
     assert "**Pitch expressiveness:** unavailable in this saved result" in md
 
 
-def test_render_analysis_annotates_primary_metric_with_low_confidence():
+def test_render_analysis_annotates_primary_metric_with_low_confidence(monkeypatch):
     result = _make_result()
     result.metric_evidence = {
         "pitch": MetricEvidence(confidence="high"),
         "resonance": MetricEvidence(confidence="low", reasons=["high_f0_burg_instability"]),
     }
-    metrics = build_metric_displays(result)
-    summary = generate_summary(result)
-
+    monkeypatch.setattr(console, "_width", 200)
     with console.capture() as capture:
-        render_analysis(result, summary, metrics=metrics)
+        render_analysis(result, generate_summary(result), metrics=build_metric_displays(result))
 
-    output = capture.get()
-    assert "(low confidence)" in output
+    assert "(low confidence)" in capture.get()
 
 
 def test_render_analysis_omits_confidence_annotation_when_all_high():

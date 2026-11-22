@@ -34,7 +34,9 @@ test('clock inconsistency logs both times once per take and still delivers every
     h.event({ type: 'packet', packet: { frame: { timestamp_s: 2, duration_s: 0.02 } } });
     assert.equal(warnings.length, take + 1);
     assert.equal(warnings[take][1].frameEnd, 1.02); assert.equal(warnings[take][1].captureNow, 0.02);
-    assert.equal(client.getState(), 'running'); client.discard();
+    assert.equal(client.getState(), 'running');
+    client.stop(); h.worklet().port.onmessage({ data: { type: 'flushed', totalFrames: 960 } });
+    h.event({ type: 'stopped', jobId: null }); assert.equal(client.getState(), 'idle');
   }
   assert.equal(packets, 6);
 });

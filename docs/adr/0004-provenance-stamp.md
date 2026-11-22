@@ -4,7 +4,7 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 
 ## Context
 
-`<agent notes>` §3.3: the browser writes a provenance object when it creates a job
+`2026-10-23-architecture-design/data-model.md` §3.3: the browser writes a provenance object when it creates a job
 (`application/browser.ts:142–143`: the settings, the config, the catalog profile with the raw
 preferences, `runtime {id, version}` and the model list), reads it back to build the worker task
 (`browser.ts:104–109`) and copies it onto the session row when the job completes (`storage/store.ts:226–227`,
@@ -51,13 +51,32 @@ output carry a top-level `provenance` object beside `analysis`:
   copies the original session's hash and records `rerun_of`. Browser: `startAnalysis` and
   `finalizeRecording` hash the `File` they receive before `analyzableFile` runs; the over-length retry
   in `startAnalysisWithinCap` passes the original file's hash with the trimmed file; `rerunSession`
-  copies the stored session's hash. When the analysed bytes differ from the input (browser FLAC/M4A
-  decode, an over-length trim), `stored_sha256` carries the hash of the analysed file; otherwise it is
+  copies the stored session's hash. When the analyzed bytes differ from the input (browser FLAC/M4A
+  decode, an over-length trim), `stored_sha256` carries the hash of the analyzed file; otherwise it is
   null. The two runtimes therefore agree on `input_sha256` for the same file.
   Amended 2026-10-30: a completed rerun replaces its source session. When the rerun finishes, the
   source session is deleted and the rerun's session takes over its label and practice-record link; a
   failed or cancelled rerun leaves the source as it was. `rerun_of` stays as provenance and may name a
-  session that no longer exists.
+  session that no longer exists. Installed: the replacement runs after the rerun's `done` write, so
+  `jobs.db` indexes `rerun_of` (migration 4, #1396) and the boot sweep `finish_rerun_replacements`
+  finishes the replacement for every done rerun whose source is still saved, after a crash between
+  the two writes or a failed replacement. Each replacement step is skipped when already done.
+  Extended 2026-11-08 (#1397): a recording keeps one session after its reruns, the newest rerun
+  request's, whatever order the reruns finish in. When rerun R of source S finishes: (1) a done rerun
+  of S requested after R exists, so R is discarded; (2) S is saved, so R replaces it; (3) S is gone
+  and done reruns of S requested before R exist, so R replaces them, taking the newest one's
+  practice-record link and edited transcript and deleting all of them; (4) none of them is left,
+  because the person deleted the recording, so R is discarded. Discarding deletes R the way the
+  person's delete does (installed `store.delete(R, remember=True)`; browser tombstone plus
+  `deleteSessionRows` in the `completeJob` transaction) and sends no notice. Request order: the
+  installed rerun job records `requested_at` in its input when `rerun_session` creates it, since its
+  `created_at` is the take's date; a retry keeps it. A rerun with no `requested_at`, made before
+  this, counts as older than any that has it, and of two such reruns the later finisher wins. The
+  browser rerun job's `created_at` is its request time. The installed rule runs in
+  `replace_rerun_source`, which marks the winner `replaced_source` before it deletes anything, so a
+  second run finishes a cut-short replacement and never discards the winner; the browser rule runs
+  in `replaceRerunSource` inside `completeJob`'s transaction. Accepted limit, installed only: a
+  discard runs after the `done` write, so a crash between the two leaves R listed.
   Amended 2026-11-04 (#1334): a rerun keeps its take's date. The installed rerun job is created with
   the source job's `created_at`, and the browser rerun job with the source session's `timestamp`,
   so a rerun of a rerun keeps the first take's date. The analysis time stays in the job's
@@ -69,10 +88,12 @@ output carry a top-level `provenance` object beside `analysis`:
   session row's `editedTranscript` in the browser; the report blob keeps schema `"2"`. A rerun with
   `transcript_source=edited` analyses those words instead of running Whisper, and its block adds
   `transcript_source: "edited"`, `edited_word_count` (the words Whisper did not write there) and
-  `method_versions.transcript_edit`; a report analysed with Whisper's words has neither field. The
+  `method_versions.transcript_edit`; a report analyzed with Whisper's words has neither field. The
   completed rerun takes the source's edited transcript over with the source, and sets its
   `consumed_by` to `{method_version, job_id, at}` when the rerun used it, `at` being when the rerun
-  read the words; an edit saved after that reads as newer than the analysis.
+  read the words; an edit saved after that reads as newer than the analysis. The installed rerun
+  stores that time as `transcript_taken_at` in its job input, and a retry replaces it. A rerun that
+  already has its own edited transcript keeps it.
 - `runtime`: installed `{kind: "installed", package_version, revision, revision_source}`. A wheel or
   sdist built from a checkout gets the revision written into `vocal_analyzer/_build.py` by
   `scripts/hatch_build.py` (which stamps nothing today); the Docker builder has no `.git`
@@ -180,11 +201,11 @@ already reserves.
 
 ## Evidence
 
-`<agent notes>` §3.3; `models/results.py:1310, 1521`; `summaries/presentation.py:68–95`;
+`2026-10-23-architecture-design/data-model.md` §3.3; `models/results.py:1310, 1521`; `summaries/presentation.py:68–95`;
 `engine/analyzer.py:910–935`; `pipeline.py:284–296`; `web/app/storage/types.ts:7–19, 70–80`;
 `web/app/application/browser.ts:104–109, 142–143, 236`; `web/app/storage/store.ts:226–227`;
 `web/app/application/audio-length.ts:48`; `web/uploads.py:60–72`; `web/realtime_api.py:488`;
 `web/jobs_api.py:426`; `web/sessions_api.py:506`; `web/analysis_runtime.py:622, 638`;
 `scripts/hatch_build.py:25–35`; `scripts/install_service.sh:62, 130`; `web/browser-runtime/build.py:496–497`;
-`engine/audio.py:255–262`; `spikes/praat_browser/compare.py:100–101`; `<agent notes>` A1, A3,
+`engine/audio.py:255–262`; `spikes/praat_browser/compare.py:100–101`; `2026-10-23-architecture-design/crosscheck/README.md` A1, A3,
 U-X7, U-C3 and round 2 findings R2-3, R2-5, R2-7, R2-8, R2-9.

@@ -14,6 +14,7 @@ import { copyExposure } from './take-context';
 import { persistExposure } from './transport';
 import { syncTransportStatus } from './transport-status';
 import type { PracticeState } from './types';
+import { takeLive } from './take-machine';
 
 export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
@@ -22,7 +23,7 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // keep per-frame `raw` for the marker position so scales keep their instant
   // feel. stateFor reads the bands at call time through takeBands(), so band
   // edits apply between takes without rebuilding the reducers while a live
-  // take keeps its frozen pair. Both reducers always run — the trace colour
+  // take keeps its frozen pair. Both reducers always run — the trace color
   // and the summary stay correct even when a gauge is hidden.
   var pitchDisplay = L.createFeedbackDisplay({
     holdMs: 600,
@@ -33,7 +34,7 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
       return reading.state === "none" ? null : reading.state;
     },
   });
-  // A faint "centre" marker alongside the live pitch needle: the running median
+  // A faint "center" marker alongside the live pitch needle: the running median
   // speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
   // live to show contour — but the training outcome is where the median sits,
   // not whether every syllable is in the target band; this marks that central tendency
@@ -119,11 +120,16 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   }
   if (disp != null) state.dispersionSamples.push(disp);
 
-  // Both displays advance on every packet (trace colour + summary stay
+  // Both displays advance on every packet (trace color + summary stay
   // correct even when a gauge is hidden); visible gauges render from them.
   var pitchView = readouts.pitchDisplay.update(nowMs, voicedF0);
   var centerView = readouts.pitchCenter.update(nowMs, scoredPitchF0);
-  var dispView = readouts.dispersionDisplay.update(nowMs, disp);
+  // The resonance window spans the take's last 3 s of voiced time, so a silent
+  // frame neither adds a sample nor ages one out: through silence the median
+  // stays where the voice left it. The readout fades on the pitch readout's
+  // schedule, once the voice has been gone longer than its hold.
+  var dispView = readouts.dispersionDisplay.update(state.voicedS * 1000, disp);
+  var dispShown = pitchView.phase === "idle" ? { ...dispView, phase: "idle" } : dispView;
   // The trace draws the rolling median only while the voice sounds, so a
   // silent stretch is a gap like the pitch trace's, not the held median.
   state.resonanceTrace.push(voiced && dispView.phase !== "idle" ? dispView.value : null);
@@ -141,7 +147,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   state.live = {
     pitchView: pitchView,
     centerView: centerView,
-    dispView: dispView,
+    dispView: dispShown,
     level: L.levelFraction(frame.rms_dbfs ?? null),
   };
   state.levels.push(state.live.level);
@@ -169,7 +175,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
 export function renderLive(surface: PracticeSurface) {
   const { state, ui } = surface;
   const live = state.live;
-  if (!live || !state.running || surface.figures.held()) return;
+  if (!live || !takeLive(state) || surface.figures.held()) return;
   // The clock is a session fact, not a voicing fact: it ticks through silence once the voice has
   // started. The time inside the band shows only in Guide, and only against a pitch band. A packet
   // carries audio from before it arrived, so the band's count can run ahead of the clock; it
@@ -195,7 +201,7 @@ export function renderLive(surface: PracticeSurface) {
 }
 
 // One shared coalescer: rAF in the browser (and the jsdom harness), synchronous
-// when requestAnimationFrame is absent so behaviour is identical, uncoalesced.
+// when requestAnimationFrame is absent so behavior is identical, uncoalesced.
 var scheduleLiveRender = L.createFrameScheduler<PracticeSurface>(
   (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function")
     ? window.requestAnimationFrame.bind(window)

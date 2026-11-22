@@ -27,12 +27,14 @@ The container runs as an unprivileged user on a read-only file system, and its p
 
 ## Without Docker
 
-You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 24 and npm.
+You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 24, npm and a C compiler, and [rustup](https://rustup.rs/) for the Rust toolchain the live analysis is built with. Below, the `curl` line installs rustup and the `rustup toolchain install` line installs the toolchain version the app pins. You also need [ffmpeg](https://ffmpeg.org) on your `PATH` to read `.m4a` files and to transcribe with MLX, the backend Apple Silicon Macs use; install it with your package manager (`brew install ffmpeg` on macOS). The image `make up` builds includes ffmpeg.
 
 ```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
 git clone https://github.com/sophieships/vocal-analyzer.git
 cd vocal-analyzer
-make sync          # Python dependencies with every extra
+(cd rust && ~/.cargo/bin/rustup toolchain install)
+make sync          # Python dependencies with every extra, and the live analyzer
 make web-install   # front-end build tools
 make dev-serve     # builds the interface and starts the server
 ```
@@ -41,11 +43,11 @@ make dev-serve     # builds the interface and starts the server
 
 Install the Python dependencies with `make sync`. Never run `uv sync --extra <one extra>`: uv installs exactly the extras you name and removes the others, so the app still starts but transcription or speaker similarity silently stops working. Without `make`, name every extra: `uv sync --extra web --extra transcribe --extra neural`.
 
-After a `git pull`, run `make sync` and `make dev-serve` again. The server refuses to start when the interface was built from older source files. To keep the server running whenever you are logged in, see [Use it from another device](/docs/remote-access#run-it-at-login).
+After a `git pull`, run `make sync` and `make dev-serve` again; `make sync` rebuilds the live analyzer when its sources changed. The server refuses to start when the interface was built from older source files. To keep the server running whenever you are logged in, see [Use it from another device](/docs/remote-access#run-it-at-login).
 
 ## Check what is installed
 
-`vocal-analyzer doctor` lists the optional features (transcription, speaker similarity) and how to install any that are missing. Run it as `uv run vocal-analyzer doctor`, or in Docker as `docker compose exec vocal-analyzer vocal-analyzer doctor`. The server also prints a line at startup when a feature is missing.
+`vocal-analyzer doctor` lists the optional features (transcription, speaker similarity) and how to install any that are missing. It also says whether ffmpeg is installed and whether the transcription model size chosen in Settings is downloaded, and what each one's absence changes. Run it as `uv run vocal-analyzer doctor`, or in Docker as `docker compose exec vocal-analyzer vocal-analyzer doctor`. The server also prints a line at startup when a feature is missing.
 
 The first analysis with transcription downloads the speech-recognition model; see [Transcription and alignment](/docs/transcription).
 

@@ -1,10 +1,11 @@
-"""Behaviour tests for the analyzer download consent in Practice, driven through jsdom.
+"""Behavior tests for the analyzer download consent in Practice, driven through jsdom.
 
 ``tests/web_golden/practice_flow_runtime_consent_cases.mjs`` runs inside
 ``practice_flow.mjs``: on a device without the analysis runtime Start opens the
-consent sheet, the download's notice follows it and Practice returns to Ready,
-a stopped download says where with Try again, a question open in Practice is
-the one Recordings waits on, and saved recordings that need the runtime for the
+consent sheet, the download's notice follows it and the same Start then begins
+the take, a stopped download says where with Try again, a question open in Practice is
+the one Recordings waits on, Start asks again after Settings removed the
+runtime, and saved recordings that need the runtime for the
 exercise list wait for Start. The take lifecycle is in
 ``test_practice_flow_js.py``.
 """
@@ -20,13 +21,12 @@ def test_start_opens_the_consent_sheet_before_the_first_take(flow) -> None:
     """With the runtime not installed, Start opens the consent sheet with the
     real download size and starts no take. Not now leaves Start usable. After
     Download and continue the download's notice counts the bytes, a Start
-    meanwhile asks nothing more, and once it finishes Practice is Ready again
-    without starting the microphone; the next Start begins the take."""
+    meanwhile asks nothing more, and once it finishes the Start that asked
+    begins the take, one take, with no second question."""
     case = flow["runtime_download_disclosure"]
     assert case["asked"] == {
         "label": "Download the analyzer once?",
         "title": "Download the analyzer once?",
-        "body": "Practice and analysis run in this browser, so they need this one download first.",
         "facts": [
             ["Size", "22 MB, once"],
             ["Kept", "In this browser, for later visits and offline use"],
@@ -49,9 +49,18 @@ def test_start_opens_the_consent_sheet_before_the_first_take(flow) -> None:
     }
     assert case["halfway"] == [["progress", "Downloading the analyzer", "11 of 22 MB", []]]
     assert case["startDuring"] == {"sheet": False, "clients": 0, "downloads": 1}
-    assert case["ready"] == {"notices": [], "clients": 0, "startDisabled": False}
-    assert case["again"] == {"sheet": False, "clients": 1}
+    assert case["finished"] == {"notices": [], "sheet": False, "clients": 1}
     assert case["checks"] == 2
+
+
+def test_a_download_that_succeeds_on_try_again_still_begins_the_take(flow) -> None:
+    case = flow["runtime_download_retried_then_starts"]
+    assert case["stopped"] == {"clients": 0}
+    assert case["finished"] == {"notices": [], "clients": 1}
+
+
+def test_a_download_that_finishes_after_leaving_practice_starts_no_take(flow) -> None:
+    assert flow["runtime_download_finishes_after_leaving_practice"] == {"clients": 0}
 
 
 def test_a_stopped_download_says_where_and_try_again_resumes_it(flow) -> None:
@@ -88,6 +97,30 @@ def test_a_question_open_in_practice_is_the_one_recordings_waits_on(flow) -> Non
     assert case["after"] == {"sheets": 0, "notices": 0, "uploads": 1, "clients": 0}
 
 
+def test_start_asks_again_after_settings_removed_the_runtime(flow) -> None:
+    """After a take on the downloaded runtime, Settings' Remove takes the
+    agreement with it: the next Start opens the consent sheet and starts no
+    take, and nothing downloads until the person answers."""
+    case = flow["runtime_removed_asks_again_at_start"]
+    assert case["firstTake"] == {"sheet": False, "clients": 1}
+    assert case["afterRemove"] == {"sheet": True, "clients": 1}
+    assert case["downloads"] == 1
+
+
+def test_start_after_an_update_downloads_it_without_asking(flow) -> None:
+    """A device that stores an earlier release's runtime agreed to the analyzer
+    with that download: Start shows the download's notice without the sheet, and
+    the take begins once the update is installed."""
+    case = flow["earlier_runtime_updates_without_asking"]
+    assert case["updating"] == {
+        "sheet": False,
+        "notices": [["progress", "Downloading the analyzer", "0 of 320 KB", []]],
+        "clients": 0,
+        "downloads": 1,
+    }
+    assert case["finished"] == {"notices": [], "clients": 1}
+
+
 def test_start_with_the_runtime_installed_does_not_ask(flow) -> None:
     assert flow["installed_runtime_starts_without_asking"] == {"sheet": False, "clients": 1}
 
@@ -96,10 +129,9 @@ def test_saved_recordings_without_the_runtime_ask_at_start_before_downloading_it
     """With recordings on the device (a backup restore) and no runtime, opening
     Practice asks nothing and offers free practice only; Start asks. "Not now"
     builds nothing; agreeing at Start builds the list from the saved recording
-    once the download finishes, and the take starts at the next Start."""
+    once the download finishes and begins the take."""
     case = flow["saved_recordings_ask_before_practice_downloads_the_runtime"]
     assert case["opened"] == {"sheet": False, "libraries": [], "exercises": 0}
     assert case["startAsked"] == {"sheets": 1, "clients": 0}
     assert case["declined"] == {"sheet": False, "libraries": [], "exercises": 0, "clients": 0}
-    assert case["agreed"] == {"libraries": [1], "exercises": 4, "clients": 0}
-    assert case["nextStart"] == {"clients": 1}
+    assert case["agreed"] == {"libraries": [1], "exercises": 4, "clients": 1}

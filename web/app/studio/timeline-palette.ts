@@ -42,9 +42,9 @@ export function hexToRgba(hex: string | null, alpha: number) {
   return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
 }
 
-// Parse a computed CSS colour string ("rgb(r, g, b)" / "rgba(r, g, b, a)", also
+// Parse a computed CSS color string ("rgb(r, g, b)" / "rgba(r, g, b, a)", also
 // the space/slash form "rgb(r g b / a)") into {r, g, b, a}; null when it isn't
-// an rgb()/rgba() string. getComputedStyle normalizes every colour format
+// an rgb()/rgba() string. getComputedStyle normalizes every color format
 // (named, oklch(), color-mix()) to one of these, so this is all the parsing
 // resolveTokenRgba needs. Pure: node-tested.
 export function parseRgb(str: string | null) {
@@ -59,17 +59,17 @@ export function parseRgb(str: string | null) {
   return { r: Math.round(r), g: Math.round(g), b: Math.round(b), a: a };
 }
 
-// A colour no real design token ever resolves to. We prime the probe with it
+// A color no real design token ever resolves to. We prime the probe with it
 // before assigning the token value: a real browser silently REJECTS an invalid
-// `style.color = value` assignment (leaving the probe's inherited/prior colour),
-// so getComputedStyle would then hand back a valid rgb() of the WRONG colour and
+// `style.color = value` assignment (leaving the probe's inherited/prior color),
+// so getComputedStyle would then hand back a valid rgb() of the WRONG color and
 // we'd paint it. If the sentinel survives the assignment, the browser rejected
 // the value — the token is unresolvable, not "inherited-and-fine".
 var TOKEN_PROBE_SENTINEL = "rgb(1, 2, 3)";
 
-// Resolve a token value (any CSS colour) to "rgba(r,g,b,a)" at the given alpha,
+// Resolve a token value (any CSS color) to "rgba(r,g,b,a)" at the given alpha,
 // composing any alpha the token itself carries. The hex fast path covers the
-// committed tokens; anything else (oklch(), color-mix(), a named colour) is
+// committed tokens; anything else (oklch(), color-mix(), a named color) is
 // normalized to rgb()/rgba() by getComputedStyle on a throwaway element. Null
 // when the value is empty or unresolvable — the caller warns and keeps the
 // fallback instead of silently painting the dark palette into a light theme.
@@ -90,9 +90,9 @@ export function resolveTokenRgba(value: string | null, alpha: number) {
   if (!c) return null;
   // The assignment was rejected — the probe still carries the sentinel, so
   // `value` never took. Treat as unresolvable (the caller warns + keeps the
-  // fallback) rather than painting the sentinel or an inherited colour.
+  // fallback) rather than painting the sentinel or an inherited color.
   if (c.r === 1 && c.g === 2 && c.b === 3) return null;
-  // A paint colour that resolves to fully transparent (e.g. the token computes
+  // A paint color that resolves to fully transparent (e.g. the token computes
   // to `transparent` / rgba(0,0,0,0)) is a bug, not a success — an invisible
   // lane band/edge. Treat it as unresolvable too so the visible fallback holds.
   if (c.a === 0) return null;
@@ -156,7 +156,7 @@ export function refreshPalette() {
     if (v) {
       TL[key] = v;
     } else if (raw && !(warnedTokens && warnedTokens.has(tokenName))) {
-      // A token that IS present but doesn't resolve (an unparseable colour, or
+      // A token that IS present but doesn't resolve (an unparseable color, or
       // one that computes to fully transparent) used to silently keep the dark
       // fallback, stranding a mixed-theme canvas with no signal — leave a
       // breadcrumb instead (the fallback still holds, so the canvas draws), once
@@ -167,7 +167,7 @@ export function refreshPalette() {
       if (warnedTokens) warnedTokens.add(tokenName);
       console.warn(
         "timeline palette: token " + tokenName + ' ("' + raw + '") did not '
-        + "resolve to a colour; keeping the fallback " + TL[key]
+        + "resolve to a color; keeping the fallback " + TL[key]
       );
     }
   });

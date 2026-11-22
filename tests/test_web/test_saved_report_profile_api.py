@@ -18,7 +18,7 @@ FEMININE_SNAPSHOT = {
 
 
 def _saved_session(client, *, without_provenance: bool = False) -> str:
-    """Analyse a recording under the chosen profile and return its session id.
+    """Analyze a recording under the chosen profile and return its session id.
 
     ``without_provenance`` removes the provenance block, as on a report saved
     before it existed.
@@ -60,7 +60,7 @@ def _override_pitch(client, low: float, high: float) -> None:
 
 def test_a_saved_report_presents_the_current_profile_and_bands(client, feminine_goal):
     session_id = _saved_session(client)
-    analysed = _report(client, session_id)
+    analyzed = _report(client, session_id)
     _switch_goal(client, "androgynous_reference")
     _override_pitch(client, 150, 170)
 
@@ -70,7 +70,7 @@ def test_a_saved_report_presents_the_current_profile_and_bands(client, feminine_
     # 1100 and 1175 Hz: inside the feminine pitch band and under its resonance
     # band, above the 150-170 Hz pitch override and inside the androgynous
     # resonance band.
-    assert _target_states(analysed) == {"f0": "in", "formant_dispersion": "below"}
+    assert _target_states(analyzed) == {"f0": "in", "formant_dispersion": "below"}
     assert report["targets"] == {
         "pitch": {"low": 150.0, "high": 170.0},
         "resonance": {"low": 1100.0, "high": 1175.0},
@@ -120,4 +120,4 @@ def test_a_pitch_override_moves_the_target_without_reclassifying_the_report(
     f0 = next(metric for metric in report["metrics"] if metric["key"] == "f0")
     assert f0["classification"] == "feminine"
     assert f0["extras"]["target_state"] == "below"
-    assert "feminine-labeled reference band" in report["summary"]
+    assert "feminine reference range" in report["summary"]

@@ -1,4 +1,4 @@
-"""Behaviour tests for a Practice take in Recordings while its analysis runs, through jsdom.
+"""Behavior tests for a Practice take in Recordings while its analysis runs, through jsdom.
 
 ``tests/web_golden/recordings_practice_pending.mjs`` boots the app, saves a take in
 Practice and opens Recordings: the take's row with its phase and bar, its panel with the
@@ -53,7 +53,7 @@ def test_a_take_saved_in_practice_is_a_row_in_recordings_at_once(pending) -> Non
         "state": "analyzing",
         "name": "Free practice",
         "caption": "Transcribing with Whisper...",
-        "bar": "35 %",
+        "bar": "35%",
         "opens": True,
     }
 
@@ -64,7 +64,7 @@ def test_the_pending_row_opens_its_progress_and_practice_numbers(pending) -> Non
     placeholders for resonance and expressiveness. A progress event moves the panel's bar."""
     case = pending["saved_take_in_recordings"]
     assert case["hash"] == "#recordings/job-7"
-    numbers = [["Pitch", "198 Hz"], ["Time in your band", "44 %"]]
+    numbers = [["Pitch", "198 Hz"], ["Time in your band", "44%"]]
     assert case["pending"] == {
         "title": "Analyzing Free practice",
         "caption": "Transcribing, step 2 of 4",
@@ -153,7 +153,7 @@ def test_a_lost_stream_asks_the_status_and_follows_a_running_job_again(pending) 
         "state": "analyzing",
         "name": "Free practice",
         "caption": "Analyzing",
-        "bar": "0 %",
+        "bar": "0%",
         "opens": True,
     }
     assert recovered["failed"] is None
@@ -179,7 +179,10 @@ def test_an_unreadable_status_fails_the_row_and_practice_says_it_could_not_check
     pending,
 ) -> None:
     case = pending["lost_stream_unreadable"]
-    assert case["failed"] == ["Free practice", "Lost connection to the analyzer — reload to retry."]
+    assert case["failed"] == [
+        "Free practice",
+        "Lost connection to the analyzer. Reload the page to see the result.",
+    ]
     assert case["notice"] == [
         "warning",
         "Couldn't check the full analysis",
@@ -187,3 +190,22 @@ def test_an_unreadable_status_fails_the_row_and_practice_says_it_could_not_check
         "Reload to check the analysis in Recordings.",
         PRACTICE_ACTIONS,
     ]
+
+
+@pytest.mark.parametrize(
+    ("sequence", "row", "failed"),
+    [
+        ("failsAfterBack", None, ["Free practice", "Acoustic worker crashed."]),
+        ("retriedAfterBack", QUEUED_ROW, None),
+        ("backFromPractice", QUEUED_ROW, None),
+    ],
+)
+def test_a_left_panel_stays_closed(pending, sequence, row, failed) -> None:
+    """Back from the panel, then a failure or Try again on the take's row; or Practice and
+    back to Recordings: Recordings is the library, the panel stays closed, and the take's
+    row shows its state."""
+    case = pending["left_panel_stays_closed"][sequence]
+    assert case["page"] == "library"
+    assert case["panel"] is False
+    assert case["row"] == row
+    assert case["failed"] == failed

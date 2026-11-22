@@ -142,7 +142,7 @@ function similarityNote(trajectory: Contracts['SimilarityTrajectory'] | null) {
   return 'Similarity to ' + reference + label + '. Higher means more alike; it is not a gender score.';
 }
 
-// "Hear 1 Sep against 14 Oct": the Recordings compare of the first and latest recording in range.
+// "Hear Sep 1 against Oct 14": the Recordings compare of the first and latest recording in range.
 function compareLink(aId: string, bId: string, recordings: Array<TrendPoint & { id: string }>) {
   const date = (id: string) => F.dateLabel(recordings.find(p => p.id === id)?.t) ?? '';
   return el('a', { class: 'va-btn va-btn--quiet va-trend__compare', attrs: { href: '#' + compareArg(aId, bId) },

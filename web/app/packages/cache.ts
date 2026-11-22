@@ -1,5 +1,5 @@
 export const PACKAGE_CACHE_PREFIX = 'vocal-package-v1:';
-export const PACKAGE_PATH = '/runtime-packages/';
+const PACKAGE_PATH = '/runtime-packages/';
 
 export function packageCache(id: string): string {
   return PACKAGE_CACHE_PREFIX + encodeURIComponent(id);

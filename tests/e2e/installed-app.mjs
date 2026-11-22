@@ -1,12 +1,14 @@
 // The installed app run from this checkout: buildInstalledFrontend writes the installed frontend
 // bundle its startup check requires, then `uv run --extra web vocal-analyzer serve` listens on a
-// free port with its data and config folders in a new temporary directory, or in folders the
-// caller names.
-import { spawn, spawnSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+// free port with its data and config folders in a new temporary directory (temp-root.mjs), or in
+// folders the caller names. The server is tied to the calling process (tied-process.mjs), so it
+// stops even when that process is killed before `close()` runs.
+import { spawnSync } from 'node:child_process';
+import { mkdtemp } from 'node:fs/promises';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { tempRoot } from './temp-root.mjs';
+import { spawnTied } from './tied-process.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
@@ -40,29 +42,21 @@ export function buildInstalledFrontend() {
 // `configDir` it serves new temporary folders, which `close()` removes; folders the caller names
 // stay where they are. `close()` resolves once the server has exited.
 export async function startInstalledApp({ dataDir, configDir } = {}) {
-  const folders = dataDir ? null : await mkdtemp(resolve(tmpdir(), 'vocal-installed-'));
+  const folders = dataDir ? null : await mkdtemp(resolve(tempRoot(), 'vocal-installed-'));
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
-  const server = spawn('uv', ['run', '--extra', 'web', 'vocal-analyzer', 'serve', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
+  const { child: server, stop } = spawnTied('uv', ['run', '--extra', 'web', 'vocal-analyzer', 'serve', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: ROOT,
     env: { ...process.env,
       VOCAL_ANALYZER_DATA_DIR: dataDir ?? resolve(folders, 'data'),
       VOCAL_ANALYZER_CONFIG_DIR: configDir ?? resolve(folders, 'config') },
-    stdio: 'ignore',
+    removeAfter: folders,
   });
-  const exited = new Promise(done => server.once('exit', done));
   try {
     await untilServing(origin, server);
   } catch (error) {
-    server.kill();
+    await stop();
     throw error;
   }
-  return {
-    origin,
-    async close() {
-      if (server.exitCode === null) server.kill();
-      await exited;
-      if (folders) await rm(folders, { recursive: true, force: true });
-    },
-  };
+  return { origin, close: stop };
 }

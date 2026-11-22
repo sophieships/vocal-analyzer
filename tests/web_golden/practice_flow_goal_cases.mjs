@@ -5,7 +5,8 @@
 
 import { IDBFactory } from "fake-indexeddb";
 
-import { bandLine, boot, drain, goalServer, goalView, saveGoalInSettings, text } from "./practice_flow_fixture.mjs";
+import { bandLine, boot, drain, text } from "./practice_flow_fixture.mjs";
+import { goalServer, goalView, saveGoalInSettings } from "./practice_goal_fixture.mjs";
 
 export const GOAL_CASES = {
   // Settings saves a goal while Practice is hidden; showing Practice again in
@@ -21,7 +22,8 @@ export const GOAL_CASES = {
 
   // Leaving Practice mid-take stops it, but the stop's round trip can still
   // be finishing when Practice is shown again with a goal saved in Settings:
-  // the list stays until the take ends, then switches to the new goal.
+  // the list stays until the take ends and its recap is discarded, then
+  // switches to the new goal.
   async a_goal_saved_in_settings_waits_for_the_take() {
     const server = goalServer();
     const ctx = await boot({ ops: server.ops });
@@ -37,11 +39,10 @@ export const GOAL_CASES = {
     };
     ctx.client.cb.onStopped("job-1");
     await drain();
-    return {
-      finishing,
-      ended: { cue: text(ctx.ui.cueText), requests: server.requests() },
-      recapExercise: ctx.state.lastSummary.exerciseTitle,
-    };
+    const ended = { cue: text(ctx.ui.cueText), requests: server.requests() };
+    const recapExercise = ctx.state.lastSummary.exerciseTitle;
+    await ctx.discard();
+    return { finishing, ended, recapExercise, discarded: { cue: text(ctx.ui.cueText), requests: server.requests() } };
   },
 
   // The browser build on a device without the analysis runtime: every runtime

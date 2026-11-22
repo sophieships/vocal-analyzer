@@ -4,8 +4,9 @@ import {errorMessage} from '../shared/dom-helpers';
 
 /*
  * Deleting recordings from Studio. The Recordings list asks first (the delete prompt) and then
- * sends the delete at once; the reading's own Delete acts at once behind the 8 s Undo bar
- * (pending-deletes.ts). Both close the reading or the comparison that shows the recording.
+ * sends the delete at once. A failed analysis's notice and an Empty state's Delete recording act
+ * at once behind the 8 s Undo bar (pending-deletes.ts). Every delete closes the reading or the
+ * comparison that shows the recording.
  * A Practice take goes with its practice record and the record's take-log rows (#1275).
  */
 
@@ -22,11 +23,11 @@ interface DeleteHost {
     indexOf(id: string): number;
   };
   notices: {problem(title: string, caption: string): void};
+  /** Whether the reading, or a comparison, shows `id`. */
   isOpen(id: string): boolean;
-  closeSession(): void;
+  /** Closes what shows `id`, if anything does. */
+  deleted(id: string): void;
   openSession(id: string): void;
-  compareInvolves(id: string): boolean;
-  exitCompare(): void;
 }
 
 export function createSessionDeletes(host: DeleteHost) {
@@ -34,11 +35,7 @@ export function createSessionDeletes(host: DeleteHost) {
 
   // The reading or the comparison showing the recording closes; the list drops its row.
   function hide(sessionId: string) {
-    if (host.isOpen(sessionId)) host.closeSession();
-    if (host.compareInvolves(sessionId)) {
-      host.exitCompare();
-      host.closeSession();
-    }
+    host.deleted(sessionId);
     library.removeLocal(sessionId);
   }
 
@@ -59,21 +56,28 @@ export function createSessionDeletes(host: DeleteHost) {
   }
 
   return {
-    /** The list's deletes, already confirmed: sent now, each failure its own notice, then the list reloads. */
+    /**
+     * The list's deletes, already confirmed: sent now, each failure its own notice and its row
+     * back. Each row stays hidden through a list refresh until its own delete settles.
+     */
     async now(sessionIds: string[]) {
-      const labels = sessionIds.map(id => library.labelOf(id) || 'recording');
-      sessionIds.forEach(hide);
       const records = linkedRecords();
-      const results = await Promise.allSettled(sessionIds.map(id => remove(id, records)));
-      results.forEach((result, at) => {
-        if (result.status === 'rejected') {
-          console.warn('Session delete failed:', result.reason);
-          host.notices.problem('Couldn\'t delete ' + labels[at], errorMessage(result.reason));
-        }
-      });
+      await Promise.all(sessionIds.map(id => {
+        const label = library.labelOf(id) || 'recording';
+        return pendingDeletes.send({
+          keys: ['session:' + id],
+          hide: () => hide(id),
+          commit: () => remove(id, records),
+          restore() { void library.refresh(); },
+          failed(err) {
+            console.warn('Session delete failed:', err);
+            host.notices.problem('Couldn\'t delete ' + label, errorMessage(err));
+          },
+        });
+      }));
       void library.refresh();
     },
-    /** The reading's delete: deferred behind the undo bar, which stands in the row's place; Undo reopens the reading. */
+    /** A failed analysis's notice and an Empty state's Delete recording: deferred behind the undo bar, which stands in the row's place; Undo reopens the reading. */
     deferred(sessionId: string, opts?: {errored?: boolean; name?: string}) {
       const wasOpen = host.isOpen(sessionId);
       const label = library.labelOf(sessionId) || opts?.name || (opts?.errored ? 'failed analysis' : 'recording');

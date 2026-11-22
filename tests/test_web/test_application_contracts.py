@@ -34,6 +34,7 @@ def test_application_schema_matches_python_models(script, export, artifact):
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_http_operations_accept_actual_api_payloads(client, tmp_path, monkeypatch):
     job_id = test_api._upload_with_analysis(client)
     paths = [
@@ -110,6 +111,7 @@ def _contract_errors(*payloads: tuple[str, object]) -> dict[str, list[str]]:
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_a_result_saved_with_residual_h1_opens_in_the_client_contract(client):
     job_id = test_api._upload_with_analysis(client)
     legacy = copy.deepcopy(analysis_runtime._get_job_store().get(job_id).result)
@@ -132,6 +134,7 @@ def test_a_result_saved_with_residual_h1_opens_in_the_client_contract(client):
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_an_entry_saved_without_an_analysis_opens_in_the_client_contract(client):
     job_id = test_api._upload_with_analysis(client)
     _seed_job("unanalyzed", status="done", filename="april.wav", result=None)
@@ -147,6 +150,37 @@ def test_an_entry_saved_without_an_analysis_opens_in_the_client_contract(client)
         "unanalyzed": False,
     }
     assert _contract_errors(("Session", session), ("SessionList", listing)) == {}
+
+
+SAMPLE_READING = Path("web/app/sample/reading.json")
+SAMPLE_STALE = "the sample recording's reading is stale: run make sample-recording"
+
+
+@pytest.mark.requires_node
+@pytest.mark.live_python
+def test_the_sample_recording_opens_in_the_client_contract():
+    session = {
+        "id": "sample",
+        "label": "Sample recording",
+        "filename": "sample.wav",
+        "timestamp": "2026-11-16T12:00:00.000Z",
+        "has_audio": True,
+        "result": json.loads(SAMPLE_READING.read_text()),
+        "edited_transcript": None,
+    }
+    assert _contract_errors(("Session", session)) == {}, SAMPLE_STALE
+
+
+def test_the_sample_reading_is_presented_as_the_engine_presents_it_today():
+    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+    from vocal_analyzer.summaries.presentation import present_report
+
+    stored = json.loads(SAMPLE_READING.read_text())
+    profile = resolve_effective_profile(
+        get_profile("feminine_reference"), {}, show_classification=True
+    )
+    presented = present_report(stored, profile=profile, show_classification=True)
+    assert json.loads(json.dumps(presented)) == stored, SAMPLE_STALE
 
 
 RULE_CASES = json.loads(Path("tests/fixtures/web/contract_rule_cases.json").read_text())

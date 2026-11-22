@@ -31,6 +31,21 @@ buildSync({
   minify: true,
 });
 
+// The user guide and the browser version's Sources page are generated outside this build, so
+// they read the app's tokens and sans face from fixed paths: /guide.css and the font file it names.
+buildSync({
+  entryPoints: [resolve(import.meta.dirname, "web/ui-src/guide.css")],
+  outfile: resolve(publicDir, "guide.css"),
+  bundle: true,
+  external: ["../fonts/*"],
+  minify: true,
+});
+mkdirSync(resolve(publicDir, "fonts"));
+cpSync(
+  resolve(source, "fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2"),
+  resolve(publicDir, "fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2"),
+);
+
 function shellManifest(): Plugin {
   // The mode the application code was built with (application/bootstrap.ts), recorded so that
   // release assembly can reject a build that would call a server API.
@@ -82,6 +97,7 @@ const bundleInputs = [
   "vite.config.ts",
   "web/app",
   "web/ui-src",
+  "web/vocal-core",
   "src/vocal_analyzer/web/static",
 ];
 

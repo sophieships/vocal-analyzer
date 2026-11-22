@@ -68,28 +68,78 @@ def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> Non
     assert not git_offenders, f"git placeholder files leaked into wheel: {git_offenders}"
 
     assert "vocal_analyzer/web/docs/en/index.html" in names
-    _check_installed_wheel(wheels[0], tmp_path)
+    # No index has the Rust binding the package depends on; install its wheel beside it,
+    # as the Docker image does.
+    core_dir = tmp_path / "core-dist"
+    subprocess.run(
+        ["uv", "build", "--wheel", "--out-dir", str(core_dir), "rust/crates/vocal-core-py"],
+        check=True,
+        cwd=REPO_ROOT,
+    )
+    (core_wheel,) = core_dir.glob("vocal_analyzer_core-*.whl")
+    _check_installed_wheel(wheels[0], core_wheel, tmp_path)
+    _check_base_install(wheels[0], core_wheel, tmp_path)
 
 
-def _check_installed_wheel(wheel: Path, tmp_path: Path) -> None:
+def _installed(outside: Path, *install: str) -> tuple[Path, dict[str, str]]:
+    """A new environment in ``outside`` after ``uv pip install`` with the arguments
+    ``install``: its ``bin`` directory, and an environment that keeps the app's files inside
+    ``outside``."""
     import os
-    import socket
 
-    from scripts.check_packaged_docs import check
-
-    outside = tmp_path / "outside"
-    outside.mkdir()
     venv = outside / "venv"
     subprocess.run(["uv", "venv", str(venv)], check=True, cwd=outside)
-    python = venv / "bin" / "python"
     subprocess.run(
-        ["uv", "pip", "install", "--python", str(python), f"{wheel}[web]"],
+        ["uv", "pip", "install", "--python", str(venv / "bin" / "python"), *install],
         check=True,
         cwd=outside,
     )
     env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
     for key in ("XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
         env[key] = str(outside / key)
+    return venv / "bin", env
+
+
+def _check_base_install(wheel: Path, core_wheel: Path, tmp_path: Path) -> None:
+    """The wheel with no extra, beside the versions the lock file gives its dependencies,
+    analyses a recording from the command line. A new resolution can bring in a package
+    through a newer dependency that the locked versions do not."""
+    import json
+
+    base = tmp_path / "base"
+    base.mkdir()
+    export = ["uv", "export", "--frozen", "--no-default-groups", "--no-emit-project", "--no-hashes"]
+    locked = subprocess.run(export, check=True, capture_output=True, text=True, cwd=REPO_ROOT)
+    # The export names the Rust binding by its path in the checkout; its wheel stands in.
+    pins = [line for line in locked.stdout.splitlines() if not line.startswith(".")]
+    (base / "locked.txt").write_text("\n".join(pins) + "\n")
+    bin_dir, env = _installed(
+        base, "--no-deps", "-r", str(base / "locked.txt"), str(wheel), str(core_wheel)
+    )
+    env["VOCAL_ANALYZER_DATA_DIR"] = str(base / "data")
+    env["VOCAL_ANALYZER_CONFIG_DIR"] = str(base / "config")
+    fixture = REPO_ROOT / "spikes" / "fixtures" / "cmu-slt-a0001.wav"
+    result = subprocess.run(
+        [str(bin_dir / "vocal-analyzer"), "analyze", str(fixture), "--format", "json", "--no-save"],
+        capture_output=True,
+        text=True,
+        cwd=base,
+        env=env,
+    )
+    assert result.returncode == 0, result.stderr
+    # The fixture is a female speaker's sentence.
+    assert 170.0 < json.loads(result.stdout)["analysis"]["pitch"]["median"] < 210.0
+
+
+def _check_installed_wheel(wheel: Path, core_wheel: Path, tmp_path: Path) -> None:
+    import socket
+
+    from scripts.check_packaged_docs import check
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    bin_dir, env = _installed(outside, f"{wheel}[web]", str(core_wheel))
+    python = bin_dir / "python"
     subprocess.run(
         [
             str(python),

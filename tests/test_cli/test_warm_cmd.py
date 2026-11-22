@@ -21,8 +21,9 @@ def _default_backend(monkeypatch):
 
 
 def _fake_hf(calls: list[str]):
-    def snapshot_download(repo_id, *args, **kwargs):
-        calls.append(repo_id)
+    def snapshot_download(repo_id, *args, local_files_only=False, **kwargs):
+        # A cache-only lookup is recorded apart from a download.
+        calls.append(f"{repo_id} (cache only)" if local_files_only else repo_id)
         return "/tmp/hf-cache/models--Systran--faster-whisper"
 
     return SimpleNamespace(snapshot_download=snapshot_download)

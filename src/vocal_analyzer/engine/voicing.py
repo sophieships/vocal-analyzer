@@ -57,7 +57,7 @@ def validate_voiced_times(voiced_times: np.ndarray) -> None:
     if len(voiced_times) > 0 and not np.all(np.isfinite(voiced_times)):
         raise ValueError(
             "voiced_times must contain only finite values; got NaN or inf. "
-            "np.searchsorted has undefined behaviour on NaN because NaN "
+            "np.searchsorted has undefined behavior on NaN because NaN "
             "compares as not-less-not-greater to any value."
         )
     if len(voiced_times) > 1 and not np.all(np.diff(voiced_times) >= 0):

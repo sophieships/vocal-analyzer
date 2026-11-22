@@ -16,7 +16,7 @@ import { lengthCapAsk } from '../../web/app/length-cap-notice';
 // The components touch the document only when called, so the page can come after the imports.
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
 const dom = new JSDOM('<body></body>', { url: 'http://localhost/' });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, getComputedStyle: dom.window.getComputedStyle });
 const doc = dom.window.document as Document;
 
 function opener(): HTMLButtonElement {
@@ -188,6 +188,58 @@ test('the explain sheet keeps its order and lights the catalog tier of each metr
   assert.equal(cpps.evidence, 'Evidence: Continuity-tested');
 });
 
+// A metric row (label with its Explain control, then the value under it) laid out at `top` px in a
+// window of `width` x 900 px; jsdom has no layout, so the boxes and the media query are stubbed.
+function explainedRow(width: number, top: number) {
+  const win = dom.window as unknown as { innerWidth: number; innerHeight: number; matchMedia(query: string): { matches: boolean } };
+  win.innerWidth = width;
+  win.innerHeight = 900;
+  win.matchMedia = query => ({ matches: query === '(min-width: 640px)' && width >= 640 });
+  const box = (left: number, y: number, w: number, h: number) => () =>
+    ({ left, right: left + w, top: y, bottom: y + h, width: w, height: h, x: left, y }) as DOMRect;
+  const row = doc.createElement('div');
+  const button = doc.createElement('button');
+  row.append(button);
+  doc.body.replaceChildren(row);
+  row.getBoundingClientRect = box(440, top, 900, 120);
+  button.getBoundingClientRect = box(500, top, 28, 28);
+  const scrolled: string[] = [];
+  row.scrollIntoView = () => { scrolled.push(row.style.scrollMarginBottom); };
+  return { row, button, scrolled };
+}
+
+test('the explain popover opens under or over the row it explains, never on the row', () => {
+  const content = { key: 'pitch_expressiveness', name: 'Expressiveness', explanation: 'What it measures.', evidence };
+  const high = explainedRow(1440, 200);
+  openExplainSheet(content, high.button, high.row);
+  assert.equal(dialog()!.style.getPropertyValue('--sheet-top'), '328px', 'under the row, whose foot is at 320 px');
+  press('Escape');
+
+  const low = explainedRow(1440, 600);
+  openExplainSheet(content, low.button, low.row);
+  assert.equal(dialog()!.style.getPropertyValue('--sheet-bottom'), '308px', 'over the row, whose top is 300 px above the foot');
+  press('Escape');
+});
+
+test('the bottom sheet scrolls the row it explains above its top edge', () => {
+  const content = { key: 'pitch_expressiveness', name: 'Expressiveness', explanation: 'What it measures.', evidence };
+  const phone = explainedRow(390, 700);
+  const prototype = dom.window.HTMLElement.prototype;
+  const offsetHeight = Object.getOwnPropertyDescriptor(prototype, 'offsetHeight')!;
+  Object.defineProperty(prototype, 'offsetHeight', { configurable: true, get() { return this.getAttribute('role') === 'dialog' ? 400 : 0; } });
+  openExplainSheet(content, phone.button, phone.row);
+  assert.equal(dialog()!.classList.contains('va-sheet--anchored'), false);
+  assert.deepEqual(phone.scrolled, ['408px'], 'the row ends 8 px above the 400 px sheet');
+  assert.equal(phone.row.style.scrollMarginBottom, '', 'the scroll margin is removed afterwards');
+  press('Escape');
+
+  const clear = explainedRow(390, 100);
+  openExplainSheet(content, clear.button, clear.row);
+  assert.deepEqual(clear.scrolled, [], 'a row already above the sheet stays put');
+  press('Escape');
+  Object.defineProperty(prototype, 'offsetHeight', offsetHeight);
+});
+
 test('the undo bar names what went, and reports when it is held', () => {
   const holds: boolean[] = [];
   let undone = 0;
@@ -213,11 +265,11 @@ test('the length-cap notice offers to continue first, then Cancel, and leaves on
   const host = doc.createElement('div');
   doc.body.replaceChildren(host);
   const ask = lengthCapAsk(node => host.append(node));
-  const first = ask('This recording is 2 min 30 s long.', 120);
+  const first = ask('This recording is 5 min 30 s long.', 300);
   const shown = host.querySelector('.va-notice--warning')!;
-  assert.equal(shown.querySelector('.va-notice__title')!.textContent, 'This recording is 2 min 30 s long.');
-  assert.deepEqual(buttonsOf(shown), ['Analyze the first 2 minutes', 'Cancel']);
-  assert.equal(doc.activeElement!.textContent, 'Analyze the first 2 minutes');
+  assert.equal(shown.querySelector('.va-notice__title')!.textContent, 'This recording is 5 min 30 s long.');
+  assert.deepEqual(buttonsOf(shown), ['Analyze the first 5 minutes', 'Cancel']);
+  assert.equal(doc.activeElement!.textContent, 'Analyze the first 5 minutes');
   shown.querySelectorAll('button')[0].click();
   assert.equal(await first, true);
   assert.equal(host.childElementCount, 0);

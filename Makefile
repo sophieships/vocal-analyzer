@@ -17,8 +17,13 @@ RUNS ?= 10
 TIMING_OUTPUT ?= .timings/verify.ndjson
 CACHE_STATE ?= warm
 PYTEST_WORKERS ?= 8
+PYTEST_MARKERS ?= not performance
 # The source revision a Docker image stamps into its wheel (scripts/hatch_build.py).
 REVISION = $(shell git rev-parse HEAD 2>/dev/null)
+# uv builds the Rust binding (rust/crates/vocal-core-py) whenever a sync finds its sources
+# changed, so every target finds the cargo that rustup installs into $(CARGO_HOME)/bin.
+CARGO_HOME ?= $(HOME)/.cargo
+export PATH := $(CARGO_HOME)/bin:$(PATH)
 
 ## Docker — recommended path
 
@@ -58,8 +63,8 @@ warm-whisper: ## Pre-download faster-whisper weights into the Docker cache volum
 ## Local uv — contributor path
 
 .PHONY: sync
-sync: ## Install all extras and test dependencies (web, transcribe, neural, docs)
-	uv sync --extra web --extra transcribe --extra neural --group docs --group anchors
+sync: ## Install all extras and test dependencies (web, transcribe, neural, docs) and build the Rust binding
+	uv sync --extra web --extra transcribe --extra neural --group docs
 
 .PHONY: dev-serve
 dev-serve: web-build ## Run the web UI locally (needs `make sync` first)
@@ -76,6 +81,16 @@ service-install: ## Install or update + (re)start the login service: npm ci, fro
 .PHONY: service-uninstall
 service-uninstall: ## Stop + remove the launchd user service
 	scripts/install_service.sh --uninstall
+
+REV ?= origin/main
+
+.PHONY: service-deploy
+service-deploy: ## Deploy REV (default origin/main) to the slot-a/slot-b service; rolls back on failure (docs/deploy/personal-server.md)
+	scripts/deploy_service.sh "$(REV)"
+
+.PHONY: service-backup
+service-backup: ## Export a .vab from the running service into the nightly backups folder, keeping the newest 7
+	scripts/backup_service.sh
 
 .PHONY: tailnet-on
 tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/user/en/remote-access.md)
@@ -120,9 +135,10 @@ web-test: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the node test files (tests/test_web
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
 
 .PHONY: check-contracts
-check-contracts: $(NODE_DEPS) ## Verify the generated application validators, types and acoustic constants match their sources
+check-contracts: $(NODE_DEPS) ## Verify the generated application validators, types, acoustic constants and job diagram match their sources
 	node web/app/application/generate.mjs --check
 	uv run python scripts/generate_acoustics_ts.py --check
+	uv run python scripts/dump_job_edges.py --check
 
 .PHONY: web-e2e-install
 web-e2e-install: ## Install the Playwright browsers that web-e2e uses
@@ -156,9 +172,28 @@ css-watch: $(NODE_DEPS) ## Rebuild the CSS bundle on every change (dev loop)
 fonts: $(NODE_DEPS) ## Re-copy self-hosted fonts from node_modules into static/fonts
 	npm run fonts
 
+PYTEST_RUN = VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "$(PYTEST_MARKERS)" -n $(PYTEST_WORKERS) --dist loadgroup
+
 .PHONY: test
-test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist)
-	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
+test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist); TEST_PATHS=... runs those files
+	$(PYTEST_RUN) $(TEST_PATHS)
+
+# The suite runs once, in CI. Before a push the local gate runs the test files the diff
+# since BASE_REF changes or adds, uncommitted and untracked files included. pytest exits 5
+# when every test in them is deselected (a file of performance tests).
+.PHONY: test-changed
+test-changed: web-build $(GOLDEN_DEPS) ## Run the test files changed since BASE_REF
+	@pytest_files="$$(BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py --changed-tests pytest)"; \
+	node_files="$$(BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py --changed-tests node)"; \
+	if [ -z "$$pytest_files$$node_files" ]; then \
+		echo "test-changed: no test file changed since $(BASE_REF)"; \
+	fi; \
+	if [ -n "$$pytest_files" ]; then \
+		$(PYTEST_RUN) $$pytest_files || { status=$$?; [ $$status -eq 5 ] || exit $$status; }; \
+	fi; \
+	if [ -n "$$node_files" ]; then \
+		node_modules/.bin/tsx --test $$node_files; \
+	fi
 
 .PHONY: test-serial
 test-serial: web-build $(GOLDEN_DEPS) ## Run the test suite serially (escape hatch for debugging)
@@ -231,8 +266,27 @@ fitness: $(NODE_DEPS) ## Check the Python import contracts against their known v
 	node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json \
 		--output-type err-long web/app
 
+# CI's lint-and-test installs no extras. Collecting the suite with that dependency set, in
+# its own environment, fails on a test module that imports a package only an extra brings.
+CI_ENV := .venv-ci
+
+.PHONY: check-ci-imports
+check-ci-imports: ## Collect the test suite with CI's dependency set (no extras) in .venv-ci
+	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv sync --quiet --dev --group docs
+	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv run --no-sync pytest --collect-only -qq -p no:cacheprovider \
+		> $(CI_ENV)/collect.log 2>&1 || { cat $(CI_ENV)/collect.log; exit 1; }
+	@echo "check-ci-imports: the suite collects with CI's dependency set"
+
+# scripts/ci_changes.py prints ui=false when every path changed since BASE_REF, uncommitted
+# and untracked files included, is science-only; such a diff cannot change web/app.
+.PHONY: static
+static: gates lint typecheck fitness check-contracts ## Run the static checks (the pre-push hook runs these)
+	@if [ "$$(EVENT_NAME=pull_request BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py | sed -n 's/^ui=//p')" != false ]; then \
+		$(MAKE) web-typecheck; \
+	fi
+
 .PHONY: verify
-verify: check-hooks gates lint typecheck fitness web-typecheck web-build web-test check-contracts test ## Run standard local verification
+verify: check-hooks static check-ci-imports test-changed ## Run the local checks before a push: static checks and the changed test files
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
@@ -250,11 +304,32 @@ ci: lint typecheck fitness web-typecheck web-build web-test check-contracts benc
 test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
 	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
+# Test-suite audit (scripts/test_audit/): tests that add no branch coverage or kill no
+# mutant the other tests miss, and code no test checks. Results go to AUDIT_OUT. pytest
+# exit 1 (failed tests) does not stop it: the matrix leaves failing tests out.
+AUDIT_OUT ?= .test-audit
+
+.PHONY: test-audit
+test-audit: web-build $(GOLDEN_DEPS) ## Per-test branch coverage: redundant-test candidates, near-duplicate clusters, weak-assertion tests (into AUDIT_OUT)
+	rm -rf "$(AUDIT_OUT)/coverage"
+	mkdir -p "$(AUDIT_OUT)/coverage"
+	VOCAL_REQUIRE_GOLDEN=1 VOCAL_TEST_AUDIT_OUT="$(AUDIT_OUT)/coverage" COVERAGE_FILE="$(AUDIT_OUT)/coverage/.coverage" \
+		uv run pytest -q -m "$(PYTEST_MARKERS)" -n $(PYTEST_WORKERS) --dist loadgroup -p scripts.test_audit.contexts \
+		--cov=vocal_analyzer --cov=benchmarks --cov=scripts --cov-branch --cov-report= --cov-fail-under=0 || [ $$? -eq 1 ]
+	uv run python -m scripts.test_audit.matrix --coverage "$(AUDIT_OUT)/coverage/.coverage" \
+		--fixtures "$(AUDIT_OUT)/coverage" --out "$(AUDIT_OUT)/matrix"
+	uv run python -m scripts.test_audit.static --out "$(AUDIT_OUT)"
+
+.PHONY: test-audit-mutation
+test-audit-mutation: ## Mutation ablation of test-audit's candidates under TESTS (test paths): which can go, which code no test checks
+	uv run --group test-audit python -m scripts.test_audit.ablate --matrix "$(AUDIT_OUT)/matrix" \
+		--out "$(AUDIT_OUT)/ablate" $(if $(TESTS),--tests $(TESTS))
+
 .PHONY: audit-deps
 audit-deps: ## Check the locked dependencies (all extras, dev and docs) for known vulnerabilities
 	@tmp=$$(mktemp) && \
 	trap 'rm -f "$$tmp"' EXIT && \
-	uv export --frozen --format requirements-txt --no-emit-project --all-extras --group docs -o "$$tmp" >/dev/null && \
+	uv export --frozen --format requirements-txt --no-emit-project --no-emit-package vocal-analyzer-core --all-extras --group docs -o "$$tmp" >/dev/null && \
 	uvx pip-audit@2.10.1 -r "$$tmp" --disable-pip --require-hashes
 
 .PHONY: check-openapi
@@ -267,53 +342,7 @@ transcription-smoke: ## Transcribe a committed fixture with faster-whisper tiny
 	uv sync --inexact --extra transcribe
 	uv run --no-sync python -c "from pathlib import Path; from vocal_analyzer.engine.transcription import transcribe_audio; result = transcribe_audio(Path('spikes/fixtures/cmu-slt-a0001.wav'), model_name='tiny'); assert result.full_text, 'faster-whisper returned an empty transcript'; assert result.segments, 'faster-whisper returned no word segments'; print(f'OK: {len(result.segments)} segments')"
 
-.PHONY: bench
-bench: ## Run the benchmark harness (BENCH_ARGS accepts suite/corridor options)
-	uv run python -m benchmarks.run $(BENCH_ARGS)
-
-.PHONY: bench-compare
-bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed CORRIDOR=off)
-	@command -v jq >/dev/null 2>&1 || { echo "bench-compare requires jq"; exit 1; }
-	@tmp=$$(mktemp) && \
-	trap 'rm -f "$$tmp"' EXIT && \
-	baseline=$$(uv run python -c 'import sys; from benchmarks.suites import latest_blessed_baseline, registry_key; suite, corridor = sys.argv[1:]; name = latest_blessed_baseline(suite, corridor=corridor); sys.exit(f"No blessed baseline for registry key {registry_key(suite, corridor=corridor)!r}.") if name is None else print(name)' $(SUITE) $(CORRIDOR)) && \
-	uv run python -m benchmarks.run --suite $(SUITE) --subset $(BENCH_SUBSET) --corridor $(CORRIDOR) --json > "$$tmp" && \
-	run_dir=$$(jq -er .run_dir "$$tmp") && \
-	uv run python -m benchmarks.compare against-baseline "$$run_dir" "$$baseline" --suite $(SUITE) --subset $(BENCH_SUBSET) --exit-nonzero-on-fail && \
-	uv run python -m benchmarks.validation_report "$$run_dir"
-
-.PHONY: bench-smoke
-bench-smoke: SUITE=public-seed
-bench-smoke: BENCH_SUBSET=smoke
-bench-smoke: bench-compare ## Run hosted-style public benchmark smoke and baseline compare
-
-.PHONY: bench-gold
-bench-gold: SUITE=gold-standard
-bench-gold: BENCH_SUBSET=all
-bench-gold: bench-compare ## Run gold-standard benchmark, compare, and write validation report
-
-.PHONY: bench-robustness
-bench-robustness: SUITE=public-seed
-bench-robustness: BENCH_SUBSET=robustness
-bench-robustness: bench-compare ## Run recording-stressor robustness subset and warning contracts
-
-.PHONY: bench-corridor
-bench-corridor: SUITE=sustained-vowel
-bench-corridor: BENCH_SUBSET=all
-bench-corridor: CORRIDOR=on
-bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling search on and compare to its corridor-on baseline
-
-.PHONY: bench-repeatability
-bench-repeatability: ## Measure headline-metric spread across re-encodes of the public corpus (takes minutes)
-	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json $(REPEATABILITY_ARGS)
-
-.PHONY: bench-neural-pitch
-bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
-	uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch $(NEURAL_PITCH_ARGS)
-
-.PHONY: bench-audit
-bench-audit: ## Validate registry-pinned baseline bundles and provenance
-	uv run python -m benchmarks.baseline_audit
+include benchmarks/benchmarks.mk
 
 .PHONY: docs
 docs: ## Build the user-facing docs site from Markdown
@@ -336,6 +365,10 @@ favicon: ## Regenerate the committed app icon family (needs librsvg)
 web-golden-install: ## Install jsdom for DOM-level analyzer golden tests
 	npm ci --prefix tests/web_golden
 
+.PHONY: sample-recording
+sample-recording: ## Regenerate the sample recording's reading (web/app/sample/reading.json) with the engine and Whisper
+	uv run python scripts/make_sample_recording.py
+
 .PHONY: web-golden-update
 web-golden-update: $(NODE_DEPS) $(GOLDEN_DEPS) ## Regenerate the analyzer and adaptive-target DOM goldens (review the diff!)
 	UPDATE_GOLDEN=1 uv run pytest tests/test_web/test_dom_golden.py
@@ -351,6 +384,10 @@ check-hooks: ## Warn if repo git hooks are not enabled
 		echo "Warning: repo hooks are not enabled. Run 'make hooks' to enable .githooks."; \
 	fi
 
+# The Rust estimator core's targets.
+include rust/rust.mk
+include web/deploy/deploy.mk
+
 ## Help
 
 .PHONY: help
@@ -362,10 +399,6 @@ help: ## Show this help
 .PHONY: service-verify
 service-verify: ## Verify the running service rejects unauthenticated writes
 	uv run python scripts/verify_service.py
-
-.PHONY: bench-sensitivity
-bench-sensitivity: ## Run registered synthetic sensitivity diagnostics (requires published freeze)
-	uv run python -m benchmarks.sensitivity $(SENSITIVITY_ARGS)
 
 CONTRACT_TEST_PATHS ?= tests/test_web/contract_conformance
 .PHONY: test-contract test-contract-sweep

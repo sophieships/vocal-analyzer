@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { checkLimits, digest, localPath, MAX_FILE_BYTES } from '../../web/deploy/release.mjs';
+import { checkLimits, digest, inventory, localPath, MAX_FILE_BYTES, shellVersion } from '../../web/deploy/release.mjs';
 import { startPreview } from '../../web/deploy/preview.mjs';
 import { APP_LICENSE, assemble, LICENSE, NOTICES, writeAppFixture, writeDocsFixture, writeRuntimeFixture, writeSpeakerPackageFixture } from '../e2e/release-fixture.mjs';
 
@@ -28,6 +28,20 @@ test('Pages limits reject oversized assets and unsafe paths', () => {
   assert.throws(() => checkLimits([{ path: 'large.wasm', size_bytes: MAX_FILE_BYTES + 1 }]), /exceeds Pages/);
   assert.throws(() => checkLimits(Array(20_001).fill({ size_bytes: 1 })), /files exceeds/);
   assert.throws(() => localPath('/release', '../secret'), /Invalid release path/);
+});
+
+test('release.json gives the bytes the host sends for each runtime file: WebAssembly compressed, archives as stored', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  try {
+    // 1,000 repeated bytes: Brotli sends the WebAssembly in 11 bytes; Pages sends wheels and zips unchanged.
+    const { app, runtime, docs, output } = await fixtures(directory, { assetBytes: 1000 });
+    const assembled = command('assemble.mjs', ['--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output]);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const release = JSON.parse(await readFile(resolve(output, 'release.json')));
+    assert.deepEqual(release.runtimeTransferBytes, { 'pyodide/pyodide.asm.wasm': 11, 'wheel.whl': 1000, 'application.zip': 1000 });
+    const checked = command('check.mjs', ['--dir', output]);
+    assert.equal(checked.status, 0, checked.stderr);
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
 test('static assembly verifies runtime and reconstructs source parts without changing its manifest', async () => {
@@ -123,6 +137,47 @@ test('the next release carries forward the runtime and revocations of a copy sav
   }
 });
 
+// Rewrites an assembled release as the first one was published: release.json without transfer
+// sizes, and the inventories that pin it.
+async function withoutTransferSizes(output) {
+  const write = (name, value) => writeFile(resolve(output, name), JSON.stringify(value));
+  const { runtimeTransferBytes, ...release } = JSON.parse(await readFile(resolve(output, 'release.json')));
+  await write('release.json', release);
+  const shell = JSON.parse(await readFile(resolve(output, 'shell-manifest.json')));
+  const pinned = (await inventory(output)).find(file => file.path === 'release.json');
+  Object.assign(shell.files.find(file => file.path === '/release.json'), { sha256: pinned.sha256, size_bytes: pinned.size_bytes });
+  await write('shell-manifest.json', { ...shell, version: shellVersion(shell.files) });
+  const delivery = JSON.parse(await readFile(resolve(output, 'delivery.json')));
+  await write('delivery.json', { ...delivery, files: (await inventory(output)).filter(file => file.path !== 'delivery.json') });
+}
+
+test('a live deployment without transfer sizes is saved as the previous release, and is refused as a release to publish', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  let preview;
+  try {
+    const live = await fixtures(resolve(directory, 'live'));
+    assert.equal(assemble(live).status, 0);
+    await withoutTransferSizes(live.output);
+    const refused = command('check.mjs', ['--dir', live.output]);
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /Runtime transfer sizes name the downloaded files/);
+    preview = await startPreview({ dir: live.output });
+    await assert.rejects(execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url]), /Runtime transfer sizes name the downloaded files/);
+    const saved = resolve(directory, 'saved');
+    await execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url, '--save', saved]);
+    const next = { ...await fixtures(resolve(directory, 'next'), { runtimeId: 'next-runtime', fill: 7 }), previous: saved };
+    const assembled = assemble(next);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const old = JSON.parse(await readFile(resolve(live.output, 'release.json')));
+    assert.equal(await digest(resolve(next.output, old.runtimeManifestUrl.slice(1))), await digest(resolve(live.output, old.runtimeManifestUrl.slice(1))));
+    const checked = command('check.mjs', ['--dir', next.output]);
+    assert.equal(checked.status, 0, checked.stderr);
+  } finally {
+    await preview?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('assembly rejects an application that was not built for the browser', async () => {
   for (const applicationMode of ['http', null]) {
     const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
@@ -177,10 +232,10 @@ test('a release publishes the speaker package under its manifest hash and names 
     const assembled = assemble(paths);
     assert.equal(assembled.status, 0, assembled.stderr);
     const release = JSON.parse(await readFile(resolve(paths.output, 'release.json')));
-    // 13 bytes of model, an 8-byte WebAssembly module, an 11-byte runtime module and a 21-byte licence.
+    // 13 bytes of model, an 8-byte WebAssembly module, an 11-byte runtime module and a 21-byte license.
     assert.deepEqual(release.speakerPackage, { packageId: 'wespeaker_voxceleb_resnet34@LM-7bb2f06e9df1-114537c08f23-ort1.24.3',
       manifestUrl: `/models/${manifestSha256}/manifest.json`, manifestSha256, downloadBytes: 53 });
-    assert.equal(await readFile(resolve(paths.output, `models/${manifestSha256}/CC-BY-4.0.txt`), 'utf8'), 'Fixture model licence');
+    assert.equal(await readFile(resolve(paths.output, `models/${manifestSha256}/CC-BY-4.0.txt`), 'utf8'), 'Fixture model license');
     assert.ok((await readFile(resolve(paths.output, 'sources.html'), 'utf8')).includes(`href="/models/${manifestSha256}/CC-BY-4.0.txt"`));
     const checked = command('check.mjs', ['--dir', paths.output]);
     assert.equal(checked.status, 0, checked.stderr);

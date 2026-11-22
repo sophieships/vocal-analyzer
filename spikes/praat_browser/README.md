@@ -26,9 +26,14 @@ vowel regions, charts, settings and method provenance.
   written from it;
 - generated 80–350 Hz vowels, stereo 44.1 kHz and 48 kHz audio, noise,
   alternating voicing and clipping;
-- the speech recording repeated with 0.5 s silent gaps to 60 s and to 120 s, the
-  browser's analysis cap (`ANALYSIS_MAX_SECONDS` in
-  `web/app/application/audio-length.ts`);
+- the speech recording repeated with 0.5 s silent gaps to 60 s (`speech-60s.wav`) and
+  to the browser's analysis cap (`speech-cap.wav`; `ANALYSIS_MAX_SECONDS` in
+  `web/app/application/audio-length.ts`, 300 s). The cap fixture sets the suite's
+  duration: on the CI runner, with the cap at 300 s, Chromium analyzed it in 322 s and
+  the whole suite in 434 s, WebKit in 325 s and 446 s (workflow run 43851077330, one
+  run, runner load average 7–11); `run.cjs` waits up to 30 minutes for one engine.
+  Playwright's Firefox analyzed the 60 s fixture in 424 s in that run, about seven
+  times its length, and is out of the release gate until #1543;
 - a 0.25 s recording and silence, which the entry point must reject with
   `INVALID_AUDIO`;
 - speech with fixed pitch range, the formant ceiling search off, a 5000 Hz formant
@@ -76,7 +81,7 @@ workflow (`.github/workflows/browser-runtime.yml`).
 The native oracle for that run was arm64 macOS. A numerical
 investigation reproduced native arm64 FMA versus WASM
 separate multiply/add frame times. Native x86_64 matches the WASM build exactly
-on the parity fixtures ([#595](https://github.com/sophieships/vocal-analyzer/issues/595)). Last-bit time differences move selected
+on the parity fixtures (pre-release issue #595). Last-bit time differences move selected
 analysis windows by one sample. All substantive raw formant differences and
 power-cepstrogram column differences match the predicted window shifts. The
 investigation used an earlier owned build with the same engine versions. Broader scientific validation belongs to #581.

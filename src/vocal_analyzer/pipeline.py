@@ -379,8 +379,8 @@ def provenance_block(
     }
     if provenance.rerun_of is not None:
         block["rerun_of"] = provenance.rerun_of
-    # A report analysed with Whisper's words has no transcript_source (the six fields of
-    # ADR 0004 stay as they were); one analysed with the person's edited words names them.
+    # A report analyzed with Whisper's words has no transcript_source (the six fields of
+    # ADR 0004 stay as they were); one analyzed with the person's edited words names them.
     if provenance.edited_word_count is not None:
         block["transcript_source"] = "edited"
         block["edited_word_count"] = provenance.edited_word_count

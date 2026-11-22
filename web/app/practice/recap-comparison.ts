@@ -4,6 +4,7 @@
  * Only takes with a comparable context count (#954).
  */
 import * as L from '../practice-logic';
+import { exerciseName } from '../recordings-format';
 import { comparableContexts } from './take-context';
 import type { PracticeState } from './types';
 
@@ -21,11 +22,12 @@ function change(current: number, average: number, more: string, less: string, sa
   return { kind: 'steady', text: 'About the same ' + same };
 }
 
-/** The earlier takes of the recap's exercise, newest first. */
+/** The earlier takes of the recap's exercise, newest first; a take saved without an id matches by its title as displayed. */
 function sameExercise(state: PracticeState): Records {
   const recap = state.lastSummary!;
+  const title = exerciseName(recap.exerciseTitle);
   return state.practiceRecords.filter(record => (recap.exerciseId !== null && record.exercise_id === recap.exerciseId)
-    || (record.exercise ?? null) === recap.exerciseTitle);
+    || exerciseName(record.exercise) === title);
 }
 
 /** How far `hz` sits outside `band`; 0 inside it. */

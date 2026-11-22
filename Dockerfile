@@ -10,6 +10,38 @@ COPY web ./web
 COPY src/vocal_analyzer/web/static ./src/vocal_analyzer/web/static
 RUN npm run typecheck && npm run build
 
+# ---------- rust toolchain ----------
+# The toolchain rust/rust-toolchain.toml pins, with only the minimal profile (rustc, cargo
+# and the standard library) because the image builds no WebAssembly and runs no lints.
+# Its layers depend on nothing but the base image, the rustup pin and the toolchain pin,
+# so the Docker layer cache keeps the download across builds until either pin changes.
+FROM python:3.11-slim-bookworm AS rust-toolchain
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+ENV RUSTUP_HOME=/opt/rust/rustup \
+    CARGO_HOME=/opt/rust/cargo \
+    PATH="/opt/rust/cargo/bin:$PATH"
+COPY scripts/install_rustup.sh /tmp/install_rustup.sh
+RUN /tmp/install_rustup.sh
+COPY rust/rust-toolchain.toml /tmp/rust-toolchain.toml
+# RUSTUP_TOOLCHAIN names the pinned channel, so cargo under rust/ uses it without the
+# components and targets the toolchain file lists for development.
+RUN channel="$(sed -n 's/^channel = "\(.*\)"$/\1/p' /tmp/rust-toolchain.toml)" \
+    && rustup toolchain install "$channel" --profile minimal --no-self-update \
+    && echo "$channel" > /opt/rust/channel
+
+# ---------- core: the Rust binding's wheel ----------
+FROM rust-toolchain AS core
+COPY --from=ghcr.io/astral-sh/uv:0.9.16 /uv /usr/local/bin/
+ENV UV_PYTHON_DOWNLOADS=never
+WORKDIR /build
+COPY rust ./rust
+RUN --mount=type=cache,target=/opt/rust/cargo/registry \
+    --mount=type=cache,target=/root/.cache/uv \
+    RUSTUP_TOOLCHAIN="$(cat /opt/rust/channel)" \
+    uv build --wheel --out-dir /wheels rust/crates/vocal-core-py
+
 # ---------- builder ----------
 FROM python:3.11-slim-bookworm AS builder
 ARG TARGETARCH
@@ -41,7 +73,8 @@ COPY pyproject.toml uv.lock README.md ./
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     EXTRA_FLAGS=$(printf -- '--extra %s ' $(echo "$EXTRAS" | tr ',' ' ')) \
-    && uv sync --frozen --no-dev --no-editable --no-install-project $EXTRA_FLAGS
+    && uv sync --frozen --no-dev --no-editable --no-install-project \
+        --no-install-package vocal-analyzer-core $EXTRA_FLAGS
 
 COPY src ./src
 COPY --from=frontend /build/src/vocal_analyzer/web/build ./src/vocal_analyzer/web/build
@@ -55,6 +88,10 @@ ARG VOCAL_ANALYZER_REVISION=""
 RUN --mount=type=cache,target=/root/.cache/uv \
     EXTRA_FLAGS=$(printf -- '--extra %s ' $(echo "$EXTRAS" | tr ',' ' ')) \
     && uv sync --frozen --no-dev --no-editable --inexact --only-install-project $EXTRA_FLAGS
+
+# The binding the core stage built; the lockfile's other packages are installed already.
+RUN --mount=type=bind,from=core,source=/wheels,target=/wheels \
+    uv pip install --python /opt/venv/bin/python --no-deps /wheels/vocal_analyzer_core-*.whl
 
 # ---------- runtime ----------
 FROM python:3.11-slim-bookworm AS runtime

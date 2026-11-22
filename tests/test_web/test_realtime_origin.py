@@ -124,3 +124,19 @@ def test_secret_disabled_allows_missing_key_and_origin() -> None:
         client.websocket_connect(WS_PATH) as ws,
     ):
         ws.close()
+
+
+def test_handshake_for_a_foreign_host_is_refused() -> None:
+    # A DNS-rebinding page: Host and Origin both name the attacker's domain. The handshake is
+    # refused before it is accepted, so opening the connection raises.
+    with (
+        TestClient(create_app(shared_secret=None)) as client,
+        pytest.raises(WebSocketDisconnect) as excinfo,
+        client.websocket_connect(
+            "ws://attacker.example:8642" + WS_PATH,
+            headers={"origin": "http://attacker.example:8642"},
+            subprotocols=["vocal-realtime"],
+        ),
+    ):
+        pass
+    assert excinfo.value.code == 1008

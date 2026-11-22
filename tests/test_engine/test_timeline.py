@@ -336,3 +336,41 @@ def test_low_sample_rate_never_prepares_formants(monkeypatch):
     timeline = extract_timeline(_make_sound(sr=8000))
     assert timeline.formant_tracks == []
     assert timeline.pitch_contour
+
+
+def test_a_stored_phone_segment_without_word_index_or_confidence_loads_and_keeps_its_shape():
+    stored = {"label": "AH0", "start": 0.1, "end": 0.2, "word_text": "a"}
+    phone = PhoneSegment.from_dict(stored)
+    assert (phone.word_index, phone.confidence) == (None, None)
+    assert phone.to_dict() == {"label": "AH0", "start": 0.1, "end": 0.2, "word_text": "a"}
+
+
+def test_a_stored_vowel_segment_without_stress_loads_and_keeps_its_shape():
+    stored = {"label": "IH", "start": 0.2, "end": 0.3, "vowel_class": "close-front"}
+    vowel = AlignedVowelSegment.from_dict(stored)
+    assert (vowel.stress, vowel.word_index, vowel.confidence) == (None, None, None)
+    assert vowel.to_dict() == {
+        "label": "IH",
+        "start": 0.2,
+        "end": 0.3,
+        "vowel_class": "close-front",
+    }
+
+
+def test_aligner_fields_survive_a_round_trip():
+    vowel = AlignedVowelSegment(
+        "IY1", 0.4, 0.5, "see", "close-front", stress=1, word_index=2, confidence=0.75
+    )
+    assert vowel.to_dict() == {
+        "label": "IY1",
+        "start": 0.4,
+        "end": 0.5,
+        "word_text": "see",
+        "vowel_class": "close-front",
+        "stress": 1,
+        "word_index": 2,
+        "confidence": 0.75,
+    }
+    assert AlignedVowelSegment.from_dict(vowel.to_dict()) == vowel
+    phone = PhoneSegment("S", 0.3, 0.4, "see", word_index=2, confidence=0.5)
+    assert PhoneSegment.from_dict(phone.to_dict()) == phone

@@ -1,0 +1,25 @@
+{
+  "audio_path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "created_at": "2020-01-01T00:01:34.446031+00:00",
+  "error": null,
+  "filename": "xxxxxxxxxxxxxxxxx",
+  "id": "01f6b963",
+  "input": {
+    "adaptive_pitch": true,
+    "formant_mode": "both",
+    "goal_profile": "feminine_reference",
+    "optimize_formant_ceiling": true,
+    "pitch_ceiling": 500.0,
+    "pitch_floor": 75.0,
+    "sibilant_method": "energy",
+    "whisper_model": "tiny"
+  },
+  "kind": "analyze",
+  "label": "xxxxxxxxxxxxxxxxx",
+  "message": "xxxxxxxx",
+  "phase": "done",
+  "result_path": "result.json",
+  "schema_version": "2",
+  "status": "done",
+  "updated_at": "2020-01-01T00:01:37.882899+00:00"
+}

@@ -1,0 +1,12 @@
+{
+  "baseline_name": "world-resynth-v1-imposed-f0",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261108T194805Z-ac298d27b",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 56,
+  "warnings": []
+}

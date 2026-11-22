@@ -18,11 +18,11 @@ export interface BandLineView {
 /** A pitch band as Practice prints it, e.g. "165–255 Hz". */
 export const bandText = (band: { low: number; high: number }) => Math.round(band.low) + '–' + Math.round(band.high) + ' Hz';
 
-/** The goal band's value: "—" until the targets first load, then the band, "Couldn't load" or "Not targeted". */
+/** The goal band's value: "—" until the targets first load, then the band, "Couldn't load" or "No band". */
 export function bandValue(view: Pick<BandLineView, 'band' | 'loaded' | 'loadFailed'>) {
   if (view.band) return bandText(view.band);
   if (!view.loaded && !view.loadFailed) return '—';
-  return view.loadFailed ? "Couldn't load" : 'Not targeted';
+  return view.loadFailed ? "Couldn't load" : 'No band';
 }
 
 /** The line as a live-gauge note: it shows at rest and while armed (data-when). */

@@ -110,11 +110,6 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     # have different (or no) enrollments, so keeping it in the exact-row
     # payload would turn benchmarks into an enrollment-presence test.
     result.pop("speaker_similarity", None)
-    # PVQD voice-quality perception is a derived model prediction. The model
-    # artifact is gated by its own held-out validation report; exact acoustic
-    # row stability should not fail just because a legacy baseline predates
-    # the perception field or because a model artifact is installed locally.
-    result.pop("voice_quality_perception", None)
     # Exact-row stability regresses the aggregate formant medians. Per-segment
     # timing and formant values add noise without adding regression coverage.
     formants = result.get("formants")
@@ -488,8 +483,6 @@ def _allowed_delta(tolerance: object, expected: float) -> float:
     if not callable(allowed_delta):
         raise ValueError(f"Invalid metric tolerance for expected value {expected!r}")
     return float(allowed_delta(expected))
-
-
 
 
 def _collect_metric_evidence_reasons(row: BenchmarkResultRow) -> set[str]:

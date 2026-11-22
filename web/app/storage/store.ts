@@ -13,6 +13,7 @@ import { exportArchive } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
 import { holdLock } from '../shared/web-locks';
+import { claimed, ClaimWatch, jobLock, recoverClaims } from './job-claims';
 import { carriedFields, deleteSessionRows, replaceRerunSource, SESSION_DELETE_STORES, type EditConsumer } from './session-delete';
 import { putEditedTranscript } from './edited-transcripts';
 
@@ -43,6 +44,7 @@ export class BrowserStore implements StoreMembers {
   private listeners = new Set<(change: StoreChange) => void>();
   /** OPFS files found by the last garbage collection with no database row or staging record. */
   unindexedFiles: string[] = [];
+  private readonly claims: ClaimWatch;
   constructor(
     readonly database: IDBDatabase,
     readonly blobs: BlobRepository,
@@ -50,13 +52,14 @@ export class BrowserStore implements StoreMembers {
     readonly now: () => number,
     private readonly locks: LockManager | null = null,
   ) {
+    this.claims = new ClaimWatch(this, locks);
     if (channel) channel.onmessage = (event: MessageEvent<StoreChange>) => {
       if (event.data && ['sessions', 'jobs', 'preferences', 'settings', 'models'].includes(event.data.kind)) {
         for (const listener of this.listeners) listener(event.data);
       }
     };
   }
-  close(): void { this.channel?.close(); this.database.close(); this.listeners.clear(); }
+  close(): void { this.claims.close(); this.channel?.close(); this.database.close(); this.listeners.clear(); }
   subscribe(listener: (change: StoreChange) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -84,7 +87,7 @@ export class BrowserStore implements StoreMembers {
     const staging = tx.objectStore('staging');
     for (const id of ids) {
       const record: Staging | undefined = await request(staging.get(id));
-      if (!record || record.state !== 'writing') throw new ApplicationError('WRITE_INTERRUPTED', 'The recording write expired. Please retry.');
+      if (!record || record.state !== 'writing') throw new ApplicationError('WRITE_INTERRUPTED', 'The recording write expired. Try again.');
       await request(staging.delete(id));
     }
   }
@@ -124,10 +127,13 @@ export class BrowserStore implements StoreMembers {
   }
   async getJob(id: string): Promise<Contracts['Job']> {
     const row = await this.read<StoredJob>('jobs', id);
+    if (row && claimed(row)) this.claims.watch(id);
     return validate('Job', row?.job ?? missing('Job', id));
   }
   async listJobs(): Promise<Contracts['Job'][]> {
-    return transaction(this.database, ['jobs'], 'readonly', async tx => (await jobRows(tx.objectStore('jobs'))).map(row => validate('Job', row.job)));
+    const rows = await transaction(this.database, ['jobs'], 'readonly', async tx => jobRows(tx.objectStore('jobs')));
+    for (const row of rows) if (claimed(row)) this.claims.watch(row.job.id);
+    return rows.map(row => validate('Job', row.job));
   }
   async retryJob(id: string): Promise<void> {
     await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
@@ -164,7 +170,7 @@ export class BrowserStore implements StoreMembers {
    */
   async claimJob(id: string, owner: string, leaseMs = 60_000): Promise<{ job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance; release: () => Promise<void> } | null> {
     if (!owner || !Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs an owner and positive lease duration.');
-    const release = this.locks ? await holdLock(this.locks, this.jobLock(id), { mode: 'exclusive', ifAvailable: true }) : async () => {};
+    const release = this.locks ? await holdLock(this.locks, jobLock(this.database, id), { mode: 'exclusive', ifAvailable: true }) : async () => {};
     if (!release) return null;
     let row: StoredJob | null;
     try {
@@ -195,15 +201,9 @@ export class BrowserStore implements StoreMembers {
       throw error;
     }
   }
-  private jobLock(id: string): string { return `${this.database.name}:job:${id}`; }
-  private async heldJobLocks(): Promise<Set<string>> {
-    if (!this.locks) return new Set();
-    return new Set(((await this.locks.query()).held ?? []).map(lock => lock.name ?? ''));
-  }
   /** Every takeover (claim, cancel, retry, recovery) increments the generation, so the lease only decides when another claimant may take over. */
   private owns(row: StoredJob | undefined, generation: number, owner: string): row is StoredJob {
-    return !!row && row.generation === generation && row.owner === owner
-      && ['analyzing', 'transcribing'].includes(row.job.status);
+    return !!row && row.generation === generation && row.owner === owner && claimed(row);
   }
   async renewClaim(id: string, generation: number, owner: string, leaseMs = 60_000): Promise<boolean> {
     if (!Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs a positive lease duration.');
@@ -216,10 +216,10 @@ export class BrowserStore implements StoreMembers {
       return true;
     });
   }
-  /** `consumer` names this job as the analysis that ran with the edited words of the session it re-ran. */
+  /** `consumer` names this job as the user of its source's edited words. */
   async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models'], speakerVectorError: ErrorInfo | null = null, consumer?: EditConsumer): Promise<boolean> {
     session = structuredClone(validate('Session', session));
-    let source: string | undefined;
+    let deleted: string[] = [];
     const saved = await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const row: StoredJob | undefined = await request(jobs.get(id));
@@ -227,10 +227,11 @@ export class BrowserStore implements StoreMembers {
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
-      const replaced = await replaceRerunSource(tx, row.provenance.rerun_of, this.now());
-      source = replaced?.session.id;
+      const rerun = await replaceRerunSource(tx, row, this.now());
+      ({ deleted } = rerun);
+      if (rerun.discarded) return true;
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models,
-        ...carriedFields(row.job.input?.record_id, replaced, consumer) } satisfies StoredSession, session.id));
+        ...carriedFields(row.job.input?.record_id, rerun.heir, consumer) } satisfies StoredSession, session.id));
       await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
       row.job = { ...row.job, status: 'done', result: session.result, speaker_vector_error: speakerVectorError };
       row.owner = null; row.leaseUntil = 0;
@@ -238,7 +239,8 @@ export class BrowserStore implements StoreMembers {
       return true;
     });
     if (saved) { this.changed({ kind: 'sessions', id: session.id }); this.changed({ kind: 'jobs', id }); }
-    if (source) { this.changed({ kind: 'sessions', id: source }); await this.collectGarbage(); }
+    for (const id of deleted) this.changed({ kind: 'sessions', id });
+    if (deleted[0]) await this.collectGarbage();
     return saved;
   }
   async failJob(id: string, generation: number, owner: string, error: ErrorInfo): Promise<boolean> {
@@ -261,7 +263,7 @@ export class BrowserStore implements StoreMembers {
       const row: StoredJob | undefined = await request(jobs.get(id));
       if (!row || row.job.status === 'done') return;
       row.generation += 1; row.owner = null; row.leaseUntil = 0;
-      row.job = { ...row.job, status: 'error', error: { code: 'CANCELLED', message: 'Analysis was cancelled.' } };
+      row.job = { ...row.job, status: 'error', error: { code: 'CANCELLED', message: 'Analysis was canceled.' } };
       await request(jobs.put(row, id));
     });
     this.changed({ kind: 'jobs', id });
@@ -380,20 +382,6 @@ export class BrowserStore implements StoreMembers {
     for (const id of ids) if (unindexed.has(id)) await this.blobs.remove(id);
     await this.collectGarbage();
   }
-  async recover(): Promise<void> {
-    const held = await this.heldJobLocks();
-    await transaction(this.database, ['jobs'], 'readwrite', async tx => {
-      const jobs = tx.objectStore('jobs');
-      const rows = await jobRows(jobs);
-      for (const row of rows) {
-        if (['analyzing', 'transcribing'].includes(row.job.status) && row.leaseUntil <= this.now() && !held.has(this.jobLock(row.job.id))) {
-          row.generation += 1; row.owner = null; row.leaseUntil = 0;
-          row.job = { ...row.job, status: 'error', error: { code: 'INTERRUPTED', message: 'Analysis was interrupted. The recording is saved and can be analyzed again.' } };
-          await request(jobs.put(row, row.job.id));
-        }
-      }
-    });
-    await this.collectGarbage();
-  }
+  recover(): Promise<void> { return recoverClaims(this, this.locks); }
   exportArchive(sessionIds?: string[]): Promise<Blob> { return exportArchive(this, sessionIds); }
 }

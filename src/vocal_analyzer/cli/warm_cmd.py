@@ -19,6 +19,7 @@ from vocal_analyzer.engine.transcription import (
     WhisperModelName,
     resolve_whisper_backend,
 )
+from vocal_analyzer.engine.whisper_models import whisper_model_repo
 
 
 def warm_whisper(
@@ -40,13 +41,7 @@ def warm_whisper(
         )
         raise typer.Exit(1) from exc
 
-    backend = resolve_whisper_backend(load_config().whisper_backend)
-    if backend == "mlx":
-        from vocal_analyzer.engine._whisper_mlx import _model_repo_for_size
-
-        repo_id = _model_repo_for_size(model)
-    else:
-        repo_id = f"Systran/faster-whisper-{model}"
+    repo_id = whisper_model_repo(resolve_whisper_backend(load_config().whisper_backend), model)
     console.print(f"Prefetching [bold]{repo_id}[/bold] (this downloads once) ...")
     path = huggingface_hub.snapshot_download(repo_id)
     console.print(f"[green]Cached[/green] {repo_id} at: {path}", soft_wrap=True)

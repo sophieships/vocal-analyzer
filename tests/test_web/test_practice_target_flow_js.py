@@ -32,12 +32,12 @@ def test_goal_dwell_uses_raw_inclusive_band_for_one_second_of_frames(flow) -> No
 
 def test_a_tracking_only_profile_never_scores_against_a_phantom_band(flow) -> None:
     case = flow["tracking_only_profile"]
-    assert case["idle"]["targetText"] == "Not targeted"
+    assert case["idle"]["targetText"] == "No band"
     assert case["gauge"]["edgesHidden"] is True
     assert case["recap"]["headline"] == "Free practice take, 0:30"
     # No band, so no pitch comparison; the Standing's caption says why.
     assert case["recap"]["recapDelta"] is None
-    no_band = "No pitch band is targeted, so there's no time in your band to compare."
+    no_band = "You have no pitch band, so there is no time in your band."
     assert no_band in case["recap"]["stats"]
     assert case["record"] == {
         "target_low": None,

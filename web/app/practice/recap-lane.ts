@@ -1,6 +1,6 @@
 /*
  * "Pitch through the take" (PRACTICE-SCREENS.md §Recap): the take's whole pitch trace over its band,
- * drawn as a shaded strip with its edges labelled, a time axis under it, and a sentence on where
+ * drawn as a shaded strip with its edges labeled, a time axis under it, and a sentence on where
  * the take sat against the band. Revealed with the rest of the numbers.
  */
 import { bandLaneSvg } from '../components/band-lane';
@@ -55,7 +55,7 @@ export function lanePoints(trace: ReadonlyArray<number | null>, width: number): 
 }
 
 /** The plot's pitch range: the band and every value of the trace, padded 10 % each side. */
-export function laneDomain(values: number[], band: L.Band | null) {
+function laneDomain(values: number[], band: L.Band | null) {
   let low = Math.min(...values), high = Math.max(...values);
   if (band) { low = Math.min(low, band.low); high = Math.max(high, band.high); }
   // A held tone with no band still gets a plot 10 Hz tall.
@@ -64,14 +64,14 @@ export function laneDomain(values: number[], band: L.Band | null) {
   return { min: low - pad, max: high + pad };
 }
 
-/** Ticks closer than this to an end-aligned label are dropped: 60 px between label centres plus half a label at most 60 px wide. */
+/** Ticks closer than this to an end-aligned label are dropped: 60 px between label centers plus half a label at most 60 px wide. */
 const EDGE_CLEAR_PX = 90;
 
 /**
  * The time axis under a `width`-pixel plot of `audioS` seconds: each tick's fraction of the width,
  * its label and whether it is the right-aligned end label. The first label is left-aligned and an end
- * label right-aligned (practice-recap.css), so each sits half its width nearer its neighbour than the
- * step assumes; a neighbour within EDGE_CLEAR_PX of either is dropped.
+ * label right-aligned (practice-recap.css), so each sits half its width nearer its neighbor than the
+ * step assumes; a neighbor within EDGE_CLEAR_PX of either is dropped.
  */
 function axisTicks(audioS: number, width: number) {
   const ticks = timeTicks(0, audioS, width).map(tick => ({ at: tick.time / audioS, label: tick.label, end: tick.time / audioS > 0.95 }));

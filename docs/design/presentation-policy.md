@@ -36,7 +36,7 @@ reference classification; this design follows the requirement, and was agreed in
 
 Each metric family declares one canonical default field in
 `summaries/metric_registry.py` (`_FAMILY_DEFAULT_KEYS`), and every surface shows that
-field unless the user customises a surface. The defaults are: Pitch, `f0` (median F0);
+field unless the user customizes a surface. The defaults are: Pitch, `f0` (median F0);
 Resonance, `formant_dispersion`; Weight & quality, `hnr_db`; Spectral & sibilants,
 `alpha_ratio`. The resonance family's canonical value is whole-recording formant dispersion
 in Hz (D4, the slope over the F1–F4 medians): the report headline ("Resonance"), history,
@@ -61,8 +61,8 @@ or "Warmup, straw hum", with a comma between an exercise and its variant; labels
 "Practice — free practice" read the same. The exercise library titles carry the comma, so the
 Practice picker and session plan show the same names; takes saved under the older
 em-dash titles ("Warmup — straw hum") read with a comma. An uploaded file is its file name
-without the audio extension ("2026.05.28.read_aloud"); since an upload is labelled with its file name, any
+without the audio extension ("2026.01.05.demo_reading"); since an upload is labeled with its file name, any
 name loses an audio extension. A saved live-microphone session, whose file is always
-`realtime-session.wav`, is "Live session". The date ("28 Oct", with the year outside this
+`realtime-session.wav`, is "Live take". The date ("28 Oct", with the year outside this
 year) and the length (m:ss, `recordingWhen`) sit beside the name, never inside it. Stored
 labels are unchanged; this is a display rule.

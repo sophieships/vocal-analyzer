@@ -56,7 +56,7 @@ test('the worker saves words with the Python edit entry and answers a refused ed
   const calls: Array<{ code: string; input: unknown }> = [];
   const answers = [JSON.stringify(edited), JSON.stringify({ error: { code: 'validation_failed', message: 'This recording has no transcript to edit.' } })];
   const context: Record<string, any> = {
-    ArrayBuffer, Uint8Array, URL, crypto,
+    ArrayBuffer, Uint8Array, URL, crypto, TextEncoder, TextDecoder,
     testPython: {
       FS: {}, globals, _module: { HEAP8: { length: heapBytes } },
       runPythonAsync: async (code: string) => {

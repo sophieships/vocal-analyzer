@@ -41,7 +41,7 @@ Reasons:
   until a second control re-presented it.
 - Less on a phone screen: the differ sentence and the re-present button are gone from the line under the
   headline.
-- The snapshot stays in the record, so the bands a take was analysed under remain traceable (S2) from the
+- The snapshot stays in the record, so the bands a take was analyzed under remain traceable (S2) from the
   stored report and the `.vab` backup.
 
 ## Alternatives considered
@@ -66,8 +66,8 @@ reading and the other surfaces in either runtime. S5 and S6 gain from one rule a
 ## Sensitivity and tradeoff points
 
 Sensitivity: the band status of an old reading moves whenever the learner changes goal or bands; that is the
-intended behaviour and is what Home already does. Tradeoff: a learner who wants to see a take against the
-bands it was analysed under has no control for it; the bands stay readable in the stored record.
+intended behavior and is what Home already does. Tradeoff: a learner who wants to see a take against the
+bands it was analyzed under has no control for it; the bands stay readable in the stored record.
 
 ## Risks and non-risks
 
@@ -84,7 +84,7 @@ The Home (H1) and Studio (T2) surface PRs draw the "Bands from <profile>. Edit b
 
 ## Falsifiable prediction
 
-A saved report analysed under the feminine reference profile, read after the goal changes to the androgynous
+A saved report analyzed under the feminine reference profile, read after the goal changes to the androgynous
 reference with a 150–170 Hz pitch override, presents pitch 150–170 Hz and resonance 1100–1175 Hz, F0
 `target_state` `above`, and `presented_profile` `{key: androgynous_reference, display_name: Androgynous
 reference}`, while its stored `provenance.profile` is still the feminine snapshot (pitch 165–255 Hz), in
@@ -95,7 +95,7 @@ implemented there.
 
 ## Revisit trigger
 
-A learner-facing need to judge an old take against the bands it was analysed under (for example a progress
+A learner-facing need to judge an old take against the bands it was analyzed under (for example a progress
 report "as scored at the time"); then that view reads `provenance.profile` explicitly, as its own surface.
 
 ## Evidence

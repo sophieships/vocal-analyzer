@@ -76,7 +76,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     const status = runtime.getByRole('status');
     await expect(status).toHaveText('Ready to install', SLOW);
     await install(runtime);
-    await expect(status).toHaveText('Not enough browser storage for this package', SLOW);
+    await expect(status).toHaveText('This browser has no room for the download. Free some space, then press Retry.', SLOW);
     await expect(runtime.getByRole('button', { name: 'Retry' })).toBeVisible();
     expect(packageDownloads).toEqual([]);
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
@@ -95,7 +95,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     const lifted = runtimePackage(page);
     await expect(lifted.getByRole('status')).toHaveText('Ready to install', SLOW);
     await install(lifted);
-    await expect(lifted.getByRole('status')).toHaveText(/^Installed · /, SLOW);
+    await expect(lifted.getByRole('status')).toHaveText(/^Installed\. /, SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toHaveLength(1);
     await page.evaluate(() => { location.hash = '#recordings'; });
     await expect(libraryRows(page)).toHaveCount(1);

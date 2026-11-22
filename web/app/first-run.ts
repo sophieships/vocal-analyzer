@@ -1,9 +1,11 @@
 // First run (SETTINGS.md "First run", #1083 items 1–5): four full-screen steps with no header or
 // tab bar. It opens when the app starts with no goal profile chosen, unless this browser skipped
 // setup or the goal notice already asks someone on the old feminine default (goal-notice.ts), and again
-// from Settings' "Run first-time setup again". The chosen profile saves on leaving step 3, through
-// the call Settings' profile radio uses; Skip setup saves tracking only and opens Practice.
+// from Settings' "Run first-time setup again"; the sample's link opens the sample instead. The
+// chosen profile saves on leaving step 3, through the call Settings' profile radio uses; Skip setup
+// saves tracking only and opens Practice.
 import { application } from './application/bootstrap';
+import { SAMPLE_ROUTE } from './adapters/sample-recording';
 import type { Contracts } from './application/contracts';
 import { brandMark } from './components/brand-mark';
 import { button } from './components/button';
@@ -13,7 +15,7 @@ import { bandStep, chooseStep, privacyStep, startStep, type Step, type StepConte
 import { saveChange, saveGoalProfile } from './settings-save';
 import { el } from './shared/dom-helpers';
 import { parseRoute } from './studio/routes';
-import { readViewState, writeViewState } from './view-storage';
+import { readViewState, writeViewState } from './shared/view-storage';
 
 const TRACKING_ONLY = 'custom_tracking_only';
 /** This browser's record that setup was skipped, so a tracking-only save that failed does not bring it back. */
@@ -88,10 +90,11 @@ function go(step: number) {
 function next() {
   if (state.step < 2) return go(state.step + 1);
   const name = state.profiles.find(profile => profile.key === state.choice)?.display_name;
+  // The footer shows whether the profile is saving: busy while it is, idle again after a failure.
   void saveChange(status, {
-    apply() { state.busy = true; drawFooter(); },
+    value: true, read: () => state.busy,
+    show(busy) { state.busy = busy; drawFooter(); },
     save: () => saveGoalProfile(state.choice).then(() => { state.busy = false; go(3); }),
-    revert() { state.busy = false; drawFooter(); },
     inEffect: () => state.rerun ? 'Your profile is unchanged.' : `${name} is not saved yet; you are on tracking only.`,
   });
 }
@@ -131,10 +134,10 @@ export function openFirstRun(rerun = false): Promise<void> {
   });
 }
 
-/** Opens first run when the app starts for someone with no goal profile chosen. */
+/** Opens first run when the app starts for someone with no goal profile chosen, except at the sample's link. */
 export function startFirstRun(): Promise<void> {
   return application.getConfig().then((config) => {
-    const asked = !config.goal_profile_chosen && config.goal_profile_origin !== 'legacy_default' && readViewState(SKIPPED_KEY) !== 'skipped';
+    const asked = window.location.hash !== '#' + SAMPLE_ROUTE && !config.goal_profile_chosen && config.goal_profile_origin !== 'legacy_default' && readViewState(SKIPPED_KEY) !== 'skipped';
     return asked ? openFirstRun() : undefined;
   }).catch((error: unknown) => {
     console.warn('First run did not open: the settings or profiles could not be read.', error);

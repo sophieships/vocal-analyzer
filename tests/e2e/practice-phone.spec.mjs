@@ -1,17 +1,17 @@
 // Practice on phones (#678): the live gauge is on the first screen while idle and while a take
 // runs, one button starts and stops the take, and the exercise picker folds away while it runs.
-// The running take uses a release whose fixture runtime has the stand-in Pyodide loader
-// (release-fixture.mjs) and a fake microphone.
+// The running take hears a microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
+import { assembleRelease, chooseChipOption, chooseFeminineReference, openTakeSettings, site, agreeToRuntimeDownload, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
 // The first live gauge lies wholly inside the viewport and the page has not scrolled.
 async function expectGaugeOnFirstScreen(page) {
@@ -53,7 +53,7 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+  await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   const stop = page.getByRole('button', { name: 'Stop', exact: true });
   await expect(stop).toBeEnabled();
@@ -71,7 +71,7 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect(gauge).toBeVisible();
 
   // A take shorter than one second of audio is not kept.
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await stop.click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   // The transport holds only the recap's action bar, and the exercise picker waits for the next take.

@@ -39,10 +39,11 @@ export function deniedMicrophone() {
 }
 
 // An init script (for `context.addInitScript`) that makes the microphone a synthetic voice: a
-// sawtooth whose pitch follows `window.e2eTone`, a list of [Hz, seconds] steps that repeats, read
-// each time the page opens the microphone. The browser's own device opens and closes first, so the
-// site holds the microphone permission and the device names a granted browser lists; use it with
-// `fakeMicrophone()`. The tone goes only into the capture stream, never to the speakers.
+// sawtooth with a peak of 0.15 whose pitch follows `window.e2eTone`, a list of [Hz, seconds] steps
+// that repeats, read each time the page opens the microphone; a 0 Hz step is silence. The
+// browser's own device opens and closes first, so the site holds the microphone permission and the
+// device names a granted browser lists; use it with `fakeMicrophone()`. The tone goes only into the
+// capture stream, never to the speakers.
 export function toneMicrophone() {
   window.e2eTone = [[180, 1]];
   const open = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
@@ -53,11 +54,16 @@ export function toneMicrophone() {
     const voice = context.createOscillator();
     voice.type = 'sawtooth';
     const gain = context.createGain();
-    gain.gain.value = 0.15;
     const capture = context.createMediaStreamDestination();
     voice.connect(gain).connect(capture);
     let at = context.currentTime;
-    while (at < context.currentTime + 600) for (const [hz, seconds] of window.e2eTone) { voice.frequency.setValueAtTime(hz, at); at += seconds; }
+    while (at < context.currentTime + 600) {
+      for (const [hz, seconds] of window.e2eTone) {
+        if (hz > 0) voice.frequency.setValueAtTime(hz, at);
+        gain.gain.setValueAtTime(hz > 0 ? 0.15 : 0, at);
+        at += seconds;
+      }
+    }
     voice.start();
     // A context made before the page's first user gesture stays suspended, and its stream silent.
     void context.resume();
@@ -67,4 +73,11 @@ export function toneMicrophone() {
     track.stop = () => { stop(); if (context.state !== 'closed') void context.close(); };
     return capture.stream;
   };
+}
+
+// Makes the microphone of every page `context` opens the synthetic voice of `toneMicrophone`,
+// playing `steps` ([Hz, seconds] pairs, 0 Hz for silence). Call it before the context's pages load.
+export async function playTone(context, steps) {
+  await context.addInitScript(toneMicrophone);
+  await context.addInitScript(plan => { window.e2eTone = plan; }, steps);
 }

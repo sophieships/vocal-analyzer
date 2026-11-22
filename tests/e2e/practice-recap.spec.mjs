@@ -1,28 +1,28 @@
-// Practice's recap after Stop, on the fixture runtime's stand-in Pyodide loader (release-fixture.mjs)
-// and a fake microphone: ten voiced 200 Hz chunks at -18 dBFS, then silence. The transport names the
-// take and holds Discard and Save in place of its circle, the recap keeps the take's numbers out until
+// Practice's recap after Stop, with the live analyzer hearing a microphone that plays a steady
+// 200 Hz tone (playTone in browsers.mjs). The transport names the take and holds Discard and Save in place of its circle, the recap keeps the take's numbers out until
 // the rating, and the rating stays checked once the numbers show (PRACTICE-SCREENS.md §Recap).
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
+import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
 const transport = page => page.locator('#practice-view .va-transport');
 const recap = page => page.getByRole('region', { name: 'Take recap' });
 const pitch = page => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
 
-// Records the fixture's voice and stops once the take log holds two seconds; a take shorter than one
+// Records the tone and stops once the take log holds two seconds; a take shorter than one
 // second of audio is not kept.
 async function recordAndStop(page) {
   await startPracticeTake(page);
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(recap(page)).toBeVisible();
 }
@@ -70,7 +70,7 @@ test('at 1920 px the recap keeps the sidebar, spans the page and its plot takes 
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
   const sidebar = page.locator('body > aside.va-sidebar');
   expect((await sidebar.boundingBox()).width).toBe(64);
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(recap(page)).toBeVisible();
   await expect.poll(async () => (await sidebar.boundingBox()).width).toBe(240);

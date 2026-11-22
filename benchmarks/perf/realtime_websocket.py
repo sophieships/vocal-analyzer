@@ -1,7 +1,13 @@
-"""Realtime WebSocket loopback performance measurement."""
+"""Realtime WebSocket loopback performance measurement.
+
+``python -m benchmarks.perf.realtime_websocket`` runs the loopback once and prints the
+result as JSON.
+"""
 
 from __future__ import annotations
 
+import argparse
+import json
 import tempfile
 import time
 from collections.abc import Callable
@@ -15,7 +21,7 @@ from typing import Any
 import numpy as np
 from fastapi.testclient import TestClient
 
-from benchmarks.perf.realtime import BROWSER_METRICS
+from benchmarks.perf.realtime import BROWSER_METRICS, run_spread
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
@@ -37,7 +43,12 @@ def measure_realtime_websocket_loopback(
     receive_timeout_s: float = DEFAULT_RECEIVE_TIMEOUT_S,
     app_factory: Callable[[], Any] = create_app,
 ) -> dict[str, object]:
-    """Measure synthetic PCM streaming through the local WebSocket endpoint."""
+    """Measure synthetic PCM streaming through the local WebSocket endpoint.
+
+    ``latency_ms`` is the time from sending a chunk to receiving its packet, and
+    ``compute_ms`` the analyzer's own time for that packet, each with every run's median,
+    p95 and max and their spread across runs (``run_spread``).
+    """
     if runs < 1:
         raise ValueError("runs must be >= 1")
     if sample_rate_hz <= 0:
@@ -61,6 +72,8 @@ def measure_realtime_websocket_loopback(
     )
 
     packet_latencies_ms: list[float] = []
+    latency_runs: list[list[float]] = []
+    compute_runs: list[list[float]] = []
     stop_latencies_ms: list[float] = []
     queue_depths: list[int] = []
     dropped_packets = 0
@@ -68,6 +81,8 @@ def measure_realtime_websocket_loopback(
 
     with _isolated_realtime_jobs(enabled=isolate_jobs and finalize):
         for _ in range(runs):
+            latency_runs.append([])
+            compute_runs.append([])
             with (
                 TestClient(app_factory()) as client,
                 client.websocket_connect(REALTIME_WS_URL) as websocket,
@@ -88,8 +103,10 @@ def measure_realtime_websocket_loopback(
                         timeout_s=receive_timeout_s,
                     )
                     packet_latencies_ms.append((time.perf_counter() - started_at) * 1000.0)
+                    latency_runs[-1].append(packet_latencies_ms[-1])
                     status = packet.get("status", {})
                     if isinstance(status, dict):
+                        compute_runs[-1].append(float(status.get("analysis_latency_ms") or 0.0))
                         queue_depths.append(int(status.get("queue_depth") or 0))
                         dropped_packets = max(
                             dropped_packets,
@@ -123,6 +140,8 @@ def measure_realtime_websocket_loopback(
         "p50_ms": _percentile(packet_latencies_ms, 50),
         "p95_ms": _percentile(packet_latencies_ms, 95),
         "p99_ms": _percentile(packet_latencies_ms, 99),
+        "latency_ms": run_spread(latency_runs),
+        "compute_ms": run_spread(compute_runs),
         "queue_depth": {
             "max": max_queue_depth,
             "dropped_packets": dropped_packets,
@@ -308,3 +327,19 @@ def _percentile(values: list[float], percentile: float) -> float:
     if not values:
         return 0.0
     return round(float(np.percentile(values, percentile)), 3)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--duration-s", type=float, default=10.0)
+    parser.add_argument("--sample-rate-hz", type=int, default=48_000)
+    args = parser.parse_args(argv)
+    result = measure_realtime_websocket_loopback(
+        runs=args.runs, sample_rate_hz=args.sample_rate_hz, duration_s=args.duration_s
+    )
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

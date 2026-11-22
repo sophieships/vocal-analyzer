@@ -3,8 +3,10 @@
 The gold-standard suite carries rows with ``expected_values`` backed by
 licensed, externally sourced, or project-generated acoustic references.
 PTDB-TUG anchors acoustic pitch against paired laryngograph-derived REF F0
-tracks. SpAA-LAB anchors licensed sustained vowel formants against
-review-pinned acoustic benchmark references. Synthetic KlattGrid vowels add
+tracks, and CMU ARCTIC bdl, jmk and slt rows score the 0.95 release audio
+against an EGG F0 reference derived from the WAVEGG originals. SpAA-LAB
+anchors licensed sustained vowel formants against review-pinned acoustic
+benchmark references. Synthetic KlattGrid vowels add
 known-resonance formant checks across F0/ceiling stressors, and seeded-noise
 KlattGrid variants add acoustic voice-quality smoke checks. These are
 acoustic reproducibility anchors, not perceptual validation.
@@ -12,10 +14,18 @@ acoustic reproducibility anchors, not perceptual validation.
 
 from __future__ import annotations
 
+from benchmarks.manifest_public import ARCHIVES as PUBLIC_ARCHIVES
+from benchmarks.manifest_public import CMU_JMK_ARCHIVE
 from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCHIVES
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.tolerances import MetricTolerance
-from benchmarks.validation import comparators, ptdb_tug, spaa_vowels, synthetic_formants
+from benchmarks.validation import (
+    arctic_egg,
+    comparators,
+    ptdb_tug,
+    spaa_vowels,
+    synthetic_formants,
+)
 
 ARCHIVES: dict[str, ArchiveSpec] = {
     "ptdb_tug_speech_data": ArchiveSpec(
@@ -30,6 +40,9 @@ ARCHIVES: dict[str, ArchiveSpec] = {
             "and paired REF F0 sidecars on demand."
         ),
     ),
+    "cmu_bdl": PUBLIC_ARCHIVES["cmu_bdl"],
+    "cmu_jmk": CMU_JMK_ARCHIVE,
+    "cmu_slt": PUBLIC_ARCHIVES["cmu_slt"],
     "spaa_vowels": SUSTAINED_VOWEL_ARCHIVES["spaa_vowels"],
     "synthetic_formants": ArchiveSpec(
         key="synthetic_formants",
@@ -313,6 +326,30 @@ def _pitch_entry(anchor: ptdb_tug.PTDBPitchAnchor) -> CorpusEntry:
     )
 
 
+def _arctic_egg_entry(anchor: arctic_egg.ArcticEggAnchor) -> CorpusEntry:
+    return CorpusEntry(
+        entry_id=anchor.entry_id,
+        dataset="cmu_arctic",
+        archive_key=f"cmu_{anchor.speaker_id}",
+        source_name=anchor.source_name,
+        speaker_id=anchor.speaker_id,
+        language="en",
+        bucket="external_pitch_anchor",
+        expected_stressor="EGG-derived F0 reference",
+        tags=(
+            "gold_standard",
+            "pitch_anchor",
+            "arctic_egg",
+            arctic_egg.ARCTIC_EGG_SPEAKER_SEX[anchor.speaker_id],
+            "read_speech",
+            "egg_ref",
+        ),
+        license_note="CMU ARCTIC",
+        expected_values=arctic_egg.expected_values(anchor),
+        reference_source=arctic_egg.reference_source(anchor),
+    )
+
+
 def _formant_entry(anchor: spaa_vowels.SpAAFormantAnchor) -> CorpusEntry:
     return CorpusEntry(
         entry_id=f"gold-standard-{anchor.entry_id}",
@@ -371,6 +408,9 @@ def _synthetic_voice_quality_entry(
 
 
 PITCH_ENTRIES: tuple[CorpusEntry, ...] = tuple(_pitch_entry(anchor) for anchor in PITCH_ANCHORS)
+ARCTIC_EGG_ENTRIES: tuple[CorpusEntry, ...] = tuple(
+    _arctic_egg_entry(anchor) for anchor in arctic_egg.ANCHORS
+)
 FORMANT_ENTRIES: tuple[CorpusEntry, ...] = tuple(
     _formant_entry(anchor) for anchor in spaa_vowels.FORMANT_ANCHORS
 )
@@ -382,6 +422,7 @@ SYNTHETIC_VOICE_QUALITY_ENTRIES: tuple[CorpusEntry, ...] = tuple(
 )
 ENTRIES: tuple[CorpusEntry, ...] = (
     *PITCH_ENTRIES,
+    *ARCTIC_EGG_ENTRIES,
     *FORMANT_ENTRIES,
     *SYNTHETIC_FORMANT_ENTRIES,
     *SYNTHETIC_VOICE_QUALITY_ENTRIES,
@@ -389,7 +430,7 @@ ENTRIES: tuple[CorpusEntry, ...] = (
 
 GOLD_STANDARD_MANIFEST = SuiteManifest(
     name="gold-standard",
-    version="v0.5-synthetic-formant-vq-anchor",
+    version="v0.6-arctic-egg-anchor",
     archives=ARCHIVES,
     entries=ENTRIES,
     metric_tolerances={

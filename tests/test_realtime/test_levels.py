@@ -3,9 +3,9 @@
 import time
 
 import pytest
+from vocal_analyzer_core import amplitude_to_dbfs, compute_level_metrics
 
 from tests.helpers.streaming_audio import clipped_sine, silence, sine_wave
-from vocal_analyzer.realtime.levels import amplitude_to_dbfs, compute_level_metrics
 
 
 def test_silence_returns_explicit_silence_state() -> None:

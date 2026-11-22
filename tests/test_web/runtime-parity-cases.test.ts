@@ -36,7 +36,7 @@ test('browser: a saved report re-presents under the current band', { skip: !fixt
     await app.updateConfig({ goal_profile: goal_profile as 'feminine_reference' });
     const { job_id: id } = await app.startAnalysis(new File(['source'], 'take.wav', { type: 'audio/wav' }), {});
     assert.equal(await terminal(app, id), 'done');
-    const analysed = structuredClone((await context.store.getSession(id)).result);
+    const analyzed = structuredClone((await context.store.getSession(id)).result);
     await app.patchPreferences({ target_overrides });
 
     const presented = (await app.getSession(id)).result!;
@@ -44,7 +44,7 @@ test('browser: a saved report re-presents under the current band', { skip: !fixt
     assert.deepEqual(presented.targets?.pitch, expected.presented_pitch_band);
     assert.deepEqual(presented.presented_profile, expected.presented_profile);
     const stored = (await context.store.getSession(id)).result!;
-    assert.deepEqual(stored, analysed);
+    assert.deepEqual(stored, analyzed);
     assert.equal(stored.provenance?.profile.key, expected.stored_profile.key);
     assert.deepEqual(stored.provenance?.profile.target_bands.pitch, expected.stored_profile.pitch_band);
     assert.deepEqual(stored.provenance?.profile.overrides, expected.stored_profile.overrides);

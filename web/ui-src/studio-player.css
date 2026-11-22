@@ -5,7 +5,8 @@
  * From 640 px the Player is the transport under the lanes, its scrub the recording's waveform, and
  * the reading's has Loop phrase before the speed;
  * below that it is the 44 px play bar above the tab bar, and the Timeline docks above the play
- * bar while the transcript is on screen (studio/reading-unit.ts sets data-docked). The transcript
+ * bar while the transcript is on screen (studio/reading-unit.ts sets data-docked), or stays in the
+ * page when there is no transcript. The transcript
  * rows above them are in transcript-rows.css.
  */
 @layer components {
@@ -248,10 +249,6 @@
       text-decoration: underline;
       text-underline-offset: 3px;
     }
-    /* The reading scrolls clear of the play bar and the tab bar: the page already pads the tab bar. */
-    .dashboard-main:has(> #studio-player:not(.hidden)) {
-      padding-bottom: var(--player-strip-h);
-    }
   }
 
   /* — Timeline section — */
@@ -347,9 +344,10 @@
   }
   /* The phone's docked timeline: full width above the play bar, its header the window's caption
      and Phrase/Full, the lanes named inside them, and the readout over its header so the finger
-     does not cover it. A horizontal drag on the lanes moves the readout; a vertical one scrolls. */
+     does not cover it. A horizontal drag on the lanes moves the readout; a vertical one scrolls.
+     A take without a transcript has nothing to dock beside, so its timeline stays in the page. */
   @media (max-width: 639px) {
-    .va-timeline:not([data-docked]) {
+    .va-transcript:not([hidden]) + .va-timeline:not([data-docked]) {
       display: none;
     }
     .va-timeline[data-docked] {
@@ -399,10 +397,15 @@
     html:has(#analyzer-view:not(.hidden) #studio-player:not(.hidden)) {
       scroll-padding-bottom: calc(var(--tabbar-h) + var(--player-strip-h) + env(safe-area-inset-bottom));
     }
-    /* The docked timeline covers the lower half of the screen; what the page scrolls into view
-       (a stored transcript row, keyboard focus) stops above it. */
+    /* The page's end, the footer included, scrolls clear of the tab bar, the play bar and the
+       docked timeline (studio/reading-unit.ts sets its height). */
+    html:has(#analyzer-view:not(.hidden) #studio-player:not(.hidden)):not(:has(.dashboard[data-measurements])) body {
+      padding-bottom: calc(var(--tabbar-h) + var(--player-strip-h) + var(--timeline-dock-h, 0px) + env(safe-area-inset-bottom));
+    }
+    /* The docked timeline covers the lower half of the screen, and more of a short one; what the
+       page scrolls into view (a stored transcript row, keyboard focus) stops above it. */
     html:has(#analyzer-view:not(.hidden) #studio-player:not(.hidden)):has(.va-timeline[data-docked]):not(:has(.va-trow.is-editing)) {
-      scroll-padding-bottom: 50vh;
+      scroll-padding-bottom: max(50vh, calc(var(--tabbar-h) + var(--player-strip-h) + var(--timeline-dock-h, 0px) + env(safe-area-inset-bottom)));
     }
   }
   /* From 640 px the transport can be pinned to the window's foot; focus and scrolling stop above it:

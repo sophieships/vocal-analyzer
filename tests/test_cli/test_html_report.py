@@ -193,7 +193,7 @@ def test_html_contains_no_external_urls():
     # `xmlns(:prefix)?="http..."` declaration before checking so the
     # report can still ship inline SVGs (and any future XML namespace
     # like `xmlns:xlink`) without tripping the offline-only assertion.
-    # Sanity-check that the sanitiser actually matched the SVG namespace
+    # Sanity-check that the sanitizer actually matched the SVG namespace
     # we know is present, so a regex regression can't silently let real
     # http:// URLs through.
     assert 'xmlns="http://www.w3.org/2000/svg"' in html
@@ -434,13 +434,12 @@ def test_html_renders_speaker_similarity_when_present():
     )
 
     assert "Speaker Similarity" in html
-    assert "descriptive cue" in html.lower()
     assert "<dt>Cosine similarity</dt><dd>0.842</dd>" in html
     assert "<code>my_target</code>" in html
     assert "wespeaker_voxceleb_resnet34@LM" in html
-    # Ethical note reproduced inline, not just in tooltips.
-    assert "not speaker verification" in html.lower()
-    assert "not a judgement" in html.lower()
+    # The explanation is printed beside the number, not only in tooltips.
+    assert "sound to a speaker-recognition model" in html
+    assert "it is not a gender score" in html
 
 
 def test_html_speaker_similarity_shows_reference_model_on_mismatch():

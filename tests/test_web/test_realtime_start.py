@@ -26,7 +26,7 @@ from vocal_analyzer.web.realtime_start import finalize_intent_from_start_message
 )
 def test_finalize_intent_parser_tolerates_malformed_blocks(finalize, expected) -> None:
     """Anything other than a well-formed {mode: 'hold'} keeps the default
-    submit-on-stop behaviour; labels are trimmed, capped, and only strings."""
+    submit-on-stop behavior; labels are trimmed, capped, and only strings."""
     payload = {"type": "start"}
     if finalize is not None:
         payload["finalize"] = finalize

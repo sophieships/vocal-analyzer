@@ -8,7 +8,7 @@ test('the installed app records and saves a Practice take when the browser block
   await c.start();
   assert.equal(c.hooks.ui.storageNotice.hidden, false);
   assert.equal(c.hooks.ui.storageNotice.textContent, 'This browser blocks site storage. An unsaved take is lost if the page closes.');
-  assert.equal(c.hooks.state.running, true);
+  assert.equal(c.hooks.take().kind, 'running');
   const recordId = c.hooks.state.take.record_id;
   c.clients.at(-1).options.take.append(new ArrayBuffer(16000));
   await c.stop('held-in-memory');

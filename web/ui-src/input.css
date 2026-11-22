@@ -7,11 +7,9 @@
  * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
  * `@theme`: the Tailwind build tree-shakes `@theme` vars that no utility class
  * references, which would silently drop colors used only via `var()`. Only the
- * font families live in `@theme`: that exposes them as the `--font-display` /
- * `--font-mono` custom properties (and a `font-display` utility) for the base
- * `body` rule, the `.mono` component class, and the surfaces' markup, all of
- * which consume them via `var()`. (Tailwind emits no `font-mono` utility here
- * because nothing references one — `.mono` uses `var(--font-mono)` directly.)
+ * font family lives in `@theme`: that exposes it as the `--font-display` custom
+ * property (and a `font-display` utility) for the base `body` rule and the
+ * surfaces' markup, which consume it via `var()`.
  */
 @import "tailwindcss" source(none);
 @import "./base.css";
@@ -27,6 +25,7 @@
 @import "./target-decision.css";
 @import "./benchmarks.css";
 @import "./fonts.css";
+@import "./font-sans.css";
 @import "./compare.css";
 @import "./shell.css";
 @import "./settings-rows.css";
@@ -49,7 +48,6 @@
 
 @theme {
   --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Martian Mono", ui-monospace, "SF Mono", monospace;
 }
 
 /* ===================================================================
@@ -57,19 +55,9 @@
  * the prototypes in prototypes/. Tokens resolve from static/tokens.css.
  * =================================================================== */
 @layer components {
-  /* — typographic + colour helpers (not real Tailwind utilities) — */
-  .font-600 {
-    font-weight: 600;
-  }
+  /* — typographic + color helpers (not real Tailwind utilities) — */
   .font-700 {
     font-weight: 700;
-  }
-  .mono {
-    font-family: var(--font-mono);
-    font-feature-settings: "tnum" 1;
-  }
-  .text-amber {
-    color: var(--amber-ink);
   }
   .text-fog {
     color: var(--fog);
@@ -79,28 +67,6 @@
   }
   .delta-up {
     color: var(--mint-ink);
-  }
-  /* — separation language: engraved rules, margin labels, scorelines — */
-  .rule {
-    border-top: 1px solid var(--line);
-  }
-  .kicker {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    font-size: 0.66rem;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    font-weight: 700;
-    color: var(--fog-2);
-  }
-  .kicker::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 1.5px;
-    background: var(--amber-fill);
-    box-shadow: 0 0 7px var(--glow);
   }
   /* scoreline between flex/grid siblings (used on Studio / Practice) */
   .score-cell {
@@ -156,31 +122,6 @@
     border-color: var(--fog-2);
   }
 
-  /* — mini target meter for metric cells — */
-  .mm {
-    position: relative;
-    height: 5px;
-    border-radius: 999px;
-    background: var(--line);
-  }
-  .mm .band {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: 999px;
-    background: var(--fog-2);
-  }
-  .mm .val {
-    position: absolute;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--amber-ink);
-    transform: translate(-50%, -50%);
-    box-shadow: 0 0 0 2px var(--ink);
-  }
-
   /* — progress / level bars. Default: breathing (background work).
        `.bar.live > i`: steady, smooth width transition (live readouts). — */
   .bar {
@@ -209,48 +150,6 @@
     50% {
       filter: brightness(1.15);
     }
-  }
-
-
-  /* — metric "patch bay": bordered grid of readouts (scorelines, not cards) — */
-  .bay-wrap {
-    overflow: hidden;
-    container-type: inline-size;
-  }
-  .bay {
-    display: grid;
-    margin: -1px 0 0 -1px;
-  }
-  .bay .cell {
-    border-top: 1px solid var(--line);
-    border-left: 1px solid var(--line);
-    padding: 0.95rem 1.15rem;
-  }
-
-  /* — evidence dots (quiet markers; one legend explains them) — */
-  .ev {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    display: inline-block;
-    flex: 0 0 auto;
-  }
-  .ev-anchored {
-    background: var(--mint);
-  }
-  .ev-continuity {
-    background: var(--amber-fill);
-  }
-  .ev-descriptive {
-    background: var(--fog-2);
-  }
-  .ev-perception {
-    background: var(--azure);
-  }
-  .lane-label {
-    font-family: var(--font-mono);
-    font-size: 9px;
-    fill: var(--fog-2);
   }
 
 
@@ -374,20 +273,6 @@
     flex-direction: column;
     min-width: 0;
   }
-  .main-content {
-    display: grid;
-    /* minmax(0, …): the column is as wide as the page, not as its widest
-       chart or bay, which at large text sizes is wider than a phone. */
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
-    /* The reading column's own edges, as the transcript, timeline and player above it have. */
-    padding-block: 1.5rem;
-  }
-  .vowel-charts-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
-    gap: 1rem;
-  }
   /* — entrance animation (disabled under reduced-motion for a11y) — */
   .reveal {
     opacity: 0;
@@ -429,14 +314,5 @@
      (`flex`, `grid`); hidden must win over those. */
   .hidden {
     display: none !important;
-  }
-
-  /* A metric cell needs about 8rem across for its widest value ("matched"
-     in the large mono type, plus the cell padding), so a bay narrower than
-     two of those (a 375px phone at 125% text) lists its cells in one column. */
-  @container (max-width: 16rem) {
-    .bay {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 }

@@ -32,8 +32,10 @@ SCENARIOS = [
     "skip_save_fails",
     "androgynous_step_2",
     "tracking_only",
-    "practise_live",
+    "practice_live",
     "analyze_a_recording",
+    "open_the_sample",
+    "sample_link",
     "profile_save_fails",
     "chosen",
     "legacy_default",
@@ -102,7 +104,7 @@ def test_each_profile_names_its_starting_pitch_band(runs: dict[str, Any]) -> Non
         ("Feminine reference", "Pitch band 165\u2013255 Hz to start."),
         ("Masculine reference", "Pitch band 90\u2013155 Hz to start."),
         ("Androgynous reference", "Pitch band 145\u2013175 Hz to start."),
-        ("Tracking only (no target)", "No bands, just your numbers over time."),
+        ("Tracking only", "No bands, just your numbers over time."),
     ]
 
 
@@ -121,7 +123,7 @@ def test_step_two_shows_two_recordings_against_the_chosen_band(runs: dict[str, A
     ]
     assert step["exampleCaptions"] == [
         "Inside your band: the band fills in.",
-        "15 Hz under your band: a line shows how far. A distance, not a score.",
+        "15 Hz under your band: a line shows how far.",
     ]
     assert step["footer"] == [
         {"label": "Continue", "disabled": False},
@@ -143,9 +145,9 @@ def test_tracking_only_reads_as_one_rail_and_dot(runs: dict[str, Any]) -> None:
     assert step["exampleCaptions"] == ["No band: the dot shows where a recording sits."]
     assert run["step4"]["configUpdates"] == [TRACKING_ONLY]
     assert run["step4"]["startChoices"][0] == [
-        "Practise live",
+        "Practice live",
         "Speak and watch your pitch move as you go. "
-        "Uses your microphone; nothing is kept unless you save it.",
+        "Uses your microphone; each take is kept in this browser until you save or discard it.",
     ]
 
 
@@ -160,6 +162,14 @@ def test_step_three_states_where_the_voice_stays(runs: dict[str, Any]) -> None:
             "and sends it nowhere else.",
         ],
         ["Kept", "On this computer, in Vocal Analyzer's data folder, for your history"],
+    ]
+    assert step["guideLinks"] == [
+        {
+            "text": "Read more",
+            "href": "/docs/privacy",
+            "target": "_blank",
+            "name": "Read more about where your voice goes in the user guide (opens in a new tab)",
+        }
     ]
     assert step["configUpdates"] == []
 
@@ -191,10 +201,11 @@ def test_leaving_step_three_saves_the_profile_and_marks_it_chosen(runs: dict[str
     assert step["headingFocused"]
     assert step["topButtons"] == []
     assert [choice[0] for choice in step["startChoices"]] == [
-        "Practise live",
+        "Practice live",
         "Analyze a recording",
+        "Open sample recording",
     ]
-    assert step["bodyNotes"] == ["You can run this setup again from Settings."]
+    assert step["bodyNotes"] == []
     assert step["footer"] == [
         {"label": "Back", "disabled": False},
         {"label": "Go to Practice instead", "disabled": False},
@@ -217,7 +228,7 @@ def test_a_failed_profile_save_stays_on_step_three_and_says_so(runs: dict[str, A
     end = runs["profile_save_fails"]["end"]
     assert end["stepOf"] == "Step 3 of 4"
     assert end["status"] == (
-        "Didn't save·RetryFeminine reference is not saved yet; you are on tracking only."
+        "Didn't save.RetryFeminine reference is not saved yet; you are on tracking only."
     )
 
 
@@ -238,8 +249,8 @@ def test_skip_whose_save_fails_still_lands_on_practice(runs: dict[str, Any]) -> 
     assert end["hash"] == "#practice"
 
 
-def test_practise_live_opens_practice_without_recordings(runs: dict[str, Any]) -> None:
-    end = runs["practise_live"]["end"]
+def test_practice_live_opens_practice_without_recordings(runs: dict[str, Any]) -> None:
+    end = runs["practice_live"]["end"]
     assert not end["open"]
     assert end["hash"] == "#practice"
     assert end["uploadPresses"] == 0
@@ -250,6 +261,25 @@ def test_analyze_a_recording_opens_recordings_and_its_upload_picker(runs: dict[s
     assert not end["open"]
     assert end["hash"] == "#recordings"
     assert end["uploadPresses"] == 1
+
+
+@pytest.mark.parametrize("scenario", ["open_the_sample", "sample_link"])
+def test_the_sample_opens_its_reading_against_the_feminine_reference(
+    runs: dict[str, Any], scenario: str
+) -> None:
+    end = runs[scenario]["end"]
+    assert not end["open"] and not end["hidesThePage"]
+    assert end["hash"] == "#recordings/sample"
+    assert end["reading"] == "Sample recording"
+    assert end["provenance"] == "Bands from the feminine reference."
+    assert end["heroBands"] == [True, True, True]
+    assert end["readingActions"] == ["All measurements"]
+    assert end["libraryRows"] == ["Sample recording"]
+
+
+def test_the_sample_link_leaves_the_profile_unchosen(runs: dict[str, Any]) -> None:
+    assert runs["sample_link"]["end"]["configUpdates"] == []
+    assert runs["open_the_sample"]["end"]["configUpdates"] == [FEMININE]
 
 
 @pytest.mark.parametrize("scenario", ["chosen", "legacy_default", "skipped_in_this_browser"])

@@ -38,18 +38,48 @@ The summary is descriptive. It is not D4, it does not feed history,
 benchmarks, bands or scores, and it moves no stored number, so it carries no
 method version.
 
-Live `live_lpc_f1_f3_v1` is experimental **live F1–F3 spacing** from NumPy LPC,
+Live `live_lpc_f1_f3_v1` is experimental **live F1–F3 spacing** from LPC,
 30 ms frames, 20 ms hop, 5500 Hz ceiling, and median F1–F3. It must not inherit
 offline population bands. When a practice record is saved with a live median,
 the server (and the browser release's application layer) stamps this ID as its
 `dispersion_estimator`; clients cannot set it. A record without it has an
 unknown estimator.
 
+## Live and saved spacing on recorded speech
+
+Practice replayed the three CMU ARCTIC utterances in `web/app/sample/sample.wav`
+through Chromium's fake microphone, three times as uncompressed PCM and three
+times after one wideband Bluetooth speech codec (mSBC) encode/decode cycle.
+Both inputs were 16 kHz mono. Practice streamed 44.1 kHz mono and saved each
+capture for analysis. Waveform alignment placed the source phrase boundaries
+at 3.21 s and 6.98 s on each capture's clock, relative to the source onset.
+
+Each difference is the median of the accepted live packet spacings minus the
+median of the saved timeline spacings for the same phrase. The table gives the
+median difference across the three replays of each input.
+
+| Source phrase | Uncompressed | After mSBC |
+|---|---:|---:|
+| `arctic_a0001` | −229 Hz | −226 Hz |
+| `arctic_a0002` | −220 Hz | −296 Hz |
+| `arctic_a0003` | −156 Hz | −179 Hz |
+| Median across phrases | −220 Hz | −226 Hz |
+| 25th to 75th percentile across phrases | −225 to −188 Hz | −261 to −203 Hz |
+
+The live estimate read lower on every uncompressed phrase. The differences
+shifted by +3 Hz, −75 Hz and −23 Hz respectively in the encoded replays. In a
+separate replay of the uncompressed waveform through the live engine at 16, 24,
+44.1 and 48 kHz (one run per rate), the whole-clip live median ranged from 981
+to 1,020 Hz.
+Measuring a physical headset's contribution requires simultaneous headset and
+wired recordings of the same performance.
+
 ## Live peak filter and pole bandwidth
 
 The live frame estimator fits an order-18 autocorrelation LPC to each 30 ms
 frame and calls the three lowest accepted poles F1–F3. A pole is accepted by a
-`PeakFilter` in `realtime/formant_peaks.py`: its frequency must sit strictly between
+`PeakFilter` (`rust/crates/vocal-core/src/formant_peaks.rs`, exposed by the
+`vocal_analyzer_core` binding): its frequency must sit strictly between
 90 Hz and the ceiling and its bandwidth strictly inside the filter's bounds.
 Bandwidth is the conventional pole bandwidth, `B = -fs ln|r| / π` for radius
 `r` at sample rate `fs`, approximately the −3 dB width of a narrow isolated
@@ -72,7 +102,7 @@ wide and rejected, so F3 reads 3106 Hz (`test_shipped_filter_rejects_the_narrow_
 never stamped on a record. Its cap was chosen on one klattwerk sweep, so that
 sweep is tuning data; the checks below are separate inputs, through the public
 API, at commit `1c54f4937` plus this change
-(`<agent notes>`):
+(`compare_filters.json` in the maintainer's local 2026-11-05 resonance handoff folder):
 
 | Check | Shipped | Narrow |
 |---|---:|---:|
@@ -91,7 +121,7 @@ would trade one failure for another. The saved engine meets the same surplus
 poles and penalizes them in its ceiling search
 ([measurement-methods.md](../design/measurement-methods.md)). Both filters
 produced a reading in all 50 conditions. These fixtures are configured
-Gaussian-envelope centres, not measured resonances; the 22-recording
+Gaussian-envelope centers, not measured resonances; the 22-recording
 one-speaker replay in the review is reported, not reproduced here.
 
 ## Live tolerance from frame-to-frame spread
@@ -125,7 +155,7 @@ same synthetic vowels when #553 measured it.
 ## Voicing and sample-rate bounds
 
 Vowel segmentation derives pitch step from real voiced timestamps and their
-original frame indices. Nearest-neighbour acceptance is bounded by half that
+original frame indices. Nearest-neighbor acceptance is bounded by half that
 step, so an omitted pitch frame retains its own unvoiced cell. Both detected
 and externally aligned vowel paths use this lookup.
 

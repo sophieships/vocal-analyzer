@@ -7,13 +7,10 @@
  */
 import { actionBar } from '../components/action-bar';
 import { notice } from '../components/notice';
-import type { Interruption } from '../realtime-client';
 import { recordingDownloadButton } from '../shared/dom-helpers';
 import type { PracticeSurface } from './surface';
+import type { TakeInterruption } from './take-machine';
 import { setStartLabel, showRecap } from './transport';
-
-/** An interruption, with the take's audio when it could not be saved and is offered for download. */
-export interface TakeInterruption extends Interruption { recording?: File }
 
 // Closes the notice on screen, if any; a new take or a decision closes it.
 let closeOpen: (() => void) | null = null;

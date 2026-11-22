@@ -2,9 +2,9 @@
 
 import numpy as np
 import pytest
+from vocal_analyzer_core import FrameScheduler, MonoRingBuffer
 
 from tests.helpers.streaming_audio import awkward_chunks, chunk_20ms, sine_wave
-from vocal_analyzer.realtime.ring_buffer import FrameScheduler, MonoRingBuffer
 
 
 def test_ring_buffer_returns_latest_samples_in_order() -> None:

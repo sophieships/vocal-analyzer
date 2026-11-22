@@ -167,3 +167,41 @@ test('saved analysis defaults persist beside later config changes, and an invali
   assert.equal((await app.getConfig()).analysis_settings.pitch_floor, 90, 'a rejected update leaves the saved value');
   app.dispose(); context.store.close();
 });
+
+test('two Settings saves started together both land', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  await Promise.all([app.updateConfig({formant_mode: 'whole'}), app.updateConfig({pitch_floor: 90})]);
+  const settings = (await app.getConfig()).analysis_settings;
+  assert.deepEqual([settings.formant_mode, settings.pitch_floor], ['whole', 90]);
+  app.dispose(); context.store.close();
+});
+
+test('a Settings save stores no capabilities, and the saved config survives backup export and import', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  await app.updateConfig({pitch_floor: 90});
+  const stored = await context.store.getSetting<Record<string, unknown>>('app-config');
+  assert.ok(stored);
+  assert.equal('capabilities' in stored, false);
+  const destination = await setup();
+  await restoreArchive(destination.context.store, await context.store.exportArchive());
+  const restored = createBrowserApplication(destination.context);
+  assert.equal((await restored.getConfig()).analysis_settings.pitch_floor, 90);
+  app.dispose(); context.store.close();
+  restored.dispose(); destination.context.store.close();
+});
+
+test('a first config read that settles the goal keeps a save that lands while it reads', async () => {
+  const lost: number[] = [];
+  for (let ticks = 0; ticks < 8; ticks++) {
+    const {context} = await setup();
+    const app = createBrowserApplication(context);
+    const save = app.updateConfig({pitch_floor: 90});
+    for (let i = 0; i < ticks; i++) await new Promise(resolve => setImmediate(resolve));
+    await Promise.all([save, app.getConfig()]);
+    if ((await app.getConfig()).analysis_settings.pitch_floor !== 90) lost.push(ticks);
+    app.dispose(); context.store.close();
+  }
+  assert.deepEqual(lost, []);
+});

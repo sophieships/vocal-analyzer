@@ -17,8 +17,10 @@ import type { HeaderBack } from '../components/header';
 import { CHANNEL_DISPLAY, channelRead } from '../metric-channels';
 import * as HL from '../metric-words';
 import * as SL from '../settings-logic';
+import { METRICS } from '../settings-metrics';
 import { el } from '../shared/dom-helpers';
 import { evidence } from '../application/catalog.json';
+import { isSample } from '../adapters/sample-recording';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
 import { captionPieces } from './studio-library-logic';
@@ -27,14 +29,14 @@ import { parseRoute } from './routes';
 import * as L from './studio-logic';
 import type { Metric, StudioReport } from './types';
 
-/** The open recording as the library names it: "Harbour reading", "15 Oct" and "0:24", and the caption "15 Oct, 0:24". */
+/** The open recording as the library names it: "Harbour reading", "Oct 15" and "0:24", and the caption "Oct 15, 0:24". */
 export interface Recording { name: string; date: string | null; length: string | null; caption: string }
 export interface ReadingHandlers {
   /** The phone header's Back state (shell.setBack), or null to leave it. */
   header(config: HeaderBack | null): void;
   back(): void;
   reanalyze(): void;
-  /** All measurements: brings the "Everything measured" card into view. */
+  /** All measurements: opens the page of every measurement in the reading's place. */
   measurements(): void;
 }
 export interface ReadingInput {
@@ -47,7 +49,7 @@ export interface ReadingInput {
 const HEROES = ['f0', 'formant_dispersion', 'pitch_expressiveness'];
 const HUES: Record<string, 'pitch' | 'resonance'> = { Pitch: 'pitch', Resonance: 'resonance' };
 
-/** The recording a session or job names, as its library row does: "Harbour reading", "15 Oct, 0:24". */
+/** The recording a session or job names, as its library row does: "Harbour reading", "Oct 15, 0:24". */
 export function recordingOf(data: {
   label?: string | null; filename?: string | null; timestamp?: string; duration_seconds?: number | null; result?: AnalysisReport | null;
 }): Recording {
@@ -69,43 +71,59 @@ function onReading() {
 }
 
 // The header shows Back only while a reading is the page; another route takes the header back.
-function syncHeader() {
+export function syncHeader() {
   handlers?.header(onReading() ? backConfig : null);
 }
 window.addEventListener('hashchange', syncHeader);
 
-/** The Explain control for `metric`, opening its sheet with the guide's page and this take's conditions. */
+/** The Explain control for `metric`, opening its sheet with the guide's page and this take's conditions.
+ *  The sheet keeps the metric's row (a band-scale, or a cell of All measurements) and its value uncovered. */
 export function metricExplain(metric: Metric, docsLinks: DocsLinks, docsKey = metric.key, conditions: string[] = []) {
   if (!metric.tooltip) return null;
-  return explainControl({ metric: metric.label, onPress: opener => openExplainSheet({
-    key: metric.key, name: metric.label, explanation: metric.tooltip!, evidence, conditions,
-    hue: HUES[L.familyOf(metric)],
+  // A banded metric is named and colored as its row is ("Expressiveness", in its own hue) and
+  // explained in this version's words, as Settings explains it; a saved report keeps the words
+  // of the version that analyzed it.
+  const banded = METRICS.find(entry => entry.catalogKey === metric.key);
+  return explainControl({ metric: banded?.key ?? metric.label, onPress: opener => openExplainSheet({
+    key: metric.key, name: banded?.name ?? metric.label, explanation: banded?.explanation ?? L.explanationOf(metric), evidence, conditions,
+    hue: banded?.key ?? HUES[L.familyOf(metric)],
     readMore: Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null,
-  }, opener) });
+  }, opener, opener.closest<HTMLElement>('.va-band-scale, .va-measure')) });
+}
+
+/**
+ * The band-scale of one banded metric (f0, formant_dispersion, pitch_expressiveness) read against
+ * its band: the reading's heroes and the families of All measurements. `label` defaults to the
+ * channel's name ("Pitch"); `labelFor` gets the unit shown, Hz or cm for resonance.
+ */
+export function channelScale(key: string, input: ReadingInput, size: 'hero' | 'standing', labelFor?: (unit: string) => string) {
+  const metrics = (input.result.metrics || []).filter(Boolean);
+  const channel = CHANNEL_DISPLAY[key];
+  const metric = L.byKey(metrics, key);
+  const raw = metric?.value ?? null;
+  const approx = L.lowConfidence(metric);
+  const target = channel.target as string;
+  const { read, band, reading } = channelRead(key, raw, null, input.result.targets || {}, input.result.near_margins || {},
+    input.resonanceUnit, { tolerance: input.result.band_edge_tolerances?.[target], approx });
+  const node = bandScale({
+    metric: read.metric, size, label: labelFor ? labelFor(read.unit) : channel.label, value: raw, band, reading, unit: channel.unit,
+    fallback: { min: channel.min, max: channel.max },
+    format: read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
+    explain: metric ? metricExplain(metric, input.docsLinks, key, L.confidenceConditions(metric, metrics)) ?? undefined : undefined,
+    lowConfidence: approx,
+  });
+  return { read, node };
 }
 
 function heroes(input: ReadingInput) {
-  const metrics = (input.result.metrics || []).filter(Boolean);
-  return HEROES.map(key => {
-    const channel = CHANNEL_DISPLAY[key];
-    const metric = L.byKey(metrics, key);
-    const raw = metric?.value ?? null;
-    const approx = L.lowConfidence(metric);
-    const target = channel.target as string;
-    const { read, band, reading } = channelRead(key, raw, null, input.result.targets || {}, input.result.near_margins || {},
-      input.resonanceUnit, { tolerance: input.result.band_edge_tolerances?.[target], approx });
-    const node = bandScale({
-      metric: read.metric, size: 'hero', label: channel.label, value: raw, band, reading, unit: channel.unit,
-      fallback: { min: channel.min, max: channel.max },
-      format: read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
-      explain: metric ? metricExplain(metric, input.docsLinks, key, L.confidenceConditions(metric, metrics)) ?? undefined : undefined,
-      lowConfidence: approx,
-    });
-    return { read, node };
-  });
+  return HEROES.map(key => channelScale(key, input, 'hero'));
 }
 
-function provenance(banded: boolean) {
+function provenance(banded: boolean, presented: AnalysisReport['presented_profile']) {
+  // The sample's bands are the sample profile's, which no setting changes.
+  if (isSample(parseRoute().arg) && presented) {
+    return el('p', { class: 'va-reading__provenance', attrs: { 'data-block': 'report-profile' }, text: `Bands from the ${presented.display_name.toLowerCase()}.` });
+  }
   const lead = banded ? 'Bands from your reference profile. ' : 'No bands yet. ';
   return el('p', { class: 'va-reading__provenance', attrs: { 'data-block': 'report-profile' }, children: [
     document.createTextNode(lead),
@@ -121,7 +139,7 @@ function qualityNotes(metrics: Metric[]) {
   ] }) : null;
 }
 
-// The head: the name, then the date and the length as two pieces ("Free practice", "28 Oct",
+// The head: the name, then the date and the length as two pieces ("Free practice", "Oct 28",
 // "5:40"), and the actions; a phone puts the pieces under the name and the actions at the end.
 function head(recording: Recording | null) {
   if (!recording) return null;
@@ -137,17 +155,18 @@ function head(recording: Recording | null) {
   ] });
 }
 
-/** All measurements and Re-analyze: dense in the head from 640 px, full height at the end of a phone's page. */
+/** All measurements and Re-analyze: dense in the head from 640 px, full height at the end of a phone's page. The sample has no Re-analyze. */
 function actions(inHead: boolean) {
-  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
-  reanalyze.prepend(icon('rotate-ccw', 20));
-  if (inHead) reanalyze.id = 'reanalyze-btn';
-  reanalyze.hidden = reanalyzeHidden;
-  reanalyzeButtons.push(reanalyze);
-  return el('div', { class: 'va-reading__actions', attrs: { 'data-place': inHead ? 'head' : 'end' }, children: [
-    button({ label: 'All measurements', kind: 'secondary', dense: inHead, onPress: () => handlers?.measurements() }),
-    reanalyze,
-  ] });
+  const all = button({ label: 'All measurements', kind: 'secondary', dense: inHead, onPress: () => handlers?.measurements() });
+  let reanalyze: HTMLButtonElement | null = null;
+  if (!isSample(parseRoute().arg)) {
+    reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
+    reanalyze.prepend(icon('rotate-ccw', 20));
+    if (inHead) reanalyze.id = 'reanalyze-btn';
+    reanalyze.hidden = reanalyzeHidden;
+    reanalyzeButtons.push(reanalyze);
+  }
+  return el('div', { class: 'va-reading__actions', attrs: { 'data-place': inHead ? 'head' : 'end' }, children: [all, reanalyze] });
 }
 
 /** Enables or disables Re-analyze wherever the reading shows it. */
@@ -185,7 +204,7 @@ export function renderReading(host: HTMLElement, end: HTMLElement | null, input:
   host.replaceChildren(el('section', { class: 'va-reading', attrs: { 'data-block': 'reading' }, children: [
     head(input.recording),
     headline ? el('h2', { class: 'va-reading__headline', text: headline }) : null,
-    provenance(reads.some(read => read.band)),
+    provenance(reads.some(read => read.band), input.result.presented_profile),
     el('div', { class: 'va-reading__heroes', children: items.map(item => item.node) }),
     qualityNotes((input.result.metrics || []).filter(Boolean)),
   ] }));

@@ -1,10 +1,11 @@
 import workerUrl from './service-worker.ts?worker&url';
 import { parseShellManifest } from './manifest';
+import { PackageUnsupportedError, WorkerControlError } from './errors';
 
 const CONTROL_TIMEOUT_MS = 10_000;
 
 export async function registerPackageWorker(): Promise<ServiceWorkerRegistration> {
-  if (!('serviceWorker' in navigator)) throw new Error('Offline packages require service worker support');
+  if (!('serviceWorker' in navigator)) throw new PackageUnsupportedError('Offline packages require service worker support');
   const response = await fetch('/shell-manifest.json', { cache: 'no-store' });
   if (!response.ok) throw new Error('Application shell inventory unavailable');
   const manifest = parseShellManifest(await response.json());
@@ -34,7 +35,7 @@ export async function registerPackageWorker(): Promise<ServiceWorkerRegistration
     active?.postMessage({ type: 'claim' });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('The offline application worker did not take control of this page; reload the page')), CONTROL_TIMEOUT_MS);
+      timer = setTimeout(() => reject(new WorkerControlError()), CONTROL_TIMEOUT_MS);
     });
     try {
       await Promise.race([controlled, timeout]);

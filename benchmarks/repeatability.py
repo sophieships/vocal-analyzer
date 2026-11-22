@@ -1,7 +1,7 @@
 """Measure how far the headline metrics move when one recording is re-encoded.
 
-Each public-seed corpus entry is analysed as its normalized 16 kHz WAV (the
-reference), analysed a second time, transcoded to MP3 at two bitrates and
+Each public-seed corpus entry is analyzed as its normalized 16 kHz WAV (the
+reference), analyzed a second time, transcoded to MP3 at two bitrates and
 resampled to three rates. The spread of each variant against the reference is the
 evidence for the band-edge tolerance documented in
 ``docs/design/band-edge-tolerance.md``. Analysis uses the default
@@ -29,10 +29,10 @@ import parselmouth
 
 from benchmarks.controls import _mp3_transcode_with_bitrate, _sample_rate_variant
 from benchmarks.corridor_survey import _selection_diagnostics
-from benchmarks.download import _hash_file
 from benchmarks.normalize import normalize_manifest
 from benchmarks.reporting import environment_metadata, git_metadata, now_utc
 from benchmarks.suites import manifest_for_subset
+from benchmarks.transfer import hash_file
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     AnalysisWorkspace,
@@ -167,7 +167,7 @@ def _diagnose(path: Path, config: AnalysisConfig) -> tuple[dict[str, Any], Analy
         {
             "median_f0_hz": workspace.pitch_result.median,
             "expressiveness_st": workspace.pitch_result.std_dev_semitones,
-            "audio_sha256": _hash_file(path, "sha256"),
+            "audio_sha256": hash_file(path, "sha256"),
             "input_sample_rate_hz": workspace.original_sound.sampling_frequency,
             "analysis_sample_rate_hz": workspace.sound.sampling_frequency,
             "interval_seconds": [0.0, workspace.original_sound.duration],
@@ -242,7 +242,7 @@ def _crossed_ceilings(
 
 
 def measure_entry(entry_id: str, reference_path: Path, config: AnalysisConfig) -> dict[str, Any]:
-    """Analyse every original transform, keeping per-variant acoustic failures."""
+    """Analyze every original transform, keeping per-variant acoustic failures."""
     values = {}
     failures = []
     try:
@@ -572,7 +572,7 @@ def main() -> None:
             "committed AnalysisConfig defaults; deployed configuration unmeasured"
         ),
         "source_sha256": {
-            str(path): _hash_file(path, "sha256")
+            str(path): hash_file(path, "sha256")
             for path in map(
                 Path,
                 (

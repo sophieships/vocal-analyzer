@@ -6,20 +6,20 @@ category: reference
 
 # Sources
 
-Every source on this page was checked against its full text or its abstract, and each entry ends with the finding the guide relies on. If you find an error, tell the person who shared the app with you.
+Every source on this page was checked against its full text or its abstract, and each entry ends with the finding the guide relies on. Titles are quoted as published, and some use terms that are now dated. If you find an error, tell the person who shared the app with you.
 
 ## Listener perception and pitch
 
 - <span id="leung-2018"></span>Leung Y, Oates J, Chan SP (2018). Voice, articulation, and prosody contribute to listener perceptions of speaker gender: a systematic review and meta-analysis. *Journal of Speech, Language, and Hearing Research* 61(2), 266–297. [doi:10.1044/2017_JSLHR-S-17-0067](https://doi.org/10.1044/2017_JSLHR-S-17-0067)
-  In a review of 38 studies, speaking pitch accounted for 41.6% of the variance in listeners' gender judgements; resonance, loudness, articulation and intonation were also linked to them but could not be quantified, and the authors found a significant risk of bias in the research.
+  In a review of 38 studies, speaking pitch accounted for 41.6% of the variance in listeners' gender judgments; resonance, loudness, articulation and intonation were also linked to them but could not be quantified, and the authors found a significant risk of bias in the research.
 - <span id="gelfer-2013"></span>Gelfer MP, Bennett QE (2013). Speaking fundamental frequency and vowel formant frequencies: effects on perception of gender. *Journal of Voice* 27(5), 556–566. [doi:10.1016/j.jvoice.2012.11.008](https://doi.org/10.1016/j.jvoice.2012.11.008)
-  With phrases from 30 speakers resynthesised at five pitches, women were heard as female even at pitches typical of men, men were heard less accurately from 165 Hz up, and formants mattered most between 145 and 165 Hz.
+  With phrases from 30 speakers resynthesized at five pitches, women were heard as female even at pitches typical of men, men were heard less accurately from 165 Hz up, and formants mattered most between 145 and 165 Hz.
 - <span id="wolfe-1990"></span>Wolfe VI, Ratusnik DL, Smith FH, Northrop G (1990). Intonation and fundamental frequency in male-to-female transsexuals. *Journal of Speech and Hearing Disorders* 55(1), 43–50. [doi:10.1044/jshd.5501.43](https://doi.org/10.1044/jshd.5501.43)
   Among 20 trans women, the lowest average speaking pitch that listeners identified as female was 155 Hz.
 - <span id="davies-2015"></span>Davies S, Papp VG, Antoni C (2015). Voice and communication change for gender nonconforming individuals: giving voice to the person inside. *International Journal of Transgenderism* 16(3), 117–159. [doi:10.1080/15532739.2015.1075931](https://doi.org/10.1080/15532739.2015.1075931)
   This clinical review gives about 100–140 Hz as a typical male range, 145–175 Hz as gender-neutral and about 180–220 Hz as typical female, and lists minimum pitches for being heard as female, suggested by earlier studies, from 155 to 180 Hz.
 - <span id="hillenbrand-2009"></span>Hillenbrand JM, Clark MJ (2009). The role of f0 and formant frequencies in distinguishing the voices of men and women. *Attention, Perception, & Psychophysics* 71(5), 1150–1166. [doi:10.3758/APP.71.5.1150](https://doi.org/10.3758/APP.71.5.1150)
-  With sentences from 25 men and 25 women resynthesised toward the other sex, shifting both pitch and formants changed the perceived sex of about 82% of sentences, while shifting either one alone usually did not.
+  With sentences from 25 men and 25 women resynthesized toward the other sex, shifting both pitch and formants changed the perceived sex of about 82% of sentences, while shifting either one alone usually did not.
 - <span id="dacakis-2007"></span>Dacakis G (2007). Rethinking the gender ambiguous pitch range. Abstract, 7th Pan-European Voice Conference (PEVOC 7). [pevoc.org/pevoc07/Dacakis.htm](http://www.pevoc.org/pevoc07/Dacakis.htm)
   The 145–165 Hz gender-ambiguous range was taken from published data on the overlap between male and female pitch ranges and later read as a perceptual range; three listener projects found the ambiguous range far wider than originally believed.
 - <span id="holmberg-2010"></span>Holmberg EB, Oates J, Dacakis G, Grant C (2010). Phonetograms, aerodynamic measurements, self-evaluations, and auditory perceptual ratings of male-to-female transsexual voice. *Journal of Voice* 24(5), 511–522. [doi:10.1016/j.jvoice.2009.02.002](https://doi.org/10.1016/j.jvoice.2009.02.002)
@@ -49,7 +49,7 @@ Every source on this page was checked against its full text or its abstract, and
 
 - <span id="deliyski-2005"></span>Deliyski DD, Shaw HS, Evans MK (2005). Adverse effects of environmental noise on acoustic voice quality measurements. *Journal of Voice* 19(1), 15–28. [doi:10.1016/j.jvoice.2004.07.003](https://doi.org/10.1016/j.jvoice.2004.07.003)
   For pitch, jitter and shimmer from sustained vowels, a signal-to-noise ratio above 42 dB is recommended, above 30 dB acceptable and below 30 dB unacceptable.
-- <span id="awan-2024"></span>Awan SN, Bahr R, Watts S, Boyer M, Budinsky R, Bridge2AI-Voice Consortium, Bensoussan Y (2024). Evidence-based recommendations for tablet recordings from the Bridge2AI-Voice acoustic experiments. *Journal of Voice*, published online 20 September 2024. [doi:10.1016/j.jvoice.2024.08.029](https://doi.org/10.1016/j.jvoice.2024.08.029)
+- <span id="awan-2024"></span>Awan SN, Bahr R, Watts S, Boyer M, Budinsky R, Bridge2AI-Voice Consortium, Bensoussan Y (2024). Evidence-based recommendations for tablet recordings from the Bridge2AI-Voice acoustic experiments. *Journal of Voice*, published online September 20, 2024. [doi:10.1016/j.jvoice.2024.08.029](https://doi.org/10.1016/j.jvoice.2024.08.029)
   A headset microphone 2.5–5 cm from the mouth matched a research-grade recording closely, while built-in tablet microphones at 30–45 cm varied more and agreed less well.
 - <span id="awan-2025"></span>Awan SN, Bensoussan Y, Watts S, Boyer M, Budinsky R, Bahr RH (2025). Influence of recording instrumentation on measurements of voice in sentence contexts: use of smartphones and tablets. *Frontiers in Digital Health* 7, 1610772. [doi:10.3389/fdgth.2025.1610772](https://doi.org/10.3389/fdgth.2025.1610772)
   In recorded sentences, pitch held up across devices, while CPP changed with microphone type and background noise.
@@ -63,9 +63,9 @@ Every source on this page was checked against its full text or its abstract, and
 - <span id="pepiot-2014"></span>Pépiot E (2014). Male and female speech: a study of mean f0, f0 range, phonation type and speech rate in Parisian French and American English speakers. *Proceedings of Speech Prosody 2014*, 305–309. [doi:10.21437/SpeechProsody.2014-49](https://doi.org/10.21437/SpeechProsody.2014-49)
   Women used a wider pitch range in hertz to reach the same range in semitones, which the author treats as the better scale for perceived pitch variation.
 - <span id="fitch-1997"></span>Fitch WT (1997). Vocal tract length and formant frequency dispersion correlate with body size in rhesus macaques. *Journal of the Acoustical Society of America* 102(2), 1213–1222. [doi:10.1121/1.421048](https://doi.org/10.1121/1.421048)
-  Formant dispersion, the average spacing between neighbouring formants, tracked vocal-tract length and body size; pitch did not track body size.
+  Formant dispersion, the average spacing between neighboring formants, tracked vocal-tract length and body size; pitch did not track body size.
 - <span id="reby-2003"></span>Reby D, McComb K (2003). Anatomical constraints generate honesty: acoustic cues to age and weight in the roars of red deer stags. *Animal Behaviour* 65(3), 519–530. [doi:10.1006/anbe.2003.2078](https://doi.org/10.1006/anbe.2003.2078)
-  Formant frequencies of the roars fell with age and weight; the paper estimates an apparent vocal-tract length from formant dispersion, the method the app uses for its centimetre unit.
+  Formant frequencies of the roars fell with age and weight; the paper estimates an apparent vocal-tract length from formant dispersion, the method the app uses for its centimeter unit.
 - <span id="hillenbrand-1995"></span>Hillenbrand J, Getty LA, Clark MJ, Wheeler K (1995). Acoustic characteristics of American English vowels. *Journal of the Acoustical Society of America* 97(5), 3099–3111. [doi:10.1121/1.411872](https://doi.org/10.1121/1.411872)
   Measured F1–F4 of 12 American English vowels from 45 men, 48 women and 46 children.
 - <span id="iseli-2004"></span>Iseli M, Alwan A (2004). An improved correction formula for the estimation of harmonic magnitudes and its application to open quotient estimation. *Proceedings of IEEE ICASSP 2004*, vol. 1, I-669–I-672. [doi:10.1109/ICASSP.2004.1326074](https://doi.org/10.1109/ICASSP.2004.1326074)

@@ -4,7 +4,7 @@ Covers the load-bearing pieces the DOM golden boots but doesn't assert: the
 fixed-grid sample cache that keeps long recordings cheap AND panning
 flicker-free (a pan translates precomputed points, never re-buckets them), the
 span view the Phrase/Full shortcuts and the Zoom out/in buttons set, and the
-lane/band/axis helpers. The palette's colour helpers are
+lane/band/axis helpers. The palette's color helpers are
 test_timeline_palette_helpers_js.py. Instantiates TimelineRenderer with canvas/window
 stubs (no jsdom), loading the real timeline-math.ts alongside. Skips without node.
 """
@@ -91,25 +91,6 @@ assert.deepStrictEqual([tr.viewStart, tr.viewEnd], [0, 120]);
 tr.duration = 5;
 tr.setZoomMode('phrase');
 assert.strictEqual(tr.viewEnd, 5, 'short recording shows in full even at Phrase');
-
-// layoutAxisLabels: first (priority) label wins, later colliding labels hide
-// (UX review V1 — the 165/155 stack). Gridlines are unaffected; only `show`
-// drives label drawing.
-const layout = require(process.cwd() + "/web/app/studio/timeline-math.ts").layoutAxisLabels;
-const identity = (v) => v;
-const placed = layout([165, 255, 90, 160], identity, 11);
-assert.strictEqual(placed[0].show, true, 'priority label always shows');
-assert.strictEqual(placed[1].show, true, 'distant label shows');
-assert.strictEqual(placed[2].show, true, 'distant label shows');
-assert.strictEqual(placed[3].show, false, '160 hides within 11px of 165');
-assert.strictEqual(placed[3].y, 160, 'hidden label still carries its position');
-assert.deepStrictEqual(
-  layout([100, 200], identity, 11).map((l) => l.show),
-  [true, true],
-  'no collision -> all labels show'
-);
-assert.deepStrictEqual(layout([], identity, 11), [], 'empty ticks -> empty layout');
-assert.deepStrictEqual(layout(null, identity, 11), [], 'null ticks -> empty layout');
 
 // _laneBand: only the person's resolved band shades a lane (Settings overrides and
 // non-feminine profiles move the shading); the reference bands set the scale alone.
@@ -226,7 +207,7 @@ assert.ok(
   'without a band the resonance lane scales to the values drawn'
 );
 const dispTexts = drawn
-  .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20)
+  .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y && a[2] <= disp.y + disp.h)
   .map(([, a]) => a[0]);
 // The lane's name and edge numbers are drawn once, over the contour and the playhead.
 assert.deepStrictEqual(dispTexts, ['Resonance (F1\u2013F3)', '1000 Hz', '1000 Hz'],
@@ -286,7 +267,7 @@ trOut.setData(
   { pitch: { masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 } },
     formant_dispersion: dispRange }
 );
-// Contour vertices by stroke colour (the pitch and resonance colours differ).
+// Contour vertices by stroke color (the pitch and resonance colors differ).
 const TLc = palette.TL;
 const strokeYs = [];
 let stroke = null;
@@ -304,7 +285,7 @@ for (const [lane, color] of [[trOut.tracks.pitch, TLc.pitch], [trOut.tracks.disp
 }
 // Time labels: none repeats and none runs past either edge of the canvas. A
 // tick on the last frame used to be cut off at the right edge, and half-second
-// ticks on a short view were labelled 0:00 0:00 0:01 0:01.
+// ticks on a short view were labeled 0:00 0:00 0:01 0:01.
 function timeLabelsFor(duration, width) {
   const calls = [];
   const ctx = new Proxy({}, {
@@ -339,7 +320,7 @@ function timeLabelsFor(duration, width) {
 }
 for (const [duration, width] of [[4, 330], [1.6, 900], [4.4, 330]]) {
   const labels = timeLabelsFor(duration, width);
-  assert.ok(labels.length >= 3, `${duration}s at ${width}px: time axis labelled`);
+  assert.ok(labels.length >= 3, `${duration}s at ${width}px: time axis labeled`);
   assert.strictEqual(
     new Set(labels.map((l) => l[0])).size, labels.length,
     `${duration}s at ${width}px: no repeated label in ${labels.map((l) => l[0])}`
@@ -354,7 +335,7 @@ for (const [duration, width] of [[4, 330], [1.6, 900], [4.4, 330]]) {
 
 // The resize handler rAF-gates a burst of `resize` events into ONE
 // _resize()+render(). A drag-resize fires resize dozens of times/sec and each
-// _rebuildSampled re-runs resampleToGrid + peakEnvelope over the whole file, so
+// _rebuildSampled re-runs resampleToGrid over the whole file, so
 // the coalescing is load-bearing. Build a renderer whose window captures the
 // resize listener and controls requestAnimationFrame.
 const rafCbs = [];

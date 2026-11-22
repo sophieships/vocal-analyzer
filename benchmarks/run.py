@@ -51,7 +51,7 @@ from benchmarks.suites import (
     subset_choices,
     suite_choices,
 )
-from benchmarks.validation import ptdb_tug
+from benchmarks.validation import arctic_egg, ptdb_tug, svd, svd_reference, vocadito, world_resynth
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -155,9 +155,19 @@ def _attach_reference_metrics(
     reference_source = metadata.get("reference_source")
     if not isinstance(reference_source, Mapping):
         return
-    if reference_source.get("kind") != "laryngograph_f0_track":
-        return
-    result["pitch_reference"] = ptdb_tug.evaluate_reference_pitch(path)
+    kind = reference_source.get("kind")
+    if kind == "laryngograph_f0_track":
+        result["pitch_reference"] = ptdb_tug.evaluate_reference_pitch(path)
+    elif kind == world_resynth.REFERENCE_KIND:
+        result["pitch_reference"] = world_resynth.evaluate_imposed_pitch(path)
+    elif kind == vocadito.REFERENCE_KIND:
+        result["pitch_reference"] = vocadito.evaluate_reference_pitch(path)
+    elif kind == arctic_egg.REFERENCE_KIND:
+        result["pitch_reference"] = arctic_egg.evaluate_reference_pitch(
+            path, dict(reference_source)
+        )
+    elif kind == svd.REFERENCE_KIND:
+        result["pitch_reference"] = svd_reference.evaluate_reference_pitch(path)
 
 
 def _build_failure_row(
@@ -309,10 +319,6 @@ def _manifest_for_run(suite_name: str, subset: str):
     return manifest_for_subset(suite_name, subset)
 
 
-def _source_kind_for_suite(suite_name: str) -> BenchmarkSourceKind:
-    return "private" if suite_name == "private-local" else "public"
-
-
 def run_suite(
     suite_name: str = "public-seed",
     *,
@@ -329,6 +335,7 @@ def run_suite(
     corridor_mode = as_corridor(corridor)
     config = analysis_config_for_corridor(corridor_mode)
     manifest = _manifest_for_run(suite_name, subset)
+    lane = suite_lane(suite_name, manifest)
     timestamp = now_utc()
     git = git_metadata()
     run_dir = RUNS_DIR / f"{timestamp_slug(timestamp)}-{git['short_sha']}"
@@ -336,7 +343,7 @@ def run_suite(
 
     manifest_rows, manifest_failures = _run_manifest_entries(
         manifest,
-        source_kind=_source_kind_for_suite(suite_name),
+        source_kind="private" if lane == "private-local" else "public",
         config=config,
     )
     control_rows: list[BenchmarkResultRow] = []
@@ -371,9 +378,7 @@ def run_suite(
             cast(ComparisonPlaceholder, {"status": "not_run", "summary": "comparison added later"}),
         )
         (staging_dir / "summary.md").write_text(
-            render_summary_markdown(
-                metadata, summary, failures, lane=suite_lane(suite_name, manifest)
-            )
+            render_summary_markdown(metadata, summary, failures, lane=lane)
         )
         append_history(
             build_history_record(

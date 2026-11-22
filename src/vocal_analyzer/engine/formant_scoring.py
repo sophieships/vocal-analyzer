@@ -41,7 +41,7 @@ PLAUSIBLE_MIN_F3_F2_SPACING_HZ = 300.0
 # track median across the plausible coarse candidates. A candidate's cost is
 # ``FORMANT_IDENTITY_WEIGHT * sum_k excess_k ** 2`` over F1-F3, where
 # ``excess_k = max(0, |ln(median_k / consensus_k)| - ln(FORMANT_IDENTITY_TOLERANCE_RATIO))``.
-# It penalises a ceiling whose tracker put a different resonance in a formant
+# It penalizes a ceiling whose tracker put a different resonance in a formant
 # slot than the other ceilings did.
 #
 # The tolerance makes ordinary ceiling-dependent shifts cost nothing. Raising
@@ -94,7 +94,7 @@ FormantMedians = tuple[float, float, float]
 class _TrackScore:
     """Roughness cost and F1-F3 track and bandwidth medians from one sampling pass.
 
-    ``roughness`` is the median-normalised roughness plus the NaN penalty.
+    ``roughness`` is the median-normalized roughness plus the NaN penalty.
     ``medians`` holds each formant's median over its finite samples, NaN when a
     formant has none. ``bandwidths`` holds each formant's median bandwidth over
     the same samples, NaN when a formant has none.
@@ -125,9 +125,9 @@ def _score_formant_track(
     systematically accrues a smaller raw-Hz cost — biasing the corridor search
     toward lower ceilings regardless of true track smoothness (issue #432). This
     matches the per-formant normalization in the Escudero et al. corridor
-    method that ``select_formant_ceiling_corridor`` implements. Median (rather
+    method that ``_select_formant_analysis_corridor`` implements. Median (rather
     than per-frame log-Hz) normalization uses one robust scale per track, so a
-    single outlier frame cannot rescale its neighbours' contributions.
+    single outlier frame cannot rescale its neighbors' contributions.
 
     Ceiling selection deliberately does not reuse ``is_formant_within_ceiling``:
     an out-of-band reading (the #421 case) inflates the *relative* roughness
@@ -177,7 +177,7 @@ def _is_plausible_track(medians: FormantMedians, ceiling_hz: float) -> bool:
     All three medians must be finite, positive and at most the ceiling, fall
     inside the ``PLAUSIBLE_F*_RANGE_HZ`` bands, and keep F1 < F2 < F3 with at
     least ``PLAUSIBLE_MIN_F2_F1_SPACING_HZ`` and
-    ``PLAUSIBLE_MIN_F3_F2_SPACING_HZ`` between neighbours.
+    ``PLAUSIBLE_MIN_F3_F2_SPACING_HZ`` between neighbors.
     """
     f1, f2, f3 = medians
     if not all(math.isfinite(value) and 0.0 < value <= ceiling_hz for value in medians):
@@ -198,8 +198,8 @@ def _identity_cost(medians: FormantMedians, consensus: FormantMedians | None) ->
         return 0.0
     tolerance = math.log(FORMANT_IDENTITY_TOLERANCE_RATIO)
     return FORMANT_IDENTITY_WEIGHT * sum(
-        max(0.0, abs(math.log(median / centre)) - tolerance) ** 2
-        for median, centre in zip(medians, consensus, strict=True)
+        max(0.0, abs(math.log(median / center)) - tolerance) ** 2
+        for median, center in zip(medians, consensus, strict=True)
     )
 
 
@@ -241,7 +241,7 @@ def _consensus_medians(candidates: list[_CorridorCandidate]) -> FormantMedians |
     measures distance on. With an odd count this is the ordinary median; with
     an even count it is the geometric mean of the two middle values, so an even
     split between two groups (for example one honest and one lost-F2 track)
-    leaves both groups the same identity cost instead of favouring the higher
+    leaves both groups the same identity cost instead of favoring the higher
     one. Returns None when no candidate is plausible, which leaves the identity
     cost at zero for the whole search.
     """

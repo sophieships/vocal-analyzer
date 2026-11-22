@@ -27,7 +27,9 @@ from vocal_analyzer.models.profiles import (
     get_profile,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
+from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIER_DEFINITIONS
 from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIERS as _DISPLAY_METRIC_EVIDENCE_TIERS
+from vocal_analyzer.summaries.short_labels import metric_short_label
 from vocal_analyzer.summaries.tooltips import TOOLTIPS
 from vocal_analyzer.summaries.voice_quality_headline import (
     active_voice_quality_metric,
@@ -136,59 +138,9 @@ assert all(_METRIC_FAMILIES[key] is family for family, key in _FAMILY_DEFAULT_KE
 assert MetricFamily.OTHER not in _FAMILY_DEFAULT_KEYS
 
 
-# Short display labels for compact surfaces (the Studio patch-bay cells render
-# these uppercase). The full ``label`` stays canonical for reports and
-# tooltips; keys absent here fall back to it. Keep entries terse enough that
-# a bay cell never truncates ("Resonance Proxy (Formant D…" was the bug).
-_SHORT_LABELS: Final[dict[str, str]] = {
-    "f0": "Median F0",
-    "f0_tilt_coherence": "F0 / tilt coherence",
-    "pitch_expressiveness": "Expressiveness",
-    "f0_distribution": "Distribution",
-    "pitch_range": "Pitch range",
-    "pitch_dynamism_quotient": "Dynamism (PDQ)",
-    "percentage_voiced": "% Voiced",
-    "formant_dispersion": "Formant dispersion",
-    "vtl_cm": "Vocal tract length",
-    "f1_median": "F1 median",
-    "f2_median": "F2 median",
-    "f3_median": "F3 median",
-    "f4_median": "F4 median",
-    "formant_ceiling_hz": "Formant ceiling",
-    "per_vowel_coverage": "Per-vowel coverage",
-    "hnr_db": "HNR · clarity",
-    "cpps_db": "CPPS",
-    "voice_quality": "Voice quality H1*",
-    "voice_quality_perception": "PVQD perception",
-    "jitter_local": "Jitter",
-    "shimmer_local": "Shimmer",
-    "alpha_ratio": "Alpha ratio",
-    "hammarberg_index": "Hammarberg",
-    "spectral_slope": "Spectral slope",
-    "sibilant_cog": "Sibilant CoG",
-    "sibilant_spread": "Sibilant spread",
-    "sibilant_skewness": "Sibilant skewness",
-    "sibilant_kurtosis": "Sibilant kurtosis",
-    "speaker_similarity": "Speaker similarity",
-    "num_voiced_frames": "Voiced frames",
-    "duration_seconds": "Duration",
-    "sample_rate": "Sample rate",
-}
-
-
-def metric_short_label(metric_key: str, fallback: str = "") -> str:
-    """Return the compact display label for a registry key."""
-    return _SHORT_LABELS.get(metric_key, fallback or metric_key)
-
-
 def metric_family(metric_key: str) -> MetricFamily:
     """Return the family for a registry key (``OTHER`` if untagged)."""
     return _METRIC_FAMILIES.get(metric_key, MetricFamily.OTHER)
-
-
-def family_default_key(family: MetricFamily) -> str | None:
-    """Return the canonical default field key for a family, if any."""
-    return _FAMILY_DEFAULT_KEYS.get(family)
 
 
 def is_family_default(metric_key: str) -> bool:
@@ -267,52 +219,6 @@ EVIDENCE_VALIDATION_BOUNDARY: Final = (
     "voice-quality perception metrics only. These tiers do not claim perceived "
     "gender, listener-gender classification, clinical, or outcome validation."
 )
-EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
-    "externally anchored": {
-        "label": "Externally anchored",
-        "description": (
-            "Selected acoustic pitch/formant checks against external or "
-            "review-pinned references inside the gold-standard benchmark lane."
-        ),
-    },
-    "continuity-tested": {
-        "label": "Continuity-tested",
-        "description": (
-            "Tracked against blessed benchmark baselines to catch regression drift over time."
-        ),
-    },
-    "descriptive only": {
-        "label": "Descriptive only",
-        "description": (
-            "Reported as contextual acoustic data without an external anchor "
-            "or continuity classification."
-        ),
-    },
-    "experimental": {
-        "label": "Experimental",
-        "description": (
-            "Available as an opt-in or early-stage tracking cue with narrower "
-            "evidence than the acoustic baseline metrics."
-        ),
-    },
-    "externally validated perception": {
-        "label": "Externally validated perception",
-        "description": (
-            "Predicted human voice-quality ratings validated against PVQD "
-            "CAPE-V listener/SLP ratings with held-out uncertainty."
-        ),
-    },
-}
-
-# Import-time guard: every short label
-# must name a real display key — a typo'd key would silently fall back to the
-# truncating full label, re-introducing the bug the map exists to fix.
-assert set(_SHORT_LABELS) <= set(_DISPLAY_METRIC_EVIDENCE_TIERS), (
-    "_SHORT_LABELS names keys outside the display registry: "
-    f"{sorted(set(_SHORT_LABELS) - set(_DISPLAY_METRIC_EVIDENCE_TIERS))}"
-)
-
-
 def evidence_status_for_metric(metric_key: str) -> dict[str, str] | None:
     """Return display-facing evidence status for a metric registry key."""
     tier = _DISPLAY_METRIC_EVIDENCE_TIERS.get(metric_key)
@@ -531,7 +437,7 @@ def build_metric_displays(
         displays.append(
             MetricDisplay(
                 key="formant_dispersion",
-                label="Resonance Proxy (Formant Dispersion)",
+                label="Resonance",
                 category=MetricCategory.PRIMARY,
                 value=whole.formant_dispersion_hz,
                 unit="Hz",

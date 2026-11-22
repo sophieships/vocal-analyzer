@@ -58,7 +58,7 @@ test('without rows the Phrase view is 12 s around the playhead', () => {
   assert.deepEqual(V.fitView([], 60, 120), { start: 54, end: 66 });
 });
 
-test('the view keeps the playhead centred and clamps at both ends', () => {
+test('the view keeps the playhead centered and clamps at both ends', () => {
   assert.deepEqual(V.viewFor(60, 12, 120), { start: 54, end: 66 });
   assert.deepEqual(V.viewFor(0, 12, 120), { start: 0, end: 12 });
   assert.deepEqual(V.viewFor(120, 12, 120), { start: 108, end: 120 });
@@ -69,13 +69,13 @@ test('the view keeps the playhead centred and clamps at both ends', () => {
 test('the phone\'s window shows a take that opens on silence from its first row, then follows the playhead', () => {
   const late: TranscriptRow[] = [{ kind: 'no-words', start: 30, end: 48, words: [], inBand: null }, rows[2]];
   // Before the first row: the window 29.5-33.5 s, the row's start half a second in.
-  assert.equal(V.compactCentre(late, 0, 4), 31.5);
-  assert.deepEqual(V.viewFor(V.compactCentre(late, 0, 4), 4, 340), { start: 29.5, end: 33.5 });
-  assert.equal(V.compactCentre(late, 31, 4), 31.5);
-  // From 31.5 s on, the playhead is the centre.
-  assert.equal(V.compactCentre(late, 32, 4), 32);
-  assert.equal(V.compactCentre(late, 230, 4), 230);
-  assert.equal(V.compactCentre([], 0, 4), 0);
+  assert.equal(V.compactCenter(late, 0, 4), 31.5);
+  assert.deepEqual(V.viewFor(V.compactCenter(late, 0, 4), 4, 340), { start: 29.5, end: 33.5 });
+  assert.equal(V.compactCenter(late, 31, 4), 31.5);
+  // From 31.5 s on, the playhead is the center.
+  assert.equal(V.compactCenter(late, 32, 4), 32);
+  assert.equal(V.compactCenter(late, 230, 4), 230);
+  assert.equal(V.compactCenter([], 0, 4), 0);
 });
 
 test('phrases are numbered among the phrase rows; a no-words stretch has no number', () => {
@@ -94,7 +94,7 @@ test('a fitted caption names the row in view, numbered among the phrases', () =>
 test('the caption names the phrase under the playhead, else the window, else the whole take', () => {
   assert.equal(V.caption(rows, 230, { start: 224, end: 236 }, 340, clock), 'Phrase 2, 3:47 to 3:52');
   assert.equal(V.caption(rows, 100, { start: 94, end: 106 }, 340, clock), '1:34 to 1:46');
-  assert.equal(V.caption(rows, 230, { start: 0, end: 340 }, 340, clock), 'Whole take, 5:40');
+  assert.equal(V.caption(rows, 230, { start: 0, end: 340 }, 340, clock), 'Whole recording, 5:40');
   assert.equal(V.caption(rows, 230, { start: 224, end: 236 }, 340, clock, true), '3:44 to 3:56', 'the short form names the window');
 });
 

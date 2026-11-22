@@ -2,7 +2,6 @@ import type { TimelineData } from '../application/generated';
 import type { AnalysisReport } from '../application/contracts';
 export type Series = TimelineData['pitch_contour'];
 export type Grid = { step: number; values: Array<number | null> };
-export type Envelope = { step: number; mins: number[]; maxs: number[]; peak: number };
 export type ReferenceRange = NonNullable<AnalysisReport["ranges"]>[string];
 /*
  * Pure time-series math for the Studio timeline — extracted so the smoothing
@@ -120,41 +119,6 @@ export function resampleToGrid(series: Series | null, stepSeconds: number): Grid
   return { step: stepSeconds, values: values };
 }
 
-// Min/max amplitude envelope of raw waveform samples on the same fixed
-// absolute-time grid (bucket k covers [k*step, (k+1)*step)). Plotting one
-// decimated sample per pixel column aliased badly while panning — the
-// decimation phase shifted every frame, so the waveform "boiled". The
-// envelope brackets every sample in the bucket, is stable under panning,
-// and is the honest amplitude picture. `peak` is the largest |sample|,
-// for normalizing the draw height.
-export function peakEnvelope(samples: number[] | Float32Array | null, sampleRate: number, stepSeconds: number): Envelope {
-  var s = samples || [];
-  if (!s.length || !(sampleRate > 0) || !(stepSeconds > 0)) {
-    return { step: stepSeconds, mins: [], maxs: [], peak: 0 };
-  }
-  var perBucket = sampleRate * stepSeconds;
-  var count = Math.ceil(s.length / perBucket);
-  var mins = new Array(count);
-  var maxs = new Array(count);
-  var peak = 0;
-  for (var k = 0; k < count; k++) {
-    var a = Math.floor(k * perBucket);
-    var b = Math.min(s.length, Math.floor((k + 1) * perBucket));
-    if (b <= a) b = a + 1;
-    var mn = s[a];
-    var mx = s[a];
-    for (var i = a + 1; i < b; i++) {
-      if (s[i] < mn) mn = s[i];
-      if (s[i] > mx) mx = s[i];
-    }
-    mins[k] = mn;
-    maxs[k] = mx;
-    var abs = Math.max(Math.abs(mn), Math.abs(mx));
-    if (abs > peak) peak = abs;
-  }
-  return { step: stepSeconds, mins: mins, maxs: maxs, peak: peak };
-}
-
 // Round-number ("nice") axis ticks spanning [lo, hi], targeting ~count of
 // them: picks a 1/2/5×10^n step, then every multiple of that step inside the
 // range. Used for the neutral Hz axis when the gender reference overlay is
@@ -177,12 +141,6 @@ export function niceTicks(lo: number | null, hi: number | null, count: number) {
   return ticks;
 }
 
-// The axis tick plan for one lane. With the gender reference overlay ON, ticks
-// are the reference band edges (masc.low / andro.low / fem.low / fem.high) and
-// `labelOrder` is priority-ordered so a band edge wins a label collision (e.g.
-// 165 beats a crowding 155). With it OFF, both are neutral round numbers
-// (niceTicks) so the Hz axis never leaks the gender bands. `lo`/`hi` are the
-// lane's padded value range.
 // [min, max] of a series' non-null values; [] when it has none.
 export function seriesExtent(series: Series | null): number[] {
   var lo = Infinity, hi = -Infinity;
@@ -219,7 +177,7 @@ export function laneBounds(values: number[], range: ReferenceRange | null | unde
 
 // Time-axis tick labels for a view of `span` seconds across `plotWidth` px:
 // the smallest interval that keeps labels at least 60 px apart. Sub-second
-// intervals label tenths ("0:00.5"), so neighbouring labels never repeat.
+// intervals label tenths ("0:00.5"), so neighboring labels never repeat.
 export function timeTicks(viewStart: number, viewEnd: number, plotWidth: number) {
   var span = viewEnd - viewStart;
   if (!(span > 0) || !(plotWidth > 0)) return [];
@@ -246,18 +204,4 @@ var PX_PER_BUCKET = 3.5;
 
 export function bucketCount(plotWidth: number) {
   return Math.max(2, Math.floor(Math.max(1, plotWidth || 1) / PX_PER_BUCKET));
-}
-
-// Pure axis-label layout: place tick labels in priority order (first wins),
-// hiding any later label whose y-position lands within `minGap` px of an
-// already-placed one. Stops the 9px Hz labels stacking on top of each other
-// when band boundaries sit close together (UX review V1).
-export function layoutAxisLabels(values: number[], scaleY: (value: number) => number, minGap: number) {
-  var placedYs: number[] = [];
-  return (values || []).map(function (v) {
-    var y = scaleY(v);
-    var collides = placedYs.some(function (py) { return Math.abs(py - y) < minGap; });
-    if (!collides) placedYs.push(y);
-    return { value: v, y: y, show: !collides };
-  });
 }

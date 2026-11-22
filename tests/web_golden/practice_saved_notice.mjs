@@ -83,7 +83,7 @@ const CASES = {
       }
       await ctx.click(ctx.ui.transportBtn);
       const waiting = text(ctx.ui.status);
-      ctx.client.cb.onStatus("Requesting microphone...");
+      ctx.client.cb.onStatus("Requesting microphone…");
       await drain();
       const clientHint = text(ctx.ui.status);
       watcher.onEvent({ type: "done" });

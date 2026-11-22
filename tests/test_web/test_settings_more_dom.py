@@ -1,8 +1,8 @@
-"""Behaviour coverage for Settings' More settings (web/app/settings.ts, components/summary-row.ts).
+"""Behavior coverage for Settings' More settings (web/app/settings.ts, components/summary-row.ts).
 
 These tests boot settings.ts under jsdom with a stubbed application, as a desktop (jsdom has no
 matchMedia) or as a phone (a stubbed matchMedia), and read the desktop index, the sections, the
-Summary rows' sentences and the Help and Benchmarks rows for each build.
+Summary rows' sentences and the Help, Privacy and Benchmarks rows for each build.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ _SCENARIOS = {
         "steps": [
             {"snap": "loaded"},
             {"open": "Layout and setup"},
-            {"press": "Reset all layouts"},
+            {"press": "Reset to the standard gauges"},
         ],
     },
     "phone_browser_device": {
@@ -73,6 +73,7 @@ def test_the_desktop_index_lists_the_sections_each_build_has(more: dict[str, dic
         "Remote access",
         "Layout and setup",
         "Help",
+        "Privacy",
         "Benchmarks",
     ]
     assert more["desktop_browser"]["index"] == [
@@ -80,11 +81,15 @@ def test_the_desktop_index_lists_the_sections_each_build_has(more: dict[str, dic
         "Display",
         "Analysis defaults",
         "Storage and backup",
-        "Analysis runtime",
+        "Analyzer",
         "Layout and setup",
         "Help",
+        "Privacy",
     ]
-    assert more["desktop_server"]["helpLinks"] == ["/docs/"]
+    assert more["desktop_server"]["guideLinks"] == [
+        ["Help", "/docs/"],
+        ["Privacy", "/docs/privacy"],
+    ]
 
 
 def test_on_a_desktop_every_section_is_open_under_a_plain_heading(more: dict[str, dict]) -> None:
@@ -93,7 +98,7 @@ def test_on_a_desktop_every_section_is_open_under_a_plain_heading(more: dict[str
         "Display",
         "Analysis defaults",
         "Storage and backup",
-        "Analysis runtime",
+        "Analyzer",
         "Layout and setup",
     ]
     assert {(s["heading"], s["bodyHidden"]) for s in sections} == {("plain", False)}
@@ -110,10 +115,13 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
         "Display": "Resonance in Hz.",
         "Analysis defaults": "Standard for new recordings.",
         "Storage and backup": "Checking storage use…",
-        "Analysis runtime": "Checking the downloaded packages…",
+        "Analyzer": "Checking the downloads…",
         "Remote access": "This server needs no key.",
-        "Layout and setup": "Every page uses its standard layout.",
+        "Layout and setup": "Practice shows the standard gauges.",
         "Help": "Recording tips, what each measurement means, and your data.",
+        "Privacy": (
+            "Where your recordings are kept, what the app downloads, and who can open them."
+        ),
         "Benchmarks": (
             "How the analyzer's measurements compare with recordings whose values are known."
         ),
@@ -127,7 +135,7 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
     assert {(s["heading"], s["expanded"], s["bodyHidden"]) for s in rendered["sections"]} == {
         ("row", "false", True)
     }
-    assert rendered["trailingLinks"] == ["Help", "Benchmarks"]
+    assert rendered["trailingLinks"] == ["Help", "Privacy", "Benchmarks"]
 
 
 def test_an_opened_row_shows_its_section_and_pressing_it_again_closes_it(
@@ -156,31 +164,31 @@ def test_the_summaries_name_changed_values_and_follow_a_layout_reset(
     assert loaded["Analysis defaults"] == (
         "Pitch range 90\u2013450 Hz. Formant mode Whole recording. Sibilant analysis Off."
     )
-    assert loaded["Layout and setup"] == "Practice uses your own order."
-    assert rendered["summaries"]["Layout and setup"] == "Every page uses its standard layout."
+    assert loaded["Layout and setup"] == "Practice shows your own choice of gauges."
+    assert rendered["summaries"]["Layout and setup"] == "Practice shows the standard gauges."
 
 
 def test_the_browser_summaries_name_storage_use_and_the_runtime(more: dict[str, dict]) -> None:
     rendered = more["phone_browser_device"]
     loaded = rendered["snaps"]["loaded"]["summaries"]
     assert loaded["Storage and backup"] == (
-        "42 MB used. Not yet protected from clean-up. 2 stored files without an entry."
+        "42 MB used. Not persistent yet. 2 stored files without an entry."
     )
-    assert loaded["Analysis runtime"] == "Downloaded, 25 MB on this device."
-    assert rendered["trailingLinks"] == ["Help"]
+    assert loaded["Analyzer"] == "Downloaded, 25 MB on this device."
+    assert rendered["trailingLinks"] == ["Help", "Privacy"]
     # The device steps then deleted the stray files and removed the runtime; the last storage
     # reading, after the import, is best-effort again.
     assert rendered["summaries"]["Storage and backup"] == (
-        "42 MB used. Not yet protected from clean-up."
+        "42 MB used. Not persistent yet."
     )
-    assert rendered["summaries"]["Analysis runtime"] == (
+    assert rendered["summaries"]["Analyzer"] == (
         "Not downloaded yet; it downloads the first time you analyze."
     )
 
 
-def test_offline_the_help_row_says_the_guide_waits_for_a_connection(
+def test_offline_the_help_and_privacy_rows_say_the_guide_waits_for_a_connection(
     more: dict[str, dict],
 ) -> None:
-    assert more["phone_browser_offline"]["summaries"]["Help"] == (
-        "The user guide opens once you're back online."
-    )
+    summaries = more["phone_browser_offline"]["summaries"]
+    assert summaries["Help"] == "The user guide opens once you're back online."
+    assert summaries["Privacy"] == "The user guide opens once you're back online."

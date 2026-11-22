@@ -58,7 +58,6 @@ from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
 from vocal_analyzer.web.backup_restore import (
     apply_restore,
     plan_restore,
-    recover_stopped_restore,
     summary,
     undo_journal,
 )
@@ -82,6 +81,7 @@ from vocal_analyzer.web.errors import (
 from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
 from vocal_analyzer.web.practice_records import load_practice_records
 from vocal_analyzer.web.preferences import load_preferences
+from vocal_analyzer.web.restore_recovery import recover_stopped_restore
 from vocal_analyzer.web.uploads import save_bounded_upload
 
 backup_router = APIRouter()
@@ -428,6 +428,13 @@ def _undo() -> dict[str, Any]:
         journal = restore_journal.read_journal(store.root)
         if journal is None:
             raise _api_error(CODE_RESTORE_UNDO_UNAVAILABLE, "There is no restore to undo.", 404)
+        if journal.undo_expired(restore_journal.clock()):
+            restore_journal.clear_journal(store.root)
+            raise _api_error(
+                CODE_RESTORE_UNDO_UNAVAILABLE,
+                "This restore is kept and can no longer be undone.",
+                409,
+            )
         return undo_journal(journal, store)
     except PracticeHistoryUnreadableError as exc:
         raise _api_error(CODE_PRACTICE_HISTORY_UNREADABLE, str(exc), 503) from exc
@@ -449,8 +456,10 @@ def _undo() -> dict[str, Any]:
 )
 async def undo_restore() -> dict[str, Any]:
     """Undo the last restore: remove what it added and put preferences and settings back
-    as they were. A settings file changed since the restore is kept and named in ``kept``.
-    404 ``restore_undo_unavailable`` when there is nothing to undo."""
+    as they were. A preference section or setting changed since the restore is kept, and its
+    name from the restore's ``replaced`` is listed in ``kept``.
+    404 ``restore_undo_unavailable`` when there is nothing to undo, and 409
+    ``restore_undo_unavailable`` more than 60 s after the restore, which keeps it."""
     acquire_backup_lock()
     try:
         return await asyncio.to_thread(_undo)

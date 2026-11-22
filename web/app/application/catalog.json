@@ -275,7 +275,7 @@
     "f2_median": "/docs/resonance#formant-medians",
     "f3_median": "/docs/resonance#formant-medians",
     "f4_median": "/docs/resonance#formant-medians",
-    "formant_ceiling_hz": "/docs/resonance#formant-ceiling",
+    "formant_ceiling_hz": "/docs/resonance#formant-search-limit",
     "formant_dispersion": "/docs/resonance#formant-dispersion",
     "hammarberg_index": "/docs/spectral#hammarberg",
     "hnr_db": "/docs/quality#hnr-clarity",
@@ -283,7 +283,7 @@
     "num_voiced_frames": "/docs/pitch#voiced",
     "per_vowel_coverage": "/docs/resonance#per-vowel-coverage",
     "percentage_voiced": "/docs/pitch#voiced",
-    "pitch_dynamism_quotient": "/docs/pitch#dynamism-pdq",
+    "pitch_dynamism_quotient": "/docs/pitch#relative-pitch-variation",
     "pitch_expressiveness": "/docs/pitch#expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
     "sample_rate": "/docs/recording#accepted-files",
@@ -295,211 +295,211 @@
     "speaker_similarity": "/docs/speaker-similarity",
     "spectral_slope": "/docs/spectral#spectral-slope",
     "voice_quality": "/docs/quality#voice-quality-h1",
-    "voice_quality_perception": "/docs/quality#pvqd-perception",
+    "voice_quality_perception": "/docs/quality#voice-quality-estimated",
     "vtl_cm": "/docs/resonance#vocal-tract-length"
   },
   "evidence": {
     "metrics": [
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "alpha_ratio",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "cpps_db",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "duration_seconds",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "f0",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "f0_distribution",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "f0_tilt_coherence",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "f1_median",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "f2_median",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "f3_median",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "f4_median",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "formant_ceiling_hz",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "formant_dispersion",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "hammarberg_index",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "hnr_db",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "intensity",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "jitter_local",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "num_voiced_frames",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "per_vowel_coverage",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "per_vowel_formants",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "percentage_voiced",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "pitch_dynamism_quotient",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "pitch_expressiveness",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "pitch_range",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "sample_rate",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "key": "shimmer_local",
         "label": "Externally anchored",
         "tier": "externally anchored"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "sibilant_cog",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "sibilant_kurtosis",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "sibilant_skewness",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "sibilant_spread",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Available as an opt-in or early-stage tracking cue with narrower evidence than the acoustic baseline metrics.",
+        "description": "An early-stage measurement with less evidence behind it.",
         "key": "speaker_similarity",
         "label": "Experimental",
         "tier": "experimental"
       },
       {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "spectral_slope",
         "label": "Descriptive only",
         "tier": "descriptive only"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "voice_quality",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
       },
       {
-        "description": "Predicted human voice-quality ratings validated against PVQD CAPE-V listener/SLP ratings with held-out uncertainty.",
+        "description": "A predicted listener rating, checked against expert ratings of recorded voices.",
         "key": "voice_quality_perception",
         "label": "Externally validated perception",
         "tier": "externally validated perception"
       },
       {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "key": "vtl_cm",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
@@ -508,23 +508,23 @@
     "schema_version": "metric-evidence-status-v1",
     "tiers": {
       "continuity-tested": {
-        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "description": "Compared with the project's own saved benchmark results, so a software update can't change it without notice.",
         "label": "Continuity-tested"
       },
       "descriptive only": {
-        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "label": "Descriptive only"
       },
       "experimental": {
-        "description": "Available as an opt-in or early-stage tracking cue with narrower evidence than the acoustic baseline metrics.",
+        "description": "An early-stage measurement with less evidence behind it.",
         "label": "Experimental"
       },
       "externally anchored": {
-        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "description": "Compared with reference measurements from outside the project.",
         "label": "Externally anchored"
       },
       "externally validated perception": {
-        "description": "Predicted human voice-quality ratings validated against PVQD CAPE-V listener/SLP ratings with held-out uncertainty.",
+        "description": "A predicted listener rating, checked against expert ratings of recorded voices.",
         "label": "Externally validated perception"
       }
     },
@@ -534,7 +534,7 @@
     "androgynous_reference": {
       "items": [
         {
-          "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
@@ -544,7 +544,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "warmup",
-          "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "summary": "An easy hum to start.",
           "syllable_points": [],
           "targets": [
             {
@@ -561,7 +561,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
           "id": "constant-pitch",
           "kind": "constant_pitch",
@@ -583,12 +583,12 @@
               "value": 180.0
             }
           ],
-          "title": "Constant Pitch",
+          "title": "Constant pitch",
           "tolerance": 115.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Slide smoothly across your easy range \u2014 no destination, just an even glide. If it feels effortful, shrink the glide.",
+          "cue": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
           "id": "pitch-glide",
           "kind": "pitch_glide",
@@ -598,7 +598,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch span.",
+          "summary": "Glide across your recent comfortable pitch range.",
           "syllable_points": [],
           "targets": [
             {
@@ -610,12 +610,12 @@
               "value": 200.0
             }
           ],
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
           "id": "pitch-stair",
           "kind": "pitch_stair",
@@ -625,7 +625,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Step between low, middle, and high targets.",
+          "summary": "Step between low, middle and high targets.",
           "syllable_points": [],
           "targets": [
             {
@@ -649,12 +649,12 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Stair",
+          "title": "Pitch stair",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+          "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
           "id": "chant",
           "kind": "chant",
@@ -664,7 +664,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "summary": "Chant on one note, close to your recent pitch.",
           "syllable_points": [],
           "targets": [
             {
@@ -681,7 +681,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+          "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
           "id": "intonation-arc",
           "kind": "intonation",
@@ -691,7 +691,7 @@
           "separation_policy": "unscored-narrow-span",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Practice a small phrase-like pitch arc.",
+          "summary": "Follow a small rise and fall, as in a question.",
           "syllable_points": [],
           "targets": [
             {
@@ -711,12 +711,12 @@
               "value": 200.0
             }
           ],
-          "title": "Intonation Arc",
+          "title": "Intonation arc",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Play with the space \u2014 try a brighter vowel, then a darker one, and listen to how the colour shifts.",
+          "cue": "Try a brighter vowel, then a darker one, and listen to the difference.",
           "duration_s": 10.0,
           "id": "resonance-target",
           "kind": "resonance_target",
@@ -1459,50 +1459,15 @@
             }
           ],
           "stage_kind": "drill",
-          "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
           "targets": [],
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
-          "duration_s": 9.0,
-          "id": "phrase-read",
-          "kind": "phrase_read",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "band-only",
-          "sequences": [],
-          "stage_kind": "phrase",
-          "summary": "Read a short line aloud, carrying what you built in the drill.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Phrase, read a line",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
@@ -1512,7 +1477,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "carryover",
-          "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "summary": "Speak freely with the gauges hidden.",
           "syllable_points": [],
           "targets": [
             {
@@ -1539,7 +1504,7 @@
       "schema_version": "exercise-library-v1",
       "session_plan": {
         "plan_id": "guided-balanced",
-        "rationale": "A balanced starter ladder \u2014 it will adapt as you log practice.",
+        "rationale": "A starter session. It changes as you save takes.",
         "schema_version": "session-plan-v1",
         "stages": [
           {
@@ -1552,13 +1517,7 @@
             "duration_s": 180.0,
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Pitch Glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line"
+            "title": "Pitch glide"
           },
           {
             "duration_s": 120.0,
@@ -1567,13 +1526,13 @@
             "title": "Carryover, say it like you'd say it"
           }
         ],
-        "title": "Balanced & steady"
+        "title": "Balanced"
       }
     },
     "custom_tracking_only": {
       "items": [
         {
-          "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
@@ -1583,7 +1542,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "warmup",
-          "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "summary": "An easy hum to start.",
           "syllable_points": [],
           "targets": [
             {
@@ -1600,7 +1559,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
           "id": "constant-pitch",
           "kind": "constant_pitch",
@@ -1622,12 +1581,12 @@
               "value": 180.0
             }
           ],
-          "title": "Constant Pitch",
+          "title": "Constant pitch",
           "tolerance": 115.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Slide smoothly across your easy range \u2014 no destination, just an even glide. If it feels effortful, shrink the glide.",
+          "cue": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
           "id": "pitch-glide",
           "kind": "pitch_glide",
@@ -1637,7 +1596,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch span.",
+          "summary": "Glide across your recent comfortable pitch range.",
           "syllable_points": [],
           "targets": [
             {
@@ -1649,12 +1608,12 @@
               "value": 200.0
             }
           ],
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
           "id": "pitch-stair",
           "kind": "pitch_stair",
@@ -1664,7 +1623,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Step between low, middle, and high targets.",
+          "summary": "Step between low, middle and high targets.",
           "syllable_points": [],
           "targets": [
             {
@@ -1688,12 +1647,12 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Stair",
+          "title": "Pitch stair",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+          "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
           "id": "chant",
           "kind": "chant",
@@ -1703,7 +1662,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "summary": "Chant on one note, close to your recent pitch.",
           "syllable_points": [],
           "targets": [
             {
@@ -1720,7 +1679,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+          "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
           "id": "intonation-arc",
           "kind": "intonation",
@@ -1730,7 +1689,7 @@
           "separation_policy": "unscored-narrow-span",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Practice a small phrase-like pitch arc.",
+          "summary": "Follow a small rise and fall, as in a question.",
           "syllable_points": [],
           "targets": [
             {
@@ -1750,12 +1709,12 @@
               "value": 200.0
             }
           ],
-          "title": "Intonation Arc",
+          "title": "Intonation arc",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Play with the space \u2014 try a brighter vowel, then a darker one, and listen to how the colour shifts.",
+          "cue": "Try a brighter vowel, then a darker one, and listen to the difference.",
           "duration_s": 10.0,
           "id": "resonance-target",
           "kind": "resonance_target",
@@ -2498,50 +2457,15 @@
             }
           ],
           "stage_kind": "drill",
-          "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
           "targets": [],
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
-          "duration_s": 9.0,
-          "id": "phrase-read",
-          "kind": "phrase_read",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "band-only",
-          "sequences": [],
-          "stage_kind": "phrase",
-          "summary": "Read a short line aloud, carrying what you built in the drill.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Phrase, read a line",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
@@ -2551,7 +2475,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "carryover",
-          "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "summary": "Speak freely with the gauges hidden.",
           "syllable_points": [],
           "targets": [
             {
@@ -2578,7 +2502,7 @@
       "schema_version": "exercise-library-v1",
       "session_plan": {
         "plan_id": "guided-balanced",
-        "rationale": "A balanced starter ladder \u2014 it will adapt as you log practice.",
+        "rationale": "A starter session. It changes as you save takes.",
         "schema_version": "session-plan-v1",
         "stages": [
           {
@@ -2591,13 +2515,7 @@
             "duration_s": 180.0,
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Pitch Glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line"
+            "title": "Pitch glide"
           },
           {
             "duration_s": 120.0,
@@ -2606,13 +2524,13 @@
             "title": "Carryover, say it like you'd say it"
           }
         ],
-        "title": "Balanced & steady"
+        "title": "Balanced"
       }
     },
     "feminine_reference": {
       "items": [
         {
-          "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
@@ -2622,7 +2540,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "warmup",
-          "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "summary": "An easy hum to start.",
           "syllable_points": [],
           "targets": [
             {
@@ -2639,7 +2557,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
           "id": "constant-pitch",
           "kind": "constant_pitch",
@@ -2661,12 +2579,12 @@
               "value": 180.0
             }
           ],
-          "title": "Constant Pitch",
+          "title": "Constant pitch",
           "tolerance": 115.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Let the note float up and over \u2014 bright and light, like calling to a friend across a small room. If it feels effortful, shrink the glide.",
+          "cue": "Glide up lightly, as if calling to a friend across a small room. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
           "id": "pitch-glide",
           "kind": "pitch_glide",
@@ -2676,7 +2594,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch span.",
+          "summary": "Glide across your recent comfortable pitch range.",
           "syllable_points": [],
           "targets": [
             {
@@ -2688,12 +2606,12 @@
               "value": 200.0
             }
           ],
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
           "id": "pitch-stair",
           "kind": "pitch_stair",
@@ -2703,7 +2621,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Step between low, middle, and high targets.",
+          "summary": "Step between low, middle and high targets.",
           "syllable_points": [],
           "targets": [
             {
@@ -2727,12 +2645,12 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Stair",
+          "title": "Pitch stair",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+          "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
           "id": "chant",
           "kind": "chant",
@@ -2742,7 +2660,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "summary": "Chant on one note, close to your recent pitch.",
           "syllable_points": [],
           "targets": [
             {
@@ -2759,7 +2677,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+          "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
           "id": "intonation-arc",
           "kind": "intonation",
@@ -2769,7 +2687,7 @@
           "separation_policy": "unscored-narrow-span",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Practice a small phrase-like pitch arc.",
+          "summary": "Follow a small rise and fall, as in a question.",
           "syllable_points": [],
           "targets": [
             {
@@ -2789,12 +2707,12 @@
               "value": 200.0
             }
           ],
-          "title": "Intonation Arc",
+          "title": "Intonation arc",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Keep the sound bright and forward \u2014 imagine the tone landing behind your top teeth, in a smaller, sunnier space.",
+          "cue": "Keep the sound bright and forward, as if the tone lands behind your top teeth.",
           "duration_s": 10.0,
           "id": "resonance-target",
           "kind": "resonance_target",
@@ -3537,50 +3455,15 @@
             }
           ],
           "stage_kind": "drill",
-          "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
           "targets": [],
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the brightness riding along underneath the words.",
-          "duration_s": 9.0,
-          "id": "phrase-read",
-          "kind": "phrase_read",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "band-only",
-          "sequences": [],
-          "stage_kind": "phrase",
-          "summary": "Read a short line aloud, carrying what you built in the drill.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Phrase, read a line",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
@@ -3590,7 +3473,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "carryover",
-          "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "summary": "Speak freely with the gauges hidden.",
           "syllable_points": [],
           "targets": [
             {
@@ -3617,7 +3500,7 @@
       "schema_version": "exercise-library-v1",
       "session_plan": {
         "plan_id": "guided-lift",
-        "rationale": "A starter ladder that works on lifting pitch toward your feminine reference band \u2014 it will adapt as you log practice.",
+        "rationale": "A starter session that works on raising pitch toward your band. It changes as you save takes.",
         "schema_version": "session-plan-v1",
         "stages": [
           {
@@ -3630,13 +3513,7 @@
             "duration_s": 180.0,
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Pitch Glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line"
+            "title": "Pitch glide"
           },
           {
             "duration_s": 120.0,
@@ -3645,13 +3522,13 @@
             "title": "Carryover, say it like you'd say it"
           }
         ],
-        "title": "Lift & steady"
+        "title": "Higher pitch"
       }
     },
     "masculine_reference": {
       "items": [
         {
-          "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
@@ -3661,7 +3538,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "warmup",
-          "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "summary": "An easy hum to start.",
           "syllable_points": [],
           "targets": [
             {
@@ -3678,7 +3555,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
           "id": "constant-pitch",
           "kind": "constant_pitch",
@@ -3700,12 +3577,12 @@
               "value": 180.0
             }
           ],
-          "title": "Constant Pitch",
+          "title": "Constant pitch",
           "tolerance": 115.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Let the note settle down and under \u2014 warm and unhurried, like a relaxed 'hmm' while you think something over. If it feels effortful, shrink the glide.",
+          "cue": "Glide down and let the note settle, like a relaxed 'hmm'. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
           "id": "pitch-glide",
           "kind": "pitch_glide",
@@ -3715,7 +3592,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch span.",
+          "summary": "Glide across your recent comfortable pitch range.",
           "syllable_points": [],
           "targets": [
             {
@@ -3727,12 +3604,12 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Glide",
+          "title": "Pitch glide",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+          "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
           "id": "pitch-stair",
           "kind": "pitch_stair",
@@ -3742,7 +3619,7 @@
           "separation_policy": "scored",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Step between low, middle, and high targets.",
+          "summary": "Step between low, middle and high targets.",
           "syllable_points": [],
           "targets": [
             {
@@ -3766,12 +3643,12 @@
               "value": 160.0
             }
           ],
-          "title": "Pitch Stair",
+          "title": "Pitch stair",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+          "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
           "id": "chant",
           "kind": "chant",
@@ -3781,7 +3658,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "summary": "Chant on one note, close to your recent pitch.",
           "syllable_points": [],
           "targets": [
             {
@@ -3798,7 +3675,7 @@
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+          "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
           "id": "intonation-arc",
           "kind": "intonation",
@@ -3808,7 +3685,7 @@
           "separation_policy": "unscored-narrow-span",
           "sequences": [],
           "stage_kind": "drill",
-          "summary": "Practice a small phrase-like pitch arc.",
+          "summary": "Follow a small rise and fall, as in a question.",
           "syllable_points": [],
           "targets": [
             {
@@ -3828,12 +3705,12 @@
               "value": 200.0
             }
           ],
-          "title": "Intonation Arc",
+          "title": "Intonation arc",
           "tolerance": 155.0,
           "tolerance_unit": "cents"
         },
         {
-          "cue": "Let the sound open up and settle back \u2014 imagine the tone filling a bigger, warmer room, with space behind your tongue.",
+          "cue": "Let the sound open and settle back, as if it fills the space behind your tongue.",
           "duration_s": 10.0,
           "id": "resonance-target",
           "kind": "resonance_target",
@@ -4576,50 +4453,15 @@
             }
           ],
           "stage_kind": "drill",
-          "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "summary": "Watch your live resonance move. It is not scored.",
           "syllable_points": [],
           "targets": [],
-          "title": "Resonance Target",
+          "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
         },
         {
-          "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the warmth and depth riding along underneath the words.",
-          "duration_s": 9.0,
-          "id": "phrase-read",
-          "kind": "phrase_read",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "band-only",
-          "sequences": [],
-          "stage_kind": "phrase",
-          "summary": "Read a short line aloud, carrying what you built in the drill.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Phrase, read a line",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
@@ -4629,7 +4471,7 @@
           "separation_policy": null,
           "sequences": [],
           "stage_kind": "carryover",
-          "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "summary": "Speak freely with the gauges hidden.",
           "syllable_points": [],
           "targets": [
             {
@@ -4656,7 +4498,7 @@
       "schema_version": "exercise-library-v1",
       "session_plan": {
         "plan_id": "guided-settle",
-        "rationale": "A starter ladder that works on settling pitch lower toward your masculine reference band \u2014 it will adapt as you log practice.",
+        "rationale": "A starter session that works on lowering pitch toward your band. It changes as you save takes.",
         "schema_version": "session-plan-v1",
         "stages": [
           {
@@ -4669,13 +4511,7 @@
             "duration_s": 180.0,
             "exercise_id": "pitch-glide",
             "stage_kind": "drill",
-            "title": "Pitch Glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "phrase-read",
-            "stage_kind": "phrase",
-            "title": "Phrase, read a line"
+            "title": "Pitch glide"
           },
           {
             "duration_s": 120.0,
@@ -4684,7 +4520,7 @@
             "title": "Carryover, say it like you'd say it"
           }
         ],
-        "title": "Settle & steady"
+        "title": "Lower pitch"
       }
     }
   },
@@ -4720,7 +4556,7 @@
           "pitch",
           "resonance"
         ],
-        "description": "Overlay targets for pitch, resonance, and expressiveness. Default profile; preserves the historical interpretation.",
+        "description": "Bands for pitch, resonance and expressiveness.",
         "display_name": "Feminine reference",
         "key": "feminine_reference",
         "target_bands": {
@@ -4753,7 +4589,7 @@
           "pitch",
           "resonance"
         ],
-        "description": "Overlay targets for pitch, resonance, and expressiveness.",
+        "description": "Bands for pitch, resonance and expressiveness.",
         "display_name": "Masculine reference",
         "key": "masculine_reference",
         "target_bands": {
@@ -4786,7 +4622,7 @@
           "pitch",
           "resonance"
         ],
-        "description": "Overlay targets for pitch, resonance, and expressiveness.",
+        "description": "Bands for pitch, resonance and expressiveness.",
         "display_name": "Androgynous reference",
         "key": "androgynous_reference",
         "target_bands": {
@@ -4816,8 +4652,8 @@
       },
       {
         "classify_metrics": [],
-        "description": "Render raw measurements with no reference band overlay. Use this profile to track changes over time without committing to a target.",
-        "display_name": "Tracking only (no target)",
+        "description": "No bands; your numbers over time.",
+        "display_name": "Tracking only",
         "key": "custom_tracking_only",
         "target_bands": {},
         "target_directions": {},
@@ -4831,6 +4667,11 @@
     "formant_dispersion",
     "pitch_expressiveness"
   ],
+  "tooltips": {
+    "f0": "How high or low your voice sits, as the middle of your speaking pitch across a recording.",
+    "formant_dispersion": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. You can show it in centimeters of vocal tract instead, under Display; it is the same measurement.",
+    "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. Every reference profile starts with the same band, because expressiveness has no masculine or feminine range; you can change it in Settings."
+  },
   "transcription_method_versions": {
     "faster-whisper": "1",
     "mlx": "1",

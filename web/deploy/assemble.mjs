@@ -3,7 +3,9 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { brotliCompressSync, constants as zlib } from 'node:zlib';
 import { checkLimits, digest, inventory, isDeploymentPath, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
+import { modelPackage } from './model-package.mjs';
 
 const { values } = parseArgs({ options: {
   'app-dir': { type: 'string' }, 'runtime-dir': { type: 'string' }, 'docs-dir': { type: 'string' }, output: { type: 'string' },
@@ -25,28 +27,6 @@ const PYODIDE_WORKER_POLICY = "default-src 'self'; script-src 'self' blob: 'unsa
 // runtime module from a blob: URL (inference/speaker.worker.ts); it evaluates no generated code.
 const SPEAKER_WORKERS = 'assets/speaker-worker';
 const SPEAKER_WORKER_POLICY = "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'self'";
-// A model package (web/app/inference/speaker-package.py) is published unchanged under the
-// SHA-256 of its manifest. Every file must be an asset of the manifest and match it.
-async function modelPackage(directory) {
-  const manifest = await readJson(resolve(directory, 'manifest.json'));
-  if (manifest.schema_version !== 1 || manifest.kind !== 'model' || !manifest.package_id || !manifest.version || !Array.isArray(manifest.assets)) {
-    throw new Error('Unsupported model package manifest');
-  }
-  for (const asset of manifest.assets) await verifyFile(directory, asset);
-  const files = await inventory(directory);
-  for (const file of files) {
-    if (file.path !== 'manifest.json' && !manifest.assets.some(asset => asset.path === file.path)) throw new Error(`Unverified model package file: ${file.path}`);
-  }
-  for (const file of manifest.files ?? []) {
-    if (!file.parts.every(part => manifest.assets.some(asset => asset.path === part))) throw new Error(`Model package file has a missing part: ${file.path}`);
-  }
-  const manifestSha256 = await digest(resolve(directory, 'manifest.json'));
-  return {
-    directory, files, base: `models/${manifestSha256}`, manifest,
-    descriptor: { packageId: `${manifest.package_id}@${manifest.version}`, manifestUrl: `/models/${manifestSha256}/manifest.json`, manifestSha256,
-      downloadBytes: manifest.assets.reduce((sum, asset) => sum + asset.size_bytes, 0) },
-  };
-}
 async function runtimeChecksums(directory) {
   const checksums = new Map();
   for (const line of (await readFile(resolve(directory, 'SHA256SUMS'), 'utf8')).trim().split('\n')) {
@@ -55,6 +35,19 @@ async function runtimeChecksums(directory) {
     checksums.set(match[2], match[1]);
   }
   return checksums;
+}
+// The bytes a browser receives for each file the runtime download fetches. Pages sends
+// JavaScript, JSON and WebAssembly Brotli-compressed and the wheels and zip archives as stored.
+// Brotli quality 4 came within 3% of what app.vocal-analyzer.com served for each compressed file
+// on 2026-11-16; the consent's size and the download's progress count these bytes.
+const PAGES_COMPRESSED = /\.(m?js|json|wasm)$/;
+async function transferBytes(directory, assets) {
+  const sizes = {};
+  for (const asset of assets) {
+    sizes[asset.path] = PAGES_COMPRESSED.test(asset.path) ? Math.min(asset.size_bytes,
+      brotliCompressSync(await readFile(localPath(directory, asset.path)), { params: { [zlib.BROTLI_PARAM_QUALITY]: 4 } }).length) : asset.size_bytes;
+  }
+  return sizes;
 }
 function checkInventory(files, checksums) {
   for (const file of files) {
@@ -180,6 +173,7 @@ try {
 const release = {
   schema_version: 1, releaseId, runtimeManifestUrl: `/${runtimeBase}/manifest.json`,
   runtimeManifestSha256: runtimeHash, runtimeId: manifest.runtime_id,
+  runtimeTransferBytes: await transferBytes(runtime, [...manifest.pyodide.files, manifest.parselmouth, manifest.application]),
   applicationSourceRevision: manifest.application.source_revision,
   source: { ...manifest.source, parts },
   noticesUrl: `/${runtimeBase}/NOTICES.md`, sourcesUrl: '/sources.html',
@@ -190,20 +184,23 @@ const releaseAsset = { path: '/release.json', size_bytes: (await stat(resolve(ou
 const shellFiles = [...appFiles, ...docsFiles].filter(file => file.path !== 'shell-manifest.json').map(file => ({ ...file, path: '/' + file.path }));
 shellFiles.push(releaseAsset);
 await writeFile(resolve(output, 'shell-manifest.json'), JSON.stringify({ version: shellVersion(shellFiles), applicationMode, files: shellFiles }) + '\n');
+// The Sources and 404 pages wear the user guide's look: the app's theme (theme.js) and the
+// guide's stylesheet, both in the app build at fixed paths (vite.config.ts).
+const GUIDE_HEAD = '<script src="/theme.js"></script><link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2"><link rel="stylesheet" href="/guide.css">';
 const partLinks = list => list.map(part => `<li><a href="${part.url}" download>${part.url.split('/').at(-1)}</a> — ${part.size_bytes} bytes; SHA-256 <code>${part.sha256}</code></li>`).join('\n');
 const previousSources = previous ? `<h2>Runtime of the previous release</h2><p>Pages opened before this release can still install runtime <code>${previous.release.runtimeId}</code>. Its corresponding source archive has SHA-256 <code>${previous.release.source.sha256}</code>; reconstruct it from these parts as above.</p><ul>${partLinks(previous.release.source.parts)}</ul><p><a href="${previous.release.noticesUrl}">Notices</a></p>` : '';
-// The speaker package carries its licence and notice texts as .txt assets; its manifest links the originals.
+// The speaker package carries its license and notice texts as .txt assets; its manifest links the originals.
 const modelLicenses = (title, model) => model ? `<h3>${title}</h3><ul>${model.manifest.assets.filter(asset => asset.path.endsWith('.txt')).map(asset => `<li><a href="/${model.base}/${asset.path}">${asset.path}</a></li>`).join('\n')}</ul>` : '';
 const links = partLinks(parts);
 const commands = parts.map(part => `curl --fail --retry 3 --continue-at - -O "$ORIGIN${part.url}"`).join('\n');
-await writeFile(resolve(output, 'sources.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Vocal Analyzer source and licenses</title><h1>Source and licenses</h1><p>Release <code>${releaseId}</code>. Download all parts to reconstruct the complete corresponding source archive. The runtime manifest records the original archive identity; this page and release.json describe its static delivery.</p><ul>${links}</ul><p><a href="${release.noticesUrl}">Notices</a> · <a href="/release.json">Release manifest</a> · <a href="/${runtimeBase}/SHA256SUMS">Original runtime checksums</a></p><h2>Reconstruct the source archive</h2><p>ORIGIN is this site's HTTPS origin. These commands write one archive to disk using bounded streaming memory.</p><pre>ORIGIN=<span id="origin"></span>
+await writeFile(resolve(output, 'sources.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Vocal Analyzer source and licenses</title>${GUIDE_HEAD}<main class="docs-content docs-standalone"><h1>Source and licenses</h1><p>Release <code>${releaseId}</code>. Download all parts to reconstruct the complete corresponding source archive. The runtime manifest records the original archive identity; this page and release.json describe its static delivery.</p><ul>${links}</ul><p><a href="${release.noticesUrl}">Notices</a> · <a href="/release.json">Release manifest</a> · <a href="/${runtimeBase}/SHA256SUMS">Original runtime checksums</a></p><h2>Reconstruct the source archive</h2><p>ORIGIN is this site's HTTPS origin. These commands write one archive to disk using bounded streaming memory.</p><pre>ORIGIN=<span id="origin"></span>
 ${commands}
 cat ${parts.map(part => part.url.split('/').at(-1)).join(' ')} &gt; corresponding-source.tar.gz
 printf '%s  %s\\n' '${manifest.source.sha256}' corresponding-source.tar.gz | shasum -a 256 -c -
-tar -xzf corresponding-source.tar.gz</pre><h2>Licenses</h2><h3>Acoustic runtime</h3><ul>${runtimeFiles.filter(file => file.path.startsWith('LICENSES/')).map(file => `<li><a href="/${runtimeBase}/${file.path}">${file.path}</a></li>`).join('\n')}</ul><h3>Web application</h3><ul>${appFiles.filter(file => file.path.startsWith('licenses/')).map(file => `<li><a href="/${file.path}">${file.path}</a></li>`).join('\n')}</ul>${modelLicenses('Speaker similarity model', speaker)}${modelLicenses('Speaker similarity model of the previous release', previousSpeaker)}${previousSources}<script src="/sources.js"></script></html>\n`);
+tar -xzf corresponding-source.tar.gz</pre><h2>Licenses</h2><h3>Acoustic runtime</h3><ul>${runtimeFiles.filter(file => file.path.startsWith('LICENSES/')).map(file => `<li><a href="/${runtimeBase}/${file.path}">${file.path}</a></li>`).join('\n')}</ul><h3>Web application</h3><ul>${appFiles.filter(file => file.path.startsWith('licenses/')).map(file => `<li><a href="/${file.path}">${file.path}</a></li>`).join('\n')}</ul>${modelLicenses('Speaker similarity model', speaker)}${modelLicenses('Speaker similarity model of the previous release', previousSpeaker)}${previousSources}</main><script src="/sources.js"></script></html>\n`);
 await writeFile(resolve(output, 'revoked-releases.json'), `${JSON.stringify({ schema_version: 1, shellVersions: [...revoked].sort() }, null, 2)}\n`);
 await writeFile(resolve(output, 'sources.js'), "document.getElementById('origin').textContent = location.origin;\n");
-await writeFile(resolve(output, '404.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Page not found</title><h1>Page not found</h1><p>There is no page at this address. <a href="/">Open Vocal Analyzer</a> · <a href="/sources">Source and licenses</a></p></html>\n`);
+await writeFile(resolve(output, '404.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Page not found</title>${GUIDE_HEAD}<main class="docs-content docs-standalone"><h1>Page not found</h1><p>There is no page at this address. <a href="/">Open Vocal Analyzer</a> · <a href="/sources">Source and licenses</a></p></main></html>\n`);
 // Only the Pyodide worker evaluates generated JavaScript (the pinned Emscripten glue). It and the
 // speaker worker import blob: modules: runtime.ts loads the verified Pyodide loader that way, and
 // ONNX Runtime the speaker package's runtime module. A worker's policy comes from its own

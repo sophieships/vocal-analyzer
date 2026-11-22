@@ -35,7 +35,7 @@ def test_player_shows_time_and_routes_its_controls(observed: dict[str, Any]) -> 
     assert case["playLabel"] == "Pause"
     assert case["now"] == "0:08"
     assert case["total"] == "0:24"
-    # 8.4 s of 24 s is 35 % of the scrub.
+    # 8.4 s of 24 s is 35% of the scrub.
     assert case["fill"] == "35%"
     assert case["valueText"] == "0:08 of 0:24"
     assert case["speed"] == "1.5\u00d7"  # 1.5 and the multiplication sign

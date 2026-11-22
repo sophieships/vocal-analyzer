@@ -30,13 +30,43 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   fine-error, octave-error, and missing-rate metrics. This checks pitch
   extraction against an external acoustic reference; it is not perceptual
   validation.
-- Formants have a first v0.3 gold-standard acoustic anchor through SpAA-LAB
-  Vowels: licensed sustained-vowel recordings carry review-pinned
-  whole-recording F1/F2/F3 medians for drift review. These are reproducibility
-  anchors derived from a reviewed acoustic benchmark run, not independent
-  published formant measurements. This is additive to the sustained-vowel
-  continuity baseline and is not perception, gender-classification, or clinical
-  validation.
+- The PTDB-TUG expansion study scores 400 rows from all 20 speakers and
+  screens the REF track against a second F0 estimate from the raw EGG
+  (`benchmarks/PTDB_EXPANSION.md`). Screening masks 0.26 % of REF-voiced
+  frames; gross pitch error is 2.6 % unscreened and 2.4 % screened, highest
+  below 180 Hz, and concentrated in three of the ten women. PTDB-TUG has
+  1,778 REF frames from 9 speakers at 250 Hz and above, too few to support
+  a high-pitch accuracy claim by itself.
+- Pitch also has two known-contour references. `world-resynth` resynthesizes
+  free-license speech and sustained vowels with WORLD under authored F0
+  contours (flat, glides, voicing gaps, note steps, vibrato), so the imposed F0
+  is exact on natural spectral envelopes, with vocoder artifacts. `vocadito`
+  scores 40 unaccompanied singing excerpts against musician-corrected F0. Both
+  use the PTDB-TUG frame metrics; details in `benchmarks/PITCH_REFERENCES.md`.
+- Pitch has an instrumental anchor on the CMU ARCTIC bdl, jmk and slt
+  speakers: the 0.95 release recordings are scored against an F0 track derived
+  from the electroglottograph channel of the 32 kHz originals, with frames
+  masked where the two EGG estimates disagree. bdl and slt are the speakers
+  of the public-seed continuity rows, so those recordings now have a
+  reference without changing their audio.
+- Pitch on high and gliding voices has an EGG anchor in the Saarbrücken Voice
+  Database (`svd-egg`, exploratory, no baseline): 919 /a i u/ rows at high
+  pitch and as low-high-low glides from 233 healthy speakers balanced by sex
+  and age band, scored against an F0 track derived from the paired EGG
+  channel. One run on 8 Nov 2026: octave errors on 0.31% of high-vowel frames
+  (95% interval 0.04 to 0.67%; women 0.14%, men 0.47%) and 0.63% of glide
+  frames. Details in `benchmarks/validation/SVD_EGG.md`.
+- The [Hillenbrand 1995 report](../benchmarks/validation/HILLENBRAND.md) is a
+  research-local natural-speech formant comparison. It compares saved F1–F4
+  medians with human-edited steady-state references on 1,668 /hVd/ tokens from
+  men, women and children. It compares aligned F1–F3 on a judge-timed window and
+  samples the Burg track at 20%, 50% and 80% of the vowel interval. The suite
+  reports errors and missingness for isolated English vowels, including high-F0
+  tokens.
+- Ceiling-selection changes are judged by `make bench-ceiling-scorecard` (BENCHMARKS.md).
+- SpAA-LAB Vowels supplies v0.3 gold-standard continuity checks. Review-pinned
+  whole-recording F1–F3 medians on licensed sustained vowels check reproducibility
+  alongside the sustained-vowel baseline.
 - Project-generated Praat KlattGrid vowels add v0.5 synthetic formant
   expected-value checks across low/mid/high F0 bands and male-like/female-like
   formant-interval stressors. These check the acoustic extraction pipeline
@@ -62,7 +92,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
   promoted to that full rated cohort using a committed metadata manifest of
   Mendeley file IDs, SHA256 hashes, sizes, source DOI/version, and rating-file
-  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v2` model
+  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v3` model
   predicts CAPE-V severity, roughness, breathiness, and strain from the
   analyzer's deterministic acoustic feature vector, with grouped held-out
   validation and runtime uncertainty. The evidence tier means external
@@ -71,7 +101,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   is voice-quality perception only: not perceived gender, diagnosis, pathology
   screening, clinical, or outcome validation. Predictions for recordings
   measured with the reduced-order formant retry carry the experimental tier
-  (see [Method changes that affect evidence](#method-changes-that-affect-evidence)).
+  (see [Method changes that affect evidence](validation-method-changes.md)).
 
 ### Continuity-tested
 
@@ -126,7 +156,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
-  only in the blessed `pvqd-perception-v2` model artifact and its held-out
+  only in the blessed `pvqd-perception-v3` model artifact and its held-out
   validation report.
 - `public-seed` remains the whole-recording continuity baseline for history
   and comparisons.
@@ -145,6 +175,11 @@ window 0.01 s, quefrency-averaging window 0.001 s, peak search between 60 Hz and
 passed as 0.001 s to 0 (Praat 6.1.38 treats a maximum at or below the minimum as
 the full quefrency range), exponential-decay trend line and robust fit. A change to
 the Praat version or any of these settings is a method change (see below).
+
+#### OPENGLOT
+
+[OPENGLOT](../benchmarks/validation/OPENGLOT.md) compares H1-H2 with
+differentiated glottal flow (#189).
 
 ### Descriptive only
 
@@ -213,28 +248,8 @@ baselines remain outside commits.
 
 ## Platform differences
 
-Native arm64 macOS and x86_64 (Linux, Docker, Rosetta) builds of the same
-versions (Python 3.13.11, NumPy 2.2.5, Parselmouth 0.4.7) agree on which values
-are missing for all 17 browser-parity fixtures, but give slightly different
-values on 9 of them (measured in #616). The likely cause is fused multiply-add
-contraction in Praat's LPC and cepstrum code in the arm64 wheel, the same
-per-platform divergence tracked in #421. The project accepts these differences
-rather than building its own Parselmouth wheel, so the native Mac CLI and server
-can show numbers that differ from Linux, Docker and the browser by up to:
-
-| Output | Largest arm64 vs x86_64 difference |
-|---|---|
-| Serialized formant tracks | 15.6 Hz (CMU speech); 12.9 Hz with a fixed ceiling; 1.4 Hz at 48 kHz without preprocessing; 0.7 Hz on the noisy vowel |
-| `voice_quality.cpps_db` | 0.01 dB (speech; 250 Hz stereo vowel) |
-| `formants.f2_median` | 0.2 Hz (48 kHz without preprocessing) |
-| `formants.f3_median`, `formants.per_vowel.aggregate.f3_median` | 0.1 Hz (speech, per-vowel mode) |
-| `formants.f4_median` | 0.1 Hz (noisy vowel) |
-| `voice_quality.h1_a3_db` | 0.01 dB (48 kHz without preprocessing) |
-| `intensity_contour` | 0.1 dB at one point (speech with fixed pitch) |
-
-The median, CPPS and H1-A3 differences are within their tolerances in
-`benchmarks/tolerances.py`; serialized tracks and individual `intensity_contour`
-points have no tolerance there.
+Differences between native arm64 macOS and x86_64 builds of the same versions
+are listed in [validation-platform-differences.md](validation-platform-differences.md).
 
 ## Validation reports
 
@@ -270,50 +285,21 @@ with clean provenance and a fresh-run compare gate.
 
 ## Method changes that affect evidence
 
-- Corrected H1-H2 and H1-A3 use the DC-normalized conjugate-pole response of Iseli,
-  Shue & Alwan (2007), Eq. 1 (DOI 10.1121/1.2697522), at the 16 kHz preprocessing
-  rate (#526). Tests check it against an independent polynomial transfer function
-  at 16, 22.05, 44.1 and 48 kHz; that validates the correction arithmetic, not the
-  formant estimates it uses.
-- The PVQD perception model was retrained on method-2 features as
-  `pvqd-perception-v2` (#560). The feature vector (`perception-feature-vector-v2`)
-  drops residual H1*, which is no longer measured. Training features come from
-  the `pvqd-pilot` suite with the formant ceiling search on, as analyses run by
-  default; v1 was trained with it off. The artifact's `method_versions` lists
-  the method version of the 10 measurements behind the features, including
-  formant dispersion and VTL, whose versions record whether the ceiling search
-  ran. The runtime refuses results measured with other versions
-  (`incompatible_model`), so analyses run with the ceiling search off get no
-  rating. On the same grouped held-out split as v1 (296 files, 60 test files,
-  seed 0), macro MAE fell from 11.515 to 11.181 and macro R² rose from 0.483
-  to 0.521. Per-target MAE: severity 13.634 to 13.673, roughness 9.157 to
-  8.711, breathiness 12.074 to 11.941, strain 11.194 to 10.401. The 30 dB SNR
-  refusal threshold is unchanged.
-- The reduced-order formant retry (#878, #1120) stamps other method versions on
-  all 10 pinned measurements: 3 for corrected H1-H2, H1-A3, dispersion and VTL,
-  6 for per-vowel aggregate F1-F3 and 4 for the per-vowel evidence counts and
-  stability. The `pvqd-perception-v2` artifact (schema
-  `pvqd-voice-quality-artifact-v2`, #1128) lists those versions in
-  `experimental_method_versions`. A result whose stamps differ from
-  `method_versions` only by those versions gets a prediction with evidence
-  status `experimental`; any other difference is refused with
-  `incompatible_model`. Coefficients and `model_version` are unchanged.
-  The model's features are identical in value on every real recording
-  measured, because the retry ran on none of them: 0 of the 505 pilot analyses
-  in #1119 (350 S1 analyses, 132 S4 fixtures, 23 degraded speech controls) and
-  0 of the 296 rated PVQD files in #1129 phase 0 (275 predictions, 21
-  `low_signal_quality` refusals). The per-fit trigger parked in #1127 runs the
-  retry on 1 of the 23 controls and changes none of its acoustic values. The
-  retry runs only when every plausible original-order fit has an F2 or F3
-  median bandwidth above 600 Hz, the sign of a broad surplus pole in that slot,
-  and a value changes only when the fit with one fewer pole pair wins the
-  ranking, which removes that pole; it ran on 44 of 96 synthetic klattwerk
-  anchors. The label is experimental because no recording measured with the
-  retry has a human rating.
-- The formant-ceiling search fix (#484) changed method versions for corridor-on
-  formants (`docs/design/measurement-methods.md`). Its baseline is
-  `sustained-vowel-corridor-on-v1`; the evidence for that bless is in
-  `benchmarks/baselines/deltas/sustained-vowel-corridor-on-v1-bless.md`.
+Method changes that move stored numbers or an evidence tier are listed in
+[validation-method-changes.md](validation-method-changes.md).
+
+## No-change repeatability
+
+`make bench-no-change` measures how far each displayed metric moves between recordings of a
+voice that did not change. The standard error of measurement (SEM) is the within-speaker SD;
+MDC95 = 1.96 · √2 · SEM is the difference two recordings of an unchanged voice exceed 5 % of
+the time. A pair whose true change is MDC95 exceeds it only half the time, and exceeding it
+80 % of the time takes a true change of 1.43 × MDC95.
+The per-metric table is in
+[benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at 60bf23bea,
+MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant dispersion; for
+48 s of sentences it is 7.6 Hz and 94 Hz. Recordings made on different days or devices vary
+more, and that stratum is not measured yet (#1376).
 
 ## Known limits
 
@@ -341,12 +327,13 @@ unavailable (`null`), not 0 dB.
 Some detector thresholds are tuned operating points with no literature source. They
 are documented where they are defined and covered by tests: the sibilant detector's
 high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
-centre-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows and
-adaptive noise-floor gate (`realtime/analyzer.py`); the formant-ceiling search's
+center-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
+(`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
+(`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
 plausibility bands and identity-continuity weight and tolerance
 (`engine/formant_analysis.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
-`FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction
-(`engine/quality.py`: `CLIPPING_WARNING_FRACTION`).
+`FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction and minimum
+clipping run (`engine/quality.py`: `CLIPPING_WARNING_FRACTION`, `_MIN_CLIP_RUN_US`).
 
 ### Deferred
 

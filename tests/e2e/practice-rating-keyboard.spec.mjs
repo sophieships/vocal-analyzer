@@ -2,18 +2,19 @@
 // through all five ratings with a visible focus ring and show no number; Enter, or Tab out of the
 // group, rates the take, and Skip to the numbers is reached with Tab and pressed with Enter.
 // Before either, no number from the take is in the page or the accessibility tree. The chosen
-// rating stays apart from the others in both themes and in forced colours. The take runs on the
-// fixture runtime's stand-in Pyodide loader (release-fixture.mjs) and a fake microphone.
+// rating stays apart from the others in both themes and in forced colors. The take hears a
+// microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
+import { assembleRelease, chooseFeminineReference, site, agreeToRuntimeDownload, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
 // Record a take of at least two seconds and stop it; returns the recap's rating group.
 async function stopATake(page) {
@@ -24,10 +25,12 @@ async function stopATake(page) {
   await expect(start).toBeEnabled();
   await start.click();
   const listening = page.getByRole('button', { name: 'Stop', exact: true });
-  await startAfterRuntimeDownload(page, listening);
-  await expect(listening).toBeVisible();
+  await agreeToRuntimeDownload(page, listening);
+  // The capture starts and delivers its audio as fast as the runner's load allows, so both waits run
+  // on the test's timeout.
+  await expect(listening).toBeVisible({ timeout: 0 });
   // A take shorter than one second of audio is not kept.
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   const group = page.getByRole('radiogroup', { name: "How close did that sound to the voice you're building?" });
   await expect(group).toBeVisible();
@@ -95,9 +98,9 @@ for (const theme of ['light', 'dark']) test(`the chosen rating stands apart from
   await expect(numbers(page)).toHaveCount(0);
 });
 
-// Forced colours drop the fill and the inset ring, so the choice needs a system-colour cue there
+// Forced colors drop the fill and the inset ring, so the choice needs a system-color cue there
 // (#1012): a Highlight border, which leaves the outline to the focus ring.
-test('in forced colours the chosen rating has its own border and keeps the focus ring', async ({ page }) => {
+test('in forced colors the chosen rating has its own border and keeps the focus ring', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   const group = await stopATake(page);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);

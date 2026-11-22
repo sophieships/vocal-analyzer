@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-from vocal_analyzer.engine._whisper_faster import clear_whisper_model_cache
+from vocal_analyzer.engine._whisper_faster import _MODEL_CACHE
 from vocal_analyzer.engine.transcript_cleanup import (
     WhisperSegment,
     WhisperWord,
@@ -209,11 +209,11 @@ def test_faster_whisper_keeps_a_continuing_word_and_reads_it_joined():
     ]
     module = MagicMock()
     module.WhisperModel.return_value.transcribe.return_value = (iter(segments), MagicMock())
-    clear_whisper_model_cache()
+    _MODEL_CACHE.clear()
     with patch(
         "vocal_analyzer.engine._whisper_faster._require_faster_whisper", return_value=module,
     ):
         result = transcribe_audio(Path("take.wav"), "tiny", backend="faster-whisper")
-    clear_whisper_model_cache()
+    _MODEL_CACHE.clear()
     assert result.full_text == "P.D.,"
     assert _joins(result.segments) == [("P", False), (".D.,", True)]

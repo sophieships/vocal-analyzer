@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/sophieships/vocal-analyzer/security/advisories/new
+    about: Report security problems privately, as SECURITY.md describes.

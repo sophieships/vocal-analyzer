@@ -29,3 +29,12 @@ test('two same-day takes at 150 Hz under different goals are separate observatio
   ]);
   assert.deepEqual(legacy.map(c => c.takeCount), [2]);
 });
+
+test('takes saved under the old and new exercise title form one cluster', () => {
+  const take = (id: string, hour: number, exercise: string, pitch: number) => ({
+    id, timestamp: `2026-10-20T${hour}:00:00`, exercise, median_pitch_hz: pitch, percent_in_target: 50,
+    context: context(150, 170, 'goal-150-170'),
+  });
+  const clusters = clusterPractice([take('a', 10, 'Constant Pitch', 170), take('b', 11, 'Constant pitch', 190)]);
+  assert.deepEqual(clusters.map(c => [c.takeCount, c.exercise, c.medianPitchHz]), [[2, 'Constant pitch', 180]]);
+});

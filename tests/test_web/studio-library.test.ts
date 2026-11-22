@@ -147,8 +147,8 @@ test('weeks start on Monday, a week across a month boundary names both months, a
   const now = new Date(2026, 10, 4, 9); // Wednesday 4 Nov 2026
   const times = [at(2026, 11, 2), at(2026, 11, 1), at(2026, 10, 26), at(2026, 10, 25), at(2026, 10, 3), at(2026, 9, 30)];
   assert.deepEqual(headings(groupByWeek(times, t => t, now)), [
-    ['This week 2–8 Nov', 1],
-    ['Last week 26 Oct–1 Nov', 2],
+    ['This week Nov 2–8', 1],
+    ['Last week Oct 26–Nov 1', 2],
     ['October', 2],
     ['September', 1],
   ]);
@@ -158,8 +158,8 @@ test('across a year boundary the weeks cross into the new year and older months 
   const now = new Date(2027, 0, 1, 9); // Friday 1 Jan 2027
   const times = [at(2026, 12, 28), at(2026, 12, 21), at(2026, 12, 20), at(2026, 11, 30), at(2027, 1, 1)];
   assert.deepEqual(headings(groupByWeek(times, t => t, now)), [
-    ['This week 28 Dec–3 Jan', 2],
-    ['Last week 21–27 Dec', 1],
+    ['This week Dec 28–Jan 3', 2],
+    ['Last week Dec 21–27', 1],
     ['December 2026', 1],
     ['November 2026', 1],
   ]);
@@ -168,7 +168,7 @@ test('across a year boundary the weeks cross into the new year and older months 
 test('an upload with no time yet leads This week, newest first after it', () => {
   const now = new Date(2026, 9, 14, 9); // Wednesday 14 Oct 2026
   const groups = groupByWeek([at(2026, 10, 12), null, at(2026, 10, 13)], t => t, now);
-  assert.deepEqual(groups.map(g => [g.name + ' ' + g.range, g.items]), [['This week 12–18 Oct', [null, at(2026, 10, 13), at(2026, 10, 12)]]]);
+  assert.deepEqual(groups.map(g => [g.name + ' ' + g.range, g.items]), [['This week Oct 12–18', [null, at(2026, 10, 13), at(2026, 10, 12)]]]);
 });
 
 test('the filter splits practice takes from recordings, and All shows both', () => {
@@ -188,7 +188,7 @@ test('name search matches labels and filenames in any case, and an empty search 
 
 test('the desktop list opens the newest recording whatever order the list came in', () => {
   const sessions = [
-    { id: 'older', label: 'Intonation Arc', timestamp: new Date(2026, 9, 8, 12).toISOString() },
+    { id: 'older', label: 'Intonation arc', timestamp: new Date(2026, 9, 8, 12).toISOString() },
     { id: 'newest', label: 'Harbour reading', timestamp: new Date(2026, 9, 15, 12).toISOString() },
     { id: 'middle', filename: 'reading-week-6.wav', timestamp: new Date(2026, 9, 12, 12).toISOString() },
   ];
@@ -198,9 +198,9 @@ test('the desktop list opens the newest recording whatever order the list came i
 
 test('a row caption is date and length, with the time of day only when another recording shares the day', () => {
   const take = { timestamp: new Date(2026, 9, 14, 12).toISOString(), duration_seconds: 65 };
-  assert.deepEqual(captionPieces(take, false), ['14 Oct', '1:05']);
-  assert.deepEqual(captionPieces(take, true), ['14 Oct', '12:00 pm', '1:05']);
-  assert.deepEqual(captionPieces({ timestamp: new Date(2026, 9, 14, 0, 7).toISOString() }, true), ['14 Oct', '12:07 am']);
+  assert.deepEqual(captionPieces(take, false), ['Oct 14', '1:05']);
+  assert.deepEqual(captionPieces(take, true), ['Oct 14', '12:00 pm', '1:05']);
+  assert.deepEqual(captionPieces({ timestamp: new Date(2026, 9, 14, 0, 7).toISOString() }, true), ['Oct 14', '12:07 am']);
   assert.equal(timeLabel(new Date(2026, 9, 14, 19, 42).toISOString()), '7:42 pm');
   const shared = sharedDays([
     { id: 'a', timestamp: new Date(2026, 9, 15, 19).toISOString() },
@@ -223,16 +223,16 @@ test('Compare takes exactly two selections, older first', () => {
 
 test('the delete prompt names one recording, or counts them in words with the months they span', () => {
   const now = new Date(2026, 9, 28, 12);
-  const one = deletePrompt([{ name: 'Free practice', pieces: ['17 Jul', '7:42 pm', '4:11'], timestamp: new Date(2026, 6, 17, 19, 42).toISOString() }], now);
+  const one = deletePrompt([{ name: 'Free practice', pieces: ['Jul 17', '7:42 pm', '4:11'], timestamp: new Date(2026, 6, 17, 19, 42).toISOString() }], now);
   assert.deepEqual(one, { title: 'Delete this recording?',
-    body: 'Free practice, 17 Jul, 7:42 pm, 4:11. Its audio and its reading are deleted. This can\'t be undone.' });
+    body: 'Free practice, Jul 17, 7:42 pm, 4:11. Its audio and its reading are deleted. This can\'t be undone.' });
   const failed = deletePrompt([{ name: 'take.wav', pieces: [], failed: true }], now);
   assert.deepEqual(failed, { title: 'Delete this recording?', body: 'take.wav. Its file and its failed analysis are deleted. This can\'t be undone.' });
   const july = Array.from({ length: 7 }, (_, i) => ({ name: 't' + i, pieces: [], timestamp: new Date(2026, 6, 3 + i, 12).toISOString() }));
   assert.deepEqual(deletePrompt(july, now), { title: 'Delete 7 recordings?',
     body: 'Seven recordings from July. Their audio and their readings are deleted. This can\'t be undone.' });
   const span = [{ name: 'a', pieces: [], timestamp: new Date(2026, 6, 3, 12).toISOString() }, { name: 'b', pieces: [], timestamp: new Date(2026, 9, 28, 12).toISOString() }];
-  assert.deepEqual(deletePrompt(span, now).body, 'Two recordings from 3 Jul to 28 Oct. Their audio and their readings are deleted. This can\'t be undone.');
+  assert.deepEqual(deletePrompt(span, now).body, 'Two recordings from Jul 3 to Oct 28. Their audio and their readings are deleted. This can\'t be undone.');
   const lastYear = [{ name: 'a', pieces: [], timestamp: new Date(2025, 11, 3, 12).toISOString() }, { name: 'b', pieces: [], timestamp: new Date(2025, 11, 28, 12).toISOString() }];
   assert.equal(deletePrompt(lastYear, now).title, 'Delete 2 recordings?');
   assert.match(deletePrompt(lastYear, now).body, /^Two recordings from December 2025\. /);
@@ -243,9 +243,9 @@ test('the delete prompt names one recording, or counts them in words with the mo
 test('a Practice take\'s delete prompt says its practice record goes too, one take or several', () => {
   const now = new Date(2026, 9, 31, 12);
   const at = (day: number) => new Date(2026, 6, day, 12).toISOString();
-  assert.deepEqual(deletePrompt([{ name: 'Free practice', pieces: ['17 Jul', '4:11'], timestamp: at(17), practice: true }], now), {
+  assert.deepEqual(deletePrompt([{ name: 'Free practice', pieces: ['Jul 17', '4:11'], timestamp: at(17), practice: true }], now), {
     title: 'Delete this recording?',
-    body: 'Free practice, 17 Jul, 4:11. Its audio and its reading are deleted. Its practice record goes too. This can\'t be undone.' });
+    body: 'Free practice, Jul 17, 4:11. Its audio and its reading are deleted. Its practice record goes too. This can\'t be undone.' });
   const rows = (takes: number) => Array.from({ length: 3 }, (_, i) => ({ name: 't' + i, pieces: [], timestamp: at(3 + i), practice: i < takes }));
   assert.equal(deletePrompt(rows(3), now).body,
     'Three recordings from July. Their audio and their readings are deleted. Their practice records go too. This can\'t be undone.');
@@ -262,7 +262,7 @@ test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its 
   const entry = { filename: 'harbour.wav', status: 'analyzing' as const, progress: 'Measuring resonance', fraction: 0.38, hasJob: true };
   const row = jobRow('job-7', entry, { ...ctx, onCancel: id => { cancelled.push(id); } });
   assert.equal(row.querySelector('.va-row__caption')!.textContent, 'Measuring resonance');
-  assert.equal(row.querySelector('.va-row__pct')!.textContent, '38 %');
+  assert.equal(row.querySelector('.va-row__pct')!.textContent, '38%');
   assert.equal(row.querySelector<HTMLElement>('.va-row__bar > i')!.style.width, '38%');
   const cancel = row.querySelector('button')!;
   assert.equal(cancel.getAttribute('aria-label'), 'Cancel analyzing harbour');

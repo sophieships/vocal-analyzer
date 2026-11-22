@@ -1,4 +1,4 @@
-"""Behaviour tests for the Practice recap and its decision, Save and Discard, through jsdom.
+"""Behavior tests for the Practice recap and its decision, Save and Discard, through jsdom.
 
 ``tests/web_golden/practice_recap_flow.mjs`` boots the real Practice surface, takes a
 take to its recap and clicks Save or Discard. The application operations are recording
@@ -70,9 +70,9 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
     ]
     assert case["ends"] == ["Far from it", "Very close"]
     assert case["rating"] == {
-        "caption": "Go with your first impression after listening.",
+        "caption": "",
         "checked": [False] * 5,
-        "gate": "Your ear goes first. The numbers follow once you've rated.",
+        "gate": "Rate it by ear before you see the numbers.",
         "skipShown": True,
     }
     assert case["skip"] == "Skip to the numbers"
@@ -108,7 +108,7 @@ def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(f
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
-        "Time in your band 68 % of 0:52 voiced time",
+        "Time in your band 68% of 0:52 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert after["recap"]["recapDelta"] == "Into your band since last time"
@@ -138,7 +138,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     case = flow["skip_reveals_the_numbers_unrated"]
     after = case["after"]
     assert after["rating"] == {
-        "caption": "Go with your first impression after listening.",
+        "caption": "",
         "checked": [False] * 5,
         "gate": None,
         "skipShown": False,
@@ -148,7 +148,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
-        "Time in your band 100 % of 0:04 voiced time",
+        "Time in your band 100% of 0:04 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert after["recap"]["recapDelta"] == "Your first take with this band."
@@ -235,7 +235,7 @@ def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
     assert failed["after"]["recapShown"] is True
     assert failed["after"]["saveDisabled"] is False
     assert failed["after"]["discardDisabled"] is False
-    assert failed["after"]["saveError"] == "Couldn't save — check the server and try again."
+    assert failed["after"]["saveError"] == "Couldn't save. Check the server and try again."
 
 
 def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_id(flow) -> None:
@@ -246,11 +246,11 @@ def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_i
     without the previous failure."""
     case = flow["save_retry_and_refusal"]
     network = case["networkFailure"]
-    assert network["saveError"] == "Couldn't save — check the server and try again."
+    assert network["saveError"] == "Couldn't save. Check the server and try again."
     assert (network["saveDisabled"], network["discardDisabled"]) == (False, False)
     assert network["recapShown"] is True
     assert case["refused"]["saveError"] == (
-        "The server refused this session (HTTP 422) — it can't be saved as-is."
+        "The server refused this take (HTTP 422), so it can't be saved."
     )
     assert case["saved"]["savedNotice"] == QUEUED
     assert len(case["errors"]) == 2
@@ -266,7 +266,7 @@ def test_a_save_refused_by_the_upgraded_browser_store_says_to_reload(flow) -> No
     """The browser build has no server; a store error shows its own advice."""
     case = flow["save_after_another_tab_upgraded_the_store"]
     assert case["saveError"] == (
-        "Couldn't save — Vocal Analyzer was updated in another tab. Reload this page to continue."
+        "Couldn't save: Vocal Analyzer was updated in another tab. Reload this page to continue."
     )
     assert case["recapShown"] is True
     assert case["saveDisabled"] is False
@@ -280,7 +280,7 @@ def test_a_save_retried_after_the_record_write_failed_submits_the_take_once_in_t
     build then analyzes, so Discard is not the only way out of the recap."""
     case = flow["save_retry_after_the_record_write_failed"]
     assert case["failed"]["saveError"] == (
-        "Couldn't save — Storage is full. Export recordings, then delete recordings"
+        "Couldn't save: Storage is full. Export recordings, then delete recordings"
         " or downloaded models to free space."
     )
     assert case["failed"]["recapShown"] is True
@@ -330,6 +330,61 @@ def test_the_recap_holds_a_lock_on_its_held_take_until_the_next_recap(flow) -> N
 
 def test_a_failed_held_take_delete_keeps_the_recap_for_retry(flow) -> None:
     case = flow["discard_delete_failure"]
-    assert case["after"]["saveError"] == "Couldn't discard — Error: 503"
+    assert case["after"]["saveError"] == "Couldn't discard: Error: 503"
     assert case["after"]["recapShown"] is True
     assert case["after"]["startDisabled"] is True
+
+
+# ── a goal change while the recap waits ────────────────────────────────────
+
+# The old plan's session header between takes, with stage 1 current, and its stage 1 exercise.
+OLD_PLAN_WAITING = {
+    "header": {
+        "line": ["Today's session", "0 of 4 done"],
+        "steps": ["current", "upcoming", "upcoming", "upcoming"],
+    },
+    "entry": None,
+    "exercise": "sovte-warmup",
+    "title": "Warmup, straw hum",
+}
+# The new goal's plan, Warm & dark, which drops the warmup: offered, then entered on its stage 1.
+NEW_PLAN_ENTRY = "Today's session is ready: Warm & dark"
+NEW_PLAN_ENTERED = {
+    "header": {
+        "line": ["Today's session", "0 of 3 done"],
+        "steps": ["current", "upcoming", "upcoming"],
+    },
+    "entry": None,
+    "exercise": "resonance-target",
+    "title": "Resonance target",
+}
+
+
+def test_a_goal_chosen_in_settings_waits_for_the_recap_save(flow) -> None:
+    """A take on stage 1 of today's session stops when the person leaves for
+    Settings and chooses another goal. Back in Practice, the recap waits under
+    the old plan's stage 1 and its exercise; the new goal's list is fetched
+    once Save resolves the recap, and its plan is offered."""
+    case = flow["a_goal_change_waits_for_the_recap_save"]
+    assert case["waiting"] == {**OLD_PLAN_WAITING, "requests": 1}
+    assert case["record"] == {
+        "exercise_id": "sovte-warmup",
+        "plan_id": "guided-bright",
+        "stage_kind": "warmup",
+    }
+    saved = case["saved"]
+    assert saved["requests"] == 2
+    assert saved["entry"] == NEW_PLAN_ENTRY
+    assert saved["entered"] == NEW_PLAN_ENTERED
+
+
+def test_a_goal_chosen_while_the_stop_finalizes_waits_for_the_recap_discard(flow) -> None:
+    """Practice shows again while the stop is still finalizing. The recap that
+    follows waits under the old plan; Discard brings the new goal's plan."""
+    case = flow["a_goal_change_waits_for_the_recap_discard"]
+    assert case["finishing"] == {"finishing": True, "requests": 1}
+    assert case["waiting"] == {**OLD_PLAN_WAITING, "requests": 1}
+    discarded = case["discarded"]
+    assert discarded["requests"] == 2
+    assert discarded["entry"] == NEW_PLAN_ENTRY
+    assert discarded["entered"] == NEW_PLAN_ENTERED

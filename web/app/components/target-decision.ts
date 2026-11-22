@@ -30,10 +30,10 @@ export interface TargetDecisionProps {
 
 const HOLD_TEXT: Record<HoldReason, (tolerance: number) => string> = {
   unusable: () => '; this take was too short or unclear to judge',
-  inside: () => ', inside your goal band',
+  inside: () => ', inside your band',
   spread: tolerance => '; moving it needs 4 in 5 scored frames within ±' + tolerance + ' cents',
   unsteady: () => '; moving it back needs 4 in 5 scored frames off on the same side',
-  overshoot: () => '; your median sat past it, toward your goal band',
+  overshoot: () => '; your median sat past it, toward your band',
   edge: () => ', the edge of its range',
 };
 const stays = (target: string) => 'Next take: target stays at ' + target;
@@ -70,7 +70,7 @@ export function targetDecision(props: TargetDecisionProps) {
         break;
       case 'hold': text = stays(state.target) + HOLD_TEXT[state.reason](state.tolerance); break;
       case 'kept': text = stays(state.target) + " (you kept today's target)"; break;
-      case 'changed': text = 'Your goal band or anchor changed during this take, so the next target is not moved'; break;
+      case 'changed': text = 'Your band or anchor changed during this take, so the next target is not moved'; break;
       case 'offer':
         text = 'Your pitch sat near ' + state.offered + ' in this take.';
         actions.push(action('Use ' + state.offered + ' as my starting target', props.onAccept),

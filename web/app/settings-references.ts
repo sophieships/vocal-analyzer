@@ -1,10 +1,12 @@
 import { application } from './application/bootstrap';
 import type { Contracts } from './application/contracts';
 import { button } from './components/button';
+import { pendingDeletes } from './pending-deletes';
 import { el, errorMessage } from './shared/dom-helpers';
 import { settingRow } from './settings-row';
 
 interface ReferenceControls {
+  group: HTMLDivElement;
   list: HTMLUListElement;
   form: HTMLFormElement;
   name: HTMLInputElement;
@@ -13,15 +15,20 @@ interface ReferenceControls {
   status: HTMLParagraphElement;
 }
 const referenceUi = {} as ReferenceControls;
+type References = Contracts["ReferenceList"]["references"];
+// The last list read; a reference whose delete is pending stays off the screen.
+let shownReferences: References = [];
+const referenceKey = (name: string) => "reference:" + name;
 
 // Speaker references: the enrolled voices speaker similarity compares an analysis against.
-// Inside Analysis defaults, in both builds. Enrolling and deleting apply at once.
+// Inside Analysis defaults, unless the capability report says no control can use a reference yet
+// (showReferences). Enrolling applies at once; a delete is sent when its undo bar ends.
 export function buildReferencesSection(): HTMLElement {
   referenceUi.list = el("ul", { attrs: { id: "reference-list", "aria-label": "Enrolled references" } });
   referenceUi.name = el("input", { class: "sel", attrs: {
     id: "reference-name", name: "name", type: "text", maxlength: 64, autocomplete: "off",
     placeholder: "Name", "aria-label": "Reference name" } });
-  // The native input stays labelled in the DOM, visually hidden; the button opens its picker.
+  // The native input stays labeled in the DOM, visually hidden; the button opens its picker.
   referenceUi.file = el("input", { class: "sr-only", attrs: {
     id: "reference-file", name: "file", type: "file", accept: "audio/*", "aria-label": "Reference audio", tabindex: -1 },
     on: { change: showChosenFile } });
@@ -35,15 +42,23 @@ export function buildReferencesSection(): HTMLElement {
       el("button", { class: "va-btn va-btn--secondary va-btn--dense", text: "Enroll", attrs: { type: "submit" } }),
     ] });
   referenceUi.status = el("p", { class: "va-caption", attrs: { id: "reference-status", role: "status" } });
-  return el("div", { class: "va-settings__group", children: [
+  referenceUi.group = el("div", { class: "va-settings__group", children: [
     el("h3", { class: "va-setting__label", text: "Speaker references" }),
     el("p", { class: "va-caption", text:
-      "A reference is an enrolled recording of a voice, which speaker similarity can compare your recordings against. "
-      + "Enrolling needs the speaker similarity model. Enrolling and deleting apply immediately." }),
+      "A reference is a recording of a voice that speaker similarity compares your recordings with. "
+      + "Enrolling needs the speaker similarity model." }),
     referenceUi.list,
     settingRow("Enroll a reference", "Name it and choose an audio file of the voice.", referenceUi.form),
     referenceUi.status,
   ] });
+  return referenceUi.group;
+}
+
+// Shows the section and reads the list when a control can use a reference; otherwise hides the
+// section and leaves the stored references as they are.
+export function showReferences(shown: boolean) {
+  referenceUi.group.hidden = !shown;
+  if (shown) void refreshReferences();
 }
 
 function showChosenFile() {
@@ -55,8 +70,10 @@ function setReferenceStatus(message: string, isError = false) {
   referenceUi.status.style.color = isError ? "var(--rust)" : "";
 }
 
-function renderReferences(references: Contracts["ReferenceList"]["references"]) {
-  referenceUi.list.replaceChildren(...references.filter(ref => ref && typeof ref.name === "string" && ref.name)
+function renderReferences(references: References) {
+  shownReferences = references;
+  referenceUi.list.replaceChildren(...references
+    .filter(ref => ref && typeof ref.name === "string" && ref.name && !pendingDeletes.isPending(referenceKey(ref.name)))
     .map(ref => {
       const remove = button({ label: "Delete", kind: "secondary", dense: true, onPress: () => deleteReference(ref.name) });
       remove.setAttribute("aria-label", "Delete " + ref.name);
@@ -65,7 +82,7 @@ function renderReferences(references: Contracts["ReferenceList"]["references"]) 
   if (references.length === 0) setReferenceStatus("No references enrolled.");
 }
 
-export async function refreshReferences() {
+async function refreshReferences() {
   let payload;
   try {
     payload = await application.listReferences();
@@ -76,14 +93,26 @@ export async function refreshReferences() {
   renderReferences(Array.isArray(payload.references) ? payload.references : []);
 }
 
-async function deleteReference(name: string) {
-  try {
-    await application.deleteReference(name);
-    setReferenceStatus("Reference deleted.");
-    await refreshReferences();
-  } catch (err) {
-    setReferenceStatus(errorMessage(err), true);
-  }
+// SETTINGS.md "Destructive actions": the row goes at once with the undo bar, and the delete is
+// sent when the bar ends or Settings is left.
+function deleteReference(name: string) {
+  const rows = referenceUi.list.children;
+  const index = Array.from(rows).findIndex(row => row.contains(document.activeElement));
+  setReferenceStatus("");
+  pendingDeletes.defer({
+    keys: [referenceKey(name)], label: name,
+    hide() {
+      renderReferences(shownReferences);
+      if (index >= 0) pendingDeletes.focusRowAt(rows, index);
+    },
+    commit: () => application.deleteReference(name),
+    restore() { renderReferences(shownReferences); },
+    committed() {
+      setReferenceStatus("Reference deleted.");
+      void refreshReferences();
+    },
+    failed(err) { setReferenceStatus(errorMessage(err), true); },
+  });
 }
 
 async function enrollReference(event: SubmitEvent) {

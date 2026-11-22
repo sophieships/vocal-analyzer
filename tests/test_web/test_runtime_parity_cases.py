@@ -38,7 +38,7 @@ EMBEDDING = (np.array([0.6, 0.8], dtype=np.float32), "wespeaker_voxceleb_resnet3
 
 
 def _represented(client) -> tuple[dict, dict, dict]:
-    """Analyse under the case's goal, set its band override and read the session again.
+    """Analyze under the case's goal, set its band override and read the session again.
 
     Returns the stored report before the override, the stored report after the read, and the
     presented report.
@@ -47,23 +47,23 @@ def _represented(client) -> tuple[dict, dict, dict]:
     assert client.put("/api/v1/config", json=goal).status_code == 200
     job_id = _upload_with_analysis(client)
     store = analysis_runtime._get_job_store()
-    analysed = copy.deepcopy(store.get(job_id).result)
+    analyzed = copy.deepcopy(store.get(job_id).result)
     response = client.patch(
         "/api/v1/preferences", json={"target_overrides": BAND_CASE["target_overrides"]}
     )
     assert response.status_code == 200, response.text
     presented = client.get(f"/api/v1/sessions/{job_id}").json()["result"]
-    return analysed, store.get(job_id).result, presented
+    return analyzed, store.get(job_id).result, presented
 
 
 def test_installed_a_saved_report_re_presents_under_the_current_band(client):
     expected = BAND_CASE["expected"]
 
-    analysed, stored, presented = _represented(client)
+    analyzed, stored, presented = _represented(client)
 
     assert presented["targets"]["pitch"] == expected["presented_pitch_band"]
     assert presented["presented_profile"] == expected["presented_profile"]
-    assert stored == analysed
+    assert stored == analyzed
     profile = stored["provenance"]["profile"]
     assert profile["key"] == expected["stored_profile"]["key"]
     assert profile["target_bands"]["pitch"] == expected["stored_profile"]["pitch_band"]
@@ -71,11 +71,12 @@ def test_installed_a_saved_report_re_presents_under_the_current_band(client):
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_browser_a_saved_report_re_presents_under_the_current_band(client, tmp_path):
     """The browser build stores the installed server's report and presents it as the worker does."""
-    analysed, _, presented = _represented(client)
+    analyzed, _, presented = _represented(client)
     fixture = tmp_path / "parity.json"
-    fixture.write_text(json.dumps({"report": analysed, "installed": presented}))
+    fixture.write_text(json.dumps({"report": analyzed, "installed": presented}))
 
     completed = subprocess.run(
         [

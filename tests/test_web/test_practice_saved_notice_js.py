@@ -1,4 +1,4 @@
-"""Behaviour tests for the saved take's notice in Practice, through jsdom.
+"""Behavior tests for the saved take's notice in Practice, through jsdom.
 
 ``tests/web_golden/practice_saved_notice.mjs`` boots the real Practice surface, saves a
 take and feeds its analysis's job events to the notice at the top of the column: its
@@ -88,10 +88,10 @@ def test_start_during_the_analysis_says_the_take_waits_for_it(saved) -> None:
     wait = " The take will start when the running analysis finishes."
     browser = saved["save_follows_analysis"]["browser"]
     assert browser["waiting"] == "Requesting microphone…" + wait
-    assert browser["clientHint"] == "Requesting microphone..." + wait
+    assert browser["clientHint"] == "Requesting microphone…" + wait
     assert browser["started"] == "The clock starts when you speak."
     assert browser["afterDoneStart"] == "Requesting microphone…"
     assert saved["save_follows_analysis"]["failed"]["startStatus"] == "Requesting microphone…"
     native = saved["save_follows_analysis"]["http"]
     assert native["waiting"] == "Requesting microphone…"
-    assert native["clientHint"] == "Requesting microphone..."
+    assert native["clientHint"] == "Requesting microphone…"

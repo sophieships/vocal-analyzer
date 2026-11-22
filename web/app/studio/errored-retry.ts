@@ -15,8 +15,8 @@ interface RetryHost {
   runtimeAgreed(): Promise<boolean>;
   /** Whether this page can stop the analysis it follows. */
   cancellable: boolean;
-  /** Follows the retried job's events as the page's current job. */
-  follow(jobId: string): void;
+  /** Follows the retried job, named `name`, as the page's current job. */
+  follow(jobId: string, name: string): void;
 }
 
 export function erroredRetry(host: RetryHost) {
@@ -45,6 +45,6 @@ export function erroredRetry(host: RetryHost) {
       return;
     }
     if (adopted) uploadQueue.adopt(jobId, name);
-    else host.follow(jobId);
+    else host.follow(jobId, name);
   };
 }

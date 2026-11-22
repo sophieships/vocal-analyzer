@@ -520,7 +520,7 @@ def test_analyze_saves_session_by_default(tmp_path, monkeypatch) -> None:
 
 
 def test_analyze_label_defaults_to_filename(tmp_path, monkeypatch) -> None:
-    """Without --label, the saved session is labelled with the filename."""
+    """Without --label, the saved session is labeled with the filename."""
     _stub_analyze_ok(monkeypatch)
     store = _redirect_store(tmp_path, monkeypatch)
 

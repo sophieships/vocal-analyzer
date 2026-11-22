@@ -30,15 +30,13 @@ def _make_sound(duration_s: float = 2.0, sample_rate: int = 16_000) -> parselmou
     return parselmouth.Sound(samples, sampling_frequency=sample_rate)
 
 
-def _manifest_for(path: Path, embedding_dim: int = 256) -> NeuralModelManifest:
+def _manifest_for(path: Path) -> NeuralModelManifest:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return NeuralModelManifest(
         name="stub_embedder",
         version="v1",
         sha256=digest,
         filename=path.name,
-        input_spec="float32[1, T, 80]",
-        output_spec=f"float32[1, {embedding_dim}]",
     )
 
 
@@ -72,7 +70,7 @@ def _install_fake_onnxruntime(
         def run(self, output_names, inputs):
             calls.append({"output_names": output_names, "inputs": inputs})
             # Return a (1, D) array; compute_speaker_embedding will
-            # reshape to (D,) and L2-normalise.
+            # reshape to (D,) and L2-normalize.
             return [np.asarray(embedding, dtype=np.float32).reshape(1, -1)]
 
     monkeypatch.setitem(
@@ -96,7 +94,7 @@ def test_compute_speaker_embedding_happy_path(tmp_path, monkeypatch):
 
     assert embedding.shape == (256,)
     assert embedding.dtype == np.float32
-    # L2 norm of (3,4,0,...) is 5; normalised → (0.6, 0.8, 0, ...).
+    # L2 norm of (3,4,0,...) is 5; normalized → (0.6, 0.8, 0, ...).
     np.testing.assert_allclose(np.linalg.norm(embedding), 1.0, atol=1e-6)
     np.testing.assert_allclose(embedding[:2], [0.6, 0.8], atol=1e-6)
     assert name == manifest.name

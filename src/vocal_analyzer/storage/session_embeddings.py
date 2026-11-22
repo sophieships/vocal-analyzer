@@ -43,7 +43,7 @@ class SessionEmbedding:
         if not all(isfinite(float(value)) for value in self.embedding):
             raise ValueError("session embedding must contain finite floats only")
         if not sum(value * value for value in self.embedding) > 0.0:
-            # Embeddings are L2-normalised at creation, so a vector with no
+            # Embeddings are L2-normalized at creation, so a vector with no
             # representable norm is malformed input; rejecting it here lets
             # trajectory math treat every loaded embedding as cosine-usable.
             # Sum of squares, not any(): components like 1e-300 are truthy

@@ -1,0 +1,41 @@
+//! Live voice estimators for the server's live sessions and the browser's live worker.
+//!
+//! Every floating-point operation runs in a fixed order with no fused multiply-add, and
+//! every transcendental function comes from the `libm` crate, so arm64, x86_64 and
+//! wasm32 builds compute the same bits. Agreement with the reference packets is to rounding:
+//! NumPy delegates dot products to BLAS and transcendental functions to the platform, so
+//! its last bits vary by platform.
+
+// `unsafe` belongs to the binding crates, at the Python and WebAssembly boundaries.
+#![forbid(unsafe_code)]
+
+pub mod analyzer;
+pub mod config;
+pub mod exercise_config;
+mod exercise_parsing;
+pub mod exercise_scoring;
+pub mod fft;
+pub mod formant_peaks;
+pub mod json;
+pub mod levels;
+pub mod memo;
+pub mod numeric;
+pub mod packet;
+pub mod pitch;
+pub mod quality;
+pub mod resampling;
+pub mod resonance;
+pub mod ring_buffer;
+pub mod rolling_stats;
+pub mod roots;
+pub mod rounding;
+pub mod segments;
+pub mod session;
+pub mod sibilant_frames;
+pub mod sibilants;
+pub mod transport;
+pub mod voicing_gate;
+
+/// An argument the estimators reject, with its `ValueError` message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidArgument(pub &'static str);

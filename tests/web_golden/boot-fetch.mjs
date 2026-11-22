@@ -84,7 +84,7 @@ export function defaultBootBodies() {
         referenceProfile("feminine", "up", [165, 255], [1175, 1300]),
         referenceProfile("masculine", "down", [90, 155], [990, 1100]),
         referenceProfile("androgynous", "center", [145, 175], [1100, 1175]),
-        { key: "custom_tracking_only", display_name: "Tracking only (no target)", description: "Raw measurements.",
+        { key: "custom_tracking_only", display_name: "Tracking only", description: "Raw measurements.",
           target_labels: {}, classify_metrics: [], target_bands: {}, target_directions: {} },
       ],
     },

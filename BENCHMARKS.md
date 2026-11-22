@@ -23,8 +23,35 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
   `history.py`, `baseline_audit.py` (`make bench-audit`), `baseline_delta.py`.
 - `repeatability.py`: headline-metric spread across re-encodes of the public corpus, the evidence
   for [the band-edge tolerance](docs/design/band-edge-tolerance.md) (`make bench-repeatability`).
+- `no_change.py`: SEM and MDC95 per displayed metric from recordings of unchanged voices, by
+  stratum ([benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md), `make bench-no-change`).
 - `neural_pitch.py`: SwiftF0 pitch candidate ([benchmarks/NEURAL_PITCH.md](benchmarks/NEURAL_PITCH.md)).
-- `corridor_survey.py`: per-WAV formant-ceiling selection survey (see [Corridor Legs](#corridor-legs)).
+- `resonance_scale/`: trains the resonance scale templates and builds their held-out
+  no-change strata ([benchmarks/RESONANCE_SCALE.md](benchmarks/RESONANCE_SCALE.md),
+  `make bench-resonance-scale-train`, `make bench-resonance-scale-heldout`), and checks the
+  scale against known changes
+  ([benchmarks/RESONANCE_SCALE_CHECKS.md](benchmarks/RESONANCE_SCALE_CHECKS.md),
+  `make bench-resonance-scale-checks`).
+- `tube/`: tube-model voices with known resonances and the saved-analysis error against them
+  ([benchmarks/TUBE_TRUTH.md](benchmarks/TUBE_TRUTH.md), `make bench-tube-truth`).
+- `ptdb_expansion.py`: 400-row PTDB-TUG pitch study with EGG screening and speaker-bootstrap
+  thresholds ([benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md)).
+- `corridor_survey.py`: per-WAV formant-ceiling selection survey (see [benchmarks/CORRIDOR_LEGS.md](benchmarks/CORRIDOR_LEGS.md)).
+- `ceiling_scorecard.py`: the scorecard a change to formant-ceiling selection (#1191) is judged
+  by (`make bench-ceiling-scorecard`, which needs the `anchors` group). It measures each
+  recording through the saved analysis in windows (the full recording, the first 60 s and
+  90 s, the middle third, the last 90 s and both halves; a fixed-length window only when the
+  recording is longer) and reports each window's ceiling and dispersion and the median and
+  largest absolute gap to the full recording. Inputs: 24 sketch renders with configured F4
+  (F4 and D4 error), 16 LibriSpeech test-clean utterances pinned by SHA-256, and the long
+  recordings in `--private-dir`, which is skipped when absent. Its acceptance rows are the
+  sustained-vowel baselines in both corridor legs and the female /a/ F4 within the F4 limit of
+  an LPC measurement made independently of the analyzer. Given two
+  `make bench-hillenbrand` outputs (`--hillenbrand-candidate`, `--hillenbrand-baseline`), it
+  compares them per token with `benchmarks/validation/hillenbrand_compare.py`: F1-F4 MAE over
+  each run's tokens and over the tokens both runs measured, tokens better or worse by more
+  than `--margin-hz` (default 20 Hz), for all tokens, children and the #1357 broad-pole
+  candidates. `--sections` picks a subset.
 - `perf/`: speed and memory harness. `validation/`: external acoustic anchors and comparators
   (PTDB-TUG, SpAA-LAB, synthetic formants, PVQD, openSMILE exports). `perception/`: PVQD CAPE-V
   voice-quality model training (`[perception]` extra).
@@ -45,13 +72,15 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
 - `public-open`: CMU ARCTIC and Thorsten rows whose archive metadata permits commercial use and
   redistribution.
 - `sustained-vowel`: 10 sustained-vowel anchors for formant checks.
-- `gold-standard`: rows with manifest-level expected values: PTDB-TUG pitch, SpAA-LAB formants,
+- `gold-standard`: rows with manifest-level expected values: PTDB-TUG pitch, CMU ARCTIC EGG pitch,
+  SpAA-LAB formants,
   synthetic KlattGrid formants and synthetic voice-quality seeded-noise checks (see
   [Gold-standard comparison](#gold-standard-comparison)).
 - `klattwerk-anchors`: 96 exact-target synthetic cascade vowels from klattwerk 0.2.1 (MIT), pinned
-  by Git commit in the dev-only `anchors` group; `make sync` installs it with access to the private
-  source repository. Rows cross eight F0 values, three tracts and /u/, /ɔ/ (`o`), /ɑ/ (`a`) and
-  /i/; the six-row smoke subset is /u/ at 120 and 300 Hz across the three tracts. `safe_domain`
+  by Git commit in the dev-only `anchors` group, which `make sync` leaves out; with read access to
+  the private source repository, `uv sync --inexact --group anchors` adds it after `make sync`.
+  Rows cross eight F0 values, three tracts and /u/, /ɔ/ (`o`), /ɑ/ (`a`) and /i/;
+  the six-row smoke subset is /u/ at 120 and 300 Hz across the three tracts. `safe_domain`
   rows have F1 ≥ max(250 Hz, 2.5 × F0); the rest are `stress`. Proposed F1/F2/F3 criteria are
   80/120/150 Hz; stress deviations and relations warn, and F4 is diagnostic only. Provenance
   sidecars keep source specifications, version, spec hash and WAV hash. Run with
@@ -60,7 +89,22 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
 - `pvqd-pilot`: all 296 PVQD v4 human-rated connected-speech files, downloaded on demand from
   Mendeley Data and verified by per-file SHA256 and size. Natural-speech acoustic coverage for
   voice quality, not perceptual or clinical validation.
+- `munson-dolquist` and `palette`: connected-speech continuity, offline acoustic comparison
+  and research-local vowel interval checks. Commands and terms are in
+  [Corpus Sourcing](benchmarks/validation/CORPUS_SOURCING.md#connected-speech-companion-studies).
+- `world-resynth`: 56 pitch rows generated on demand: seven free-license `public-open` and
+  `sustained-vowel` recordings resynthesized with WORLD under eight authored F0 contours (flat,
+  glides, voicing gaps, note steps, vibrato). The imposed F0 is the reference. Generation needs
+  the benchmark-only `pitch-bench` group (`pyworld-prebuilt`).
+- `vocadito`: 40 unaccompanied singing excerpts (Zenodo 5578807, CC-BY-4.0, one pinned ZIP),
+  scored against the musician-corrected F0 CSVs. Both pitch suites record
+  `result.pitch_reference` per row with the PTDB-TUG frame metrics
+  ([benchmarks/PITCH_REFERENCES.md](benchmarks/PITCH_REFERENCES.md)).
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`.
+
+The [OPENGLOT research-local suite](benchmarks/validation/OPENGLOT.md) runs with
+`make bench-openglot`. It compares the pressure and source channels at native
+and analysis rates and reports instrumented natural vowels separately.
 
 ## Commands
 
@@ -75,52 +119,8 @@ VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression             # opt-in
 
 ## Corridor Legs
 
-Every suite runs with `AnalysisConfig(optimize_formant_ceiling=False)` by default, so baselines
-stay stable when the ceiling-search scoring changes. Preprocessing stays on as in production, so
-every suite is analysed at 16 kHz (#1030). The production analyze path enables the search, so `--corridor on` runs a suite with it enabled to cover that code
-(issue #452):
-
-```bash
-uv run python -m benchmarks.run --suite sustained-vowel --corridor on
-uv run python -m benchmarks.compare stability --suite sustained-vowel --corridor on
-make bench-compare SUITE=sustained-vowel CORRIDOR=on   # or: make bench-corridor
-```
-
-- `--corridor on` overrides **only** `optimize_formant_ceiling`, so a corridor-on/off delta comes
-  from the ceiling search alone.
-- Enabling the search is a request, not a guarantee. `prepare_formant_analysis` falls back to the
-  heuristic ceiling per entry (fewer than two voiced frames, or every candidate failing), and
-  formant analysis is skipped below `LOW_SAMPLE_RATE_SKIP_HZ`; only a log line records it. **A row
-  identical across legs may mean the corridor never engaged**, so a green corridor-on leg does not
-  by itself show the corridor ran.
-- Each corridor mode blesses and compares against **its own** baseline. `bless` refuses to
-  overwrite a baseline from the other leg even with `--force`, and `compare against-baseline`
-  refuses a cross-leg comparison.
-- Runs record `corridor` in `metadata.json` and tag history rows `<suite>:corridor-on` (or
-  `<suite>:<subset>:corridor-on`). The registry key for the corridor-on leg is
-  `<suite>:corridor-on`; corridor-off keeps the bare suite name.
-- `make bench-audit` checks every registry key, rejecting a key that is not a suite name with an
-  optional `:corridor-on` suffix, and a bundle whose `metadata.json` `corridor` does not match its
-  key.
-- The weekly `benchmark-baselines.yml` workflow runs a `sustained-vowel` corridor-on leg; a
-  corridor-on leg whose key is not in the registry is skipped with a notice.
-- Bundles without a `corridor` field are read as corridor-off. That holds from commit `7dbf156`,
-  which pinned the ceiling. The older `public-seed-v1`–`v3` and `sustained-vowel-v1`–`v3` bundles
-  were really corridor-on and must not be used as corridor-off comparison targets.
-
-A corridor-on leg shows which formant values moved, not which ceiling was chosen.
-`benchmarks/corridor_survey.py` records that per WAV over the 66-file corpus of PR #448
-(gold-standard, the public-seed robustness subset and sustained-vowel): heuristic and corridor
-ceilings, whole-recording F1–F3 at each, the search's cost fields, and the signed error against
-the KlattGrid targets. Run it on two checkouts and compare them for a pull request; it is not a
-gate.
-
-```bash
-uv run python -m benchmarks.corridor_survey run --output-dir /tmp/survey-main
-uv run python -m benchmarks.corridor_survey run --output-dir /tmp/survey-branch   # on the branch
-uv run python -m benchmarks.corridor_survey compare \
-  /tmp/survey-main/survey.json /tmp/survey-branch/survey.json --output-dir /tmp/survey-diff
-```
+How `--corridor on` runs a suite with the formant-ceiling search, and how its baselines and the
+ceiling survey work, is in [benchmarks/CORRIDOR_LEGS.md](benchmarks/CORRIDOR_LEGS.md).
 
 ## Compare and bless
 
@@ -200,8 +200,10 @@ State in the pull request:
   `make bench-corridor` or `CORRIDOR=on` legs when formant-ceiling selection can move,
   `make bench-audit`, and `make bench-gold` for gold-standard changes; for PVQD
   membership changes, `benchmarks.download` and `benchmarks.run --suite pvqd-pilot`;
-  for perception model changes,
-  `uv run --extra perception python -m benchmarks.perception.pvqd_voice_quality <run>`);
+  for perception model changes, train on a `--corridor on` run with
+  `uv run --extra perception python -m benchmarks.perception.pvqd_voice_quality <run>`;
+  add `--no-sync` after `uv run` when the artifact file names change, because the package
+  build lists them);
 - the run directory reviewed, and an explanation for every comparison failure or warning;
 - for a bless, why the previous baseline is no longer correct, and the delta report;
 - gaps the harness still does not cover, and any threshold that is temporary.
@@ -238,7 +240,9 @@ counts and artifact directory.
   use 1.0 dB and 0.1, as H1-H2 and H1-A3 do; `voice_quality.spectral_slope_db_per_oct` uses
   2.0 dB/oct and 0.1, as CPPS uses 2.0 dB and 0.1.
 - Gold-standard comparisons check `metadata.expected_values` and emit `gold_standard_deviation`
-  findings. `pvqd-pilot` uses the global tolerances unchanged.
+  findings. `pvqd-pilot` adds a 5-point tolerance on each PVQD perception rating
+  (`voice_quality_perception.*`). Only analyses with the formant ceiling search get a
+  rating, so the `pvqd-pilot:corridor-on` leg is the one that compares them.
 - Registry-pinned bundles also carry `validation-report.json` and `validation-report.md`.
   `make bench-audit` checks that each registry key's bundle exists, matches its suite and corridor
   mode, has clean git provenance and non-empty results, records a passing comparison and uses
@@ -246,52 +250,28 @@ counts and artifact directory.
 
 ## Performance Benchmarks
 
-The performance harness measures analysis speed and memory, separate from the accuracy harness.
-
-Install a voice recording as the fixture (2+ minutes recommended). The setup helper accepts
-`.aif`, `.aiff`, `.flac`, `.mp3`, `.ogg` and `.wav`, and saves it as `sample-recording.<ext>`
-under `benchmarks/perf/fixtures/` (gitignored):
-
-```bash
-uv run python -m benchmarks.perf.setup --source /path/to/recording.wav
-uv run python -m benchmarks.perf.run [--runs 10] [--fixture /alt/path.wav]
-uv run python -m benchmarks.perf.run --fixture spikes/fixtures/cmu-slt-a0001.wav --runs 5 \
-  --include-cli --include-web --include-transcription --whisper-model tiny
-uv run python -m benchmarks.perf.history [--limit 20]
-uv run python -m benchmarks.perf.history --compare <prefix-a> <prefix-b>   # warn >15%, fail >30%
-```
-
-It measures:
-
-- **Import time**: in-process reimport of parselmouth and vocal\_analyzer.
-- **Analysis time**: per formant mode (whole, per\_vowel, both) after warmup, with median, min,
-  max and std over N runs.
-- **Memory**: peak process RSS and analysis-only tracemalloc allocations.
-- **Scaling**: analysis of time slices to check that time grows linearly with duration; fewer than
-  two usable slices is inconclusive and reported as linear.
-- **Web-equivalent pipeline** (`--include-web`): load audio, optional Whisper transcription,
-  acoustic analysis, timeline extraction, transcript segment formants, and display/summary/chart
-  preparation.
-- **CLI subprocesses** (`--include-cli`): `uv run vocal-analyzer analyze <fixture> --format json
-  --no-save` and, with the `transcribe` extra, `vocal-analyzer transcribe`. Missing Whisper
-  dependencies are reported as `skipped`.
-
-Timings measure live computation and never use persisted job or result caches. Results go to
-`benchmarks/.artifacts/perf/runs/<timestamp>-<shortsha>/{results.json,summary.md}` and the
-append-only `benchmarks/.artifacts/perf/history.jsonl`.
+The speed and memory harness is described in [benchmarks/perf/README.md](benchmarks/perf/README.md).
 
 ## Gold-standard comparison
 
 What each anchor shows is in [docs/validation.md](docs/validation.md#externally-anchored); corpus
-licences are in `benchmarks/validation/CORPUS_SOURCING.md`. Mechanics a contributor needs:
+licenses are in `benchmarks/validation/CORPUS_SOURCING.md`. Mechanics a contributor needs:
 
 - **PTDB-TUG pitch** (24 rows, six female and six male speakers, two utterances each from `sa`,
   `si` and `sx`): the adapter downloads only the selected MIC WAVs and REF `.f0` sidecars.
   `expected_values` hold REF-derived `pitch.mean` and `pitch.median`. Comparison adds frame-level
   REF metrics (voiced/unvoiced agreement, 20% gross pitch error, fine bias/MAE/RMSE, octave error,
   missing and false-voiced rates), sampling the analyzer track at the REF 10 ms cadence and
-  centre-aligning it to the REF frame count. The `pitch.mean` tolerance is wider than
+  center-aligning it to the REF frame count. The `pitch.mean` tolerance is wider than
   `pitch.median` because the mean is more sensitive to short octave errors.
+- **CMU ARCTIC EGG pitch** (30 rows `arctic-egg-{bdl,jmk,slt}-<utterance>`, ten utterances per
+  speaker, the first four being the public-seed continuity utterances): the rows analyze the same
+  0.95 release WAVs as public-seed and score them against the committed EGG F0 tracks in
+  `benchmarks/validation/arctic_egg_reference_v1.json`, so a run downloads only the 0.95 archives.
+  `uv run python -m benchmarks.validation.arctic_egg_derive --out <dir>` regenerates the tracks
+  from the Festvox WAVEGG originals (about 1.1 GB) and writes a channel, alignment, delay and
+  pitchmark audit to `<dir>`. Masked frames (where dEGG cycle F0 and Praat on the EGG disagree,
+  or only one is voiced) are left out of the frame metrics.
 - **SpAA-LAB formants** (`gold-standard-spaa-{female,male}-{a,e,i,o,u}`): review-pinned
   whole-recording F1–F3 medians from the `sustained-vowel-v15-clean-provenance` run. They are
   reproducibility anchors; `sustained-vowel` stays the continuity baseline.

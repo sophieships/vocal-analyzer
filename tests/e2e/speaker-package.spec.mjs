@@ -26,7 +26,7 @@ test('Settings installs the speaker model, keeps it offline, and removes it', as
       if (await status.textContent() === 'Ready to install') await speaker.getByRole('button', { name: 'Install' }).click({ timeout: 5_000 });
       await expect(status).not.toHaveText('Ready to install', { timeout: 1_000 });
     }).toPass({ timeout: 20_000 });
-    await expect(status).toHaveText(/^Installed · [\d.]+\s*MB download · [\d.]+\s*MB of files on this device$/, { timeout: 20_000 });
+    await expect(status).toHaveText(/^Installed\. [\d.]+\s*MB download, [\d.]+\s*MB on this device\.$/, { timeout: 20_000 });
     await expect(speaker.locator('p.va-caption')).toHaveText(/^This version of Vocal Analyzer cannot use the installed model/);
     expect(await packageCaches(page)).toHaveLength(1);
 
@@ -34,8 +34,8 @@ test('Settings installs the speaker model, keeps it offline, and removes it', as
     await page.reload({ waitUntil: 'commit' });
     await controlled(page);
     await openSettings(page);
-    await expect(status).toHaveText(/^Installed · /);
-    await speaker.getByRole('button', { name: 'Remove package' }).click();
+    await expect(status).toHaveText(/^Installed\. /);
+    await speaker.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(status).toHaveText('Ready to install');
     expect(await packageCaches(page)).toEqual([]);
   } finally {

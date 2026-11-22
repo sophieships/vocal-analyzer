@@ -58,6 +58,16 @@ for (const file of shell.files) {
 }
 const manifest = await json(release.runtimeManifestUrl);
 assert.equal(manifest.runtime_id, release.runtimeId);
+const downloaded = [...manifest.pyodide.files, manifest.parselmouth, manifest.application];
+// The first release was published before release.json gave transfer sizes, and it is still saved
+// as the previous release of the one that follows it.
+if (!(save && release.runtimeTransferBytes === undefined)) {
+  assert.deepEqual(Object.keys(release.runtimeTransferBytes ?? {}).sort(), downloaded.map(asset => asset.path).sort(), 'Runtime transfer sizes name the downloaded files');
+  for (const asset of downloaded) {
+    const sent = release.runtimeTransferBytes[asset.path];
+    assert.ok(Number.isSafeInteger(sent) && sent >= 0 && sent <= asset.size_bytes, `Runtime transfer size: ${asset.path}`);
+  }
+}
 assert.equal(manifest.application.source_revision, release.applicationSourceRevision);
 assert.equal(manifest.source.sha256, release.source.sha256);
 assert.equal(manifest.source.size_bytes, release.source.size_bytes);

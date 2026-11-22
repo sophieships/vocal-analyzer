@@ -6,37 +6,35 @@ category: getting-started
 
 # Your first result
 
-This page follows the report in **Recordings** from top to bottom and says what each part means. For a recording that gives comparable numbers, see [Record a good sample](/docs/recording) first.
+This page follows the reading in **Recordings** from top to bottom and says what each part means. For a recording that gives comparable numbers, see [Record a good sample](/docs/recording) first.
 
 ## Upload or record
 
 - **Upload:** press **Add recording** in **Recordings**, or drop a file onto the page.
 - **Record:** in [Practice](/docs/practice), press **Start**, speak, press **Stop**, then choose **Save and analyze**.
 
-In the browser version, your first analysis asks **Download the analyzer once?**, with its size. Press **Download and continue**: a notice shows the download's progress, then the analysis starts by itself. It is a one-time download, and later analyses work without a network. If the download stops, the notice says how far it got; press **Try again** to continue it. Keep the tab open while the notice at the top reads **Analyzing** and the recording's name; its **Cancel** stops the analysis. If the analysis fails, the notice reads **Couldn't finish** and the recording's name, with the reason, **Try again** and **Delete**; the recording is kept and appears in the library as a **Couldn't finish** row with **Try again**.
+In the browser version, your first analysis asks **Download the analyzer once?**, with its size. Press **Download and continue**; the analysis starts when the download ends, and later analyses work without a network. Keep the tab open while the analysis runs.
 
-A short recording takes a few seconds. When it finishes, the report opens.
+A short recording takes a few seconds. When it finishes, the reading opens. If the download or the analysis fails, [Troubleshooting](/docs/troubleshooting#an-analysis-fails-or-a-reading-wont-open) explains the message.
 
 ## The reading
 
-The report opens with the recording's name and date, then one sentence about every measurement that has a target band, such as "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over."
+The reading opens with the recording's name and date, then one sentence about every measurement that has a band, such as "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over."
 
-- **Inside your band**: the value is between the band's two edges.
-- **At the edge of your band**: the value is very close to an edge. Small differences in the recording can move it that far, so the app doesn't place it on either side.
-- **Near your band**, with the distance: just outside the band, within one semitone of a pitch or resonance band, or half a semitone of an expressiveness band.
+- **inside your band**: the value is between the band's two edges.
+- **at the edge of your band**: the value is very close to an edge. Small differences in the recording can move it that far, so the app doesn't place it on either side.
+- **near your band**, with the distance: just outside the band, within one semitone of a pitch or resonance band, or half a semitone of an expressiveness band.
 - A distance on its own, such as **46 Hz under your band**: further outside.
 
 The line under it, **Bands from your reference profile.**, says where the bands come from, and **Edit bands** opens Settings, where you change them. A saved recording is always read against your current bands.
 
-Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this take, and the value and status beside it. A value beyond the scale sits at its end, and the status says how far it is from your band. The **?** button beside each name explains the measurement.
+Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this recording, and the value and status beside it. A value beyond the scale sits at its end, and the status says how far it is from your band. The **?** button beside each name explains the measurement.
 
-- **Pitch:** your median pitch, the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
-- **Resonance:** your formant dispersion, the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **cm** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
-- **Expressiveness:** how much your pitch moves around its median, in semitones. Higher means more varied intonation.
+- **Pitch:** your median pitch, in Hz ([Pitch](/docs/pitch#median-f0)).
+- **Resonance:** your formant dispersion, the average spacing between your formants, in Hz; higher is brighter. With **Resonance unit** set to **cm** in Settings, it shows as a length in cm, where shorter is brighter ([Resonance](/docs/resonance#formant-dispersion)).
+- **Expressiveness:** how much your pitch varies, in semitones; higher means more varied intonation ([Pitch](/docs/pitch#expressiveness)).
 
-When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about**, and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
-
-On a phone, the header shows **‹ Library** to go back, the recording's name and **Add recording**. On a wide screen the library stays on the left of the report, with the open recording marked.
+When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about** and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
 
 ### Recording quality
 
@@ -47,17 +45,16 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 - **Recording appears clipped**: part of the recording hit the maximum level. Read resonance and voice quality with caution.
 - **High pitch makes formant tracking less accurate**: your median pitch is above 200 Hz, so read resonance as approximate.
 
-[Record a good sample](/docs/recording) explains how to avoid the first three. A take analyzed by an older version keeps that version's wording and has no high-pitch line; **Re-analyze** in the player bar updates it. When the new analysis finishes it replaces the old result and keeps the take's name and date; if it fails, the take keeps its old result.
+[Record a good sample](/docs/recording) explains how to avoid the first three. A recording analyzed by an older version keeps that version's wording and has no high-pitch line; **Re-analyze** updates it. The new result replaces the old one and keeps the recording's name and date; if the analysis fails, the old result stays.
 
 ## Timeline
 
-The **Timeline** draws your pitch and **Resonance (F1–F3)** ([what it is](/docs/resonance)) across the recording, with your pitch band shaded. The resonance lane has no band: it draws the spacing of your first three formants, which your resonance band, a whole-recording measure over four, does not describe, so the lane is for following the line, not for reading it against the band. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. Where your voice went beyond a lane's range, the line runs dashed along that lane's edge: along the foot when it was under the range, along the top when it was over. The play bar sits under the timeline; on a wider screen, until you scroll down to it, it stays at the bottom of the window, so **Play** is on the first screen. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
+The **Timeline** draws your pitch and **Resonance (F1–F3)** ([what it is](/docs/resonance)) across the recording, with your pitch band shaded. The resonance lane has no band: it draws the spacing of your first three formants, which your resonance band, a whole-recording measure over four, does not describe. **Phrase** shows the transcript row being played, with half a second either side; **Full** shows the whole recording, and **−** and **+** zoom out and in. Click the timeline to play from that point. Where your voice went beyond a lane's range, the line runs dashed along that lane's edge: along the foot when it was under the range, along the top when it was over. With the play bar's position slider focused, **←** and **→** move 1 second, or 5 seconds with Shift. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
 
-Below it, depending on the take and the version:
+Below it, depending on the recording and the version:
 
-- **Phrase consistency** shows, for each phrase, the share of its voiced time inside your pitch target band. It appears when you have a pitch target.
-- **Transcript** shows the words, one row per sentence or breath group of at most 25 words and 10 seconds, in the installed app with transcription. In the browser version it shows them for a recording restored from the installed app's backup. Each row gives the share of the phrase inside your pitch band, and a word that sat mostly outside the band is bold, and the timeline draws it in the outside colour; when more than two thirds of the take's words sat outside it, no word is bold or in that colour, and the caption reads "Most words sat outside your band." A stretch where you made sound but said no words is a short **No words** row. During playback the row and the word being spoken are marked, and the transcript scrolls to keep the playing line a third of the way down; on a phone the page does this while the timeline sits above the play bar. Scroll it yourself and it stays where you put it, with **Follow playback** to bring it back; any seek brings it back too. Clicking the timeline or the play bar brings the phrase there into view; clicking a word or a row's time leaves the transcript where it is. Click a row's time to play that phrase; with the transcript focused, ↑ and ↓ move to the phrase before or after. **Loop phrase**, the repeat button beside the speed, plays the current phrase over and over until you press it again. You can correct the words ([Correct the words](#correct-the-words)).
-- **Vowel space · F1 × F2** and **Per-vowel resonance · F2** appear under **Vowels** in **Everything measured** when the analysis found enough different vowels.
+- **Transcript** shows the words in the installed app with transcription, and in the browser version for a recording restored from the installed app's backup. Each row is a sentence or breath group of at most 25 words and 10 seconds, with the share of the phrase inside your pitch band. A word that sat mostly outside your band is bold; when more than two thirds of the recording's words did, no word is bold and the caption reads "Most words sat outside your band." A stretch where you made sound but said no words is a **No words** row. Click a row's time to play that phrase. The transcript follows playback; after you scroll it, **Follow playback** brings it back. **Loop phrase** repeats the current phrase until you press it again. You can [correct the words](#correct-the-words).
+- **Vowel space** and **F2 per vowel** appear under **Vowels** in **All measurements** when the analysis found enough different vowels.
 
 ## Correct the words
 
@@ -69,33 +66,31 @@ Your words are kept as you type; nothing is analyzed again until you ask. While 
 
 In the browser version the analyzer, which the reading already needed, also times your words. If it was removed from the browser after the reading opened, the first click on the words asks **Download the analyzer once?**, and **Not now** leaves the words as they were.
 
-## Everything measured
+## All measurements
 
-**Everything measured** counts what the take gave, such as "18 measurements in four families, two vowel charts, and 3 things this recording couldn't give." It has a button per family, **Pitch**, **Resonance**, **Weight & quality**, **Spectral & sibilants**, **Vowels** and **Not measured**, each with its count. A button opens that family below the card; pressed again, it closes it. **Show everything** opens every family at once.
+**All measurements**, a button at the top of the reading (at the end of the page on a phone), opens a page with every measurement of the recording in the reading's place. The button with the recording's name at the top, or your browser's back button, returns to the reading where you left it.
 
-Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each cell.
+The page has a section per family, **Pitch**, **Resonance**, **Weight & quality**, **Spectral & sibilants**, **Vowels** and **Not measured**. Each family starts with its main number: pitch, expressiveness and resonance as scales like the reading's, the others as the first row. Each row has a **?** button that explains the measurement in a sentence, the value, and under the name how well the measurement has been checked ([Evidence](#evidence)). A measurement that couldn't be made for this recording usually has no row; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each measurement.
 
-### Evidence dots
+### Evidence
 
-Each cell has a coloured dot that says how well the measurement itself has been checked. It says nothing about how listeners hear your voice.
+The line under each measurement's name says how well the measurement itself has been checked. It says nothing about how listeners hear your voice.
 
-- **Externally anchored:** compared with reference measurements from outside the project (pitch, F1–F3, jitter, shimmer).
-- **Continuity-tested:** compared with the project's own saved benchmark results, so a software update can't change it without notice.
-- **Descriptive only:** reported for context, with neither check.
-- **Experimental:** an early-stage measurement with less evidence behind it.
-- **Externally validated perception:** a predicted listener rating, checked against expert ratings of recorded voices.
-
-The last two share a colour, so the legend lists them together as **Experimental / Externally validated perception**.
+- **Externally anchored:** {{ evidence_externally_anchored }} These are pitch, F1–F3, jitter and shimmer.
+- **Continuity-tested:** {{ evidence_continuity_tested }}
+- **Descriptive only:** {{ evidence_descriptive_only }}
+- **Experimental:** {{ evidence_experimental }}
+- **Externally validated perception:** {{ evidence_externally_validated_perception }}
 
 ## Not measured
 
-**Not measured** lists measurements the app can't produce for this take, each with its reason:
+**Not measured** lists measurements the app can't produce for this recording, each with its reason:
 
-- **Speaker similarity — speaker model not installed**, in the browser version until you install the model under Settings → **Analysis runtime** ([Speaker similarity](/docs/speaker-similarity)).
-- **PVQD perception — model trained on other measurement methods**, on a take analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** in the player bar to get a rating.
+- **Speaker similarity** with "speaker model not installed", in the browser version until you install the model under Settings → **Analyzer** ([Speaker similarity](/docs/speaker-similarity)).
+- **Voice quality, estimated** with "model trained on other measurement methods", on a recording analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** at the top of the reading to get a rating.
 
 ## Next
 
-- Record again with the same setup and passage, then press **Compare** in **Recordings** and pick both takes to hear and compare them. See [Track progress](/docs/progress) for what makes two takes comparable.
+- Record again with the same setup and passage, then in **Recordings** press **Select**, choose both recordings and press **Compare** to hear and compare them. See [Track progress](/docs/progress) for what makes two recordings comparable.
 - Try [Practice](/docs/practice) for live feedback while you speak.
 - If a number looks wrong, see [Troubleshooting](/docs/troubleshooting).

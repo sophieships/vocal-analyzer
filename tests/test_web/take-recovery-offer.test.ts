@@ -29,9 +29,9 @@ test('an interrupted Practice take whose log never got its job id and an interru
   // tab closes before the log learns the job id.
   const take = context();
   const log = await practiceTakeLog();
-  const writer = await log.open(take, { sampleRate: 8000, maxSamples: 800_000, settings: {}, label: 'Practice — Pitch Glide' }, () => {});
+  const writer = await log.open(take, { sampleRate: 8000, maxSamples: 800_000, settings: {}, label: 'Practice — Pitch glide' }, () => {});
   writer.append(new ArrayBuffer(3 * 8000 * 2));
-  await app.finalizeRecording(recordingFile([new ArrayBuffer(3 * 8000 * 2)], 3 * 8000, 8000, 'realtime-session.wav'), {}, 'hold', 'Practice — Pitch Glide', take.record_id);
+  await app.finalizeRecording(recordingFile([new ArrayBuffer(3 * 8000 * 2)], 3 * 8000, 8000, 'realtime-session.wav'), {}, 'hold', 'Practice — Pitch glide', take.record_id);
   await writer.close();
   // A browser-release recording in the same log, whose tab closed while it recorded.
   assert.ok(log instanceof TakeLog);
@@ -45,7 +45,7 @@ test('an interrupted Practice take whose log never got its job id and an interru
   assert.ok(region, 'the unsaved take is offered');
   const rows = [...region.firstElementChild!.children].map(row => row.querySelector('p')!.textContent!);
   assert.equal(rows.length, 2);
-  assert.match(rows[0], /^A live take \(Practice — Pitch Glide\) from .+, 0:03 long, was recorded but not saved\.$/);
+  assert.match(rows[0], /^A live take \(Practice — Pitch glide\) from .+, 0:03 long, was recorded but not saved\.$/);
   assert.match(rows[1], /^A live take from .+, 0:02 long, was recorded but not saved\.$/);
 });
 
@@ -54,7 +54,7 @@ test('a take whose record was deleted is offered for Download and Discard only',
   const take = interruptedTake({ id: 'gone', startedAt: null, durationSeconds: 3, label: null, savable: true, deleted: true },
     { save: async () => { throw new Error('unused'); } } as unknown as TakeRecovery);
   assert.equal(take.save, null);
-  assert.equal(take.description, "A live take, 0:03 long, was found. This take's record was deleted — it can't be saved again.");
+  assert.equal(take.description, "A live take, 0:03 long, was found. This take's record was deleted, so it can't be saved again.");
   const region = renderTakeRecovery([take])!;
   assert.deepEqual([...region.querySelectorAll('button')].map(button => button.textContent), ['Download', 'Discard']);
 });
@@ -78,5 +78,54 @@ test('a take started at 00:29 local time reads "12:29 am", as the recording rows
   const startedAt = new Date(new Date().getFullYear(), 9, 11, 0, 29).toISOString();
   const take = interruptedTake({ id: 'late', startedAt, durationSeconds: 3, label: null, savable: true, deleted: false },
     {} as unknown as TakeRecovery);
-  assert.equal(take.description, 'A live take from 11 Oct, 12:29 am, 0:03 long, was recorded but not saved.');
+  assert.equal(take.description, 'A live take from Oct 11, 12:29 am, 0:03 long, was recorded but not saved.');
 });
+
+// SYSTEM-STATES.md "Take recovery": Discard and Remove from this browser act at once with the undo
+// bar and ask nothing first; the take is deleted only when the bar ends or the page goes away.
+async function offerWithUndo(downloadFirst: boolean) {
+  const { renderTakeRecovery } = await import('../../web/app/take-recovery');
+  const discards: string[] = [];
+  const region = renderTakeRecovery([{
+    description: 'A live take was recorded but not saved.',
+    save: null,
+    download: async () => ({ url: 'blob:take', release() {}, filename: 'unsaved-take.wav' }),
+    discard: async () => { discards.push('discard'); },
+  }])!;
+  document.body.appendChild(region);
+  // jsdom cannot follow the download link.
+  document.addEventListener('click', event => { if ((event.target as HTMLElement).tagName === 'A') event.preventDefault(); }, true);
+  const buttonNamed = (label: string) => [...region.querySelectorAll('button')].find(button => button.textContent === label)!;
+  if (downloadFirst) {
+    buttonNamed('Download').click();
+    for (let i = 0; i < 100 && !buttonNamed('Remove from this browser'); i += 1) await new Promise(r => setTimeout(r, 1));
+  }
+  const bar = () => document.querySelector<HTMLElement>('.va-undo');
+  const shown = () => ({
+    sheet: !!document.querySelector('.va-confirm'),
+    bar: bar() && !bar()!.hidden ? bar()!.querySelector('.va-undo__text')!.textContent : null,
+    offerShown: region.isConnected && !region.hidden && !(region.querySelector('.va-notice') as HTMLElement).hidden,
+    discards: [...discards],
+  });
+  return { region, buttonNamed, bar, shown, discards };
+}
+
+for (const [label, downloadFirst, message] of [
+  ['Discard', false, 'Discarded the take'],
+  ['Remove from this browser', true, 'Removed the take from this browser'],
+] as const) {
+  test(`${label} shows the undo bar with no sheet, Undo brings the offer back, and the take goes once the bar ends`, async () => {
+    const offer = await offerWithUndo(downloadFirst);
+    offer.buttonNamed(label).click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.deepEqual(offer.shown(), { sheet: false, bar: message, offerShown: false, discards: [] });
+    [...offer.bar()!.querySelectorAll('button')].find(button => button.textContent === 'Undo')!.click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.deepEqual(offer.shown(), { sheet: false, bar: null, offerShown: true, discards: [] });
+    offer.buttonNamed(label).click();
+    window.dispatchEvent(new window.Event('pagehide'));
+    for (let i = 0; i < 100 && offer.region.isConnected; i += 1) await new Promise(r => setTimeout(r, 1));
+    assert.deepEqual(offer.shown(), { sheet: false, bar: null, offerShown: false, discards: ['discard'] });
+    assert.equal(offer.region.isConnected, false);
+  });
+}

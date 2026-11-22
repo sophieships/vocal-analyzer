@@ -178,7 +178,7 @@ def summarize_pitch_frame_track(
     # Distribution-first F0 summary (2026 audit §1). Percentiles are
     # more robust than absolute min/max for tracking — p5 is the
     # "habitual lower limit" (Leyns et al. 2024), p95 the habitual
-    # upper, and IQR summarises the speaker's typical range without
+    # upper, and IQR summarizes the speaker's typical range without
     # being dominated by the occasional creak or falsetto frame.
     p5, p25, p75, p95 = (float(v) for v in np.percentile(voiced_values, [5, 25, 75, 95]))
     iqr_hz = p75 - p25

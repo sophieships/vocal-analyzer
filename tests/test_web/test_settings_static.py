@@ -1,10 +1,11 @@
-"""Behaviour coverage for the Settings surface (web/app/settings.ts) outside the profile and bands.
+"""Behavior coverage for the Settings surface (web/app/settings.ts) outside the profile and bands.
 
 These tests boot settings.ts under jsdom with a stubbed application, run each scenario's steps
-(change a select, a segment or a field, reset the layouts, load again after a
-failure) and read what the page shows: the head, each control's save status, the analysis
-defaults, the transcription and reference sections, and what the stub stores received. The
-profile and band editors are in test_settings_profile_bands_dom.py.
+(change a select, a segment or a field, load again after a failure) and read what the page
+shows: the head, each control's save status, the analysis defaults, the transcription section,
+and what the stub stores received. The profile and band editors are in
+test_settings_profile_bands_dom.py; the reference delete and the layout reset, with their undo
+bars, are in test_settings_undo_dom.py.
 """
 
 from __future__ import annotations
@@ -55,6 +56,48 @@ _DOM_SCENARIOS = {
         "faults": {"config": True},
         "steps": [{"change": "Formant mode", "value": "whole"}],
     },
+    # Two saves on one control both fail; the first is slow, so the second fails before it.
+    "formant_mode_two_failed_saves": {
+        "capabilities": _MLX,
+        "steps": [
+            {"faults": {"config": True, "slow_config_ms": 300}},
+            {"change": "Formant mode", "value": "whole"},
+            {"faults": {"slow_config_ms": 0}},
+            {"change": "Formant mode", "value": "both"},
+            {"waitMs": 600},
+        ],
+    },
+    "resonance_unit_two_failed_saves": {
+        "capabilities": _MLX,
+        "steps": [
+            {"faults": {"prefs": True, "slow_first_prefs_patch_ms": 300}},
+            {"segment": "cm", "of": "Resonance unit"},
+            {"segment": "Hz", "of": "Resonance unit"},
+            {"waitMs": 600},
+        ],
+    },
+    "goal_profile_two_failed_saves": {
+        "capabilities": _MLX,
+        "steps": [
+            {"faults": {"config": True, "slow_config_ms": 300}},
+            {"radio": "Masculine reference"},
+            {"faults": {"slow_config_ms": 0}},
+            {"radio": "Feminine reference"},
+            {"waitMs": 600},
+        ],
+    },
+    # Settings loads again, by returning to #settings, while a save is in flight: the save is
+    # answered only after the reloaded page is read.
+    "reload_during_save": {
+        "capabilities": _MLX,
+        "steps": [
+            {"faults": {"hold_config": True}},
+            {"change": "Formant mode", "value": "whole"},
+            {"route": "practice"},
+            {"route": "settings", "snap": "reloaded"},
+            {"release": True, "untilSaved": True},
+        ],
+    },
     "unchosen_analysis_edited": {
         "capabilities": _MLX,
         "goal_profile_chosen": False,
@@ -65,21 +108,10 @@ _DOM_SCENARIOS = {
         "capabilities": _TRANSCRIPTION_NONE,
         "steps": [{"change": "Pitch floor", "value": "90"}],
     },
-    "layouts_reset": {"capabilities": _MLX, "steps": [{"press": "Reset all layouts"}]},
     "load_fails_then_retry": {
         "capabilities": _MLX,
         "fail_first_capabilities": True,
         "steps": [{"snap": "failed"}, {"press": "Try again"}],
-    },
-    # The installed app lists one enrolled reference; the user enrolls another
-    # and deletes the first.
-    "references": {"capabilities": _MLX, "references": ["voice"], "drive_references": True},
-    # The same in the browser version.
-    "browser_references": {
-        "environment": "browser",
-        "capabilities": _TRANSCRIPTION_NONE,
-        "references": ["voice"],
-        "drive_references": True,
     },
     # mlx not installed, but the saved backend (auto) still resolves.
     "mlx_missing_saved_auto": {"capabilities": _MLX},
@@ -121,7 +153,7 @@ def test_the_head_names_the_page_the_save_model_and_the_build(
     loaded = settings_page["loaded"]
     assert loaded["head"] == {
         "title": "Settings",
-        "sentence": "Changes save as you make them, and confirm beside what you changed.",
+        "sentence": "Changes save as you make them.",
         "build": "Local server",
     }
     assert settings_page["browser"]["head"]["build"] == "Browser version"
@@ -185,6 +217,47 @@ def test_a_failed_analysis_default_goes_back_and_names_the_value_in_effect(
     assert rendered["saves"]["Formant mode"] == failed_status("Still Both.")
 
 
+def test_a_second_failed_save_goes_back_to_the_saved_value(
+    settings_page: dict[str, dict],
+) -> None:
+    """Formant mode is saved as Both; Whole recording and then Both fail, so Both is in effect."""
+    rendered = settings_page["formant_mode_two_failed_saves"]
+    assert rendered["configUpdates"] == [{"formant_mode": "whole"}, {"formant_mode": "both"}]
+    assert rendered["analysis"]["Formant mode"] == "both"
+    assert rendered["saves"]["Formant mode"] == failed_status("Still Both.")
+
+
+def test_a_second_failed_resonance_unit_save_goes_back_to_the_saved_unit(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["resonance_unit_two_failed_saves"]
+    assert rendered["storedPreferences"]["display"]["resonance_unit"] == "dispersion_hz"
+    assert rendered["display"]["resonance_unit"] == "Hz"
+    assert rendered["saves"]["Resonance unit"] == failed_status("Resonance still shows in Hz.")
+
+
+def test_a_second_failed_profile_save_goes_back_to_the_saved_profile(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["goal_profile_two_failed_saves"]
+    assert rendered["goalProfile"] == "feminine_reference"
+    assert rendered["profile"]["checked"] == ["Feminine reference"]
+    assert rendered["saves"]["profile"] == failed_status(
+        "Your profile is still Feminine reference."
+    )
+
+
+def test_a_reload_keeps_a_control_on_the_value_it_is_saving(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["reload_during_save"]
+    reloaded = rendered["snaps"]["reloaded"]
+    assert reloaded["analysis"]["Formant mode"] == "whole"
+    assert reloaded["saves"]["Formant mode"]["state"] == "saving"
+    assert rendered["analysis"]["Formant mode"] == "whole"
+    assert rendered["saves"]["Formant mode"] == SAVED_STATUS
+
+
 def test_saving_an_analysis_default_does_not_name_the_goal_profile(
     settings_page: dict[str, dict],
 ) -> None:
@@ -201,14 +274,6 @@ def test_browser_saves_analysis_defaults_and_offers_no_word_gating(
     assert rendered["configUpdates"] == [{"pitch_floor": 90, "pitch_ceiling": 600}]
     assert "word_gated" not in rendered["sibilantOptions"]
     assert "word_gated" in settings_page["analysis_saved"]["sibilantOptions"]
-
-
-def test_reset_all_layouts_says_saved_beside_it(settings_page: dict[str, dict]) -> None:
-    rendered = settings_page["layouts_reset"]
-    assert rendered["saves"]["Per-surface panel layout"] == SAVED_STATUS
-    assert {"layout": {"practice": []}} in rendered["deviceLog"][
-        "preferencePatches"
-    ]
 
 
 # ── whisper backend and the environment's sections ─────────────────────────
@@ -243,7 +308,7 @@ def test_auto_disabled_only_when_no_backend_installed(
     nothing to pick — regardless of whether the saved backend is auto or a
     concrete one."""
     nothing_installed = (
-        "No Whisper backend is installed on this machine — transcription is unavailable."
+        "No Whisper backend is installed on this computer, so transcription is unavailable."
     )
     rendered = settings_page["no_backends_saved_auto"]
     for value in ("auto", "faster-whisper", "mlx"):
@@ -273,8 +338,8 @@ def test_persisted_unavailable_backend_warns_without_rewriting(
         "the unavailable saved backend stays selected even while disabled"
     )
     assert rendered["backendWarning"] == (
-        "Your saved Whisper backend (MLX (Apple Silicon)) isn't installed on this machine "
-        "— install it or pick another."
+        "Your saved Whisper backend (MLX (Apple Silicon)) isn't installed on this computer. "
+        "Install it or pick another."
     )
     assert rendered["configUpdates"] == []
 
@@ -311,30 +376,6 @@ def test_picking_an_available_backend_saves_it_and_clears_the_warning(
 def test_browser_settings_hides_native_controls(settings_page: dict[str, dict]) -> None:
     assert settings_page["browser"]["nativeSectionsHidden"] is True
     assert settings_page["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
-
-
-@pytest.mark.parametrize("scenario", ["references", "browser_references"])
-def test_settings_enrolls_and_deletes_speaker_references(
-    settings_page: dict[str, dict], scenario: str
-) -> None:
-    rendered = settings_page[scenario]["references"]
-    assert rendered["listed"] == ["voice"]
-    # "Choose audio file" opens the labelled input's picker; the file's name then sits beside it.
-    assert rendered["beforeChoice"] == {"pickerOpened": 0, "chosenName": ""}
-    assert rendered["afterChoice"] == {
-        "pickerOpened": 1,
-        "chosenName": "alto.wav",
-        "nameBesideButton": "alto.wav",
-    }
-    assert rendered["enrolled"] == {"names": ["voice", "alto"], "status": "Reference enrolled."}
-    assert rendered["deleted"] == {"names": ["alto"], "status": "Reference deleted."}
-    assert rendered["calls"] == [
-        ["list"],
-        ["create", "alto", "alto.wav"],
-        ["list"],
-        ["delete", "voice"],
-        ["list"],
-    ]
 
 
 def test_word_gated_is_offered_only_with_a_transcription_backend(

@@ -2,7 +2,6 @@ import {application} from '../application/bootstrap';
 import type {AudioArtifact} from '../application/operations';
 import {errorMessage} from '../shared/dom-helpers';
 import {compare} from './compare';
-import * as compareLogic from './compare-logic';
 import {recordingOf} from './reading';
 import type {createReportStandIn} from './report-stand-in';
 import {analyzed, sessionModel} from './session-model';
@@ -11,24 +10,19 @@ import {readingSkeleton, type studioNotices} from './studio-notices';
 interface CompareFlowHost {
   notices: ReturnType<typeof studioNotices>;
   reportStandIn: ReturnType<typeof createReportStandIn>;
-  /** Starts a load that supersedes the one in progress and returns its token. */
-  newLoad(): number;
-  /** True while the load `loadToken` is still the latest. */
-  current(loadToken: number): boolean;
-  /** Leaves the open reading or followed job and hides the reading while the pair loads. */
-  leaveReading(): void;
-  /** Hides the reading and shows the library, after a pair that did not open. */
-  showLibrary(): void;
   /** Compare's Close: back to the library. */
   close(): void;
-  /** Analyzes one side again; `then` runs with the new job's id when it finishes. */
-  rerun(sessionId: string, then: (jobId: string) => void): void;
 }
 
-/** Opening two recordings side by side at #studio/compare/<a>/<b>, and leaving the comparison. */
+/** What happens next: the pair did not open, or the person asked to analyze one side again. */
+interface CompareEvents {
+  failed(): void;
+  reanalyze(id: string): void;
+}
+
+/** Opening two recordings side by side at #recordings/<a>/vs/<b>, until the comparison is left. */
 export function compareFlow(host: CompareFlowHost) {
   const {notices, reportStandIn} = host;
-  let shown: {aId: string; bId: string} | null = null;
   let artifacts: AudioArtifact[] = [];
 
   function releaseAudio() {
@@ -36,28 +30,10 @@ export function compareFlow(host: CompareFlowHost) {
     artifacts = [];
   }
 
-  /** Tears down an open or loading comparison; true when there was one. */
-  function exit() {
-    const wasActive = !!shown || compare.isActive();
-    if (wasActive) host.newLoad();
-    shown = null;
-    compare.clear();
-    releaseAudio();
-    return wasActive;
-  }
-
-  function unopened() {
-    shown = null;
-    host.showLibrary();
-  }
-
-  async function open(aId: string, bId: string) {
-    if (shown && shown.aId === aId && shown.bId === bId && compare.isActive()) return;
-    exit();
-    const loadToken = host.newLoad();
-    host.leaveReading();
-    if (!await reportStandIn.runtimeAgreed(loadToken, () => open(aId, bId))) return;
-    shown = {aId, bId};
+  // Loads the pair under `signal`; leaving the comparison aborts it, which tears the view down.
+  async function open(aId: string, bId: string, signal: AbortSignal, events: CompareEvents) {
+    signal.addEventListener('abort', () => { compare.clear(); releaseAudio(); }, {once: true});
+    if (!await reportStandIn.runtimeAgreed(signal, () => void open(aId, bId, signal, events))) return;
     reportStandIn.show(readingSkeleton('the comparison'));
 
     let a;
@@ -65,24 +41,24 @@ export function compareFlow(host: CompareFlowHost) {
     try {
       [a, b] = await Promise.all([application.getSession(aId), application.getSession(bId)]);
     } catch (err) {
-      if (!host.current(loadToken)) return; // superseded
-      unopened();
+      if (signal.aborted) return;
+      events.failed();
       notices.problem('Couldn\'t open the comparison', errorMessage(err));
       return;
     }
-    if (!host.current(loadToken)) return; // superseded
+    if (signal.aborted) return;
     if (!analyzed(a) || !analyzed(b)) {
-      unopened();
+      events.failed();
       notices.olderComparison(recordingOf(analyzed(a) ? b : a).name);
       return;
     }
     const resolved = await Promise.allSettled([a.has_audio ? application.sessionAudio(aId) : null, b.has_audio ? application.sessionAudio(bId) : null]);
     const failed = resolved.find(result => result.status === 'rejected');
     const loaded = resolved.map(result => result.status === 'fulfilled' ? result.value : null);
-    if (failed || !host.current(loadToken)) {
+    if (failed || signal.aborted) {
       for (const artifact of loaded) artifact?.release();
-      if (failed && host.current(loadToken)) {
-        unopened();
+      if (failed && !signal.aborted) {
+        events.failed();
         notices.problem('Couldn\'t load the audio', errorMessage(failed.reason));
       }
       return;
@@ -94,11 +70,9 @@ export function compareFlow(host: CompareFlowHost) {
       b: sessionModel(bId, b, loaded[1]),
       targets: b.result.targets || a.result.targets, margins: b.result.near_margins || a.result.near_margins,
       onClose: host.close,
-      onReanalyze: id => host.rerun(id, jobId => {
-        if (compare.isActive()) window.location.hash = compareLogic.compareArg(jobId, id === aId ? bId : aId);
-      }),
+      onReanalyze: events.reanalyze,
     });
   }
 
-  return {open, exit, releaseAudio};
+  return {open, releaseAudio};
 }

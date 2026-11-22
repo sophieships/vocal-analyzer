@@ -8,15 +8,17 @@ import pytest
 
 from tests.helpers.streaming_audio import fricative_like_noise
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
-from vocal_analyzer.engine.sibilants import (
-    SibilantCandidateFrame,
-    SibilantFrameSpectralView,
+from vocal_analyzer.engine.sibilant_stage import (
     _is_sibilant_word,
-    decide_sibilant_candidate_frame,
-    detect_sibilant_candidate_frames,
     extract_sibilant_moments,
     extract_sibilant_moments_phone_gated,
     extract_sibilant_moments_word_gated,
+)
+from vocal_analyzer.engine.sibilants import (
+    SibilantCandidateFrame,
+    SibilantFrameSpectralView,
+    decide_sibilant_candidate_frame,
+    detect_sibilant_candidate_frames,
     form_sibilant_segments,
     sibilant_spectral_moments,
 )
@@ -446,7 +448,7 @@ def test_extract_sibilant_moments_phone_gated_ignores_non_sibilant_phone() -> No
     ],
 )
 def test_is_sibilant_phone_normalizes_backend_labels(label: str, expected: bool) -> None:
-    from vocal_analyzer.engine.sibilants import _is_sibilant_phone
+    from vocal_analyzer.engine.sibilant_stage import _is_sibilant_phone
 
     assert _is_sibilant_phone(label) is expected
 

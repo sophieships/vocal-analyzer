@@ -14,13 +14,13 @@ from typing import Final, NamedTuple
 
 import numpy as np
 
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer, PacketAnalyzer
 from vocal_analyzer.realtime.models import (
     RealtimeConfig,
     RealtimePacket,
     RealtimeStatus,
 )
-from vocal_analyzer.realtime.transport import decode_float32_pcm, status_reasons
+from vocal_analyzer.realtime.transport import status_reasons
 
 DEFAULT_MAX_QUEUE_CHUNKS: Final[int] = 8
 DEFAULT_MAX_OUTPUT_PACKETS: Final[int] = 128
@@ -30,7 +30,7 @@ DEFAULT_MAX_ACTIVE_SESSIONS: Final[int] = 2
 
 logger = logging.getLogger(__name__)
 
-AnalyzerFactory = Callable[[RealtimeConfig], StreamingAnalyzer]
+AnalyzerFactory = Callable[[RealtimeConfig], PacketAnalyzer]
 
 
 class RealtimeSessionError(RuntimeError):
@@ -90,19 +90,19 @@ class RealtimeSession:
     already hold the lock (via ``_guarded_lock``); helpers entered without it
     (``_put_output_packet`` from the worker, ``_enqueue_sentinel_lossy`` from
     ``close``) take it themselves. The bounded ``queue.Queue``
-    objects are internally synchronised and are deliberately not guarded by
+    objects are internally synchronized and are deliberately not guarded by
     ``self._lock``; only the counters around them are.
 
-    The wrapped :class:`StreamingAnalyzer` is NOT thread-safe and is owned
-    by the worker thread alone — only ``_worker_loop`` calls
-    ``self._analyzer`` (see ``StreamingAnalyzer``'s single-owner contract).
+    The wrapped analyzer (:class:`CoreStreamingAnalyzer` by default) is NOT
+    thread-safe and is owned by the worker thread alone — only ``_worker_loop``
+    calls ``self._analyzer`` (see its single-owner contract).
     """
 
     def __init__(
         self,
         config: RealtimeConfig,
         *,
-        analyzer_factory: AnalyzerFactory = StreamingAnalyzer,
+        analyzer_factory: AnalyzerFactory = CoreStreamingAnalyzer,
         max_queue_chunks: int = DEFAULT_MAX_QUEUE_CHUNKS,
         max_output_packets: int = DEFAULT_MAX_OUTPUT_PACKETS,
         max_duration_s: float = DEFAULT_MAX_SESSION_DURATION_S,
@@ -143,11 +143,6 @@ class RealtimeSession:
         self._worker.start()
 
     @property
-    def closed(self) -> bool:
-        with self._guarded_lock():
-            return self._closed
-
-    @property
     def error(self) -> BaseException | None:
         with self._guarded_lock():
             return self._error
@@ -159,14 +154,6 @@ class RealtimeSession:
     def stats(self) -> RealtimeSessionStats:
         with self._guarded_lock():
             return self._stats_unlocked()
-
-    def enqueue_pcm(self, frame: bytes) -> RealtimeSessionStats:
-        """Decode and enqueue a binary little-endian float32 PCM frame."""
-        samples = decode_float32_pcm(
-            frame,
-            channel_count=self.config.channel_count,
-        )
-        return self.enqueue_samples(samples)
 
     def enqueue_samples(self, samples: np.ndarray) -> RealtimeSessionStats:
         """Enqueue already-decoded mono samples for analysis.

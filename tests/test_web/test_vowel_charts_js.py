@@ -47,8 +47,20 @@ assert.deepStrictEqual(
   ['close-back', 'open', 'close-front'],
   'clusters follow the back-to-front order'
 );
-assert.strictEqual(space[2].label, 'i (close-front)');
+assert.strictEqual(space[2].glyph, 'i');
 assert.strictEqual(space[2].points.length, 2);
+
+// placeLabels: a label sits 10 px above its anchor; one that would touch an earlier label moves
+// a 16 px line above it, and one with no room above goes 22 px under its anchor.
+assert.deepStrictEqual(V.placeLabels([{ x: 100, y: 100 }], 12), [{ x: 100, y: 90 }]);
+assert.deepStrictEqual(
+  V.placeLabels([{ x: 100, y: 100 }, { x: 105, y: 104 }, { x: 200, y: 100 }], 12),
+  [{ x: 100, y: 90 }, { x: 105, y: 74 }, { x: 200, y: 90 }],
+);
+assert.deepStrictEqual(
+  V.placeLabels([{ x: 100, y: 30 }, { x: 100, y: 30 }], 12),
+  [{ x: 100, y: 20 }, { x: 100, y: 52 }],
+);
 
 // medians anchor to the class summary; fractions live in [0, 1]
 const iCluster = space[2];

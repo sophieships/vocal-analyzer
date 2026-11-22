@@ -5,7 +5,7 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processor: typeof AudioWorkletProcessor): void;
 
-export class MicCaptureProcessor extends AudioWorkletProcessor {
+class MicCaptureProcessor extends AudioWorkletProcessor {
   private readonly packetFrames: number;
   private buffer: Float32Array<ArrayBuffer>;
   private offset = 0;

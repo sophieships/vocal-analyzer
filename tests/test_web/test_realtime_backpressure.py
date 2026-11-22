@@ -15,18 +15,18 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from tests.helpers.streaming_audio import sine_wave
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, realtime_api
+from vocal_analyzer.web import analysis_runtime, realtime_api, realtime_connection
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
 
 
 class _BlockingAnalyzer:
     def __init__(self, config: RealtimeConfig, *, started: Event, release: Event) -> None:
-        self._inner = StreamingAnalyzer(config)
+        self._inner = CoreStreamingAnalyzer(config)
         self._started = started
         self._release = release
 
@@ -85,11 +85,17 @@ def _wait_for_active_count(manager: RealtimeSessionManager, expected: int) -> No
 
 
 def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> None:
+    """Nine 640-sample frames reach a one-chunk queue while the worker holds the first.
+
+    The second waits in the queue and each of the other seven evicts the one before it:
+    7 chunks and 7 * 640 = 4,480 samples dropped, which every packet after reports.
+    """
     started = Event()
     release = Event()
+    sessions: list[RealtimeSession] = []
 
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
-        return RealtimeSession(
+        session = RealtimeSession(
             config,
             analyzer_factory=lambda inner_config: _BlockingAnalyzer(
                 inner_config,
@@ -99,6 +105,8 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
             max_queue_chunks=1,
             **kwargs,
         )
+        sessions.append(session)
+        return session
 
     manager = RealtimeSessionManager(session_factory=factory)
     monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
@@ -123,6 +131,9 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
 
             for _ in range(8):
                 websocket.send_bytes(_pcm_frame())
+            deadline = time.monotonic() + 2.0
+            while sessions[0].stats().received_samples < 9 * 640 and time.monotonic() < deadline:
+                time.sleep(0.005)
             release.set()
 
             packet = None
@@ -138,7 +149,8 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
             assert _receive_until(websocket, "discarded")["type"] == "discarded"
 
         assert packet is not None
-        assert packet["status"]["dropped_packets"] >= 1
+        assert packet["status"]["dropped_packets"] == 7
+        assert packet["status"]["dropped_samples"] == 4480
         assert "dropped_packets" in packet["status"]["reasons"]
         _wait_for_active_count(manager, 0)
     finally:
@@ -221,6 +233,9 @@ def test_realtime_websocket_idle_timeout_releases_session_slot(monkeypatch) -> N
         assert "timed out" in message["error"]["message"]
         _wait_for_active_count(manager, 0)
 
+        # The replacement only proves the slot is free, so its own steps get
+        # a limit no loaded host stalls past.
+        monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 5.0)
         with client.websocket_connect("/api/v1/realtime/ws") as replacement:
             replacement.send_json({"type": "start", "config": config.to_dict()})
             assert replacement.receive_json()["type"] == "started"
@@ -288,7 +303,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
     async def never_returns(_connection: object) -> None:
         await asyncio.sleep(3600)
 
-    monkeypatch.setattr(realtime_api, "_discard_connection", never_returns)
+    monkeypatch.setattr(realtime_connection, "discard_connection", never_returns)
 
     writer_cancels: list[bool] = []
 
@@ -296,7 +311,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
         manager = RealtimeSessionManager(max_active_sessions=1)
         session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
         assert manager.active_count == 1
-        connection = realtime_api._RealtimeConnection(
+        connection = realtime_connection.RealtimeConnection(
             session=session,
             recorder=SimpleNamespace(),  # type: ignore[arg-type]
             writer=SimpleNamespace(  # type: ignore[arg-type]
@@ -305,7 +320,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
             settings=SimpleNamespace(),  # type: ignore[arg-type]
             final_audio_submitted=True,
         )
-        task = asyncio.ensure_future(realtime_api._drain_disconnect_cleanup(connection, None))
+        task = asyncio.ensure_future(realtime_connection.drain_disconnect_cleanup(connection, None))
         await asyncio.sleep(0.05)  # let the task park at the patched await
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -346,7 +361,7 @@ def test_realtime_disconnect_mid_stream_releases_session_slot(monkeypatch) -> No
 def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
     manager = RealtimeSessionManager(max_active_sessions=1)
     monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
-    original_sender = realtime_api._send_session_packets
+    original_sender = realtime_api.send_session_packets
     sender_calls = 0
 
     async def finish_first_sender(*args, **kwargs) -> None:
@@ -356,7 +371,7 @@ def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
             return
         await original_sender(*args, **kwargs)
 
-    monkeypatch.setattr(realtime_api, "_send_session_packets", finish_first_sender)
+    monkeypatch.setattr(realtime_api, "send_session_packets", finish_first_sender)
 
     with TestClient(create_app()) as client:
         with client.websocket_connect("/api/v1/realtime/ws") as websocket:
@@ -426,6 +441,4 @@ def test_realtime_finalization_failure_discards_temp_audio(
 
     assert message["error"]["code"] == "audio_save_failed"
     assert created_recorders
-    recorder = created_recorders[0]
-    assert not recorder.raw_path.exists()
-    assert recorder.finalized_path is None or not recorder.finalized_path.exists()
+    assert not list(tmp_path.glob("vocal-analyzer-realtime-*"))

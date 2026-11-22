@@ -11,15 +11,19 @@ make web-e2e E2E_ARGS=--project=chromium
 ```
 
 `global-setup.mjs` builds the application and the browser help pages (`make docs-browser`,
-which needs uv) into a temporary directory, writes a fixture runtime
-(`release-fixture.mjs`), assembles the release and serves it
+which needs uv) into a temporary directory (under `RUNNER_TEMP` when it is set, which the
+Actions runner empties at the start of each job, otherwise the system temporary folder),
+writes a fixture runtime (`release-fixture.mjs`), assembles the release and serves it
 with `web/deploy/preview.mjs`, which follows the Cloudflare Pages routing and `_headers`
 rules. The tests read `E2E_ORIGIN` (the server) and `E2E_RELEASE_DIR` (the assembled
 files). The fixture runtime has the files and checksums that assembly verifies but no
 Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
 distribution. With its `pyodide` option the fixture runtime also has a stand-in Pyodide
-loader that answers only the Python that live capture and opening a saved report run; with
-`exercises` as well, it answers the exercise library with the catalog's.
+loader that answers only the Python that opening a saved report runs; with `exercises` as
+well, it answers the exercise library with the catalog's. Live capture runs the real analyzer,
+the application's WebAssembly module, so a spec that checks what a take hears plays a known
+tone through `playTone` in `browsers.mjs`: Chromium's fake device without a file plays a 20 ms
+400 Hz square-wave beep every 500 ms and Firefox's a 220 Hz tone.
 The release also publishes a fixture speaker package: the real ONNX Runtime files and a small
 ONNX model with the speaker model's input and output shapes, so the real speaker worker runs
 under the release's policy. Its model is not the pinned one, so the application reports the
@@ -35,11 +39,12 @@ removes it once it is downloaded and removed. It runs only in Chromium, which ha
 
 `runtime-on-demand.spec.mjs` opens Practice in a new profile and checks that no runtime
 file is requested, that Start shows the download with the size from the runtime manifest while
-only the manifest has been requested, and that the runtime downloads once the user agrees.
+only the manifest has been requested, that the runtime downloads once the user agrees, and that
+the take then runs the live analyzer without requesting a runtime file.
 
 `package-quota.spec.mjs` installs a 24 MiB fixture runtime from Settings in a profile whose
 storage quota cannot hold it, after importing a saved recording. The install must fail with
-"Not enough browser storage for this package" before any package file is requested, leave no
+"This browser has no room for the download. Free some space, then press Retry." before any package file is requested, leave no
 package cache, and keep the recording; started again on the same profile without the limit, the
 browser installs the package. Chromium's quota is set through the DevTools protocol
 (`Storage.overrideQuotaForOrigin`), Firefox's through the
@@ -63,7 +68,7 @@ service worker's own requests in Chromium.
 
 `layout.spec.mjs`, `shell-layout.spec.mjs` and `phone-layout.spec.mjs` check layout that depends on the compiled
 stylesheet, which the jsdom harnesses cannot apply. `redesign-tokens.spec.mjs` checks the computed
-value of every redesign token in both themes, and that the shipped hairline keeps its colour.
+value of every redesign token in both themes.
 Their tests that need the application to start skip in engines where
 `navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS. The phone
 layout tests and the Progress chart test seed saved sessions by importing a backup in Settings whose
@@ -106,8 +111,8 @@ stand-in Pyodide loader, which presents a saved report unchanged.
 
 `practice-phone.spec.mjs` checks Practice at 375 px: the live gauge is on the first screen while
 idle and while a take runs, one button starts and stops the take, the exercise picker folds away
-while it runs and returns on Stop, and blind mode hides the trace. The take runs on the stand-in
-Pyodide loader and a fake microphone, so WebKit skips it.
+while it runs and returns on Stop, and blind mode hides the trace. The take hears a 200 Hz tone
+from a fake microphone, so WebKit skips it.
 
 `help-link.spec.mjs` follows Settings' Help link from the sidebar's Settings at desktop width and
 the tab bar's at phone width. Its release carries the browser help pages that global-setup builds,
@@ -142,12 +147,12 @@ reports whether the Content-Security-Policy there allows the steps the Pyodide l
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such
 checks run in files served by the release.
 
-`installed-app.mjs` starts the installed app from the checkout (`uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders) on the bundle that `global-setup.mjs` builds once per run (`npm run build`); a build in each worker would empty the bundle's folder under another worker's server. `installed-backup-round-trip.spec.mjs` uses it, exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
+`installed-app.mjs` starts the installed app from the checkout (`uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders) on the bundle that `global-setup.mjs` builds once per run (`npm run build`); a build in each worker would empty the bundle's folder under another worker's server. The server is tied to the test process (`tied-process.mjs`): when that process dies, even by SIGKILL, a watchdog stops the server and removes its temporary folders. `installed-backup-round-trip.spec.mjs` uses it, exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
 
 `adaptive-target.mjs` is the golden run of cents scoring and the adaptive pitch target (#955):
 the first-use offer, a step proposed and discarded, the step saved with its context and the next
 take scored against it, a hold, the step context through a backup's export and import, Keep today's
-target with the recap's comparisons, and a Pitch Stair whose steps are too close to score. Every
+target with the recap's comparisons, and a Pitch stair whose steps are too close to score. Every
 control is reached with Tab and pressed with a key. `adaptive-target-installed.spec.mjs` runs it
 against the installed app and `runtime/adaptive-target.spec.mjs` against the browser release, each
 on a 390 px phone at 200% text and at desktop width, in Chromium only. The microphone is

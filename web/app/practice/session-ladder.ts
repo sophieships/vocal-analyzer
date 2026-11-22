@@ -11,6 +11,7 @@ import { takeBands } from './goal-bands';
 import { registry } from './registry';
 import type { PracticeSurface } from './surface';
 import type { Exercise, PracticeState, PracticeUI } from './types';
+import { recapPending, takeBusy } from './take-machine';
 
 // The active stage's kind, or null in free practice. This is what a saved
 // record carries as stage_kind — machine-only, so a free-practice take
@@ -37,12 +38,12 @@ export function effectiveStageKind(state: PracticeState) {
 // pending: a rung click mid-take would re-arm the exercise under a live
 // stream, and one mid-recap made Save mark the never-practiced rung done.
 export function railLocked(state: PracticeState) {
-  return state.running || state.starting || state.finishing || !!state.lastSummary;
+  return takeBusy(state) || recapPending(state);
 }
 
 // Free practice HAS scoring (the target-band tallies run on every take) — what
 // it lacks is a script and an exercise contour to chase.
-export var FREE_PRACTICE_COPY = "Speak naturally inside your band. No script, no set exercise.";
+export var FREE_PRACTICE_COPY = "Speak naturally inside your band.";
 // What Blind asks the ear to notice when the exercise gives no focus of its own.
 export const LISTEN_FOR = "Where the sound sits, and whether it feels easy";
 
@@ -50,11 +51,11 @@ export const LISTEN_FOR = "Where the sound sits, and whether it feels easy";
 export function updateExerciseInfo(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (!ui.exerciseTitle) return;
-  var exercise = (state.running || state.starting || state.finishing) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
+  var exercise = takeBusy(state) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
   ui.exerciseTag.hidden = exercise?.metric !== "formant_dispersion_hz";
   ui.exerciseCopy.textContent = exercise
-    ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
+    ? (exercise.summary || "The live gauge scores this exercise as you go.")
     : FREE_PRACTICE_COPY;
   // External-focus cue card: shown when the exercise carries a cue, hidden
   // for free practice (or an exercise without one).
@@ -84,17 +85,16 @@ export function stageCaption(stage: SP.Stage) {
 }
 
 var SESSION_COMPLETE_COPY =
-  "Session complete: every stage is done. Nice work. Open the session to go back to a stage, "
-  + "or switch to free practice.";
+  "Session complete. Open the session to go back to a stage, or switch to free practice.";
 
 // The stage the header and the sheet mark current: the active one, except once every stage is
 // done and no take runs, when none is.
 export function currentStageIndex(state: PracticeState, v: ReturnType<ReturnType<typeof SP.createSessionMachine>["view"]>) {
-  return v.complete && !(state.running || state.starting) ? -1 : v.activeIndex;
+  return v.complete && !takeBusy(state) ? -1 : v.activeIndex;
 }
 
 // The session header's Stepper and line (PRACTICE.md decision 12). Between takes it reads
-// "Today's session" and "1 of 4 done"; while a take runs, "2 of 4: Resonance Target" and
+// "Today's session" and "1 of 4 done"; while a take runs, "2 of 4: Resonance target" and
 // "Drill, 0:48 of 2:00", the take's clock against the stage's length. Nothing fills with time.
 export function renderSessionHeader(state: PracticeState, ui: PracticeUI, nowMs = Date.now()) {
   if (!ui.sessionHeader || !state.sessionMachine) return;
@@ -104,7 +104,7 @@ export function renderSessionHeader(state: PracticeState, ui: PracticeUI, nowMs 
   var done = v.stages.map(function (s) { return s.status === "done"; });
   var doneCount = done.filter(Boolean).length;
   var stage = v.activeStage;
-  var taking = stage && (state.running || state.starting) ? stage : null;
+  var taking = stage && takeBusy(state) ? stage : null;
   var time = clock(L.takeElapsedS(state.voiceStartMs, nowMs)) ?? "0:00";
   var model = {
     stages: v.stages.map(function (s) { return s.title; }),
@@ -149,7 +149,7 @@ export function renderSessionPlan(state: PracticeState, ui: PracticeUI) {
   ui.sessionContext.hidden = false;
   ui.sessionContext.textContent = v.complete
     ? SESSION_COMPLETE_COPY
-    : (v.title ? v.title + " — " : "") + (v.rationale || "");
+    : (v.title ? v.title + ": " : "") + (v.rationale || "");
 }
 
 // Point the exercise selection at the active stage's exercise (guided
@@ -190,7 +190,7 @@ export function enterGuidedSession(surface: PracticeSurface) {
 }
 
 // The session sheet's "Switch to free practice" escape hatch: drop guided
-// sequencing and fall back to today's free-practice behaviour exactly.
+// sequencing and fall back to today's free-practice behavior exactly.
 export function switchToFreePractice(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (!state.sessionMachine || railLocked(state)) return;

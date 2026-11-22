@@ -8,19 +8,24 @@ export type SessionId = string;
 export type Items = ActiveJobView[];
 export type BackendName = string | null;
 export type Language = string | null;
+export type Confidence = number | null;
 export type End = number;
 export type Label = string;
 export type Start = number;
+export type WordIndex = number | null;
 export type WordText = string | null;
 export type PhoneSegments = PhoneSegment[];
 export type Message = string | null;
 export type Reason = string;
 export type State = "available" | "unavailable" | "error";
 export type RequestedBackend = string | null;
+export type Confidence1 = number | null;
 export type End1 = number;
 export type Label1 = string;
 export type Start1 = number;
+export type Stress = number | null;
 export type VowelClass = string | null;
+export type WordIndex1 = number | null;
 export type WordText1 = string | null;
 export type VowelSegments = AlignedVowelSegment[];
 export type End2 = number;
@@ -78,7 +83,7 @@ export type GoalProfile = string;
 export type MeanHnrDb = number | null;
 export type MeanDb = number | null;
 export type MeasurementWarnings = string[];
-export type Confidence = "high" | "moderate" | "low" | "unavailable";
+export type Confidence2 = "high" | "moderate" | "low" | "unavailable";
 export type Reasons = string[];
 export type EffectiveCeilingHz = number | null;
 export type EffectiveFloorHz = number | null;
@@ -96,6 +101,12 @@ export type PitchDynamismQuotient = number | null;
 export type Range = number;
 export type StdDev = number;
 export type StdDevSemitones = number | null;
+export type FitRmsDb = number;
+export type IntervalHigh = number;
+export type IntervalLow = number;
+export type Scale = number;
+export type TemplateVariety = number;
+export type VoicedS = number;
 export type CenterOfGravityHz = number;
 export type Kurtosis = number;
 export type Method = "energy" | "word_gated" | "phone_gated";
@@ -103,6 +114,12 @@ export type SegmentCount1 = number;
 export type Skewness = number;
 export type SpreadHz = number;
 export type TotalDurationS = number;
+export type BandHighHz = number;
+export type BandLowHz = number;
+export type CenterOfGravityHz1 = number;
+export type Kurtosis1 = number;
+export type Skewness1 = number;
+export type SpreadHz1 = number;
 export type CosineSimilarity = number;
 export type EmbeddingModelName = string;
 export type EmbeddingModelVersion = string;
@@ -603,7 +620,7 @@ export type TargetValue = number | null;
 export type TimestampS = number;
 export type WithinTarget = boolean;
 export type ClippingFraction = number;
-export type Confidence1 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence3 = "high" | "moderate" | "low" | "unavailable";
 export type DurationS3 = number;
 export type F0Hz = number | null;
 export type PeakDbfs = number | null;
@@ -632,7 +649,7 @@ export type Rms = number;
 export type SampleCount = number;
 export type PacketIndex = number;
 export type Brightness = number | null;
-export type Confidence2 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence4 = "high" | "moderate" | "low" | "unavailable";
 export type Periodicity = number | null;
 export type Reasons3 = (
   | "live_preview"
@@ -649,7 +666,7 @@ export type Reasons3 = (
   | "experimental"
 )[];
 export type SpectralSlopeDbPerOctave = number | null;
-export type Confidence3 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence5 = "high" | "moderate" | "low" | "unavailable";
 export type F1MedianHz = number | null;
 export type F2MedianHz = number | null;
 export type F3MedianHz = number | null;
@@ -668,7 +685,7 @@ export type Reasons4 = (
   | "final_only"
   | "experimental"
 )[];
-export type Confidence4 = "high" | "moderate" | "low" | "unavailable";
+export type Confidence6 = "high" | "moderate" | "low" | "unavailable";
 export type IqrF0Hz = number | null;
 export type MedianF0Hz = number | null;
 export type P25F0Hz = number | null;
@@ -693,9 +710,9 @@ export type Reasons5 = (
 )[];
 export type StdDevSemitones1 = number | null;
 export type WindowDurationS = number;
-export type CenterOfGravityHz1 = number | null;
-export type Confidence5 = "high" | "moderate" | "low" | "unavailable";
-export type Kurtosis1 = number | null;
+export type CenterOfGravityHz2 = number | null;
+export type Confidence7 = "high" | "moderate" | "low" | "unavailable";
+export type Kurtosis2 = number | null;
 export type Reasons6 = (
   | "live_preview"
   | "pitch_ambiguous"
@@ -711,8 +728,8 @@ export type Reasons6 = (
   | "experimental"
 )[];
 export type SegmentCount2 = number;
-export type Skewness1 = number | null;
-export type SpreadHz1 = number | null;
+export type Skewness2 = number | null;
+export type SpreadHz2 = number | null;
 export type TotalDurationS1 = number;
 export type AnalysisLatencyMs = number;
 export type DroppedPackets = number;
@@ -1592,11 +1609,17 @@ export interface AlignmentData {
 }
 /**
  * A phone-level interval from an optional forced-alignment backend.
+ *
+ * ``word_index`` is the transcript word the phone belongs to and ``confidence`` the backend's
+ * own 0..1 score for it; both are None for a backend that does not give them and for phones
+ * stored before 15 Nov 2026, and ``to_dict`` leaves them out then.
  */
 export interface PhoneSegment {
+  confidence?: Confidence;
   end: End;
   label: Label;
   start: Start;
+  word_index?: WordIndex;
   word_text?: WordText;
 }
 /**
@@ -1609,12 +1632,19 @@ export interface SegmentLayerStatus {
 }
 /**
  * A vowel phone interval normalized for future per-vowel analysis.
+ *
+ * ``vowel_class`` comes from the dictionary vowel when a phone aligner made the interval.
+ * ``stress`` is the dictionary stress digit (0, 1 or 2); ``word_index`` and ``confidence`` are
+ * as on :class:`PhoneSegment`. The three are None when unknown and left out of ``to_dict``.
  */
 export interface AlignedVowelSegment {
+  confidence?: Confidence1;
   end: End1;
   label: Label1;
   start: Start1;
+  stress?: Stress;
   vowel_class?: VowelClass;
+  word_index?: WordIndex1;
   word_text?: WordText1;
 }
 /**
@@ -1652,6 +1682,7 @@ export interface AnalysisResultWire {
   measurement_warnings?: MeasurementWarnings;
   metric_evidence?: MetricEvidence;
   pitch: PitchResult;
+  resonance_scale?: ResonanceScaleResult | null;
   sibilants?: SibilantResult | null;
   speaker_similarity?: SpeakerSimilarityResult | null;
   spectral_tilt?: SpectralTilt;
@@ -1734,7 +1765,7 @@ export interface FormantAggregate {
  * Coverage evidence for a per-vowel formant analysis.
  *
  * Descriptive-only — captures how many segments / vowel classes a result
- * was built from, and which language model's vowel centres were used to
+ * was built from, and which language model's vowel centers were used to
  * group them. Attached to :class:`PerVowelFormantAnalysis` so renderers
  * can flag narrow-coverage results without re-counting the lists.
  */
@@ -1815,7 +1846,7 @@ export interface MetricEvidence {
  * mapped to display strings by the renderer; they are not prose.
  */
 export interface MetricEvidence1 {
-  confidence: Confidence;
+  confidence: Confidence2;
   reasons?: Reasons;
 }
 /**
@@ -1840,6 +1871,26 @@ export interface PitchResult {
   std_dev_semitones?: StdDevSemitones;
 }
 /**
+ * How far the recording's spectral envelope sits along the frequency axis.
+ *
+ * ``scale`` is the ratio of the recording's resonances to the reference, the
+ * geometric mean of the template set's training speakers: 1.1 means every
+ * resonance about 10 % higher. ``interval_low`` and ``interval_high`` bound its
+ * 95 % interval. ``voiced_s`` is the voiced audio the fit used, ``fit_rms_db``
+ * the RMS residual of the best template per harmonic at the estimate, and
+ * ``template_variety`` the effective number of templates the frames used (a
+ * single sustained vowel uses few). Formant dispersion stays the canonical
+ * resonance field.
+ */
+export interface ResonanceScaleResult {
+  fit_rms_db: FitRmsDb;
+  interval_high: IntervalHigh;
+  interval_low: IntervalLow;
+  scale: Scale;
+  template_variety: TemplateVariety;
+  voiced_s: VoicedS;
+}
+/**
  * Heuristic sibilant-like fricative spectral moments.
  *
  * Values are descriptive only. The default method comes from an energy-based
@@ -1856,16 +1907,32 @@ export interface SibilantResult {
   skewness: Skewness;
   spread_hz: SpreadHz;
   total_duration_s: TotalDurationS;
+  wide_band?: SibilantBandMoments | null;
+}
+/**
+ * The accepted sibilant frames' moments over ``band_low_hz`` to ``band_high_hz``.
+ *
+ * ``SibilantResult.wide_band`` holds these for the frames measured again from the
+ * recording at its own sample rate. The 1-8 kHz moments on ``SibilantResult`` stay
+ * the canonical sibilant values.
+ */
+export interface SibilantBandMoments {
+  band_high_hz: BandHighHz;
+  band_low_hz: BandLowHz;
+  center_of_gravity_hz: CenterOfGravityHz1;
+  kurtosis: Kurtosis1;
+  skewness: Skewness1;
+  spread_hz: SpreadHz1;
 }
 /**
  * Cosine similarity between the current recording and an enrolled reference.
  *
- * Descriptive only. This is not speaker verification, not a judgement of
+ * Descriptive only. This is not speaker verification, not a judgment of
  * the person, and not a substitute for acoustic measures. The reference is
  * user-supplied; no default references ship with the project.
  *
  * ``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two
- * L2-normalised embeddings. The pair of model name/version fields lets the
+ * L2-normalized embeddings. The pair of model name/version fields lets the
  * UI (and future integrity checks) surface when the live recording and the
  * stored enrollment were computed under different embedding models — a
  * comparison across models is not meaningful and the analyzer treats it as
@@ -2680,7 +2747,7 @@ export interface ExerciseFrameScore {
  */
 export interface RealtimeFrameMetrics {
   clipping_fraction?: ClippingFraction;
-  confidence: Confidence1;
+  confidence: Confidence3;
   duration_s: DurationS3;
   f0_hz?: F0Hz;
   peak_dbfs?: PeakDbfs;
@@ -2705,7 +2772,7 @@ export interface RealtimeInputMetrics {
  */
 export interface RealtimeQualityEstimate {
   brightness?: Brightness;
-  confidence: Confidence2;
+  confidence: Confidence4;
   periodicity?: Periodicity;
   reasons?: Reasons3;
   spectral_slope_db_per_octave?: SpectralSlopeDbPerOctave;
@@ -2714,7 +2781,7 @@ export interface RealtimeQualityEstimate {
  * Experimental live resonance preview values.
  */
 export interface RealtimeResonanceEstimate {
-  confidence: Confidence3;
+  confidence: Confidence5;
   f1_median_hz?: F1MedianHz;
   f2_median_hz?: F2MedianHz;
   f3_median_hz?: F3MedianHz;
@@ -2725,7 +2792,7 @@ export interface RealtimeResonanceEstimate {
  * Trailing-window pitch distribution and voicing statistics.
  */
 export interface RealtimeRollingMetrics {
-  confidence: Confidence4;
+  confidence: Confidence6;
   iqr_f0_hz?: IqrF0Hz;
   median_f0_hz?: MedianF0Hz;
   p25_f0_hz?: P25F0Hz;
@@ -2742,13 +2809,13 @@ export interface RealtimeRollingMetrics {
  * Rolling aggregate for heuristic sibilant-like fricative candidates.
  */
 export interface RealtimeSibilantEstimate {
-  center_of_gravity_hz?: CenterOfGravityHz1;
-  confidence: Confidence5;
-  kurtosis?: Kurtosis1;
+  center_of_gravity_hz?: CenterOfGravityHz2;
+  confidence: Confidence7;
+  kurtosis?: Kurtosis2;
   reasons?: Reasons6;
   segment_count?: SegmentCount2;
-  skewness?: Skewness1;
-  spread_hz?: SpreadHz1;
+  skewness?: Skewness2;
+  spread_hz?: SpreadHz2;
   total_duration_s?: TotalDurationS1;
 }
 /**

@@ -7,6 +7,7 @@ import logging
 import os
 import sqlite3
 import threading
+from collections.abc import Iterable
 from contextlib import suppress
 from os import PathLike
 from pathlib import PurePath
@@ -23,6 +24,7 @@ from starlette.types import Scope
 
 from vocal_analyzer import __version__
 from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
+from vocal_analyzer.storage.atomic import try_lock_root
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.backup_api import backup_router
@@ -45,6 +47,7 @@ from vocal_analyzer.web.frontend_bundle import BUNDLE_DIR as STATIC_DIR
 from vocal_analyzer.web.frontend_bundle import check_frontend_bundle, source_checkout_root
 from vocal_analyzer.web.job_maintenance import (
     date_reruns_by_their_takes,
+    finish_rerun_replacements,
     prune_errored_jobs,
     reconcile_abandoned_jobs,
 )
@@ -52,11 +55,15 @@ from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.practice_api import practice_router
 from vocal_analyzer.web.realtime_api import realtime_router
 from vocal_analyzer.web.references_api import references_router
+from vocal_analyzer.web.restore_recovery import settle_restore_journal
 from vocal_analyzer.web.security import (
+    HostAllowlistMiddleware,
     add_same_origin_write_guard,
     add_shared_secret_middleware,
+    load_allowed_hosts,
     load_shared_secret,
     log_guard_posture,
+    served_host_names,
 )
 from vocal_analyzer.web.sessions_api import sessions_router
 from vocal_analyzer.web.transcript_api import transcript_router
@@ -250,9 +257,15 @@ def settle_goal_profile() -> None:
         logger.exception("Failed to settle the unchosen goal profile on startup.")
 
 
-def create_app(shared_secret: str | None = None) -> FastAPI:
+def create_app(
+    shared_secret: str | None = None,
+    allowed_hosts: Iterable[str] | None = None,
+    bind_host: str | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application.
 
+    Requests are served only for a loopback Host, ``bind_host`` when it is a specific
+    address, and ``allowed_hosts`` (read from ``VOCAL_ALLOWED_HOSTS`` when omitted).
     ``shared_secret`` opts into remote-exposure hardening (see
     ``web.security``); when omitted it is read from ``VOCAL_WEB_SECRET``.
     Unset (the localhost default) leaves every route open and adds no
@@ -277,6 +290,13 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         add_shared_secret_middleware(app, secret)
     add_same_origin_write_guard(app)
     app.middleware("http")(_add_nosniff)
+    # Added last, so it runs first: a request for another host reaches no other code.
+    app.add_middleware(
+        HostAllowlistMiddleware,
+        allowed=served_host_names(
+            load_allowed_hosts() if allowed_hosts is None else allowed_hosts, bind_host
+        ),
+    )
     app.add_exception_handler(
         StarletteHTTPException,
         _http_exception_handler,  # type: ignore[arg-type]
@@ -323,14 +343,34 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
 
     app.router.on_startup.append(require_frontend_bundle)
 
+    def hold_server_lock() -> None:
+        # Shared, so several servers may share a root; `migrate --rebuild-index`
+        # takes it exclusive and refuses while any server holds it. Taken before
+        # anything opens jobs.db, which a running rebuild is replacing.
+        root = analysis_runtime.job_store_root()
+        lock = try_lock_root(root, shared=True)
+        if lock is None:
+            raise RuntimeError(
+                f"An index rebuild is running on {root}; start the server when it has finished"
+            )
+        app.state.server_lock = lock
+
+    def release_server_lock() -> None:
+        app.state.server_lock.close()
+
+    app.router.on_startup.append(hold_server_lock)
+
     async def run_boot_sweeps() -> None:
         # Off the event loop like the periodic path: both sweeps do storage
         # scans and rmtrees, and a sync on_startup handler runs inline on the
         # loop. Reconcile runs first so any jobs it just flipped to ``error``
         # are freshly stamped and safe from the retention pass (#342); only
-        # genuinely old errors go.
+        # genuinely old errors go. A restore the process stopped in the middle of is
+        # rolled back first, before its recordings can settle the goal or be reconciled.
+        await asyncio.to_thread(settle_restore_journal, analysis_runtime._get_job_store())
         await asyncio.to_thread(settle_goal_profile)
         await asyncio.to_thread(reconcile_abandoned_jobs)
+        await asyncio.to_thread(finish_rerun_replacements, analysis_runtime._get_job_store())
         await asyncio.to_thread(prune_errored_jobs)
         await asyncio.to_thread(date_reruns_by_their_takes)
 
@@ -344,6 +384,8 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         await _stop_periodic_errored_job_prune(app)
 
     app.router.on_shutdown.append(stop_periodic_errored_job_prune)
+    # Last, so the periodic sweep has stopped writing before a rebuild may start.
+    app.router.on_shutdown.append(release_server_lock)
     # The docs router must land before the root StaticFiles mount below.
     # StaticFiles is mounted at ``/`` with ``html=True``, which would
     # otherwise swallow ``/docs`` requests and return a 404 from the

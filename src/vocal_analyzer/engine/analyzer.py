@@ -66,6 +66,7 @@ from vocal_analyzer.engine.quality import (
     estimate_clipping_fraction,
     estimate_snr_db,
 )
+from vocal_analyzer.engine.resonance_scale import attach_resonance_scale
 from vocal_analyzer.engine.sibilant_stage import select_sibilants
 from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
 from vocal_analyzer.engine.voice_quality_complements import add_complement_measures
@@ -91,11 +92,6 @@ from vocal_analyzer.models.transcription import TranscriptSegment
 
 logger = logging.getLogger(__name__)
 
-# Sample-rate skip threshold lives in the leaf ``engine.constants`` module and
-# is re-exported at the top of this file so lightweight CLI renderers can read
-# it without dragging the acoustics stack. See engine/constants.py.
-
-# Stable, user-facing warning appended to ``measurement_warnings`` whenever the
 VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
     "energy",
@@ -152,7 +148,7 @@ class AnalysisConfig:
         if self.speaker_reference_name is not None:
             if not self.speaker_reference_name:
                 raise ValueError("speaker_reference_name must be a non-empty string or None")
-            # Reject unsanitisable names at config time so a typo on the
+            # Reject unsanitizable names at config time so a typo on the
             # CLI fails before the pipeline starts rather than crashing
             # mid-analysis inside load_enrollment.
             try:
@@ -323,6 +319,7 @@ def analyze_workspace(
         sample_rate_hz=audio_info.sample_rate,
         transcript_segments=transcript_segments,
         aligned_phone_segments=aligned_phone_segments,
+        source_sound=workspace.original_sound,
     )
     if speaker_similarity_outcome is None:
         speaker_similarity_outcome = resolve_without_native_inference(
@@ -424,6 +421,7 @@ def analyze_workspace(
         confidence="high" if hnr_result.mean_hnr_db is not None else "unavailable",
         reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
     )
+    attach_resonance_scale(result, sound, workspace.pitch_frame_track)
     attach_voice_quality_perception(
         result, enabled=config.enable_voice_quality_perception, file_path=audio_info.file_path
     )

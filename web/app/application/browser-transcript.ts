@@ -29,7 +29,7 @@ export async function saveTranscriptEdit(
   id: string, words: TypedWord[], runtimeUsable: () => Promise<boolean>,
 ): Promise<EditedTranscript> {
   const {session, editedTranscript} = await store.getSessionRecord(id);
-  if (!await runtimeUsable()) throw new ApplicationError('CANCELLED', 'Saving your words needs the analysis runtime, which is not downloaded.');
+  if (!await runtimeUsable()) throw new ApplicationError('CANCELLED', 'Saving your words needs the analyzer, which is not downloaded.');
   const edited = await edit({previous: editedTranscript ?? null, result: session.result ?? null, words});
   await store.putEditedTranscript(id, edited);
   return edited;

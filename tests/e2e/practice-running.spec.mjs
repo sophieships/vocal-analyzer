@@ -1,21 +1,19 @@
-// Practice while a take runs, on the fixture runtime's stand-in Pyodide loader (release-fixture.mjs)
-// and a fake microphone: six seconds of voiced 200 Hz chunks at -18 dBFS, then silence. The Transport
-// takes the tab bar's place, the readout is 128 px on a desktop and 96 px on a phone, Space on the
-// page starts a take and Esc stops it.
-// The pill changes once its state has held for 150 ms between paints. A busy host can hand the
-// worker's first second of chunks to the page in one burst, so the voice lasts well past it.
-// The fixture sends no packets after its voice, so silence mid-take is covered by the jsdom flow
-// cases (tests/web_golden/practice_flow_take_figures_cases.mjs).
+// Practice while a take runs, with the live analyzer hearing a microphone that plays a steady
+// 200 Hz tone (playTone in browsers.mjs). The Transport takes the tab bar's place, the readout is
+// 128 px on a desktop and 96 px on a phone, Space on the page starts a take and Esc stops it.
+// The pill changes once its state has held for 150 ms between paints. Silence mid-take is covered
+// by the jsdom flow cases (tests/web_golden/practice_flow_take_figures_cases.mjs).
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, startPracticeTake } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: 60 })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
 const transport = page => page.locator('#practice-view .va-transport');
 const pitch = page => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
@@ -35,9 +33,14 @@ test('on a desktop the transport records with the input level, the readout is 12
   await expect(pitch(page).locator('.va-status-pill')).toHaveText('inside your band');
   const [value, pill] = await Promise.all(['.lg-value', '.va-status-pill'].map(part => pitch(page).locator(part).boundingBox()));
   expect(pill.x).toBeGreaterThan(value.x + value.width);
-  // -18 dBFS sits 22 dB above the meter's -40 dBFS floor of a 40 dB span.
-  await expect(transport(page).locator('.va-transport__fill')).toHaveAttribute('style', 'width: 55%;');
-  // The fixture's voice repaints the clock while it lasts; the jsdom flow cases time it.
+  // The tone is Web Audio's sawtooth at a gain of 0.15. The built-in wave is band-limited and scaled
+  // to a peak of 1, so its Gibbs overshoot (1.179 times the ideal sawtooth's peak) is scaled away:
+  // its RMS is 0.15 / (sqrt(3) * 1.179), -22.7 dBFS, 17.3 dB above the meter's -40 dBFS floor of a
+  // 40 dB span, 43% of it. The level is measured per frame, so it is read within a point.
+  const level = async () => parseFloat(await transport(page).locator('.va-transport__fill').evaluate(fill => fill.style.width));
+  await expect.poll(level).toBeGreaterThanOrEqual(42);
+  expect(await level()).toBeLessThanOrEqual(44);
+  // The clock runs while the voice sounds; the jsdom flow cases time it.
   await expect(transport(page).locator('.va-transport__time')).toHaveText(/^0:0\d$/);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
@@ -91,15 +94,11 @@ test('Space pressed on the page, with no control focused, starts a take and Esc 
     await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   };
-  // On a device without the analyzer, Space asks first like Start; after the download Practice is
-  // Ready again, so the take starts on the next Space.
+  // On a device without the analyzer, Space asks first like Start; after the download the take
+  // that Space asked for starts.
   await focusOnPage();
   await page.keyboard.press(' ');
   expect(await agreeToRuntimeDownload(page, transport(page).getByText('Recording', { exact: true }))).toBe(true);
-  await expect(transport(page)).not.toHaveAttribute('data-running');
-  await expect(start).toBeEnabled();
-  await focusOnPage();
-  await page.keyboard.press(' ');
   await expect(transport(page).getByText('Recording', { exact: true })).toBeVisible();
   await expect(transport(page)).toHaveAttribute('data-running');
   // A take stopped before Practice hears its voice ends as No voice was heard, with no recap.

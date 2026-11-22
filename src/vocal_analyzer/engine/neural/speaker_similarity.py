@@ -1,9 +1,9 @@
 """Cosine similarity between two speaker embeddings.
 
-The two embeddings are typically already L2-normalised by
+The two embeddings are typically already L2-normalized by
 ``compute_speaker_embedding`` (and by the enrollment storage layer),
 so this helper works equally well on unit vectors. The division by
-the product of norms makes it safe to call on non-normalised
+the product of norms makes it safe to call on non-normalized
 vectors too.
 """
 

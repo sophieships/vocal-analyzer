@@ -35,9 +35,9 @@ test('finalization displays the ending segment feedback through the final write'
   const writer = c.clients.at(-1).options.take, update = writer.update.bind(writer), pending = deferred();
   writer.update = async patch => { if (patch.practice) await pending.promise; return update(patch); };
   await c.stop('held');
-  assert.equal(c.hooks.state.finishing, true); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'blind');
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), false); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'blind');
   pending.resolve(); await drain();
-  assert.equal(c.hooks.state.finishing, false); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), true); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
   await c.discard();
 });
 
@@ -56,9 +56,9 @@ test('Stop opens the recap after ten seconds of hung context storage and Save ca
     return timeout.call(this, callback, delay, ...args);
   });
   await c.stop('deadline-job');
-  assert.equal(c.hooks.state.finishing, true);
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), false);
   deadlines.forEach(callback => callback()); await drain();
-  assert.equal(c.hooks.state.finishing, false);
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), true);
   assert.match(c.hooks.ui.status.textContent, /10 seconds/);
   assert.equal(c.hooks.ui.saveBtn.disabled, false);
   hang = false;
@@ -79,10 +79,10 @@ for (const terminal of ['automatic-stop', 'error']) test(`${terminal} retains en
   if (terminal === 'automatic-stop') c.clients.at(-1).cb.onStopped('automatic-held', { message: 'Recording limit reached.', cause: 'failure' });
   else void c.clients.at(-1).cb.onError('Microphone disconnected.');
   await drain();
-  const display = c.hooks.ui.main.getAttribute('data-fb'), {running, finishing} = c.hooks.state;
+  const display = c.hooks.ui.main.getAttribute('data-fb'), kind = c.hooks.take().kind, shown = c.hooks.ui.main.hasAttribute('data-recap');
   assert.equal(c.hooks.ui.transportBtn.disabled, true);
   pending.resolve(); await drain();
-  assert.equal(display, 'blind'); assert.equal(running, false); assert.equal(finishing, true);
+  assert.equal(display, 'blind'); assert.equal(kind, 'recap'); assert.equal(shown, false);
   assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
   assert.equal(c.hooks.state.lastSummary.feedbackMode, 'blind');
   await c.discard();
@@ -108,7 +108,7 @@ test('each take log write that fails in Save after the rating is announced and f
     assert.equal(c.hooks.ui.saveBtn.disabled, false, `attempt ${attempt}`);
     assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn, `attempt ${attempt}`);
   }
-  assert.deepEqual(alerts(), ["Couldn't save — The browser storage is full.", "Couldn't save — The browser storage is full."]);
+  assert.deepEqual(alerts(), ["Couldn't save: The browser storage is full.", "Couldn't save: The browser storage is full."]);
   // Save takes focus before the failure shows, so the focus change cannot cut the alert off.
   assert.deepEqual(shownAtFocus, [false, false]);
   assert.equal([...c.hooks.ui.saveError.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
@@ -123,7 +123,7 @@ test('a 409 for a take already in the practice log says so, and Discard keeps it
   stored.set(id, { record_id: id, id, session_id: 'held-1', self_rating: 5 });
   c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
-  assert.equal(c.hooks.ui.saveError.textContent, 'Already saved — this take is in your practice log.');
+  assert.equal(c.hooks.ui.saveError.textContent, 'This take is already in your practice log.');
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
   // Save stays disabled, so focus moves to Discard, the one action left.
@@ -144,7 +144,7 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   const id = c.hooks.state.take.record_id;
   c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
-  assert.equal(c.hooks.ui.saveError.textContent, "This take's record was deleted — it can't be saved again.");
+  assert.equal(c.hooks.ui.saveError.textContent, "This take's record was deleted, so it can't be saved again.");
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
   assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);
@@ -171,7 +171,7 @@ test('each failed Discard is announced once at the end of the recap and focus re
     assert.equal(c.hooks.ui.discardBtn.disabled, false, `attempt ${attempt}`);
     assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn, `attempt ${attempt}`);
   }
-  assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked.", "Couldn't discard — The browser storage is locked."]);
+  assert.deepEqual(alerts(), ["Couldn't discard: The browser storage is locked.", "Couldn't discard: The browser storage is locked."]);
   assert.deepEqual(shownAtFocus, [false, false]);
   assert.equal(c.hooks.ui.recapPanel.lastElementChild, c.hooks.ui.saveError);
   assert.equal([...c.hooks.ui.recapPanel.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
@@ -219,8 +219,7 @@ test('a take log write that fails mid-take stops the take and keeps what was rec
   writer.append(new ArrayBuffer(96000));
   await new Promise(resolve => setTimeout(resolve, 600)); await drain();
   assert.deepEqual(interrupts, ['Error: QuotaExceededError']);
-  assert.equal(c.hooks.state.running, false);
-  assert.equal(c.hooks.state.lastSummary.heldJobId, 'held');
+  assert.deepEqual([c.hooks.take().kind, c.hooks.take().heldJobId], ['recap', 'held']);
   const shown = c.hooks.ui.noticeSlot.querySelector('.va-notice');
   assert.equal(shown.querySelector('.va-notice__title').textContent, 'The recording could not be written to browser storage. QuotaExceededError');
   assert.equal(c.window.document.activeElement, shown);

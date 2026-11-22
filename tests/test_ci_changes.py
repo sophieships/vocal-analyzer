@@ -6,10 +6,13 @@ from pathlib import Path
 import pytest
 
 from scripts.ci_changes import (
+    changed_tests,
     needs_browser_e2e,
     needs_browser_runtime,
     needs_full_suite,
     needs_packaged_artifacts,
+    needs_rust_core,
+    needs_ui_lane,
 )
 
 
@@ -78,6 +81,81 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
     assert not needs_browser_runtime([path])
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "rust/crates/vocal-core/src/resampling.rs",
+        "rust/Cargo.lock",
+        "web/vocal-core/vocal-core.ts",
+        "web/vocal-core/vocal_core_wasm.wasm",
+        "web/app/worker/live-worker.ts",
+        "tests/test_rust_core/test_analyzer_parity.py",
+        "tests/fixtures/rust_core/analyzer_packets.json.xz",
+        "src/vocal_analyzer/realtime/core_analyzer.py",
+        "src/vocal_analyzer/web/realtime_sessions.py",
+        "src/vocal_analyzer/engine/sibilants.py",
+        "src/vocal_analyzer/exercises/scoring.py",
+        "src/vocal_analyzer/models/profiles.py",
+        "scripts/ci_rust_toolchain.sh",
+        "scripts/install_rustup.sh",
+        "scripts/ci_changes.py",
+        "package.json",
+        "tests/conftest.py",
+    ],
+)
+def test_the_core_its_hosts_and_what_its_tests_import_select_the_rust_job(path: str) -> None:
+    assert needs_rust_core([path])
+
+
+def test_engine_and_frontend_changes_skip_the_rust_job() -> None:
+    paths = ("src/vocal_analyzer/engine/quality.py", "web/app/practice.ts", "docs/user/en/pitch.md")
+    for path in paths:
+        assert not needs_rust_core([path]), path
+
+
+def test_the_rust_loader_runs_the_full_suite_for_its_type_check() -> None:
+    assert needs_full_suite(["web/vocal-core/vocal-core.ts"])
+
+
+def test_rust_core_changes_run_the_server_tests_and_the_image_build() -> None:
+    for path in ("rust/crates/vocal-core/src/analyzer.rs", "rust/Cargo.lock"):
+        assert needs_full_suite([path]), path
+        assert needs_packaged_artifacts([path]), path
+
+
+def test_the_local_gate_runs_the_changed_test_files_that_still_exist(tmp_path: Path) -> None:
+    for name in (
+        "tests/test_engine/test_pitch.py",
+        "tests/test_engine/pitch_cases.py",
+        "tests/test_web/practice.test.ts",
+        "tests/test_web/pages-release.test.mjs",
+        "tests/e2e/practice.spec.mjs",
+        "src/vocal_analyzer/engine/pitch.py",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+
+    pytest_files, node_files = changed_tests(
+        [
+            "tests/test_engine/test_pitch.py",
+            "tests/test_engine/test_deleted.py",
+            "tests/test_engine/pitch_cases.py",
+            "tests/test_web/practice.test.ts",
+            "tests/test_web/pages-release.test.mjs",
+            "tests/test_web/deleted.test.ts",
+            "tests/e2e/practice.spec.mjs",
+            "src/vocal_analyzer/engine/pitch.py",
+        ],
+        root=tmp_path,
+    )
+
+    assert pytest_files == ["tests/test_engine/test_pitch.py"]
+    assert node_files == [
+        "tests/test_web/practice.test.ts",
+        "tests/test_web/pages-release.test.mjs",
+    ]
+
+
 def test_practice_docs_only_skips_browser_runtime() -> None:
     assert not needs_browser_runtime(["docs/user/en/practice.md"])
 
@@ -112,6 +190,7 @@ def test_browser_release_changes_run_browser_tests() -> None:
         "tests/test_web/pages-release.test.mjs",
         "vite.config.ts",
         "package-lock.json",
+        "web/vocal-core/vocal_core_wasm.wasm",
         "docs/user/en/pitch.md",
         "scripts/build_docs.py",
     ):
@@ -140,6 +219,7 @@ def test_image_build_and_boot_inputs_run_packaged_smoke() -> None:
         "compose.yml",
         "compose.ci.yml",
         "docker/entrypoint.sh",
+        "scripts/install_rustup.sh",
         "uv.lock",
         "pyproject.toml",
         ".github/workflows/ci.yml",
@@ -178,4 +258,82 @@ def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path)
         [sys.executable, str(script)], cwd=tmp_path, env=env,
         check=True, capture_output=True, text=True,
     ).stdout.split()
-    assert output == ["full=false", "artifacts=false", "e2e=false", "runtime=false"]
+    assert output == [
+        "full=false", "artifacts=false", "e2e=false", "runtime=false", "rust=false", "ui=true",
+    ]
+
+
+def test_science_only_changes_leave_out_the_frontend_lane() -> None:
+    assert not needs_ui_lane(
+        [
+            "src/vocal_analyzer/engine/pitch.py",
+            "src/vocal_analyzer/models/acoustics.py",
+            "src/vocal_analyzer/models/ranges.py",
+            "src/vocal_analyzer/summaries/metric_registry.py",
+            "src/vocal_analyzer/realtime/recorder.py",
+            "benchmarks/run.py",
+            "tests/test_engine/test_pitch.py",
+            "tests/test_benchmarks/test_compare.py",
+        ]
+    )
+
+
+# Anything a frontend test or the bundle can read, and any path the list does not name.
+@pytest.mark.parametrize(
+    "path",
+    [
+        "web/app/studio/timeline.ts",
+        "web/ui-src/input.css",
+        "src/vocal_analyzer/web/results_view.py",
+        "src/vocal_analyzer/pipeline.py",
+        "tests/helpers/streaming_audio.py",
+        "tests/fixtures/web/take_context.json",
+        "tests/conftest.py",
+        "tests/test_web/test_api.py",
+        "pyproject.toml",
+        "Makefile",
+        "docs/user/en/pitch.md",
+        "src/app.py",
+    ],
+)
+def test_a_change_outside_the_science_code_runs_the_frontend_lane(path: str) -> None:
+    assert needs_ui_lane([path])
+    assert needs_ui_lane(["src/vocal_analyzer/engine/pitch.py", path])
+
+
+def test_an_empty_change_runs_the_frontend_lane() -> None:
+    assert needs_ui_lane([])
+
+
+def test_the_local_gate_classifies_uncommitted_and_untracked_files(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tmp_path, check=True, capture_output=True,
+        )
+
+    def ui_output() -> str:
+        script = Path(__file__).resolve().parents[1] / "scripts/ci_changes.py"
+        env = {**os.environ, "EVENT_NAME": "pull_request", "BASE_SHA": "main"}
+        env.pop("HEAD_SHA", None)
+        output = subprocess.run(
+            [sys.executable, str(script)], cwd=tmp_path, env=env,
+            check=True, capture_output=True, text=True,
+        ).stdout.split()
+        return output[-1]
+
+    engine = tmp_path / "src/vocal_analyzer/engine"
+    engine.mkdir(parents=True)
+    (engine / "pitch.py").write_text("x = 1\n")
+    git("init", "-q", "-b", "main")
+    git("add", ".")
+    git("commit", "-q", "-m", "start")
+    git("checkout", "-q", "-b", "science")
+
+    (engine / "pitch.py").write_text("x = 2\n")
+    (engine / "formants.py").write_text("y = 1\n")
+    assert ui_output() == "ui=false"
+
+    (tmp_path / "web/app").mkdir(parents=True)
+    (tmp_path / "web/app/main.ts").write_text("export {};\n")
+    assert ui_output() == "ui=true"

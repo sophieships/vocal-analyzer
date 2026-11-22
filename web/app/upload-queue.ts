@@ -29,6 +29,8 @@ export interface UploadEntry {
   phase?: string;
   /** A job another surface created (a Practice take's analysis) that the page follows. */
   adopted?: true;
+  /** A job Studio's notice follows (one file's upload, a retry, a re-analysis); the list draws no row for it. */
+  rowless?: true;
   /** True while the page asks the job's status after its event stream was lost. */
   checking?: true;
   /** Set once the page has followed the job again after a lost stream; a second loss fails the row. */
@@ -70,6 +72,8 @@ const jobs = new Map<string, UploadEntry>();
 const listeners = new Set<(event: QueueEvent) => void>();
 const subscriptions = new Map<string, {close(): void}>();
 let batches = 0;
+// Numbers each chosen file's temporary id, so two files with the same name and size stay apart.
+let uploads = 0;
 let batch: {id: number; files: Map<string, BatchFile>} | null = null;
 let finishedBatch: BatchSummary | null = null;
 
@@ -82,8 +86,6 @@ const askAboutLength = lengthCapAsk(node => {
   node.classList.add('va-app-notice');
   document.querySelector('body > header')!.after(node);
 });
-
-function uploadId(file: File) { return 'pending-' + file.name + '-' + file.size; }
 
 function settleBatch(key: string, outcome: 'done' | 'failed', jobId: string | null, code?: string) {
   const entry = batch?.files.get(key);
@@ -128,10 +130,16 @@ function dropFromBatch(key: string) {
   finishBatchWhenSettled();
 }
 
+// Files chosen while a batch runs join it, so its one notice and its summary count them too.
 function startBatch(keys: Array<{key: string; filename: string; jobId: string | null}>) {
+  const files = keys.map(({key, filename, jobId}) => [key, {jobId, filename, outcome: 'running' as const}] as const);
+  if (batch) {
+    for (const [key, file] of files) batch.files.set(key, file);
+    return;
+  }
   if (keys.length < 2) return;
   finishedBatch = null;
-  batch = {id: ++batches, files: new Map(keys.map(({key, filename, jobId}) => [key, {jobId, filename, outcome: 'running' as const}]))};
+  batch = {id: ++batches, files: new Map(files)};
 }
 
 // Jobs another surface created that this page follows (adopt); Try again keeps them adopted.
@@ -151,7 +159,7 @@ function fail(jobId: string, filename: string, error: {code: string; message?: s
   entry.status = 'error';
   entry.code = error.code;
   entry.message = error.code === 'CONNECTION_LOST'
-    ? 'Lost connection to the analyzer — reload to retry.'
+    ? 'Lost connection to the analyzer. Reload the page to see the result.'
     : error.message || 'Analysis failed';
   jobs.set(jobId, entry);
   settleBatch(jobId, 'failed', jobId, error.code);
@@ -221,9 +229,9 @@ function watch(jobId: string, filename: string) {
   subscriptions.set(jobId, subscription);
 }
 
-function start(list: File[]) {
-  for (const file of list) {
-    const tempId = uploadId(file);
+function start(list: File[], ids: string[]) {
+  list.forEach((file, i) => {
+    const tempId = ids[i];
     jobs.set(tempId, {filename: file.name, status: 'queued', hasJob: false});
     emit({type: 'changed'});
     startAnalysisWithinCap(application, file, {}, askAboutLength).then(data => {
@@ -245,7 +253,7 @@ function start(list: File[]) {
       settleBatch(tempId, 'failed', null);
       emit({type: 'failed', id: tempId, name: displayName({filename: file.name})});
     });
-  }
+  });
 }
 
 const retrying = new Set<string>();
@@ -288,20 +296,21 @@ export const uploadQueue = {
 
   /**
    * Starts one analysis per uploadable file once `agree` (the analysis runtime
-   * question) says yes. Two or more files form a batch.
+   * question) says yes. Two or more files form a batch; files chosen while one runs join it.
    */
   upload(files: FileList | File[], agree: () => Promise<boolean>) {
     const list = Array.from(files).filter(isUploadableAudio);
     if (!list.length) return Promise.resolve();
+    const ids = list.map(() => 'pending-' + ++uploads);
     return agree().then(agreed => {
       if (!agreed) return;
-      startBatch(list.map(file => ({key: uploadId(file), filename: file.name, jobId: null})));
-      start(list);
+      startBatch(list.map((file, i) => ({key: ids[i], filename: file.name, jobId: null})));
+      start(list, ids);
     }, error => {
-      for (const file of list) {
-        jobs.set(uploadId(file), {filename: file.name, status: 'error', hasJob: false,
-          message: 'The analysis runtime could not be checked: ' + errorMessage(error)});
-      }
+      list.forEach((file, i) => {
+        jobs.set(ids[i], {filename: file.name, status: 'error', hasJob: false,
+          message: 'The analyzer could not be checked: ' + errorMessage(error)});
+      });
       emit({type: 'changed'});
     });
   },
@@ -309,13 +318,14 @@ export const uploadQueue = {
   /**
    * Follows a job another surface already created (a Practice take's analysis) as one of the
    * page's own, named `name` until its recording is listed. A job the page already follows keeps
-   * its one event stream.
+   * its one event stream. `row: false` is a job Studio's notice follows: it gets no row of its
+   * own and is no Practice take.
    */
-  adopt(jobId: string, name: string) {
-    adoptedIds.add(jobId);
+  adopt(jobId: string, name: string, {row = true} = {}) {
+    if (row) adoptedIds.add(jobId);
     // A failed entry is followed again (Try again); a running one keeps its stream.
     if (jobs.has(jobId) && jobs.get(jobId)!.status !== 'error') return;
-    jobs.set(jobId, {filename: name, status: 'queued', hasJob: true, adopted: true});
+    jobs.set(jobId, {filename: name, status: 'queued', hasJob: true, ...(row ? {adopted: true as const} : {rowless: true as const})});
     try {
       watch(jobId, name);
     } finally {
@@ -348,7 +358,7 @@ export const uploadQueue = {
 
   /**
    * Try again for failed jobs this page then follows like a new upload. Two or
-   * more jobs form a new batch. Resolves the jobs that were queued; a refused
+   * more jobs form a new batch; while one runs, they join it. Resolves the jobs that were queued; a refused
    * retry rejects with that job's error after the others have been sent.
    */
   async tryAgain(failed: FailedJob[], agree: () => Promise<boolean>) {

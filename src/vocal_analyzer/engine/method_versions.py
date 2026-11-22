@@ -5,9 +5,23 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "spread_hz": "4",
     "skewness": "4",
     "kurtosis": "4",
+    # Exact paths, so the leaf keys above do not apply to the wide-band moments (#1467).
+    "sibilants.wide_band.center_of_gravity_hz": "1",
+    "sibilants.wide_band.spread_hz": "1",
+    "sibilants.wide_band.skewness": "1",
+    "sibilants.wide_band.kurtosis": "1",
 
     "corrected_h1_h2_db": "2",
     "h1_a3_db": "2",
+
+    # Exact paths: leaf names such as "scale" are too generic to version on their own (#1477).
+    **{
+        f"resonance_scale.{field}": "2"
+        for field in (
+            "scale", "interval_low", "interval_high", "voiced_s", "fit_rms_db",
+            "template_variety",
+        )
+    },
 
     "formants.per_vowel.aggregate.f1_median": "4",
     "formants.per_vowel.aggregate.f2_median": "4",
@@ -60,9 +74,20 @@ CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_REDUCED_ORDER_METHOD_VERSION
 
 # How the person's edited words are timed (models/edited_transcript.py): unchanged words keep
 # Whisper's timing and changed runs share the replaced span by character count. Forced
-# alignment (#1236) will be method 2. A report analysed with edited words records it in its
+# alignment (#1236) will be method 2. A report analyzed with edited words records it in its
 # provenance under "transcript_edit", and the edited transcript in its consumed_by.
 TRANSCRIPT_EDIT_METHOD_VERSION: str = "1"
+
+# How each phone-level alignment backend places dictionary phones, by ``AlignmentBackendName``;
+# an alignment records its backend's entry in ``AlignmentResult.metadata["method_version"]``.
+# ctc_wav2vec2: CTC Viterbi over CMUdict phones, wildcard for words outside the dictionary,
+# frame times from the encoder geometry (engine/ctc_alignment.py). 2: a take over 30 s is read
+# in overlapping model calls of at most 30 s, joined into one emission matrix that one trellis
+# aligns with the whole transcript, so its phones move; a take of 30 s or less gets the numbers
+# of version 1.
+ALIGNMENT_METHOD_VERSIONS: dict[str, str] = {
+    "ctc_wav2vec2": "2",
+}
 
 # How each transcription backend makes recording-relative words, by
 # ``TranscriptResult.backend_name``; a transcript records its backend's entry as its

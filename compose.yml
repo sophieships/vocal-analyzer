@@ -7,6 +7,9 @@ services:
         VOCAL_ANALYZER_REVISION: ${VOCAL_ANALYZER_REVISION:-}
     environment:
       - VOCAL_WEB_SECRET=${VOCAL_WEB_SECRET:-}
+      - VOCAL_ALLOWED_HOSTS=${VOCAL_ALLOWED_HOSTS:-}
+      # The address `ports` publishes on; serve binds 0.0.0.0 inside the container.
+      - VOCAL_PUBLISHED_HOST=127.0.0.1
     image: vocal-analyzer:local
     container_name: vocal-analyzer
     ports:

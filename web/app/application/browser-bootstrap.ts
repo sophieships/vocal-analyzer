@@ -5,7 +5,8 @@ import { openBrowserStore } from '../storage/store';
 import { BrowserAnalysisRuntime } from '../worker/scheduler';
 import { createBrowserLiveRuntime } from '../worker/live-capture';
 import { openTakeLog } from '../storage/takes';
-import { PackageDamagedError, PackageInstaller, PackageNotInstalledError } from '../packages/installer';
+import { PackageDamagedError, PackageInstaller } from '../packages/installer';
+import { PackageNotInstalledError } from '../packages/errors';
 import type { InstallProgress, PackageLease } from '../packages/installer';
 import type { LiveLease } from '../worker/scheduler';
 import { registerPackageWorker } from '../packages/register';
@@ -23,10 +24,13 @@ interface BrowserRelease {
   runtimeManifestUrl: string;
   runtimeManifestSha256: string;
   runtimeId: string;
+  runtimeTransferBytes: Record<string, number>;
   noticesUrl: string;
   sourcesUrl: string;
   speakerPackage?: SpeakerPackageRelease;
 }
+const byteCounts = (value: unknown) => !!value && typeof value === 'object'
+  && Object.values(value).every(bytes => Number.isSafeInteger(bytes) && (bytes as number) >= 0);
 // The speaker package the release publishes (web/deploy/assemble.mjs), when it is the one this
 // application's speaker inference pins; Settings offers no other.
 function speakerPackageDescriptor(value: unknown): SpeakerPackageRelease | undefined {
@@ -46,12 +50,12 @@ function releaseDescriptor(value: unknown): BrowserRelease {
   const entry = value as Partial<BrowserRelease>;
   if (entry.schema_version !== 1 || !entry.releaseId || !entry.runtimeId || !entry.runtimeManifestUrl
     || !entry.runtimeManifestSha256 || !/^[a-f0-9]{64}$/.test(entry.runtimeManifestSha256)
-    || !entry.noticesUrl || !entry.sourcesUrl) {
+    || !byteCounts(entry.runtimeTransferBytes) || !entry.noticesUrl || !entry.sourcesUrl) {
     throw new ApplicationError('RELEASE_INVALID', 'Browser release metadata is invalid.');
   }
   const [runtimeManifestUrl, noticesUrl, sourcesUrl] = [entry.runtimeManifestUrl, entry.noticesUrl, entry.sourcesUrl].map(value => new URL(value, location.href));
   if ([runtimeManifestUrl, noticesUrl, sourcesUrl].some(url => url.origin !== location.origin)) {
-    throw new ApplicationError('RELEASE_INVALID', 'The acoustic runtime and its source must be hosted on this origin.');
+    throw new ApplicationError('RELEASE_INVALID', 'The analyzer and its source must be hosted on this origin.');
   }
   return {...entry, runtimeManifestUrl: runtimeManifestUrl.href, noticesUrl: noticesUrl.href, sourcesUrl: sourcesUrl.href,
     speakerPackage: speakerPackageDescriptor(entry.speakerPackage)} as BrowserRelease;
@@ -88,13 +92,13 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       if (!(error instanceof PackageNotInstalledError || error instanceof PackageDamagedError)) throw error;
     }
     await packages.install(release.runtimeManifestUrl, {
-      packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256,
+      packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256, transferBytes: release.runtimeTransferBytes,
       onProgress: update => { for (const listener of downloadListeners) listener(update); },
     });
     const lease = await packages.acquire(release.runtimeId);
     if (lease.manifestSha256 !== release.runtimeManifestSha256) {
       lease.release();
-      throw new ApplicationError('RELEASE_INVALID', 'Another version of the acoustic runtime replaced this release\'s runtime.');
+      throw new ApplicationError('RELEASE_INVALID', 'Another version of the analyzer replaced this release\'s.');
     }
     return lease;
   }
@@ -107,7 +111,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     await registered;
     const lease = await acquireRuntime();
     try {
-      if (!('application' in lease.manifest)) throw new ApplicationError('RELEASE_INVALID', 'The selected package is not an acoustic runtime.');
+      if (!('application' in lease.manifest)) throw new ApplicationError('RELEASE_INVALID', 'The selected download is not the analyzer.');
       if (disposed) throw closed();
       if (!engine) {
         engineIdentity = {manifestUrl: lease.manifestUrl, expectedApplicationSha256: lease.manifest.application.sha256};
@@ -115,7 +119,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       }
       if (!pruned) {
         pruned = true;
-        void packages.removeUnusedRuntimes(release.runtimeId).catch(error => console.warn('Removing old acoustic runtimes failed:', error));
+        void packages.removeUnusedRuntimes(release.runtimeId).catch(error => console.warn('Removing old analyzers failed:', error));
       }
       return {lease, engine};
     } catch (error) {
@@ -143,7 +147,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   }
   // Read only after reserveLive resolves, which creates the engine.
   const runtimeIdentity = () => {
-    if (!engineIdentity) throw new ApplicationError('RUNTIME_UNAVAILABLE', 'The acoustic runtime is not loaded.');
+    if (!engineIdentity) throw new ApplicationError('RUNTIME_UNAVAILABLE', 'The analyzer is not loaded.');
     return engineIdentity;
   };
   const speaker = new BrowserSpeakerInference({
@@ -152,6 +156,17 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; },
   });
   const history = new BrowserSpeakerHistory(store, speaker);
+  // A visitor who installed an earlier release's runtime agreed to the analyzer, so this release's
+  // runtime, mostly copied from the stored one, is fetched now while the page is online. The
+  // earlier runtime then goes at once: left until the first analysis, it would let Settings'
+  // Remove of this runtime keep the agreement.
+  void packages.installed({packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256})
+    .then(async installed => {
+      if (installed || !await packages.storesOtherRuntime(release.runtimeId)) return;
+      (await acquireRuntime()).release();
+      await packages.removeUnusedRuntimes(release.runtimeId);
+    })
+    .catch(error => console.warn('Updating the acoustic runtime failed:', error));
   return {
     store,
     identity: {id: release.runtimeId, version: release.runtimeManifestSha256},
@@ -163,8 +178,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     },
     live: createBrowserLiveRuntime({ runtime: { reserveLive },
       get manifestUrl() { return runtimeIdentity().manifestUrl; },
-      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize, takes,
-      onPackageFailure: runtimeRejected }),
+      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize, takes }),
     ...speakerAnalysisHooks(speaker, history),
     capabilities: async () => {
       const capability = await speaker.capability();
@@ -172,7 +186,10 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
         transcription: { faster_whisper: false, mlx: false },
         speaker_similarity: { onnxruntime: capability.state !== 'unsupported', model_present: capability.state === 'available',
           available: capability.state === 'available', uninstalled: capability.state === 'uninstalled', incompatible: capability.state === 'incompatible',
-          unsupported: capability.state === 'unsupported', failed: capability.state === 'failed' },
+          unsupported: capability.state === 'unsupported', failed: capability.state === 'failed',
+          // No control names an enrolled reference for an analysis or Progress yet (#633, #1253), so
+          // Settings hides enrollment; stored references stay in the profile.
+          references: false },
       };
     },
     references: {

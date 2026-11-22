@@ -1,4 +1,5 @@
-import { PackageDamagedError, PackageInUseError, PackageInstaller, type InstallProgress } from './installer';
+import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
+import { PackageInUseError, PackageUnsupportedError, WorkerControlError } from './errors';
 import { errorMessage } from '../shared/dom-helpers';
 import { damagedPackageText, formatBytes, packageInUseText, packageSizes } from './device-logic';
 import { registerPackageWorker } from './register';
@@ -13,8 +14,11 @@ export interface PackageControlsOptions {
   /** False when the section around the controls already names the package, so they have no heading. */
   heading?: boolean;
   installer?: PackageInstaller;
-  /** Removes the package; without it the installer removes it. */
-  remove?: () => Promise<void>;
+  /**
+   * Removes the package and says whether it did: false when the person kept it (a confirm's Keep
+   * it, an undo bar's Undo). Without it the installer removes it.
+   */
+  remove?: () => Promise<boolean>;
   /** Called after an install or removal succeeds. */
   onChange?: () => void;
 }
@@ -34,7 +38,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   const actions = Object.assign(document.createElement('div'), { className: 'flex gap-2 mt-3' });
   const install = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Install', className: 'btn-ghost rounded-xl px-4 h-10 text-sm' });
   const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
-  const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove package', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
+  const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
   actions.append(install, cancel, remove);
   if (options.heading === false) section.append(status, progress, actions);
   else section.append(heading, status, progress, actions);
@@ -45,7 +49,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     progress.hidden = value.state === 'installed';
     progress.max = Math.max(1, value.totalBytes);
     progress.value = value.receivedBytes;
-    status.textContent = value.state === 'verifying' ? 'Verifying package' :
+    status.textContent = value.state === 'verifying' ? 'Verifying the download' :
       `Downloaded ${formatBytes(value.receivedBytes)} of ${formatBytes(value.totalBytes)}`;
   };
   // A status read can finish after a later one that began after an install or removal; only the
@@ -69,7 +73,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     remove.hidden = !installed;
     if (!installed) { status.textContent = manifestUrl ? 'Ready to install' : 'Removed'; return; }
     const { download, unpacked } = packageSizes(installed.manifest);
-    status.textContent = `Installed · ${formatBytes(download)} download · ${formatBytes(unpacked)} of files on this device`;
+    status.textContent = `Installed. ${formatBytes(download)} download, ${formatBytes(unpacked)} on this device.`;
   };
   install.addEventListener('click', () => {
     if (!manifestUrl) return;
@@ -84,8 +88,15 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
         await refresh();
         options.onChange?.();
       } catch (error) {
-        status.textContent = controller?.signal.aborted ? 'Download cancelled' : errorMessage(error);
+        if (controller?.signal.aborted) status.textContent = 'Download canceled';
+        else {
+          // The installer's messages are written for developers; the row says what happened.
+          console.error(`${options.title} install failed`, error);
+          status.textContent = installFailedText(error);
+        }
         install.textContent = 'Retry';
+        // Retrying in a browser that lacks a capability cannot help (SYSTEM-STATES.md).
+        install.hidden = error instanceof PackageUnsupportedError;
       } finally {
         install.disabled = false;
         cancel.hidden = true;
@@ -97,9 +108,18 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   cancel.addEventListener('click', () => controller?.abort());
   remove.addEventListener('click', () => {
     remove.disabled = true;
-    void (options.remove ?? (() => installer.remove(options.id)))().then(refresh).then(() => options.onChange?.())
+    const removePackage = options.remove ?? (() => installer.remove(options.id).then(() => true));
+    void removePackage().then(async removed => { if (removed) { await refresh(); options.onChange?.(); } })
       .catch(error => { status.textContent = error instanceof PackageInUseError ? packageInUseText() : errorMessage(error); }).finally(() => { remove.disabled = false; });
   });
   const ready = refresh().catch(error => { status.textContent = errorMessage(error); });
   return { element: section, ready };
+}
+
+/** What a failed install says on the row: what happened, and what the person can do about it. */
+function installFailedText(error: unknown): string {
+  if (error instanceof DOMException && error.name === 'QuotaExceededError') return 'This browser has no room for the download. Free some space, then press Retry.';
+  if (error instanceof PackageUnsupportedError) return 'This browser cannot install this download. Use a current version of Chrome, Firefox or Safari.';
+  if (error instanceof WorkerControlError) return 'Reload the page, then press Install.';
+  return 'The download failed. Check your connection and free space, then press Retry.';
 }

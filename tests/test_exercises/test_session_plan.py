@@ -1,7 +1,7 @@
 """Today's session and the resonance cues read no saved resonance (D4, #1351).
 
 The saved whole-recording formant dispersion feeds neither the drill choice nor the cues of a
-centred goal, and Resonance Target prescribes no value derived from it.
+centered goal, and Resonance target prescribes no value derived from it.
 """
 
 from __future__ import annotations
@@ -37,14 +37,7 @@ def _library(results: list[SimpleNamespace], goal: VoiceGoalProfile) -> dict[str
     return {"plan": payload["session_plan"], "items": items}
 
 
-_NEUTRAL_RESONANCE_CUE = (
-    "Play with the space — try a brighter vowel, then a darker one, and listen to how the "
-    "colour shifts."
-)
-_NEUTRAL_PHRASE_CUE = (
-    "Read it the way you'd tell a friend some good news — natural rhythm, your easy voice "
-    "riding along underneath the words."
-)
+_NEUTRAL_RESONANCE_CUE = "Try a brighter vowel, then a darker one, and listen to the difference."
 
 
 def test_a_saved_resonance_far_outside_the_band_still_features_the_pitch_glide() -> None:
@@ -56,58 +49,48 @@ def test_a_saved_resonance_far_outside_the_band_still_features_the_pitch_glide()
     assert [stage["exercise_id"] for stage in plan["stages"]] == [
         "sovte-warmup",
         "pitch-glide",
-        "phrase-read",
         "carryover-prompt",
     ]
-    assert plan["title"] == "Lift & steady"
+    assert plan["title"] == "Higher pitch"
     assert plan["rationale"] == (
-        "Built from your recent practice — today works on lifting pitch toward your "
-        "feminine reference band."
+        "From your recent practice. Today works on raising pitch toward your band."
     )
 
 
-def test_a_centred_goal_with_a_below_band_saved_resonance_gets_the_neutral_cues() -> None:
+def test_a_centered_goal_with_a_below_band_saved_resonance_gets_the_neutral_cues() -> None:
     # Pitch 160 Hz sits inside the androgynous band (145-175 Hz); a saved D4 of 1000 Hz sits
     # below its resonance band (1100-1175 Hz), which used to ask for a brighter sound.
     library = _library([_saved(160.0, 1000.0)], ANDROGYNOUS_REFERENCE)
     items = library["items"]
 
     assert items["resonance-target"]["cue"] == _NEUTRAL_RESONANCE_CUE
-    assert items["phrase-read"]["cue"] == _NEUTRAL_PHRASE_CUE
     assert library["plan"]["plan_id"] == "guided-balanced"
 
 
 @pytest.mark.parametrize(
-    "goal,dispersion_hz,resonance_cue,phrase_cue",
+    "goal,dispersion_hz,resonance_cue",
     [
         # A saved D4 above the feminine band does not turn its "up" into "lower".
         (
             FEMININE_REFERENCE,
             1400.0,
-            "Keep the sound bright and forward — imagine the tone landing behind your top "
-            "teeth, in a smaller, sunnier space.",
-            "Read it the way you'd tell a friend some good news — natural rhythm, the "
-            "brightness riding along underneath the words.",
+            "Keep the sound bright and forward, as if the tone lands behind your top teeth.",
         ),
         # A saved D4 below the masculine band does not turn its "down" into "raise".
         (
             MASCULINE_REFERENCE,
             900.0,
-            "Let the sound open up and settle back — imagine the tone filling a bigger, "
-            "warmer room, with space behind your tongue.",
-            "Read it the way you'd tell a friend some good news — natural rhythm, the warmth "
-            "and depth riding along underneath the words.",
+            "Let the sound open and settle back, as if it fills the space behind your tongue.",
         ),
     ],
     ids=["up-raises", "down-lowers"],
 )
 def test_a_fixed_direction_goal_keeps_its_resonance_cues(
-    goal: VoiceGoalProfile, dispersion_hz: float, resonance_cue: str, phrase_cue: str
+    goal: VoiceGoalProfile, dispersion_hz: float, resonance_cue: str
 ) -> None:
     items = _library([_saved(150.0, dispersion_hz)], goal)["items"]
 
     assert items["resonance-target"]["cue"] == resonance_cue
-    assert items["phrase-read"]["cue"] == phrase_cue
 
 
 def test_resonance_target_stays_in_the_library_without_targets_for_every_goal() -> None:

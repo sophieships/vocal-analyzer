@@ -108,7 +108,7 @@ function jobsAhead(jobId: string) {
   let ahead = 0;
   for (const [id, entry] of uploadQueue.jobs) {
     if (id === jobId) break;
-    if (entry.hasJob && entry.status !== 'error') ahead += 1;
+    if (entry.hasJob && entry.status !== 'error' && !entry.rowless) ahead += 1;
   }
   return ahead;
 }
@@ -193,7 +193,7 @@ export function queueFailures(errored: J.FailedJob[]) {
   const listed = new Set(errored.map(e => e.id));
   const failed: Array<{job: J.FailedJob; hasJob: boolean}> = [];
   uploadQueue.jobs.forEach((entry, id) => {
-    if (entry.status !== 'error' || listed.has(id)) return;
+    if (entry.status !== 'error' || entry.rowless || listed.has(id)) return;
     failed.push({job: {id, filename: entry.filename, error: entry.message, code: entry.code}, hasJob: entry.hasJob});
   });
   return failed;
@@ -201,6 +201,6 @@ export function queueFailures(errored: J.FailedJob[]) {
 
 export function runningJobs() {
   const running: Array<[string, UploadEntry]> = [];
-  uploadQueue.jobs.forEach((entry, id) => { if (entry.status !== 'error') running.push([id, entry]); });
+  uploadQueue.jobs.forEach((entry, id) => { if (entry.status !== 'error' && !entry.rowless) running.push([id, entry]); });
   return running;
 }
