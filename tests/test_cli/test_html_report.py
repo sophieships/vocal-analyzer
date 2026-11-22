@@ -34,6 +34,8 @@ def _make_result(
     include_per_vowel: bool = True,
     sibilants: SibilantResult | None = None,
     speaker_similarity: SpeakerSimilarityResult | None = None,
+    formant_dispersion_hz: float | None = 1133.3,
+    vtl_cm: float | None = 15.44,
 ) -> AnalysisResult:
     vowel_segments = []
     vowel_summaries = []
@@ -106,8 +108,8 @@ def _make_result(
                 f3_median=2800.0,
                 num_voiced_frames=100,
                 f4_median=3900.0,
-                formant_dispersion_hz=1133.3,
-                vtl_cm=15.44,
+                formant_dispersion_hz=formant_dispersion_hz,
+                vtl_cm=vtl_cm,
             ),
             per_vowel=(
                 PerVowelFormantAnalysis(
@@ -255,6 +257,17 @@ def test_html_omits_coherence_section_when_record_absent():
     summary = generate_summary(result)
     html = render_html(result, summary, metrics=metrics)
     assert "<h2>Coherence</h2>" not in html
+
+
+def test_html_shows_whole_recording_formant_dispersion_in_hz():
+    # 35000 cm/s / (2 * 1100 Hz) = 15.91 cm, the VTL the model requires alongside it.
+    html = _render(formant_dispersion_hz=1100.0, vtl_cm=15.91)
+    assert "<dt>Formant dispersion</dt><dd>1100.0 Hz</dd>" in html
+
+
+def test_html_shows_missing_formant_dispersion_as_unavailable():
+    html = _render(formant_dispersion_hz=None, vtl_cm=None)
+    assert "<dt>Formant dispersion</dt><dd>unavailable</dd>" in html
 
 
 def test_html_contains_summary_panel():
