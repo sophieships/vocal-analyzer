@@ -49,7 +49,7 @@ from vocal_analyzer.engine.measurement_warnings import (
     build_measurement_warnings,
     extraction_failure_warnings,
 )
-from vocal_analyzer.engine.method_versions import analysis_method_versions
+from vocal_analyzer.engine.method_versions import formant_path_method_versions
 from vocal_analyzer.engine.metric_evidence import build_metric_evidence
 from vocal_analyzer.engine.neural.speaker_similarity import (
     SpeakerOutcome,
@@ -380,24 +380,10 @@ def analyze_workspace(
         intensity_measured=intensity_result.mean_db is not None,
     )
 
-    # Below the formant sample-rate floor there is no formant analysis, so the
-    # ceiling-search stamp follows the config.
-    method_versions = analysis_method_versions(
-        ceiling_search_ran=(
-            workspace.formant_analysis.ceiling_search_ran
-            if workspace.formant_analysis is not None
-            else config.optimize_formant_ceiling
-        ),
-        reduced_order_search_ran=(
-            workspace.formant_analysis is not None
-            and workspace.formant_analysis.reduced_order_search_ran
-        ),
-        f4_refit_adopted=(
-            workspace.formant_analysis is not None and workspace.formant_analysis.f4_refit_adopted
-        ),
-        per_vowel_only=(
-            formant_result.whole_recording is None and formant_result.per_vowel is not None
-        ),
+    method_versions = formant_path_method_versions(
+        workspace.formant_analysis,
+        formant_result,
+        optimize_ceiling=config.optimize_formant_ceiling,
     )
     result = AnalysisResult(
         analysis_method_version=method_versions,

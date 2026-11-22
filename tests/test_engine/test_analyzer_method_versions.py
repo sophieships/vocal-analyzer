@@ -121,19 +121,27 @@ def test_adopted_f4_refit_changes_f4_and_the_measurements_built_on_it(sine_200hz
     from tests.test_engine.formant_helpers import _ConstantFormant
     from vocal_analyzer.engine.method_versions import method_version
 
-    config = AnalysisConfig()
+    config = AnalysisConfig(formant_mode="whole")
     workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-    plain = replace(workspace.formant_analysis, reduced_order_search_ran=expanded_search)
-    refit = replace(plain, f4_formant=_ConstantFormant({4: 3900.0}))
+    plain = replace(
+        workspace.formant_analysis,
+        formant=_ConstantFormant({1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3300.0}),
+        formant_ceiling_hz=5500.0,
+        reduced_order_search_ran=expanded_search,
+    )
+    refit = replace(plain, f4_formant=_ConstantFormant({4: 4000.0}))
 
     ordinary = analyze_workspace(replace(workspace, formant_analysis=plain), config=config)
     adopted = analyze_workspace(replace(workspace, formant_analysis=refit), config=config)
 
-    assert adopted.formants.whole_recording.f4_median == 3900.0
-    for name in ("f1_median", "f2_median", "f3_median"):
-        assert getattr(adopted.formants.whole_recording, name) == getattr(
-            ordinary.formants.whole_recording, name
-        )
+    saved = adopted.formants.whole_recording
+    assert (saved.f1_median, saved.f2_median, saved.f3_median, saved.f4_median) == (
+        500.0, 1500.0, 2500.0, 4000.0,
+    )
+    # Least-squares slope of 500, 1500, 2500, 4000 Hz over indices 1-4 is 5750 / 5 Hz;
+    # VTL is 35,000 / (2 x 1150) cm. With F4 at 3300 Hz the slope is 4700 / 5 = 940 Hz.
+    assert (saved.formant_dispersion_hz, saved.vtl_cm) == (1150.0, 15.22)
+    assert ordinary.formants.whole_recording.formant_dispersion_hz == 940.0
     before, after = ordinary.analysis_method_version, adopted.analysis_method_version
     assert {
         field
@@ -144,6 +152,32 @@ def test_adopted_f4_refit_changes_f4_and_the_measurements_built_on_it(sine_200hz
         for prefix in ("formants", "formants.whole_recording")
         for field in ("f4_median", "formant_dispersion_hz", "vtl_cm")
     }
+
+
+def test_adopted_f4_refit_leaves_a_per_vowel_only_result_unstamped(sine_200hz, monkeypatch):
+    from tests.test_engine.formant_helpers import _ConstantFormant
+    from vocal_analyzer.engine.method_versions import method_version
+    from vocal_analyzer.models.results import FormantAggregate, PerVowelFormantAnalysis
+
+    formants = FormantResult(per_vowel=PerVowelFormantAnalysis(FormantAggregate(450, 1550, 2550)))
+    monkeypatch.setattr(analyzer_module, "extract_formants", lambda *args, **kwargs: formants)
+    config = AnalysisConfig()
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    refit = replace(
+        workspace.formant_analysis,
+        ceiling_search_ran=True,
+        reduced_order_search_ran=False,
+        f4_formant=_ConstantFormant({4: 4000.0}),
+    )
+
+    result = analyze_workspace(replace(workspace, formant_analysis=refit), config=config)
+
+    versions = result.analysis_method_version
+    assert [
+        method_version(versions, f"{prefix}.{field}")
+        for prefix in ("formants", "formants.whole_recording")
+        for field in ("f4_median", "formant_dispersion_hz", "vtl_cm")
+    ] == ["1", "2", "2", "1", "1", "1"]
 
 
 SPEECH_WAV = Path(__file__).resolve().parents[2] / "spikes" / "fixtures" / "cmu-slt-a0001.wav"

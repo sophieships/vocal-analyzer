@@ -1,5 +1,11 @@
 """Measurement definitions, independent of the serialized storage schema."""
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis
+    from vocal_analyzer.models.results import FormantResult
+
 ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "center_of_gravity_hz": "4",
     "spread_hz": "4",
@@ -147,6 +153,34 @@ def analysis_method_versions(
     if f4_refit_adopted:
         method_versions.update(_F4_REFIT_METHOD_VERSIONS)
     return method_versions
+
+
+
+def formant_path_method_versions(
+    analysis: "PreparedFormantAnalysis | None",
+    formants: "FormantResult",
+    *,
+    optimize_ceiling: bool,
+) -> dict[str, str]:
+    """Return the method versions for the formant path an analysis executed.
+
+    Below the formant sample-rate floor there is no formant analysis, so the
+    ceiling-search stamp follows *optimize_ceiling*. The F4 refit's values reach
+    only the whole-recording block, so a result without one carries no refit
+    stamps.
+    """
+    return analysis_method_versions(
+        ceiling_search_ran=(
+            analysis.ceiling_search_ran if analysis is not None else optimize_ceiling
+        ),
+        reduced_order_search_ran=analysis is not None and analysis.reduced_order_search_ran,
+        f4_refit_adopted=(
+            formants.whole_recording is not None
+            and analysis is not None
+            and analysis.f4_refit_adopted
+        ),
+        per_vowel_only=formants.whole_recording is None and formants.per_vowel is not None,
+    )
 
 
 def method_version(value: str | dict[str, str] | None, field: str) -> str:
