@@ -305,6 +305,7 @@ assert.deepStrictEqual(laneFills(), [
 const trBare = renderer(800);
 trBare.setData(
   { duration: 4, pitch_contour: [[0, 200], [1, 210]], formant_tracks: [], word_segments: [] },
+  null,
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
 );
