@@ -1,7 +1,6 @@
 """Tests for broad-pole detection and model-order selection."""
 
 import math
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -12,6 +11,7 @@ from tests.test_engine.formant_helpers import (
 )
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
+    PreparedFormantAnalysis,
     prepare_formant_analysis,
 )
 from vocal_analyzer.engine.formants import collect_whole_recording_formants
@@ -108,35 +108,50 @@ def _search_f4(
     )
 
 
-def _ordinary(monkeypatch, **settings):
-    """The same search with a broad F5, which never shows the pattern."""
-    return _search_f4(monkeypatch, **{**settings, "f5_width": 601.0})[0]
+def _saved_medians(selection):
+    """The whole-recording F1-F4 medians saved from *selection* over the ten voiced frames."""
+    analysis = PreparedFormantAnalysis(
+        formant=selection.formant,
+        formant_ceiling_hz=selection.formant_ceiling_hz,
+        f4_formant=selection.f4_formant,
+    )
+    voiced = VoicedFrameInfo(_VOICED_TIMES, np.ones(len(_VOICED_TIMES), dtype=bool), 10)
+    return collect_whole_recording_formants(voiced, analysis=analysis).medians
 
 
 @pytest.mark.parametrize(
-    ("coarse_retry", "overrides"),
+    ("coarse_retry", "overrides", "saved_f4"),
     [
-        (False, {}),
-        (True, {}),
-        (False, {"refit_f4": 5250.0}),
-        (False, {"refit_medians": (625.0, 1500.0, 2500.0)}),
+        (False, {}, 4250.0),
+        (True, {}, 4250.0),
+        (False, {"refit_f4": 5250.0}, 5250.0),
+        (False, {"refit_medians": (625.0, 1500.0, 2500.0)}, 4250.0),
         (
             False,
             {"refit_width": [300.0] * 4 + [5000.0] * 6, "refit_f4": [4250.0] * 4 + [5300.0] * 6},
+            4250.0,
         ),
+        (False, {"refit_width": [300.0] * 9 + [float("nan")]}, 4250.0),
     ],
-    ids=["new-fit", "cached-fit", "f4-at-ceiling", "identity-at-limit", "f4-above-ceiling-ignored"],
+    ids=[
+        "new-fit",
+        "cached-fit",
+        "f4-at-ceiling",
+        "identity-at-limit",
+        "f4-above-ceiling-ignored",
+        "refit-width-partly-undefined",
+    ],
 )
-def test_adopted_refit_supplies_only_f4(monkeypatch, coarse_retry, overrides):
-    # 625 / 500 = 1.25, the inclusive identity limit. In the last case the refit's F4 is
-    # usable and 300 Hz wide on four frames; the six frames above the ceiling are 5000 Hz wide.
+def test_adopted_refit_supplies_only_f4(monkeypatch, coarse_retry, overrides, saved_f4):
+    # 625 / 500 = 1.25, the inclusive identity limit. In the f4-above-ceiling-ignored case
+    # the refit's F4 is usable and 300 Hz wide on four frames; the six frames above the
+    # ceiling are 5000 Hz wide. The fits supply no F1-F3 readings, so none is saved.
     selection, sound = _search_f4(monkeypatch, coarse_retry=coarse_retry, **overrides)
-    ordinary = _ordinary(monkeypatch, coarse_retry=coarse_retry, **overrides)
 
-    assert selection.formant.max_number_of_formants == 5
+    assert (selection.formant.max_number_of_formants, selection.formant.ceiling) == (5, 5250.0)
     assert selection.f4_formant.max_number_of_formants == 4
     assert selection.f4_formant.ceiling == 5250.0
-    assert replace(selection, formant=None, f4_formant=None) == replace(ordinary, formant=None)
+    assert _saved_medians(selection) == {"f1": None, "f2": None, "f3": None, "f4": saved_f4}
     assert selection.reduced_order_search_ran is coarse_retry
     assert [c for order, c in sound.requested_fits if order == 4].count(5250.0) == 1
 
@@ -150,6 +165,10 @@ def test_adopted_refit_supplies_only_f4(monkeypatch, coarse_retry, overrides):
         ({"f5_width": 600.0}, True),
         ({"f5_width": 601.0}, False),
         ({"f5_width": float("nan")}, False),
+        # Median 500 Hz triggers; the mean, 620 Hz, would not.
+        ({"f5_width": [500.0] * 8 + [1100.0] * 2}, True),
+        # The undefined widths are left out: the median of 500, 600 and 700 Hz is 600 Hz.
+        ({"f5_width": [500.0, 600.0, 700.0] + [float("nan")] * 7}, True),
         ({"f4": 3350.0}, True),
         ({"f4": 3351.0}, False),
         ({"f4": 3351.0, "f4_width": 1100.0}, True),
@@ -166,6 +185,8 @@ def test_adopted_refit_supplies_only_f4(monkeypatch, coarse_retry, overrides):
         "f5-at-limit",
         "f5-broad",
         "f5-undefined",
+        "f5-median-of-mixed-widths",
+        "f5-partly-undefined",
         "gap-at-limit",
         "gap-above-limit",
         "wide-f4-at-limit",
@@ -182,6 +203,7 @@ def test_f4_refit_runs_only_on_the_broad_f4_pattern(monkeypatch, overrides, retr
     assert (selection.f4_formant is not None) is retried
 
 
+@pytest.mark.parametrize("coarse_retry", [False, True], ids=["plain", "reduced-order"])
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -194,13 +216,16 @@ def test_f4_refit_runs_only_on_the_broad_f4_pattern(monkeypatch, overrides, retr
     ],
     ids=["missing-f4", "above-ceiling", "equal-width", "identity", "implausible"],
 )
-def test_rejected_refit_leaves_the_ordinary_result(monkeypatch, overrides):
-    selection, sound = _search_f4(monkeypatch, **overrides)
-    ordinary = _ordinary(monkeypatch, **overrides)
+def test_rejected_refit_leaves_the_ordinary_result(monkeypatch, overrides, coarse_retry):
+    # With *coarse_retry* the reduced-order search ran before the refit; a rejected refit
+    # keeps that flag.
+    selection, sound = _search_f4(monkeypatch, coarse_retry=coarse_retry, **overrides)
 
     assert (4, 5250.0) in sound.requested_fits
+    assert (selection.formant.max_number_of_formants, selection.formant.ceiling) == (5, 5250.0)
     assert selection.f4_formant is None
-    assert replace(selection, formant=None) == replace(ordinary, formant=None)
+    assert _saved_medians(selection) == {"f1": None, "f2": None, "f3": None, "f4": 3000.0}
+    assert selection.reduced_order_search_ran is coarse_retry
 
 
 def test_f4_refit_follows_a_five_formant_winner_of_a_six_formant_search(monkeypatch):

@@ -97,8 +97,8 @@ class _TrackScore:
 
     ``roughness`` is the median-normalized roughness plus the NaN penalty.
     ``medians`` holds each formant's median over its finite samples, NaN when a
-    formant has none. ``bandwidths`` holds each formant's median bandwidth over
-    the same samples, NaN when a formant has none.
+    formant has none. ``bandwidths`` holds each formant's median over the
+    defined bandwidths at the same samples, NaN when none is defined.
     """
 
     roughness: float
@@ -111,7 +111,9 @@ def _sample_track(read: Callable[[int, float], float], index: int, times: np.nda
 
 
 def _median_or_nan(values: np.ndarray) -> float:
-    return float(np.median(values)) if len(values) else math.nan
+    """Median of the defined readings in *values*; NaN when none is defined."""
+    defined = values[~np.isnan(values)]
+    return float(np.median(defined)) if len(defined) else math.nan
 
 
 def _score_formant_track(
