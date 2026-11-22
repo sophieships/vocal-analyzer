@@ -43,8 +43,8 @@ in Hz (D4, the slope over the F1–F4 medians): the report headline ("Resonance"
 benchmarks and Compare's headline row show it, next to its target band. Vocal-tract length
 in cm is derived from dispersion and is only a display unit; F1–F3 medians are dispersion's
 inputs and appear as detail. F1–F3 spacing, (F3 − F1) / 2, is a separate named, descriptive
-quantity on the live gauge ("Live resonance (F1–F3)"), the timeline and Compare's timeline
-rows, and the saved-take card ("Resonance (F1–F3)"). It follows the resonance unit setting
+quantity, "Resonance (F1–F3)", under that one name on the live gauge, the timeline, Compare's
+timeline rows and the saved-take card. It follows the resonance unit setting
 like D4, and it is never shown with a band or a score
 (`docs/science/resonance-estimators.md`). There is no 0–100 resonance score:
 resonance has a target range, and a score where 100 is best would reward overshoot.

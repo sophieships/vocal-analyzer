@@ -15,7 +15,7 @@ const PITCH_FALLBACK = { min: 80, max: 280 };
 const hz = { numeral: (v: number) => String(Math.round(v)), unit: () => 'Hz' };
 
 function pitchGauge(band: { low: number; high: number } | null, contour: { low: number; high: number } | null = null) {
-  const gauge = liveGauge({ metric: 'pitch', ...hz });
+  const gauge = liveGauge({ metric: 'pitch', name: 'Pitch', ...hz });
   const near = band ? bandReading('pitch', null, band, 'Hz', { marginSt: 1 }).near : null;
   gauge.setScale({ band, near, contour, fallback: PITCH_FALLBACK });
   const frame = (value: number, more: Partial<LiveFrame> = {}): LiveFrame =>
@@ -107,7 +107,7 @@ test('a moving contour freezes its own domain, draws no zone and places the mark
 });
 
 test('a live reference at 1100 Hz stays put while a 1200 Hz observation moves', () => {
-  const gauge = liveGauge({ metric: 'resonance', ...hz });
+  const gauge = liveGauge({ metric: 'resonance', name: 'Resonance (F1–F3)', ...hz });
   gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
   gauge.setReference({ variant: 'live', value: 1100, spread: { low: 1050, high: 1150 }, source: 'snapshot', task: 'ee, step 1', estimator: 'read by lpc' });
   const reading = bandReading('resonance', 1200, null, 'Hz', { noBand: 'Live resonance is a rougher estimate, so it has no band.' });
@@ -126,7 +126,7 @@ test('a live reference at 1100 Hz stays put while a 1200 Hz observation moves', 
 });
 
 test('no reference draws nothing, and a saved take without audio draws apart from a playable one', () => {
-  const gauge = liveGauge({ metric: 'resonance', ...hz });
+  const gauge = liveGauge({ metric: 'resonance', name: 'Resonance (F1–F3)', ...hz });
   gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
   const line = q(gauge, '.lg-ref');
   assert.deepEqual([line.hidden, q(gauge, '.lg-ref-label').hidden], [true, true]);
@@ -142,7 +142,7 @@ test('no reference draws nothing, and a saved take without audio draws apart fro
 
 test('resonance is placed by canonical Hz and only then shown in cm', () => {
   // VTL cm = 17500 / Hz: 1000 Hz reads 17.5 cm.
-  const gauge = liveGauge({ metric: 'resonance', numeral: v => (17500 / v).toFixed(1), unit: () => 'cm' });
+  const gauge = liveGauge({ metric: 'resonance', name: 'Resonance (F1–F3)', numeral: v => (17500 / v).toFixed(1), unit: () => 'cm' });
   gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
   gauge.render({ value: 1000, marker: 1000, reading: bandReading('resonance', 1000, null, 'cm'), trace: '' });
   // 1000 Hz is (1600 - 1000) / 1200 = 50 % from the top whatever the unit on show.
@@ -248,8 +248,8 @@ test('the gauge is idle at rest, armed from Start, and live from its first numbe
 test('the name row carries the host\'s Explain control and the notes sit between the readout and the plot', () => {
   const explain = document.createElement('button');
   const note = document.createElement('p');
-  const gauge = liveGauge({ metric: 'resonance', ...hz, explain, notes: [note] });
-  assert.equal(q(gauge, '.lg-name__label').textContent, 'Live resonance (F1–F3)');
+  const gauge = liveGauge({ metric: 'resonance', name: 'Resonance (F1–F3)', ...hz, explain, notes: [note] });
+  assert.equal(q(gauge, '.lg-name__label').textContent, 'Resonance (F1–F3)');
   assert.equal(explain.parentElement, q(gauge, '.lg-name'));
   const parts = [...gauge.root.children];
   assert.deepEqual([parts.indexOf(q(gauge, '.va-gauge__readout')), parts.indexOf(note), parts.indexOf(q(gauge, '.lg-plot'))], [1, 2, 3]);

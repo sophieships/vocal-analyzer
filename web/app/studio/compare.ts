@@ -151,7 +151,7 @@ class CompareOverlay {
     const unit = resonanceUnit();
     const series = {a: inUnit(C.sampleOverlay(this.prepared.a, plotWidth), unit), b: inUnit(C.sampleOverlay(this.prepared.b, plotWidth), unit)};
     this.lane('pitch', 32, 'Pitch (Hz)', series, targetFor(this.model, 'pitch'));
-    this.lane('dispersion', 148, 'Resonance (F1–F3) in ' + SL.resonanceUnitLabel(unit), series, null);
+    this.lane('dispersion', 148, SL.RESONANCE_F1_F3_NAME + ' in ' + SL.resonanceUnitLabel(unit), series, null);
   }
 }
 
