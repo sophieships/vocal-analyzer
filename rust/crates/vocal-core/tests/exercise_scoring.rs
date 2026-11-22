@@ -1,6 +1,7 @@
+use vocal_core::InvalidArgument;
 use vocal_core::exercise_scoring::{
     ErrorUnit, ExerciseDefinition, ExerciseFrame, ExerciseKind, ExerciseMetric,
-    ExerciseTargetPoint, score_exercise_frame, target_value_at,
+    ExerciseTargetPoint, check_targets, score_exercise_frame, target_value_at,
 };
 
 fn points(values: &[(f64, f64)]) -> Vec<ExerciseTargetPoint> {
@@ -83,7 +84,34 @@ fn an_unscored_exercise_without_targets_has_no_target_value() {
             "uncalibrated_estimator"
         ]
     );
-    assert_eq!(free.separation_policy(), None);
+}
+
+#[test]
+fn an_unscored_moving_pitch_exercise_without_targets_has_no_separation_policy() {
+    let glide = ExerciseDefinition {
+        scoring_enabled: false,
+        ..pitch(ExerciseKind::PitchGlide, 100.0, &[])
+    };
+    assert_eq!(glide.separation_policy(), None);
+}
+
+#[test]
+fn a_scored_exercise_needs_targets() {
+    let points = points(&[(0.0, 200.0), (2.0, 300.0)]);
+    assert_eq!(check_targets(&points, true, 2.0), Ok(()));
+    assert_eq!(check_targets(&[], false, 2.0), Ok(()));
+    assert_eq!(
+        check_targets(&[], true, 2.0),
+        Err(InvalidArgument("a scored exercise needs targets"))
+    );
+    assert_eq!(
+        check_targets(&points[1..], false, 2.0),
+        Err(InvalidArgument("first target must start at 0.0s"))
+    );
+    assert_eq!(
+        check_targets(&points, false, 1.5),
+        Err(InvalidArgument("target times must not exceed duration_s"))
+    );
 }
 
 #[test]

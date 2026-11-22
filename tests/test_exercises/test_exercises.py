@@ -19,7 +19,6 @@ from vocal_analyzer.exercises.scoring import (
     target_value_at,
 )
 from vocal_analyzer.exercises.targets import (
-    DEFAULT_PITCH_ANCHOR_HZ,
     ExerciseTargetProfile,
     derive_exercise_target_profile,
 )
@@ -267,7 +266,12 @@ def test_resonance_exercise_refuses_uncalibrated_cross_estimator_score() -> None
 
     assert score.metric == "formant_dispersion_hz"
     assert score.target_value is None
-    assert ExerciseFrameScore.from_dict(score.to_dict()).target_value is None
+    payload = score.to_dict()
+    assert "target_value" in payload
+    assert ExerciseFrameScore.from_dict(payload).target_value is None
+    del payload["target_value"]
+    with pytest.raises(KeyError, match="target_value"):
+        ExerciseFrameScore.from_dict(payload)
     assert exercise.scoring_enabled is False
     assert ExerciseDefinition.from_dict(exercise.to_dict()).scoring_enabled is False
     assert score.observed_value is None
@@ -314,9 +318,9 @@ def test_exercise_summary_rejects_bool_frame_counts() -> None:
 def test_target_profile_uses_defaults_without_history() -> None:
     profile = derive_exercise_target_profile([])
 
-    assert profile.pitch_anchor_hz == DEFAULT_PITCH_ANCHOR_HZ
-    assert profile.pitch_low_hz == DEFAULT_PITCH_ANCHOR_HZ - 20.0
-    assert profile.pitch_high_hz == DEFAULT_PITCH_ANCHOR_HZ + 20.0
+    assert profile.pitch_anchor_hz == 180.0
+    assert profile.pitch_low_hz == 160.0
+    assert profile.pitch_high_hz == 200.0
     assert profile.history_count == 0
 
 

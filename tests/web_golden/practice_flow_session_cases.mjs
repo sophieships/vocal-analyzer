@@ -54,7 +54,7 @@ export const SESSION_CASES = {
     const exited = view();
     await ctx.click(ctx.ui.sessionEntryBtn);
     sheet = await openSessionSheet(ctx);
-    await ctx.click(sheet.rows[3]);
+    await ctx.click(sheet.rows[2]);
     const carryover = { ...view(), lock: ctx.ui.stageLock.hidden ? null : [text(ctx.ui.stageLock), ctx.ui.stageLock.getAttribute("role")] };
     sheet = await openSessionSheet(ctx);
     await ctx.click(sheet.rows[0]);
@@ -111,10 +111,8 @@ export const SESSION_CASES = {
     await ctx.takeToRecap({ jobId: "job-7", seconds: 10, f0s: [200, 200, 200, 200, 200] });
     await ctx.click(ctx.ui.saveBtn);
     const afterSaveAfterDiscards = label();
-    // Finish the remaining rungs.
+    // Finish the last rung.
     await ctx.takeToRecap({ jobId: "job-4", seconds: 10, f0s: [200, 200, 200, 200, 200] });
-    await ctx.click(ctx.ui.saveBtn);
-    await ctx.takeToRecap({ jobId: "job-5", seconds: 10, f0s: [200, 200, 200, 200, 200] });
     await ctx.click(ctx.ui.saveBtn);
     const context = text(ctx.ui.sessionContext);
     const completeHeader = sessionHeaderView(ctx.ui.sessionHeader);

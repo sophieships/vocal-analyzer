@@ -324,12 +324,12 @@ const CASES = {
 
   async rail_describes_the_selected_exercise() {
     const bodies = guidedBodies();
-    bodies.exercises.items[2].summary = "Read the line, lifting into the last word.";
+    bodies.exercises.items.find((item) => item.id === "phrase-read").summary = "Read the line, lifting into the last word.";
     const ctx = await boot({ bodies });
     const free = { title: text(ctx.ui.exerciseTitle), copy: text(ctx.ui.exerciseCopy),
       cueShown: shown(ctx.ui.cueCard), copyInPicker: ctx.ui.exercisePicker.contains(ctx.ui.exerciseCopy) };
     const contourShown = {};
-    for (const id of ["sovte-warmup", "resonance-target", "carryover-prompt", "phrase-read"]) {
+    for (const id of ["sovte-warmup", "pitch-glide", "resonance-target", "carryover-prompt", "phrase-read"]) {
       await ctx.pick(id);
       contourShown[id] = shown(ctx.ui.contourStrip);
     }

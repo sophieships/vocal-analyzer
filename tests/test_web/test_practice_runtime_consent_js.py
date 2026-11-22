@@ -134,4 +134,4 @@ def test_saved_recordings_without_the_runtime_ask_at_start_before_downloading_it
     assert case["opened"] == {"sheet": False, "libraries": [], "exercises": 0}
     assert case["startAsked"] == {"sheets": 1, "clients": 0}
     assert case["declined"] == {"sheet": False, "libraries": [], "exercises": 0, "clients": 0}
-    assert case["agreed"] == {"libraries": [1], "exercises": 4, "clients": 1}
+    assert case["agreed"] == {"libraries": [1], "exercises": 5, "clients": 1}

@@ -46,7 +46,8 @@ impl From<exercise_scoring::ExerciseFrameScore> for ExerciseFrameScore {
     }
 }
 
-/// The scored fields of a validated `vocal_analyzer.exercises.models.ExerciseDefinition`.
+/// The scored fields of a `vocal_analyzer.exercises.models.ExerciseDefinition`; targets
+/// that fail `check_targets` raise `ValueError`.
 fn definition(exercise: &Bound<'_, PyAny>) -> PyResult<ExerciseDefinition> {
     let name = |attribute: &str| exercise.getattr(attribute)?.extract::<String>();
     let targets = exercise
@@ -60,14 +61,17 @@ fn definition(exercise: &Bound<'_, PyAny>) -> PyResult<ExerciseDefinition> {
             })
         })
         .collect::<PyResult<Vec<_>>>()?;
+    let duration_s = exercise.getattr("duration_s")?.extract()?;
+    let scoring_enabled = exercise.getattr("scoring_enabled")?.extract()?;
+    exercise_scoring::check_targets(&targets, scoring_enabled, duration_s).map_err(value_error)?;
     Ok(ExerciseDefinition {
         id: name("id")?,
         kind: ExerciseKind::from_name(&name("kind")?).map_err(value_error)?,
         metric: ExerciseMetric::from_name(&name("metric")?).map_err(value_error)?,
-        duration_s: exercise.getattr("duration_s")?.extract()?,
+        duration_s,
         tolerance: exercise.getattr("tolerance")?.extract()?,
         targets,
-        scoring_enabled: exercise.getattr("scoring_enabled")?.extract()?,
+        scoring_enabled,
         tolerance_unit: ErrorUnit::from_name(&name("tolerance_unit")?).map_err(value_error)?,
     })
 }
