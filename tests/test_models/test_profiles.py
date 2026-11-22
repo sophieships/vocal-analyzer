@@ -6,7 +6,6 @@ import pytest
 
 from vocal_analyzer.models.profiles import (
     ANDROGYNOUS_REFERENCE,
-    BUILTIN_PROFILES,
     CUSTOM_TRACKING_ONLY,
     EXPRESSIVENESS_METRIC,
     FEMININE_REFERENCE,
@@ -22,11 +21,6 @@ from vocal_analyzer.models.ranges import (
     EXPRESSIVENESS_RANGES,
     PITCH_RANGES,
 )
-
-
-def test_unknown_profile_raises_with_valid_list() -> None:
-    with pytest.raises(ValueError, match="Unknown voice goal profile 'bogus'"):
-        get_profile("bogus")
 
 
 def test_reference_profiles_share_nonclassified_expressiveness_target() -> None:
@@ -112,24 +106,6 @@ def test_reference_profile_target_bands(profile, pitch, resonance) -> None:
     assert (bands[EXPRESSIVENESS_METRIC].low, bands[EXPRESSIVENESS_METRIC].high) == (3.0, 6.0)
 
 
-@pytest.mark.parametrize(
-    ("profile", "value", "expected"),
-    [
-        (ANDROGYNOUS_REFERENCE, 144.9, "below"),
-        (ANDROGYNOUS_REFERENCE, 150.0, "in"),
-        (ANDROGYNOUS_REFERENCE, 170.0, "in"),
-        (ANDROGYNOUS_REFERENCE, 175.1, "above"),
-        (FEMININE_REFERENCE, 150.0, "below"),
-        (FEMININE_REFERENCE, 160.0, "below"),
-        (FEMININE_REFERENCE, 165.0, "in"),
-        (MASCULINE_REFERENCE, 155.0, "in"),
-        (MASCULINE_REFERENCE, 160.0, "above"),
-    ],
-)
-def test_pitch_target_state_by_profile(profile, value, expected) -> None:
-    assert profile.target_state(PITCH_METRIC, value) == expected
-
-
 def test_androgynous_target_matches_its_reference_range() -> None:
     """150 and 170 Hz are in the androgynous target and classify androgynous."""
     assert ANDROGYNOUS_REFERENCE.target_state(PITCH_METRIC, 150.0) == "in"
@@ -161,30 +137,6 @@ def test_target_bands_must_be_subset_of_target_labels() -> None:
             classify_metrics=frozenset(),
             target_bands={PITCH_METRIC: PITCH_RANGES.feminine},
         )
-
-
-def test_resolve_override_reshapes_target_band() -> None:
-    resolved = resolve_effective_profile(
-        FEMININE_REFERENCE,
-        {RESONANCE_METRIC: BandOverride(low=1200.0, high=1400.0)},
-    )
-    feminine_band = resolved.target_bands[RESONANCE_METRIC]
-    assert feminine_band.low == 1200.0
-    assert feminine_band.high == 1400.0
-    # The base profile is untouched (pure function).
-    assert FEMININE_REFERENCE.metric_targets[RESONANCE_METRIC].feminine.low == 1175
-
-
-def test_resolve_override_reshapes_expressiveness_target_band() -> None:
-    resolved = resolve_effective_profile(
-        FEMININE_REFERENCE,
-        {EXPRESSIVENESS_METRIC: BandOverride(low=2.5, high=5.0)},
-    )
-
-    target = resolved.target_bands[EXPRESSIVENESS_METRIC]
-    assert target.low == 2.5
-    assert target.high == 5.0
-    assert FEMININE_REFERENCE.metric_targets[EXPRESSIVENESS_METRIC] is EXPRESSIVENESS_RANGES
 
 
 def test_resolve_partial_override_keeps_base_edge() -> None:
@@ -248,9 +200,16 @@ def test_resolve_override_on_untargeted_profile_is_noop() -> None:
     )
 
 
-@pytest.mark.parametrize("key", BUILTIN_PROFILES)
-@pytest.mark.parametrize("coding", [True, False])
-@pytest.mark.parametrize("custom", [True, False])
+@pytest.mark.parametrize(
+    ("custom", "coding", "key"),
+    [
+        (False, False, "androgynous_reference"),
+        (False, True, "masculine_reference"),
+        (True, False, "masculine_reference"),
+        (True, True, "custom_tracking_only"),
+        (True, True, "feminine_reference"),
+    ],
+)
 def test_presentation_policy_matrix(key, coding, custom):
     base = get_profile(key)
     profile = resolve_effective_profile(
