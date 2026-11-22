@@ -67,3 +67,20 @@ def test_resolve_explicit_mlx_rejects_missing_dependency():
 def test_resolve_rejects_unknown_backend():
     with pytest.raises(ValueError, match="Unsupported Whisper backend"):
         resolve_whisper_backend("banana")
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "backend"),
+    [
+        ("Darwin", "arm64", "mlx"),
+        ("Darwin", "x86_64", "faster-whisper"),
+        ("Linux", "arm64", "faster-whisper"),
+    ],
+)
+def test_auto_picks_mlx_only_on_an_apple_silicon_mac(system, machine, backend):
+    with (
+        patch("platform.system", return_value=system),
+        patch("platform.machine", return_value=machine),
+        patch("vocal_analyzer.engine.transcription.module_installed", return_value=True),
+    ):
+        assert resolve_whisper_backend("auto") == backend
