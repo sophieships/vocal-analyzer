@@ -1,11 +1,12 @@
 """Other Python threads run while a live session analyzes.
 
 The binding analyzes detached from the interpreter. A thread that needs the interpreter
-records the time on each pass of a loop while the main thread analyzes 2 s of audio in
-one call, the longest chunk the rolling window accepts. If the call held the interpreter,
-no pass could run between its start and its end, so the passes inside the call would span
-at most the instants around it. With a Python clock the call attaches again for each of
-the two readings per packet.
+counts its passes through a loop while the main thread analyzes 2 s of audio in one call,
+the longest chunk the rolling window accepts. Preemption is off for the measurement
+(``tests.helpers.interpreter``), so the main thread hands the interpreter over only by
+blocking: if the call held it, the count could not change between the call's start and
+its end. With a Python clock the call attaches again for each of the two readings per
+packet, and the count changes between the two readings of some packet.
 """
 
 from __future__ import annotations
@@ -15,7 +16,6 @@ import os
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
+from tests.helpers.interpreter import without_preemption
 from tests.test_rust_core.analyzer_config import run_config
 from tests.test_rust_core.replay import REPO
 
@@ -36,28 +37,30 @@ def _two_seconds_voiced() -> np.ndarray:
     )
 
 
-def _passes_during(call: Callable[[], None]) -> tuple[list[float], float, float]:
-    """The other thread's passes strictly inside ``call``, and the call's start and end."""
-    passes: list[float] = []
+def _passes_during(call: Callable[[list[None]], None]) -> int:
+    """How many passes the other thread made during ``call``, which receives the pass list."""
+    passes: list[None] = []
     running = threading.Event()
     stop = threading.Event()
 
     def loop() -> None:
         running.set()
         while not stop.is_set():
-            passes.append(time.perf_counter())
+            passes.append(None)
+            stop.wait(0.001)
 
-    thread = threading.Thread(target=loop)
-    thread.start()
-    running.wait()
-    try:
-        started = time.perf_counter()
-        call()
-        ended = time.perf_counter()
-    finally:
-        stop.set()
-        thread.join()
-    return [moment for moment in passes if started < moment < ended], started, ended
+    with without_preemption():
+        thread = threading.Thread(target=loop)
+        thread.start()
+        running.wait()
+        try:
+            before = len(passes)
+            call(passes)
+            after = len(passes)
+        finally:
+            stop.set()
+            thread.join()
+    return after - before
 
 
 def test_another_thread_runs_during_a_long_call() -> None:
@@ -65,21 +68,21 @@ def test_another_thread_runs_during_a_long_call() -> None:
     samples = _two_seconds_voiced()
     packets: list[str] = []
 
-    def call() -> None:
+    def call(_passes: list[None]) -> None:
         packets.append(session.accept_samples(samples, sample_rate_hz=RATE_HZ, timestamp_s=0.0))
 
-    inside, started, ended = _passes_during(call)
+    passes = _passes_during(call)
     assert len(json.loads(packets[0])) == 100
-    assert inside
-    assert inside[-1] - inside[0] > 0.5 * (ended - started)
+    assert passes > 0
 
 
 def test_another_thread_runs_during_a_long_call_with_a_python_clock() -> None:
-    readings: list[float] = []
+    readings: list[int] = []
+    seen: list[list[None]] = []
 
     def clock() -> float:
-        readings.append(time.perf_counter() * 1000.0)
-        return readings[-1]
+        readings.append(len(seen[0]))
+        return float(len(readings))
 
     session = vocal_analyzer_core.StreamingAnalyzer(
         json.dumps(run_config(RATE_HZ).to_dict()), clock=clock
@@ -87,16 +90,16 @@ def test_another_thread_runs_during_a_long_call_with_a_python_clock() -> None:
     samples = _two_seconds_voiced()
     packets: list[str] = []
 
-    def call() -> None:
+    def call(passes: list[None]) -> None:
+        seen.append(passes)
         packets.append(session.accept_samples(samples, sample_rate_hz=RATE_HZ, timestamp_s=0.0))
 
-    inside, started, ended = _passes_during(call)
+    _passes_during(call)
     latencies = [packet["status"]["analysis_latency_ms"] for packet in json.loads(packets[0])]
     assert len(latencies) == 100
     assert len(readings) == 200
-    assert all(latency >= 0.0 for latency in latencies)
-    assert inside
-    assert inside[-1] - inside[0] > 0.5 * (ended - started)
+    assert latencies == [1.0] * 100
+    assert any(after > before for before, after in zip(readings[::2], readings[1::2], strict=True))
 
 
 # Another thread changes the caller's input while the session analyzes it detached. The
