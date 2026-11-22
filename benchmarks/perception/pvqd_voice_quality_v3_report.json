@@ -6,7 +6,8 @@
         "3"
       ],
       "formants.formant_dispersion_hz": [
-        "3"
+        "3",
+        "4"
       ],
       "formants.per_vowel.aggregate.f1_median": [
         "6"
@@ -27,7 +28,8 @@
         "4"
       ],
       "formants.vtl_cm": [
-        "3"
+        "3",
+        "4"
       ],
       "h1_a3_db": [
         "3"
@@ -676,7 +678,8 @@
       "3"
     ],
     "formants.formant_dispersion_hz": [
-      "3"
+      "3",
+      "4"
     ],
     "formants.per_vowel.aggregate.f1_median": [
       "6"
@@ -697,7 +700,8 @@
       "4"
     ],
     "formants.vtl_cm": [
-      "3"
+      "3",
+      "4"
     ],
     "h1_a3_db": [
       "3"

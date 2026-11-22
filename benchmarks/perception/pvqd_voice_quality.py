@@ -42,8 +42,16 @@ PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_breathiness",
     "cape_v_strain",
 )
-_REDUCED_ORDER_RETRY_STAMPS = analysis_method_versions(
-    ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False
+# Stamps of a corridor search with the reduced-order retry (#878), an adopted F4 refit
+# (#1351), or both.
+_RETRY_STAMPS = tuple(
+    analysis_method_versions(
+        ceiling_search_ran=True,
+        reduced_order_search_ran=reduced_order,
+        f4_refit_adopted=f4_refit,
+        per_vowel_only=False,
+    )
+    for reduced_order, f4_refit in ((True, False), (False, True), (True, True))
 )
 PVQD_PERCEPTION_MODEL_SCHEMA_VERSION = "pvqd-voice-quality-perception-v3"
 PVQD_PERCEPTION_MIN_FILE_COUNT = 296
@@ -222,11 +230,11 @@ def build_feature_target_table(
         )
     if not file_ids:
         raise ValueError("No PVQD benchmark rows were aligned to rating targets")
-    retry_versions = tuple(
-        (field, method_version(_REDUCED_ORDER_RETRY_STAMPS, field))
-        for field in FEATURE_METHOD_FIELDS
-    )
-    base_version_sets = set(row_method_versions) - {retry_versions}
+    retry_versions = {
+        tuple((field, method_version(stamps, field)) for field in FEATURE_METHOD_FIELDS)
+        for stamps in _RETRY_STAMPS
+    }
+    base_version_sets = set(row_method_versions) - retry_versions
     if len(base_version_sets) != 1:
         raise ValueError(
             "PVQD benchmark rows mix measurement method versions; re-run the suite "
@@ -314,17 +322,21 @@ def train_pvqd_voice_quality_model(
 
 
 def reduced_order_retry_versions(method_versions: dict[str, str]) -> dict[str, list[str]]:
-    """Versions the reduced-order formant retry stamps on the pinned measurements.
+    """Versions the formant retries stamp on the pinned measurements.
 
-    The retry ran on 5 of the 296 rated PVQD recordings (#878, #1128). They are
-    trained on and listed in the report, but 5 recordings cannot validate the
-    retry, so a model accepts these stamps with experimental evidence only.
+    The reduced-order retry ran on 5 of the 296 rated PVQD recordings (#878, #1128).
+    They are trained on and listed in the report, but 5 recordings cannot validate the
+    retry, so a model accepts these stamps with experimental evidence only. The F4
+    refit (#1351) changes dispersion and VTL, and the model was trained before it
+    existed, so its stamps are experimental too.
     """
-    return {
-        field: [stamped]
-        for field, version in method_versions.items()
-        if (stamped := method_version(_REDUCED_ORDER_RETRY_STAMPS, field)) != version
-    }
+    retries: dict[str, list[str]] = {}
+    for stamps in _RETRY_STAMPS:
+        for field, version in method_versions.items():
+            stamped = method_version(stamps, field)
+            if stamped != version and stamped not in retries.setdefault(field, []):
+                retries[field].append(stamped)
+    return {field: sorted(versions) for field, versions in retries.items() if versions}
 
 
 def perception_gate_summary(

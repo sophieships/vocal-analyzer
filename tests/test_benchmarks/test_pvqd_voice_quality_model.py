@@ -309,8 +309,8 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
     assert report.to_artifact_dict()["experimental_method_versions"] == {
         "corrected_h1_h2_db": ["3"],
         "h1_a3_db": ["3"],
-        "formants.formant_dispersion_hz": ["3"],
-        "formants.vtl_cm": ["3"],
+        "formants.formant_dispersion_hz": ["3", "4"],
+        "formants.vtl_cm": ["3", "4"],
         "formants.per_vowel.aggregate.f1_median": ["6"],
         "formants.per_vowel.aggregate.f2_median": ["6"],
         "formants.per_vowel.aggregate.f3_median": ["6"],
@@ -352,9 +352,15 @@ def test_training_keeps_retry_rows_and_lists_them() -> None:
     rows = tuple(
         _row(
             file_id,
-            analysis_method_version=RETRY_PIPELINE_METHODS
-            if file_id == "BL03"
-            else CURRENT_PIPELINE_METHODS,
+            analysis_method_version={
+                "BL03": RETRY_PIPELINE_METHODS,
+                # An adopted F4 refit (#1351) without the reduced-order retry.
+                "BL05": {
+                    **CURRENT_PIPELINE_METHODS,
+                    "formants.formant_dispersion_hz": "4",
+                    "formants.vtl_cm": "4",
+                },
+            }.get(file_id, CURRENT_PIPELINE_METHODS),
         )
         for file_id in file_ids
     )
@@ -367,4 +373,4 @@ def test_training_keeps_retry_rows_and_lists_them() -> None:
     assert report.file_count == 6
     assert report.method_versions["h1_a3_db"] == "2"
     assert report.method_versions["formants.per_vowel.evidence.segment_count"] == "3"
-    assert report.to_dict()["reduced_order_retry_file_ids"] == ["BL03"]
+    assert report.to_dict()["reduced_order_retry_file_ids"] == ["BL03", "BL05"]

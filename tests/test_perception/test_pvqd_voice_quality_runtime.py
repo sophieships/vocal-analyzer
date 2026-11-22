@@ -60,6 +60,12 @@ REDUCED_ORDER_PIPELINE_METHODS = {
     "formants.per_vowel.evidence.vowel_class_count": "4",
     "formants.per_vowel.evidence.mean_stability": "4",
 }
+# What an analysis records when the search also adopts the F4 refit (#1351).
+F4_REFIT = {
+    "formants.f4_median": "3",
+    "formants.formant_dispersion_hz": "4",
+    "formants.vtl_cm": "4",
+}
 
 
 def _result() -> AnalysisResult:
@@ -353,7 +359,10 @@ def test_artifact_without_declared_methods_does_not_load():
     [
         (CURRENT_PIPELINE_METHODS, "externally_validated", "externally validated perception"),
         (REDUCED_ORDER_PIPELINE_METHODS, "experimental", "experimental"),
+        ({**CURRENT_PIPELINE_METHODS, **F4_REFIT}, "experimental", "experimental"),
+        ({**REDUCED_ORDER_PIPELINE_METHODS, **F4_REFIT}, "experimental", "experimental"),
     ],
+    ids=["ordinary", "reduced-order", "f4-refit", "reduced-order-and-f4-refit"],
 )
 def test_shipped_artifact_predicts_for_current_pipeline_result(methods, evidence_status, tier):
     from vocal_analyzer.models.profiles import get_profile
@@ -446,19 +455,6 @@ def test_shipped_artifact_refuses_other_measurement_method(field):
 
     assert artifact is not None
     assert predict_pvqd_voice_quality(result, artifact) is None
-    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
-
-
-def test_shipped_artifact_withholds_ratings_after_an_adopted_f4_refit():
-    from vocal_analyzer.engine.method_versions import analysis_method_versions
-
-    result = _result()
-    result.analysis_method_version = analysis_method_versions(
-        ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False,
-        f4_refit_adopted=True,
-    )
-
-    assert predict_pvqd_voice_quality(result) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
