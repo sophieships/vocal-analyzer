@@ -4,33 +4,33 @@ Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
 - A five-formant ceiling-search winner with a median F4 bandwidth above 900 Hz
-  and a median F5 bandwidth of at most 600 Hz is refit with four formants at
-  the same ceiling (#1351). The refit is adopted only when it keeps F1-F3 close,
-  narrows F4, keeps F4 on at least half as many frames and raises the ranking
-  cost by at most 12; only an adopted refit stamps new method versions. On the
-  Hillenbrand /hVd/ vowels (one full run of `make bench-hillenbrand`) the refit
-  was adopted on 60 of 1,668 tokens, including 27 of the 29 tokens the #1357
-  diagnostic marks as a broad pole in the F4 slot. Their median absolute F4
-  error fell from 637.2 Hz to 66.4 Hz. Saved F4 mean absolute error fell from
-  162.1 Hz to 153.4 Hz (children 167.0 Hz to 160.5 Hz) and F4 within tolerance
-  rose from 77.9% to 79.4%. The refit also raises F1-F3 by a few percent: saved
-  F3 mean absolute error rose from 88.2 Hz to 91.9 Hz and F3 within tolerance
-  fell from 86.8% to 85.6%. Of the 33 other tokens whose saved formants changed,
-  F4 error fell on 8 and rose on 13, and F3 error fell on 7 and rose on 26.
-  The 900 Hz trigger and the support and cost limits were chosen on this corpus,
-  so these figures are in-sample. On synthetic klattwerk renders with a
-  configured F4, which the limits were not chosen on, median absolute F4 error
-  fell from 850 Hz to 38 Hz on 24 S1 renders
-  (refit adopted on 18) and from 388 Hz to 31 Hz on 36 H1 renders (adopted on
-  25). The PVQD perception model does not list the adopted-refit versions, so
-  an analysis that adopts the refit gets `incompatible_model` and no CAPE-V
-  ratings; a rejected retry keeps its rating.
+  and a median F5 bandwidth of at most 600 Hz, whose F4 sits within 850 Hz of F3
+  or has a median bandwidth of at least 1,100 Hz, is refit with four formants at
+  the same ceiling (#1351). The analyzer takes only F4 from the refit, and only
+  when the refit keeps F1-F3 within the identity limit and narrows F4; F1-F3,
+  per-vowel formants, voice quality and the timeline stay on the five-formant
+  fit. Only an adopted refit stamps new F4, dispersion and VTL method versions.
+  On the Hillenbrand /hVd/ vowels (one full run of `make bench-hillenbrand`) the
+  refit was adopted on 52 of 1,668 tokens, including 27 of the 29 tokens the
+  #1357 diagnostic marks as a broad pole in the F4 slot. Their median absolute
+  F4 error fell from 637.2 Hz to 73.4 Hz. Saved F4 mean absolute error fell from
+  162.1 Hz to 150.7 Hz (children 167.0 Hz to 157.2 Hz) and F4 within tolerance
+  rose from 77.9% to 79.5%. F1-F3 are unchanged on every token. On the 1,388
+  labeled tokens that are not candidates, F4 mean absolute error stayed at
+  151.7 Hz; of the 25 such tokens the refit changed, F4 error fell on 7 and rose
+  on 8. The two separator limits were chosen on this corpus, so these figures
+  are in-sample. On synthetic klattwerk renders with a configured F4, which the
+  limits were not chosen on, median absolute F4 error fell from 850 Hz to 38 Hz
+  on 24 S1 renders (F4 changed on 18) and from 388 Hz to 31 Hz on 36 H1 renders (F4 changed on 25). The PVQD perception model lists
+  the adopted-refit versions as experimental, so an analysis that adopts the
+  refit keeps its CAPE-V ratings at the experimental tier.
 - On the SpAA-LAB sustained female /e/, the adopted four-formant refit changed
-  the saved F4 from 3,382 Hz to 3,947 Hz and F3 from 2,868 Hz to 2,935 Hz
-  (#1351). An independent cepstral envelope placed F4 at 3,866 Hz and
-  autocorrelation LPC placed it at 3,912 Hz, so the earlier estimate fell in the
-  trough between F3 and F4. The corridor-on sustained-vowel baseline is
-  re-blessed for this row; the other nine SpAA vowels are unchanged.
+  the saved F4 from 3,382 Hz to 3,947 Hz, dispersion from 890.6 Hz to 1,060.1 Hz
+  and VTL from 19.65 cm to 16.51 cm; F3 stays at 2,868 Hz (#1351). An
+  independent cepstral envelope placed F4 at 3,866 Hz and autocorrelation LPC
+  placed it at 3,912 Hz, so the earlier estimate fell in the trough between F3
+  and F4. The corridor-on sustained-vowel baseline is re-blessed for this row;
+  the other nine SpAA vowels move by at most one rounding step.
 - Corrected H1-H2 and H1-A3 use the DC-normalized conjugate-pole response of Iseli,
   Shue & Alwan (2007), Eq. 1 (DOI 10.1121/1.2697522), at the 16 kHz preprocessing
   rate (#526). Tests check it against an independent polynomial transfer function
