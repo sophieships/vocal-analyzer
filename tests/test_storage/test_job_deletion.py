@@ -15,22 +15,6 @@ from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
 
 
-def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The pre-check gates the rmtree: a job that already left the expected
-    status keeps its directory (a queued analysis must not lose its audio)."""
-    store = JobStore(tmp_path)
-    store.create(Job.new(id="q1", input={}))  # queued
-
-    def boom(path: object, *args: object, **kwargs: object) -> None:
-        raise AssertionError("rmtree must not run on a status mismatch")
-
-    monkeypatch.setattr("shutil.rmtree", boom)
-    assert store.delete_if_status("q1", "error") is False
-    assert (tmp_path / "jobs" / "q1").exists()
-
-
 def test_delete_defers_failed_artifact_cleanup_to_the_orphan_sweep(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

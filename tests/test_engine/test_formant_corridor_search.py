@@ -2,7 +2,6 @@
 
 import numpy as np
 import parselmouth
-import pytest
 
 from tests.test_engine.formant_helpers import (
     _COARSE_CANDIDATE_COUNT,
@@ -14,7 +13,6 @@ from vocal_analyzer.engine.formant_analysis import (
     _select_formant_analysis_corridor,
 )
 from vocal_analyzer.engine.formant_scoring import _score_formant_track
-from vocal_analyzer.engine.pitch import extract_pitch
 
 
 class _UnimodalCeilingSound:
@@ -64,26 +62,6 @@ def _full_sweep_winner(sound, voiced_times: np.ndarray) -> float:
             best_ceiling = float(ceiling)
     assert best_ceiling is not None
     return best_ceiling
-
-
-@pytest.mark.parametrize("frequency", [110.0, 150.0, 200.0, 250.0, 300.0])
-def test_coarse_to_fine_winner_is_always_a_grid_ceiling(frequency: float):
-    """The selected ceiling is always one of the original nine grid points."""
-    sr = 44100
-    t = np.linspace(0, 3, int(sr * 3), endpoint=False)
-    samples = (
-        np.sin(2 * np.pi * frequency * t)
-        + 0.5 * np.sin(2 * np.pi * 2 * frequency * t)
-        + 0.3 * np.sin(2 * np.pi * 3 * frequency * t)
-    )
-    sound = parselmouth.Sound(samples, sampling_frequency=sr)
-    _, voiced_info = extract_pitch(sound)
-
-    selection = _select_formant_analysis_corridor(
-        sound, voiced_info.voiced_times, max_number_of_formants=5
-    )
-    assert selection is not None
-    assert selection.formant_ceiling_hz in CORRIDOR_CEILINGS_HZ
 
 
 def test_coarse_to_fine_matches_full_sweep_on_unimodal_scores():

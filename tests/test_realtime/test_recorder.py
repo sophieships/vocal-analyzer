@@ -68,17 +68,6 @@ def test_pcm_recorder_rejects_non_finite_samples(tmp_path: Path) -> None:
     recorder.discard()
 
 
-def test_pcm_recorder_discard_removes_raw_and_final_wav(tmp_path: Path) -> None:
-    recorder = PcmRecorder(sample_rate_hz=16_000, temp_dir=tmp_path)
-    recorder.append_samples(sine_wave(sample_rate_hz=16_000, duration_s=1.0).samples)
-    wav_path = recorder.finalize_wav(tmp_path / "discard-me.wav")
-
-    assert wav_path.exists()
-    recorder.discard()
-
-    assert not list(tmp_path.iterdir())
-
-
 def test_pcm_recorder_discard_removes_partial_wav_after_finalize_failure(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

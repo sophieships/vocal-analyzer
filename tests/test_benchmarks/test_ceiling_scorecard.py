@@ -1,6 +1,8 @@
 """Formant ceiling scorecard: window cutting, per-token Hillenbrand comparison, private skip."""
 
 import io
+import json
+import sys
 import wave
 from itertools import cycle
 from pathlib import Path
@@ -18,6 +20,7 @@ from benchmarks.ceiling_scorecard import (
     render_markdown,
     synthetic_section,
 )
+from benchmarks.validation import hillenbrand_compare
 from benchmarks.validation.hillenbrand_compare import compare_runs, read_tokens
 from vocal_analyzer.synthesis import SketchParams
 
@@ -375,3 +378,70 @@ def test_synthetic_d4_error_uses_the_saved_dispersion(monkeypatch: pytest.Monkey
         "abs_median_hz": 100.0,
         "abs_p90_hz": 100.0,
     }
+
+
+def test_the_scorecard_run_writes_selected_sections_and_the_hillenbrand_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    filler = "<180 Hz,5000.0,5000.0,True,False"
+    flags = "False,False,False,False,False,False"
+    for name, f1 in (("baseline", 710.0), ("candidate", 760.0)):
+        (tmp_path / name).mkdir()
+        _write_run(
+            tmp_path / name / "tokens.csv",
+            [f"m01ae,men,ae,{filler},{f1},1800.0,2600.0,3600.0,3700.0,400.0,0.0,{flags}"],
+        )
+    monkeypatch.setattr(
+        hillenbrand_compare,
+        "steady_state_labels",
+        lambda: {"m01ae": (700.0, 1800.0, 2600.0, 3600.0)},
+    )
+    output = tmp_path / "card"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "ceiling_scorecard",
+            "--output",
+            str(output),
+            "--sections",
+            "private",
+            "--hillenbrand-candidate",
+            str(tmp_path / "candidate"),
+            "--hillenbrand-baseline",
+            str(tmp_path / "baseline"),
+        ],
+    )
+
+    ceiling_scorecard.main()
+
+    card = json.loads((output / "scorecard.json").read_text())
+    assert {name: section["status"] for name, section in card.items()} == {
+        "synthetic": "skipped",
+        "librispeech": "skipped",
+        "private": "skipped",
+        "acceptance": "skipped",
+        "hillenbrand": "measured",
+    }
+    lines = (output / "scorecard.md").read_text().splitlines()
+    assert "Section synthetic not selected." in lines
+    assert "Private recordings skipped: no --private-dir given." in lines
+    f1 = next(line for line in lines if line.startswith("| all (1) | F1 |"))
+    assert f1.startswith("| all (1) | F1 | 1 | 10.0 | 60.0 | 1: 10.0 / 60.0 |")
+    assert f1.endswith("| 0 | 1 | 0 | 0 |")
+    f2 = next(line for line in lines if line.startswith("| all (1) | F2 |"))
+    assert f2.endswith("| 100.0% / 100.0% | 0 | 0 | 0 | 0 |")
+
+
+def test_the_scorecard_run_refuses_an_unknown_section(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        sys, "argv", ["ceiling_scorecard", "--output", str(tmp_path), "--sections", "synthetic,x"]
+    )
+
+    with pytest.raises(SystemExit) as refused:
+        ceiling_scorecard.main()
+
+    assert refused.value.code == 2
+    assert not (tmp_path / "scorecard.json").exists()

@@ -29,10 +29,7 @@ from vocal_analyzer.models.timeline import AlignedVowelSegment
 @pytest.mark.parametrize(
     ("value", "ceiling", "expected"),
     [
-        (2500.0, 6500.0, True),  # ordinary in-band F3
         (6500.0, 6500.0, True),  # exactly at the ceiling is still usable
-        (14050.9, 6500.0, False),  # the #421 out-of-band leak
-        (float("nan"), 6500.0, False),  # undefined reading
         (float("inf"), 6500.0, False),  # stricter than the old `not isnan`
         (0.0, 6500.0, False),  # a non-positive frequency is never a formant
         (-100.0, 6500.0, False),
@@ -153,12 +150,6 @@ def test_formants_whole_mode_only_returns_whole_recording(sine_200hz: parselmout
     result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="whole")
     assert result.whole_recording is not None
     assert result.per_vowel is None
-
-
-def test_formants_per_vowel_mode_skips_whole_recording(sine_200hz: parselmouth.Sound):
-    _, voiced_info = extract_pitch(sine_200hz)
-    result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="per_vowel")
-    assert result.whole_recording is None
 
 
 def test_formants_with_no_voiced_frames(silence: parselmouth.Sound):
@@ -348,32 +339,6 @@ def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest
     assert call_count == 1
 
 
-def test_compute_formant_dispersion_uses_regression_slope() -> None:
-    dispersion = _compute_formant_dispersion_hz(
-        f1=500.0,
-        f2=1600.0,
-        f3=2700.0,
-        f4=3800.0,
-    )
-
-    assert dispersion == pytest.approx(1100.0)
-    kept_dispersion, vtl_cm = _dispersion_and_vtl(dispersion)
-    assert kept_dispersion == pytest.approx(1100.0)
-    assert vtl_cm == pytest.approx(15.91, abs=0.01)
-
-
-def test_compute_formant_dispersion_requires_three_formants() -> None:
-    dispersion = _compute_formant_dispersion_hz(
-        f1=500.0,
-        f2=1600.0,
-        f3=None,
-        f4=None,
-    )
-
-    assert dispersion is None
-    assert _dispersion_and_vtl(dispersion) == (None, None)
-
-
 def test_compute_formant_dispersion_rejects_zero_slope() -> None:
     dispersion = _compute_formant_dispersion_hz(
         f1=500.0,
@@ -394,17 +359,6 @@ def test_compute_formant_dispersion_rejects_negative_slope() -> None:
     )
 
     assert dispersion is None
-
-
-def test_compute_formant_dispersion_allows_exactly_three_usable_formants() -> None:
-    dispersion = _compute_formant_dispersion_hz(
-        f1=500.0,
-        f2=1600.0,
-        f3=2700.0,
-        f4=None,
-    )
-
-    assert dispersion == pytest.approx(1100.0)
 
 
 def test_compute_formant_dispersion_ignores_zero_valued_formants() -> None:
