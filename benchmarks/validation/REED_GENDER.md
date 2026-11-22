@@ -22,8 +22,8 @@ reported gender identity. All nine nonbinary speakers qualify. The comparison
 groups match on the word list, performed story, Rainbow Passage and a public
 single-file EGG capture. A fixed hash of the participant code orders eligible
 women and men before selection. The dataset description reports 69
-participants aged 18 to 30. The demographics CSV has 68 rows with birth years
-from 1933 to 1995, and only the 1933 row falls outside 1980 to 1995. Age is
+participants aged 18 to 30. The demographics CSV has 68 rows, and one birth
+year falls outside 1980 to 1995. Age is
 therefore outside the matching criteria. Sex assigned at birth and the
 affective perception data are unused.
 
@@ -128,20 +128,10 @@ speakers, with a median of 2.19%.
 ### Tasks that could not be scored
 
 Six tasks from three speakers, two nonbinary and one man, failed alignment
-on both the word list and the story ("No consistent alignment"). The
-figures below come from a separate one-off run of the same alignment code
-that printed each capture's length, channel level and anchor matches. Capture
-length does not explain it: their EGG captures run 232.1 s to 317.9 s,
-inside the range of scored captures. The man's EGG capture is near-silent
-on both channels (RMS -84.1 dBFS against -45.4 dBFS or louder elsewhere),
-and no anchor correlates above 0.19. The two nonbinary speakers' captures
-carry signal at ordinary levels, and single anchors match with
-correlation up to 0.79, but the matched offsets disagree: in the closest
-case four anchors fall between 104.7 s and 106.3 s, and elsewhere they
-scatter over minutes. The primary task recording does not map onto the
-EGG capture with one time offset, which fits an edited or separately
-recorded primary file; the data cannot say which. Losing two of nine
-nonbinary speakers leaves the nonbinary figures on seven.
+on both the word list and the story: fewer than three of the six anchors
+matched on either channel within 0.20 s of each other ("No consistent
+alignment" in the local coverage table). Losing two of nine nonbinary
+speakers leaves the nonbinary figures on seven.
 
 ### Creak candidates and formants
 
