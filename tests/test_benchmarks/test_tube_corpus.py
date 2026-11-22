@@ -1,6 +1,7 @@
 """The tube-truth corpus: its grid, its speakers and the truth each render carries."""
 
 import numpy as np
+import parselmouth
 import pytest
 
 from benchmarks.tube.corpus import (
@@ -46,3 +47,30 @@ def test_sentence_truth_moves_between_the_vowels_of_the_sentence() -> None:
     assert SENTENCES[0][1][0] == "i"
     assert vowel_i < schwa < vowel_a
     assert len(rendered.samples) == round((8 * 0.25 + TAIL_S) * 48_000)
+
+
+def test_static_vowel_noise_repeats_per_entry_and_differs_between_entries() -> None:
+    first = render_static(StaticVowel("tube-seed-a", "schwa", 15.5, 120.0, "modal"))
+    again = render_static(StaticVowel("tube-seed-a", "schwa", 15.5, 120.0, "modal"))
+    other = render_static(StaticVowel("tube-seed-b", "schwa", 15.5, 120.0, "modal"))
+
+    np.testing.assert_array_equal(first.samples, again.samples)
+    assert not np.array_equal(first.samples, other.samples)
+
+
+def test_sentence_pitch_follows_each_vowel_semitone_offset() -> None:
+    rendered = render_sentence(Speaker("tube-test", 15.5, 165.0, "modal"), 0)
+    sound = parselmouth.Sound(rendered.samples, rendered.sample_rate_hz)
+    pitch = sound.to_pitch(time_step=0.005, pitch_floor=75.0, pitch_ceiling=400.0)
+
+    def median_f0(start_s: float, end_s: float) -> float:
+        times = pitch.xs()
+        values = pitch.selected_array["frequency"]
+        window = values[(times >= start_s) & (times <= end_s) & (values > 0)]
+        return float(np.median(window))
+
+    vowel_i = median_f0(0.355, 0.395)
+    vowel_o = median_f0(1.105, 1.145)
+
+    assert vowel_o == pytest.approx(165.0, rel=0.01)
+    assert vowel_i / vowel_o == pytest.approx(1.1225, rel=0.01)
