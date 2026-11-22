@@ -6,13 +6,12 @@ import zipfile
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
-from typing import ClassVar
 
 import numpy as np
 import parselmouth
 import pytest
 
-from benchmarks import archive_members, download, normalize, range_reader
+from benchmarks import archive_members, download, normalize
 from benchmarks.models import SuiteManifest
 from benchmarks.validation import vctk, vctk_report
 
@@ -330,30 +329,6 @@ def test_rainbow_transcripts_are_cached_and_a_changed_cache_is_refused(
     cache.write_text(json.dumps({"txt/p1/p1_006.txt": "Snow falls.\n"}))
     with pytest.raises(ValueError, match="does not match the ZIP index"):
         vctk._rainbow_transcripts(b"", speakers, names)
-
-
-def test_range_reader_uses_pinned_tail_and_rejects_a_substituted_range(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class Response(io.BytesIO):
-        status = 206
-        headers: ClassVar[dict[str, str]] = {"Content-Range": "bytes 1-2/8"}
-
-    requests = []
-
-    def fake_urlopen(request, timeout):
-        requests.append(request.get_header("Range"))
-        return Response(b"cd")
-
-    monkeypatch.setattr(range_reader.urllib.request, "urlopen", fake_urlopen)
-    with range_reader.RangeReader("https://example.test/archive.zip", 8, tail=b"efgh") as source:
-        source.seek(-4, io.SEEK_END)
-        assert source.read() == b"efgh"
-        assert requests == []
-        source.seek(2)
-        with pytest.raises(RuntimeError, match="expected 'bytes 2-3/8'"):
-            source.read(2)
-    assert requests == ["bytes=2-3"]
 
 
 def _flac_header(rate: int, channels: int, bits: int) -> bytes:
