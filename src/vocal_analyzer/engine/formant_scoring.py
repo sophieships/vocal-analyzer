@@ -163,7 +163,9 @@ def _score_formant_track(
         medians.append(median)
         defined_times = voiced_times[~nan_mask]
         widths = _sample_track(formant.get_bandwidth_at_time, formant_index, defined_times)
-        bandwidths.append(_median_or_nan(widths))
+        # One undefined bandwidth makes the median NaN, which keeps the broad-slot
+        # trigger off, so the search for F1-F3 is the one before the F4 refit.
+        bandwidths.append(float(np.median(widths)) if len(widths) else math.nan)
         if len(valid) > 1:
             diffs = np.diff(valid)
             # Normalize per formant so tracks are compared on relative
