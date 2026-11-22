@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -91,3 +92,60 @@ def test_frames_round_trip_through_npz(tmp_path: Path) -> None:
     ]
     assert loaded[0].estimated_hz.tolist() == [0.0, 121.0]
     assert np.isnan(loaded[0].egg_hz[1])
+
+
+def test_a_run_rebuilt_from_saved_frames_reports_screening_and_thresholds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    voiced = [200.0] * 8 + [0.0, 0.0]
+    disputed = [300.0, 300.0, np.nan, 0.0, 200.0, 200.0, 200.0, 200.0, 0.0, 0.0]
+    rows = [_row("F01", voiced, voiced, disputed)] + [
+        _row(speaker, voiced, voiced, voiced) for speaker in ("F02", "M01", "M02")
+    ]
+    ptdb_expansion.save_frames(tmp_path / "frames.npz", rows)
+    output = tmp_path / "run"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "ptdb_expansion",
+            "--frames",
+            str(tmp_path / "frames.npz"),
+            "--iterations",
+            "20",
+            "--output",
+            str(output),
+        ],
+    )
+
+    ptdb_expansion.main()
+
+    report = json.loads((output / "report.json").read_text())
+    assert (report["rows"], report["speakers"]) == (4, 4)
+    f01 = report["screening_by_speaker"][0]
+    assert f01 == {
+        "speaker_id": "F01",
+        "rows": 1,
+        "ref_voiced_frames": 8,
+        "egg_adjudicated_frames": 6,
+        "egg_unvoiced_frames": 1,
+        "masked_frames": 2,
+        "mask_rate": 0.25,
+        "mask_rate_of_adjudicated": 0.333333,
+    }
+    assert report["auxiliary_columns"]["masked"] == {
+        "frames": 2,
+        "voicing_probability": 1.0,
+        "peak_correlation": 0.9,
+    }
+    assert report["auxiliary_columns"]["kept_adjudicated"]["frames"] == 28
+    gross = next(
+        row for row in report["screened"]["thresholds"] if row["metric"] == "gross_pitch_error_rate"
+    )
+    assert (gross["derived"], gross["derived_ci95"], gross["current_pass_rate"]) == (
+        0.0,
+        [0.0, 0.0],
+        1.0,
+    )
+    assert gross["held_out_pass_rate"] == {"odd_to_even": 1.0, "even_to_odd": 1.0}
+    assert not (output / "frames.npz").exists()
+    assert (output / "report.md").read_text().startswith("#")
