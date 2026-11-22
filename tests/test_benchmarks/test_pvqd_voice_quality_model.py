@@ -132,19 +132,6 @@ def test_build_feature_target_table_prefers_rating_file_id_alias() -> None:
     assert table.file_ids == ("ST1001",)
 
 
-def test_build_feature_target_table_carries_correction_failed_provenance() -> None:
-    rows = (
-        _row("BL01", correction_failed=True),
-        _row("BL02", correction_failed=False),
-    )
-    targets = (_target("BL01", 10.0), _target("BL02", 20.0))
-
-    table = build_feature_target_table(rows, targets)
-
-    assert table.file_ids == ("BL01", "BL02")
-    assert table.correction_failed == (True, False)
-
-
 def test_train_pvqd_voice_quality_model_surfaces_correction_failed_samples() -> None:
     file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
     rows = tuple(

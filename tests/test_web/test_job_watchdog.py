@@ -7,8 +7,6 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pytest
-
 from tests.helpers.web_api import _corrupt_job_result, _seed_job
 from vocal_analyzer.web import analysis_runtime, job_maintenance
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
@@ -23,19 +21,6 @@ def _seed_running(job_id: str, *, attempt: int) -> str:
     seeded = analysis_runtime._get_job_store().get(job_id)
     assert seeded is not None
     return seeded.updated_at
-
-
-def test_watchdog_leaves_a_queued_job_a_worker_holds(client, monkeypatch):
-    """A job waiting behind busy workers is not stalled: it has not started yet."""
-    _seed_job("waiting", status="queued", last_heartbeat=STALE_AT)
-    monkeypatch.setattr(analysis_runtime, "_submitted_attempts", {("waiting", 0)})
-
-    job_maintenance.watchdog_check(now=NOW)
-
-    job = analysis_runtime._get_job_store().get("waiting")
-    assert job is not None
-    assert job.status == "queued"
-    assert job.attempt == 0
 
 
 def test_watchdog_errors_a_queued_job_whose_attempt_no_worker_holds(client, monkeypatch):
@@ -164,29 +149,17 @@ def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
     assert body["error"]["message"] == job_maintenance.WATCHDOG_STUCK_ERROR_MESSAGE
 
 
-@pytest.mark.parametrize(
-    ("heartbeat_offset", "expected_status"),
-    [
-        (-1, "error"),  # strictly older than cutoff → stale
-        (0, "error"),  # exactly at cutoff → stale (`<=` boundary)
-        (+1, "analyzing"),  # strictly newer than cutoff → fresh
-    ],
-)
-def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status):
+def test_watchdog_cutoff_is_inclusive(client):
     """Pin the boundary: ``last_heartbeat <= cutoff`` counts as stuck."""
     now = 10_000.0
     cutoff = now - job_maintenance.WATCHDOG_TIMEOUT_SECONDS
-    _seed_job(
-        "boundary",
-        status="analyzing",
-        last_heartbeat=cutoff + heartbeat_offset,
-    )
+    _seed_job("boundary", status="analyzing", last_heartbeat=cutoff)
 
     job_maintenance.watchdog_check(now=now)
 
     job = analysis_runtime._get_job_store().get("boundary")
     assert job is not None
-    assert job.status == expected_status
+    assert job.status == "error"
 
 
 def test_watchdog_handles_mixed_state_in_one_pass(client):

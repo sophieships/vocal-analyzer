@@ -15,6 +15,7 @@ from benchmarks.phone_aligner.corpus import ARCHIVES as PHONE_ALIGNER_ARCHIVES
 from benchmarks.phone_aligner.lexicon import CMUDICT
 from benchmarks.resonance_scale.corpus import ARCHIVES as RESONANCE_SCALE_ARCHIVES
 from benchmarks.validation.avid import ARCHIVES as AVID_ARCHIVES
+from benchmarks.validation.vctk import ARCHIVE as VCTK_ARCHIVE
 
 
 def render_license_matrix() -> str:
@@ -31,6 +32,7 @@ def render_license_matrix() -> str:
         ("vocadito", VOCADITO_ARCHIVES),
         ("svd-egg", SVD_EGG_ARCHIVES),
         ("avid", AVID_ARCHIVES),
+        ("vctk-continuity", {VCTK_ARCHIVE.key: VCTK_ARCHIVE}),
         ("phone-aligner", {**PHONE_ALIGNER_ARCHIVES, CMUDICT.key: CMUDICT}),
         ("resonance-scale", RESONANCE_SCALE_ARCHIVES),
     ):

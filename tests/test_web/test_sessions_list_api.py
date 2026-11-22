@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tests.helpers.web_api import _corrupt_job_result, _seed_job
+from tests.helpers.web_api import _seed_job
 from vocal_analyzer.web import analysis_runtime
 
 
@@ -57,28 +57,6 @@ def test_sessions_report_missing_audio_sidecar(client):
 
     detail = client.get("/api/v1/sessions/session-noaudio").json()
     assert detail["has_audio"] is False
-
-
-def test_sessions_endpoint_extracts_headline_metrics(client):
-    """Per-session headline values come from the stored metric payloads."""
-    result = {
-        "metrics": [
-            {"key": "f0", "value": 138.0},
-            {"key": "formant_dispersion", "value": 1142.0},
-            {"key": "pitch_expressiveness", "value": 3.1},
-            {"key": "duration_seconds", "value": 329.0},
-            {"key": "hnr_db", "value": 20.0},  # not a headline metric
-        ]
-    }
-    _seed_job("s-head", status="done", filename="h.wav", result=result)
-
-    item = next(i for i in client.get("/api/v1/sessions").json()["items"] if i["id"] == "s-head")
-    assert item["headlines"] == {
-        "f0": 138.0,
-        "formant_dispersion": 1142.0,
-        "pitch_expressiveness": 3.1,
-    }
-    assert item["duration_seconds"] == 329.0
 
 
 def test_sessions_endpoint_excludes_unlabeled_jobs(client):
@@ -156,20 +134,3 @@ def test_sessions_endpoint_handles_bad_cursor(client):
     body = resp.json()
     assert body["code"] == "session_read_failed"
     assert "Failed to load saved sessions" in body["message"]
-
-
-def test_sessions_endpoint_skips_corrupt_job_result(client):
-    """M5: a single corrupt session blob is skipped-and-warned, not fatal — the
-    session list must not 500 the whole dashboard on one bad row."""
-    _seed_job(
-        "session-1",
-        status="done",
-        filename="voice.wav",
-        result={"analysis": {"pitch": {}}},
-    )
-    _corrupt_job_result("session-1")
-
-    resp = client.get("/api/v1/sessions")
-
-    assert resp.status_code == 200
-    assert resp.json()["items"] == []

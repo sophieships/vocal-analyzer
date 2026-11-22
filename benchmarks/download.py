@@ -9,7 +9,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from benchmarks.archive_cache import DIRECT_SOURCE_FORMATS, archive_path, download_archive
+from benchmarks.archive_cache import archive_path, download_archive, is_direct_source
 from benchmarks.archive_members import (
     _copy_tar_member,
     _copy_tar_members,
@@ -33,6 +33,7 @@ from benchmarks.validation import (
     ptdb_tug,
     svd,
     synthetic_formants,
+    vctk,
     world_resynth,
 )
 
@@ -52,6 +53,9 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
     spec = manifest.archive(entry.archive_key)
     if spec.key == munson_dolquist.OSF_ARCHIVE_KEY:
         munson_dolquist.materialize_wav(spec, entry, raw_path, force=force)
+        return raw_path
+    if spec.format == "vctk_zip":
+        vctk.materialize_entries(spec, [(entry, raw_path)], force=force)
         return raw_path
     if spec.format == "klattwerk_anchors":
         klattwerk_anchors.materialize_entry(spec, entry, raw_path, force=force)
@@ -122,6 +126,11 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
 
     for archive_key, archive_entries in entries_by_archive.items():
         spec = manifest.archive(archive_key)
+        if spec.format == "vctk_zip":
+            targets = [(entry, _raw_entry_path(manifest, entry)) for entry in archive_entries]
+            vctk.materialize_entries(spec, targets, force=force)
+            resolved.update({entry.entry_id: str(path) for entry, path in targets})
+            continue
         if spec.format in {"klattwerk_anchors", "world_resynth"}:
             for entry in archive_entries:
                 resolved[entry.entry_id] = str(materialize_entry(manifest, entry, force=force))
@@ -216,7 +225,7 @@ def digest_report(manifest: SuiteManifest) -> list[dict[str, str]]:
     """Return computed archive digests for the downloaded archives."""
     rows: list[dict[str, str]] = []
     for spec in manifest.archives.values():
-        if spec.format in DIRECT_SOURCE_FORMATS:
+        if is_direct_source(spec):
             continue
         path = archive_path(spec)
         if not path.exists():

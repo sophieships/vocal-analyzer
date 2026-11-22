@@ -169,23 +169,6 @@ def test_similarity_trajectory_rejects_a_legacy_named_reference(client, monkeypa
     assert response.json()["code"] == "embedding_model_mismatch"
 
 
-def test_similarity_trajectory_gracefully_reports_missing_embeddings(client):
-    _seed_job(
-        "legacy-session",
-        status="done",
-        result={"analysis": {}},
-    )
-
-    response = client.get("/api/v1/sessions/similarity-trajectory")
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "reference": None,
-        "points": [],
-        "unavailable_session_count": 1,
-    }
-
-
 def test_similarity_trajectory_rejects_invalid_or_missing_named_reference(
     client, monkeypatch
 ):

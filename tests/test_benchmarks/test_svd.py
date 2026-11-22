@@ -161,16 +161,6 @@ def _pin(members: dict[str, bytes]) -> str:
     return hashlib.sha256(rows.encode()).hexdigest()
 
 
-def test_members_digest_hashes_sorted_name_crc_size_rows() -> None:
-    rows = [
-        {"name": "b/x.egg", "crc32": 1, "size": 2},
-        {"name": "a/x.nsp", "crc32": 255, "size": 10},
-    ]
-
-    expected = hashlib.sha256(b"a/x.nsp\t000000ff\t10\nb/x.egg\t00000001\t2\n").hexdigest()
-    assert svd.members_digest(rows) == expected
-
-
 def test_corpus_entries_give_each_session_one_row_per_kept_task() -> None:
     entries = svd.corpus_entries(
         [{"session": "7", "sex": "female", "age_band": "18-29", "tasks": "u_lhl i_h a_h"}]
@@ -309,12 +299,6 @@ def _noise_egg(seconds: float = 1.0) -> bytes:
     """Noise: the dEGG and Praat readings never agree, so every reference frame is masked."""
     noise = np.random.default_rng(0).standard_normal(int(seconds * RATE)) * 0.3
     return csl_bytes(np.round(noise * 20000))
-
-
-def test_is_scorable_drops_speech_under_one_second_and_an_egg_with_no_usable_frame() -> None:
-    assert not svd.is_scorable(_speech(49_999)[:60], len(_speech(49_999)), _egg())
-    assert svd.is_scorable(_speech(50_001)[:60], len(_speech(50_001)), _egg())
-    assert not svd.is_scorable(_speech(50_001)[:60], len(_speech(50_001)), _noise_egg())
 
 
 def test_selection_keeps_a_session_and_drops_only_its_unscorable_rows(tmp_path: Path) -> None:

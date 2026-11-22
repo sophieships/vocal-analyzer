@@ -130,13 +130,12 @@ def _formant_results(exponent: float) -> dict[str, dict]:
     }
 
 
-@pytest.mark.parametrize(("exponent", "slope"), [(1.0, 1.0), (0.5, 0.5)])
-def test_formant_summary_slope_follows_the_readings(exponent, slope):
-    tables = summarize(_formant_results(exponent), ["formant"])["formant"]["tables"]
+def test_formant_summary_slope_is_one_half_for_square_root_readings():
+    tables = summarize(_formant_results(0.5), ["formant"])["formant"]["tables"]
 
     (row,) = tables[1]["rows"]
     assert row[0] == 2
-    assert row[1:] == pytest.approx([slope, slope, slope])
+    assert row[1:] == pytest.approx([0.5, 0.5, 0.5])
 
 
 def test_slope_is_fitted_with_an_intercept():

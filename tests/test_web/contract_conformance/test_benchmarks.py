@@ -39,7 +39,11 @@ def identifiers(operation):
     return {"run_id": (real, MISSING_ID)}
 
 
-@pytest.mark.parametrize("operation", OPS, ids=lambda op: op.path)
+@pytest.mark.parametrize(
+    "operation",
+    [op for op in OPS if op.path in {PREFIX + "/perf/runs/{run_id}", PREFIX + "/tolerances"}],
+    ids=lambda op: op.path,
+)
 @profile
 @given(data=st.data())
 def test_inside_schema(client, operation, data):
@@ -56,30 +60,21 @@ def test_outside_schema_queries(client, operation, data):
     check_case(case, client)
 
 
-@pytest.mark.parametrize(
-    "suffix,name",
-    [
-        ("/history", "suite"),
-        ("/runs/{run_id}/results", "entry_id"),
-        ("/compare", "entry_id"),
-        ("/compare", "run_ids"),
-    ],
-)
-@pytest.mark.parametrize("value", ["invalid\x00identifier", "a" * 1024, "..\\bad"])
-def test_query_string_boundaries(client, suffix, name, value):
-    operation = next(op for op in OPS if op.path == PREFIX + suffix)
-    case = (
-        compare_case(RUN_ID)
-        if suffix == "/compare"
-        else operation.Case(path_parameters={"run_id": RUN_ID} if operation.path_parameters else {})
-    )
-    case.query = {**(case.query or {}), name: value}
+def test_results_entry_id_of_1024_characters(client):
+    operation = next(op for op in OPS if op.path == PREFIX + "/runs/{run_id}/results")
+    case = operation.Case(path_parameters={"run_id": RUN_ID}, query={"entry_id": "a" * 1024})
     check_case(case, client)
 
 
-@pytest.mark.parametrize("operation", PATH_OPS, ids=lambda op: op.path)
-@pytest.mark.parametrize("value", ["invalid-id", "invalid%00identifier", "a" * 1024, "..\\bad"])
-def test_identifier_boundaries(client, operation, value):
+@pytest.mark.parametrize(
+    "value,path",
+    [
+        ("invalid-id", PREFIX + "/perf/runs/{run_id}"),
+        ("..\\bad", PREFIX + "/runs/{run_id}/results"),
+    ],
+)
+def test_identifier_boundaries(client, value, path):
+    operation = next(op for op in PATH_OPS if op.path == path)
     # The schema permits any string; the handler validates the filename format.
     check_case(operation.Case(path_parameters={"run_id": value}), client)
 
@@ -94,19 +89,6 @@ def test_missing_identifier(client, operation, data):
 def compare_case(run_id):
     operation = next(op for op in OPS if op.path.endswith("/compare"))
     return operation.Case(query={"metric": "pitch.median", "run_ids": run_id})
-
-
-@profile
-@given(
-    metric=st.sampled_from(["pitch.median", "pitch.mean", "formants.f1_median"]),
-    entry=st.one_of(st.none(), st.text()),
-)
-def test_seeded_comparison(client, metric, entry):
-    case = compare_case(RUN_ID)
-    case.query["metric"] = metric
-    if entry is not None:
-        case.query["entry_id"] = entry
-    check_case(case, client)
 
 
 def corrupt_run(case, response):

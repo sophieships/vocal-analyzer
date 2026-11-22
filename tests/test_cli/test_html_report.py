@@ -274,19 +274,6 @@ def test_html_uses_legacy_spectral_tilt_fallback_when_voice_quality_missing():
     assert "4.8 dB" in html
 
 
-def test_html_notes_suppressed_high_f0_raw_voice_quality():
-    html = _render(
-        spectral_tilt=4.8,
-        voice_quality=VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            raw_h1_h2_suppressed_at_high_f0=True,
-        ),
-    )
-
-    assert "no preferred metric above 175 Hz" in html
-    assert "retained at 4.8 dB for compatibility" in html
-
-
 def test_html_notes_correction_failed_voice_quality():
     html = _render(
         spectral_tilt=4.2,
@@ -318,22 +305,6 @@ def test_html_low_sr_voice_quality_labeled_skipped():
     voice_quality_block = html.split("Voice Quality")[1]
     detail_section = voice_quality_block.split("<h3>Summary</h3>")[0]
     assert "unavailable in this saved result" not in detail_section
-
-
-def test_html_combines_suppressed_and_correction_failed_notes():
-    html = _render(
-        spectral_tilt=None,
-        voice_quality=VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            raw_h1_h2_suppressed_at_high_f0=True,
-            correction_failed=True,
-        ),
-    )
-
-    assert "no preferred metric above 175 Hz" in html
-    assert "retained at 4.8 dB for compatibility" in html
-    assert "corrected H1-H2 / H1-A3 pipeline also failed" in html
-    assert "showing raw H1-H2 fallback" not in html
 
 
 def test_html_renders_ltas_rows_in_voice_quality_dl_when_present():

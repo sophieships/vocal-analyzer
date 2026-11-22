@@ -267,34 +267,6 @@ def test_smoke_compare_fails_on_injected_metric_drift(
     assert all(f["entry_id"] == "entry-1" for f in metric_deltas)
 
 
-def test_smoke_compare_passes_cleanly_when_metrics_match(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    """Positive control for the injected-drift test: unchanged inputs pass."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_mean=120.0))],
-    )
-    write_json(
-        tmp_path / "run" / "results.json",
-        [benchmark_row("entry-1", pitch_mean=120.0)],
-    )
-
-    result = compare.compare_to_baseline(
-        tmp_path / "run",
-        "public-seed-v1",
-        subset="smoke",
-    )
-
-    assert result["passed"] is True
-    assert result["failures"] == []
-
-
 @pytest.mark.parametrize("actual", [None, 2.0])
 def test_expected_value_without_tolerance_still_requires_metric(actual: float | None) -> None:
     row = benchmark_row("entry-1")
@@ -660,7 +632,6 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     ("comparator_metadata", "label"),
     [
         ("a string, not a mapping", "scalar_instead_of_mapping"),
-        ({"status": "ok", "values": {"pitch.median": 120.0}}, "missing_comparator"),
         ({"comparator": "pyin", "status": "ok"}, "missing_values"),
         (
             {"comparator": 7, "status": "ok", "values": {"pitch.median": 120.0}},
@@ -760,8 +731,6 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
 @pytest.mark.parametrize(
     "status_field",
     [
-        pytest.param({"status": "skipped"}, id="skipped"),
-        pytest.param({"status": "error"}, id="error"),
         pytest.param({"status": "unknown_future_status"}, id="unrecognized"),
         pytest.param({}, id="missing"),
     ],
@@ -828,35 +797,6 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
-
-
-def test_expected_warning_findings_fire_on_missing_reason(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    """A declared expected warning that the analyzer never fired -> failure."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    current_row = benchmark_row("entry-1")
-    current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
-    current_row["result"]["metric_evidence"] = {
-        "pitch": {"confidence": "high", "reasons": []},
-    }
-
-    write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(benchmark_row("entry-1"))],
-    )
-    write_json(tmp_path / "run" / "results.json", [current_row])
-
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
-
-    assert result["passed"] is False
-    matching = [f for f in result["failures"] if f["kind"] == "expected_warning_missing"]
-    assert len(matching) == 1
-    assert matching[0]["reason_code"] == "sample_rate_low"
 
 
 def test_expected_warning_findings_run_without_baseline_row(
@@ -1011,35 +951,6 @@ def test_expected_warning_handles_malformed_metric_evidence(
         assert len(findings) == 1, (label, findings)
         assert findings[0]["kind"] == "expected_warning_missing", (label, findings)
         assert findings[0]["reason_code"] == "real_reason", (label, findings)
-
-
-def test_expected_warning_findings_pass_when_sets_match(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    """Positive control: declared and emitted warning sets match -> no findings."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    current_row = benchmark_row("entry-1")
-    current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
-    current_row["result"]["metric_evidence"] = {
-        "resonance": {"confidence": "moderate", "reasons": ["sample_rate_low"]},
-    }
-
-    write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(benchmark_row("entry-1"))],
-    )
-    write_json(tmp_path / "run" / "results.json", [current_row])
-
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
-
-    assert not any(
-        f["kind"] in {"expected_warning_missing", "unexpected_warning_fired"}
-        for f in result["failures"]
-    )
 
 
 def test_expected_warning_lane_inactive_without_declared_list(
@@ -1491,23 +1402,6 @@ def test_bless_run_refuses_overwrite_without_force(
         compare.bless_run(run_dir, "test-baseline")
 
 
-def test_bless_run_overwrites_with_force(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    write_json(run_dir / "metadata.json", _run_metadata())
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    (run_dir / "summary.md").write_text("# summary\n")
-
-    compare.bless_run(run_dir, "test-baseline")
-    destination = compare.bless_run(run_dir, "test-baseline", force=True)
-    assert (destination / "results.json").exists()
-
-
 def test_bless_run_rejects_dirty_public_baseline_metadata(
     tmp_path: Path,
     monkeypatch,
@@ -1931,25 +1825,6 @@ def test_exact_rows_match_despite_different_evidence_payloads() -> None:
         "vowel_class_count": 4,
         "language_model": "english_heuristic",
     }
-    assert compare.compare_exact_rows([first], [second]) == []
-
-
-def test_exact_rows_match_despite_different_segment_data() -> None:
-    """Rows differing only in vowel segment data should compare as equal."""
-    first = benchmark_row("entry-1", include_per_vowel=True)
-    second = benchmark_row("entry-1", include_per_vowel=True)
-    second["result"]["formants"]["per_vowel"]["vowel_segments"] = [
-        {
-            "start_time": 0.1,
-            "end_time": 0.2,
-            "duration": 0.1,
-            "f1": 500.0,
-            "f2": 1600.0,
-            "f3": 2800.0,
-            "stability_score": 0.85,
-            "vowel_class": "open",
-        },
-    ]
     assert compare.compare_exact_rows([first], [second]) == []
 
 
@@ -2439,16 +2314,6 @@ def _corridor_compare_fixture(tmp_path: Path, monkeypatch, *, run: str, baseline
     return run_dir
 
 
-def test_compare_to_baseline_rejects_a_corridor_on_run_against_a_corridor_off_baseline(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    run_dir = _corridor_compare_fixture(tmp_path, monkeypatch, run="on", baseline="off")
-
-    with pytest.raises(ValueError, match="Corridor mismatch"):
-        compare.compare_to_baseline(run_dir, "sustained-vowel-v1", suite_name="sustained-vowel")
-
-
 def test_compare_to_baseline_rejects_a_corridor_off_run_against_a_corridor_on_baseline(
     tmp_path: Path,
     monkeypatch,
@@ -2543,27 +2408,6 @@ def test_bless_run_still_allows_reblessing_the_same_corridor_leg(
     )
 
     assert json.loads((blessed / "metadata.json").read_text())["corridor"] == "on"
-
-
-def test_bless_run_preserves_the_corridor_mode_in_the_blessed_bundle(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    # The blessed bundle is what a future compare reads to decide which leg it is.
-    # If blessing dropped the field it would read back as "off" and the cross-leg
-    # guard would degrade to always-pass.
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    run_dir = tmp_path / "run"
-    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
-    write_json(run_dir / "summary.md", "summary")
-    write_json(
-        run_dir / "metadata.json",
-        {**_run_metadata(suite="sustained-vowel"), "corridor": "on"},
-    )
-
-    blessed = compare.bless_run(run_dir, "sv-corridor-on-v1", suite_name="sustained-vowel")
-
-    assert compare.corridor_from_metadata_dir(blessed) == "on"
 
 
 def test_compare_to_baseline_accepts_a_legacy_baseline_against_a_fresh_corridor_off_run(

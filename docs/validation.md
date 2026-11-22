@@ -338,7 +338,7 @@ clipping run (`engine/quality.py`: `CLIPPING_WARNING_FRACTION`, `_MIN_CLIP_RUN_U
 ### Deferred
 
 - Rated listener-study or partner-corpus work for perceived-gender perception.
-- Accent and speaker-diversity sweeps such as VCTK or L2-ARCTIC.
+- Second-language and wider speaker-diversity sweeps such as L2-ARCTIC.
 - Real-device, real-room, microphone and codec corpora with license-clean
   redistribution.
 - External anchors for sibilant metrics.
