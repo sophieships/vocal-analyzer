@@ -183,8 +183,8 @@ pitch-bench = [
     "pyworld-prebuilt==0.3.6.post1",
     "swift-f0==0.3.0",
 ]
-# Mutant generation for scripts/test_audit/mutation.py (`make test-audit-mutation`). CI does
-# not install it.
+# Stub mutants for scripts/test_audit/pseudo.py (`make test-audit-mutation`). CI does not
+# install it.
 test-audit = [
     "mutmut==3.8.1",
 ]

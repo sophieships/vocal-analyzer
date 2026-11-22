@@ -321,9 +321,9 @@ test-audit: web-build $(GOLDEN_DEPS) ## Per-test branch coverage: redundant-test
 	uv run python -m scripts.test_audit.static --out "$(AUDIT_OUT)"
 
 .PHONY: test-audit-mutation
-test-audit-mutation: ## Mutation ablation of test-audit's candidates under TESTS (test paths): which can go, which code no test checks
-	uv run --group test-audit python -m scripts.test_audit.ablate --matrix "$(AUDIT_OUT)/matrix" \
-		--out "$(AUDIT_OUT)/ablate" $(if $(TESTS),--tests $(TESTS))
+test-audit-mutation: ## Stub the functions in PATHS (source files) against every test that runs each (CAP limits them): which no test checks
+	uv run --group test-audit python -m scripts.test_audit.pseudo --matrix "$(AUDIT_OUT)/matrix" \
+		--out "$(AUDIT_OUT)/pseudo" --paths $(PATHS) $(if $(CAP),--cap $(CAP))
 
 .PHONY: audit-deps
 audit-deps: ## Check the locked dependencies (all extras, dev and docs) for known vulnerabilities
