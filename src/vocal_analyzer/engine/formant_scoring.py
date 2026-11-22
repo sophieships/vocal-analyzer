@@ -247,8 +247,8 @@ F4_RETRY_ORDER = 5
 F4_RETRY_BANDWIDTH_HZ = 900.0
 # The pattern must also show one of two stronger signs: an F4 median at most this far
 # above the F3 median, or a median F4 bandwidth of at least F4_RETRY_WIDE_BANDWIDTH_HZ.
-F4_RETRY_MAX_F4_F3_GAP_HZ = 600.0
-F4_RETRY_WIDE_BANDWIDTH_HZ = 1200.0
+F4_RETRY_MAX_F4_F3_GAP_HZ = 850.0
+F4_RETRY_WIDE_BANDWIDTH_HZ = 1100.0
 
 
 @dataclass(frozen=True)

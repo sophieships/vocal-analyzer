@@ -150,10 +150,10 @@ def test_adopted_refit_supplies_only_f4(monkeypatch, coarse_retry, overrides):
         ({"f5_width": 600.0}, True),
         ({"f5_width": 601.0}, False),
         ({"f5_width": float("nan")}, False),
-        ({"f4": 3100.0}, True),
-        ({"f4": 3101.0}, False),
-        ({"f4": 3101.0, "f4_width": 1200.0}, True),
-        ({"f4": 3101.0, "f4_width": 1199.0}, False),
+        ({"f4": 3350.0}, True),
+        ({"f4": 3351.0}, False),
+        ({"f4": 3351.0, "f4_width": 1100.0}, True),
+        ({"f4": 3351.0, "f4_width": 1099.0}, False),
         # Usable F4 at 3000 Hz on four frames; six frames at 6000 Hz are above the ceiling.
         ({"f4": [3000.0] * 4 + [6000.0] * 6}, True),
         # Usable F4 is 300 Hz wide; the five frames above the ceiling are 2500 Hz wide.
@@ -175,7 +175,7 @@ def test_adopted_refit_supplies_only_f4(monkeypatch, coarse_retry, overrides):
     ],
 )
 def test_f4_refit_runs_only_on_the_broad_f4_pattern(monkeypatch, overrides, retried):
-    # The winner's F3 median is 2500 Hz, so F4 at 3100 Hz is 600 Hz above it.
+    # The winner's F3 median is 2500 Hz, so F4 at 3350 Hz is 850 Hz above it.
     selection, sound = _search_f4(monkeypatch, **overrides)
 
     assert ((4, 5250.0) in sound.requested_fits) is retried
