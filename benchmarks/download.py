@@ -9,7 +9,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from benchmarks.archive_cache import DIRECT_SOURCE_FORMATS, archive_path, download_archive
+from benchmarks.archive_cache import archive_path, download_archive, is_direct_source
 from benchmarks.archive_members import (
     _copy_tar_member,
     _copy_tar_members,
@@ -225,7 +225,7 @@ def digest_report(manifest: SuiteManifest) -> list[dict[str, str]]:
     """Return computed archive digests for the downloaded archives."""
     rows: list[dict[str, str]] = []
     for spec in manifest.archives.values():
-        if spec.format in DIRECT_SOURCE_FORMATS:
+        if is_direct_source(spec):
             continue
         path = archive_path(spec)
         if not path.exists():
