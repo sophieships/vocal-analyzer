@@ -99,7 +99,7 @@ def test_metric_evidence_from_dict_unknown_confidence_degrades(caplog):
     with caplog.at_level(logging.WARNING):
         restored = MetricEvidence.from_dict({"confidence": "spicy", "reasons": []})
     assert restored.confidence == "unavailable"
-    assert "Ignoring unrecognised MetricEvidence confidence" in caplog.text
+    assert "Ignoring unrecognized MetricEvidence confidence" in caplog.text
 
 
 def test_metric_evidence_from_dict_malformed_reasons_degrade():
@@ -110,7 +110,7 @@ def test_metric_evidence_from_dict_malformed_reasons_degrade():
 def test_metric_evidence_coerces_list_reasons_to_tuple():
     # Engine code builds reasons as a list then passes it to the
     # constructor; the frozen dataclass stores them as a tuple so callers
-    # can't mutate them in place afterwards.
+    # can't mutate them in place afterward.
     source_list = ["low_snr"]
     evidence = MetricEvidence(confidence="low", reasons=source_list)
     assert evidence.reasons == ("low_snr",)
@@ -508,7 +508,7 @@ def test_f0_tilt_coherence_from_dict_drops_unknown_classification(caplog):
     with caplog.at_level(logging.WARNING):
         restored = F0TiltCoherence.from_dict({"score": 0.8, "classification": "wibble"})
     assert restored is None
-    assert "unrecognised F0TiltCoherence classification" in caplog.text
+    assert "unrecognized F0TiltCoherence classification" in caplog.text
 
 
 def test_analysis_result_round_trips_f0_tilt_coherence():
@@ -935,7 +935,7 @@ def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
 
     assert result.preferred_metric is None
     assert result.raw_h1_h2_db == 4.8
-    assert "unrecognised preferred_metric" in caplog.text
+    assert "unrecognized preferred_metric" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -1226,7 +1226,7 @@ def test_voice_quality_round_trip_with_ltas_measures() -> None:
 
 def test_voice_quality_to_dict_omits_ltas_fields_when_none() -> None:
     """Match cpps_db convention: optional fields are absent from to_dict
-    output entirely when None, rather than serialising as null."""
+    output entirely when None, rather than serializing as null."""
     payload = VoiceQualityResult(raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2").to_dict()
 
     assert "alpha_ratio_db" not in payload
@@ -1880,37 +1880,6 @@ def test_formant_result_primary_aggregate_uses_per_vowel_when_needed() -> None:
     assert aggregate.f3_median is None
 
 
-def test_formant_result_primary_source_reports_selected_mode() -> None:
-    assert FormantResult().primary_source() == "unavailable"
-    assert (
-        FormantResult(
-            whole_recording=WholeRecordingFormantAnalysis(
-                f1_median=550.0,
-                f2_median=1650.0,
-                f3_median=2800.0,
-                num_voiced_frames=100,
-                f4_median=3600.0,
-                formant_ceiling_hz=5250.0,
-                formant_dispersion_hz=1125.0,
-                vtl_cm=15.56,
-            )
-        ).primary_source()
-        == "whole-recording"
-    )
-    assert (
-        FormantResult(
-            per_vowel=PerVowelFormantAnalysis(
-                aggregate=FormantAggregate(
-                    f1_median=510.0,
-                    f2_median=1680.0,
-                    f3_median=None,
-                ),
-            )
-        ).primary_source()
-        == "per-vowel"
-    )
-
-
 def test_formant_result_round_trip_preserves_optional_whole_recording_metadata() -> None:
     original = FormantResult(
         whole_recording=WholeRecordingFormantAnalysis(
@@ -2067,10 +2036,12 @@ def test_invalid_persisted_formants_degrade_with_warning(vtl_cm, caplog):
                             "f3_median": 2500.0, "num_voiced_frames": 12,
                             "formant_dispersion_hz": 1125.0, "vtl_cm": vtl_cm},
     })
-    assert result.primary_source() == "unavailable"
+    assert result.whole_recording is None
+    assert result.per_vowel is None
     assert "Invalid stored formants" in caplog.text
     payload = _make_result().to_dict()
     payload["formants"]["whole_recording"]["vtl_cm"] = vtl_cm
     restored = AnalysisResult.from_dict(payload)
     assert restored.pitch.median == payload["pitch"]["median"]
-    assert restored.formants.primary_source() == "unavailable"
+    assert restored.formants.whole_recording is None
+    assert restored.formants.per_vowel is None

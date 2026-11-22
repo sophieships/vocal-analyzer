@@ -1,4 +1,5 @@
 import {device} from '../application/bootstrap';
+import {SAMPLE_ID} from '../adapters/sample-recording';
 import {whereAudioGoes} from '../audio-privacy';
 import type {Contracts} from '../application/contracts';
 import type {SessionSummary} from '../application/generated';
@@ -146,7 +147,7 @@ function renderNotices() {
 }
 
 function hasRows() {
-  return state.sessions.length > 0 || state.errored.length > 0 || uploadQueue.jobs.size > 0;
+  return state.sessions.length > 0 || state.errored.length > 0 || runningJobs().length > 0 || queueFailures(state.errored).length > 0;
 }
 
 interface ListItem {
@@ -209,6 +210,7 @@ function renderRows() {
     list.replaceChildren(emptyState({
       title: 'No recordings yet', body: 'Add a recording to see its pitch, resonance and expressiveness against your bands.',
       action: {label: 'Add recording', onPress: () => state.callbacks.onUpload?.()}, note: whereAudioGoes('files'),
+      alternative: {label: 'Open sample recording', onPress: () => state.callbacks.onSelect?.(SAMPLE_ID)},
     }));
     return;
   }
@@ -225,15 +227,18 @@ function renderRows() {
   markShown();
 }
 
-// The open row is marked only while its reading is the page.
-function markShown() {
-  markOpen(document.getElementById('dashboard')?.dataset.studioPage === 'library' ? null : undefined);
+// The recording the reading shows, whose row is marked; null on the library page.
+let openRow: string | null = null;
+
+// Beside a reading (the desktop rail), the open recording's row is marked current. app.ts calls
+// this whenever the reading changes.
+function markOpen(open: string | null) {
+  openRow = open;
+  markShown();
 }
 
-// Beside a reading (the desktop rail), the open recording's row is marked current. Closing a
-// reading replaces the URL without a hashchange, so app.ts calls this as the page switches too,
-// with null for the library page.
-function markOpen(open: string | null = parseRoute().arg) {
+function markShown() {
+  const open = openRow;
   for (const row of rows()) {
     const main = row.querySelector('.va-row__main');
     // A Practice take still analyzing opens its panel from its job row.
@@ -243,7 +248,6 @@ function markOpen(open: string | null = parseRoute().arg) {
   }
 }
 window.addEventListener('hashchange', () => {
-  markOpen();
   if (parseRoute().route !== 'recordings') select.leave(false);
   else openLatest();
 });
@@ -360,7 +364,7 @@ function fileOf(sessionId: string) {
 // batch is reported by the batch's summary.
 function noteFailure(id: string, name: string) {
   const row = rowOf(id);
-  if (!row || uploadQueue.inBatch(id) || host?.closest('.hidden')) return;
+  if (!row || uploadQueue.inBatch(id) || parseRoute().route !== 'recordings') return;
   const box = row.getBoundingClientRect();
   if (box.bottom > 0 && box.top < window.innerHeight) return;
   state.offscreen = {id, name};

@@ -9,11 +9,14 @@ from pathlib import Path
 from typing import Literal, assert_never
 
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
+from benchmarks.manifest_munson_dolquist import load_manifest as load_munson_dolquist_manifest
 from benchmarks.manifest_private_local import load_manifest as load_private_local_manifest
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.manifest_public_open import PUBLIC_OPEN_MANIFEST
 from benchmarks.manifest_pvqd_pilot import PVQD_PILOT_MANIFEST
 from benchmarks.manifest_sustained_vowel import SUSTAINED_VOWEL_MANIFEST
+from benchmarks.manifest_vocadito import VOCADITO_MANIFEST
+from benchmarks.manifest_world_resynth import WORLD_RESYNTH_MANIFEST
 from benchmarks.models import SuiteManifest
 from benchmarks.paths import BASELINES_DIR, PRIVATE_LOCAL_DIR, PUBLIC_BASELINES_DIR
 
@@ -24,6 +27,11 @@ Suite = Literal[
     "gold-standard",
     "klattwerk-anchors",
     "pvqd-pilot",
+    "munson-dolquist",
+    "palette",
+    "world-resynth",
+    "vocadito",
+    "svd-egg",
     "private-local",
 ]
 
@@ -35,6 +43,11 @@ SUITE_NAMES: tuple[Suite, ...] = (
     "gold-standard",
     "klattwerk-anchors",
     "pvqd-pilot",
+    "munson-dolquist",
+    "palette",
+    "world-resynth",
+    "vocadito",
+    "svd-egg",
     "private-local",
 )
 SUBSET_NAMES: tuple[str, ...] = ("all", "smoke", "robustness")
@@ -154,10 +167,16 @@ def baseline_root(suite_name: str) -> Path:
         "gold-standard",
         "klattwerk-anchors",
         "pvqd-pilot",
+        "munson-dolquist",
+        "world-resynth",
+        "vocadito",
+        "svd-egg",
     }:
         return PUBLIC_BASELINES_DIR
     if suite == "private-local":
         return PRIVATE_LOCAL_DIR / "baselines"
+    if suite == "palette":
+        return PRIVATE_LOCAL_DIR / "palette" / "baselines"
     assert_never(suite)
 
 
@@ -178,6 +197,20 @@ def get_suite_manifest(suite_name: str) -> SuiteManifest:
         return GOLD_STANDARD_MANIFEST
     if suite == "pvqd-pilot":
         return PVQD_PILOT_MANIFEST
+    if suite == "munson-dolquist":
+        return load_munson_dolquist_manifest()
+    if suite == "palette":
+        from benchmarks.manifest_palette import load_manifest as load_palette_manifest
+
+        return load_palette_manifest()
+    if suite == "world-resynth":
+        return WORLD_RESYNTH_MANIFEST
+    if suite == "vocadito":
+        return VOCADITO_MANIFEST
+    if suite == "svd-egg":
+        from benchmarks.manifest_svd_egg import build_manifest as build_svd_manifest
+
+        return build_svd_manifest()
     if suite == "private-local":
         return load_private_local_manifest()
     assert_never(suite)
@@ -221,10 +254,13 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
         return replace(
             manifest,
             entries=tuple(
-                entry for entry in manifest.entries
-                if entry.entry_id in {
+                entry
+                for entry in manifest.entries
+                if entry.entry_id
+                in {
                     f"klattwerk-{tract}-{f0}-u"
-                    for tract in ("masc", "andro", "fem") for f0 in (120, 300)
+                    for tract in ("masc", "andro", "fem")
+                    for f0 in (120, 300)
                 }
             ),
         )

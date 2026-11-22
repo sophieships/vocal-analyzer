@@ -21,7 +21,7 @@ const score = (errors: number[], within = 0) =>
 const linesOf = (root: Element) => [...root.querySelectorAll('.va-step-results__line')].map(node => node.textContent);
 const frames = (count: number, cents: number) => Array<number>(count).fill(cents);
 
-test('offsets −200, −200, +200 and +200 read as a centred median, a 400-cent spread and none within', () => {
+test('offsets −200, −200, +200 and +200 read as a centered median, a 400-cent spread and none within', () => {
   // Sorted −200, −200, 200, 200: the median is (−200 + 200) / 2 = 0; the quartiles sit at indexes
   // 0.75 and 2.25, between the two −200s and between the two 200s, so the spread is 200 − (−200) = 400.
   const offsets = score([-200, -200, 200, 200]);
@@ -29,7 +29,7 @@ test('offsets −200, −200, +200 and +200 read as a centred median, a 400-cent
   const results = stepResults();
   results.show([{ name: null, score: offsets, toleranceCents: 95 }]);
   assert.deepEqual(linesOf(results.root), [
-    'Median centred (within 15 cents)',
+    'Median centered (within 15 cents)',
     'Middle half of offsets spans 400 cents',
     '0% within ±95 cents of the target',
     'Scored 0.1 s of clear voicing; silence and uncertain frames are left out',
@@ -47,15 +47,15 @@ test('the median names its side and its size in semitones', () => {
   assert.equal(first([60, 60]), 'Median 60 cents above target, about half a semitone');
   assert.equal(first([20]), 'Median 20 cents above target, less than half a semitone');
   assert.equal(first([-16]), 'Median 16 cents below target, less than half a semitone');
-  assert.equal(first([15]), 'Median centred (within 15 cents)');
+  assert.equal(first([15]), 'Median centered (within 15 cents)');
 });
 
-test('the bimodal replay keeps its wide spread and a 7.9 s scored time beside the centred median', () => {
+test('the bimodal replay keeps its wide spread and a 7.9 s scored time beside the centered median', () => {
   // 198 frames at −294.4777 and 198 at +303.5011: spread 597.9788, shown as 598; 396 × 20 ms = 7.92 s, shown as 7.9.
   const results = stepResults();
   results.show([{ name: null, score: score([...frames(198, -294.4777), ...frames(198, 303.5011)]), toleranceCents: 115 }]);
   assert.deepEqual(linesOf(results.root), [
-    'Median centred (within 15 cents)',
+    'Median centered (within 15 cents)',
     'Middle half of offsets spans 598 cents',
     '0% within ±115 cents of the target',
     'Scored 7.9 s of clear voicing; silence and uncertain frames are left out',
@@ -70,7 +70,7 @@ test('a step with no scored frame says so, and named steps keep their order', ()
   ]);
   const steps = [...results.root.querySelectorAll('.va-step-results__step')].map(step => step.textContent);
   assert.deepEqual(steps, ['SpeakNo voiced frames were scored',
-    'ChantMedian centred (within 15 cents)Middle half of offsets spans 0 cents100% within ±95 cents of the target'
+    'ChantMedian centered (within 15 cents)Middle half of offsets spans 0 cents100% within ±95 cents of the target'
     + 'Scored 12 s of clear voicing; silence and uncertain frames are left out']);
   results.show([]);
   assert.equal(results.root.childElementCount, 0);
@@ -113,9 +113,9 @@ test('after the reveal each state says where the next take goes', () => {
   assert.deepEqual(says({ kind: 'hold', target: '180 Hz', reason: 'spread', tolerance: 95 }),
     ['Next take: target stays at 180 Hz; moving it needs 4 in 5 scored frames within ±95 cents', []]);
   assert.deepEqual(says({ kind: 'hold', target: '200 Hz', reason: 'inside', tolerance: 115 }),
-    ['Next take: target stays at 200 Hz, inside your goal band', []]);
+    ['Next take: target stays at 200 Hz, inside your band', []]);
   assert.deepEqual(says({ kind: 'kept', target: '180 Hz' }), ["Next take: target stays at 180 Hz (you kept today's target)", []]);
-  assert.deepEqual(says({ kind: 'changed' }), ['Your goal band or anchor changed during this take, so the next target is not moved', []]);
+  assert.deepEqual(says({ kind: 'changed' }), ['Your band or anchor changed during this take, so the next target is not moved', []]);
   assert.deepEqual(says({ kind: 'offer', offered: '120 Hz', current: '180 Hz' }),
     ['Your pitch sat near 120 Hz in this take.', ['Use 120 Hz as my starting target', 'Keep the default 180 Hz']]);
   assert.deepEqual(says({ kind: 'accepted', target: '120 Hz' }), ['Next take: target 120 Hz', []]);

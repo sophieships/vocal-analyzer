@@ -1,5 +1,5 @@
 /*
- * Vowel chains on Resonance Target: pick a vowel, one of its chains and a step, then say the step's
+ * Vowel chains on Resonance target: pick a vowel, one of its chains and a step, then say the step's
  * text. The selection names the sequence and its cursor; Start freezes the position into the take
  * context (take-context.ts). While a take or its recap lives, the panel shows that frozen position
  * and its controls are locked. The step's text sits just above the live gauges in both layouts, so a
@@ -14,6 +14,7 @@ import { el, setAttr, setText } from '../shared/dom-helpers';
 import { chainSequences, currentChain, isChainId } from './chain-position';
 import { registerPracticeModule, type PracticeHost } from './registry';
 import type { Exercise, Gauge, PracticeState } from './types';
+import { takeBusy, takeKind } from './take-machine';
 
 let state: PracticeState;
 let host: PracticeHost;
@@ -51,7 +52,7 @@ const prompt = el('div', { class: 'va-chain-prompt', attrs: { hidden: '', 'data-
   el('div', { class: 'va-chain-prompt__head', children: [counter, liveValue] }), text] });
 
 function renderLive() {
-  const value = resonance && state.running && !state.finishing ? state.live?.dispView.value ?? null : null;
+  const value = resonance && takeKind(state) === 'running' ? state.live?.dispView.value ?? null : null;
   const off = !resonance || !state.gaugeFields.includes('formant_dispersion');
   if (liveValue.hidden !== off) liveValue.hidden = off; // runs on every live repaint
   if (resonance) setText(liveValue, 'resonance ' + (value === null ? '—' : resonance.format.numeral(value)) + ' ' + resonance.format.unit());
@@ -61,7 +62,7 @@ function shown(): Exercise | null {
   return state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
 }
 
-const locked = () => state.running || state.starting || state.finishing || !!state.take;
+const locked = () => takeBusy(state) || !!state.take;
 const chainId = (vowel: string, index: number) => `chain-${vowel}-${index}`;
 const vowelOf = (sequence: SegmentSequenceView) => sequence.id.split('-')[1];
 
@@ -126,7 +127,7 @@ function render() {
   less.disabled = off || position.step <= 1;
   more.disabled = off || position.step >= sequence.segments.length;
   const segment = sequence.segments[position.step - 1];
-  const words = [sequence.title + ' · chain ' + position.chainIndex + ' · step ' + position.step + ' of ' + sequence.segments.length,
+  const words = [sequence.title + ', chain ' + position.chainIndex + ', step ' + position.step + ' of ' + sequence.segments.length,
     segment.text ?? '', sequence.title + ' ' + (sequence.description ?? ''), segment.instruction ?? '',
     'Compare readings on “' + (sequence.segments[0].text ?? '') + '”: the sounds around it move the reading.'];
   [counter, text, note, instruction, compare].forEach((node, at) => setText(node, words[at]));

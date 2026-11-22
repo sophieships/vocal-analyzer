@@ -4,6 +4,11 @@ import time
 
 import numpy as np
 import pytest
+from vocal_analyzer_core import (
+    estimate_f0,
+    frame_periodicity_at,
+    has_lower_octave_spectral_support,
+)
 
 from tests.helpers.streaming_audio import (
     deterministic_noise,
@@ -13,15 +18,9 @@ from tests.helpers.streaming_audio import (
     sine_wave,
     vowel_like_harmonic,
 )
-from vocal_analyzer.realtime.pitch import (
-    FRAME_PERIODICITY_VOICED_THRESHOLD,
-    PITCH_PREVIEW_SOURCE,
-    _clamp_confidence,
-    _prefer_prior_lag,
-    estimate_f0,
-    frame_periodicity_at,
-    has_lower_octave_spectral_support,
-)
+
+# The periodicity at which the live sibilant check treats a frame as voiced.
+FRAME_PERIODICITY_VOICED_THRESHOLD = 0.25
 
 
 @pytest.mark.parametrize("frequency_hz", [100.0, 180.0, 240.0])
@@ -39,7 +38,7 @@ def test_estimates_synthetic_tones_within_tolerance(frequency_hz: float) -> None
     assert estimate.f0_hz == pytest.approx(frequency_hz, abs=2.0)
     assert estimate.confidence >= 0.3
     assert estimate.window_duration_s == pytest.approx(0.080)
-    assert estimate.source == PITCH_PREVIEW_SOURCE
+    assert estimate.source == "live_preview"
 
 
 def test_silence_returns_unvoiced() -> None:
@@ -239,7 +238,7 @@ def test_continuity_prior_never_reads_a_peak_flank_as_a_period() -> None:
 
 def test_a_stale_doubled_prior_escapes_on_a_strong_fundamental() -> None:
     """If the prior itself is a doubled reading, the next strong-fundamental
-    frame must break free (the prior neighbourhood's peak is weak there), not
+    frame must break free (the prior neighborhood's peak is weak there), not
     lock the estimator into the wrong octave."""
     fixture = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15))
 
@@ -330,28 +329,6 @@ def test_lower_octave_spectral_check_stays_within_packet_budget() -> None:
     assert min(timings) < 5.0
 
 
-def test_prior_window_peak_below_the_confidence_floor_stands_down() -> None:
-    """A sub-threshold ripple near the prior period must not displace the
-    signal's own winner: the prior candidate has to clear min_confidence like
-    any voiced estimate would. Here the prior-window peak (0.28) passes the
-    75% near-tie against a weak global max (0.35) — only the confidence floor
-    stands between it and a bogus override, and a companion call with the
-    floor lowered proves the near-tie alone WOULD have overridden."""
-    normalized = np.full(200, 0.05)
-    normalized[39:42] = (0.30, 0.35, 0.30)  # global winner: a weak real peak
-    normalized[79:82] = (0.20, 0.28, 0.20)  # prior-window ripple under the floor
-
-    gated = _prefer_prior_lag(
-        normalized, 40, prior_lag=80.0, min_lag=20, max_lag=180, min_confidence=0.30
-    )
-    permissive = _prefer_prior_lag(
-        normalized, 40, prior_lag=80.0, min_lag=20, max_lag=180, min_confidence=0.20
-    )
-
-    assert gated == 40  # the floor stands the prior down
-    assert permissive == 80  # ...and is the ONLY thing that did
-
-
 @pytest.mark.parametrize("previous_f0_hz", [float("nan"), float("inf"), 0.0, -50.0])
 def test_degenerate_priors_are_ignored(previous_f0_hz: float) -> None:
     """A non-finite or non-positive prior estimates the frame in isolation
@@ -366,21 +343,6 @@ def test_degenerate_priors_are_ignored(previous_f0_hz: float) -> None:
 
     assert estimate.voiced is True
     assert estimate.f0_hz == pytest.approx(180.0, abs=2.0)
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        (1.7, 1.0),  # above the [0, 1] confidence range clamps down to 1.0
-        (-0.4, 0.0),  # below the range clamps up to 0.0
-        (float("nan"), 0.0),  # non-finite confidence reads as no confidence
-    ],
-)
-def test_confidence_clamp_keeps_values_in_unit_range(
-    raw: float,
-    expected: float,
-) -> None:
-    assert _clamp_confidence(raw) == pytest.approx(expected)
 
 
 def test_estimator_confidence_never_escapes_unit_range() -> None:

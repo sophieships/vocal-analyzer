@@ -49,7 +49,7 @@ test('a new profile chooses its starting point in four steps and opens Practice 
 
   await continueTo(page, 'Where would you like to start?');
   await expect(page.getByRole('button', { name: 'Skip setup' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Practise live' }).click();
+  await page.getByRole('button', { name: 'Practice live' }).click();
 
   await expect(page).toHaveURL(/#practice$/);
   await expect(page.locator('.va-first-run')).toHaveCount(0);
@@ -78,7 +78,7 @@ test('Skip setup starts on tracking only and opens Practice', async ({ page }) =
   await expect(page.locator('#practice-view').getByRole('button', { name: 'Start', exact: true })).toBeVisible();
   await expect(page.locator('.va-first-run')).toHaveCount(0);
   await page.evaluate(() => { location.hash = '#settings'; });
-  await expect(page.getByRole('radio', { name: 'Tracking only (no target)' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Tracking only' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('Analyze a recording opens Recordings with its file picker', async ({ page }) => {

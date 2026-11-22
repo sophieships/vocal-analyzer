@@ -1,7 +1,7 @@
 /*
  * The status pill: the shared status phrase in status ink on its status fill. The phrase and the
  * state come from bandReading in web/app/band-status.ts, the one rule every surface uses. Without
- * a band the pill carries its caption ("no band") in the neutral chip colours.
+ * a band the pill carries its caption ("no band") in the neutral chip colors.
  */
 import { el, setAttr, setText } from '../shared/dom-helpers';
 

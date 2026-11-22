@@ -9,6 +9,7 @@ import parselmouth
 import pytest
 
 from tests.helpers.resonator import reference_resonator_db
+from vocal_analyzer.engine import voice_quality
 from vocal_analyzer.engine.voice_quality import (
     extract_cpps,
     extract_perturbation_measures,
@@ -153,14 +154,20 @@ def test_extract_cpps_returns_none_for_silence() -> None:
     assert extract_cpps(sound) is None
 
 
-def test_extract_cpps_returns_none_on_praat_error() -> None:
+def test_extract_cpps_returns_none_on_praat_error(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """When the Praat cepstral pipeline fails, return None and log a warning."""
 
-    class _BoomSound:
-        pass  # not a valid Sound — will cause PraatError
+    def _boom(*_args: object) -> None:
+        raise parselmouth.PraatError("cepstrogram failed")
 
-    # praat.call will raise PraatError on an invalid object
-    assert extract_cpps(_BoomSound()) is None
+    monkeypatch.setattr(voice_quality.praat, "call", _boom)
+    sound = parselmouth.Sound(np.zeros(16_000), sampling_frequency=16_000)
+
+    with caplog.at_level(logging.WARNING):
+        assert extract_cpps(sound) is None
+    assert "CPPS extraction failed." in caplog.text
 
 
 # ── extract_perturbation_measures ────────────────────────────────────

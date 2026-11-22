@@ -8,21 +8,22 @@ import { buttonKind, notices, press } from "./practice_notices.mjs";
 
 // A browser that can capture: `mic.permission` is what the Permissions API reports ('prompt',
 // 'granted' or 'denied'); getUserMedia records each request's constraints in `mic.requests`,
-// throws an Error named `mic.refuse` when set, waits on `mic.hold` when set, and turns the
-// permission to granted when it succeeds. Inputs list as `mic.devices`, unnamed until the
+// throws an Error named `mic.refuse` when set, waits on `mic.hold` when set, gives each request its own
+// deferred in `mic.holds` when that is an array, and turns the permission to granted when it succeeds. Inputs list as `mic.devices`, unnamed until the
 // permission is granted. The idle level reads a constant `mic.amplitude` from each frame the case
-// runs from `mic.frames`. Every track opened is kept in `mic.tracks`.
+// runs from `mic.frames`. Every track opened is kept in `mic.tracks`, with the index of its request.
 function installMicrophone(window, mic) {
   Object.assign(mic, { requests: [], tracks: [], frames: [], ...mic });
   Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
   Object.defineProperty(window.document, "visibilityState", { configurable: true, get: () => "visible" });
   Object.defineProperty(window.navigator, "mediaDevices", { configurable: true, value: {
     async getUserMedia(constraints) {
-      mic.requests.push(JSON.parse(JSON.stringify(constraints)));
+      const request = mic.requests.push(JSON.parse(JSON.stringify(constraints))) - 1;
       if (mic.hold) await mic.hold.promise;
+      if (mic.holds) { const held = deferred(); mic.holds.push(held); await held.promise; }
       if (mic.refuse) throw Object.assign(new window.Error(mic.refuse), { name: mic.refuse });
       mic.permission = "granted";
-      const track = { stopped: false, stop() { this.stopped = true; } };
+      const track = { request, stopped: false, stop() { this.stopped = true; } };
       mic.tracks.push(track);
       return { getTracks: () => [track] };
     },
@@ -183,5 +184,25 @@ export const MICROPHONE_CASES = {
     await ctx.navigate("progress");
     const away = { level: picker(ctx).level, open: mic.tracks.filter((track) => !track.stopped).length };
     return { idle, chosen, taking, afterTake, away };
+  },
+
+  // The level opens the microphone, Practice leaves and comes back before that open settles, and
+  // the level opens it again. The first open settling first is stale: its microphone is let go and
+  // the level follows the second.
+  async microphone_level_keeps_the_newest_open() {
+    const mic = { permission: "granted", devices: DEVICES, amplitude: 0.1, holds: [] };
+    const ctx = await bootWith(mic);
+    await drain();
+    const first = mic.holds.length;
+    await ctx.navigate("progress");
+    await ctx.navigate("practice");
+    const opens = mic.holds.length;
+    mic.holds[0].resolve();
+    await drain();
+    mic.holds[1].resolve();
+    await drain();
+    mic.frames.at(-1)?.();
+    const tracks = mic.tracks.map((track) => ({ request: track.request, stopped: track.stopped }));
+    return { first, opens, tracks, level: picker(ctx).level };
   },
 };

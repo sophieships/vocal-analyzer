@@ -66,27 +66,23 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
         1,
         "the one-time goal settlement writes config.toml; it moves into storage/ with save_config",
     ),
-    ("cli/migrate_cmd.py", "migrate_storage", "mkdir"): (
+    ("cli/migrate_cmd.py", "_migrate", "mkdir"): (
         1,
         "migrate moves into storage/legacy_history.py",
     ),
-    ("cli/migrate_cmd.py", "migrate_storage", "write_text"): (
+    ("cli/migrate_cmd.py", "_migrate", "write_text"): (
         2,
         "migrate moves into storage/legacy_history.py",
     ),
-    ("cli/migrate_cmd.py", "migrate_storage", "replace"): (
+    ("cli/migrate_cmd.py", "_migrate", "replace"): (
         2,
         "migrate moves into storage/legacy_history.py",
     ),
-    ("cli/migrate_cmd.py", "migrate_storage", "shutil.rmtree"): (
+    ("cli/migrate_cmd.py", "_migrate", "shutil.rmtree"): (
         3,
         "migrate moves into storage/legacy_history.py",
     ),
     ("cli/migrate_cmd.py", "_unlink_job_db_files", "unlink"): (
-        1,
-        "migrate moves into storage/legacy_history.py",
-    ),
-    ("cli/migrate_cmd.py", "_backup_job_db_files", "unlink"): (
         1,
         "migrate moves into storage/legacy_history.py",
     ),
@@ -98,7 +94,7 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
         1,
         "migrate moves into storage/legacy_history.py",
     ),
-    ("cli/migrate_cmd.py", "_restore_job_db_files", "replace"): (
+    ("cli/migrate_cmd.py", "_put_back_job_db_files", "replace"): (
         1,
         "migrate moves into storage/legacy_history.py",
     ),
@@ -128,7 +124,7 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
     ),
     ("cli/analyze_cmd.py", "analyze", "shutil.copyfile"): (
         1,
-        "copying the analysed audio into its job directory moves into the job store",
+        "copying the analyzed audio into its job directory moves into the job store",
     ),
 }
 
@@ -313,7 +309,7 @@ def test_the_lists_do_not_overlap() -> None:
     assert set(WRITERS_UNDER_DATA_DIR) & set(WRITES_ELSEWHERE) == set()
 
 
-def test_the_scan_recognises_each_write_operation() -> None:
+def test_the_scan_recognizes_each_write_operation() -> None:
     source = """
 import os, shutil, wave
 from vocal_analyzer.storage.atomic import atomic_write_text, locked_file

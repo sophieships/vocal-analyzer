@@ -12,11 +12,12 @@
 process.env.TZ = "UTC";
 
 import assert from "node:assert";
+import { readFileSync } from "node:fs";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { jsonResponse } from "./boot-fetch.mjs";
 import { FOUR, at, buttonNamed, headings, library, noticeTitles, rowNames, text, visible } from "./studio_library_fixture.mjs";
-import { FakeServer, boot, deletePrompt, drain, libRow, openSessions, runCase, setHash } from "./studio_app_harness.mjs";
+import { FakeServer, boot, deleteRow, deletePrompt, drain, libRow, openSessions, runCase, setHash } from "./studio_app_harness.mjs";
 import { summary } from "./studio_app_fixture.mjs";
 
 exitOnUnhandledRejection();
@@ -43,7 +44,7 @@ async function loading() {
   assert.strictEqual(rowNames(doc).length, 4);
 }
 
-// An empty library is one Empty state with its single Add recording action and a note on where
+// An empty library is one Empty state with Add recording, Open sample recording and a note on where
 // added files go; the header's Add recording, the search and the filters wait for the first row.
 async function empty() {
   const { doc } = await at(new FakeServer({ items: [] }));
@@ -54,10 +55,32 @@ async function empty() {
   assert.strictEqual(text(state.querySelector(".va-empty__note")),
     "Vocal Analyzer runs on this computer. It measures and saves the files you add here and sends them nowhere else.");
   const actions = [...library(doc).querySelectorAll("button")].filter(visible).map(text);
-  assert.deepStrictEqual(actions, ["Add recording"], "the empty library has one action");
+  assert.deepStrictEqual(actions, ["Add recording", "Open sample recording"], "the empty library offers the sample beside Add recording");
   assert.strictEqual(library(doc).querySelector(".va-library__head button svg").dataset.icon, "upload",
     "the head's Add recording carries the upload icon, as Practice's Add a recording instead does");
   assert.ok(!visible(library(doc).querySelector(".va-search")), "no search without rows");
+}
+
+// The empty library's Open sample recording opens the sample's reading and lists it as a row with
+// its pitch. Deleting the row unlists it in this browser, sends nothing to the server and brings
+// the Empty state back.
+async function sample() {
+  const server = new FakeServer({ items: [] });
+  server.handlers.push(async (method, path) => (path === "/sample/reading.json"
+    ? new Response(readFileSync(new URL("../../web/app/sample/reading.json", import.meta.url))) : undefined));
+  const { window, doc } = await at(server);
+  buttonNamed(doc, "Open sample recording").click();
+  await drain();
+  assert.strictEqual(window.location.hash, "#recordings/sample");
+  assert.strictEqual(text(doc.getElementById("reading-name")), "Sample recording");
+  await setHash(window, "recordings");
+  assert.deepStrictEqual(rowNames(doc), ["Sample recording"]);
+  assert.strictEqual(text(libRow(doc, "sample").querySelector(".va-row__num")), "184 Hz");
+  deleteRow(doc, "sample");
+  await drain();
+  assert.deepStrictEqual(rowNames(doc), []);
+  assert.ok(library(doc).querySelector(".va-empty"), "the Empty state returns");
+  assert.strictEqual(server.calls.filter((call) => call.method === "DELETE").length, 0, "nothing is deleted on the server");
 }
 
 // Opened from another device, the empty library's note names the computer the files go to.
@@ -92,14 +115,14 @@ async function listError() {
 async function rowsAndWeeks() {
   const { window, doc } = await at(new FakeServer(FOUR));
   assert.deepStrictEqual(headings(doc), [
-    "This week 12–18 Oct", "Last week 5–11 Oct", "September", "December 2025",
+    "This week Oct 12–18", "Last week Oct 5–11", "September", "December 2025",
   ]);
   assert.deepStrictEqual(rowNames(doc), [
     "Harbour reading", "reading-week-6",
-    "A very long label that names the room, the microphone and the hour of the take", "Live session",
+    "A very long label that names the room, the microphone and the hour of the take", "Live take",
   ]);
   const captions = [...library(doc).querySelectorAll(".va-row__caption")].map(text);
-  assert.deepStrictEqual(captions, ["13 Oct, 0:24", "7 Oct, 1:05", "20 Sep, 0:30", "30 Dec 2025, 0:30"]);
+  assert.deepStrictEqual(captions, ["Oct 13, 0:24", "Oct 7, 1:05", "Sep 20, 0:30", "Dec 30, 2025, 0:30"]);
   const row = libRow(doc, "s1");
   assert.strictEqual(text(row.querySelector(".va-row__num")), "186 Hz");
   assert.ok(row.querySelector(".va-row__value .va-band-scale"), "the value has its inline scale");
@@ -118,7 +141,7 @@ async function sharedDayTimes() {
     { ...summary("m3", "2026-10-12T07:05:00Z"), label: "Alone", duration_seconds: 61 },
   ] }));
   const captions = [...library(doc).querySelectorAll(".va-row__caption")].map(text);
-  assert.deepStrictEqual(captions, ["13 Oct, 7:42 pm, 4:11", "13 Oct, 7:05 am, 1:01", "12 Oct, 1:01"]);
+  assert.deepStrictEqual(captions, ["Oct 13, 7:42 pm, 4:11", "Oct 13, 7:05 am, 1:01", "Oct 12, 1:01"]);
 }
 
 // #recordings alone opens no reading; a row opens #recordings/<id> and Back returns to the library.
@@ -151,7 +174,7 @@ async function search() {
   };
   await type("READING");
   assert.deepStrictEqual(rowNames(doc), ["Harbour reading", "reading-week-6"]);
-  assert.deepStrictEqual(headings(doc), ["This week 12–18 Oct", "Last week 5–11 Oct"], "empty weeks drop out");
+  assert.deepStrictEqual(headings(doc), ["This week Oct 12–18", "Last week Oct 5–11"], "empty weeks drop out");
   await type("piano");
   assert.strictEqual(text(library(doc).querySelector(".va-library__none p")), "No recordings match “piano”.");
   buttonNamed(doc, "Clear").click();
@@ -172,7 +195,7 @@ async function filter() {
   const segment = (label) => [...library(doc).querySelectorAll(".va-seg__btn")].find((b) => b.textContent === label);
   assert.deepStrictEqual([...library(doc).querySelectorAll(".va-seg__btn")].map(text), ["All", "Recordings", "Practice"]);
   assert.strictEqual(segment("All").getAttribute("aria-pressed"), "true");
-  assert.strictEqual(text(libRow(doc, "s2").querySelector(".va-row__caption")), "7 Oct, 1:05");
+  assert.strictEqual(text(libRow(doc, "s2").querySelector(".va-row__caption")), "Oct 7, 1:05");
   segment("Practice").click();
   await drain(2);
   assert.deepStrictEqual(rowNames(doc), ["reading-week-6"]);
@@ -180,7 +203,7 @@ async function filter() {
   segment("Recordings").click();
   await drain(2);
   assert.deepStrictEqual(rowNames(doc), [
-    "Harbour reading", "A very long label that names the room, the microphone and the hour of the take", "Live session",
+    "Harbour reading", "A very long label that names the room, the microphone and the hour of the take", "Live take",
   ]);
   M.installApplication({ ...M.application, listPracticeRecords: async () => ({ items: [], deleted_ids: [] }) });
   await setHash(window, "settings");
@@ -215,18 +238,18 @@ async function uploadRows() {
     text(r.querySelector(".va-row__name")), text(r.querySelector(".va-row__caption")), text(r.querySelector(".va-row__pct")),
   ]);
   assert.deepStrictEqual(states(), [["a", "Uploading", null], ["b", "Uploading", null]]);
-  assert.strictEqual(headings(doc)[0], "This week 12–18 Oct");
+  assert.strictEqual(headings(doc)[0], "This week Oct 12–18");
   take();
   await drain();
   assert.deepStrictEqual(states(), [["a", "Queued", null], ["b", "QueuedWaits for 1 other", null]]);
   sources[0].emit("progress", JSON.stringify({ phase: "analyzing", fraction: 0.2, message: "Measuring resonance", filename: "a.wav" }));
   await drain(2);
-  assert.deepStrictEqual(states()[0], ["a", "Measuring resonance", "20 %"]);
+  assert.deepStrictEqual(states()[0], ["a", "Measuring resonance", "20%"]);
   const row = jobRow("a");
   const bar = row.querySelector(".va-row__progress");
   sources[0].emit("progress", JSON.stringify({ phase: "analyzing", fraction: 0.64, message: "Measuring pitch", filename: "a.wav" }));
   await drain(2);
-  assert.deepStrictEqual(states()[0], ["a", "Measuring pitch", "64 %"]);
+  assert.deepStrictEqual(states()[0], ["a", "Measuring pitch", "64%"]);
   assert.strictEqual(jobRow("a").querySelector(".va-row__bar > i").getAttribute("style"), "width:64%");
   assert.ok(row.isConnected && !bar.isConnected, "the progress slot is replaced, the row is kept");
   assert.strictEqual(jobRow("a").querySelector("button"), null, "the installed build offers no Cancel");
@@ -289,6 +312,7 @@ runCase({
   loading,
   empty,
   "empty-on-another-host": emptyOnAnotherHost,
+  sample,
   "list-error": listError,
   "rows-and-weeks": rowsAndWeeks,
   routing,

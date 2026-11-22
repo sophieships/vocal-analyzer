@@ -15,7 +15,7 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
     blocks.
 
     The format is no longer constrained to plain hex: refreshPalette now
-    normalizes any CSS colour (oklch(), color-mix(), named) via getComputedStyle
+    normalizes any CSS color (oklch(), color-mix(), named) via getComputedStyle
     (#352), so a token may legitimately move off hex. This guard is deliberately
     kept — the valuable drift check is "the token exists in both themes", not
     "it is hex" — and warns loudly (console.warn) at runtime if a token still

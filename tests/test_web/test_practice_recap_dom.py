@@ -83,7 +83,7 @@ def test_practice_summary_renders_recap_for_voiced_take(
         dom,
     )
     assert '<p class="va-caption">This exercise\'s target, about 165\u2013255 Hz</p>' in dom
-    assert _stat(dom, "Time in your band") == ("88 %", "of 1:00 voiced time")
+    assert _stat(dom, "Time in your band") == ("88%", "of 1:00 voiced time")
     assert _stat(dom, "Resonance") == (RESONANCE_PLACEHOLDER, "Measured when you save and analyze.")
     assert _stat(dom, "Voiced time") is None
     assert re.search(
@@ -133,7 +133,7 @@ def test_practice_summary_scores_no_resonance_against_the_offline_band(
         "the recap placed live resonance on a band"
     )
     assert '<span class="bs-label">Pitch</span>' in dom
-    assert _stat(dom, "Time in your band") == ("88 %", "of 0:35 voiced time")
+    assert _stat(dom, "Time in your band") == ("88%", "of 0:35 voiced time")
 
 
 def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
@@ -152,8 +152,6 @@ def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
     assert 'data-fb="blind"' in dom, "blind feedback mode did not set data-fb"
     assert 'class="va-blind"' in dom, "the ear-first blind card is not in the DOM"
     assert "Just you and your ear." in dom, "blind card copy missing"
-    lead = '<p class="va-blind__lead">Listen to yourself without the numbers.'
-    assert lead + " Easy and unhurried is enough.</p>" in dom, "blind card lead missing"
     assert '<span class="va-transport__band" hidden="">' in dom, "Blind showed time inside the band"
     # Take settings, opened from the transport, renders the three modes.
     for label in ("Guide", "Glance", "Blind"):
@@ -168,12 +166,12 @@ def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
     gate drops the first, so the take has 0:03 of voiced time."""
     dom = scenario_dom(rendered_scenarios, "practice_pitch_ambiguity.json")
 
-    assert _stat(dom, "Time in your band") == ("50 %", "of 0:03 voiced time")
+    assert _stat(dom, "Time in your band") == ("50%", "of 0:03 voiced time")
     assert re.search(
         r'<span class="bs-label">Pitch</span>\s*<span class="bs-value">240 Hz</span>',
         dom,
     ), "ambiguous pitch leaked into the saved-summary median"
-    assert ">67 %<" not in dom
+    assert ">67%<" not in dom
 
 
 def test_practice_live_contour_score_renders_from_packets(
@@ -189,7 +187,7 @@ def test_practice_live_contour_score_renders_from_packets(
     """
     dom = scenario_dom(rendered_scenarios, "practice_contour_score.json")
     assert 'data-block="exercise_contour"' in dom, "exercise contour strip missing"
-    assert "Pitch Glide contour" in dom, "contour strip did not label its exercise"
+    assert "Pitch glide contour" in dom, "contour strip did not label its exercise"
     assert "on contour 100%" in dom, "on-contour percentage did not accumulate to 100%"
     # The armed exercise also surfaces its external-focus cue card.
     assert 'data-block="cue"' in dom, "external-focus cue card missing"
@@ -233,14 +231,14 @@ def test_practice_bandless_recap_narrates_the_takes_own_provenance(
     fails mid-take: the recap must tell the take's own frozen story — the
     profile targets no band — not the failure that happened after the
     samples were already scored band-less. The headline carries no %, and
-    the aside reads 'Not targeted', never 'Couldn't load'."""
+    the aside reads 'No band', never 'Couldn't load'."""
     dom = scenario_dom(rendered_scenarios, "practice_bandless_recap_provenance.json")
-    assert "No pitch band is targeted" in dom, "band-less recap copy missing"
+    assert "You have no pitch band" in dom, "band-less recap copy missing"
     assert "couldn't be loaded" not in dom, (
         "the recap blamed a load failure that postdates the take's scoring"
     )
     assert _stat(dom, "Time in your band") is None, "a band-less take must not carry an in-band %"
-    assert ">Not targeted<" in dom, "the aside must carry the frozen band-less story"
+    assert ">No band<" in dom, "the aside must carry the frozen band-less story"
     assert "Couldn't load" not in dom, "the aside leaked the post-take load failure"
 
 
@@ -263,7 +261,7 @@ def test_practice_guided_session_enters_from_the_entry_button(
     assert '<span class="va-session-header__caption">0 of 4 done</span>' in dom
     assert '<p class="va-caption">Warmup, 2 min</p>' in dom, "the stage's kind and length missing"
     assert '<h2 class="va-exercise-picker__title">Warmup, straw hum</h2>' in dom, "stage not armed"
-    assert "Bright &amp; steady — resonance" in dom, "plan title missing"
+    assert "Bright &amp; steady: resonance" in dom, "plan title missing"
     assert "leans brighter" in dom, "plan rationale missing"
 
 
@@ -284,8 +282,8 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
         re.S,
     ), "the locked Blind chip is missing"
     assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
-    # Take settings' control is locked: every mode button disabled with the ear-first hint.
-    assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
+    # Take settings' control is locked: every mode button disabled with the always-Blind hint.
+    assert dom.count("This stage is always Blind.") >= 3, "feedback control not locked"
     # The selected pill tells the truth: Blind is enacted, so Blind reads
     # pressed — a disabled Guide showing aria-pressed="true" told the user
     # (and their screen reader) the opposite of what the gauges were doing.
@@ -320,7 +318,7 @@ def test_practice_recap_with_only_context_less_history_is_the_first_with_its_ban
 def test_narrow_moving_contour_reads_its_reason_instead_of_a_percentage(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """A Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance is served as
+    """A Pitch stair at 168/180/192 Hz with a 16 Hz tolerance is served as
     unscored-narrow-span; a flat 180 Hz voice streams frames with an observed
     value and the reason but no verdict. Nothing is tallied, so the live
     strip and the recap show "steps too close to score" and no On the contour

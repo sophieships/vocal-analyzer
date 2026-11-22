@@ -1,4 +1,4 @@
-"""The saved practice anchor: bounded on write, read within 60-700 Hz, honoured by both ports."""
+"""The saved practice anchor: bounded on write, read within 60-700 Hz, honored by both ports."""
 
 from __future__ import annotations
 

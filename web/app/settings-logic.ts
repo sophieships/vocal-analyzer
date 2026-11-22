@@ -86,7 +86,7 @@ export function vtlCm(dispersionHz: unknown) {
 }
 
 // The formant dispersion (Hz) a vocal-tract length (cm) implies, unrounded: the inverse of
-// vtlCm, for a band edited in centimetres. NaN when the input is not a positive number.
+// vtlCm, for a band edited in centimeters. NaN when the input is not a positive number.
 export function dispersionHz(lengthCm: number) {
   return isNum(lengthCm) && lengthCm > 0 ? VTL_SPEED_OF_SOUND_CM_S / (2 * lengthCm) : Number.NaN;
 }

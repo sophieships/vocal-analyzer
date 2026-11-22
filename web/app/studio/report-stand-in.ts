@@ -4,12 +4,8 @@ import {readingDeclined} from './studio-notices';
 interface ReportStandInHost {
   /** The detail pane, whose top holds the stand-in. */
   pane: HTMLElement;
-  /** Shows the reading page, where the stand-in sits. */
-  showReport(): void;
   /** Asks before the analysis runtime downloads, placing the download's notice with `place`. */
   runtimeAgreed(place: (notice: HTMLElement) => void): Promise<boolean>;
-  /** True while the load that asked (`loadToken`) is still the latest. */
-  current(loadToken: number): boolean;
   /** The saved recording's audio, for Play and Download on a declined reading. */
   recording(sessionId: string): Promise<{artifact: AudioArtifact; filename: string} | null>;
 }
@@ -31,7 +27,6 @@ export function createReportStandIn(host: ReportStandInHost) {
     audio?.release();
     audio = null;
     if (!node) return;
-    host.showReport();
     host.pane.prepend(node);
     node.scrollIntoView?.({block: 'nearest', behavior: 'instant'}); // jsdom has none
   }
@@ -40,15 +35,14 @@ export function createReportStandIn(host: ReportStandInHost) {
   // current targets, so opening a report or a compare on a device without the runtime asks
   // first. The download's notice, and after "Not now" a way to ask again, stand in the detail
   // pane where the report would show; the library stays usable, and a declined recording
-  // (`sessionId`) can still be played and downloaded. False when the user declined or another
-  // load replaced this one (`loadToken`).
-  async function runtimeAgreed(loadToken: number, askAgain: () => void, sessionId?: string) {
-    show(null); // another reading's declined notice
-    const agreed = await host.runtimeAgreed(show);
-    if (!host.current(loadToken)) return false;
-    if (agreed) { show(null); return true; }
+  // (`sessionId`) can still be played and downloaded. False when the user declined or the load
+  // that asked was left (`signal`).
+  async function runtimeAgreed(signal: AbortSignal, askAgain: () => void, sessionId?: string) {
+    const agreed = await host.runtimeAgreed(node => { if (!signal.aborted) show(node); });
+    if (signal.aborted) return false;
+    if (agreed) return true;
     const recording = sessionId ? await host.recording(sessionId).catch(() => null) : null;
-    if (!host.current(loadToken)) { recording?.artifact.release(); return false; }
+    if (signal.aborted) { recording?.artifact.release(); return false; }
     show(readingDeclined(askAgain, recording ? {url: recording.artifact.url, filename: recording.filename} : undefined));
     audio = recording?.artifact ?? null;
     return false;

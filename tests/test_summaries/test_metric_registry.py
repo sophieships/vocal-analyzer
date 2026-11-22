@@ -27,8 +27,8 @@ from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status,
     build_metric_displays,
     evidence_status_for_metric,
-    family_default_key,
     is_family_default,
+    known_metric_keys,
     metric_display_to_dict,
     metric_family,
     metrics_by_category,
@@ -308,14 +308,14 @@ def test_voice_quality_perception_display_is_externally_validated_when_present()
 
     assert display.formatted_value == "14.5 / 100; typical held-out error (MAE) on PVQD: 6.2"
     assert display.label == "Voice-quality perception (PVQD)"
-    assert "not a perceived-gender score" in display.tooltip
+    assert "It is not about gender" in display.tooltip
     assert payload["extras"]["evidence_status"]["tier"] == ("externally validated perception")
     assert "not perceived gender" in payload["extras"]["validation_boundary"]
 
 
 def test_voice_quality_tooltip_changes_at_high_f0():
     # At high F0 with h1_a3 still available, the metric is shown but the
-    # tooltip warns the value is less reliable for gender discrimination.
+    # tooltip says the value depends more on the vowel.
     vq = VoiceQualityResult(
         raw_h1_h2_db=None,
         corrected_h1_h2_db=6.0,
@@ -327,7 +327,7 @@ def test_voice_quality_tooltip_changes_at_high_f0():
     result = _make_result(pitch_median=200.0, voice_quality=vq)  # > 175
     displays = build_metric_displays(result)
     vq_metric = next(m for m in displays if m.key == "voice_quality")
-    assert "loses some gender-discrimination power" in vq_metric.tooltip
+    assert "depends more on the vowel being spoken" in vq_metric.tooltip
 
 
 def test_voice_quality_omitted_when_suppressed_at_high_f0():
@@ -685,7 +685,7 @@ def test_pitch_dynamism_quotient_appears_when_populated():
     pdq = next(m for m in displays if m.key == "pitch_dynamism_quotient")
     assert pdq.category is MetricCategory.SECONDARY
     assert pdq.formatted_value.count(".") == 1
-    assert "scale-invariant" in pdq.tooltip.lower()
+    assert "how high your voice is" in pdq.tooltip
 
 
 # --- Profile-aware classification ---------------------------------------------
@@ -870,8 +870,7 @@ def test_speaker_similarity_tile_present_when_result_set() -> None:
     assert tile.formatted_value == "0.842"
     # No classification — descriptive cue, not a band-overlaid metric.
     assert tile.classification == ""
-    assert "tracking cue" in tile.tooltip.lower()
-    assert "not" in tile.tooltip.lower()
+    assert "Higher means more alike; it is not a gender score." in tile.tooltip
 
 
 def test_speaker_similarity_extras_expose_reference_and_models() -> None:
@@ -915,16 +914,13 @@ def test_vtl_and_formant_medians_are_resonance_but_not_default():
 
 def test_each_family_has_exactly_one_default_metric():
     """Every non-OTHER family declares exactly one canonical default."""
-    for family in (
+    defaults = [metric_family(key) for key in known_metric_keys() if is_family_default(key)]
+    assert sorted(defaults) == sorted([
         MetricFamily.PITCH,
         MetricFamily.RESONANCE,
         MetricFamily.WEIGHT_QUALITY,
         MetricFamily.SPECTRAL,
-    ):
-        default = family_default_key(family)
-        assert default is not None
-        assert metric_family(default) is family
-        assert is_family_default(default) is True
+    ])
 
 
 def test_metric_display_to_dict_carries_family_fields():

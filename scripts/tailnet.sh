@@ -53,6 +53,16 @@ case "${1:-}" in
         echo "Serving to your tailnet: https://$url"
         echo "(HTTPS only, tailnet-only — not public internet exposure. First run may take"
         echo " a few seconds while the Let's Encrypt certificate provisions.)"
+        # tailscale serve forwards the tailnet name as the Host header, and the server
+        # answers only the names it was given. Ask it the way a tailnet request would.
+        status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
+            -H "Host: $url" "http://127.0.0.1:$PORT/api/v1/health" || true)"
+        if [ "$status" = "400" ]; then
+            echo "The server does not answer requests for $url yet. Allow the name, then reinstall:" >&2
+            echo "  VOCAL_ALLOWED_HOSTS=$url make service-install" >&2
+        elif [ "$status" != "200" ]; then
+            echo "Could not reach the server on 127.0.0.1:$PORT to check that it answers $url." >&2
+        fi
         ;;
     off)
         "$TAILSCALE" serve --https=443 off

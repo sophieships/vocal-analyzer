@@ -28,7 +28,7 @@ _INSTALL_HINT = f"onnxruntime is not installed. {SPEAKER_SIMILARITY_INSTALL_HINT
 
 
 def is_available() -> bool:
-    """Return True when onnxruntime imports and initialises cleanly.
+    """Return True when onnxruntime imports and initializes cleanly.
 
     Contract: a clean import returns ``True``; the *expected* import
     failure modes of onnxruntime return ``False`` instead of raising:

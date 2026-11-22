@@ -1,14 +1,11 @@
 """Readers against the real stored shapes (ADR 0003 point 5).
 
-``tests/fixtures/storage/sidecars/`` holds redacted copies of 20 of the owner's 43
-job blobs and two jobs the current web writer produced from public fixture audio
-(the 18-key shape), written by ``scripts/redact_sidecars.py`` from one folder so
-their timestamps share one shift. Groups are named by the result's top-level key
-count. The 12 ``json-only`` jobs are all the rows the 2026-05-06 ``migrate`` created
-from ``history.json``. Of the 31 stored results, the 8 kept are the fewest that
-together contain every JSON path (key, nesting and value type) found in their key
-set; the other 23 repeat those paths with other numbers. All 31 stay redacted in
-the 2026-10-23 architecture design folder.
+``tests/fixtures/storage/sidecars/`` holds job blobs that the app versions which
+wrote each stored shape produced from the public CMU ARCTIC and JFK clips, passed
+through ``scripts/redact_sidecars.py``. Groups are named by the result's top-level
+key count; the ``json-only`` jobs are rows that ``migrate`` created from
+``history.json`` without a stored result. The README in that folder names the
+commit and clip behind each group.
 """
 
 from __future__ import annotations
@@ -59,11 +56,11 @@ KEY_SETS = {
     ),
 }
 JOBS_PER_GROUP = {
-    "json-only": 12,
+    "json-only": 2,
     "keys-10": 1,
     "keys-11": 2,
     "keys-13": 2,
-    "keys-14": 3,
+    "keys-14": 2,
     "keys-18": 2,
 }
 
@@ -72,20 +69,19 @@ JOBS_PER_GROUP = {
 # A reader change that alters any of them changes
 # what a stored session shows.
 ANALYSIS_DIGESTS: dict[str, str] = {
-    "d3d05e0e-ad65-4f5a-b907-87f1213f801e": (
-        "06e631720b4894e6f175f986e0eed306e285bad9202a4efc0efd5f125ca3437b"
+    "25179257-75d0-433f-86da-8d921fd45844": (
+        "5e1a3fbdbe2971d01eb3c290df1c5ed46b79ac0a6dc567aed548889860f5d880"
     ),
-    "77ae2de8-9f3f-4576-9df8-42953b786b30": (
-        "1c34946b82062c8b62d5b684af5932b91bcad6ad5ccf45ad98134c8bfb335f45"
+    "4283b194-4924-48b1-ba2b-fb790a875512": (
+        "6a4a1ec1c807a109d19a7f8bc0c38ca17afba1f3ba6285d9f268034b75e43d99"
     ),
-    "7d87cec3-bfb6-456e-ab44-85dc810ee841": (
-        "3a2ca4e4b59404043e0f46e51cbbba04ee4854b88dea322eae06d05c39024f60"
+    "f90e5e8c-25fb-4ff4-8316-c75c30073b57": (
+        "15ca574b9437493b97990628dd6b333d51def67fb5b6dd982b46508571b6187a"
     ),
-    "9a3df124": "2e6354e0de1705ca1db347181b3fd549bc1b324c9ae440de0430c4624dd7487d",
-    "f6824554": "ad2e1e46c73a8bd1f565edae5a8de800b8c3cf38527c63960e832730cb1abb51",
-    "32a96ef4": "6c64ecb57aea75979ca416599f0c23aab77107c2e227489551efd2c83c3771d5",
-    "44aeff48": "55b51a6aaecd460bc1ea34bb1c9fe11d6063731b85ed9378adb6c22797e2264e",
-    "eac61507": "e0a3e80fa5872e412656712ca03b9c8124211e7461b03a3128ce8239aec5ab38",
+    "01f6b963": "ffa156792e08e16f6c8c37e69aac294d77fea8966b972dc1ee8b3259f81db822",
+    "fbdbebb0": "c77bbe8daf7f2d13ba2f9b67419bdc34b9cb096eaf14d88a2fb79dadd06aca3d",
+    "078439ca": "91faf3eee97990b429394a0dce2ae700bd7c20f5aa26363f3889a3ead21e16f3",
+    "51c0105e": "c69ce64fda261937133399dfe9b9f5e0e369606ba4e7b0c299d2369a2cd039e4",
     "8a772a1d235b487cae0613783df9df34": (
         "1e6df7eaef6a621daca14b4b5d058cd5d7bb2db66ab0ca78429118ab0cd2e483"
     ),
@@ -159,7 +155,7 @@ def test_rebuilding_the_index_lists_every_job_and_json_only_rows_have_no_result(
         rebuild_index=True,
     )
 
-    assert (summary.jobs_indexed, summary.errors) == (22, ())
+    assert (summary.jobs_indexed, summary.errors) == (11, ())
     store = JobStore(tmp_path)
     without_result = set()
     for job_id in jobs:
@@ -170,4 +166,4 @@ def test_rebuilding_the_index_lists_every_job_and_json_only_rows_have_no_result(
     assert without_result == {
         job_id for job_id, job_dir in jobs.items() if job_dir.parent.name == "json-only"
     }
-    assert len(without_result) == 12
+    assert len(without_result) == 2

@@ -19,6 +19,7 @@ import { bandValue } from './band-line';
 import { registerPracticeModule, type PracticeHost } from './registry';
 import type { TakeContext } from './take-context';
 import type { Exercise, PracticeState } from './types';
+import { stoppedAtMs, takeLive } from './take-machine';
 
 type Override = NonNullable<Contracts['Preferences']['target_overrides']>[string];
 type Outcome =
@@ -50,7 +51,7 @@ const status = el('p', { class: 'va-target-provenance__status', attrs: { role: '
 // The goal band beside the exercise's own target, so neither is read as the other (X04).
 const goalLine = el('dd', { class: 'va-target-provenance__value' });
 aside.append(el('dl', { class: 'va-target-provenance__list', children: [
-  el('dt', { class: 'va-target-provenance__label', text: 'Goal band' }), goalLine,
+  el('dt', { class: 'va-target-provenance__label', text: 'Your band' }), goalLine,
   el('dt', { class: 'va-target-provenance__label', text: "This exercise's target" }), targetLine, anchorLine,
 ] }), status);
 
@@ -81,10 +82,10 @@ function renderAside() {
   targetLine.hidden = !steps;
   if (steps && def.tolerance_unit === 'cents') {
     const spread = 2 ** (def.tolerance / 1200);
-    targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' cents · about ' + Math.round(value / spread) + '–' + Math.round(value * spread) + ' Hz';
+    targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' cents, about ' + Math.round(value / spread) + '–' + Math.round(value * spread) + ' Hz';
   } else if (steps) targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' Hz';
   anchorText.textContent = anchorSource(source, anchor);
-  resetBtn.hidden = source !== 'saved' || state.running;
+  resetBtn.hidden = source !== 'saved' || takeLive(state);
 }
 
 /** The goal band or the anchor moved after `ctx` froze them. */
@@ -260,7 +261,7 @@ registerPracticeModule({
     // A fresh list after the take shows whether its anchor still holds, e.g. after its source
     // recordings were deleted in another tab; onLibraryLoaded then cancels the pending step.
     void host.reloadExercises(true);
-    const durationS = ((state.stoppedAtMs || Date.now()) - state.startMs) / 1000;
+    const durationS = ((stoppedAtMs(state) ?? Date.now()) - state.startMs) / 1000;
     evidence.qualityFine = L.takeQuality({ durationS, voicedS: state.voicedS,
       clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0 }).kind === 'fine';
   },
@@ -283,7 +284,7 @@ registerPracticeModule({
   onSaved() {
     const outcome = recap?.outcome;
     if (outcome?.kind === 'step' && !recap!.kept) {
-      if (contextChanged(recap!.ctx)) say('Your goal band or anchor changed during this take, so the next target is not moved.');
+      if (contextChanged(recap!.ctx)) say('Your band or anchor changed during this take, so the next target is not moved.');
       else void write(outcome.hz, outcome.context);
     }
     recap = null;

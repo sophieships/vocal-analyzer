@@ -7,16 +7,58 @@ reserved job on rejected uploads or failed copies. Duplicate IDs fail without
 touching the existing job's files.
 
 A new upload or rerun starts queued. A finalized realtime take may start held,
-awaiting Save (submit) or Discard (delete). Submission reserves a new integer
-`attempt` in SQLite before handing the worker to the executor:
+awaiting Save (submit) or Discard (delete). Restore, CLI `analyze` and `migrate`
+create finished sessions (done) and unfinished analyses (error). Submission
+reserves a new integer `attempt` in SQLite before handing the worker to the
+executor. The main path is
+held / error → queued → transcribing → analyzing → done / error.
 
+Every status change goes through `JobStore.advance`, a compare-and-set on the
+row's status and attempt that admits only the edges in `EDGES`
+(`storage/job_rows.py`); `JobStore.create` admits only the statuses in
+`INITIAL`. `scripts/dump_job_edges.py` draws both below, and
+`make check-contracts` fails when the diagram and the table differ:
+
+<!-- job-edges:begin -->
+```mermaid
+stateDiagram-v2
+    [*] --> queued
+    [*] --> held
+    [*] --> done
+    [*] --> error
+    queued --> queued
+    queued --> transcribing
+    queued --> analyzing
+    queued --> error
+    held --> queued
+    held --> error
+    transcribing --> transcribing
+    transcribing --> analyzing
+    transcribing --> done
+    transcribing --> error
+    analyzing --> analyzing
+    analyzing --> done
+    analyzing --> error
+    done --> error
+    error --> queued
+    error --> held
+    error --> error
 ```
-held / error → queued → transcribing / analyzing → done / error
-```
+<!-- job-edges:end -->
+
+A job stays queued while its worker loads the audio. A re-run with edited words
+skips transcription and goes from queued to analyzing. A self-loop is a progress
+write, which keeps the status. A move to error always takes a new attempt.
+Re-finalizing a take whose audio is missing moves the job to error, from any
+status, until the audio is copied back, then to held or queued. Only
+`migrate --rebuild-index` inserts a row in another status, through
+`JobStore.reindex`, because it restores the row of a job blob that already
+exists.
 
 Workers carry their submitted attempt throughout execution. Every progress and
-terminal write checks the row and its attempt under SQLite's `BEGIN IMMEDIATE`
-writer reservation, then uses an `UPDATE ... WHERE id = ? AND attempt = ?`.
+terminal write checks the row's status and attempt under SQLite's `BEGIN IMMEDIATE`
+writer reservation, then uses an
+`UPDATE ... WHERE id = ? AND status = ? AND attempt = ?`.
 Missing rows or mismatching attempts are silent no-ops, with no event published
 and no blob written; a worker whose attempt no longer matches the row is called
 fenced. The reservation serializes these writes against retries and deletion
@@ -25,7 +67,12 @@ sidecar checks the attempt with a plain read before writing, so a retry can
 fence its worker between that check and the write. Every reader ignores a stale
 sidecar beside a fenced row.
 
-The watchdog changes a stale active job to error and invalidates its attempt.
+The watchdog changes a running job (transcribing or analyzing) with no progress
+write for 30 minutes to error, and invalidates its attempt. A queued job is waiting
+for a worker, so the watchdog errors it only when no worker in this process holds
+its attempt: its submit raised after the move to queued. The flip is guarded on
+the status, attempt and `updated_at` the sweep read, so a worker that writes
+progress, finishes or is retried after the sweep's read keeps its job.
 Startup reconciliation errors abandoned active jobs; subsequent submission
 advances the persisted attempt. Held jobs are the exception: an error status
 would leave the WAV with no route that removes it, so the watchdog deletes a job
@@ -41,11 +88,18 @@ newer attempt's progress, result, terminal state, or embedding, even if a fresh
 store instance has opened the database. A deleted row cannot be resurrected.
 Executor submission failures mark only the newly reserved attempt as errored.
 
+A completed rerun replaces its source session after its `done` write
+([ADR 0004](../adr/0004-provenance-stamp.md)). After startup reconciliation, the
+boot sweep `finish_rerun_replacements` finds each done rerun whose source is
+still saved, through the indexed `rerun_of` column, and finishes its
+replacement, so a crash between the two writes leaves both sessions only until
+the next start.
+
 Completion persists result and done status in one store operation. Progress and
 terminal metadata changes do not load or reserialize an existing result; the
 completion result is serialized once. Each blob goes to disk through
 `atomic_write_text` (temporary file, fsync, rename), and its row commits
-afterwards, so a process that dies mid-write leaves a complete older blob or a
+afterward, so a process that dies mid-write leaves a complete older blob or a
 complete newer one, never a truncated file. A crash between the blob write and
 the row commit leaves a newer blob under an older row; `migrate --rebuild-index`
 reconstructs the row from the blob. Deletes are the other way round: the row
@@ -68,6 +122,21 @@ the managed job directory and the legacy `sessions/<id>` directory. Audio
 routes resolve paths and serve only files contained in the configured data
 root. CLI analysis keeps a managed copy by default; `--no-save-audio` stores no
 audio reference.
+
+`migrate --rebuild-index` keeps the original database by renaming `jobs.db` and
+its `-wal` and `-shm` files to `.bak`, builds a new `jobs.db`, and drops the
+`.bak` files only after success. A rebuild first puts back any `.bak` files a
+stopped run left. If `jobs.db` and `jobs.db.bak` both exist, the stopped run had
+opened its new database, so the current files are deleted before the `.bak`
+files go back; if `jobs.db` is absent, the run stopped inside the backup loop
+and a current `-wal` or `-shm` file without a `.bak` is an original and stays.
+The rebuild then runs as usual. A `.bak` file that cannot be put back stops the
+rebuild with an error before it backs anything up, so a backup is never
+overwritten. A server holds a shared `flock` on `<root>/server.lock` from
+startup, before anything opens `jobs.db`, until shutdown, and the rebuild takes
+it exclusive: a rebuild refuses while a server is running on its root, and a
+server refuses to start while a rebuild runs. On Windows `msvcrt` has only
+exclusive locks, so there two servers on one root also exclude each other.
 
 Durability scope: a process crash at any step converges as described above.
 Every atomic write and directory creation in `storage/` also fsyncs the parent

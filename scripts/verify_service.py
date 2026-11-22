@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from write_service_env import read_service_env
+
 
 def verify(base_url: str, secret: str) -> None:
     for authenticated in (False, True):
@@ -27,8 +29,8 @@ def verify(base_url: str, secret: str) -> None:
 def main() -> None:
     secret = os.environ.get("VOCAL_WEB_SECRET")
     env_file = Path.home() / ".config/vocal-analyzer/service.env"
-    if secret is None and env_file.exists():
-        secret = json.loads(env_file.read_text().strip().split("=", 1)[1])
+    if secret is None:
+        secret = read_service_env(env_file).get("VOCAL_WEB_SECRET")
     if not secret or not secret.strip():
         sys.exit("No service access key configured")
     port = os.environ.get("VOCAL_PORT", "8642")

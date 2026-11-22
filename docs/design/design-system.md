@@ -2,9 +2,9 @@
 
 The web UI (Practice / Recordings / Progress / Settings) is **strict TypeScript ES modules built by Vite** (`web/app/`), styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
-covers the tokens, theming, components, fonts, and the build. The behavioural
+covers the tokens, theming, components, fonts, and the build. The behavioral
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
-summarised in `AGENTS.md` and specified in `presentation-policy.md`.
+summarized in `AGENTS.md` and specified in `presentation-policy.md`.
 
 ## Surfaces & rendering
 
@@ -51,7 +51,7 @@ hardcode hex values in JS or component CSS.
 ### Redesign tokens
 
 The same file holds the redesign tokens below the shipped ones: surfaces,
-text, accent, error, status, metric, reference, gauge and shadow colours per
+text, accent, error, status, metric, reference, gauge and shadow colors per
 theme, and space, radius, frame, band-scale, chart, motion and type tokens on
 `:root`. `docs/design/redesign/` specifies them, and its README lists the three
 names prefixed with `va-` to avoid Tailwind's theme variables (`--va-radius-sm`,
@@ -95,7 +95,6 @@ Component classes live in `web/ui-src/input.css` and the stylesheets it imports,
 component family or surface part (`controls.css`, `practice-recap.css`), under
 `@layer components` (explicit rules, so never tree-shaken) and compile into the bundle:
 
-- **Structure:** `.kicker` (section eyebrow), `.rule` (engraved divider).
 - **Buttons:** `.btn-amber` (primary) and `.btn-ghost`, each with a `:disabled` state,
   `.icon-btn`. Each screen has one primary action in
   `.btn-amber`; every other action is `.btn-ghost`.
@@ -115,22 +114,22 @@ sources.
 
 ## Fonts (self-hosted)
 
-`--font-display` is **Archivo**, `--font-mono` is **Martian Mono** (used via
-`.mono`). They are declared in `@theme` (the only thing kept in `@theme`).
+`--font-display` is **Archivo**, declared in `@theme` (the only thing kept in `@theme`).
 The redesign family is **Atkinson Hyperlegible Next** (SIL OFL 1.1), a
 variable font from `@fontsource-variable/atkinson-hyperlegible-next`, read
 through `--va-font-sans`. Its face is declared and self-hosted, and no
 shipped rule uses it: each redesigned surface applies `--va-font-sans` in its
 own PR. The `va-<surface>` classes are already the roots of the live views, so
 a rule on them would change the shipped surfaces. The last surface PR removes
-Archivo and Martian Mono with their last consumers.
+Archivo with its last consumers.
 
-Every `@font-face` rule is in `web/ui-src/fonts.css`, with `font-display:
-optional`, and `index.html` preloads the above-the-fold Archivo and Martian
-Mono files. The
+Every `@font-face` rule is in `web/ui-src/fonts.css`, except Atkinson
+Hyperlegible Next's in `web/ui-src/font-sans.css`, which the user guide's
+stylesheet shares; each has `font-display: optional`, and `index.html`
+preloads the above-the-fold Archivo files. The
 `static/fonts/*.woff2` files are **copied from `node_modules`** by
 `web/ui-src/copy-fonts.mjs` (`npm run fonts` / `make fonts`) and committed;
-their licences are in `static/licenses/`. `url()`s resolve relative to the
+their licenses are in `static/licenses/`. `url()`s resolve relative to the
 served bundle at `/dist/app.css`, hence `../fonts/`.
 
 ## Build
@@ -161,9 +160,6 @@ them, except for these deliberate differences:
 - **Studio master–detail library** stays (user decision): the prototype's
   single-recording console scales poorly past a handful of takes. Only the
   analysis pane inside the detail view tracks `studio-console.html`.
-- **Evidence legend above the metric-family panels** (`#studio-bays`) — the
-  prototype puts it at the bottom; readers scan the panels from the top, so the
-  key to the evidence dots comes first.
 - **ⓘ inline explainers and the footnote under the spectrum** stay; the
   prototype has neither.
 - **Transcript word highlighting during playback, and click-to-seek** stay;
@@ -177,7 +173,7 @@ them, except for these deliberate differences:
 - **Substitutions for prototype content the app cannot back:** the practice
   target-band provenance reads "your custom band" / "from your <profile>
   profile" (bands never derive from a
-  single reading, so the prototype's "from your 2026.05.28 reading" would be
+  single reading, so the prototype's "from your 2026.01.05 reading" would be
   a false claim); "clean reps" is omitted (rep detection would invent a
   metric the engine doesn't measure) in favor of time-in-target + in-band
   share; the timeline shades the **resolved target band** (`result.targets`,

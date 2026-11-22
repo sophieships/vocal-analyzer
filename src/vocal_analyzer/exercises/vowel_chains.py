@@ -1,11 +1,11 @@
-"""Vowel chains for the Resonance Target exercise, as sequences of the segment model.
+"""Vowel chains for the Resonance target exercise, as sequences of the segment model.
 
 Each chain keeps one vowel through five steps, from its target word to a short
 sentence, so a resonance found on one word can be carried into speech a step at
 a time. A chain is a sequence with id ``chain-<vowel>-<n>`` (n is 1-based), the
 vowel as its title, ``manual`` advance on every segment and ``end='stop'``. The
 first step is the target word; every later step contains it. The chains are
-display content: Resonance Target stays unscored and sets no per-vowel target.
+display content: Resonance target stays unscored and sets no per-vowel target.
 
 The vowels follow General American English. The ah chains avoid an r after the
 vowel, because r lowers F3 and the live reading is (F3 - F1) / 2.

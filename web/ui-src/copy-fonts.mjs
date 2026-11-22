@@ -15,7 +15,6 @@ mkdirSync(dest, { recursive: true });
 
 const fonts = [
   ["@fontsource/archivo", "archivo", [400, 500, 600, 700, 800]],
-  ["@fontsource/martian-mono", "martian-mono", [400, 500, 600, 700]],
   ["@fontsource-variable/atkinson-hyperlegible-next", "atkinson-hyperlegible-next", ["wght"]],
 ];
 

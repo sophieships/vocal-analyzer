@@ -33,8 +33,12 @@ export function preferred(): Theme {
   return saved !== "system" ? saved : deviceTheme();
 }
 
+/** Each theme's page background, --surface-0 in tokens.css, which the browser's own bar takes. */
+const PAGE_BACKGROUND: Record<Theme, string> = { light: "#f2f1f6", dark: "#141319" };
+
 export function apply(theme: Theme) {
   document.documentElement.setAttribute("data-theme", theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PAGE_BACKGROUND[theme]);
   // Canvas surfaces can't react to a CSS variable flip on their own — let
   // them re-resolve their palettes and repaint (timeline, charts).
   try {
@@ -44,7 +48,7 @@ export function apply(theme: Theme) {
   }
 }
 
-export function set(theme: Theme) {
+function set(theme: Theme) {
   const next: Theme = theme === "light" ? "light" : "dark";
   // Saved before it applies, so a va-theme-change listener reads the new appearance.
   try {
@@ -57,7 +61,7 @@ export function set(theme: Theme) {
 }
 
 /** Saves Settings' Appearance; "system" forgets the saved theme and follows the device. */
-export function setAppearance(choice: Appearance) {
+function setAppearance(choice: Appearance) {
   if (choice !== "system") return set(choice);
   try {
     localStorage.removeItem(STORAGE_KEY);
@@ -68,13 +72,13 @@ export function setAppearance(choice: Appearance) {
   return get();
 }
 
-export function get(): Theme {
+function get(): Theme {
   return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
 }
 
 /** The header toggle switches between dark and light; a switch to the device's own theme follows
  * the system again, so two presses from System end on System (Sophie, #1300). */
-export function toggle() {
+function toggle() {
   const next: Theme = get() === "dark" ? "light" : "dark";
   return next === deviceTheme() ? setAppearance("system") : set(next);
 }

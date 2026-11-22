@@ -1,0 +1,16 @@
+{
+  "audio_path": null,
+  "created_at": "2020-01-01T00:05:20.395292+00:00",
+  "error": null,
+  "filename": "xxxxxxx",
+  "id": "aa03c45d-8fc3-4af8-9a2a-438475d2e9a0",
+  "input": {},
+  "kind": "analyze",
+  "label": "xxxxxxx",
+  "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "phase": "done",
+  "result_path": null,
+  "schema_version": "2",
+  "status": "done",
+  "updated_at": "2020-01-01T00:05:20.395292+00:00"
+}

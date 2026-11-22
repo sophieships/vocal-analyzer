@@ -66,7 +66,7 @@ for (const action of Object.keys(ACTIONS)) test(`from Stop until the ${action}, 
     return;
   }
   const cell = [...c.hooks.ui.summaryStats.querySelectorAll('.va-stat')].find(node => node.querySelector('.va-stat__label').textContent === 'Time in your band');
-  assert.equal(cell.querySelector('.va-stat__value').textContent, '100 %');
+  assert.equal(cell.querySelector('.va-stat__value').textContent, '100%');
   assert.match(recapText(c), /190 Hz/);
 });
 

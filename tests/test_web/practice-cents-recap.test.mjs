@@ -72,13 +72,13 @@ test('a split take saves median 0 and spread 100 in the record and in the take l
 // Median: indexes 197 and 198 of 396 straddle the two runs, (−294.4777 + 303.5011) / 2 = 4.5117.
 // Spread: 0.25 · 395 = 98.75 lies inside the low run and 0.75 · 395 = 296.25 inside the high run,
 // so 303.5011 − (−294.4777) = 597.9788. Scored time: 396 · 0.02 s = 7.92 s.
-test('the bimodal replay saves the centred median and the wide spread in the record and the take log row', async t => {
+test('the bimodal replay saves the centered median and the wide spread in the record and the take log row', async t => {
   const c = await setup(t);
   await c.start();
   sing(c, [198, -294.4777, false], [198, 303.5011, false]);
   await c.stop('replay-take');
   await reveal(c);
-  assert.match(numbers(c), /Median centred \(within 15 cents\)Middle half of offsets spans 598 cents0% within ±95 cents/);
+  assert.match(numbers(c), /Median centered \(within 15 cents\)Middle half of offsets spans 598 cents0% within ±95 cents/);
   const row = offsets((await storedTake(c.window, c.hooks.state.take.record_id)).practice);
   await c.click(c.hooks.ui.saveBtn);
   const saved = offsets(c.creates[0]);

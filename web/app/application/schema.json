@@ -54,8 +54,20 @@
       "type": "object"
     },
     "AlignedVowelSegment": {
-      "description": "A vowel phone interval normalized for future per-vowel analysis.",
+      "description": "A vowel phone interval normalized for future per-vowel analysis.\n\n``vowel_class`` comes from the dictionary vowel when a phone aligner made the interval.\n``stress`` is the dictionary stress digit (0, 1 or 2); ``word_index`` and ``confidence`` are\nas on :class:`PhoneSegment`. The three are None when unknown and left out of ``to_dict``.",
       "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
         "end": {
           "title": "End",
           "type": "number"
@@ -68,6 +80,18 @@
           "title": "Start",
           "type": "number"
         },
+        "stress": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stress"
+        },
         "vowel_class": {
           "anyOf": [
             {
@@ -79,6 +103,18 @@
           ],
           "default": null,
           "title": "Vowel Class"
+        },
+        "word_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Word Index"
         },
         "word_text": {
           "anyOf": [
@@ -463,6 +499,17 @@
         },
         "pitch": {
           "$ref": "#/$defs/PitchResult"
+        },
+        "resonance_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResonanceScaleResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "sibilants": {
           "anyOf": [
@@ -2408,7 +2455,7 @@
       "type": "object"
     },
     "PerVowelEvidence": {
-      "description": "Coverage evidence for a per-vowel formant analysis.\n\nDescriptive-only \u2014 captures how many segments / vowel classes a result\nwas built from, and which language model's vowel centres were used to\ngroup them. Attached to :class:`PerVowelFormantAnalysis` so renderers\ncan flag narrow-coverage results without re-counting the lists.",
+      "description": "Coverage evidence for a per-vowel formant analysis.\n\nDescriptive-only \u2014 captures how many segments / vowel classes a result\nwas built from, and which language model's vowel centers were used to\ngroup them. Attached to :class:`PerVowelFormantAnalysis` so renderers\ncan flag narrow-coverage results without re-counting the lists.",
       "properties": {
         "language_model": {
           "default": "english_heuristic",
@@ -2494,8 +2541,20 @@
       "type": "object"
     },
     "PhoneSegment": {
-      "description": "A phone-level interval from an optional forced-alignment backend.",
+      "description": "A phone-level interval from an optional forced-alignment backend.\n\n``word_index`` is the transcript word the phone belongs to and ``confidence`` the backend's\nown 0..1 score for it; both are None for a backend that does not give them and for phones\nstored before 15 Nov 2026, and ``to_dict`` leaves them out then.",
       "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
         "end": {
           "title": "End",
           "type": "number"
@@ -2507,6 +2566,18 @@
         "start": {
           "title": "Start",
           "type": "number"
+        },
+        "word_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Word Index"
         },
         "word_text": {
           "anyOf": [
@@ -5506,6 +5577,51 @@
       ],
       "type": "object"
     },
+    "ResonanceScaleResult": {
+      "description": "How far the recording's spectral envelope sits along the frequency axis.\n\n``scale`` is the ratio of the recording's resonances to the reference, the\ngeometric mean of the template set's training speakers: 1.1 means every\nresonance about 10 % higher. ``interval_low`` and ``interval_high`` bound its\n95 % interval. ``voiced_s`` is the voiced audio the fit used, ``fit_rms_db``\nthe RMS residual of the best template per harmonic at the estimate, and\n``template_variety`` the effective number of templates the frames used (a\nsingle sustained vowel uses few). Formant dispersion stays the canonical\nresonance field.",
+      "properties": {
+        "fit_rms_db": {
+          "minimum": 0,
+          "title": "Fit Rms Db",
+          "type": "number"
+        },
+        "interval_high": {
+          "exclusiveMinimum": 0,
+          "title": "Interval High",
+          "type": "number"
+        },
+        "interval_low": {
+          "exclusiveMinimum": 0,
+          "title": "Interval Low",
+          "type": "number"
+        },
+        "scale": {
+          "exclusiveMinimum": 0,
+          "title": "Scale",
+          "type": "number"
+        },
+        "template_variety": {
+          "exclusiveMinimum": 0,
+          "title": "Template Variety",
+          "type": "number"
+        },
+        "voiced_s": {
+          "exclusiveMinimum": 0,
+          "title": "Voiced S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scale",
+        "interval_low",
+        "interval_high",
+        "voiced_s",
+        "fit_rms_db",
+        "template_variety"
+      ],
+      "title": "ResonanceScaleResult",
+      "type": "object"
+    },
     "Segment": {
       "additionalProperties": false,
       "properties": {
@@ -6286,6 +6402,45 @@
       ],
       "type": "object"
     },
+    "SibilantBandMoments": {
+      "description": "The accepted sibilant frames' moments over ``band_low_hz`` to ``band_high_hz``.\n\n``SibilantResult.wide_band`` holds these for the frames measured again from the\nrecording at its own sample rate. The 1-8 kHz moments on ``SibilantResult`` stay\nthe canonical sibilant values.",
+      "properties": {
+        "band_high_hz": {
+          "title": "Band High Hz",
+          "type": "number"
+        },
+        "band_low_hz": {
+          "title": "Band Low Hz",
+          "type": "number"
+        },
+        "center_of_gravity_hz": {
+          "title": "Center Of Gravity Hz",
+          "type": "number"
+        },
+        "kurtosis": {
+          "title": "Kurtosis",
+          "type": "number"
+        },
+        "skewness": {
+          "title": "Skewness",
+          "type": "number"
+        },
+        "spread_hz": {
+          "title": "Spread Hz",
+          "type": "number"
+        }
+      },
+      "required": [
+        "center_of_gravity_hz",
+        "spread_hz",
+        "skewness",
+        "kurtosis",
+        "band_low_hz",
+        "band_high_hz"
+      ],
+      "title": "SibilantBandMoments",
+      "type": "object"
+    },
     "SibilantResult": {
       "description": "Heuristic sibilant-like fricative spectral moments.\n\nValues are descriptive only. The default method comes from an energy-based\ndetector; optional word/phone-gated methods still use the same acoustic\ndetector inside narrower timing windows. Renderers should surface the\nmethod and confidence metadata instead of treating the measurements as\nclassified targets.",
       "properties": {
@@ -6322,6 +6477,17 @@
         "total_duration_s": {
           "title": "Total Duration S",
           "type": "number"
+        },
+        "wide_band": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SibilantBandMoments"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -6441,7 +6607,7 @@
       "type": "object"
     },
     "SpeakerSimilarityResult": {
-      "description": "Cosine similarity between the current recording and an enrolled reference.\n\nDescriptive only. This is not speaker verification, not a judgement of\nthe person, and not a substitute for acoustic measures. The reference is\nuser-supplied; no default references ship with the project.\n\n``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two\nL2-normalised embeddings. The pair of model name/version fields lets the\nUI (and future integrity checks) surface when the live recording and the\nstored enrollment were computed under different embedding models \u2014 a\ncomparison across models is not meaningful and the analyzer treats it as\n``unavailable`` via an ``embedding_model_mismatch`` evidence reason.",
+      "description": "Cosine similarity between the current recording and an enrolled reference.\n\nDescriptive only. This is not speaker verification, not a judgment of\nthe person, and not a substitute for acoustic measures. The reference is\nuser-supplied; no default references ship with the project.\n\n``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two\nL2-normalized embeddings. The pair of model name/version fields lets the\nUI (and future integrity checks) surface when the live recording and the\nstored enrollment were computed under different embedding models \u2014 a\ncomparison across models is not meaningful and the analyzer treats it as\n``unavailable`` via an ``embedding_model_mismatch`` evidence reason.",
       "properties": {
         "cosine_similarity": {
           "title": "Cosine Similarity",

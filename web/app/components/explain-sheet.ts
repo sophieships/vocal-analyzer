@@ -2,6 +2,7 @@ import { el } from '../shared/dom-helpers';
 import { button } from './button';
 import { evidenceTier } from './evidence-tier';
 import { openSheet } from './sheet';
+import { readMoreLink } from './read-more';
 
 interface ExplainContent {
   /** The metric's key in the evidence catalog, e.g. "f0". */
@@ -26,19 +27,17 @@ interface CatalogEntry { key: string; tier: string; label: string; description: 
 
 // Explain sheet, in a fixed order: the metric's name with a dot in its hue, the explanation,
 // "What it is not", the evidence tier, "In this recording", then Read more and the related
-// setting. The tier and its sentence come from the evidence catalog.
-export function openExplainSheet(content: ExplainContent, opener: HTMLElement): void {
+// setting. The tier and its sentence come from the evidence catalog. `explains` is the row it
+// explains, which the sheet keeps uncovered (openSheet).
+export function openExplainSheet(content: ExplainContent, opener: HTMLElement, explains?: HTMLElement | null): void {
   const entry = content.evidence.metrics.find(metric => metric.key === content.key);
   const conditions = content.conditions || [];
   const setting = content.setting;
   const links = [
-    content.readMore ? el('a', { class: 'va-btn va-btn--quiet', text: 'Read more', attrs: {
-      href: content.readMore, target: '_blank', rel: 'noopener',
-      'aria-label': 'Read more about ' + content.name + ' in the user guide (opens in a new tab)',
-    } }) : null,
+    content.readMore ? readMoreLink(content.readMore, content.name) : null,
     setting ? button({ label: setting.label, kind: 'secondary', onPress: setting.onPress }) : null,
   ].filter(link => link !== null);
-  openSheet({ label: content.name, opener, className: 'va-explain-sheet', content: [
+  openSheet({ label: content.name, opener, explains, className: 'va-explain-sheet', content: [
     el('h2', { class: 'va-sheet__title', children: [
       content.hue ? el('span', { class: 'va-explain-sheet__dot va-explain-sheet__dot--' + content.hue, attrs: { 'aria-hidden': 'true' } }) : null,
       el('span', { text: content.name }),

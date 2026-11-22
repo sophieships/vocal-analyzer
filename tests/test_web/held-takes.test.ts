@@ -110,10 +110,9 @@ test('Discard in take recovery deletes the held take and its recording', async t
   window.document.body.replaceChildren(region);
 
   [...region.querySelectorAll('button')].find(button => button.textContent === 'Discard')!.click();
-  // The take was never saved or downloaded, so the Confirm sheet asks first.
-  const sheet = window.document.querySelector('[role="dialog"]')!;
-  assert.equal(sheet.querySelector('h2')!.textContent, 'Discard this take?');
-  [...sheet.querySelectorAll('button')].find(button => button.textContent === 'Discard the take')!.click();
+  // Discard shows the undo bar; leaving the page sends the delete.
+  assert.equal(files.size, 1);
+  window.dispatchEvent(new window.Event('pagehide'));
 
   await until(() => !region.isConnected, 'the region closes after its only take is discarded');
   await assert.rejects(store.getJob(id), { code: 'NOT_FOUND' });

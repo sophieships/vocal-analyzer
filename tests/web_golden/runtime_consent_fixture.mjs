@@ -1,9 +1,13 @@
 // The browser build's analysis runtime as the consent flow sees it: a device without the runtime
-// whose download each case finishes or fails by hand, and readers for the consent sheet and the
+// whose download each case finishes or fails by hand and whose runtime a case can remove, as
+// Settings does, and readers for the consent sheet and the
 // download's notices.
 
-/** A device reporting `size` bytes to download until a download finishes. */
-export function absentRuntime(size = 22_400_000) {
+/**
+ * A device reporting `size` bytes to download until a download finishes. With `earlier` it stores
+ * an earlier release's runtime, so the download is an update.
+ */
+export function absentRuntime(size = 22_400_000, { earlier = false } = {}) {
   const listeners = new Set();
   const downloads = [];
   const sizes = [];
@@ -16,11 +20,14 @@ export function absentRuntime(size = 22_400_000) {
     device: {
       runtimeDownloadSize: async () => { sizes.push(1); return installed ? 0 : size; },
       runtimeInstalled: async () => installed,
+      earlierRuntimeStored: async () => earlier,
       watchRuntimeDownload(listener) { listeners.add(listener); return () => listeners.delete(listener); },
       downloadRuntime: () => new Promise((resolve, reject) => {
         downloads.push({ finish() { installed = true; resolve(); }, fail: reject });
       }),
     },
+    /** Removes the installed runtime, as Settings' Remove does. */
+    remove() { installed = false; },
     /** Reports download progress to every watcher, as the installer does. */
     progress(update) { for (const listener of listeners) listener({ id: "runtime", ...update }); },
   };
@@ -33,7 +40,6 @@ export function readConsent(doc) {
   return {
     label: sheet.getAttribute("aria-label"),
     title: sheet.querySelector(".va-sheet__title").textContent,
-    body: sheet.querySelector(".va-sheet__body").textContent,
     facts: [...sheet.querySelectorAll("dl > div")].map((row) => [row.querySelector("dt").textContent, row.querySelector("dd").textContent]),
     buttons: [...sheet.querySelectorAll("button")].map((b) => b.textContent),
     focused: doc.activeElement.textContent,

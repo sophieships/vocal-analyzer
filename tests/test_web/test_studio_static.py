@@ -1,9 +1,9 @@
-"""Behaviour coverage for the Studio detail pane (web/app/studio/studio.ts).
+"""Behavior coverage for the Studio detail pane (web/app/studio/studio.ts).
 
 The pure helpers live in studio-logic.ts and are node-tested in
 test_studio_logic_js.py. These tests render a take under jsdom and read the
-reading's headline, hero scales and provenance, drive the "Everything measured"
-card, the .reveal entrance settling, and the resonance-unit preference.
+reading's headline, hero scales and provenance, open and leave All measurements,
+and the resonance-unit preference.
 """
 
 from __future__ import annotations
@@ -103,7 +103,7 @@ def test_reading_headline_names_every_banded_metric_with_its_status(studio_runs:
     """
     on = studio_runs["reading"]["view"]
 
-    assert on["title"] == "Harbour reading 15 Oct 0:24"
+    assert on["title"] == "Harbour reading Oct 15 0:24"
     assert on["headline"] == (
         "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over; "
         "your expressiveness sat 1 ST under your band."
@@ -114,9 +114,9 @@ def test_reading_headline_names_every_banded_metric_with_its_status(studio_runs:
         ("Expressiveness", "2.0 ST", "1 ST under your band", ["3.0 ST", "6.0 ST"]),
     ]
     assert [h["explain"] for h in on["heroes"]] == [
-        "Explain Median pitch",
-        "Explain Formant dispersion",
-        "Explain Expressiveness",
+        "Explain pitch",
+        "Explain resonance",
+        "Explain expressiveness",
     ]
     assert on["provenance"] == "Bands from your reference profile. Edit bands"
     assert on["editBands"] == "#settings"
@@ -136,42 +136,40 @@ def test_low_confidence_metric_reads_about_with_a_hollow_dot_and_its_reason(
     assert out["others"] == 1
 
 
-def test_everything_measured_counts_the_take_and_opens_each_family(studio_runs: dict) -> None:
-    """The card counts the take's cells per family; every family starts closed. A family button
-    opens that family and moves to it, a re-render keeps it open, Show everything opens all of
-    them and pressed again closes them."""
+def test_all_measurements_opens_in_place_and_back_returns_to_the_reading(
+    studio_runs: dict,
+) -> None:
+    """The reading's All measurements button shows the page in the reading's place with its
+    title focused and the phone header's Back set; the banded metrics lead their families as
+    scales and the rest are rows of name and value. The page's Back leaves through the history
+    entry the page added, scrolls the reading back to where it was and refocuses the button; a
+    hash change closes the page without scrolling."""
     out = studio_runs["measured"]
 
-    assert out["title"] == "Everything measured"
-    assert out["sentence"] == "5 measurements in three families."
-    assert out["initial"]["open"] == []
-    assert [b["text"] for b in out["initial"]["buttons"]] == [
-        "Show everything",
-        "Pitch 3",
-        "Resonance 1",
-        "Weight & quality 1",
+    assert out["before"]["hidden"] is True
+    assert out["before"]["dashboard"] is False
+    opened = out["opened"]
+    assert opened["hidden"] is False
+    assert opened["dashboard"] is True
+    assert opened["history"] == out["before"]["history"] + 1
+    assert opened["title"] == "All measurements"
+    assert opened["back"] == "Morning take"
+    assert opened["focused"] is True
+    assert opened["families"] == [
+        {
+            "name": "Pitch",
+            "scales": ["f0", "pitch_expressiveness"],
+            "rows": [["Pitch range", "9 ST"]],
+        },
+        {"name": "Resonance", "scales": ["formant_dispersion"], "rows": []},
+        {"name": "Weight & quality", "scales": [], "rows": [["HNR", "18 dB"]]},
     ]
-    assert out["afterPitch"]["open"] == ["Pitch"]
-    assert [b["expanded"] for b in out["afterPitch"]["buttons"]] == [
-        "false",
-        "true",
-        "false",
-        "false",
-    ]
-    assert out["scrolledTo"] == ["Pitch"]
-    assert out["afterRerender"] == ["Pitch"]
-    assert out["afterAll"]["open"] == ["Pitch", "Resonance", "Weight & quality"]
-    assert [b["expanded"] for b in out["afterAll"]["buttons"]] == ["true"] * 4
-    assert out["afterNone"] == []
-
-
-def test_reveal_animation_settles_after_render(studio_runs: dict) -> None:
-    """A rendered .reveal block drops the class after a timeout when animationend never fires,
-    so no block stays translucent."""
-    out = studio_runs["reading"]
-
-    assert out["bayRevealsBeforeTimeout"] > 0
-    assert out["revealsAfterTimeout"] == 0
+    assert out["closed"]["hidden"] is True
+    assert out["closed"]["dashboard"] is False
+    assert out["closed"]["focusBack"] is True
+    assert out["afterHash"]["hidden"] is True
+    assert out["headers"][1] == "Morning take"
+    assert out["scrolls"] == [0, 640, 0]
 
 
 def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
@@ -214,9 +212,12 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
     """
     cells = {cell["explain"]: cell for cell in studio_runs["readMore"]}
 
-    pitch = cells["Explain Median pitch"]
-    assert pitch["title"] == "Median pitch"
-    assert pitch["text"] == "Median pitch explained."
+    pitch = cells["Explain pitch"]
+    assert pitch["title"] == "Pitch"
+    # The saved report says "Median pitch explained."; a banded metric reads this version's words.
+    assert pitch["text"] == (
+        "How high or low your voice sits, as the middle of your speaking pitch across a recording."
+    )
     assert pitch["evidence"] == "Evidence: Externally anchored"
     assert pitch["lit"] == ["externally anchored"]
     assert pitch["closed"] is True
@@ -234,6 +235,27 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
     no_page = cells["Explain Pitch range"]
     assert no_page["text"] == "Pitch range explained."
     assert no_page["links"] == []
+
+
+def test_rating_cell_shows_its_value_and_its_sheet_says_what_it_is(studio_runs: dict) -> None:
+    """The voice-quality rating's cell is its label and value with no caption under it
+    (STUDIO.md revision 2); the explain sheet carries the explanation and the evidence
+    tier's plain sentence."""
+    cells = {cell["explain"]: cell for cell in studio_runs["readMore"]}
+
+    rating = cells["Explain Voice-quality perception (PVQD)"]
+    assert rating["cell"] == ["Voice quality, estimated", "severity 23.4 / 100"]
+    assert rating["text"] == (
+        "Voice-quality perception (PVQD) explained. Typically off by about 9 points."
+    )
+    assert rating["evidence"] == "Evidence: Externally validated perception"
+    assert rating["evidenceSentence"] == (
+        "A predicted listener rating, checked against expert ratings of recorded voices."
+    )
+    pitch = cells["Explain pitch"]
+    assert pitch["evidenceSentence"] == (
+        "Compared with reference measurements from outside the project."
+    )
 
 
 def test_studio_shows_only_recording_quality_warnings(studio_runs: dict) -> None:
@@ -287,6 +309,7 @@ def _browser_report(tmp_path: Path, sound, speaker_unavailable_reason: str) -> P
     return report
 
 
+@pytest.mark.live_python
 def test_browser_report_lists_speaker_similarity_as_not_measured(
     tmp_path: Path, sine_200hz
 ) -> None:
@@ -308,6 +331,7 @@ def test_browser_report_lists_speaker_similarity_as_not_measured(
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_browser_report_loads_without_a_transcription_warning(tmp_path: Path, sine_200hz) -> None:
     """The browser version has no transcription, so its reports must not warn about it (#641)."""
     report = json.loads(

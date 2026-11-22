@@ -27,10 +27,10 @@ The HTTP server exposes no active-job cancellation endpoint; capabilities report
 
 `getCapabilities` reports each runtime's duration limits in seconds, `null` meaning
 none: `analysisMaxSeconds` for an upload and `liveMaxSeconds` for a live take. The
-browser reports 120 for both (`ANALYSIS_MAX_SECONDS` in `application/audio-length.ts`,
-from the iPhone memory measurement in #581). The installed app reports no analysis
-limit and the realtime session's `DEFAULT_MAX_SESSION_DURATION_S` (600) as its live
-limit, which `scripts/dump_browser_catalog.py` writes into `catalog.json`
+browser reports 300 for both (`ANALYSIS_MAX_SECONDS` in `application/audio-length.ts`,
+whose comment gives the memory measurements behind it). The installed app reports no
+analysis limit and the realtime session's `DEFAULT_MAX_SESSION_DURATION_S` (600) as its
+live limit, which `scripts/dump_browser_catalog.py` writes into `catalog.json`
 (`installed_limits`) for the HTTP adapter. Uploads in both builds ask before cutting a
 recording to the limit the refusal reports (`startAnalysisWithinCap`), and the live
 capture (`realtime-client.ts`) ends a take at `liveMaxSeconds` with the same message in
@@ -79,7 +79,7 @@ and operations have explicit generated types. Unknown worker variants or version
 
 | Boundary | Version and owner |
 | --- | --- |
-| HTTP | `/api/v1`, owned by FastAPI DTOs and the schema exporter. Existing completed-job payloads retain analysis-time interpretation. A session read presents the stored report under the current goal profile and band overrides, without re-analysing it or writing to it; its `provenance.profile` snapshot stays as stored. The browser adapter's `getSession(id)` does the same through the worker's `present_json`. Either way the report carries `presented_profile`, the current profile's key and display name (ADR 0010). |
+| HTTP | `/api/v1`, owned by FastAPI DTOs and the schema exporter. Existing completed-job payloads retain analysis-time interpretation. A session read presents the stored report under the current goal profile and band overrides, without re-analyzing it or writing to it; its `provenance.profile` snapshot stays as stored. The browser adapter's `getSession(id)` does the same through the worker's `present_json`. Either way the report carries `presented_profile`, the current profile's key and display name (ADR 0010). |
 | Scientific report | `analysis.analysis_method_version` and the per-headline `method_versions` map resolved by the shared Python presentation pipeline; session listings carry the same map. |
 | Preferences | `schema_version` from `web/preferences.py`. Partial patches and explicit-null resets follow `PreferencesPatch`. HTTP mode identifies a version with an `ETag`, a quoted SHA-256 of the canonical preferences JSON, and a `PATCH` carrying `If-Match` with an older tag returns `409 preferences_conflict`. Browser mode keeps `{revision, value}` in IndexedDB. Both adapters raise `ApplicationError` `PREFERENCES_CONFLICT`. `preferences.json` stays at schema version 2 with no revision field. |
 | Worker | Protocol `version: 1`, owned by `web/app/application/worker-protocol.ts` and the exporter. Every request/event includes `requestId`, `jobId`, and nonnegative `generation`; consumers call `isCurrentEvent` before applying messages. Changes require a version increment and coordinated producer/consumer rollout. |

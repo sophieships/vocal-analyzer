@@ -16,7 +16,7 @@ let bundle;
 
 // The control a step names: by aria-label (a band handle) or by the text of its <label> (a
 // Select, a Field).
-const { labelled: control } = require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
+const { labeled: control } = require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
 const field = (doc, name) => control(doc, name, true);
 
 function buttonNamed(doc, text) {
@@ -26,7 +26,7 @@ function buttonNamed(doc, text) {
   return found;
 }
 
-async function runStep(window, step, faults) {
+async function runStep(window, step, faults, held) {
   const doc = window.document;
   if (step.change || step.field) {
     const node = step.field ? field(doc, step.field) : control(doc, step.change);
@@ -34,6 +34,10 @@ async function runStep(window, step, faults) {
     node.dispatchEvent(new window.Event('change', { bubbles: true }));
   } else if (step.press) {
     buttonNamed(doc, step.press).click();
+  } else if (step.undo) {
+    // Presses the undo bar's Undo when the bar shows; the snapshots say whether it did.
+    const bar = doc.querySelector('.va-undo');
+    if (bar && !bar.hidden) buttonNamed(doc, 'Undo').click();
   } else if (step.radio) {
     const radio = Array.from(doc.querySelectorAll('[role="radio"]'))
       .find((node) => node.querySelector('.va-radio__label').textContent === step.radio);
@@ -60,8 +64,14 @@ async function runStep(window, step, faults) {
     window.dispatchEvent(new window.Event('offline'));
   } else if (step.faults) {
     Object.assign(faults, step.faults);
+  } else if (step.release) {
+    // Answers the config writes `hold_config` kept waiting; later writes are answered at once.
+    faults.hold_config = false;
+    held.splice(0).forEach((answer) => answer());
   }
   if (step.waitMs) await new Promise((r) => setTimeout(r, step.waitMs));
+  // `untilSaved` then waits out any save still in flight: a loaded machine runs the timers late.
+  if (step.untilSaved) await waitFor(() => !doc.querySelector('.va-save[data-state="saving"]'));
   await settle(8);
 }
 
@@ -86,6 +96,7 @@ async function render(scenario) {
   if (scenario.resonance_unit) localPrefs.display.resonance_unit = scenario.resonance_unit;
   if (scenario.layout) localPrefs.layout = scenario.layout;
   const faults = { ...(scenario.faults || {}) };
+  const held = [];
   window.structuredClone = structuredClone;
   // jsdom has no matchMedia, so Settings lays out for a desktop unless a scenario is a phone.
   if (scenario.phone) window.matchMedia = () => ({ matches: true, addEventListener() {} });
@@ -96,7 +107,7 @@ async function render(scenario) {
     preferencePatches: [], referenceCalls: [],
   };
   window.fixture.installApplication(
-    stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }));
+    stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults, held }));
   let device = null;
   let openStore = null;
   if (scenario.device) {
@@ -119,8 +130,10 @@ async function render(scenario) {
   await settle(16);
   const snaps = {};
   for (const step of scenario.steps || []) {
-    await runStep(window, step, faults);
-    if (step.snap) snaps[step.snap] = snapshotSettings(doc);
+    await runStep(window, step, faults, held);
+    if (step.snap) {
+      snaps[step.snap] = { ...snapshotSettings(doc), preferencePatches: JSON.parse(JSON.stringify(deviceLog.preferencePatches)) };
+    }
   }
   const deviceResult = !device ? null
     : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
@@ -141,9 +154,9 @@ async function render(scenario) {
       .every((node) => node.hidden),
     nativeSectionsHidden: Array.from(doc.querySelectorAll('[data-native-settings]'))
       .every((node) => node.hidden),
-    helpLinks: Array.from(doc.querySelectorAll('a'))
-      .filter((node) => node.querySelector('.va-section')?.textContent === 'Help' && !node.closest('[hidden]'))
-      .map((node) => node.getAttribute('href')),
+    guideLinks: Array.from(doc.querySelectorAll('a[target="_blank"]'))
+      .filter((node) => node.querySelector('.va-section') && !node.closest('[hidden]'))
+      .map((node) => [node.querySelector('.va-section').textContent, node.getAttribute('href')]),
     index: Array.from(doc.querySelectorAll('nav[aria-label="Settings sections"] li'))
       .filter((item) => !item.hidden).map((item) => item.querySelector('button, .va-section').textContent),
     trailingLinks: Array.from(doc.querySelectorAll('.va-settings__sections > .va-settings__links li'))
@@ -166,7 +179,7 @@ async function render(scenario) {
     export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
     export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
     export {PackageInUseError}
-      from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
+      from ${JSON.stringify(path.join(root, 'web/app/packages/errors.ts'))};
     export {theme} from ${JSON.stringify(path.join(root, 'web/app/theme.ts'))};
     export {ApplicationError}
       from ${JSON.stringify(path.join(root, 'web/app/application/contracts.ts'))};

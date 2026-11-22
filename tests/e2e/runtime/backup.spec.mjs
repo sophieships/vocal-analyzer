@@ -40,7 +40,7 @@ test('a backup restores saved sessions, their reports and recordings, the settin
 
     const take = await practiceLogRow(other);
     // The take's date, its time of day because the analyzed recording shares the day, and its length.
-    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     await expect(take.locator('.va-row__caption')).toHaveText(new RegExp(`^${today}, \\d+:\\d\\d [ap]m, 0:0\\d$`));
     await expect(take.locator('.va-row__num')).toHaveText(/^\d+ Hz$/);
 

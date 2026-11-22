@@ -65,7 +65,7 @@ async function followedJob() {
   assert.deepStrictEqual(read(slot), [["progress", "Analyzing take.wav", "Waiting for the analyzer to start…", ["Cancel"]]]);
   const captions = {
     queued: "Waiting for the analyzer to start…",
-    loading: "Starting the analysis engine…",
+    loading: "Starting the analyzer…",
     transcribing: "Transcribing the recording…",
     analyzing: "Analyzing the recording…",
     extract_formants: "Analyzing the recording…",
@@ -78,7 +78,7 @@ async function followedJob() {
   assert.strictEqual(read(slot)[0][2], "Connection interrupted. Reconnecting…");
 
   download({ state: "downloading", id: "runtime", receivedBytes: 5_000_000, totalBytes: 25_000_000 });
-  assert.deepStrictEqual(read(slot), [["progress", "Analyzing take.wav", "Downloading the analysis runtime (needed once): 5.0 MB of 25 MB", ["Cancel"]]]);
+  assert.deepStrictEqual(read(slot), [["progress", "Analyzing take.wav", "Downloading the analyzer, once: 5.0 MB of 25 MB", ["Cancel"]]]);
   download({ state: "installed", id: "runtime", receivedBytes: 25_000_000, totalBytes: 25_000_000 });
   assert.strictEqual(read(slot)[0][2], "Connection interrupted. Reconnecting…", "the step returns after the download");
 
@@ -91,8 +91,8 @@ async function followedJob() {
 
   // Re-analysis names its verb. A download with no job followed is the consent's (runtime-consent.ts),
   // so these notices add none.
-  notices.follow("9 Oct", "Waiting for the analyzer to start…", { verb: "Re-analyzing", cancellable: false });
-  assert.deepStrictEqual(read(slot), [["progress", "Re-analyzing 9 Oct", "Waiting for the analyzer to start…", []]]);
+  notices.follow("Oct 9", "Waiting for the analyzer to start…", { verb: "Re-analyzing", cancellable: false });
+  assert.deepStrictEqual(read(slot), [["progress", "Re-analyzing Oct 9", "Waiting for the analyzer to start…", []]]);
   notices.done();
   download({ state: "downloading", id: "runtime", receivedBytes: 1_000_000, totalBytes: 25_000_000 });
   assert.deepStrictEqual(read(slot), []);
@@ -102,11 +102,11 @@ function failedJob() {
   const failures = [
     ["INTERRUPTED", "error", "Couldn't finish take.wav", "The analysis was interrupted. The recording is saved, so you can retry the analysis.", ["Try again", "Delete"]],
     ["ENGINE_ERROR", "error", "Couldn't finish take.wav", "The analysis failed. The recording is saved, so you can retry the analysis.", ["Try again", "Delete"]],
-    ["PACKAGE_FAILURE", "error", "Couldn't finish take.wav", "The analysis engine could not be downloaded or started. Check the connection, then retry.", ["Try again", "Delete"]],
+    ["PACKAGE_FAILURE", "error", "Couldn't finish take.wav", "The analyzer could not be downloaded or started. Check the connection, then retry.", ["Try again", "Delete"]],
     ["INVALID_AUDIO", "error", "Couldn't finish take.wav", "This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.", ["Delete"]],
     ["STORAGE_QUOTA", "error", "Couldn't finish take.wav", "Storage is full. Export recordings, then delete recordings or downloaded models to free space.", ["Delete"]],
     ["CONNECTION_LOST", "error", "Couldn't finish take.wav", "Lost connection to the analyzer. Reload the page to see the result.", ["Delete"]],
-    ["CANCELLED", "warning", "Stopped analyzing take.wav", "Analysis cancelled. The recording is saved, so you can retry the analysis.", ["Try again", "Delete"]],
+    ["CANCELLED", "warning", "Stopped analyzing take.wav", "Analysis canceled. The recording is saved, so you can retry the analysis.", ["Try again", "Delete"]],
   ];
   for (const [code, kind, title, caption, actions] of failures) {
     const { slot, notices, doc } = fresh();

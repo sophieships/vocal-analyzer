@@ -77,3 +77,24 @@ test('a packet batch reaches the listener as one packet event per packet, in ord
     [['packet', 0], ['packet', 1], ['packet', 2], ['packet', 3]],
   );
 });
+
+test('an interrupted frame reaches the listener as an interrupted event, and the socket stays open for stopped', () => {
+  const { socket } = fakeSocket();
+  const events: unknown[] = [];
+  application('http://localhost:8642', socket, {}).startLive(
+    { schema_version: 'realtime-config-v1', model: 'small' },
+    (event) => events.push(event),
+  );
+  socket.onopen!(new Event('open'));
+  const error = { code: 'realtime_audio_invalid', message: 'Live analysis stopped: analyzer exploded.' };
+  socket.onmessage!(new MessageEvent('message', { data: JSON.stringify({ type: 'interrupted', error }) }));
+  socket.onmessage!(
+    new MessageEvent('message', {
+      data: JSON.stringify({ type: 'stopped', job_id: 'job-7', held: true, reason: 'analysis_failed' }),
+    }),
+  );
+  assert.deepEqual(events, [
+    { type: 'interrupted', error: { code: 'realtime_audio_invalid', message: 'Live analysis stopped: analyzer exploded.' } },
+    { type: 'stopped', jobId: 'job-7' },
+  ]);
+});

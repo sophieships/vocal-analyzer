@@ -62,6 +62,15 @@ export function longSpeechReport() {
   return report;
 }
 
+// SPEECH_REPORT as the browser build gives it, with no transcription: no transcript and no words.
+export function untranscribedReport() {
+  const report = structuredClone(SPEECH_REPORT);
+  report.transcript = null;
+  report.transcript_status = { state: 'unavailable' };
+  report.timeline.word_segments = [];
+  return report;
+}
+
 // On a phone, a Settings section other than Profile and bands opens from its Summary row, pressed
 // with `pressRow` (a click unless given); one already open stays open.
 export async function openSettingsSection(page, title, pressRow = row => row.click()) {

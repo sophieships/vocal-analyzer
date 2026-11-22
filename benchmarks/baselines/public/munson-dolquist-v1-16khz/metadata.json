@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "munson-dolquist-v1",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "validation/1371-munson-dolquist",
+    "dirty": false,
+    "sha": "34e2bf94c4401786208c1c7dbbd689430537f827",
+    "short_sha": "34e2bf94c"
+  },
+  "subset": "all",
+  "suite": "munson-dolquist",
+  "timestamp": "2026-11-08T19:53:06.557506+00:00"
+}

@@ -31,13 +31,11 @@ jobs:
     # A cold run downloads 724 MB of third-party corpus archives (94 MB cmu_bdl,
     # 208 MB ravdess, 55 MB emov_sam, plus 130/116/120 MB cmu_clb/rms/slt for the
     # smoke controls) before any analysis happens, and that transfer is the whole
-    # cost. On identical benchmark code and identical cache keys the step took
-    # 219 s (run 30689086915, 2026-08-01), 436 s (32341736654) and 558 s
-    # (32415917819, both 2026-08-20), then blew past 20 min on 2026-09-17
-    # (35283262158, cancelled at 19m51s still writing cmu_clb.tar.bz2 — roughly
-    # 0.33 MB/s, which puts the full download near 37 min). 45 min covers that
-    # worst observed rate; the partial-progress cache saves below mean a run that
-    # still times out leaves its completed archives behind for the next one.
+    # cost: the analysis takes under a minute. The rate has ranged from 13 MB/s to
+    # 0.2 MB/s (run 43698276535, 2026-11-15: 2,266 s of a 2,299 s step), and 45 min
+    # covers the slowest. The fleet runners keep the archives on the host, so only
+    # the first run there downloads; a hosted run that times out leaves its
+    # completed archives in GitHub's cache for the next one.
     timeout-minutes: 45
 
     steps:
@@ -71,8 +69,26 @@ jobs:
       - name: Verify ffmpeg runs
         run: ffmpeg -version
 
+      # uv builds the Rust binding, a dependency of the package, from rust/.
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
       - name: Install dependencies
         run: uv sync --dev
+
+      # GitHub's cache is visible only to the branch that saved it and to main, and this
+      # workflow never runs on main, so on the fleet every pull request downloaded the
+      # archives again. The fleet runners share one host: there the archives live under
+      # the runner user's cache. The downloader verifies each archive against its pinned
+      # digest on every run, and writes a new file under a temporary name before renaming
+      # it, so runners can share the directory. Each run extracts the files it analyzes
+      # into its own workspace, because extracted files carry no digest. Hosted runners
+      # keep GitHub's cache.
+      - name: Use the runner host's archive directory
+        if: runner.environment == 'self-hosted'
+        run: |
+          host_downloads="$HOME/.cache/vocal-analyzer/benchmarks/downloads"
+          mkdir -p "$host_downloads" benchmarks/.cache
+          ln -sfn "$host_downloads" benchmarks/.cache/downloads
 
       - name: Compute benchmark cache keys
         run: |
@@ -84,6 +100,7 @@ jobs:
       # save gets a run-scoped suffix and restore selects the newest matching
       # content-addressed prefix.
       - name: Restore corpus archives
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -114,7 +131,7 @@ jobs:
           echo "NORMALIZED_FILES_BEFORE=$(find benchmarks/.cache/normalized -type f -not -name '*.tmp' 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
 
       - name: Run smoke subset
-        run: uv run python -m benchmarks.run --suite public-seed --subset smoke --json > run.json
+        run: scripts/ci_heavy.sh uv run python -m benchmarks.run --suite public-seed --subset smoke --json > run.json
 
       - name: Extract run directory
         run: echo "RUN_DIR=$(jq -r .run_dir run.json)" >> "$GITHUB_ENV"
@@ -130,7 +147,7 @@ jobs:
           echo "NORMALIZED_FILES_AFTER=$(find benchmarks/.cache/normalized -type f -not -name '*.tmp' 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
 
       - name: Save corpus archives
-        if: always() && env.CORPUS_FILES_AFTER != env.CORPUS_FILES_BEFORE
+        if: always() && runner.environment == 'github-hosted' && env.CORPUS_FILES_AFTER != env.CORPUS_FILES_BEFORE
         uses: actions/cache/save@v4
         with:
           path: |

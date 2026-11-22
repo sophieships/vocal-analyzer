@@ -213,7 +213,7 @@ def test_steady_vowel_keeps_the_smoothest_ceiling(monkeypatch: pytest.MonkeyPatc
 
 
 def test_floor_and_identity_keep_the_burg_evaluation_budget(monkeypatch: pytest.MonkeyPatch):
-    """The coarse pass plus at most two refine neighbours, each at most once."""
+    """The coarse pass plus at most two refine neighbors, each at most once."""
     selection, sound = _search_scored_table(monkeypatch, _SPAA_MALE_U_TABLE)
 
     assert selection is not None

@@ -18,6 +18,8 @@ import { fileURLToPath } from "node:url";
 
 import { JSDOM, VirtualConsole } from "jsdom";
 
+import { installMediaStubs } from "./media-stubs.mjs";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 
@@ -36,7 +38,15 @@ const dom = new JSDOM(
   },
 );
 const { window } = dom;
-window.requestAnimationFrame = (cb) => { cb(0); return 0; };
+// A frame runs at once, so paints land in order; one asked for from inside a frame (a playing
+// take's frame loop) runs 16 ms later, or the loop would never return.
+let inFrame = false;
+window.requestAnimationFrame = (cb) => {
+  if (inFrame) return window.setTimeout(() => cb(16), 16);
+  inFrame = true;
+  try { cb(0); } finally { inFrame = false; }
+  return 0;
+};
 // Every canvas call and style assignment, in order, so a test can read what was painted.
 const canvasCalls = [];
 window.HTMLCanvasElement.prototype.getContext = function () {
@@ -50,8 +60,8 @@ window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
 };
 // jsdom leaves HTMLMediaElement play/pause/load unimplemented. Stub them so playback calls are
 // deterministic and don't trip the error guard; every Audio the view makes is kept in `made`.
-window.HTMLMediaElement.prototype.play = function () { this.plays = (this.plays || 0) + 1; return Promise.resolve(); };
-window.HTMLMediaElement.prototype.pause = function () {};
+const media = installMediaStubs(window);
+const plays = (audio) => media.played.filter((element) => element === audio).length;
 window.HTMLMediaElement.prototype.load = function () {};
 const made = [];
 function Audio() {
@@ -116,7 +126,6 @@ const model = {
 model.onReanalyze = (id) => { model._reanalyzed = id; };
 Compare.render(model);
 assert.strictEqual(sawError, false, "render produced no console/jsdom error");
-assert.strictEqual(Compare.isActive(), true, "compare reports active after render");
 
 const doc = window.document;
 const section = doc.getElementById("studio-compare");
@@ -142,8 +151,8 @@ await flush();
 assert.strictEqual(play.disabled, false, "the newer take can play once loaded");
 assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:31", "the transport shows the newer take");
 
-// Hear 24 Jun / Hear 4 Jul keeps the place and resumes only if a take was playing.
-const hear = [...section.querySelectorAll('[aria-label="Take to hear"] button')];
+// Hear Jun 24 / Hear Jul 4 keeps the place and resumes only if a take was playing.
+const hear = [...section.querySelectorAll('[aria-label="Recording to hear"] button')];
 assert.deepStrictEqual(hear.map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
   [["Hear Jun 24", "false"], ["Hear Jul 4", "true"]]);
 play.click();
@@ -152,7 +161,7 @@ made[1].currentTime = 15.5;
 hear[0].click();
 await flush();
 assert.strictEqual(made[0].currentTime, 15, "Jun 24 seeks to Jul 4's place (half way)");
-assert.strictEqual(made[0].plays, 1, "switching from a playing take resumes on the other");
+assert.strictEqual(plays(made[0]), 1, "switching from a playing take resumes on the other");
 assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:30");
 play.click();
 await flush();
@@ -160,16 +169,16 @@ made[0].currentTime = 7.5;
 hear[1].click();
 await flush();
 assert.strictEqual(made[1].currentTime, 7.75, "Jul 4 seeks to Jun 24's place (a quarter)");
-assert.strictEqual(made[1].plays, 1, "switching from a paused take does not start playback");
+assert.strictEqual(plays(made[1]), 1, "switching from a paused take does not start playback");
 
 // The overlay draws both takes in each lane's hue: the older (Jun 24) at the
 // --chart-older-take-alpha of .45, the newer solid (the dark tokens: no stylesheet here).
 const strokes = new Set(canvasCalls.filter(([name]) => name === "=strokeStyle").map(([, [value]]) => value));
-for (const colour of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)", "#e5c062"]) {
-  assert.ok(strokes.has(colour), `the overlay strokes ${colour}; it stroked ${[...strokes].join(", ")}`);
+for (const color of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)", "#e5c062"]) {
+  assert.ok(strokes.has(color), `the overlay strokes ${color}; it stroked ${[...strokes].join(", ")}`);
 }
 const texts = canvasCalls.filter(([name]) => name === "fillText").map(([, [text]]) => text);
-assert.ok(texts.includes("Pitch · Hz") && texts.includes("Resonance · F1–F3 spacing (Hz)"), `lane labels: ${texts}`);
+assert.ok(texts.includes("Pitch (Hz)") && texts.includes("Resonance, F1–F3 spacing (Hz)"), `lane labels: ${texts}`);
 const legend = (title) => [...section.querySelectorAll("section")].find((n) => n.getAttribute("aria-label") === title)
   .querySelector(".va-legend, [class*=legend]").textContent;
 assert.strictEqual(legend("Over the recording"), "Jul 4Jun 24");
@@ -198,7 +207,7 @@ const changed = doc.querySelector('#studio-compare .va-compare__row[data-metric=
 assert.strictEqual(changed.querySelector(".va-delta"), null, "no delta across methods");
 assert.strictEqual(changed.querySelector(".bs-dot--older"), null, "no older dot across methods");
 assert.strictEqual(changed.querySelector(".va-compare__method p").textContent,
-  "The two takes were measured with different versions of the analysis.");
+  "The two recordings were measured with different versions of the analysis.");
 assert.match(changed.textContent, /^Pitch.*Method changed/);
 [...changed.querySelectorAll("button")].find((b) => b.textContent === "Re-analyze Jun 24 the same way").click();
 assert.strictEqual(model._reanalyzed, "sess-a");
@@ -206,12 +215,14 @@ assert.strictEqual(made.length, 4, "a new render makes a fresh pair of takes");
 loaded(made[2], 30);
 loaded(made[3], 31);
 
-// involves() answers the delete-half bookkeeping; clear() removes the section.
-assert.strictEqual(Compare.involves("sess-a"), true);
-assert.strictEqual(Compare.involves("sess-zzz"), false);
+// setBusy() disables the Re-analyze while it runs; clear() removes the section.
+const same = () => [...doc.querySelectorAll("#studio-compare button")].find((b) => / the same way$/.test(b.textContent));
+Compare.setBusy(true);
+assert.strictEqual(same().disabled, true, "busy disables Re-analyze … the same way");
+Compare.setBusy(false);
+assert.strictEqual(same().disabled, false);
 Compare.clear();
 assert.strictEqual(doc.getElementById("studio-compare"), null, "clear() removes the section");
-assert.strictEqual(Compare.isActive(), false, "clear() marks inactive");
 
 assert.strictEqual(sawError, false, "no console/jsdom error across the whole run");
 process.stdout.write("OK\n");

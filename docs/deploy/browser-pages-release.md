@@ -6,6 +6,9 @@ analysis, recordings, reports, transcripts, and embeddings run and remain on the
 visitor's device. Publish after the browser release gate and deployed-origin smoke
 checks pass.
 
+[The browser version's live site](browser-site.md) has the two commands that publish
+`origin/main` and describes the production host. The rest of this page is what they run.
+
 ## Assemble a release
 
 Build the runtime from the release checkout using
@@ -80,7 +83,7 @@ the previous application tabs to close before activation.
 runtime** workflow run (`runtime_run_id`) from the same commit. The run must be a manual (`workflow_dispatch`)
 run, which compiles the runtime from source; pull-request runs reuse a cached compiled
 runtime and are rejected. It fails unless that run's
-`browser-evidence/matrix.json` lists Chromium, Firefox and WebKit and each engine's
+`browser-evidence/matrix.json` lists Chromium and WebKit (Firefox is out until #1543) and each engine's
 `browser-evidence/<engine>/comparison.json` reports a passed release gate for this
 commit and this runtime manifest, against the reference architecture declared in
 `web/browser-runtime/runtime.lock.json`. Set exactly one of two inputs:
@@ -134,7 +137,7 @@ Preserve all parts, licenses, notices, manifest, and build materials for every
 publicly distributed runtime release.
 
 The speaker package's model is larger than one asset may be, so `speaker-package.py`
-splits it into 24 MiB parts that the package installer verifies and joins. Its licence and
+splits it into 24 MiB parts that the package installer verifies and joins. Its license and
 notice texts are `.txt` assets of the package, and the sources page links them. The
 current release has a same-origin network policy. Another package larger than the Pages
 cap must use the same parts or an explicitly configured static origin. For an external static R2 origin, set an exact allowed origin in CSP,
@@ -203,7 +206,7 @@ logs outside the checkout. [Cloudflare local development](https://developers.clo
 node web/deploy/check.mjs --url http://127.0.0.1:8789
 ```
 
-The project and hostname are described under [Production host](#production-host). Keep a
+The project and hostname are described under [Production host](browser-site.md#production-host). Keep a
 preview branch distinct from the project's configured production branch. Use a preview
 during release validation and retain the exact validated output directory.
 
@@ -256,26 +259,6 @@ validated package, then rerun origin and browser smoke tests. Add the custom hos
 through the Pages project's **Custom domains** flow before configuring its DNS;
 verify active HTTPS and the release ID there.
 [Cloudflare custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/).
-
-### Production host
-
-Production is the Pages project `vocal-analyzer` (subdomain `vocal-analyzer-2by.pages.dev`,
-production branch `main`, preview branch `browser-preview`), served at
-`https://vocal-analyzer.example.com` through a proxied CNAME to the Pages subdomain. The
-zone `example.com` hosts other sites, so four rules scoped to
-`http.host eq "vocal-analyzer.example.com"` make the proxied host serve the release
-unchanged. `check.mjs` fails on the custom domain without them.
-
-| Phase | Rule | Why |
-| --- | --- | --- |
-| `http_config_settings` | `email_obfuscation`, `rocket_loader` and `automatic_https_rewrites` off; `disable_rum`, `disable_zaraz` | The service worker checks the SHA-256 of `index.html`, `docs/*.html` and the bundles in `shell-manifest.json` at install. Any feature that rewrites response bytes breaks installation. The zone has email obfuscation on. |
-| `http_request_cache_settings` | `browser_ttl: respect_origin` | The zone's Browser Cache TTL (4 hours) replaces `no-cache` on `.js` and `.svg` responses, including `package-service-worker.js`, which would delay updates. |
-| `http_response_headers_transform` | `X-Robots-Tag: noindex`, `Strict-Transport-Security: max-age=31536000` | `_headers` sets `noindex` only for `*.pages.dev`. Remove the `X-Robots-Tag` header from this rule to let search engines list the site. |
-| `http_request_dynamic_redirect` | 301 from `http:` to `https:` | The zone's Always Use HTTPS is off. |
-
-Undo: delete the CNAME, remove the custom domain from the project, delete the four rules
-(`DELETE /zones/<zone>/rulesets/<ruleset>/rules/<rule>`), then delete the project. The
-certificate for the hostname stays in the public Certificate Transparency logs.
 
 Browser storage belongs to its origin. Preview history remains at the preview origin;
 a hostname change requires export/import. Users should export backups before moving

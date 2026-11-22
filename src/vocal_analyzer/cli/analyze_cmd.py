@@ -148,9 +148,9 @@ def analyze(
             "--speaker-reference",
             help=(
                 "Name of an enrolled reference to compare against "
-                "(see `vocal-analyzer list-references`). Enables "
-                "speaker-similarity scoring as a descriptive tracking "
-                "cue — not a judgement or verification."
+                "(see `vocal-analyzer list-references`). Adds speaker "
+                "similarity: how alike the recording and the reference "
+                "sound to a speaker-recognition model."
             ),
         ),
     ] = None,

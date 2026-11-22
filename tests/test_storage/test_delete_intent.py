@@ -1,4 +1,4 @@
-"""Delete-intent marker behaviour: what a delete leaves for the orphan sweep."""
+"""Delete-intent marker behavior: what a delete leaves for the orphan sweep."""
 
 from __future__ import annotations
 

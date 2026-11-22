@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.jobs import create_in_status, finish
 from vocal_analyzer.storage.job_rows import Job, JobReadError, UnsupportedSchemaVersionError
 from vocal_analyzer.storage.jobs import JobStore
 
@@ -31,7 +32,7 @@ def _done_session(
     created_at: str = "2026-01-01T00:00:00+00:00",
 ) -> Job:
     store.create(Job.new(id=job_id, input={}, label=label).with_updates(created_at=created_at))
-    updated = store.update(job_id, status="done", phase="done", result=result)
+    updated = finish(store, job_id, result=result)
     assert updated is not None
     return updated
 
@@ -65,10 +66,9 @@ def test_job_store_create_update_get_and_delete(tmp_path: Path) -> None:
     assert stored.input == {"model": "base"}
     assert store.resolve_audio_path(job.id, stored.audio_path) == audio
 
-    updated = store.update(
+    updated = finish(
+        store,
         job.id,
-        status="done",
-        phase="done",
         message="Complete",
         result={"analysis": {"pitch": {"median": 120.0}}},
         label="voice.wav",
@@ -138,7 +138,7 @@ def test_job_store_wraps_malformed_job_json(tmp_path: Path) -> None:
 def test_job_store_wraps_malformed_result_json(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     job = store.create(Job.new(input={}))
-    store.update(job.id, status="done", phase="done", result={"analysis": {}})
+    finish(store, job.id, result={"analysis": {}})
     (tmp_path / "jobs" / job.id / "result.json").write_text("{not-json}\n")
 
     with pytest.raises(JobReadError, match=job.id):
@@ -149,8 +149,8 @@ def test_job_store_list_can_skip_unreadable_jobs(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     bad = store.create(Job.new(id="bad", input={}))
     good = store.create(Job.new(id="good", input={}))
-    store.update(bad.id, status="done", phase="done", result={"analysis": {}})
-    store.update(good.id, status="done", phase="done", result={"analysis": {}})
+    finish(store, bad.id, result={"analysis": {}})
+    finish(store, good.id, result={"analysis": {}})
     (tmp_path / "jobs" / bad.id / "result.json").write_text("{not-json}\n")
 
     jobs, cursor = store.list(status="done", limit=10, skip_read_errors=True)
@@ -321,8 +321,8 @@ def test_job_store_list_can_skip_unsupported_schema_jobs(tmp_path: Path) -> None
     store = JobStore(tmp_path)
     stale = store.create(Job.new(id="stale", input={}))
     good = store.create(Job.new(id="good", input={}))
-    store.update(stale.id, status="done", phase="done", result={"analysis": {}})
-    store.update(good.id, status="done", phase="done", result={"analysis": {}})
+    finish(store, stale.id, result={"analysis": {}})
+    finish(store, good.id, result={"analysis": {}})
     stale_path = tmp_path / "jobs" / stale.id / "job.json"
     stale_path.write_text(
         stale_path.read_text().replace('"schema_version": "2"', '"schema_version": "99"')
@@ -342,7 +342,7 @@ def test_job_store_list_can_skip_unsupported_schema_jobs(tmp_path: Path) -> None
 def test_list_active_returns_only_non_terminal_rows_without_blob_reads(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     store.create(Job.new(id="queued1", input={}))
-    store.create(Job.new(id="analyzing1", input={}).with_updates(status="analyzing"))
+    create_in_status(store, Job.new(id="analyzing1", input={}).with_updates(status="analyzing"))
     store.create(Job.new(id="held1", input={}).with_updates(status="held", phase="held"))
     _done_session(store, "done1")
     store.create(Job.new(id="err1", input={}).with_updates(status="error", phase="error"))
@@ -387,7 +387,7 @@ def test_write_blob_leaves_no_tmp_when_replace_fails(
     monkeypatch.setattr(atomic_module.os, "replace", raise_os_error)
 
     with pytest.raises(OSError, match="simulated rename failure"):
-        store.update("job1", status="done", phase="done", result={"analysis": {}})
+        finish(store, "job1", result={"analysis": {}})
 
     job_dir = tmp_path / "jobs" / "job1"
     leftovers = sorted(p.name for p in job_dir.iterdir() if p.name.endswith(".tmp"))
@@ -399,7 +399,7 @@ def test_session_headlines_preserve_method_version(tmp_path):
     job = store.create(Job.new(id="methods", input={}, label="Methods"))
     version = {"corrected_h1_h2_db": "2"}
     result = {**_HEADLINE_RESULT, "analysis": {"analysis_method_version": version}}
-    store.update(job.id, status="done", phase="done", result=result)
+    finish(store, job.id, result=result)
     sessions, _ = store.list_session_headlines(kind="analyze", status="done", label_set=True)
     assert sessions[0].analysis_method_version == version
     assert store.get(job.id).result["analysis"]["analysis_method_version"] == version

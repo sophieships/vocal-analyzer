@@ -1,7 +1,7 @@
 // Updates, reloads and package storage through the real service worker and package installer.
 // Each test serves its own releases on its own port, so it has a separate origin and worker.
-// Starting a Practice take installs the release's runtime package and leases it; the fixture
-// runtime has no Pyodide, so the take itself fails to start.
+// Starting a Practice take installs the release's runtime package and leases it; the take runs the
+// application's WebAssembly analyzer, which reads nothing from the package.
 import { test } from './fixtures.mjs';
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -42,8 +42,11 @@ test('the runtime lease ends with each operation, and a damaged runtime is insta
     await openInstalledApplication(page, server.url);
     await startPracticeTake(page);
     await expect.poll(() => installedManifestSha256(page, runtimeId)).toBe(runtimeManifestSha256);
+    // The take holds the lease while it runs.
+    await expect.poll(() => packageUnused(page, runtimeId)).toBe(false);
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect.poll(() => packageUnused(page, runtimeId)).toBe(true);
-    const asset = `/runtime-packages/${runtimeId}/application.zip`;
+    const asset =`/runtime-packages/${runtimeId}/application.zip`;
     const assetSha256 = () => page.evaluate(async path => {
       const hash = await crypto.subtle.digest('SHA-256', await (await fetch(path)).arrayBuffer());
       return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');

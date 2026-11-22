@@ -23,7 +23,7 @@ test('a take in a limited browser stops at its live limit and keeps the audio up
   assert.deepEqual(appended, [30000, 18000]);
   assert.equal(client.getState(), 'stopping');
   assert.equal(h.controls.filter(control => control === 'stop').length, 1);
-  assert.ok(statuses.includes('Recording reached the limit of 1 s. Saving the recorded take...'));
+  assert.ok(statuses.includes('Recording reached the limit of 1 s. Saving the recorded take…'));
 });
 
 test('a take on the installed app records past the browser limit up to its own 10 minutes', async () => {

@@ -18,13 +18,24 @@ env:
 
 jobs:
   changes:
-    runs-on: ${{ vars.CI_RUNNER }}
+    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       runtime: ${{ steps.filter.outputs.runtime }}
+      draft: ${{ steps.draft.outputs.draft }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      # The draft flag as it is when this job runs (see the same step in ci.yml).
+      - id: draft
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: echo "draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" --jq .draft)" >> "$GITHUB_OUTPUT"
       - id: filter
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -37,14 +48,15 @@ jobs:
     # Drafts skip the build, as Benchmark Smoke does: the runtime build takes a runner for
     # 5-13 minutes, and a draft is pushed many times before it is marked ready. Marking a PR
     # ready starts the probe, so the parity matrix still runs before any merge.
-    if: needs.changes.outputs.runtime == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: needs.changes.outputs.runtime == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 90
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: '4'
-      # Manual runs, which the Pages release consumes, run the parity matrix in all three
-      # engines. Pull requests run Chromium only to save runner time.
-      PARITY_BROWSERS: ${{ github.event_name == 'workflow_dispatch' && 'chromium firefox webkit' || 'chromium' }}
+      # Manual runs, which the Pages release consumes, run the parity matrix in Chromium
+      # and WebKit. Pull requests run Chromium only to save runner time. Firefox is out
+      # until #1543: Playwright's Firefox analyses at about seven times real time.
+      PARITY_BROWSERS: ${{ github.event_name == 'workflow_dispatch' && 'chromium webkit' || 'chromium' }}
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v8.0.0
@@ -97,7 +109,7 @@ jobs:
         run: |
           clean=--clean
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then clean=; fi
-          python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$COMPILED_CACHE" $clean
+          scripts/ci_heavy.sh python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$COMPILED_CACHE" $clean
       - name: Save compiled runtime
         if: runner.environment == 'github-hosted' && steps.restore-compiled.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -122,16 +134,15 @@ jobs:
       # browser-evidence/<engine>/comparison.json records that engine's gate result, and
       # browser-evidence/matrix.json records all of them with the commit, the runtime
       # hash, the native oracle and the browser identities; the Pages release requires
-      # a passed gate in all three engines.
+      # a passed gate in Chromium and WebKit.
       - name: Release gate - run the parity matrix against the reference-architecture native oracle
         env:
           PYTHONPATH: src:.:web/browser-runtime
           NODE_PATH: ${{ runner.temp }}/browser-probe/node_modules
-          PRAAT_PROBE_TIMEOUT_MS: '900000'
         run: |
           browsers=()
           for browser in $PARITY_BROWSERS; do browsers+=(--browser "$browser"); done
-          "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/matrix.py "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence" "${browsers[@]}"
+          scripts/ci_heavy.sh "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/matrix.py "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence" "${browsers[@]}"
       # PR evidence is diagnostic only; Pages requires the clean manual distribution.
       - name: Upload pull-request runtime evidence
         uses: actions/upload-artifact@v7

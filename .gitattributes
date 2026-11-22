@@ -22,11 +22,17 @@ tests/web_golden/package-lock.json linguist-generated
 # web/browser-runtime/README.md: uv pip compile <bare pins> --generate-hashes -o <this file>
 web/browser-runtime/build-requirements.txt linguist-generated
 # uv run python -m benchmarks.perception.pvqd_voice_quality <run_dir>
-benchmarks/perception/pvqd_voice_quality_v2_report.json linguist-generated
-src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json linguist-generated
+benchmarks/perception/pvqd_voice_quality_v3_report.json linguist-generated
+src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json linguist-generated
+# make bench-resonance-scale-train (benchmarks/resonance_scale/train.py)
+src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json linguist-generated
+# uv run python -m benchmarks.validation.arctic_egg_derive --out <dir>
+benchmarks/validation/arctic_egg_reference_v1.json linguist-generated
 # uv run python spikes/speaker_browser/compare.py <native.json> <browser.json> <output>
 spikes/speaker_browser/evidence.json linguist-generated
 spikes/speaker_browser/evidence-firefox.json linguist-generated
+# make sample-recording (scripts/make_sample_recording.py)
+web/app/sample/reading.json linguist-generated
 
 # Third-party files copied from upstream.
 src/vocal_analyzer/web/static/fonts/** linguist-vendored
@@ -42,10 +48,14 @@ web/browser-speech/*-LICENSE linguist-vendored
 *.png binary
 *.ico binary
 *.whl binary
-# xz-compressed fixtures: the redacted job results scripts/redact_sidecars.py writes.
+# xz-compressed fixtures: the redacted job results scripts/redact_sidecars.py writes, and the
+# Rust core's replay inputs and reference packets in tests/fixtures/rust_core/.
 *.xz binary
 # Browser backups (.vab): a binary header, a JSON manifest, then recording bytes.
 *.vab binary
+# The WebAssembly core the browser release ships: `make rust-wasm-pin` writes it from rust/,
+# and CI job "Rust core" rebuilds it and compares (`make rust-wasm-check`).
+web/vocal-core/vocal_core_wasm.wasm binary
 
 # Size classes for repo-gates size.
 # The docs-site page template that scripts/build_docs.py renders into the served help pages.

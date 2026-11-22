@@ -36,11 +36,6 @@ def missing_perception_dependencies() -> tuple[str, ...]:
     return tuple(missing)
 
 
-def perception_extra_available() -> bool:
-    """Return whether the optional ``perception`` extra appears installed."""
-    return not missing_perception_dependencies()
-
-
 def require_perception_dependencies() -> None:
     """Raise a helpful error when the optional perception extra is unavailable."""
     missing = missing_perception_dependencies()

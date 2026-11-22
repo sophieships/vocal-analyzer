@@ -245,7 +245,7 @@ def test_undo_keeps_a_setting_changed_after_therestore(setup) -> None:
 
         undo = client.post("/api/v1/backup/restore/undo")
         assert undo.status_code == 200
-        assert undo.json()["kept"] == ["config.toml"]
+        assert undo.json()["kept"] == ["settings.goal_profile"]
         # The later change stays; the preferences the restore replaced are put back.
         assert client.get("/api/v1/config").json()["goal_profile"] == "androgynous_reference"
         assert client.get("/api/v1/preferences").json()["target_overrides"] == before
@@ -399,6 +399,7 @@ def test_refusing_duplicates_changes_nothing(setup) -> None:
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_a_browser_backup_restores_into_the_installed_app(tmp_path, monkeypatch) -> None:
     if shutil.which("node") is None:
         pytest.skip("node is required to make a backup with the browser's exporter")

@@ -11,8 +11,11 @@ import numpy.typing as npt
 
 from vocal_analyzer.models.results import AnalysisResult
 
-FEATURE_SCHEMA_VERSION: Final = "perception-feature-vector-v2"
+FEATURE_SCHEMA_VERSION: Final = "perception-feature-vector-v3"
 
+# Counts enter as rates per second of recording. PVQD recordings last 4-71 s
+# and app takes several minutes, so a raw count puts a long take far outside
+# the training range and a linear model extrapolates to the 0-100 limits (#1053).
 FEATURE_NAMES: Final[tuple[str, ...]] = (
     "pitch_mean_hz",
     "pitch_median_hz",
@@ -44,11 +47,11 @@ FEATURE_NAMES: Final[tuple[str, ...]] = (
     "whole_f4_median_hz",
     "whole_formant_dispersion_hz",
     "whole_vtl_cm",
-    "whole_num_voiced_frames",
+    "whole_voiced_frames_per_second",
     "per_vowel_f1_median_hz",
     "per_vowel_f2_median_hz",
     "per_vowel_f3_median_hz",
-    "per_vowel_segment_count",
+    "per_vowel_segments_per_second",
     "per_vowel_class_count",
     "per_vowel_mean_stability",
     "ltas_alpha_minus_hammarberg_db",
@@ -147,6 +150,11 @@ def _vowel_evidence_value(result: AnalysisResult, field_name: str) -> float:
     return _feature_value(getattr(per_vowel.evidence, field_name))
 
 
+def _per_second(count: float, result: AnalysisResult) -> float:
+    duration = result.audio_info.duration_seconds
+    return count / duration if duration > 0 else nan
+
+
 def export_feature_vector(result: AnalysisResult) -> FeatureVector:
     """Export a stable, ordered acoustic feature vector from an analysis result."""
     voice_quality = result.voice_quality
@@ -194,11 +202,11 @@ def export_feature_vector(result: AnalysisResult) -> FeatureVector:
         whole.f4_median if whole is not None else None,
         whole.formant_dispersion_hz if whole is not None else None,
         whole.vtl_cm if whole is not None else None,
-        whole.num_voiced_frames if whole is not None else None,
+        _per_second(whole.num_voiced_frames, result) if whole is not None else None,
         per_aggregate.f1_median if per_aggregate is not None else None,
         per_aggregate.f2_median if per_aggregate is not None else None,
         per_aggregate.f3_median if per_aggregate is not None else None,
-        _vowel_evidence_value(result, "segment_count"),
+        _per_second(_vowel_evidence_value(result, "segment_count"), result),
         _vowel_evidence_value(result, "vowel_class_count"),
         _vowel_evidence_value(result, "mean_stability"),
         alpha_minus_hammarberg,

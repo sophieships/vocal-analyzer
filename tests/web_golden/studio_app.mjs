@@ -254,8 +254,8 @@ async function backClosesReport() {
 }
 
 // A report leads with the reading: the recording's name and date, the headline about each banded
-// metric and the hero scales. "Everything measured" follows them with every family closed; a
-// family's button opens that family's metric bay. The library row of the open recording is
+// metric and the hero scales. Its All measurements button opens the page of every family in the
+// reading's place, Resonance led by formant dispersion. The library row of the open recording is
 // marked current, for the desktop rail.
 async function reportHierarchy() {
   const server = new FakeServer(TWO);
@@ -268,23 +268,22 @@ async function reportHierarchy() {
     : undefined));
   const { window, doc } = await boot(server, {}, "recordings/s1");
   const top = doc.getElementById("studio-top");
-  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading 15 Oct 0:24");
+  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading Oct 15 0:24");
   // 182.4 Hz is inside 165–255 Hz; 1078 Hz is 97 Hz under 1175 Hz, past the 1-semitone margin.
   assert.strictEqual(top.querySelector(".va-reading__headline").textContent,
     "Your pitch sat inside your band; your resonance sat 97 Hz under your band.");
   assert.deepStrictEqual(Array.from(top.querySelectorAll('.va-band-scale[data-size="hero"] .bs-label'), (n) => n.textContent),
     ["Pitch", "Resonance", "Expressiveness"]);
 
-  const card = doc.querySelector('[data-block="everything_measured"]');
-  assert.ok(top.compareDocumentPosition(card) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the card follows the reading");
-  const open = () => Array.from(doc.querySelectorAll(".va-family[data-open]"), (n) => n.dataset.family);
-  assert.deepStrictEqual(open(), [], "every family starts closed");
-  const resonance = Array.from(card.querySelectorAll("button")).find((b) => b.textContent.startsWith("Resonance "));
-  resonance.click();
-  assert.deepStrictEqual(open(), ["Resonance"]);
-  const bay = doc.querySelector('.va-family[data-family="Resonance"] [data-block="patch_bay"]');
-  assert.strictEqual(resonance.textContent, "Resonance " + bay.querySelectorAll(".cell").length,
-    "the button counts the family's cells");
+  const page = doc.getElementById("studio-measurements");
+  assert.ok(page.hidden, "All measurements starts closed");
+  Array.from(top.querySelectorAll("button")).find((b) => b.textContent === "All measurements").click();
+  assert.ok(!page.hidden, "the button opens All measurements");
+  assert.ok(doc.getElementById("dashboard").hasAttribute("data-measurements"), "the page takes the reading's place");
+  const resonance = page.querySelector('[data-family="Resonance"]');
+  assert.strictEqual(resonance.querySelector(".va-measures__scale").dataset.metric, "formant_dispersion",
+    "Resonance leads with formant dispersion");
+  assert.ok(resonance.querySelectorAll(".va-measure").length > 0, "the rest of Resonance follows as rows");
 
   const current = Array.from(doc.querySelectorAll('.va-row__main[aria-current="page"]'),
     (n) => n.closest("[data-session-id]").getAttribute("data-session-id"));
@@ -338,7 +337,7 @@ async function transcriptRows() {
   const rows = [...card.querySelectorAll(".va-trow")];
   assert.deepStrictEqual(rows.map((row) => [row.dataset.kind, row.querySelector(".va-trow__time").textContent]),
     [["phrase", "0:00"], ["no-words", "0:02"]]);
-  assert.strictEqual(rows[0].querySelector(".va-trow__pct").textContent, "50 % inside");
+  assert.strictEqual(rows[0].querySelector(".va-trow__pct").textContent, "50% inside");
   assert.deepStrictEqual([...rows[0].querySelectorAll(".va-trow__word.is-outside")].map((w) => w.textContent), ["moon"]);
   assert.strictEqual(rows[1].querySelector(".va-trow__words").textContent, "No words");
   doc.querySelector(".va-header__back").click();

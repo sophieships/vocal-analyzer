@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from tests.helpers.streaming_audio import sine_wave
+from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint
 from vocal_analyzer.realtime.models import (
     REALTIME_PACKET_BATCH_TYPE,
     REALTIME_PACKET_SCHEMA,
     RealtimeConfig,
     RealtimePacket,
 )
-from vocal_analyzer.web import realtime_api
+from vocal_analyzer.web import realtime_api, realtime_connection, realtime_streaming
 from vocal_analyzer.web.app import create_app
 
 
@@ -66,6 +69,54 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
             if message["type"] == "discarded":
                 break
             assert message["type"] == "packet_batch"
+
+
+def test_realtime_session_scores_its_exercise_in_each_packet() -> None:
+    """A 200 Hz tone against a 200 Hz hold scores near 1.
+
+    The score is 1 - |f0 - 200| / (2 * 20 Hz), so an estimate within 2 Hz of the tone
+    scores at least 1 - 2 / 40 = 0.95 and lies within the 20 Hz tolerance.
+    """
+    exercise = ExerciseDefinition(
+        id="hold-200",
+        title="Hold 200 Hz",
+        kind="constant_pitch",
+        metric="pitch_hz",
+        duration_s=4.0,
+        tolerance=20.0,
+        targets=(ExerciseTargetPoint(0.0, 200.0),),
+    )
+    fixture = sine_wave(frequency_hz=200.0, sample_rate_hz=16_000, duration_s=0.500)
+    config = RealtimeConfig(
+        sample_rate_hz=fixture.sample_rate_hz,
+        enabled_metrics=("levels", "pitch"),
+        exercise=exercise,
+    )
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json({"type": "start", "config": config.to_dict()})
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        packets: list[RealtimePacket] = []
+        while len(packets) < 25:
+            message = websocket.receive_json()
+            assert message["type"] == "packet_batch"
+            packets.extend(RealtimePacket.from_dict(p) for p in message["packets"])
+        websocket.send_json({"type": "discard"})
+        while websocket.receive_json()["type"] != "discarded":
+            pass
+
+    scores = [packet.exercise for packet in packets]
+    assert all(score is not None and score.exercise_id == "hold-200" for score in scores)
+    assert all(score is not None and score.target_value == 200.0 for score in scores)
+    last = scores[-1]
+    assert last is not None
+    assert last.observed_value == pytest.approx(200.0, abs=2.0)
+    assert last.within_target is True
+    assert last.score >= 0.95
 
 
 def test_realtime_websocket_rejects_bad_config_with_structured_error() -> None:
@@ -183,15 +234,17 @@ def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
         async def send_json(self, payload: dict) -> None:
             sent.append(payload)
 
-    asyncio.run(realtime_api._send_session_packets(_FakeWebSocket(), _FakeSession(), stop_event))
+    asyncio.run(
+        realtime_streaming.send_session_packets(_FakeWebSocket(), _FakeSession(), stop_event)
+    )
 
     assert len(sent) == 1
     assert sent[0]["type"] == REALTIME_PACKET_BATCH_TYPE
     assert sent[0]["packets"] == [{"index": 0}, {"index": 1}, {"index": 2}]
 
 
-def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
-    """A client that vanishes during the ``started`` acknowledgement must not
+def test_disconnect_during_started_ack_releases_the_session_slot(tmp_path: Path) -> None:
+    """A client that vanishes during the ``started`` acknowledgment must not
     leak the manager slot, worker thread, or recorder tempfile (H4).
 
     The send in ``_handle_text_message`` that acknowledges a freshly created
@@ -210,7 +263,7 @@ def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
     original_recorder = realtime_api.PcmRecorder
 
     def _tracking_recorder(**kwargs: object) -> PcmRecorder:
-        recorder = original_recorder(**kwargs)
+        recorder = original_recorder(**kwargs, temp_dir=tmp_path)
         created_recorders.append(recorder)
         return recorder
 
@@ -249,7 +302,7 @@ def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
     assert manager.active_count == 0
     # The recorder's temp .pcm file was discarded, not leaked.
     assert created_recorders
-    assert not created_recorders[0].raw_path.exists()
+    assert not list(tmp_path.iterdir())
 
 
 def test_recorder_writer_flushes_every_frame_in_submission_order() -> None:
@@ -267,7 +320,7 @@ def test_recorder_writer_flushes_every_frame_in_submission_order() -> None:
     recorder = _CollectingRecorder()
 
     async def run() -> None:
-        writer = realtime_api._RecorderWriter(recorder)  # type: ignore[arg-type]
+        writer = realtime_connection.RecorderWriter(recorder)  # type: ignore[arg-type]
         for index in range(5):
             writer.submit(np.array([float(index)], dtype="<f4"))
         await writer.flush_and_join()
@@ -289,7 +342,7 @@ def test_recorder_writer_surfaces_disk_failure_instead_of_dropping() -> None:
     recorder = _FailingRecorder()
 
     async def run() -> None:
-        writer = realtime_api._RecorderWriter(recorder)  # type: ignore[arg-type]
+        writer = realtime_connection.RecorderWriter(recorder)  # type: ignore[arg-type]
         writer.submit(np.array([0.0], dtype="<f4"))
         await writer.flush_and_join()
 
@@ -310,12 +363,14 @@ def test_recorder_writer_surfaces_disk_failure_instead_of_dropping() -> None:
 def test_realtime_rejects_unbounded_config_before_allocation(
     monkeypatch: pytest.MonkeyPatch, field: str, values: list[object]
 ) -> None:
-    from vocal_analyzer.realtime import ring_buffer
+    from vocal_analyzer.realtime import core_analyzer
 
     def forbidden(*args: object, **kwargs: object) -> None:
-        pytest.fail("Allocated ring buffer for rejected configuration")
+        pytest.fail("Built an analyzer for a rejected configuration")
 
-    monkeypatch.setattr(ring_buffer.MonoRingBuffer, "__init__", forbidden)
+    monkeypatch.setattr(
+        core_analyzer, "vocal_analyzer_core", SimpleNamespace(StreamingAnalyzer=forbidden)
+    )
     with TestClient(create_app(shared_secret=None)) as client:
         for value in values:
             with client.websocket_connect("/api/v1/realtime/ws") as ws:

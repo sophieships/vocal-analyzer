@@ -1,0 +1,265 @@
+/**
+ * The live estimators compiled to WebAssembly (`rust/crates/vocal-core-wasm`), wrapped
+ * for TypeScript. `make rust-wasm` builds the module; the caller compiles it and passes
+ * the `WebAssembly.Module` here.
+ *
+ * The module exports a C ABI over its linear memory. A call that allocates can grow that
+ * memory, which detaches every view of it, so each view is made after the last call that
+ * can allocate and is copied out before the next one.
+ *
+ * It imports one function, `vocal_core.now_ms()`: a monotonic clock in milliseconds that
+ * the live analyzer reads for each packet's `analysis_latency_ms`. An exception thrown
+ * across WebAssembly frames skips Rust's cleanup and corrupts the module, so the loader
+ * catches the clock's exception, hands Rust 0 ms for that reading, lets the call finish and
+ * then rethrows the call's first such exception, as the native binding does with a failing
+ * `clock`. A failed end reading thus gives its packet a negative latency, which ends the
+ * call there on both hosts. The clock runs inside a session's
+ * call, so the session refuses `free` and another `acceptPcmJson` until that call returns.
+ */
+
+interface CoreExports {
+  readonly memory: WebAssembly.Memory;
+  last_error_ptr(): number;
+  last_error_len(): number;
+  live_allocation_bytes(): number;
+  live_allocation_count(): number;
+  decimator_new(sourceRateHz: number, targetRateHz: number, numTaps: number): number;
+  decimator_free(handle: number): void;
+  decimator_output_rate_hz(handle: number): number;
+  decimator_input(handle: number, length: number): number;
+  decimator_process(handle: number): number;
+  decimator_output(handle: number): number;
+  analyzer_config_input(length: number): number;
+  analyzer_new(): number;
+  analyzer_free(handle: number): void;
+  analyzer_config_ptr(handle: number): number;
+  analyzer_config_len(handle: number): number;
+  analyzer_pcm_input(handle: number, length: number): number;
+  analyzer_meta_input(handle: number, length: number): number;
+  analyzer_accept_pcm_json(handle: number): number;
+  analyzer_output_ptr(handle: number): number;
+  analyzer_output_len(handle: number): number;
+}
+
+const EXPORTED_FUNCTIONS = [
+  'last_error_ptr',
+  'last_error_len',
+  'live_allocation_bytes',
+  'live_allocation_count',
+  'decimator_new',
+  'decimator_free',
+  'decimator_output_rate_hz',
+  'decimator_input',
+  'decimator_process',
+  'decimator_output',
+  'analyzer_config_input',
+  'analyzer_new',
+  'analyzer_free',
+  'analyzer_config_ptr',
+  'analyzer_config_len',
+  'analyzer_pcm_input',
+  'analyzer_meta_input',
+  'analyzer_accept_pcm_json',
+  'analyzer_output_ptr',
+  'analyzer_output_len',
+] as const;
+
+/** Streaming anti-alias decimator; see `rust/crates/vocal-core/src/resampling.rs`. */
+export interface Decimator {
+  readonly outputRateHz: number;
+  /** Decimate one chunk, continuing from the previous one. */
+  process(samples: Float32Array | Float64Array): Float32Array;
+  /** Release the decimator's memory; later calls throw. */
+  free(): void;
+}
+
+/** A live analysis session; see `rust/crates/vocal-core/src/session.rs`. */
+export interface LiveSession {
+  /** The normalized configuration, `json.dumps(RealtimeConfig.to_dict())`. */
+  readonly config: string;
+  /**
+   * `accept_pcm_json`: interleaved little-endian float32 PCM and its metadata JSON in,
+   * the packets' JSON array out. Throws an `Error` with the core's message.
+   */
+  acceptPcmJson(pcm: Uint8Array, metaJson: string): string;
+  /** Release the session's memory; later calls throw. */
+  free(): void;
+}
+
+export interface VocalCore {
+  /** Throws a `RangeError` with the core's message for an invalid configuration. */
+  createDecimator(sourceRateHz: number, targetRateHz: number, numTaps: number): Decimator;
+  /** Throws an `Error` with the core's message for an invalid configuration. */
+  createLiveSession(configJson: string): LiveSession;
+  /** The module's linear memory in bytes, which only grows. */
+  memoryBytes(): number;
+  /** The heap allocations not yet freed: their number and their bytes. */
+  liveAllocations(): { count: number; bytes: number };
+}
+
+export interface VocalCoreOptions {
+  /** The live analyzer's latency clock in milliseconds; defaults to `performance.now()`. */
+  nowMs?: () => number;
+}
+
+/** The first exception the clock threw during the current `acceptPcmJson`. */
+interface ClockFailure {
+  thrown?: { error: unknown };
+}
+
+export async function loadVocalCore(
+  module: WebAssembly.Module,
+  { nowMs = () => performance.now() }: VocalCoreOptions = {},
+): Promise<VocalCore> {
+  const clock: ClockFailure = {};
+  const now_ms = (): number => {
+    try {
+      return nowMs();
+    } catch (error) {
+      clock.thrown ??= { error };
+      return 0;
+    }
+  };
+  const instance = await WebAssembly.instantiate(module, { vocal_core: { now_ms } });
+  const exports = instance.exports;
+  for (const name of EXPORTED_FUNCTIONS) {
+    if (typeof exports[name] !== 'function') {
+      throw new TypeError(`The vocal-core module does not export ${name}; rebuild it with make rust-wasm.`);
+    }
+  }
+  if (!(exports.memory instanceof WebAssembly.Memory)) {
+    throw new TypeError('The vocal-core module does not export its memory.');
+  }
+  const core = exports as unknown as CoreExports;
+  return {
+    createDecimator(sourceRateHz, targetRateHz, numTaps) {
+      const handle = core.decimator_new(sourceRateHz, targetRateHz, numTaps) >>> 0;
+      if (handle === 0) {
+        throw new RangeError(lastError(core));
+      }
+      return new WasmDecimator(core, handle);
+    },
+    createLiveSession(configJson) {
+      write(core, (length) => core.analyzer_config_input(length), encoder.encode(configJson));
+      const handle = core.analyzer_new() >>> 0;
+      if (handle === 0) {
+        throw new Error(lastError(core));
+      }
+      return new WasmLiveSession(core, handle, clock);
+    },
+    memoryBytes() {
+      return core.memory.buffer.byteLength;
+    },
+    liveAllocations() {
+      return { count: core.live_allocation_count() >>> 0, bytes: core.live_allocation_bytes() >>> 0 };
+    },
+  };
+}
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/** Copy `bytes` into the buffer `input(length)` returns, viewing it after that call. */
+function write(core: CoreExports, input: (length: number) => number, bytes: Uint8Array): void {
+  const pointer = input(bytes.length) >>> 0;
+  new Uint8Array(core.memory.buffer, pointer, bytes.length).set(bytes);
+}
+
+function read(core: CoreExports, pointer: number, length: number): string {
+  return decoder.decode(new Uint8Array(core.memory.buffer, pointer >>> 0, length >>> 0));
+}
+
+function lastError(core: CoreExports): string {
+  return read(core, core.last_error_ptr(), core.last_error_len());
+}
+
+class WasmDecimator implements Decimator {
+  readonly outputRateHz: number;
+  readonly #core: CoreExports;
+  #handle: number;
+
+  constructor(core: CoreExports, handle: number) {
+    this.#core = core;
+    this.#handle = handle;
+    this.outputRateHz = core.decimator_output_rate_hz(handle) >>> 0;
+  }
+
+  process(samples: Float32Array | Float64Array): Float32Array {
+    const handle = this.#live();
+    const input = this.#core.decimator_input(handle, samples.length) >>> 0;
+    new Float64Array(this.#core.memory.buffer, input, samples.length).set(samples);
+    const length = this.#core.decimator_process(handle) >>> 0;
+    const output = this.#core.decimator_output(handle) >>> 0;
+    return new Float32Array(this.#core.memory.buffer, output, length).slice();
+  }
+
+  free(): void {
+    this.#core.decimator_free(this.#live());
+    this.#handle = 0;
+  }
+
+  #live(): number {
+    if (this.#handle === 0) {
+      throw new Error('This decimator was freed.');
+    }
+    return this.#handle;
+  }
+}
+
+class WasmLiveSession implements LiveSession {
+  readonly config: string;
+  readonly #core: CoreExports;
+  readonly #clock: ClockFailure;
+  #handle: number;
+  #active = false;
+
+  constructor(core: CoreExports, handle: number, clock: ClockFailure) {
+    this.#core = core;
+    this.#clock = clock;
+    this.#handle = handle;
+    this.config = read(core, core.analyzer_config_ptr(handle), core.analyzer_config_len(handle));
+  }
+
+  acceptPcmJson(pcm: Uint8Array, metaJson: string): string {
+    const handle = this.#idle('call acceptPcmJson again');
+    const core = this.#core;
+    // The clock may run another session's call, so each call keeps its own failure.
+    const outer = this.#clock.thrown;
+    this.#clock.thrown = undefined;
+    this.#active = true;
+    try {
+      write(core, (length) => core.analyzer_pcm_input(handle, length), pcm);
+      write(core, (length) => core.analyzer_meta_input(handle, length), encoder.encode(metaJson));
+      const failed = core.analyzer_accept_pcm_json(handle) !== 0;
+      // The clock set it during the call, which TypeScript's narrowing cannot see.
+      const thrown = this.#clock.thrown as ClockFailure['thrown'];
+      if (thrown !== undefined) {
+        throw thrown.error;
+      }
+      const output = read(core, core.analyzer_output_ptr(handle), core.analyzer_output_len(handle));
+      if (failed) {
+        throw new Error(output);
+      }
+      return output;
+    } finally {
+      this.#active = false;
+      this.#clock.thrown = outer;
+    }
+  }
+
+  free(): void {
+    this.#core.analyzer_free(this.#idle('free it'));
+    this.#handle = 0;
+  }
+
+  /** The handle, unless the session was freed or `what` would reenter an active call. */
+  #idle(what: string): number {
+    if (this.#handle === 0) {
+      throw new Error('This live session was freed.');
+    }
+    if (this.#active) {
+      throw new Error(`This live session is inside acceptPcmJson; ${what} after that call returns.`);
+    }
+    return this.#handle;
+  }
+}

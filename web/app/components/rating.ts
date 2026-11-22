@@ -3,7 +3,8 @@ import { uniqueId } from './ids';
 
 interface RatingProps {
   question: string;
-  caption: string;
+  /** A line under the question; empty or left out, the line is hidden until `setCaption` fills it. */
+  caption?: string;
   /** The words under the lowest and highest choice, read as part of their names. */
   low: string;
   high: string;
@@ -32,7 +33,8 @@ export function rating(props: RatingProps) {
     radios.push(radio);
     options.append(el('label', { class: 'va-rating__option', children: [radio, el('span', { text: String(value), attrs: { 'aria-hidden': 'true' } })] }));
   }
-  const caption = el('p', { class: 'va-rating__caption', text: props.caption, attrs: { id: captionId } });
+  const caption = el('p', { class: 'va-rating__caption', text: props.caption ?? '', attrs: { id: captionId } });
+  caption.hidden = !props.caption;
   const root = el('div', { class: 'va-rating', attrs: { role: 'radiogroup', 'aria-labelledby': questionId, 'aria-describedby': captionId }, children: [
     el('h3', { class: 'va-rating__question', text: props.question, attrs: { id: questionId } }),
     caption,
@@ -59,7 +61,7 @@ export function rating(props: RatingProps) {
       radios.forEach(radio => { radio.checked = Number(radio.value) === value; });
     },
     setDisabled(disabled: boolean) { radios.forEach(radio => { radio.disabled = disabled; }); },
-    setCaption(text: string) { caption.textContent = text; },
+    setCaption(text: string) { caption.textContent = text; caption.hidden = !text; },
     /** Focuses the chosen value, or the first. */
     focus() { (checked() ?? radios[0]).focus(); },
   };

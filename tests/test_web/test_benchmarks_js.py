@@ -101,7 +101,7 @@ def _served_stylesheets(client: TestClient) -> str:
 
 
 def _bundle_color_selectors(css: str) -> set[str]:
-    """Class selectors of every compiled-bundle rule that sets a text colour."""
+    """Class selectors of every compiled-bundle rule that sets a text color."""
     selectors: set[str] = set()
     for selector_list, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         if re.search(r"(^|;)\s*color\s*:", body):
@@ -110,10 +110,11 @@ def _bundle_color_selectors(css: str) -> set[str]:
 
 
 @pytest.mark.requires_node
+@pytest.mark.live_python
 def test_every_runtime_classification_class_is_styled(client: TestClient) -> None:
     """benchmarks.ts builds 'bench-class-' + label at runtime, which no class
     scan can see. Every class it emits for the runner's labels must have a
-    colour rule in the compiled bundle."""
+    color rule in the compiled bundle."""
     labels = sorted(_classification_labels())
     results = [
         {
@@ -176,7 +177,7 @@ def test_every_runtime_classification_class_is_styled(client: TestClient) -> Non
     styled = _bundle_color_selectors(_served_stylesheets(client))
     unstyled = {name for name in emitted if f".{name}" not in styled}
     assert not unstyled, (
-        f"benchmarks.ts emits {sorted(unstyled)} but the bundle has no colour rule for "
+        f"benchmarks.ts emits {sorted(unstyled)} but the bundle has no color rule for "
         "them (web/ui-src/input.css, then 'make web-build')"
     )
 

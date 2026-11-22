@@ -1,5 +1,5 @@
 // The recap's "Pitch through the take" (web/app/practice/recap-lane.ts): the trace drawn with its
-// gaps, the band as a strip with its edges labelled, the time axis, the thinning to one point per
+// gaps, the band as a strip with its edges labeled, the time axis, the thinning to one point per
 // 2 px and the sentence on where the take sat against the band.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -24,7 +24,7 @@ test('a trace with two gaps draws three runs, the last one sample long', () => {
     'M 0.0 59.3 L 50.0 50.0 M 200.0 68.5 L 250.0 77.8 M 350.0 40.7 L 350.0 40.7');
 });
 
-test('the band strip spans the plot between the band edges, labelled in Hz', () => {
+test('the band strip spans the plot between the band edges, labeled in Hz', () => {
   const lane = recapLane([200, 210, null, null, 190, 180, null, 220], band, 4, 400)!;
   const fill = lane.querySelector('.va-band-lane__fill')!;
   // 255 Hz sits at 100 − 99 / 108 × 100 = 8.33 and 165 Hz at 100 − 9 / 108 × 100 = 91.67.
@@ -59,7 +59,7 @@ test('an 8 s take on 1000 px drops the half-second next to each end-aligned labe
 
 test('a 5:40 take marks every 30 s on a 1034 px plot and every minute after the first on a 358 px one', () => {
   const trace = repeat(200, 3400);
-  // 1034 px: 30 s ticks 91.2 px apart, so the neighbours of "0:00" and the right-aligned "5:30" stay.
+  // 1034 px: 30 s ticks 91.2 px apart, so the neighbors of "0:00" and the right-aligned "5:30" stay.
   assert.deepEqual(axisOf(recapLane(trace, band, 340, 1034)!),
     ['0:00', '0:30', '1:00', '1:30', '2:00', '2:30', '3:00', '3:30', '4:00', '4:30', '5:00', '5:30']);
   // 358 px: minute ticks 63.2 px apart; "1:00" sits under 90 px from the left-aligned "0:00".

@@ -40,6 +40,8 @@ interface DeferredDelete {
   /** Puts the row back, after Undo or a failed commit. */
   restore(): void;
   committed?(): void;
+  /** Runs after restore() when the person pressed Undo. */
+  undone?(): void;
   failed?(error: unknown): void;
 }
 
@@ -143,6 +145,7 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     pending = null;
     hideBar(item, true);
     item?.restore();
+    item?.undone?.();
   }
 
   /** One bar at a time: a second delete sends the first. */
@@ -157,6 +160,19 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     if (active && active !== doc.body && !bar.root.contains(active)) focusAfterBar = active;
     if (bar.isHeld()) heldRemaining = env.delayMs;
     else startTimer(env.delayMs);
+  }
+
+  /**
+   * Sends a delete the person already confirmed, with no undo bar. Its keys stay pending, so a
+   * list refresh keeps the row hidden, until the delete settles; a failed one restores the row.
+   */
+  function send(item: Omit<DeferredDelete, 'label' | 'undoMessage' | 'inRow'>): Promise<void> {
+    const sent: DeferredDelete = {...item, label: ''};
+    committing.add(sent);
+    sent.hide();
+    let started: Promise<void>;
+    try { started = sent.commit(); } catch (error) { started = Promise.reject(error); }
+    return settle(sent, started);
   }
 
   function isPending(key: string): boolean {
@@ -188,7 +204,7 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     route = next;
   });
 
-  return { defer, undo, flush, isPending, inRowBar, focusRowAt, focusUndo: () => bar.focusUndo() };
+  return { defer, send, undo, flush, isPending, inRowBar, focusRowAt, focusUndo: () => bar.focusUndo() };
 }
 
 export type PendingDeletes = ReturnType<typeof createPendingDeletes>;

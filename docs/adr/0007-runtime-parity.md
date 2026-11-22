@@ -9,7 +9,7 @@ is the product package minus the installed shells, and `browser_entry.py:80` and
 both call `pipeline.run_analysis_pipeline` (the CLI and the benchmark harness call the engine's `analyze_file`
 and `analyze_sound` directly; ADR 0002 lists every entry). the browser-runtime parity gate (`spikes/praat_browser/compare.py`, run by the release step of `browser-runtime.yml`: 24 cases over 18 files, 31 aggregate metrics with the benchmark tolerances, and exact comparison of metric displays, evidence, summary, analysis settings and method versions) runs `browser_entry` on both sides, so it judges
 everything inside `browser_entry` and nothing outside it. The divergences left are outside it
-(`<agent notes>` §3.3, `<agent notes>` §4): the installed app's `results_view.py` shows a saved report under the
+(`2026-10-23-architecture-design/data-model.md` §3.3, `2026-10-23-architecture-design/c4.md` §4): the installed app's `results_view.py` shows a saved report under the
 stored profile while the browser re-presents under the current profile (#1007); `analysis_runtime.py` can
 finish a job whose speaker-vector save failed while the browser's `inference/` path differs (#1008); the
 installed result lacks the input hash and runtime identity (ADR 0004).
@@ -73,9 +73,9 @@ can call the same function (it imports `summaries` already).
 
 ## Falsifiable prediction
 
-After this lands, the parity gate gains two cases that no current case covers: (a) analyse, change a
+After this lands, the parity gate gains two cases that no current case covers: (a) analyze, change a
 target override, re-present, with the expected bands fixed by hand in the fixture (the stored bands, not
-the current ones); (b) analyse with the speaker-vector save forced to fail, expecting a completed job
+the current ones); (b) analyze with the speaker-vector save forced to fail, expecting a completed job
 with the failure recorded. Both pass in both runtimes with 0 differing keys, the existing 24 cases stay
 green, and `ci_changes.py` lists `src/vocal_analyzer/web/**` so the gate runs for shell changes. If
 case (a) passes before the change lands, the case does not test #1007 and must be rewritten. #1007 and
@@ -91,4 +91,4 @@ the gate gains an explicit allowlist, reviewed by Sophie.
 
 `web/browser-runtime/browser_entry.py:32–37, 80`; `web/analysis_runtime.py:864`; `web/results_view.py:31–35`;
 `scripts/ci_changes.py:73–96`; `build.py:277–328`; `spikes/praat_browser/compare.py:76–122` and `browser-runtime.yml:104`; issues #1007, #1008;
-`<agent notes>` §3.3; `<agent notes>` A3, A8, U-C2, U-C4.
+`2026-10-23-architecture-design/data-model.md` §3.3; `2026-10-23-architecture-design/crosscheck/README.md` A3, A8, U-C2, U-C4.

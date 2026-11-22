@@ -3,15 +3,7 @@
 // advances the stages. practice_flow.mjs runs them with its own cases;
 // tests/test_web/test_practice_flow_js.py asserts on them.
 
-import { boot, drain, guidedBodies, lastRecord, shown, text } from "./practice_flow_fixture.mjs";
-
-// The session header's line and the state of each Stepper segment.
-function sessionHeaderView(header) {
-  return {
-    line: [text(header.root.querySelector(".va-session-header__title")), text(header.root.querySelector(".va-session-header__caption"))],
-    steps: [...header.root.querySelectorAll(".va-stepper__step")].map((step) => step.dataset.state),
-  };
-}
+import { boot, drain, guidedBodies, lastRecord, sessionHeaderView, shown, text } from "./practice_flow_fixture.mjs";
 
 // Opens the session sheet from the session header: each stage row as [marker, name, caption,
 // state], the rows themselves, and Switch to free practice.

@@ -28,14 +28,23 @@ Install Tailscale and log in on the server and on your phone, with MagicDNS and 
 make tailnet-on
 ```
 
-It prints the address, `https://<machine>.<tailnet>.ts.net`. Tailscale provides the HTTPS certificate and forwards requests to the server. HTTPS is required: browsers allow the microphone only on a secure address, so a plain `http://` address would load the app but block recording. `make tailnet-off` stops it.
+It prints the address, `https://<machine>.<tailnet>.ts.net`. Tailscale provides the HTTPS certificate and forwards requests to the server.
+
+The server answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`, and to names you allow, so allow that address's name and install again:
+
+```bash
+VOCAL_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net make service-install
+```
+
+The installer saves the names with the access key below and keeps them when you reinstall without setting the variable. Separate several names with commas. `make tailnet-on` checks that the server answers the tailnet name and prints this command when it does not. Until the name is allowed, the address answers every request with **This server does not answer requests for** and the name. HTTPS is required: browsers allow the microphone only on a secure address, so a plain `http://` address would load the app but block recording. `make tailnet-off` stops it.
 
 On the phone, with Tailscale connected, open that address in Safari and choose Share → **Add to Home Screen**. The app then opens full-screen with its own icon.
 
 ## Security
 
-- The server has no accounts. Anyone on your tailnet can read your sessions, so keep the tailnet personal or limit access with Tailscale ACLs.
-- Keep the server on `127.0.0.1` and let Tailscale expose it. Never bind it to `0.0.0.0` on a local network.
+- The server has no accounts. Anyone on your tailnet can read your recordings, so keep the tailnet personal or limit access with Tailscale ACLs.
+- Keep the server on `127.0.0.1` and let Tailscale expose it. Never bind it to `0.0.0.0` on a local network. `vocal-analyzer serve --host` with an address other devices can reach prints a warning when no access key is set. With `--host <address>` the server answers that address; with `--host 0.0.0.0` it answers only the loopback names and the names you allow with `VOCAL_ALLOWED_HOSTS` or `--allow-host <name>`.
+- Requests addressed to any other name are refused. This stops a web page on another site whose name its owner points at your computer from reading your recordings.
 - Never use `tailscale funnel`; it puts the server on the public internet.
 - Tailscale requests a public certificate, so the machine name appears in public Certificate Transparency logs. Rename the machine in the Tailscale admin console before turning this on if the name is personal.
 
@@ -49,9 +58,9 @@ make service-install
 make service-verify
 ```
 
-The installer saves the key in `~/.config/vocal-analyzer/service.env`, readable only by you, and keeps it when you reinstall without setting the variable; install with `VOCAL_WEB_SECRET=""` to turn it off. `make service-verify` checks that the running server refuses a change without the key and accepts it with the key. For Docker, export the variable before `make up`. Keep the key in a password manager.
+The installer saves the key in `~/.config/vocal-analyzer/service.env`, readable only by you, and keeps it when you reinstall without setting the variable; install with `VOCAL_WEB_SECRET=""` to turn it off. `make service-verify` checks that the running server refuses a change without the key and accepts it with the key. For Docker, export the variable, and `VOCAL_ALLOWED_HOSTS` if you need it, before `make up`. Keep the key in a password manager.
 
-With the key set, every upload, save, delete and settings change, and live Practice, needs the key. Reading existing sessions does not. On each device, go to Settings → **Remote access** → **Access key** and paste the key; it is stored only on that device. The status reads **Key accepted — saved on this device.** when the server accepts it. Scripts send the key in an `X-Vocal-Auth` header.
+With the key set, every upload, save, delete and settings change, and live Practice, needs the key. Reading existing recordings does not. On each device, go to Settings → **Remote access** → **Access key** and paste the key; it is stored only on that device. The status reads **Key accepted and saved on this device.** when the server accepts it. Scripts send the key in an `X-Vocal-Auth` header.
 
 ## Notes
 
@@ -64,5 +73,6 @@ With the key set, every upload, save, delete and settings change, and live Pract
 
 - **The service doesn't start:** on macOS, read the end of `~/Library/Logs/vocal-analyzer/serve.log`, or run `launchctl print gui/$UID/com.vocal-analyzer.serve`.
 - **The address doesn't open:** run `tailscale serve status` on the server and check that Tailscale is connected on the phone.
+- **The page says "This server does not answer requests for" the address:** allow the name with `VOCAL_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net make service-install` ([Reach it over Tailscale](#reach-it-over-tailscale)).
 - **Saving fails on the phone:** the server has an access key and this device doesn't have it, or has a different one. Check Settings → **Remote access**.
 - **Live Practice keeps disconnecting:** WebSocket connections have been reported to drop through `tailscale serve` in some setups. Please open an issue if this happens.

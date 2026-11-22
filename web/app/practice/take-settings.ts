@@ -14,6 +14,7 @@ import { GAUGE_CHOICES } from './layout-choices';
 import { resonanceMarkPanel } from './resonance-snapshot';
 import type { PracticeSurface } from './surface';
 import type { TakeSettingsSections } from './types';
+import { takeBusy } from './take-machine';
 
 // A section: its label, then its control. The Microphone's Select brings its own label.
 function section(label: string | null, children: Node[]) {
@@ -46,7 +47,7 @@ export function buildTakeSettings(surface: PracticeSurface, setGauges: (fields: 
 export function syncTakeSettings(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (!ui.takeSettings) return;
-  const taking = state.running || state.starting || state.finishing;
+  const taking = takeBusy(state);
   ui.takeSettings.show.hidden = state.exercise !== '';
   ui.gaugeChoice.querySelectorAll('button').forEach(node => { node.disabled = taking; });
   ui.takeSettings.mark.hidden = !state.gauges.some(gauge => gauge.def.key === 'formant_dispersion');

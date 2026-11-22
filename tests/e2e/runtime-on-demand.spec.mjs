@@ -1,33 +1,48 @@
 // A new device downloads the analysis runtime only for an action that needs it: Practice
 // show their targets and exercises from the release's catalog, and starting a take or opening a
-// saved report downloads it once the user agrees to the download.
+// saved report downloads it once the user agrees to the download. The take itself reads no
+// runtime file: the live analyzer is the application's WebAssembly module, which hears a steady
+// 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, site } from './releases.mjs';
 import { restoreBackup, reportBackup } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
-// The runtime files `context` requests, each path once in request order. The context sees
-// requests from the page, its workers and the service worker, so a page request that the
-// service worker forwards is seen twice.
+// The runtime files `context` requests: `list` gives each path once in request order and `count`
+// every request. The context sees requests from the page, its workers and the service worker, so
+// a page request that the service worker forwards is seen twice.
 function watchRuntimeRequests(context, release) {
   const runtimeBase = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
   const paths = new Set();
+  let count = 0;
   context.on('request', request => {
     const { pathname } = new URL(request.url());
-    if (pathname.startsWith(runtimeBase) || pathname.startsWith('/runtime-packages/')) paths.add(pathname);
+    if (pathname.startsWith(runtimeBase) || pathname.startsWith('/runtime-packages/')) {
+      paths.add(pathname);
+      count += 1;
+    }
   });
-  return { list: () => [...paths] };
+  return { list: () => [...paths], count: () => count };
 }
+
+// Assembling a release takes as long as the runner's load makes it, so it runs before the tests'
+// own time starts. Each test serves it on a port of its own, which is a new origin.
+let assembled;
+test.beforeAll(async ({ browserName }) => {
+  // Files of a kilobyte make the runtime a few kilobytes, which the consent sheet gives in KB.
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true, assetBytes: 1000 });
+});
 
 test('opening Practice requests no runtime file, and Start downloads the runtime only after the user agrees', async ({ context, page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
-  const { release, dir } = await assembleRelease({ pyodide: true });
+  const { release, dir } = assembled;
   const server = await site({ dir });
   const runtimeRequests = watchRuntimeRequests(context, release);
+  await playTone(context, [[200, 1]]);
   try {
     await page.goto(server.url);
     await expect(page.locator('#practice-view')).toBeVisible();
@@ -43,11 +58,12 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     await expect.poll(() => page.getByRole('combobox', { name: 'Exercise' }).locator('option').count()).toBeGreaterThan(1);
     expect(runtimeRequests.list()).toEqual([]);
     await page.getByRole('button', { name: 'Start', exact: true }).click();
-    // Start opens the consent sheet with the size its manifest gives, and requests only the manifest.
+    // Start opens the consent sheet with the bytes release.json says the host sends for the
+    // manifest's files, and requests only the manifest.
     const sheet = page.getByRole('dialog', { name: 'Download the analyzer once?' });
     const manifest = JSON.parse(await readFile(join(dir, release.runtimeManifestUrl), 'utf8'));
-    const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce((sum, asset) => sum + asset.size_bytes, 0);
-    // The fixture runtime is a few kilobytes; the sheet rounds it as Settings does.
+    const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce((sum, asset) => sum + release.runtimeTransferBytes[asset.path], 0);
+    // The sheet rounds the size as Settings does.
     expect(size).toBeGreaterThan(1000);
     expect(size).toBeLessThan(10_000);
     await expect(sheet.locator('dl > div').first()).toHaveText(`Size${(size / 1000).toFixed(1)} KB, once`);
@@ -57,14 +73,15 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
     await sheet.getByRole('button', { name: 'Download and continue' }).click();
     await expect(sheet).toHaveCount(0);
-    // After the download Practice is Ready again: the microphone waits for the next Start.
+    // After the download the Start that asked begins the take.
     await expect(page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })).toHaveCount(0);
-    expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
+    const downloaded = runtimeRequests.count();
     await expect(sheet).toHaveCount(0);
+    // The take's analyzer hears the tone without reading a runtime file.
+    await expect(page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value')).toHaveText('200');
+    expect(runtimeRequests.count()).toBe(downloaded);
   } finally {
     await server.close();
   }
@@ -72,7 +89,7 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
 
 test('a saved report on a device without the runtime opens only after the user agrees, and not again once it is installed', async ({ context, page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
-  const { release, dir } = await assembleRelease({ pyodide: true });
+  const { release, dir } = assembled;
   const server = await site({ dir });
   const runtimeRequests = watchRuntimeRequests(context, release);
   try {

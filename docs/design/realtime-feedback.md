@@ -46,13 +46,13 @@ octave-up jump, so when the prior displaces the frame's strongest period the pac
 
 The contextual `f0_hz` may hold the live gauge steady for at most 100 ms. It is not treated as
 measured pitch: rolling distributions, exercise scores, Practice dwell percentages, trace points
-and recap samples exclude the frame, and the Practice trace draws a labelled gap. At the hold
+and recap samples exclude the frame, and the Practice trace draws a labeled gap. At the hold
 limit, a bounded odd-harmonic FFT (under 5 ms at the 80 ms window, run only on release or conflict
 frames) checks whether a dominant H2 still supports the lower candidate. If it does, the free
 estimate is shown but stays `pitch_ambiguous` until the conflict clears; the old octave is never
 held past the time budget. This is conflict detection, not a lower-octave preference: genuine
 high-pitch stretches release to their free reading, and smooth glides follow the continuity rules.
-The tuning evidence (#460) is a private replay corpus labelled by wide fixed-range Praat AC∩CC
+The tuning evidence (#460) is a private replay corpus labeled by wide fixed-range Praat AC∩CC
 agreement; it is diagnostic, not a public benchmark or a general accuracy claim.
 
 ## Transport And Runtime Boundaries
@@ -60,12 +60,12 @@ agreement; it is diagnostic, not a public benchmark or a general accuracy claim.
 Neither build has a cloud service, accounts or cross-device sync in the realtime path.
 
 - **Installed:** the browser streams PCM packets over a same-origin WebSocket
-  (`/api/v1/realtime/ws`) to the local FastAPI server. Analysis runs in `vocal_analyzer.realtime`
-  off the receive loop, behind a bounded input queue (`web/realtime_sessions.py`).
-- **Browser:** live audio goes to the Pyodide acoustic worker (`web/app/worker/live-capture.ts`),
-  which runs the same analyzer through `vocal_analyzer.realtime.browser.BrowserRealtimeSession`
-  (`web/app/worker/live-worker.ts`). Worker ownership and the live lease are described in
-  `web/app/worker/README.md`.
+  (`/api/v1/realtime/ws`) to the local FastAPI server. Analysis runs in the Rust core through its
+  binding (`vocal_analyzer.realtime.core_analyzer`), off the receive loop, behind a bounded input
+  queue (`web/realtime_sessions.py`).
+- **Browser:** live audio goes to the live worker (`web/app/worker/live-capture.ts`), which runs
+  the Rust core compiled to WebAssembly (`web/app/worker/live-core.ts`). Worker ownership and the
+  live lease are described in `web/app/worker/README.md`.
 
 In both, the audio thread only captures, mixes down and packetizes. Backpressure is explicit:
 packets report queue depth and dropped-packet counts (`queue_backpressure`, `dropped_packets`) so
@@ -85,9 +85,9 @@ comparisons and saved reports.
 
 ### Live snapshot reference
 
-Practice can freeze one live resonance value as a reference on the resonance gauge: a grey tick at
-the value and, for a value taken from the gauge, a grey arc over how much the reading varied in its
-3-second window. It is neutral: no in-band colour, no goal band, no score. The reference holds for
+Practice can freeze one live resonance value as a reference on the resonance gauge: a gray tick at
+the value and, for a value taken from the gauge, a gray arc over how much the reading varied in its
+3-second window. It is neutral: no in-band color, no goal band, no score. The reference holds for
 the page load and is never stored. Its caption starts "Live snapshot reference" and names the vowel
 chain step and, for a value taken from the gauge, the pitch it was read at.
 

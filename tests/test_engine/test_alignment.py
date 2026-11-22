@@ -14,9 +14,7 @@ from vocal_analyzer.engine.alignment import (
     MontrealForcedAlignerBackend,
     MontrealForcedAlignerConfig,
     TranscriptSegmentAlignmentBackend,
-    align_transcript,
     build_alignment_data,
-    get_alignment_backend,
     parse_mfa_textgrid_words,
 )
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
@@ -33,29 +31,6 @@ def _transcript() -> TranscriptResult:
         model_name="tiny",
         vowel_formants=[],
     )
-
-
-def test_transcript_alignment_backend_returns_existing_segments() -> None:
-    transcript = _transcript()
-
-    result = align_transcript(Path("sample.wav"), transcript, backend="transcript", language="en")
-
-    assert result.backend_name == "transcript"
-    assert result.language == "en"
-    assert list(result.word_segments) == transcript.segments
-    assert result.metadata == {
-        "source": "transcript_segments",
-        "transcript_model": "tiny",
-    }
-    with pytest.raises(TypeError):
-        result.metadata["source"] = "mutated"  # type: ignore[index]
-
-
-def test_transcript_alignment_backend_requires_transcript() -> None:
-    with pytest.raises(AlignmentUnavailableError, match="Transcript alignment"):
-        TranscriptSegmentAlignmentBackend().align(
-            AlignmentRequest(audio_path=Path("a.wav"), transcript=None)  # type: ignore[arg-type]
-        )
 
 
 def test_build_alignment_data_uses_transcript_words_as_fallback() -> None:
@@ -140,11 +115,6 @@ def test_build_alignment_data_preserves_phone_and_vowel_segments() -> None:
     assert data.vowel_status.state == "available"
     assert data.phone_segments[0].label == "S"
     assert data.vowel_segments[0].vowel_class == "close-front"
-
-
-def test_get_alignment_backend_requires_mfa_config() -> None:
-    with pytest.raises(AlignmentUnavailableError, match="MFA alignment requires"):
-        get_alignment_backend("mfa")
 
 
 def test_mfa_backend_reports_missing_command(

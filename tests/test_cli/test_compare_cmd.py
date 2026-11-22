@@ -349,11 +349,11 @@ def test_compare_guard_needs_two_sessions(tmp_path, monkeypatch) -> None:
     assert "Need at least 2 readable sessions to compare" in result.output
 
 
-def test_compare_falls_back_to_created_at_label_when_unlabelled(tmp_path, monkeypatch) -> None:
+def test_compare_falls_back_to_created_at_label_when_unlabeled(tmp_path, monkeypatch) -> None:
     """When a compared session has no label, its created-at date is the label."""
     _widen_console(monkeypatch)
     store = JobStore(root=tmp_path / "history")
-    # Two labelled sessions are needed for list() (it filters label_set), but
+    # Two labeled sessions are needed for list() (it filters label_set), but
     # we blank the label on the on-disk job so the command's
     # ``session.label or session.created_at[:10]`` fallback is exercised.
     _seed_session(store, label="kept", created_at="2026-02-02T09:00:00+00:00")

@@ -34,12 +34,10 @@ export interface BrowserLiveOptions {
   finalize(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string): Promise<{ job_id: string }>;
   /** Keeps a copy of each take while it is recorded, for recovery after the tab closes. */
   takes?: Pick<TakeLog, 'begin'>;
-  /** Called when the worker rejects the runtime package it was asked to load. */
-  onPackageFailure?: () => void;
 }
 
 // A take is limited to the length the browser analyzes, and to what fits in one backup
-// archive artifact, which only matters above 96 kHz.
+// archive artifact: 67,108,842 samples, which only binds above about 223.7 kHz at 300 s.
 export function maxRecordingSamples(sampleRate: number): number {
   return Math.min(ANALYSIS_MAX_SECONDS * sampleRate,
     Math.floor((ARCHIVE_LIMITS.artifactBytes - WAV_HEADER_BYTES) / BYTES_PER_SAMPLE));
@@ -71,6 +69,9 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       let state: 'starting' | 'running' | 'finalizing' | 'closed' = 'starting';
       let chunks: ArrayBuffer[] = [];
       let sampleCount = 0;
+      // Set by `discard`. A save in progress then reports nothing; a plain `close` still lets it
+      // report its job id or hand the take back.
+      let discarded = false;
       // A write failure after Stop is not reported: the take in memory is being saved, and a
       // failed save hands it back for download.
       const log = !finalize?.record_id ? options.takes?.begin({ sampleRate, maxSamples, settings: resolvedSettings, label: finalize?.label ?? null }, error => {
@@ -145,10 +146,10 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
         const file = recordingFile(chunks, sampleCount, sampleRate, 'realtime-session.wav');
         chunks = [];
         void options.finalize(file, resolvedSettings, finalize?.mode ?? 'analyze', finalize?.label, finalize?.record_id)
-          .then(result => { endLog(false); if (state !== 'closed') { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
+          .then(result => { endLog(false); if (!discarded) { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
           .catch(error => {
             endLog(true);
-            if (state === 'closed') return;
+            if (discarded) return;
             state = 'closed';
             const cause = errorInfo(error);
             onEvent({ type: 'error', recording: file, error: { code: cause.code,
@@ -192,7 +193,6 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
             const response = parseLiveResponse(data);
             if (response.id !== id || state === 'closed') return;
             if (response.type === 'error') {
-              if (response.error.code === 'PACKAGE_FAILURE') options.onPackageFailure?.();
               workerFailed(new ApplicationError(response.error.code, response.error.message));
               return;
             }
@@ -233,10 +233,10 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           pump();
         },
         stop() {
-          if (state !== 'running') { fail(new ApplicationError('CANCELLED', 'Recording cancelled before live analysis was ready.')); return; }
+          if (state !== 'running') { fail(new ApplicationError('CANCELLED', 'Recording canceled before live analysis was ready.')); return; }
           save();
         },
-        discard() { if (state !== 'closed') { endLog(false); close(); onEvent({ type: 'discarded' }); } },
+        discard() { if (state !== 'closed') { discarded = true; endLog(false); close(); onEvent({ type: 'discarded' }); } },
         close,
       };
     },

@@ -1,6 +1,6 @@
 """Node-driven unit tests for auth-fetch.ts (the shared-secret header wrapper).
 
-Covers the pure request/header decisions and the fetch wrapper's behaviour
+Covers the pure request/header decisions and the fetch wrapper's behavior
 against a fake window + localStorage, without a DOM. Skips without node.
 """
 

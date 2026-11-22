@@ -1,8 +1,8 @@
 /*
  * A Studio reading at #recordings/<id> (docs/design/redesign/STUDIO.md, Reading), built by
  * web/app/studio/reading.ts and studio.ts: the head with its actions, the headline, the
- * provenance, the three hero band-scales and the "Everything measured" card with the families it
- * opens. Desktop (1024 px and up) keeps the library beside the reading as a sticky 330 px rail
+ * provenance, the three hero band-scales, and the All measurements page (measurements.ts) that
+ * takes the reading's place. Desktop (1024 px and up) keeps the library beside the reading as a sticky 330 px rail
  * with a 40 px gap, and the reading takes the rest of the width; below that the reading is its
  * own page.
  */
@@ -11,7 +11,7 @@
   .va-pending {
     display: grid;
     gap: var(--space-5);
-    /* The reading column's own edges (.main-content). */
+    /* The reading column's own edges. */
     padding-block: 1.5rem;
   }
   .va-pending__stats {
@@ -170,36 +170,165 @@
     }
   }
 
-  /* — Everything measured: the card, and each family's detail closed until its button opens it — */
-  .va-measured {
+  /* — All measurements (measurements.ts): the page in the reading's place while it is open — */
+  #analyzer-view .dashboard[data-measurements] .dashboard-main > :not(#main-content) {
+    display: none;
+  }
+  .va-measures {
     display: grid;
-    gap: var(--space-4);
-    padding: var(--space-5);
-    border-radius: var(--radius-card);
-    background: var(--surface-1);
+    gap: var(--space-10);
+    max-width: 52rem;
+    padding-block: var(--space-6) var(--space-12);
     color: var(--text-1);
     font-family: var(--va-font-sans);
   }
-  .va-measured__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
+  .va-measures[hidden] {
+    display: none;
   }
-  .va-measured__title {
-    font: var(--text-section);
-  }
-  .va-measured__families {
-    display: flex;
-    flex-wrap: wrap;
+  .va-measures__head {
+    display: grid;
+    justify-items: start;
     gap: var(--space-2);
   }
-  .main-content .va-family:not([data-open]) {
-    display: none;
+  .va-measures__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: calc(-1 * var(--space-2));
+    padding-inline: var(--space-2);
   }
-  #studio-bays:not(:has(.va-family[data-open]:not([data-family="Not measured"]))) [data-block="evidence_legend"] {
-    display: none;
+  .va-measures__family {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .va-measures__scale {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .va-measures__scale .bs-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .va-measures__scale .bs-value {
+    font: var(--text-cell);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-measures__scale .va-status-pill {
+    margin-left: auto;
+  }
+  /* One grid for every row of every family: the name and its Explain control, then the value at
+     the end; the evidence tier under the name and the value's parts under the value. */
+  .va-measures__list {
+    display: grid;
+    padding: 0 var(--space-5);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+  }
+  .va-measure {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name value" "note detail";
+    align-items: center;
+    gap: var(--space-0-5) var(--space-4);
+    padding-block: var(--space-3);
+  }
+  .va-measure + .va-measure {
+    border-top: 1px solid var(--va-line);
+  }
+  .va-measure__name {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    grid-area: name;
+    color: var(--text-1);
+    font: var(--text-body);
+  }
+  .va-measure__value {
+    grid-area: value;
+    justify-self: end;
+    font: 600 16px/1.5 var(--va-font-sans);
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;
+  }
+  .va-measure[data-lead] .va-measure__value {
+    font: var(--text-cell);
+  }
+  .va-measures__tier,
+  .va-measure__note,
+  .va-measure__detail {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-measure__note {
+    grid-area: note;
+  }
+  .va-measure__detail {
+    grid-area: detail;
+    justify-self: end;
+    text-align: right;
+  }
+  .va-measures__charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: var(--space-6) var(--space-8);
+  }
+  .va-measures__chart {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 440px;
+  }
+  .va-measures__chart-title {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-chart {
+    width: 100%;
+    height: auto;
+    font: 400 13px/1 var(--va-font-sans);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-chart__tick,
+  .va-chart__name,
+  .va-chart__value {
+    fill: var(--text-2);
+  }
+  .va-chart__grid {
+    stroke: var(--band-lane);
+  }
+  .va-chart__axis {
+    stroke: var(--va-line);
+  }
+  .va-chart__dot {
+    fill: var(--metric-resonance-line);
+    opacity: 0.4;
+  }
+  .va-chart__median {
+    fill: var(--metric-resonance-ink);
+    stroke: var(--surface-0);
+    stroke-width: 2;
+  }
+  .va-chart__label {
+    fill: var(--text-1);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .va-chart__bar {
+    fill: var(--metric-resonance-line);
+  }
+  @media (max-width: 639px) {
+    .va-measures {
+      padding-top: var(--space-4);
+    }
+    /* The phone header's Back takes the page's place. */
+    .va-measures__back {
+      display: none;
+    }
+    .va-measures__list {
+      padding: 0 var(--space-4);
+    }
   }
 
   /* — The Studio's notices (studio/studio-notices.ts): above the library, and at the top of the

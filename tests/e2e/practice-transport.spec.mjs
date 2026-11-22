@@ -1,10 +1,10 @@
 // Practice's transport and Take settings on the 29 Oct 2026 frames (PRACTICE-SCREENS.md): the
 // transport says each state at its left end, Settings opens Take settings, and a take started
-// into silence waits with "Ready when you are". The release's fixture runtime has the stand-in
-// Pyodide loader (release-fixture.mjs) and the fake microphone is silent, so the take stays armed.
+// into silence waits with "Ready when you are". The microphone is silent (playTone in
+// browsers.mjs), so the take stays armed.
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, agreeToRuntimeDownload } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -12,6 +12,7 @@ test.use({ launchOptions: fakeMicrophone() });
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[0, 1]]); });
 
 const transport = page => page.locator('#practice-view .va-transport');
 const title = page => transport(page).locator('.va-transport__title');
@@ -26,7 +27,7 @@ async function openPractice(page) {
 
 async function startIntoSilence(page) {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+  await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
 }
 
@@ -45,7 +46,7 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
   await chooseTakeSetting(page, 'Feedback', 'Glance');
-  await expect(page.getByText('Trust your ear. The gauge is here when you want it.', { exact: true })).toBeVisible();
+  await expect(page.locator('#practice-view main')).toHaveAttribute('data-fb', 'glance');
 
   await startIntoSilence(page);
   await expect(title(page)).toHaveText('Ready when you are');
@@ -88,7 +89,7 @@ test('at 1920 px Idle draws both plots empty, level and to the foot of the windo
   expect(resonance.y + resonance.height).toBeCloseTo(pitch.y + pitch.height, 0);
   expect(pitch.height).toBeGreaterThan(450);
   expect(bar.y - (pitch.y + pitch.height)).toBeLessThan(80);
-  // The transport ends at the window's foot (the browser build's licence links sit under it).
+  // The transport ends at the window's foot (the browser build's license links sit under it).
   expect(bar.y + bar.height).toBeCloseTo(1080, 0);
   const [name, band] = await Promise.all([gauge('pitch').locator('.lg-name').boundingBox(), gauge('pitch').locator('.va-band-line').boundingBox()]);
   expect(band.y).toBeLessThan(name.y + name.height);

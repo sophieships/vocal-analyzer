@@ -16,6 +16,7 @@ import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../application/take-recovery';
 import { createRecapRating } from './recap-rating';
 import { registry } from './registry';
+import { heldJobId } from './take-machine';
 import { contextFields } from '../application/take-records';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -33,6 +34,8 @@ export interface RecapDecisionHost {
   /** Shows the take's figures beside the recap, which Stop emptied. */
   showTakeNumbers(): void;
   advanceStage(): void;
+  /** Runs the exercise reload the recap held (library-loader.ts), such as a goal change's new plan. */
+  reloadDeferred(): void;
   loadPracticeRecords(): void;
   /** Follows the saved take's analysis; `name` is the take's name in Recordings. */
   watchSavedAnalysis(jobId: string, name: string): void;
@@ -106,15 +109,15 @@ export function createRecapDecision(host: RecapDecisionHost) {
       deciding = false;
       if (!discard) return 'kept';
     }
-    const heldJobId = state.lastSummary.heldJobId;
+    const jobId = heldJobId(state);
     lockRecapDecision(true);
     const failure = await (async () => {
       const writer = host.writer();
       if (!writer) return;
       const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
-      await recovery.discardOwned(writer, heldJobId);
+      await recovery.discardOwned(writer, jobId);
       host.releaseWriter();
-    })().then(() => null, (error: unknown) => "Couldn't discard — " + errorMessage(error));
+    })().then(() => null, (error: unknown) => "Couldn't discard: " + errorMessage(error));
     lockRecapDecision(false);
     if (failure !== null) {
       // Focus first, as Save does, then the alert.
@@ -125,9 +128,11 @@ export function createRecapDecision(host: RecapDecisionHost) {
     registry.call('onDiscard', state.take, state);
     setStatus("Stopped.");
     state.lastSummary = null;
+    state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'discarded' });
     host.showTakeNumbers();
     host.clearSessionPanel();
     host.showGauges();
+    host.reloadDeferred();
     return 'discarded';
   }
 
@@ -144,7 +149,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
       await rating.ensureShown().catch(error => { ratingFailed = true; throw error; });
       const log = await practiceTakeLog();
       const writer = host.writer()!;
-      await writer.update({ context: state.take!, practice: { ...practice(), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
+      const jobId = heldJobId(state);
+      await writer.update({ context: state.take!, practice: { ...practice(), self_rating: state.selfRating }, ...(jobId ? { jobId } : {}) });
       // A module that stops during the save's later awaits loses its fields from the record it sends;
       // the fields the host lays over the take log's row stay the host's.
       const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), { ...application,
@@ -153,17 +159,18 @@ export function createRecapDecision(host: RecapDecisionHost) {
       return recovery.saveOwned(writer);
     })().then(function ({ job_id, practice: saved }) {
       host.releaseWriter();
-      s.heldJobId = job_id;
       if (!saved) throw new Error('The practice record was not saved.');
       registry.call('onSaved', saved, state);
       setStatus("Saved to your practice log.");
       // Hand the bay back to the gauges, ready for the next take; the saved take's notice
       // follows its analysis at the top of the column.
-      host.watchSavedAnalysis(s.heldJobId, exerciseName(saved.exercise));
+      host.watchSavedAnalysis(job_id, exerciseName(saved.exercise));
       state.lastSummary = null;
+      state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'saved' });
       host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
       host.showGauges();
       host.advanceStage(); // move the ladder to the next rung after a saved take
+      host.reloadDeferred(); // a goal changed while the recap waited: its plan replaces this one now
       host.loadPracticeRecords(); // keep the recap delta fresh for the next take
     }).catch(async function (err: unknown) {
       console.error("Practice save failed", err);
@@ -176,7 +183,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       }
       if (await storedElsewhere(err, s.recordId)) {
         saveClosed = true;
-        failure = "Already saved — this take is in your practice log.";
+        failure = "This take is already in your practice log.";
         return;
       }
       // An auth refusal (401/403) is fixable — point at the key field instead
@@ -188,10 +195,10 @@ export function createRecapDecision(host: RecapDecisionHost) {
       var serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
       failure = authErrorMessage(status)
         || (status != null && status >= 400 && status < 500
-          ? "The server refused this session (HTTP " + status + ") — it can't be saved as-is."
+          ? "The server refused this take (HTTP " + status + "), so it can't be saved."
           : serverFailure
-            ? "Couldn't save — check the server and try again."
-            : "Couldn't save — " + errorMessage(err));
+            ? "Couldn't save. Check the server and try again."
+            : "Couldn't save: " + errorMessage(err));
     }).finally(() => {
       lockRecapDecision(false);
       if (failure === null) return;

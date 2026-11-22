@@ -1,4 +1,5 @@
-"""Durable-job upkeep: the stale-job watchdog, startup reconcile and errored-job retention."""
+"""Durable-job upkeep: the stale-job watchdog, startup reconcile, owed re-run replacements and
+errored-job retention."""
 
 from __future__ import annotations
 
@@ -9,10 +10,13 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from vocal_analyzer.config import load_config
+from vocal_analyzer.storage.job_rows import ActiveJobRow
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.errors import CODE_JOB_NOT_COMPLETE
 from vocal_analyzer.web.practice_records import load_practice_records
+from vocal_analyzer.web.rerun_completion import replace_rerun_source
 
 logger = logging.getLogger(__name__)
 
@@ -40,18 +44,21 @@ _last_watchdog_sweep_monotonic: float | None = None
 
 
 def watchdog_check(now: float | None = None) -> None:
-    """Flip non-terminal jobs with stale heartbeats to ``error``.
+    """Error stalled jobs and delete abandoned holds, once 30 minutes stale.
 
-    The scan is a pure index read (``JobStore.list_active``): it returns only
-    id/status/updated_at for non-terminal jobs and never opens a result blob,
-    so a directory full of completed sessions costs nothing here.
+    A job counts as stalled when it is running (``transcribing`` or
+    ``analyzing``) and its last progress write is older than the timeout; every
+    worker write sets ``updated_at``, so a running row's age is the time since
+    that write. A ``queued`` job is waiting for a worker and is errored only when
+    this process holds no worker for its attempt
+    (``analysis_runtime._submitted_attempts``): its submit raised after the move
+    to ``queued``. A stale ``held`` job is deleted with its audio.
 
-    Scan and flip are two steps, not one critical section: a worker may complete
-    a job between the ``list_active`` snapshot and the flip. The flip is therefore
-    status-guarded (``transition(from_status=...)``) so a just-landed ``done``
-    wins — the sweep only overwrites a job still sitting in the exact status the
-    scan observed. The job-update event is published only when the transition
-    actually wins.
+    The scan is a pure index read (``JobStore.list_active``) that never opens a
+    result blob. Scan and flip are two steps, so the flip is guarded on the
+    status, attempt and ``updated_at`` the scan read: a worker that completed,
+    wrote progress or was retried in between keeps its job, and the job-update
+    event is published only when the flip wins.
     """
     current_time = datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
     cutoff = current_time - timedelta(seconds=WATCHDOG_TIMEOUT_SECONDS)
@@ -67,6 +74,10 @@ def watchdog_check(now: float | None = None) -> None:
             logger.warning("Watchdog: job %s has invalid updated_at.", row.id)
             continue
         if updated_at > cutoff:
+            continue
+        if row.status == "queued" and (
+            (row.id, row.attempt) in analysis_runtime._submitted_attempts
+        ):
             continue
         if row.status == "held":
             # An abandoned hold (the recap was never resolved). Erroring it
@@ -94,31 +105,33 @@ def watchdog_check(now: float | None = None) -> None:
                     row.id,
                 )
             continue
-        flip_stale_job_to_error(row.id, from_status=row.status)
+        flip_stale_job_to_error(row)
 
 
-def flip_stale_job_to_error(job_id: str, *, from_status: str) -> None:
-    """Flip one stale job to ``error`` iff it is still in ``from_status``.
+def flip_stale_job_to_error(row: ActiveJobRow) -> None:
+    """Flip one stale job to ``error`` iff its row is unchanged since the scan.
 
-    Routes through the status-guarded ``transition`` so a worker that completed
-    between the scan and this call keeps its ``done`` result. Publishes the
-    job-update event only when the transition wins; a lost race is a silent
-    no-op (the winning writer already published its own state).
+    The ``advance`` is guarded on the scanned status, attempt and
+    ``updated_at``, so a worker that completed, wrote progress or was retried
+    after the scan keeps its job. Publishes the job-update event only when the
+    transition wins; a lost race is a silent no-op (the winning writer already
+    published its own state).
     """
+    job_id = row.id
     try:
-        updated = analysis_runtime._get_job_store().transition(
+        updated = analysis_runtime._get_job_store().advance(
             job_id,
-            from_status=from_status,  # type: ignore[arg-type]
-            status="error",
-            phase="error",
+            expect=(row.status, row.attempt),
+            expect_updated_at=row.updated_at,
+            to="error",
             error={"code": CODE_JOB_NOT_COMPLETE, "message": WATCHDOG_STUCK_ERROR_MESSAGE},
         )
     except (OSError, sqlite3.Error, JobSchemaError):
         logger.exception("Watchdog: failed to flip stale job %s to error.", job_id)
         return
     if updated is None:
-        # The job left ``from_status`` between the scan and the flip — most
-        # often a worker landing ``done``. Leave the winner's state untouched.
+        # The row changed between the scan and the flip: a worker landed
+        # ``done``, wrote progress, or a retry took a new attempt. Leave it.
         return
     analysis_runtime._publish_job_update(job_id, updated)
     logger.error(
@@ -182,13 +195,34 @@ def reconcile_abandoned_jobs() -> None:
                 )
             continue
         try:
-            analysis_runtime._update_job(
+            analysis_runtime._mark_job_terminal(
                 row.id,
-                status="error",
+                expect=(row.status, row.attempt),
+                to="error",
                 error="Process restarted before analysis completed.",
             )
         except (RuntimeError, JobSchemaError):
             logger.exception("Reconcile: failed to flip abandoned job %s to error.", row.id)
+
+
+def finish_rerun_replacements(store: JobStore) -> None:
+    """Finish each replacement a stopped server left owed: a done re-run whose source session
+    is still saved replaces it now (ADR 0004).
+
+    The worker replaces the source right after the re-run's ``done`` write, so a crash between
+    the two, or a failure inside the replacement, leaves both sessions. This runs the same
+    ``replace_rerun_source``; once it has run, the query finds nothing.
+    """
+    try:
+        owed = store.reruns_with_saved_source()
+    except sqlite3.Error:
+        logger.exception("Failed to read the re-runs that still owe their replacement.")
+        return
+    for job_id in owed:
+        try:
+            replace_rerun_source(store, job_id)
+        except (OSError, sqlite3.Error, JobSchemaError):
+            logger.exception("Re-run %s could not be read to finish its replacement.", job_id)
 
 
 def date_reruns_by_their_takes() -> None:

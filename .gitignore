@@ -15,6 +15,7 @@ src/vocal_analyzer/_build.py
 
 # Virtual environments
 .venv/
+.venv-ci/
 venv/
 env/
 
@@ -41,11 +42,14 @@ Thumbs.db
 .coverage
 coverage.xml
 htmlcov/
+# make test-audit output.
+.test-audit/
 # Generated verification timing records (NDJSON and pytest sidecars).
 .timings/
 
 # Scratch
-tmp/
+/tmp/
+.wrangler/
 
 # Audio test files (keep repo clean)
 *.wav
@@ -53,6 +57,8 @@ tmp/
 # Committed MP3 fixtures for the browser parity harness (spikes/fixtures/README.md)
 !spikes/fixtures/cmu-slt-a0001-mono.mp3
 !spikes/fixtures/cmu-slt-a0001-stereo-44100.mp3
+# The sample recording the app ships (scripts/make_sample_recording.py), with its reading.
+!web/app/sample/sample.wav
 *.flac
 *.ogg
 *.m4a
@@ -71,6 +77,9 @@ tmp/
 # The product knip config the metrics ratchet measures with, and its baseline.
 !web/knip.json
 !scripts/metrics-baseline.json
+# EGG F0 tracks the gold-standard ARCTIC rows score against (benchmarks.validation.arctic_egg_derive).
+!benchmarks/validation/arctic_egg_reference_v1.json
+!web/app/sample/reading.json
 
 # Local benchmark artifacts and caches
 benchmarks/.cache/
@@ -121,3 +130,6 @@ node_modules/
 .contract-conformance/
 !tests/test_web/contract_conformance/pending.json
 .hypothesis/
+
+# Rust build output (make rust-check, rust-wasm, rust-develop)
+/rust/target/

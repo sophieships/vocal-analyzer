@@ -68,20 +68,15 @@ function freshWindow() {
   }
   const dom = new JSDOM(
     '<!doctype html><html><body>'
-      + '<div id="studio-top"></div><div id="studio-bays"></div>'
-      + '<div id="vowel-charts-grid">'
-      + '<div id="vowel-space-panel" hidden><div id="vowel-space-host"></div></div>'
-      + '<div id="vowel-bars-panel" hidden><div id="vowel-bars-host"></div></div>'
-      + '</div>'
+      + '<div id="dashboard"><div id="studio-top"></div>'
+      + '<section id="studio-measurements" hidden></section></div>'
       + '</body></html>',
     { url: 'http://localhost/#recordings', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
-  // jsdom has no layout; the families the card moves to are recorded instead.
-  window.scrolledTo = [];
-  window.Element.prototype.scrollIntoView = function () {
-    window.scrolledTo.push(this.dataset.family);
-  };
+  // jsdom has no layout; the scroll positions the page asks for are recorded instead.
+  window.scrolls = [];
+  window.scrollTo = (x, y) => { window.scrolls.push(y); };
   Object.assign(globalThis, {window, document: window.document,
     getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
   return window;
@@ -175,8 +170,8 @@ const SCENARIOS = {
   },
 
   // Renders a take whose metrics all carry an explanation, hands Studio the user
-  // guide's links and opens each Explain sheet; reports each patch-bay cell's
-  // explanation text and links.
+  // guide's links and opens each Explain sheet on All measurements; reports what each
+  // row shows and each sheet's explanation text and links.
   readMore(window) {
     const {studio} = load('studio/studio.ts');
     const explained = (key, label, family) => ({
@@ -189,6 +184,11 @@ const SCENARIOS = {
         explained('pitch_range', 'Pitch range', 'Pitch'),
         explained('jitter_local', 'Local jitter', 'Weight & quality'),
         explained('shimmer_local', 'Local shimmer', 'Weight & quality'),
+        {
+          ...explained('voice_quality_perception', 'Voice-quality perception (PVQD)',
+            'Weight & quality'),
+          extras: { severity: 23.4, uncertainty_mae: 9.1 },
+        },
       ],
       ranges: {},
       targets: {},
@@ -197,16 +197,19 @@ const SCENARIOS = {
       f0: '/docs/pitch#median-f0',
       jitter_local: '/docs/voice-quality#perturbation-measures',
     });
-    return [...window.document.querySelectorAll('#studio-bays .cell')].map((cell) => {
-      const info = cell.querySelector('button.va-explain');
+    const page = window.document.getElementById('studio-measurements');
+    return [...page.querySelectorAll('button.va-explain')].map((info) => {
+      const row = info.closest('.va-measure');
       info.focus();
       info.click();
       const sheet = window.document.querySelector('[role="dialog"]');
       const read = {
         explain: info.getAttribute('aria-label'),
+        cell: row && [...row.children].map((part) => part.textContent),
         title: sheet.querySelector('h2').textContent,
         text: sheet.querySelector('.va-sheet__body').textContent,
         evidence: sheet.querySelector('.va-evidence__label')?.textContent ?? null,
+        evidenceSentence: sheet.querySelector('.va-evidence__sentence')?.textContent ?? null,
         lit: [...sheet.querySelectorAll('[data-lit]')].map((step) => step.dataset.tier),
         links: [...sheet.querySelectorAll('a')].map((a) => ({
           text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'),
@@ -223,7 +226,7 @@ const SCENARIOS = {
   // The metrics each report lists under Not measured.
   browserReports(window, reports) {
     return renderReports(window, reports, (doc) => [...doc.querySelectorAll(
-      '#studio-bays [data-block="not_measured"] li[data-metric]',
+      '#studio-measurements [data-family="Not measured"] li[data-metric]',
     )].map((item) => item.dataset.metric));
   },
 
@@ -240,13 +243,12 @@ const SCENARIOS = {
     });
   },
 
-  // Renders the demo profile's take (pitch inside, resonance near, expressiveness out), reads the
-  // top of the reading and reports how the .reveal blocks settle. Runs after the other scenarios:
-  // its wait for the reveal timeout also covers the timeouts they left on their closed windows.
+  // Renders the demo profile's take (pitch inside, resonance near, expressiveness out) and reads
+  // the top of the reading.
   reading(window) {
     const {studio} = load('studio/studio.ts');
     studio.setRecording({
-      name: 'Harbour reading', date: '15 Oct', length: '0:24', caption: '15 Oct, 0:24',
+      name: 'Harbour reading', date: 'Oct 15', length: '0:24', caption: 'Oct 15, 0:24',
     });
     studio.render(DEMO_TAKE);
 
@@ -265,13 +267,7 @@ const SCENARIOS = {
         explain: hero.querySelector('button.va-explain')?.getAttribute('aria-label') ?? null,
       })),
     };
-    const reveals = (id) => doc.querySelectorAll('#' + id + ' .reveal').length;
-    const bayRevealsBeforeTimeout = reveals('studio-bays');
-
-    return new Promise((resolve) => setTimeout(() => resolve({
-      view, bayRevealsBeforeTimeout,
-      revealsAfterTimeout: reveals('studio-top') + reveals('studio-bays'),
-    }), 950));
+    return { view };
   },
 
   // A take whose pitch is low confidence: what its hero shows and what its Explain sheet lists.
@@ -298,34 +294,51 @@ const SCENARIOS = {
     };
   },
 
-  // The "Everything measured" card: its sentence and buttons, and which families are open after
-  // pressing Pitch, then Show everything, then Show everything again.
-  measured(window) {
+  // All measurements: opened from the reading scrolled to 640 px, what the page shows, then the
+  // page's Back (through the history entry it added); then opened again and left by a hash change.
+  async measured(window) {
     const {studio} = load('studio/studio.ts');
-    studio.render(DEMO_TAKE);
     const doc = window.document;
-    const card = doc.querySelector('[data-block="everything_measured"]');
-    const buttons = () => [...card.querySelectorAll('button')].map((b) => ({
-      text: b.textContent, expanded: b.getAttribute('aria-expanded'),
-    }));
-    const open = () => [...doc.querySelectorAll('[data-family][data-open]')]
-      .map((n) => n.dataset.family);
-    const press = (text) => [...card.querySelectorAll('button')]
-      .find((b) => b.textContent === text).click();
-    const initial = { open: open(), buttons: buttons() };
-    press('Pitch 3');
-    const afterPitch = { open: open(), buttons: buttons() };
+    const headers = [];
+    studio.setHandlers({
+      header: (config) => headers.push(config && config.label),
+      back() {}, reanalyze() {}, status() {},
+    });
+    studio.setRecording({ name: 'Morning take', date: 'Oct 28', length: '5:40', caption: '' });
     studio.render(DEMO_TAKE);
-    const afterRerender = open();
-    press('Show everything');
-    const afterAll = { open: open(), buttons: buttons() };
-    press('Show everything');
-    return {
-      sentence: card.querySelector('p').textContent,
-      title: card.querySelector('h2').textContent,
-      initial, afterPitch, afterRerender, afterAll,
-      afterNone: open(), scrolledTo: window.scrolledTo,
+    const page = doc.getElementById('studio-measurements');
+    const state = () => ({
+      hidden: page.hidden,
+      dashboard: doc.getElementById('dashboard').hasAttribute('data-measurements'),
+      history: window.history.length,
+    });
+    const before = state();
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true });
+    const openButton = [...doc.querySelectorAll('#studio-top button')]
+      .find((b) => b.textContent === 'All measurements');
+    openButton.focus();
+    openButton.click();
+    const opened = {
+      ...state(),
+      title: page.querySelector('h1').textContent,
+      back: page.querySelector('.va-measures__back').textContent,
+      focused: doc.activeElement === page.querySelector('h1'),
+      families: [...page.querySelectorAll('[data-family]')].map((f) => ({
+        name: f.querySelector('h2').textContent,
+        scales: [...f.querySelectorAll('.va-measures__scale')].map((s) => s.dataset.metric),
+        rows: [...f.querySelectorAll('.va-measure')]
+          .map((r) => [...r.children].map((p) => p.textContent)),
+      })),
     };
+    const popped = new Promise((resolve) => {
+      window.addEventListener('popstate', resolve, { once: true });
+    });
+    page.querySelector('.va-measures__back').click();
+    await popped;
+    const closed = { ...state(), focusBack: doc.activeElement === openButton };
+    openButton.click();
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    return { before, opened, closed, afterHash: state(), headers, scrolls: window.scrolls };
   },
 };
 

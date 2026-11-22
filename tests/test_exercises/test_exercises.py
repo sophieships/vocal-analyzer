@@ -101,8 +101,8 @@ def test_exercise_from_dict_defaults_stage_kind_for_legacy_payloads() -> None:
     assert restored.cue == ""
 
 
-_RAISE_WORDS = ("bright", "lift", "float up")
-_LOWER_WORDS = ("warm", "dark", "settl", "lower")
+_RAISE_WORDS = ("bright", "lift", "glide up", "rais", "higher")
+_LOWER_WORDS = ("warm", "dark", "settl", "lower", "glide down")
 
 
 def _history(pitch_hz: float) -> ExerciseTargetProfile:

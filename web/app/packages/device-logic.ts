@@ -35,16 +35,16 @@ export function packageSizes(manifest: PackageManifest): { download: number; unp
 
 /** Title for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
 export function packageTitle(id: string, manifest: PackageManifest | null): string {
-  if (!manifest) return `Damaged package ${id}`;
-  return 'runtime_id' in manifest ? 'Previous analysis runtime' : `Model package ${manifest.package_id} (version ${manifest.version})`;
+  if (!manifest) return `Damaged download ${id}`;
+  return 'runtime_id' in manifest ? 'Previous analyzer' : `Model ${manifest.package_id} (version ${manifest.version})`;
 }
 
 /** `unpackedBytes` is null when the runtime is not downloaded, 'damaged' when its files no longer verify. */
 export function runtimeHelp(unpackedBytes: number | null | 'damaged'): string {
   const about = 'Praat and Python compiled for the browser, released under the GPL. Vocal Analyzer needs it to analyze recordings.';
   if (unpackedBytes === 'damaged') return `${about} Its downloaded files no longer verify; it downloads again the next time you analyze a recording.`;
-  if (unpackedBytes === null) return `${about} It is not downloaded yet; it downloads the first time you analyze a recording.`;
-  return `${about} Removing the analysis runtime frees ${formatBytes(unpackedBytes)}. It downloads again the next time you analyze a recording.`;
+  if (unpackedBytes === null) return `${about} It downloads the first time you analyze a recording.`;
+  return `${about} Removing the analyzer frees ${formatBytes(unpackedBytes)}. It downloads again the next time you analyze a recording.`;
 }
 
 /**
@@ -64,11 +64,11 @@ export function speakerModelHelp(capability: SpeakerCapability, downloadBytes: n
 
 /** Help for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
 export function otherPackageHelp(manifest: PackageManifest | null): string {
-  if (!manifest) return 'Vocal Analyzer does not use a package that no longer verifies. Removing it frees the space it takes.';
+  if (!manifest) return 'This download is damaged. Removing it frees the space it takes.';
   const frees = formatBytes(packageSizes(manifest).unpacked);
   return 'runtime_id' in manifest
-    ? `This version of Vocal Analyzer no longer uses this runtime. Removing it frees ${frees}.`
-    : `Removing this package frees ${frees}. This version of Vocal Analyzer cannot install it again.`;
+    ? `This download belongs to an earlier version of Vocal Analyzer. Removing it frees ${frees}.`
+    : `Removing this download frees ${frees}. This version of Vocal Analyzer cannot install it again.`;
 }
 
 export function damagedPackageText(): string {
@@ -80,7 +80,7 @@ export function damagedPackageText(): string {
  * package only while it runs, in this tab or another tab of this site.
  */
 export function packageInUseText(): string {
-  return 'This package is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab. Remove it after that finishes.';
+  return 'It is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab. Remove it after that finishes.';
 }
 
 export function usageText(usage: StorageUsage): string {
@@ -193,16 +193,15 @@ export function backupFilename(now: Date): string {
 
 export function unindexedText(count: number): string {
   const files = count === 1 ? '1 stored file has' : `${count} stored files have`;
-  return `${files} no entry in the browser database. This happens when the browser clears its database but keeps the files. They are usually recordings whose analysis was lost: download them to keep the audio, then add them in Studio to analyze them again.`;
+  return `${files} no entry in the browser database. This happens when the browser clears its database but keeps the files. They are usually recordings whose analysis was lost: download them to keep the audio, then add them in Recordings to analyze them again.`;
 }
 
-/** The Confirm sheet's question before stray stored files are deleted. */
-export function unindexedDeleteConfirm(count: number): { title: string; body: string; confirmLabel: string } {
-  const files = `${count} stored file${count === 1 ? '' : 's'}`;
+/** The Confirm sheet's question before the current analysis runtime is removed. */
+export function runtimeRemoveConfirm(): { title: string; body: string; confirmLabel: string } {
   return {
-    title: `Delete ${files}?`,
-    body: 'Files you have not downloaded cannot be recovered.',
-    confirmLabel: `Delete ${files}`,
+    title: 'Remove the analyzer?',
+    body: 'It downloads again the next time you analyze a recording.',
+    confirmLabel: 'Remove the analyzer',
   };
 }
 
@@ -220,7 +219,7 @@ export function storedFileExtension(head: Uint8Array): string {
 
 /** Status text for the analysis runtime download; null once it is no longer downloading. */
 export function runtimeDownloadStatus(progress: InstallProgress): string | null {
-  if (progress.state === 'verifying') return `Checking the analysis runtime download (${formatBytes(progress.totalBytes)})`;
+  if (progress.state === 'verifying') return `Checking the analyzer download (${formatBytes(progress.totalBytes)})`;
   if (progress.state !== 'downloading') return null;
-  return `Downloading the analysis runtime (needed once): ${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}`;
+  return `Downloading the analyzer, once: ${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}`;
 }

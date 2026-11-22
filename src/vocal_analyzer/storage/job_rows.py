@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Final, Literal, TypedDict
 
 JobKind = Literal["analyze"]
 # "held": the audio is finalized and durable but analysis is deliberately not
@@ -17,6 +17,45 @@ JobKind = Literal["analyze"]
 # remove. Save responds with 404 after that, and the client degrades to a
 # summary-only record.
 JobStatus = Literal["queued", "held", "transcribing", "analyzing", "done", "error"]
+
+#: The statuses ``JobStore.create`` inserts: an upload or re-run starts queued, a realtime
+#: take may start held, and restore, CLI ``analyze`` and ``migrate`` write finished
+#: sessions (done) and unfinished analyses (error).
+INITIAL: Final[frozenset[JobStatus]] = frozenset({"queued", "held", "done", "error"})
+
+#: Every status change ``JobStore.advance`` admits, as (from, to).
+#: ``docs/design/job-lifecycle.md`` draws it (``scripts/dump_job_edges.py``).
+EDGES: Final[frozenset[tuple[JobStatus, JobStatus]]] = frozenset({
+    # Submit: Save of a held take, retry of an error, and the first submit of a new job.
+    ("held", "queued"), ("error", "queued"), ("queued", "queued"),
+    # The worker. A re-run with edited words skips transcription; a progress write keeps
+    # the status.
+    ("queued", "transcribing"), ("queued", "analyzing"), ("transcribing", "analyzing"),
+    ("transcribing", "transcribing"), ("analyzing", "analyzing"),
+    ("transcribing", "done"), ("analyzing", "done"),
+    ("transcribing", "error"), ("analyzing", "error"),
+    # Executor refusal, reconcile, the watchdog and a failed audio load.
+    ("queued", "error"),
+    # Re-finalizing a take whose audio is missing errors the job until the audio is
+    # copied back, then returns it to held or queued.
+    ("held", "error"), ("error", "error"), ("done", "error"), ("error", "held"),
+})
+
+
+class JobFieldUpdate(TypedDict, total=False):
+    """The job fields a write may set besides status, phase and attempt, which only
+    ``JobStore.advance`` changes."""
+
+    message: str | None
+    created_at: str
+    updated_at: str
+    input: dict[str, Any]
+    result: dict[str, Any] | None
+    error: dict[str, Any] | None
+    audio_path: str | None
+    label: str | None
+    filename: str | None
+    speaker_vector_error: dict[str, Any] | None
 
 
 SCHEMA_VERSION = "2"
@@ -146,10 +185,10 @@ class Job:
 
 @dataclass(frozen=True)
 class ActiveJobRow:
-    """A non-terminal job's index row: id/status/updated_at, no blob read.
+    """A job's index row: id/status/attempt/updated_at, no blob read.
 
-    The watchdog sweep needs exactly these three scalars to decide whether a
-    heartbeat is stale; reading the full job.json + result.json per row (as
+    The watchdog sweep needs these scalars to decide whether a job is stale and
+    to guard its flip on the row it read; reading the full job.json + result.json per row (as
     ``list`` does via ``get``) is what made the sweep an O(N) blob scan on the
     event loop. :meth:`JobStore.list_active` returns these straight off the
     covering index instead.
@@ -157,6 +196,7 @@ class ActiveJobRow:
 
     id: str
     status: JobStatus
+    attempt: int
     updated_at: str
 
 

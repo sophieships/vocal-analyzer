@@ -35,7 +35,7 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
     write_json(
         run_dir / "metadata.json",
         {
-            "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/example",
+            "artifact_dir": "/Users/dev/repos/vocal-analyzer/benchmarks/.artifacts/runs/example",
             "suite": "public-seed",
             "timestamp": "2026-03-30T23:10:25.817812+00:00",
             "git": {
@@ -56,13 +56,13 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
         [
             benchmark_row(
                 "entry-1",
-                analysis_path="~/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
-                audio_path="~/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
+                analysis_path="/Users/dev/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
+                audio_path="/Users/dev/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
                 tags=("baseline",),
             )
         ],
     )
-    leaked_path = "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/example"
+    leaked_path = "/Users/dev/repos/vocal-analyzer/benchmarks/.artifacts/runs/example"
     (run_dir / "summary.md").write_text(
         f"# summary\n- Machine: mac.lan\n- Run directory: {leaked_path}\n"
     )

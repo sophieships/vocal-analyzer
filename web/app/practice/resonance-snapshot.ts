@@ -2,11 +2,11 @@
  * The live snapshot reference on the resonance gauge, set under "Your mark" in Take settings: a
  * value from the current live estimator, frozen from the gauge (its rolling median and how much
  * the reading varied) or pinned from a saved take, with the vowel, chain step and pitch it was read
- * at. It is neutral: no verdict colour, no goal band, no score. The live reading moves with pitch as well as resonance, so the reference
+ * at. It is neutral: no verdict color, no goal band, no score. The live reading moves with pitch as well as resonance, so the reference
  * names its task and the panel asks for the same vowel at a similar pitch.
  *
  * Pin takes the newest saved take from the current estimator whose vowel and step match the task
- * now; another task's take can be pinned only as a labelled exploration. The reference lasts for
+ * now; another task's take can be pinned only as a labeled exploration. The reference lasts for
  * this page load and is never stored; eligibility reads canonical Hz, whatever unit the gauge shows.
  */
 import { live_resonance_estimator } from '../application/catalog.json';
@@ -19,6 +19,7 @@ import { announcement, caption, mark, pinChoices, sameTask, taskOf, taskText,
   type Reference, type SavedTake, type Task, type ValueFormat } from './snapshot-reference';
 import { registerPracticeModule } from './registry';
 import type { Gauge, PracticeState } from './types';
+import { takeKind, takeLive } from './take-machine';
 
 let state: PracticeState;
 let reference: Reference = { source: 'none' };
@@ -46,7 +47,7 @@ function task(): Task {
 }
 
 function live(): Reference | null {
-  const view = state.running ? state.live?.dispView : null;
+  const view = takeLive(state) ? state.live?.dispView : null;
   if (!view?.stable || view.value === null) return null;
   return { source: 'live', median: view.value, lo: view.lo, hi: view.hi, task: task(), pitchHz: state.live?.centerView.value ?? null };
 }
@@ -103,7 +104,7 @@ registerPracticeModule({
   onExerciseChange: () => sync(),
   onTransportSync: () => {
     // Stop empties the announcement until the take is rated or skipped (U1-03).
-    if (state.finishing) announcer.textContent = '';
+    if (takeKind(state) === 'stopping') announcer.textContent = '';
     sync();
   },
   onReset: () => sync(),

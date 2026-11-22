@@ -5,6 +5,8 @@
 //
 // Usage: node first_run.mjs <scenario> [<scenario> ...]
 
+import { readFileSync } from "node:fs";
+
 import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
@@ -30,6 +32,11 @@ function snapshot(doc, window, server) {
     configUpdates: server.updates.slice(),
     skippedHere: window.localStorage.getItem("va-first-run"),
     uploadPresses: server.uploadPresses,
+    reading: text(doc.getElementById("reading-name")),
+    provenance: text(doc.querySelector('[data-block="report-profile"]')),
+    heroBands: [...doc.querySelectorAll(".va-reading__heroes .va-band-scale")].map((scale) => scale.querySelector(".bs-band") !== null),
+    readingActions: [...doc.querySelectorAll('.va-reading__actions[data-place="head"] button')].map(text),
+    libraryRows: [...doc.querySelectorAll("#studio-library .va-row__main")].map((row) => text(row.querySelector(".va-row__name"))),
   };
   if (!root || !root.isConnected) return { open: false, ...page };
   const heading = root.querySelector("h1");
@@ -58,6 +65,9 @@ function snapshot(doc, window, server) {
     exampleCaptions: [...root.querySelectorAll(".va-first-run__examples > p")].map(text),
     facts: [...root.querySelectorAll(".va-first-run__facts > div")].map((fact) => [text(fact.querySelector("dt")), text(fact.querySelector("dd"))]),
     factHosts: [...root.querySelectorAll(".va-first-run__facts .va-host")].map(text),
+    guideLinks: [...body.querySelectorAll(":scope > a")].map((link) => ({
+      text: text(link), href: link.getAttribute("href"), target: link.getAttribute("target"), name: link.getAttribute("aria-label"),
+    })),
     startChoices: [...root.querySelectorAll(".va-start-choice")].map((choice) => [
       text(choice.querySelector(".va-start-choice__title")), text(choice.querySelector(".va-start-choice__caption")),
     ]),
@@ -110,6 +120,9 @@ function fakeServer(scenario) {
       return jsonResponse(bodies.config);
     }
     if (key) return jsonResponse(bodies[key]);
+    // The sample recording's stored files, which the app resolves against the page.
+    const sample = url.match(/\/sample\/(reading\.json)$/);
+    if (sample) return new Response(readFileSync(new URL(`../../web/app/sample/${sample[1]}`, import.meta.url)));
     throw new Error(`first_run harness has no route for ${url}`);
   };
   return server;
@@ -128,6 +141,7 @@ async function run(scenario) {
       window.fetch = server.fetch;
       window.EventSource = class { addEventListener() {} close() {} };
       window.HTMLMediaElement.prototype.pause = function () {};
+      window.HTMLMediaElement.prototype.load = function () {};
       if (scenario.skippedHere) window.localStorage.setItem("va-first-run", "skipped");
     },
   });
@@ -154,10 +168,12 @@ const SCENARIOS = {
   skip_on_step_3: { steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Continue" }, { press: "Skip setup" }] },
   skip_save_fails: { failSaves: true, steps: [{ press: "Skip setup" }] },
   androgynous_step_2: { steps: [{ radio: "Androgynous reference" }, { press: "Continue" }] },
-  tracking_only: { steps: [{ radio: "Tracking only (no target)" }, { press: "Continue", snap: "step2" },
+  tracking_only: { steps: [{ radio: "Tracking only" }, { press: "Continue", snap: "step2" },
     { press: "Continue" }, { press: "Continue", snap: "step4" }] },
-  practise_live: { hash: "practice", steps: [...TO_STEP_4, { start: "Practise live" }] },
+  practice_live: { hash: "practice", steps: [...TO_STEP_4, { start: "Practice live" }] },
   analyze_a_recording: { steps: [...TO_STEP_4, { start: "Analyze a recording" }] },
+  open_the_sample: { steps: [...TO_STEP_4, { start: "Open sample recording" }] },
+  sample_link: { hash: "recordings/sample" },
   profile_save_fails: { failSaves: true, steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Continue" }, { press: "Continue" }] },
   chosen: { config: { goal_profile: "feminine_reference", goal_profile_chosen: true, goal_profile_origin: null } },
   legacy_default: { config: { goal_profile: "feminine_reference", goal_profile_origin: "legacy_default" } },

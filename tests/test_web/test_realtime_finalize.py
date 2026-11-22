@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import time
 from pathlib import Path
@@ -10,20 +9,19 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketState
 
+from tests.helpers.realtime_caps import set_caps_after_first_frame
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.engine.audio import load_audio, validate_audio
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, realtime_api
+from vocal_analyzer.web import (
+    analysis_runtime,
+    realtime_api,
+    realtime_finalize,
+)
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
-
-
-class _FailingAnalyzer:
-    def accept_samples(self, *_args, **_kwargs):
-        raise RuntimeError("analyzer exploded")
 
 
 def _receive_until(websocket, message_type: str) -> dict:
@@ -229,7 +227,7 @@ def test_realtime_cap_non_too_short_error_is_not_a_timeout(monkeypatch) -> None:
     def boom(*_args, **_kwargs):
         raise ValueError("corrupt recording state")
 
-    monkeypatch.setattr(realtime_api, "_finalize_and_submit", boom)
+    monkeypatch.setattr(realtime_finalize, "_finalize_and_submit", boom)
 
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
         return RealtimeSession(config, max_duration_s=1.0, **kwargs)
@@ -272,8 +270,7 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
         "submit",
         lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
     )
-    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 0.05)
-    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 5.0)
+    set_caps_after_first_frame(monkeypatch, idle_limit_s=0.05, wall_limit_s=5.0)
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
 
     with (
@@ -290,10 +287,8 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
                 ).to_dict(),
             }
         )
-        # Queue the audio behind the start message so the short idle interval
-        # cannot elapse between `started` and the first frame.
-        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
         assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
         stopped = _receive_until(websocket, "stopped")
 
     assert stopped["reason"] == "idle_timeout"
@@ -314,8 +309,7 @@ def test_realtime_wall_timeout_finalizes_when_enough_audio(
         "submit",
         lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
     )
-    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 5.0)
-    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 0.2)
+    set_caps_after_first_frame(monkeypatch, idle_limit_s=5.0, wall_limit_s=0.2)
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
 
     with (
@@ -339,171 +333,6 @@ def test_realtime_wall_timeout_finalizes_when_enough_audio(
     job = store.get(stopped["job_id"])
     assert job is not None
     assert store.resolve_audio_path(job.id, job.audio_path) is not None
-
-
-def test_realtime_websocket_reports_worker_analysis_error(monkeypatch) -> None:
-    def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
-        return RealtimeSession(
-            config,
-            analyzer_factory=lambda _config: _FailingAnalyzer(),
-            **kwargs,
-        )
-
-    manager = RealtimeSessionManager(session_factory=factory)
-    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
-    fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.04)
-
-    with (
-        TestClient(create_app()) as client,
-        client.websocket_connect("/api/v1/realtime/ws") as websocket,
-    ):
-        websocket.send_json(
-            {
-                "type": "start",
-                "config": RealtimeConfig(
-                    sample_rate_hz=16_000,
-                    enabled_metrics=("levels",),
-                ).to_dict(),
-            }
-        )
-        assert websocket.receive_json()["type"] == "started"
-        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
-        message = _receive_until(websocket, "error")
-
-    assert message["error"]["code"] == "realtime_audio_invalid"
-    assert "analyzer exploded" in message["error"]["message"]
-
-
-def test_finish_sender_task_cancels_after_timeout() -> None:
-    async def run() -> None:
-        cancelled = False
-
-        async def stubborn_sender() -> None:
-            nonlocal cancelled
-            try:
-                await asyncio.sleep(10)
-            finally:
-                cancelled = True
-
-        task = asyncio.create_task(stubborn_sender())
-        await realtime_api._finish_sender_task(task, timeout_s=0.001)
-
-        assert task.done()
-        assert cancelled is True
-
-    asyncio.run(run())
-
-
-def test_finish_sender_task_swallows_post_cancel_failure() -> None:
-    async def run() -> None:
-        async def stubborn_sender() -> None:
-            try:
-                await asyncio.sleep(10)
-            except asyncio.CancelledError as exc:
-                raise RuntimeError("cleanup exploded") from exc
-
-        task = asyncio.create_task(stubborn_sender())
-        await realtime_api._finish_sender_task(task, timeout_s=0.001)
-
-        assert task.done()
-
-    asyncio.run(run())
-
-
-def test_send_error_and_close_swallows_send_after_close_runtime() -> None:
-    class SendAfterCloseWebSocket:
-        application_state = WebSocketState.CONNECTED
-
-        async def send_json(self, _payload: dict) -> None:
-            raise RuntimeError("Cannot call send once a close message has been sent")
-
-        async def close(self, *, code: int) -> None:
-            raise AssertionError(f"close should not run after send failed: {code}")
-
-    asyncio.run(
-        realtime_api._send_error_and_close(
-            SendAfterCloseWebSocket(),  # type: ignore[arg-type]
-            realtime_api.CODE_REALTIME_PROTOCOL,
-            "duplicate close",
-        )
-    )
-
-
-def test_send_error_and_close_swallows_close_after_peer_disconnect() -> None:
-    class CloseAfterDisconnectWebSocket:
-        application_state = WebSocketState.CONNECTED
-
-        def __init__(self) -> None:
-            self.sent: list[dict] = []
-
-        async def send_json(self, payload: dict) -> None:
-            self.sent.append(payload)
-
-        async def close(self, *, code: int) -> None:
-            raise RuntimeError(f"already closed: {code}")
-
-    websocket = CloseAfterDisconnectWebSocket()
-
-    asyncio.run(
-        realtime_api._send_error_and_close(
-            websocket,  # type: ignore[arg-type]
-            realtime_api.CODE_REALTIME_PROTOCOL,
-            "close race",
-        )
-    )
-
-    assert websocket.sent[0]["type"] == "error"
-
-
-def test_finalize_and_send_stop_skips_stopped_frame_when_socket_already_closed(
-    monkeypatch,
-) -> None:
-    """If the socket closed during the drain, submit the job but send no frame."""
-    monkeypatch.setattr(realtime_api, "_finalize_and_submit", lambda *_a, **_k: "job123")
-
-    sends: list[object] = []
-
-    class AlreadyClosedWebSocket:
-        application_state = WebSocketState.DISCONNECTED
-
-        async def send_json(self, payload: dict) -> None:
-            sends.append(payload)
-
-        async def close(self, *, code: int) -> None:
-            sends.append(("close", code))
-
-    class _FakeSession:
-        def close(self, *, discard: bool) -> None:
-            del discard
-
-    class _NoopWriter:
-        async def flush_and_join(self) -> None:
-            return
-
-        def cancel(self) -> None:
-            return
-
-        async def aclose(self) -> None:
-            return
-
-    connection = realtime_api._RealtimeConnection(
-        session=_FakeSession(),  # type: ignore[arg-type]
-        recorder=SimpleNamespace(),  # type: ignore[arg-type]
-        writer=_NoopWriter(),  # type: ignore[arg-type]
-        settings=SimpleNamespace(),  # type: ignore[arg-type]
-    )
-
-    asyncio.run(
-        realtime_api._finalize_and_send_stop(
-            AlreadyClosedWebSocket(),  # type: ignore[arg-type]
-            connection,
-            None,
-            asyncio.Event(),
-        )
-    )
-
-    assert connection.final_audio_submitted is True
-    assert sends == []
 
 
 def test_slow_disk_writes_do_not_truncate_the_finalized_wav(

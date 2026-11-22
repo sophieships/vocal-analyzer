@@ -90,7 +90,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
     },
     onDiscard(ctx) { assertTake(ctx); seen('discard'); },
     onReset() { packetCount = 0; scoredSeconds = 0; seen('reset'); },
-    onTransportSync(state) { assert.equal(hooks.ui.transportBtn.textContent, state.running ? 'Stop' : 'Start'); seen('sync'); },
+    onTransportSync(state) { assert.equal(hooks.ui.transportBtn.textContent, ['running', 'stopping'].includes(hooks.take().kind) ? 'Stop' : 'Start'); seen('sync'); },
   });
   await c.activate();
   assert.deepEqual(events, ['build', 'desktop', 'gauge:f0', 'activate', 'exercise:free', 'contour:free', 'library', 'records']);
@@ -186,23 +186,25 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   assert.equal(requests.length, 1);
   requests[0].resolve(library('refreshed'));
   await Promise.all([reload, pending]);
-  assert.equal(loadedTitle, 'Resonance Target refreshed');
+  assert.equal(loadedTitle, 'Resonance target refreshed');
   await c.hooks.loadExercises().then(() => { loadedTitle = c.hooks.ui.exerciseTitle.textContent; });
-  assert.equal(loadedTitle, 'Resonance Target refreshed');
+  assert.equal(loadedTitle, 'Resonance target refreshed');
   assert.equal(requests.length, 1);
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 1);
-  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance Target refreshed');
+  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance target refreshed');
   await c.start();
   c.hooks.reloadExercisesAfterTake(true);
   c.hooks.reloadExercisesAfterTake(false);
   c.hooks.reloadExercisesAfterTake(true);
   assert.equal(requests.length, 1);
   await c.stop('reload-take');
+  // The full reload also waits for the recap's decision.
+  assert.equal(requests.length, 1);
+  await c.discard();
   assert.equal(requests.length, 2);
   requests[1].resolve(library('new goal'));
   await drain();
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 0);
-  await c.discard();
   await c.click(c.hooks.ui.sessionEntryBtn);
   await chooseStage(c, 1);
   let settled = false;
@@ -211,7 +213,7 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   requests[2].resolve(library('stale'));
   await drain();
   assert.equal(settled, false);
-  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance Target new goal');
+  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance target new goal');
   requests[3].resolve(library('latest'));
   await Promise.all([full, items]);
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 0);
@@ -219,7 +221,7 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Warmup, straw hum latest');
 });
 
-test('a full reload whose reply lands during a take reloads again after the take', async t => {
+test('a full reload whose reply lands during a take reloads again after its recap', async t => {
   const c = await boot(t);
   await c.activate();
   const requests = [];
@@ -232,6 +234,8 @@ test('a full reload whose reply lands during a take reloads again after the take
   await drain();
   assert.notEqual(c.hooks.state.plan.planId, 'new-goal-plan');
   await c.stop('reload-mid-take');
+  assert.equal(requests.length, 1);
+  await c.discard();
   assert.equal(requests.length, 2);
   requests[1].resolve(changed('new-goal-plan'));
   await drain();

@@ -5,10 +5,11 @@
  * is below the edge. On a phone the timeline docks above the play bar while the
  * transcript is in the top half of the screen (brief answer 2), so the first screen keeps the
  * name, the headline and the three numbers; while it is docked the page follows playback in the
- * band between the header and the docked timeline (followBand).
+ * band between the header and the docked timeline (followBand). A take without a transcript
+ * shows its timeline in the page instead.
  */
 import { phoneLayout } from '../phone-layout';
-import { PHONE_LANES, ROWS, unitLayout } from './reading-unit-logic';
+import { PHONE_FLOW_LANES, PHONE_LANES, ROWS, unitLayout } from './reading-unit-logic';
 import type { TimelineRenderer } from './timeline';
 import type { FollowBand } from './transcript-follow';
 
@@ -31,7 +32,8 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
     if (phone()) {
       parts.transcript.style.removeProperty('--transcript-rows');
       parts.transcript.style.removeProperty('--transcript-cut');
-      renderer.setLayout(PHONE_LANES);
+      renderer.setLayout(parts.transcript.hidden ? PHONE_FLOW_LANES : PHONE_LANES);
+      syncDockHeight();
       return;
     }
     const rows = parts.transcript.querySelector<HTMLElement>('.va-transcript__rows');
@@ -59,13 +61,29 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
     parts.timeline.toggleAttribute('data-docked', on);
     // The docked canvas was not laid out while hidden; it takes its width now.
     if (on && phone()) renderer.setLayout(PHONE_LANES);
+    syncDockHeight();
+  }
+  // The page pads its end by the dock's height, so what follows the transcript scrolls clear of it.
+  function syncDockHeight() {
+    const docked = phone() && parts.timeline.hasAttribute('data-docked');
+    document.documentElement.style.setProperty('--timeline-dock-h', (docked ? parts.timeline.offsetHeight : 0) + 'px');
   }
   // Docked while the transcript reaches into the band from under the header to the middle of the
   // screen; the docked timeline covers the lower half, which the transcript scrolls up out of.
+  // Keyboard focus in the transcript or the timeline docks it too, so Tab reaches the dock's
+  // controls from a transcript too short to reach into the band. A take without a transcript has
+  // nothing to dock beside: its timeline stays in the page.
+  let inBand = false;
+  const keyboardWithin = () => {
+    const focused = document.activeElement;
+    return phone() && focused !== null && (parts.transcript.contains(focused) || parts.timeline.contains(focused)) && focused.matches(':focus-visible');
+  };
+  const syncDocked = () => setDocked(!parts.transcript.hidden && (inBand || keyboardWithin()));
   const observer = typeof IntersectionObserver === 'function'
-    ? new IntersectionObserver(entries => setDocked(entries[entries.length - 1].isIntersecting), { rootMargin: `-${HEADER_PX}px 0px -50% 0px` })
+    ? new IntersectionObserver(entries => { inBand = entries[entries.length - 1].isIntersecting; syncDocked(); }, { rootMargin: `-${HEADER_PX}px 0px -50% 0px` })
     : null;
   observer?.observe(parts.transcript);
+  document.addEventListener('focusin', syncDocked);
   // From 640 px the transport sticks 1 px past the window's foot while its place is below the edge
   // (studio-player.css), so pinned it never shows whole and its lower edge is under the window's.
   const pin = typeof IntersectionObserver === 'function'

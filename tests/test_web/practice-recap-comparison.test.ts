@@ -2,7 +2,7 @@
 // against the newest comparable take's, as distance to the band, in each of its forms.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { recapDeltas } from '../../web/app/practice/recap-comparison';
+import { earHistory, recapDeltas } from '../../web/app/practice/recap-comparison';
 import type { PracticeState } from '../../web/app/practice/types';
 
 const band = { low: 165, high: 255 };
@@ -51,4 +51,15 @@ test('when the earlier takes failed to load, the comparison says so', () => {
 
 test('a take with no band has no pitch comparison', () => {
   assert.deepEqual(recapDeltas(after(190, [earlier('r1', 150)]), null, 'on the contour'), []);
+});
+
+test('the ear history counts takes saved without an exercise id under the title an older version stored', () => {
+  const rated = (id: string, rating: number, exercise: string, exercise_id: string | null) =>
+    ({ id, self_rating: rating, exercise, exercise_id, context: context('goal-1') });
+  const records = [rated('r4', 5, 'Chant', null), rated('r3', 4, 'Pitch glide', 'pitch-glide'),
+    rated('r2', 3, 'Pitch Glide', null), rated('r1', 2, 'Pitch Stair', null)];
+  const state = { take: context('goal-1'), practiceRecords: records, practiceRecordsFailed: false,
+    lastSummary: { summary: { medianPitch: 190 }, exerciseAdherence: null, exerciseId: 'pitch-glide', exerciseTitle: 'Pitch glide' } } as unknown as PracticeState;
+
+  assert.equal(earHistory(state), 'You heard your last two takes as 3 and 4.');
 });

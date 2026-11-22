@@ -1,7 +1,7 @@
 """What the Studio timeline paints: the words lane, the playhead, the band strip and the readout.
 
 Drives TimelineRenderer against a recording canvas context (no jsdom) and reads
-the colours and widths each mark was drawn with. With no stylesheet the palette
+the colors and widths each mark was drawn with. With no stylesheet the palette
 keeps the dark theme's token values (timeline-palette.ts). Skips without node.
 """
 
@@ -110,7 +110,7 @@ assert.deepStrictEqual(
 assert.strictEqual(all.filter((m) => m.name === 'fillText' && m.args[0] === 'Pitch')[0].fill,
   TL.pitch, 'the lane label takes the pitch hue');
 assert.deepStrictEqual(views[views.length - 1],
-  { zoom: 'full', view: { start: 0, end: 4 }, caption: 'Whole take, 0:04' },
+  { zoom: 'full', view: { start: 0, end: 4 }, caption: 'Whole recording, 0:04' },
   'a take shorter than the Phrase span shows whole');
 
 // The pointer over the lanes: the readout at that time, and nothing once it leaves.
@@ -124,17 +124,33 @@ assert.strictEqual(hovers[0].x, trWords._timeToX(1.5));
 trWords._setHover(null);
 assert.strictEqual(hovers[1], null, 'leaving clears the readout');
 
-// The pointer at 1 s (x 200) draws a 1 px --text-2 line on the pixel grid down to the words lane,
-// beside the playhead at 1.5 s (x 300); leaving repaints without it.
+// The edge numbers "255 Hz" and "165 Hz" (36 px here) stand in a 36 + 8 = 44 px column at the
+// right edge, so time runs across 800 - 44 = 756 px. The pointer at x 200 draws a 1 px --text-2
+// line on the pixel grid down to the words lane, beside the playhead at 1.5 s (1.5 / 4 x 756 =
+// 283.5); leaving repaints without it.
 const lines = () => marks().filter((m) => m.name === 'lineTo' && m.args[1] === words.y + words.h)
   .map((m) => [m.stroke, m.width, m.args[0]]);
 painted.length = 0;
 trWords._setHover(200);
-assert.deepStrictEqual(lines(), [['#b4b1bc', 1, 200.5], ['#f1eff4', 2, 300]],
+assert.deepStrictEqual(lines(), [['#b4b1bc', 1, 200.5], ['#f1eff4', 2, 283.5]],
   'a hairline at the pointer, then the playhead');
 painted.length = 0;
 trWords._setHover(null);
-assert.deepStrictEqual(lines(), [['#f1eff4', 2, 300]], 'the pointer line goes with the pointer');
+assert.deepStrictEqual(lines(), [['#f1eff4', 2, 283.5]],
+  'the pointer line goes with the pointer');
+
+// The pitch contour is clipped to the 756 px plot, and the edge numbers' patches start right of
+// it, 796 - 36 - 1 = 759 px: no stretch of the contour runs under a number.
+painted.length = 0;
+trWords.setCursorTime(1);
+const clips = marks().filter((m) => m.name === 'rect' && m.args[1] === pitchLane.y)
+  .map((m) => m.args[2]);
+assert.deepStrictEqual(clips, [756], 'the contour stops at the plot\'s right edge');
+const numberPatches = marks().filter((m) => !m.name.startsWith('='))
+  .filter((m, i, all) => m.name === 'fillRect'
+  && all[i + 1] && all[i + 1].name === 'fillText' && /Hz$/.test(all[i + 1].args[0]))
+  .map((m) => m.args[0]);
+assert.deepStrictEqual(numberPatches, [759, 759], 'the edge numbers sit right of the contour');
 
 // The playhead at 0:00 crosses the lane names ("Pitch" is 5 x 6 = 30 px wide here): each name is
 // drawn once, after the playhead, on a --surface-0 patch 1 px wider than the text each side.
@@ -197,7 +213,7 @@ trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
 assert.deepStrictEqual(readWords, ['harbor', 'harbour.']);
 
 // A word at the lane's left edge: the lane's name gives way to it. Where two words would overlap,
-// the word being spoken is drawn and its neighbour left out, whichever comes first.
+// the word being spoken is drawn and its neighbor left out, whichever comes first.
 const laneTexts = () => marks()
   .filter((m) => m.name === 'fillText' && m.args[2] > words.y - 1 && m.args[2] < words.y + words.h)
   .map((m) => m.args[0]);
@@ -212,7 +228,7 @@ assert.deepStrictEqual(laneTexts(), ['the'], 'the earlier word is spoken: the la
 
 // A 60 s take at Full on 800 px: 13 px per second, so the words lane shows one block per phrase,
 // its bottom part in --status-in-ink for the share inside the band; the phrase being played is
-// lit; a no-words stretch is a dash labelled "No words".
+// lit; a no-words stretch is a dash labeled "No words".
 const trBlocks = renderer(800);
 const blockViews = [];
 trBlocks.onView((state) => blockViews.push(state));
@@ -245,7 +261,7 @@ const blockTexts = marks()
   .filter((m) => m.name === 'fillText' && m.args[2] > lane.y - 20 && m.args[2] < lane.y + lane.h)
   .map((m) => m.args[0]);
 assert.deepStrictEqual(blockTexts, ['No words']);
-assert.deepStrictEqual(blockViews[blockViews.length - 1].caption, 'Whole take, 1:00');
+assert.deepStrictEqual(blockViews[blockViews.length - 1].caption, 'Whole recording, 1:00');
 trBlocks.setZoomMode('phrase');
 assert.deepStrictEqual(blockViews[blockViews.length - 1],
   { zoom: 'phrase', view: { start: 29.5, end: 40.5 }, caption: 'Phrase 2, 0:30 to 0:40' },
@@ -279,6 +295,28 @@ assert.deepStrictEqual(laneFills(), [
   'a #a7abdd', 'b #a7abdd', 'c #a7abdd', 'd #a7abdd', 'e #a7abdd',
   'f #b4b1bc', 'g #b4b1bc', 'h #b4b1bc', 'i #b4b1bc',
 ], 'five of nine outside: those five keep the outside ink');
+
+// A take with no transcript: no words lane, no "Words" name, and a canvas without the lane and
+// the gap before it, 20 + 150 + 36 + 110 + 22 = 338 px at full height; rows bring the lane
+// back, 402 px.
+const trBare = renderer(800);
+trBare.setData(
+  { duration: 4, pitch_contour: [[0, 200], [1, 210]], formant_tracks: [], word_segments: [] },
+  { pitch: pitchRange },
+  { pitch: { low: 165, high: 255 } },
+);
+trBare.setRows([]);
+painted.length = 0;
+trBare.setCursorTime(1);
+assert.strictEqual(trBare.canvas.style.height, '338px');
+assert.ok(!marks().some((m) => m.name === 'fillText' && m.args[0] === 'Words'),
+  'no words lane is named');
+assert.deepStrictEqual(
+  marks().filter((m) => m.name === 'lineTo' && m.stroke === '#f1eff4').map((m) => m.args[1]),
+  [20 + 150 + 36 + 110], 'the playhead ends at the foot of the resonance lane');
+trBare.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, false)] }]);
+assert.strictEqual(trBare.canvas.style.height, '402px');
 
 console.log('OK');
 """

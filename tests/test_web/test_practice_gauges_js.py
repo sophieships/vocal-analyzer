@@ -1,4 +1,4 @@
-"""Behaviour tests for Practice's live gauges, driven through jsdom.
+"""Behavior tests for Practice's live gauges, driven through jsdom.
 
 ``tests/web_golden/practice_flow.mjs`` boots the real Practice surface; these
 cases read what the gauges show (labels, band edges, the resonance unit and
@@ -17,9 +17,9 @@ def test_take_settings_show_chooses_the_gauges_and_persists_the_choice(flow) -> 
     case = flow["gauge_picker_persists_the_choice"]
     assert case["initial"] == ["Live pitch"]
     assert case["initialChip"] == ["Pitch"]
-    assert case["resonance"]["gauges"] == ["Live resonance · dispersion"]
+    assert case["resonance"]["gauges"] == ["Live resonance"]
     assert case["resonance"]["chip"] == ["Resonance"]
-    assert case["both"] == ["Live pitch", "Live resonance · dispersion"]
+    assert case["both"] == ["Live pitch", "Live resonance"]
     assert case["bothSplit"] is True
     # The band line states the pitch band, so it shows while a pitch gauge does.
     assert case["initialTargetLine"] is True
@@ -36,9 +36,9 @@ def test_take_settings_show_chooses_the_gauges_and_persists_the_choice(flow) -> 
 
 def test_a_gauge_click_before_preferences_load_still_lands_and_persists(flow) -> None:
     case = flow["gauge_click_before_preferences_load"]
-    assert case["beforeLoad"] == ["Live resonance · dispersion"]
+    assert case["beforeLoad"] == ["Live resonance"]
     assert len(case["patches"]) == 1
-    assert case["afterLoad"] == ["Live resonance · dispersion"]
+    assert case["afterLoad"] == ["Live resonance"]
 
 
 def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
@@ -50,7 +50,7 @@ def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
     live_pitch, live_resonance = case["liveHz"]
     assert live_pitch["numeral"] == "200"
     assert (live_resonance["numeral"], live_resonance["unit"]) == ("1230", "Hz")
-    assert live_resonance["spoken"].startswith("Live resonance · dispersion 1230 Hz")
+    assert live_resonance["spoken"].startswith("Live resonance 1230 Hz")
 
 
 def test_live_resonance_is_never_judged_against_the_offline_band(flow) -> None:
@@ -68,7 +68,7 @@ def test_live_resonance_is_never_judged_against_the_offline_band(flow) -> None:
         assert gauge["edgesHidden"] is True
     no_band = "Live resonance is a rougher estimate, so it has no band."
     assert (live_resonance["pill"], live_resonance["status"]) == ("", "none")
-    assert live_resonance["spoken"] == "Live resonance · dispersion 1230 Hz, " + no_band
+    assert live_resonance["spoken"] == "Live resonance 1230 Hz, " + no_band
     assert (live_pitch["pill"], live_pitch["status"]) == ("inside your band", "in")
     assert live_pitch["spoken"] == "Live pitch 200 Hz, inside your band"
     assert case["noBandMentions"] == 1
@@ -81,7 +81,7 @@ def test_the_resonance_display_unit_switches_live_to_vtl_cm(flow) -> None:
     case = flow["resonance_readouts"]
     _, resonance = case["liveCm"]
     assert (resonance["numeral"], resonance["unit"]) == ("14.2", "cm")
-    assert resonance["spoken"].startswith("Live resonance · dispersion 14.2 cm")
+    assert resonance["spoken"].startswith("Live resonance 14.2 cm")
 
 
 def test_silent_frames_add_nothing_to_live_resonance(flow) -> None:
@@ -95,6 +95,23 @@ def test_silent_frames_add_nothing_to_live_resonance(flow) -> None:
     assert case["afterSilenceGauge"] == "1000"
     assert case["resumed"] == 1000
     assert case["savedMedian"] == 1000
+
+
+def test_silence_leaves_the_resonance_median_where_the_voice_left_it(flow) -> None:
+    """Seven voiced 20 ms frames (four at 1200 Hz, three at 800 Hz) read 1200 Hz.
+    Every reading painted in the next 300 ms is that reading, unfaded. Every
+    reading painted over the following 2.9 s of silence is 1200 Hz, first
+    unfaded and then faded once the voice has been gone 600 ms; an estimate aged
+    by the clock would drop the 1200 Hz frames and read 800 Hz "Stabilizing…".
+    When the voice returns, the eight frames (five at 1200 Hz) give a steady
+    1200 Hz reading."""
+    case = flow["silence_leaves_the_resonance_median_where_the_voice_left_it"]
+    steady = {"numeral": "1200", "pill": "", "voiced": "true"}
+    faded = {"numeral": "1200", "pill": "", "voiced": "false"}
+    assert case["voicedReading"] == steady
+    assert case["shortGap"] == [steady]
+    assert case["longSilence"] == [steady, faded]
+    assert case["resumed"] == steady
 
 
 def test_the_gauges_show_a_placeholder_at_rest_wait_armed_and_go_live_with_a_number(flow) -> None:

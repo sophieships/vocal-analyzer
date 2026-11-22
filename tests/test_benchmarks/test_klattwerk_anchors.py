@@ -50,7 +50,7 @@ def test_safe_domain_boundary(f1: float, f0: float, safe: bool) -> None:
     assert anchors.safe_domain(f1, f0) is safe
 
 
-def test_catalogue_covers_back_vowels_and_matching_front_controls() -> None:
+def test_catalog_covers_back_vowels_and_matching_front_controls() -> None:
     pytest.importorskip("klattwerk")
     from klattwerk.spec.loader import load_voice_spec
 

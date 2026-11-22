@@ -208,8 +208,41 @@ def test_a_re_analysis_saves_the_open_row_and_leaves_the_words_read_only(
 def test_a_re_analysis_waits_when_the_open_row_could_not_be_saved(observed: dict[str, Any]) -> None:
     case = observed["settleFailed"]
     assert case["source"] is None
-    assert _texts(case) == ["Hello there", "No words", "Moon."]
-    assert case["rows"][0]["tabindex"] == "0"
+    # The row stays open with the typed words, as TRANSCRIPT-EDITING.md says.
+    assert case["rows"][0]["input"] == "Hello there"
+    assert _texts(case) == [None, "No words", "Moon."]
+
+
+def test_re_analyze_after_a_failed_save_sends_the_typed_words_again(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["failedSaveThenReanalyze"]
+    typed = ["Hello", "there", "Moon."]
+    # The second PUT lands, so the re-analysis runs.
+    assert case["lands"] == {
+        "puts": [typed, typed],
+        "reanalyses": 1,
+        "problems": ["Couldn't save your words"],
+        "tabindex": [None, None, None],
+    }
+    # It fails again: the problem shows again, nothing runs and the words stay editable.
+    assert case["failsAgain"] == {
+        "puts": [typed, typed],
+        "reanalyses": 0,
+        "problems": ["Couldn't save your words", "Couldn't save your words"],
+        "tabindex": ["0", "0", "0"],
+    }
+
+
+def test_a_re_analysis_that_never_runs_leaves_the_words_editable_again(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["rerunNotRun"]
+    assert case["source"] == "edited"
+    assert case["settled"] == [None, None, None]
+    assert case["tabindex"] == ["0", "0", "0"]
+    assert case["controls"] == ["Show Whisper's words", "Re-analyze with your words"]
+    assert case["opened"] == "Moon."
 
 
 def test_an_edit_equal_to_whisper_s_words_shows_no_controls_and_re_analyzes_with_whisper(

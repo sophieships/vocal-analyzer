@@ -1,18 +1,15 @@
 """Load the private service environment for launchd, then exec the server."""
 
-import json
 import os
 import sys
 from pathlib import Path
 
+from write_service_env import read_service_env
+
 
 def main() -> None:
     env_file, binary, *arguments = sys.argv[1:]
-    assignment = Path(env_file).read_text().strip()
-    name, value = assignment.split("=", 1)
-    if name != "VOCAL_WEB_SECRET":
-        raise ValueError("Unexpected service environment variable")
-    os.environ[name] = json.loads(value)
+    os.environ.update(read_service_env(Path(env_file)))
     os.execv(binary, [binary, *arguments])
 
 

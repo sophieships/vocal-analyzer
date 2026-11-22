@@ -39,8 +39,10 @@ MEMORY_BUDGET_BYTES = 2 * 1024**3  # 2 GB
 FFMPEG_TIMEOUT_SECONDS = 300
 # The MP3 frame scan finished in under 1 s, child start-up included, on a 518 MB file
 # (the largest the file-size check admits is 512 MiB); a crafted file that keeps it
-# running longer is refused.
-MP3_PROBE_TIMEOUT_SECONDS = 30
+# running longer is refused. Most of the child's time is starting Python and importing
+# parselmouth, which a heavily loaded host can stretch past 30 s, so the limit matches
+# the ffmpeg transcode's.
+MP3_PROBE_TIMEOUT_SECONDS = FFMPEG_TIMEOUT_SECONDS
 
 
 class AudioLoadError(Exception):

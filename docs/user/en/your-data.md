@@ -10,7 +10,7 @@ This page is about the browser version. The installed app keeps its data in a fo
 
 ## Where it lives
 
-Your recordings, results, settings, goal and practice records are stored in this browser, for the web address you opened the app from. There is no account and no copy on a server. Analysis runs in the browser, and the page is not allowed to connect to any address other than the one it came from, so nothing you record is sent anywhere.
+Your recordings, results, settings, goal and practice records are stored in this browser, for the web address you opened the app from. Nothing you record is uploaded; [Where your voice goes](/docs/privacy) explains why, and who else can open them.
 
 Because the data belongs to one browser and one web address, it doesn't appear in another browser, another browser profile, on another device or at a different address for the app. Nothing is synced between your devices.
 
@@ -28,9 +28,9 @@ A backup file is the only copy of your data outside this browser.
 
 ## Back up
 
-Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was cancelled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analysis runtime, which the app downloads again when it needs it, or the speaker model, which you install again in Settings.
+Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was canceled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analyzer, which the app downloads again when it needs it, or the speaker model, which you install again in Settings.
 
-Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice, so treat it as private. The backup is the only way to save data out of the browser version; there is no download for a single recording.
+Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice ([Backups](/docs/privacy#backups)). The backup is the only way to save data out of the browser version; there is no download for a single recording.
 
 ## Move to a new phone or browser
 
@@ -38,17 +38,15 @@ Export a backup regularly, and keep it somewhere other than this browser. The fi
 2. Copy the `.vab` file to the new device.
 3. On the new device, open the app at the same web address, go to Settings → **Storage and backup** and choose **Restore backup**, then pick the file. The app checks the file and shows what the restore adds and what it replaces; choose **Restore**.
 
-A restore adds the recordings, practice records and speaker references that aren't already on the device, and skips the ones you deleted there. It never replaces a recording saved on the device. Your preferences and settings on the device (target bands, display choices, Practice layout and feedback, goal, and analysis defaults) are replaced with the ones in the backup. Right after the restore, **Undo** removes what it added and puts your preferences and settings back; one you changed after the restore stays as you changed it. A backup can be up to 2 GiB. A backup from the installed app restores the same way.
+A restore adds the recordings, practice records and speaker references that aren't already on the device, and skips the ones you deleted there. It never replaces a recording saved on the device. Your preferences and settings on the device (your bands, display choices, Practice layout and feedback, goal, and analysis defaults) are replaced with the ones in the backup. Right after the restore, **Undo** removes what it added and puts your preferences and settings back; one you changed after the restore stays as you changed it. A backup can be up to 2 GiB. A backup from the installed app restores the same way.
 
 ## Delete
 
 - **One recording or practice take:** the trash on its row in **Recordings**, then **Delete**. Deleting removes its analysis and audio, and a Practice take's practice record.
-- **The analysis runtime:** remove it under Settings → **Analysis runtime** to free space; the app downloads it again for your next analysis.
-- **The speaker model:** **Remove package** under Settings → **Analysis runtime** → **Speaker similarity model**. Results and speaker references stay; new analyses go without speaker similarity until you install it again.
-- **Everything:** clear the site's data in your browser's settings. Export a backup first if you might want it back.
+- **The analyzer:** **Remove** under Settings → **Analyzer** to free space. It asks first, and the app downloads it again for your next analysis. An analyzer or model from an earlier version goes at once, with **Undo**.
+- **The speaker model:** **Remove** under Settings → **Analyzer** → **Speaker similarity model**. Results and speaker references stay; new analyses go without speaker similarity until you install it again.
+- **Everything:** clear the site's data; see [Delete everything](/docs/privacy#delete-everything).
 
-A delete waits 8 seconds: the row turns into a bar with **Undo**, which puts it back. In the installed app a delete needs the app's server; while the browser is offline, **Delete recording** is unavailable and says it needs the server.
+If the browser loses its database but keeps the recording files, Settings shows **Files without a database entry**. **Download files** saves them so you can analyze them again in **Recordings**; **Delete files** removes them, with **Undo** for 8 seconds.
 
-If the browser loses its database but keeps the recording files, Settings shows **Files without a database entry**. **Download files** saves them so you can analyze them again in **Recordings**; **Delete files** removes them.
-
-When storage is full, the app says **Storage is full. Export recordings, then delete recordings or downloaded models to free space.**
+When storage is full, [Troubleshooting](/docs/troubleshooting#recordings-or-results-are-missing) says what to do.

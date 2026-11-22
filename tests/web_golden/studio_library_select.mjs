@@ -129,7 +129,7 @@ async function selectDelete() {
   prompt = deletePrompt(doc);
   assert.strictEqual(text(prompt.querySelector(".va-sheet__title")), "Delete 3 recordings?");
   assert.strictEqual(text(prompt.querySelector(".va-sheet__body")),
-    "Three recordings from 30 Dec 2025 to 13 Oct. Their audio and their readings are deleted. This can't be undone.");
+    "Three recordings from Dec 30, 2025 to Oct 13. Their audio and their readings are deleted. This can't be undone.");
   answerDeletePrompt(doc);
   await drain();
   assert.deepStrictEqual(server.calls.filter((c) => c.method === "DELETE").map((c) => c.path).sort(),
@@ -150,7 +150,7 @@ async function rowDelete() {
   const prompt = deletePrompt(doc);
   assert.strictEqual(text(prompt.querySelector(".va-sheet__title")), "Delete this recording?");
   assert.strictEqual(text(prompt.querySelector(".va-sheet__body")),
-    "reading-week-6, 7 Oct, 1:05. Its audio and its reading are deleted. This can't be undone.");
+    "reading-week-6, Oct 7, 1:05. Its audio and its reading are deleted. This can't be undone.");
   assert.strictEqual(text(doc.activeElement), "Cancel", "Cancel takes the focus");
   answerDeletePrompt(doc);
   await drain();

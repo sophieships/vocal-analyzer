@@ -3,6 +3,7 @@
 import fnmatch
 import os
 import subprocess
+import sys
 
 FRONTEND_PATHS = (
     "package.json",
@@ -35,6 +36,10 @@ FULL_PATHS = (
     "web/deploy/**",
     "web/browser-speech/**",
     "web/browser-runtime/**",
+    # Type-checked with web/app by `make web-typecheck`.
+    "web/vocal-core/**",
+    # The binding the server's live sessions run.
+    "rust/**",
     *FRONTEND_PATHS,
 )
 
@@ -52,6 +57,9 @@ ARTIFACT_PATHS = (
     "scripts/check_packaged_docs.py",
     "src/vocal_analyzer/web/docs_router.py",
     "tests/test_packaging.py",
+    # The image builds the Rust binding.
+    "rust/**",
+    "scripts/install_rustup.sh",
     *FRONTEND_PATHS,
 )
 
@@ -64,6 +72,8 @@ BROWSER_E2E_PATHS = (
     "web/deploy/**",
     "src/vocal_analyzer/web/static/**",
     "tests/e2e/**",
+    # The live worker's WebAssembly module ships in the release.
+    "web/vocal-core/**",
     "tests/test_web/pages-release.test.mjs",
     # The tests assemble the release with the browser help pages.
     "docs/user/**",
@@ -99,6 +109,82 @@ BROWSER_RUNTIME_PATHS = (
     ".github/workflows/browser-runtime.yml",
 )
 
+# Paths whose change cannot alter what web/app does or what a `frontend`-marked test
+# asserts: the bundle's inputs (vite.config.ts) are all outside these, and a node test that
+# reads Python output computed during the test is marked `live_python` and stays in the
+# science lane. A diff made only of these runs no frontend lane.
+SCIENCE_PATHS = (
+    "src/vocal_analyzer/engine/**",
+    "src/vocal_analyzer/models/**",
+    "src/vocal_analyzer/perception/**",
+    "src/vocal_analyzer/summaries/**",
+    "src/vocal_analyzer/visualizations/**",
+    "src/vocal_analyzer/exercises/**",
+    "src/vocal_analyzer/realtime/**",
+    "benchmarks/**",
+    "tests/test_engine/**",
+    "tests/test_models/**",
+    "tests/test_perception/**",
+    "tests/test_summaries/**",
+    "tests/test_visualizations/**",
+    "tests/test_exercises/**",
+    "tests/test_realtime/**",
+    "tests/test_benchmarks/**",
+)
+
+
+def needs_ui_lane(paths):
+    return not paths or not all(
+        any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS) for path in paths
+    )
+
+
+# The Rust job builds the core in its three hosts and holds its output to the committed
+# reference packets, so the selection is the core, its hosts, the fixtures, every Python
+# module tests/test_rust_core imports (the engine's sibilant decisions, exercise scoring,
+# the wire models and what they import), and the files that configure the job: pytest's
+# packages and root conftest, node's module type in package.json, and this selector.
+RUST_CORE_PATHS = (
+    "rust/**",
+    "web/vocal-core/**",
+    # The browser's host of the WebAssembly module.
+    "web/app/worker/live-worker.ts",
+    "web/app/worker/live-core.ts",
+    "tests/test_rust_core/**",
+    "tests/fixtures/rust_core/**",
+    # The server's host of the core: the session and its adapter (realtime/core_analyzer.py).
+    "src/vocal_analyzer/realtime/**",
+    "src/vocal_analyzer/web/realtime_sessions.py",
+    "src/vocal_analyzer/__init__.py",
+    "src/vocal_analyzer/engine/__init__.py",
+    "src/vocal_analyzer/engine/audio.py",
+    "src/vocal_analyzer/engine/mp3_probe.py",
+    "src/vocal_analyzer/engine/pitch.py",
+    "src/vocal_analyzer/engine/sibilants.py",
+    "src/vocal_analyzer/engine/voicing.py",
+    "src/vocal_analyzer/exercises/**",
+    "src/vocal_analyzer/models/__init__.py",
+    "src/vocal_analyzer/models/acoustics.py",
+    "src/vocal_analyzer/models/coercion.py",
+    "src/vocal_analyzer/models/profiles.py",
+    "src/vocal_analyzer/models/ranges.py",
+    "src/vocal_analyzer/models/resonance_scale.py",
+    "src/vocal_analyzer/models/results.py",
+    "src/vocal_analyzer/models/sibilant_moments.py",
+    "tests/helpers/streaming_audio.py",
+    "tests/__init__.py",
+    "tests/helpers/__init__.py",
+    "tests/conftest.py",
+    "pyproject.toml",
+    "uv.lock",
+    "package.json",
+    "Makefile",
+    "scripts/ci_rust_toolchain.sh",
+    "scripts/install_rustup.sh",
+    "scripts/ci_changes.py",
+    ".github/workflows/ci.yml",
+)
+
 
 def needs_full_suite(paths):
     return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in FULL_PATHS)
@@ -118,23 +204,66 @@ def needs_browser_runtime(paths):
     )
 
 
+def changed_paths(base, head):
+    """Paths changed since base's merge base: up to head, or without head in the working
+    tree, untracked files included (the local gate)."""
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).splitlines()
+
+    if head:
+        # Three dots compare the head with its merge base, so commits that landed
+        # on the base branch after the PR branched do not count as its changes.
+        return git("diff", "--name-only", f"{base}...{head}")
+    merge_base = git("merge-base", base, "HEAD")[0]
+    return git("diff", "--name-only", merge_base) + git(
+        "ls-files", "--others", "--exclude-standard"
+    )
+
+
+def changed_tests(paths, root="."):
+    """The changed paths that are test files still in the tree: (pytest files, node files).
+    The local gate runs these; the suite runs in CI."""
+    present = [path for path in paths if os.path.isfile(os.path.join(root, path))]
+    pytest_files = [
+        path
+        for path in present
+        if path.startswith("tests/") and fnmatch.fnmatch(os.path.basename(path), "test_*.py")
+    ]
+    node_files = [
+        path
+        for path in present
+        if os.path.dirname(path) == "tests/test_web" and path.endswith((".test.ts", ".test.mjs"))
+    ]
+    return pytest_files, node_files
+
+
+def needs_rust_core(paths):
+    return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in RUST_CORE_PATHS)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--changed-tests"]:
+        pytest_files, node_files = changed_tests(changed_paths(os.environ["BASE_SHA"], None))
+        print("\n".join(pytest_files if sys.argv[2] == "pytest" else node_files))
+        sys.exit(0)
     full = True
     artifacts = True
     e2e = True
     runtime = True
+    rust = True
+    ui = True
     if os.environ["EVENT_NAME"] == "pull_request":
-        paths = subprocess.check_output(
-            # Three dots compare the head with its merge base, so commits that landed
-            # on the base branch after the PR branched do not count as its changes.
-            ["git", "diff", "--name-only", f"{os.environ['BASE_SHA']}...{os.environ['HEAD_SHA']}"],
-            text=True,
-        ).splitlines()
+        paths = changed_paths(os.environ["BASE_SHA"], os.environ.get("HEAD_SHA"))
         full = needs_full_suite(paths)
         artifacts = needs_packaged_artifacts(paths)
         e2e = needs_browser_e2e(paths)
         runtime = needs_browser_runtime(paths)
+        rust = needs_rust_core(paths)
+        ui = needs_ui_lane(paths)
     print(f"full={str(full).lower()}")
     print(f"artifacts={str(artifacts).lower()}")
     print(f"e2e={str(e2e).lower()}")
     print(f"runtime={str(runtime).lower()}")
+    print(f"rust={str(rust).lower()}")
+    print(f"ui={str(ui).lower()}")

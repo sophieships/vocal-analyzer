@@ -271,6 +271,38 @@ async function deferredDeletePracticeTake() {
     ["/api/v1/practice-records/r1", "/api/v1/sessions/s1"]);
 }
 
+// A library refresh that answers while a confirmed delete is still in flight leaves the row
+// gone, and on a wide page the reading that replaces the closed one is never the recording
+// being deleted.
+async function refreshDuringDelete(wide) {
+  const server = new FakeServer(TWO);
+  let release;
+  const held = new Promise((r) => { release = r; });
+  server.handlers.push(async (method, path) => {
+    if (method === "DELETE" && path === "/api/v1/sessions/s1") await held;
+    return undefined;
+  });
+  const { window, doc } = await boot(server, {}, "recordings", { wide });
+  // A wide page opens the latest recording beside the list; the delete closes it.
+  const opened = [];
+  const watch = () => opened.push(openSessions(doc));
+  deleteRow(doc, "s1");
+  await drain();
+  watch();
+  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "the delete is sent");
+  const listsBefore = server.count("GET", "/api/v1/sessions");
+  await setHash(window, "progress");
+  await setHash(window, "recordings");
+  watch();
+  assert.ok(server.count("GET", "/api/v1/sessions") > listsBefore, "returning to Recordings refreshes the list");
+  assert.ok(!libraryOrder(doc).includes("s1"), "the row stays gone while its delete is held");
+  release();
+  await drain();
+  watch();
+  assert.ok(!libraryOrder(doc).includes("s1"), "the row stays gone after the delete answers");
+  if (wide) assert.ok(opened.every((open) => open[0] !== "s1"), "the recording being deleted never opens");
+}
+
 const CASES = {
   "delete-open-session": deleteOpenSession,
   "delete-errored": deleteErrored,
@@ -281,6 +313,8 @@ const CASES = {
   "delete-practice-take": deletePracticeTake,
   "delete-recording-without-record": deleteRecordingWithoutRecord,
   "deferred-delete-practice-take": deferredDeletePracticeTake,
+  "refresh-during-delete": () => refreshDuringDelete(false),
+  "refresh-during-delete-wide": () => refreshDuringDelete(true),
 };
 
 runCase(CASES, process.argv[2]);

@@ -10,13 +10,13 @@ side of the edge with confidence.
 
 ## What was measured
 
-Each recording is analysed as its reference file and as six variants of the same audio.
+Each recording is analyzed as its reference file and as six variants of the same audio.
 The spread is the absolute difference `|variant - reference|` for each recording, metric
 and variant.
 
 | Variant | What changes |
 |---|---|
-| `reanalysis` | Nothing: the reference WAV analysed a second time |
+| `reanalysis` | Nothing: the reference WAV analyzed a second time |
 | `mp3-128k` | LAME MP3 at 128 kbps (ffmpeg `libmp3lame`), decoded by the analyzer's loader |
 | `mp3-64k` | LAME MP3 at 64 kbps |
 | `resample-48k` | Resampled to 48 kHz, the usual browser and device capture rate |
@@ -100,7 +100,7 @@ produced a value; no pair was unavailable.
 
 ### What the numbers show
 
-- Analysis is deterministic: re-analysing the same WAV reproduces every value exactly.
+- Analysis is deterministic: re-analyzing the same WAV reproduces every value exactly.
 - Lossy encoding is the largest source of spread for all three metrics. Resampling
   barely moves F0 or expressiveness.
 - Dispersion has a long tail, and the tail comes from the formant ceiling search, not
@@ -166,7 +166,7 @@ above is not changed to get a smaller number: dropping both MP3 variants would s
 leave 39.78 Hz (`resample-22k`), and would hide what a user who uploads an MP3 sees.
 
 So dispersion gets no published tolerance until the ceiling search selects the same
-ceiling across codecs ([#726](https://github.com/sophieships/vocal-analyzer/issues/726)),
+ceiling across codecs (pre-release issue #726),
 and its advice keeps the in, above and below wording. When #726 is fixed, re-run
 `make bench-repeatability`, update this page and publish the new figure. The decision is
 decision 7 on #657.

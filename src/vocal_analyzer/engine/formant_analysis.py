@@ -20,7 +20,7 @@ CORRIDOR_CEILINGS_HZ = (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
 # Coarse-to-fine stride over ``CORRIDOR_CEILINGS_HZ``: the coarse pass samples
 # every ``CORRIDOR_COARSE_STRIDE``-th grid point (2 -> 4500/5000/5500/6000/6500,
 # five Burg evaluations), then a refine pass evaluates the un-sampled 250 Hz
-# neighbours bracketing the coarse winner. The winner is always one of the
+# neighbors bracketing the coarse winner. The winner is always one of the
 # original nine grid ceilings.
 CORRIDOR_COARSE_STRIDE = 2
 logger = logging.getLogger(__name__)
@@ -103,13 +103,13 @@ def _select_formant_analysis_corridor(
     """Return the lowest-cost corridor candidate via a coarse-to-fine search.
 
     A coarse pass scores every ``CORRIDOR_COARSE_STRIDE``-th ceiling on the
-    grid, then a refine pass scores the un-sampled 250 Hz neighbours bracketing
-    the coarse winner. Each ceiling and model order is Burg-analysed and scored
+    grid, then a refine pass scores the un-sampled 250 Hz neighbors bracketing
+    the coarse winner. Each ceiling and model order is Burg-analyzed and scored
     at most once (memoized), so the winner is always one of the original
     ``CORRIDOR_CEILINGS_HZ`` grid points. For a strictly unimodal cost curve
     this returns the same ceiling as the exhaustive sweep while doing six or
     seven Burg evaluations per order instead of nine (five coarse, plus one refine
-    neighbour at a grid edge or two in the interior). Bounded drift can only
+    neighbor at a grid edge or two in the interior). Bounded drift can only
     appear where the cost curve is non-unimodal (more than one local minimum)
     across the grid. If every coarse candidate fails, a rescue pass tries the
     remaining un-sampled ceilings before giving up, so total failure still
@@ -135,10 +135,10 @@ def _select_formant_analysis_corridor(
     consensus_by_order: dict[int, formant_scoring.FormantMedians | None] = {}
 
     def evaluate(order: int, index: int) -> None:
-        """Burg-analyse and score one model order and grid ceiling (memoized).
+        """Burg-analyze and score one model order and grid ceiling (memoized).
 
         Stores ``None`` for a benign per-candidate failure so a later valid
-        ceiling can still win; no ceiling is ever Burg-analysed or scored twice
+        ceiling can still win; no ceiling is ever Burg-analyzed or scored twice
         at the same order within one search.
         """
         key = (order, index)
@@ -252,7 +252,7 @@ def _select_formant_analysis_corridor(
         )
         coarse_best = rank((order, index) for index in coarse_indices)
         if coarse_best is not None:
-            # Refine pass: score the un-sampled 250 Hz neighbours that bracket
+            # Refine pass: score the un-sampled 250 Hz neighbors that bracket
             # this order's coarse winner.
             for neighbor in (coarse_best[1] - 1, coarse_best[1] + 1):
                 if 0 <= neighbor < ceiling_count:
@@ -307,31 +307,6 @@ def _select_formant_analysis_corridor(
         evaluated=len(evaluated),
         reduced_order_search_ran=len(orders) > 1,
     )
-
-
-def select_formant_ceiling_corridor(
-    sound: parselmouth.Sound,
-    voiced_times: np.ndarray,
-    *,
-    max_number_of_formants: int = 5,
-) -> float:
-    """Pick the Burg ceiling that produces the smoothest formant tracks.
-
-    Runs a coarse-to-fine search over CORRIDOR_CEILINGS_HZ (see
-    ``_select_formant_analysis_corridor``) and returns the plausible grid
-    ceiling with the lowest roughness plus identity-continuity and bandwidth
-    cost (Escudero et al. corridor method, with a plausibility floor).
-
-    Raises ``parselmouth.PraatError`` if every candidate ceiling fails.
-    """
-    selection = _select_formant_analysis_corridor(
-        sound,
-        voiced_times,
-        max_number_of_formants=max_number_of_formants,
-    )
-    if selection is None:
-        raise parselmouth.PraatError("Corridor ceiling search failed for all candidates.")
-    return selection.formant_ceiling_hz
 
 
 def select_formant_ceiling(

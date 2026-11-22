@@ -5,11 +5,11 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 ## Context
 
 Lane 01 measured 4 Python import cycles (18 modules), 2 TypeScript cycles (6 modules) and 13
-wrong-direction Python imports at `42e03a66`; every one still exists on `dd29a89b` (`<agent notes>` §4–5). No
+wrong-direction Python imports at `42e03a66`; every one still exists on `dd29a89b` (`2026-10-23-architecture-design/c4.md` §4–5). No
 layering is declared anywhere in the repo: `docs/ARCHITECTURE.md` §3 lists packages without a direction.
-The contracts in `<agent notes>` (landing in PR #1039 as `.importlinter` and `web/.dependency-cruiser.cjs`)
+The contracts in `2026-10-23-architecture-design/fitness/` (landing in PR #1039 as `.importlinter` and `web/.dependency-cruiser.cjs`)
 encode the layering below and fail on main at 12 direct Python imports plus one indirect chain, and at
-11 TypeScript edges (`<agent notes>`, `<agent notes>`;
+11 TypeScript edges (`2026-10-23-architecture-design/fitness/import-linter-main-3218a0d9.txt`, `2026-10-23-architecture-design/fitness/depcruise-main-3218a0d9.txt`;
 re-run on `dd29a89b` in crosscheck round 2 with the same violations, 0.82 s and 0.68 s wall, 1 run each).
 The #998 ratchet counts the cycles by strongly connected group: `python.import_cycles` 3,
 `benchmarks.import_cycles` 1, `web.import_cycles` 2 (madge, which also counts type-only cycles).
@@ -91,7 +91,7 @@ Crosscheck round 2 simulated the first version of this table in grimp and depend
 three moves that created new violations (`sha256Hex` to `shared/` under `application-kernel-is-a-leaf`,
 `device-logic.ts` to `shared/` under `shared-is-a-leaf`, the enrollment helper to `storage/` under
 `storage-owns-formats`) and two cycles no row covered; the table above replaces those rows.
-`<agent notes>` item 17 named `device-logic.ts` among the `shared/` files; it goes to
+`2026-10-23-architecture-design/decisions-for-sophie.md` item 17 named `device-logic.ts` among the `shared/` files; it goes to
 `packages/` for the reason in its row.
 
 ## Alternatives considered
@@ -128,7 +128,7 @@ Risk: `shared/` becomes a dumping ground. Mitigation: the `shared-is-a-leaf` rul
 kernel only) is in the config.
 Risk: 19 small PRs take longer than one. Accepted: each is independently revertible and under the size
 block.
-Non-risk: runtime behaviour. Every move is a relocation of a symbol or a parameter; the parity gate and
+Non-risk: runtime behavior. Every move is a relocation of a symbol or a parameter; the parity gate and
 the benchmark self-comparison judge it.
 
 ## Assumptions
@@ -154,6 +154,6 @@ TypeScript rules do not name.
 
 ## Evidence
 
-`<agent notes>`, `<agent notes>`; lane 01 report tables
-(`<agent notes>` lines 60–75, 325–331, 458–478, 513–544); `<agent notes>` §4;
-`<agent notes>` findings A2, A5, U-C2 and round 2 findings R2-1, R2-2, R2-4, R2-6, R2-13, R2-14.
+`2026-10-23-architecture-design/fitness/import-linter-main-3218a0d9.txt`, `2026-10-23-architecture-design/fitness/depcruise-main-3218a0d9.txt`; lane 01 report tables
+(`2026-10-22-architecture-recovery/01-import-graph/report.md` lines 60–75, 325–331, 458–478, 513–544); `2026-10-23-architecture-design/c4.md` §4;
+`2026-10-23-architecture-design/crosscheck/README.md` findings A2, A5, U-C2 and round 2 findings R2-1, R2-2, R2-4, R2-6, R2-13, R2-14.

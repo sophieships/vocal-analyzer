@@ -7,7 +7,7 @@ _ALLOWED_NAME_CHARS: Final[frozenset[str]] = frozenset("abcdefghijklmnopqrstuvwx
 
 
 def sanitize_name(name: str) -> str:
-    """Return ``name`` validated and normalised.
+    """Return ``name`` validated and normalized.
 
     Rules:
       - lower-case ASCII alphanumeric / hyphen / underscore only

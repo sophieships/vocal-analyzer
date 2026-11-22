@@ -21,14 +21,14 @@ test('analysis defaults read as standard until one differs, then name each that 
 
 test('storage names the space used, the protection and stray files', () => {
   assert.equal(S.storageSummary(null, 0), 'Checking storage use…');
-  assert.equal(S.storageSummary({ usage: 204e6, persistence: 'best-effort' }, 0), '204 MB used. Not yet protected from clean-up.');
-  assert.equal(S.storageSummary({ usage: 1.5e9, persistence: 'persistent' }, 1), '1.5 GB used. Protected from clean-up. 1 stored file without an entry.');
-  assert.equal(S.storageSummary({ usage: null, persistence: 'unavailable' }, 0), 'This browser cannot protect it from clean-up.');
-  assert.equal(S.storageSummary({ usage: 5e6, persistence: 'denied' }, 0), '5.0 MB used. Not protected from clean-up, so export a backup regularly.');
+  assert.equal(S.storageSummary({ usage: 204e6, persistence: 'best-effort' }, 0), '204 MB used. Not persistent yet.');
+  assert.equal(S.storageSummary({ usage: 1.5e9, persistence: 'persistent' }, 1), '1.5 GB used. Persistent. 1 stored file without an entry.');
+  assert.equal(S.storageSummary({ usage: null, persistence: 'unavailable' }, 0), 'This browser cannot keep storage persistent.');
+  assert.equal(S.storageSummary({ usage: 5e6, persistence: 'denied' }, 0), '5.0 MB used. Not persistent, so export a backup regularly.');
 });
 
 test('the runtime says whether it is downloaded, and that a download waits while offline', () => {
-  assert.equal(S.runtimeSummary(undefined, true), 'Checking the downloaded packages…');
+  assert.equal(S.runtimeSummary(undefined, true), 'Checking the downloads…');
   assert.equal(S.runtimeSummary(25.3e6, false), 'Downloaded, 25 MB on this device.');
   assert.equal(S.runtimeSummary(null, true), 'Not downloaded yet; it downloads the first time you analyze.');
   assert.equal(S.runtimeSummary(null, false), 'Not downloaded yet; it downloads the first time you analyze. Downloads wait for a connection.');
@@ -44,7 +44,7 @@ test('remote access says whether a key is saved here and whether the server asks
 });
 
 test('layout says whether Practice keeps its own order', () => {
-  assert.equal(S.layoutSummary(undefined), 'Every page uses its standard layout.');
-  assert.equal(S.layoutSummary({ practice: [] }), 'Every page uses its standard layout.');
-  assert.equal(S.layoutSummary({ practice: [{}] }), 'Practice uses your own order.');
+  assert.equal(S.layoutSummary(undefined), 'Practice shows the standard gauges.');
+  assert.equal(S.layoutSummary({ practice: [] }), 'Practice shows the standard gauges.');
+  assert.equal(S.layoutSummary({ practice: [{}] }), 'Practice shows your own choice of gauges.');
 });

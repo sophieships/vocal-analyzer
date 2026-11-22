@@ -7,7 +7,7 @@ pipelines run it, the gate chain and the browser package. What a user sees
 and how to read it is in the user guide (`docs/user/en/speaker-similarity.md`).
 
 The value is a descriptive tracking cue. It is not speaker verification and
-not a judgement against a population, so no default references ship with
+not a judgment against a population, so no default references ship with
 the project, and the analyzer caps reported confidence at `moderate`.
 
 ## Pinned model
@@ -19,7 +19,7 @@ the project, and the analyzer caps reported confidence at `moderate`.
 | Filename     | `voxceleb_resnet34_LM.onnx`                               |
 | SHA256       | `7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068` |
 | Input spec   | `float32[1, T, 80]` (T = fbank frames)                    |
-| Output spec  | `float32[1, 256]` (L2-normalised after inference)         |
+| Output spec  | `float32[1, 256]` (L2-normalized after inference)         |
 | Source       | Hugging Face: `Wespeaker/wespeaker-voxceleb-resnet34-LM`  |
 
 The manifest is in `src/vocal_analyzer/engine/neural/manifest.py`. The SHA256
@@ -42,18 +42,18 @@ Native and browser inference share `compute_speaker_features`
 average channels, 25 ms frames with a 10 ms hop, frame DC removal,
 pre-emphasis 0.97, Povey window, 80 mel bins from 20 to 7600 Hz, natural log
 with a 1e-10 floor, utterance mean subtraction, and `float32[1,T,80]` input.
-The output is a finite, L2-normalised 256-vector.
+The output is a finite, L2-normalized 256-vector.
 
 ## Enrollment
 
 References are created from Settings → Speaker references, with
 `vocal-analyzer enroll-reference`, or through `POST /api/v1/references`.
 The enrollment JSON lives at `<user_data_dir>/enrollments/<sanitized-name>.json`
-and records the L2-normalised embedding, the model name and version, the
+and records the L2-normalized embedding, the model name and version, the
 source audio path and sha256 (provenance only; the source is never re-read),
 and an ISO 8601 creation timestamp.
 
-Names are sanitised to lowercase ASCII letters, digits, hyphen and
+Names are sanitized to lowercase ASCII letters, digits, hyphen and
 underscore, capped at 64 characters, and may not start with a dot or contain
 path separators. Enrolling an existing name overwrites it, because people
 re-record their references as their voice changes.
@@ -98,7 +98,7 @@ job's `speaker_vector_error` (`{"code": "speaker_vector_save_failed",
 `GET /api/v1/jobs/{id}` and kept on the browser's stored job). The message
 names only the error class; the full error goes to the log. The next similarity-trajectory read recomputes that session's
 vector from its stored audio, saves it and clears the field; until then, or if
-recomputing fails, the session counts towards `unavailable_session_count`.
+recomputing fails, the session counts toward `unavailable_session_count`.
 
 Home plots the optional **Similarity** series against the earliest usable
 session in the newest usable model cohort, so an embedding from an older
@@ -118,7 +118,7 @@ one thread, after the acoustic worker computes the shared features. The
 browser release publishes the package under `/models/<manifest-sha256>/` and
 names it in `release.json` as `speakerPackage`
 ([browser release](../deploy/browser-pages-release.md#assemble-a-release)).
-Settings → Analysis runtime installs and removes it with the shared package
+Settings → Analyzer installs and removes it with the shared package
 controls (`web/app/settings-device.ts`); removal goes through
 `BrowserSpeakerInference.remove`, which stops a running inference first.
 Until it is installed, a browser analysis records `model_not_installed`.
@@ -136,8 +136,8 @@ assembly publishes the directory (`--speaker-package-dir`); its `manifest.json`
 URL is what `PackageInstaller.install` takes. The
 package holds 26,530,309 bytes of model weights, 12,361,745 bytes of WASM and
 24,274 bytes of runtime module code, plus the model attribution
-(`WESPEAKER-MODEL-NOTICE.txt`), the CC BY 4.0 licence text the
-VoxCeleb-trained model follows, and the ONNX Runtime licence and third-party
+(`WESPEAKER-MODEL-NOTICE.txt`), the CC BY 4.0 license text the
+VoxCeleb-trained model follows, and the ONNX Runtime license and third-party
 notices from `web/app/inference/speaker-licenses/`. The installer verifies
 each asset and publishes the version atomically; the service worker serves
 installed packages offline.
@@ -159,7 +159,7 @@ planning allowance; peak memory depends on the browser and recording length.
 
 Private browser embedding records and native session sidecars
 (`speaker-embedding.json` in the job directory) have schema version 2, model
-name and version, `artifact_sha256`, `preprocessing_id` and the normalised
+name and version, `artifact_sha256`, `preprocessing_id` and the normalized
 vector. Native enrollments carry the same two identity fields. Both sides
 stamp the same preprocessing identity, which hashes this UTF-8 recipe string:
 
@@ -184,7 +184,7 @@ mutations use atomic IndexedDB updates, and the delete transaction removes
 the session embedding so a late completion cannot restore it.
 
 Only the current artifact and preprocessing cohort is eligible. Missing,
-legacy and incompatible session embeddings count towards
+legacy and incompatible session embeddings count toward
 `unavailable_session_count`; incompatible named references fail explicitly.
 Imported native records that carry only name and version stay ineligible,
 because their artifact identity cannot be proven.
@@ -193,7 +193,7 @@ The native server applies the same rule to
 `/api/v1/sessions/similarity-trajectory`. Session sidecars written before
 schema version 2 and enrollments without `artifact_sha256` and
 `preprocessing_id` load as legacy records and are never compared: legacy
-sidecars count towards `unavailable_session_count`, a legacy or other-identity
+sidecars count toward `unavailable_session_count`, a legacy or other-identity
 named reference returns HTTP 409 `embedding_model_mismatch`, and analysis
 against it reports `embedding_model_mismatch`. The earliest-session reference
 is the oldest sidecar in the current cohort. Apart from a session whose
@@ -209,7 +209,7 @@ comparisons on the committed public CMU SLT speech fixture and its
 deterministic stereo 44.1 kHz resampling. `prepare.py` compiles the
 production speaker worker; `worker.js` runs it after shared Python feature
 extraction. `compare.py` fails unless the feature maximum absolute error is
-at most 1e-4, the normalised embedding error is at most 1e-4, and embedding
+at most 1e-4, the normalized embedding error is at most 1e-4, and embedding
 cosine agreement is at least 0.999999.
 
 The recorded runs used native ONNX Runtime 1.24.3, Parselmouth 0.4.7 and

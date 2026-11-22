@@ -1,4 +1,4 @@
-"""Node-driven unit tests for timeline-palette.ts' pure colour helpers.
+"""Node-driven unit tests for timeline-palette.ts' pure color helpers.
 
 hexToRgba, parseRgb and resolveTokenRgba's hex path, and refreshPalette's
 fallback for a token the theme does not resolve. The getComputedStyle path
@@ -24,7 +24,7 @@ global.window = {
 const palette = require(process.cwd() + "/web/app/studio/timeline-palette.ts");
 
 // hexToRgba: hex tokens (short + long) convert; anything else returns null so
-// refreshPalette keeps the fallback instead of feeding canvas a bad colour.
+// refreshPalette keeps the fallback instead of feeding canvas a bad color.
 const hexToRgba = palette.hexToRgba;
 assert.strictEqual(hexToRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)');
 assert.strictEqual(hexToRgba(' #fff ', 1), 'rgba(255,255,255,1)');
@@ -32,7 +32,7 @@ assert.strictEqual(hexToRgba('color-mix(in srgb, red, blue)', 1), null);
 assert.strictEqual(hexToRgba('', 1), null);
 assert.strictEqual(hexToRgba(null, 1), null);
 
-// parseRgb: getComputedStyle normalizes any colour to rgb()/rgba(); this parses
+// parseRgb: getComputedStyle normalizes any color to rgb()/rgba(); this parses
 // that back to components (comma or space/slash form). Non-rgb strings -> null.
 const parseRgb = palette.parseRgb;
 assert.deepStrictEqual(parseRgb('rgb(63, 216, 164)'), { r: 63, g: 216, b: 164, a: 1 });

@@ -27,13 +27,14 @@ from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
     metrics_by_category,
 )
+from vocal_analyzer.summaries.tooltips import TOOLTIPS
 from vocal_analyzer.visualizations.vowel_charts import (
     VOWEL_DOT_COLORS,
     render_vowel_bars_svg,
     render_vowel_space_svg,
 )
 
-# ── Colour palette ──────────────────────────────────────────────────────
+# ── Color palette ──────────────────────────────────────────────────────
 HTML_COLORS = {
     "masculine": "#4A90D9",
     "androgynous": "#E6C04A",
@@ -306,7 +307,7 @@ def _svg_gauge(
     unit: str,
     size: int = 200,
 ) -> str:
-    """Circular arc gauge with coloured zones and needle."""
+    """Circular arc gauge with colored zones and needle."""
     cx, cy = size / 2, size / 2 + 10
     r = size / 2 - 18
     # Arc from 210° to -30° (240° sweep), going clockwise
@@ -386,7 +387,7 @@ def _svg_spectrum_bar(
     width: int = 480,
     height: int = 24,
 ) -> str:
-    """Horizontal spectrum bar with three coloured zones and diamond."""
+    """Horizontal spectrum bar with three colored zones and diamond."""
     full_low = ranges.masculine.low
     full_high = ranges.feminine.high
     full_span = full_high - full_low
@@ -442,7 +443,7 @@ def _svg_radar(
     metrics: list[tuple[str, float, MetricRanges]],
     size: int = 340,
 ) -> str:
-    """Radar / spider chart with all metrics normalised to 0-1."""
+    """Radar / spider chart with all metrics normalized to 0-1."""
     cx, cy = size / 2, size / 2
     r_max = size / 2 - 40
     n = len(metrics)
@@ -869,7 +870,7 @@ def _html_detailed(result: AnalysisResult) -> str:
 
     if result.speaker_similarity is not None:
         ss = result.speaker_similarity
-        parts.append("<h3>Speaker Similarity <small>(descriptive cue)</small></h3>\n")
+        parts.append("<h3>Speaker Similarity</h3>\n")
         parts.append("<dl>\n")
         parts.append(f"<dt>Cosine similarity</dt><dd>{ss.cosine_similarity:.3f}</dd>\n")
         parts.append(f"<dt>Reference</dt><dd><code>{_esc(ss.reference_name)}</code></dd>\n")
@@ -888,11 +889,7 @@ def _html_detailed(result: AnalysisResult) -> str:
                 f"@{_esc(ss.reference_model_version)}</dd>\n"
             )
         parts.append("</dl>\n")
-        parts.append(
-            '<p class="caveat">Descriptive tracking cue against your own '
-            "enrolled reference. Not speaker verification, not a judgement "
-            "of the voice, and not a substitute for acoustic measures.</p>\n"
-        )
+        parts.append(f'<p class="caveat">{_esc(TOOLTIPS["speaker_similarity"])}</p>\n')
 
     parts.append("</div>\n")
     return "".join(parts)
@@ -928,7 +925,7 @@ def render_html(
     ``metrics`` is the canonical metric registry payload — when omitted,
     :func:`build_metric_displays` is invoked on ``result``. Passing it
     explicitly lets the web layer reuse the metric_displays it already
-    serialised into the API response without rebuilding them.
+    serialized into the API response without rebuilding them.
     """
     if result.audio_info.recording_date:
         title_date = safe_strftime(result.audio_info.recording_date, "%Y.%m.%d")

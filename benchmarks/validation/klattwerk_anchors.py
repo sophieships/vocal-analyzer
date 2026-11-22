@@ -1,4 +1,4 @@
-"""Exact-target cascade vowels from the pinned klattwerk catalogue."""
+"""Exact-target cascade vowels from the pinned klattwerk catalog."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ SOURCE_URL = f"https://github.com/sophieships/klattwerk/tree/{REVISION}"
 
 @dataclass(frozen=True)
 class KlattwerkFormantAnchor:
-    """Catalogue targets and the declared F1/F0 domain of one static vowel."""
+    """Catalog targets and the declared F1/F0 domain of one static vowel."""
 
     entry_id: str
     vowel: str
@@ -55,7 +55,7 @@ def safe_domain(f1_hz: float, f0_hz: float) -> bool:
 
 
 def anchors() -> tuple[KlattwerkFormantAnchor, ...]:
-    """Use the installed, pinned catalogue without copying its tables or rules."""
+    """Use the installed, pinned catalog without copying its tables or rules."""
     require_klattwerk()
     from klattwerk.presets import PROFILES, vowel_bandwidths, vowel_formants
 

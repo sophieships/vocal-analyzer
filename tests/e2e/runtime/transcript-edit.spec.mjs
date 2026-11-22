@@ -55,7 +55,7 @@ test('Re-analyze with your words analyzes the recording with the edited words', 
   expect(spans(result.transcript.segments)).toEqual(timedWords);
   expect(spans(result.timeline.word_segments)).toEqual(timedWords);
   // The runtime measured the word-aligned formants over the edited words: one row per word, the
-  // seventh now labelled "Steele," and measured on voiced frames of the corrected word's span.
+  // seventh now labeled "Steele," and measured on voiced frames of the corrected word's span.
   const vowels = result.transcript.vowel_formants;
   expect(vowels.map(row => [row.segment.text, row.segment.start, row.segment.end])).toEqual(timedWords);
   const steele = vowels[6];

@@ -7,7 +7,7 @@ import test, { before } from 'node:test';
 import type { theme as Theme } from '../../web/app/theme';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
-const dom = new JSDOM('<html><body></body></html>', { url: 'http://localhost/' });
+const dom = new JSDOM('<html><head><meta name="theme-color" content="#141319"></head><body></body></html>', { url: 'http://localhost/' });
 let deviceLight = false;
 const deviceListeners: Array<() => void> = [];
 dom.window.matchMedia = () => ({
@@ -91,4 +91,18 @@ test('System forgets the saved theme and shows the device\'s', () => {
   assert.equal(localStorage.getItem('va-theme'), null);
   assert.equal(html.getAttribute('data-theme'), 'light');
   deviceLight = false;
+});
+
+// The browser's own bar takes the page's background, --surface-0, in the theme shown.
+test('the browser bar color follows the theme shown, saved or the device\'s', () => {
+  const bar = () => document.querySelector('meta[name="theme-color"]')!.getAttribute('content');
+  theme.setAppearance('light');
+  assert.equal(bar(), '#f2f1f6');
+  theme.setAppearance('dark');
+  assert.equal(bar(), '#141319');
+  theme.setAppearance('system');
+  deviceTurns(true);
+  assert.equal(bar(), '#f2f1f6');
+  deviceTurns(false);
+  assert.equal(bar(), '#141319');
 });

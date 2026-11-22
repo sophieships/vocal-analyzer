@@ -415,7 +415,7 @@ def test_transcribe_formants_match_web_job(tmp_path, monkeypatch, sine_200hz):
     monkeypatch.setattr(runtime, "_update_job", update)
     monkeypatch.setattr(runtime, "_mark_job_terminal", update)
     runtime._run_analysis("test-parity", audio, attempt=1)
-    assert updates["status"] == "done", updates
+    assert updates["to"] == "done", updates
     web_formants = updates["result"]["transcript"]["vowel_formants"]
     assert web_formants
 

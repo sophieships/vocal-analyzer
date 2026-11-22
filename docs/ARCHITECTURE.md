@@ -34,7 +34,7 @@ version, a static site). Either way, recordings and results stay on the user's d
 
 The repository has three parts: `src/vocal_analyzer/` (the Python product), `web/` (the
 TypeScript UI, browser worker, storage and release tooling) and `benchmarks/` (a
-local-first regression harness that runs the product as a library against normalised
+local-first regression harness that runs the product as a library against normalized
 corpora).
 
 ```mermaid
@@ -69,7 +69,7 @@ Questions to ask of any change:
 3. Does it change the serialized `AnalysisResult`, the `JobStore` shape or a measurement
    method version (`docs/design/measurement-methods.md`)?
 4. Does it need new reference-band, summary or user-guide text?
-5. Will it move benchmark baselines, tolerances or normalisation?
+5. Will it move benchmark baselines, tolerances or normalization?
 6. Does it behave the same in the installed app and the browser version?
 
 | Aspect | Choice |
@@ -110,13 +110,13 @@ a normal analysis job, so history, comparison and benchmarks stay anchored on th
 | `vocal_analyzer.engine` | Audio I/O, pitch, formants (whole-recording and per-vowel), voice quality, CPPS, LTAS, jitter and shimmer, HNR, intensity, F0–tilt coherence, sibilant moments, optional transcription and alignment. `analyzer.analyze_sound` / `analyze_file` are the main API |
 | `vocal_analyzer.engine.neural` | Optional ONNX infrastructure (model manifest, cache, session) and the WeSpeaker embedding and cosine similarity. Importing it never imports `onnxruntime`; `is_available()` defers that to call time. Model files are never bundled; they live under `platformdirs.user_cache_dir`, overridable with `VOCAL_ANALYZER_MODEL_CACHE` |
 | `vocal_analyzer.pipeline` | `run_analysis_pipeline`: one complete report (analysis, timeline, alignment, metric presentation, charts) from explicit adapter inputs, shared by the server and the browser worker |
-| `vocal_analyzer.realtime` | Live-preview packets and the streaming engine; `realtime/browser.py` is the browser worker's session |
+| `vocal_analyzer.realtime` | Live-preview packet models, PCM transport, the take recorder, and `core_analyzer.py`, the server's adapter to the Rust core |
 | `vocal_analyzer.models` | Dataclasses: `AnalysisResult` (mutable, like `AudioInfo`) and its parts, `ranges`, `profiles`, timeline and transcription payloads |
 | `vocal_analyzer.summaries` | `metric_registry.build_metric_displays`, the one profile-aware display contract every surface renders; each family has one canonical default field (`docs/design/presentation-policy.md`). `interpreter.generate_summary` writes the plain-English summary |
 | `vocal_analyzer.exercises` | Guided practice exercises: definitions, an adaptive library seeded from the user's history, target profiles, scoring |
 | `vocal_analyzer.perception` | The PVQD CAPE-V voice-quality model. Runtime prediction uses committed JSON coefficients and NumPy; the `[perception]` extra is for training only |
 | `vocal_analyzer.visualizations` | Vowel-space SVG builders for the HTML report and the web UI |
-| `vocal_analyzer.storage` | `JobStore` (SQLite index plus `jobs/<id>/job.json`, `result.json`, audio); `enrollments` for speaker references; `paths` honours `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` |
+| `vocal_analyzer.storage` | `JobStore` (SQLite index plus `jobs/<id>/job.json`, `result.json`, audio); `enrollments` for speaker references; `paths` honors `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` |
 | `vocal_analyzer.web` | FastAPI app factory, routers, DTOs, error envelope, SSE job events, preferences, UI catalog and practice-record stores, user-guide router, static mount |
 | `web/app/` | The TypeScript UI, the `ApplicationOperations` interface and its two implementations, the browser worker, storage and package installer (§8) |
 | `web/browser-runtime/`, `web/deploy/` | The pinned Pyodide/Parselmouth WASM build and the Pages release assembly |
@@ -189,7 +189,7 @@ analysis when it is present.
 **Workspace reuse.** The `AnalysisWorkspace` holds the original and preprocessed sound,
 audio info, clipping fraction, pitch track, voiced frames, pitch bounds, the selected
 formant ceiling and the Burg formant object. Timeline extraction and transcript-segment
-formants read it instead of rerunning Praat. `AnalysisResult` stays serialisation-safe:
+formants read it instead of rerunning Praat. `AnalysisResult` stays serialization-safe:
 Parselmouth objects never leave the workspace.
 
 **Transcription backends.** `engine/transcription.py:resolve_whisper_backend` maps `auto`,
@@ -321,11 +321,11 @@ time by `VITE_APPLICATION_MODE`:
 
 ## 9. Realtime live preview
 
-`vocal_analyzer.realtime` is a streaming engine with no batch or network dependencies.
-`realtime/analyzer.py:StreamingAnalyzer` takes PCM frames and, on a fixed hop, emits
-frozen `RealtimePacket`s (schema `realtime-packet-v2`) from `levels`, `pitch`,
-`rolling_stats` and the experimental `sibilants`, `quality` and `resonance` modules.
-`ring_buffer.py` schedules frames; `recorder.py:PcmRecorder` writes the take to a WAV.
+The live estimators are the Rust core `rust/crates/vocal-core` (ADR 0012), which the
+server runs through `realtime/core_analyzer.py` and the browser through WebAssembly. It
+takes PCM frames and, on a fixed hop, emits `RealtimePacket`s (`realtime-packet-v2`):
+levels, pitch, rolling stats and experimental sibilants, quality and resonance.
+`recorder.py:PcmRecorder` writes the take to a WAV.
 
 | Tier | Contents |
 |------|----------|
@@ -337,7 +337,7 @@ When the F0 continuity prior overrides a frame's strongest period, the frame car
 `pitch_ambiguous`. A bounded odd-harmonic check detects a lasting lower-octave conflict,
 which clears when the reading stops being octave-related to the disputed candidate and
 never outlasts 1 s. Ambiguous frames are left out of pitch distributions, rolling
-confidence and scoring, but still count towards `% voiced`.
+confidence and scoring, but still count toward `% voiced`.
 
 Installed app: `web/realtime_api.py` serves the WebSocket and `web/realtime_sessions.py`
 runs each `RealtimeSession` on a worker thread behind bounded queues that drop and count
@@ -357,7 +357,7 @@ returns its `job_id`; **Discard** removes the take. See
 | Benchmark comparisons drop raw `vowel_segments` and `vowel_summaries` | Stability checks look at aggregates, not noisy segment detail |
 | CLI, server and browser worker share one engine and produce the same `AnalysisResult` | Results never fork by entrypoint |
 | Realtime preview packets are never persisted as `AnalysisResult` | Live values are transient; a stopped take goes through the normal job path |
-| `build_metric_displays` is the one metric-display contract | Label, family, category and profile behaviour change in one place |
+| `build_metric_displays` is the one metric-display contract | Label, family, category and profile behavior change in one place |
 | Scalars in `config.toml`, structured preferences in `preferences.json` | CLI defaults and web layout state stay separate; layouts are catalog-validated |
 | Product data is local only | No account, sync or hosted storage |
 | `benchmarks/` ships only modules and committed public baselines in the wheel | The dashboard works after install; private and audio payloads stay out |
@@ -371,7 +371,7 @@ returns its `job_id`; **Discard** removes the take. See
 | Pitch extraction | `engine/pitch.py`, `models/results.py`, `models/ranges.py`, `summaries/interpreter.py` | Formants depend on `VoicedFrameInfo` from pitch extraction |
 | Formant method | `engine/formants.py`, `engine/vowel_segments.py`, `models/results.py`, benchmarks | Whole-recording stays the baseline; bump the method version |
 | Metric interpretation | `models/ranges.py`, `summaries/interpreter.py`, `cli/display.py` | Benchmarks classify with the same ranges |
-| Session or history behaviour | `storage/jobs.py`, `cli/history_cmd.py`, web API tests, `web/app/storage/` | CLI history, compare and the web UI read the same jobs |
+| Session or history behavior | `storage/jobs.py`, `cli/history_cmd.py`, web API tests, `web/app/storage/` | CLI history, compare and the web UI read the same jobs |
 | Metric display | `summaries/metric_registry.py`, `web/docs_registry.py`, surface tests | One registry feeds every surface; a new metric needs a guide entry |
 | New metric | `engine/`, `models/results.py`, `ranges`, `metric_registry.py`, `interpreter`, `web/docs_registry.py`, benchmarks | Follow `.claude/skills/metric-change/SKILL.md` |
 | Web API or DTO | `web/*_api.py`, `web/analysis_runtime.py`, `web/dto/*`, `web/errors.py`, `docs/api/openapi.json` (`make openapi`) | The OpenAPI artifact is checked in CI; the browser implementation of `ApplicationOperations` must match |

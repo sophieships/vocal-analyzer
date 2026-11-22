@@ -1,4 +1,4 @@
-"""Behaviour coverage for the Settings profile and band editors (web/app/settings-profile.ts).
+"""Behavior coverage for the Settings profile and band editors (web/app/settings-profile.ts).
 
 These tests boot settings.ts under jsdom with a stubbed application, choose a profile, type, step
 or reset a band, switch the resonance unit, and read the profile, the band editors, each save
@@ -55,7 +55,7 @@ _DOM_SCENARIOS = {
         "steps": [
             {"key": "ArrowRight", "on": "Pitch band, low edge", "snap": "one"},
             {"key": "ArrowRight", "shift": True, "on": "Pitch band, low edge", "snap": "ten"},
-            {"waitMs": 500},
+            {"waitMs": 500, "untilSaved": True},
         ],
     },
     "band_reset_undo_then_commit": {
@@ -75,7 +75,7 @@ _DOM_SCENARIOS = {
         "steps": [
             {"press": "Reset to profile"},
             {"key": "ArrowRight", "on": "Pitch band, low edge"},
-            {"waitMs": 700},
+            {"waitMs": 700, "untilSaved": True},
         ],
     },
     "profile_switch_keeps_edits": {
@@ -167,10 +167,7 @@ def test_an_unchosen_profile_shows_no_choice_until_one_is_picked(
     rendered = settings_page["unchosen_profile_picked"]
     before = rendered["snaps"]["unchosen"]
     assert before["profile"]["checked"] == []
-    assert before["trackingOnly"]["body"] == (
-        "Pick a profile above to set your bands. "
-        "Until then your three measurements show without one."
-    )
+    assert before["trackingOnly"]["body"] == "Pick a profile above to set your bands."
     assert rendered["configUpdates"] == [{"goal_profile": "feminine_reference"}]
     assert rendered["goalProfileChosen"] is True
     assert rendered["profile"]["checked"] == ["Feminine reference"]
@@ -307,10 +304,7 @@ def test_tracking_only_shows_the_three_measurements_without_a_band(
 ) -> None:
     rendered = settings_page["tracking_only"]
     assert rendered["editors"] == {}
-    assert rendered["trackingOnly"]["body"] == (
-        "Tracking only has no bands, so there is nothing to edit. "
-        "Your three measurements show without one."
-    )
+    assert rendered["trackingOnly"]["body"] == "Tracking only has no bands to edit."
     assert len(rendered["trackingOnly"]["rails"]) == 3
     assert all("No band" in rail for rail in rendered["trackingOnly"]["rails"])
 

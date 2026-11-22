@@ -1,4 +1,4 @@
-"""Behaviour tests for the Transport's clock during a Practice take, driven through jsdom.
+"""Behavior tests for the Transport's clock during a Practice take, driven through jsdom.
 
 The cases live in ``tests/web_golden/practice_flow_take_figures_cases.mjs`` and
 run with the rest of ``practice_flow.mjs`` through the ``flow`` fixture: when
@@ -43,7 +43,6 @@ def test_only_guide_counts_the_time_inside_the_band(flow) -> None:
         assert case[mode]["time"] == "0:03"
         assert case[mode]["dwell"] == 2
         assert case[mode]["chip"] == "Feedback: " + label
-    assert case["glance"]["caption"] == "Trust your ear. The gauge is here when you want it."
     assert case["blind"]["listenFor"] == "Where the sound sits, and whether it feels easy"
 
 

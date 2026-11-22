@@ -7,18 +7,9 @@ from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Literal, NotRequired, TypeAlias, TypedDict
 
+from benchmarks.archive_formats import VALID_ARCHIVE_FORMATS, ArchiveFormat
 from benchmarks.result_payloads import AnalysisPayload, CorpusEntryMetadata
 
-ArchiveFormat = Literal[
-    "tar.bz2",
-    "tar.gz",
-    "zip",
-    "hf_rows",
-    "mendeley_public_dataset",
-    "ptdb_tug_http",
-    "synthetic_formants",
-    "klattwerk_anchors",
-]
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
 Redistribution = Literal["free", "attribution", "non_commercial", "by_request"]
@@ -29,16 +20,6 @@ ComparisonMismatchReason = Literal[
     "missing_in_first_run",
 ]
 
-VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = (
-    "tar.bz2",
-    "tar.gz",
-    "zip",
-    "hf_rows",
-    "mendeley_public_dataset",
-    "ptdb_tug_http",
-    "synthetic_formants",
-    "klattwerk_anchors",
-)
 VALID_CONTROL_FORMATS: tuple[ControlFormat, ...] = ("wav", "mp3")
 
 
@@ -711,7 +692,7 @@ class SuiteManifest:
 
 def suite_lane(suite_name: str, manifest: SuiteManifest) -> Lane:
     """Classify a suite by the most restrictive archive license its manifest uses."""
-    if suite_name == "private-local":
+    if suite_name in {"private-local", "palette"}:
         return "private-local"
     if suite_name in {"gold-standard", "pvqd-pilot", "klattwerk-anchors"}:
         return "gold-standard"

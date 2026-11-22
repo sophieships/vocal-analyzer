@@ -23,27 +23,17 @@ def test_exercises_endpoint_returns_default_adaptive_library(client):
         "chant",
         "intonation-arc",
         "resonance-target",
-        "phrase-read",
         "carryover-prompt",
     ]
     # Every item now carries an external-focus cue and a ladder stage_kind.
     assert all(item["cue"] for item in payload["items"])
-    assert {item["stage_kind"] for item in payload["items"]} >= {
-        "warmup",
-        "drill",
-        "phrase",
-        "carryover",
-    }
-    # A deterministic guided session plan (warmup → drill → phrase → carryover).
+    assert {item["stage_kind"] for item in payload["items"]} == {"warmup", "drill", "carryover"}
+    # A deterministic guided session plan (warmup → drill → carryover).
     plan = payload["session_plan"]
     assert plan["schema_version"] == "session-plan-v1"
     assert plan["plan_id"]
-    assert [stage["stage_kind"] for stage in plan["stages"]] == [
-        "warmup",
-        "drill",
-        "phrase",
-        "carryover",
-    ]
+    assert [stage["stage_kind"] for stage in plan["stages"]] == ["warmup", "drill", "carryover"]
+    assert sum(stage["duration_s"] for stage in plan["stages"]) == 420.0
     item_ids = {item["id"] for item in payload["items"]}
     assert all(stage["exercise_id"] in item_ids for stage in plan["stages"])
 
@@ -58,7 +48,7 @@ def test_exercises_endpoint_follows_the_saved_goal_profile(client):
         return next(item for item in payload["items"] if item["id"] == "pitch-glide")
 
     assert masculine["session_plan"]["rationale"] != feminine["session_plan"]["rationale"]
-    assert "masculine" in masculine["session_plan"]["rationale"]
+    assert "lowering pitch" in masculine["session_plan"]["rationale"]
     assert glide(masculine)["cue"] != glide(feminine)["cue"]
     assert glide(masculine)["targets"][0]["value"] > glide(masculine)["targets"][-1]["value"]
 

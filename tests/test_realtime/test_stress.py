@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import sine_wave
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.web.realtime_sessions import (
     RealtimeSession,
@@ -14,9 +15,8 @@ from vocal_analyzer.web.realtime_sessions import (
 )
 
 
-def _pcm_frame(*, sample_rate_hz: int = 16_000, duration_s: float = 0.020) -> bytes:
-    fixture = sine_wave(sample_rate_hz=sample_rate_hz, duration_s=duration_s)
-    return fixture.samples.astype("<f4").tobytes()
+def _mono_samples(*, sample_rate_hz: int = 16_000, duration_s: float = 0.020) -> np.ndarray:
+    return sine_wave(sample_rate_hz=sample_rate_hz, duration_s=duration_s).samples
 
 
 def test_packet_burst_keeps_session_queues_bounded() -> None:
@@ -27,7 +27,7 @@ def test_packet_burst_keeps_session_queues_bounded() -> None:
     )
     try:
         for _ in range(80):
-            stats = session.enqueue_pcm(_pcm_frame())
+            stats = session.enqueue_samples(_mono_samples())
             assert stats.queue_depth <= 2
 
         assert session.wait_until_idle(timeout_s=2.0)
@@ -47,7 +47,7 @@ def test_long_running_session_limit_cleans_up_manager_slot() -> None:
     session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
     try:
         with pytest.raises(RealtimeSessionDurationExceededError):
-            session.enqueue_pcm(_pcm_frame(duration_s=0.080))
+            session.enqueue_samples(_mono_samples(duration_s=0.080))
     finally:
         session.close()
 
@@ -57,7 +57,7 @@ def test_long_running_session_limit_cleans_up_manager_slot() -> None:
 
 
 def test_streaming_analyzer_rejects_sample_rate_mismatch_under_load() -> None:
-    analyzer = StreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000))
+    analyzer = CoreStreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000))
     fixture = sine_wave(sample_rate_hz=48_000, duration_s=0.080)
 
     with pytest.raises(ValueError, match="sample_rate_hz"):

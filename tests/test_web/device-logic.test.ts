@@ -45,7 +45,7 @@ test('the status shows the runtime download and clears only its own text', () =>
   showRuntimeDownload({ watchRuntimeDownload: callback => { listener = callback; return () => {}; } }, status);
   const progress = { id: 'runtime-1', totalBytes: 25_000_000 };
   listener({ ...progress, state: 'downloading', receivedBytes: 5_000_000 });
-  assert.equal(status.textContent, 'Downloading the analysis runtime (needed once): 5.0 MB of 25 MB');
+  assert.equal(status.textContent, 'Downloading the analyzer, once: 5.0 MB of 25 MB');
   listener({ ...progress, state: 'verifying', receivedBytes: 25_000_000 });
   assert.match(status.textContent!, /Checking.*25 MB/);
   listener({ ...progress, state: 'installed', receivedBytes: 25_000_000 });
@@ -77,4 +77,9 @@ test('the restore sheet and statuses name each kind once, and say when nothing i
   assert.equal(L.undoSummary([], { removed: { recordings: 0, practice_records: 0, speaker_references: 0 }, kept: [] }), 'Undid the restore.');
   assert.equal(L.undoSummary(['preferences.layout', 'settings.formant_mode', 'settings.show_classification'], { removed: { recordings: 1, practice_records: 0, speaker_references: 1 }, kept: ['preferences.layout'] }),
     'Undid the restore. Removed 1 recording and 1 speaker reference. Put back your formant mode. Kept your Practice layout, changed after the restore.');
+  // The installed app's undo names a kept setting as the restore did in `replaced`.
+  assert.equal(L.undoSummary(['preferences.target_overrides', 'preferences.display', 'settings.goal_profile', 'settings.show_classification'],
+    { removed: { recordings: 2, practice_records: 1, speaker_references: 1 }, kept: ['settings.goal_profile'] }),
+    'Undid the restore. Removed 2 recordings, 1 practice record and 1 speaker reference. Put back your bands and your display choices. '
+    + 'Kept your profile, changed after the restore.');
 });

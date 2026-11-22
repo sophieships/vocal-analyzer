@@ -36,7 +36,7 @@ test('at desktop width the index brings a section into view', async ({ page }) =
   await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
   const index = page.getByRole('navigation', { name: 'Settings sections' });
   await expect(index.getByRole('button')).toHaveText([
-    'Profile and bands', 'Display', 'Analysis defaults', 'Storage and backup', 'Analysis runtime', 'Layout and setup',
+    'Profile and bands', 'Display', 'Analysis defaults', 'Storage and backup', 'Analyzer', 'Layout and setup',
   ]);
   for (const entry of await index.getByRole('button').all()) {
     expect((await entry.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -44,5 +44,5 @@ test('at desktop width the index brings a section into view', async ({ page }) =
   await index.getByRole('button', { name: 'Layout and setup' }).click();
   await expect(page.getByRole('heading', { name: 'Layout and setup' })).toBeInViewport();
   await expect(index.getByRole('button', { name: 'Layout and setup' })).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('button', { name: 'Reset all layouts' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reset to the standard gauges' })).toBeVisible();
 });

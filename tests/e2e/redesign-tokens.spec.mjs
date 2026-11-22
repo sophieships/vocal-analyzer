@@ -8,7 +8,7 @@ import { expect, test } from './fixtures.mjs';
 test.use({ baseURL: process.env.E2E_ORIGIN, contextOptions: { reducedMotion: 'no-preference' } });
 
 // [token, dark RGBA, light RGBA], from the hex and alpha values in #1078.
-const COLOURS = [
+const COLORS = [
   ['--surface-0', [20, 19, 25, 1], [242, 241, 246, 1]],
   ['--surface-1', [29, 28, 36, 1], [255, 255, 255, 1]],
   ['--surface-2', [40, 39, 47, 1], [232, 230, 238, 1]],
@@ -43,7 +43,7 @@ const COLOURS = [
   ['--gauge-marker-ring', [20, 19, 25, 1], [255, 255, 255, 1]],
 ];
 
-// [token, dark numbers, light numbers]: each box-shadow's colour channels, then its lengths in px.
+// [token, dark numbers, light numbers]: each box-shadow's color channels, then its lengths in px.
 const SHADOWS = [
   ['--shadow-raise', [0, 0, 0, 0.3, 0, 1, 2, 0], [0, 0, 0, 0.12, 0, 1, 2, 0]],
   ['--shadow-sheet', [0, 0, 0, 0.4, 0, 12, 40, 0], [0, 0, 0, 0.18, 0, 12, 40, 0]],
@@ -87,7 +87,7 @@ function numbers(computed) {
   return [...computed.matchAll(/-?\d*\.?\d+/g)].map(match => Number(match[0]));
 }
 
-// A computed colour as [r, g, b, alpha]; rgb() has an alpha of 1.
+// A computed color as [r, g, b, alpha]; rgb() has an alpha of 1.
 function rgba(computed) {
   const channels = numbers(computed);
   return channels.length === 3 ? [...channels, 1] : channels;
@@ -137,9 +137,9 @@ async function openWithTheme(page, theme) {
 }
 
 for (const [theme, side] of [['dark', 1], ['light', 2]]) {
-  test(`the ${theme} theme computes every redesign colour, shadow and opacity token`, async ({ page }) => {
+  test(`the ${theme} theme computes every redesign color, shadow and opacity token`, async ({ page }) => {
     await openWithTheme(page, theme);
-    for (const row of COLOURS) {
+    for (const row of COLORS) {
       expectNumbersClose(rgba((await computed(page, row[0], 'color')).value), row[side], `${theme} ${row[0]}`);
     }
     for (const row of SHADOWS) {
@@ -147,18 +147,24 @@ for (const [theme, side] of [['dark', 1], ['light', 2]]) {
     }
     expect(Number((await computed(page, '--bs-live-trace-alpha', 'opacity')).value)).toBeCloseTo(theme === 'dark' ? 0.8 : 1, 2);
   });
+}
 
-  test(`the ${theme} theme keeps the shipped hairline`, async ({ page }) => {
-    await openWithTheme(page, theme);
-    const border = await page.evaluate(() => {
-      const rule = document.createElement('div');
-      rule.className = 'rule';
-      document.body.append(rule);
-      const color = getComputedStyle(rule).borderTopColor;
-      rule.remove();
-      return color;
+// The browser's own bar (theme-color) takes the page's background in the theme shown, whether the
+// device's setting or a saved choice decides it.
+for (const [device, saved, background] of [['light', null, 'rgb(242, 241, 246)'], ['dark', null, 'rgb(20, 19, 25)'], ['dark', 'light', 'rgb(242, 241, 246)']]) {
+  test(`on a ${device} device${saved ? ` with ${saved} saved` : ''} the browser bar matches the page background`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: device });
+    if (saved) await page.addInitScript(value => localStorage.setItem('va-theme', value), saved);
+    await page.goto('/', { waitUntil: 'load' });
+    const [bar, body] = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.color = document.querySelector('meta[name="theme-color"]').content;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return [color, getComputedStyle(document.body).backgroundColor];
     });
-    expect(border).toBe(theme === 'dark' ? 'rgb(38, 44, 56)' : 'rgb(222, 216, 203)');
+    expect([bar, body]).toEqual([background, background]);
   });
 }
 

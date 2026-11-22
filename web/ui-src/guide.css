@@ -1,0 +1,265 @@
+/*
+ * The user guide (docs/user/layout.html) and the browser version's Sources and
+ * 404 pages (web/deploy/assemble.mjs). vite.config.ts bundles this file with
+ * the app's tokens and its sans face into /guide.css, a fixed path both builds
+ * serve; the pages load /theme.js first, so they follow the app's theme.
+ */
+@import "../../src/vocal_analyzer/web/static/tokens.css";
+@import "./font-sans.css";
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--surface-0);
+  color: var(--text-1);
+  font: var(--text-body);
+}
+
+a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline-thickness);
+  text-underline-offset: var(--underline-offset);
+}
+a:hover { text-decoration-thickness: 2.5px; }
+a:focus-visible {
+  outline: none;
+  border-radius: var(--va-radius-xs);
+  box-shadow: var(--shadow-focus);
+}
+
+/* The family has no monospace (DESIGN-FOUNDATIONS.md §3): code is the body face on a tint. */
+code, pre {
+  font-family: var(--va-font-sans);
+  font-variant-numeric: var(--font-numeric);
+}
+code {
+  padding: 1px var(--space-1-5);
+  border-radius: var(--va-radius-xs);
+  background: var(--surface-2);
+  font-size: 0.9375em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--va-line);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  font-size: 15px;
+  line-height: 1.6;
+}
+pre code {
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+/* ── Header ─────────────────────────────────────────── */
+
+.docs-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--header-h-phone);
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--va-line);
+  background: var(--surface-1);
+}
+.docs-header h1 {
+  font: 600 18px/1.3 var(--va-font-sans);
+  letter-spacing: var(--tracking-display);
+}
+.docs-header .docs-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin-left: auto;
+  font: var(--text-caption);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ── Shell ──────────────────────────────────────────── */
+
+.docs-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: calc(100vh - var(--header-h-phone));
+}
+
+.docs-sidebar {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-3) var(--space-8);
+  border-right: 1px solid var(--va-line);
+  background: var(--surface-1);
+}
+.docs-sidebar h2 {
+  margin: var(--space-5) var(--space-2-5) var(--space-1);
+  color: var(--text-3);
+  font: var(--text-label);
+}
+.docs-sidebar h2:first-child { margin-top: 0; }
+.docs-sidebar ul { list-style: none; }
+.docs-sidebar a {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-2-5);
+  border-radius: var(--va-radius-sm);
+  color: var(--text-2);
+  font: 500 15px/1.3 var(--va-font-sans);
+  text-decoration: none;
+}
+.docs-sidebar a:hover {
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+.docs-sidebar a.is-active {
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* ── Content ────────────────────────────────────────── */
+
+.docs-content {
+  min-width: 0;
+  max-width: calc(68ch + 2 * var(--space-12));
+  padding: var(--space-10) var(--space-12) var(--space-14);
+}
+.docs-content h1 {
+  margin-bottom: var(--space-5);
+  font: var(--text-page);
+  letter-spacing: var(--tracking-display);
+}
+.docs-content h2 {
+  margin: var(--space-10) 0 var(--space-3);
+  font: var(--text-section);
+}
+.docs-content h3 {
+  margin: var(--space-8) 0 var(--space-2);
+  font: 600 17px/1.4 var(--va-font-sans);
+}
+.docs-content h4 {
+  margin: var(--space-6) 0 var(--space-2);
+  color: var(--text-2);
+  font: 600 16px/1.5 var(--va-font-sans);
+}
+.docs-content h1,
+.docs-content h2,
+.docs-content h3,
+.docs-content h4 { scroll-margin-top: var(--space-6); }
+
+.docs-content p,
+.docs-content ul,
+.docs-content ol,
+.docs-content pre,
+.docs-content blockquote,
+.docs-content table { margin-bottom: var(--space-4); }
+
+.docs-content ul,
+.docs-content ol { padding-left: var(--space-6); }
+.docs-content li { margin: var(--space-1) 0; }
+.docs-content li::marker { color: var(--text-3); }
+.docs-content strong { font-weight: 700; }
+.docs-content hr {
+  margin: var(--space-8) 0;
+  border: 0;
+  border-top: 1px solid var(--va-line);
+}
+
+/* A wide table scrolls inside its own box on a phone. */
+.docs-content table {
+  display: block;
+  max-width: 100%;
+  width: max-content;
+  overflow-x: auto;
+  border: 1px solid var(--va-line);
+  border-radius: var(--radius-control);
+  border-spacing: 0;
+  background: var(--surface-1);
+  font: var(--text-caption);
+  font-variant-numeric: var(--font-numeric);
+}
+.docs-content th,
+.docs-content td {
+  padding: var(--space-2-5) var(--space-3-5);
+  border-bottom: 1px solid var(--va-line);
+  text-align: left;
+  vertical-align: top;
+}
+.docs-content th + th,
+.docs-content td + td { border-left: 1px solid var(--va-line); }
+.docs-content tr:last-child > td { border-bottom: 0; }
+.docs-content th {
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* Callouts. */
+.docs-content blockquote {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--va-line);
+  border-left: 3px solid var(--text-3);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  color: var(--text-2);
+}
+.docs-content blockquote > :last-child { margin-bottom: 0; }
+.docs-content blockquote strong { color: var(--text-1); }
+
+/* ── Footer ─────────────────────────────────────────── */
+
+.docs-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-2) var(--space-6);
+  border-top: 1px solid var(--va-line);
+  background: var(--surface-1);
+  font: var(--text-caption);
+}
+.docs-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+
+/* ── Narrow viewports: the page first, then the guide's contents ── */
+
+@media (max-width: 900px) {
+  .docs-shell { grid-template-columns: minmax(0, 1fr); }
+  .docs-sidebar {
+    order: 1;
+    position: static;
+    max-height: none;
+    border-right: 0;
+    border-top: 1px solid var(--va-line);
+  }
+  .docs-content { padding: var(--space-6) var(--gutter) var(--space-10); }
+}
+@media (max-width: 639px) {
+  .docs-header { padding: 0 var(--gutter); }
+  .docs-footer { padding: var(--space-1) var(--gutter); }
+}
+
+/* ── A standalone page (Sources, 404 in the browser version) ── */
+
+.docs-content.docs-standalone {
+  margin: 0 auto;
+}

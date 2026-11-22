@@ -71,7 +71,7 @@ def compute_speaker_embedding(
     manifest: NeuralModelManifest,
     model_path: Path,
 ) -> tuple[np.ndarray, str, str]:
-    """Return an L2-normalised speaker embedding plus the model's name/version.
+    """Return an L2-normalized speaker embedding plus the model's name/version.
 
     The pipeline mirrors WeSpeaker's published inference recipe:
         1. Downsample to 16 kHz mono via ``preprocess_audio``.
@@ -79,7 +79,7 @@ def compute_speaker_embedding(
         3. Add a batch dim and cast to float32.
         4. Open the ONNX session (integrity-checked against ``manifest``).
         5. Run inference using the session's declared input name.
-        6. L2-normalise the embedding so downstream cosine similarity
+        6. L2-normalize the embedding so downstream cosine similarity
            reduces to a dot product.
 
     Args:

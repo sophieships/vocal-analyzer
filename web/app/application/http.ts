@@ -240,7 +240,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       segment(id);
       throw new ApplicationError(
         'CAPABILITY_UNSUPPORTED',
-        'This server does not support cancelling active analyses.',
+        'This server does not support canceling active analyses.',
       );
     },
     watchJob(id, onEvent, options = {}) {
@@ -293,7 +293,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
             fail(
               new ApplicationError(
                 'CONNECTION_LOST',
-                'Lost connection to the analyzer — reload to retry.',
+                'Lost connection to the analyzer. Reload the page to see the result.',
               ),
             );
           else onEvent({ type: 'reconnecting', attempt: reconnects });
@@ -394,6 +394,10 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
             case 'discarded':
               onEvent({ type: 'discarded' });
               close();
+              break;
+            // Live analysis failed; the server is keeping the take and sends `stopped` or `error` next.
+            case 'interrupted':
+              onEvent({ type: 'interrupted', error: validate('OperationError', message.error) });
               break;
             case 'error':
               onEvent({ type: 'error', error: validate('OperationError', message.error) });

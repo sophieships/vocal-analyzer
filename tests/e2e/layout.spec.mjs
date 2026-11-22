@@ -1,4 +1,4 @@
-// Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
+// Layout behavior that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
 // Glance and Blind displays, its one-column layout and the phone's first screen, disabled ghost
 // buttons, the Progress trend's labels, and the phone fold of a reading. shell-layout.spec.mjs covers the sidebar, the phone
 // header and the tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs against
@@ -33,7 +33,6 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   const gauge = page.locator('#practice-view .gauge-zone');
   const readout = page.locator('#practice-view .va-gauge__readout');
   const card = page.getByText('Just you and your ear.', { exact: true });
-  const caption = page.getByText('Trust your ear. The gauge is here when you want it.', { exact: true });
   await chooseTakeSetting(page, 'Feedback', 'Guide');
   await expect(gauge).toBeVisible();
   await expect(readout).toBeVisible();
@@ -43,12 +42,12 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   // Closing the sheet left the mouse over the gauge, where hovering peeks.
   await page.mouse.move(1, 1);
   await expect(readout).toBeHidden();
-  await expect(caption).toBeVisible();
+  await expect(gauge).toBeVisible();
 
   await chooseTakeSetting(page, 'Feedback', 'Blind');
   await expect(gauge).toBeHidden();
   await expect(card).toBeVisible();
-  // At 1280 px the Blind block is at most 560 px wide and centred in the stage.
+  // At 1280 px the Blind block is at most 560 px wide and centered in the stage.
   const blind = await page.locator('#practice-view .va-blind').boundingBox();
   const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
   expect(blind.width).toBeLessThanOrEqual(560);
@@ -84,7 +83,7 @@ test('a disabled ghost button is drawn fainter than an enabled one', async ({ pa
 });
 
 // The page's ghost buttons may all be hidden, so this one places its own pair on top of the page,
-// styled only by the bundle, with the colour transition off so the hovered colour is final.
+// styled only by the bundle, with the color transition off so the hovered color is final.
 test('hovering a disabled ghost button leaves it unlit, while an enabled one lights up', async ({ page }) => {
   await page.goto('/#recordings');
   await page.evaluate(() => {
@@ -179,7 +178,7 @@ test('at desktop width the Progress chart takes the height the window leaves', a
   const box = await chart.boundingBox();
   expect(Math.abs(box.height - await drawnHeight())).toBeLessThanOrEqual(1);
   expect(box.width).toBeGreaterThan(1500);
-  // The page itself ends at the window's foot; the browser build's licence links follow it.
+  // The page itself ends at the window's foot; the browser build's license links follow it.
   const pageBottom = await page.locator('#progress-view main').evaluate(main => main.getBoundingClientRect().bottom);
   expect(pageBottom).toBe(1080);
   // A shorter window gives the chart less height, down to 320 px.
@@ -212,7 +211,7 @@ test('at phone width the Progress Metric control keeps its four segments on one 
 // At desktop width free practice is one column: the exercise's target block sits under the stage
 // from its left edge at the 45 rem reading measure (720 px; the stage is wider at 1280, #1298), and
 // names the goal band apart from this exercise's target (#954, X04).
-test('at desktop width Practice is one column and names the goal band under the stage beside the exercise target', async ({ page }) => {
+test('at desktop width Practice is one column and names your band under the stage beside the exercise target', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await openPractice(page);
@@ -221,7 +220,7 @@ test('at desktop width Practice is one column and names the goal band under the 
   const band = await page.locator('#practice-view .va-band-line__value').textContent();
   expect(band).toMatch(/^\d+–\d+ Hz$/);
   // A fresh profile has no recordings: Chant holds the default 180 Hz, ±95 cents is about 170–190 Hz.
-  await expect(extras).toContainText(`Goal band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);
+  await expect(extras).toContainText(`Your band${band}This exercise's target180 Hz ±95 cents, about 170–190 HzDefault anchor (180 Hz)`);
   const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
   const box = await extras.boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(stage.y + stage.height);
@@ -252,7 +251,7 @@ test('on an 844 px phone Start sits at the end of the first screen, above the ta
 test("the Today's session entry wraps at phone width and 200% text and stays one line on a desktop", async ({ page }) => {
   await skipWithoutFileSystem(page);
   // A fresh profile has no recordings, so Practice offers the catalog's feminine plan.
-  const pill = page.getByRole('button', { name: "Today's session is ready: Lift & steady", exact: true });
+  const pill = page.getByRole('button', { name: "Today's session is ready: Higher pitch", exact: true });
   const bar = page.locator('#practice-view .va-exercise-picker');
 
   await page.setViewportSize({ width: 375, height: 667 });

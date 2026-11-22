@@ -8,15 +8,21 @@
 import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
 import { silentWav } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
+// Assembling a release takes as long as the runner's load makes it, so it runs before the test's
+// own time starts.
+let assembled;
+test.beforeAll(async ({ browserName }) => {
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true });
+});
+
 test('upload, a Practice take, backup export and reload request only static files from the release origin', async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   const served = [];
-  const assembled = await assembleRelease({ pyodide: true, voiced: true });
   // The release's Content-Security-Policy refuses a request to another origin before the browser
   // reports it. With a report URI added to every policy, the page, its workers and the service
   // worker post each refusal to the server, where the audit sees it as a POST.
@@ -41,7 +47,7 @@ test('upload, a Practice take, backup export and reload request only static file
     // Recording: a Practice take from the fake microphone, kept in the browser store on Stop.
     await startPracticeTake(page);
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+    await takeLogged(page);
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 

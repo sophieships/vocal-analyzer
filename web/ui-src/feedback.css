@@ -255,7 +255,7 @@
   .va-confirm__actions .va-btn {
     flex: 1 1 10rem;
   }
-  /* The delete prompts (Confirm delete): a centred dialog over the scrim from 640 px. */
+  /* The delete prompts (Confirm delete) and the download consent: a centered dialog over the scrim from 640 px. */
   @media (min-width: 640px) {
     .va-sheet--dialog {
       border: 1px solid var(--va-line);
@@ -264,6 +264,7 @@
       bottom: auto;
       left: 50%;
       width: min(440px, calc(100% - 2 * var(--gutter)));
+      padding-bottom: var(--space-5);
       transform: translate(-50%, -50%);
       border-radius: var(--radius-control);
       animation: none;

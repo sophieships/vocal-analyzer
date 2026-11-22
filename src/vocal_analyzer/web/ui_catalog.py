@@ -15,7 +15,7 @@ Both ``build_ui_catalog`` and ``validate_layout`` are pure and unit-testable.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from vocal_analyzer.summaries.metric_registry import (
@@ -205,14 +205,6 @@ def validate_layout(surface: str, blocks: Sequence[LayoutBlock]) -> list[str]:
     return sanitize_layout(surface, blocks)[1]
 
 
-def validate_layouts(layout: Iterable[tuple[str, Sequence[LayoutBlock]]]) -> list[str]:
-    """Validate several (surface, blocks) pairs, concatenating their errors."""
-    errors: list[str] = []
-    for surface, blocks in layout:
-        errors.extend(validate_layout(surface, blocks))
-    return errors
-
-
 __all__ = [
     "BlockType",
     "SurfaceCatalog",
@@ -220,5 +212,4 @@ __all__ = [
     "get_surface_catalog",
     "sanitize_layout",
     "validate_layout",
-    "validate_layouts",
 ]

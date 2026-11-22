@@ -19,7 +19,7 @@ def test_is_available_returns_true_when_present(monkeypatch):
 
 def test_is_available_returns_false_on_non_import_error(monkeypatch):
     # Some onnxruntime wheels raise ``RuntimeError`` at first import
-    # when a GPU provider fails to initialise. ``is_available`` must
+    # when a GPU provider fails to initialize. ``is_available`` must
     # still return False, not crash the caller.
     real_import = builtins.__import__
 

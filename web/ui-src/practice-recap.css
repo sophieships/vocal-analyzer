@@ -320,7 +320,7 @@
     display: none;
   }
 
-  /* — Pitch through the take (practice/recap-lane.ts): the band as a strip with its edges labelled
+  /* — Pitch through the take (practice/recap-lane.ts): the band as a strip with its edges labeled
        at the right end, the trace in pitch ink, and the time axis under it — */
   .va-recap__lane {
     display: grid;

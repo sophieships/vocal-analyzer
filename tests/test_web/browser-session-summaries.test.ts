@@ -49,7 +49,7 @@ test('version-two databases gain a summary for every saved session', async () =>
   store.close();
 });
 
-test('a version-two row that cannot be summarised does not block the upgrade and stays listed', async () => {
+test('a version-two row that cannot be summarized does not block the upgrade and stays listed', async () => {
   const indexedDB = new IDBFactory();
   const legacy = indexedDB.open('vocal-analyzer', 2);
   legacy.onupgradeneeded = () => {

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 import { VirtualConsole } from "jsdom";
 
-import { bootAppShell, exitOnUnhandledRejection, installClock } from "./app-shell.mjs";
+import { bootAppShell, exitOnUnhandledRejection, holdTimeouts, installClock } from "./app-shell.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { serialize } from "./serialize.mjs";
 
@@ -68,6 +68,9 @@ async function buildJsdom() {
       // Freeze time so any Date-based formatting is deterministic.
       const FROZEN_NOW = Date.UTC(2026, 0, 1, 12, 0, 0);
       installClock(window, () => FROZEN_NOW);
+      // studio.ts drops each block's `reveal` class 900 ms after a render; the
+      // snapshot is of the render itself, so that timer never fires here.
+      holdTimeouts(window, 900);
       window.fetch = makeFetchStub();
 
       // EventSource is used by the upload flow; the harness never

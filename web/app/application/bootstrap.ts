@@ -4,6 +4,7 @@ import { openBrowserContext } from './browser-bootstrap';
 import type { ApplicationOperations } from './operations';
 import type { DeviceOperations } from './device';
 import { applicationMode } from './mode';
+import { withSampleRecording } from '../adapters/sample-recording';
 
 export function installApplication(operations: ApplicationOperations): void { application = operations; }
 const browserContext = applicationMode === 'browser'
@@ -13,6 +14,4 @@ const browserApplication: BrowserApplication | null = browserContext ? createBro
 /** Browser-only storage, backup and package operations; null in the native build. */
 export let device: (() => Promise<DeviceOperations>) | null = browserContext ? () => browserContext.then(context => context.device) : null;
 export function installDevice(operations: DeviceOperations | Promise<DeviceOperations> | null): void { device = operations ? async () => operations : null; }
-export let application: ApplicationOperations = browserApplication
-  ? browserApplication
-  : createHttpApplication();
+export let application: ApplicationOperations = withSampleRecording(browserApplication ?? createHttpApplication());

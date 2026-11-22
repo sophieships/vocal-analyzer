@@ -38,8 +38,8 @@ test('a take re-run two days later keeps its date in the list, the reading and t
 test('a record links the analysis made later when two analyses of it share a recording date', async () => {
   const { store } = await storeSetup();
   await transaction(store.database, ['sessions'], 'readwrite', async tx => {
-    for (const [id, analysed] of [['b-source', '2026-10-28T20:15:00Z'], ['a-rerun', '2026-10-30T19:55:00Z']]) {
-      const result = { ...report, analysis: { ...report.analysis, timestamp: analysed } };
+    for (const [id, analyzed] of [['b-source', '2026-10-28T20:15:00Z'], ['a-rerun', '2026-10-30T19:55:00Z']]) {
+      const result = { ...report, analysis: { ...report.analysis, timestamp: analyzed } };
       const row: StoredSession = { session: { ...session(id), timestamp: '2026-10-28T20:14:00Z', result }, audioId: null, audioType: null, models: [], recordId: 'take' };
       await request(tx.objectStore('sessions').put(row, id));
     }

@@ -14,7 +14,7 @@ var CONTOUR_POINTS_MAX = 600;
 // frames like any other); this only decides whether the strip renders —
 // warmup keeps its gentle no-numbers framing, carryover stays ear-first, and
 // free practice has no exercise at all.
-export function exerciseHasContour(exercise: Exercise | null) {
+function exerciseHasContour(exercise: Exercise | null) {
   return !!(
     exercise &&
     (exercise.stage_kind === "drill" || exercise.stage_kind === "phrase") &&

@@ -124,7 +124,7 @@ test('cancellation during the scheduler reservation surfaces AbortError', async 
   let released = false;
   const inference = new BrowserSpeakerInference({
     manifestUrl: 'https://test.invalid/runtime/manifest.json',
-    runtime: { async reserveLive() { controller.abort(); throw new Error('Analysis cancelled.'); } },
+    runtime: { async reserveLive() { controller.abort(); throw new Error('Analysis canceled.'); } },
     packages: {
       async status() { return { manifest }; },
       async acquire() { return { manifest: manifest as any, readAsset: async () => new Uint8Array(), release() { released = true; } }; },
@@ -174,7 +174,7 @@ test('inference without an installed model says to install it and leaves the mod
   const status = packages.status;
   packages.status = async () => null;
   await assert.rejects(inference.infer(new File(['audio'], 'test.wav')), {
-    code: 'MODEL_NOT_INSTALLED', message: 'The speaker similarity model is not installed. Install it in Settings, under Analysis runtime.',
+    code: 'MODEL_NOT_INSTALLED', message: 'The speaker similarity model is not installed. Install it in Settings, under Analyzer.',
   });
   assert.deepEqual(order, []);
   assert.equal((await inference.capability()).state, 'uninstalled');

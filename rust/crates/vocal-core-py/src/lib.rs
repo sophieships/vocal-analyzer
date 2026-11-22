@@ -1,0 +1,108 @@
+//! The `vocal_analyzer_core` Python module: vocal-core for the server, the CLI and the
+//! benchmarks.
+
+use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLikeDyn};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+use pyo3::types::PyTuple;
+use vocal_core::InvalidArgument;
+use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ};
+
+mod analyzer;
+mod config;
+mod exercise_scoring;
+mod formant_peaks;
+mod levels;
+mod pitch;
+mod quality;
+mod resonance;
+mod ring_buffer;
+mod rolling_stats;
+mod sibilant_frames;
+mod sibilants;
+mod transport;
+
+/// The `ValueError` for an argument the core rejects.
+fn value_error(error: InvalidArgument) -> PyErr {
+    PyValueError::new_err(error.0)
+}
+
+/// Reason codes, published as a tuple.
+#[derive(Debug, PartialEq)]
+struct Reasons(Vec<&'static str>);
+
+impl<'py> IntoPyObject<'py> for &Reasons {
+    type Target = PyTuple;
+    type Output = Bound<'py, PyTuple>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Self::Output> {
+        PyTuple::new(py, &self.0)
+    }
+}
+
+/// Anti-aliasing rational resampler with cross-chunk continuity.
+#[pyclass(module = "vocal_analyzer_core")]
+#[derive(Debug)]
+struct StreamingDecimator {
+    inner: resampling::StreamingDecimator,
+}
+
+#[pymethods]
+impl StreamingDecimator {
+    #[new]
+    #[pyo3(signature = (*, source_rate_hz, target_rate_hz = RESONANCE_ANALYSIS_RATE_HZ.into(), num_taps = DEFAULT_NUM_TAPS as i64))]
+    fn new(source_rate_hz: i64, target_rate_hz: i64, num_taps: i64) -> PyResult<Self> {
+        let rate = |hz: i64| {
+            u32::try_from(hz).map_err(|_| PyValueError::new_err("sample rates must be positive"))
+        };
+        let num_taps = usize::try_from(num_taps).unwrap_or(0);
+        resampling::StreamingDecimator::new(rate(source_rate_hz)?, rate(target_rate_hz)?, num_taps)
+            .map(|inner| Self { inner })
+            .map_err(value_error)
+    }
+
+    #[getter]
+    fn source_rate_hz(&self) -> u32 {
+        self.inner.source_rate_hz()
+    }
+
+    #[getter]
+    fn output_rate_hz(&self) -> u32 {
+        self.inner.output_rate_hz()
+    }
+
+    #[getter]
+    fn is_identity(&self) -> bool {
+        self.inner.is_identity()
+    }
+
+    /// Decimate one chunk (any shape, flattened in C order) to float32 samples.
+    fn process<'py>(
+        &mut self,
+        py: Python<'py>,
+        samples: PyArrayLikeDyn<'py, f64, AllowTypeChange>,
+    ) -> Bound<'py, PyArray1<f32>> {
+        let samples: Vec<f64> = samples.as_array().iter().copied().collect();
+        self.inner.process(&samples).into_pyarray(py)
+    }
+}
+
+#[pymodule]
+fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<StreamingDecimator>()?;
+    levels::register(module)?;
+    ring_buffer::register(module)?;
+    pitch::register(module)?;
+    rolling_stats::register(module)?;
+    exercise_scoring::register(module)?;
+    formant_peaks::register(module)?;
+    resonance::register(module)?;
+    quality::register(module)?;
+    sibilant_frames::register(module)?;
+    sibilants::register(module)?;
+    transport::register(module)?;
+    config::register(module)?;
+    analyzer::register(module)?;
+    Ok(())
+}

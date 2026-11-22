@@ -110,7 +110,7 @@ export function loadTarget(surface: PracticeSurface) {
     renderGoalBand(state, ui);
     updateBands(state);
   }).catch(function (err) {
-    // Every verdict on this surface — gauge pills, trace colour, the saved
+    // Every verdict on this surface — gauge pills, trace color, the saved
     // record's % in the target band — is computed against these bands, so a failed
     // refresh must keep the last good bands (not silently null resonance)
     // and say so where the user can see it. The flag lets the recap tell
@@ -120,7 +120,7 @@ export function loadTarget(surface: PracticeSurface) {
     console.warn("Practice target load failed; keeping the current band.", err);
     renderGoalBand(state, ui);
     surface.setStatus(state.target
-      ? "Couldn't refresh your target band — scoring against the last loaded band."
-      : "Couldn't load your target band — this take won't score pitch against a band.");
+      ? "Couldn't refresh your band. This take is scored against the last one loaded."
+      : "Couldn't load your band, so this take's pitch isn't scored against one.");
   });
 }

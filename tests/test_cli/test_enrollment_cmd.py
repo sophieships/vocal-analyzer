@@ -66,7 +66,7 @@ def test_enroll_reference_happy_path(
     assert result.exit_code == 0, result.output
     assert "Enrolled" in result.output
     assert "my_target" in result.output
-    assert "descriptive tracking cue" in result.output
+    assert "--speaker-reference my_target" in result.output
 
     saved = enrollment_dir / "my_target.json"
     assert saved.exists()

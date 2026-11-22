@@ -1,6 +1,17 @@
-"""Realtime engine performance measurements."""
+"""Realtime engine performance measurements.
+
+Each measurement runs the live analyzer the server runs, the Rust core through its binding,
+on a synthetic stream. ``python -m benchmarks.perf.realtime`` prints the results as JSON.
+"""
 
 from __future__ import annotations
+
+import argparse
+import json
+import resource
+import subprocess
+import sys
+import time
 
 import numpy as np
 
@@ -8,7 +19,7 @@ from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.models import ExerciseDefinition
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
-from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 
 BROWSER_METRICS = ("levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance")
@@ -23,7 +34,13 @@ def measure_realtime_stream(
     budget_ms: float = 20.0,
     exercise: ExerciseDefinition | None = None,
 ) -> dict[str, object]:
-    """Measure synthetic realtime stream processing latency."""
+    """Measure synthetic realtime stream processing latency.
+
+    ``compute_ms`` is the analyzer's own per-packet time (``status.analysis_latency_ms``);
+    ``call_ms`` is the wall time of each ``accept_samples`` call that returned packets,
+    which adds the binding's JSON round trip. Each holds every run's median,
+    p95 and max, and their median, minimum and maximum across runs.
+    """
     if runs < 1:
         raise ValueError("runs must be >= 1")
     if sample_rate_hz <= 0:
@@ -36,11 +53,13 @@ def measure_realtime_stream(
     samples = _synthetic_stream(sample_rate_hz=sample_rate_hz, duration_s=duration_s)
     packet_samples = max(1, round(packet_duration_s * sample_rate_hz))
     timings_ms: list[float] = []
+    compute_runs: list[list[float]] = []
+    call_runs: list[list[float]] = []
     packet_count = 0
     over_budget = 0
 
     for _ in range(runs):
-        analyzer = StreamingAnalyzer(
+        session = CoreStreamingAnalyzer(
             RealtimeConfig(
                 sample_rate_hz=sample_rate_hz,
                 enabled_metrics=BROWSER_METRICS,
@@ -48,20 +67,28 @@ def measure_realtime_stream(
                 exercise=exercise,
             )
         )
+        compute_ms: list[float] = []
+        call_ms: list[float] = []
         for start in range(0, len(samples), packet_samples):
             chunk = samples[start : start + packet_samples]
             timestamp_s = start / sample_rate_hz
-            packets = analyzer.accept_samples(
+            called = time.perf_counter()
+            packets = session.accept_samples(
                 chunk,
                 sample_rate_hz=sample_rate_hz,
                 timestamp_s=timestamp_s,
             )
+            if packets:
+                call_ms.append((time.perf_counter() - called) * 1000.0)
             for packet in packets:
                 elapsed_ms = packet.status.analysis_latency_ms
-                timings_ms.append(elapsed_ms)
+                compute_ms.append(elapsed_ms)
                 packet_count += 1
                 if elapsed_ms > budget_ms:
                     over_budget += 1
+        timings_ms.extend(compute_ms)
+        compute_runs.append(compute_ms)
+        call_runs.append(call_ms)
 
     if not timings_ms:
         return {"status": "skipped", "reason": "no packets emitted"}
@@ -76,12 +103,97 @@ def measure_realtime_stream(
         "p50_ms": round(float(np.percentile(timings_ms, 50)), 3),
         "p95_ms": round(float(np.percentile(timings_ms, 95)), 3),
         "p99_ms": round(float(np.percentile(timings_ms, 99)), 3),
+        "compute_ms": run_spread(compute_runs),
+        "call_ms": run_spread(call_runs),
         "cadence": {
             "budget_ms": budget_ms,
             "over_budget_packets": over_budget,
             "fell_behind_budget": over_budget > 0,
         },
     }
+
+
+def run_spread(runs: list[list[float]]) -> dict[str, object]:
+    """Each run's median, p95 and max, and each statistic's median and range across runs."""
+    per_run = [
+        {
+            "median_ms": float(np.median(values)),
+            "p95_ms": float(np.percentile(values, 95)),
+            "max_ms": float(np.max(values)),
+        }
+        for values in runs
+        if values
+    ]
+    across = (
+        {
+            stat: {
+                "median": round(float(np.median([run[stat] for run in per_run])), 3),
+                "min": round(min(run[stat] for run in per_run), 3),
+                "max": round(max(run[stat] for run in per_run), 3),
+            }
+            for stat in ("median_ms", "p95_ms", "max_ms")
+        }
+        if per_run
+        else {}
+    )
+    return {
+        "per_run": [{stat: round(value, 3) for stat, value in run.items()} for run in per_run],
+        "across_runs": across,
+    }
+
+
+def measure_session_peak_rss(
+    *, sample_rate_hz: int = 48_000, duration_s: int = 60
+) -> dict[str, object]:
+    """Peak RSS of a fresh process before and after one session analyzes ``duration_s``.
+
+    The child imports everything and builds the one-second stream first, so the growth
+    between the two peaks is the session's: the analyzer and the packets it returns.
+    """
+    script = (
+        "import benchmarks.perf.realtime as m; "
+        f"m._print_session_peak_rss({sample_rate_hz}, {int(duration_s)})"
+    )
+    output = subprocess.run(
+        [sys.executable, "-c", script], check=True, capture_output=True, text=True
+    ).stdout
+    return dict(json.loads(output))
+
+
+def _print_session_peak_rss(sample_rate_hz: int, duration_s: int) -> None:
+    # Linux reports ru_maxrss in KiB, macOS in bytes.
+    unit = 1 if sys.platform == "darwin" else 1024
+    second = _synthetic_stream(sample_rate_hz=sample_rate_hz, duration_s=1.0)
+    session = CoreStreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=sample_rate_hz, enabled_metrics=BROWSER_METRICS)
+    )
+    before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
+    hop = round(0.020 * sample_rate_hz)
+    packets = 0
+    # 180 Hz and 360 Hz complete whole cycles in a second, so the repeated second is
+    # one continuous tone.
+    for index in range(duration_s):
+        for start in range(0, sample_rate_hz, hop):
+            packets += len(
+                session.accept_samples(
+                    second[start : start + hop],
+                    sample_rate_hz=sample_rate_hz,
+                    timestamp_s=index + start / sample_rate_hz,
+                )
+            )
+    after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
+    mib = 1024 * 1024
+    print(
+        json.dumps(
+            {
+                "duration_s": duration_s,
+                "packet_count": packets,
+                "peak_rss_before_mib": round(before / mib, 1),
+                "peak_rss_after_mib": round(after / mib, 1),
+                "session_growth_mib": round((after - before) / mib, 1),
+            }
+        )
+    )
 
 
 def _synthetic_stream(*, sample_rate_hz: int, duration_s: float) -> np.ndarray:
@@ -117,3 +229,25 @@ def measure_exercise_scoring_latency(
     )
     result["exercise_id"] = exercise.id
     return result
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--duration-s", type=float, default=10.0)
+    parser.add_argument("--sample-rate-hz", type=int, default=48_000)
+    parser.add_argument("--rss-duration-s", type=int, default=60)
+    args = parser.parse_args(argv)
+    results = {
+        "stream": measure_realtime_stream(
+            runs=args.runs, sample_rate_hz=args.sample_rate_hz, duration_s=args.duration_s
+        ),
+        "session_peak_rss": measure_session_peak_rss(
+            sample_rate_hz=args.sample_rate_hz, duration_s=args.rss_duration_s
+        ),
+    }
+    print(json.dumps(results, indent=2))
+
+
+if __name__ == "__main__":
+    main()

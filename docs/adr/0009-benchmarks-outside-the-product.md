@@ -95,5 +95,5 @@ adapter shrinks.
 
 `pyproject.toml:44–56`; `docs/ARCHITECTURE.md:81`; `web/app.py:29`; `web/benchmark_api.py:15–27`;
 `benchmarks/perf/realtime_websocket.py:20–22`; `benchmarks/paths.py:57`;
-`<agent notes>`; `<agent notes>` A1 and round 2 findings R2-1, R2-6,
+`2026-10-23-architecture-design/fitness/import-linter-main-3218a0d9.txt`; `2026-10-23-architecture-design/crosscheck/README.md` A1 and round 2 findings R2-1, R2-6,
 R2-12.

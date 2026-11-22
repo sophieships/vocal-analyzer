@@ -71,7 +71,7 @@ async function installedElsewhere() {
 
 // The browser version keeps everything on this device, whatever site serves it.
 async function browserBuild() {
-  const privacy = await load("browser", "https://vocal-analyzer.example.com");
+  const privacy = await load("browser", "https://app.vocal-analyzer.com");
   assert.deepStrictEqual(privacy.whereAudioGoes("voice"),
     local("Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing."));
   assert.deepStrictEqual(privacy.whereAudioGoes("files"),

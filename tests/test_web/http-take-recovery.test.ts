@@ -37,7 +37,7 @@ test('installed app: saving a recovered take whose record was deleted leaves no 
 
   const recovery = createTakeRecovery(log, (...args) => app.finalizeRecording(...args), app);
   await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'),
-    { code: 'practice_record_deleted', status: 409, message: "This take's record was deleted — it can't be saved again." });
+    { code: 'practice_record_deleted', status: 409, message: "This take's record was deleted, so it can't be saved again." });
   assert.equal(requests.length, 3);
   assert.equal(requests[0], 'POST /api/v1/jobs');
   assert.equal(requests[1], 'POST /api/v1/practice-records');

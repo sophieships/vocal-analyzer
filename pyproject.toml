@@ -11,6 +11,11 @@ dependencies = [
     "typer>=0.15.0",
     "rich>=13.0.0",
     "platformdirs>=4.0.0",
+    # Bounds on model fields (``Annotated[float, Ge(0)]``) in models/ and exercises/.
+    "annotated-types>=0.7.0",
+    # The Rust estimator core's binding, built from rust/ by maturin with the toolchain
+    # rust/rust-toolchain.toml pins (docs/adr/0012-rust-estimator-core.md).
+    "vocal-analyzer-core",
 ]
 
 [project.optional-dependencies]
@@ -68,17 +73,19 @@ exclude = [
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
-"benchmarks/perception/pvqd_voice_quality_v2_report.json" = "benchmarks/perception/pvqd_voice_quality_v2_report.json"
+"benchmarks/perception/pvqd_voice_quality_v3_report.json" = "benchmarks/perception/pvqd_voice_quality_v3_report.json"
 "benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
-"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
+"src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 # PEP 561 marker so downstream consumers type-check against our annotations.
 "src/vocal_analyzer/py.typed" = "vocal_analyzer/py.typed"
 
 # Wheel force-includes must survive a source-distribution build too.
 [tool.hatch.build.targets.sdist.force-include]
-"benchmarks/perception/pvqd_voice_quality_v2_report.json" = "benchmarks/perception/pvqd_voice_quality_v2_report.json"
+"benchmarks/perception/pvqd_voice_quality_v3_report.json" = "benchmarks/perception/pvqd_voice_quality_v3_report.json"
 "benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
-"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
+"src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -88,6 +95,8 @@ pythonpath = ["src", "."]
 addopts = "--strict-markers"
 markers = [
     "performance: sustained timing or scaling workload excluded from ordinary verification",
+    "frontend: runs web/app code in node against committed fixtures, so a science-only diff cannot change it; applied by tests/test_web/conftest.py, deselected for such a diff by CI (scripts/ci_changes.py)",
+    "live_python: node test that checks web/app against Python output computed during the test, so a science change can fail it; never `frontend`",
     "requires_node: frontend JS test that shells out to a `node` runtime; skips locally when node is absent, but fails when VOCAL_REQUIRE_GOLDEN=1 so CI cannot silently drop the coverage",
     "xdist_group(name): keep tests sharing an expensive module fixture on one worker under --dist loadgroup",
 ]
@@ -159,14 +168,29 @@ dev = [
     "vulture==2.16",
     "schemathesis==4.32.7",
     "hypothesis==6.138.15",
+    # Benchmark signal helpers (EGG F0, sensitivity, klattwerk reference) import it; the
+    # product never does, and it was only present through the optional extras.
+    "scipy>=1.13",
 ]
 docs = [
     "mistune>=3.0",
     "PyYAML>=6.0",
 ]
-# Benchmark-only candidate pitch tracker for benchmarks/neural_pitch.py (#1279). It needs the
-# `neural` extra for onnxruntime; it is not part of any install the product uses.
-pitch-bench = ["swift-f0==0.3.0"]
+# Benchmark-only pitch tooling: the SwiftF0 candidate for benchmarks/neural_pitch.py (#1279), which
+# needs the `neural` extra for onnxruntime, and the WORLD vocoder for the world-resynth suite
+# (#1378; pyworld-prebuilt ships the MIT pyworld as wheels). No product install uses this group.
+pitch-bench = [
+    "pyworld-prebuilt==0.3.6.post1",
+    "swift-f0==0.3.0",
+]
+# Mutant generation for scripts/test_audit/mutation.py (`make test-audit-mutation`). CI does
+# not install it.
+test-audit = [
+    "mutmut==3.8.1",
+]
+
+[tool.uv.sources]
+vocal-analyzer-core = { path = "rust/crates/vocal-core-py" }
 
 [tool.coverage.run]
 source = ["vocal_analyzer", "benchmarks"]

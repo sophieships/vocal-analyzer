@@ -1,10 +1,16 @@
-"""The sibilant step of an analysis: which extractor runs for the configured method.
+"""The sibilant step of an analysis: the three extractors and which one runs.
 
 ``word_gated`` prefers phone-aligned segments, falls back to transcript words, and
-reports ``transcript_unavailable`` when there are neither.
+reports ``transcript_unavailable`` when there are neither. Each extractor detects on
+the 16 kHz sound; given ``source_sound``, the recording at its own rate, its result
+also carries the 1-11 kHz moments of the same frames (``wide_band_sibilant_moments``).
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import replace
+from typing import Final, Literal, NamedTuple
 
 import parselmouth
 
@@ -12,14 +18,144 @@ from vocal_analyzer.engine.analysis_types import SibilantAnalysisMethod
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import (
-    WordGatedReason,
-    extract_sibilant_moments,
-    extract_sibilant_moments_phone_gated,
-    extract_sibilant_moments_word_gated,
+    aggregate_sibilant_segments,
+    detect_sibilant_candidate_frames,
+    form_sibilant_segments,
+    wide_band_sibilant_moments,
 )
-from vocal_analyzer.models.results import SibilantResult
+from vocal_analyzer.models.results import SibilantMethodName, SibilantResult
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
+
+
+def _sibilant_result(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+    *,
+    method: SibilantMethodName,
+    source_sound: parselmouth.Sound | None,
+    windows: Sequence[tuple[float, float]] | None = None,
+) -> SibilantResult | None:
+    candidates = detect_sibilant_candidate_frames(sound, voiced_info)
+    if windows is not None:
+        candidates = [
+            frame
+            for frame in candidates
+            if any(start <= frame.center_time <= end for start, end in windows)
+        ]
+    segments = form_sibilant_segments(candidates)
+    result = aggregate_sibilant_segments(segments, method=method)
+    if result is None or source_sound is None:
+        return result
+    return replace(result, wide_band=wide_band_sibilant_moments(segments, source_sound))
+
+
+def extract_sibilant_moments(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+    *,
+    source_sound: parselmouth.Sound | None = None,
+) -> SibilantResult | None:
+    """Return aggregate heuristic sibilant-like fricative moments."""
+    return _sibilant_result(sound, voiced_info, method="energy", source_sound=source_sound)
+
+
+# When a transcript is available, we raise confidence above the
+# heuristic's moderate cap by running the same spectral detector only
+# inside words whose orthography suggests an /s/ or /z/ phone. This is
+# a cheaper stand-in for phone-level forced alignment, not a replacement.
+
+_SIBILANT_LETTERS: Final[frozenset[str]] = frozenset("sz")
+_PALATAL_DIGRAPH: Final[str] = "sh"
+
+WordGatedReason = Literal[
+    "ok",
+    "no_sibilant_words",
+    "no_sibilant_phones",
+    "no_frames_detected",
+    "no_sibilant_frames_in_phones",
+    "transcript_unavailable",
+]
+
+
+class WordGatedSibilantOutcome(NamedTuple):
+    """Result plus a reason hint so the analyzer can map to evidence codes."""
+
+    result: SibilantResult | None
+    reason: WordGatedReason
+
+
+def _is_sibilant_word(text: str) -> bool:
+    """Return True when *text*'s orthography suggests /s/ or /z/.
+
+    Narrow on purpose: accepts alphabetic words containing ``s`` or ``z``
+    and rejects any word containing ``sh`` (conservatively covering
+    English /ʃ/, including edge cases like "mishap"). Known false
+    positives include words like "measure" (/ʒ/); known false negatives
+    include soft ``c`` ("city" → /s/). The word-gated pipeline tolerates
+    both because the spectral detector must still agree for a frame to
+    contribute.
+    """
+    cleaned = "".join(ch for ch in text.lower() if ch.isalpha())
+    if not cleaned or _PALATAL_DIGRAPH in cleaned:
+        return False
+    return any(ch in _SIBILANT_LETTERS for ch in cleaned)
+
+
+def extract_sibilant_moments_word_gated(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+    word_intervals: Sequence[TranscriptSegment],
+    *,
+    source_sound: parselmouth.Sound | None = None,
+) -> WordGatedSibilantOutcome:
+    """Return sibilant moments computed only within candidate-word windows."""
+    windows = [
+        (segment.start, segment.end)
+        for segment in word_intervals
+        if segment.end > segment.start and _is_sibilant_word(segment.text)
+    ]
+    if not windows:
+        return WordGatedSibilantOutcome(None, "no_sibilant_words")
+
+    result = _sibilant_result(
+        sound, voiced_info, method="word_gated", source_sound=source_sound, windows=windows
+    )
+    if result is None:
+        return WordGatedSibilantOutcome(None, "no_frames_detected")
+    return WordGatedSibilantOutcome(result, "ok")
+
+
+_SIBILANT_PHONE_LABELS: Final[frozenset[str]] = frozenset({"s", "z"})
+
+
+def _is_sibilant_phone(label: str) -> bool:
+    normalized = "".join(ch for ch in label.lower() if ch.isalpha())
+    return normalized in _SIBILANT_PHONE_LABELS
+
+
+def extract_sibilant_moments_phone_gated(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+    phone_intervals: Sequence[PhoneSegment],
+    *,
+    source_sound: parselmouth.Sound | None = None,
+) -> WordGatedSibilantOutcome:
+    """Return sibilant moments computed only within aligned /s z/ phones."""
+    windows = [
+        (segment.start, segment.end)
+        for segment in phone_intervals
+        if segment.end > segment.start and _is_sibilant_phone(segment.label)
+    ]
+    if not windows:
+        return WordGatedSibilantOutcome(None, "no_sibilant_phones")
+
+    result = _sibilant_result(
+        sound, voiced_info, method="phone_gated", source_sound=source_sound, windows=windows
+    )
+    if result is None:
+        return WordGatedSibilantOutcome(None, "no_sibilant_frames_in_phones")
+    return WordGatedSibilantOutcome(result, "ok")
 
 
 def select_sibilants(
@@ -30,19 +166,21 @@ def select_sibilants(
     sample_rate_hz: int,
     transcript_segments: list[TranscriptSegment] | None,
     aligned_phone_segments: list[PhoneSegment] | None,
+    source_sound: parselmouth.Sound,
 ) -> tuple[SibilantResult | None, WordGatedReason | None]:
     """Return the sibilant result and, for ``word_gated``, the gating reason."""
     sibilants = None
     sibilant_word_gated_reason: WordGatedReason | None = None
     if sample_rate_hz >= LOW_SAMPLE_RATE_SKIP_HZ:
         if method == "energy":
-            sibilants = extract_sibilant_moments(sound, voiced_info)
+            sibilants = extract_sibilant_moments(sound, voiced_info, source_sound=source_sound)
         elif method == "word_gated":
             if aligned_phone_segments:
                 outcome = extract_sibilant_moments_phone_gated(
                     sound,
                     voiced_info,
                     aligned_phone_segments,
+                    source_sound=source_sound,
                 )
                 sibilants = outcome.result
                 sibilant_word_gated_reason = outcome.reason
@@ -53,6 +191,7 @@ def select_sibilants(
                     sound,
                     voiced_info,
                     transcript_segments,
+                    source_sound=source_sound,
                 )
                 sibilants = outcome.result
                 sibilant_word_gated_reason = outcome.reason

@@ -39,6 +39,8 @@ from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
+    CODE_JOB_NOT_COMPLETE,
+    CODE_JOB_NOT_HELD,
     CODE_SCHEMA_UNSUPPORTED,
     CODE_SESSION_DELETE_FAILED,
     CODE_SESSION_READ_FAILED,
@@ -304,12 +306,13 @@ async def rerun_session(
     session = job_records.load_saved_session(session_id)
     original = (session.result or {}).get("provenance") or {}
     plan = replace(plan, rerun_of=session_id, input_sha256=original.get("input_sha256"))
+    # When the re-run took the edited words: the edit's ``consumed_by.at`` once it finishes.
+    taken_at: dict[str, str] = {}
     if transcript_source == "edited":
         plan = replace(
-            plan,
-            edited_transcript=transcript_api.rerun_transcript_edit(session_id),
-            edited_taken_at=utc_now(),
+            plan, edited_transcript=transcript_api.rerun_transcript_edit(session_id)
         )
+        taken_at["transcript_taken_at"] = utc_now()
     source_audio = job_records.require_job_audio(session, message="Session audio not found")
 
     job_id = uuid.uuid4().hex
@@ -325,6 +328,10 @@ async def rerun_session(
             "rerun_of": plan.rerun_of,
             "input_sha256": plan.input_sha256,
             "transcript_source": transcript_source,
+            # A job's created_at is its recording's date, so the request is dated here: the
+            # newest request of a recording's re-runs is the one it keeps (ADR 0004).
+            "requested_at": utc_now(),
+            **taken_at,
         },
         audio_path=store.stored_audio_path(rerun_audio),
         filename=original_filename,
@@ -356,7 +363,9 @@ async def rerun_session(
             ),
         ) from exc
 
-    analysis_runtime._submit_analysis(job_id, rerun_audio, plan)
+    analysis_runtime._submit_analysis(
+        job_id, rerun_audio, plan, expect=(job.status, job.attempt)
+    )
 
     return JSONResponse({"job_id": job_id})
 
@@ -367,25 +376,25 @@ async def rerun_session(
         204: {"description": "Deleted"},
         **WRITE_GUARD_RESPONSES,
         404: {"model": ApiErrorEnvelope},
+        409: {"model": ApiErrorEnvelope},
     },
 )
 async def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
     session = job_records.load_job_record(session_id, resource="session")
     # Deletable: a saved session (done + labeled), a held realtime take the
-    # user discarded before saving, or an errored analysis. Held and errored
-    # are terminal-for-deletion states with no worker writing the job, so the
-    # delete cannot race an in-flight analysis. (A concurrent retry can flip an
-    # errored job back to queued; that races the user's own two actions and the
-    # worker degrades cleanly if its dir vanishes, so it needs no extra guard.)
+    # user discarded before saving, or an errored analysis. None has a worker
+    # writing the job; the delete below is guarded on the status read here, so
+    # a Save or retry that queues the job first keeps it.
     is_session = session.status == "done" and session.label is not None
     is_held = session.status == "held"
     is_errored = session.status == "error"
     if session.kind != "analyze" or not (is_session or is_held or is_errored):
         raise job_records.session_not_found_error()
 
+    store = analysis_runtime._get_job_store()
     try:
-        analysis_runtime._get_job_store().delete(session.id, remember=True)
+        deleted = store.delete_if_status(session.id, session.status, remember=True)
     except DeleteIntentError as exc:
         # The delete stopped before its row commit: the session is intact.
         logger.exception(
@@ -417,4 +426,20 @@ async def delete_session(session_id: str) -> Response:
                 status=500,
             ),
         ) from exc
+    if not deleted:
+        raise _delete_lost_race_error(store.get(session.id), was_held=is_held)
     return Response(status_code=204)
+
+
+def _delete_lost_race_error(current: Job | None, *, was_held: bool) -> RaisedApiError:
+    """The reply when a guarded session delete found the job gone or moved on."""
+    if current is None:
+        return job_records.session_not_found_error()
+    return RaisedApiError(
+        ApiError(
+            code=CODE_JOB_NOT_HELD if was_held else CODE_JOB_NOT_COMPLETE,
+            message="Session changed before it could be deleted.",
+            status=409,
+            details={"status": current.status},
+        ),
+    )

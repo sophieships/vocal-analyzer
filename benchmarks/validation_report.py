@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from math import isfinite, sqrt
 from pathlib import Path
-from statistics import median, stdev
+from statistics import mean, median, stdev
 from typing import Any, cast
 
 from benchmarks.compare import (
@@ -80,8 +80,6 @@ def _read_json(path: Path, default: object) -> object:
     return json.loads(path.read_text())
 
 
-
-
 def _finding_metric(finding: Mapping[str, object]) -> str | None:
     metric = finding.get("metric")
     return metric if isinstance(metric, str) and metric else None
@@ -105,8 +103,6 @@ def _all_result_metric_paths(rows: Sequence[BenchmarkResultRow]) -> set[str]:
             continue
         paths.update(flatten_numeric_metrics(result))
     return paths
-
-
 
 
 def _evidence_tiers(rows: Sequence[BenchmarkResultRow]) -> dict[str, EvidenceTier]:
@@ -184,6 +180,18 @@ def _expected_value_aggregate(
     return aggregate
 
 
+def error_statistics(differences: Sequence[float]) -> dict[str, float]:
+    """Summarize estimate-minus-reference differences; ``differences`` must not be empty."""
+    absolute_errors = [abs(value) for value in differences]
+    return {
+        "bias": mean(differences),
+        "mae": mean(absolute_errors),
+        "median_absolute_error": median(absolute_errors),
+        "rmse": sqrt(mean(value * value for value in differences)),
+        "max_abs_error": max(absolute_errors),
+    }
+
+
 def _expected_value_group(
     rows: Sequence[BenchmarkResultRow], tolerances: Mapping[str, object]
 ) -> dict[str, object]:
@@ -211,7 +219,6 @@ def _expected_value_group(
                     "warn_count": 0,
                     "unchecked_count": 0,
                     "differences": [],
-                    "absolute_errors": [],
                 },
             )
             metric["expected_count"] = int(metric["expected_count"]) + 1
@@ -223,10 +230,7 @@ def _expected_value_group(
                 metric["missing_count"] = int(metric["missing_count"]) + 1
                 continue
             metric["measured_count"] = int(metric["measured_count"]) + 1
-            difference = actual - expected
-            absolute_error = abs(difference)
-            cast(list[float], metric["differences"]).append(difference)
-            cast(list[float], metric["absolute_errors"]).append(absolute_error)
+            cast(list[float], metric["differences"]).append(actual - expected)
             if metric_path not in tolerances:
                 metric["unchecked_count"] = int(metric["unchecked_count"]) + 1
             elif outcome is None:
@@ -235,7 +239,6 @@ def _expected_value_group(
     rendered: dict[str, dict[str, object]] = {}
     for metric_path, payload in sorted(by_metric.items()):
         differences = cast(list[float], payload.pop("differences"))
-        absolute_errors = cast(list[float], payload.pop("absolute_errors"))
         expected_count = int(payload["expected_count"])
         missing_count = int(payload["missing_count"])
         metric_payload: dict[str, object] = {
@@ -243,19 +246,9 @@ def _expected_value_group(
             "missing_rate": round(missing_count / expected_count, 6) if expected_count else 0.0,
         }
         if differences:
-            mean_difference = sum(differences) / len(differences)
-            metric_payload.update(
-                {
-                    "bias": round(mean_difference, 6),
-                    "mae": round(sum(absolute_errors) / len(absolute_errors), 6),
-                    "median_absolute_error": round(median(absolute_errors), 6),
-                    "rmse": round(
-                        sqrt(sum(value * value for value in differences) / len(differences)),
-                        6,
-                    ),
-                    "max_abs_error": round(max(absolute_errors), 6),
-                }
-            )
+            statistics = error_statistics(differences)
+            mean_difference = statistics["bias"]
+            metric_payload.update({key: round(value, 6) for key, value in statistics.items()})
             if len(differences) >= LIMITS_OF_AGREEMENT_MIN_N:
                 sd_difference = stdev(differences)
                 metric_payload["limits_of_agreement"] = {
