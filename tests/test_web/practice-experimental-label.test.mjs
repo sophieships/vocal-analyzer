@@ -1,4 +1,4 @@
-// The Experimental label on the live resonance gauge and on Resonance Target, in the booted
+// The Experimental label on the live resonance gauge and on Resonance target, in the booted
 // Practice surface, with the resonance gauge chosen by a saved layout.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -29,18 +29,18 @@ test('the live resonance gauge names itself Experimental beside its name; pitch 
   assert.deepEqual(nameRow('pitch'), ['Pitch']);
 });
 
-test('the picker labels Resonance Target Experimental and drops the label for a pitch exercise', async t => {
+test('the picker labels Resonance target Experimental and drops the label for a pitch exercise', async t => {
   const { c, doc, pickerTag } = await setup(t);
   assert.equal(pickerTag(), null);
   await c.pick('resonance-target');
-  assert.equal(doc.querySelector('.va-exercise-picker__title').textContent, 'Resonance Target');
+  assert.equal(doc.querySelector('.va-exercise-picker__title').textContent, 'Resonance target');
   assert.equal(pickerTag(), 'Experimental');
   await c.pick('sovte-warmup');
   assert.equal(pickerTag(), null);
 });
 
-test('the picker offers Resonance Target by hand', async t => {
+test('the picker offers Resonance target by hand', async t => {
   const { c } = await setup(t);
   const options = [...c.hooks.ui.exerciseSelect.options].map(option => [option.value, option.textContent]);
-  assert.ok(options.some(([value, text]) => value === 'resonance-target' && text === 'Resonance Target'), JSON.stringify(options));
+  assert.ok(options.some(([value, text]) => value === 'resonance-target' && text === 'Resonance target'), JSON.stringify(options));
 });

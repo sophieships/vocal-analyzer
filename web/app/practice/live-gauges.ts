@@ -3,7 +3,7 @@
  * hidden polite live region that tells a screen reader what a sighted person reads. The gauge's
  * domain comes from the take's bands (updateBand), which stay frozen while a take runs, so the
  * scale holds still for the whole take. Each gauge names its metric with the Explain control; the
- * pitch gauge carries the band line, resonance says why it has no band and is labelled Experimental.
+ * pitch gauge carries the band line, resonance says why it has no band and is labeled Experimental.
  */
 import { docs_links as docsLinks, evidence } from '../application/catalog.json';
 import { explainControl } from '../components/explain-control';

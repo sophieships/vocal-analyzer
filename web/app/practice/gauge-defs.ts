@@ -31,7 +31,7 @@ function movingContour(exercise: Exercise | null) {
 
 export const RESONANCE_NO_BAND = 'Live resonance is a rougher estimate, so it has no band.';
 
-/** The "Experimental" chip beside a resonance name: the live gauge's and Resonance Target's. */
+/** The "Experimental" chip beside a resonance name: the live gauge's and Resonance target's. */
 export const experimentalChip = () => chip({ text: 'Experimental' });
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields). Each
