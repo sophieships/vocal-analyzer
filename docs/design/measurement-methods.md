@@ -82,50 +82,30 @@ refinement or rescue pass and its final identity cost. The final ranking
 retains every evaluated fit. Ranking keeps the existing squared,
 median-normalized F1–F3 roughness, missing-frame penalty,
 plausibility floor, identity cost and bandwidth cost. Ties prefer the lower
-ceiling, then the original order.
-
-If the winner has five formants, its median F4 bandwidth exceeds 900 Hz and
-its median F5 bandwidth is at most 600 Hz, the search fits four formants at
-that same ceiling (#1351), reusing a cached fit when available. This is the
-case where a broad pole sits in the F4 slot and the real F4 is reported as F5.
-The four-formant fit replaces the winner only when all of these hold:
-
-- its F1–F3 medians are plausible and each is within a factor of 1.25 of the
-  winner's;
-- its median F4 is in-band and its median F4 bandwidth is narrower;
-- its F4 is defined on at least half as many voiced frames as the winner's F4;
-- its F1–F3 roughness plus bandwidth cost, the ranking cost without the
-  identity term, is at most 12 above the winner's.
-
-The last two checks reject refits that remove the broad F4 by losing F4
-altogether or by moving a broad pole into F3. The 900 Hz trigger and the
-support and cost limits were chosen on the Hillenbrand vowels
-(`docs/validation-method-changes.md`). The selected Burg object supplies every
+ceiling, then the original order. The winning Burg object supplies every
 downstream formant measurement. Whole-recording dispersion remains the fitted
 slope over the available F1–F4 medians, with at least three usable formants, and
 VTL remains its existing unit conversion.
 
-The F1–F3 order search changes the method whenever it runs, including when the
-original order wins. The F4 retry changes it only when its four-formant fit is
-adopted; a rejected retry leaves the result and its versions as the ordinary
-search would. `PreparedFormantAnalysis.reduced_order_search_ran` records the
-F1–F3 search or an adopted F4 refit, and `f4_refit_adopted` selects the F4
-column. With neither, the corridor search uses its ordinary versions. Fixed
-ceilings and the pitch heuristic keep their existing versions.
+The new versions apply only when the additional order is evaluated, recorded
+by `PreparedFormantAnalysis.reduced_order_search_ran`. They also apply when the
+original order wins, because the additional order participated in selection.
+An ordinary corridor search retains its previous methods; fixed ceilings and
+the pitch heuristic retain theirs.
 
-| Stored measurement | F1–F3 retry alone | Adopted F4 refit |
-|---|---:|---:|
-| Whole-recording F1–F3, including the flat `formants.f1_median`–`f3_median` aliases | 5 | 7 |
-| Flat F1–F3 aliases backed only by per-vowel aggregates | 6 | 8 |
-| Whole-recording F4 and selected ceiling, including their flat aliases | 2 | 3 |
-| Whole-recording dispersion and VTL, including their flat aliases | 3 | 4 |
-| Per-vowel aggregate F1–F3 | 6 | 8 |
-| Per-vowel selected ceiling | 2 | 3 |
-| Per-vowel segment counts, vowel-class counts and mean stability | 4 | 5 |
-| Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 2 | 3 |
-| Per-vowel class-summary medians, F1/F2 spread, class and count | 2 | 3 |
-| Corrected H1–H2 and H1–A3 | 3 | 4 |
-| F0/tilt coherence score and classification | 2 | 3 |
+| Stored measurement under the expanded search | Method |
+|---|---:|
+| Whole-recording F1–F3, including the flat `formants.f1_median`–`f3_median` aliases | 5 |
+| Flat F1–F3 aliases backed only by per-vowel aggregates | 6 |
+| Whole-recording F4 and selected ceiling, including their flat aliases | 2 |
+| Whole-recording dispersion and VTL, including their flat aliases | 3 |
+| Per-vowel aggregate F1–F3 | 6 |
+| Per-vowel selected ceiling | 2 |
+| Per-vowel segment counts, vowel-class counts and mean stability | 4 |
+| Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 2 |
+| Per-vowel class-summary medians, F1/F2 spread, class and count | 2 |
+| Corrected H1–H2 and H1–A3 | 3 |
+| F0/tilt coherence score and classification | 2 |
 
 The segment gate, stability weights, class assignment and merging all depend
 on the selected formant tracks, so the per-vowel changes include their coverage
@@ -135,12 +115,17 @@ timeline and transcript-segment formants also reuse that fit and carry its
 analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
 pitch use independent extraction paths and retain their methods.
 
-The packaged PVQD perception model lists the F1–F3 retry's input methods in
-`experimental_method_versions` (#1128). Eligible analyses using those methods
-receive CAPE-V predictions marked experimental. The adopted F4 refit's inputs
-await a separate compatibility decision. An analysis carrying those versions
-gets `incompatible_model` and all four predictions (severity, roughness,
-breathiness and strain) are withheld. A rejected F4 retry keeps the rating.
+Per-vowel aggregate method 6 also matches its flat aliases. It differs from
+whole-recording method 5 so comparisons that read the nested aggregate can
+identify the estimator change.
+
+The packaged PVQD perception model pins the earlier harmonic, dispersion/VTL
+and per-vowel methods and lists the expanded-order versions as
+`experimental_method_versions` (#1128). After an expanded-order search, available
+CAPE-V predictions (severity, roughness, breathiness and strain) carry the
+experimental evidence status, because the artifact was validated only on the
+earlier input methods (`docs/validation.md`). Ordinary corridor analyses retain
+their prior model compatibility.
 
 The phase-1 C measurements for #1129 found expanded-search stamps on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.
@@ -186,6 +171,42 @@ into one emission matrix for the take, and one trellis aligns the whole transcri
 (`engine/ctc_alignment.py`), so its phone times differ. The transcript's word times are not
 read. A take of 30 s or less gets version 1's numbers. No saved analysis ran this backend
 before version 2.
+
+## Four-formant F4 refit
+
+A five-formant Burg fit sometimes puts a broad pole in the F4 slot and reports
+the real F4 as F5 (#1351). When the corridor search's winner has five formants
+and is plausible, the search checks it for that pattern over the voiced frames
+where each formant is in band:
+
+- the median F4 bandwidth is above 900 Hz and the median F5 bandwidth is at
+  most 600 Hz, and
+- the median F4 is at most 850 Hz above the winner's F3 median, or the median
+  F4 bandwidth is at least 1,100 Hz.
+
+On a match it fits four formants at the same ceiling, reusing a cached fit when
+the reduced-order search already made one. The refit's F4 replaces the
+winner's F4 when the refit is plausible, its F1–F3 medians are within the
+identity limit (a factor of 1.25) of the winner's, and its median in-band F4
+bandwidth is narrower than the winner's. The winner still supplies F1–F3, the
+per-vowel formants, the timeline, the transcript-segment formants and corrected
+H1–H2 and H1–A3; `PreparedFormantAnalysis.f4_formant` holds the refit and
+`formant_for(4)` returns it. The thresholds were chosen on the Hillenbrand
+vowels ([validation-method-changes.md](../validation-method-changes.md)).
+
+Only an adopted refit changes the method. A rejected or untried refit leaves
+the result and its versions as the search without it would.
+`reduced_order_search_ran` keeps its meaning above.
+
+| Stored measurement with an adopted F4 refit | Method |
+|---|---:|
+| Whole-recording F4, including its flat alias | 3 |
+| Whole-recording dispersion and VTL, including their flat aliases | 4 |
+
+The packaged PVQD perception model lists dispersion and VTL version 4 in
+`experimental_method_versions`, so an analysis with an adopted refit gets
+CAPE-V predictions with the experimental evidence status. The model was
+trained before the refit existed.
 
 ## Stored provenance
 

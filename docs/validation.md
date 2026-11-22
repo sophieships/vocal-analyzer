@@ -100,9 +100,8 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   scoring, not cross-corpus validation on a second voice-quality dataset. This
   is voice-quality perception only: not perceived gender, diagnosis, pathology
   screening, clinical, or outcome validation. Predictions for recordings
-  measured with the reduced-order formant retry carry the experimental tier,
-  and recordings whose broad F4 was replaced by a four-formant refit get no
-  prediction
+  measured with the reduced-order formant retry or with F4 from the
+  four-formant refit carry the experimental tier
   (see [Method changes that affect evidence](validation-method-changes.md)).
 
 ### Continuity-tested
