@@ -317,17 +317,38 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
     assert profile.pitch_high_hz - profile.pitch_low_hz >= 24.0
 
 
-def test_two_syllables_against_one_syllable_point_are_rejected():
+@pytest.mark.parametrize(("patch", "refusal"), [
+    ({"sequences": [{"id": "same"}, {"id": "same"}]}, "sequences must have unique ids"),
+    ({"sequences": [{"segments": []}]}, "segments must not be empty"),
+    ({"scoring_enabled": False,
+      "sequences": [{"segments": [{"id": "a", "advance": "steady"}]}]},
+     "steady advance requires a scored target"),
+    ({"duration_s": None,
+      "sequences": [{"segments": [{"id": "a", "advance": "loop"}]}]},
+     "duration_s must be numeric"),
+    ({"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]},
+     "shows_supplied_text requires supplied_group"),
+    ({"sequences": [{"supplied_group": "level"}]},
+     "supplied_group must name another sequence's group"),
+    ({"sequences": [{"group": "level", "supplied_group": "level"}]},
+     "supplied_group must name another sequence's group"),
+    ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids must be unique"),
+    ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id must be 1-32 characters"),
+    ({"syllable_points": [{"time_s": 9, "value": 180}]},
+     "syllable_points times must not exceed duration_s"),
+    ({"syllable_points": [{"time_s": 0, "value": 180}],
+      "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}]},
+     "one syllable per syllable_points entry"),
+])
+def test_segment_definition_rejects_invalid_contract(patch, refusal):
     payload = _by_id("constant-pitch").to_dict()
-    sequence = {
-        "id": "sequence",
-        "title": "Sequence",
-        "end": "stop",
-        "start": "first",
-        "segments": [{"id": "a", "syllables": ["ma", "ma"]}],
-    }
-    patch = {"syllable_points": [{"time_s": 0, "value": 180}], "sequences": [sequence]}
-    with pytest.raises(ValueError, match="one syllable per syllable_points entry"):
+    patch = dict(patch)
+    if "sequences" in patch:
+        patch["sequences"] = [
+            {"id": "sequence", "title": "Sequence", "end": "stop", "start": "first",
+             "segments": [{"id": "a"}], **row} for row in patch["sequences"]
+        ]
+    with pytest.raises(ValueError, match=refusal):
         ExerciseDefinition.from_dict({**payload, **patch})
 
 
