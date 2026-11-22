@@ -111,6 +111,23 @@ def test_support_counts_usable_rows_on_the_recovered_frame_step(
     assert summary.unavailable_reason == reason
 
 
+def test_support_counts_the_frames_missing_from_a_gap_in_the_times():
+    """Times 0, 0.1, 0.2, 0.5, 0.6, 0.7 s with no formants at 0.2 s: the 0.3 s gap counts as
+    three 0.1 s frames, so the step is 0.7 / 7 = 0.1 s and the five usable rows give 0.5 s.
+    Dividing the span by the five observed intervals would give a 0.14 s step and 0.7 s."""
+    row = (500.0, 1500.0, 2500.0)
+    tracks = [
+        [t, *(values or (None, None, None))]
+        for t, values in [(0.0, row), (0.1, row), (0.2, None), (0.5, row), (0.6, row), (0.7, row)]
+    ]
+
+    summary = f1_f3_resonance({"formant_tracks": tracks}).summary
+
+    assert summary.support_s == 0.5
+    assert summary.value_hz == 1000.0
+    assert summary.unavailable_reason is None
+
+
 @pytest.mark.parametrize(
     "timeline",
     [None, {}, {"formant_tracks": None}, {"formant_tracks": []}],
