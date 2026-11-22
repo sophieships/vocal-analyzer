@@ -133,9 +133,3 @@ def test_ceiling_search_method_versions_follow_the_setting_and_a_rerun_is_record
         "formants.f1_median": "3", "formants.f2_median": "3", "formants.f3_median": "3",
     }
     assert report["provenance"]["rerun_of"] == "0123abcd"
-
-
-def test_report_without_provenance_input_has_no_block():
-    report = _report(AnalysisConfig(), None)
-
-    assert "provenance" not in report

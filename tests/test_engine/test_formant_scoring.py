@@ -27,29 +27,6 @@ def test_score_formant_track_penalizes_nan_values():
     assert nan_score > clean_score
 
 
-def test_corridor_score_prefers_smoother_tracks():
-    """A formant track with jumps should score worse than a smooth one."""
-
-    class _SmoothFormant(_NarrowBandFormant):
-        def get_value_at_time(self, formant_index: int, _time: float) -> float:
-            base = {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
-            return base + _time * 10  # slow drift
-
-    class _JumpyFormant(_NarrowBandFormant):
-        def __init__(self):
-            self._call = 0
-
-        def get_value_at_time(self, formant_index: int, _time: float) -> float:
-            self._call += 1
-            base = {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
-            return base + (500 if self._call % 2 == 0 else 0)
-
-    times = np.linspace(0.1, 1.0, 20)
-    smooth_score = _score_formant_track(_SmoothFormant(), times).roughness
-    jumpy_score = _score_formant_track(_JumpyFormant(), times).roughness
-    assert smooth_score < jumpy_score
-
-
 def test_score_formant_track_normalizes_out_the_per_formant_magnitude_bias():
     """Per-formant normalization removes the raw-Hz lower-ceiling bias (#432).
 

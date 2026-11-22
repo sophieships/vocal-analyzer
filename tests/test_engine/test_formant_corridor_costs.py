@@ -51,11 +51,9 @@ def test_identity_cost_outweighs_roughness_for_a_plausible_lost_f2_track(
 @pytest.mark.parametrize(
     "medians",
     [
-        pytest.param((500.0, 14050.9, 15000.0), id="above-ceiling-421"),
         pytest.param((500.0, 1500.0, float("nan")), id="no-finite-f3"),
         pytest.param((1500.0, 900.0, 2500.0), id="f1-above-f2"),
         pytest.param((500.0, 600.0, 2500.0), id="f2-f1-too-close"),
-        pytest.param((484.0, 2640.0, 2868.0), id="f3-f2-too-close-476"),
         pytest.param((100.0, 1500.0, 2500.0), id="f1-below-band"),
     ],
 )

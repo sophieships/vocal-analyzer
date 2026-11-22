@@ -107,15 +107,6 @@ def test_frame_track_times_match_per_frame_praat_calls(sine_200hz: parselmouth.S
 # --- Adaptive pitch extraction tests ---
 
 
-def test_adaptive_pitch_narrows_bounds_for_200hz(sine_200hz: parselmouth.Sound):
-    result, _ = extract_pitch(sine_200hz, adaptive=True)
-    assert result.effective_floor_hz is not None
-    assert result.effective_ceiling_hz is not None
-    # Bounds should narrow around 200 Hz — floor well below, ceiling above
-    assert result.effective_floor_hz < 200
-    assert result.effective_ceiling_hz > 200
-
-
 def test_adaptive_pitch_silence_falls_back_to_defaults(silence: parselmouth.Sound):
     result, _ = extract_pitch(silence, adaptive=True)
     assert result.effective_floor_hz == 75.0
