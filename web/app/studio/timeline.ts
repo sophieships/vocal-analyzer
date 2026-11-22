@@ -165,7 +165,7 @@ export class TimelineRenderer {
     this.sampled = {
       pitch: M.resampleToGrid(this.pitchSeries, step),
       disp,
-      dispCm: { step: disp.step, values: disp.values.map(v => (v == null ? null : SL.vtlCm(v))) },
+      dispCm: { step: disp.step, values: SL.vtlCmValues(disp.values) },
     };
   }
 

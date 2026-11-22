@@ -85,6 +85,11 @@ export function vtlCm(dispersionHz: unknown) {
   return roundLikePython2(VTL_SPEED_OF_SOUND_CM_S / (2 * dispersionHz));
 }
 
+// A dispersion series (Hz) in cm, frame by frame; a missing frame stays missing.
+export function vtlCmValues(values: Array<number | null>) {
+  return values.map(v => (v == null ? null : vtlCm(v)));
+}
+
 // The formant dispersion (Hz) a vocal-tract length (cm) implies, unrounded: the inverse of
 // vtlCm, for a band edited in centimeters. NaN when the input is not a positive number.
 export function dispersionHz(lengthCm: number) {

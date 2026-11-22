@@ -44,6 +44,13 @@ function targetFor(model: CompareModel, key: string): Band | null {
   return band && band.low != null && band.high != null ? band : null;
 }
 
+// The resonance lane in the Settings unit. In cm the values are lengths, so a higher F1–F3 spacing
+// draws lower in the lane, as on the timeline.
+function inUnit(series: OverlaySeries, unit: string): OverlaySeries {
+  if (!series || unit !== 'vtl_cm') return series;
+  return {...series, dispersion: {...series.dispersion, values: SL.vtlCmValues(series.dispersion.values)}};
+}
+
 /** Pitch and resonance of both takes over recording progress, 0–100%. */
 class CompareOverlay {
   ctx: CanvasRenderingContext2D | null;
@@ -141,9 +148,10 @@ class CompareOverlay {
     this.ctx.fillStyle = TL.bg;
     this.ctx.fillRect(0, 0, width, this.height);
     const plotWidth = width - this.plotX;
-    const series = {a: C.sampleOverlay(this.prepared.a, plotWidth), b: C.sampleOverlay(this.prepared.b, plotWidth)};
+    const unit = resonanceUnit();
+    const series = {a: inUnit(C.sampleOverlay(this.prepared.a, plotWidth), unit), b: inUnit(C.sampleOverlay(this.prepared.b, plotWidth), unit)};
     this.lane('pitch', 32, 'Pitch (Hz)', series, targetFor(this.model, 'pitch'));
-    this.lane('dispersion', 148, 'Resonance (F1–F3)', series, null);
+    this.lane('dispersion', 148, 'Resonance (F1–F3) in ' + SL.resonanceUnitLabel(unit), series, null);
   }
 }
 
