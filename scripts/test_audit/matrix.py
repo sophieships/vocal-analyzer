@@ -1,4 +1,4 @@
-"""Build the tests x branches matrix from a per-test coverage run and rank redundant tests.
+"""Build the tests x branches matrix from a per-test coverage run.
 
 Input is a coverage database recorded with :mod:`scripts.test_audit.contexts` and the
 plugin's ``fixtures-*.jsonl`` files. A test covers the branches
@@ -10,11 +10,7 @@ Outputs, in ``--out``:
 
 - ``matrix.npz`` and ``covered.npz``: the tests and the boolean tests x arcs matrix, with
   the arc, file and function tables to look up which tests run a line.
-- ``tests.csv``: one row per test: duration, outcome, arcs, arcs no other test covers,
-  whether the greedy cover kept it, its nearest neighbor by Jaccard similarity.
-- ``candidates.txt``: passing tests the greedy cover left out; removing all of them
-  together keeps every covered arc covered.
-- ``clusters.txt``: groups of tests whose coverage is identical or nearly so.
+- ``tests.csv``: one row per test: duration, outcome and arcs.
 - ``no-coverage.txt``: passing tests with no measured Python branch (node, Rust and
   subprocess tests, and tests of code that runs only at import).
 - ``unexecuted.txt``: functions and methods (not nested ones) in files the run imported
@@ -27,7 +23,6 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
-import heapq
 import json
 import sqlite3
 from collections import defaultdict
@@ -37,8 +32,6 @@ from pathlib import Path
 import numpy as np
 from scipy import sparse
 
-#: Per-test overhead added to each duration, so the cover does not treat fast tests as free.
-TEST_OVERHEAD_SECONDS = 0.05
 #: Arcs at least this share of passing tests cover belong to autouse fixtures and imports
 #: every test shares; they tell tests apart by nothing, so the analysis drops them.
 ENVIRONMENT_SHARE = 0.9
@@ -88,7 +81,7 @@ def innermost_function_by_line(functions: list[Function], line_count: int) -> np
 
 
 def read_test_records(directory: Path) -> dict[str, dict[str, object]]:
-    """Each test's shared fixtures, outcome, duration, markers and subprocess flag."""
+    """Each test's shared fixtures, outcome and duration."""
     records: dict[str, dict[str, object]] = {}
     for path in sorted(directory.glob("fixtures-*.jsonl")):
         for line in path.read_text().splitlines():
@@ -188,61 +181,6 @@ def build_matrix(
     return Matrix(tests, covered, meta[:, 0], meta[:, 1], meta[:, 2], meta[:, 3], files, functions)
 
 
-def greedy_cover(covered: sparse.csr_matrix, cost: np.ndarray) -> list[int]:
-    """Pick tests until every arc any test covers is covered, best arcs-per-second first."""
-    done = np.zeros(covered.shape[1], dtype=bool)
-    heap = [
-        (-covered.indptr[i + 1] + covered.indptr[i], i)
-        for i in range(covered.shape[0])
-        if covered.indptr[i + 1] > covered.indptr[i]
-    ]
-    heap = [(gain / cost[i], i) for gain, i in heap]
-    heapq.heapify(heap)
-    chosen: list[int] = []
-    while heap:
-        _, i = heapq.heappop(heap)
-        arcs = covered.indices[covered.indptr[i] : covered.indptr[i + 1]]
-        gain = int(np.count_nonzero(~done[arcs]))
-        if gain == 0:
-            continue
-        score = -gain / cost[i]
-        if heap and score > heap[0][0]:
-            heapq.heappush(heap, (score, i))
-            continue
-        done[arcs] = True
-        chosen.append(i)
-    return chosen
-
-
-def jaccard(covered: sparse.csr_matrix) -> np.ndarray:
-    """Dense tests x tests Jaccard similarity of covered arcs; a test with no arcs is 0 to all."""
-    x = covered.astype(np.float32)
-    sizes = np.diff(covered.indptr).astype(np.float32)
-    inter = (x @ x.T).toarray()
-    union = sizes[:, None] + sizes[None, :] - inter
-    with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(union > 0, inter / union, 0.0)
-
-
-def nearest(similarity: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Each test's most similar other test and their similarity."""
-    others = similarity.copy()
-    np.fill_diagonal(others, -1.0)
-    best = others.argmax(axis=1)
-    return best, others[np.arange(len(best)), best]
-
-
-def clusters(similarity: np.ndarray, threshold: float) -> list[list[int]]:
-    """Group tests linked by similarity at or above ``threshold`` (single linkage)."""
-    linked = similarity >= threshold
-    np.fill_diagonal(linked, False)
-    _, labels = sparse.csgraph.connected_components(sparse.csr_matrix(linked))
-    groups: dict[int, list[int]] = defaultdict(list)
-    for i, label in enumerate(labels):
-        groups[int(label)].append(i)
-    return sorted((g for g in groups.values() if len(g) > 1), key=len, reverse=True)
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--coverage", type=Path, required=True)
@@ -251,7 +189,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--cluster-threshold", type=float, default=0.95)
     args = parser.parse_args(argv)
 
     records = read_test_records(args.fixtures)
@@ -270,22 +207,6 @@ def main(argv: list[str] | None = None) -> int:
     covered.eliminate_zeros()
     arc_tests = np.asarray(covered.sum(axis=0)).ravel()
     sizes = np.diff(covered.indptr)
-    unique = np.array(
-        [
-            int(
-                np.count_nonzero(
-                    arc_tests[covered.indices[covered.indptr[i] : covered.indptr[i + 1]]] == 1
-                )
-            )
-            for i in range(covered.shape[0])
-        ]
-    )
-    chosen = set(greedy_cover(covered, durations + TEST_OVERHEAD_SECONDS))
-    similarity_matrix = jaccard(covered)
-    best, similarity = nearest(similarity_matrix)
-    groups = clusters(similarity_matrix, args.cluster_threshold)
-    del similarity_matrix
-    cluster_of = {i: n for n, group in enumerate(groups) for i in group}
 
     file_index = {path: i for i, path in enumerate(matrix.files)}
     args.out.mkdir(parents=True, exist_ok=True)
@@ -307,41 +228,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     with (args.out / "tests.csv").open("w", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(
-            [
-                "test",
-                "seconds",
-                "outcome",
-                "arcs",
-                "unique_arcs",
-                "in_cover",
-                "nearest",
-                "jaccard",
-                "cluster",
-                "markers",
-                "subprocess",
-            ]
-        )
+        writer.writerow(["test", "seconds", "outcome", "arcs"])
         for i, nodeid in enumerate(matrix.tests):
-            writer.writerow(
-                [
-                    nodeid,
-                    f"{durations[i]:.3f}",
-                    outcomes[i],
-                    sizes[i],
-                    unique[i],
-                    int(i in chosen),
-                    matrix.tests[best[i]] if sizes[i] else "",
-                    f"{similarity[i]:.3f}" if sizes[i] else "",
-                    cluster_of.get(i, ""),
-                    ";".join(records[nodeid].get("markers", [])),  # type: ignore[arg-type]
-                    int(bool(records[nodeid].get("subprocess"))),
-                ]
-            )
-    candidates = [
-        i for i in range(len(matrix.tests)) if passing[i] and sizes[i] > 0 and i not in chosen
-    ]
-    (args.out / "candidates.txt").write_text("".join(f"{matrix.tests[i]}\n" for i in candidates))
+            writer.writerow([nodeid, f"{durations[i]:.3f}", outcomes[i], sizes[i]])
     (args.out / "no-coverage.txt").write_text(
         "".join(f"{t}\n" for i, t in enumerate(matrix.tests) if passing[i] and sizes[i] == 0)
     )
@@ -354,12 +243,6 @@ def main(argv: list[str] | None = None) -> int:
             if i not in executed and ".<locals>." not in f.qualname
         )
     )
-    (args.out / "clusters.txt").write_text(
-        "".join(
-            f"# cluster {n}: {len(group)} tests\n" + "".join(f"{matrix.tests[i]}\n" for i in group)
-            for n, group in enumerate(groups)
-        )
-    )
     summary = {
         "tests": len(matrix.tests),
         "passing": int(passing.sum()),
@@ -367,14 +250,6 @@ def main(argv: list[str] | None = None) -> int:
         "arcs_covered": int(np.count_nonzero(arc_tests)),
         "environment_arcs": int(shared.sum()),
         "tests_without_measured_coverage": int(np.count_nonzero(passing & (sizes == 0))),
-        "tests_with_unique_arcs": int(np.count_nonzero(unique > 0)),
-        "greedy_cover_tests": len(chosen),
-        "greedy_cover_seconds": round(float(sum(durations[i] for i in chosen)), 1),
-        "candidates": len(candidates),
-        "candidate_seconds": round(float(durations[candidates].sum()), 1),
-        "clusters": len(groups),
-        "tests_in_clusters": sum(len(g) for g in groups),
-        "cluster_threshold": args.cluster_threshold,
     }
     (args.out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     print(json.dumps(summary, indent=1))

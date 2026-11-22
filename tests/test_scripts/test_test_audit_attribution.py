@@ -11,7 +11,6 @@ import csv
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -231,10 +230,6 @@ class Audit:
     written: set[str]  # every test id in the matrix outputs
 
 
-def _ids(path: Path) -> Iterator[str]:
-    return (line for line in path.read_text().splitlines() if not line.startswith("#"))
-
-
 def _audit(root: Path, *pytest_args: str) -> Audit:
     toy, data, out = root / "toy", root / "coverage", root / "matrix"
     for name, text in TOY.items():
@@ -282,8 +277,7 @@ def _audit(root: Path, *pytest_args: str) -> Audit:
     }
     table = list(csv.DictReader((out / "tests.csv").open()))
     written = {row["test"] for row in table} | set(np.load(out / "matrix.npz")["tests"].tolist())
-    for name in ("candidates.txt", "clusters.txt", "no-coverage.txt"):
-        written |= set(_ids(out / name))
+    written |= set((out / "no-coverage.txt").read_text().splitlines())
     return Audit(
         rows,
         {row["test"]: row["outcome"] for row in table},

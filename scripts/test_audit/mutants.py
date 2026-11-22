@@ -7,7 +7,6 @@ stubs no test notices is executed by the suite but not checked by it. A function
 leaves as it is (decorated, with a non-literal default, or with nothing to mutate) gets
 its stubs as guards at the top of its body that return while that stub is active, unless
 its name is defined more than once at one level, since the guards cannot tell those apart.
-Like mutmut's trampolines, the guards report each call while the mutant ``stats`` is active.
 """
 
 from __future__ import annotations
@@ -15,14 +14,13 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
-RUST_BINDING = "vocal_analyzer_core"
 STUB_PREFIX = "_stub_"
 #: Changes with the generated code, so a cache that older code wrote is not reused.
-GENERATOR = "3"
+GENERATOR = "4"
 
 #: Constants a stub returns, by the outer name of the function's return annotation.
 STUB_VALUES = {
@@ -115,11 +113,7 @@ def _add_stub_guards(code: str, tree: ast.Module, taken: dict[str, int]) -> tupl
         cls, _, name = key.rpartition(".")
         prefix = f"xǁ{cls}ǁ{name}__mutmut" if cls else f"x_{name}__mutmut"
         plain = not _generator(node) and isinstance(node, ast.FunctionDef)
-        mangled = "." + prefix.removesuffix("__mutmut")
-        guards = [
-            f"{indent}if _mutmut_active() == 'stats':\n"
-            f"{indent}    _mutmut_hit(__name__ + {mangled!r})\n"
-        ]
+        guards: list[str] = []
         for value in _stub_values(node) if plain else [""]:
             taken[prefix] = taken.get(prefix, 0) + 1
             names.append(f"{prefix}{STUB_PREFIX}{taken[prefix]}")
@@ -139,8 +133,7 @@ def _add_stub_guards(code: str, tree: ast.Module, taken: dict[str, int]) -> tupl
         head = statement.end_lineno or 0
     lines.insert(
         head,
-        "from mutmut.mutation.trampoline import get_mutant_under_test as _mutmut_active, "
-        "record_trampoline_hit as _mutmut_hit\n",
+        "from mutmut.mutation.trampoline import get_mutant_under_test as _mutmut_active\n",
     )
     return "".join(lines), names
 
@@ -316,55 +309,3 @@ def locate_mutants(path: Path, cache: Path) -> list[dict[str, object]]:
             }
         )
     return located
-
-
-def rust_binding_lines(root: Path, files: list[str]) -> dict[str, set[int]]:
-    """Body lines of every function that uses the Rust binding module, by file.
-
-    A function uses it when it names the module or a name an import binds from it: an
-    alias (``import vocal_analyzer_core as core``) or an imported name.
-    """
-    found: dict[str, set[int]] = defaultdict(set)
-    for relative in files:
-        source = (root / relative).read_text()
-        if RUST_BINDING not in source:
-            continue
-        tree = ast.parse(source)
-        names = {RUST_BINDING}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names.update(
-                    a.asname or RUST_BINDING
-                    for a in node.names
-                    if a.name.partition(".")[0] == RUST_BINDING
-                )
-            elif (
-                isinstance(node, ast.ImportFrom)
-                and (node.module or "").partition(".")[0] == RUST_BINDING
-            ):
-                names.update(a.asname or a.name for a in node.names)
-        for _, function in functions(tree):
-            used = {n.id for n in ast.walk(function) if isinstance(n, ast.Name)}
-            if used & names or RUST_BINDING in ast.unparse(function):
-                found[relative].update(
-                    range(function.body[0].lineno, (function.end_lineno or 0) + 1)
-                )
-    return found
-
-
-def sample_per_line(located: list[dict[str, object]], per_line: int) -> list[dict[str, object]]:
-    """Keep every stub mutant and ``per_line`` mutmut mutants per line, chosen by name hash."""
-    if per_line <= 0:
-        return located
-    by_line: dict[object, list[dict[str, object]]] = defaultdict(list)
-    for m in located:
-        if m["kind"] == "mutmut":
-            by_line[m["line"]].append(m)
-    chosen = {
-        id(m)
-        for group in by_line.values()
-        for m in sorted(group, key=lambda m: hashlib.sha1(str(m["mutant"]).encode()).hexdigest())[
-            :per_line
-        ]
-    }
-    return [m for m in located if m["kind"] == "stub" or id(m) in chosen]
