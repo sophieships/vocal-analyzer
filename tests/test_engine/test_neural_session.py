@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from vocal_analyzer.engine.neural.manifest import NeuralModelManifest
+from vocal_analyzer.engine.neural.manifest import ModelIntegrityError, NeuralModelManifest
 from vocal_analyzer.engine.neural.session import (
     clear_session_cache,
     get_cached_inference_session,
@@ -115,5 +115,40 @@ def test_clear_session_cache_forces_rebuild(monkeypatch, tmp_path):
 
         assert rebuilt is not first, "clearing the cache must force a fresh session"
         assert len(calls) == 2, "each cold load reconstructs the session"
+    finally:
+        clear_session_cache()
+
+
+def test_cached_session_rechecks_a_model_file_replaced_in_place(monkeypatch, tmp_path):
+    """A model rewritten at the same path is hashed again, not served from the cache."""
+    path = tmp_path / "m.onnx"
+    path.write_bytes(b"original payload")
+    manifest = _manifest_for(path)
+    calls = _install_stub_onnxruntime(monkeypatch)
+    clear_session_cache()
+    try:
+        get_cached_inference_session(manifest, path)
+        path.write_bytes(b"corrupted replacement payload")
+
+        with pytest.raises(ModelIntegrityError):
+            get_cached_inference_session(manifest, path)
+        assert len(calls) == 1
+    finally:
+        clear_session_cache()
+
+
+def test_cached_session_reloads_a_new_model_version(monkeypatch, tmp_path):
+    """A re-downloaded model with a new manifest gets a new session."""
+    path = tmp_path / "m.onnx"
+    path.write_bytes(b"version one payload")
+    calls = _install_stub_onnxruntime(monkeypatch)
+    clear_session_cache()
+    try:
+        first = get_cached_inference_session(_manifest_for(path), path)
+        path.write_bytes(b"version two payload, longer")
+        second = get_cached_inference_session(_manifest_for(path, version="v2"), path)
+
+        assert second is not first
+        assert len(calls) == 2
     finally:
         clear_session_cache()
