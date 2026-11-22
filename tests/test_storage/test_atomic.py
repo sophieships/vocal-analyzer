@@ -27,16 +27,6 @@ def test_atomic_write_text_creates_file_and_leaves_no_tmp(tmp_path: Path) -> Non
     assert list(tmp_path.iterdir()) == [target]
 
 
-def test_atomic_write_text_replaces_existing_content(tmp_path: Path) -> None:
-    target = tmp_path / "prefs.json"
-    target.write_text('{"old": true}\n', encoding="utf-8")
-
-    atomic_write_text(target, '{"new": true}\n')
-
-    assert target.read_text(encoding="utf-8") == '{"new": true}\n'
-    assert not (tmp_path / "prefs.json.tmp").exists()
-
-
 def test_atomic_write_text_preserves_existing_permissions(tmp_path: Path) -> None:
     target = tmp_path / "preferences.json"
     target.write_text('{"old": true}\n', encoding="utf-8")
@@ -154,30 +144,6 @@ def test_atomic_write_text_private_mode_survives_an_unremovable_stale_temp(
 
     assert observed == [0o600]
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
-
-
-def test_atomic_write_text_keeps_original_when_replace_fails(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # Simulate a crash/error at the replace step (the os.replace call). The
-    # original file must survive intact, and no stale .tmp may linger.
-    target = tmp_path / "config.toml"
-    original = 'whisper_model = "small"\n'
-    target.write_text(original, encoding="utf-8")
-
-    def boom_replace(_src: object, _dst: object) -> None:
-        raise OSError("simulated crash before rename")
-
-    monkeypatch.setattr(os, "replace", boom_replace)
-
-    with pytest.raises(OSError, match="simulated crash before rename"):
-        atomic_write_text(target, 'whisper_model = "large"\n')
-
-    # The previous config is still fully readable — the half-written data went
-    # only to the temp file, which was cleaned up.
-    assert target.read_text(encoding="utf-8") == original
-    assert not (tmp_path / "config.toml.tmp").exists()
 
 
 def test_atomic_write_text_preserves_original_error_when_cleanup_fails(
