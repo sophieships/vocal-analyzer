@@ -24,13 +24,28 @@ SAME_ORIGIN = "http://testserver"
 CROSS_ORIGIN = "https://evil.example"
 
 
-def _connect_ok(client: TestClient, headers: dict[str, str] | None) -> None:
-    """A handshake that must be accepted — enter the context, then close."""
+def _connect_ok(
+    client: TestClient,
+    headers: dict[str, str] | None,
+    subprotocols: list[str] | None = None,
+) -> None:
+    """A connection the server admits past its origin and key check.
+
+    The server accepts every handshake before it checks the origin and the key,
+    so a refused connection also enters the context. Audio sent before ``start``
+    is answered with a protocol error only by an admitted connection; a refused
+    one is already closed with 1008, and the receive raises.
+    """
     with client.websocket_connect(
-        WS_PATH, headers=headers or {}, subprotocols=["vocal-realtime", AUTH]
+        WS_PATH,
+        headers=headers or {},
+        subprotocols=["vocal-realtime", AUTH] if subprotocols is None else subprotocols,
     ) as ws:
         assert ws.accepted_subprotocol == "vocal-realtime"
-        ws.close()
+        ws.send_bytes(b"\x00\x00\x00\x00")
+        reply = ws.receive_json()
+    assert reply["type"] == "error"
+    assert reply["error"]["code"] == "realtime_protocol_error"
 
 
 def _connect_rejected(
@@ -64,14 +79,8 @@ def test_secret_disabled_rejects_cross_origin(origin: str) -> None:
 
 
 def test_secret_disabled_allows_same_origin_without_a_key() -> None:
-    with (
-        TestClient(create_app(shared_secret=None)) as client,
-        client.websocket_connect(
-            WS_PATH, headers={"origin": SAME_ORIGIN}, subprotocols=["vocal-realtime"]
-        ) as ws,
-    ):
-        assert ws.accepted_subprotocol == "vocal-realtime"
-        ws.close()
+    with TestClient(create_app(shared_secret=None)) as client:
+        _connect_ok(client, {"origin": SAME_ORIGIN}, subprotocols=["vocal-realtime"])
 
 
 def test_secret_enabled_allows_same_origin() -> None:
