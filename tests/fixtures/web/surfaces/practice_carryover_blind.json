@@ -18,9 +18,9 @@
       ],
       "session_plan": {
         "schema_version": "session-plan-v1",
-        "plan_id": "guided-x",
-        "title": "Bright & steady",
-        "rationale": "leans brighter",
+        "plan_id": "guided-lift",
+        "title": "Higher pitch",
+        "rationale": "A starter session that works on raising pitch toward your band. It changes as you save takes.",
         "stages": [
           { "exercise_id": "carryover-prompt", "stage_kind": "carryover", "title": "Carryover", "duration_s": 120 }
         ]

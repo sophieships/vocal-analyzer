@@ -226,6 +226,7 @@ def test_a_failed_exercise_list_retries_on_the_next_visit(flow) -> None:
     assert case["afterRetry"] == [
         "",
         "sovte-warmup",
+        "pitch-glide",
         "resonance-target",
         "phrase-read",
         "carryover-prompt",
@@ -248,17 +249,20 @@ def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> Non
         "cue": "Read it warmly.",
         "cueShown": True,
     }
-    # Only drill and phrase exercises get a live contour strip.
+    # Only scored drill and phrase exercises get a live contour strip; Resonance target
+    # prescribes no value, so it has none.
     assert case["contourShown"] == {
         "sovte-warmup": False,
-        "resonance-target": True,
+        "pitch-glide": True,
+        "resonance-target": False,
         "carryover-prompt": False,
         "phrase-read": True,
     }
 
 
 CONTEXT = (
-    "Bright & steady: resonance has been running on the darker side, so today leans brighter."
+    "Higher pitch: A starter session that works on raising pitch toward your band. "
+    "It changes as you save takes."
 )
 
 
@@ -270,46 +274,45 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
     case = flow["guided_ladder_navigation"]
     free = case["free"]
     assert (free["selectShown"], free["sessionShown"], free["entryShown"]) == (True, False, True)
-    assert free["entry"] == "Today's session is ready: Bright & steady"
+    assert free["entry"] == "Today's session is ready: Higher pitch"
     entered = case["entered"]
     assert (entered["selectShown"], entered["sessionShown"], entered["entryShown"]) == (
         False,
         True,
         False,
     )
-    assert entered["line"] == ["Today's session", "0 of 4 done"]
-    assert entered["steps"] == ["current", "upcoming", "upcoming", "upcoming"]
+    assert entered["line"] == ["Today's session", "0 of 3 done"]
+    assert entered["steps"] == ["current", "upcoming", "upcoming"]
     assert (entered["caption"], entered["exercise"], entered["context"]) == (
         "Warmup, 2 min",
         "sovte-warmup",
         CONTEXT,
     )
     opened = case["opened"]
-    assert opened["name"] == "Bright & steady"
+    assert opened["name"] == "Higher pitch"
     assert opened["paragraphs"] == [
-        "Bright & steady",
-        "Today's session, 4 stages, about 9 minutes",
+        "Higher pitch",
+        "Today's session, 3 stages, about 7 minutes",
         "Feedback comes from Take settings, the same for every stage. "
         "A carryover stage is always Blind.",
     ]
     assert opened["rows"] == [
         ["1", "Warmup, straw hum", "Warmup, 2 min", "Now"],
-        ["2", "Resonance target", "Drill, 3 min", ""],
-        ["3", "Phrase, read a line", "Phrase, 2 min", ""],
-        ["4", "Carryover, say it like you'd say it", "Carryover, 2 min, gauges off", ""],
+        ["2", "Pitch glide", "Drill, 3 min", ""],
+        ["3", "Carryover, say it like you'd say it", "Carryover, 2 min, gauges off", ""],
     ]
-    assert opened["current"] == ["step", None, None, None]
-    assert opened["disabled"] == [False] * 5
+    assert opened["current"] == ["step", None, None]
+    assert opened["disabled"] == [False] * 4
     second = case["second"]
     assert (second["steps"], second["caption"], second["exercise"], second["sheetClosed"]) == (
-        ["upcoming", "current", "upcoming", "upcoming"],
+        ["upcoming", "current", "upcoming"],
         "Drill, 3 min",
-        "resonance-target",
+        "pitch-glide",
         True,
     )
     first = case["first"]
     assert (first["steps"], first["exercise"]) == (
-        ["current", "upcoming", "upcoming", "upcoming"],
+        ["current", "upcoming", "upcoming"],
         "sovte-warmup",
     )
     exited = case["exited"]
@@ -321,7 +324,7 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
     ) == (True, False, True, "")
     carryover = case["carryover"]
     assert (carryover["steps"], carryover["caption"]) == (
-        ["upcoming", "upcoming", "upcoming", "current"],
+        ["upcoming", "upcoming", "current"],
         "Carryover, 2 min, gauges off",
     )
     assert carryover["lock"] == ["Blind for this stage", "note"]
@@ -337,17 +340,17 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     """While a take runs, the session header names the stage and the take's time against the
     stage's length, in the page and in the Running header; the sheet's stages and Switch to free
     practice wait while a take runs or a recap decision pends (a pick mid-recap does not move the
-    rung either); a saved take records its stage and plan and advances; Discard never completes
-    the rung, and only Save advances; the last rung announces completion and every stage reads
-    Saved."""
+    rung either); a saved take records its stage and plan and advances to Pitch glide; Discard
+    never completes the rung, and only Save advances; the last rung announces completion and
+    every stage reads Saved."""
     case = flow["guided_ladder_take_lifecycle"]
     running = case["running"]
     assert running["header"] == {
-        "line": ["1 of 4: Warmup, straw hum", "Warmup, 0:48 of 2:00"],
-        "steps": ["current", "upcoming", "upcoming", "upcoming"],
+        "line": ["1 of 3: Warmup, straw hum", "Warmup, 0:48 of 2:00"],
+        "steps": ["current", "upcoming", "upcoming"],
     }
     assert running["slot"] is True
-    assert running["slotLine"] == ["1 of 4: Warmup, straw hum", "Warmup, 0:48 of 2:00"]
+    assert running["slotLine"] == ["1 of 3: Warmup, straw hum", "Warmup, 0:48 of 2:00"]
     note = "The stages and free practice open again once this take is saved or discarded."
     assert (running["rows"], running["free"], running["note"]) == (True, True, note)
     assert running["labelAfterLockedClick"] == "Warmup, straw hum"
@@ -356,29 +359,29 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
         "free": True,
         "note": note,
         "saveHintShown": True,
-        "header": ["Today's session", "0 of 4 done"],
+        "header": ["Today's session", "0 of 3 done"],
     }
     assert case["labelAfterLockedClick"] == "Warmup, straw hum"
     assert case["labelAfterRecapPick"] == "Warmup, straw hum"
     assert case["record"]["stage_kind"] == "warmup"
-    assert case["record"]["plan_id"] == "guided-bright"
+    assert case["record"]["plan_id"] == "guided-lift"
     assert case["record"]["exercise_id"] == "sovte-warmup"
-    assert case["afterSave"] == "Resonance target"
+    assert case["afterSave"] == "Pitch glide"
     assert case["afterSaveHeader"] == {
-        "line": ["Today's session", "1 of 4 done"],
-        "steps": ["done", "current", "upcoming", "upcoming"],
+        "line": ["Today's session", "1 of 3 done"],
+        "steps": ["done", "current", "upcoming"],
     }
     assert case["emptySaveShown"] is False
-    assert case["afterEmptyDiscard"] == "Resonance target"
-    assert case["afterRealDiscard"] == "Resonance target"
-    assert case["afterSaveAfterDiscards"] == "Phrase, read a line"
+    assert case["afterEmptyDiscard"] == "Pitch glide"
+    assert case["afterRealDiscard"] == "Pitch glide"
+    assert case["afterSaveAfterDiscards"] == "Carryover, say it like you'd say it"
     assert case["completeContext"] == (
         "Session complete. Open the session to go back to a stage, or switch to free practice."
     )
     assert case["completeHeader"] == {
-        "line": ["Today's session", "All 4 stages done"],
-        "steps": ["done", "done", "done", "done"],
+        "line": ["Today's session", "All 3 stages done"],
+        "steps": ["done", "done", "done"],
     }
-    assert [row[0] for row in case["completeRows"]] == ["", "", "", ""]
-    assert [row[3] for row in case["completeRows"]] == ["Saved", "Saved", "Saved", "Saved"]
-    assert case["completeEntry"] == "Today's session: Bright & steady, all 4 done"
+    assert [row[0] for row in case["completeRows"]] == ["", "", ""]
+    assert [row[3] for row in case["completeRows"]] == ["Saved", "Saved", "Saved"]
+    assert case["completeEntry"] == "Today's session: Higher pitch, all 3 done"

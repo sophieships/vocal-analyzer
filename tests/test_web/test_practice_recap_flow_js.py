@@ -340,23 +340,23 @@ def test_a_failed_held_take_delete_keeps_the_recap_for_retry(flow) -> None:
 # The old plan's session header between takes, with stage 1 current, and its stage 1 exercise.
 OLD_PLAN_WAITING = {
     "header": {
-        "line": ["Today's session", "0 of 4 done"],
-        "steps": ["current", "upcoming", "upcoming", "upcoming"],
+        "line": ["Today's session", "0 of 3 done"],
+        "steps": ["current", "upcoming", "upcoming"],
     },
     "entry": None,
     "exercise": "sovte-warmup",
     "title": "Warmup, straw hum",
 }
-# The new goal's plan, Warm & dark, which drops the warmup: offered, then entered on its stage 1.
-NEW_PLAN_ENTRY = "Today's session is ready: Warm & dark"
+# The new goal's plan, Lower pitch, which drops the warmup: offered, then entered on its stage 1.
+NEW_PLAN_ENTRY = "Today's session is ready: Lower pitch"
 NEW_PLAN_ENTERED = {
     "header": {
-        "line": ["Today's session", "0 of 3 done"],
-        "steps": ["current", "upcoming", "upcoming"],
+        "line": ["Today's session", "0 of 2 done"],
+        "steps": ["current", "upcoming"],
     },
     "entry": None,
-    "exercise": "resonance-target",
-    "title": "Resonance target",
+    "exercise": "pitch-glide",
+    "title": "Pitch glide",
 }
 
 
@@ -369,7 +369,7 @@ def test_a_goal_chosen_in_settings_waits_for_the_recap_save(flow) -> None:
     assert case["waiting"] == {**OLD_PLAN_WAITING, "requests": 1}
     assert case["record"] == {
         "exercise_id": "sovte-warmup",
-        "plan_id": "guided-bright",
+        "plan_id": "guided-lift",
         "stage_kind": "warmup",
     }
     saved = case["saved"]

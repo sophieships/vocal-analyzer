@@ -94,7 +94,8 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   });
   await c.activate();
   assert.deepEqual(events, ['build', 'desktop', 'gauge:f0', 'activate', 'exercise:free', 'contour:free', 'library', 'records']);
-  assert.equal(libraryNote.textContent, '25 seconds of pitch practice');
+  // The pitch items: warmup 8 s, Pitch glide 8 s, phrase 9 s and carryover 8 s.
+  assert.equal(libraryNote.textContent, '33 seconds of pitch practice');
   events.length = 0;
   await c.pick('phrase-read');
   assert.deepEqual(events, ['exercise:phrase-read', 'contour:phrase-read']);
@@ -186,23 +187,29 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   assert.equal(requests.length, 1);
   requests[0].resolve(library('refreshed'));
   await Promise.all([reload, pending]);
-  assert.equal(loadedTitle, 'Resonance target refreshed');
+  assert.equal(loadedTitle, 'Pitch glide refreshed');
   await c.hooks.loadExercises().then(() => { loadedTitle = c.hooks.ui.exerciseTitle.textContent; });
-  assert.equal(loadedTitle, 'Resonance target refreshed');
+  assert.equal(loadedTitle, 'Pitch glide refreshed');
   assert.equal(requests.length, 1);
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 1);
-  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance target refreshed');
+  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Pitch glide refreshed');
   await c.start();
   c.hooks.reloadExercisesAfterTake(true);
   c.hooks.reloadExercisesAfterTake(false);
   c.hooks.reloadExercisesAfterTake(true);
   assert.equal(requests.length, 1);
   await c.stop('reload-take');
-  // The full reload also waits for the recap's decision.
-  assert.equal(requests.length, 1);
-  await c.discard();
+  // A Pitch glide take scores in cents, so the adaptive pitch target reloads the items when it
+  // ends; that reload keeps the rung, and the full reload still waits for the recap's decision.
   assert.equal(requests.length, 2);
-  requests[1].resolve(library('new goal'));
+  requests[1].resolve(library('after take'));
+  await drain();
+  assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 1);
+  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Pitch glide after take');
+  assert.equal(requests.length, 2);
+  await c.discard();
+  assert.equal(requests.length, 3);
+  requests[2].resolve(library('new goal'));
   await drain();
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 0);
   await c.click(c.hooks.ui.sessionEntryBtn);
@@ -210,11 +217,11 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   let settled = false;
   const full = c.hooks.reloadExercisesAfterTake(false).then(() => { settled = true; });
   const items = c.hooks.reloadExercisesAfterTake(true);
-  requests[2].resolve(library('stale'));
+  requests[3].resolve(library('stale'));
   await drain();
   assert.equal(settled, false);
-  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Resonance target new goal');
-  requests[3].resolve(library('latest'));
+  assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Pitch glide new goal');
+  requests[4].resolve(library('latest'));
   await Promise.all([full, items]);
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 0);
   await c.click(c.hooks.ui.sessionEntryBtn);

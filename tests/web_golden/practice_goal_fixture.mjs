@@ -5,18 +5,20 @@ import { defaultBootBodies } from "./boot-fetch.mjs";
 import { guidedBodies, text } from "./practice_flow_fixture.mjs";
 
 // A fake server whose exercise list follows the saved goal: each goal's
-// library carries its own Resonance target cue and plan rationale.
+// library carries its own Resonance target cue and the plan the server builds for that goal.
 // `edit[goal]` changes that goal's library further.
 export function goalServer(edit = {}) {
-  const library = (resonanceCue, rationale) => {
+  const library = (resonanceCue, plan) => {
     const body = guidedBodies().exercises;
     body.items.find((item) => item.id === "resonance-target").cue = resonanceCue;
-    body.session_plan.rationale = rationale;
+    Object.assign(body.session_plan, plan);
     return body;
   };
   const libraries = {
-    feminine_reference: library("Keep it bright.", "today leans brighter."),
-    masculine_reference: library("Let it go warm and dark.", "today leans darker."),
+    feminine_reference: library("Keep it bright.", { plan_id: "guided-lift", title: "Higher pitch",
+      rationale: "A starter session that works on raising pitch toward your band. It changes as you save takes." }),
+    masculine_reference: library("Let it go warm and dark.", { plan_id: "guided-settle", title: "Lower pitch",
+      rationale: "A starter session that works on lowering pitch toward your band. It changes as you save takes." }),
   };
   for (const [goal, change] of Object.entries(edit)) change(libraries[goal]);
   let goal = "feminine_reference";
