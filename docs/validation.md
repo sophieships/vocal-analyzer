@@ -63,6 +63,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   samples the Burg track at 20%, 50% and 80% of the vowel interval. The suite
   reports errors and missingness for isolated English vowels, including high-F0
   tokens.
+- Ceiling-selection changes are judged by `make bench-ceiling-scorecard` (BENCHMARKS.md).
 - SpAA-LAB Vowels supplies v0.3 gold-standard continuity checks. Review-pinned
   whole-recording F1–F3 medians on licensed sustained vowels check reproducibility
   alongside the sustained-vowel baseline.

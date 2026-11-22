@@ -112,22 +112,6 @@ assert.deepStrictEqual(M.resampleToGrid([], 0.1).values, []);
 assert.deepStrictEqual(M.resampleToGrid(null, 0.1).values, []);
 assert.deepStrictEqual(M.resampleToGrid([[0, 1]], 0).values, []);
 
-// peakEnvelope: min/max bracket every raw sample in the bucket (the
-// waveform must not alias to whichever single sample a pan frame hits).
-const wave = [0.1, -0.5, 0.3, 0.2, 0.9, -0.1, 0.0, 0.05];
-const env = M.peakEnvelope(wave, 4, 1); // 4 samples per 1s bucket
-assert.strictEqual(env.mins.length, 2);
-assert.strictEqual(env.mins[0], -0.5);
-assert.strictEqual(env.maxs[0], 0.3);
-assert.strictEqual(env.mins[1], -0.1);
-assert.strictEqual(env.maxs[1], 0.9);
-assert.strictEqual(env.peak, 0.9, 'peak is the largest |sample|');
-
-// peakEnvelope: degenerate inputs stay empty and silent.
-assert.deepStrictEqual(M.peakEnvelope([], 4, 1).mins, []);
-assert.strictEqual(M.peakEnvelope([0.5], 0, 1).peak, 0);
-assert.strictEqual(M.peakEnvelope([0.5], 4, 0).peak, 0);
-
 // niceTicks: round-number ticks spanning [lo, hi] (~count of them). A padded
 // pitch range yields the prototype's 100/150/200/250.
 assert.deepStrictEqual(M.niceTicks(80, 275, 4), [100, 150, 200, 250], 'pitch scale');

@@ -16,7 +16,6 @@ from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_COARSE_STRIDE,
     _select_formant_analysis_corridor,
     prepare_formant_analysis,
-    select_formant_ceiling_corridor,
 )
 from vocal_analyzer.engine.formant_scoring import _TrackScore
 from vocal_analyzer.engine.formants import (
@@ -201,18 +200,6 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
     # raised) — is the lowest-cost survivor; refine neighbors score higher and
     # do not displace it.
     assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[CORRIDOR_COARSE_STRIDE])
-
-
-def test_select_formant_ceiling_corridor_raises_when_all_candidates_fail():
-    class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
-            raise parselmouth.PraatError("boom")
-
-    with pytest.raises(parselmouth.PraatError, match="Corridor ceiling search failed"):
-        select_formant_ceiling_corridor(
-            _FakeSound(),
-            np.array([0.1, 0.2]),
-        )
 
 
 def test_corridor_threads_max_number_of_formants():

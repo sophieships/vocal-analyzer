@@ -32,7 +32,7 @@ import {dropMeasurements, openMeasurements, renderMeasurements, setMeasurementsH
     renderStudio(lastResult);
   });
 
-  export function renderStudio(input: AnalysisReport) {
+  function renderStudio(input: AnalysisReport) {
     const result = input as StudioReport;
     lastResult = result;
     lastResonanceUnit = resonanceUnit();
@@ -42,7 +42,7 @@ import {dropMeasurements, openMeasurements, renderMeasurements, setMeasurementsH
     renderMeasurements({ ...reading, notice: function (title, caption) { onStatus?.(title, caption); } });
   }
 
-  export function clearStudio() {
+  function clearStudio() {
     lastResult = null;
     lastResonanceUnit = null;
     recording = null;

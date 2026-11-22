@@ -1,5 +1,5 @@
 export const STORAGE_KEY = 'va.remoteAuthKey';
-export const HEADER = 'X-Vocal-Auth';
+const HEADER = 'X-Vocal-Auth';
 const MUTATING = ['POST', 'PUT', 'PATCH', 'DELETE'];
 type StorageWindow = Pick<Window, 'localStorage'>;
 

@@ -140,6 +140,6 @@ target = 0.8
 "browser-e2e" = 345
 "changes" = 12
 "docs-and-shell" = 24
-"lint-and-test (3.11)" = 479
+"lint-and-test (3.11)" = 233
 "packaged-artifacts" = 78
 "repo-gates" = 13

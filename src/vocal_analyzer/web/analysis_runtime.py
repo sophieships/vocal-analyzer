@@ -164,12 +164,6 @@ def _update_job(
     return True
 
 
-def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
-    """Test seam: one durable job in wire-snapshot form."""
-    job = _get_job_store().get(job_id)
-    return None if job is None else _job_to_snapshot(job)
-
-
 def shutdown_resources() -> None:
     """Clean up executor threads and temporary upload artifacts."""
     _executor.shutdown(wait=False, cancel_futures=True)

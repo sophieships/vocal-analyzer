@@ -1,10 +1,9 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
-recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live take" /
-"median N Hz" language rendered in the Recordings library's rows and
-the reading's header. Before consolidation the three hand-copied sets had
-drifted (null/negative durations, toFixed-vs-Math.round medians) — these
-tests pin the one behavior. Skips without node.
+recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live take"
+language rendered in the Recordings library's rows and the reading's header.
+Before consolidation the three hand-copied sets had drifted (null/negative
+durations) — these tests pin the one behavior. Skips without node.
 """
 
 from __future__ import annotations
@@ -92,11 +91,6 @@ assert.deepStrictEqual(F.recordingWhen({ timestamp: in2001, duration_seconds: 66
   { date: 'Jun 7, 2001', length: '1:07' });
 assert.deepStrictEqual(F.recordingWhen({}), { date: null, length: null });
 
-// medianHz: one rounding rule (Math.round) for every surface.
-assert.strictEqual(F.medianHz(189.2), 'median 189 Hz');
-assert.strictEqual(F.medianHz(140.5), 'median 141 Hz', 'half rounds up everywhere');
-assert.strictEqual(F.medianHz(null), null);
-assert.strictEqual(F.medianHz(NaN), null);
 
 console.log('OK');
 """

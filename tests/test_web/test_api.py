@@ -1417,7 +1417,7 @@ def test_reconcile_tolerates_a_corrupt_completed_blob(client):
 
     job_maintenance.reconcile_abandoned_jobs()
 
-    assert analysis_runtime._get_job_snapshot("abandoned1")["status"] == "error"
+    assert analysis_runtime._get_job_store().get("abandoned1").status == "error"
 
 
 _DAY_SECONDS = 24 * 60 * 60

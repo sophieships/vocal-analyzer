@@ -17,7 +17,6 @@ from vocal_analyzer.engine._whisper_faster import (
     _MODEL_CACHE_MAX_SIZE,
     _MODEL_CONSTRUCTION_LOCKS,
     _require_faster_whisper,
-    clear_whisper_model_cache,
     transcribe_faster_whisper,
 )
 from vocal_analyzer.engine.transcription import transcribe_audio
@@ -56,9 +55,11 @@ def _make_mock_faster_whisper(
 
 @pytest.fixture(autouse=True)
 def _clear_whisper_cache():
-    clear_whisper_model_cache()
+    _MODEL_CACHE.clear()
+    _MODEL_CONSTRUCTION_LOCKS.clear()
     yield
-    clear_whisper_model_cache()
+    _MODEL_CACHE.clear()
+    _MODEL_CONSTRUCTION_LOCKS.clear()
 
 
 def test_require_faster_whisper_raises_when_not_installed():
@@ -265,26 +266,6 @@ def test_failed_model_load_does_not_leak_construction_lock():
         assert ("tiny", "cpu", "int8") not in _MODEL_CONSTRUCTION_LOCKS
 
         transcribe_faster_whisper(Path("second.wav"), "tiny")
-
-    assert mock_module.WhisperModel.call_count == 2
-
-
-def test_clear_whisper_model_cache_forces_reconstruction():
-    segments = [
-        _FakeSegment(
-            text=" hi",
-            words=[_FakeWord(start=0.0, end=0.2, word=" hi")],
-        )
-    ]
-    mock_module = _make_mock_faster_whisper(segments)
-
-    with patch(
-        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
-        return_value=mock_module,
-    ):
-        transcribe_faster_whisper(Path("one.wav"), "tiny")
-        clear_whisper_model_cache()
-        transcribe_faster_whisper(Path("two.wav"), "tiny")
 
     assert mock_module.WhisperModel.call_count == 2
 

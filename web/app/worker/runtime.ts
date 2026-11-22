@@ -3,12 +3,6 @@ import { mappedError } from './errors';
 import { parseRuntimeManifest, fetchVerifiedAsset } from '../packages/manifest';
 import type { Asset } from '../packages/manifest';
 
-/** A JavaScript reference to a Python object. Python keeps the object alive until `destroy`. */
-export interface PyProxy {
-  (...args: unknown[]): unknown;
-  get(key: unknown): unknown;
-  destroy(): void;
-}
 export interface Pyodide {
   FS: { writeFile(path: string, bytes: Uint8Array): void; unlink(path: string): void; mkdirTree(path: string): void };
   globals: { set(name: string, value: unknown): void; delete(name: string): void };

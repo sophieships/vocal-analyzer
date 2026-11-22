@@ -62,7 +62,7 @@ export function shows(state: Reading, id: string) {
   return state.kind === 'comparing' ? state.a === id || state.b === id : openId(state) === id;
 }
 
-export function step(state: Reading, event: ReadingEvent): Reading {
+function step(state: Reading, event: ReadingEvent): Reading {
   switch (event.type) {
     case 'route': {
       const {id, vs} = event;
@@ -113,7 +113,7 @@ export function step(state: Reading, event: ReadingEvent): Reading {
 }
 
 /** Each state's effect scopes: the recording's audio and editing outlast its re-analysis. */
-export function scopes(state: Reading): string[] {
+function scopes(state: Reading): string[] {
   switch (state.kind) {
     case 'library': return ['library'];
     case 'following': return ['follow ' + state.jobId];
@@ -248,7 +248,7 @@ async function attachAudio(host: ReadingHost, id: string, session: Session, {sig
   }
 }
 
-export function enter(host: ReadingHost) {
+function enter(host: ReadingHost) {
   return function enterScope(state: Reading, scope: string, effects: Effects<ReadingEvent>) {
     const {dispatch} = effects;
     const close = () => dispatch({type: 'close'});

@@ -147,7 +147,7 @@ class CompareOverlay {
   }
 }
 
-export function clear() {
+function clear() {
   if (state) {
     state.overlay.destroy();
     state.audios.a.pause();
@@ -160,7 +160,7 @@ export function clear() {
 }
 
 /** Disables "Re-analyze … the same way" while that re-analysis runs. */
-export function setBusy(busy: boolean) {
+function setBusy(busy: boolean) {
   for (const node of host?.querySelectorAll<HTMLButtonElement>('.va-compare__method button') ?? []) node.disabled = busy;
 }
 
@@ -275,7 +275,7 @@ function movedSection(model: CompareModel) {
   ]});
 }
 
-export function render(model: CompareModel) {
+function render(model: CompareModel) {
   clear();
   const title = 'Compare ' + dateOf(model, 'a') + ' and ' + dateOf(model, 'b');
   const heading = el('h1', {class: 'va-compare__title', text: title, attrs: {tabindex: '-1'}});
