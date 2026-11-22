@@ -1,5 +1,6 @@
 """Research-local formant suite tests using invented rows and generated audio."""
 
+import csv
 import hashlib
 import io
 import wave
@@ -16,7 +17,7 @@ from benchmarks import archive_cache, transfer
 from benchmarks.validation import arctic_egg_derive, hillenbrand, hillenbrand_analysis
 from benchmarks.validation.hillenbrand import Acoustics, Identification, Timing, Token
 from benchmarks.validation.hillenbrand_analysis import CONFIG, Comparison, f0_bin, score_token
-from benchmarks.validation.hillenbrand_report import _f4_flags, _metric, render_report
+from benchmarks.validation.hillenbrand_report import _f4_flags, _metric, render_report, write_result
 from vocal_analyzer.engine.analyzer import analyze_workspace, prepare_analysis_workspace
 from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
@@ -353,3 +354,26 @@ def test_wav_decoder_reuses_shared_pcm_and_checks_corpus_format(monkeypatch) -> 
         monkeypatch.setattr(arctic_egg_derive, "read_wav", lambda _, decoded=decoded: decoded)
         with pytest.raises(ValueError, match="Unexpected WAV format"):
             hillenbrand_analysis._read_wav(token)
+
+
+def test_written_result_has_the_report_and_one_csv_row_per_token(tmp_path: Path) -> None:
+    result = score_token(_synthetic_token()[0])
+    ref = (400, 1800, 3000, 4250)
+    rows = []
+    for estimate in ((410, 1790, 3010, 4300.04), (410, 1790, 3010, None)):
+        comparisons = {**result.comparisons, "saved": Comparison(ref, estimate)}
+        rows.append(replace(result, comparisons=comparisons, f5_hz=4260.0))
+
+    write_result(tmp_path / "out", rows)
+
+    assert "Mean absolute judge difference" in (tmp_path / "out" / "report.md").read_text()
+    with (tmp_path / "out" / "tokens.csv").open(newline="") as handle:
+        written = list(csv.DictReader(handle))
+    assert [row["token"] for row in written] == ["w99ey", "w99ey"]
+    assert [row["saved_f4_error_hz"] for row in written] == ["50.0", ""]
+    assert [(row["f4_hz"], row["f5_hz"]) for row in written] == [
+        ("4300.04", "4260.0"),
+        ("", "4260.0"),
+    ]
+    assert [row["f5_matches"] for row in written] == ["True", "True"]
+    assert written[0]["group"] == "women"
