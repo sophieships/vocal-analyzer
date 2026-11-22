@@ -81,3 +81,23 @@ def test_nested_nonfinite_context_and_segment_scores_have_json_safe_errors(clien
         assert response.status_code == 422
         assert "record_id" not in response.json()["message"]
         json.dumps(response.json(), allow_nan=False)
+
+
+def test_validation_details_keep_each_error_and_send_a_nonfinite_input_as_text(
+    client, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.db"
+    )
+    response = client.post("/api/v1/practice-records", content=json.dumps({
+        "record_id": "0a9100d0-0000-4000-8000-0000000000ad", "duration_seconds": 5,
+        "error_unit": "cents", "median_offset": float("nan"),
+    }), headers={"content-type": "application/json"})
+
+    assert response.status_code == 422
+    assert response.json()["details"]["errors"] == [{
+        "type": "finite_number",
+        "loc": ["body", "median_offset"],
+        "msg": "Input should be a finite number",
+        "input": "nan",
+    }]
