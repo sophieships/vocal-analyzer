@@ -181,6 +181,7 @@ def render_report(results: list[TokenResult]) -> str:
     duration = sum(row.duration_s for row in results)
     used = sum(row.ceiling_search_ran for row in results)
     reduced = sum(row.reduced_order_search_ran for row in results)
+    refit = sum(row.f4_refit_adopted for row in results)
     judge_gap = mean(row.judge_difference_ms for row in results)
     outside = sum(row.judge_marks_outside_nucleus for row in results)
     introduction = f"""# Hillenbrand 1995 natural-speech formant benchmark
@@ -188,7 +189,8 @@ def render_report(results: list[TokenResult]) -> str:
 Each table uses one full corpus run from `make bench-hillenbrand`.
 
 The suite measured {len(results):,} /hVd/ tokens ({duration:.2f} s). The ceiling search selected
-a ceiling for {used:,} tokens and tried reduced order on {reduced:,} tokens.
+a ceiling for {used:,} tokens, tried reduced order on {reduced:,} tokens and took F4 from a
+four-formant refit on {refit:,} tokens.
 [1995 vowel study](https://doi.org/10.1121/1.411872)
 
 The saved and heuristic rows compare whole-recording medians with `vowdata.dat` steady-state
@@ -217,7 +219,7 @@ def write_result(output: Path, results: list[TokenResult]) -> None:
     with (output / "tokens.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         identifiers = "token group vowel f0_bin ceiling_hz heuristic_ceiling_hz"
-        search_flags = "ceiling_search_ran reduced_order_search_ran"
+        search_flags = "ceiling_search_ran reduced_order_search_ran f4_refit_adopted"
         f4_flags = (
             "b4_gt_600_hz f4_f3_gap_le_400_hz f4_low f5_matches broad_pole_candidate"
             " broad_pole_in_judge_window"
@@ -240,6 +242,7 @@ def write_result(output: Path, results: list[TokenResult]) -> None:
                     row.heuristic_ceiling_hz,
                     row.ceiling_search_ran,
                     row.reduced_order_search_ran,
+                    row.f4_refit_adopted,
                     *saved.estimate_hz,
                     row.f5_hz,
                     row.f4_bandwidth_hz,
