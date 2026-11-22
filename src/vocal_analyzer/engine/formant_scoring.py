@@ -106,29 +106,12 @@ class _TrackScore:
     bandwidths: FormantMedians
 
 
-def _sample_track(
-    read: Callable[[int, float], float], index: int, times: np.ndarray
-) -> np.ndarray:
+def _sample_track(read: Callable[[int, float], float], index: int, times: np.ndarray) -> np.ndarray:
     return np.array([read(index, t) for t in times])
 
 
 def _median_or_nan(values: np.ndarray) -> float:
     return float(np.median(values)) if len(values) else math.nan
-
-
-def _sample_upper_track(
-    read: Callable[[int, float], float], index: int, voiced_times: np.ndarray
-) -> np.ndarray:
-    """Sample an F4 or F5 frequency or bandwidth track; NaN where Praat cannot read it."""
-    try:
-        return _sample_track(read, index, voiced_times)
-    except parselmouth.PraatError:
-        # An unreadable upper track is undefined, which the F4 retry treats as no support.
-        return np.full(len(voiced_times), math.nan)
-
-
-def _positive_median(values: np.ndarray) -> float:
-    return _median_or_nan(values[np.isfinite(values) & (values > 0)])
 
 
 def _score_formant_track(
@@ -251,28 +234,67 @@ class _CorridorCandidate:
     plausible: bool
 
 
-# Same-ceiling F4 retry (#1351). A five-formant Burg fit can put a broad pole in the
-# fourth slot and the fourth resonance in the fifth. The retry looks for that pattern in
-# the winning fit (median F4 bandwidth above 900 Hz, median F5 bandwidth at most the
-# 600 Hz limit) and refits with four formants at the same ceiling. On the 1,668
-# Hillenbrand vowels a 600 Hz trigger with no F5 check changed 237 tokens and raised
-# saved F4 and F3 error; all thresholds here were chosen on that corpus (see
-# docs/validation-method-changes.md).
+# Same-ceiling F4 refit (#1351). A five-formant Burg fit can put a broad pole in the
+# fourth slot and the fourth resonance in the fifth, so the saved F4 falls between the
+# real F3 and F4. When the winning fit has five formants and shows that pattern, the
+# search refits four formants at the same ceiling and takes only F4 from the refit: the
+# refit raises F1-F3 by a few percent, which made saved F3 worse on the Hillenbrand
+# vowels. Every threshold below was chosen on those 1,668 vowels
+# (docs/validation-method-changes.md).
+F4_RETRY_ORDER = 5
+# The pattern: a median F4 bandwidth above this, and a median F5 bandwidth at most
+# ``FORMANT_BANDWIDTH_LIMIT_HZ``.
 F4_RETRY_BANDWIDTH_HZ = 900.0
-# The refit's F4 must be usable on at least this share of the frames where the
-# five-formant F4 was usable.
-F4_RETRY_MIN_SUPPORT = 0.5
-# Largest rise in roughness plus F1-F3 bandwidth cost (the ranking cost without its
-# identity term) that the refit may bring.
-F4_RETRY_MAX_COST_RISE = 12.0
+# The pattern must also show one of two stronger signs: an F4 median at most this far
+# above the F3 median, or a median F4 bandwidth of at least F4_RETRY_WIDE_BANDWIDTH_HZ.
+F4_RETRY_MAX_F4_F3_GAP_HZ = 600.0
+F4_RETRY_WIDE_BANDWIDTH_HZ = 1200.0
 
 
-def _has_broad_f4(best: _CorridorCandidate, voiced_times: np.ndarray) -> bool:
+@dataclass(frozen=True)
+class _UsableFormant:
+    """One formant's readings at or below the ceiling and its median bandwidth over them."""
+
+    values: np.ndarray
+    bandwidth_hz: float
+
+
+def _usable_formant(
+    candidate: _CorridorCandidate,
+    index: int,
+    voiced_times: np.ndarray,
+    in_band: Callable[[float, float], bool],
+) -> _UsableFormant:
+    """Read formant *index* where *in_band* accepts it at the candidate's ceiling.
+
+    *in_band* is ``formant_analysis.is_formant_within_ceiling``, the rule the saved
+    whole-recording medians use, so the frequency and bandwidth medians read the frames
+    that the saved F4 reads.
+    """
+    formant = candidate.formant
+    values = _sample_track(formant.get_value_at_time, index, voiced_times)
+    usable = np.array(
+        [in_band(value, candidate.formant_ceiling_hz) for value in values], dtype=bool
+    )
+    widths = _sample_track(formant.get_bandwidth_at_time, index, voiced_times[usable])
+    return _UsableFormant(values[usable], _median_or_nan(widths))
+
+
+def _has_broad_f4(
+    best: _CorridorCandidate,
+    voiced_times: np.ndarray,
+    *,
+    in_band: Callable[[float, float], bool],
+) -> bool:
     """True when the winner's F4 is broad and a narrow resonance sits in the fifth slot."""
-    width = best.formant.get_bandwidth_at_time
-    b4 = _positive_median(_sample_upper_track(width, 4, voiced_times))
-    b5 = _positive_median(_sample_upper_track(width, 5, voiced_times))
-    return b4 > F4_RETRY_BANDWIDTH_HZ and b5 <= FORMANT_BANDWIDTH_LIMIT_HZ
+    f4 = _usable_formant(best, 4, voiced_times, in_band)
+    f5 = _usable_formant(best, 5, voiced_times, in_band)
+    if not (
+        f4.bandwidth_hz > F4_RETRY_BANDWIDTH_HZ and f5.bandwidth_hz <= FORMANT_BANDWIDTH_LIMIT_HZ
+    ):
+        return False
+    gap = _median_or_nan(f4.values) - best.track.medians[2]
+    return gap <= F4_RETRY_MAX_F4_F3_GAP_HZ or f4.bandwidth_hz >= F4_RETRY_WIDE_BANDWIDTH_HZ
 
 
 def _ranking_cost(candidate: _CorridorCandidate, consensus: FormantMedians | None) -> float:
@@ -291,33 +313,17 @@ def _adopt_f4_refit(
     *,
     in_band: Callable[[float, float], bool],
 ) -> bool:
-    """Return whether the four-formant refit replaces the five-formant winner.
+    """Return whether the four-formant refit supplies F4 in place of the winner's.
 
-    The refit must keep plausible F1-F3 identities, put an in-band F4 that is narrower
-    than the winner's, keep F4 support on enough frames, and not raise the roughness
-    plus bandwidth cost by more than ``F4_RETRY_MAX_COST_RISE``. *in_band* is
-    ``formant_analysis.is_formant_within_ceiling``, which decides whether an F4 reading
-    is usable at the winner's ceiling.
+    The refit must have plausible F1-F3 medians, each within
+    ``FORMANT_IDENTITY_TOLERANCE_RATIO`` of the winner's, so that its fourth slot holds
+    the next resonance above the same F3. Its median F4 bandwidth over usable frames must
+    be below the winner's; a refit with no usable F4 has a NaN median and fails.
     """
-    ceiling = best.formant_ceiling_hz
-
-    def f4(candidate: _CorridorCandidate) -> tuple[np.ndarray, float]:
-        values = _sample_upper_track(candidate.formant.get_value_at_time, 4, voiced_times)
-        widths = _sample_upper_track(candidate.formant.get_bandwidth_at_time, 4, voiced_times)
-        usable = np.array([in_band(value, ceiling) for value in values], dtype=bool)
-        return values[usable], _positive_median(widths)
-
-    base_values, base_width = f4(best)
-    refit_values, refit_width = f4(refit)
-    cost_rise = _ranking_cost(refit, None) - _ranking_cost(best, None)
-    return (
-        refit.plausible
-        and _identity_cost(refit.track.medians, best.track.medians) == 0
-        and in_band(_median_or_nan(refit_values), ceiling)
-        and refit_width < base_width
-        and len(refit_values) >= F4_RETRY_MIN_SUPPORT * len(base_values)
-        and cost_rise <= F4_RETRY_MAX_COST_RISE
-    )
+    if not refit.plausible or _identity_cost(refit.track.medians, best.track.medians) > 0:
+        return False
+    base = _usable_formant(best, 4, voiced_times, in_band)
+    return _usable_formant(refit, 4, voiced_times, in_band).bandwidth_hz < base.bandwidth_hz
 
 
 def _consensus_medians(candidates: list[_CorridorCandidate]) -> FormantMedians | None:

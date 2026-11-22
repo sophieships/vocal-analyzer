@@ -31,47 +31,60 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "formants.per_vowel.evidence.mean_stability": "3",
 }
 
-# Versions for the F1-F3 order search and for an adopted same-ceiling F4 refit.
-_REDUCED_ORDER_METHOD_VERSIONS: dict[str, tuple[str, str]] = {
-    **{f"formants.f{i}_median": ("5", "7") for i in (1, 2, 3)},
-    **{f"formants.whole_recording.f{i}_median": ("5", "7") for i in (1, 2, 3)},
+_REDUCED_ORDER_METHOD_VERSIONS: dict[str, str] = {
+    **{f"formants.f{i}_median": "5" for i in (1, 2, 3)},
+    **{f"formants.whole_recording.f{i}_median": "5" for i in (1, 2, 3)},
     **{
         f"{prefix}.{field}": version
         for prefix in ("formants", "formants.whole_recording")
         for field, version in (
-            ("f4_median", ("2", "3")),
-            ("formant_ceiling_hz", ("2", "3")),
-            ("formant_dispersion_hz", ("3", "4")),
-            ("vtl_cm", ("3", "4")),
+            ("f4_median", "2"),
+            ("formant_ceiling_hz", "2"),
+            ("formant_dispersion_hz", "3"),
+            ("vtl_cm", "3"),
         )
     },
-    "formants.per_vowel.formant_ceiling_hz": ("2", "3"),
-    **{f"formants.per_vowel.aggregate.f{i}_median": ("6", "8") for i in (1, 2, 3)},
+    "formants.per_vowel.formant_ceiling_hz": "2",
+    **{f"formants.per_vowel.aggregate.f{i}_median": "6" for i in (1, 2, 3)},
     **{
-        f"formants.per_vowel.evidence.{field}": ("4", "5")
+        f"formants.per_vowel.evidence.{field}": "4"
         for field in ("segment_count", "vowel_class_count", "mean_stability")
     },
     **{
-        f"formants.per_vowel.vowel_segments.{field}": ("2", "3")
+        f"formants.per_vowel.vowel_segments.{field}": "2"
         for field in (
             "start_time", "end_time", "duration", "f1", "f2", "f3",
             "stability_score", "vowel_class",
         )
     },
     **{
-        f"formants.per_vowel.vowel_summaries.{field}": ("2", "3")
+        f"formants.per_vowel.vowel_summaries.{field}": "2"
         for field in (
             "vowel_class", "count", "f1_median", "f2_median", "f3_median", "f1_std", "f2_std",
         )
     },
-    "corrected_h1_h2_db": ("3", "4"),
-    "h1_a3_db": ("3", "4"),
-    "f0_tilt_coherence.score": ("2", "3"),
-    "f0_tilt_coherence.classification": ("2", "3"),
+    "corrected_h1_h2_db": "3",
+    "h1_a3_db": "3",
+    "f0_tilt_coherence.score": "2",
+    "f0_tilt_coherence.classification": "2",
+}
+
+# An adopted same-ceiling F4 refit (#1351) replaces the saved F4, so F4 and the
+# measurements computed from it change; F1-F3 and everything built only on them do not.
+_F4_REFIT_METHOD_VERSIONS: dict[str, str] = {
+    f"{prefix}.{field}": version
+    for prefix in ("formants", "formants.whole_recording")
+    for field, version in (
+        ("f4_median", "3"),
+        ("formant_dispersion_hz", "4"),
+        ("vtl_cm", "4"),
+    )
 }
 
 # The provenance block makes every configuration-dependent method explicit.
-CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_REDUCED_ORDER_METHOD_VERSIONS)
+CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(
+    dict.fromkeys([*_REDUCED_ORDER_METHOD_VERSIONS, *_F4_REFIT_METHOD_VERSIONS])
+)
 
 # How the person's edited words are timed (models/edited_transcript.py): unchanged words keep
 # Whisper's timing and changed runs share the replaced span by character count. Forced
@@ -105,14 +118,19 @@ TRANSCRIPTION_METHOD_VERSIONS: dict[str, str] = {
 
 
 def analysis_method_versions(
-    *, ceiling_search_ran: bool, reduced_order_search_ran: bool, per_vowel_only: bool,
-    f4_refit_adopted: bool = False,
+    *,
+    ceiling_search_ran: bool,
+    reduced_order_search_ran: bool,
+    f4_refit_adopted: bool,
+    per_vowel_only: bool,
 ) -> dict[str, str]:
     """Return the method versions an analysis stamps on its result.
 
-    The F1-F3 order search (#878) changes the method when it runs, even if the
-    original order wins. The F4 retry (#1351) changes it only when its refit is
-    adopted. Flat F1-F3 aliases follow the source of the reported medians.
+    The surplus-pole retry (#878) changes the method only when the extra
+    model order is evaluated, even if the original order wins. Flat F1-F3
+    aliases distinguish whole-recording medians (5) from per-vowel-only
+    aggregates (6) under this expanded search. The F4 refit (#1351) changes
+    the method only when its F4 is adopted.
     """
     method_versions = dict(ANALYSIS_METHOD_VERSIONS)
     if ceiling_search_ran:
@@ -122,15 +140,12 @@ def analysis_method_versions(
             **{f"formants.f{i}_median": "3" for i in (1, 2, 3)},
         })
     if reduced_order_search_ran:
-        method_versions.update({
-            field: f4 if f4_refit_adopted else coarse
-            for field, (coarse, f4) in _REDUCED_ORDER_METHOD_VERSIONS.items()
-        })
+        method_versions.update(_REDUCED_ORDER_METHOD_VERSIONS)
     if per_vowel_only:
-        for i in (1, 2, 3):
-            method_versions[f"formants.f{i}_median"] = method_versions[
-                f"formants.per_vowel.aggregate.f{i}_median"
-            ]
+        version = "6" if reduced_order_search_ran else "4"
+        method_versions.update({f"formants.f{i}_median": version for i in (1, 2, 3)})
+    if f4_refit_adopted:
+        method_versions.update(_F4_REFIT_METHOD_VERSIONS)
     return method_versions
 
 

@@ -443,17 +443,14 @@ def test_whole_recording_formants_survive_implausible_dispersion(monkeypatch) ->
             # Nearly flat across formant indices: slope ≈ 33 Hz → VTL ≈ 530 cm.
             return 500.0 + 33.0 * formant_number
 
-    class _FakeAnalysis:
-        formant = _FakeFormant()
-        formant_ceiling_hz = 5500.0
-
     voiced_info = VoicedFrameInfo(
         voiced_times=np.array([0.1, 0.2, 0.3]),
         voiced_mask=np.array([True, True, True]),
         total_frames=3,
     )
 
-    result = extract_whole_recording_formants(voiced_info, analysis=_FakeAnalysis())
+    analysis = PreparedFormantAnalysis(_FakeFormant(), 5500.0)
+    result = extract_whole_recording_formants(voiced_info, analysis=analysis)
 
     assert result.formant_dispersion_hz is None
     assert result.vtl_cm is None

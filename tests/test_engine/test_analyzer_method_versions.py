@@ -95,12 +95,18 @@ def test_expanded_search_comparison_distinguishes_whole_from_per_vowel_formants(
     whole = _make_result()
     whole.formants.per_vowel = None
     whole.analysis_method_version = analysis_method_versions(
-        ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False
+        ceiling_search_ran=True,
+        reduced_order_search_ran=True,
+        f4_refit_adopted=False,
+        per_vowel_only=False,
     )
     per_vowel = _make_result()
     per_vowel.formants.whole_recording = None
     per_vowel.analysis_method_version = analysis_method_versions(
-        ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=True
+        ceiling_search_ran=True,
+        reduced_order_search_ran=True,
+        f4_refit_adopted=False,
+        per_vowel_only=True,
     )
 
     rows = _comparison_rows(whole, per_vowel)
@@ -110,40 +116,40 @@ def test_expanded_search_comparison_distinguishes_whole_from_per_vowel_formants(
     ]
 
 
-@pytest.mark.parametrize(("mode", "flat_f1"), [("both", "7"), ("per_vowel", "8")])
-def test_f4_retry_stamps_downstream_methods(sine_200hz, mode, flat_f1):
+@pytest.mark.parametrize("expanded_search", [True, False])
+def test_adopted_f4_refit_changes_f4_and_the_measurements_built_on_it(sine_200hz, expanded_search):
+    from tests.test_engine.formant_helpers import _ConstantFormant
     from vocal_analyzer.engine.method_versions import method_version
 
-    config = AnalysisConfig(formant_mode=mode)
+    config = AnalysisConfig()
     workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-    analysis = replace(
-        workspace.formant_analysis, reduced_order_search_ran=True, f4_refit_adopted=True
-    )
-    result = analyze_workspace(replace(workspace, formant_analysis=analysis), config=config)
-    versions = result.analysis_method_version
+    plain = replace(workspace.formant_analysis, reduced_order_search_ran=expanded_search)
+    refit = replace(plain, f4_formant=_ConstantFormant({4: 3900.0}))
 
-    for field, expected in {
-        "formants.f1_median": flat_f1,
-        "formants.whole_recording.f1_median": "7",
-        "formants.f4_median": "3",
-        "formants.formant_ceiling_hz": "3",
-        "formants.formant_dispersion_hz": "4",
-        "formants.whole_recording.vtl_cm": "4",
-        "formants.per_vowel.aggregate.f1_median": "8",
-        "formants.per_vowel.evidence.mean_stability": "5",
-        "formants.per_vowel.vowel_segments.f1": "3",
-        "formants.per_vowel.vowel_summaries.f2_std": "3",
-        "voice_quality.corrected_h1_h2_db": "4",
-        "voice_quality.h1_a3_db": "4",
-        "f0_tilt_coherence.score": "3",
-    }.items():
-        assert method_version(versions, field) == expected
+    ordinary = analyze_workspace(replace(workspace, formant_analysis=plain), config=config)
+    adopted = analyze_workspace(replace(workspace, formant_analysis=refit), config=config)
+
+    assert adopted.formants.whole_recording.f4_median == 3900.0
+    for name in ("f1_median", "f2_median", "f3_median"):
+        assert getattr(adopted.formants.whole_recording, name) == getattr(
+            ordinary.formants.whole_recording, name
+        )
+    before, after = ordinary.analysis_method_version, adopted.analysis_method_version
+    assert {
+        field
+        for field in before.keys() | after.keys()
+        if method_version(before, field) != method_version(after, field)
+    } == {
+        f"{prefix}.{field}"
+        for prefix in ("formants", "formants.whole_recording")
+        for field in ("f4_median", "formant_dispersion_hz", "vtl_cm")
+    }
 
 
 SPEECH_WAV = Path(__file__).resolve().parents[2] / "spikes" / "fixtures" / "cmu-slt-a0001.wav"
 
 
-def test_rejected_f4_retry_keeps_the_method_stamps_and_the_rating(monkeypatch):
+def test_rejected_f4_refit_keeps_the_method_stamps_and_the_rating(monkeypatch):
     from vocal_analyzer.engine import formant_scoring
     from vocal_analyzer.engine.analyzer import analyze_sound
     from vocal_analyzer.engine.audio import load_audio
@@ -163,7 +169,9 @@ def test_rejected_f4_retry_keeps_the_method_stamps_and_the_rating(monkeypatch):
         refits.append(refit.formant)
         return False
 
-    monkeypatch.setattr(formant_scoring, "_has_broad_f4", lambda best, voiced_times: True)
+    monkeypatch.setattr(
+        formant_scoring, "_has_broad_f4", lambda best, voiced_times, *, in_band: True
+    )
     monkeypatch.setattr(formant_scoring, "_adopt_f4_refit", reject)
     rejected = analyze_sound(sound, file_path=str(SPEECH_WAV))
 
@@ -172,4 +180,4 @@ def test_rejected_f4_retry_keeps_the_method_stamps_and_the_rating(monkeypatch):
     assert rejected.analysis_method_version == ordinary.analysis_method_version
     prediction = predict_pvqd_voice_quality(rejected, artifact)
     assert prediction is not None
-    assert prediction.model_version == "pvqd-perception-v3"
+    assert prediction.evidence_status == "externally_validated"

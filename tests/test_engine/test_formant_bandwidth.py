@@ -14,6 +14,8 @@ from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
     prepare_formant_analysis,
 )
+from vocal_analyzer.engine.formants import collect_whole_recording_formants
+from vocal_analyzer.engine.pitch import VoicedFrameInfo
 
 _LOW_F0_FRONT_TABLE = {
     4500: (0.003, (463.0, 1797.0, 2705.0)),
@@ -42,83 +44,142 @@ _LOW_F0_FRONT_BANDWIDTHS = {
 
 
 _VOICED_TIMES = np.linspace(0.1, 1.0, 10)
+_WINNER_MEDIANS = (500.0, 1500.0, 2500.0)
+
+
+def _per_frame(setting, time):
+    """A constant, or the entry for the voiced frame at *time* in a ten-entry list."""
+    if isinstance(setting, list):
+        return setting[int(np.argmin(np.abs(_VOICED_TIMES - time)))]
+    return setting
 
 
 def _search_f4(
-    monkeypatch, *, winner_width=1000.0, winner_f5_width=200.0, refit_width=300.0,
-    refit_f4=4250.0, refit_f4_frames=10, refit_medians=(625.0, 1500.0, 2500.0),
-    refit_rise=10.0, coarse_retry=False,
+    monkeypatch,
+    *,
+    f4=3000.0,
+    f4_width=1000.0,
+    f5_width=200.0,
+    refit_f4=4250.0,
+    refit_width=300.0,
+    refit_medians=_WINNER_MEDIANS,
+    coarse_retry=False,
+    pattern_order=5,
+    max_number_of_formants=5,
+    winner_reduced_order=False,
 ):
-    """Search a table whose 5250 Hz five-formant winner has a broad F4 and a narrow F5.
+    """Search a table whose 5250 Hz winner of order *pattern_order* shows the broad-F4 pattern.
 
-    The four-formant fits cost *refit_rise* more than the five-formant fit at the same
-    ceiling, and their F4 is defined on the first *refit_f4_frames* voiced frames.
+    That winner has F3 at 2500 Hz, F4 *f4* with bandwidth *f4_width* and F5 at 4300 Hz with
+    bandwidth *f5_width*. Its refit, one order lower at the same ceiling, has F4 *refit_f4*
+    with bandwidth *refit_width* and F1-F3 medians *refit_medians*. A setting given as a
+    list holds one value per voiced frame. Every other fit has a 100 Hz F4 at 3500 Hz.
     """
-    cutoff = _VOICED_TIMES[refit_f4_frames] if refit_f4_frames < len(_VOICED_TIMES) else 2.0
 
     def width(fit, index, time):
-        if index not in (4, 5) or fit.ceiling != 5250:
-            return 100.0
-        if fit.max_number_of_formants == 5:
-            return winner_width if index == 4 else winner_f5_width
-        return refit_width if index == 4 else float("nan")
+        if fit.ceiling == 5250 and fit.max_number_of_formants == pattern_order:
+            return _per_frame({4: f4_width, 5: f5_width}.get(index, 100.0), time)
+        if fit.ceiling == 5250 and fit.max_number_of_formants == pattern_order - 1:
+            return _per_frame(refit_width, time) if index == 4 else 100.0
+        return 100.0
 
     def value(fit, index, time):
-        if fit.max_number_of_formants == 5:
-            return {4: 3500.0, 5: 4300.0}.get(index, float("nan"))
-        return refit_f4 if index == 4 and time < cutoff else float("nan")
+        if fit.ceiling == 5250 and fit.max_number_of_formants == pattern_order:
+            return _per_frame({4: f4, 5: 4300.0}.get(index, float("nan")), time)
+        if fit.ceiling == 5250 and fit.max_number_of_formants == pattern_order - 1:
+            return _per_frame(refit_f4, time) if index == 4 else float("nan")
+        return 3500.0 if index == 4 else float("nan")
 
     monkeypatch.setattr(_CeilingFormant, "get_bandwidth_at_time", width)
     monkeypatch.setattr(_CeilingFormant, "get_value_at_time", value)
-    table = {c: (abs(c - 5250) / 1000, (500.0, 1500.0, 2500.0)) for c in CORRIDOR_CEILINGS_HZ}
-    reduced = {c: (cost + refit_rise, refit_medians) for c, (cost, _) in table.items()}
+    table = {c: (abs(c - 5250) / 1000, _WINNER_MEDIANS) for c in CORRIDOR_CEILINGS_HZ}
+    # The coarse winner's broad F2 makes the search also fit one order lower at every
+    # coarse ceiling. With *winner_reduced_order* those fits cost less and win.
+    reduced_rise = -1.0 if winner_reduced_order else 10.0
+    reduced = {c: (cost + reduced_rise, _WINNER_MEDIANS) for c, (cost, _) in table.items()}
+    reduced[5250] = (reduced[5250][0], refit_medians)
     widths = {c: (100.0, 601.0, 100.0) for c in table} if coarse_retry else None
-    return _search_scored_table(monkeypatch, table, widths, reduced_table=reduced)
+    return _search_scored_table(
+        monkeypatch,
+        table,
+        widths,
+        reduced_table=reduced,
+        max_number_of_formants=max_number_of_formants,
+    )
+
+
+def _ordinary(monkeypatch, **settings):
+    """The same search with a broad F5, which never shows the pattern."""
+    return _search_f4(monkeypatch, **{**settings, "f5_width": 601.0})[0]
 
 
 @pytest.mark.parametrize(
-    ("cached", "overrides"),
+    ("coarse_retry", "overrides"),
     [
         (False, {}),
         (True, {}),
         (False, {"refit_f4": 5250.0}),
-        (False, {"refit_f4_frames": 5}),
-        (False, {"refit_rise": 12.0}),
+        (False, {"refit_medians": (625.0, 1500.0, 2500.0)}),
+        (
+            False,
+            {"refit_width": [300.0] * 4 + [5000.0] * 6, "refit_f4": [4250.0] * 4 + [5300.0] * 6},
+        ),
     ],
-    ids=["new-fit", "cached-fit", "f4-at-ceiling", "half-support", "cost-rise-at-limit"],
+    ids=["new-fit", "cached-fit", "f4-at-ceiling", "identity-at-limit", "f4-above-ceiling-ignored"],
 )
-def test_broad_f4_with_narrow_f5_adopts_four_formants_at_the_winner(
-    monkeypatch, cached, overrides
-):
-    # 625 / 500 = 1.25, the inclusive identity limit. 300 Hz is narrower than 1000 Hz.
-    selection, sound = _search_f4(monkeypatch, coarse_retry=cached, **overrides)
+def test_adopted_refit_supplies_only_f4(monkeypatch, coarse_retry, overrides):
+    # 625 / 500 = 1.25, the inclusive identity limit. In the last case the refit's F4 is
+    # usable and 300 Hz wide on four frames; the six frames above the ceiling are 5000 Hz wide.
+    selection, sound = _search_f4(monkeypatch, coarse_retry=coarse_retry, **overrides)
+    ordinary = _ordinary(monkeypatch, coarse_retry=coarse_retry, **overrides)
 
-    assert selection.formant_ceiling_hz == 5250.0
-    assert selection.formant.max_number_of_formants == 4
-    assert selection.f4_refit_adopted
-    assert selection.reduced_order_search_ran
-    reduced_ceilings = [c for order, c in sound.requested_fits if order == 4]
-    assert reduced_ceilings.count(5250.0) == 1
-    if not cached:
-        assert reduced_ceilings == [5250.0]
+    assert selection.formant.max_number_of_formants == 5
+    assert selection.f4_formant.max_number_of_formants == 4
+    assert selection.f4_formant.ceiling == 5250.0
+    assert replace(selection, formant=None, f4_formant=None) == replace(ordinary, formant=None)
+    assert selection.reduced_order_search_ran is coarse_retry
+    assert [c for order, c in sound.requested_fits if order == 4].count(5250.0) == 1
 
 
 @pytest.mark.parametrize(
-    "overrides",
+    ("overrides", "retried"),
     [
-        {"winner_width": 900.0},
-        {"winner_width": float("nan")},
-        {"winner_f5_width": 601.0},
-        {"winner_f5_width": float("nan")},
+        ({"f4_width": 901.0}, True),
+        ({"f4_width": 900.0}, False),
+        ({"f4_width": float("nan")}, False),
+        ({"f5_width": 600.0}, True),
+        ({"f5_width": 601.0}, False),
+        ({"f5_width": float("nan")}, False),
+        ({"f4": 3100.0}, True),
+        ({"f4": 3101.0}, False),
+        ({"f4": 3101.0, "f4_width": 1200.0}, True),
+        ({"f4": 3101.0, "f4_width": 1199.0}, False),
+        # Usable F4 at 3000 Hz on four frames; six frames at 6000 Hz are above the ceiling.
+        ({"f4": [3000.0] * 4 + [6000.0] * 6}, True),
+        # Usable F4 is 300 Hz wide; the five frames above the ceiling are 2500 Hz wide.
+        ({"f4": [3000.0] * 5 + [6000.0] * 5, "f4_width": [300.0] * 5 + [2500.0] * 5}, False),
     ],
-    ids=["f4-at-limit", "f4-undefined", "broad-f5", "f5-undefined"],
+    ids=[
+        "f4-above-limit",
+        "f4-at-limit",
+        "f4-undefined",
+        "f5-at-limit",
+        "f5-broad",
+        "f5-undefined",
+        "gap-at-limit",
+        "gap-above-limit",
+        "wide-f4-at-limit",
+        "wide-f4-below-limit",
+        "gap-from-usable-f4",
+        "width-from-usable-f4",
+    ],
 )
-def test_f4_retry_requires_broad_f4_and_narrow_f5(monkeypatch, overrides):
+def test_f4_refit_runs_only_on_the_broad_f4_pattern(monkeypatch, overrides, retried):
+    # The winner's F3 median is 2500 Hz, so F4 at 3100 Hz is 600 Hz above it.
     selection, sound = _search_f4(monkeypatch, **overrides)
 
-    assert selection.formant.max_number_of_formants == 5
-    assert not selection.f4_refit_adopted
-    assert [order for order, _ in sound.requested_fits if order == 4] == []
+    assert ((4, 5250.0) in sound.requested_fits) is retried
+    assert (selection.f4_formant is not None) is retried
 
 
 @pytest.mark.parametrize(
@@ -127,26 +188,36 @@ def test_f4_retry_requires_broad_f4_and_narrow_f5(monkeypatch, overrides):
         {"refit_f4": float("nan")},
         {"refit_f4": 5251.0},
         {"refit_width": 1000.0},
-        {"refit_width": float("nan")},
-        {"refit_medians": (500.0, 1875.0, 2000.0)},
-        {"refit_medians": (399.0, 1500.0, 2500.0)},
-        {"refit_f4_frames": 4},
-        {"refit_rise": 12.5},
+        {"refit_medians": (500.0, 1500.0, 3126.0)},
+        # Within the identity limit of the winner, but F3 - F2 = 290 Hz is implausible.
+        {"refit_medians": (500.0, 1800.0, 2090.0)},
     ],
-    ids=[
-        "missing-f4", "above-ceiling", "equal-width", "missing-width", "spacing", "identity",
-        "sparse-f4", "cost-rise",
-    ],
+    ids=["missing-f4", "above-ceiling", "equal-width", "identity", "implausible"],
 )
-def test_rejected_f4_retry_returns_the_ordinary_search_result(monkeypatch, overrides):
+def test_rejected_refit_leaves_the_ordinary_result(monkeypatch, overrides):
     selection, sound = _search_f4(monkeypatch, **overrides)
-    ordinary, _ = _search_f4(monkeypatch, winner_f5_width=601.0)
+    ordinary = _ordinary(monkeypatch, **overrides)
 
     assert (4, 5250.0) in sound.requested_fits
-    assert selection.formant.max_number_of_formants == 5
+    assert selection.f4_formant is None
     assert replace(selection, formant=None) == replace(ordinary, formant=None)
-    assert not selection.f4_refit_adopted
-    assert not selection.reduced_order_search_ran
+
+
+def test_f4_refit_follows_a_five_formant_winner_of_a_six_formant_search(monkeypatch):
+    selection, _ = _search_f4(
+        monkeypatch, coarse_retry=True, max_number_of_formants=6, winner_reduced_order=True
+    )
+
+    assert selection.formant.max_number_of_formants == 5
+    assert selection.f4_formant.max_number_of_formants == 4
+
+
+def test_f4_refit_skips_a_six_formant_winner(monkeypatch):
+    selection, sound = _search_f4(monkeypatch, pattern_order=6, max_number_of_formants=6)
+
+    assert selection.formant.max_number_of_formants == 6
+    assert selection.f4_formant is None
+    assert [order for order, _ in sound.requested_fits if order < 6] == []
 
 
 def _broad_f4_everywhere(monkeypatch):
@@ -158,24 +229,24 @@ def _broad_f4_everywhere(monkeypatch):
     monkeypatch.setattr(
         _CeilingFormant,
         "get_value_at_time",
-        lambda fit, index, time: {4: 3500.0, 5: 4300.0}.get(index, float("nan")),
+        lambda fit, index, time: {4: 3000.0, 5: 4300.0}.get(index, float("nan")),
     )
 
 
-def test_f4_retry_skips_a_four_formant_winner(monkeypatch):
+def test_f4_refit_skips_a_four_formant_winner(monkeypatch):
     _broad_f4_everywhere(monkeypatch)
-    table = {c: (1.0, (500.0, 1500.0, 2500.0)) for c in CORRIDOR_CEILINGS_HZ}
+    table = {c: (1.0, _WINNER_MEDIANS) for c in CORRIDOR_CEILINGS_HZ}
     broad_f2 = {c: (100.0, 1000.0, 100.0) for c in table}
-    reduced = {c: (0.0, (500.0, 1500.0, 2500.0)) for c in table}
+    reduced = {c: (0.0, _WINNER_MEDIANS) for c in table}
 
     selection, sound = _search_scored_table(monkeypatch, table, broad_f2, reduced_table=reduced)
 
     assert selection.formant.max_number_of_formants == 4
-    assert not selection.f4_refit_adopted
+    assert selection.f4_formant is None
     assert [order for order, _ in sound.requested_fits if order < 4] == []
 
 
-def test_f4_retry_skips_an_implausible_winner(monkeypatch):
+def test_f4_refit_skips_an_implausible_winner(monkeypatch):
     _broad_f4_everywhere(monkeypatch)
     # F1 below 150 Hz fails the plausibility floor at every ceiling.
     table = {c: (abs(c - 5250) / 1000, (100.0, 1500.0, 2500.0)) for c in CORRIDOR_CEILINGS_HZ}
@@ -186,53 +257,42 @@ def test_f4_retry_skips_an_implausible_winner(monkeypatch):
     assert [order for order, _ in sound.requested_fits if order == 4] == []
 
 
-class _TrackFit:
-    """Burg fit whose four-formant version can have a rough, broad F3 and a sparse F4."""
+# Values and bandwidths by model order and formant index.
+_STEADY_VALUES = {
+    5: {1: 500.0, 2: 1500.0, 3: 2600.0, 4: 3000.0, 5: 3900.0},
+    4: {1: 520.0, 2: 1560.0, 3: 2700.0, 4: 3900.0},
+}
+_STEADY_WIDTHS = {5: {4: 1000.0, 5: 150.0}, 4: {4: 150.0}}
 
-    def __init__(self, order, *, rough_f3, sparse_f4):
-        self.order, self.rough_f3, self.sparse_f4 = order, rough_f3, sparse_f4
+
+class _SteadyFit:
+    """A steady vowel's Burg fit: five formants put a broad pole between F3 and F4."""
+
+    def __init__(self, order):
+        self.order = order
 
     def get_value_at_time(self, index, time):
-        if self.order == 5:
-            return {1: 500.0, 2: 1500.0, 3: 2600.0, 4: 3400.0, 5: 3900.0}[index]
-        if index == 3:
-            return 4200.0 if self.rough_f3 and time in (1, 3, 5, 7) else 2600.0
-        if index == 4:
-            return 3900.0 if time == 0 or not self.sparse_f4 else math.nan
-        return {1: 500.0, 2: 1500.0}.get(index, math.nan)
+        return _STEADY_VALUES[self.order].get(index, math.nan)
 
     def get_bandwidth_at_time(self, index, time):
-        if self.order == 5:
-            return {4: 1000.0, 5: 150.0}.get(index, 100.0)
-        if index == 3:
-            return 1500.0 if self.rough_f3 else 100.0
-        return {1: 100.0, 2: 100.0, 4: 150.0}.get(index, math.nan)
+        return _STEADY_WIDTHS[self.order].get(index, 100.0)
 
 
-class _TrackSound:
-    def __init__(self, **fit):
-        self.fit = fit
-
+class _SteadySound:
     def to_formant_burg(self, *, max_number_of_formants, maximum_formant):
-        return _TrackFit(max_number_of_formants, **self.fit)
+        return _SteadyFit(max_number_of_formants)
 
 
-@pytest.mark.parametrize(
-    ("rough_f3", "sparse_f4", "adopted"),
-    [(True, True, False), (True, False, False), (False, True, False), (False, False, True)],
-    ids=["rough-and-sparse", "rough", "sparse", "clean"],
-)
-def test_f4_refit_must_keep_smooth_tracks_and_f4_support(rough_f3, sparse_f4, adopted):
-    # F1-F3 medians stay at 500/1500/2600 Hz, so the identity check passes in every case.
-    # The rough refit raises F3 roughness by 3.03 and its F3 bandwidth cost by 10.07; the
-    # sparse refit keeps F4 on 1 of 9 frames where the five-formant fit had 9.
-    times = np.arange(9, dtype=float)
-    sound = _TrackSound(rough_f3=rough_f3, sparse_f4=sparse_f4)
+def test_saved_medians_take_f4_from_the_refit_and_f1_to_f3_from_the_winner():
+    times = np.linspace(0.1, 0.9, 9)
 
-    prepared = prepare_formant_analysis(sound, voiced_times=times)
+    prepared = prepare_formant_analysis(_SteadySound(), voiced_times=times)
+    summary = collect_whole_recording_formants(
+        VoicedFrameInfo(times, np.ones(len(times), dtype=bool), len(times)), analysis=prepared
+    )
 
-    assert prepared.formant.order == (4 if adopted else 5)
-    assert prepared.f4_refit_adopted is adopted
+    assert prepared.f4_refit_adopted
+    assert summary.medians == {"f1": 500.0, "f2": 1500.0, "f3": 2600.0, "f4": 3900.0}
 
 
 def test_uniformly_wide_bandwidths_leave_the_choice_to_roughness(

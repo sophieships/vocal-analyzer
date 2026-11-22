@@ -205,7 +205,7 @@ def collect_whole_recording_formants(
     out_of_band = 0
     for t in voiced_info.voiced_times:
         for index, bucket in enumerate(values.values(), start=1):
-            value = analysis.formant.get_value_at_time(index, t)
+            value = analysis.formant_for(index).get_value_at_time(index, t)
             if is_formant_within_ceiling(value, ceiling_hz):
                 bucket.append(value)
             elif is_out_of_band_formant(value, ceiling_hz):

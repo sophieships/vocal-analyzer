@@ -112,9 +112,15 @@ def analysis_method_key(config: AnalysisConfig, package: Traversable | None = No
     A method version names an algorithm; a retrained artifact changes results under the same
     version, so its bytes are part of the key.
     """
-    versions = analysis_method_versions(
-        ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False
-    )
+    versions = [
+        analysis_method_versions(
+            ceiling_search_ran=True,
+            reduced_order_search_ran=True,
+            f4_refit_adopted=f4_refit_adopted,
+            per_vowel_only=False,
+        )
+        for f4_refit_adopted in (False, True)
+    ]
     digests = {
         f"{part.name}/{item.name}": hashlib.sha256(item.read_bytes()).hexdigest()
         for part in (package or files("vocal_analyzer")).iterdir()
