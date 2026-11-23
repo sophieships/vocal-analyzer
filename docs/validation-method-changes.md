@@ -62,6 +62,15 @@ The evidence tiers themselves are in [validation.md](validation.md).
   features gives 10.890 and 0.533, so most of that change comes from the
   16 kHz features. The `pvqd-pilot` corridor-on leg compares the predictions
   with a 5-point tolerance per rating.
+- From 22 Nov 2026 a method version names the estimator and its settings, never the
+  branch one recording took through it (ADR 0013). Every analysis with the corridor
+  ceiling search stamps one set of new versions, whether or not the surplus-pole retry
+  ran (`docs/design/measurement-methods.md`, Corridor ceiling search). The retry and
+  the heuristic fallback are recorded on the formant result as
+  `reduced_order_search_ran` and `ceiling_search_ran`. The PVQD artifact pins the new
+  versions, has no `experimental_method_versions`, and lists the retry recordings from
+  that field; a prediction for a recording whose formant result records the retry
+  stays experimental. Stored reports keep their earlier stamps.
 - The formant-ceiling search fix (#484) changed method versions for corridor-on
   formants (`docs/design/measurement-methods.md`). Its baseline is
   `sustained-vowel-corridor-on-v1`; the evidence for that bless is in
