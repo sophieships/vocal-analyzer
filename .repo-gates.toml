@@ -143,3 +143,7 @@ target = 0.8
 "lint-and-test (3.11)" = 233
 "packaged-artifacts" = 78
 "repo-gates" = 13
+
+# Files already over the 20,000-byte cap, with the size each may grow to.
+[file_size.ceilings]
+"src/vocal_analyzer/models/results.py" = 59511

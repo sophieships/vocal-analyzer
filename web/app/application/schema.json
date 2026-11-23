@@ -2037,13 +2037,25 @@
       "type": "object"
     },
     "FormantResult": {
-      "description": "Formant frequency analysis results for one or more analysis modes.",
+      "description": "Formant frequency analysis results for one or more analysis modes.\n\n``ceiling_search_ran`` and ``reduced_order_search_ran`` record which branch the\ncorridor ceiling search took on this recording: whether the search chose the\nceiling, and whether its surplus-pole retry evaluated one fewer pole pair. They\nare diagnostics and never change a method version (ADR 0013). Results stored\nbefore they existed read them as ``None``.",
       "properties": {
         "available_modes": {
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "ceiling_search_ran": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ceiling Search Ran"
         },
         "f1_median": {
           "type": "number"
@@ -2105,6 +2117,18 @@
             }
           ],
           "default": null
+        },
+        "reduced_order_search_ran": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reduced Order Search Ran"
         },
         "vtl_cm": {
           "anyOf": [
