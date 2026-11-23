@@ -197,9 +197,10 @@ source = ["vocal_analyzer", "benchmarks"]
 branch = true
 
 [tool.coverage.report]
+include = ["src/vocal_analyzer/*"]
 show_missing = true
 skip_empty = true
-fail_under = 86
+fail_under = 93
 exclude_lines = [
     "if __name__ == .__main__.",
     "pragma: no cover",
