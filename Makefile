@@ -304,13 +304,13 @@ ci: lint typecheck fitness web-typecheck web-build web-test check-contracts benc
 test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
 	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
-# Test-suite audit (scripts/test_audit/): tests that add no branch coverage or kill no
-# mutant the other tests miss, and code no test checks. Results go to AUDIT_OUT. pytest
-# exit 1 (failed tests) does not stop it: the matrix leaves failing tests out.
+# Test-suite audit (scripts/test_audit/): code no test runs, and code tests run but do not
+# check. Results go to AUDIT_OUT. pytest exit 1 (failed tests) does not stop it: the
+# matrix leaves failing tests out.
 AUDIT_OUT ?= .test-audit
 
 .PHONY: test-audit
-test-audit: web-build $(GOLDEN_DEPS) ## Per-test branch coverage: redundant-test candidates, near-duplicate clusters, weak-assertion tests (into AUDIT_OUT)
+test-audit: web-build $(GOLDEN_DEPS) ## Per-test branch coverage: the tests x branches matrix and the functions no test runs (into AUDIT_OUT)
 	rm -rf "$(AUDIT_OUT)/coverage"
 	mkdir -p "$(AUDIT_OUT)/coverage"
 	VOCAL_REQUIRE_GOLDEN=1 VOCAL_TEST_AUDIT_OUT="$(AUDIT_OUT)/coverage" COVERAGE_FILE="$(AUDIT_OUT)/coverage/.coverage" \
@@ -318,12 +318,11 @@ test-audit: web-build $(GOLDEN_DEPS) ## Per-test branch coverage: redundant-test
 		--cov=vocal_analyzer --cov=benchmarks --cov=scripts --cov-branch --cov-report= --cov-fail-under=0 || [ $$? -eq 1 ]
 	uv run python -m scripts.test_audit.matrix --coverage "$(AUDIT_OUT)/coverage/.coverage" \
 		--fixtures "$(AUDIT_OUT)/coverage" --out "$(AUDIT_OUT)/matrix"
-	uv run python -m scripts.test_audit.static --out "$(AUDIT_OUT)"
 
 .PHONY: test-audit-mutation
-test-audit-mutation: ## Mutation ablation of test-audit's candidates under TESTS (test paths): which can go, which code no test checks
-	uv run --group test-audit python -m scripts.test_audit.ablate --matrix "$(AUDIT_OUT)/matrix" \
-		--out "$(AUDIT_OUT)/ablate" $(if $(TESTS),--tests $(TESTS))
+test-audit-mutation: ## Stub the functions in PATHS (source files) against every test that runs each (CAP limits them): which no test checks
+	uv run --group test-audit python -m scripts.test_audit.pseudo --matrix "$(AUDIT_OUT)/matrix" \
+		--out "$(AUDIT_OUT)/pseudo" --paths $(PATHS) $(if $(CAP),--cap $(CAP))
 
 .PHONY: audit-deps
 audit-deps: ## Check the locked dependencies (all extras, dev and docs) for known vulnerabilities

@@ -24,19 +24,12 @@ Environment (read when the plugin is imported, before conftest files import the 
   under a shorter timeout than planned (0 for results that store none).
 - ``VOCAL_TEST_AUDIT_RESULTS``: JSON lines file the parent appends results to: each
   entry's mutant, mode, tests and timeout with its ``status`` and ``outcomes``.
-- ``VOCAL_TEST_AUDIT_COLLECT``: JSON file to write after collection, in place of a plan:
-  with every mutated function reporting its calls, which calls test code made while each
-  test file was collected (keyed by the file), while a conftest was imported (by the
-  conftest's path) or elsewhere before the tests ran (by ``""``). A call is test code's
-  when, going outward from it, a file under ``tests/`` comes before any module body; a
-  library module calling one in its own body as it is imported is left out.
 
-:func:`run_plan` and :func:`collection_hits` set these and start the pytest process.
+:func:`run_plan` sets these and starts the pytest process.
 """
 
 from __future__ import annotations
 
-import functools
 import importlib.abc
 import importlib.machinery
 import importlib.util
@@ -47,11 +40,9 @@ import signal
 import subprocess
 import sys
 import time
-from collections import defaultdict
-from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import FrameType, ModuleType
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -160,15 +151,6 @@ def run_plan(
     return list(_reusable(plan, results).values())
 
 
-def collection_hits(files: list[str], out: Path, mutate: Path, root: Path) -> dict[str, list[str]]:
-    """Collect ``files`` only and return the mutated functions that ran, by where they ran
-    (``VOCAL_TEST_AUDIT_COLLECT`` in the module doc), as ``module.x_function`` names."""
-    hits = out / "collect.json"
-    _pytest(out, mutate, root, {"VOCAL_TEST_AUDIT_COLLECT": str(hits)}, ["--collect-only", *files])
-    found: dict[str, list[str]] = json.loads(hits.read_text())
-    return found
-
-
 class _MutatedLoader(importlib.abc.Loader):
     def __init__(self, path: Path, cache: Path) -> None:
         self.path = path
@@ -213,69 +195,6 @@ def _install_finder() -> _MutatedFinder:
 
 
 _FINDER = _install_finder()
-#: Collect mode: the calls by where they ran, and the test file being collected.
-_COLLECTED: dict[str, set[str]] = defaultdict(set)
-_COLLECTING = [""]
-_TESTS = os.path.join(os.path.realpath(os.getcwd()), "tests", "")  # pytest runs in the root
-
-
-@functools.cache
-def _in_tests(file: str) -> bool:
-    return os.path.realpath(file).startswith(_TESTS)
-
-
-def _record_hit(name: str, caller: str | None = None) -> None:
-    """Collect mode: note a mutated function's call if test code made it (see the module doc)."""
-    codes = []
-    frame: FrameType | None = sys._getframe(1)
-    while frame is not None:
-        codes.append(frame.f_code)
-        frame = frame.f_back
-    side = next((c for c in codes if c.co_name == "<module>" or _in_tests(c.co_filename)), None)
-    if side is None or not _in_tests(side.co_filename):
-        return
-    conftests = [
-        c.co_filename
-        for c in codes
-        if c.co_name == "<module>" and os.path.basename(c.co_filename) == "conftest.py"
-    ]
-    _COLLECTED[conftests[0] if conftests else _COLLECTING[-1]].add(name)
-
-
-if os.environ.get("VOCAL_TEST_AUDIT_COLLECT"):
-    from mutmut.mutation import trampoline
-
-    trampoline.record_trampoline_hit = _record_hit
-    trampoline.set_mutant_under_test("stats")
-
-
-@pytest.hookimpl(wrapper=True)
-def pytest_make_collect_report(
-    collector: pytest.Collector,
-) -> Generator[None, pytest.CollectReport, pytest.CollectReport]:
-    in_file = collector.path.is_file()
-    if in_file:
-        _COLLECTING.append(collector.nodeid.split("::")[0])
-    try:
-        return (yield)
-    finally:
-        if in_file:
-            _COLLECTING.pop()
-
-
-@pytest.hookimpl(trylast=True)
-def pytest_collection_finish(session: pytest.Session) -> None:
-    out = os.environ.get("VOCAL_TEST_AUDIT_COLLECT")
-    if not out:
-        return
-    _check_activation([])
-    found: dict[str, set[str]] = defaultdict(set)
-    for where, names in _COLLECTED.items():
-        if os.path.isabs(where):  # a conftest; one outside the root counts for every file
-            where = Path(os.path.relpath(where, session.config.rootpath)).as_posix()
-            where = "" if where.startswith("..") else where
-        found[where] |= names
-    Path(out).write_text(json.dumps({where: sorted(names) for where, names in found.items()}))
 
 
 def _check_activation(plan: list[dict[str, Any]]) -> None:
