@@ -40,7 +40,8 @@ Both whole-recording legs use the shipped adaptive pitch, voicing and voiced
 formant medians. The heuristic leg disables only the ceiling search. A selected
 ceiling is an estimator setting. Its value has no independent reference in the
 corpus. `tokens.csv` in the local run output gives both ceilings, the search
-flags, saved F1–F5 medians, F4 bandwidth, F4 error and diagnostic flags per token.
+flags, the saved F1–F4 medians (F4 from the refit where it is adopted), the winning
+fit's F5 median and F4 bandwidth, the saved F4's error and diagnostic flags per token.
 
 The study’s steady-state formants are point labels. The judge window is built
 around the two marks with a 40 ms minimum and stays within the annotated
