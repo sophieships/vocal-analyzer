@@ -49,6 +49,7 @@ def _result() -> AnalysisResult:
     result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
     result.analysis_method_version = dict(METHOD_2_HARMONICS)
     result.formants.reduced_order_search_ran = False
+    result.formants.f4_refit_adopted = False
     return result
 
 
@@ -365,14 +366,22 @@ def test_shipped_artifact_predicts_for_current_pipeline_result(retried, evidence
 
 
 @pytest.mark.parametrize(
-    ("retried", "evidence_status"),
-    [(None, "experimental"), (False, "externally_validated"), (True, "experimental")],
+    ("retried", "refit", "evidence_status"),
+    [
+        (False, False, "externally_validated"),
+        (True, False, "experimental"),
+        (None, False, "experimental"),
+        (False, True, "experimental"),
+        (False, None, "experimental"),
+    ],
+    ids=["neither", "retry", "retry-unknown", "f4-refit", "f4-refit-unknown"],
 )
-def test_a_recording_the_surplus_pole_retry_measured_gets_an_experimental_rating(
-    retried, evidence_status
+def test_a_recording_measured_through_a_search_branch_few_rated_recordings_took_is_experimental(
+    retried, refit, evidence_status
 ):
     result = _result()
     result.formants.reduced_order_search_ran = retried
+    result.formants.f4_refit_adopted = refit
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
 
     prediction = predict_pvqd_voice_quality(result, artifact)
