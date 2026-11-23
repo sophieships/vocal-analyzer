@@ -48,6 +48,7 @@ def _result() -> AnalysisResult:
     """The perception fixture, measured with method 2 of the harmonic corrections."""
     result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
     result.analysis_method_version = dict(METHOD_2_HARMONICS)
+    result.formants.reduced_order_search_ran = False
     return result
 
 
@@ -365,7 +366,7 @@ def test_shipped_artifact_predicts_for_current_pipeline_result(retried, evidence
 
 @pytest.mark.parametrize(
     ("retried", "evidence_status"),
-    [(None, "externally_validated"), (False, "externally_validated"), (True, "experimental")],
+    [(None, "experimental"), (False, "externally_validated"), (True, "experimental")],
 )
 def test_a_recording_the_surplus_pole_retry_measured_gets_an_experimental_rating(
     retried, evidence_status
