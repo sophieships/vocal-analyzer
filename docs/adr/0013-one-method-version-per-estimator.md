@@ -22,10 +22,10 @@ Classification of each flag from the code:
 
 | Flag | What sets it | Evidence | Kind | Decision |
 |---|---|---|---|---|
-| `ceiling_search_ran`, setting part | `optimize_formant_ceiling` is true and `max_formant` is unset | `engine/formant_analysis.py:359–362` | setting | Keeps distinct stamps, chosen by `ceiling_search` (`engine/analyzer.py:247`). Both settings are also in the provenance `analysis_settings` (`pipeline.py:401, 405`) |
+| `ceiling_search_ran`, setting part | `optimize_formant_ceiling` is true and `max_formant` is unset | `engine/formant_analysis.py:359–362` | setting | Keeps distinct stamps, chosen by `ceiling_search` (`engine/analyzer.py:247`). Both settings are also in the provenance `analysis_settings` (`pipeline.py:406, 410`) |
 | `ceiling_search_ran`, data part | fewer than 2 voiced times, or no corridor candidate succeeds, so the pitch heuristic chooses the ceiling | `engine/formant_analysis.py:363–382` | data branch | Diagnostic `formants.ceiling_search_ran` |
 | `reduced_order_search_ran` | the coarse winner of the original order has an F1–F3 bandwidth above `FORMANT_BANDWIDTH_LIMIT_HZ` | `engine/formant_analysis.py:236–240, 308` | data branch | Diagnostic `formants.reduced_order_search_ran` |
-| `per_vowel_only` | whole-recording formants absent and per-vowel present; `extract_formants` builds the whole-recording result in every mode except `per_vowel`, and that result is never None | `engine/formants.py:149–162, 233–239` | setting (`formant_mode`), which changes the quantity the flat `formants.f1_median`–`f3_median` aliases hold | Keeps a distinct flat-alias stamp, now derived from `formant_mode == "per_vowel"` (`engine/analyzer.py:387`). `formant_mode` is also in `analysis_settings` (`pipeline.py:403`) |
+| `per_vowel_only` | whole-recording formants absent and per-vowel present; `extract_formants` builds the whole-recording result in every mode except `per_vowel`, and that result is never None | `engine/formants.py:149–162, 233–239` | setting (`formant_mode`), which changes the quantity the flat `formants.f1_median`–`f3_median` aliases hold | Keeps a distinct flat-alias stamp, now derived from `formant_mode == "per_vowel"` (`engine/analyzer.py:387`). `formant_mode` is also in `analysis_settings` (`pipeline.py:408`) |
 
 ADR 0004 records the settings, but no comparison reads them, so a setting that changes what is computed
 needs its own stamp for Compare and the trend to notice it. ADR 0004's own prediction already expects
@@ -37,13 +37,15 @@ needs its own stamp for Compare and the trend to notice it. ADR 0004's own predi
    inputs to `analysis_method_versions` are settings: `ceiling_search` (search on and no fixed ceiling)
    and `per_vowel_only` (formant mode `per_vowel`) (`engine/method_versions.py:110–127`). The analyzer
    reads both from `AnalysisConfig` (`engine/analyzer.py:247, 385–388`).
-2. With the search, every measurement read from the selected fit stamps one number no shipped build
-   wrote for that field (`engine/method_versions.py:37–74`): whole-recording and flat F1–F3 `"7"`, F4 and
+2. With the search, every versioned measurement read from the selected fit stamps one number no
+   build on `main` wrote for that field (`engine/method_versions.py:37–74`): whole-recording and flat F1–F3 `"7"`, F4 and
    the selected ceiling `"3"`, dispersion and VTL `"4"`, per-vowel aggregate F1–F3 `"8"`, per-vowel
    ceiling, segment and class-summary fields `"3"`, per-vowel evidence `"5"`, corrected H1–H2 and H1–A3
    `"4"`, F0/tilt coherence `"3"`. Without the search, the stamps are those of the corridor-off estimator,
    unchanged. In per-vowel mode the flat F1–F3 aliases carry the per-vowel aggregate's stamp (`"8"` with
-   the search, `"4"` without).
+   the search, `"4"` without), whether or not the recording yields per-vowel formants. The timeline's
+   formant tracks and the transcript-segment formants read the same fit and have no field-level
+   version, as before; no comparison reads them.
 3. The branch a recording took is a diagnostic on its formant result: `ceiling_search_ran` and
    `reduced_order_search_ran` (`models/results.py:515–516`, set at `engine/formants.py:167–168`). Results
    stored before this change read them as `None`. The field is additive, so blob `schema_version` stays
@@ -51,15 +53,18 @@ needs its own stamp for Compare and the trend to notice it. ADR 0004's own predi
    `dump_application_contracts.py` and `contracts:generate` (ADR 0005, ADR 0007).
 4. Stored reports keep their stamps. What the learner sees: a recording analyzed before the release and
    one analyzed after it are marked as measured by different methods wherever the stamp differs. With
-   the default settings that covers the resonance headline (formant dispersion), F1–F4, VTL, per-vowel
-   formants, corrected H1–H2, H1–A3 and coherence; pitch and expressiveness are unaffected. Compare shows
-   "Method changed" and the trend breaks its line once, at the release. Re-analyze brings an old
-   recording to the new stamps (`web/sessions_api.py:285`, `web/app/application/browser.ts:221`,
+   the default settings that covers formant dispersion, F1–F4, VTL, per-vowel formants, corrected
+   H1–H2, H1–A3 and coherence. The app's Compare and trend read three headlines, pitch, resonance
+   and expressiveness (`web/app/studio/compare.ts:35`), so there the change shows on resonance:
+   Compare shows "Method changed" and the trend breaks its line once, at the release. The
+   command-line comparison marks every changed field (`cli/display.py:446–449`). Re-analyze brings
+   an old recording to the new stamps (`web/sessions_api.py:285`, `web/app/application/browser.ts:221`,
    `docs/user/en/faq.md:19`).
 5. The PVQD perception model keeps an experimental rating for a recording that took the surplus-pole
-   retry, now read from the diagnostic (`perception/pvqd_voice_quality.py:255–259`), because only 5
-   rated recordings took it (#1128). Training requires one stamp set across rows and lists the retry
-   rows from the diagnostic (`benchmarks/perception/pvqd_voice_quality.py:216, 223–227`). The artifact
+   retry, now read from the diagnostic (`perception/pvqd_voice_quality.py:227–230`), because only 5
+   rated recordings took it (#1128); a result that does not record the diagnostic is rated
+   experimental too. Training requires one stamp set across rows and lists the retry
+   rows from the diagnostic (`benchmarks/perception/pvqd_voice_quality.py:213, 222–227`). The artifact
    no longer lists other versions it accepts (`experimental_method_versions`): a result measured with
    any method but the pinned ones is refused.
 
@@ -138,8 +143,9 @@ settings and no branch outcome.
 
 `engine/method_versions.py:37–77, 110–127`; `engine/analyzer.py:179, 247, 385–388`;
 `engine/formant_analysis.py:236–240, 308, 359–382`; `engine/formants.py:149–168, 233–239`;
-`models/results.py:515–516, 608–611, 681–682`; `perception/pvqd_voice_quality.py:255–259`;
-`benchmarks/perception/pvqd_voice_quality.py:216, 223–227`; `pipeline.py:352–357, 401–405`;
-`web/app/studio/compare-logic.ts:18–19`; `web/app/progress/trend.ts:70`; `web/sessions_api.py:285`;
+`models/results.py:515–516, 608–611, 681–682`; `perception/pvqd_voice_quality.py:227–230`;
+`benchmarks/perception/pvqd_voice_quality.py:213, 222–227`; `pipeline.py:352–357, 406–410`;
+`web/app/studio/compare.ts:35`; `web/app/studio/compare-logic.ts:18–19`;
+`web/app/progress/trend.ts:70`; `cli/display.py:446–449`; `web/sessions_api.py:285`;
 `web/app/application/browser.ts:221`; `docs/user/en/faq.md:19`; ADR 0003 point 3; ADR 0004
 (`docs/adr/0004-provenance-stamp.md:39–46, 184–185`); issues #878, #1128, #1129.
