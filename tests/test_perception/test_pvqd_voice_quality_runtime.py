@@ -90,7 +90,6 @@ def _artifact_payload() -> dict[str, object]:
         "validation_boundary": PVQD_VALIDATION_BOUNDARY,
         "file_count": 296,
         "method_versions": dict(METHOD_2_HARMONICS),
-        "experimental_method_versions": {"corrected_h1_h2_db": ["3"], "h1_a3_db": ["3"]},
         "uncertainty_mae": 6.5,
         "target_mae": {target_name: 6.5 for target_name in PVQD_VOICE_QUALITY_TARGET_NAMES},
         "model": model.to_dict(),
@@ -381,51 +380,20 @@ def test_a_recording_the_surplus_pole_retry_measured_gets_an_experimental_rating
     assert prediction.evidence_status == evidence_status
 
 
-def test_artifact_rates_listed_other_methods_as_experimental():
-    result = _result()
-    result.analysis_method_version = {"corrected_h1_h2_db": "3", "h1_a3_db": "3"}
-    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
-
-    prediction = predict_pvqd_voice_quality(result, artifact)
-
-    assert prediction is not None
-    assert prediction.severity == 10.0
-    assert prediction.roughness == 20.0
-    assert prediction.breathiness == 30.0
-    assert prediction.strain == 40.0
-    assert prediction.evidence_status == "experimental"
-
-
 @pytest.mark.parametrize(
     "methods",
     [
-        {"corrected_h1_h2_db": "3", "h1_a3_db": "4"},
+        {"corrected_h1_h2_db": "3", "h1_a3_db": "3"},
         {"corrected_h1_h2_db": "2", "h1_a3_db": "1"},
     ],
 )
-def test_artifact_refuses_method_versions_it_does_not_list(methods):
+def test_artifact_refuses_method_versions_it_was_not_trained_on(methods):
     result = _result()
     result.analysis_method_version = methods
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
 
     assert predict_pvqd_voice_quality(result, artifact) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
-
-
-@pytest.mark.parametrize(
-    "experimental",
-    [
-        {"formants.vtl_cm": ["3"]},
-        {"h1_a3_db": ["2", "3"]},
-        {"h1_a3_db": "3"},
-    ],
-)
-def test_artifact_rejects_experimental_versions_outside_its_pinned_methods(experimental):
-    payload = _artifact_payload()
-    payload["experimental_method_versions"] = experimental
-
-    with pytest.raises(ValueError, match="experimental_method_versions"):
-        PVQDVoiceQualityArtifact.from_dict(payload)
 
 
 @pytest.mark.parametrize(

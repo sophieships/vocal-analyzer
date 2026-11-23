@@ -68,9 +68,9 @@ The evidence tiers themselves are in [validation.md](validation.md).
   ran (`docs/design/measurement-methods.md`, Corridor ceiling search). The retry and
   the heuristic fallback are recorded on the formant result as
   `reduced_order_search_ran` and `ceiling_search_ran`. The PVQD artifact pins the new
-  versions, has no `experimental_method_versions`, and lists the retry recordings from
-  that field; a prediction for a recording whose formant result records the retry
-  stays experimental. Stored reports keep their earlier stamps.
+  versions and refuses every other; its report lists the retry recordings from
+  `reduced_order_search_ran`, and a prediction for a recording whose formant result
+  records the retry stays experimental. Stored reports keep their earlier stamps.
 - The formant-ceiling search fix (#484) changed method versions for corridor-on
   formants (`docs/design/measurement-methods.md`). Its baseline is
   `sustained-vowel-corridor-on-v1`; the evidence for that bless is in

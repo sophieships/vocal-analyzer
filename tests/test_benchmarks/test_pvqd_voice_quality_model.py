@@ -299,7 +299,6 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
         "formants.per_vowel.evidence.vowel_class_count": "5",
         "formants.per_vowel.evidence.mean_stability": "5",
     }
-    assert report.to_artifact_dict()["experimental_method_versions"] == {}
 
 
 def test_training_refuses_rows_measured_with_different_methods() -> None:

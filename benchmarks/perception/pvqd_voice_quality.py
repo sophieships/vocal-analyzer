@@ -108,7 +108,6 @@ class PVQDVoiceQualityModelReport:
     file_count: int
     target_names: tuple[str, ...]
     method_versions: dict[str, str]
-    experimental_method_versions: dict[str, list[str]]
     correction_failed_file_ids: tuple[str, ...] = ()
     reduced_order_retry_file_ids: tuple[str, ...] = ()
     model_name: str = PVQD_VOICE_QUALITY_MODEL_NAME
@@ -144,7 +143,6 @@ class PVQDVoiceQualityModelReport:
             "file_count": self.file_count,
             "target_names": list(self.target_names),
             "method_versions": dict(self.method_versions),
-            "experimental_method_versions": dict(self.experimental_method_versions),
             "correction_failure": self.correction_failure_summary(),
             "reduced_order_retry_file_ids": list(self.reduced_order_retry_file_ids),
             "model": self.model.to_dict(),
@@ -165,7 +163,6 @@ class PVQDVoiceQualityModelReport:
             "validation_boundary": self.validation_boundary,
             "file_count": self.file_count,
             "method_versions": dict(self.method_versions),
-            "experimental_method_versions": dict(self.experimental_method_versions),
             "uncertainty_mae": self.held_out.macro_mae,
             "target_mae": {
                 metric.target_name: metric.mae for metric in self.held_out.target_metrics
@@ -298,7 +295,6 @@ def train_pvqd_voice_quality_model(
         file_count=len(table.file_ids),
         target_names=table.target_names,
         method_versions=table.method_versions,
-        experimental_method_versions={},
         correction_failed_file_ids=correction_failed_file_ids,
         reduced_order_retry_file_ids=table.reduced_order_retry_file_ids,
     )

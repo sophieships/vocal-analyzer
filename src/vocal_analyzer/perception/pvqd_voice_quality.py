@@ -65,9 +65,7 @@ class PVQDVoiceQualityArtifact:
     """Blessed runtime model artifact with validation uncertainty metadata.
 
     ``method_versions`` are the measurement methods the model was trained and
-    validated on. ``experimental_method_versions`` lists, per pinned field, other
-    versions it accepts with an experimental evidence status because no rated
-    recording was measured with them.
+    validated on; a result measured with any other is refused.
     """
 
     model_name: str
@@ -77,7 +75,6 @@ class PVQDVoiceQualityArtifact:
     target_mae: dict[str, float]
     file_count: int
     method_versions: dict[str, str]
-    experimental_method_versions: dict[str, list[str]]
     schema_version: str = PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION
     feature_schema_version: str = FEATURE_SCHEMA_VERSION
     evidence_status: str = "externally_validated"
@@ -96,12 +93,6 @@ class PVQDVoiceQualityArtifact:
             raise ValueError("PVQD voice-quality artifact must be externally validated")
         if self.validation_boundary != PVQD_VALIDATION_BOUNDARY:
             raise ValueError("PVQD voice-quality artifact boundary text drifted")
-        for field, versions in self.experimental_method_versions.items():
-            if field not in self.method_versions or self.method_versions[field] in versions:
-                raise ValueError(
-                    f"experimental_method_versions[{field!r}] must list other versions "
-                    "of a pinned measurement"
-                )
         if self.file_count <= 0:
             raise ValueError("file_count must be positive")
         if not np.isfinite(self.uncertainty_mae) or self.uncertainty_mae < 0.0:
@@ -128,14 +119,6 @@ class PVQDVoiceQualityArtifact:
             isinstance(version, str) for version in raw_method_versions.values()
         ):
             raise ValueError("method_versions must map measurement names to version strings")
-        raw_experimental = data.get("experimental_method_versions")
-        if not isinstance(raw_experimental, dict) or not all(
-            isinstance(versions, list) and all(isinstance(version, str) for version in versions)
-            for versions in raw_experimental.values()
-        ):
-            raise ValueError(
-                "experimental_method_versions must map measurement names to version lists"
-            )
         return cls(
             model_name=str(data.get("model_name", "")),
             model_version=str(data.get("model_version", "")),
@@ -147,9 +130,6 @@ class PVQDVoiceQualityArtifact:
             },
             file_count=_required_int(data, "file_count"),
             method_versions={str(field): version for field, version in raw_method_versions.items()},
-            experimental_method_versions={
-                str(field): list(versions) for field, versions in raw_experimental.items()
-            },
             schema_version=str(
                 data.get(
                     "schema_version",
@@ -220,14 +200,9 @@ def predict_pvqd_voice_quality(
     if vector.names != resolved_artifact.model.feature_names:
         _refuse(result, "perception_schema_mismatch")
         return None
-    other_methods = {
-        field: stamped
-        for field, version in resolved_artifact.method_versions.items()
-        if (stamped := method_version(result.analysis_method_version, field)) != version
-    }
     if any(
-        stamped not in resolved_artifact.experimental_method_versions.get(field, ())
-        for field, stamped in other_methods.items()
+        method_version(result.analysis_method_version, field) != version
+        for field, version in resolved_artifact.method_versions.items()
     ):
         _refuse(result, "incompatible_model")
         return None
@@ -249,14 +224,10 @@ def predict_pvqd_voice_quality(
     ):
         _refuse(result, "low_signal_quality")
         return None
-    # Externally validated only when every feature was measured with the
-    # validated methods; imputing a feature from the PVQD training means or
-    # measuring one with an unrated method makes the prediction experimental.
-    # Only 5 rated recordings took the surplus-pole retry (#1128), so a
-    # recording that took it stays experimental under the same method version.
-    validated = (
-        finite.all() and not other_methods and not result.formants.reduced_order_search_ran
-    )
+    # Imputing a feature from the PVQD training means makes the prediction
+    # experimental. So does the surplus-pole retry, which only 5 rated recordings
+    # took (#1128).
+    validated = finite.all() and not result.formants.reduced_order_search_ran
     prediction = resolved_artifact.model.predict(vector.as_array())[0]
     severity, roughness, breathiness, strain = np.clip(prediction, 0.0, 100.0)
     return VoiceQualityPerceptionResult(
