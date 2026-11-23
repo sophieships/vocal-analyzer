@@ -164,6 +164,8 @@ def extract_formants(
     return FormantResult(
         whole_recording=whole_recording,
         per_vowel=per_vowel,
+        ceiling_search_ran=analysis.ceiling_search_ran,
+        reduced_order_search_ran=analysis.reduced_order_search_ran,
     )
 
 

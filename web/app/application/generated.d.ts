@@ -45,6 +45,7 @@ export type RecordingDate = string | null;
 export type SampleRate = number;
 export type Classification = "matched" | "neutral" | "divergent";
 export type Score = number;
+export type CeilingSearchRan = boolean | null;
 export type NumVoicedFrames = number;
 export type F1Median = number;
 export type F2Median = number;
@@ -71,6 +72,7 @@ export type F2Std = number;
 export type F3Median1 = number | null;
 export type VowelClass2 = "close-front" | "mid-front" | "open" | "mid-back" | "close-back" | "mid-central";
 export type VowelSummaries = VowelClassSummary[];
+export type ReducedOrderSearchRan = boolean | null;
 export type F1Median2 = number;
 export type F2Median2 = number;
 export type F3Median2 = number;
@@ -1726,9 +1728,16 @@ export interface F0TiltCoherence {
 }
 /**
  * Formant frequency analysis results for one or more analysis modes.
+ *
+ * ``ceiling_search_ran`` and ``reduced_order_search_ran`` record which branch the
+ * corridor ceiling search took on this recording: whether the search chose the
+ * ceiling, and whether its surplus-pole retry evaluated one fewer pole pair. They
+ * are diagnostics and never change a method version (ADR 0013). Results stored
+ * before they existed read them as ``None``.
  */
 export interface FormantResult {
   available_modes?: string[];
+  ceiling_search_ran?: CeilingSearchRan;
   f1_median?: number;
   f2_median?: number;
   f3_median?: number | null;
@@ -1737,6 +1746,7 @@ export interface FormantResult {
   formant_dispersion_hz?: number | null;
   num_voiced_frames?: NumVoicedFrames;
   per_vowel?: PerVowelFormantAnalysis | null;
+  reduced_order_search_ran?: ReducedOrderSearchRan;
   vtl_cm?: number | null;
   whole_recording?: WholeRecordingFormantAnalysis | null;
 }

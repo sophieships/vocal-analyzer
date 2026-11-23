@@ -176,6 +176,7 @@ class AnalysisWorkspace:
     effective_pitch_floor_hz: float
     effective_pitch_ceiling_hz: float
     selected_formant_ceiling_hz: float | None
+    formant_ceiling_search: bool
 
 
 def prepare_analysis_workspace(
@@ -243,6 +244,7 @@ def prepare_analysis_workspace(
         effective_pitch_floor_hz=pitch_frame_track.effective_floor_hz,
         effective_pitch_ceiling_hz=pitch_frame_track.effective_ceiling_hz,
         selected_formant_ceiling_hz=selected_formant_ceiling,
+        formant_ceiling_search=config.optimize_formant_ceiling and config.max_formant is None,
     )
 
 
@@ -380,21 +382,9 @@ def analyze_workspace(
         intensity_measured=intensity_result.mean_db is not None,
     )
 
-    # Below the formant sample-rate floor there is no formant analysis, so the
-    # ceiling-search stamp follows the config.
     method_versions = analysis_method_versions(
-        ceiling_search_ran=(
-            workspace.formant_analysis.ceiling_search_ran
-            if workspace.formant_analysis is not None
-            else config.optimize_formant_ceiling
-        ),
-        reduced_order_search_ran=(
-            workspace.formant_analysis is not None
-            and workspace.formant_analysis.reduced_order_search_ran
-        ),
-        per_vowel_only=(
-            formant_result.whole_recording is None and formant_result.per_vowel is not None
-        ),
+        ceiling_search=workspace.formant_ceiling_search,
+        per_vowel_only=config.formant_mode == "per_vowel",
     )
     result = AnalysisResult(
         analysis_method_version=method_versions,

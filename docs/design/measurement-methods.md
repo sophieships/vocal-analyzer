@@ -20,35 +20,33 @@ units, serialization shape, or implementation refactors preserving the estimator
 Document the scientific change and version bump in the same PR. Never relabel old
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
 
-Stamps can depend on the executed analysis path. With the ordinary formant-ceiling
-search (`optimize_formant_ceiling`, the default), analyses stamp
-`formants.formant_dispersion_hz` and `formants.vtl_cm` as `"2"` and
-`formants.f1_median`–`f3_median` as `"3"`: the search gained a plausibility floor and
-an identity-continuity cost (#484), which changes the selected ceiling on some
-recordings. Corridor-off results are numerically unchanged and keep version 1. F1–F3
-skip `"2"` because it marked per-vowel medians substituted for unavailable
-whole-recording formants before #709.
+Stamps depend on the code and the analysis settings, never on the branch one recording
+takes through the code (ADR 0013). Two settings choose formant stamps. With the corridor
+formant-ceiling search (`optimize_formant_ceiling`, the default, with no fixed
+`max_formant`), every measurement read from the selected fit carries the stamps in
+[Corridor ceiling search](#corridor-ceiling-search). With the search off or a fixed
+ceiling, the fields keep the corridor-off versions this section lists. In the `per_vowel`
+formant mode the flat `formants.f1_median`–`f3_median` aliases hold the per-vowel
+aggregate and carry its stamp.
 
-Outside the reduced-order search below, per-vowel aggregates
-`formants.per_vowel.aggregate.f1_median`–`f3_median` are version
-`"4"` (#709). Merging a vowel segment nested inside another one subtracted more than
-the nested segment's length from the merged duration, which could go negative, and
-the stability-times-duration weighted mean then left the range of the segment values.
+Corridor-off per-vowel aggregates `formants.per_vowel.aggregate.f1_median`–`f3_median`
+are version `"4"` (#709). Merging a vowel segment nested inside another one subtracted
+more than the nested segment's length from the merged duration, which could go negative,
+and the stability-times-duration weighted mean then left the range of the segment values.
 Merged durations are now the length of the union of the merged intervals, and the
-weighted mean leaves out segments with a non-positive weight. When whole-recording
-formants are unavailable, F1–F3 hold these per-vowel medians and are stamped `"4"`,
-which takes precedence over the ceiling-search stamp; older results stamped `"2"`
-hold the pre-#709 medians.
+weighted mean leaves out segments with a non-positive weight. Older results whose flat
+F1–F3 are stamped `"2"` hold the pre-#709 per-vowel medians.
 
-The per-vowel evidence fields `formants.per_vowel.evidence.segment_count`,
+Corridor-off, the per-vowel evidence fields `formants.per_vowel.evidence.segment_count`,
 `vowel_class_count` and `mean_stability` are version `"3"`: they are computed through
 the voicing gate, whose tie decision changed (#595). The sibilant spectral moments
 `center_of_gravity_hz`, `spread_hz`, `skewness` and `kurtosis` are version `"4"`: a
 candidate frame must also have a 1–8 kHz spectral flatness of at most 0.45, so
 broadband noise no longer counts as frication (#565). They were version `"3"` after
 the same voicing-gate change (#595) and version `"2"` from fixed 1–8 kHz moments on
-canonical 16 kHz resampling (#532). The harmonic voice-quality fields `corrected_h1_h2_db`
-and `h1_a3_db` are version `"2"`: the resonator response correction changed.
+canonical 16 kHz resampling (#532). Corridor-off, the harmonic voice-quality fields
+`corrected_h1_h2_db` and `h1_a3_db` are version `"2"`: the resonator response correction
+changed.
 
 From 14 Nov 2026 a sibilant result also carries `sibilants.wide_band` (#1467): the same
 four moments of the same accepted frames, measured again from the recording at its own
@@ -67,15 +65,15 @@ are version `"2"` under exact paths (`resonance_scale.scale` and so on);
 and what each version means. The field is additive, so the job storage `schema_version` is
 unchanged.
 
-## Reduced-order formant search
+## Corridor ceiling search
 
-The surplus-pole search (#878, #1129) evaluates one fewer Burg pole pair when
-the original order's coarse winner has any F1–F3 median bandwidth above
-600 Hz. The default original order is five pole pairs; the additional order
-is four. A broad fitted resonance can occupy an F1–F3 slot
-between the source's resonances, displacing their indices on strongly tilted
-synthetic vowels. Reducing the fitted order gives the selector a candidate
-without that extra pole.
+The corridor search ranks Burg fits over a grid of ceilings and selects one. The
+surplus-pole retry (#878, #1129) also evaluates one fewer pole pair when the original
+order's coarse winner has any F1–F3 median bandwidth above 600 Hz. The default original
+order is five pole pairs; the additional order is four. A broad fitted resonance can
+occupy an F1–F3 slot between the source's resonances, displacing their indices on
+strongly tilted synthetic vowels. Reducing the fitted order gives the selector a
+candidate without that extra pole.
 
 Each order uses its own plausible coarse-candidate consensus for its existing
 refinement or rescue pass and its final identity cost. The final ranking
@@ -85,27 +83,38 @@ plausibility floor, identity cost and bandwidth cost. Ties prefer the lower
 ceiling, then the original order. The winning Burg object supplies every
 downstream formant measurement. Whole-recording dispersion remains the fitted
 slope over the available F1–F4 medians, with at least three usable formants, and
-VTL remains its existing unit conversion.
+VTL remains its existing unit conversion. With fewer than two voiced frames, or
+when no candidate succeeds, the pitch heuristic chooses the ceiling.
 
-The new versions apply only when the additional order is evaluated, recorded
-by `PreparedFormantAnalysis.reduced_order_search_ran`. They also apply when the
-original order wins, because the additional order participated in selection.
-An ordinary corridor search retains its previous methods; fixed ceilings and
-the pitch heuristic retain theirs.
+Whether the retry ran and whether the search chose the ceiling depend on the
+recording, so they never change a stamp (ADR 0013). The formant result records
+them as `formants.reduced_order_search_ran` and `formants.ceiling_search_ran`;
+results stored before 22 Nov 2026 have neither field.
 
-| Stored measurement under the expanded search | Method |
-|---|---:|
-| Whole-recording F1–F3, including the flat `formants.f1_median`–`f3_median` aliases | 5 |
-| Flat F1–F3 aliases backed only by per-vowel aggregates | 6 |
-| Whole-recording F4 and selected ceiling, including their flat aliases | 2 |
-| Whole-recording dispersion and VTL, including their flat aliases | 3 |
-| Per-vowel aggregate F1–F3 | 6 |
-| Per-vowel selected ceiling | 2 |
-| Per-vowel segment counts, vowel-class counts and mean stability | 4 |
-| Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 2 |
-| Per-vowel class-summary medians, F1/F2 spread, class and count | 2 |
-| Corrected H1–H2 and H1–A3 | 3 |
-| F0/tilt coherence score and classification | 2 |
+| Stored measurement with the search on | Method from 22 Nov 2026 | Earlier stamps |
+|---|---:|---|
+| Flat `formants.f1_median`–`f3_median` aliases of the whole-recording F1–F3 | 7 | 3; 5 when the retry ran |
+| Whole-recording F1–F3 under `formants.whole_recording` | 7 | 1; 5 when the retry ran |
+| Flat F1–F3 aliases in the `per_vowel` formant mode | 8 | 4; 6 when the retry ran |
+| Whole-recording F4 and selected ceiling, including their flat aliases | 3 | 1; 2 when the retry ran |
+| Flat `formants.formant_dispersion_hz` and `formants.vtl_cm` aliases of the whole-recording values | 4 | 2; 3 when the retry ran |
+| Whole-recording dispersion and VTL under `formants.whole_recording` | 4 | 1; 3 when the retry ran |
+| Per-vowel aggregate F1–F3 | 8 | 4; 6 when the retry ran |
+| Per-vowel selected ceiling | 3 | 1; 2 when the retry ran |
+| Per-vowel segment counts, vowel-class counts and mean stability | 5 | 3; 4 when the retry ran |
+| Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 3 | 1; 2 when the retry ran |
+| Per-vowel class-summary medians, F1/F2 spread, class and count | 3 | 1; 2 when the retry ran |
+| Corrected H1–H2 and H1–A3 | 4 | 2; 3 when the retry ran |
+| F0/tilt coherence score and classification | 3 | 1; 2 when the retry ran |
+
+Each number is one no build wrote for that field before, so every report analyzed
+with the search before 22 Nov 2026 compares as a different method with one analyzed
+after it. Stored reports keep their stamps; Re-analyze measures a recording again
+with the current methods.
+
+Before the plausibility floor and identity-continuity cost (#484), search analyses
+carried the corridor-off stamps. F1–F3 skipped `"2"` because it marked per-vowel
+medians substituted for unavailable whole-recording formants before #709.
 
 The segment gate, stability weights, class assignment and merging all depend
 on the selected formant tracks, so the per-vowel changes include their coverage
@@ -115,19 +124,13 @@ timeline and transcript-segment formants also reuse that fit and carry its
 analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
 pitch use independent extraction paths and retain their methods.
 
-Per-vowel aggregate method 6 also matches its flat aliases. It differs from
-whole-recording method 5 so comparisons that read the nested aggregate can
-identify the estimator change.
+The packaged PVQD perception model pins the methods of the search. A recording
+whose formant result records that the retry ran gets experimental CAPE-V
+predictions (severity, roughness, breathiness and strain), because only 5 rated
+recordings took the retry (#1128, `docs/validation.md`). Training lists those
+recordings in `reduced_order_retry_file_ids`.
 
-The packaged PVQD perception model pins the earlier harmonic, dispersion/VTL
-and per-vowel methods and lists the expanded-order versions as
-`experimental_method_versions` (#1128). After an expanded-order search, available
-CAPE-V predictions (severity, roughness, breathiness and strain) carry the
-experimental evidence status, because the artifact was validated only on the
-earlier input methods (`docs/validation.md`). Ordinary corridor analyses retain
-their prior model compatibility.
-
-The phase-1 C measurements for #1129 found expanded-search stamps on 5 of 296
+The phase-1 C measurements for #1129 found the retry on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.
 Anchor stamps increased from 44 to 55 of 96; prior holdout-render stamps
 remained 44 of 81. Raw evidence, in the local evidence folder

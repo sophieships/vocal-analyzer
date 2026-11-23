@@ -17,8 +17,10 @@ import shutil
 from pathlib import Path
 
 from vocal_analyzer.cli.migrate_cmd import migrate_storage
+from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.summaries.presentation import headline_method_versions
 
 SIDECARS = Path(__file__).parents[1] / "fixtures" / "storage" / "sidecars"
 
@@ -167,3 +169,30 @@ def test_rebuilding_the_index_lists_every_job_and_json_only_rows_have_no_result(
         job_id for job_id, job_dir in jobs.items() if job_dir.parent.name == "json-only"
     }
     assert len(without_result) == 2
+
+
+def test_a_stored_report_keeps_the_method_versions_it_was_analyzed_with(tmp_path: Path) -> None:
+    """ADR 0013 gives new analyses new stamps; a stored report is never restamped."""
+    job_id = "8a772a1d235b487cae0613783df9df34"
+    _install({job_id: _fixture_jobs()[job_id]}, tmp_path)
+    migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+    store = JobStore(tmp_path)
+
+    headlines, _ = store.list_session_headlines()
+    job = store.get(job_id)
+
+    assert job is not None and job.result is not None
+    analysis = AnalysisResult.from_dict(job.result["analysis"])
+    assert [headline_method_versions(item.analysis_method_version) for item in headlines] == [
+        {"f0": "1", "formant_dispersion": "2", "pitch_expressiveness": "1"}
+    ]
+    assert method_version(analysis.analysis_method_version, "formants.f1_median") == "3"
+    assert (analysis.formants.ceiling_search_ran, analysis.formants.reduced_order_search_ran) == (
+        None,
+        None,
+    )

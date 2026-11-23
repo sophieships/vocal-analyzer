@@ -62,6 +62,11 @@ def opt_rating(value: object, *, field: str) -> int | None:
     return rating
 
 
+def opt_bool(value: object) -> bool | None:
+    """An optional boolean field: anything but a JSON boolean reads as None."""
+    return value if isinstance(value, bool) else None
+
+
 def opt_str(value: object) -> str | None:
     """An optional string field: None stays None, anything else is stringified."""
     return None if value is None else str(value)
