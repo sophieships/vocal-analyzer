@@ -65,10 +65,23 @@ class PreparedFormantAnalysis:
     # ``max_formant`` or the pitch heuristic leaves it False.
     ceiling_search_ran: bool = False
     reduced_order_search_ran: bool = False
+    # The four-formant refit at the same ceiling whose F4 replaces ``formant``'s F4
+    # (#1351); None when the search adopted no refit.
+    f4_formant: parselmouth.Formant | None = None
 
     def __post_init__(self) -> None:
         if self.formant_ceiling_hz <= 0:
             raise ValueError(f"formant_ceiling_hz must be positive, got {self.formant_ceiling_hz}")
+
+    @property
+    def f4_refit_adopted(self) -> bool:
+        return self.f4_formant is not None
+
+    def formant_for(self, index: int) -> parselmouth.Formant:
+        """The Burg analysis that supplies formant *index*."""
+        if index == 4 and self.f4_formant is not None:
+            return self.f4_formant
+        return self.formant
 
 
 @dataclass(frozen=True)
@@ -92,6 +105,7 @@ class _CorridorSelection:
     plausible: int = 0
     evaluated: int = 0
     reduced_order_search_ran: bool = False
+    f4_formant: parselmouth.Formant | None = None
 
 
 def _select_formant_analysis_corridor(
@@ -129,7 +143,10 @@ def _select_formant_analysis_corridor(
     scored candidate is plausible, the search ranks all of them by roughness
     alone and logs a warning rather than failing. Candidates are ranked by
     ``(cost, grid index, descending model order)``, so an exact tie resolves to
-    the lower ceiling and then the original order.
+    the lower ceiling and then the original order. A plausible five-formant
+    winner that ``formant_scoring._has_broad_f4`` flags is refit with four formants
+    at that ceiling. When ``formant_scoring._adopt_f4_refit`` accepts the refit, it
+    supplies F4 and the winner supplies everything else (#1351).
     """
     scored: dict[tuple[int, int], formant_scoring._CorridorCandidate | None] = {}
     consensus_by_order: dict[int, formant_scoring.FormantMedians | None] = {}
@@ -271,16 +288,31 @@ def _select_formant_analysis_corridor(
         )
         return None
 
+    # Count before the F4 refit so that it leaves the search's counts unchanged.
     evaluated = [candidate for candidate in scored.values() if candidate is not None]
     plausible_count = sum(candidate.plausible for candidate in evaluated)
+    best = scored[best_index]
+    assert best is not None
+    f4_formant = None
+    order, index = best_index
+    if (
+        order == formant_scoring.F4_RETRY_ORDER
+        and best.plausible
+        and formant_scoring._has_broad_f4(best, voiced_times, in_band=is_formant_within_ceiling)
+    ):
+        evaluate(order - 1, index)
+        refit = scored[order - 1, index]
+        if refit is not None and formant_scoring._adopt_f4_refit(
+            best, refit, voiced_times, in_band=is_formant_within_ceiling
+        ):
+            f4_formant = refit.formant
+
     if plausible_count == 0:
         logger.warning(
             "Corridor ceiling search found no plausible candidate among %d; "
             "ranking by roughness alone.",
             len(evaluated),
         )
-    best = scored[best_index]
-    assert best is not None
     identity = (
         formant_scoring._identity_cost(best.track.medians, consensus_by_order[best_index[0]])
         if best.plausible
@@ -306,6 +338,7 @@ def _select_formant_analysis_corridor(
         plausible=plausible_count,
         evaluated=len(evaluated),
         reduced_order_search_ran=len(orders) > 1,
+        f4_formant=f4_formant,
     )
 
 
@@ -378,6 +411,7 @@ def prepare_formant_analysis(
                 formant_ceiling_hz=corridor_selection.formant_ceiling_hz,
                 ceiling_search_ran=True,
                 reduced_order_search_ran=corridor_selection.reduced_order_search_ran,
+                f4_formant=corridor_selection.f4_formant,
             )
         logger.info("Falling back to heuristic formant ceiling after corridor failure.")
     elif optimize_ceiling:

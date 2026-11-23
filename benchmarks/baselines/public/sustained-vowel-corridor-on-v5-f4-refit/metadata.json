@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "corridor": "on",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "codex/burn-ceiling-b-four-formant-retry",
+    "dirty": false,
+    "sha": "406466671fa99bf05085f6475505e1bf90d06b10",
+    "short_sha": "406466671"
+  },
+  "subset": "all",
+  "suite": "sustained-vowel",
+  "timestamp": "2026-11-23T01:22:07.990679+00:00"
+}

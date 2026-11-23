@@ -190,3 +190,18 @@ def test_score_formant_track_takes_bandwidth_median_over_defined_frames():
     track = _score_formant_track(_Formant(), np.array([0.1, 0.2, 0.3]))
 
     assert track.bandwidths == (100.0, 200.0, 300.0)
+
+
+def test_score_formant_track_has_no_bandwidth_median_when_a_defined_frame_lacks_one():
+    class _Formant:
+        def get_value_at_time(self, formant_index: int, time: float) -> float:
+            return 500.0 * formant_index
+
+        def get_bandwidth_at_time(self, formant_index: int, time: float) -> float:
+            return float("nan") if (formant_index, time) == (2, 0.2) else 100.0
+
+    track = _score_formant_track(_Formant(), np.array([0.1, 0.2, 0.3]))
+
+    assert track.bandwidths[0] == 100.0
+    assert np.isnan(track.bandwidths[1])
+    assert track.bandwidths[2] == 100.0

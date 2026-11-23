@@ -28,13 +28,14 @@ def _analysis_payload(
     correction_failed: bool = False,
     analysis_method_version: dict[str, str] | None = None,
     reduced_order_search_ran: bool = False,
+    f4_refit_adopted: bool = False,
 ) -> dict[str, object]:
     payload = deepcopy(json.loads(FIXTURE.read_text()))
     if analysis_method_version is not None:
         payload["analysis_method_version"] = analysis_method_version
-    cast(dict[str, object], payload["formants"])["reduced_order_search_ran"] = (
-        reduced_order_search_ran
-    )
+    formants = cast(dict[str, object], payload["formants"])
+    formants["reduced_order_search_ran"] = reduced_order_search_ran
+    formants["f4_refit_adopted"] = f4_refit_adopted
     offset = int("".join(character for character in file_id if character.isdigit()))
     pitch = cast(dict[str, object], payload["pitch"])
     pitch["mean"] = 170.0 + offset
@@ -54,6 +55,7 @@ def _row(
     correction_failed: bool = False,
     analysis_method_version: dict[str, str] | None = None,
     reduced_order_search_ran: bool = False,
+    f4_refit_adopted: bool = False,
 ) -> BenchmarkResultRow:
     source_file_id = wav_file_id or file_id
     return cast(
@@ -90,6 +92,7 @@ def _row(
                 correction_failed=correction_failed,
                 analysis_method_version=analysis_method_version,
                 reduced_order_search_ran=reduced_order_search_ran,
+                f4_refit_adopted=f4_refit_adopted,
             ),
             "classifications": {},
             "summary": "summary",
@@ -258,8 +261,8 @@ def test_pvqd_voice_quality_gate_raises_for_unblessable_fixture() -> None:
 
 # What a production analysis (formant ceiling search on) records (ADR 0013).
 CURRENT_PIPELINE_METHODS = {
-    "formants.formant_dispersion_hz": "4",
-    "formants.vtl_cm": "4",
+    "formants.formant_dispersion_hz": "5",
+    "formants.vtl_cm": "5",
     "formants.f1_median": "7",
     "formants.f2_median": "7",
     "formants.f3_median": "7",
@@ -290,8 +293,8 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
     assert report.to_artifact_dict()["method_versions"] == {
         "corrected_h1_h2_db": "4",
         "h1_a3_db": "4",
-        "formants.formant_dispersion_hz": "4",
-        "formants.vtl_cm": "4",
+        "formants.formant_dispersion_hz": "5",
+        "formants.vtl_cm": "5",
         "formants.per_vowel.aggregate.f1_median": "8",
         "formants.per_vowel.aggregate.f2_median": "8",
         "formants.per_vowel.aggregate.f3_median": "8",
@@ -312,13 +315,14 @@ def test_training_refuses_rows_measured_with_different_methods() -> None:
         build_feature_target_table(rows, targets)
 
 
-def test_training_keeps_retry_rows_and_lists_them() -> None:
+def test_training_keeps_retry_and_refit_rows_and_lists_them() -> None:
     file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
     rows = tuple(
         _row(
             file_id,
             analysis_method_version=CURRENT_PIPELINE_METHODS,
             reduced_order_search_ran=file_id == "BL03",
+            f4_refit_adopted=file_id in ("BL02", "BL05"),
         )
         for file_id in file_ids
     )
@@ -330,3 +334,4 @@ def test_training_keeps_retry_rows_and_lists_them() -> None:
 
     assert report.file_count == 6
     assert report.to_dict()["reduced_order_retry_file_ids"] == ["BL03"]
+    assert report.to_dict()["f4_refit_file_ids"] == ["BL02", "BL05"]

@@ -45,11 +45,17 @@ device. Grouped by theme rather than one line per PR.
   22.05 kHz or more. The app's sibilant numbers stay at 1–8 kHz (#1474).
 - The JSON report's `provenance.analysis_settings` records the
   `--max-formant` ceiling and whether `--no-preprocess` was used (#1321).
-- `analysis.formants` adds `ceiling_search_ran` and `reduced_order_search_ran`:
-  whether the formant-ceiling search chose the ceiling and whether its
-  surplus-pole retry ran on this recording. Method versions no longer depend on
-  either; with the ceiling search on, the formant, corrected H1–H2, H1–A3 and
-  coherence fields carry new versions (ADR 0013).
+- `analysis.formants` adds `ceiling_search_ran`, `reduced_order_search_ran` and
+  `f4_refit_adopted`: whether the formant-ceiling search chose the ceiling,
+  whether its surplus-pole retry ran and whether F4 came from its four-formant
+  refit on this recording. Method versions no longer depend on any of them; with
+  the ceiling search on, the formant, corrected H1–H2, H1–A3 and coherence
+  fields carry new versions (ADR 0013).
+- With the ceiling search on, a broad pole in the F4 slot of the five-formant
+  fit is replaced by F4 from a four-formant fit at the same ceiling when that
+  fit keeps F1–F3 and gives a narrower F4 above F3, which changes F4, formant
+  dispersion and vocal-tract length on those recordings (#1351). A result
+  without whole-recording formants records `f4_refit_adopted` as false.
 - `vocal-analyzer migrate --rebuild-index` refuses to run while a server uses
   the same data folder, and a server does not start during a rebuild. A
   rebuild run again after one stopped partway puts the original index back

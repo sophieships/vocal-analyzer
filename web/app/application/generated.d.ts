@@ -46,6 +46,7 @@ export type SampleRate = number;
 export type Classification = "matched" | "neutral" | "divergent";
 export type Score = number;
 export type CeilingSearchRan = boolean | null;
+export type F4RefitAdopted = boolean | null;
 export type NumVoicedFrames = number;
 export type F1Median = number;
 export type F2Median = number;
@@ -1729,11 +1730,12 @@ export interface F0TiltCoherence {
 /**
  * Formant frequency analysis results for one or more analysis modes.
  *
- * ``ceiling_search_ran`` and ``reduced_order_search_ran`` record which branch the
- * corridor ceiling search took on this recording: whether the search chose the
- * ceiling, and whether its surplus-pole retry evaluated one fewer pole pair. They
- * are diagnostics and never change a method version (ADR 0013). Results stored
- * before they existed read them as ``None``.
+ * ``ceiling_search_ran``, ``reduced_order_search_ran`` and ``f4_refit_adopted``
+ * record which branch the corridor ceiling search took on this recording: whether
+ * the search chose the ceiling, whether its surplus-pole retry evaluated one fewer
+ * pole pair, and whether F4 comes from its four-formant refit. They are diagnostics
+ * and never change a method version (ADR 0013). Results stored before they existed
+ * read them as ``None``.
  */
 export interface FormantResult {
   available_modes?: string[];
@@ -1742,6 +1744,7 @@ export interface FormantResult {
   f2_median?: number;
   f3_median?: number | null;
   f4_median?: number | null;
+  f4_refit_adopted?: F4RefitAdopted;
   formant_ceiling_hz?: number | null;
   formant_dispersion_hz?: number | null;
   num_voiced_frames?: NumVoicedFrames;

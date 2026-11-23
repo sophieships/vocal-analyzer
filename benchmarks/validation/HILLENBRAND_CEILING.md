@@ -1,6 +1,6 @@
 # Hillenbrand 1995 ceiling comparisons
 
-Each table is from one full run of `make bench-hillenbrand` on 20 Nov 2026 on Linux x86-64
+Each table is from one full run of `make bench-hillenbrand` on 22 Nov 2026 on Linux x86-64
 ([platform differences](HILLENBRAND.md)).
 The matched F4 comparison uses tokens measured by both ceiling legs for
 MAE and uses all F4 labels for each missing rate. The heuristic error
@@ -11,10 +11,10 @@ table describes that leg over its own available pairs.
 
 | Cohort | F4 labels | Matched tokens | Saved MAE (Hz) | Heuristic MAE (Hz) | Saved missing (%) | Heuristic missing (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| all | 1425 | 1417 | 162.1 | 174.7 | 0.6% | 0.0% |
-| men | 446 | 446 | 162.7 | 144.9 | 0.0% | 0.0% |
-| women | 508 | 505 | 157.3 | 187.8 | 0.6% | 0.0% |
-| children | 471 | 466 | 167.0 | 189.0 | 1.1% | 0.0% |
+| all | 1425 | 1417 | 150.7 | 174.7 | 0.6% | 0.0% |
+| men | 446 | 446 | 155.6 | 144.9 | 0.0% | 0.0% |
+| women | 508 | 505 | 140.3 | 187.8 | 0.6% | 0.0% |
+| children | 471 | 466 | 157.2 | 189.0 | 1.1% | 0.0% |
 
 ## Selected ceilings
 

@@ -81,24 +81,27 @@ retains every evaluated fit. Ranking keeps the existing squared,
 median-normalized F1–F3 roughness, missing-frame penalty,
 plausibility floor, identity cost and bandwidth cost. Ties prefer the lower
 ceiling, then the original order. The winning Burg object supplies every
-downstream formant measurement. Whole-recording dispersion remains the fitted
+downstream formant measurement, except the whole-recording F4 where the
+[four-formant refit](#four-formant-f4-refit) is adopted. Whole-recording dispersion remains the fitted
 slope over the available F1–F4 medians, with at least three usable formants, and
 VTL remains its existing unit conversion. With fewer than two voiced frames, or
 when no candidate succeeds, the pitch heuristic chooses the ceiling.
 
-Whether the retry ran and whether the search chose the ceiling depend on the
-recording, so they never change a stamp (ADR 0013). The formant result records
-them as `formants.reduced_order_search_ran` and `formants.ceiling_search_ran`;
-results stored before 22 Nov 2026 have neither field.
+Whether the retry ran, whether the search chose the ceiling and whether F4 came
+from the [four-formant refit](#four-formant-f4-refit) depend on the recording, so
+they never change a stamp (ADR 0013). The formant result records them as
+`formants.reduced_order_search_ran`, `formants.ceiling_search_ran` and
+`formants.f4_refit_adopted`; results stored before 22 Nov 2026 have none of them.
 
 | Stored measurement with the search on | Method from 22 Nov 2026 | Earlier stamps |
 |---|---:|---|
 | Flat `formants.f1_median`–`f3_median` aliases of the whole-recording F1–F3 | 7 | 3; 5 when the retry ran |
 | Whole-recording F1–F3 under `formants.whole_recording` | 7 | 1; 5 when the retry ran |
 | Flat F1–F3 aliases in the `per_vowel` formant mode | 8 | 4; 6 when the retry ran |
-| Whole-recording F4 and selected ceiling, including their flat aliases | 3 | 1; 2 when the retry ran |
-| Flat `formants.formant_dispersion_hz` and `formants.vtl_cm` aliases of the whole-recording values | 4 | 2; 3 when the retry ran |
-| Whole-recording dispersion and VTL under `formants.whole_recording` | 4 | 1; 3 when the retry ran |
+| Whole-recording F4, including its flat alias | 4 | 1; 2 when the retry ran; 3 before the F4 refit |
+| Whole-recording selected ceiling, including its flat alias | 3 | 1; 2 when the retry ran |
+| Flat `formants.formant_dispersion_hz` and `formants.vtl_cm` aliases of the whole-recording values | 5 | 2; 3 when the retry ran; 4 before the F4 refit |
+| Whole-recording dispersion and VTL under `formants.whole_recording` | 5 | 1; 3 when the retry ran; 4 before the F4 refit |
 | Per-vowel aggregate F1–F3 | 8 | 4; 6 when the retry ran |
 | Per-vowel selected ceiling | 3 | 1; 2 when the retry ran |
 | Per-vowel segment counts, vowel-class counts and mean stability | 5 | 3; 4 when the retry ran |
@@ -122,13 +125,17 @@ and interval summaries. Corrected harmonic differences use the winning fit's
 frequencies and bandwidths; F0/tilt coherence uses corrected H1–H2. The stored
 timeline and transcript-segment formants also reuse that fit and carry its
 analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
-pitch use independent extraction paths and retain their methods.
+pitch use independent extraction paths and retain their methods. CPPS on recordings
+longer than 10 s is computed in chunks under the same version
+([chunked-cpps.md](chunked-cpps.md)).
 
 The packaged PVQD perception model pins the methods of the search. A recording
 whose formant result records that the retry ran gets experimental CAPE-V
 predictions (severity, roughness, breathiness and strain), because only 5 rated
 recordings took the retry (#1128, `docs/validation.md`). Training lists those
-recordings in `reduced_order_retry_file_ids`.
+recordings in `reduced_order_retry_file_ids`. A recording whose F4 came from the
+four-formant refit gets experimental predictions too: none of the 296 rated
+recordings adopted it, and training lists any that do in `f4_refit_file_ids`.
 
 The phase-1 C measurements for #1129 found the retry on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.
@@ -175,6 +182,35 @@ into one emission matrix for the take, and one trellis aligns the whole transcri
 read. A take of 30 s or less gets version 1's numbers. No saved analysis ran this backend
 before version 2.
 
+## Four-formant F4 refit
+
+A five-formant Burg fit sometimes puts a broad pole in the F4 slot and reports
+the real F4 as F5 (#1351). When the corridor search's winner has five formants
+and is plausible, the search checks it for that pattern over the voiced frames
+where each formant is in band:
+
+- the median F4 bandwidth is above 900 Hz and the median F5 bandwidth is at
+  most 600 Hz, and
+- the median F4 is at most 850 Hz above the winner's F3 median, or the median
+  F4 bandwidth is at least 1,100 Hz.
+
+On a match it fits four formants at the same ceiling, reusing a cached fit when
+the reduced-order search already made one. The refit's F4 replaces the
+winner's F4 when the refit is plausible, its F1–F3 medians are within the
+identity limit (a factor of 1.25) of the winner's, its median in-band F4 is
+above the winner's F3 median, and its median in-band F4 bandwidth is narrower
+than the winner's. The winner still supplies F1–F3, the
+per-vowel formants, the timeline, the transcript-segment formants and corrected
+H1–H2 and H1–A3; `PreparedFormantAnalysis.f4_formant` holds the refit and
+`formant_for(4)` returns it. The thresholds were chosen on the Hillenbrand
+vowels ([validation-method-changes.md](../validation-method-changes.md)).
+
+The refit is part of the search estimator, so it raised the search's F4 version
+to 4 and its dispersion and VTL versions to 5 for every recording
+([Corridor ceiling search](#corridor-ceiling-search)). A rejected or untried
+refit leaves the values as the search without it would. The formant result
+records an adopted refit as `formants.f4_refit_adopted`.
+
 ## Stored provenance
 
 The browser runtime runs the same Python engine, so its results carry the same
@@ -202,58 +238,3 @@ reports a method mismatch as a warning and still applies every tolerance check, 
 method change that moves a value past tolerance fails until the baseline is reblessed.
 Review scientific drift before generating and blessing
 new versioned baselines. Normalization preserves method metadata.
-
-## Chunked CPPS
-
-Recordings with more than 5,000 CPPS frames (10 s) compute CPPS a chunk of frames at a
-time instead of from one whole-recording cepstrogram, so cepstrogram memory no longer
-grows with duration. The whole-recording 10 kHz resample and the per-frame output
-array still do. Peak resident memory of a fresh process running `extract_cpps`
-(macOS arm64, one run each) fell from 820.9 to 343.7 MB for 120 s of audio and from
-1,273.6 to 575.3 MB for 300 s. The frame count and first frame time are Praat's,
-computed from the original sound as "To PowerCepstrogram" computes them. The 10 kHz
-resample and the pre-emphasis are Praat's own, so every window reads the samples of
-the whole-recording analysis. Chunks overlap by more frames than the 10 ms time
-smoothing reaches. Recordings up to one chunk still use Praat's whole-recording
-analysis, and their values are unchanged.
-
-When the resample has an even sample count, every window start falls halfway between
-two samples (a window tie). Praat's whole-recording analysis decides each tie per frame
-by floating-point rounding, and the decision differs between builds: native arm64 fuses
-the frame-time multiply-add, while WebAssembly and x86-64 do not. Chunks always take the
-later sample, the direction of Praat's rounding rule (decided 15 Nov 2026). Replaying
-Praat's per-frame choice reproduces Mac Praat exactly, but costs about 40 % more CPPS
-time on those recordings and needs platform detection.
-
-So on tie recordings longer than one chunk the stored value can change in the second
-decimal. Measured on macOS arm64: RAVDESS actor 2 repeated to 10.9 s, 5.68 → 5.69 dB;
-a 60 s synthetic Klatt vowel, 21.37 → 21.40 dB; pitch-shifted speech resynthesis at
-60 s, −0.006 dB in the mean. Recordings without ties do not change.
-
-On voice recordings the tie effect varies from frame to frame with the signal and
-mostly averages out. Pure tones and constant input are the known exception: every
-frame meets the tie at the same signal phase, so the difference does not average out.
-A 60 s sine at 255 Hz moves +0.573 dB (9.36 → 9.93), a 60 s sine at 180 Hz +0.202 dB
-(8.65 → 8.85), and 12 s of constant 0.2 +0.298 dB (9.24 → 9.54).
-
-`cpps_db` keeps method version 1. The estimator is unchanged: the same frames, the
-same parameters and the same mean over frames. The tie choice is the one part Praat
-itself leaves to floating-point rounding, and Praat's own browser and Mac builds
-already store different values from it at the same version. On recorded voice the
-chunked difference is the same size as that build difference, so a new version would
-mark as a different method values that differ by less than the installed and browser
-values do under one version.
-
-`python -m benchmarks.cpps_parity` is the parity gate for changes to this computation.
-It runs the chunked computation on every recording at least one 100 ms window long, at
-the production chunk size and a small one, and reports each class separately. Shorter
-recordings are listed as skipped, because Praat shortens its window to them and
-production analyses them whole. Each recording must match Praat's frame count and
-first frame time, and report no stored value exactly when Praat reports none. Its
-mean per-frame CPP must be within 0.005 dB of Praat's without window ties and within
-0.1 dB with them. Forced onto short corpus files, the tie rule missed Praat by up to
-0.096 dB (synthetic 1.2 s vowels) and 0.048 dB (RAVDESS, 3.6 s); Praat's own browser
-build missed its Mac build by up to 0.008 dB on the same files. The 0.1 dB bound holds
-for voice recordings only. The gate also generates the three tone and constant signals
-above on every run and holds them, as a class of their own, to 0.6 dB, so a change
-that makes them worse fails.

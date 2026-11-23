@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -96,13 +97,23 @@ class _TrackScore:
 
     ``roughness`` is the median-normalized roughness plus the NaN penalty.
     ``medians`` holds each formant's median over its finite samples, NaN when a
-    formant has none. ``bandwidths`` holds each formant's median bandwidth over
-    the same samples, NaN when a formant has none.
+    formant has none. ``bandwidths`` holds each formant's median over the
+    defined bandwidths at the same samples, NaN when none is defined.
     """
 
     roughness: float
     medians: FormantMedians
     bandwidths: FormantMedians
+
+
+def _sample_track(read: Callable[[int, float], float], index: int, times: np.ndarray) -> np.ndarray:
+    return np.array([read(index, t) for t in times])
+
+
+def _median_or_nan(values: np.ndarray) -> float:
+    """Median of the defined readings in *values*; NaN when none is defined."""
+    defined = values[~np.isnan(values)]
+    return float(np.median(defined)) if len(defined) else math.nan
 
 
 def _score_formant_track(
@@ -144,14 +155,16 @@ def _score_formant_track(
     bandwidths: list[float] = []
 
     for formant_index in (1, 2, 3):
-        values = np.array([formant.get_value_at_time(formant_index, t) for t in voiced_times])
+        values = _sample_track(formant.get_value_at_time, formant_index, voiced_times)
         nan_mask = np.isnan(values)
         total_cost += float(np.sum(nan_mask)) * FORMANT_TRACK_NAN_PENALTY
         valid = values[~nan_mask]
-        median = float(np.median(valid)) if len(valid) else math.nan
+        median = _median_or_nan(valid)
         medians.append(median)
         defined_times = voiced_times[~nan_mask]
-        widths = np.array([formant.get_bandwidth_at_time(formant_index, t) for t in defined_times])
+        widths = _sample_track(formant.get_bandwidth_at_time, formant_index, defined_times)
+        # One undefined bandwidth makes the median NaN, which keeps the broad-slot
+        # trigger off, so the search for F1-F3 is the one before the F4 refit.
         bandwidths.append(float(np.median(widths)) if len(widths) else math.nan)
         if len(valid) > 1:
             diffs = np.diff(valid)
@@ -225,6 +238,69 @@ class _CorridorCandidate:
     plausible: bool
 
 
+# Same-ceiling F4 refit (#1351). A five-formant Burg fit can put a broad pole in the
+# fourth slot and the fourth resonance in the fifth, so the saved F4 falls between the
+# real F3 and F4. When the winning fit has five formants and shows that pattern, the
+# search refits four formants at the same ceiling and takes only F4 from the refit: the
+# refit raises F1-F3 by a few percent, which made saved F3 worse on the Hillenbrand
+# vowels. Every threshold below was chosen on those 1,668 vowels
+# (docs/validation-method-changes.md).
+F4_RETRY_ORDER = 5
+# The pattern: a median F4 bandwidth above this, and a median F5 bandwidth at most
+# ``FORMANT_BANDWIDTH_LIMIT_HZ``.
+F4_RETRY_BANDWIDTH_HZ = 900.0
+# The pattern must also show one of two stronger signs: an F4 median at most this far
+# above the F3 median, or a median F4 bandwidth of at least F4_RETRY_WIDE_BANDWIDTH_HZ.
+F4_RETRY_MAX_F4_F3_GAP_HZ = 850.0
+F4_RETRY_WIDE_BANDWIDTH_HZ = 1100.0
+
+
+@dataclass(frozen=True)
+class _UsableFormant:
+    """One formant's readings at or below the ceiling and its median bandwidth over them."""
+
+    values: np.ndarray
+    bandwidth_hz: float
+
+
+def _usable_formant(
+    candidate: _CorridorCandidate,
+    index: int,
+    voiced_times: np.ndarray,
+    in_band: Callable[[float, float], bool],
+) -> _UsableFormant:
+    """Read formant *index* where *in_band* accepts it at the candidate's ceiling.
+
+    *in_band* is ``formant_analysis.is_formant_within_ceiling``, the rule the saved
+    whole-recording medians use, so the frequency and bandwidth medians read the frames
+    that the saved F4 reads.
+    """
+    formant = candidate.formant
+    values = _sample_track(formant.get_value_at_time, index, voiced_times)
+    usable = np.array(
+        [in_band(value, candidate.formant_ceiling_hz) for value in values], dtype=bool
+    )
+    widths = _sample_track(formant.get_bandwidth_at_time, index, voiced_times[usable])
+    return _UsableFormant(values[usable], _median_or_nan(widths))
+
+
+def _has_broad_f4(
+    best: _CorridorCandidate,
+    voiced_times: np.ndarray,
+    *,
+    in_band: Callable[[float, float], bool],
+) -> bool:
+    """True when the winner's F4 is broad and a narrow resonance sits in the fifth slot."""
+    f4 = _usable_formant(best, 4, voiced_times, in_band)
+    f5 = _usable_formant(best, 5, voiced_times, in_band)
+    if not (
+        f4.bandwidth_hz > F4_RETRY_BANDWIDTH_HZ and f5.bandwidth_hz <= FORMANT_BANDWIDTH_LIMIT_HZ
+    ):
+        return False
+    gap = _median_or_nan(f4.values) - best.track.medians[2]
+    return gap <= F4_RETRY_MAX_F4_F3_GAP_HZ or f4.bandwidth_hz >= F4_RETRY_WIDE_BANDWIDTH_HZ
+
+
 def _ranking_cost(candidate: _CorridorCandidate, consensus: FormantMedians | None) -> float:
     """Roughness plus identity-continuity plus bandwidth cost of a plausible candidate."""
     return (
@@ -232,6 +308,30 @@ def _ranking_cost(candidate: _CorridorCandidate, consensus: FormantMedians | Non
         + _identity_cost(candidate.track.medians, consensus)
         + _bandwidth_cost(candidate.track.bandwidths)
     )
+
+
+def _adopt_f4_refit(
+    best: _CorridorCandidate,
+    refit: _CorridorCandidate,
+    voiced_times: np.ndarray,
+    *,
+    in_band: Callable[[float, float], bool],
+) -> bool:
+    """Return whether the four-formant refit supplies F4 in place of the winner's.
+
+    The refit must have plausible F1-F3 medians, each within
+    ``FORMANT_IDENTITY_TOLERANCE_RATIO`` of the winner's, so that its fourth slot holds
+    the next resonance above the same F3. Its median F4 over usable frames must be above
+    the winner's median F3, which stays the saved F3, and its median F4 bandwidth over
+    those frames must be below the winner's; a refit with no usable F4 has NaN medians
+    and fails.
+    """
+    if not refit.plausible or _identity_cost(refit.track.medians, best.track.medians) > 0:
+        return False
+    f4 = _usable_formant(refit, 4, voiced_times, in_band)
+    if not _median_or_nan(f4.values) > best.track.medians[2]:
+        return False
+    return f4.bandwidth_hz < _usable_formant(best, 4, voiced_times, in_band).bandwidth_hz
 
 
 def _consensus_medians(candidates: list[_CorridorCandidate]) -> FormantMedians | None:

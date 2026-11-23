@@ -38,10 +38,51 @@ def test_branches_inside_the_ceiling_search_leave_the_method_versions_unchanged(
     stamps = [result.analysis_method_version for result in results]
     assert stamps[1] == stamps[0]
     assert stamps[2] == stamps[0]
-    assert method_version(stamps[0], "formants.formant_dispersion_hz") == "4"
+    assert method_version(stamps[0], "formants.formant_dispersion_hz") == "5"
     assert method_version(stamps[0], "formants.f1_median") == "7"
     stored = [AnalysisResult.from_dict(result.to_dict()).formants for result in results]
     assert [(f.ceiling_search_ran, f.reduced_order_search_ran) for f in stored] == branches
+
+
+def test_adopted_f4_refit_changes_f4_dispersion_and_vtl_under_the_same_versions(sine_200hz):
+    from tests.test_engine.formant_helpers import _ConstantFormant
+
+    config = AnalysisConfig(formant_mode="whole")
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    plain = replace(
+        workspace.formant_analysis,
+        formant=_ConstantFormant({1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3300.0}),
+        formant_ceiling_hz=5500.0,
+    )
+    refit = replace(plain, f4_formant=_ConstantFormant({4: 4000.0}))
+
+    ordinary = analyze_workspace(replace(workspace, formant_analysis=plain), config=config)
+    adopted = analyze_workspace(replace(workspace, formant_analysis=refit), config=config)
+
+    saved = adopted.formants.whole_recording
+    assert (saved.f1_median, saved.f2_median, saved.f3_median, saved.f4_median) == (
+        500.0, 1500.0, 2500.0, 4000.0,
+    )
+    # Least-squares slope of 500, 1500, 2500, 4000 Hz over indices 1-4 is 5750 / 5 Hz;
+    # VTL is 35,000 / (2 x 1150) cm. With F4 at 3300 Hz the slope is 4700 / 5 = 940 Hz.
+    assert (saved.formant_dispersion_hz, saved.vtl_cm) == (1150.0, 15.22)
+    assert ordinary.formants.whole_recording.formant_dispersion_hz == 940.0
+    assert adopted.analysis_method_version == ordinary.analysis_method_version
+    stored = [AnalysisResult.from_dict(r.to_dict()).formants for r in (ordinary, adopted)]
+    assert [f.f4_refit_adopted for f in stored] == [False, True]
+
+
+def test_a_result_without_whole_recording_formants_records_no_adopted_f4_refit(sine_200hz):
+    from tests.test_engine.formant_helpers import _ConstantFormant
+
+    config = AnalysisConfig(formant_mode="per_vowel")
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    refit = replace(workspace.formant_analysis, f4_formant=_ConstantFormant({4: 4000.0}))
+
+    result = analyze_workspace(replace(workspace, formant_analysis=refit), config=config)
+
+    assert result.formants.whole_recording is None
+    assert AnalysisResult.from_dict(result.to_dict()).formants.f4_refit_adopted is False
 
 
 @pytest.mark.parametrize(
@@ -50,11 +91,11 @@ def test_branches_inside_the_ceiling_search_leave_the_method_versions_unchanged(
         (
             AnalysisConfig(),
             {
-                "formants.formant_dispersion_hz": "4",
-                "formants.vtl_cm": "4",
+                "formants.formant_dispersion_hz": "5",
+                "formants.vtl_cm": "5",
                 "formants.f1_median": "7",
                 "formants.whole_recording.f3_median": "7",
-                "formants.f4_median": "3",
+                "formants.f4_median": "4",
                 "formants.formant_ceiling_hz": "3",
                 "voice_quality.corrected_h1_h2_db": "4",
                 "voice_quality.h1_a3_db": "4",

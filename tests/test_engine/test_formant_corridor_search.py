@@ -40,7 +40,7 @@ class _UnimodalCeilingSound:
 
             def get_value_at_time(self, formant_index: int, _time: float) -> float:
                 self._call += 1
-                base = {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+                base = {1: 500.0, 2: 1500.0, 3: 2500.0}.get(formant_index, float("nan"))
                 # Alternating deviation of size ``amplitude`` makes the squared
                 # frame-to-frame roughness increase monotonically with it. It is
                 # symmetric about ``base``, so every ceiling has the same track
@@ -139,7 +139,7 @@ class _TabledScoreSound:
 
             def get_value_at_time(self, formant_index: int, _time: float) -> float:
                 self._call += 1
-                base = {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+                base = {1: 500.0, 2: 1500.0, 3: 2500.0}.get(formant_index, float("nan"))
                 return base + (amplitude if self._call % 2 == 0 else -amplitude)
 
         return _Formant()
@@ -190,7 +190,7 @@ def test_coarse_to_fine_survives_refine_neighbor_failure():
 
                 def get_value_at_time(self, formant_index: int, _time: float) -> float:
                     self._call += 1
-                    base = {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+                    base = {1: 500.0, 2: 1500.0, 3: 2500.0}.get(formant_index, float("nan"))
                     return base + (amplitude if self._call % 2 == 0 else -amplitude)
 
             return _Formant()
@@ -226,7 +226,7 @@ def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
 
             class _Formant(_NarrowBandFormant):
                 def get_value_at_time(self, formant_index: int, _time: float) -> float:
-                    return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+                    return {1: 500.0, 2: 1500.0, 3: 2500.0}.get(formant_index, float("nan"))
 
             return _Formant()
 

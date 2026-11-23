@@ -1,0 +1,12 @@
+{
+  "baseline_name": "pvqd-rated-corridor-on-v2-f4-refit",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261123T012215Z-406466671",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 296,
+  "warnings": []
+}

@@ -503,17 +503,19 @@ class PitchResult:
 class FormantResult:
     """Formant frequency analysis results for one or more analysis modes.
 
-    ``ceiling_search_ran`` and ``reduced_order_search_ran`` record which branch the
-    corridor ceiling search took on this recording: whether the search chose the
-    ceiling, and whether its surplus-pole retry evaluated one fewer pole pair. They
-    are diagnostics and never change a method version (ADR 0013). Results stored
-    before they existed read them as ``None``.
+    ``ceiling_search_ran``, ``reduced_order_search_ran`` and ``f4_refit_adopted``
+    record which branch the corridor ceiling search took on this recording: whether
+    the search chose the ceiling, whether its surplus-pole retry evaluated one fewer
+    pole pair, and whether F4 comes from its four-formant refit. They are diagnostics
+    and never change a method version (ADR 0013). Results stored before they existed
+    read them as ``None``.
     """
 
     whole_recording: WholeRecordingFormantAnalysis | None = None
     per_vowel: PerVowelFormantAnalysis | None = None
     ceiling_search_ran: bool | None = None
     reduced_order_search_ran: bool | None = None
+    f4_refit_adopted: bool | None = None
 
     def primary_aggregate(self) -> FormantAggregate | None:
         if self.whole_recording is not None:
@@ -609,6 +611,8 @@ class FormantResult:
             result["ceiling_search_ran"] = self.ceiling_search_ran
         if self.reduced_order_search_ran is not None:
             result["reduced_order_search_ran"] = self.reduced_order_search_ran
+        if self.f4_refit_adopted is not None:
+            result["f4_refit_adopted"] = self.f4_refit_adopted
         return result
 
     @classmethod
@@ -680,6 +684,7 @@ class FormantResult:
             per_vowel=per_vowel,
             ceiling_search_ran=opt_bool(data.get("ceiling_search_ran")),
             reduced_order_search_ran=opt_bool(data.get("reduced_order_search_ran")),
+            f4_refit_adopted=opt_bool(data.get("f4_refit_adopted")),
         )
 
 

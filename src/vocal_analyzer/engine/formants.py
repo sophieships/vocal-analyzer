@@ -166,6 +166,7 @@ def extract_formants(
         per_vowel=per_vowel,
         ceiling_search_ran=analysis.ceiling_search_ran,
         reduced_order_search_ran=analysis.reduced_order_search_ran,
+        f4_refit_adopted=analysis.f4_refit_adopted and whole_recording is not None,
     )
 
 
@@ -207,7 +208,7 @@ def collect_whole_recording_formants(
     out_of_band = 0
     for t in voiced_info.voiced_times:
         for index, bucket in enumerate(values.values(), start=1):
-            value = analysis.formant.get_value_at_time(index, t)
+            value = analysis.formant_for(index).get_value_at_time(index, t)
             if is_formant_within_ceiling(value, ceiling_hz):
                 bucket.append(value)
             elif is_out_of_band_formant(value, ceiling_hz):

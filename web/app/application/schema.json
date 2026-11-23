@@ -2037,7 +2037,7 @@
       "type": "object"
     },
     "FormantResult": {
-      "description": "Formant frequency analysis results for one or more analysis modes.\n\n``ceiling_search_ran`` and ``reduced_order_search_ran`` record which branch the\ncorridor ceiling search took on this recording: whether the search chose the\nceiling, and whether its surplus-pole retry evaluated one fewer pole pair. They\nare diagnostics and never change a method version (ADR 0013). Results stored\nbefore they existed read them as ``None``.",
+      "description": "Formant frequency analysis results for one or more analysis modes.\n\n``ceiling_search_ran``, ``reduced_order_search_ran`` and ``f4_refit_adopted``\nrecord which branch the corridor ceiling search took on this recording: whether\nthe search chose the ceiling, whether its surplus-pole retry evaluated one fewer\npole pair, and whether F4 comes from its four-formant refit. They are diagnostics\nand never change a method version (ADR 0013). Results stored before they existed\nread them as ``None``.",
       "properties": {
         "available_modes": {
           "items": {
@@ -2082,6 +2082,18 @@
               "type": "null"
             }
           ]
+        },
+        "f4_refit_adopted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "F4 Refit Adopted"
         },
         "formant_ceiling_hz": {
           "anyOf": [

@@ -373,6 +373,7 @@ def test_written_result_has_the_report_and_one_csv_row_per_token(tmp_path: Path)
                 duration_s=1.25,
                 ceiling_search_ran=searched,
                 reduced_order_search_ran=False,
+                f4_refit_adopted=searched,
             )
         )
 
@@ -380,7 +381,10 @@ def test_written_result_has_the_report_and_one_csv_row_per_token(tmp_path: Path)
 
     report = (tmp_path / "out" / "report.md").read_text()
     assert "The suite measured 2 /hVd/ tokens (2.50 s)." in report
-    assert "a ceiling for 1 tokens and tried reduced order on 0 tokens." in report
+    assert (
+        "a ceiling for 1 tokens, tried reduced order on 0 tokens and took F4 from a\n"
+        "four-formant refit on 1 tokens." in report
+    )
     with (tmp_path / "out" / "tokens.csv").open(newline="") as handle:
         written = list(csv.DictReader(handle))
     assert [row["token"] for row in written] == ["w99ey", "w99ey"]
@@ -392,3 +396,4 @@ def test_written_result_has_the_report_and_one_csv_row_per_token(tmp_path: Path)
     assert [row["f5_matches"] for row in written] == ["True", "True"]
     assert written[0]["group"] == "women"
     assert [row["ceiling_search_ran"] for row in written] == ["True", "False"]
+    assert [row["f4_refit_adopted"] for row in written] == ["True", "False"]

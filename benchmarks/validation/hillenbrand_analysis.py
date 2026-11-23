@@ -50,6 +50,7 @@ class TokenResult:
     heuristic_ceiling_hz: float | None
     ceiling_search_ran: bool
     reduced_order_search_ran: bool
+    f4_refit_adopted: bool
     f5_hz: float | None
     f4_bandwidth_hz: float | None
     broad_pole_in_window: bool | None
@@ -77,7 +78,7 @@ def _read_wav(token: Token) -> parselmouth.Sound:
 
 
 def _at(analysis: PreparedFormantAnalysis, index: int, time_s: float) -> float | None:
-    value = analysis.formant.get_value_at_time(index, time_s)
+    value = analysis.formant_for(index).get_value_at_time(index, time_s)
     return value if is_formant_within_ceiling(value, analysis.formant_ceiling_hz) else None
 
 
@@ -130,7 +131,7 @@ def _broad_pole_in_window(
         if not start <= time < end:
             continue
         f3, f4, f5 = (_at(analysis, index, time) for index in (3, 4, 5))
-        b4 = analysis.formant.get_bandwidth_at_time(4, time)
+        b4 = analysis.formant_for(4).get_bandwidth_at_time(4, time)
         if f3 is None or f4 is None or f5 is None or not isfinite(b4) or b4 <= 0:
             continue
         match = (
@@ -170,7 +171,7 @@ def score_token(token: Token) -> TokenResult:
         fixed = _saved(heuristic, voiced)
         f5 = _median(_at(analysis, 5, time) for time in voiced.voiced_times)
         b4 = _median(
-            analysis.formant.get_bandwidth_at_time(4, time)
+            analysis.formant_for(4).get_bandwidth_at_time(4, time)
             for time in voiced.voiced_times
             if _at(analysis, 4, time) is not None
         )
@@ -198,6 +199,7 @@ def score_token(token: Token) -> TokenResult:
         heuristic.formant_ceiling_hz if heuristic else None,
         bool(analysis and analysis.ceiling_search_ran),
         bool(analysis and analysis.reduced_order_search_ran),
+        bool(analysis and analysis.f4_refit_adopted),
         f5,
         b4,
         broad_pole,

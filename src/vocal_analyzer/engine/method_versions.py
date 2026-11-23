@@ -32,8 +32,9 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
 }
 
 # Every measurement read from the fit the corridor ceiling search selects, including its
-# surplus-pole retry (#878, #1129), under the setting that runs the search (ADR 0013). Each
-# number is one no build wrote for that field before.
+# surplus-pole retry (#878, #1129) and its four-formant F4 refit (#1351), under the setting
+# that runs the search (ADR 0013). Each number is one no build wrote for that field before;
+# F4, dispersion and VTL were 3, 4 and 4 before the refit existed.
 _CEILING_SEARCH_METHOD_VERSIONS: dict[str, str] = {
     **{
         f"{prefix}.{field}": version
@@ -42,10 +43,10 @@ _CEILING_SEARCH_METHOD_VERSIONS: dict[str, str] = {
             ("f1_median", "7"),
             ("f2_median", "7"),
             ("f3_median", "7"),
-            ("f4_median", "3"),
+            ("f4_median", "4"),
             ("formant_ceiling_hz", "3"),
-            ("formant_dispersion_hz", "4"),
-            ("vtl_cm", "4"),
+            ("formant_dispersion_hz", "5"),
+            ("vtl_cm", "5"),
         )
     },
     "formants.per_vowel.formant_ceiling_hz": "3",
