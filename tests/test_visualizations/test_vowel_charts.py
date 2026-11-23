@@ -16,6 +16,7 @@ from vocal_analyzer.models.results import (
     VowelSegment,
     WholeRecordingFormantAnalysis,
 )
+from vocal_analyzer.visualizations import vowel_charts
 from vocal_analyzer.visualizations.vowel_charts import (
     VOWEL_DOT_COLORS,
     render_vowel_bars_svg,
@@ -142,15 +143,6 @@ def test_render_vowel_space_svg_emits_one_dot_per_segment():
     assert float(dots[0].attrib["r"]) > float(dots[1].attrib["r"]) > 0
 
 
-def test_render_vowel_bars_svg_emits_one_bar_per_summary():
-    result = _make_result()
-    svg = render_vowel_bars_svg(result)
-    assert svg.startswith("<svg")
-    assert svg.endswith("</svg>")
-    # One <rect> per vowel class summary.
-    assert svg.count("<rect") == 2
-
-
 def test_render_vowel_bars_svg_includes_f2_value_label():
     result = _make_result()
     svg = render_vowel_bars_svg(result)
@@ -190,3 +182,46 @@ def test_vowel_chart_svgs_parse_as_strict_xml_with_svg_namespace():
     expected_tag = "{http://www.w3.org/2000/svg}svg"
     assert space_root.tag == expected_tag
     assert bars_root.tag == expected_tag
+
+
+_SVG_TEXT = "{http://www.w3.org/2000/svg}text"
+
+
+def _svg_texts(svg: str) -> list[str]:
+    return [element.text or "" for element in ET.fromstring(svg).iter(_SVG_TEXT)]
+
+
+def test_vowel_space_svg_labels_every_vowel_class_center():
+    texts = _svg_texts(render_vowel_space_svg(_make_result()))
+
+    for label in ("close-front", "mid-front", "open", "mid-back", "close-back", "mid-central"):
+        assert label in texts
+
+
+def test_vowel_bars_svg_labels_each_summarized_vowel_class():
+    texts = _svg_texts(render_vowel_bars_svg(_make_result()))
+
+    assert "open" in texts
+    assert "close-front" in texts
+
+
+def test_vowel_space_svg_escapes_markup_in_a_class_label(monkeypatch):
+    monkeypatch.setattr(
+        vowel_charts,
+        "VOWEL_CLASSES",
+        {"open": {"f1_center": 720, "f2_center": 1250, "label": "a<b & \"c\" (x)"}},
+    )
+
+    svg = render_vowel_space_svg(_make_result())
+
+    assert "a&lt;b &amp; &quot;c&quot;</text>" in svg
+    assert 'a<b & "c"' in _svg_texts(svg)
+
+
+def test_vowel_bars_svg_escapes_markup_in_a_class_label(monkeypatch):
+    monkeypatch.setattr(vowel_charts, "vowel_class_label", lambda _vowel_class: "a<b & 'c'")
+
+    svg = render_vowel_bars_svg(_make_result())
+
+    assert "a&lt;b &amp; &#x27;c&#x27;</text>" in svg
+    assert _svg_texts(svg).count("a<b & 'c'") == 2

@@ -4,11 +4,14 @@ import logging
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 
 import pytest
 
-from benchmarks import archive_members, download
+from benchmarks import archive_cache, archive_members, download
+from benchmarks.archive_formats import ArchiveFormat
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
+from benchmarks.validation import vctk
 
 
 def _manifest(*, archive_format: str = "zip") -> SuiteManifest:
@@ -360,3 +363,55 @@ def test_download_main_exits_cleanly_for_expected_errors(
 
     with pytest.raises(SystemExit, match=message):
         download.main()
+
+
+ARCHIVE_DATA_SHA256 = "8a6111c3ca752ed6d5f8e8a6daa3ba4b8c3b0bf55f00a87ac2b285024ef87e5f"
+CACHED_ARCHIVE_NAMES = {
+    "zip": "archive.zip",
+    "tar.gz": "archive.tar.gz",
+    "tar.bz2": "archive.tar.bz2",
+}
+
+
+@pytest.mark.parametrize("archive_format", get_args(ArchiveFormat))
+def test_digest_report_handles_every_archive_format(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, archive_format: str
+) -> None:
+    for name in (*CACHED_ARCHIVE_NAMES.values(), "archive.json"):
+        (tmp_path / name).write_bytes(b"archive-data")
+    monkeypatch.setattr(archive_cache, "DOWNLOADS_DIR", tmp_path)
+
+    rows = download.digest_report(_manifest(archive_format=archive_format))
+
+    if archive_format in CACHED_ARCHIVE_NAMES:
+        assert rows == [
+            {
+                "archive_key": "archive",
+                "path": str(tmp_path / CACHED_ARCHIVE_NAMES[archive_format]),
+                "algorithm": "sha256",
+                "digest": ARCHIVE_DATA_SHA256,
+            }
+        ]
+    else:
+        assert rows == []
+
+
+def test_download_main_prints_an_empty_digest_report_for_vctk(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        download,
+        "_parse_args",
+        lambda: SimpleNamespace(suite="vctk-continuity", subset="all", force=False, digests=True),
+    )
+    monkeypatch.setattr(
+        download,
+        "manifest_for_subset",
+        lambda *_args: SuiteManifest(
+            name="vctk-continuity", version="v1", archives={"vctk_092": vctk.ARCHIVE}, entries=()
+        ),
+    )
+
+    download.main()
+
+    assert capsys.readouterr().out == "[]\n"

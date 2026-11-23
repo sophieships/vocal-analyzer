@@ -247,22 +247,22 @@ def test_practice_guided_session_enters_from_the_entry_button(
 ) -> None:
     """A server session_plan renders the "Today's session is ready" entry button under the
     exercise picker; the scenario clicks it, which shows the session header above the picker:
-    a Stepper of the four stages with the warmup current, and one button that opens the session
+    a Stepper of the three stages with the warmup current, and one button that opens the session
     sheet. The picker captions the stage and the sidebar carries the plan narrative. Entering
     also arms the active stage's exercise.
     """
     dom = scenario_dom(rendered_scenarios, "practice_guided_ladder.json")
     assert 'data-block="session_plan"' in dom, "session block missing"
     states = re.findall(r'class="va-stepper__step" data-state="(\w+)"', dom)
-    assert states == ["current", "upcoming", "upcoming", "upcoming"]
+    assert states == ["current", "upcoming", "upcoming"]
     assert '<span class="va-stepper__label">Warmup, straw hum</span>' in dom
     assert '<button aria-haspopup="dialog" class="va-session-header__open" type="button">' in dom
     assert '<span class="va-session-header__title">Today\'s session</span>' in dom
-    assert '<span class="va-session-header__caption">0 of 4 done</span>' in dom
+    assert '<span class="va-session-header__caption">0 of 3 done</span>' in dom
     assert '<p class="va-caption">Warmup, 2 min</p>' in dom, "the stage's kind and length missing"
     assert '<h2 class="va-exercise-picker__title">Warmup, straw hum</h2>' in dom, "stage not armed"
-    assert "Bright &amp; steady: resonance" in dom, "plan title missing"
-    assert "leans brighter" in dom, "plan rationale missing"
+    assert "Higher pitch: A starter session" in dom, "plan title missing"
+    assert "raising pitch toward your band" in dom, "plan rationale missing"
 
 
 def test_practice_carryover_stage_forces_blind_over_saved_guide(

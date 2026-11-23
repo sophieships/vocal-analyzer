@@ -79,6 +79,8 @@ function loaded(audio, duration) {
 Object.assign(globalThis, {window, document: window.document, Audio, localStorage: window.localStorage, requestAnimationFrame: window.requestAnimationFrame,
   getComputedStyle: window.getComputedStyle.bind(window)});
 const {compare: Compare} = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
+const {prefs} = require(resolve(REPO_ROOT, 'web/app/prefs.ts'));
+const originalPrefsGet = prefs.get;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 function metrics(pitchClass, resClass) {
@@ -98,6 +100,7 @@ const model = {
       pitch_contour: [[0, 140], [10, 150], [20, null], [30, 160]],
       formant_tracks: [[0, 500, 1500, 2700], [15, 520, 1520, 2720], [30, 540, 1540, 2740]],
     },
+    resonance: [[0, 1100], [15, 1100], [30, 1100]],
     ranges: {
       pitch: { masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 } },
       formant_dispersion: { masculine: { low: 850, high: 1200 }, androgynous: { low: 1050, high: 1300 }, feminine: { low: 1175, high: 1600 } },
@@ -112,6 +115,7 @@ const model = {
       pitch_contour: [[0, 150], [10, 170], [20, 180], [31, 165]],
       formant_tracks: [[0, 500, 1500, 2800], [15, 520, 1520, 2820], [31, 540, 1540, 2840]],
     },
+    resonance: [[0, 1150], [15, 1150], [31, 1150]],
     ranges: {
       pitch: { masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 } },
       formant_dispersion: { masculine: { low: 850, high: 1200 }, androgynous: { low: 1050, high: 1300 }, feminine: { low: 1175, high: 1600 } },
@@ -178,7 +182,14 @@ for (const color of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)
   assert.ok(strokes.has(color), `the overlay strokes ${color}; it stroked ${[...strokes].join(", ")}`);
 }
 const texts = canvasCalls.filter(([name]) => name === "fillText").map(([, [text]]) => text);
-assert.ok(texts.includes("Pitch (Hz)") && texts.includes("Resonance, F1–F3 spacing (Hz)"), `lane labels: ${texts}`);
+assert.ok(texts.includes("Pitch (Hz)") && texts.includes("Resonance (F1–F3) in Hz"), `lane labels: ${texts}`);
+// The resonance lane's ticks, drawn after the pitch lane's label and before its own.
+const resonanceTicks = (calls, label) => {
+  const drawn = calls.filter(([name]) => name === "fillText").map(([, [text]]) => text);
+  return drawn.slice(drawn.indexOf("Pitch (Hz)") + 1, drawn.indexOf(label));
+};
+// The takes' series are 1100 and 1150 Hz: bounds padded 8 % to 1096–1154, ticks every 20 Hz.
+assert.deepStrictEqual(resonanceTicks(canvasCalls, "Resonance (F1–F3) in Hz"), ["1100", "1120", "1140"]);
 const legend = (title) => [...section.querySelectorAll("section")].find((n) => n.getAttribute("aria-label") === title)
   .querySelector(".va-legend, [class*=legend]").textContent;
 assert.strictEqual(legend("Over the recording"), "Jul 4Jun 24");
@@ -223,6 +234,21 @@ Compare.setBusy(false);
 assert.strictEqual(same().disabled, false);
 Compare.clear();
 assert.strictEqual(doc.getElementById("studio-compare"), null, "clear() removes the section");
+
+// With Settings' resonance unit at cm the resonance lane is drawn in cm: 1100 Hz is 15.91 cm and
+// 1150 Hz is 15.22 cm (35000 / (2 × Hz)), padded to 15.16–15.97 with ticks every 0.2 cm. The
+// axis inverts, so the newer take's higher spacing draws below the older take's line.
+prefs.get = () => ({ display: { resonance_unit: "vtl_cm" } });
+canvasCalls.length = 0;
+Compare.render(model);
+assert.deepStrictEqual(resonanceTicks(canvasCalls, "Resonance (F1–F3) in cm"), ["15.2", "15.4", "15.6", "15.8"]);
+const firstY = (color) => {
+  const start = canvasCalls.findIndex(([name, [value]]) => name === "=strokeStyle" && value === color);
+  return canvasCalls.slice(start).find(([name]) => name === "moveTo")[1][1];
+};
+assert.ok(firstY("#e5c062") > firstY("rgba(229,192,98,0.45)"), "in cm the newer take (15.22 cm) draws below the older (15.91 cm)");
+prefs.get = originalPrefsGet;
+Compare.clear();
 
 assert.strictEqual(sawError, false, "no console/jsdom error across the whole run");
 process.stdout.write("OK\n");

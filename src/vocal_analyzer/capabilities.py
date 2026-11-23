@@ -12,18 +12,7 @@ free of parselmouth/numpy.
 
 from __future__ import annotations
 
-import importlib.util
-
-
-def _module_installed(module: str) -> bool:
-    """Return True when *module* can be located without importing it."""
-    try:
-        return importlib.util.find_spec(module) is not None
-    except (ImportError, ValueError):
-        # A parent package that fails to import, or a namespace edge case,
-        # means the dependency is not usable — report it missing rather than
-        # letting the probe raise.
-        return False
+from vocal_analyzer.engine.optional_modules import module_installed
 
 
 def wespeaker_model_present() -> bool:
@@ -47,15 +36,15 @@ def wespeaker_model_present() -> bool:
 def transcription_capabilities() -> dict[str, bool]:
     """Which whisper backends are installed (faster-whisper CPU, MLX on Apple)."""
     return {
-        "faster_whisper": _module_installed("faster_whisper"),
-        "mlx": _module_installed("mlx_whisper"),
+        "faster_whisper": module_installed("faster_whisper"),
+        "mlx": module_installed("mlx_whisper"),
     }
 
 
 def speaker_similarity_capabilities() -> dict[str, bool]:
     """Whether the ONNX runtime and the enrolled WeSpeaker model are available."""
     return {
-        "onnxruntime": _module_installed("onnxruntime"),
+        "onnxruntime": module_installed("onnxruntime"),
         "model_present": wespeaker_model_present(),
     }
 

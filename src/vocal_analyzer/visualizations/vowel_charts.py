@@ -27,10 +27,6 @@ _TEXT_DIM = "#555B6E"
 _BORDER_SUBTLE = "#2A2E3D"
 
 
-def _esc(text: object) -> str:
-    return html.escape(str(text))
-
-
 def render_vowel_space_svg(
     result: AnalysisResult,
     *,
@@ -126,7 +122,7 @@ def render_vowel_space_svg(
             f'fill="{color}" paint-order="stroke" '
             f'stroke="#0E1014" stroke-width="2.5" stroke-linejoin="round" '
             f'font-family="Menlo,Consolas,monospace">'
-            f"{_esc(short_label)}</text>"
+            f"{html.escape(short_label)}</text>"
         )
 
     dots: list[str] = []
@@ -231,7 +227,7 @@ def render_vowel_bars_svg(
             f'text-anchor="middle" font-size="8" '
             f'fill="{_TEXT_SECONDARY}" '
             f'font-family="Menlo,Consolas,monospace">'
-            f"{_esc(short)}</text>"
+            f"{html.escape(short)}</text>"
         )
 
     return (

@@ -9,8 +9,8 @@ from tempfile import TemporaryDirectory
 
 import parselmouth
 
+from benchmarks.archive_cache import cached_file_matches, publish_with_receipt
 from benchmarks.download import materialize_manifest
-from benchmarks.download_io import _provenance_path, _write_json_atomic
 from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.paths import NORMALIZED_DIR, ensure_layout
 from benchmarks.reporting import write_json
@@ -54,7 +54,7 @@ def normalize_entry(
     """Convert a raw file to a mono WAV at production's analysis rate (16 kHz at most)."""
     ensure_layout()
     destination = normalized_path(manifest, entry)
-    if entry.dataset == "munson_dolquist":
+    if entry.dataset in {"munson_dolquist", "vctk"}:
         _normalize_pinned_audio(raw_path, destination, force=force)
         return destination
     anchor_provenance = None
@@ -111,27 +111,19 @@ def normalize_entry(
 
 
 def _normalize_pinned_audio(raw_path: Path, destination: Path, *, force: bool) -> None:
-    sidecar = _provenance_path(destination)
     source = {
         "raw_sha256": hash_file(raw_path, "sha256"),
         "sample_rate_hz": TARGET_SAMPLE_RATE,
         "peak": TARGET_PEAK,
     }
-    if destination.is_file() and not force:
-        try:
-            cached = json.loads(sidecar.read_bytes())
-        except (FileNotFoundError, ValueError):
-            cached = None
-        if cached == {**source, "sha256": hash_file(destination, "sha256")}:
-            return
+    if not force and cached_file_matches(destination, source):
+        return
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as scratch:
         temporary = Path(scratch) / destination.name
         save_normalized_audio(parselmouth.Sound(str(raw_path)), temporary)
-        digest = hash_file(temporary, "sha256")
-        temporary.replace(destination)
-    _write_json_atomic(sidecar, {**source, "sha256": digest})
+        publish_with_receipt(temporary, destination, source)
 
 
 def _copy_ptdb_sidecars(raw_path: Path, normalized: Path) -> None:

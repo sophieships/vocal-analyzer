@@ -14,7 +14,7 @@ import numpy.typing as npt
 from benchmarks.models import BenchmarkResultRow
 from benchmarks.validation import pvqd
 from benchmarks.validation.pvqd import PVQDVoiceQualityTargets
-from vocal_analyzer.engine.method_versions import analysis_method_versions, method_version
+from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.perception.features import (
     FEATURE_METHOD_FIELDS,
@@ -41,17 +41,6 @@ PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_roughness",
     "cape_v_breathiness",
     "cape_v_strain",
-)
-# Stamps of a corridor search with the reduced-order retry (#878), an adopted F4 refit
-# (#1351), or both.
-_RETRY_STAMPS = tuple(
-    analysis_method_versions(
-        ceiling_search_ran=True,
-        reduced_order_search_ran=reduced_order,
-        f4_refit_adopted=f4_refit,
-        per_vowel_only=False,
-    )
-    for reduced_order, f4_refit in ((True, False), (False, True), (True, True))
 )
 PVQD_PERCEPTION_MODEL_SCHEMA_VERSION = "pvqd-voice-quality-perception-v3"
 PVQD_PERCEPTION_MIN_FILE_COUNT = 296
@@ -119,7 +108,6 @@ class PVQDVoiceQualityModelReport:
     file_count: int
     target_names: tuple[str, ...]
     method_versions: dict[str, str]
-    experimental_method_versions: dict[str, list[str]]
     correction_failed_file_ids: tuple[str, ...] = ()
     reduced_order_retry_file_ids: tuple[str, ...] = ()
     model_name: str = PVQD_VOICE_QUALITY_MODEL_NAME
@@ -155,7 +143,6 @@ class PVQDVoiceQualityModelReport:
             "file_count": self.file_count,
             "target_names": list(self.target_names),
             "method_versions": dict(self.method_versions),
-            "experimental_method_versions": dict(self.experimental_method_versions),
             "correction_failure": self.correction_failure_summary(),
             "reduced_order_retry_file_ids": list(self.reduced_order_retry_file_ids),
             "model": self.model.to_dict(),
@@ -176,7 +163,6 @@ class PVQDVoiceQualityModelReport:
             "validation_boundary": self.validation_boundary,
             "file_count": self.file_count,
             "method_versions": dict(self.method_versions),
-            "experimental_method_versions": dict(self.experimental_method_versions),
             "uncertainty_mae": self.held_out.macro_mae,
             "target_mae": {
                 metric.target_name: metric.mae for metric in self.held_out.target_metrics
@@ -196,6 +182,7 @@ def build_feature_target_table(
     file_ids: list[str] = []
     correction_failed: list[bool] = []
     row_method_versions: list[tuple[tuple[str, str], ...]] = []
+    retry_file_ids: list[str] = []
     missing_targets: list[str] = []
     for row in rows:
         file_id = _pvqd_file_id_from_row(row)
@@ -223,6 +210,8 @@ def build_feature_target_table(
                 for field in FEATURE_METHOD_FIELDS
             )
         )
+        if analysis.formants.reduced_order_search_ran:
+            retry_file_ids.append(file_id)
     if missing_targets:
         raise ValueError(
             "Missing PVQD CAPE-V targets for benchmark row(s): "
@@ -230,17 +219,12 @@ def build_feature_target_table(
         )
     if not file_ids:
         raise ValueError("No PVQD benchmark rows were aligned to rating targets")
-    retry_versions = {
-        tuple((field, method_version(stamps, field)) for field in FEATURE_METHOD_FIELDS)
-        for stamps in _RETRY_STAMPS
-    }
-    base_version_sets = set(row_method_versions) - retry_versions
-    if len(base_version_sets) != 1:
+    version_sets = set(row_method_versions)
+    if len(version_sets) != 1:
         raise ValueError(
             "PVQD benchmark rows mix measurement method versions; re-run the suite "
             "on one pipeline commit before training"
         )
-    base_versions = base_version_sets.pop()
     return PVQDFeatureTargetTable(
         file_ids=tuple(file_ids),
         feature_names=FEATURE_NAMES,
@@ -248,12 +232,8 @@ def build_feature_target_table(
         features=np.vstack(features).astype(np.float64),
         targets=np.asarray(target_values, dtype=np.float64),
         correction_failed=tuple(correction_failed),
-        method_versions=dict(base_versions),
-        reduced_order_retry_file_ids=tuple(
-            file_id
-            for file_id, versions in zip(file_ids, row_method_versions, strict=True)
-            if versions != base_versions
-        ),
+        method_versions=dict(version_sets.pop()),
+        reduced_order_retry_file_ids=tuple(retry_file_ids),
     )
 
 
@@ -315,28 +295,9 @@ def train_pvqd_voice_quality_model(
         file_count=len(table.file_ids),
         target_names=table.target_names,
         method_versions=table.method_versions,
-        experimental_method_versions=reduced_order_retry_versions(table.method_versions),
         correction_failed_file_ids=correction_failed_file_ids,
         reduced_order_retry_file_ids=table.reduced_order_retry_file_ids,
     )
-
-
-def reduced_order_retry_versions(method_versions: dict[str, str]) -> dict[str, list[str]]:
-    """Versions the formant retries stamp on the pinned measurements.
-
-    The reduced-order retry ran on 5 of the 296 rated PVQD recordings (#878, #1128).
-    They are trained on and listed in the report, but 5 recordings cannot validate the
-    retry, so a model accepts these stamps with experimental evidence only. The F4
-    refit (#1351) changes dispersion and VTL, and the model was trained before it
-    existed, so its stamps are experimental too.
-    """
-    retries: dict[str, list[str]] = {}
-    for stamps in _RETRY_STAMPS:
-        for field, version in method_versions.items():
-            stamped = method_version(stamps, field)
-            if stamped != version and stamped not in retries.setdefault(field, []):
-                retries[field].append(stamped)
-    return {field: sorted(versions) for field, versions in retries.items() if versions}
 
 
 def perception_gate_summary(

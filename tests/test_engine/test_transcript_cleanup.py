@@ -36,7 +36,7 @@ def _transcribe_mlx(segments, language="en"):
     module.transcribe.return_value = {"text": "ignored", "segments": segments}
     with (
         patch("vocal_analyzer.engine.transcription._is_macos_arm64", return_value=True),
-        patch("vocal_analyzer.engine.transcription._is_mlx_whisper_installed", return_value=True),
+        patch("vocal_analyzer.engine.transcription.module_installed", return_value=True),
         patch("vocal_analyzer.engine._whisper_mlx._require_mlx_whisper", return_value=module),
     ):
         result = transcribe_audio(Path("take.wav"), "small", backend="mlx", language=language)

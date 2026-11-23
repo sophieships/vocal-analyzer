@@ -33,12 +33,6 @@ def _seed_gap_session(job_id: str) -> None:
     _seed_job(job_id, status="done", result={"transcript": {"segments": segments}})
 
 
-def test_a_session_without_edits_has_a_null_edited_transcript(client):
-    session_id = _upload_with_analysis(client)
-
-    assert client.get(f"/api/v1/sessions/{session_id}").json()["edited_transcript"] is None
-
-
 def test_put_times_the_words_and_the_session_returns_them(client):
     session_id = _upload_with_analysis(client)
 

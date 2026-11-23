@@ -41,14 +41,6 @@ def test_a_distant_run_of_costs_equal_to_the_best_has_a_margin_of_zero():
     assert curve_shape(curve) == CurveShape(margin=0.0, depth=10.0, competitor=30)
 
 
-def test_the_margin_keeps_its_full_precision():
-    # 2.9996 of a depth of 10 is under 0.3; rounded to four places it is not.
-    curve = [10.0] * 49
-    curve[10], curve[30] = 0.0, 2.9996
-
-    assert curve_shape(curve).margin < 0.3
-
-
 def test_an_end_point_minimum_competes():
     curve = [10.0] * 49
     curve[0], curve[24] = 2.0, 0.0

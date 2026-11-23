@@ -188,29 +188,6 @@ def test_legacy_record_details_load_as_null_alongside_new_record(tmp_path):
     assert old.context is None
 
 
-def test_guided_session_fields_roundtrip(tmp_path: Path) -> None:
-    """self_rating / feedback_mode / stage_kind / plan_id persist across a save."""
-    path = tmp_path / "practice.db"
-    append_practice_record(
-        record_id="7ec0bd00-0000-4000-8000-000000000005",
-        duration_seconds=42.0,
-        percent_in_target=71.0,
-        self_rating=4,
-        feedback_mode="glance",
-        stage_kind="drill",
-        plan_id="guided-bright",
-        timestamp="2026-07-01T00:00:00+00:00",
-        path=path,
-    )
-
-    [record] = load_practice_records(path)
-
-    assert record.self_rating == 4
-    assert record.feedback_mode == "glance"
-    assert record.stage_kind == "drill"
-    assert record.plan_id == "guided-bright"
-
-
 def test_legacy_records_without_guided_fields_load_as_none(tmp_path: Path) -> None:
     """A record written before the guided fields existed stays loadable, with
     every new field defaulting to None."""
@@ -227,6 +204,28 @@ def test_legacy_records_without_guided_fields_load_as_none(tmp_path: Path) -> No
     assert record.feedback_mode is None
     assert record.stage_kind is None
     assert record.plan_id is None
+
+
+def test_a_resonance_target_take_saved_with_a_band_still_loads(tmp_path: Path) -> None:
+    """Resonance Target takes once carried a band around the saved resonance; such a record
+    still loads with its band, exercise and plan as stored."""
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
+        '[{"id": "older-resonance", "timestamp": "2026-10-20T09:00:00+00:00", '
+        '"duration_seconds": 30, "percent_in_target": 55, "exercise": "Resonance Target", '
+        '"exercise_id": "resonance-target", "median_dispersion_hz": 1105, '
+        '"target_low": 1000, "target_high": 1240, "stage_kind": "drill", '
+        '"plan_id": "guided-bright"}]',
+        encoding="utf-8",
+    )
+
+    [record] = load_practice_records(path)
+
+    assert record.exercise_id == "resonance-target"
+    assert (record.target_low, record.target_high) == (1000.0, 1240.0)
+    assert record.percent_in_target == 55.0
+    assert record.median_dispersion_hz == 1105.0
+    assert record.plan_id == "guided-bright"
 
 
 def test_out_of_range_self_rating_is_nulled_not_fatal_on_load(tmp_path: Path) -> None:
@@ -343,29 +342,6 @@ def test_record_rejects_out_of_range_self_rating() -> None:
             percent_in_target=2.0,
             self_rating=0,
         )
-
-
-def test_bandless_take_roundtrips_with_null_percent(tmp_path: Path) -> None:
-    """A take practiced with no pitch band targeted (tracking-only profile)
-    stores percent_in_target=None — an honest "nothing to score against",
-    never a fabricated 0%."""
-    path = tmp_path / "practice.db"
-    rec, _ = append_practice_record(
-        record_id="7ec0bd00-0000-4000-8000-000000000008",
-        duration_seconds=90.0,
-        percent_in_target=None,
-        exercise="free practice",
-        median_pitch_hz=170.0,
-        median_dispersion_hz=None,
-        timestamp="2026-07-17T10:00:00+00:00",
-        path=path,
-    )
-    loaded = load_practice_records(path)
-    assert len(loaded) == 1
-    assert loaded[0].id == rec.id
-    assert loaded[0].percent_in_target is None
-    assert loaded[0].median_pitch_hz == 170.0
-    assert loaded[0].target_low is None and loaded[0].target_high is None
 
 
 def test_legacy_record_missing_percent_loads_as_none(tmp_path: Path) -> None:

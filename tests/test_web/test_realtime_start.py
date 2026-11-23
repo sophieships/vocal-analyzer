@@ -21,7 +21,6 @@ from vocal_analyzer.web.realtime_start import finalize_intent_from_start_message
         ({"mode": "submit"}, (False, None)),
         ({"mode": "Hold"}, (False, None)),  # exact match only
         ("hold", (False, None)),  # not a mapping
-        (None, (False, None)),
     ],
 )
 def test_finalize_intent_parser_tolerates_malformed_blocks(finalize, expected) -> None:

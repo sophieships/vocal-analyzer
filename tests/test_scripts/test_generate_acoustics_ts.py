@@ -8,10 +8,6 @@ from scripts import generate_acoustics_ts
 from scripts.generate_acoustics_ts import main, render
 
 
-def test_the_module_declares_the_speed_of_sound_from_python() -> None:
-    assert "export const VTL_SPEED_OF_SOUND_CM_S = 35000;\n" in render()
-
-
 def test_a_fractional_constant_keeps_its_fraction(monkeypatch) -> None:
     monkeypatch.setattr(generate_acoustics_ts.acoustics, "VTL_SPEED_OF_SOUND_CM_S", 34300.5)
 

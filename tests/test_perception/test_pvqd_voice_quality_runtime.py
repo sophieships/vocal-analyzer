@@ -25,46 +25,22 @@ from vocal_analyzer.perception.pvqd_voice_quality import (
 
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
 METHOD_2_HARMONICS = {"corrected_h1_h2_db": "2", "h1_a3_db": "2"}
-# What a production analysis (formant ceiling search on) records.
+# What a production analysis (formant ceiling search on) records (ADR 0013).
 CURRENT_PIPELINE_METHODS = {
-    "formants.formant_dispersion_hz": "2",
-    "formants.vtl_cm": "2",
-    "formants.f1_median": "3",
-    "formants.f2_median": "3",
-    "formants.f3_median": "3",
-    "corrected_h1_h2_db": "2",
-    "h1_a3_db": "2",
+    "formants.formant_dispersion_hz": "5",
+    "formants.vtl_cm": "5",
+    "formants.f1_median": "7",
+    "formants.f2_median": "7",
+    "formants.f3_median": "7",
+    "corrected_h1_h2_db": "4",
+    "h1_a3_db": "4",
     "residual_h1_db": "2",
-    "formants.per_vowel.aggregate.f1_median": "4",
-    "formants.per_vowel.aggregate.f2_median": "4",
-    "formants.per_vowel.aggregate.f3_median": "4",
-    "formants.per_vowel.evidence.segment_count": "3",
-    "formants.per_vowel.evidence.vowel_class_count": "3",
-    "formants.per_vowel.evidence.mean_stability": "3",
-}
-# What a production analysis records when the corridor search also evaluates
-# one fewer Burg pole pair (#1120).
-REDUCED_ORDER_PIPELINE_METHODS = {
-    **CURRENT_PIPELINE_METHODS,
-    "formants.formant_dispersion_hz": "3",
-    "formants.vtl_cm": "3",
-    "formants.f1_median": "5",
-    "formants.f2_median": "5",
-    "formants.f3_median": "5",
-    "corrected_h1_h2_db": "3",
-    "h1_a3_db": "3",
-    "formants.per_vowel.aggregate.f1_median": "6",
-    "formants.per_vowel.aggregate.f2_median": "6",
-    "formants.per_vowel.aggregate.f3_median": "6",
-    "formants.per_vowel.evidence.segment_count": "4",
-    "formants.per_vowel.evidence.vowel_class_count": "4",
-    "formants.per_vowel.evidence.mean_stability": "4",
-}
-# What an analysis records when the search also adopts the F4 refit (#1351).
-F4_REFIT = {
-    "formants.f4_median": "3",
-    "formants.formant_dispersion_hz": "4",
-    "formants.vtl_cm": "4",
+    "formants.per_vowel.aggregate.f1_median": "8",
+    "formants.per_vowel.aggregate.f2_median": "8",
+    "formants.per_vowel.aggregate.f3_median": "8",
+    "formants.per_vowel.evidence.segment_count": "5",
+    "formants.per_vowel.evidence.vowel_class_count": "5",
+    "formants.per_vowel.evidence.mean_stability": "5",
 }
 
 
@@ -114,7 +90,6 @@ def _artifact_payload() -> dict[str, object]:
         "validation_boundary": PVQD_VALIDATION_BOUNDARY,
         "file_count": 296,
         "method_versions": dict(METHOD_2_HARMONICS),
-        "experimental_method_versions": {"corrected_h1_h2_db": ["3"], "h1_a3_db": ["3"]},
         "uncertainty_mae": 6.5,
         "target_mae": {target_name: 6.5 for target_name in PVQD_VOICE_QUALITY_TARGET_NAMES},
         "model": model.to_dict(),
@@ -280,7 +255,7 @@ def test_pvqd_refuses_unusable_features(monkeypatch, missing):
     assert result.metric_evidence["voice_quality_perception"].reasons == ("insufficient_features",)
 
 
-@pytest.mark.parametrize("condition", ["snr", "clipping", "duration", "voiced"])
+@pytest.mark.parametrize("condition", ["clipping", "duration", "voiced"])
 def test_pvqd_refuses_low_signal_quality(condition):
     from dataclasses import replace
 
@@ -288,9 +263,7 @@ def test_pvqd_refuses_low_signal_quality(condition):
 
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
     result = _result()
-    if condition == "snr":
-        result.audio_info = replace(result.audio_info, estimated_snr_db=10.0)
-    elif condition == "duration":
+    if condition == "duration":
         result.audio_info = replace(result.audio_info, duration_seconds=0.5)
     elif condition == "voiced":
         result.pitch = replace(result.pitch, percentage_voiced=0.1)
@@ -355,23 +328,23 @@ def test_artifact_without_declared_methods_does_not_load():
 
 
 @pytest.mark.parametrize(
-    ("methods", "evidence_status", "tier"),
+    ("retried", "evidence_status", "tier"),
     [
-        (CURRENT_PIPELINE_METHODS, "externally_validated", "externally validated perception"),
-        (REDUCED_ORDER_PIPELINE_METHODS, "experimental", "experimental"),
-        ({**CURRENT_PIPELINE_METHODS, **F4_REFIT}, "experimental", "experimental"),
-        ({**REDUCED_ORDER_PIPELINE_METHODS, **F4_REFIT}, "experimental", "experimental"),
+        (False, "externally_validated", "externally validated perception"),
+        (True, "experimental", "experimental"),
     ],
-    ids=["ordinary", "reduced-order", "f4-refit", "reduced-order-and-f4-refit"],
+    ids=["search", "surplus-pole-retry"],
 )
-def test_shipped_artifact_predicts_for_current_pipeline_result(methods, evidence_status, tier):
+def test_shipped_artifact_predicts_for_current_pipeline_result(retried, evidence_status, tier):
     from vocal_analyzer.models.profiles import get_profile
     from vocal_analyzer.summaries.presentation import present_metrics
 
     _load_default_pvqd_voice_quality_artifact.cache_clear()
     artifact = load_pvqd_voice_quality_artifact()
     result = _result()
-    result.analysis_method_version = dict(methods)
+    result.analysis_method_version = dict(CURRENT_PIPELINE_METHODS)
+    result.formants.ceiling_search_ran = True
+    result.formants.reduced_order_search_ran = retried
 
     result.voice_quality_perception = predict_pvqd_voice_quality(result, artifact)
 
@@ -390,51 +363,37 @@ def test_shipped_artifact_predicts_for_current_pipeline_result(methods, evidence
     assert summary["tier"] == tier
 
 
-def test_artifact_rates_retry_methods_as_experimental():
+@pytest.mark.parametrize(
+    ("retried", "evidence_status"),
+    [(None, "externally_validated"), (False, "externally_validated"), (True, "experimental")],
+)
+def test_a_recording_the_surplus_pole_retry_measured_gets_an_experimental_rating(
+    retried, evidence_status
+):
     result = _result()
-    result.analysis_method_version = {"corrected_h1_h2_db": "3", "h1_a3_db": "3"}
+    result.formants.reduced_order_search_ran = retried
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
 
     prediction = predict_pvqd_voice_quality(result, artifact)
 
     assert prediction is not None
-    assert prediction.severity == 10.0
-    assert prediction.roughness == 20.0
-    assert prediction.breathiness == 30.0
-    assert prediction.strain == 40.0
-    assert prediction.evidence_status == "experimental"
+    assert prediction.evidence_status == evidence_status
 
 
 @pytest.mark.parametrize(
     "methods",
     [
-        {"corrected_h1_h2_db": "3", "h1_a3_db": "4"},
+        {"corrected_h1_h2_db": "3", "h1_a3_db": "3"},
         {"corrected_h1_h2_db": "2", "h1_a3_db": "1"},
     ],
 )
-def test_artifact_refuses_method_versions_it_does_not_list(methods):
+def test_artifact_refuses_method_versions_it_was_not_trained_on(methods):
     result = _result()
     result.analysis_method_version = methods
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
 
     assert predict_pvqd_voice_quality(result, artifact) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
-
-
-@pytest.mark.parametrize(
-    "experimental",
-    [
-        {"formants.vtl_cm": ["3"]},
-        {"h1_a3_db": ["2", "3"]},
-        {"h1_a3_db": "3"},
-    ],
-)
-def test_artifact_rejects_experimental_versions_outside_its_pinned_methods(experimental):
-    payload = _artifact_payload()
-    payload["experimental_method_versions"] = experimental
-
-    with pytest.raises(ValueError, match="experimental_method_versions"):
-        PVQDVoiceQualityArtifact.from_dict(payload)
 
 
 @pytest.mark.parametrize(

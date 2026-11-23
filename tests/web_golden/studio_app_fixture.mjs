@@ -26,6 +26,12 @@ export const RESULT = {
     waveform_samples: [],
     waveform_sample_rate: 4000,
   },
+  // What the server presents for the tracks above: (F3 - F1) / 2 = 1100 Hz on each 1.5 s row.
+  resonance_f1_f3: {
+    row_estimator: "timeline_burg_f1_f3_v1",
+    series: [[0, 1100], [1.5, 1100], [3, 1100]],
+    summary: { estimator: "timeline_burg_f1_f3_median_v1", value_hz: 1100, support_s: 4.5, unavailable_reason: null },
+  },
   ranges: {
     pitch: {
       metric_name: "f0", unit: "Hz",

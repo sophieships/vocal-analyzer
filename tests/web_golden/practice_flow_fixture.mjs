@@ -15,8 +15,9 @@ import { chooseSetting } from "./practice-take-settings.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
-// The guided-ladder exercise library (four exercises, one per stage kind, and
-// a four-stage session plan) shared with the surface_render scenarios.
+// The guided-ladder exercise library and its served three-stage session plan, shared with the
+// surface_render scenarios: the served Pitch glide and Resonance target (unscored, no targets,
+// its vowel chains left out) and test items for the warmup, phrase and carryover kinds.
 export const GUIDED_EXERCISES = JSON.parse(readFileSync(
   resolve(REPO_ROOT, "tests/fixtures/web/surfaces/practice_guided_ladder.json"), "utf8",
 )).fetch.exercises;

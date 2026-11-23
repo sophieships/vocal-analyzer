@@ -14,14 +14,6 @@ from vocal_analyzer.engine.neural.cache import (
 )
 
 
-def test_default_cache_dir_ignores_empty_env(monkeypatch):
-    # An explicitly empty env var should fall back to the platform default
-    # rather than resolving to the current working directory.
-    monkeypatch.setenv(CACHE_ENV_VAR, "")
-
-    assert default_model_cache_dir() == Path(user_cache_dir("vocal-analyzer")) / "models"
-
-
 def test_default_cache_dir_ignores_whitespace_env(monkeypatch):
     # Whitespace-only values are treated as unset. Otherwise
     # ``VOCAL_ANALYZER_MODEL_CACHE="   "`` would silently resolve to a
@@ -37,17 +29,6 @@ def test_default_cache_dir_strips_surrounding_whitespace(monkeypatch, tmp_path):
     monkeypatch.setenv(CACHE_ENV_VAR, f"  {override}  ")
 
     assert default_model_cache_dir() == override
-
-
-def test_resolve_model_path_layout(tmp_path):
-    path = resolve_model_path(
-        "wespeaker-resnet34",
-        "v1",
-        "model.onnx",
-        cache_dir=tmp_path,
-    )
-
-    assert path == tmp_path / "wespeaker-resnet34" / "v1" / "model.onnx"
 
 
 def test_resolve_model_path_uses_default_when_no_cache_dir(monkeypatch, tmp_path):

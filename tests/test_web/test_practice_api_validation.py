@@ -21,96 +21,47 @@ def test_practice_record_rejects_out_of_range_self_rating(client, tmp_path, monk
     for bad in (0, 6):
         resp = client.post(
             "/api/v1/practice-records",
-            json={"duration_seconds": 10, "percent_in_target": 50, "self_rating": bad},
+            json={
+                "record_id": "0a9100d0-0000-4000-8000-0000000000ab",
+                "duration_seconds": 10,
+                "self_rating": bad,
+            },
         )
         assert resp.status_code == 422
+        assert resp.json()["message"].startswith("self_rating: Input should be")
 
 
-def test_practice_record_rejects_out_of_range(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.db",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": -1, "percent_in_target": 150},
-    )
-    assert resp.status_code == 422
+def _segment_row(**overrides):
+    return {
+        "segment_id": "s", "percent_within": None, "median_offset": None, "offset_iqr": None,
+        "scored_seconds": 1, "goal_dwell_s": None, "error_unit": "hz", "eligible": False,
+        "reason": None, **overrides,
+    }
 
 
-def test_practice_record_rejects_unpaired_band(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.db",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 10, "percent_in_target": 50, "target_low": 145},
-    )
-    assert resp.status_code == 422
-
-
-def test_practice_record_rejects_uncoupled_percent_and_band(client, tmp_path, monkeypatch):
-    """percent_in_target exists exactly when a band does (the DTO's documented
-    contract): a percentage with no band to score against, or a band whose
-    take mysteriously has no score, are both malformed writes — 422, not a
-    silently stored contradiction."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.db",
-    )
-    percent_without_band = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 10.0, "percent_in_target": 50.0},
-    )
-    assert percent_without_band.status_code == 422
-    band_without_percent = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 10.0, "target_low": 145.0, "target_high": 175.0},
-    )
-    assert band_without_percent.status_code == 422
-
-
-def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.db",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={
-            "duration_seconds": 10,
-            "percent_in_target": 50,
-            "target_low": 200,
-            "target_high": 150,
-        },
-    )
-    assert resp.status_code == 422
-
-
-@pytest.mark.parametrize("bad", [
-    {"error_unit": "cents", "median_offset": float("nan")},
-    {"offset_iqr": -1},
-    {"segment_scores": [dict(segment_id="s", percent_within=None, median_offset=None,
-                            offset_iqr=None, scored_seconds=1, goal_dwell_s=None,
-                            error_unit="hz", eligible=False, reason=None)] * 9},
-    {"segment_scores": [dict(segment_id="s", percent_within=500, median_offset=None,
-                            offset_iqr=None, scored_seconds=1, goal_dwell_s=None,
-                            error_unit="hz", eligible=False, reason=None)]},
-    {"chain_vowel": "oo"},
-    {"median_offset": 10},
-    {"scored_seconds": float("inf")},
-    {"phrase_text": "x" * 501},
+@pytest.mark.parametrize(("bad", "refusal"), [
+    ({"error_unit": "cents", "median_offset": float("nan")}, "median_offset: Input should be"),
+    ({"offset_iqr": -1}, "offset_iqr: Input should be greater than or equal to 0"),
+    ({"segment_scores": [_segment_row()] * 9}, "segment_scores: Tuple should have at most 8"),
+    ({"segment_scores": [_segment_row(percent_within=500)]},
+     "segment_scores.0.percent_within: Input should be less than or equal to 100"),
+    ({"chain_vowel": "oo"}, "chain_vowel, chain_index and chain_step must be set together"),
+    ({"median_offset": 10}, "median_offset requires error_unit"),
+    ({"scored_seconds": float("inf")}, "scored_seconds: Input should be"),
+    ({"phrase_text": "x" * 501}, "phrase_text: String should have at most 500 characters"),
 ])
-def test_practice_details_rejected_before_write(client, tmp_path, monkeypatch, bad):
+def test_practice_details_rejected_before_write(client, tmp_path, monkeypatch, bad, refusal):
     path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     response = client.post("/api/v1/practice-records", content=json.dumps({
-        "duration_seconds": 5, **bad,
+        "record_id": "0a9100d0-0000-4000-8000-0000000000aa", "duration_seconds": 5, **bad,
     }), headers={"content-type": "application/json"})
     assert response.status_code == 422
-    assert response.json()["code"] == "validation_failed"
-    json.dumps(response.json(), allow_nan=False)
+    body = response.json()
+    assert body["code"] == "validation_failed"
+    assert refusal in body["message"]
+    assert "record_id" not in body["message"]
+    json.dumps(body, allow_nan=False)
     assert not path.exists()
 
 
@@ -125,22 +76,28 @@ def test_nested_nonfinite_context_and_segment_scores_have_json_safe_errors(clien
                                 eligible=False, reason=None)]},
     ]:
         response = client.post("/api/v1/practice-records", content=json.dumps({
-            "duration_seconds": 5, **details,
+            "record_id": "0a9100d0-0000-4000-8000-0000000000ac", "duration_seconds": 5, **details,
         }), headers={"content-type": "application/json"})
         assert response.status_code == 422
+        assert "record_id" not in response.json()["message"]
         json.dumps(response.json(), allow_nan=False)
 
 
-def test_practice_record_refuses_a_context_for_another_record(client, tmp_path, monkeypatch):
-    """A take context names the record it belongs to; a body that saves it under another id
-    is refused before anything is written."""
-    path = tmp_path / "practice.db"
-    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
-    context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
-    response = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 5, "record_id": "body-says-this", "context": context},
+def test_validation_details_keep_each_error_and_send_a_nonfinite_input_as_text(
+    client, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.db"
     )
+    response = client.post("/api/v1/practice-records", content=json.dumps({
+        "record_id": "0a9100d0-0000-4000-8000-0000000000ad", "duration_seconds": 5,
+        "error_unit": "cents", "median_offset": float("nan"),
+    }), headers={"content-type": "application/json"})
+
     assert response.status_code == 422
-    assert response.json()["code"] == "validation_failed"
-    assert not path.exists()
+    assert response.json()["details"]["errors"] == [{
+        "type": "finite_number",
+        "loc": ["body", "median_offset"],
+        "msg": "Input should be a finite number",
+        "input": "nan",
+    }]

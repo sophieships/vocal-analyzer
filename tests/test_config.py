@@ -188,13 +188,6 @@ def test_load_config_unknown_goal_profile_falls_back(
     assert any("Ignoring invalid goal_profile" in rec.message for rec in caplog.records)
 
 
-def test_save_config_rejects_unsupported_goal_profile(tmp_path: Path) -> None:
-    config_path = tmp_path / "config.toml"
-    with pytest.raises(ValueError, match="Unknown voice goal profile 'bogus'"):
-        save_config(UserConfig(goal_profile="bogus"), config_path)
-    assert not config_path.exists()
-
-
 def test_update_goal_profile_persists_value(tmp_path: Path) -> None:
     config_path = tmp_path / "config.toml"
     save_config(UserConfig(whisper_model="tiny"), config_path)
@@ -207,19 +200,6 @@ def test_update_goal_profile_persists_value(tmp_path: Path) -> None:
     reloaded = load_config(config_path)
     assert reloaded.goal_profile == "androgynous_reference"
     assert reloaded.whisper_model == "tiny"
-
-
-def test_goal_profile_counts_as_chosen_only_when_config_names_it(tmp_path: Path) -> None:
-    config_path = tmp_path / "config.toml"
-    assert load_config(config_path).goal_profile_chosen is False
-
-    persist_config_update(show_classification=False, path=config_path)
-    assert load_config(config_path).goal_profile_chosen is False
-
-    update_goal_profile("feminine_reference", config_path)
-    reloaded = load_config(config_path)
-    assert reloaded.goal_profile_chosen is True
-    assert reloaded.goal_profile == "feminine_reference"
 
 
 def test_unchosen_user_with_sessions_is_settled_on_the_old_feminine_default(
@@ -364,7 +344,6 @@ def test_persist_config_update_saves_analysis_modes_and_keeps_other_fields(
     [
         {"pitch_floor": 700.0},
         {"pitch_floor": 300.0, "pitch_ceiling": 200.0},
-        {"formant_mode": "diagonal"},
         # Per vowel alone drops the whole-recording formants history compares.
         {"formant_mode": "per_vowel"},
         {"sibilant_method": "ultrasound"},

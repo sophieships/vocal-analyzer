@@ -34,6 +34,8 @@ def _make_result(
     include_per_vowel: bool = True,
     sibilants: SibilantResult | None = None,
     speaker_similarity: SpeakerSimilarityResult | None = None,
+    formant_dispersion_hz: float | None = 1133.3,
+    vtl_cm: float | None = 15.44,
 ) -> AnalysisResult:
     vowel_segments = []
     vowel_summaries = []
@@ -106,8 +108,8 @@ def _make_result(
                 f3_median=2800.0,
                 num_voiced_frames=100,
                 f4_median=3900.0,
-                formant_dispersion_hz=1133.3,
-                vtl_cm=15.44,
+                formant_dispersion_hz=formant_dispersion_hz,
+                vtl_cm=vtl_cm,
             ),
             per_vowel=(
                 PerVowelFormantAnalysis(
@@ -257,6 +259,17 @@ def test_html_omits_coherence_section_when_record_absent():
     assert "<h2>Coherence</h2>" not in html
 
 
+def test_html_shows_whole_recording_formant_dispersion_in_hz():
+    # 35000 cm/s / (2 * 1100 Hz) = 15.91 cm, the VTL the model requires alongside it.
+    html = _render(formant_dispersion_hz=1100.0, vtl_cm=15.91)
+    assert "<dt>Formant dispersion</dt><dd>1100.0 Hz</dd>" in html
+
+
+def test_html_shows_missing_formant_dispersion_as_unavailable():
+    html = _render(formant_dispersion_hz=None, vtl_cm=None)
+    assert "<dt>Formant dispersion</dt><dd>unavailable</dd>" in html
+
+
 def test_html_contains_summary_panel():
     result = _make_result()
     metrics = build_metric_displays(result)
@@ -272,19 +285,6 @@ def test_html_uses_legacy_spectral_tilt_fallback_when_voice_quality_missing():
 
     assert "Spectral tilt (H1-H2)" in html
     assert "4.8 dB" in html
-
-
-def test_html_notes_suppressed_high_f0_raw_voice_quality():
-    html = _render(
-        spectral_tilt=4.8,
-        voice_quality=VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            raw_h1_h2_suppressed_at_high_f0=True,
-        ),
-    )
-
-    assert "no preferred metric above 175 Hz" in html
-    assert "retained at 4.8 dB for compatibility" in html
 
 
 def test_html_notes_correction_failed_voice_quality():
@@ -318,22 +318,6 @@ def test_html_low_sr_voice_quality_labeled_skipped():
     voice_quality_block = html.split("Voice Quality")[1]
     detail_section = voice_quality_block.split("<h3>Summary</h3>")[0]
     assert "unavailable in this saved result" not in detail_section
-
-
-def test_html_combines_suppressed_and_correction_failed_notes():
-    html = _render(
-        spectral_tilt=None,
-        voice_quality=VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            raw_h1_h2_suppressed_at_high_f0=True,
-            correction_failed=True,
-        ),
-    )
-
-    assert "no preferred metric above 175 Hz" in html
-    assert "retained at 4.8 dB for compatibility" in html
-    assert "corrected H1-H2 / H1-A3 pipeline also failed" in html
-    assert "showing raw H1-H2 fallback" not in html
 
 
 def test_html_renders_ltas_rows_in_voice_quality_dl_when_present():

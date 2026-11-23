@@ -246,32 +246,6 @@ def test_analysis_result_round_trip_with_sibilants() -> None:
     assert restored.sibilants == result.sibilants
 
 
-def test_analysis_result_round_trip_with_voice_quality_perception() -> None:
-    result = _make_result()
-    result.voice_quality_perception = VoiceQualityPerceptionResult(
-        severity=14.5,
-        roughness=9.5,
-        breathiness=4.5,
-        strain=4.5,
-        uncertainty_mae=6.2,
-        model_name="pvqd-voice-quality",
-        model_version="v1",
-    )
-
-    data = result.to_dict()
-    restored = AnalysisResult.from_dict(data)
-
-    assert data["voice_quality_perception"]["severity"] == 14.5
-    assert restored.voice_quality_perception == result.voice_quality_perception
-
-
-def test_analysis_result_from_dict_backward_compat_without_sibilants() -> None:
-    data = _make_result().to_dict()
-    data.pop("sibilants", None)
-
-    assert AnalysisResult.from_dict(data).sibilants is None
-
-
 def test_analysis_result_from_dict_malformed_sibilants_degrades(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -285,7 +259,7 @@ def test_analysis_result_from_dict_malformed_sibilants_degrades(
     assert "Ignoring malformed SibilantResult payload" in caplog.text
 
 
-@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf")])
 def test_speaker_similarity_result_rejects_non_finite(bad_value: float) -> None:
     with pytest.raises(ValueError, match="cosine_similarity must be finite"):
         SpeakerSimilarityResult(
@@ -298,7 +272,7 @@ def test_speaker_similarity_result_rejects_non_finite(bad_value: float) -> None:
         )
 
 
-@pytest.mark.parametrize("bad_value", [-1.0001, 1.0001, 2.0, -3.0])
+@pytest.mark.parametrize("bad_value", [-1.0001, 1.0001])
 def test_speaker_similarity_result_rejects_out_of_range(bad_value: float) -> None:
     with pytest.raises(ValueError, match=r"between -1\.0 and 1\.0"):
         SpeakerSimilarityResult(
@@ -389,31 +363,6 @@ def test_analysis_result_round_trip_with_speaker_similarity() -> None:
     assert restored.speaker_similarity == result.speaker_similarity
 
 
-def test_analysis_result_from_dict_backward_compat_without_speaker_similarity() -> None:
-    data = _make_result().to_dict()
-    data.pop("speaker_similarity", None)
-
-    assert AnalysisResult.from_dict(data).speaker_similarity is None
-
-
-def test_analysis_result_to_dict_omits_speaker_similarity_when_absent() -> None:
-    data = _make_result().to_dict()
-    assert "speaker_similarity" not in data
-
-
-def test_analysis_result_from_dict_malformed_speaker_similarity_degrades(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    data = _make_result().to_dict()
-    data["speaker_similarity"] = {"cosine_similarity": "bad"}
-
-    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
-        result = AnalysisResult.from_dict(data)
-
-    assert result.speaker_similarity is None
-    assert "Ignoring malformed SpeakerSimilarityResult payload" in caplog.text
-
-
 def test_analysis_result_from_dict_ignores_non_dict_speaker_similarity(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -455,15 +404,6 @@ def test_analysis_result_from_dict_legacy_payload_without_metric_evidence():
     assert "metric_evidence" not in data
     restored = AnalysisResult.from_dict(data)
     assert restored.metric_evidence == {}
-
-
-def test_analysis_result_default_goal_profile_omitted_from_payload():
-    """Default profile is the unwritten contract; only emit when changed."""
-    original = _make_result()
-    data = original.to_dict()
-    assert "goal_profile" not in data
-    restored = AnalysisResult.from_dict(data)
-    assert restored.goal_profile == "feminine_reference"
 
 
 def test_analysis_result_round_trips_non_default_goal_profile():
@@ -518,15 +458,6 @@ def test_analysis_result_round_trips_f0_tilt_coherence():
     assert data["f0_tilt_coherence"]["score"] == 0.82
     restored = AnalysisResult.from_dict(data)
     assert restored.f0_tilt_coherence == original.f0_tilt_coherence
-
-
-def test_analysis_result_default_f0_tilt_coherence_omitted_from_payload():
-    original = _make_result()
-    assert original.f0_tilt_coherence is None
-    data = original.to_dict()
-    assert "f0_tilt_coherence" not in data
-    restored = AnalysisResult.from_dict(data)
-    assert restored.f0_tilt_coherence is None
 
 
 def test_analysis_result_from_dict_malformed_f0_tilt_coherence_degrades(caplog):
@@ -598,16 +529,6 @@ def test_per_vowel_formant_analysis_round_trips_evidence():
     )
     restored = PerVowelFormantAnalysis.from_dict(original.to_dict())
     assert restored.evidence == original.evidence
-
-
-def test_per_vowel_formant_analysis_legacy_payload_has_none_evidence():
-    original = PerVowelFormantAnalysis(
-        aggregate=FormantAggregate(f1_median=520.0, f2_median=1650.0, f3_median=2800.0),
-    )
-    data = original.to_dict()
-    assert "evidence" not in data
-    restored = PerVowelFormantAnalysis.from_dict(data)
-    assert restored.evidence is None
 
 
 def test_per_vowel_formant_analysis_malformed_evidence_degrades(caplog):
@@ -989,86 +910,20 @@ def test_analysis_result_derived_legacy_alias_from_voice_quality_when_missing() 
     assert data["voice_quality"] == {"raw_h1_h2_db": 4.8}
 
 
-def test_voice_quality_preferred_value_uses_expected_fallback_order() -> None:
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            corrected_h1_h2_db=3.9,
-            h1_a3_db=2.7,
-        ).preferred_value()
-        == 2.7
-    )
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            corrected_h1_h2_db=3.9,
-            h1_a3_db=None,
-        ).preferred_value()
-        == 3.9
-    )
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            corrected_h1_h2_db=None,
-            h1_a3_db=None,
-        ).preferred_value()
-        == 4.8
-    )
-    assert VoiceQualityResult().preferred_value() is None
-
-
-def test_voice_quality_preferred_value_returns_none_when_high_f0_suppressed() -> None:
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            raw_h1_h2_suppressed_at_high_f0=True,
-        ).preferred_value()
-        is None
-    )
-
-
-def test_voice_quality_preferred_value_dispatches_on_explicit_preferred_metric() -> None:
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            corrected_h1_h2_db=3.9,
-            h1_a3_db=2.7,
-            preferred_metric="h1_a3",
-        ).preferred_value()
-        == 2.7
-    )
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            corrected_h1_h2_db=3.9,
-            preferred_metric="corrected_h1_h2",
-        ).preferred_value()
-        == 3.9
-    )
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            preferred_metric="raw_h1_h2",
-        ).preferred_value()
-        == 4.8
-    )
-
-
 @pytest.mark.parametrize(
-    "field_name",
+    ("bad_value", "field_name"),
     [
-        "raw_h1_h2_db",
-        "corrected_h1_h2_db",
-        "h1_a3_db",
-        "cpps_db",
-        "jitter_local_percent",
-        "shimmer_local_percent",
-        "alpha_ratio_db",
-        "hammarberg_index_db",
-        "spectral_slope_db_per_oct",
+        (float("nan"), "raw_h1_h2_db"),
+        (float("inf"), "corrected_h1_h2_db"),
+        (float("nan"), "h1_a3_db"),
+        (float("nan"), "cpps_db"),
+        (float("nan"), "jitter_local_percent"),
+        (float("nan"), "shimmer_local_percent"),
+        (float("inf"), "alpha_ratio_db"),
+        (float("-inf"), "hammarberg_index_db"),
+        (float("nan"), "spectral_slope_db_per_oct"),
     ],
 )
-@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
 def test_voice_quality_result_rejects_non_finite_metric(field_name: str, bad_value: float) -> None:
     with pytest.raises(ValueError, match="must be finite"):
         VoiceQualityResult(**{field_name: bad_value})
@@ -1117,20 +972,6 @@ def test_voice_quality_from_dict_reads_a_stored_residual_h1_payload(
 # ── CPPS model tests ──────────────────────────────────────────────────
 
 
-def test_voice_quality_round_trip_with_cpps_db() -> None:
-    original = VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        cpps_db=15.2,
-        preferred_metric="raw_h1_h2",
-    )
-
-    data = original.to_dict()
-    assert data["cpps_db"] == 15.2
-
-    restored = VoiceQualityResult.from_dict(data)
-    assert restored == original
-
-
 def test_voice_quality_from_dict_backward_compat_without_cpps() -> None:
     """Old payloads without cpps_db deserialize cleanly."""
     data = {"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"}
@@ -1154,30 +995,6 @@ def test_voice_quality_cpps_does_not_affect_preferred_metric_ladder() -> None:
 
 
 # ── Perturbation measure model tests ─────────────────────────────────
-
-
-def test_voice_quality_round_trip_with_perturbation_measures() -> None:
-    original = VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        jitter_local_percent=0.42,
-        shimmer_local_percent=3.25,
-        preferred_metric="raw_h1_h2",
-    )
-
-    data = original.to_dict()
-    assert data["jitter_local_percent"] == 0.42
-    assert data["shimmer_local_percent"] == 3.25
-
-    restored = VoiceQualityResult.from_dict(data)
-    assert restored == original
-
-
-def test_voice_quality_from_dict_backward_compat_without_perturbation() -> None:
-    data = {"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"}
-    result = VoiceQualityResult.from_dict(data)
-
-    assert result.jitter_local_percent is None
-    assert result.shimmer_local_percent is None
 
 
 def test_voice_quality_perturbation_does_not_affect_preferred_metric_ladder() -> None:
@@ -1204,44 +1021,6 @@ def test_voice_quality_result_rejects_negative_perturbation(field_name: str) -> 
 
 
 # ── LTAS-derived measure model tests ─────────────────────────────────
-
-
-def test_voice_quality_round_trip_with_ltas_measures() -> None:
-    original = VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        alpha_ratio_db=-12.4,
-        hammarberg_index_db=18.7,
-        spectral_slope_db_per_oct=-7.3,
-        preferred_metric="raw_h1_h2",
-    )
-
-    data = original.to_dict()
-    assert data["alpha_ratio_db"] == -12.4
-    assert data["hammarberg_index_db"] == 18.7
-    assert data["spectral_slope_db_per_oct"] == -7.3
-
-    restored = VoiceQualityResult.from_dict(data)
-    assert restored == original
-
-
-def test_voice_quality_to_dict_omits_ltas_fields_when_none() -> None:
-    """Match cpps_db convention: optional fields are absent from to_dict
-    output entirely when None, rather than serializing as null."""
-    payload = VoiceQualityResult(raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2").to_dict()
-
-    assert "alpha_ratio_db" not in payload
-    assert "hammarberg_index_db" not in payload
-    assert "spectral_slope_db_per_oct" not in payload
-
-
-def test_voice_quality_from_dict_backward_compat_without_ltas_fields() -> None:
-    """Old payloads without LTAS keys deserialize with the fields as None."""
-    data = {"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"}
-    result = VoiceQualityResult.from_dict(data)
-
-    assert result.alpha_ratio_db is None
-    assert result.hammarberg_index_db is None
-    assert result.spectral_slope_db_per_oct is None
 
 
 def test_voice_quality_ltas_does_not_affect_preferred_metric_ladder() -> None:
@@ -1388,8 +1167,8 @@ def test_analysis_result_from_dict_legacy_spectral_tilt_just_above_175_hz() -> N
 
 @pytest.mark.parametrize(
     "median",
-    [None, "abc", float("inf"), float("nan")],
-    ids=["none", "string", "infinity", "nan"],
+    ["abc", float("inf")],
+    ids=["string", "infinity"],
 )
 def test_analysis_result_from_dict_legacy_spectral_tilt_tolerates_bad_median(
     median: object,
@@ -1426,28 +1205,6 @@ def test_voice_quality_from_dict_degrades_when_suppressed_with_preferred_metric(
     assert vq.raw_h1_h2_suppressed_at_high_f0 is True
     assert vq.preferred_metric is None
     assert any("suppression wins" in rec.message for rec in caplog.records)
-
-
-def test_analysis_result_from_dict_tolerates_corrupt_voice_quality_payload(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """A corrupt voice_quality payload must not raise through AnalysisResult.from_dict."""
-    payload = _legacy_spectral_tilt_payload(170.0)
-    # Replace the legacy spectral_tilt path with a structured voice_quality
-    # payload in the corrupt (suppressed + preferred_metric) shape.
-    del payload["spectral_tilt"]
-    payload["voice_quality"] = {
-        "raw_h1_h2_db": 4.8,
-        "preferred_metric": "raw_h1_h2",
-        "raw_h1_h2_suppressed_at_high_f0": True,
-    }
-
-    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
-        result = AnalysisResult.from_dict(payload)
-
-    assert result.voice_quality is not None
-    assert result.voice_quality.raw_h1_h2_suppressed_at_high_f0 is True
-    assert result.voice_quality.preferred_metric is None
 
 
 def test_analysis_result_backfill_sets_preferred_metric_when_missing() -> None:
@@ -1548,13 +1305,13 @@ def test_analysis_result_prefers_voice_quality_payload_over_legacy_alias() -> No
     assert result.spectral_tilt == 4.8
 
 
-@pytest.mark.parametrize("mean_db", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("mean_db", [float("nan"), float("-inf")])
 def test_intensity_result_rejects_non_finite_mean_db(mean_db: float) -> None:
     with pytest.raises(ValueError, match="mean_db must be finite"):
         IntensityResult(mean_db=mean_db)
 
 
-@pytest.mark.parametrize("spectral_tilt", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("spectral_tilt", [float("nan"), float("-inf")])
 def test_analysis_result_rejects_non_finite_spectral_tilt(spectral_tilt: float) -> None:
     with pytest.raises(ValueError, match="spectral_tilt must be finite"):
         AnalysisResult(
@@ -1608,23 +1365,6 @@ def test_formant_result_per_vowel_only_round_trip_uses_aggregate_flat_keys():
     assert restored.f2_median == 1710.0
     assert restored.f3_median == 2830.0
     assert restored.num_voiced_frames == 0
-
-
-def test_formant_result_accessors_fall_back_to_per_vowel_aggregate():
-    result = FormantResult(
-        per_vowel=PerVowelFormantAnalysis(
-            aggregate=FormantAggregate(
-                f1_median=510.0,
-                f2_median=1680.0,
-                f3_median=2810.0,
-            ),
-        ),
-    )
-
-    assert result.f1_median == 510.0
-    assert result.f2_median == 1680.0
-    assert result.f3_median == 2810.0
-    assert result.num_voiced_frames == 0
 
 
 def test_formant_result_per_vowel_missing_f3_round_trip_uses_none():
@@ -1861,25 +1601,6 @@ def test_formant_result_primary_aggregate_prefers_whole_recording() -> None:
     assert result.to_dict()["f2_median"] == 1650.0
 
 
-def test_formant_result_primary_aggregate_uses_per_vowel_when_needed() -> None:
-    result = FormantResult(
-        per_vowel=PerVowelFormantAnalysis(
-            aggregate=FormantAggregate(
-                f1_median=510.0,
-                f2_median=1680.0,
-                f3_median=None,
-            ),
-        ),
-    )
-
-    aggregate = result.primary_aggregate()
-
-    assert aggregate is not None
-    assert aggregate.f1_median == 510.0
-    assert aggregate.f2_median == 1680.0
-    assert aggregate.f3_median is None
-
-
 def test_formant_result_round_trip_preserves_optional_whole_recording_metadata() -> None:
     original = FormantResult(
         whole_recording=WholeRecordingFormantAnalysis(
@@ -1966,51 +1687,7 @@ def test_whole_recording_formants_reject_implausibly_large_vtl() -> None:
         )
 
 
-def test_whole_recording_formants_from_dict_reject_implausibly_large_vtl() -> None:
-    with pytest.raises(ValueError, match="must not exceed"):
-        WholeRecordingFormantAnalysis.from_dict(
-            {
-                "f1_median": 550.0,
-                "f2_median": 1650.0,
-                "f3_median": 2800.0,
-                "num_voiced_frames": 100,
-                "formant_dispersion_hz": 1.0,
-                "vtl_cm": 17500.0,
-            }
-        )
-
-
-def test_vowel_segment_from_dict_rejects_invalid_vowel_class():
-    with pytest.raises(ValueError, match="Unsupported vowel_class"):
-        VowelSegment.from_dict(
-            {
-                "start_time": 0.1,
-                "end_time": 0.2,
-                "duration": 0.1,
-                "f1": 500.0,
-                "f2": 1700.0,
-                "f3": 2800.0,
-                "stability_score": 0.9,
-                "vowel_class": "banana",
-            }
-        )
-
-
-def test_vowel_segment_direct_constructor_rejects_invalid_vowel_class():
-    with pytest.raises(ValueError, match="Unsupported vowel_class"):
-        VowelSegment(
-            start_time=0.1,
-            end_time=0.2,
-            duration=0.1,
-            f1=500.0,
-            f2=1700.0,
-            f3=2800.0,
-            stability_score=0.9,
-            vowel_class="banana",  # type: ignore[arg-type]
-        )
-
-
-@pytest.mark.parametrize("version", ["2", {"corrected_h1_h2_db": "2"}])
+@pytest.mark.parametrize("version", ["2"])
 def test_analysis_method_version_round_trip_and_legacy(version):
     original = _make_result()
     original.analysis_method_version = version

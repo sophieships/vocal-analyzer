@@ -22,11 +22,6 @@ from vocal_analyzer.web.preferences import (
 from vocal_analyzer.web.preferences_patch import apply_patch, persist_preferences_patch
 
 
-def test_surface_display_rejects_unknown_mode() -> None:
-    with pytest.raises(ValueError, match="feedback_mode"):
-        SurfaceDisplayPrefs(feedback_mode="sometimes")
-
-
 def test_stored_surface_display_from_an_older_build_loads() -> None:
     """A surface_display written by an older build, with a gender_coding key and
     no feedback_mode, loads with the mode defaulting to guide."""

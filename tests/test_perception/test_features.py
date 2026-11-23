@@ -143,3 +143,25 @@ def test_feature_vector_reports_counts_per_second_of_recording() -> None:
     assert long_values["whole_voiced_frames_per_second"] == 20.0
     assert long_values["per_vowel_segments_per_second"] == 1.2
     assert long_values == short_values
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"schema_version": "perception-features-v0"}, "Unsupported feature schema"),
+        ({"names": [*FEATURE_NAMES[1:], FEATURE_NAMES[0]]}, "names must match FEATURE_NAMES"),
+        ({"values": [0.0] * (len(FEATURE_NAMES) - 1)}, "values length must match"),
+    ],
+)
+def test_feature_vector_from_dict_refuses_a_vector_from_another_layout(
+    change: dict[str, object], message: str
+) -> None:
+    payload: dict[str, object] = {
+        "schema_version": FEATURE_SCHEMA_VERSION,
+        "names": list(FEATURE_NAMES),
+        "values": [0.0] * len(FEATURE_NAMES),
+        **change,
+    }
+
+    with pytest.raises(ValueError, match=message):
+        FeatureVector.from_dict(payload)

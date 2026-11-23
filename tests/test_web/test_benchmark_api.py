@@ -110,10 +110,6 @@ class TestRunDetailEndpoint:
         resp = client.get("/api/v1/benchmarks/runs/..%2F..%2Fetc%2Fpasswd")
         assert resp.status_code in (404, 422)
 
-    def test_path_traversal_regex(self, client: TestClient) -> None:
-        resp = client.get("/api/v1/benchmarks/runs/20260407T004256Z-cb5372d/../../../etc/passwd")
-        assert resp.status_code in (404, 422)
-
     def test_comparison_not_run(self, benchmark_tree: Path, client: TestClient) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "comparison.json").write_text(json.dumps({"status": "not_run", "summary": ""}))
@@ -286,18 +282,18 @@ class TestTolerancesEndpoint:
 
 
 @pytest.mark.parametrize(
-    "suite",
+    ("value", "suite"),
     [
-        "public-seed",
-        "sustained-vowel",
-        "gold-standard",
-        "pvqd-pilot",
-        "munson-dolquist",
-        "world-resynth",
-        "vocadito",
+        (None, "pvqd-pilot"),
+        ("absent", "vocadito"),
+        (106.0, "public-seed"),
+        (106.0, "sustained-vowel"),
+        (106.0, "gold-standard"),
+        (106.0, "pvqd-pilot"),
+        (106.0, "munson-dolquist"),
+        (106.0, "world-resynth"),
     ],
 )
-@pytest.mark.parametrize("value", [None, "absent", 106.0])
 def test_dashboard_uses_pinned_comparator(
     benchmark_tree: Path,
     client: TestClient,

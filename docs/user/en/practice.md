@@ -18,7 +18,7 @@ Practice measures against your band from [Set your goal](/docs/goal); with **Tra
 
 ## Today's session
 
-Practice opens in free practice; **Today's session** starts a session of three stages: a warmup (2 minutes), a drill (3 minutes) and **Carryover, say it like you'd say it** (2 minutes). The drill works on whichever of pitch and resonance your recent recordings are furthest from your band: **Resonance target** for resonance, **Pitch glide** for pitch. Until you have analyzed recordings, and with **Tracking only**, it is **Pitch glide**.
+Practice opens in free practice; **Today's session** starts a session of three stages: a warmup (2 minutes), a drill (3 minutes) and **Carryover, say it like you'd say it** (2 minutes). The drill is always **Pitch glide**. The line under the plan says which way it works on your pitch, and never pushes away from your profile. **Resonance target** stays in the exercise list when you want it.
 
 Saving a take moves you to the next stage; discarding it keeps you on the same stage so you can do it again. Press the bar above the exercise to go to another stage or to **Switch to free practice**. The session's progress lasts only while the page is open.
 
@@ -36,7 +36,7 @@ The recap is the same in every mode. **Carryover, say it like you'd say it** alw
 
 **Live pitch** shows your pitch as a number above a vertical scale. The dot is your pitch now, at the end of a line through the last 8 seconds, and the hollow ring is your median over the last 4 seconds. Gaps in the line are moments when the pitch was uncertain; they don't count toward any score. Your band is a zone across the scale that fills green while you are inside it. Outside it, the edge you need to reach lights up: amber within a semitone of the band, blue further out. A pitch beyond the scale sits at its end, marked **above the scale** or **below the scale**. In an exercise, the target line and a ribbon around it run through the gauge and fill green while you are on them.
 
-**Live resonance** shows your formant dispersion over the last 3 seconds, with a ribbon for how much it varied. It has no band and no score, because the live estimate is rougher than the saved analysis (see the next section).
+**Resonance (F1–F3)** shows half the distance from F1 to F3 over the last 3 seconds, with a ribbon for how much it varied. It has no band and no score, because the live estimate is rougher than the saved analysis (see the next section).
 
 **Your mark** in **Take settings** draws a gray reference line on the resonance gauge: **Snapshot** freezes the current reading, and **Pin matching take** uses your newest saved take of the same vowel chain step. The live reading moves with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, lasts until you leave the page and isn't saved.
 

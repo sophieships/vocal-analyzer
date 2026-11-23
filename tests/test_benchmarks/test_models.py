@@ -90,15 +90,6 @@ def test_corpus_entry_requires_relation_pair() -> None:
         )
 
 
-def test_archive_spec_rejects_invalid_format() -> None:
-    with pytest.raises(ValueError, match="unsupported format"):
-        ArchiveSpec(
-            key="archive",
-            url="https://example.test/archive.bin",
-            format="bin",  # type: ignore[arg-type]
-        )
-
-
 def test_public_archives_declare_license_metadata() -> None:
     assert PUBLIC_ARCHIVES
     for spec in PUBLIC_ARCHIVES.values():

@@ -108,7 +108,7 @@ def test_the_readout_shows_at_the_pointer_and_hides_on_leave(observed: dict[str,
     case = observed["zoomFromSetting"]
     assert case["shown"]["hidden"] is False
     assert case["shown"]["text"] == [
-        "3:47.4\u201cWhy\u201d", "Pitch172 Hzinside your band", "Resonance1319 Hz",
+        "3:47.4\u201cWhy\u201d", "Pitch172 Hzinside your band", "Resonance (F1\u2013F3)1319 Hz",
     ]
     assert case["shown"]["state"] == "in"
     # jsdom lays nothing out (the plot is 0 px wide), so the card flips to the left of the pointer.
@@ -118,3 +118,14 @@ def test_the_readout_shows_at_the_pointer_and_hides_on_leave(observed: dict[str,
 
 def test_zoom_opens_at_phrase_without_a_setting(observed: dict[str, Any]) -> None:
     assert observed["zoomWithoutSetting"]["calls"] == ["zoom phrase"]
+
+
+def test_the_timeline_explain_sheet_says_why_its_resonance_differs(
+    observed: dict[str, Any],
+) -> None:
+    assert observed["explainSheet"]["sections"] == [
+        "What it is not"
+        "Resonance (F1\u2013F3) is not the Resonance number at the top of the report. The lane is "
+        "half the distance from F1 to F3 at each moment; Resonance fits a line through F1 to F4 "
+        "over the whole recording, so the two can differ."
+    ]

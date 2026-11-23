@@ -341,6 +341,9 @@
           },
           "type": "object"
         },
+        "resonance_f1_f3": {
+          "$ref": "#/$defs/F1F3Resonance"
+        },
         "runtime_sha256": {
           "type": "string"
         },
@@ -1695,8 +1698,15 @@
           "type": "number"
         },
         "target_value": {
-          "title": "Target Value",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Value"
         },
         "timestamp_s": {
           "title": "Timestamp S",
@@ -1818,17 +1828,12 @@
         "pitch_low_hz": {
           "title": "Pitch Low Hz",
           "type": "number"
-        },
-        "resonance_anchor_hz": {
-          "title": "Resonance Anchor Hz",
-          "type": "number"
         }
       },
       "required": [
         "pitch_anchor_hz",
         "pitch_low_hz",
         "pitch_high_hz",
-        "resonance_anchor_hz",
         "history_count"
       ],
       "title": "ExerciseTargetProfileView",
@@ -1856,6 +1861,97 @@
         "classification"
       ],
       "title": "F0TiltCoherence",
+      "type": "object"
+    },
+    "F1F3Resonance": {
+      "description": "The per-row F1-F3 series the timeline draws and the take's summary.",
+      "properties": {
+        "row_estimator": {
+          "title": "Row Estimator",
+          "type": "string"
+        },
+        "series": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Series",
+          "type": "array"
+        },
+        "summary": {
+          "$ref": "#/$defs/F1F3Summary"
+        }
+      },
+      "required": [
+        "row_estimator",
+        "series",
+        "summary"
+      ],
+      "title": "F1F3Resonance",
+      "type": "object"
+    },
+    "F1F3Summary": {
+      "description": "The median F1-F3 row value of a take, or the reason there is none.",
+      "properties": {
+        "estimator": {
+          "title": "Estimator",
+          "type": "string"
+        },
+        "support_s": {
+          "title": "Support S",
+          "type": "number"
+        },
+        "unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "no_tracks",
+                "malformed_tracks",
+                "short_support"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unavailable Reason"
+        },
+        "value_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value Hz"
+        }
+      },
+      "required": [
+        "estimator",
+        "value_hz",
+        "support_s",
+        "unavailable_reason"
+      ],
+      "title": "F1F3Summary",
       "type": "object"
     },
     "FeedbackInterval": {
@@ -1941,13 +2037,25 @@
       "type": "object"
     },
     "FormantResult": {
-      "description": "Formant frequency analysis results for one or more analysis modes.",
+      "description": "Formant frequency analysis results for one or more analysis modes.\n\n``ceiling_search_ran``, ``reduced_order_search_ran`` and ``f4_refit_adopted``\nrecord which branch the corridor ceiling search took on this recording: whether\nthe search chose the ceiling, whether its surplus-pole retry evaluated one fewer\npole pair, and whether F4 comes from its four-formant refit. They are diagnostics\nand never change a method version (ADR 0013). Results stored before they existed\nread them as ``None``.",
       "properties": {
         "available_modes": {
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "ceiling_search_ran": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ceiling Search Ran"
         },
         "f1_median": {
           "type": "number"
@@ -1974,6 +2082,18 @@
               "type": "null"
             }
           ]
+        },
+        "f4_refit_adopted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "F4 Refit Adopted"
         },
         "formant_ceiling_hz": {
           "anyOf": [
@@ -2009,6 +2129,18 @@
             }
           ],
           "default": null
+        },
+        "reduced_order_search_ran": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reduced Order Search Ran"
         },
         "vtl_cm": {
           "anyOf": [

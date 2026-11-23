@@ -45,6 +45,8 @@ export type RecordingDate = string | null;
 export type SampleRate = number;
 export type Classification = "matched" | "neutral" | "divergent";
 export type Score = number;
+export type CeilingSearchRan = boolean | null;
+export type F4RefitAdopted = boolean | null;
 export type NumVoicedFrames = number;
 export type F1Median = number;
 export type F2Median = number;
@@ -71,6 +73,7 @@ export type F2Std = number;
 export type F3Median1 = number | null;
 export type VowelClass2 = "close-front" | "mid-front" | "open" | "mid-back" | "close-back" | "mid-central";
 export type VowelSummaries = VowelClassSummary[];
+export type ReducedOrderSearchRan = boolean | null;
 export type F1Median2 = number;
 export type F2Median2 = number;
 export type F3Median2 = number;
@@ -196,6 +199,12 @@ export type ShortLabel = string;
 export type Tooltip = string;
 export type Unit = string;
 export type Value = number | null;
+export type RowEstimator = string;
+export type Series = [number, number | null][];
+export type Estimator = string;
+export type SupportS = number;
+export type UnavailableReason = ("no_tracks" | "malformed_tracks" | "short_support") | null;
+export type ValueHz = number | null;
 export type Duration1 = number;
 export type FormantTracks = [number, number | null, number | null, number | null][];
 export type IntensityContour = [number, number][];
@@ -308,7 +317,6 @@ export type PitchAnchorHz = number;
 export type PitchAnchorSource = "default" | "history" | "saved" | "assessment";
 export type PitchHighHz = number;
 export type PitchLowHz = number;
-export type ResonanceAnchorHz = number;
 export type SchemaVersion1 = string;
 export type PlanId = string;
 export type Rationale = string;
@@ -611,7 +619,7 @@ export type Reasons1 = (
 )[];
 export type SchemaVersion5 = string;
 export type Score1 = number;
-export type TargetValue = number;
+export type TargetValue = number | null;
 export type TimestampS = number;
 export type WithinTarget = boolean;
 export type ClippingFraction = number;
@@ -1564,6 +1572,7 @@ export interface AnalysisReport {
       unit: string;
     };
   };
+  resonance_f1_f3?: F1F3Resonance;
   runtime_sha256?: string;
   summary?: string;
   target_directions?: {
@@ -1720,17 +1729,27 @@ export interface F0TiltCoherence {
 }
 /**
  * Formant frequency analysis results for one or more analysis modes.
+ *
+ * ``ceiling_search_ran``, ``reduced_order_search_ran`` and ``f4_refit_adopted``
+ * record which branch the corridor ceiling search took on this recording: whether
+ * the search chose the ceiling, whether its surplus-pole retry evaluated one fewer
+ * pole pair, and whether F4 comes from its four-formant refit. They are diagnostics
+ * and never change a method version (ADR 0013). Results stored before they existed
+ * read them as ``None``.
  */
 export interface FormantResult {
   available_modes?: string[];
+  ceiling_search_ran?: CeilingSearchRan;
   f1_median?: number;
   f2_median?: number;
   f3_median?: number | null;
   f4_median?: number | null;
+  f4_refit_adopted?: F4RefitAdopted;
   formant_ceiling_hz?: number | null;
   formant_dispersion_hz?: number | null;
   num_voiced_frames?: NumVoicedFrames;
   per_vowel?: PerVowelFormantAnalysis | null;
+  reduced_order_search_ran?: ReducedOrderSearchRan;
   vtl_cm?: number | null;
   whole_recording?: WholeRecordingFormantAnalysis | null;
 }
@@ -2066,6 +2085,23 @@ export interface ReportProvenance {
   transcript_source?: "edited";
 }
 /**
+ * The per-row F1-F3 series the timeline draws and the take's summary.
+ */
+export interface F1F3Resonance {
+  row_estimator: RowEstimator;
+  series: Series;
+  summary: F1F3Summary;
+}
+/**
+ * The median F1-F3 row value of a take, or the reason there is none.
+ */
+export interface F1F3Summary {
+  estimator: Estimator;
+  support_s: SupportS;
+  unavailable_reason: UnavailableReason;
+  value_hz: ValueHz;
+}
+/**
  * Frame-by-frame contour data for the web timeline visualization.
  */
 export interface TimelineData {
@@ -2297,7 +2333,6 @@ export interface ExerciseTargetProfileView {
   pitch_anchor_source?: PitchAnchorSource;
   pitch_high_hz: PitchHighHz;
   pitch_low_hz: PitchLowHz;
-  resonance_anchor_hz: ResonanceAnchorHz;
 }
 export interface SessionPlanView {
   plan_id: PlanId;

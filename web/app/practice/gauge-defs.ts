@@ -1,5 +1,9 @@
+import { evidence } from '../application/catalog.json';
 import { bandReading } from '../band-status';
+import { chip } from '../components/chip';
+import { evidenceEntry } from '../components/evidence-tier';
 import * as L from '../practice-logic';
+import * as SL from '../settings-logic';
 import type { BandReading } from '../components/status-pill';
 import { ribbonPaths } from './contour-ribbon';
 import type { Exercise, GaugeDefinition, PracticeState } from './types';
@@ -30,6 +34,12 @@ function movingContour(exercise: Exercise | null) {
 
 export const RESONANCE_NO_BAND = 'Live resonance is a rougher estimate, so it has no band.';
 
+/** The live F1–F3 resonance estimate's key in the evidence catalog, the tooltips and the docs links. */
+export const LIVE_RESONANCE_KEY = 'resonance_f1_f3';
+
+/** The live estimate's evidence tier as a chip beside a resonance name: the live gauge's and Resonance target's. */
+export const liveResonanceTierChip = () => chip({ text: evidenceEntry(evidence, LIVE_RESONANCE_KEY)!.label });
+
 // The gauges the ring block can carry (catalog: ring.allowed_fields). Each
 // definition reads the live display and the take's bands through the sources
 // Practice hands it, so the gauge never holds a copy of either.
@@ -56,7 +66,7 @@ export function createGaugeDefs(sources: GaugeSources): Record<string, GaugeDefi
     },
     formant_dispersion: {
       key: "formant_dispersion",
-      title: "Live resonance",
+      title: SL.RESONANCE_F1_F3_NAME,
       unit: "Hz",
       // Round the readout to 10 Hz: the live estimate's spread is tens of Hz,
       // so single-Hz digits would imply precision it doesn't have.

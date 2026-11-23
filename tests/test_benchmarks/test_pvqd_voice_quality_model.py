@@ -27,10 +27,14 @@ def _analysis_payload(
     *,
     correction_failed: bool = False,
     analysis_method_version: dict[str, str] | None = None,
+    reduced_order_search_ran: bool = False,
 ) -> dict[str, object]:
     payload = deepcopy(json.loads(FIXTURE.read_text()))
     if analysis_method_version is not None:
         payload["analysis_method_version"] = analysis_method_version
+    cast(dict[str, object], payload["formants"])["reduced_order_search_ran"] = (
+        reduced_order_search_ran
+    )
     offset = int("".join(character for character in file_id if character.isdigit()))
     pitch = cast(dict[str, object], payload["pitch"])
     pitch["mean"] = 170.0 + offset
@@ -49,6 +53,7 @@ def _row(
     wav_file_id: str | None = None,
     correction_failed: bool = False,
     analysis_method_version: dict[str, str] | None = None,
+    reduced_order_search_ran: bool = False,
 ) -> BenchmarkResultRow:
     source_file_id = wav_file_id or file_id
     return cast(
@@ -84,6 +89,7 @@ def _row(
                 file_id,
                 correction_failed=correction_failed,
                 analysis_method_version=analysis_method_version,
+                reduced_order_search_ran=reduced_order_search_ran,
             ),
             "classifications": {},
             "summary": "summary",
@@ -130,19 +136,6 @@ def test_build_feature_target_table_prefers_rating_file_id_alias() -> None:
     )
 
     assert table.file_ids == ("ST1001",)
-
-
-def test_build_feature_target_table_carries_correction_failed_provenance() -> None:
-    rows = (
-        _row("BL01", correction_failed=True),
-        _row("BL02", correction_failed=False),
-    )
-    targets = (_target("BL01", 10.0), _target("BL02", 20.0))
-
-    table = build_feature_target_table(rows, targets)
-
-    assert table.file_ids == ("BL01", "BL02")
-    assert table.correction_failed == (True, False)
 
 
 def test_train_pvqd_voice_quality_model_surfaces_correction_failed_samples() -> None:
@@ -263,23 +256,23 @@ def test_pvqd_voice_quality_gate_raises_for_unblessable_fixture() -> None:
         assert_perception_gates_pass(report)
 
 
-# What a production analysis (formant ceiling search on) records.
+# What a production analysis (formant ceiling search on) records (ADR 0013).
 CURRENT_PIPELINE_METHODS = {
-    "formants.formant_dispersion_hz": "2",
-    "formants.vtl_cm": "2",
-    "formants.f1_median": "3",
-    "formants.f2_median": "3",
-    "formants.f3_median": "3",
+    "formants.formant_dispersion_hz": "5",
+    "formants.vtl_cm": "5",
+    "formants.f1_median": "7",
+    "formants.f2_median": "7",
+    "formants.f3_median": "7",
     "center_of_gravity_hz": "4",
-    "corrected_h1_h2_db": "2",
-    "h1_a3_db": "2",
+    "corrected_h1_h2_db": "4",
+    "h1_a3_db": "4",
     "residual_h1_db": "2",
-    "formants.per_vowel.aggregate.f1_median": "4",
-    "formants.per_vowel.aggregate.f2_median": "4",
-    "formants.per_vowel.aggregate.f3_median": "4",
-    "formants.per_vowel.evidence.segment_count": "3",
-    "formants.per_vowel.evidence.vowel_class_count": "3",
-    "formants.per_vowel.evidence.mean_stability": "3",
+    "formants.per_vowel.aggregate.f1_median": "8",
+    "formants.per_vowel.aggregate.f2_median": "8",
+    "formants.per_vowel.aggregate.f3_median": "8",
+    "formants.per_vowel.evidence.segment_count": "5",
+    "formants.per_vowel.evidence.vowel_class_count": "5",
+    "formants.per_vowel.evidence.mean_stability": "5",
 }
 
 
@@ -295,28 +288,16 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
     )
 
     assert report.to_artifact_dict()["method_versions"] == {
-        "corrected_h1_h2_db": "2",
-        "h1_a3_db": "2",
-        "formants.formant_dispersion_hz": "2",
-        "formants.vtl_cm": "2",
-        "formants.per_vowel.aggregate.f1_median": "4",
-        "formants.per_vowel.aggregate.f2_median": "4",
-        "formants.per_vowel.aggregate.f3_median": "4",
-        "formants.per_vowel.evidence.segment_count": "3",
-        "formants.per_vowel.evidence.vowel_class_count": "3",
-        "formants.per_vowel.evidence.mean_stability": "3",
-    }
-    assert report.to_artifact_dict()["experimental_method_versions"] == {
-        "corrected_h1_h2_db": ["3"],
-        "h1_a3_db": ["3"],
-        "formants.formant_dispersion_hz": ["3", "4"],
-        "formants.vtl_cm": ["3", "4"],
-        "formants.per_vowel.aggregate.f1_median": ["6"],
-        "formants.per_vowel.aggregate.f2_median": ["6"],
-        "formants.per_vowel.aggregate.f3_median": ["6"],
-        "formants.per_vowel.evidence.segment_count": ["4"],
-        "formants.per_vowel.evidence.vowel_class_count": ["4"],
-        "formants.per_vowel.evidence.mean_stability": ["4"],
+        "corrected_h1_h2_db": "4",
+        "h1_a3_db": "4",
+        "formants.formant_dispersion_hz": "5",
+        "formants.vtl_cm": "5",
+        "formants.per_vowel.aggregate.f1_median": "8",
+        "formants.per_vowel.aggregate.f2_median": "8",
+        "formants.per_vowel.aggregate.f3_median": "8",
+        "formants.per_vowel.evidence.segment_count": "5",
+        "formants.per_vowel.evidence.vowel_class_count": "5",
+        "formants.per_vowel.evidence.mean_stability": "5",
     }
 
 
@@ -331,36 +312,13 @@ def test_training_refuses_rows_measured_with_different_methods() -> None:
         build_feature_target_table(rows, targets)
 
 
-# What the reduced-order formant retry stamps on the pinned measurements.
-RETRY_PIPELINE_METHODS = {
-    **CURRENT_PIPELINE_METHODS,
-    "corrected_h1_h2_db": "3",
-    "h1_a3_db": "3",
-    "formants.formant_dispersion_hz": "3",
-    "formants.vtl_cm": "3",
-    "formants.per_vowel.aggregate.f1_median": "6",
-    "formants.per_vowel.aggregate.f2_median": "6",
-    "formants.per_vowel.aggregate.f3_median": "6",
-    "formants.per_vowel.evidence.segment_count": "4",
-    "formants.per_vowel.evidence.vowel_class_count": "4",
-    "formants.per_vowel.evidence.mean_stability": "4",
-}
-
-
 def test_training_keeps_retry_rows_and_lists_them() -> None:
     file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
     rows = tuple(
         _row(
             file_id,
-            analysis_method_version={
-                "BL03": RETRY_PIPELINE_METHODS,
-                # An adopted F4 refit (#1351) without the reduced-order retry.
-                "BL05": {
-                    **CURRENT_PIPELINE_METHODS,
-                    "formants.formant_dispersion_hz": "4",
-                    "formants.vtl_cm": "4",
-                },
-            }.get(file_id, CURRENT_PIPELINE_METHODS),
+            analysis_method_version=CURRENT_PIPELINE_METHODS,
+            reduced_order_search_ran=file_id == "BL03",
         )
         for file_id in file_ids
     )
@@ -371,6 +329,4 @@ def test_training_keeps_retry_rows_and_lists_them() -> None:
     )
 
     assert report.file_count == 6
-    assert report.method_versions["h1_a3_db"] == "2"
-    assert report.method_versions["formants.per_vowel.evidence.segment_count"] == "3"
-    assert report.to_dict()["reduced_order_retry_file_ids"] == ["BL03", "BL05"]
+    assert report.to_dict()["reduced_order_retry_file_ids"] == ["BL03"]

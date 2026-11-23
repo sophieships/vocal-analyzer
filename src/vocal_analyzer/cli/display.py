@@ -52,7 +52,7 @@ class HistoryRow(TypedDict):
     spectral_tilt: NotRequired[float | None]
 
 
-def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
+def format_optional_hz(value: float | None, *, precision: int = 1) -> str:
     """Format a possibly-missing formant value for terminal or markdown output."""
     return f"{value:.{precision}f} Hz" if value is not None else "unavailable"
 
@@ -276,7 +276,7 @@ def render_analysis(
             f"  F1 {result.formants.whole_recording.f1_median:.1f} Hz"
             f" | F2 {result.formants.whole_recording.f2_median:.1f} Hz"
             f" | F3 {result.formants.whole_recording.f3_median:.1f} Hz"
-            f" | Dispersion {_format_optional_hz(dispersion)}"
+            f" | Dispersion {format_optional_hz(dispersion)}"
             f" | VTL {f'{vtl_cm:.2f} cm' if vtl_cm is not None else 'unavailable'}"
             f" | {result.formants.whole_recording.num_voiced_frames} voiced frames"
         )
@@ -354,7 +354,7 @@ def render_analysis(
         console.print(
             f"  Aggregate F1 {aggregate.f1_median:.1f} Hz"
             f" | F2 {aggregate.f2_median:.1f} Hz"
-            f" | F3 {_format_optional_hz(aggregate.f3_median)}"
+            f" | F3 {format_optional_hz(aggregate.f3_median)}"
         )
         console.print()
 
@@ -376,7 +376,7 @@ def render_analysis(
                 str(vs.count),
                 f"{vs.f1_median:.0f} Hz",
                 f"{vs.f2_median:.0f} Hz",
-                _format_optional_hz(vs.f3_median, precision=0),
+                format_optional_hz(vs.f3_median, precision=0),
             )
 
         console.print(vowel_table)
@@ -752,7 +752,7 @@ def render_markdown(
             "### Per-Vowel Formants",
             f"- **Aggregate F1:** {aggregate.f1_median:.1f} Hz",
             f"- **Aggregate F2:** {aggregate.f2_median:.1f} Hz",
-            f"- **Aggregate F3:** {_format_optional_hz(aggregate.f3_median)}",
+            f"- **Aggregate F3:** {format_optional_hz(aggregate.f3_median)}",
             "",
             "### Per-Vowel Resonance Breakdown",
             "",
@@ -761,7 +761,7 @@ def render_markdown(
         ]
         for vs in result.formants.vowel_summaries:
             vowel_label = vowel_class_label(vs.vowel_class)
-            f3_str = _format_optional_hz(vs.f3_median, precision=0)
+            f3_str = format_optional_hz(vs.f3_median, precision=0)
             lines.append(
                 f"| {vowel_label} | {vs.count} "
                 f"| {vs.f1_median:.0f} Hz | {vs.f2_median:.0f} Hz "

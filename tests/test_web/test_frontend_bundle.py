@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.web import app as app_module
+from vocal_analyzer.web import frontend_bundle
 from vocal_analyzer.web.app import STATIC_DIR, create_app
 from vocal_analyzer.web.frontend_bundle import (
     SOURCES_FILE,
@@ -96,3 +97,27 @@ def test_hidden_files_do_not_make_the_bundle_stale(copied_build: tuple[Path, Pat
     bundle, checkout = copied_build
     (checkout / "web/app/.DS_Store").write_bytes(b"\0")
     check_frontend_bundle(bundle, checkout)
+
+
+def test_checkout_root_is_the_folder_holding_the_vite_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(frontend_bundle, "CHECKOUT_ROOT", tmp_path)
+    assert source_checkout_root() is None
+    (tmp_path / "vite.config.ts").write_text("export default {};\n")
+    assert source_checkout_root() == tmp_path
+
+
+def test_server_startup_in_a_checkout_refuses_a_stale_bundle(
+    copied_build: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle, checkout = copied_build
+    monkeypatch.setattr(app_module, "STATIC_DIR", bundle)
+    monkeypatch.setattr(frontend_bundle, "CHECKOUT_ROOT", checkout)
+    edited = checkout / "web/app/added.ts"
+    edited.write_text("export {};\n")
+    with (
+        pytest.raises(FrontendBundleError, match=r"out of date: web/app/added\.ts"),
+        TestClient(create_app()),
+    ):
+        pass

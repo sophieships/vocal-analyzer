@@ -1,11 +1,5 @@
 """Measurement definitions, independent of the serialized storage schema."""
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis
-    from vocal_analyzer.models.results import FormantResult
-
 ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "center_of_gravity_hz": "4",
     "spread_hz": "4",
@@ -37,60 +31,51 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "formants.per_vowel.evidence.mean_stability": "3",
 }
 
-_REDUCED_ORDER_METHOD_VERSIONS: dict[str, str] = {
-    **{f"formants.f{i}_median": "5" for i in (1, 2, 3)},
-    **{f"formants.whole_recording.f{i}_median": "5" for i in (1, 2, 3)},
+# Every measurement read from the fit the corridor ceiling search selects, including its
+# surplus-pole retry (#878, #1129) and its four-formant F4 refit (#1351), under the setting
+# that runs the search (ADR 0013). Each number is one no build wrote for that field before;
+# F4, dispersion and VTL were 3, 4 and 4 before the refit existed.
+_CEILING_SEARCH_METHOD_VERSIONS: dict[str, str] = {
     **{
         f"{prefix}.{field}": version
         for prefix in ("formants", "formants.whole_recording")
         for field, version in (
-            ("f4_median", "2"),
-            ("formant_ceiling_hz", "2"),
-            ("formant_dispersion_hz", "3"),
-            ("vtl_cm", "3"),
+            ("f1_median", "7"),
+            ("f2_median", "7"),
+            ("f3_median", "7"),
+            ("f4_median", "4"),
+            ("formant_ceiling_hz", "3"),
+            ("formant_dispersion_hz", "5"),
+            ("vtl_cm", "5"),
         )
     },
-    "formants.per_vowel.formant_ceiling_hz": "2",
-    **{f"formants.per_vowel.aggregate.f{i}_median": "6" for i in (1, 2, 3)},
+    "formants.per_vowel.formant_ceiling_hz": "3",
+    **{f"formants.per_vowel.aggregate.f{i}_median": "8" for i in (1, 2, 3)},
     **{
-        f"formants.per_vowel.evidence.{field}": "4"
+        f"formants.per_vowel.evidence.{field}": "5"
         for field in ("segment_count", "vowel_class_count", "mean_stability")
     },
     **{
-        f"formants.per_vowel.vowel_segments.{field}": "2"
+        f"formants.per_vowel.vowel_segments.{field}": "3"
         for field in (
             "start_time", "end_time", "duration", "f1", "f2", "f3",
             "stability_score", "vowel_class",
         )
     },
     **{
-        f"formants.per_vowel.vowel_summaries.{field}": "2"
+        f"formants.per_vowel.vowel_summaries.{field}": "3"
         for field in (
             "vowel_class", "count", "f1_median", "f2_median", "f3_median", "f1_std", "f2_std",
         )
     },
-    "corrected_h1_h2_db": "3",
-    "h1_a3_db": "3",
-    "f0_tilt_coherence.score": "2",
-    "f0_tilt_coherence.classification": "2",
-}
-
-# An adopted same-ceiling F4 refit (#1351) replaces the saved F4, so F4 and the
-# measurements computed from it change; F1-F3 and everything built only on them do not.
-_F4_REFIT_METHOD_VERSIONS: dict[str, str] = {
-    f"{prefix}.{field}": version
-    for prefix in ("formants", "formants.whole_recording")
-    for field, version in (
-        ("f4_median", "3"),
-        ("formant_dispersion_hz", "4"),
-        ("vtl_cm", "4"),
-    )
+    "corrected_h1_h2_db": "4",
+    "h1_a3_db": "4",
+    "f0_tilt_coherence.score": "3",
+    "f0_tilt_coherence.classification": "3",
 }
 
 # The provenance block makes every configuration-dependent method explicit.
-CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(
-    dict.fromkeys([*_REDUCED_ORDER_METHOD_VERSIONS, *_F4_REFIT_METHOD_VERSIONS])
-)
+CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_CEILING_SEARCH_METHOD_VERSIONS)
 
 # How the person's edited words are timed (models/edited_transcript.py): unchanged words keep
 # Whisper's timing and changed runs share the replaced span by character count. Forced
@@ -123,64 +108,24 @@ TRANSCRIPTION_METHOD_VERSIONS: dict[str, str] = {
 }
 
 
-def analysis_method_versions(
-    *,
-    ceiling_search_ran: bool,
-    reduced_order_search_ran: bool,
-    f4_refit_adopted: bool,
-    per_vowel_only: bool,
-) -> dict[str, str]:
-    """Return the method versions an analysis stamps on its result.
+def analysis_method_versions(*, ceiling_search: bool, per_vowel_only: bool) -> dict[str, str]:
+    """Return the method versions an analysis under these settings stamps on its result.
 
-    The surplus-pole retry (#878) changes the method only when the extra
-    model order is evaluated, even if the original order wins. Flat F1-F3
-    aliases distinguish whole-recording medians (5) from per-vowel-only
-    aggregates (6) under this expanded search. The F4 refit (#1351) changes
-    the method only when its F4 is adopted.
+    The settings alone decide the map (ADR 0013): *ceiling_search* is true when the
+    corridor ceiling search is on and no fixed ceiling is set, and *per_vowel_only* when
+    the formant mode is per-vowel, so the flat F1-F3 aliases hold the per-vowel
+    aggregate and carry its version. Which branch one recording takes inside the search
+    is a diagnostic on its formant result.
     """
     method_versions = dict(ANALYSIS_METHOD_VERSIONS)
-    if ceiling_search_ran:
-        method_versions.update({
-            "formants.formant_dispersion_hz": "2",
-            "formants.vtl_cm": "2",
-            **{f"formants.f{i}_median": "3" for i in (1, 2, 3)},
-        })
-    if reduced_order_search_ran:
-        method_versions.update(_REDUCED_ORDER_METHOD_VERSIONS)
+    if ceiling_search:
+        method_versions.update(_CEILING_SEARCH_METHOD_VERSIONS)
     if per_vowel_only:
-        version = "6" if reduced_order_search_ran else "4"
-        method_versions.update({f"formants.f{i}_median": version for i in (1, 2, 3)})
-    if f4_refit_adopted:
-        method_versions.update(_F4_REFIT_METHOD_VERSIONS)
+        method_versions.update({
+            f"formants.f{i}_median": method_versions[f"formants.per_vowel.aggregate.f{i}_median"]
+            for i in (1, 2, 3)
+        })
     return method_versions
-
-
-
-def formant_path_method_versions(
-    analysis: "PreparedFormantAnalysis | None",
-    formants: "FormantResult",
-    *,
-    optimize_ceiling: bool,
-) -> dict[str, str]:
-    """Return the method versions for the formant path an analysis executed.
-
-    Below the formant sample-rate floor there is no formant analysis, so the
-    ceiling-search stamp follows *optimize_ceiling*. The F4 refit's values reach
-    only the whole-recording block, so a result without one carries no refit
-    stamps.
-    """
-    return analysis_method_versions(
-        ceiling_search_ran=(
-            analysis.ceiling_search_ran if analysis is not None else optimize_ceiling
-        ),
-        reduced_order_search_ran=analysis is not None and analysis.reduced_order_search_ran,
-        f4_refit_adopted=(
-            formants.whole_recording is not None
-            and analysis is not None
-            and analysis.f4_refit_adopted
-        ),
-        per_vowel_only=formants.whole_recording is None and formants.per_vowel is not None,
-    )
 
 
 def method_version(value: str | dict[str, str] | None, field: str) -> str:

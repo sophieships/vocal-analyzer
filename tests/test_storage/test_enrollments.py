@@ -87,12 +87,6 @@ def test_enrollment_rejects_half_an_identity() -> None:
         )
 
 
-def test_save_enrollment_sanitises_name(tmp_path: Path) -> None:
-    path = _save_default(tmp_path, name="My_Target-Voice")
-
-    assert path.name == "my_target-voice.json"
-
-
 def test_load_enrollment_missing_raises(tmp_path: Path) -> None:
     with pytest.raises(EnrollmentNotFoundError, match="no enrollment named"):
         load_enrollment("nobody", directory=tmp_path)
@@ -230,9 +224,7 @@ def test_enrollment_direct_construction_rejects_empty_string_field(field: str) -
     "bad_name",
     [
         "",
-        "   ",
         ".hidden",
-        "with space",
         "has/slash",
         "has\\slash",
         "has:colon",

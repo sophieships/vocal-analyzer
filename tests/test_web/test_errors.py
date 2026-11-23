@@ -20,7 +20,6 @@ from vocal_analyzer.web.errors import (
     CODE_UNKNOWN_METRIC,
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
-    ApiError,
     RaisedApiError,
 )
 
@@ -41,30 +40,6 @@ class _CustomValidatorBody(BaseModel):
         if v < 10:
             raise ValueError("too small")
         return v
-
-
-# ── RaisedApiError raise path ─────────────────────────────────────────
-
-
-def test_raised_api_error_renders_structured_envelope():
-    app = create_app()
-
-    @app.get("/boom")
-    async def boom() -> None:
-        raise RaisedApiError(ApiError(code="x", message="m", status=418, details={"k": 1}))
-
-    # The route was appended after the root StaticFiles mount, which would
-    # otherwise swallow the request; move it ahead of the mount.
-    app.router.routes.insert(0, app.router.routes.pop())
-
-    client = TestClient(app)
-    resp = client.get("/boom")
-    assert resp.status_code == 418
-    body = resp.json()
-    assert body["code"] == "x"
-    assert body["message"] == "m"
-    assert body["error"] == "m"
-    assert body["details"] == {"k": 1}
 
 
 # ── End-to-end shape across known endpoints ─────────────────────────

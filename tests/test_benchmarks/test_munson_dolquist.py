@@ -37,9 +37,7 @@ def _workbook_row(stem: str, **acoustics: object) -> dict[str, object]:
     [
         ("POV_001_sent01_X", ("001", "01", "original")),
         ("POV_002_sent12_A", ("002", "12", "f0_lowered")),
-        ("POV_007_sent05_Y", ("007", "05", "f0_raised")),
         ("POV_020_sent16_Z", ("020", "16", "formants_lowered")),
-        ("POV_014_sent27_B", ("014", "27", "f0_formants_raised")),
     ],
 )
 def test_filename_suffix_names_the_resynthesis_condition(

@@ -14,27 +14,6 @@ from vocal_analyzer.models.results import VoiceQualityPerceptionResult
 from vocal_analyzer.perception.pvqd_voice_quality import PVQDArtifactError
 
 
-def test_analyze_workspace_skips_voice_quality_perception_when_disabled(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    config = AnalysisConfig(
-        adaptive_pitch=False,
-        optimize_formant_ceiling=False,
-        enable_voice_quality_perception=False,
-    )
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-
-    def fail_predict(_result):
-        raise AssertionError("voice-quality perception should be gated off")
-
-    monkeypatch.setattr(perception_stage, "predict_pvqd_voice_quality", fail_predict)
-
-    result = analyze_workspace(workspace, config=config)
-
-    assert result.voice_quality_perception is None
-
-
 def test_analyze_workspace_isolates_voice_quality_perception_failure(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,

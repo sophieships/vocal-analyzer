@@ -74,6 +74,7 @@ trWords.setData(
     formant_tracks: [],
     word_segments: [],
   },
+  null,
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
 );
@@ -162,7 +163,7 @@ assert.deepStrictEqual(
   marks().filter((m) => m.name === 'fillRect' && m.args[0] === 0 && m.args[1] === pitchLane.y - 1)
     .map((m) => [m.fill, m.args[2], m.args[3]]),
   [['#141319', 32, 16]], 'a --surface-0 patch under the pitch lane name');
-assert.deepStrictEqual(['Pitch', 'Resonance', 'Words'].map(labelPaints), [1, 1, 1]);
+assert.deepStrictEqual(['Pitch', 'Resonance (F1\u2013F3)', 'Words'].map(labelPaints), [1, 1, 1]);
 
 // The docked phone timeline (56 and 48 px lanes, 12 px apart, named inside their top-left) on a
 // 390 px canvas, the voice at 300 Hz and the playhead at 2 s (x 195, clear of the names). With the
@@ -177,6 +178,7 @@ trPhone.setLayout({ pitch: 56, resonance: 48, gap: 12, compact: true });
 trPhone.setData(
   { duration: 4, pitch_contour: Array.from({ length: 80 }, (_, i) => [i / 20, 300]),
     formant_tracks: [], word_segments: [] },
+  null,
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
 );
@@ -234,6 +236,7 @@ const blockViews = [];
 trBlocks.onView((state) => blockViews.push(state));
 trBlocks.setData(
   { duration: 60, pitch_contour: [[0, 200]], formant_tracks: [], word_segments: [] },
+  null,
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
 );
@@ -302,6 +305,7 @@ assert.deepStrictEqual(laneFills(), [
 const trBare = renderer(800);
 trBare.setData(
   { duration: 4, pitch_contour: [[0, 200], [1, 210]], formant_tracks: [], word_segments: [] },
+  null,
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
 );

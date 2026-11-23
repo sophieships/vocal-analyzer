@@ -1,6 +1,6 @@
 import { el } from '../shared/dom-helpers';
 import { button } from './button';
-import { evidenceTier } from './evidence-tier';
+import { evidenceEntry, evidenceTier, type EvidenceEntry } from './evidence-tier';
 import { openSheet } from './sheet';
 import { readMoreLink } from './read-more';
 
@@ -15,7 +15,7 @@ interface ExplainContent {
   /** Only where the metric invites a misreading. Names no gender verdict. */
   notIs?: string;
   /** The evidence catalog (catalog.json `evidence`); the sheet reads this metric's entry. */
-  evidence: { metrics: readonly CatalogEntry[] };
+  evidence: { metrics: readonly EvidenceEntry[] };
   /** Conditions in this recording that lowered confidence; the section shows only when there are any. */
   conditions?: string[];
   /** The user guide's page for the metric. */
@@ -23,14 +23,12 @@ interface ExplainContent {
   setting?: { label: string; onPress(): void };
 }
 
-interface CatalogEntry { key: string; tier: string; label: string; description: string }
-
 // Explain sheet, in a fixed order: the metric's name with a dot in its hue, the explanation,
 // "What it is not", the evidence tier, "In this recording", then Read more and the related
 // setting. The tier and its sentence come from the evidence catalog. `explains` is the row it
 // explains, which the sheet keeps uncovered (openSheet).
 export function openExplainSheet(content: ExplainContent, opener: HTMLElement, explains?: HTMLElement | null): void {
-  const entry = content.evidence.metrics.find(metric => metric.key === content.key);
+  const entry = evidenceEntry(content.evidence, content.key);
   const conditions = content.conditions || [];
   const setting = content.setting;
   const links = [

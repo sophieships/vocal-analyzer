@@ -45,6 +45,41 @@ def test_rebuild_index_restores_db_when_store_init_fails(
     assert not (tmp_path / "jobs.db.bak").exists()
 
 
+def test_failed_rebuild_reports_backups_it_could_not_put_back(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    history_path = tmp_path / "history.json"
+    history_path.write_text("[]")
+    (tmp_path / "jobs.db").write_bytes(b"old-db")
+
+    def _fail_store(_root):
+        raise OSError("cannot open db")
+
+    real_replace = Path.replace
+
+    def flaky_replace(self: Path, target: Path) -> Path:
+        if self.name == "jobs.db.bak":
+            raise OSError("permission denied")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(migrate_cmd, "JobStore", _fail_store)
+    monkeypatch.setattr(Path, "replace", flaky_replace)
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert (tmp_path / "jobs.db.bak").read_bytes() == b"old-db"
+    restore_errors = [e for e in summary.errors if "could not be put back" in e]
+    assert len(restore_errors) == 1
+    assert "jobs.db.bak: permission denied" in restore_errors[0]
+    assert not any("restored original database files" in e for e in summary.errors)
+
+
 def test_failed_rebuild_restores_all_db_files_and_reports_restoration(
     tmp_path: Path,
     monkeypatch,

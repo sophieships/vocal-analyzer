@@ -19,8 +19,6 @@ from vocal_analyzer.exercises.scoring import (
     target_value_at,
 )
 from vocal_analyzer.exercises.targets import (
-    DEFAULT_PITCH_ANCHOR_HZ,
-    DEFAULT_RESONANCE_ANCHOR_HZ,
     ExerciseTargetProfile,
     derive_exercise_target_profile,
 )
@@ -39,7 +37,6 @@ def _profile() -> ExerciseTargetProfile:
         pitch_anchor_hz=180.0,
         pitch_low_hz=150.0,
         pitch_high_hz=220.0,
-        resonance_anchor_hz=1120.0,
         history_count=4,
     )
 
@@ -72,16 +69,16 @@ def test_built_in_library_contains_adaptive_exercises_and_ladder_kinds() -> None
     assert glide.targets[0].value == 150.0
     assert glide.targets[-1].value == 220.0
     assert resonance.metric == "formant_dispersion_hz"
-    assert resonance.targets[0].value == 1120.0
+    assert resonance.scoring_enabled is False
+    assert resonance.targets == ()
 
 
-def test_exercise_definition_round_trips_with_cue_and_stage_kind() -> None:
-    exercise = _by_id("sovte-warmup")
+def test_a_scored_exercise_without_targets_is_refused() -> None:
+    payload = _by_id("pitch-glide").to_dict()
+    payload["targets"] = []
 
-    restored = ExerciseDefinition.from_dict(exercise.to_dict())
-    assert restored == exercise
-    assert restored.cue == exercise.cue
-    assert restored.stage_kind == "warmup"
+    with pytest.raises(ValueError, match="a scored exercise needs targets"):
+        ExerciseDefinition.from_dict(payload)
 
 
 def test_exercise_from_dict_defaults_stage_kind_for_legacy_payloads() -> None:
@@ -98,12 +95,11 @@ _RAISE_WORDS = ("bright", "lift", "glide up", "rais", "higher")
 _LOWER_WORDS = ("warm", "dark", "settl", "lower", "glide down")
 
 
-def _history(pitch_hz: float, resonance_hz: float) -> ExerciseTargetProfile:
+def _history(pitch_hz: float) -> ExerciseTargetProfile:
     return ExerciseTargetProfile(
         pitch_anchor_hz=pitch_hz,
         pitch_low_hz=pitch_hz - 20.0,
         pitch_high_hz=pitch_hz + 20.0,
-        resonance_anchor_hz=resonance_hz,
         history_count=4,
     )
 
@@ -121,18 +117,16 @@ def _mentions(text: str, words: tuple[str, ...]) -> bool:
     return any(word in text for word in words)
 
 
-def test_feminine_plan_features_the_furthest_lever_and_only_raises() -> None:
-    # Resonance sits further below the feminine band than pitch does.
-    drill, story, cues = _plan_text(_history(160.0, 1100.0), FEMININE_REFERENCE)
+def test_feminine_plan_features_the_pitch_glide_and_only_raises() -> None:
+    drill, story, cues = _plan_text(_history(160.0), FEMININE_REFERENCE)
 
-    assert drill == "resonance-target"
+    assert drill == "pitch-glide"
     assert _mentions(story, _RAISE_WORDS) and _mentions(cues, _RAISE_WORDS)
     assert not _mentions(story + cues, _LOWER_WORDS)
 
 
-def test_masculine_plan_features_the_furthest_lever_and_only_lowers() -> None:
-    # Pitch sits further above the masculine band than resonance does.
-    profile = _history(190.0, 1110.0)
+def test_masculine_plan_features_the_pitch_glide_and_only_lowers() -> None:
+    profile = _history(190.0)
     drill, story, cues = _plan_text(profile, MASCULINE_REFERENCE)
     glide = {e.id: e for e in build_exercise_library(profile, MASCULINE_REFERENCE)}["pitch-glide"]
 
@@ -149,7 +143,7 @@ def test_masculine_plan_features_the_furthest_lever_and_only_lowers() -> None:
 def test_androgynous_plan_moves_toward_the_band_from_either_side(
     pitch_hz: float, expected: tuple[str, ...], contradicts: tuple[str, ...]
 ) -> None:
-    drill, story, cues = _plan_text(_history(pitch_hz, 1130.0), ANDROGYNOUS_REFERENCE)
+    drill, story, cues = _plan_text(_history(pitch_hz), ANDROGYNOUS_REFERENCE)
 
     assert drill == "pitch-glide"
     assert _mentions(story, expected) and _mentions(cues, expected)
@@ -157,7 +151,7 @@ def test_androgynous_plan_moves_toward_the_band_from_either_side(
 
 
 def test_tracking_only_plan_names_no_direction() -> None:
-    drill, story, cues = _plan_text(_history(120.0, 1000.0), CUSTOM_TRACKING_ONLY)
+    drill, story, cues = _plan_text(_history(120.0), CUSTOM_TRACKING_ONLY)
 
     assert drill == "pitch-glide"
     assert not _mentions(story + cues, _RAISE_WORDS + _LOWER_WORDS)
@@ -221,36 +215,6 @@ def test_one_semitone_error_uses_the_exercise_scoring_tolerance(
     assert reason in score.reasons
 
 
-def test_pitch_exercise_unvoiced_frames_are_unscored() -> None:
-    exercise = _by_id("constant-pitch")
-
-    score = score_exercise_frame(
-        exercise,
-        timestamp_s=0.0,
-        voiced=False,
-        f0_hz=None,
-    )
-
-    assert score.observed_value is None
-    assert score.score == 0.0
-    assert "unvoiced" in score.reasons
-
-
-def test_pitch_exercise_missing_metric_is_unscored_even_when_voiced() -> None:
-    exercise = _by_id("constant-pitch")
-
-    score = score_exercise_frame(
-        exercise,
-        timestamp_s=0.0,
-        voiced=True,
-        f0_hz=None,
-    )
-
-    assert score.observed_value is None
-    assert score.score == 0.0
-    assert "missing_metric" in score.reasons
-
-
 def test_resonance_exercise_refuses_uncalibrated_cross_estimator_score() -> None:
     exercise = _by_id("resonance-target")
 
@@ -262,6 +226,13 @@ def test_resonance_exercise_refuses_uncalibrated_cross_estimator_score() -> None
     )
 
     assert score.metric == "formant_dispersion_hz"
+    assert score.target_value is None
+    payload = score.to_dict()
+    assert "target_value" in payload
+    assert ExerciseFrameScore.from_dict(payload).target_value is None
+    del payload["target_value"]
+    with pytest.raises(KeyError, match="target_value"):
+        ExerciseFrameScore.from_dict(payload)
     assert exercise.scoring_enabled is False
     assert ExerciseDefinition.from_dict(exercise.to_dict()).scoring_enabled is False
     assert score.observed_value is None
@@ -308,10 +279,9 @@ def test_exercise_summary_rejects_bool_frame_counts() -> None:
 def test_target_profile_uses_defaults_without_history() -> None:
     profile = derive_exercise_target_profile([])
 
-    assert profile.pitch_anchor_hz == DEFAULT_PITCH_ANCHOR_HZ
-    assert profile.pitch_low_hz == DEFAULT_PITCH_ANCHOR_HZ - 20.0
-    assert profile.pitch_high_hz == DEFAULT_PITCH_ANCHOR_HZ + 20.0
-    assert profile.resonance_anchor_hz == DEFAULT_RESONANCE_ANCHOR_HZ
+    assert profile.pitch_anchor_hz == 180.0
+    assert profile.pitch_low_hz == 160.0
+    assert profile.pitch_high_hz == 200.0
     assert profile.history_count == 0
 
 
@@ -336,7 +306,6 @@ def test_target_profile_derives_user_anchors_from_history() -> None:
     assert profile.pitch_anchor_hz == 200.0
     assert profile.pitch_low_hz == 165.0
     assert profile.pitch_high_hz == 232.5
-    assert profile.resonance_anchor_hz == 1100.0
     assert profile.history_count == 2
 
 
@@ -356,24 +325,30 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
     assert profile.pitch_high_hz - profile.pitch_low_hz >= 24.0
 
 
-@pytest.mark.parametrize(("patch", "field"), [
-    ({"sequences": [{"id": "same"}, {"id": "same"}]}, "sequences"),
-    ({"sequences": [{"segments": []}]}, "segments"),
+@pytest.mark.parametrize(("patch", "refusal"), [
+    ({"sequences": [{"id": "same"}, {"id": "same"}]}, "sequences must have unique ids"),
+    ({"sequences": [{"segments": []}]}, "segments must not be empty"),
     ({"scoring_enabled": False,
-      "sequences": [{"segments": [{"id": "a", "advance": "steady"}]}]}, "steady"),
+      "sequences": [{"segments": [{"id": "a", "advance": "steady"}]}]},
+     "steady advance requires a scored target"),
     ({"duration_s": None,
-      "sequences": [{"segments": [{"id": "a", "advance": "loop"}]}]}, "duration_s"),
-    ({"sequences": [{"segments": [{"id": "a", "syllables": ["ma"]}]}]}, "syllables"),
-    ({"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]}, "supplied_group"),
-    ({"sequences": [{"supplied_group": "level"}]}, "supplied_group"),
-    ({"sequences": [{"group": "level", "supplied_group": "level"}]}, "supplied_group"),
-    ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids"),
-    ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id"),
-    ({"syllable_points": [{"time_s": 9, "value": 180}]}, "syllable_points"),
+      "sequences": [{"segments": [{"id": "a", "advance": "loop"}]}]},
+     "duration_s must be numeric"),
+    ({"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]},
+     "shows_supplied_text requires supplied_group"),
+    ({"sequences": [{"supplied_group": "level"}]},
+     "supplied_group must name another sequence's group"),
+    ({"sequences": [{"group": "level", "supplied_group": "level"}]},
+     "supplied_group must name another sequence's group"),
+    ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids must be unique"),
+    ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id must be 1-32 characters"),
+    ({"syllable_points": [{"time_s": 9, "value": 180}]},
+     "syllable_points times must not exceed duration_s"),
     ({"syllable_points": [{"time_s": 0, "value": 180}],
-      "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}]}, "syllables"),
+      "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}]},
+     "one syllable per syllable_points entry"),
 ])
-def test_segment_definition_rejects_invalid_contract(patch, field):
+def test_segment_definition_rejects_invalid_contract(patch, refusal):
     payload = _by_id("constant-pitch").to_dict()
     patch = dict(patch)
     if "sequences" in patch:
@@ -381,7 +356,7 @@ def test_segment_definition_rejects_invalid_contract(patch, field):
             {"id": "sequence", "title": "Sequence", "end": "stop", "start": "first",
              "segments": [{"id": "a"}], **row} for row in patch["sequences"]
         ]
-    with pytest.raises(ValueError, match=field):
+    with pytest.raises(ValueError, match=refusal):
         ExerciseDefinition.from_dict({**payload, **patch})
 
 

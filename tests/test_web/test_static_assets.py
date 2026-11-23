@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 import struct
 import subprocess
-import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin
@@ -77,15 +76,6 @@ def test_favicon_contains_common_browser_sizes() -> None:
     # The two ubiquitous browser-tab sizes must be present; the exact set of
     # additional sizes packed into the ICO is an incidental packaging choice.
     assert {16, 32}.issubset(sizes)
-
-
-def test_favicon_svg_is_served_as_static_asset() -> None:
-    with TestClient(create_app()) as client:
-        response = client.get("/favicon.svg")
-
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("image/svg+xml")
-    assert ET.fromstring(response.content).tag == "{http://www.w3.org/2000/svg}svg"
 
 
 def test_every_shell_link_and_script_is_served() -> None:

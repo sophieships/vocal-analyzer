@@ -4,6 +4,7 @@ import { openExplainSheet } from '../components/explain-sheet';
 import { sectionHeader } from '../components/section-header';
 import { segmented } from '../components/segmented';
 import { prefs } from '../prefs';
+import { RESONANCE_F1_F3_NAME } from '../settings-logic';
 import { el, setText } from '../shared/dom-helpers';
 import type { Hover, TimelineRenderer } from './timeline';
 import type { Zoom } from './timeline-view';
@@ -12,6 +13,9 @@ const EXPLANATION = 'Pitch and resonance over the recording, with its words. The
   + 'is your band. The resonance lane has no band, because it draws the spacing of your first three formants and '
   + 'your resonance band is a whole-recording measure. Press a lane to play from there. '
   + "A dashed line along a lane's edge means the voice went beyond the lane's range.";
+// Why the lane's number differs from the report's Resonance (decision B, 5 Nov 2026).
+const NOT_IS = RESONANCE_F1_F3_NAME + ' is not the Resonance number at the top of the report. The lane is half the distance from F1 to F3 '
+  + 'at each moment; Resonance fits a line through F1 to F4 over the whole recording, so the two can differ.';
 
 /**
  * The Timeline section around the canvas (STUDIO.md, Reading item 5): the header with its title,
@@ -36,7 +40,7 @@ export function renderTimelineSection(section: HTMLElement, timeline: TimelineRe
   head.replaceChildren(sectionHeader({
     title: 'Timeline', id: 'timeline-title',
     explain: explainControl({ metric: 'the timeline', onPress: opener => openExplainSheet({
-      key: 'timeline', name: 'Timeline', explanation: EXPLANATION, evidence: { metrics: [] } }, opener) }),
+      key: 'timeline', name: 'Timeline', explanation: EXPLANATION, notIs: NOT_IS, evidence: { metrics: [] } }, opener) }),
     controls: [out, into, zoom],
   }));
   head.querySelector('.va-section-header__title')!.appendChild(caption);
@@ -67,7 +71,7 @@ function showReadout(plot: HTMLElement, card: HTMLElement, hover: Hover | null) 
       r.pitch.status ? el('span', { class: 'va-timeline__readout-status', text: r.pitch.status }) : null,
     ] }) : null,
     r.resonance ? el('div', { class: 'va-timeline__readout-line', children: [
-      el('span', { class: 'va-timeline__readout-name', text: 'Resonance' }),
+      el('span', { class: 'va-timeline__readout-name', text: RESONANCE_F1_F3_NAME }),
       el('span', { class: 'va-timeline__readout-value', text: r.resonance }),
     ] }) : null,
   ];

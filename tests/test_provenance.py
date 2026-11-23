@@ -129,13 +129,7 @@ def test_ceiling_search_method_versions_follow_the_setting_and_a_rerun_is_record
         "formants.formant_dispersion_hz", "formants.vtl_cm",
         "formants.f1_median", "formants.f2_median", "formants.f3_median",
     )} == {
-        "formants.formant_dispersion_hz": "2", "formants.vtl_cm": "2",
-        "formants.f1_median": "3", "formants.f2_median": "3", "formants.f3_median": "3",
+        "formants.formant_dispersion_hz": "5", "formants.vtl_cm": "5",
+        "formants.f1_median": "7", "formants.f2_median": "7", "formants.f3_median": "7",
     }
     assert report["provenance"]["rerun_of"] == "0123abcd"
-
-
-def test_report_without_provenance_input_has_no_block():
-    report = _report(AnalysisConfig(), None)
-
-    assert "provenance" not in report

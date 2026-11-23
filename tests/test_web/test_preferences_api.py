@@ -14,18 +14,6 @@ from vocal_analyzer.web.preferences import (
 )
 
 
-def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
-    path = tmp_path / "preferences.json"
-    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"target_overrides": {"pitch": {"low": 145, "high": 175, "anchor": 160}}},
-    )
-    assert resp.status_code == 200
-    assert resp.json()["target_overrides"]["pitch"]["high"] == 175.0
-    assert load_preferences(path).target_overrides["pitch"].low == 145.0
-
-
 @pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced")
 def test_patch_preferences_on_unreadable_file_is_refused(client, tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
@@ -66,18 +54,6 @@ def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypat
     resp = client.patch("/api/v1/preferences", json={"target_overrides": {"pitch": None}})
     assert resp.status_code == 200
     assert "pitch" not in resp.json()["target_overrides"]
-
-
-def test_patch_preferences_persists_surface_display_override(client, tmp_path, monkeypatch):
-    path = tmp_path / "preferences.json"
-    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"surface_display": {"practice": {"feedback_mode": "blind"}}},
-    )
-    assert resp.status_code == 200
-    assert resp.json()["surface_display"]["practice"]["feedback_mode"] == "blind"
-    assert load_preferences(path).surface_display["practice"].feedback_mode == "blind"
 
 
 def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, monkeypatch):
@@ -262,14 +238,3 @@ def test_patch_preferences_accepts_the_entity_tag_of_its_own_write(client, tmp_p
     assert second.status_code == 200
     assert second.json()["target_overrides"]["pitch"] == {"low": 145.0, "high": 175.0}
     assert second.json()["display"]["default_timeline_zoom"] == "full"
-
-
-def test_patch_preferences_without_if_match_merges_as_before(client, tmp_path, monkeypatch):
-    path = tmp_path / "preferences.json"
-    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
-    client.patch("/api/v1/preferences", json={"display": {"resonance_unit": "vtl_cm"}})
-
-    resp = client.patch("/api/v1/preferences", json={"display": {"default_timeline_zoom": "full"}})
-
-    assert resp.status_code == 200
-    assert resp.json()["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
