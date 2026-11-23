@@ -74,13 +74,17 @@ export class TimelineRenderer {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Timeline requires a 2D canvas context');
     this.ctx = context;
-    this.tracks = { pitch: { y: 0, h: 0, label: 'Pitch' }, disp: { y: 0, h: 0, label: 'Resonance' }, words: { y: 0, h: WORDS_H, label: 'Words' } };
+    this.tracks = { pitch: { y: 0, h: 0, label: 'Pitch' }, disp: { y: 0, h: 0, label: SL.RESONANCE_F1_F3_NAME }, words: { y: 0, h: WORDS_H, label: 'Words' } };
     this._layout(DESKTOP_LANES);
     this._setupInteraction();
   }
 
-  /** Loads a recording: its contours, the reference ranges that set the lanes' scale and the person's bands, of which only the pitch band is drawn. The words come through setRows. */
-  setData(data: TimelineData, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
+  /**
+   * Loads a recording: its contours, its F1–F3 series (the report's resonance_f1_f3.series), the
+   * reference ranges that set the lanes' scale and the person's bands, of which only the pitch band
+   * is drawn. The words come through setRows.
+   */
+  setData(data: TimelineData, resonance: Series | null, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
     this.data = data;
     this.ranges = ranges;
     this.targets = targets || null;
@@ -90,7 +94,7 @@ export class TimelineRenderer {
     const full =!this.phrase && this.span >= this.duration;
     this.duration = data.duration || 0;
     refreshPalette();
-    const contours = M.smoothContours(data);
+    const contours = M.smoothContours(data, resonance);
     this.pitchSeries = contours.pitch;
     this.dispersionSeries = contours.dispersion;
     this.extents = { pitch: M.seriesExtent(contours.pitch), disp: M.seriesExtent(contours.dispersion) };
@@ -161,7 +165,7 @@ export class TimelineRenderer {
     this.sampled = {
       pitch: M.resampleToGrid(this.pitchSeries, step),
       disp,
-      dispCm: { step: disp.step, values: disp.values.map(v => (v == null ? null : SL.vtlCm(v))) },
+      dispCm: { step: disp.step, values: SL.vtlCmValues(disp.values) },
     };
   }
 

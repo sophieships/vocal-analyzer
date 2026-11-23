@@ -85,9 +85,14 @@ needs fixing.
 - Whole-recording formants are the continuity baseline for history, benchmarks and
   comparisons, so older sessions stay comparable. Per-vowel formants add to them and
   never replace them.
-- Each metric family has one canonical default field, and every surface shows it
-  (`docs/design/presentation-policy.md`). Resonance is formant dispersion in Hz;
-  vocal-tract length in cm is a display unit, never a 0–100 score.
+- Each metric family has one canonical default field (`docs/design/presentation-policy.md`).
+  Resonance's is whole-recording formant dispersion in Hz (D4), shown by the headline,
+  history, benchmarks and Compare's headline row; vocal-tract length in cm is a display
+  unit, never a 0–100 score. F1–F3 spacing, (F3 − F1) / 2, is a second user-facing number
+  named "Resonance (F1–F3)" on every surface that shows it (the live gauge, the timeline,
+  Compare's lane and the saved-take card), follows the resonance unit setting and is never
+  shown with a band or a score. For a saved take, `summaries/timeline_resonance.py` is the
+  one implementation of the rule over the stored formant tracks.
 - Web payloads carry the classification and the reference ranges; no web surface draws
   them until the help sheet does. The CLI applies `show_classification` to its own output.
 - Scalar settings live in `config.toml`; structured web preferences live in

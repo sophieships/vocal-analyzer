@@ -10,6 +10,7 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## November 2026
 
+- The resonance lane on the **Timeline** and in **Compare**, and Practice's live resonance gauge, are now named **Resonance (F1–F3)** (in **Compare** followed by its unit, Hz or cm). They are half the distance from F1 to F3, which can differ from the report's **Resonance** number, a line through F1 to F4 over the whole recording; the timeline's **?** says so ([Resonance](/docs/resonance)).
 - **Today's session** in Practice always drills **Pitch glide**. It no longer picks **Resonance target** from your saved resonance, which tests on synthetic voices found less reliable than it looked. For the androgynous profile, the cue of **Resonance target** stays neutral. **Resonance target** no longer has a target taken from your saved recordings; your **Snapshot** under **Your mark** in **Take settings** is its reference. The live resonance gauge and **Resonance target** are labeled **Experimental** ([Today's session](/docs/practice#todays-session)).
 - In the browser version, an update of the app no longer asks you to download the whole analyzer again (about 23 MB); the app downloads only the parts that changed when you open it, usually well under 1 MB ([Where your voice goes](/docs/privacy)).
 - In the installed app, a transcription model you have already downloaded loads without contacting Hugging Face, so transcription works offline, and the app turns off Hugging Face's telemetry.

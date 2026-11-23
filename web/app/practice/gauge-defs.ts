@@ -3,6 +3,7 @@ import { bandReading } from '../band-status';
 import { chip } from '../components/chip';
 import { evidenceEntry } from '../components/evidence-tier';
 import * as L from '../practice-logic';
+import * as SL from '../settings-logic';
 import type { BandReading } from '../components/status-pill';
 import { ribbonPaths } from './contour-ribbon';
 import type { Exercise, GaugeDefinition, PracticeState } from './types';
@@ -65,7 +66,7 @@ export function createGaugeDefs(sources: GaugeSources): Record<string, GaugeDefi
     },
     formant_dispersion: {
       key: "formant_dispersion",
-      title: "Live resonance",
+      title: SL.RESONANCE_F1_F3_NAME,
       unit: "Hz",
       // Round the readout to 10 Hz: the live estimate's spread is tens of Hz,
       // so single-Hz digits would imply precision it doesn't have.

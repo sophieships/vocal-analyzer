@@ -32,7 +32,7 @@ async function renderer() {
   } as unknown as HTMLCanvasElement);
   const states: Array<{ zoom: string | null; caption: string }> = [];
   timeline.onView(state => states.push(state));
-  timeline.setData({ duration: 340, pitch_contour: [[29, 180], [35, 190]], formant_tracks: [] } as never, {});
+  timeline.setData({ duration: 340, pitch_contour: [[29, 180], [35, 190]], formant_tracks: [] } as never, null, {});
   timeline.setZoomMode('phrase');
   timeline.setRows(rows);
   return { timeline, states };

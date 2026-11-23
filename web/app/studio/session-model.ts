@@ -23,6 +23,7 @@ export function sessionModel(id: string, payload: AnalyzedSession, artifact: Aud
     headlines: sessionHeadlines(result),
     metrics: result.metrics || [],
     timeline: result.timeline || null,
+    resonance: result.resonance_f1_f3?.series ?? null,
     ranges: result.ranges || null,
     hasAudio: payload && payload.has_audio !== false,
     audioUrl: artifact?.url,

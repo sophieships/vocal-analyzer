@@ -213,6 +213,15 @@ const cases = {
       shown, hiddenAfterLeave: readout.hidden,
     };
   },
+  explainSheet() {
+    const { doc, modules } = fresh();
+    modules.prefs.get = () => null;
+    const { section, timeline } = mountSection(doc);
+    modules.renderTimelineSection(section, timeline);
+    section.querySelector("[aria-label='Explain the timeline']").click();
+    const sheet = doc.querySelector(".va-explain-sheet");
+    return { sections: [...sheet.querySelectorAll(".va-explain-sheet__section")].map((s) => s.textContent) };
+  },
   zoomWithoutSetting() {
     const { doc, modules } = fresh();
     modules.prefs.get = () => null;
