@@ -183,8 +183,8 @@ pitch-bench = [
     "pyworld-prebuilt==0.3.6.post1",
     "swift-f0==0.3.0",
 ]
-# Mutant generation for scripts/test_audit/mutation.py (`make test-audit-mutation`). CI does
-# not install it.
+# Stub mutants for scripts/test_audit/pseudo.py (`make test-audit-mutation`). CI does not
+# install it.
 test-audit = [
     "mutmut==3.8.1",
 ]
@@ -197,9 +197,10 @@ source = ["vocal_analyzer", "benchmarks"]
 branch = true
 
 [tool.coverage.report]
+include = ["src/vocal_analyzer/*"]
 show_missing = true
 skip_empty = true
-fail_under = 86
+fail_under = 93
 exclude_lines = [
     "if __name__ == .__main__.",
     "pragma: no cover",

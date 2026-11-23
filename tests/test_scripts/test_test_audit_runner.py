@@ -111,9 +111,7 @@ def toy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     cache = tmp_path / "cache"
     cache.mkdir()
     mutated = (
-        "import os\n\nfrom mutmut.mutation import trampoline\n\n\ndef f():\n"
-        '    if os.environ.get("MUTANT_UNDER_TEST") == "stats":\n'
-        '        trampoline.record_trampoline_hit("toy.x_f")\n'
+        "import os\n\n\ndef f():\n"
         f'    return 2 if os.environ.get("MUTANT_UNDER_TEST") == "{MUTANT}" else 1\n'
     )
     mutants.cache_file(source, source.read_text(), cache).write_text(
@@ -219,42 +217,3 @@ def test_a_skip_or_xfail_under_a_mutant_is_reported_as_such(run: Run) -> None:
         (MUTANT, "test_marked"): "xfailed",
         ("", "test_marked"): "passed",
     }
-
-
-def test_collection_notes_the_mutated_functions_each_test_file_and_conftest_ran(
-    toy: Path, tmp_path: Path
-) -> None:
-    (toy / "tests/test_snapshot.py").write_text(
-        "from toy import f\n\nSNAPSHOT = f()\n\n\ndef test_snapshot():\n    assert SNAPSHOT == 1\n"
-    )
-    (toy / "tests/deep").mkdir()
-    (toy / "tests/deep/conftest.py").write_text(
-        "from toy import f\n\nf()\n\n\ndef pytest_collection_modifyitems(items):\n    f()\n"
-    )
-    (toy / "tests/deep/test_deep.py").write_text("def test_deep():\n    pass\n")
-    files = ["tests/test_toy.py", "tests/test_snapshot.py", "tests/deep/test_deep.py"]
-    hits = mutation.collection_hits(files, tmp_path, tmp_path / "mutate.json", toy)
-    assert hits == {
-        "tests/test_snapshot.py": ["toy.x_f"],
-        "tests/deep/conftest.py": ["toy.x_f"],
-        "": ["toy.x_f"],
-    }
-
-
-def test_collection_leaves_out_calls_a_library_module_makes_in_its_own_body_on_import(
-    toy: Path, tmp_path: Path
-) -> None:
-    (toy / "lib.py").write_text("from toy import f\n\nVALUE = f()\n")
-    (toy / "tests/test_lib.py").write_text(
-        "from lib import VALUE\n\n\ndef test_lib():\n    assert VALUE == 1\n"
-    )
-    (toy / "tests/helper.py").write_text("from toy import f\n\nHELPER = f()\n")
-    (toy / "tests/test_helper.py").write_text(
-        "from helper import HELPER\n\n\ndef test_helper():\n    assert HELPER == 1\n"
-    )
-    (toy / "tests/test_snapshot.py").write_text(
-        "from toy import f\n\nSNAPSHOT = f()\n\n\ndef test_snapshot():\n    assert SNAPSHOT == 1\n"
-    )
-    files = ["tests/test_lib.py", "tests/test_helper.py", "tests/test_snapshot.py"]
-    hits = mutation.collection_hits(files, tmp_path, tmp_path / "mutate.json", toy)
-    assert hits == {"tests/test_helper.py": ["toy.x_f"], "tests/test_snapshot.py": ["toy.x_f"]}

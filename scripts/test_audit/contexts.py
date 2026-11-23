@@ -7,15 +7,11 @@ where ``<nodeid>`` is the pytest node id without the ``@<group>`` suffix xdist a
 each instance of it (one setup on one xdist worker) and its teardown run under their own
 ``fixture|<worker>:<n>|<id>`` context instead, and the plugin writes which instances each
 test used to ``<VOCAL_TEST_AUDIT_OUT>/fixtures-<worker>.jsonl``, with the
-test's outcome, duration and markers and whether the test or one of its shared fixtures
-started a subprocess (seen through the interpreter's audit events).
-:mod:`scripts.test_audit.matrix` joins the two.
+test's outcome and duration. :mod:`scripts.test_audit.matrix` joins the two.
 
 Two cases are credited imprecisely. A shared instance's teardown branches go to every test
-that used it, including tests whose actions did not decide them, so a test can look
-coverage-redundant while it is the only one that drives a teardown branch; mutation
-ablation runs each mutant against only the tests it names and so still sees what that test
-checks. A fixture first fetched during a test's teardown is not credited to the test.
+that used it, including tests whose actions did not decide them. A fixture first fetched
+during a test's teardown is not credited to the test.
 """
 
 from __future__ import annotations
@@ -24,7 +20,6 @@ import functools
 import itertools
 import json
 import os
-import sys
 from collections.abc import Generator, Iterable
 from pathlib import Path
 from typing import Any
@@ -36,17 +31,7 @@ _records: dict[str, dict[str, Any]] = {}  # by item.nodeid, which the reports ca
 _instance: dict[Any, str] = {}  # shared FixtureDef -> context of its latest instance
 _needs: dict[str, set[str]] = {}  # instance -> instances its setup fetched by name
 _stack: list[str] = [""]
-_spawned: set[str] = set()
-_SPAWN_EVENTS = {"subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.spawn"}
 _setups = itertools.count()
-
-
-def _audit(event: str, args: tuple[object, ...]) -> None:
-    if event in _SPAWN_EVENTS and _stack[-1]:
-        _spawned.add(_stack[-1].removesuffix("|run"))
-
-
-sys.addaudithook(_audit)
 
 
 def _switch(context: str) -> None:
@@ -139,7 +124,6 @@ def pytest_runtest_setup(item: pytest.Item) -> Generator[None, None, None]:
     _records[item.nodeid] = {
         "test": test,
         "fixtures": [],
-        "markers": sorted({mark.name for mark in item.iter_markers()}),
         "outcome": "passed",
         "seconds": 0.0,
     }
@@ -181,5 +165,4 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as handle:
         for record in _records.values():
-            spawned = record["test"] in _spawned or any(c in _spawned for c in record["fixtures"])
-            handle.write(json.dumps({**record, "subprocess": spawned}) + "\n")
+            handle.write(json.dumps(record) + "\n")
