@@ -86,19 +86,21 @@ slope over the available F1–F4 medians, with at least three usable formants, a
 VTL remains its existing unit conversion. With fewer than two voiced frames, or
 when no candidate succeeds, the pitch heuristic chooses the ceiling.
 
-Whether the retry ran and whether the search chose the ceiling depend on the
-recording, so they never change a stamp (ADR 0013). The formant result records
-them as `formants.reduced_order_search_ran` and `formants.ceiling_search_ran`;
-results stored before 22 Nov 2026 have neither field.
+Whether the retry ran, whether the search chose the ceiling and whether F4 came
+from the [four-formant refit](#four-formant-f4-refit) depend on the recording, so
+they never change a stamp (ADR 0013). The formant result records them as
+`formants.reduced_order_search_ran`, `formants.ceiling_search_ran` and
+`formants.f4_refit_adopted`; results stored before 22 Nov 2026 have none of them.
 
 | Stored measurement with the search on | Method from 22 Nov 2026 | Earlier stamps |
 |---|---:|---|
 | Flat `formants.f1_median`–`f3_median` aliases of the whole-recording F1–F3 | 7 | 3; 5 when the retry ran |
 | Whole-recording F1–F3 under `formants.whole_recording` | 7 | 1; 5 when the retry ran |
 | Flat F1–F3 aliases in the `per_vowel` formant mode | 8 | 4; 6 when the retry ran |
-| Whole-recording F4 and selected ceiling, including their flat aliases | 3 | 1; 2 when the retry ran |
-| Flat `formants.formant_dispersion_hz` and `formants.vtl_cm` aliases of the whole-recording values | 4 | 2; 3 when the retry ran |
-| Whole-recording dispersion and VTL under `formants.whole_recording` | 4 | 1; 3 when the retry ran |
+| Whole-recording F4, including its flat alias | 4 | 1; 2 when the retry ran; 3 before the F4 refit |
+| Whole-recording selected ceiling, including its flat alias | 3 | 1; 2 when the retry ran |
+| Flat `formants.formant_dispersion_hz` and `formants.vtl_cm` aliases of the whole-recording values | 5 | 2; 3 when the retry ran; 4 before the F4 refit |
+| Whole-recording dispersion and VTL under `formants.whole_recording` | 5 | 1; 3 when the retry ran; 4 before the F4 refit |
 | Per-vowel aggregate F1–F3 | 8 | 4; 6 when the retry ran |
 | Per-vowel selected ceiling | 3 | 1; 2 when the retry ran |
 | Per-vowel segment counts, vowel-class counts and mean stability | 5 | 3; 4 when the retry ran |
@@ -128,7 +130,9 @@ The packaged PVQD perception model pins the methods of the search. A recording
 whose formant result records that the retry ran gets experimental CAPE-V
 predictions (severity, roughness, breathiness and strain), because only 5 rated
 recordings took the retry (#1128, `docs/validation.md`). Training lists those
-recordings in `reduced_order_retry_file_ids`.
+recordings in `reduced_order_retry_file_ids`. A recording whose F4 came from the
+four-formant refit gets experimental predictions too: none of the 296 rated
+recordings adopted it.
 
 The phase-1 C measurements for #1129 found the retry on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.
@@ -197,19 +201,11 @@ H1–H2 and H1–A3; `PreparedFormantAnalysis.f4_formant` holds the refit and
 `formant_for(4)` returns it. The thresholds were chosen on the Hillenbrand
 vowels ([validation-method-changes.md](../validation-method-changes.md)).
 
-Only an adopted refit changes the method. A rejected or untried refit leaves
-the result and its versions as the search without it would.
-`reduced_order_search_ran` keeps its meaning above.
-
-| Stored measurement with an adopted F4 refit | Method |
-|---|---:|
-| Whole-recording F4, including its flat alias | 3 |
-| Whole-recording dispersion and VTL, including their flat aliases | 4 |
-
-The packaged PVQD perception model lists dispersion and VTL version 4 in
-`experimental_method_versions`, so an analysis with an adopted refit gets
-CAPE-V predictions with the experimental evidence status. The model was
-trained before the refit existed.
+The refit is part of the search estimator, so it raised the search's F4 version
+to 4 and its dispersion and VTL versions to 5 for every recording
+([Corridor ceiling search](#corridor-ceiling-search)). A rejected or untried
+refit leaves the values as the search without it would. The formant result
+records an adopted refit as `formants.f4_refit_adopted`.
 
 ## Stored provenance
 

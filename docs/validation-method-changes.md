@@ -9,7 +9,9 @@ The evidence tiers themselves are in [validation.md](validation.md).
   the same ceiling (#1351). The analyzer takes only F4 from the refit, and only
   when the refit keeps F1-F3 within the identity limit and narrows F4; F1-F3,
   per-vowel formants, voice quality and the timeline stay on the five-formant
-  fit. Only an adopted refit stamps new F4, dispersion and VTL method versions.
+  fit. The refit changes the search estimator, so every analysis with the search
+  stamps F4 version 4 and dispersion and VTL version 5 (ADR 0013); whether a
+  recording's F4 came from the refit is recorded as `formants.f4_refit_adopted`.
   On the Hillenbrand /hVd/ vowels (one full run of `make bench-hillenbrand`) the
   refit was adopted on 52 of 1,668 tokens, including 27 of the 29 tokens the
   #1357 diagnostic marks as a broad pole in the F4 slot. Their median absolute
@@ -20,11 +22,21 @@ The evidence tiers themselves are in [validation.md](validation.md).
   151.7 Hz. The refit also changed 25 tokens that are not candidates: 15 of them
   are in that labeled set, with F4 error lower on 7 and higher on 8, and the
   other 10 have no F4 label. The two separator limits were chosen on this corpus, so these figures
-  are in-sample. On synthetic klattwerk renders with a configured F4, which the
-  limits were not chosen on, median absolute F4 error fell from 850 Hz to 38 Hz
-  on 24 S1 renders (F4 changed on 18) and from 388 Hz to 31 Hz on 36 H1 renders (F4 changed on 25). The PVQD perception model lists
-  the adopted-refit versions as experimental, so an analysis that adopts the
-  refit keeps its CAPE-V ratings at the experimental tier.
+  are in-sample. On synthetic klattwerk renders with a configured F4, median absolute F4 error
+  fell from 850 Hz to 38 Hz on 24 S1 renders (F4 changed on 18) and from 388 Hz to 31 Hz on
+  36 H1 renders (F4 changed on 25); the #1351 diagnosis came from the S1 renders, so they
+  are not held out either. The held-out check is the tube-model corpus
+  (`make bench-tube-truth`, another synthesizer, used for neither the diagnosis nor the
+  limits; one run before and one after on macOS arm64). There the refit changed F4 on 5 of
+  the 585 static vowels with a saved F4 and on none of the 160 sentences. All 5 moved toward
+  the tract's true F4: their median absolute error fell from 537.8 Hz to 81.9 Hz, and 2 of
+  them (/u/ on a 12.5 cm tract, true F4 near 6 kHz) are still about 2.5 kHz low. F1-F3 and
+  the selected ceiling are unchanged on all 760 renders. No cached corpus of recorded speech
+  outside Hillenbrand has F4 labels, so the result on recorded voices is in-sample only.
+  On the 296 rated PVQD recordings the refit was adopted on none and every measurement
+  equals the run without it, so the PVQD model's coefficients are unchanged and only its
+  pinned dispersion and VTL versions move. A prediction for a recording whose F4 came from
+  the refit gets the experimental tier, because no rated recording was measured that way.
 - On the SpAA-LAB sustained female /e/, the adopted four-formant refit changed
   the saved F4 from 3,382 Hz to 3,947 Hz, dispersion from 890.6 Hz to 1,060.1 Hz
   and VTL from 19.65 cm to 16.51 cm; F3 stays at 2,868 Hz (#1351). An
