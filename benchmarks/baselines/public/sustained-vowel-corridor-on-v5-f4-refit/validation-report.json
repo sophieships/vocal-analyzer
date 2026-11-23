@@ -110,7 +110,7 @@
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
   ],
   "pitch_reference_aggregate": {},
-  "run_dir": "benchmarks/.artifacts/runs/20261122T092602Z-7ab924da",
+  "run_dir": "benchmarks/.artifacts/runs/20261123T012207Z-406466671",
   "run_metadata": {
     "artifact_dir": "<artifact-dir>",
     "baseline_version": "v1",
@@ -118,18 +118,18 @@
     "environment": {
       "machine": "<machine>",
       "parselmouth_version": "0.4.7",
-      "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
-      "python_version": "3.11.16"
+      "platform": "macOS-27.0.1-arm64-arm-64bit",
+      "python_version": "3.11.14"
     },
     "git": {
-      "branch": "detached-7ab924da",
+      "branch": "codex/burn-ceiling-b-four-formant-retry",
       "dirty": false,
-      "sha": "7ab924daa3d0ed6b1a86f64bc67a5c88bb89e1ff",
-      "short_sha": "7ab924da"
+      "sha": "406466671fa99bf05085f6475505e1bf90d06b10",
+      "short_sha": "406466671"
     },
     "subset": "all",
     "suite": "sustained-vowel",
-    "timestamp": "2026-11-22T09:26:02.227355+00:00"
+    "timestamp": "2026-11-23T01:22:07.990679+00:00"
   },
   "schema_version": "validation-report-v2",
   "stressor_aggregate": {},
