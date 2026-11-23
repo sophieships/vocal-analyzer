@@ -87,6 +87,7 @@ class PVQDFeatureTargetTable:
     correction_failed: tuple[bool, ...]
     method_versions: dict[str, str]
     reduced_order_retry_file_ids: tuple[str, ...] = ()
+    f4_refit_file_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.features.shape != (len(self.file_ids), len(self.feature_names)):
@@ -110,6 +111,7 @@ class PVQDVoiceQualityModelReport:
     method_versions: dict[str, str]
     correction_failed_file_ids: tuple[str, ...] = ()
     reduced_order_retry_file_ids: tuple[str, ...] = ()
+    f4_refit_file_ids: tuple[str, ...] = ()
     model_name: str = PVQD_VOICE_QUALITY_MODEL_NAME
     model_version: str = PVQD_VOICE_QUALITY_MODEL_VERSION
     feature_schema_version: str = FEATURE_SCHEMA_VERSION
@@ -145,6 +147,7 @@ class PVQDVoiceQualityModelReport:
             "method_versions": dict(self.method_versions),
             "correction_failure": self.correction_failure_summary(),
             "reduced_order_retry_file_ids": list(self.reduced_order_retry_file_ids),
+            "f4_refit_file_ids": list(self.f4_refit_file_ids),
             "model": self.model.to_dict(),
             "cross_validation": self.cross_validation.to_dict(),
             "held_out": self.held_out.to_dict(),
@@ -183,6 +186,7 @@ def build_feature_target_table(
     correction_failed: list[bool] = []
     row_method_versions: list[tuple[tuple[str, str], ...]] = []
     retry_file_ids: list[str] = []
+    refit_file_ids: list[str] = []
     missing_targets: list[str] = []
     for row in rows:
         file_id = _pvqd_file_id_from_row(row)
@@ -212,6 +216,8 @@ def build_feature_target_table(
         )
         if analysis.formants.reduced_order_search_ran:
             retry_file_ids.append(file_id)
+        if analysis.formants.f4_refit_adopted:
+            refit_file_ids.append(file_id)
     if missing_targets:
         raise ValueError(
             "Missing PVQD CAPE-V targets for benchmark row(s): "
@@ -234,6 +240,7 @@ def build_feature_target_table(
         correction_failed=tuple(correction_failed),
         method_versions=dict(version_sets.pop()),
         reduced_order_retry_file_ids=tuple(retry_file_ids),
+        f4_refit_file_ids=tuple(refit_file_ids),
     )
 
 
@@ -297,6 +304,7 @@ def train_pvqd_voice_quality_model(
         method_versions=table.method_versions,
         correction_failed_file_ids=correction_failed_file_ids,
         reduced_order_retry_file_ids=table.reduced_order_retry_file_ids,
+        f4_refit_file_ids=table.f4_refit_file_ids,
     )
 
 

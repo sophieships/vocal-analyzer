@@ -639,6 +639,7 @@
     }
   },
   "evidence_status": "externally_validated",
+  "f4_refit_file_ids": [],
   "feature_schema_version": "perception-feature-vector-v3",
   "file_count": 296,
   "gates": {
