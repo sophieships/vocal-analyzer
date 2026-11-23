@@ -72,6 +72,19 @@ def test_adopted_f4_refit_changes_f4_dispersion_and_vtl_under_the_same_versions(
     assert [f.f4_refit_adopted for f in stored] == [False, True]
 
 
+def test_a_result_without_whole_recording_formants_records_no_adopted_f4_refit(sine_200hz):
+    from tests.test_engine.formant_helpers import _ConstantFormant
+
+    config = AnalysisConfig(formant_mode="per_vowel")
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    refit = replace(workspace.formant_analysis, f4_formant=_ConstantFormant({4: 4000.0}))
+
+    result = analyze_workspace(replace(workspace, formant_analysis=refit), config=config)
+
+    assert result.formants.whole_recording is None
+    assert AnalysisResult.from_dict(result.to_dict()).formants.f4_refit_adopted is False
+
+
 @pytest.mark.parametrize(
     ("config", "expected"),
     [

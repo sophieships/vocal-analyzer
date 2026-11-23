@@ -166,7 +166,7 @@ def extract_formants(
         per_vowel=per_vowel,
         ceiling_search_ran=analysis.ceiling_search_ran,
         reduced_order_search_ran=analysis.reduced_order_search_ran,
-        f4_refit_adopted=analysis.f4_refit_adopted,
+        f4_refit_adopted=analysis.f4_refit_adopted and whole_recording is not None,
     )
 
 
