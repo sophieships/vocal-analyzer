@@ -128,11 +128,10 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(
         allow_nan=False,
     )
     assert native["timeline"]["pitch_contour"]
-    # The default config runs the formant-ceiling search, whose fix (#484)
-    # versions resonance.
+    # The default config runs the formant-ceiling search, which versions resonance.
     assert native["method_versions"] == {
         "f0": "1",
-        "formant_dispersion": "2",
+        "formant_dispersion": "4",
         "pitch_expressiveness": "1",
     }
     assert next(m for m in native["metrics"] if m["key"] == "f0")["classification"]

@@ -252,6 +252,11 @@ def predict_pvqd_voice_quality(
     # Externally validated only when every feature was measured with the
     # validated methods; imputing a feature from the PVQD training means or
     # measuring one with an unrated method makes the prediction experimental.
+    # Only 5 rated recordings took the surplus-pole retry (#1128), so a
+    # recording that took it stays experimental under the same method version.
+    validated = (
+        finite.all() and not other_methods and not result.formants.reduced_order_search_ran
+    )
     prediction = resolved_artifact.model.predict(vector.as_array())[0]
     severity, roughness, breathiness, strain = np.clip(prediction, 0.0, 100.0)
     return VoiceQualityPerceptionResult(
@@ -262,9 +267,7 @@ def predict_pvqd_voice_quality(
         uncertainty_mae=resolved_artifact.uncertainty_mae,
         model_name=resolved_artifact.model_name,
         model_version=resolved_artifact.model_version,
-        evidence_status=(
-            "externally_validated" if finite.all() and not other_methods else "experimental"
-        ),
+        evidence_status="externally_validated" if validated else "experimental",
     )
 
 
