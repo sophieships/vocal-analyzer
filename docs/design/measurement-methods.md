@@ -81,7 +81,8 @@ retains every evaluated fit. Ranking keeps the existing squared,
 median-normalized F1–F3 roughness, missing-frame penalty,
 plausibility floor, identity cost and bandwidth cost. Ties prefer the lower
 ceiling, then the original order. The winning Burg object supplies every
-downstream formant measurement. Whole-recording dispersion remains the fitted
+downstream formant measurement, except the whole-recording F4 where the
+[four-formant refit](#four-formant-f4-refit) is adopted. Whole-recording dispersion remains the fitted
 slope over the available F1–F4 medians, with at least three usable formants, and
 VTL remains its existing unit conversion. With fewer than two voiced frames, or
 when no candidate succeeds, the pitch heuristic chooses the ceiling.
@@ -134,7 +135,7 @@ predictions (severity, roughness, breathiness and strain), because only 5 rated
 recordings took the retry (#1128, `docs/validation.md`). Training lists those
 recordings in `reduced_order_retry_file_ids`. A recording whose F4 came from the
 four-formant refit gets experimental predictions too: none of the 296 rated
-recordings adopted it.
+recordings adopted it, and training lists any that do in `f4_refit_file_ids`.
 
 The phase-1 C measurements for #1129 found the retry on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.
@@ -196,8 +197,9 @@ where each formant is in band:
 On a match it fits four formants at the same ceiling, reusing a cached fit when
 the reduced-order search already made one. The refit's F4 replaces the
 winner's F4 when the refit is plausible, its F1–F3 medians are within the
-identity limit (a factor of 1.25) of the winner's, and its median in-band F4
-bandwidth is narrower than the winner's. The winner still supplies F1–F3, the
+identity limit (a factor of 1.25) of the winner's, its median in-band F4 is
+above the winner's F3 median, and its median in-band F4 bandwidth is narrower
+than the winner's. The winner still supplies F1–F3, the
 per-vowel formants, the timeline, the transcript-segment formants and corrected
 H1–H2 and H1–A3; `PreparedFormantAnalysis.f4_formant` holds the refit and
 `formant_for(4)` returns it. The thresholds were chosen on the Hillenbrand

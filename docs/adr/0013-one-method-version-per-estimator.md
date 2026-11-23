@@ -59,14 +59,16 @@ needs its own stamp for Compare and the trend to notice it. ADR 0004's own predi
    the default settings that covers formant dispersion, F1–F4, VTL, per-vowel formants, corrected
    H1–H2, H1–A3 and coherence. The app's Compare and trend read three headlines, pitch, resonance
    and expressiveness (`web/app/studio/compare.ts:35`), so there the change shows on resonance:
-   Compare shows "Method changed" and the trend breaks its line once, at the release. The
+   Compare shows "Method changed" and the trend breaks its line between adjacent recordings
+   whose versions differ: once, at the release, until an earlier recording is re-analyzed. The
    command-line comparison marks every changed field (`cli/display.py:446–449`). Re-analyze brings
    an old recording to the new stamps (`web/sessions_api.py:285`, `web/app/application/browser.ts:221`,
    `docs/user/en/faq.md:19`).
 5. The PVQD perception model keeps an experimental rating for a recording that took the surplus-pole
    retry, now read from the diagnostic (`perception/pvqd_voice_quality.py:227–236`), because only 5
    rated recordings took it (#1128). A recording whose F4 came from the four-formant refit is rated
-   experimental for the same reason: none of the 296 rated recordings adopted it. A result that does
+   experimental for the same reason: none of the 296 rated recordings adopted it, and training
+   lists any that do in `f4_refit_file_ids`. A result that does
    not record either diagnostic is rated experimental too. Training requires one stamp set across rows and lists the retry
    rows from the diagnostic (`benchmarks/perception/pvqd_voice_quality.py:213, 222–227`). The artifact
    no longer lists other versions it accepts (`experimental_method_versions`): a result measured with

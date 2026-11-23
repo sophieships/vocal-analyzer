@@ -52,9 +52,10 @@ device. Grouped by theme rather than one line per PR.
   the ceiling search on, the formant, corrected H1–H2, H1–A3 and coherence
   fields carry new versions (ADR 0013).
 - With the ceiling search on, a broad pole in the F4 slot of the five-formant
-  fit is replaced by F4 from a four-formant fit at the same ceiling, which
-  changes F4, formant dispersion and vocal-tract length on those recordings
-  (#1351).
+  fit is replaced by F4 from a four-formant fit at the same ceiling when that
+  fit keeps F1–F3 and gives a narrower F4 above F3, which changes F4, formant
+  dispersion and vocal-tract length on those recordings (#1351). A result
+  without whole-recording formants records `f4_refit_adopted` as false.
 - `vocal-analyzer migrate --rebuild-index` refuses to run while a server uses
   the same data folder, and a server does not start during a rebuild. A
   rebuild run again after one stopped partway puts the original index back

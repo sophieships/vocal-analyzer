@@ -7,7 +7,8 @@ The evidence tiers themselves are in [validation.md](validation.md).
   and a median F5 bandwidth of at most 600 Hz, whose F4 sits within 850 Hz of F3
   or has a median bandwidth of at least 1,100 Hz, is refit with four formants at
   the same ceiling (#1351). The analyzer takes only F4 from the refit, and only
-  when the refit keeps F1-F3 within the identity limit and narrows F4; F1-F3,
+  when the refit keeps F1-F3 within the identity limit, puts F4 above F3 and narrows
+  F4; F1-F3,
   per-vowel formants, voice quality and the timeline stay on the five-formant
   fit. The refit changes the search estimator, so every analysis with the search
   stamps F4 version 4 and dispersion and VTL version 5 (ADR 0013); whether a
