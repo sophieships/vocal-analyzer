@@ -93,10 +93,12 @@ results stored before 22 Nov 2026 have neither field.
 
 | Stored measurement with the search on | Method from 22 Nov 2026 | Earlier stamps |
 |---|---:|---|
-| Whole-recording F1–F3, including the flat `formants.f1_median`–`f3_median` aliases | 7 | 3; 5 when the retry ran |
+| Flat `formants.f1_median`–`f3_median` aliases of the whole-recording F1–F3 | 7 | 3; 5 when the retry ran |
+| Whole-recording F1–F3 under `formants.whole_recording` | 7 | 1; 5 when the retry ran |
 | Flat F1–F3 aliases in the `per_vowel` formant mode | 8 | 4; 6 when the retry ran |
 | Whole-recording F4 and selected ceiling, including their flat aliases | 3 | 1; 2 when the retry ran |
-| Whole-recording dispersion and VTL, including their flat aliases | 4 | 2; 3 when the retry ran |
+| Flat `formants.formant_dispersion_hz` and `formants.vtl_cm` aliases of the whole-recording values | 4 | 2; 3 when the retry ran |
+| Whole-recording dispersion and VTL under `formants.whole_recording` | 4 | 1; 3 when the retry ran |
 | Per-vowel aggregate F1–F3 | 8 | 4; 6 when the retry ran |
 | Per-vowel selected ceiling | 3 | 1; 2 when the retry ran |
 | Per-vowel segment counts, vowel-class counts and mean stability | 5 | 3; 4 when the retry ran |

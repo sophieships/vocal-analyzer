@@ -226,8 +226,8 @@ def predict_pvqd_voice_quality(
         return None
     # Imputing a feature from the PVQD training means makes the prediction
     # experimental. So does the surplus-pole retry, which only 5 rated recordings
-    # took (#1128).
-    validated = finite.all() and not result.formants.reduced_order_search_ran
+    # took (#1128), and a result that does not say whether it took the retry.
+    validated = finite.all() and result.formants.reduced_order_search_ran is False
     prediction = resolved_artifact.model.predict(vector.as_array())[0]
     severity, roughness, breathiness, strain = np.clip(prediction, 0.0, 100.0)
     return VoiceQualityPerceptionResult(
