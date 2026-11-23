@@ -240,7 +240,7 @@ def _chunked_cpps_frame_values(
     floating-point rounding, which differs between Praat builds. Here the tie
     always goes to the later sample, the direction of Praat's own rounding
     rule, so the mean can differ from Praat's on those recordings
-    (``docs/design/measurement-methods.md``, "Chunked CPPS").
+    (``docs/design/chunked-cpps.md``).
     """
     if sound.dx * sound.n_samples < _CPPS_WINDOW_DURATION:
         # Praat shortens the window to the recording; chunks assume the full one.

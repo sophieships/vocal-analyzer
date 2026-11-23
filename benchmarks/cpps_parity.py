@@ -9,7 +9,7 @@ files still exercises its frame grid, window placement and chunk seams. Shorter 
 are listed as skipped: Praat shortens its window to such a recording, the chunks do
 not, and production analyses them whole.
 
-The gate (``docs/design/measurement-methods.md``, "Chunked CPPS"): the frame count and
+The gate (``docs/design/chunked-cpps.md``): the frame count and
 first frame time equal Praat's, the stored CPPS is missing in both or in neither (as
 for silence), and the mean per-frame CPP is within a tolerance of Praat's that depends
 on the recording's class:
