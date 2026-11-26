@@ -134,6 +134,34 @@ def test_estimate_clipping_fraction_counts_both_rails_of_symmetric_clipping(
     assert fraction == pytest.approx(expected, abs=1e-6)
 
 
+def _offset_cosine_48k() -> np.ndarray:
+    """0.4 + 0.275 cos at 200 Hz, 1 s at 48 kHz: 240 samples per cycle, sample k at 1.5k degrees,
+    every sample between 0.125 and 0.675."""
+    t = np.arange(48_000) / 48_000
+    return 0.4 + 0.275 * np.cos(2 * np.pi * 200 * t)
+
+
+@pytest.mark.parametrize(
+    "clip",
+    [lambda s: np.maximum(s, 0.25), lambda s: np.minimum(s, 0.55)],
+    ids=["floored above zero", "capped"],
+)
+def test_estimate_clipping_fraction_counts_one_rail_clipping_under_a_dc_offset(clip) -> None:
+    # Floored at 0.25 where cos <= -0.15 / 0.275 = -0.5455 (123.06 to 236.94 degrees): cycle
+    # samples 83 to 157, 75 of 240. Capped at 0.55 where cos >= 0.5455: samples -37 to 37, also
+    # 75 of 240. The nearest uncut samples (123 and 57 degrees) sit 2.2e-4 from the rail, far
+    # outside its tolerance, and the other extreme of each signal is an isolated crest.
+    fraction = estimate_clipping_fraction(_make_sound(clip(_offset_cosine_48k()), 48_000))
+
+    assert fraction == pytest.approx(75 / 240, abs=1e-6)
+
+
+def test_estimate_clipping_fraction_ignores_digital_silence_at_a_non_negative_minimum() -> None:
+    samples = np.concatenate([np.zeros(4_800), _offset_cosine_48k()])
+
+    assert estimate_clipping_fraction(_make_sound(samples, 48_000)) == 0.0
+
+
 def test_analyze_file_warns_when_16_bit_recording_clips_on_positive_rail(
     tmp_path: Path,
 ) -> None:

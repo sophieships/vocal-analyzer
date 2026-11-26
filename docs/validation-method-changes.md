@@ -117,6 +117,16 @@ The evidence tiers themselves are in [validation.md](validation.md).
   formants (`docs/design/measurement-methods.md`). Its baseline is
   `sustained-vowel-corridor-on-v1`; the evidence for that bless is in
   `benchmarks/baselines/deltas/sustained-vowel-corridor-on-v1-bless.md`.
+- The clipping fraction checks the lower rail of a recording whose samples are all
+  positive, and the upper rail of one whose samples are all negative (#1587). Before,
+  each rail was clamped to zero and a rail at zero was skipped, so a recording clipped
+  on one rail under a DC offset that kept every sample on one side of zero read 0: a
+  200 Hz cosine at 48 kHz, 0.4 + 0.275 cos floored at 0.25, read 0 and reads 0.3125. A
+  rail at exactly zero is still skipped, so a non-negative recording whose minimum is
+  a run of digital silence reads as before. Only recordings with no sample on one side
+  of zero can change. Like the #1522 change below, the fraction has no method version;
+  it sets the clipping warning and the `clipped` evidence flag. No corpus was rerun for
+  this change.
 - The clipping fraction (`engine/quality.py:estimate_clipping_fraction`) counts a
   run of samples at the rail only when it lasts at least 40 microseconds and at
   least 2 samples (#1522): 2 samples up to 50 kHz, 4 at 88.2 and 96 kHz, 8 at 176.4
