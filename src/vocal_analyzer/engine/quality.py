@@ -73,14 +73,18 @@ def estimate_clipping_fraction(sound: parselmouth.Sound) -> float:
     the extreme, so 16-bit dither added after a clip below full scale breaks
     it into short runs. The two rails are found separately because
     they differ in magnitude: 16-bit PCM loads as +32767/32768 and -1.0.
+    Under a DC offset both rails can sit on the same side of zero, and each is
+    still checked; a rail at exactly zero is skipped, so a run of digital
+    silence at a non-negative recording's minimum is not counted.
     """
     samples = np.asarray(sound.values[0])
     if samples.size == 0:
         return 0.0
     min_run = max(2, math.ceil(sound.sampling_frequency * _MIN_CLIP_RUN_US / 1_000_000))
     plateau_mask = np.zeros(samples.size, dtype=bool)
-    # A recording with no positive (or no negative) samples has no rail on that side.
-    for rail in (max(float(np.max(samples)), 0.0), min(float(np.min(samples)), 0.0)):
+    # Each rail is the extreme sample even when a DC offset puts it on the other side of
+    # zero. An extreme at exactly zero is digital silence, not a rail.
+    for rail in (float(np.max(samples)), float(np.min(samples))):
         if rail == 0.0:
             continue
         padded = np.zeros(samples.size + 2, dtype=bool)
