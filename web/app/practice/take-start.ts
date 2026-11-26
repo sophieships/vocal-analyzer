@@ -65,11 +65,13 @@ export async function freezeTake(surface: PracticeSurface) {
 // download finishes the same Start goes on, while Practice is still on screen (SYSTEM-STATES.md
 // §4); Not now or a download given up leaves Practice Ready. The download also builds an
 // exercise list that needs the runtime. Then the microphone: the first use explains it before
-// the browser asks.
+// the browser asks. The press of Start takes the saved take's notice off the page for good, so no
+// result of its analysis shows during these questions or the take.
 let waitingForDownload = false;
 export function start(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (waitingForDownload || takeBusy(state) || !realtimeClient || registry.transportLocked(state)) return;
+  dismissSavedNotice();
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   runtimeUsableWithoutAsking().then(function (usable) {
     if (usable) return true;
@@ -215,7 +217,6 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
   // which thaws; see takeBands): a targets refresh resolving mid-take must not switch the band
   // under samples already scored against another.
   const freezing = freezeTake(surface);
-  dismissSavedNotice();
   try {
     await freezing;
     if (leaving()) { dispatch(CANCEL); return; }

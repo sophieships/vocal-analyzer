@@ -21,7 +21,7 @@ import { buildHero } from './practice/cockpit';
 import { takeKeys } from './practice/practice-controls';
 import { setPeek } from './practice/glance-peek';
 import { createTakeFigures } from './practice/take-figures';
-import { watchSavedAnalysis } from './practice/saved-analysis';
+import { applySavedResonanceUnit, watchSavedAnalysis } from './practice/saved-analysis';
 import { createMicrophone } from './practice/microphone';
 import { prefs as P } from './prefs';
 import { el } from './shared/dom-helpers';
@@ -89,8 +89,9 @@ const run: TakeRun = {
   recapAudioArtifact: null,
   recapLock: null,
 };
+const savedFollow = { ui, unit: () => state.resonanceUnit };
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
-  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), reloadDeferred: () => library.reloadDeferred(), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(ui, jobId, name) });
+  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), reloadDeferred: () => library.reloadDeferred(), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name) });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({ state, ui, machine: () => run.takeExposure,
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus,
@@ -252,6 +253,7 @@ if (P && P.subscribe) {
     if (unit !== state.resonanceUnit) {
       state.resonanceUnit = unit;
       if (ui.gaugesRow) applyResonanceUnit(state);
+      applySavedResonanceUnit();
     }
     var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
     if (fields.join(",") === state.gaugeFields.join(",")) {
@@ -278,7 +280,7 @@ export const practiceTestHooks = {
   handlePacket: (packet: Contracts["RealtimePacket"]) => handlePacket(surface, packet),
   renderLive: () => renderLive(surface),
   applyFeedbackMode: applyFeedbackMode,
-  watchSavedAnalysis: (jobId: string, name: string) => watchSavedAnalysis(ui, jobId, name),
+  watchSavedAnalysis: (jobId: string, name: string) => watchSavedAnalysis(savedFollow, jobId, name),
   renderGoalBand: () => renderGoalBand(state, ui),
   freezeTake: () => freezeTake(surface),
   segmentAction: (action: 'next' | 'previous' | 'finish') => segmentAction(surface, action),

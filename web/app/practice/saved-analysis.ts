@@ -1,44 +1,61 @@
 /*
  * The saved take's analysis, followed from the Practice screen: after a linked Save a notice
- * tracks the analysis to its terminal state, and a take started while it runs says it waits for
- * the worker.
+ * tracks the analysis to its terminal state, which is the saved take's card once the result is
+ * read (saved-card.ts), and a take started while it runs says it waits for the worker. Each Save
+ * has its own machine (saved-take-machine.ts); this file runs its effects and draws its notice.
  */
 import { application } from '../application/bootstrap';
-import type { Contracts } from '../application/contracts';
 import { notice, setNoticeProgress } from '../components/notice';
+import { el } from '../shared/dom-helpers';
+import type { Effects } from '../shared/machine';
 import { jobStepText } from '../studio/studio-notices';
 import { studioLibrary } from '../studio/studio-library';
 import { uploadQueue } from '../upload-queue';
+import { savedResonance, savedResonanceFailed } from './saved-card';
+import { createSavedTakeMachine, type SavedEvent, type SavedState } from './saved-take-machine';
 import type { PracticeUI } from './types';
 
-// Saved-analysis watcher lifecycle. Only one take's analysis is followed at
-// a time (this surface shows a single saved-take notice), so a new Save stops
-// reading the prior take's events and bumps a generation token that neuters any
-// callback a superseded watcher has already scheduled.
-// Without this, take A's events could arrive late and overwrite take
-// B's notice.
-var savedAnalysisWatcher: { close(): void } | null = null;
-var savedAnalysisToken = 0;
-// True from a linked Save until its analysis reaches a terminal state.
-var savedAnalysisRunning = false;
-// In the browser build one acoustic worker serves both analysis and live
-// capture, and a live take is granted the worker only when the running
-// analysis finishes; the native server runs the two independently. Null
-// until the first linked Save reads the application's capabilities.
-var liveWaitsForAnalysis: boolean | null = null;
+export interface SavedFollowHost {
+  ui: PracticeUI;
+  /** The resonance unit Settings shows. */
+  unit(): string;
+}
+
+interface SavedFollow {
+  machine: ReturnType<typeof createSavedTakeMachine>;
+  /** True when focus is in the Save's notice. */
+  focused(): boolean;
+  /** Draws the card's value again in the unit Settings now shows. */
+  redraw(): void;
+}
+
+// The Save followed now: only one take's analysis is followed at a time, since this surface
+// shows a single saved-take notice. A newer Save replaces it.
+let followed: SavedFollow | null = null;
 
 // A take started while a saved take is being analyzed waits for the worker;
 // say so in the startup status instead of leaving "Requesting microphone…"
 // on screen for the length of the analysis.
 export function startupStatus(msg: string) {
-  return savedAnalysisRunning && liveWaitsForAnalysis
+  const state = followed?.machine.get();
+  return state?.kind === 'analyzing' && state.waits
     ? msg + " The take will start when the running analysis finishes."
     : msg;
 }
 
+/** Takes the saved take's notice off the page (Start, Dismiss); an analysis still running is still followed. */
+export function dismissSavedNotice() {
+  followed?.machine.dispatch({ type: 'dismiss' });
+}
+
+/** Settings changed the resonance unit: the saved take's card on the page follows it. */
+export function applySavedResonanceUnit() {
+  followed?.redraw();
+}
+
 function refreshSavedAnalysisLists() {
   // The take is now a done session: tell the library, which lists it. A failure is logged and
-  // must not bubble into the queue's event handler and replace the just-set terminal notice.
+  // must not bubble into the queue's event handler and keep the follow from its end.
   try {
     if (studioLibrary) studioLibrary.refresh();
   } catch (err) {
@@ -46,150 +63,156 @@ function refreshSavedAnalysisLists() {
   }
 }
 
-// The saved take's notice at the top of Practice's content column: one notice for this subject,
-// updated in place while the analysis runs and replaced by its outcome. It stays until the person
-// dismisses it or presses Start, and never takes focus; a replacement keeps focus on its action.
-var shownNotice: HTMLElement | null = null;
-
-function putNotice(ui: PracticeUI, node: HTMLElement | null) {
-  var hadFocus = !!shownNotice && shownNotice.contains(document.activeElement);
-  shownNotice?.remove();
-  shownNotice = node;
-  if (!node) return;
-  ui.noticeSlot.prepend(node);
-  if (hadFocus) node.querySelector<HTMLElement>('.va-notice__actions button')?.focus();
-}
-
-/** Takes the saved take's notice off the page (Start, Dismiss); its analysis is still followed. */
-export function dismissSavedNotice() {
-  shownNotice?.remove();
-  shownNotice = null;
-}
-
 // Recordings lists the take from Save, and #recordings/<id> opens its panel until the reading is ready.
-function openRecordings(route: string) {
-  return { label: "Open in Recordings", onPress: () => { window.location.hash = route; } };
+function openRecordings(jobId: string) {
+  return { label: "Open in Recordings", onPress: () => { window.location.hash = "recordings/" + jobId; } };
 }
 
-var dismiss = { label: "Dismiss", kind: "quiet" as const, onPress: dismissSavedNotice };
+// A scope's effects. `follow`: the page's upload queue follows the job on the one event stream
+// for it, so Recordings lists the take while it runs, and the machine reads the queue's events.
+// `read`: one read of the take's session.
+function effects(jobId: string, name: string) {
+  return function enter(_state: SavedState, scope: string, { signal, dispatch }: Effects<SavedEvent>) {
+    if (scope === 'read') {
+      application.getSession(jobId).then(session => dispatch({ type: 'read', session }), (error: unknown) => {
+        console.warn("Practice could not read the saved take's result", error);
+        dispatch({ type: 'unread' });
+      });
+      return;
+    }
+    // In the browser build one acoustic worker serves both analysis and live capture, and a live
+    // take is granted the worker only when the running analysis finishes; the native server runs
+    // the two independently.
+    application.getCapabilities().then(caps => dispatch({ type: 'waits', waits: caps.environment === "browser" }), (error: unknown) => {
+      console.warn("Practice could not read the application capabilities", error);
+    });
+    const stop = uploadQueue.subscribe(event => {
+      if (event.type === "changed" || event.id !== jobId) return;
+      const entry = uploadQueue.jobs.get(jobId);
+      if (event.type === "progress") {
+        // After a lost stream the queue asks the job's status before the row says anything.
+        if (entry?.checking) dispatch({ type: 'checking' });
+        else if (entry) dispatch({ type: 'progress', phase: entry.phase ?? "analyzing", fraction: entry.fraction ?? 0 });
+        return;
+      }
+      if (event.type === "done") {
+        refreshSavedAnalysisLists();
+        dispatch({ type: 'done' });
+      } else if (event.type === "failed") {
+        if (entry?.code === "CONNECTION_LOST") dispatch({ type: 'ended', outcome: 'unchecked' });
+        else if (entry?.code === "JOB_GONE") dispatch({ type: 'ended', outcome: 'gone' });
+        else {
+          // Keep the server's diagnostic rather than dropping it behind the generic notice.
+          console.warn("Practice saved-analysis failed", entry?.code, entry?.message);
+          dispatch({ type: 'ended', outcome: 'failed' });
+        }
+      }
+    });
+    signal.addEventListener('abort', stop, { once: true });
+    try {
+      uploadQueue.adopt(jobId, name);
+    } catch (error) {
+      console.warn("Practice saved-analysis watcher could not attach", error);
+      dispatch({ type: 'ended', outcome: 'unchecked' });
+    }
+  };
+}
 
-// The saved take's notice for the follow whose generation is `token`; once a newer Save claims a
-// generation, or the person dismissed it, its calls change nothing on screen.
-function savedNote(ui: PracticeUI, token: number, jobId: string) {
-  function current() {
-    return token === savedAnalysisToken;
-  }
-  var node: HTMLElement | null = null;
-  var fraction = 0;
-  function show(next: HTMLElement) {
-    // Dismissed (or Start pressed): the follow goes on without a notice.
-    if (node && node !== shownNotice) return;
+// The Save's notice at the top of Practice's content column: one notice for this subject, updated
+// in place while the analysis runs and replaced by its outcome. It never takes focus; a
+// replacement keeps focus on its action. `focus`: the replaced Save's notice had focus.
+function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow['machine'], focus: boolean) {
+  const { ui } = host;
+  const dismiss = { label: "Dismiss", kind: "quiet" as const, onPress: () => machine.dispatch({ type: 'dismiss' }) };
+  let node: HTMLElement | null = null;
+  // The card's body, filled in place by Retry and by a change of unit.
+  let body: HTMLElement | null = null;
+
+  function put(next: HTMLElement | null) {
+    const hadFocus = focus || (!!node && node.contains(document.activeElement));
+    focus = false;
+    node?.remove();
     node = next;
-    putNotice(ui, next);
+    body = null;
+    if (!next) return;
+    ui.noticeSlot.prepend(next);
+    if (hadFocus) next.querySelector<HTMLElement>('.va-notice__actions button')?.focus();
   }
-  function progress(caption: string) {
-    if (node && node === shownNotice && node.classList.contains("va-notice--progress")) {
+  function progress(fraction: number, caption: string) {
+    if (node?.classList.contains("va-notice--progress")) {
       setNoticeProgress(node, fraction, caption);
       return;
     }
-    show(notice({ kind: "progress", title: "Analyzing your take", caption, fraction,
-      actions: [openRecordings("recordings/" + jobId), dismiss] }));
+    put(notice({ kind: "progress", title: "Analyzing your take", caption, fraction, actions: [openRecordings(jobId), dismiss] }));
   }
-  // The terminal notices (ready, failed, needs refresh, gone) end the follow.
-  // A progress event read before the terminal state but delivered after it
-  // (the browser build publishes each store change without ordering) must
-  // not replace the terminal notice.
-  var settled = false;
-  function settle() {
-    if (!current()) return false;
-    settled = true;
-    savedAnalysisRunning = false;
-    return true;
+  function content(state: Extract<SavedState, { kind: 'card' | 'unread' }>) {
+    return state.kind === 'card' ? savedResonance(state.session, host.unit())
+      : savedResonanceFailed(() => machine.dispatch({ type: 'retry' }));
   }
-  function showProgress(update: Pick<Contracts['JobProgress'], 'phase' | 'fraction'>) {
-    if (!current() || settled) return;
-    fraction = update.fraction;
-    progress(jobStepText(update.phase));
+  // The card replaces the progress notice whole, so it is announced once with its value; Retry
+  // fills its body in place.
+  function card(state: Extract<SavedState, { kind: 'card' | 'unread' }>) {
+    if (!body) {
+      const slot = el('div', { class: 'va-saved-card__resonance', children: [content(state)] });
+      put(notice({ kind: "finished", title: "The full reading is ready", body: el('div', { class: 'va-saved-card', children: [slot] }),
+        actions: [openRecordings(jobId), dismiss] }));
+      body = slot;
+      return;
+    }
+    if (state.kind === 'unread' && state.retrying) {
+      body.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      return;
+    }
+    const hadFocus = body.contains(document.activeElement);
+    const next = content(state);
+    body.replaceChildren(next);
+    if (hadFocus) (next.querySelector('button') ?? node!.querySelector<HTMLElement>('.va-notice__actions button'))?.focus();
   }
-  function showChecking() {
-    if (!current() || settled) return;
-    progress("Checking how the analysis is going…");
+
+  function render(state: SavedState) {
+    switch (state.kind) {
+      case 'analyzing':
+        if (!state.shown) put(null);
+        else progress(state.fraction, state.checking ? "Checking how the analysis is going…" : jobStepText(state.phase));
+        return;
+      // The progress notice stays until the take's result is read.
+      case 'reading': return;
+      case 'card':
+      case 'unread':
+        card(state);
+        return;
+      case 'ended':
+        if (state.outcome === 'failed') put(notice({ kind: "error", title: "The full analysis failed", caption: "Your practice summary is saved.",
+          actions: [openRecordings(jobId), dismiss] }));
+        else if (state.outcome === 'unchecked') put(notice({ kind: "warning", title: "Couldn't check the full analysis",
+          caption: "Your practice summary is saved. Reload to check the analysis in Recordings.", actions: [openRecordings(jobId), dismiss] }));
+        else put(notice({ kind: "warning", title: "The full analysis is no longer available",
+          caption: "Your practice summary is saved.", actions: [dismiss] }));
+        return;
+      case 'hidden':
+        put(null);
+    }
   }
-  function showReady() {
-    if (!settle()) return;
-    show(notice({ kind: "finished", title: "The full reading is ready",
-      actions: [{ label: "Open", onPress: () => { window.location.hash = "recordings/" + jobId; } }, dismiss] }));
-    refreshSavedAnalysisLists();
+  function redraw() {
+    const state = machine.get();
+    if (state.kind === 'card' && body) body.replaceChildren(savedResonance(state.session, host.unit()));
   }
-  function showFailed() {
-    if (!settle()) return;
-    show(notice({ kind: "error", title: "The full analysis failed", caption: "Your practice summary is saved.",
-      actions: [openRecordings("recordings/" + jobId), dismiss] }));
-  }
-  function showNeedsRefresh() {
-    if (!settle()) return;
-    show(notice({ kind: "warning", title: "Couldn't check the full analysis",
-      caption: "Your practice summary is saved. Reload to check the analysis in Recordings.",
-      actions: [openRecordings("recordings/" + jobId), dismiss] }));
-  }
-  function showGone() {
-    if (!settle()) return;
-    show(notice({ kind: "warning", title: "The full analysis is no longer available",
-      caption: "Your practice summary is saved.", actions: [dismiss] }));
-  }
-  return { current, showProgress, showChecking, showReady, showFailed, showNeedsRefresh, showGone };
+  return { render, redraw, focused: () => !!node && node.contains(document.activeElement) };
 }
 
 // After a linked Save, follow the analysis to its terminal state, so a failed
 // analysis is never presented as eternally "running". The upload queue's
-// watcher (capped reconnects) follows it, the same as an upload.
-export function watchSavedAnalysis(ui: PracticeUI, jobId: string, name: string) {
-  // Supersede the prior take: stop reading its events and claim a fresh
-  // generation; the queue still follows it for Recordings. Any callback the old watcher already queued sees a
-  // stale token and no-ops instead of clobbering this take's notice.
-  if (savedAnalysisWatcher) savedAnalysisWatcher.close();
-  savedAnalysisWatcher = null;
-  savedAnalysisToken += 1;
-  var token = savedAnalysisToken;
-  savedAnalysisRunning = true;
-  if (liveWaitsForAnalysis === null) {
-    application.getCapabilities().then(caps => {
-      liveWaitsForAnalysis = caps.environment === "browser";
-    }, (error: unknown) => {
-      console.warn("Practice could not read the application capabilities", error);
-    });
-  }
-  const note = savedNote(ui, token, jobId);
-  note.showProgress({ phase: "queued", fraction: 0 });
-
-  // Recordings lists the take while it runs: the page's upload queue follows the job, on the one
-  // event stream for it, and this notice reads the queue's events.
-  const stop = uploadQueue.subscribe(event => {
-    if (event.type === "changed" || event.id !== jobId) return;
-    const entry = uploadQueue.jobs.get(jobId);
-    if (event.type === "progress") {
-      // After a lost stream the queue asks the job's status before the row says anything.
-      if (entry?.checking) note.showChecking();
-      else if (entry) note.showProgress({ phase: entry.phase ?? "analyzing", fraction: entry.fraction ?? 0 });
-      return;
-    }
-    if (event.type === "done") note.showReady();
-    else if (event.type === "failed") {
-      if (entry?.code === "CONNECTION_LOST") note.showNeedsRefresh();
-      else if (entry?.code === "JOB_GONE") note.showGone();
-      else {
-        // Keep the server's diagnostic rather than dropping it behind the generic notice.
-        console.warn("Practice saved-analysis failed", entry?.code, entry?.message);
-        note.showFailed();
-      }
-    }
-  });
-  savedAnalysisWatcher = { close: stop };
-  try {
-    uploadQueue.adopt(jobId, name);
-  } catch (error) {
-    console.warn("Practice saved-analysis watcher could not attach", error);
-    note.showNeedsRefresh();
-  }
-
+// watcher (capped reconnects) follows it, the same as an upload. `name` is the take's name in
+// Recordings.
+export function watchSavedAnalysis(host: SavedFollowHost, jobId: string, name: string) {
+  // The prior Save stops reading its events and drops a read in flight; the queue still follows
+  // its job for Recordings.
+  const hadFocus = followed?.focused() ?? false;
+  followed?.machine.dispatch({ type: 'replaced' });
+  const machine = createSavedTakeMachine(effects(jobId, name));
+  const view = savedNotice(host, jobId, machine, hadFocus);
+  machine.subscribe(view.render);
+  // The follow may have ended while the machine started (the queue could not adopt the job).
+  view.render(machine.get());
+  followed = { machine, focused: view.focused, redraw: view.redraw };
 }
