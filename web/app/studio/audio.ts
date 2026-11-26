@@ -15,6 +15,8 @@ export class AudioController {
   private _onEnded: (() => void) | null;
   private _onPlayingChange: ((playing: boolean) => void) | null;
   private _rafId: number | null;
+  // Each load still waiting for metadata, by the function that ends it.
+  private _pending = new Set<() => void>();
   constructor() {
     this._audio = new Audio();
     this._audio.crossOrigin = 'anonymous';
@@ -59,7 +61,12 @@ export class AudioController {
         if (settled) return;
         settled = true;
         cleanup();
+        this._pending.delete(abort);
         fn();
+      };
+
+      const abort = () => {
+        finish(() => reject(new DOMException('Audio loading was aborted.', 'AbortError')));
       };
 
       const onReady = () => {
@@ -103,12 +110,25 @@ export class AudioController {
       };
 
       this.pause();
+      this._pending.add(abort);
       this._audio.src = url;
       this._audio.load();
       this._audio.addEventListener('loadedmetadata', onReady, { once: true });
       this._audio.addEventListener('error', onError, { once: true });
       timeoutId = setTimeout(onTimeout, timeoutMs);
     });
+  }
+
+  /**
+   * Stops playback and lets go of the source: a load still waiting for metadata rejects with an
+   * AbortError, its timeout is cleared, and the element holds no request, so the URL can be revoked.
+   */
+  unload() {
+    for (const abort of [...this._pending]) abort();
+    this.pause();
+    this._audio.removeAttribute('src');
+    this._audio.load();
+    this._duration = 0;
   }
 
   get duration() { return this._duration; }

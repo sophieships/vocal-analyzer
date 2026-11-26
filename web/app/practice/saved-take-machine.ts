@@ -17,7 +17,8 @@ export type SavedState =
   | { kind: 'analyzing'; shown: boolean; waits: boolean; phase: string; fraction: number; checking: boolean }
   // The analysis finished; the progress notice stays while the take's session is read.
   | { kind: 'reading' }
-  | { kind: 'card'; session: Contracts['Session'] }
+  // `away`: Practice is not the page shown, so the card's player holds no audio.
+  | { kind: 'card'; session: Contracts['Session']; away: boolean }
   // The session could not be read: the card says so with Retry. `retrying` while Retry reads it.
   | { kind: 'unread'; retrying: boolean }
   | { kind: 'ended'; outcome: SavedOutcome }
@@ -29,7 +30,10 @@ export type SavedEvent =
   | { type: 'progress'; phase: string; fraction: number } | { type: 'checking' }
   | { type: 'waits'; waits: boolean }
   | { type: 'done' } | { type: 'ended'; outcome: SavedOutcome }
-  | { type: 'read'; session: Contracts['Session'] } | { type: 'unread' } | { type: 'retry' }
+  // `away`: Practice was not the page shown when the read answered.
+  | { type: 'read'; session: Contracts['Session']; away: boolean } | { type: 'unread' } | { type: 'retry' }
+  // Practice was left (`away`) or shown again.
+  | { type: 'away'; away: boolean }
   // Dismiss, or the press of Start: the notice leaves the page.
   | { type: 'dismiss' }
   // A newer Save replaced this one.
@@ -50,15 +54,17 @@ function step(s: SavedState, e: SavedEvent): SavedState {
       if (e.type === 'ended') return s.shown ? { kind: 'ended', outcome: e.outcome } : HIDDEN;
       return s;
     case 'reading':
-      if (e.type === 'read') return { kind: 'card', session: e.session };
+      if (e.type === 'read') return { kind: 'card', session: e.session, away: e.away };
       if (e.type === 'unread') return { kind: 'unread', retrying: false };
       return e.type === 'dismiss' ? HIDDEN : s;
     case 'unread':
       if (e.type === 'retry') return s.retrying ? s : { kind: 'unread', retrying: true };
-      if (s.retrying && e.type === 'read') return { kind: 'card', session: e.session };
+      if (s.retrying && e.type === 'read') return { kind: 'card', session: e.session, away: e.away };
       if (s.retrying && e.type === 'unread') return { kind: 'unread', retrying: false };
       return e.type === 'dismiss' ? HIDDEN : s;
     case 'card':
+      if (e.type === 'away') return s.away === e.away ? s : { ...s, away: e.away };
+      return e.type === 'dismiss' ? HIDDEN : s;
     case 'ended':
       return e.type === 'dismiss' ? HIDDEN : s;
     case 'hidden': return s;
@@ -66,10 +72,11 @@ function step(s: SavedState, e: SavedEvent): SavedState {
 }
 
 // `follow` holds the queue subscription for as long as the analysis runs, shown or not; `read`
-// holds one read of the take's session.
+// holds one read of the take's session; `audio` holds the card's recording while Practice shows.
 function scopes(s: SavedState): readonly string[] {
   if (s.kind === 'analyzing') return ['follow'];
   if (s.kind === 'reading' || (s.kind === 'unread' && s.retrying)) return ['read'];
+  if (s.kind === 'card' && s.session.has_audio && !s.away) return ['audio'];
   return [];
 }
 

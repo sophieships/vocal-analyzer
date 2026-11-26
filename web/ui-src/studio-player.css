@@ -79,6 +79,10 @@
     grid-template-columns: 44px auto minmax(0, 1fr) auto auto auto;
     grid-template-areas: "play now scrub total loop speed";
   }
+  .va-player:not(:has(.va-player__speed)) {
+    grid-template-columns: 44px auto minmax(0, 1fr) auto;
+    grid-template-areas: "play now scrub total";
+  }
   /* Loop phrase: an Icon button with the line edge, filled in text.1 while the loop is on. */
   .va-player__loop {
     grid-area: loop;
@@ -179,9 +183,10 @@
   }
   /* The play bar: 44 px above the tab bar, its controls inside the page's gutter, "3:50 of 5:40",
      and the scrub as a 2 px progress line along its top edge. Touch seeks on the docked timeline
-     and the transcript rows; the line keeps its keys and takes a tap. */
+     and the transcript rows; the line keeps its keys and takes a tap. An inline player (the saved
+     take's card) keeps the transport layout above at every width. */
   @media (max-width: 639px) {
-    .va-player {
+    .va-player:not(.va-player--inline) {
       position: fixed;
       right: 0;
       bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
@@ -197,51 +202,51 @@
     #studio-player {
       padding-bottom: 0;
     }
-    .va-player__play {
+    .va-player:not(.va-player--inline) .va-player__play {
       width: 36px;
       height: 36px;
       justify-self: center;
     }
-    .va-player__play::after {
+    .va-player:not(.va-player--inline) .va-player__play::after {
       content: "";
       position: absolute;
       inset: -4px;
     }
-    .va-player__of:not([hidden]) {
+    .va-player:not(.va-player--inline) .va-player__of:not([hidden]) {
       display: inline;
     }
-    .va-player__scrub {
+    .va-player:not(.va-player--inline) .va-player__scrub {
       position: absolute;
       top: 0;
       right: 0;
       left: 0;
       height: 2px;
     }
-    .va-player__scrub::before,
-    .va-player__scrub .va-player__knob,
-    .va-player__scrub .va-waveform {
+    .va-player:not(.va-player--inline) .va-player__scrub::before,
+    .va-player:not(.va-player--inline) .va-player__scrub .va-player__knob,
+    .va-player:not(.va-player--inline) .va-player__scrub .va-waveform {
       display: none;
     }
-    .va-player__scrub[data-wave] .va-player__rail {
+    .va-player:not(.va-player--inline) .va-player__scrub[data-wave] .va-player__rail {
       visibility: visible;
     }
-    .va-player__rail {
+    .va-player:not(.va-player--inline) .va-player__rail {
       height: 2px;
       border-radius: 0;
       background: var(--va-line);
     }
-    .va-player:has(.va-player__loop) {
+    .va-player:not(.va-player--inline):has(.va-player__loop) {
       grid-template-columns: 44px auto auto auto minmax(0, 1fr) auto auto;
       grid-template-areas: "play now of total . loop speed";
     }
-    .va-player__loop {
+    .va-player:not(.va-player--inline) .va-player__loop {
       border: 0;
       background: none;
     }
-    .va-player__loop[aria-pressed="true"] {
+    .va-player:not(.va-player--inline) .va-player__loop[aria-pressed="true"] {
       border-radius: var(--radius-pill);
     }
-    .va-player__speed {
+    .va-player:not(.va-player--inline) .va-player__speed {
       min-width: var(--target-min);
       padding: 0;
       border: 0;

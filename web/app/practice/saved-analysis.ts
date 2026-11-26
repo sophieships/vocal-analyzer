@@ -12,6 +12,7 @@ import { jobStepText } from '../studio/studio-notices';
 import { studioLibrary } from '../studio/studio-library';
 import { uploadQueue } from '../upload-queue';
 import { savedResonance, savedResonanceFailed } from './saved-card';
+import { savedCardPlayer } from './saved-card-player';
 import { createSavedTakeMachine, type SavedEvent, type SavedState } from './saved-take-machine';
 import type { PracticeUI } from './types';
 
@@ -19,7 +20,11 @@ export interface SavedFollowHost {
   ui: PracticeUI;
   /** The resonance unit Settings shows. */
   unit(): string;
+  /** True while Practice is not the page shown. */
+  away(): boolean;
 }
+
+type CardPlayer = ReturnType<typeof savedCardPlayer>;
 
 interface SavedFollow {
   machine: ReturnType<typeof createSavedTakeMachine>;
@@ -53,6 +58,11 @@ export function applySavedResonanceUnit() {
   followed?.redraw();
 }
 
+/** Practice was left (`away`) or shown again: the card's player lets its audio go, or gets it again. */
+export function savedTakeAway(away: boolean) {
+  followed?.machine.dispatch({ type: 'away', away });
+}
+
 function refreshSavedAnalysisLists() {
   // The take is now a done session: tell the library, which lists it. A failure is logged and
   // must not bubble into the queue's event handler and keep the follow from its end.
@@ -70,14 +80,19 @@ function openRecordings(jobId: string) {
 
 // A scope's effects. `follow`: the page's upload queue follows the job on the one event stream
 // for it, so Recordings lists the take while it runs, and the machine reads the queue's events.
-// `read`: one read of the take's session.
-function effects(jobId: string, name: string) {
+// `read`: one read of the take's session. `audio`: the card's player plays the recording until
+// the scope ends.
+function effects(host: SavedFollowHost, jobId: string, name: string, player: CardPlayer) {
   return function enter(_state: SavedState, scope: string, { signal, dispatch }: Effects<SavedEvent>) {
     if (scope === 'read') {
-      application.getSession(jobId).then(session => dispatch({ type: 'read', session }), (error: unknown) => {
+      application.getSession(jobId).then(session => dispatch({ type: 'read', session, away: host.away() }), (error: unknown) => {
         console.warn("Practice could not read the saved take's result", error);
         dispatch({ type: 'unread' });
       });
+      return;
+    }
+    if (scope === 'audio') {
+      void playAudio(jobId, player, signal);
       return;
     }
     // In the browser build one acoustic worker serves both analysis and live capture, and a live
@@ -118,10 +133,20 @@ function effects(jobId: string, name: string) {
   };
 }
 
+async function playAudio(jobId: string, player: CardPlayer, signal: AbortSignal) {
+  try {
+    const artifact = await application.sessionAudio(jobId);
+    if (signal.aborted) { artifact.release(); return; }
+    await player.attach(artifact, signal);
+  } catch (error) {
+    if (!signal.aborted) console.warn("Practice could not load the saved take's audio", error);
+  }
+}
+
 // The Save's notice at the top of Practice's content column: one notice for this subject, updated
 // in place while the analysis runs and replaced by its outcome. It never takes focus; a
 // replacement keeps focus on its action. `focus`: the replaced Save's notice had focus.
-function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow['machine'], focus: boolean) {
+function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow['machine'], player: CardPlayer, focus: boolean) {
   const { ui } = host;
   const dismiss = { label: "Dismiss", kind: "quiet" as const, onPress: () => machine.dispatch({ type: 'dismiss' }) };
   let node: HTMLElement | null = null;
@@ -150,11 +175,12 @@ function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow[
       : savedResonanceFailed(() => machine.dispatch({ type: 'retry' }));
   }
   // The card replaces the progress notice whole, so it is announced once with its value; Retry
-  // fills its body in place.
+  // fills its body in place. The player follows the value once the take's session is read.
   function card(state: Extract<SavedState, { kind: 'card' | 'unread' }>) {
     if (!body) {
       const slot = el('div', { class: 'va-saved-card__resonance', children: [content(state)] });
-      put(notice({ kind: "finished", title: "The full reading is ready", body: el('div', { class: 'va-saved-card', children: [slot] }),
+      const children = state.kind === 'card' ? [slot, player.root] : [slot];
+      put(notice({ kind: "finished", title: "The full reading is ready", body: el('div', { class: 'va-saved-card', children }),
         actions: [openRecordings(jobId), dismiss] }));
       body = slot;
       return;
@@ -163,9 +189,12 @@ function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow[
       body.querySelectorAll('button').forEach(b => { b.disabled = true; });
       return;
     }
+    // A card already drawn changes only when Practice is left or shown again; its player follows.
+    if (state.kind === 'card' && player.root.isConnected) return;
     const hadFocus = body.contains(document.activeElement);
     const next = content(state);
     body.replaceChildren(next);
+    if (state.kind === 'card') body.after(player.root);
     if (hadFocus) (next.querySelector('button') ?? node!.querySelector<HTMLElement>('.va-notice__actions button'))?.focus();
   }
 
@@ -209,8 +238,9 @@ export function watchSavedAnalysis(host: SavedFollowHost, jobId: string, name: s
   // its job for Recordings.
   const hadFocus = followed?.focused() ?? false;
   followed?.machine.dispatch({ type: 'replaced' });
-  const machine = createSavedTakeMachine(effects(jobId, name));
-  const view = savedNotice(host, jobId, machine, hadFocus);
+  const player = savedCardPlayer();
+  const machine = createSavedTakeMachine(effects(host, jobId, name, player));
+  const view = savedNotice(host, jobId, machine, player, hadFocus);
   machine.subscribe(view.render);
   // The follow may have ended while the machine started (the queue could not adopt the job).
   view.render(machine.get());
