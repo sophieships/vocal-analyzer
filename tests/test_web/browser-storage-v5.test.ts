@@ -102,6 +102,35 @@ test('the version 5 upgrade moves each version 4 session provenance into its rep
   }
 });
 
+test('the version 5 upgrade gives every field of a report stamped with one global version that version', async () => {
+  const indexedDB = new IDBFactory();
+  const segment = (start: number) =>
+    ({ start_time: start, end_time: start + 0.2, duration: 0.2, f1: 500, f2: 1500, f3: 2500, stability_score: 0.9, vowel_class: 'open' });
+  const formants = {
+    f1_median: 500,
+    per_vowel: { aggregate: { f1_median: 500, f2_median: 1500, f3_median: 2500 }, vowel_segments: [segment(0), segment(0.5)] },
+  };
+  const global = { ...stamped, analysis: { ...report.analysis, formants, analysis_method_version: '2' } };
+  await seed(indexedDB, 4, ALL_STORES, { global: row('global', global, legacyProvenance) });
+  const store = await open(indexedDB);
+  const { method_versions } = (await store.getSession('global')).result.provenance!;
+  store.close();
+  assert.equal(method_versions['formants.f1_median'], '2');
+  assert.deepEqual(Object.keys(method_versions).sort(), [
+    'audio_info.duration_seconds', 'audio_info.file_path', 'audio_info.num_channels', 'audio_info.sample_rate',
+    'formants.f1_median',
+    'formants.per_vowel.aggregate.f1_median', 'formants.per_vowel.aggregate.f2_median', 'formants.per_vowel.aggregate.f3_median',
+    'formants.per_vowel.vowel_segments.duration', 'formants.per_vowel.vowel_segments.end_time',
+    'formants.per_vowel.vowel_segments.f1', 'formants.per_vowel.vowel_segments.f2', 'formants.per_vowel.vowel_segments.f3',
+    'formants.per_vowel.vowel_segments.stability_score', 'formants.per_vowel.vowel_segments.start_time',
+    'formants.per_vowel.vowel_segments.vowel_class',
+    'harmonicity.mean_hnr_db',
+    'pitch.max', 'pitch.mean', 'pitch.median', 'pitch.min', 'pitch.percentage_voiced', 'pitch.range', 'pitch.std_dev',
+    'spectral_tilt',
+  ]);
+  assert.deepEqual(new Set(Object.values(method_versions)), new Set(['2']));
+});
+
 test('the version 5 upgrade keeps a provenance object it cannot turn into a block beside the report', async () => {
   const indexedDB = new IDBFactory();
   const unreadable = { ...legacyProvenance, runtime: { id: 'pyodide-0.29.5' } };

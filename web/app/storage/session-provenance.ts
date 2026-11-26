@@ -41,7 +41,8 @@ export function currentSessionRow(row: LegacySessionRow, malformed: 'keep' | 're
 /**
  * The block for a report stored before reports carried one. Its hashes are the job's, null for a job
  * created before the browser hashed its input; `method_versions` is the report's own map, so a field
- * the engine left at method 1 is absent and reads as "1" (ADR 0004).
+ * the engine left at method 1 is absent and reads as "1" (ADR 0004). A report whose analysis names one
+ * version for all its fields gets an entry at that version for every field it holds.
  */
 function legacyBlock(old: AnalysisProvenance, report: Contracts['AnalysisReport'], id: string): Block | null {
   // A report stored before it carried its application hash (2026-09-23) cannot form a block.
@@ -52,7 +53,7 @@ function legacyBlock(old: AnalysisProvenance, report: Contracts['AnalysisReport'
     const overrides = profile.preferences?.target_overrides ?? {};
     const versions = report.analysis.analysis_method_version;
     const block = {
-      method_versions: typeof versions === 'object' ? { ...versions } : {},
+      method_versions: typeof versions === 'string' ? everyField(report.analysis, versions) : { ...versions },
       analysis_settings: report.analysis_settings,
       input_sha256: old.input_sha256 ?? null,
       stored_sha256: old.stored_sha256 ?? null,
@@ -70,4 +71,26 @@ function legacyBlock(old: AnalysisProvenance, report: Contracts['AnalysisReport'
     console.warn(`Session ${id} keeps its provenance beside the report: it does not form a valid block.`, error);
     return null;
   }
+}
+
+/**
+ * `version` for the dotted path of every field `analysis` holds, the way `engine/method_versions.py`
+ * names them: an object's fields by their keys, the fields of objects in a list without an index.
+ */
+function everyField(analysis: Contracts['AnalysisReport']['analysis'], version: string): Record<string, string> {
+  const versions: Record<string, string> = {};
+  const visit = (value: unknown, path: string): void => {
+    const objects = Array.isArray(value) ? value.filter(item => item !== null && typeof item === 'object' && !Array.isArray(item)) : [value];
+    if (value === null || typeof value !== 'object' || (Array.isArray(value) && objects.length === 0)) {
+      versions[path] = version;
+      return;
+    }
+    for (const item of objects) {
+      for (const [key, field] of Object.entries(item as object)) visit(field, `${path}.${key}`);
+    }
+  };
+  for (const [key, field] of Object.entries(analysis)) {
+    if (key !== 'analysis_method_version') visit(field, key);
+  }
+  return versions;
 }
