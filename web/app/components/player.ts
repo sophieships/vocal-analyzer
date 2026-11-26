@@ -8,21 +8,25 @@ interface PlayerProps {
   /** The time a key press on the scrub moves to, or null when the key does not seek. */
   keyTime(key: string, shift: boolean, current: number, duration: number): number | null;
   onToggle(): void;
-  onSpeed(): void;
+  /** The speed button: the reading's and Compare's transports have it; the saved take's card's has none. */
+  onSpeed?(): void;
   onSeek(seconds: number): void;
   /** Loop phrase: with it, the transport has the toggle before the speed (the reading's; Compare's has none). */
   onLoop?(): void;
   /** The page ids of the reading's player (play-btn, scrub, speed-btn); Compare's transport has none. */
   ids?: boolean;
+  /** The transport stays in its place at every width and never docks as the play bar (the saved take's card). */
+  inline?: boolean;
 }
 
 /** The transport's waveform bars. */
 const WAVE_BARS = 160;
 
 // Player (RECORDINGS-COMPONENTS.md, Play bar): Play, the elapsed time, the scrub, the total, Loop
-// phrase where the transport has it, and the speed. From 640 px it is the reading's transport under the timeline's lanes, the scrub drawn as
+// phrase where the transport has it, and the speed where it has one. From 640 px it is the reading's transport under the timeline's lanes, the scrub drawn as
 // the recording's Waveform once setWaveform has its peaks; below that the stylesheet docks it above
-// the tab bar as the 44 px play bar, "3:50 of 5:40" with the scrub as a 2 px progress line on its edge.
+// the tab bar as the 44 px play bar, "3:50 of 5:40" with the scrub as a 2 px progress line on its
+// edge, unless it is `inline`.
 export function player(props: PlayerProps) {
   let available = false;
   let current = 0;
@@ -43,8 +47,8 @@ export function player(props: PlayerProps) {
   const loop = props.onLoop ? el('button', { class: 'va-player__loop', attrs: { type: 'button', ...id('loop-btn'),
     'aria-label': 'Loop phrase', title: 'Loop phrase', 'aria-pressed': 'false' },
   children: [icon('repeat', 20)], on: { click: () => { if (available && loopable) props.onLoop!(); } } }) : null;
-  const speed = el('button', { class: 'va-player__speed', text: '1×',
-    attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed() } });
+  const speed = props.onSpeed ? el('button', { class: 'va-player__speed', text: '1×',
+    attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed!() } }) : null;
 
   function seekFromPointer(clientX: number) {
     const rect = scrub.getBoundingClientRect();
@@ -90,7 +94,7 @@ export function player(props: PlayerProps) {
   function setAudio(on: boolean) {
     available = on;
     play.disabled = !on;
-    speed.disabled = !on;
+    if (speed) speed.disabled = !on;
     if (loop) loop.disabled = !on || !loopable;
     of.hidden = !on;
     scrub.setAttribute('aria-disabled', on ? 'false' : 'true');
@@ -103,7 +107,7 @@ export function player(props: PlayerProps) {
   }
   setAudio(false);
 
-  const root = el('section', { class: 'va-player', attrs: { 'aria-label': 'Player' },
+  const root = el('section', { class: props.inline ? 'va-player va-player--inline' : 'va-player', attrs: { 'aria-label': 'Player' },
     children: [play, now, of, scrub, total, loop, speed] });
   return {
     root,
@@ -132,6 +136,7 @@ export function player(props: PlayerProps) {
       loop.setAttribute('aria-pressed', String(on));
     },
     setSpeed(rate: number) {
+      if (!speed) return;
       setText(speed, rate + '×');
       speed.setAttribute('aria-label', 'Playback speed ' + rate + '×');
     },
