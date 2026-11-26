@@ -15,7 +15,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3): the live gauge's rules, contour exercises, the primary action per screen |
 | [PRACTICE-SCREENS.md](PRACTICE-SCREENS.md) | Practice's screens on the 29 Oct 2026 frames: Idle, Take settings, Waiting, Running, Recap, Blocked |
 | [PRACTICE-COMPONENTS.md](PRACTICE-COMPONENTS.md) | Practice's component classes (ActionBar, LiveGauge, Transport, TakeSettings, …) |
-| [PRACTICE-RESONANCE.md](PRACTICE-RESONANCE.md) | Practice without the saved resonance: today's session always drills Pitch glide, the resonance cues, Resonance target's targets, the Experimental labels |
+| [PRACTICE-RESONANCE.md](PRACTICE-RESONANCE.md) | Practice without the saved resonance: today's session always drills Pitch glide, the resonance cues, Resonance target's targets, the Experimental labels, the saved take's card |
 | [SETTINGS.md](SETTINGS.md) | Settings and first run (Session 4) |
 | [SYSTEM-STATES.md](SYSTEM-STATES.md) | Notices, undo, sheets, empty states and the shell (Session 5) |
 | [FIGMA.md](FIGMA.md) | How the Figma files are organized and how they map to these files |
