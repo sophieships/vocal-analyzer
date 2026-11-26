@@ -133,6 +133,8 @@ export async function boot(options = {}) {
     createPracticeRecord: (body) => Promise.resolve(serverRecord(body)),
     deleteSession: () => Promise.resolve(),
     jobAudio: (id) => Promise.resolve({ url: `blob:${id}`, release() {} }),
+    // A saved take's session as the application reads it; without a report, the card reads "Not measured".
+    getSession: (id) => Promise.resolve({ id, filename: null, label: null, timestamp: "2026-01-15T12:00:00Z", has_audio: true, result: null }),
     // The native server by default; `environment` picks the browser build,
     // where live capture waits for a running analysis.
     getCapabilities: () => Promise.resolve({

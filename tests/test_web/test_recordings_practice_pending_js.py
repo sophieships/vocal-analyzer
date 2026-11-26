@@ -91,7 +91,8 @@ def test_the_done_event_turns_the_panel_into_the_reading_and_the_row_into_the_re
 ) -> None:
     after = pending["saved_take_in_recordings"]["afterDone"]
     assert after["panel"] is None
-    assert after["sessions"] == ["job-7"]
+    # Recordings reads the session for its reading, and Practice for the saved take's card.
+    assert after["sessions"] == ["job-7", "job-7"]
     assert after["readingShown"] is True
     assert after["rowAsJob"] is None
     assert after["recordingRow"] == "Free practice"
@@ -171,7 +172,7 @@ def test_a_second_lost_stream_on_a_finished_job_ends_both_surfaces_as_done(pendi
     assert finished["row"] is None
     assert finished["failed"] is None
     assert finished["notice"] == [
-        "finished", "The full reading is ready", None, ["Open", "Dismiss"],
+        "finished", "The full reading is ready", None, ["Open in Recordings", "Dismiss"],
     ]
 
 

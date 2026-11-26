@@ -45,7 +45,7 @@ const CASES = {
     watcher.onEvent({ type: "done" });
     await drain();
     steps.done = step(ctx);
-    const doneTarget = await target(ctx, "Open");
+    const doneTarget = await target(ctx, "Open in Recordings");
     const dismiss = Array.from(savedNotice(ctx.ui).node.querySelectorAll("button")).find((b) => text(b) === "Dismiss");
     dismiss.click();
     await drain();

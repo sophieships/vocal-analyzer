@@ -29,7 +29,7 @@ def saved() -> dict[str, Any]:
 
 def test_the_saved_notice_walks_the_analysis_to_its_reading(saved) -> None:
     """After Save the notice says the analysis is queued, then its step and bar,
-    then that the reading is ready, and Open goes to that recording's reading. A
+    then that the reading is ready, and Open in Recordings goes to that recording's reading. A
     failure is the error notice. Dismiss and Start take the notice off the page."""
     case = saved["save_notice_walk"]
     actions = ["Open in Recordings", "Dismiss"]
@@ -48,7 +48,7 @@ def test_the_saved_notice_walks_the_analysis_to_its_reading(saved) -> None:
         "done": {
             "summary": "finished | The full reading is ready | ",
             "bar": None,
-            "actions": ["Open", "Dismiss"],
+            "actions": actions,
         },
     }
     assert case["progressTarget"] == "#recordings/job-7"

@@ -42,6 +42,25 @@
     outline: 2px solid var(--focus, var(--accent-ink));
     outline-offset: 2px;
   }
+  /* The saved take's card (PRACTICE-RESONANCE.md): Resonance (F1–F3) in resonance ink and label
+     type, the value 32 px tabular in text.1 (the dashes faint, as the Stat cell's placeholder),
+     or the read failure with Retry. */
+  .va-saved-card {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+  .va-saved-card .va-stat__value {
+    font-size: 32px;
+  }
+  .va-saved-card .va-stat:not([data-placeholder]) .va-stat__value {
+    color: var(--text-1);
+  }
+  .va-saved-card__failed {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
 
   /* — The recovery page takes the gauge's place while the microphone is blocked or missing — */
   .va-practice:not([data-mic-problem]) .va-mic-recovery,
