@@ -12,7 +12,7 @@ exitOnUnhandledRejection();
 // A saved take's session whose report carries `f1f3` as its resonance_f1_f3 (left out when undefined).
 function session(id, f1f3) {
   const result = { analysis: {}, ...(f1f3 === undefined ? {} : { resonance_f1_f3: f1f3 }) };
-  return { id, filename: null, label: null, timestamp: "2026-01-15T12:00:00Z", has_audio: true, result };
+  return { id, filename: null, label: null, timestamp: "2026-01-15T12:00:00Z", has_audio: false, result };
 }
 
 function summary(value_hz, support_s, unavailable_reason = null) {

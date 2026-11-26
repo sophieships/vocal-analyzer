@@ -21,7 +21,7 @@ import { buildHero } from './practice/cockpit';
 import { takeKeys } from './practice/practice-controls';
 import { setPeek } from './practice/glance-peek';
 import { createTakeFigures } from './practice/take-figures';
-import { applySavedResonanceUnit, watchSavedAnalysis } from './practice/saved-analysis';
+import { applySavedResonanceUnit, savedTakeAway, watchSavedAnalysis } from './practice/saved-analysis';
 import { createMicrophone } from './practice/microphone';
 import { prefs as P } from './prefs';
 import { el } from './shared/dom-helpers';
@@ -89,7 +89,7 @@ const run: TakeRun = {
   recapAudioArtifact: null,
   recapLock: null,
 };
-const savedFollow = { ui, unit: () => state.resonanceUnit };
+const savedFollow = { ui, unit: () => state.resonanceUnit, away: () => !isActive() };
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
   setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), reloadDeferred: () => library.reloadDeferred(), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name) });
 const figures = createTakeFigures({ state, ui });
@@ -224,6 +224,8 @@ function activate() {
 }
 function isActive() { return parseRoute().route === "practice"; }
 window.addEventListener("hashchange", function () {
+  // The saved take's card holds its recording only while Practice shows.
+  savedTakeAway(!isActive());
   if (isActive()) { activate(); return; }
   // Navigating away mid-take used to leave the microphone hot with no
   // visible transport anywhere (the sticky bar lives inside this view).
