@@ -22,6 +22,9 @@ export function savedCardPlayer() {
     },
     onSeek(seconds) { audio?.seek(seconds); },
   });
+  // The card is a status region, announced whole when it changes; the player's own region is off,
+  // so its ticking clock does not announce the card again.
+  strip.root.setAttribute('aria-live', 'off');
 
   /**
    * Plays `artifact` until `signal` aborts, which stops it and lets it go; the player then reads
@@ -36,7 +39,7 @@ export function savedCardPlayer() {
     next.onEnded(() => strip.setPlaying(false));
     const detach = () => {
       if (audio !== next) return;
-      next.pause();
+      next.unload();
       artifact.release();
       audio = null;
       strip.setAudio(false);

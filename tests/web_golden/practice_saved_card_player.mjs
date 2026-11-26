@@ -19,11 +19,11 @@ const DURATION_S = 83.4;
 const LOAD_TIMEOUT_MS = 10000;
 
 // Boots Practice with a recorded media element: every Audio the page makes, the plays and pauses
-// it asks for, each session audio it gets with the number of times it was released, and the
+// it asks for, the source each play was asked of, each session audio it gets with the number of times it was released, and the
 // metadata timers it sets (held, never run unless a case runs one). `getArtifact(artifact)`, when
 // given, answers each session audio request.
 async function bootWithAudio({ hasAudio = true, getSession, getArtifact } = {}) {
-  const media = { elements: [], artifacts: [], stubs: null, timers: null };
+  const media = { elements: [], artifacts: [], stubs: null, timers: null, playedUrls: [] };
   const ctx = await boot({
     beforeParse(window) {
       const RealAudio = window.Audio;
@@ -33,6 +33,11 @@ async function bootWithAudio({ hasAudio = true, getSession, getArtifact } = {}) 
         return node;
       };
       media.stubs = installMediaStubs(window);
+      const stubbedPlay = window.HTMLMediaElement.prototype.play;
+      window.HTMLMediaElement.prototype.play = function () {
+        media.playedUrls.push(this.getAttribute("src"));
+        return stubbedPlay.call(this);
+      };
       media.timers = holdTimeouts(window, LOAD_TIMEOUT_MS);
       window.HTMLMediaElement.prototype.load = function () {};
       // The shell runs a frame as a microtask; a frame asked for from inside one (playback's time
@@ -85,20 +90,39 @@ function holding(media) {
   return { artifacts: media.artifacts.map((a) => ({ url: a.url, releases: a.releases })) };
 }
 
-// The element playing the card's recording: whether it is paused and how many pauses were asked of it.
+// The element playing the card's recording: whether it is paused, how many pauses were asked of
+// it, and the source it holds.
 function element(media, node) {
-  return { paused: node.paused, pauses: media.stubs.paused.filter((el) => el === node).length };
+  return { paused: node.paused, pauses: media.stubs.paused.filter((el) => el === node).length, src: node.getAttribute("src") };
 }
 
-// Loads the card's recording and plays it; resolves with its element once its play event ran.
-async function play(ctx, media) {
-  await metadata(ctx, media);
+// How a screen reader treats a change inside `node`: the politeness of its nearest live region.
+function liveness(node) {
+  for (let at = node; at; at = at.parentElement) {
+    const live = at.getAttribute("aria-live");
+    if (live) return live;
+    const role = at.getAttribute("role");
+    if (role === "status" || role === "log") return "polite";
+    if (role === "alert") return "assertive";
+    if (role === "timer" || role === "marquee") return "off";
+  }
+  return null;
+}
+
+// Presses the card's Play; resolves with the element playing once its play event ran.
+async function clickPlay(ctx, media) {
   const node = media.elements.findLast((el) => el.getAttribute("src"));
   const started = new Promise((resolve) => node.addEventListener("play", resolve, { once: true }));
   ctx.ui.noticeSlot.querySelector(".va-player__play").click();
   await started;
   await drain();
   return node;
+}
+
+// Loads the card's recording and plays it; resolves with its element once its play event ran.
+async function play(ctx, media) {
+  await metadata(ctx, media);
+  return clickPlay(ctx, media);
 }
 
 function session(id) {
@@ -124,10 +148,11 @@ const CASES = {
     const loading = readPlayer(ctx.ui);
     await metadata(ctx, media);
     const loaded = readPlayer(ctx.ui);
-    ctx.ui.noticeSlot.querySelector(".va-player__play").click();
-    await drain();
+    await clickPlay(ctx, media);
+    const node = savedNotice(ctx.ui).node;
     return { loading, loaded, playing: readPlayer(ctx.ui), plays: media.stubs.played.length,
-      reads: ctx.callsOf("sessionAudio"), holding: holding(media) };
+      reads: ctx.callsOf("sessionAudio"), holding: holding(media),
+      announced: { title: liveness(node.querySelector(".va-notice__title")), clock: liveness(node.querySelector(".va-player__now")) } };
   },
 
   // A take without audio: the player reads "No audio", is disabled, and asks for nothing.
@@ -272,9 +297,11 @@ const CASES = {
     pending[0]();
     await drain();
     const shown = { ...holding(media), player: readPlayer(ctx.ui) };
+    await clickPlay(ctx, media);
+    const played = [...media.playedUrls];
     await ctx.click(button(ctx.ui, "Dismiss"));
     await drain();
-    return { requested: pending.length, shown, dismissed: holding(media) };
+    return { requested: pending.length, shown, played, dismissed: holding(media) };
   },
 
   // A session read, first or by Retry, that answers after the card left the page asks for no audio.
@@ -306,8 +333,8 @@ const CASES = {
     return results;
   },
 
-  // Practice left while the recording's metadata loads and shown again: the first load timing out
-  // afterward logs nothing and leaves the second load, on its own element, to play.
+  // Practice left while the recording's metadata loads: the load ends with its request and its
+  // timeout, quietly. Shown again, a new load on its own element is the one that plays.
   async left_while_metadata_loads() {
     const { ctx, media } = await bootWithAudio();
     await ctx.takeToRecap({ jobId: "job-7" });
@@ -315,14 +342,18 @@ const CASES = {
     const earlier = new Set(media.timers.keys());
     ctx.watchers.find((w) => w.jobId === "job-7").onEvent({ type: "done" });
     await drain();
-    const first = [...media.timers.keys()].filter((key) => !earlier.has(key));
+    const first = media.elements.findLast((el) => el.getAttribute("src"));
+    const timers = () => [...media.timers.keys()].filter((key) => !earlier.has(key)).length;
+    const loading = { timers: timers(), src: first.getAttribute("src") };
     await ctx.navigate("recordings");
+    await drain();
+    const away = { timers: timers(), src: first.getAttribute("src"), ...holding(media) };
     await ctx.navigate("practice");
     await drain();
-    for (const key of first) media.timers.get(key)();
-    await drain();
     await metadata(ctx, media);
-    return { loadTimers: first.length, ...holding(media), player: readPlayer(ctx.ui),
+    await clickPlay(ctx, media);
+    const now = media.elements.findLast((el) => el.getAttribute("src"));
+    return { loading, away, back: { ...holding(media), player: readPlayer(ctx.ui), played: media.playedUrls, newElement: now !== first },
       warnings: ctx.logs.filter(([level, line]) => level === "warn" && line.includes("audio")).map(([, line]) => line) };
   },
 

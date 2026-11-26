@@ -7,7 +7,7 @@ saved recording, "No audio", and the audio's release, once, with the element pau
 is dismissed, at the press of Start (also while Start waits for the analyzer, its download question
 or the microphone prompt), when a newer Save replaces it and when Practice is left. Session reads
 and artifacts that answer after the card left get no player and are released once; a load left
-behind never touches the next one; a change of unit keeps the player playing.
+behind ends with its request and timeout; a change of unit keeps the player playing.
 """
 
 from __future__ import annotations
@@ -38,9 +38,9 @@ def _holding(*artifacts: tuple[str, int]) -> dict[str, Any]:
 
 
 # The element while the recording plays: load() asked one pause before Play.
-PLAYING = {"paused": False, "pauses": 1}
-# The element after the card let it go: one more pause.
-STOPPED = {"paused": True, "pauses": 2}
+PLAYING = {"paused": False, "pauses": 1, "src": FIRST}
+# The element after the card let it go: one more pause, and it holds no source.
+STOPPED = {"paused": True, "pauses": 2, "src": None}
 
 
 def test_the_card_plays_the_saved_recording(players) -> None:
@@ -53,6 +53,12 @@ def test_the_card_plays_the_saved_recording(players) -> None:
     assert case["plays"] == 1
     assert case["reads"] == [["job-7"]]
     assert case["holding"] == _holding((FIRST, 0))
+
+
+def test_the_cards_clock_is_not_announced_while_the_card_is(players) -> None:
+    """The card's title is in a polite live region; the player's clock, which ticks during
+    playback, is in one that is off, so playing does not announce the card again."""
+    assert players["plays_the_saved_recording"]["announced"] == {"title": "polite", "clock": "off"}
 
 
 def test_a_take_without_audio_reads_no_audio_and_is_disabled(players) -> None:
@@ -121,6 +127,7 @@ def test_an_artifact_that_arrives_late_is_released_once_and_never_played(players
         **_holding((FIRST, 1), ("blob:audio-job-7-2", 0)),
         "player": LOADED,
     }
+    assert case["played"] == ["blob:audio-job-7-2"]
     assert case["dismissed"] == _holding((FIRST, 1), ("blob:audio-job-7-2", 1))
 
 
@@ -136,13 +143,19 @@ def test_a_session_read_answering_after_the_card_left_asks_for_no_audio(players,
     }
 
 
-def test_a_load_left_behind_never_touches_the_next_one(players) -> None:
-    """Practice left and shown again while the first load waits for metadata: the first load timing
-    out afterward logs nothing, and the second, on its own element, plays."""
+def test_a_load_left_behind_ends_with_its_request_and_timeout(players) -> None:
+    """Practice left while the first load waits for metadata: the element lets go of its source,
+    the load's timeout is cleared and nothing is logged; shown again, a second load on a new element
+    is the one that plays."""
     case = players["left_while_metadata_loads"]
-    assert case["loadTimers"] == 1
-    assert case["artifacts"] == _holding((FIRST, 1), ("blob:audio-job-7-2", 0))["artifacts"]
-    assert case["player"] == LOADED
+    assert case["loading"] == {"timers": 1, "src": FIRST}
+    assert case["away"] == {"timers": 0, "src": None, **_holding((FIRST, 1))}
+    assert case["back"] == {
+        **_holding((FIRST, 1), ("blob:audio-job-7-2", 0)),
+        "player": {**LOADED, "play": "Pause"},
+        "played": ["blob:audio-job-7-2"],
+        "newElement": True,
+    }
     assert case["warnings"] == []
 
 
