@@ -138,6 +138,16 @@ def test_pressing_start_removes_the_card_and_preflight_adds_none(cards) -> None:
     assert case["done"]["reads"] == 0
 
 
+def test_a_start_replaced_by_a_newer_one_starts_no_take_when_its_check_answers(cards) -> None:
+    """A Start still waiting on the analyzer check while a newer Start runs and saves a take starts
+    no second take; the newer Save's card shows when its analysis is done."""
+    case = cards["superseded_start"]
+    assert case["afterCheck"] == {"take": "closed", "newClients": 0, "card": ANALYZING}
+    assert case["afterDone"]["take"] == "closed"
+    assert case["afterDone"]["card"]["summary"] == READY
+    assert case["afterDone"]["card"]["resonance"]["value"] == "1180 Hz"
+
+
 def test_dismiss_before_done_reads_nothing(cards) -> None:
     """Dismissed before its analysis finishes, the take gets no read in Practice; Recordings
     still refreshes to list it."""

@@ -200,6 +200,26 @@ const CASES = {
     return results;
   },
 
+  // A Start still waiting on the analyzer check while a newer Start runs a take and saves it
+  // starts nothing when the check answers, and the newer Save's card shows when its analysis is done.
+  async superseded_start() {
+    const check = deferred();
+    const ctx = await boot({ environment: "browser", ops: { getSession: () => Promise.resolve(session("job-new", summary(1180, 42.4))) } });
+    let probes = 0;
+    ctx.M.installDevice({ runtimeInstalled: () => (++probes === 1 ? check.promise : Promise.resolve(true)) });
+    await ctx.click(ctx.ui.transportBtn);
+    await save(ctx, "job-new", false);
+    const clients = ctx.clients.length;
+    check.resolve(true);
+    await drain();
+    const afterCheck = { take: ctx.hooks.take().kind, newClients: ctx.clients.length - clients, card: card(ctx.ui)?.summary ?? null };
+    watcherFor(ctx, "job-new").onEvent({ type: "done" });
+    await drain();
+    const afterDone = { take: ctx.hooks.take().kind, card: card(ctx.ui) };
+    closeWindow(ctx.window);
+    return { afterCheck, afterDone };
+  },
+
   // Dismiss before done: Practice reads nothing for the take.
   async dismiss_before_done() {
     const ctx = await boot();
