@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import typer
 
+from vocal_analyzer import config as config_file
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.config import (
-    get_config_path,
     load_config,
     update_errored_job_retention_days,
     update_goal_profile,
@@ -34,7 +34,7 @@ config_app.add_typer(set_app, name="set")
 @config_app.command("show")
 def show() -> None:
     """Print the effective user config (resolved from file or defaults)."""
-    config_path = get_config_path()
+    config_path = config_file.get_config_path()
     config = load_config(config_path)
 
     console.print(f"[dim]Config file:[/dim] {config_path}")
@@ -68,7 +68,7 @@ def set_whisper_model(
         )
         raise typer.Exit(1)
 
-    config_path = get_config_path()
+    config_path = config_file.get_config_path()
     update_whisper_model(value, config_path)
     console.print(f"[green]Saved[/green] whisper_model = [bold]{value}[/bold] to {config_path}")
 
@@ -88,7 +88,7 @@ def set_whisper_backend(
         )
         raise typer.Exit(1)
 
-    config_path = get_config_path()
+    config_path = config_file.get_config_path()
     update_whisper_backend(value, config_path)
     console.print(f"[green]Saved[/green] whisper_backend = [bold]{value}[/bold] to {config_path}")
 
@@ -107,7 +107,7 @@ def set_goal_profile(
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc
 
-    config_path = get_config_path()
+    config_path = config_file.get_config_path()
     update_goal_profile(value, config_path)
     console.print(f"[green]Saved[/green] goal_profile = [bold]{value}[/bold] to {config_path}")
 
@@ -124,7 +124,7 @@ def set_show_classification(
     ),
 ) -> None:
     """Persist the reference-band classification toggle to the user config file."""
-    config_path = get_config_path()
+    config_path = config_file.get_config_path()
     update_show_classification(value, config_path)
     console.print(
         f"[green]Saved[/green] show_classification = "
@@ -144,11 +144,11 @@ def set_errored_job_retention_days(
 ) -> None:
     """Persist the errored-analysis retention window to the user config file."""
     try:
-        update_errored_job_retention_days(value, get_config_path())
+        update_errored_job_retention_days(value, config_file.get_config_path())
     except ValueError as exc:
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc
     console.print(
         f"[green]Saved[/green] errored_job_retention_days = "
-        f"[bold]{value}[/bold] to {get_config_path()}"
+        f"[bold]{value}[/bold] to {config_file.get_config_path()}"
     )

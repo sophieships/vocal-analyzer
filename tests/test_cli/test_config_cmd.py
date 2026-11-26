@@ -15,9 +15,9 @@ runner = CliRunner()
 
 
 def _patch_config_path(monkeypatch: pytest.MonkeyPatch, config_path: Path) -> None:
-    """Redirect config_cmd's get_config_path to a temp file for the duration of a test."""
+    """Redirect the config file to a temp file for the duration of a test."""
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config_cmd.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: config_path,
     )
 

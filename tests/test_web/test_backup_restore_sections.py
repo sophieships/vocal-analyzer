@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from tests.test_web.installed_backup_fixture import restore
 from tests.test_web.test_backup_restore import _rewrite, setup  # noqa: F401 - fixture
+from vocal_analyzer.config import load_config
 from vocal_analyzer.storage import restore_journal
 from vocal_analyzer.web import backup_restore
 from vocal_analyzer.web.app import create_app
@@ -122,8 +123,8 @@ def test_undo_of_a_restore_stopped_before_its_first_write_keeps_a_later_change(
 
 def test_undo_removes_a_config_file_the_restore_created(setup) -> None:  # noqa: F811
     backup, installed, _ = setup
-    (installed.config / "config.toml").unlink()
     with TestClient(create_app()) as client:
+        (installed.config / "config.toml").unlink()
         assert restore(client, backup).status_code == 200
         assert (installed.config / "config.toml").is_file()
 
@@ -154,7 +155,9 @@ def test_a_stopped_restore_journal_from_an_older_build_puts_the_files_back_whole
     (installed.data / restore_journal.JOURNAL_NAME).write_text(json.dumps(old))
     with TestClient(create_app()):
         assert prefs.read_text() == '{"schema_version": 2}\n'
-        assert not config.exists()
+        # The rollback removed the chosen config; startup then settled the saved sessions'
+        # unchosen goal into a new one.
+        assert load_config(config).goal_profile_origin == "legacy_default"
         assert not (installed.data / restore_journal.JOURNAL_NAME).exists()
 
 

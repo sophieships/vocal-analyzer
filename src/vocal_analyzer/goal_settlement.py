@@ -6,7 +6,8 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from vocal_analyzer.config import UserConfig, get_config_path, load_config, save_config
+from vocal_analyzer import config as config_file
+from vocal_analyzer.config import UserConfig, load_config, save_config
 from vocal_analyzer.models.profiles import LEGACY_RESULT_PROFILE_KEY
 from vocal_analyzer.storage.atomic import locked_file
 
@@ -24,7 +25,7 @@ def settle_unchosen_goal_profile(
     user's first upload, leaves their config alone. Call it at startup, before
     any upload, never from ``load_config``.
     """
-    config_path = path or get_config_path()
+    config_path = path or config_file.get_config_path()
     with locked_file(config_path):
         current = load_config(config_path)
         if current.goal_profile_chosen or current.goal_profile_origin is not None:

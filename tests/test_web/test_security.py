@@ -367,6 +367,8 @@ def test_write_for_a_foreign_host_is_refused_and_changes_nothing(
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr("vocal_analyzer.config.get_config_path", lambda: config_path)
     with TestClient(create_app(shared_secret=None), base_url=REBOUND) as rebound:
+        # Startup settles the unchosen goal into the config file.
+        before = config_path.read_bytes()
         refused = rebound.put(
             "/api/v1/config",
             json={"goal_profile": "masculine_reference"},
@@ -374,7 +376,7 @@ def test_write_for_a_foreign_host_is_refused_and_changes_nothing(
         )
     assert refused.status_code == 400
     assert refused.json()["code"] == "host_not_allowed"
-    assert not config_path.exists()
+    assert config_path.read_bytes() == before
 
 
 @pytest.mark.parametrize(
