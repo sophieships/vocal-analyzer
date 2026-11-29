@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { bootAppShell } from '../web_golden/app-shell.mjs';
 import { boot, FakeServer } from '../web_golden/studio_app_harness.mjs';
 
 function rejectOnWindow(window, reason) {
@@ -44,4 +45,18 @@ test('window errors and Recordings problems replace each other and leave job not
   doc.querySelector('[role="alert"] button').click();
   assert.deepEqual(alerts(), []);
   assert.equal(doc.querySelector('#studio-notices .va-notice__caption')?.textContent, 'Transcribing the recording…');
+});
+
+test('a synchronous failure while importing the shell shows an alert at the top of the page', async (t) => {
+  const { window } = await bootAppShell({ beforeParse(window) {
+    window.addEventListener('error', event => event.preventDefault());
+    const prepend = window.HTMLBodyElement.prototype.prepend;
+    window.HTMLBodyElement.prototype.prepend = function () {
+      window.HTMLBodyElement.prototype.prepend = prepend;
+      throw new window.Error('Shell initialization failed');
+    };
+  } });
+  t.after(() => window.close());
+  const first = window.document.body.firstElementChild;
+  assert.equal(first?.querySelector('[role="alert"] .va-notice__caption')?.textContent, 'Error code UNEXPECTED_ERROR');
 });

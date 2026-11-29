@@ -23,6 +23,10 @@ export function showAppError(
   activeNotice = host;
   if (setup) setup.prepend(host);
   else if (studio) studio.prepend(host);
-  else document.querySelector('body > header')!.after(host);
+  else {
+    const header = document.querySelector('body > header');
+    if (header) header.after(host);
+    else document.body.prepend(host);
+  }
   return node;
 }
