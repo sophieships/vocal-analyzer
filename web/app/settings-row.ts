@@ -16,7 +16,7 @@ export function settingRow(label: string | null, help: string | null, control: H
 
 export function optionLabel(options: {value: string; label: string}[]) {
   return function (value: string) {
-    var match = options.find(function (option) { return option.value === value; });
+    const match = options.find(function (option) { return option.value === value; });
     return match ? match.label : value;
   };
 }

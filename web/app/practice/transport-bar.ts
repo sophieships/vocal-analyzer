@@ -65,7 +65,7 @@ export function buildTransportControls(surface: PracticeSurface) {
     // saved take never records a stage that was not practiced. Mid-recap changes skip the
     // switch: the pending advance must still land on the practiced rung.
     if (state.sessionMachine && !recapPending(state)) {
-      var v = state.sessionMachine.view();
+      const v = state.sessionMachine.view();
       if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
         state.sessionMachine.switchToFree();
         renderSessionPlan(state, ui);

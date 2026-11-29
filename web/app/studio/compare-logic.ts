@@ -21,9 +21,9 @@ export function methodChanged(a: ComparableSession | null | undefined, b: Compar
 
   // A session's headline scalar for one metric, or null when absent/NaN.
 export function headlineValue(session: ComparableSession | null | undefined, key: string) {
-    var h = session && session.headlines;
+    const h = session && session.headlines;
     if (!h) return null;
-    var v = h[key];
+    const v = h[key];
     return v == null || isNaN(v) ? null : Number(v);
   }
 
@@ -31,12 +31,12 @@ export function headlineValue(session: ComparableSession | null | undefined, key
   // moving-median passes over the full recording) is separated from sampling
   // so theme and resize repaints skip it.
 export function prepareOverlay(session: CompareSide | null | undefined) {
-    var side = session;
+    const side = session;
     if (!side) return null;
-    var data = side.timeline;
-    var duration = Number(data?.duration || side.durationSeconds || 0);
+    const data = side.timeline;
+    const duration = Number(data?.duration || side.durationSeconds || 0);
     if (!(duration > 0)) return null;
-    var contours = M.smoothContours(data || {}, side.resonance || null);
+    const contours = M.smoothContours(data || {}, side.resonance || null);
     return { duration: duration, pitch: contours.pitch, dispersion: contours.dispersion };
   }
 
@@ -44,7 +44,7 @@ export function prepareOverlay(session: CompareSide | null | undefined) {
   // duration remains attached so each take maps to the same 0–100% x-axis.
 export function sampleOverlay(prepared: ReturnType<typeof prepareOverlay>, plotWidth: number) {
     if (!prepared) return null;
-    var buckets = M.bucketCount(plotWidth);
+    const buckets = M.bucketCount(plotWidth);
     return {
       duration: prepared.duration,
       pitch: M.resampleToGrid(prepared.pitch, prepared.duration / buckets),
@@ -53,7 +53,7 @@ export function sampleOverlay(prepared: ReturnType<typeof prepareOverlay>, plotW
   }
 
 export function parseTimestamp(session: {timestamp?: string | null} | null | undefined) {
-    var t = Date.parse(session?.timestamp || "");
+    const t = Date.parse(session?.timestamp || "");
     return isNaN(t) ? null : t;
   }
 
@@ -62,10 +62,10 @@ export function parseTimestamp(session: {timestamp?: string | null} | null | und
   // "#recordings/<id>" arg (no infix) returns null and loads as a single session.
 export function parseCompareArg(arg: string | null | undefined) {
     if (arg == null) return null;
-    var m = String(arg).match(/^(.+?)\/vs\/(.+)$/);
+    const m = String(arg).match(/^(.+?)\/vs\/(.+)$/);
     if (!m) return null;
-    var aId = m[1];
-    var bId = m[2];
+    const aId = m[1];
+    const bId = m[2];
     if (!aId || !bId) return null;
     return { aId: aId, bId: bId };
   }
@@ -85,7 +85,7 @@ function valuesFromGrid(grid: OverlayGrid | null | undefined) {
 // reference ranges. The ranges are a server-wide constant (results_view.FRONTEND_RANGES), so one
 // side's copy covers both takes.
 export function overlayBounds(model: CompareModel, laneKey: string, gridA: OverlayGrid | null | undefined, gridB: OverlayGrid | null | undefined, target: Band | null | undefined) {
-  var vals = valuesFromGrid(gridA).concat(valuesFromGrid(gridB));
-  var side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
+  const vals = valuesFromGrid(gridA).concat(valuesFromGrid(gridB));
+  const side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
   return M.laneBounds(vals, laneKey === "pitch" ? side.pitch : null, target);
 }

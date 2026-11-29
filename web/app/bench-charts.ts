@@ -24,7 +24,7 @@ export const BenchCharts = (function () {
   // A canvas cannot use var(), so the charts read the theme tokens (tokens.css)
   // each time they draw.
   function _palette() {
-    var cs = window.getComputedStyle(document.documentElement);
+    const cs = window.getComputedStyle(document.documentElement);
     function token(name: string) { return cs.getPropertyValue(name).trim(); }
     return {
       tick: token('--fog-2'),
@@ -68,14 +68,14 @@ export const BenchCharts = (function () {
     _destroy('history');
     if (!canvas) return null;
     _track('history', function () { void createHistoryChart(canvas, records, onClick); });
-    var p = _palette();
+    const p = _palette();
 
-    var labels = records.map(function (r) {
+    const labels = records.map(function (r) {
       return _formatDate(r.timestamp);
     });
-    var passData = records.map(function (r) { return r.pass_count || 0; });
-    var warnData = records.map(function (r) { return r.warn_count || 0; });
-    var failData = records.map(function (r) { return r.fail_count || 0; });
+    const passData = records.map(function (r) { return r.pass_count || 0; });
+    const warnData = records.map(function (r) { return r.warn_count || 0; });
+    const failData = records.map(function (r) { return r.fail_count || 0; });
 
     _charts['history'] = new Chart<'bar' | 'line'>(canvas, {
       type: 'bar',
@@ -114,13 +114,13 @@ export const BenchCharts = (function () {
           tooltip: Object.assign({}, p.tooltip, {
             callbacks: {
               title: function (items: TooltipItem<'bar' | 'line'>[]) {
-                var r = records[items[0].dataIndex];
+                const r = records[items[0].dataIndex];
                 return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
               },
               afterTitle: function (items: TooltipItem<'bar' | 'line'>[]) {
-                var r = records[items[0].dataIndex];
-                var ts = dateTimeLabel(r.timestamp) ?? '';
-                var suite = r.suite || '';
+                const r = records[items[0].dataIndex];
+                const ts = dateTimeLabel(r.timestamp) ?? '';
+                const suite = r.suite || '';
                 return ts + (suite ? '\nSuite: ' + suite : '');
               },
             },
@@ -142,15 +142,15 @@ export const BenchCharts = (function () {
     _destroy('perfTiming');
     if (!canvas) return null;
     _track('perfTiming', function () { void createPerfTimingChart(canvas, records); });
-    var p = _palette();
+    const p = _palette();
 
-    var labels = records.map(function (r) {
+    const labels = records.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
     });
-    var bothData = records.map(function (r) {
+    const bothData = records.map(function (r) {
       return r.both_median_ms ? Number((r.both_median_ms / 1000).toFixed(2)) : null;
     });
-    var wholeData = records.map(function (r) {
+    const wholeData = records.map(function (r) {
       return r.whole_median_ms ? Number((r.whole_median_ms / 1000).toFixed(2)) : null;
     });
 
@@ -196,12 +196,12 @@ export const BenchCharts = (function () {
     _destroy('perfMemory');
     if (!canvas) return null;
     _track('perfMemory', function () { void createPerfMemoryChart(canvas, records); });
-    var p = _palette();
+    const p = _palette();
 
-    var labels = records.map(function (r) {
+    const labels = records.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
     });
-    var rssData = records.map(function (r) {
+    const rssData = records.map(function (r) {
       return r.peak_rss_mb ? Math.round(r.peak_rss_mb) : null;
     });
 
@@ -246,9 +246,9 @@ export const BenchCharts = (function () {
     _destroy('drilldown');
     if (!canvas || !compareData) return null;
     _track('drilldown', function () { void createDrillDownChart(canvas, compareData); });
-    var p = _palette();
+    const p = _palette();
 
-    var labels = compareData.runs.map(function (r) {
+    const labels = compareData.runs.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
     });
     const datasets: ChartDataset<'bar' | 'line'>[] = [];
@@ -284,9 +284,9 @@ export const BenchCharts = (function () {
           tooltip: Object.assign({}, p.tooltip, {
             callbacks: {
               title: function (items: TooltipItem<'bar' | 'line'>[]) {
-                var r = compareData.runs[items[0].dataIndex];
+                const r = compareData.runs[items[0].dataIndex];
                 if (!r) return '';
-                var ts = dateTimeLabel(r.timestamp) ?? '';
+                const ts = dateTimeLabel(r.timestamp) ?? '';
                 return r.branch + ' @ ' + r.short_sha + (ts ? '\n' + ts : '');
               },
             },

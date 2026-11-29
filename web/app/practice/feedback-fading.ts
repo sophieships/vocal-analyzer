@@ -35,8 +35,8 @@ export function blindForStageChip() {
 // The saved surface feedback mode, defaulting to guide for a missing/unknown
 // value (keeps today's always-on gauges).
 export function savedFeedbackMode(prefs: Preferences | null) {
-  var sd = prefs && prefs.surface_display && prefs.surface_display.practice;
-  var mode = sd && sd.feedback_mode;
+  const sd = prefs && prefs.surface_display && prefs.surface_display.practice;
+  const mode = sd && sd.feedback_mode;
   return SP && mode && SP.FEEDBACK_MODES.indexOf(mode) !== -1 ? mode : "guide";
 }
 
@@ -70,12 +70,12 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
 
   function applyFeedbackMode() {
     if (!ui.main || !SP) return;
-    var effective = host.endingFeedback()
+    const effective = host.endingFeedback()
       || SP.resolveFeedbackMode(state.feedbackMode, host.stageKind(), forcedFeedback());
     ui.main.setAttribute("data-fb", effective);
-    var forced = forcedFeedback() !== null || SP.stageForcesBlind(host.stageKind());
+    const forced = forcedFeedback() !== null || SP.stageForcesBlind(host.stageKind());
     FEEDBACK_CHOICES.forEach(function (choice) {
-      var btn = ui.feedbackButtons[choice.value];
+      const btn = ui.feedbackButtons[choice.value];
       if (!btn) return;
       // The selected pill mirrors the EFFECTIVE mode: a forced-blind stage
       // shows Blind selected (the truth the surface is enacting), not the

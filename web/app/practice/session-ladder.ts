@@ -18,7 +18,7 @@ import { recapPending, takeBusy } from './take-machine';
 // honestly records no stage.
 export function activeStageKind(state: PracticeState) {
   if (!state.sessionMachine) return null;
-  var v = state.sessionMachine.view();
+  const v = state.sessionMachine.view();
   return v.activeStage ? v.activeStage.stageKind : null;
 }
 
@@ -28,9 +28,9 @@ export function activeStageKind(state: PracticeState) {
 // free mode with one selected) still forces blind; the recorded stage_kind
 // above stays machine-only.
 export function effectiveStageKind(state: PracticeState) {
-  var kind = activeStageKind(state);
+  const kind = activeStageKind(state);
   if (kind) return kind;
-  var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
+  const exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   return exercise && exercise.stage_kind ? exercise.stage_kind : null;
 }
 
@@ -43,7 +43,7 @@ export function railLocked(state: PracticeState) {
 
 // Free practice HAS scoring (the target-band tallies run on every take) — what
 // it lacks is a script and an exercise contour to chase.
-export var FREE_PRACTICE_COPY = "Speak naturally inside your band.";
+export const FREE_PRACTICE_COPY = "Speak naturally inside your band.";
 // What Blind asks the ear to notice when the exercise gives no focus of its own.
 export const LISTEN_FOR = "Where the sound sits, and whether it feels easy";
 
@@ -51,7 +51,7 @@ export const LISTEN_FOR = "Where the sound sits, and whether it feels easy";
 export function updateExerciseInfo(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (!ui.exerciseTitle) return;
-  var exercise = takeBusy(state) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
+  const exercise = takeBusy(state) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
   ui.exerciseTag.hidden = exercise?.metric !== "formant_dispersion_hz";
   ui.exerciseCopy.textContent = exercise
@@ -60,7 +60,7 @@ export function updateExerciseInfo(surface: PracticeSurface) {
   // External-focus cue card: shown when the exercise carries a cue, hidden
   // for free practice (or an exercise without one).
   if (ui.cueCard) {
-    var cue = exercise && exercise.cue;
+    const cue = exercise && exercise.cue;
     ui.cueText.textContent = cue || "";
     ui.cueCard.style.display = cue ? "" : "none";
     ui.listenFor.textContent = cue || LISTEN_FOR;
@@ -78,13 +78,13 @@ function kindName(stage: SP.Stage) {
 // A stage's kind and length, as the picker and the session sheet caption it: "Drill, 2 min", and
 // "Carryover, 2 min, gauges off" for the stage that forces Blind.
 export function stageCaption(stage: SP.Stage) {
-  var parts = [kindName(stage)];
+  const parts = [kindName(stage)];
   if (stage.durationS != null) parts.push(Math.round(stage.durationS / 60) + " min");
   if (SP.stageForcesBlind(stage.stageKind)) parts.push("gauges off");
   return parts.join(", ");
 }
 
-var SESSION_COMPLETE_COPY =
+const SESSION_COMPLETE_COPY =
   "Session complete. Open the session to go back to a stage, or switch to free practice.";
 
 // The stage the header and the sheet mark current: the active one, except once every stage is
@@ -98,15 +98,15 @@ export function currentStageIndex(state: PracticeState, v: ReturnType<ReturnType
 // "Drill, 0:48 of 2:00", the take's clock against the stage's length. Nothing fills with time.
 export function renderSessionHeader(state: PracticeState, ui: PracticeUI, nowMs = Date.now()) {
   if (!ui.sessionHeader || !state.sessionMachine) return;
-  var v = state.sessionMachine.view();
+  const v = state.sessionMachine.view();
   if (v.free) return;
-  var n = v.stages.length;
-  var done = v.stages.map(function (s) { return s.status === "done"; });
-  var doneCount = done.filter(Boolean).length;
-  var stage = v.activeStage;
-  var taking = stage && takeBusy(state) ? stage : null;
-  var time = clock(L.takeElapsedS(state.voiceStartMs, nowMs)) ?? "0:00";
-  var model = {
+  const n = v.stages.length;
+  const done = v.stages.map(function (s) { return s.status === "done"; });
+  const doneCount = done.filter(Boolean).length;
+  const stage = v.activeStage;
+  const taking = stage && takeBusy(state) ? stage : null;
+  const time = clock(L.takeElapsedS(state.voiceStartMs, nowMs)) ?? "0:00";
+  const model = {
     stages: v.stages.map(function (s) { return s.title; }),
     done: done,
     current: currentStageIndex(state, v),
@@ -125,13 +125,13 @@ export function renderSessionHeader(state: PracticeState, ui: PracticeUI, nowMs 
 // shows the locked chip, and the aside carries the plan's narrative.
 export function renderSessionPlan(state: PracticeState, ui: PracticeUI) {
   if (!ui.sessionHeader || !state.sessionMachine) return;
-  var v = state.sessionMachine.view();
-  var doneCount = v.stages.filter(function (s) { return s.status === "done"; }).length;
+  const v = state.sessionMachine.view();
+  const doneCount = v.stages.filter(function (s) { return s.status === "done"; }).length;
   ui.exerciseSelect.style.display = v.free ? "" : "none";
   ui.exercisePicker.toggleAttribute("data-guided", !v.free);
   ui.sessionEntryBtn.hidden = !v.free;
   ui.sessionBlock.hidden = v.free;
-  var stage = v.free ? null : v.activeStage;
+  const stage = v.free ? null : v.activeStage;
   ui.stageCaption.hidden = !stage;
   ui.stageCaption.textContent = stage ? stageCaption(stage) : "";
   ui.stageLock.hidden = !stage || !SP.stageForcesBlind(stage.stageKind);
@@ -158,7 +158,7 @@ export function renderSessionPlan(state: PracticeState, ui: PracticeUI) {
 export function applyActiveStage(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (!state.sessionMachine) return;
-  var v = state.sessionMachine.view();
+  const v = state.sessionMachine.view();
   if (v.activeStage && state.exercisesById[v.activeStage.exerciseId]) {
     state.exercise = v.activeStage.exerciseId;
     if (ui.exerciseSelect) ui.exerciseSelect.value = state.exercise;
@@ -207,7 +207,7 @@ export function switchToFreePractice(surface: PracticeSurface) {
 export function advanceStage(surface: PracticeSurface) {
   const { state } = surface;
   if (!state.sessionMachine) return;
-  var v = state.sessionMachine.view();
+  const v = state.sessionMachine.view();
   if (v.free || !v.activeStage) return;
   state.sessionMachine.advance();
   applyActiveStage(surface);
@@ -225,8 +225,8 @@ function contourMetricRange(state: PracticeState, exercise: Exercise | null) {
 // modules, whether the strip shows or not.
 export function setupExerciseContour(state: PracticeState, ui: PracticeUI) {
   if (!ui.contourStrip) return;
-  var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-  var range = contourMetricRange(state, exercise);
+  const exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
+  const range = contourMetricRange(state, exercise);
   resetExerciseContour(state, ui, exercise, range);
   registry.call('onContourSetup', exercise, range, { width: CONTOUR_W, height: CONTOUR_H }, state);
 }

@@ -12,8 +12,8 @@ export function pageOutline(label: string, rows: OutlineRow[]): HTMLDivElement {
     attrs: { role: "status", "aria-label": label, "aria-busy": "true" },
     style: "display:flex;flex-direction:column;gap:24px;padding-top:32px;padding-bottom:32px",
     children: rows.map(function (row) {
-      var boxes: HTMLElement[] = [];
-      for (var i = 0; i < (row.columns || 1); i++) {
+      const boxes: HTMLElement[] = [];
+      for (let i = 0; i < (row.columns || 1); i++) {
         boxes.push(el("div", { attrs: { "aria-hidden": "true" }, style:
           "flex:1;min-width:0;height:" + row.height + "px;border:1px solid var(--line);border-radius:12px;"
           + "background:color-mix(in srgb, var(--fog) 8%, transparent);"

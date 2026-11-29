@@ -35,7 +35,7 @@ import { advanceStage, applyActiveStage, effectiveStageKind, railLocked, updateE
 const view = document.getElementById("practice-view")!;
 
 // ── state ──────────────────────────────────────────────────────────────────
-var state: PracticeState = {
+const state: PracticeState = {
   ready: false,
   liveTake: null,
   target: null,
@@ -77,7 +77,7 @@ var state: PracticeState = {
   practiceRecordsFailed: false,
 };
 // DOM handles created in build()
-var ui = {} as PracticeUI;
+const ui = {} as PracticeUI;
 const run: TakeRun = {
   takeWriter: null,
   takePractice: {},
@@ -104,7 +104,7 @@ const { loadExercises, reloadExercisesAfterTake } = library;
 const readouts = createLiveReadouts(state);
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields).
-var GAUGE_DEFS = createGaugeDefs({
+const GAUGE_DEFS = createGaugeDefs({
   state, takeBands: () => takeBands(state), pitchReading: value => pitchReading(state, value), pitchDisplay: readouts.pitchDisplay, dispersionDisplay: readouts.dispersionDisplay,
   exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
 });
@@ -116,14 +116,14 @@ const surface: PracticeSurface = {
 // The registry modules place their own parts for the layout (a chain step above the gauges).
 // Moving a node drops focus from a control inside it, so the control that had focus gets it back.
 function placeForLayout() {
-  var focused = document.activeElement;
+  const focused = document.activeElement;
   registry.call('onLayout', phoneLayout?.matches ? "phone" : "desktop", surface.slots, state);
   if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus();
 }
 
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
-  var main = el("main", { class: "va-practice" });
+  const main = el("main", { class: "va-practice" });
   ui.main = main;
   // The take's notices sit at the top of the content column: the browser's prompt, an interruption.
   ui.noticeSlot = el("div", { class: "va-practice__notices" });
@@ -152,7 +152,7 @@ function build() {
 // Resolves whether the goal changed since the last load; a change reloads the list with a new plan.
 function loadProfileName(): Promise<boolean> {
   return application.getConfig().then(function (cfg) {
-    var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
+    const goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
     renderGoalBand(state, ui);
     if (goalChanged) void reloadExercisesAfterTake();
@@ -212,7 +212,7 @@ function activate() {
   showLoader(true);
   void loadExercises(); // non-blocking: fills the (closed) exercise select in place
   void loadPracticeRecords(state); // non-blocking: seeds the recap's "vs recent" delta
-  var revealed = false;
+  let revealed = false;
   function reveal() {
     if (revealed) return;
     revealed = true;
@@ -228,7 +228,7 @@ function activate() {
       if (isActive()) showLoader(false);
     }
   }
-  var prefs = P.load();
+  const prefs = P.load();
   void Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
   setTimeout(reveal, 4000);
 }
@@ -261,13 +261,13 @@ if (P && P.subscribe) {
     applyFeedbackMode();
     // Follow the resonance display unit (Settings display pref) live: reshape
     // the built gauge/aside readouts without a rebuild when it flips.
-    var unit = resonanceUnit();
+    const unit = resonanceUnit();
     if (unit !== state.resonanceUnit) {
       state.resonanceUnit = unit;
       if (ui.gaugesRow) applyResonanceUnit(state);
       applySavedResonanceUnit();
     }
-    var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
+    const fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
     if (fields.join(",") === state.gaugeFields.join(",")) {
       syncGaugePicker(state, ui);
       return;

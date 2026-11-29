@@ -17,10 +17,10 @@ import {dropMeasurements, openMeasurements, renderMeasurements, setMeasurementsH
   // ── public entry point ─────────────────────────────────────────────────────
   // The last result and the unit it was rendered with, so a Settings change on another surface
   // or the arrival of the guide's links re-render it.
-  var lastResult: StudioReport | null = null;
-  var lastResonanceUnit: string | null = null;
+  let lastResult: StudioReport | null = null;
+  let lastResonanceUnit: string | null = null;
   // The open recording's name and date, from the session the reading was loaded from.
-  var recording: Recording | null = null;
+  let recording: Recording | null = null;
 
   // A resonance-unit flip (Settings display pref) re-renders this take live so
   // the hero scale swaps between dispersion Hz and VTL cm without a reload. Guard
@@ -54,7 +54,7 @@ import {dropMeasurements, openMeasurements, renderMeasurements, setMeasurementsH
   // The user guide's page for each metric key (application.getDocsLinks).
   // Until it arrives the explanations render without a Read more link; its
   // arrival re-renders the take on screen.
-  var docsLinks: DocsLinks = {};
+  let docsLinks: DocsLinks = {};
   function setDocsLinks(links: DocsLinks) {
     docsLinks = links;
     if (lastResult) renderStudio(lastResult);

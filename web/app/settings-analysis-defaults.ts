@@ -11,9 +11,9 @@ export interface AnalysisDefaults {
 }
 // A setting that was never saved reads as the value a fresh install analyzes with.
 export function analysisDefaults(settings: Partial<Contracts['AnalysisSettings']>): AnalysisDefaults {
-  var fresh = catalog.config.analysis_settings;
+  const fresh = catalog.config.analysis_settings;
   // The config never saves per_vowel alone, though AnalysisSettings allows it.
-  var formantMode = FORMANT_MODES.find(function (m) { return m.value === settings.formant_mode; });
+  const formantMode = FORMANT_MODES.find(function (m) { return m.value === settings.formant_mode; });
   return {
     pitch_floor: settings.pitch_floor ?? fresh.pitch_floor,
     pitch_ceiling: settings.pitch_ceiling ?? fresh.pitch_ceiling,

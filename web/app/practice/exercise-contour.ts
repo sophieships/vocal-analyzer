@@ -6,8 +6,8 @@ import type { Exercise, PracticeState, PracticeUI } from './types';
 // Exercise-contour strip geometry (viewBox units) + how many observed points
 // the live trace keeps (one exercise loop at the 20 ms packet cadence covers
 // the strip; the cap bounds memory during a long take).
-export var CONTOUR_W = 560, CONTOUR_H = 64;
-var CONTOUR_POINTS_MAX = 600;
+export const CONTOUR_W = 560, CONTOUR_H = 64;
+const CONTOUR_POINTS_MAX = 600;
 
 // Only drill/phrase exercises with target points carry a live contour STRIP.
 // The server still scores every armed exercise (a warmup streams score
@@ -50,7 +50,7 @@ export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exerc
     band: exercise.separation_policy === "band-only",
   };
   // A band-only exercise (Phrase) fills the band it is scored on in place of its target line.
-  var band = state.contour.band ? L.exerciseBand(exercise) : null;
+  const band = state.contour.band ? L.exerciseBand(exercise) : null;
   ui.contourTarget.setAttribute("d", band
     ? L.bandPath(band, range.min, range.max, CONTOUR_W, CONTOUR_H)
     : L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H));
@@ -93,7 +93,7 @@ export function ingestExerciseScore(c: PracticeState["contour"], score: Contract
   // A narrow moving contour scores no frame; its reason replaces the percentage.
   // A band-only take (Phrase) is scored on the band, so it has no adherence to explain.
   if (score.reason && !c.band) c.reason = score.reason;
-  var pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
+  const pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
   // A null (unvoiced / missing metric) breaks the trace so a gap shows.
   c.points.push(pt);
   if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
@@ -114,6 +114,6 @@ export function renderExerciseContour(c: PracticeState["contour"], ui: PracticeU
     setAttr(ui.contourDot, "cy", c.lastDot.y.toFixed(1));
     setAttr(ui.contourDot, "visibility", "visible");
   }
-  var pct = L.onContourPercent(c.within, c.scored);
+  const pct = L.onContourPercent(c.within, c.scored);
   setText(ui.contourPct, pct != null ? "on contour " + pct + "%" : c.reason ?? (c.band ? "" : "—"));
 }

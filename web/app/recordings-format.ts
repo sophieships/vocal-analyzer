@@ -5,7 +5,7 @@ import { withoutAudioExtension } from "./application/upload-formats";
 // placeholder ("—" in a row, omitted in the rail).
 export function clock(seconds: number | null | undefined) {
   if (seconds == null || isNaN(seconds)) return null;
-  var s = Math.max(0, Math.round(seconds));
+  const s = Math.max(0, Math.round(seconds));
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 
@@ -21,24 +21,24 @@ export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "
 // "Jun 7", month first (DESIGN-VOICE.md §7), with the year when it differs from today's ("Jun 7, 2025").
 export function dateLabel(timestamp: string | number | Date | null | undefined) {
   if (!timestamp) return null;
-  var d = new Date(timestamp);
+  const d = new Date(timestamp);
   if (isNaN(d.getTime())) return null;
-  var label = MONTHS[d.getMonth()] + " " + d.getDate();
+  const label = MONTHS[d.getMonth()] + " " + d.getDate();
   return d.getFullYear() === new Date().getFullYear() ? label : label + ", " + d.getFullYear();
 }
 
 // "7:42 pm": the time of day, shown beside a date that another recording shares.
 export function timeLabel(timestamp: string | number | Date | null | undefined) {
   if (!timestamp) return null;
-  var d = new Date(timestamp);
+  const d = new Date(timestamp);
   if (isNaN(d.getTime())) return null;
-  var hours = d.getHours();
+  const hours = d.getHours();
   return (hours % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hours < 12 ? " am" : " pm");
 }
 
 // "Jun 7, 7:42 pm": a date and its time of day together, as the benchmark dashboard lists runs.
 export function dateTimeLabel(timestamp: string | number | Date | null | undefined) {
-  var date = dateLabel(timestamp);
+  const date = dateLabel(timestamp);
   return date === null ? null : date + ", " + timeLabel(timestamp);
 }
 
@@ -56,7 +56,7 @@ const TITLE_CASE_EXERCISES: Record<string, string> = {
  * moved to sentence case reads "Pitch glide".
  */
 export function exerciseName(title: string | null | undefined) {
-  var name = (title || "free practice").replace(/ — /g, ", ");
+  let name = (title || "free practice").replace(/ — /g, ", ");
   name = TITLE_CASE_EXERCISES[name] ?? name;
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
@@ -69,7 +69,7 @@ export function exerciseName(title: string | null | undefined) {
  * go beside the name (recordingWhen).
  */
 export function displayName(session: { label?: string | null; filename?: string | null; id?: string } | null | undefined) {
-  var raw = (session && (session.label || session.filename || session.id)) || "";
+  const raw = (session && (session.label || session.filename || session.id)) || "";
   if (raw === "realtime-session.wav") return "Live take";
   if (raw.startsWith(PRACTICE_PREFIX)) return exerciseName(raw.slice(PRACTICE_PREFIX.length));
   return withoutAudioExtension(raw);

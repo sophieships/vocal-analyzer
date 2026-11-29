@@ -16,7 +16,7 @@ export function gaugeUnitLabel(def: GaugeDefinition, unit: string) {
 export function gaugeNumeralText(def: GaugeDefinition, value: number | null | undefined, unit: string) {
   if (value == null) return "—";
   if (isResCm(def, unit)) {
-    var cm = SL.vtlCm(value);
+    const cm = SL.vtlCm(value);
     return cm == null ? "—" : cm.toFixed(1);
   }
   return String(L.roundStep(value, def.round));

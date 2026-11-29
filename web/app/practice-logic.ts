@@ -11,16 +11,16 @@ export interface ScoreTally { scored: number; within: number; errorSum?: number;
 export interface FeedbackView { phase: 'idle' | 'hold' | 'live'; value: number | null; state: FeedbackState | null; raw: number | null }
 export interface RollingView { phase: string; value: number | null; lo: number | null; hi: number | null; count: number; stable: boolean }
 export interface Readout { text: string; atMs: number }
-var GAUGE_FIELD_IDS = ["f0", "formant_dispersion"];
+const GAUGE_FIELD_IDS = ["f0", "formant_dispersion"];
 export function liveState(
   pitch: number | null, band: Band, marginSt?: number | null, tolerance?: number | null,
 ): FeedbackState {
-  var state = bandReading("pitch", pitch, band, "Hz", { marginSt: marginSt, tolerance: tolerance }).state;
+  const state = bandReading("pitch", pitch, band, "Hz", { marginSt: marginSt, tolerance: tolerance }).state;
   return state === "none" ? "out" : state;
 }
 export function gaugeFields(blocks?: { type: string; fields?: string[] }[] | null) {
-  var ring = blocks?.find(b => b?.type === "ring");
-  var fields = ((ring && ring.fields) || []).filter(function (f) {
+  const ring = blocks?.find(b => b?.type === "ring");
+  const fields = ((ring && ring.fields) || []).filter(function (f) {
     return GAUGE_FIELD_IDS.indexOf(f) !== -1;
   });
   return fields.length ? fields : ["f0"];
@@ -28,23 +28,23 @@ export function gaugeFields(blocks?: { type: string; fields?: string[] }[] | nul
 
 export function median(values: number[]) {
   if (!values.length) return null;
-  var sorted = values.slice().sort(function (a, b) { return a - b; });
-  var mid = Math.floor(sorted.length / 2);
+  const sorted = values.slice().sort(function (a, b) { return a - b; });
+  const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 export function percentile(values: number[], p: number) {
   if (!values.length) return null;
-  var sorted = values.slice().sort(function (a, b) { return a - b; });
+  const sorted = values.slice().sort(function (a, b) { return a - b; });
   if (sorted.length === 1) return sorted[0];
-  var idx = p * (sorted.length - 1);
-  var lo = Math.floor(idx);
-  var hi = Math.ceil(idx);
+  const idx = p * (sorted.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
   if (lo === hi) return sorted[lo];
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
 }
 export function roundStep(value: number | null, step?: number) {
   if (value == null || isNaN(value)) return value;
-  var s = step && step > 0 ? step : 1;
+  const s = step && step > 0 ? step : 1;
   return Math.round(value / s) * s;
 }
 export function pitchAmbiguous(frame?: { reasons?: string[] } | null) {
@@ -55,9 +55,9 @@ export function pitchAmbiguous(frame?: { reasons?: string[] } | null) {
   );
 }
 export function summarize(pitchSamples: number[], dispersionSamples: number[], low: number | null, high: number | null) {
-  var banded = low != null && high != null;
-  var inTarget = 0;
-  for (var i = 0; i < pitchSamples.length; i++) {
+  const banded = low != null && high != null;
+  let inTarget = 0;
+  for (let i = 0; i < pitchSamples.length; i++) {
     if (low != null && high != null && pitchSamples[i] >= low && pitchSamples[i] <= high) inTarget += 1;
   }
   return {
@@ -71,8 +71,8 @@ export function summarize(pitchSamples: number[], dispersionSamples: number[], l
 }
 
 export function createVoicingGate(onsetFrames?: number) {
-  var need = onsetFrames != null ? onsetFrames : 2;
-  var run = 0;
+  const need = onsetFrames != null ? onsetFrames : 2;
+  let run = 0;
   return {
     accept: function (voiced: boolean) {
       run = voiced ? run + 1 : 0;
@@ -84,14 +84,14 @@ export function createVoicingGate(onsetFrames?: number) {
 
 export function createFeedbackDisplay(opts: { holdMs?: number; refreshMs?: number; stateFor?: (value: number | null) => FeedbackState | null } = {}) {
   opts = opts || {};
-  var holdMs = opts.holdMs != null ? opts.holdMs : 600;
-  var refreshMs = opts.refreshMs != null ? opts.refreshMs : 150;
-  var stateFor = opts.stateFor || function () { return null; };
-  var lastVoicedMs: number | null = null;
-  var lastRefreshMs: number | null = null;
-  var shown: number | null = null;
-  var shownState: FeedbackState | null = null;
-  var pending: number[] = [];
+  const holdMs = opts.holdMs != null ? opts.holdMs : 600;
+  const refreshMs = opts.refreshMs != null ? opts.refreshMs : 150;
+  const stateFor = opts.stateFor || function () { return null; };
+  let lastVoicedMs: number | null = null;
+  let lastRefreshMs: number | null = null;
+  let shown: number | null = null;
+  let shownState: FeedbackState | null = null;
+  let pending: number[] = [];
 
   function update(nowMs: number, value: number | null): FeedbackView {
     if (value != null && !isNaN(value)) {
@@ -125,19 +125,19 @@ export function createFeedbackDisplay(opts: { holdMs?: number; refreshMs?: numbe
 
 export function createRollingEstimate(opts: { maxAgeMs?: number; minSamples?: number } = {}) {
   opts = opts || {};
-  var maxAgeMs = opts.maxAgeMs != null ? opts.maxAgeMs : 3000;
-  var minSamples = opts.minSamples != null ? opts.minSamples : 5;
-  var samples: { t: number; v: number }[] = []; // [{ t, v }] in arrival order (t non-decreasing)
+  const maxAgeMs = opts.maxAgeMs != null ? opts.maxAgeMs : 3000;
+  const minSamples = opts.minSamples != null ? opts.minSamples : 5;
+  let samples: { t: number; v: number }[] = []; // [{ t, v }] in arrival order (t non-decreasing)
 
   function update(nowMs: number, value: number | null) {
     if (value != null && Number.isFinite(value)) samples.push({ t: nowMs, v: value });
-    var cutoff = nowMs - maxAgeMs;
+    const cutoff = nowMs - maxAgeMs;
     while (samples.length && samples[0].t < cutoff) samples.shift();
     if (!samples.length) {
       return { phase: "idle", value: null, lo: null, hi: null, count: 0, stable: false };
     }
-    var values = samples.map(function (s) { return s.v; });
-    var stable = samples.length >= minSamples;
+    const values = samples.map(function (s) { return s.v; });
+    const stable = samples.length >= minSamples;
     return {
       phase: stable ? "live" : "stabilizing",
       value: median(values),
@@ -160,7 +160,7 @@ export function gaugeReadout(title: string, numeral: string | number | null, uni
   return title + " " + numeral + " " + unit + ", " + verdict;
 }
 export function nextReadout(prev: Readout | null, text: string, nowMs: number, minGapMs: number) {
-  var last = prev || { text: "", atMs: 0 };
+  const last = prev || { text: "", atMs: 0 };
   if (text === last.text) return { announce: false, text: last.text, atMs: last.atMs };
   if (nowMs - last.atMs < minGapMs) return { announce: false, text: last.text, atMs: last.atMs };
   return { announce: true, text: text, atMs: nowMs };
@@ -168,19 +168,19 @@ export function nextReadout(prev: Readout | null, text: string, nowMs: number, m
 
 export function pitchRange(band?: Band | null) {
   if (!band) return { min: 80, max: 280 };
-  var padding = Math.max(30, (band.high - band.low) * 0.25);
+  const padding = Math.max(30, (band.high - band.low) * 0.25);
   return { min: Math.max(0, Math.min(80, band.low - padding)), max: Math.max(280, band.high + padding) };
 }
 
 export function exerciseBand(exercise?: Exercise | null) {
   if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) return null;
-  var values = exercise.targets.map(function (point) { return point.value; });
+  const values = exercise.targets.map(function (point) { return point.value; });
   return { low: toleranceRange(exercise, Math.min.apply(null, values)).low, high: toleranceRange(exercise, Math.max.apply(null, values)).high };
 }
 // A prescribed value widened by the exercise tolerance, in Hz or in cents (1200 cents is an octave, 2x).
 export function toleranceRange(exercise: Pick<Exercise, "tolerance" | "tolerance_unit">, value: number) {
   if (exercise.tolerance_unit === "cents") {
-    var ratio = Math.pow(2, exercise.tolerance / 1200);
+    const ratio = Math.pow(2, exercise.tolerance / 1200);
     return { low: value / ratio, high: value * ratio };
   }
   return { low: value - exercise.tolerance, high: value + exercise.tolerance };
@@ -202,16 +202,16 @@ export function pitchFraction(pitch: number | null, min: number, max: number) {
 }
 
 export function tracePath(samples: (number | null)[], min: number, max: number, width: number, height: number) {
-  var n = samples.length;
+  const n = samples.length;
   if (!n) return "";
-  var parts = [];
-  var open = false;
-  var run = 0;
-  for (var i = 0; i < n; i++) {
-    var v = samples[i];
+  const parts = [];
+  let open = false;
+  let run = 0;
+  for (let i = 0; i < n; i++) {
+    const v = samples[i];
     if (v == null || isNaN(v)) { open = false; run = 0; continue; }
-    var x = ((n === 1 ? 0 : i / (n - 1)) * width).toFixed(1);
-    var y = (height - pitchFraction(v, min, max) * height).toFixed(1);
+    const x = ((n === 1 ? 0 : i / (n - 1)) * width).toFixed(1);
+    const y = (height - pitchFraction(v, min, max) * height).toFixed(1);
     if (!open) {
       parts.push("M " + x + " " + y);
       open = true;
@@ -220,38 +220,38 @@ export function tracePath(samples: (number | null)[], min: number, max: number, 
       parts.push("L " + x + " " + y);
       run += 1;
     }
-    var next = i + 1 < n ? samples[i + 1] : null;
+    const next = i + 1 < n ? samples[i + 1] : null;
     if (run === 1 && (next == null || isNaN(next))) parts.push("L " + x + " " + y);
   }
   return parts.join(" ");
 }
 export function percentDelta(current: number | null, average: number | null) {
   if (average == null || current == null || isNaN(current)) return null;
-  var delta = current - average;
-  var direction = delta > 1 ? "up" : delta < -1 ? "down" : "flat";
+  const delta = current - average;
+  const direction = delta > 1 ? "up" : delta < -1 ? "down" : "flat";
   return { delta: delta, direction: direction, average: average };
 }
 export function contourPath(targets: TargetPoint[] | null, duration: number, min: number, max: number, width: number, height: number) {
   if (!targets || !targets.length || !(duration > 0) || max === min) return "";
-  var parts = [];
-  for (var i = 0; i < targets.length; i++) {
-    var pt = targets[i];
-    var t = pt.time_s == null ? 0 : pt.time_s;
-    var x = ((Math.max(0, Math.min(duration, t)) / duration) * width).toFixed(1);
-    var y = (height - pitchFraction(pt.value, min, max) * height).toFixed(1);
+  const parts = [];
+  for (let i = 0; i < targets.length; i++) {
+    const pt = targets[i];
+    const t = pt.time_s == null ? 0 : pt.time_s;
+    const x = ((Math.max(0, Math.min(duration, t)) / duration) * width).toFixed(1);
+    const y = (height - pitchFraction(pt.value, min, max) * height).toFixed(1);
     parts.push((i === 0 ? "M " : "L ") + x + " " + y);
   }
   return parts.join(" ");
 }
 // The strip-wide rectangle between a band's edges, in the same units as contourPath.
 export function bandPath(band: Band, min: number, max: number, width: number, height: number) {
-  var top = (height - pitchFraction(band.high, min, max) * height).toFixed(1);
-  var bottom = (height - pitchFraction(band.low, min, max) * height).toFixed(1);
+  const top = (height - pitchFraction(band.high, min, max) * height).toFixed(1);
+  const bottom = (height - pitchFraction(band.low, min, max) * height).toFixed(1);
   return "M 0 " + top + " L " + width + " " + top + " L " + width + " " + bottom + " L 0 " + bottom + " Z";
 }
 export function contourObservedPoint(score: Score | null, duration: number, min: number, max: number, width: number, height: number) {
   if (!score || score.observed_value == null || !(duration > 0) || max === min) return null;
-  var t = (score.timestamp_s == null ? 0 : score.timestamp_s) % duration;
+  const t = (score.timestamp_s == null ? 0 : score.timestamp_s) % duration;
   return {
     x: (t / duration) * width,
     y: height - pitchFraction(score.observed_value, min, max) * height,
@@ -259,12 +259,12 @@ export function contourObservedPoint(score: Score | null, duration: number, min:
 }
 export function contourTracePath(points: (Point | null)[] | null) {
   if (!points || !points.length) return "";
-  var parts = [];
-  var prev: Point | null = null;
-  for (var i = 0; i < points.length; i++) {
-    var p = points[i];
+  const parts = [];
+  let prev: Point | null = null;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
     if (p == null) { prev = null; continue; }
-    var xy = p.x.toFixed(1) + " " + p.y.toFixed(1);
+    const xy = p.x.toFixed(1) + " " + p.y.toFixed(1);
     if (prev == null || p.x < prev.x) parts.push("M " + xy);
     else parts.push("L " + xy);
     prev = p;
@@ -295,11 +295,11 @@ export type TakeQuality =
   | { kind: "fine"; reason: null }
   | { kind: "little-voice" | "clipping"; reason: string };
 export function takeQuality(take: { durationS: number; voicedS: number; clippingFraction: number }): TakeQuality {
-  var clippedPct = take.clippingFraction * 100;
+  const clippedPct = take.clippingFraction * 100;
   if (clippedPct > 2) {
     return { kind: "clipping", reason: "The microphone clipped often in this take; move it back or lower the gain." };
   }
-  var voicedPct = voicedPercent(take.voicedS, take.durationS);
+  const voicedPct = voicedPercent(take.voicedS, take.durationS);
   if (voicedPct != null && voicedPct < 40) {
     return { kind: "little-voice", reason: take.voicedS > 0
       ? "Most of this take was silence."
@@ -308,8 +308,8 @@ export function takeQuality(take: { durationS: number; voicedS: number; clipping
   return { kind: "fine", reason: null };
 }
 export function createFrameScheduler<T>(raf: ((callback: () => void) => unknown) | null | undefined, flush: (payload: T) => void) {
-  var pending = false;
-  var latest: T;
+  let pending = false;
+  let latest: T;
   return function schedule(payload: T) {
     latest = payload;
     if (typeof raf !== "function") { flush(latest); return; }

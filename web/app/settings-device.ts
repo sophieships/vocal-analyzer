@@ -25,7 +25,7 @@ interface DeviceControls {
   unindexedStatus: HTMLParagraphElement;
   packages: HTMLDivElement;
 }
-let deviceUi = {} as DeviceControls;
+const deviceUi = {} as DeviceControls;
 let deviceOps: DeviceOperations | null = null;
 
 // Called after a restore and its undo, to read the preferences and settings again.

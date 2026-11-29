@@ -29,7 +29,7 @@ import { finishSession, giveHeldJob } from './take-finish';
 import { createTakeMachine, TAKE_CANCELLED, takeBusy, type LiveTake, type TakeEvent, type TakeInterruption, type TakeState } from './take-machine';
 import { clearSessionPanel, confirmPracticeDownload, deleteHeldJob, resetTransport, showGauges, syncTransport } from './transport';
 
-var PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
+const PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
 
 // One take: its machine and client, the take writer its startup opens, and its recap once shown.
 interface Take extends LiveTake {
@@ -240,14 +240,14 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
     if (leaving()) { dispatch(CANCEL); return; }
     // The server wants the full exercise definition object (RealtimeConfig rejects a bare id
     // string), so resolve the selected id through the library map.
-    var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
+    const exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
     if (exercise) config.exercise = exercise;
     // Practice reads frame pitch, levels, resonance and the exercise score from each packet
     // (handlePacket); the rolling, sibilant and quality estimates are not computed for a take.
     config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running analysis; the label
     // pre-names the eventual session after the exercise.
-    var finalize = { mode: "hold" as const, label: exerciseName(exercise?.title) };
+    const finalize = { mode: "hold" as const, label: exerciseName(exercise?.title) };
     surface.setStatus(startupStatus("Requesting microphone…"));
     await take.client.start({ config: config, finalize: finalize, take: run.takeWriter!, deviceId: surface.microphone.deviceId() });
   } catch (err) {

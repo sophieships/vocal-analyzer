@@ -138,7 +138,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
 
   function saveSummary() {
     if (deciding || !state.lastSummary) return;
-    var s = state.lastSummary;
+    const s = state.lastSummary;
     lockRecapDecision(true);
     ui.saveError.style.display = "none";
     // A failed rating write reports beside the rating, as it does from Show results; any other
@@ -191,8 +191,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
       // forever — don't tell the user to retry a request the server refused.
       // An error that never reached a server (the browser build's own store)
       // carries its own advice, such as reloading or freeing space.
-      var status = err instanceof ApplicationError ? err.status : undefined;
-      var serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
+      const status = err instanceof ApplicationError ? err.status : undefined;
+      const serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
       failure = authErrorMessage(status)
         || (status != null && status >= 400 && status < 500
           ? "The server refused this take (HTTP " + status + "), so it can't be saved."

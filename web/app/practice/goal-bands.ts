@@ -45,7 +45,7 @@ export function goalView(state: PracticeState) {
 // The pitch gauge's band line (goalView), quiet until the first load resolves. A saved Settings
 // override reads as the custom band. rebuildGauges calls it for a new gauge.
 export function renderBandLine(state: PracticeState) {
-  var prefs = P && P.get ? P.get() : null;
+  const prefs = P && P.get ? P.get() : null;
   const view = { ...goalView(state), custom: prefs?.target_overrides?.pitch?.low != null };
   state.gauges.forEach(g => g.bandLine?.render(view));
 }
@@ -61,7 +61,7 @@ export function renderGoalBand(state: PracticeState, ui: PracticeUI) {
 // The live pitch against the take's band by the shared band-status rule. A pitch
 // exercise's tolerance widens the near reach, as it does for the take's scoring.
 export function pitchReading(state: PracticeState, value: number | null) {
-  var exercise = state.take ? state.takeDefinition : null;
+  const exercise = state.take ? state.takeDefinition : null;
   return bandReading("pitch", value, takeBands(state).target, "Hz", {
     marginSt: state.targets.near_margins.pitch, tolerance: exercise?.metric === "pitch_hz" ? exercise.tolerance : undefined,
   });
@@ -74,7 +74,7 @@ export function pitchReading(state: PracticeState, value: number | null) {
 // changes — the gauge's axis stays in Hz. The spoken live-region readout
 // (ringReadout) shares these so it can't drift from the visible numeral+unit.
 export function resonanceUnit() {
-  var prefs = P && P.get ? P.get() : null;
+  const prefs = P && P.get ? P.get() : null;
   return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
 }
 // Re-apply the resonance unit to the gauges' units and band edges after a Settings flip. The
@@ -89,7 +89,7 @@ export function loadTarget(surface: PracticeSurface) {
     state.targets = structuredClone(data);
     state.targetLoadFailed = false;
     state.targetLoaded = true;
-    var t = data && data.targets && data.targets.pitch;
+    const t = data && data.targets && data.targets.pitch;
     if (t && t.low != null && t.high != null) {
       state.target = { low: t.low, high: t.high, direction: data.target_directions && data.target_directions.pitch };
     } else {
@@ -100,7 +100,7 @@ export function loadTarget(surface: PracticeSurface) {
       // switch to tracking-only.)
       state.target = null;
     }
-    var rt = data && data.targets ? data.targets.resonance : null;
+    const rt = data && data.targets ? data.targets.resonance : null;
     state.resonanceTarget = rt && rt.low != null && rt.high != null
       ? { low: rt.low, high: rt.high }
       : null;

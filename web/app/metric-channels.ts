@@ -10,7 +10,7 @@ export interface Channel {key: string; label: string; unit: string; digits: numb
 
 // ── the standing / progress channels (canonical default per family) ──
 // Units, scales and digits for the headline metrics the server serves.
-export var CHANNEL_DISPLAY: Record<string, Channel> = {
+export const CHANNEL_DISPLAY: Record<string, Channel> = {
   f0: { key: "f0", label: "Pitch", unit: "Hz", target: "pitch", min: 90, max: 260, digits: 0 },
   formant_dispersion: { key: "formant_dispersion", label: "Resonance", unit: "Hz", target: "resonance", min: 950, max: 1350, digits: 0 },
   pitch_expressiveness: {
@@ -22,7 +22,7 @@ export var CHANNEL_DISPLAY: Record<string, Channel> = {
     digits: 1,
   },
 };
-export var SIMILARITY_CHANNEL: Channel = {
+export const SIMILARITY_CHANNEL: Channel = {
   min: 0, max: 1,
   key: "speaker_similarity",
   label: "Voice similarity",
@@ -37,7 +37,7 @@ export function channelBand(channel: Channel, targets: NonNullable<Contracts['Se
       || !Object.prototype.hasOwnProperty.call(targets, channel.target)) {
     return channel.band || null;
   }
-  var configured = targets[channel.target];
+  const configured = targets[channel.target];
   return configured && configured.low != null && configured.high != null
     ? [configured.low, configured.high]
     : null;
@@ -51,8 +51,8 @@ function channelDisplay(channel: Channel, value: number | null | undefined, band
   if (channel.key !== "formant_dispersion" || resonanceUnit !== "vtl_cm") {
     return { value: value, unit: channel.unit, digits: channel.digits, band: band };
   }
-  var r = SL.resonanceReading(value, "vtl_cm");
-  var b = band ? SL.resonanceBand({ low: band[0], high: band[1] }, "vtl_cm") : null;
+  const r = SL.resonanceReading(value, "vtl_cm");
+  const b = band ? SL.resonanceBand({ low: band[0], high: band[1] }, "vtl_cm") : null;
   return { value: r.value, unit: r.unit, digits: r.digits, band: b ? [b.low, b.high] : null };
 }
 
@@ -63,9 +63,9 @@ function channelDisplay(channel: Channel, value: number | null | undefined, band
 // there is no reading or no band to measure against.
 function channelStatus(channel: Channel, rawValue: number | null | undefined, rawBand: M.Range | null, d: ChannelReading, margins: NonNullable<Contracts['SessionList']['near_margins']>, tolerance?: number | null): BandStatus | null {
   if (!channel.target || !rawBand || !d.band) return null;
-  var status = bandStatus(channel.target, rawValue, { low: rawBand[0], high: rawBand[1] }, margins[channel.target], tolerance);
+  const status = bandStatus(channel.target, rawValue, { low: rawBand[0], high: rawBand[1] }, margins[channel.target], tolerance);
   if (!status || status.state === "in") return status;
-  var shown = bandStatus(channel.target, d.value, { low: d.band[0], high: d.band[1] });
+  const shown = bandStatus(channel.target, d.value, { low: d.band[0], high: d.band[1] });
   if (!shown || shown.side === null) return status;
   return { state: status.state, side: shown.side, distance: shown.distance };
 }
@@ -83,15 +83,15 @@ export function channelRead(
   margins: NonNullable<Contracts['SessionList']['near_margins']>, resonanceUnit: string,
   opts: { tolerance?: number | null; approx?: boolean } = {},
 ): ChannelRead {
-  var channel = CHANNEL_DISPLAY[key];
-  var metric = channel.target as MetricName;
-  var rawBand = channelBand(channel, targets);
-  var shown = channelDisplay(channel, raw, rawBand, resonanceUnit);
-  var status = channelStatus(channel, raw, rawBand, shown, margins, opts.tolerance);
-  var band = rawBand ? { low: rawBand[0], high: rawBand[1] } : null;
-  var reading = bandReading(metric, raw, band, channel.unit, { marginSt: margins[metric], tolerance: opts.tolerance, approx: opts.approx });
+  const channel = CHANNEL_DISPLAY[key];
+  const metric = channel.target as MetricName;
+  const rawBand = channelBand(channel, targets);
+  const shown = channelDisplay(channel, raw, rawBand, resonanceUnit);
+  const status = channelStatus(channel, raw, rawBand, shown, margins, opts.tolerance);
+  const band = rawBand ? { low: rawBand[0], high: rawBand[1] } : null;
+  const reading = bandReading(metric, raw, band, channel.unit, { marginSt: margins[metric], tolerance: opts.tolerance, approx: opts.approx });
   if (status) reading.text = bandStatusText(status, shown.unit, opts.approx);
-  var read: MetricRead = {
+  const read: MetricRead = {
     metric: metric, unit: shown.unit, status: status, value: shown.value ?? null,
     prior: prior == null ? null : channelDisplay(channel, prior, rawBand, resonanceUnit).value ?? null,
     band: shown.band ? { low: shown.band[0], high: shown.band[1] } : null,
