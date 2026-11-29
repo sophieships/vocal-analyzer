@@ -51,6 +51,8 @@ All Sections are "Ready for review". Each holds the screen in Dark and its Light
 Foundations: Color (Dark/Light), Layout (space with half steps, radius, size, gutter, band-scale geometry, chart, motion), 26 text styles, 4 effect styles, 38 icons + brand mark.
 Components: Band-scale/Inline, Band-scale/Standing and Band-scale/Hero (In, Near, Out, No band, with Low confidence on Standing and Hero), Status pill, Live readout, Live gauge (In, Near, Out), Chart/Trend, Chart/Legend, Timeline/Desktop, Button, Action circle (Practice, Start, Try again, Play, Stop), Switch, Segmented/Segment, Segmented control, Field, Select, Explain control, Rating/Option, Rating, Radio option (Desktop, Phone), Stepper/Segment, Stepper, Chip, Delta, Standing, List row, Next card, Section header, Notice, Undo bar, Explain sheet, Evidence tier, Confirm sheet, Empty state, Skeleton, Blind card, Header/Desktop, Header/Phone (Rest, Scrolled, Running), Tab bar, Transport.
 
+Switch shipped in Settings Display for Gender coding and per-page controls. It retired when those settings were removed.
+
 Changed since v1.1: half-step spacing and small radii as variables; band-scale positions set by padding; Radio option Layout=Phone; tokenized component internals.
 
 Changed for v1.3 (26 Oct 2026, in the library file and waiting to be published): Evidence tier has the five tiers of Design system §5 and no "n of 4" counter; component descriptions recorded the implementation and the D10 scale; descriptions that showed `&quot;` as text are fixed; the Cover's version chip reads v1.3. The variables already matched the shipped design tokens. Opacity variables are percentages in Figma (`chart/older-take-opacity` = 45) where CSS uses fractions (`--chart-older-take-alpha: .45`).
