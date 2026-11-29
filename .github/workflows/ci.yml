@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
-      - uses: sophieships/repo-gates@4abf20cf0eae7af2b6e9f179f91ea929fe2601ea
+      - uses: sophieships/repo-gates@ddbed23c0a30c7b0a88c504a7823e570f443b4b1
 
   # Runs on pull requests and the weekly schedule like every job here; a push
   # trigger would also start the full non-PR matrix after every merge.
@@ -127,7 +127,7 @@ jobs:
       # needs no credentials for the private repository; `make metrics-ratchet` installs
       # it with git.
       - name: Fail if an architecture metric regressed
-        uses: sophieships/repo-gates/metrics@4abf20cf0eae7af2b6e9f179f91ea929fe2601ea
+        uses: sophieships/repo-gates/metrics@ddbed23c0a30c7b0a88c504a7823e570f443b4b1
 
   docs-and-shell:
     runs-on: >-
