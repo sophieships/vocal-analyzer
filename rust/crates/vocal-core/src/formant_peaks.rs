@@ -51,7 +51,6 @@ impl PeakFilter {
         })
     }
 
-    /// The reference's `CandidateVerdict` for one pole.
     pub fn verdict(
         &self,
         frequency_hz: f64,
@@ -82,7 +81,7 @@ pub struct PoleCandidate {
     pub verdict: &'static str,
 }
 
-/// What `_frame_candidates` returns: the outcome (`"formants"`, `"below_level"`,
+/// What `frame_candidates` returns: the outcome (`"formants"`, `"below_level"`,
 /// `"lpc_failed"` or `"too_few_candidates"`), the LPC order used (0 when none ran) and
 /// the poles in frequency order.
 #[derive(Debug, Clone, PartialEq)]
@@ -123,10 +122,8 @@ pub fn estimate_frame_formants(
     Ok(Some(first_three_accepted(&frame.candidates)))
 }
 
-/// LPC-fit one frame and judge every positive-frequency pole (`_frame_candidates`).
-///
-/// The reference raises `IndexError` on an empty frame, which the live path never
-/// passes; the port rejects it as an argument.
+/// LPC-fit one frame and judge every positive-frequency pole. An empty frame is rejected;
+/// the live path never passes one.
 pub fn frame_candidates(
     frame: &[f64],
     sample_rate_hz: u32,

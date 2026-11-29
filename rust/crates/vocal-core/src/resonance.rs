@@ -27,8 +27,8 @@ pub const RESONANCE_WINDOW_S: f64 = 0.300;
 
 /// `RealtimeResonanceEstimate`, with the fields of its `to_dict`.
 ///
-/// The `_unrounded` functions return the values before the reference's `round(x, 1)`;
-/// `rounded` applies it, the only place it happens.
+/// The `_unrounded` functions return the values before rounding to 0.1 Hz; `rounded`
+/// applies it, the only place it happens.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RealtimeResonanceEstimate {
     pub confidence: &'static str,

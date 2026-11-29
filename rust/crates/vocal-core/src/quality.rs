@@ -140,7 +140,7 @@ pub fn estimate_live_quality_unrounded(
     })
 }
 
-/// `_spectral_proxies`: the share of power at or above 2 kHz and the least-squares slope
+/// The share of power at or above 2 kHz and the least-squares slope
 /// of power in dB against log2 frequency, over the finite, positive bins above 80 Hz.
 fn spectral_proxies(
     samples: &[f64],

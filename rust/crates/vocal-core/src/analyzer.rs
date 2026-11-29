@@ -60,7 +60,6 @@ fn within(ratio: Option<f64>, low: f64, high: f64) -> bool {
     ratio.is_some_and(|ratio| low <= ratio && ratio <= high)
 }
 
-/// `_confidence_label`.
 fn confidence_label(confidence: f64, voiced: bool) -> &'static str {
     if !voiced {
         "unavailable"
