@@ -76,8 +76,11 @@ as a regression.
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
 | `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps` |
 
-Pull requests from forks run on GitHub-hosted runners, and a maintainer approves the
-first workflow run of each new contributor.
+Every job for a Dependabot or fork pull request runs on GitHub-hosted Ubuntu. A maintainer
+approves the first workflow run of each new contributor. Same-repository agent pull
+requests, pushes, merge-train runs of same-repository code, and scheduled jobs use the
+repository's self-hosted runner configuration. Manual dispatches on `dependabot/`
+branches also use GitHub-hosted Ubuntu.
 
 ### If you changed X, also run Y
 
