@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
-      - uses: sophieships/repo-gates@5325d4d007eee89807e98d30e94e18eecf07a784
+      - uses: sophieships/repo-gates@df601ef5dc7ae6644931d34ad4361fd432052974
 
   # Runs on pull requests and the weekly schedule like every job here; a push
   # trigger would also start the full non-PR matrix after every merge.
@@ -123,8 +123,11 @@ jobs:
       - run: npm ci
       - name: Check import contracts
         run: make fitness
+      # The action runs from the runner's download of repo-gates, so a GitHub-hosted runner
+      # needs no credentials for the private repository; `make metrics-ratchet` installs
+      # it with git.
       - name: Fail if an architecture metric regressed
-        run: make metrics-ratchet
+        uses: sophieships/repo-gates/metrics@df601ef5dc7ae6644931d34ad4361fd432052974
 
   docs-and-shell:
     runs-on: >-
