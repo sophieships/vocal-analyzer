@@ -163,7 +163,10 @@ fn non_object_error(data: &Json) -> String {
         .iter()
         .find(|item| matches!(item, Json::Array(_) | Json::Object(_)))
     {
-        return format!("unhashable type: '{}'", item.type_name());
+        return format!(
+            "{DTO} keys cannot contain values of type '{}'",
+            item.type_name()
+        );
     }
     let unknown: Vec<&Json> = items
         .iter()

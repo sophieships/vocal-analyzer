@@ -23,10 +23,10 @@ only arithmetic, ``separation_policy``'s ``2 ** (tol / 1200)``, lies 4.3 Hz or m
 its threshold in the catalog. An integer too large for a float raises ``OverflowError``
 in the exercise parsers; the binding raises ``ValueError`` with the same message.
 
-A top-level value that is not an object fails in the reference on whatever its
-unknown-key check (``sorted(set(data) - keys)`` and ``", ".join``) or its
-``"schema_version" in data`` and ``data["schema_version"]`` raise on that value, mostly
-``TypeError``; the binding raises ``ValueError`` with the same message (``NON_OBJECT``).
+A top-level value that is not an object fails in the reference during key validation
+or schema version lookup, mostly with ``TypeError``. The binding raises ``ValueError``
+with the same message (``NON_OBJECT``). Both readers give a stable message for a list
+with a nested list or object among its keys.
 Where that message depends on the set's iteration order (a list whose unknown items are
 not all strings, not all of one type and not all numbers in a total order) the binding
 says "RealtimeConfig must be an object" instead, asserted as a difference.
@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import json
 import math
-import sys
+import re
 from typing import Any
 
 import pytest
@@ -317,14 +317,6 @@ SEQUENCES = [
 ]
 
 
-_PY314_SET_ELEMENT_ERROR = pytest.mark.xfail(
-    sys.version_info[:2] == (3, 14),
-    reason="Python 3.14 adds set-element context to unhashable type errors",
-    raises=AssertionError,
-    strict=True,
-)
-
-
 NON_OBJECT = [
     "[]",
     "[1]",
@@ -338,8 +330,6 @@ NON_OBJECT = [
     '["sample_rate_hz", "exercise"]',
     '["schema_version"]',
     '["schema_version", "zed", "abc", "zed", "exercise"]',
-    pytest.param('["x", [1], {}]', marks=_PY314_SET_ELEMENT_ERROR),
-    pytest.param('[{"schema_version": "realtime-config-v1"}]', marks=_PY314_SET_ELEMENT_ERROR),
     '""',
     '"schema_version"',
     '"é a\\u0001"',
@@ -389,6 +379,24 @@ CONFIG_CASES = {
 )
 def test_config_matches_the_reference(text: str) -> None:
     assert _rust(text) == _reference(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ('["x", [1], {}]', "RealtimeConfig keys cannot contain values of type 'list'"),
+        (
+            '[{"schema_version": "realtime-config-v1"}]',
+            "RealtimeConfig keys cannot contain values of type 'dict'",
+        ),
+    ],
+)
+def test_unhashable_config_keys_report_the_type(text: str, message: str) -> None:
+    match = rf"\A{re.escape(message)}\Z"
+    with pytest.raises(TypeError, match=match):
+        RealtimeConfig.from_dict(json.loads(text))
+    with pytest.raises(ValueError, match=match):
+        vocal_analyzer_core.normalize_realtime_config(text)
 
 
 def test_the_table_covers_both_outcomes_of_each_part() -> None:
