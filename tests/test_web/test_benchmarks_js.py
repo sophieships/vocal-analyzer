@@ -13,14 +13,26 @@ from fastapi.testclient import TestClient
 
 from vocal_analyzer.models.ranges import FORMANT_DISPERSION_RANGES, PITCH_RANGES
 
-MODULE_SETUP = """
+NODE_SETUP = """
 import vm from 'node:vm';
 import { bundleModule } from './tests/web_golden/module-entry.mjs';
+"""
+MODULE_SETUP = (
+    NODE_SETUP
+    + """
 global.window = {
   location: {origin: 'http://localhost'},
 };
 vm.runInThisContext((await bundleModule('web/app/benchmarks.ts', 'Benchmarks')).toString());
 """
+)
+
+FORMAT_SETUP = (
+    NODE_SETUP
+    + """
+vm.runInThisContext((await bundleModule('web/app/benchmark-format.ts', 'Format')).toString());
+"""
+)
 
 
 @pytest.mark.requires_node
@@ -195,8 +207,8 @@ def _run_node(script: str) -> dict:
 def test_entry_label_and_short_branch_formatting() -> None:
     script = textwrap.dedent(
         f"""
-        {MODULE_SETUP}
-        const {{entryLabel, shortBranch}} = Benchmarks;
+        {FORMAT_SETUP}
+        const {{entryLabel, shortBranch}} = Format;
         console.log(JSON.stringify({{
           controlEntry: entryLabel('control-mixed-vowels'),
           plainEntry: entryLabel('speaker-01'),
@@ -237,8 +249,8 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
           }};
         }}
         global.document = {{ createElement(t) {{ return makeNode(t); }} }};
-        {MODULE_SETUP}
-        const {{metricCell}} = Benchmarks;
+        {FORMAT_SETUP}
+        const {{metricCell}} = Format;
 
         function summarize(node) {{
           return {{
@@ -253,6 +265,8 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
           plain: summarize(metricCell({{ value: 12.34 }})),
           pass: summarize(metricCell(
             {{ value: 150, status: 'pass', expected: 148, allowed: 5 }})),
+          warn: summarize(metricCell(
+            {{ value: 165, status: 'warn', expected: 150, allowed: 10, delta: 15 }})),
           fail: summarize(metricCell(
             {{ value: 200, status: 'fail', expected: 150, allowed: 5, delta: 50 }})),
         }}));
@@ -275,6 +289,11 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
     ]
     assert pass_cell["children"][0]["text"] == "150.0"
     assert pass_cell["children"][1]["text"] == "expected 148.0 (±5.0)"
+
+    assert [part["text"] for part in out["warn"]["children"]] == [
+        "165.0",
+        "expected 150.0 (±10.0), off by 15.0",
+    ]
 
     fail_cell = out["fail"]
     assert [c["className"] for c in fail_cell["children"]] == [
@@ -299,7 +318,7 @@ def test_failed_metric_without_tolerance_renders_from_api_payload() -> None:
           }};
         }}
         global.document = {{ createElement(t) {{ return makeNode(t); }} }};
-        {MODULE_SETUP}
+        {FORMAT_SETUP}
         vm.runInThisContext((await bundleModule('web/app/benchmark-data.ts', 'Data')).toString());
         const parsed = Data.benchmarkResults({{has_baseline: true, results: [{{
           entry_id: 'cmu-bdl-a0001', classifications: {{}},
@@ -313,7 +332,7 @@ def test_failed_metric_without_tolerance_renders_from_api_payload() -> None:
           }},
         }}]}});
         const details = parsed.results[0].metric_details;
-        const expectedText = key => Benchmarks.metricCell(details[key]).children[1].textContent;
+        const expectedText = key => Format.metricCell(details[key]).children[1].textContent;
         console.log(JSON.stringify({{
           noTolerance: expectedText('no_tolerance'),
           noBaselineValue: expectedText('no_baseline_value'),

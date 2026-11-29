@@ -370,8 +370,17 @@ def test_dashboard_marks_exempt_metric_unchecked(
     assert data["comparison"]["failures"] == []
 
 
+@pytest.mark.parametrize(
+    ("tag", "status", "findings_key"),
+    [("safe_domain", "fail", "failures"), ("stress", "warn", "warnings")],
+)
 def test_saved_anchor_run_uses_static_comparison_criteria(
-    benchmark_tree: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    benchmark_tree: Path,
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tag: str,
+    status: str,
+    findings_key: str,
 ) -> None:
     baseline_id = "klattwerk-anchors-v1"
     root = benchmark_tree / "baselines"
@@ -380,7 +389,7 @@ def test_saved_anchor_run_uses_static_comparison_criteria(
     baseline_row = {
         **SAMPLE_RESULTS[0],
         "dataset": "klattwerk_anchors",
-        "metadata": {"tags": ["safe_domain"]},
+        "metadata": {"tags": [tag]},
         "result": {"formants": {"f1_median": 400, "f4_median": 3400}},
     }
     (baseline / "results.json").write_text(json.dumps([baseline_row]))
@@ -402,12 +411,12 @@ def test_saved_anchor_run_uses_static_comparison_criteria(
     assert response.status_code == 200, response.text
     data = response.json()
     details = data["results"][0]["metric_details"]
-    assert details["formants.f1_median"]["status"] == "fail"
+    assert details["formants.f1_median"]["status"] == status
     assert details["formants.f1_median"]["allowed"] == 80
     assert data["results"][0]["metrics"]["formants.f4_median"] == 5000
     assert data["tolerance_provenance"]["formants.f1_median"] == "manifest override"
     assert data["tolerance_provenance"]["pitch.mean"] == "global"
-    assert [finding["metric"] for finding in data["comparison"]["failures"]] == [
+    assert [finding["metric"] for finding in data["comparison"][findings_key]] == [
         "formants.f1_median"
     ]
 

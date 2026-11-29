@@ -1,4 +1,4 @@
-version = "4abf20cf0eae7af2b6e9f179f91ea929fe2601ea"
+version = "ddbed23c0a30c7b0a88c504a7823e570f443b4b1"
 
 # The architecture-metrics ratchet: `make metrics-ratchet` fails when a metric moves
 # away from its target compared with the baseline; `make metrics-baseline` rewrites the
@@ -116,6 +116,8 @@ tool = "pattern"
 paths = ["web/ui-src", "src/vocal_analyzer/web/static"]
 pattern = '''(?:\bvar\(\s*|\bgetPropertyValue\(\s*["'`])--(?:amber-(?:deep|fill|ink)|azure|chalk|class-(?:androgynous|feminine|masculine)|f[123]|fog(?:-2)?|glow|grain|ink|line(?:-2)?|mint(?:-ink)?|raise|rust|vignette)(?![\w-])'''
 target = 0
+due = 2026-12-06
+pace_start = { date = 2026-11-29, value = 75 }
 
 # Native dialogs supply their own semantics (#1711).
 [metrics.metric."web.dialog_roles"]
@@ -130,6 +132,8 @@ pattern = '''(?x)
     )\s*(?P<value>["'])dialog(?P=value)
 '''
 target = 0
+due = 2026-12-13
+pace_start = { date = 2026-11-29, value = 1 }
 
 # Options passed through a variable count until the signal property is inlined (#1711).
 [metrics.metric."web.listeners_without_signal"]
@@ -153,6 +157,8 @@ pattern = '''(?x)
     )
 '''
 target = 0
+due = 2027-01-15
+pace_start = { date = 2026-11-29, value = 159 }
 
 # Count object and string patch targets, assignments, and patches through resource aliases (#1655).
 [metrics.metric."web.private_analysis_runtime_patches"]
@@ -177,6 +183,8 @@ kind = "pattern"
 file = "web/legacy-lifecycles.txt"
 pattern = '^web/app/\S+ '
 removals_tighten = true
+due = 2027-01-15
+pace_start = { date = 2026-11-29, value = 54 }
 
 # Tracked files over the 20,000-byte cap that the cap does not skip.
 [metrics.metric."repo.over_cap_files"]
@@ -212,9 +220,15 @@ target = 0.8
 "packaged-artifacts" = 78
 "repo-gates" = 13
 
+[ci_budget.slot_wait_p95]
+"benchmark-smoke.yml" = 1135
+"browser-runtime.yml" = 204
+"ci.yml" = 135
+
 # Files already over the 20,000-byte cap, with the size each may grow to.
 [file_size.ceilings]
 "src/vocal_analyzer/models/results.py" = 59802
 "src/vocal_analyzer/summaries/metric_registry.py" = 41340
+"src/vocal_analyzer/web/app.py" = 20217
 "tests/test_models/test_results.py" = 54700
 "tests/test_summaries/test_metric_registry.py" = 35408
