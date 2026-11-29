@@ -2,7 +2,8 @@ import type { InstallProgress } from './installer';
 import { packageAssets, type PackageManifest } from './manifest';
 import type { StorageUsage } from '../storage/blobs';
 import type { SpeakerCapability } from '../inference/speaker';
-import type { RestoreSummary, RestoreUndo } from '../storage/restore';
+import type { RestoreUndo } from '../storage/restore';
+import type { RestoreSummary } from '../storage/restore-plan';
 
 // Copy and arithmetic for the browser-only storage, backup and package controls.
 // Sizes use decimal units (1 MB = 1,000,000 bytes), as operating systems report them.
