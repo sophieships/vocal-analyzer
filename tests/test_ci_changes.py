@@ -210,6 +210,10 @@ def test_browser_port_sources_run_full_suite_without_packaging() -> None:
         assert not needs_packaged_artifacts([path]), path
 
 
+def test_ci_test_setup_changes_run_full_suite() -> None:
+    assert needs_full_suite([".github/actions/ci-test-setup/action.yml"])
+
+
 def test_image_build_and_boot_inputs_run_packaged_smoke() -> None:
     for path in (
         "Dockerfile",

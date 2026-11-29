@@ -31,9 +31,11 @@ RUN channel="$(sed -n 's/^channel = "\(.*\)"$/\1/p' /tmp/rust-toolchain.toml)" \
     && rustup toolchain install "$channel" --profile minimal --no-self-update \
     && echo "$channel" > /opt/rust/channel
 
+FROM ghcr.io/astral-sh/uv:0.13.5 AS uv
+
 # ---------- core: the Rust binding's wheel ----------
 FROM rust-toolchain AS core
-COPY --from=ghcr.io/astral-sh/uv:0.9.16 /uv /usr/local/bin/
+COPY --from=uv /uv /usr/local/bin/
 ENV UV_PYTHON_DOWNLOADS=never
 WORKDIR /build
 COPY rust ./rust
@@ -58,7 +60,7 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
         && rm -rf /var/lib/apt/lists/*; \
     fi
 
-COPY --from=ghcr.io/astral-sh/uv:0.9.16 /uv /uvx /usr/local/bin/
+COPY --from=uv /uv /uvx /usr/local/bin/
 
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_LINK_MODE=copy \
