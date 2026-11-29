@@ -80,6 +80,12 @@
     border-radius: var(--va-radius-sm);
     box-shadow: var(--shadow-focus);
   }
+  @media (forced-colors: active) {
+    .va-exercise-picker__main:has(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+  }
   .va-exercise-picker[data-guided] .va-exercise-picker__main > svg {
     display: none;
   }
