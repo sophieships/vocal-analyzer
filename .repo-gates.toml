@@ -1,4 +1,4 @@
-version = "e6f276eabdeb75eb160bc90b91dfed74ffcb165f"
+version = "5325d4d007eee89807e98d30e94e18eecf07a784"
 
 # The architecture-metrics ratchet: `make metrics-ratchet` fails when a metric moves
 # away from its target compared with the baseline; `make metrics-baseline` rewrites the
