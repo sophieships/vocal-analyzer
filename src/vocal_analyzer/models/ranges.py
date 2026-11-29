@@ -34,11 +34,9 @@ Validation depth (in decreasing order):
   reference profile. It is editable and useful for goal tracking, but it is
   deliberately not a gender-classification range.
 
-Future direction: today's bands act as one named reference overlay. A
-goal-profile layer (issue #100)
-will let users pick alternative overlays or turn classification off
-entirely; `MetricRanges` will be preserved and wrapped rather than
-replaced.
+Goal profiles (``models.profiles``) wrap these bands: each profile's
+``metric_targets`` holds ``MetricRanges``, and ``show_classification``
+turns classification off.
 """
 
 from __future__ import annotations

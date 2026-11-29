@@ -33,9 +33,9 @@ def format_pydantic_message(
 ) -> str:
     """Render a Pydantic error list as a one-line human-readable message.
 
-    Shared between the hand-rolled ``_format_validation_error`` in
-    ``web.api`` and the FastAPI exception handler in ``web.app`` so
-    they produce the same wire text. Strips the ``"Value error, "``
+    Shared by the FastAPI exception handler in ``web.app`` and the routes
+    that validate by hand (``jobs_api``, ``realtime_api``) so they
+    produce the same wire text. Strips the ``"Value error, "``
     prefix Pydantic emits for custom-validator failures.
     """
     parts: list[str] = []

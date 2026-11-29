@@ -175,10 +175,10 @@ class MetricDisplay:
     """A labeled, formatted metric ready to render in any output format.
 
     ``value`` is the underlying numeric value (or ``None`` for warnings and
-    other text-only entries). ``formatted_value`` is what every renderer
-    should display verbatim — keeping it on the registry guarantees the web
-    dashboard, HTML report, and Markdown report all show the same number of
-    decimal places for the same metric.
+    other text-only entries). ``formatted_value`` is the display text: the
+    HTML and Markdown reports show it verbatim, so both carry the same
+    decimal places, and the web studio shows it too except for plain Hz
+    values, which it rounds to whole numbers.
     """
 
     key: str

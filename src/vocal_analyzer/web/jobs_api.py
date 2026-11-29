@@ -244,7 +244,7 @@ async def get_job(job_id: str) -> JSONResponse:
     # result blob under "result", so a static response DTO would be false.
     """Return one durable job resource."""
     job_maintenance.expire_jobs()
-    # _load_job_record reads and JSON-parses the full result blob (analysis +
+    # _get_job_response reads and JSON-parses the full result blob (analysis +
     # timeline + embedded SVGs) for a completed job, so run it off the loop.
     return await asyncio.to_thread(_get_job_response, job_id)
 

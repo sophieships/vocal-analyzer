@@ -199,8 +199,8 @@ async def _validation_exception_handler(
     return api_error_response(
         ApiError(
             code=CODE_VALIDATION_FAILED,
-            # ``format_pydantic_message`` is shared with web.api so the
-            # text is identical regardless of which 422 path fires.
+            # ``format_pydantic_message`` is shared with the routes that
+            # validate by hand, so every 422 sends the same text.
             message=format_pydantic_message(errors) or "validation failed",
             status=422,
             # ``scrub_pydantic_errors`` strips ``ctx.error`` instances
