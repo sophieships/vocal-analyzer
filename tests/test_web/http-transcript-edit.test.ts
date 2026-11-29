@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHttpApplication } from '../../web/app/application/http';
+import { makeEditedTranscript } from './transcript-fixture';
 
 function recordingApp(answer: unknown) {
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
@@ -18,15 +19,16 @@ function recordingApp(answer: unknown) {
   return { app, calls };
 }
 
-const stored = {
-  schema: 1, edited_at: '2026-10-31T09:00:00+00:00', consumed_by: null,
+const stored = makeEditedTranscript({
+  edited_at: '2026-10-31T09:00:00+00:00',
   whisper_words: [{ text: 'Hi', start: 0.5, end: 0.9 }],
   words: [{ text: 'Hello', start: 0.5, end: 0.9, changed: true }],
-};
+});
 
 test('an edited transcript is PUT to the session as JSON words', async () => {
   const { app, calls } = recordingApp(stored);
-  await app.putSessionTranscript('s1', [{ text: 'Hello', start: 0.5, end: 0.9 }]);
+  await app.putSessionTranscript('s1', [{ text: 'Hello', start: 0.5, end: 0.9 }],
+    async () => assert.fail('Unexpected browser runtime check in the installed adapter.'));
   assert.equal(calls[0].method, 'PUT');
   assert.equal(calls[0].url, '/api/v1/sessions/s1/transcript');
   assert.deepEqual(JSON.parse(String(calls[0].body)), { words: [{ text: 'Hello', start: 0.5, end: 0.9 }] });

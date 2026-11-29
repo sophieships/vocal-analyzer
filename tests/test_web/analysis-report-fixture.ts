@@ -1,3 +1,26 @@
+import type { ReportProvenance, TimelineData } from '../../web/app/application/generated';
+
+export function makeTimeline(overrides: Partial<TimelineData> = {}): TimelineData {
+  return {
+    duration: 1, pitch_contour: [], formant_tracks: [], intensity_contour: [],
+    waveform_samples: [], waveform_sample_rate: 4000,
+    ...overrides,
+  };
+}
+
+export function makeReportProvenance(overrides: Partial<ReportProvenance> = {}): ReportProvenance {
+  return {
+    method_versions: {}, analysis_settings: {}, input_sha256: null, stored_sha256: null,
+    runtime: {
+      kind: 'browser', runtime_id: 'test-runtime',
+      runtime_manifest_sha256: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      application_sha256: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+    },
+    profile: { key: 'feminine_reference', target_bands: {}, target_directions: {}, overrides: {} },
+    ...overrides,
+  };
+}
+
 /** A report with nullable scientific values. */
 export const report = {
   analysis: {
@@ -20,13 +43,9 @@ export const report = {
     harmonicity: { mean_hnr_db: null },
     spectral_tilt: null,
   },
-  timeline: {
-    duration: 1,
+  timeline: makeTimeline({
     pitch_contour: [[0, null]],
     formant_tracks: [[0, null, null, null]],
-    intensity_contour: [],
-    waveform_samples: [],
-    waveform_sample_rate: 4000,
-  },
+  }),
   metrics: [{ key: 'f0', label: 'Pitch', category: 'primary', value: null }],
 };
