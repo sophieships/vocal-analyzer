@@ -3,11 +3,11 @@ import test, { type TestContext } from 'node:test';
 import { createHttpApplication } from '../../web/app/application/http';
 import { httpEnvironment } from './http-environment-fixture';
 
-function mockDeadline(t: TestContext) {
+function mockDeadline(t: TestContext, name = 'TimeoutError') {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   t.mock.method(AbortSignal, 'timeout', (ms: number) => {
     const timeout = new AbortController();
-    setTimeout(() => timeout.abort(new DOMException('Deadline elapsed', 'TimeoutError')), ms);
+    setTimeout(() => timeout.abort(new DOMException('Deadline elapsed', name)), ms);
     return timeout.signal;
   });
 }
@@ -44,7 +44,18 @@ test('the deadline still applies while reading a response body', async (t) => {
   await failure;
 });
 
-test('a caller abort remains AbortError when it happens before the deadline', async (t) => {
+test('a deadline with an AbortError reason still reports TIMEOUT', async (t) => {
+  mockDeadline(t, 'AbortError');
+  const app = createHttpApplication(httpEnvironment(stalledFetch));
+  const failure = assert.rejects(app.getConfig(), { code: 'TIMEOUT' });
+  t.mock.timers.tick(30_000);
+  await failure;
+});
+
+test('without AbortSignal.any, a caller abort before the deadline still reports AbortError', async (t) => {
+  const any = Object.getOwnPropertyDescriptor(AbortSignal, 'any')!;
+  Reflect.deleteProperty(AbortSignal, 'any');
+  t.after(() => { Object.defineProperty(AbortSignal, 'any', any); });
   mockDeadline(t);
   const app = createHttpApplication(httpEnvironment(stalledFetch));
   const caller = new AbortController();

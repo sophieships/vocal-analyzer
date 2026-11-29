@@ -4,6 +4,7 @@ import { ApplicationError, validate, validateSettings } from './contracts';
 import type { ContractName, Contracts, AnalysisSettings } from './contracts';
 import type { ApplicationOperations, AudioArtifact } from './operations';
 import { authorizedFetch, authErrorMessage, getKey } from '../shared/auth-fetch';
+import { combineAbortSignals } from '../shared/cancellation';
 
 interface HttpEnvironment {
   fetch: typeof fetch;
@@ -38,7 +39,8 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
   ): Promise<unknown> {
     // An audio upload can take longer than 30 seconds on a slow connection.
     const deadline = upload ? undefined : AbortSignal.timeout(30_000);
-    const signal = deadline && init.signal ? AbortSignal.any([init.signal, deadline]) : deadline ?? init.signal;
+    const combined = deadline && init.signal ? combineAbortSignals(init.signal, deadline) : undefined;
+    const signal = combined?.signal ?? deadline ?? init.signal;
     const mutates = init.method != null && init.method !== 'GET' && init.method !== 'HEAD';
     if (mutates) reads.clear();
     try {
@@ -74,6 +76,8 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       }
       signal?.throwIfAborted();
       throw error;
+    } finally {
+      combined?.dispose();
     }
   }
   async function json<K extends ContractName>(
