@@ -6,6 +6,30 @@ import { ApplicationError, validate } from '../../web/app/application/contracts'
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
 
+test('unavailable browser adapter operations reject with the capability and its name', async t => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  t.after(() => { app.dispose(); context.store.close(); });
+  await assert.rejects(app.updateConfig({whisper_model: 'small'}), {
+    code: 'CAPABILITY_UNAVAILABLE', message: 'Native transcription settings is unavailable in this browser.',
+  });
+  await assert.rejects(app.createReference('alto', new File([], 'voice.wav')), {
+    code: 'CAPABILITY_UNAVAILABLE', message: 'Speaker enrollment is unavailable in this browser.',
+  });
+  await assert.rejects(app.deleteReference('alto'), {
+    code: 'CAPABILITY_UNAVAILABLE', message: 'Speaker enrollment is unavailable in this browser.',
+  });
+  await assert.rejects(app.similarityTrajectory(), {code: 'CAPABILITY_UNAVAILABLE', message: 'Speaker similarity is unavailable in this browser.'});
+  await Promise.all([
+    assert.rejects(app.getBenchmarkHistory(), {code: 'CAPABILITY_UNAVAILABLE', message: 'Native benchmark history is unavailable in this browser.'}),
+    assert.rejects(app.getBenchmarkRun('run'), {code: 'CAPABILITY_UNAVAILABLE', message: 'Native benchmark history is unavailable in this browser.'}),
+    assert.rejects(app.getBenchmarkResults('run'), {code: 'CAPABILITY_UNAVAILABLE', message: 'Native benchmark results is unavailable in this browser.'}),
+    assert.rejects(app.getBenchmarkPerformance(), {code: 'CAPABILITY_UNAVAILABLE', message: 'Native benchmark performance is unavailable in this browser.'}),
+    assert.rejects(app.getBenchmarkTolerances(), {code: 'CAPABILITY_UNAVAILABLE', message: 'Native benchmark tolerances is unavailable in this browser.'}),
+    assert.rejects(app.compareBenchmarks('pitch', ['a', 'b']), {code: 'CAPABILITY_UNAVAILABLE', message: 'Native benchmark comparison is unavailable in this browser.'}),
+  ]);
+});
+
 test('upload saves original audio and report, reload plays, rerun replaces the original, and delete persists', async () => {
   const {context, options} = await setup();
   const app = createBrowserApplication(context);

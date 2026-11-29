@@ -142,6 +142,12 @@ test('HTTP errors preserve auth and unsupported capability semantics', async () 
     (error) => error instanceof ApplicationError && error.code === 'CAPABILITY_UNSUPPORTED',
   );
 });
+
+test('job audio and cancellation reject an invalid ID without issuing a request', async () => {
+  const app = createHttpApplication(environment(async () => assert.fail('Unexpected request')));
+  await assert.rejects(app.jobAudio(''), { code: 'CONTRACT_INVALID', message: 'A resource ID is required.' });
+  await assert.rejects(app.cancelJob(''), { code: 'CONTRACT_INVALID', message: 'A resource ID is required.' });
+});
 test('SSE tolerates keepalives, bounds reconnects and validates terminal identities', () => {
   class Source extends EventTarget {
     closed = false;
