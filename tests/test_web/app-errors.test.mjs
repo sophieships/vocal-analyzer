@@ -60,3 +60,18 @@ test('a synchronous failure while importing the shell shows an alert at the top 
   const first = window.document.body.firstElementChild;
   assert.equal(first?.querySelector('[role="alert"] .va-notice__caption')?.textContent, 'Error code UNEXPECTED_ERROR');
 });
+
+test('window error and unhandledrejection both show the application code in one alert', async (t) => {
+  const { window, doc } = await boot(new FakeServer({ items: [] }), {}, 'settings');
+  t.after(() => window.close());
+  const { ApplicationError } = window.vaTestModules;
+  const captions = () => [...doc.querySelectorAll('[role="alert"] .va-notice__caption')].map(node => node.textContent);
+
+  window.dispatchEvent(new window.ErrorEvent('error', {
+    error: new ApplicationError('STORAGE_UNAVAILABLE', 'Storage could not open.'),
+  }));
+  assert.deepEqual(captions(), ['Error code STORAGE_UNAVAILABLE']);
+
+  rejectOnWindow(window, new ApplicationError('NETWORK_ERROR', 'The server could not be reached.'));
+  assert.deepEqual(captions(), ['Error code NETWORK_ERROR']);
+});

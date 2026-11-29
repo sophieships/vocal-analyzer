@@ -66,6 +66,22 @@ test('without AbortSignal.any, a caller abort before the deadline still reports 
   await failure;
 });
 
+test('a caller signal that stays active still gets TIMEOUT at the deadline', async (t) => {
+  mockDeadline(t);
+  const app = createHttpApplication(httpEnvironment(stalledFetch));
+  const caller = new AbortController();
+  let settled = false;
+  const pending = app.sessionAudio('take', caller.signal).finally(() => { settled = true; });
+  const failure = assert.rejects(pending, { code: 'TIMEOUT' });
+
+  t.mock.timers.tick(29_999);
+  await new Promise(setImmediate);
+  assert.equal(settled, false);
+  t.mock.timers.tick(1);
+  await failure;
+  assert.equal(caller.signal.aborted, false);
+});
+
 function delayedFetch(payload: unknown): typeof fetch {
   return (_input, init) => new Promise((resolve, reject) => {
     const signal = init?.signal;
