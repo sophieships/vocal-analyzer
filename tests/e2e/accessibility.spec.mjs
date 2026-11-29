@@ -9,7 +9,7 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'The accessibility ba
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
 async function expectAccessible(page) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
+  const { violations } = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze();
   const failures = violations
     .filter(({ impact }) => impact === 'serious' || impact === 'critical')
     .map(({ id, impact, nodes }) => ({
