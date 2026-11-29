@@ -29,7 +29,7 @@ async function readingLoads() {
   await setHash(window, "recordings/s1");
   const skeleton = doc.querySelector("#dashboard-main .va-skeleton");
   assert.ok(skeleton, "the skeleton stands in while the reading loads");
-  assert.strictEqual(skeleton.querySelector(".sr-only").textContent, "Loading s1");
+  assert.strictEqual(skeleton.querySelector(".va-visually-hidden").textContent, "Loading s1");
   server.release("s1");
   await drain();
   assert.strictEqual(doc.querySelector("#dashboard-main .va-skeleton"), null, "the reading replaces the skeleton");

@@ -1,3 +1,4 @@
+import { APP_CANCELED } from '../shared/cancellation';
 /**
  * Audio playback controller using HTMLAudioElement.
  *
@@ -66,7 +67,7 @@ export class AudioController {
       };
 
       const abort = () => {
-        finish(() => reject(new DOMException('Audio loading was aborted.', 'AbortError')));
+        finish(() => reject(APP_CANCELED));
       };
 
       const onReady = () => {

@@ -50,7 +50,7 @@ buildSync({
   entryPoints: [resolve(import.meta.dirname, "web/ui-src/guide.css")],
   outfile: resolve(publicDir, "guide.css"),
   bundle: true,
-  external: ["../fonts/*"],
+  external: ["/fonts/*"],
   minify: true,
 });
 mkdirSync(resolve(publicDir, "fonts"));

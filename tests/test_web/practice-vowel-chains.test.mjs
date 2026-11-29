@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { boot, drain, storedTake } from './practice-registry-fixture.mjs';
-import { openTakeSettings } from '../web_golden/practice-take-settings.mjs';
+import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take-settings.mjs';
 
 const catalog = JSON.parse(readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url)));
 const chains = catalog.exercises.feminine_reference.items.find(item => item.id === 'resonance-target').sequences;
@@ -106,7 +106,7 @@ test('Pin reads the newest take of the current vowel and step from the live esti
     take('ee-other-estimator', 700, '2026-10-20T10:00:00Z', { chain_vowel: 'ee', chain_index: 1, chain_step: 1, dispersion_estimator: 'lpc_v0' }),
     take('oo', 900, '2026-10-10T10:00:00Z', { chain_vowel: 'oo', chain_index: 1, chain_step: 1 }),
   ]);
-  // The snapshot's controls are Take settings' Your mark; the sheet stays open over the page.
+  await pick('ee');
   await openTakeSettings(c.window, c.click);
   const control = name => [...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === name);
   const caption = () => doc.querySelector('.va-snapshot__caption').textContent;
@@ -114,7 +114,6 @@ test('Pin reads the newest take of the current vowel and step from the live esti
   const ref = () => ({ line: !doc.querySelector('.lg-ref').hidden, variant: doc.querySelector('.lg-ref').getAttribute('data-variant'),
     label: doc.querySelector('.lg-ref-label').textContent, spread: !doc.querySelector('.lg-ref-spread').hidden });
   assert.equal(ref().line, false);
-  await pick('ee');
   assert.equal(control('Snapshot').disabled, true);
   await c.click(control('Pin matching take'));
   assert.match(caption(), /^Live snapshot reference · saved take from .+ · ee, step 1 · 1100 Hz$/);
@@ -125,7 +124,9 @@ test('Pin reads the newest take of the current vowel and step from the live esti
   // The oo take was kept without its audio: the mark says so and draws apart from a playable one.
   assert.deepEqual(ref(), { line: true, variant: 'unavailable', spread: false,
     label: `900 Hz · exploration, audio unavailable · oo, step 1 · read by ${catalog.live_resonance_estimator}` });
+  await closeTakeSettings(c.window, c.click);
   await c.click(button('More complex'));
+  await openTakeSettings(c.window, c.click);
   assert.equal(control('Pin matching take').disabled, true);
   assert.equal(doc.querySelector('.va-snapshot__reason').textContent, 'Pin needs a saved take of ee, step 2.');
   await c.click(control('Clear'));
@@ -139,8 +140,11 @@ for (const [pin, expected] of [[null, null], ['Pin matching take', '5c1d2e3f-000
       exercise_id: 'resonance-target', duration_seconds: 10, chain_vowel, chain_index: 1, chain_step: 1 });
     const { c, doc, pick } = await setup(t, [take('5c1d2e3f-0000-4000-8000-0000000000ee', 'ee'), take('5c1d2e3f-0000-4000-8000-00000000000f', 'oo')]);
     await pick('ee');
-    await openTakeSettings(c.window, c.click);
-    if (pin) await c.click([...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === pin));
+    if (pin) {
+      await openTakeSettings(c.window, c.click);
+      await c.click([...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === pin));
+      await closeTakeSettings(c.window, c.click);
+    }
     await c.start();
     assert.equal(c.clients.at(-1).storedAtStart.context.snapshot_source_record_id, expected);
   });
@@ -148,7 +152,6 @@ for (const [pin, expected] of [[null, null], ['Pin matching take', '5c1d2e3f-000
 
 test('a live snapshot keeps naming its vowel after the vowel changes; the next one replaces it', async t => {
   const { c, doc, pick } = await setup(t);
-  await openTakeSettings(c.window, c.click);
   const control = name => [...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === name);
   const caption = () => doc.querySelector('.va-snapshot__caption').textContent;
   const sing = async values => {
@@ -161,6 +164,7 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   };
   await c.start();
   await sing([1160, 1200, 1180, 1170, 1190, 1180]);
+  await openTakeSettings(c.window, c.click);
   await c.click(control('Snapshot'));
   assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
   assert.equal(doc.querySelector('.lg-ref-spread').hidden, false);
@@ -168,12 +172,16 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   const live = doc.querySelector('[data-block="chain_prompt"] .va-chain-prompt__live');
   assert.equal(live.textContent, 'resonance 1180 Hz');
   assert.equal(live.getAttribute('aria-hidden'), 'true');
+  await closeTakeSettings(c.window, c.click);
   await c.stop('first');
   await c.discard();
   await pick('oo');
+  await openTakeSettings(c.window, c.click);
   assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
+  await closeTakeSettings(c.window, c.click);
   await c.start();
   await sing([900, 920, 910, 905, 915, 910]);
+  await openTakeSettings(c.window, c.click);
   await c.click(control('Snapshot'));
   assert.equal(caption(), 'Live snapshot reference · oo, step 1 · pitch near 180 Hz · 910 Hz');
   assert.equal(doc.querySelectorAll('.va-snapshot__caption').length, 1);

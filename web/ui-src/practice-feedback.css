@@ -54,19 +54,19 @@
   .va-blind__title {
     font-size: 1.5rem;
     font-weight: 600;
-    color: var(--chalk);
+    color: var(--text-1);
   }
   .va-blind__card {
     padding: 1rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--va-line);
     border-radius: 14px;
-    background: var(--raise);
+    background: var(--surface-1);
   }
   .va-blind__label {
-    color: var(--fog);
+    color: var(--text-2);
     font-size: 0.85rem;
   }
   .va-blind__focus {
-    color: var(--chalk);
+    color: var(--text-1);
   }
 }

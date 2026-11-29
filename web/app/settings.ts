@@ -7,7 +7,7 @@ import { showReferences } from './settings-references';
 import { deviceState, loadDevice } from './settings-device';
 import { optionLabel, populateOptions, settingRow } from './settings-row';
 import { populateBackendOptions, showBackendWarning, transcriptionGroup } from './settings-whisper-backend';
-import type { Contracts } from './application/contracts';
+import { ApplicationError, type Contracts } from './application/contracts';
 import { analysisDefaults, FORMANT_MODES, SIBILANT_METHODS, type AnalysisDefaults } from './settings-analysis-defaults';
 import { loadProfileSection } from './settings-profile';
 import { displayState, loadDisplay } from './settings-display';
@@ -203,12 +203,13 @@ function syncNumber(input: HTMLInputElement, value: number) {
 // A page that could not read the saved settings shows none of them, so no control can save a
 // fallback value over them.
 let loadError: HTMLElement | null = null;
-function showLoadFailure(failed: boolean) {
+function showLoadFailure(failed: boolean, error?: unknown) {
   ui.body.hidden = failed;
   loadError?.remove();
   loadError = failed ? notice({
     kind: "error", title: "Settings load failed",
-    caption: "Your saved settings couldn't be read, so they can't be changed until they load.",
+    caption: "Your saved settings couldn't be read, so they can't be changed until they load."
+      + (error instanceof ApplicationError ? " Error code " + error.code : ""),
     actions: [{ label: "Try again", onPress: () => { void activate(); } }],
   }) : null;
   if (loadError) {
@@ -277,9 +278,12 @@ async function load(call: number) {
     populateBackendOptions(ui.whisperBackendSelect, state.supportedWhisperBackends, state.capabilities,
       state.whisperBackend);
     syncControls();
-    showLoadFailure(false);
     if (state.environment === "http") {
-      void loadAuthStatus(ui.authKeyInput, ui.authStatus).then(required => { state.authRequired = required; refreshSummaries(); });
+      loadAuthStatus(ui.authKeyInput, ui.authStatus).then(required => {
+        if (call !== latestLoad) return;
+        state.authRequired = required;
+        refreshSummaries();
+      }).catch((error: unknown) => window.reportError(error));
     }
     return Promise.all([deviceLoaded, loadProfileSection({
       profiles: prof.profiles || [], profileKey: cfg.goal_profile || PROFILE_FALLBACK, chosen: cfg.goal_profile_chosen,
@@ -294,9 +298,10 @@ async function activate() {
   const main = view.querySelector("main")!;
   try {
     await load(call);
+    if (call === latestLoad) showLoadFailure(false);
   } catch (err) {
     console.warn("Settings load failed", err);
-    if (call === latestLoad) showLoadFailure(true);
+    if (call === latestLoad) showLoadFailure(true, err);
   } finally {
     if (call === latestLoad) {
       ui.outline.remove();

@@ -171,18 +171,18 @@ function orderDismissFocus() {
   notices.warn("1 of 3 files skipped", "Only WAV, MP3, AIFF, M4A and FLAC files can be analyzed.");
   assert.deepStrictEqual(read(slot).map((n) => n[1]), ["Analyzing take.wav", "1 of 3 files skipped", "Part of this reading is missing"],
     "progress first, then warnings, newest first");
-  // An error replaces the app's warning and goes first; it does not take focus from a control
-  // that is still on screen.
   const elsewhere = doc.getElementById("elsewhere");
   elsewhere.focus();
   notices.problem("Couldn't delete s1.wav", "Disk is full");
+  const appSlot = doc.getElementById("app-error-notice");
+  assert.deepStrictEqual(read(appSlot), [["error", "Couldn't delete s1.wav", "Disk is full", ["Dismiss"]]]);
   assert.deepStrictEqual(read(slot), [
-    ["error", "Couldn't delete s1.wav", "Disk is full", ["Dismiss"]],
     ["progress", "Analyzing take.wav", "Analyzing the recording…", []],
     ["warning", "Part of this reading is missing", null, []],
   ]);
   assert.strictEqual(doc.activeElement, elsewhere);
-  press(slot, "Dismiss");
+  press(appSlot, "Dismiss");
+  assert.equal(doc.querySelector('[role="alert"]'), null);
   assert.deepStrictEqual(read(slot).map((n) => n[1]), ["Analyzing take.wav", "Part of this reading is missing"]);
   elsewhere.remove();
   notices.problem("Couldn't play the recording", "NotAllowedError");
@@ -192,7 +192,7 @@ function orderDismissFocus() {
 async function loadingAndDeclined() {
   const { doc, modules } = fresh();
   const sk = modules.readingSkeleton("s1.wav");
-  assert.strictEqual(sk.querySelector(".sr-only").textContent, "Loading s1.wav");
+  assert.strictEqual(sk.querySelector(".va-visually-hidden").textContent, "Loading s1.wav");
   let asked = 0;
   const declined = modules.readingDeclined(() => { asked += 1; });
   doc.body.append(declined);

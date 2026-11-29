@@ -12,6 +12,6 @@ export default {
   example: figma.code`<li class="va-stepper__step" data-state="${state}"${current}>
   <span class="va-stepper__segment" aria-hidden="true"></span>
   <span class="va-stepper__label">Warmup</span>
-  <span class="sr-only">, ${description}</span>
+  <span class="va-visually-hidden">, ${description}</span>
 </li>`,
 };

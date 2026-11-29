@@ -113,7 +113,7 @@ export function buildSessionControls(surface: PracticeSurface) {
 export function buildSequenceControls(surface: PracticeSurface) {
   const segments = el('div', { class: 'va-practice__sequence', attrs: { 'aria-label': 'Sequence controls' } });
   for (const [action, label] of [['previous', 'Previous'], ['next', 'Next'], ['finish', 'Finish']] as const) {
-    segments.appendChild(el('button', { class: 'btn-ghost rounded-lg px-3 h-11 text-sm', text: label, attrs: { type: 'button' }, on: { click: () => segmentAction(surface, action) } }));
+    segments.appendChild(el('button', { class: 'btn-ghost', text: label, attrs: { type: 'button' }, on: { click: () => segmentAction(surface, action) } }));
   }
   segments.hidden = true;
   surface.slots.transportRow.appendChild(segments);

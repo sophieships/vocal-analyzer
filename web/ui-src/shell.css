@@ -265,6 +265,15 @@
     color: var(--text-3);
     font: var(--text-caption);
   }
+  .va-release-links nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .va-release-links a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .va-release-links:empty {
     display: none;
   }
@@ -374,7 +383,7 @@
   }
 
   /* — First run (web/app/first-run.ts): full screen, in place of the shell and the pages — */
-  html[data-first-run] body > :not(.va-first-run) {
+  html[data-first-run] body > :not(.va-first-run, #app-error-notice) {
     display: none !important;
   }
   html[data-first-run] body {

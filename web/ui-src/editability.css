@@ -3,12 +3,12 @@
  */
 @layer components {
   .edit-pencil {
-    color: var(--fog-2);
+    color: var(--text-3);
     cursor: pointer;
     transition: color 0.2s;
     text-decoration: none;
   }
   .edit-pencil:hover {
-    color: var(--amber-ink);
+    color: var(--accent-ink);
   }
 }

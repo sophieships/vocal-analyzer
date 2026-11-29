@@ -27,8 +27,8 @@ export function exitOnUnhandledRejection() {
   });
 }
 
-// Serves the bundled app entry and theme script, and answers stylesheets (the
-// Tailwind bundle uses CSS jsdom's parser rejects) with empty bodies.
+// Serves the bundled app entry and theme script. jsdom has no layout, so stylesheets
+// get empty bodies.
 // Any other http(s) URL is refused, so a new external dependency fails the
 // harness; other file: URLs load normally.
 class AppShellLoader extends ResourceLoader {

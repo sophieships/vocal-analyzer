@@ -347,5 +347,8 @@ test('the server build sends a flushed delete with keepalive', async () => {
   });
   pending.defer(item('take 1', [], { commit: () => http.deleteSession('take 1') }));
   dom.window.dispatchEvent(new dom.window.Event('pagehide'));
-  assert.deepEqual(calls, [{ url: '/api/v1/sessions/take%201', init: { method: 'DELETE', keepalive: true } }]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/v1/sessions/take%201');
+  assert.equal(calls[0].init?.method, 'DELETE');
+  assert.equal(calls[0].init?.keepalive, true);
 });

@@ -171,7 +171,7 @@ function enter(surface: PracticeSurface, take: Take, s: TakeState, { signal, dis
     case 'recap':
       // After Stop, the audio of a take whose save failed is offered beside the status message.
       take.shown = finishSession(surface, s).then(() => {
-        if (s.recording && !s.interruption) ui.status.append(" ", recordingDownloadButton(s.recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
+        if (s.recording && !s.interruption) ui.status.append(" ", recordingDownloadButton(s.recording, "btn-ghost"));
       });
       return;
     case 'closed':
@@ -199,7 +199,7 @@ function endStartup(surface: PracticeSurface, take: Take, s: Ended) {
     if (run.takeWriter === take.writer) run.takeWriter = null;
   }
   resetTransport(surface, s.message!);
-  if (s.recording) ui.status.append(" ", recordingDownloadButton(s.recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
+  if (s.recording) ui.status.append(" ", recordingDownloadButton(s.recording, "btn-ghost"));
 }
 
 // The client reports; the take's machine decides. A take that dropped mid-way keeps what it

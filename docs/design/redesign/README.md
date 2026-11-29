@@ -51,13 +51,11 @@ its name.
 
 ### Token names that differ from Figma
 
-Four of the design system's names are already taken. Tailwind emits theme variables with three of them, and its utilities read them (`.rounded-sm` reads `--radius-sm`); `tokens.css` is unlayered, so it would override Tailwind's `@layer theme` values. The shipped tokens use the fourth. These four are prefixed in `tokens.css`, and the names they collide with keep their values:
+Four custom properties keep the `va-` prefix used by the web app's components.
 
-| Figma / brief name | Value | Name in `tokens.css` | Clashes with |
-|---|---|---|---|
-| `radius/sm` (`--radius-sm`) | 8px | `--va-radius-sm` | Tailwind `--radius-sm` 4 px, used by `.rounded-sm` |
-| `radius/xs` (`--radius-xs`) | 3px | `--va-radius-xs` | Tailwind default `--radius-xs` |
-| brief `--font-sans` | "Atkinson Hyperlegible Next", system-ui, sans-serif | `--va-font-sans` | Tailwind `--font-sans` (feeds `html`'s default family) |
-| `line` (`--line`) | #36353F dark, #D6D3DE light | `--va-line` | shipped `--line` (#262C38 dark, #DED8CB light), read by the old borders, rules and chart axes until their last consumer goes |
-
-No other redesign name matches a shipped `tokens.css` name, a custom property in `web/ui-src/` or a Tailwind theme variable (audited 2026-10-25, #934). `--text-*`, `--shadow-*`, `--tracking-*` and `--ease` stay out of `@theme` so Tailwind generates no utilities from them.
+| Figma / brief name | Value | Name in `tokens.css` |
+|---|---|---|
+| `radius/sm` | 8 px | `--va-radius-sm` |
+| `radius/xs` | 3 px | `--va-radius-xs` |
+| `--font-sans` | "Atkinson Hyperlegible Next", system-ui, sans-serif | `--va-font-sans` |
+| `line` | #36353F dark, #D6D3DE light | `--va-line` |

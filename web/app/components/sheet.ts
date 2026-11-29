@@ -37,9 +37,9 @@ export function hasOpenSheet(): boolean {
   return !!topSheet(document);
 }
 
-export function closeSheetsForNavigation(): boolean {
+export function closeSheetsForNavigation(destination: string | null = window.location.hash): boolean {
   const closing = [...sheets.values()].filter(({ panel, route }) =>
-    panel.ownerDocument === document && route !== window.location.hash);
+    panel.ownerDocument === document && route !== destination);
   for (const sheet of closing.reverse()) sheet.settle(false);
   return closing.length > 0;
 }

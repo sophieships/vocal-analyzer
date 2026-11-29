@@ -35,17 +35,28 @@ export async function runtimeUsableWithoutAsking(): Promise<boolean> {
  * without the sheet. "Not now", in the sheet or on a failed download, resolves false. Only the
  * runtime manifest, which gives the size, is downloaded first.
  */
-export async function confirmRuntimeDownload(place: (notice: HTMLElement) => void): Promise<boolean> {
+export async function confirmRuntimeDownload(place: (notice: HTMLElement) => void, signal?: AbortSignal,
+  waitForPrompt?: () => Promise<void> | undefined): Promise<boolean> {
+  if (signal?.aborted) return false;
   if (!device) return true;
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (pending) return joined(pending, place);
   const operations = await device();
+  if (signal?.aborted) return false;
   size ??= operations.runtimeDownloadSize().finally(() => { size = null; });
   const bytes = await size;
+  if (signal?.aborted) return false;
   if (bytes === 0) return true;
   if (pending) return joined(pending, place);
   const update = await operations.earlierRuntimeStored();
+  if (signal?.aborted) return false;
   if (pending) return joined(pending, place);
+  const wait = !update && waitForPrompt?.();
+  if (wait) {
+    await wait;
+    if (signal?.aborted) return false;
+    if (pending) return joined(pending, place);
+  }
   const question: Pending = { answered: Promise.resolve(false), notice: null, place };
   question.answered = ask(operations, bytes, opener, question, update).finally(() => { pending = null; });
   pending = question;

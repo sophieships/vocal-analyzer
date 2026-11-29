@@ -84,7 +84,7 @@ export interface ApplicationOperations {
   listSessions(cursor?: string): Promise<Contracts['SessionList']>;
   getSession(id: string): Promise<Contracts['Session']>;
   deleteSession(id: string): Promise<void>;
-  sessionAudio(id: string): Promise<AudioArtifact>;
+  sessionAudio(id: string, signal?: AbortSignal): Promise<AudioArtifact>;
   jobAudio(id: string): Promise<AudioArtifact>;
   finalizeRecording(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string): Promise<Contracts['JobAccepted']>;
   /** `original` is the file the person chose when `file` is cut from it; the browser records its SHA-256 as the analysis input. */

@@ -8,6 +8,7 @@
  */
 import { icon } from '../components/icons';
 import type { HeaderBack } from '../components/header';
+import { closeSheetsForNavigation } from '../components/sheet';
 import { el } from '../shared/dom-helpers';
 import { channelScale, metricExplain, syncHeader, type ReadingInput } from './reading';
 import * as L from './studio-logic';
@@ -115,6 +116,7 @@ function unmeasured(input: ReadingInput) {
 
 let open = false;
 let readingScroll = 0;
+let readingHash = '';
 let opener: HTMLElement | null = null;
 let header: ((config: HeaderBack | null) => void) | null = null;
 let backLabel = 'Reading';
@@ -147,6 +149,7 @@ function show(on: boolean) {
 export function openMeasurements() {
   if (open || !page()) return;
   readingScroll = window.scrollY;
+  readingHash = window.location.hash;
   opener = document.activeElement as HTMLElement | null;
   window.history.pushState({ [HISTORY_KEY]: true }, '');
   show(true);
@@ -163,6 +166,7 @@ function closeMeasurements() {
 
 function leave(restore: boolean) {
   if (!open) return;
+  if (window.location.hash === readingHash) closeSheetsForNavigation(null);
   show(false);
   syncHeader();
   if (!restore) return;

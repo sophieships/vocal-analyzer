@@ -1,8 +1,7 @@
 /*
  * Self-hosted fonts, imported by input.css. Files are copied out of @fontsource
  * by `make fonts` (web/ui-src/copy-fonts.mjs) into static/fonts/ and committed.
- * url() is resolved relative to the served bundle at /dist/app.css, hence
- * ../fonts/. Keep this weight list in sync with copy-fonts.mjs.
+ * Keep this weight list in sync with copy-fonts.mjs.
  *
  * `font-display: optional` (not swap): swap renders fallback text first and
  * swaps the real font in once it loads, reflowing every metric and heading a
@@ -17,33 +16,33 @@
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url("../fonts/archivo-latin-400-normal.woff2") format("woff2");
+  src: url("../../src/vocal_analyzer/web/static/fonts/archivo-latin-400-normal.woff2") format("woff2");
 }
 @font-face {
   font-family: "Archivo";
   font-style: normal;
   font-weight: 500;
   font-display: optional;
-  src: url("../fonts/archivo-latin-500-normal.woff2") format("woff2");
+  src: url("../../src/vocal_analyzer/web/static/fonts/archivo-latin-500-normal.woff2") format("woff2");
 }
 @font-face {
   font-family: "Archivo";
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url("../fonts/archivo-latin-600-normal.woff2") format("woff2");
+  src: url("../../src/vocal_analyzer/web/static/fonts/archivo-latin-600-normal.woff2") format("woff2");
 }
 @font-face {
   font-family: "Archivo";
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url("../fonts/archivo-latin-700-normal.woff2") format("woff2");
+  src: url("../../src/vocal_analyzer/web/static/fonts/archivo-latin-700-normal.woff2") format("woff2");
 }
 @font-face {
   font-family: "Archivo";
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url("../fonts/archivo-latin-800-normal.woff2") format("woff2");
+  src: url("../../src/vocal_analyzer/web/static/fonts/archivo-latin-800-normal.woff2") format("woff2");
 }

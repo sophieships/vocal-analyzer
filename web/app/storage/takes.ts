@@ -1,3 +1,4 @@
+import { APP_CANCELED } from '../shared/cancellation';
 import { ApplicationError } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
 import type { TakeLogRecord, TakePatch, TakeWriter } from '../application/take-log';
@@ -214,8 +215,8 @@ export class TakeLog {
         const deadline = new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => {
             const error = new ApplicationError('STORAGE_TIMEOUT', 'The take context could not be saved within 10 seconds. Save again to retry.');
-            controller.abort(error);
             reject(error);
+            controller.abort(APP_CANCELED);
           }, 10000);
         });
         const write = updating.catch(() => {}).then(() => this.update(id, snapshot, controller.signal));

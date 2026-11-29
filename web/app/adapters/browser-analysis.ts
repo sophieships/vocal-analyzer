@@ -2,6 +2,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
 import { analysisTask } from '../application/job-provenance';
 import type { JobEvent } from '../application/operations';
+import { APP_CANCELED } from '../shared/cancellation';
 import type { BrowserStore } from '../storage/store';
 import type { AnalysisProvenance } from '../storage/types';
 import type { BrowserAnalysisRuntime, AnalysisTask } from '../worker/scheduler';
@@ -42,8 +43,8 @@ export function createBrowserAnalysis(
       const {store, runtime} = ctx;
       heartbeat = setInterval(() => {
         void store.renewClaim(id, generation, owner).then(owned => {
-          if (!owned) controller.abort();
-        }, () => controller.abort());
+          if (!owned) controller.abort(APP_CANCELED);
+        }, () => controller.abort(APP_CANCELED));
       }, 20_000);
       let task = analysisTask(id, claim, ctx.identity);
       const edited = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
