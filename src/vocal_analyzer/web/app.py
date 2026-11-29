@@ -247,6 +247,7 @@ async def _internal_exception_handler(request: Request, exc: Exception) -> Respo
         response = PlainTextResponse("Internal Server Error", status_code=500)
     # ServerErrorMiddleware runs outside user middleware.
     response.headers["X-Content-Type-Options"] = "nosniff"
+    _set_security_headers(request, response)
     return response
 
 
@@ -256,10 +257,9 @@ async def _add_nosniff(request: Request, call_next: RequestResponseEndpoint) -> 
     return response
 
 
-async def _add_security_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
-    response = await call_next(request)
+def _set_security_headers(request: Request, response: Response) -> None:
     if "Content-Security-Policy" not in response.headers:
-        # The host guard runs first. Only insert an authority valid in a CSP host source.
+        # Only insert an authority valid in a CSP host source.
         # IPv6 literals use 'self' because CSP host sources cannot express them.
         authority = request.headers.get("host", "")
         connect = "connect-src 'self'"
@@ -269,6 +269,11 @@ async def _add_security_headers(request: Request, call_next: RequestResponseEndp
         response.headers["Content-Security-Policy"] = f"{_SERVED_CSP}; {connect}"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+
+
+async def _add_security_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    response = await call_next(request)
+    _set_security_headers(request, response)
     return response
 
 

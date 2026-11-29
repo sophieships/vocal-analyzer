@@ -31,6 +31,9 @@ def test_framework_api_error_envelope(method, path, status, code) -> None:
     assert payload["message"] == payload["error"]
     assert "private implementation detail" not in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == "microphone=(self), camera=(), geolocation=()"
 
 
 def test_non_api_errors_keep_their_bodies() -> None:
