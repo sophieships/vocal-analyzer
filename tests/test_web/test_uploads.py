@@ -2,14 +2,48 @@
 
 from __future__ import annotations
 
+import asyncio
+import io
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from tests.helpers.web_api import _upload
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, uploads
+
+
+def test_cancelled_upload_returns_only_after_the_writer_exits(tmp_path):
+    read_started = threading.Event()
+    release_read = threading.Event()
+
+    class GatedSource(io.BytesIO):
+        def read(self, size=-1):
+            read_started.set()
+            assert release_read.wait(timeout=5)
+            return super().read(size)
+
+    destination = tmp_path / "take.wav"
+
+    async def cancel_twice_while_writing():
+        upload = SimpleNamespace(file=GatedSource(b"abc"))
+        task = asyncio.create_task(uploads.save_bounded_upload(upload, destination, limit=10))
+        assert await asyncio.to_thread(read_started.wait, 5)
+        for _ in range(2):
+            task.cancel()
+            for _ in range(5):
+                await asyncio.sleep(0)
+        ended_while_writer_blocked = task.done()
+        release_read.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        return ended_while_writer_blocked
+
+    assert asyncio.run(cancel_twice_while_writing()) is False
+    assert destination.read_bytes() == b"abc"
 
 
 def test_health_responds_while_upload_write_waits(client, monkeypatch):

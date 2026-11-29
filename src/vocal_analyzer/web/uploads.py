@@ -60,8 +60,11 @@ async def save_bounded_upload(
     try:
         return await asyncio.shield(write_task)
     except asyncio.CancelledError:
-        # Cleanup can close the upload and remove the destination once the writer exits.
-        await asyncio.gather(write_task, return_exceptions=True)
+        # Cleanup closes the upload and removes the destination, so it must wait for
+        # the writer thread even when the request is cancelled again meanwhile.
+        while not write_task.done():
+            with suppress(asyncio.CancelledError):
+                await asyncio.wait({write_task})
         raise
 
 
