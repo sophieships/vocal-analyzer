@@ -214,8 +214,13 @@ test-perf: ## Run sustained timing/scaling contracts outside the ordinary gate
 	uv run pytest -q -m performance
 
 .PHONY: lint
-lint: ## Lint src/, tests/, benchmarks/
+lint: ## Lint src/, tests/, benchmarks/ and check their formatting
 	uv run ruff check src tests benchmarks
+	uv run ruff format --check src tests benchmarks
+
+.PHONY: format
+format: ## Format src/, tests/, benchmarks/ with ruff format
+	uv run ruff format src tests benchmarks
 
 .PHONY: typecheck
 typecheck: ## Run mypy across the whole package

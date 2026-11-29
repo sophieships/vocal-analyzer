@@ -232,7 +232,7 @@ jobs:
         run: make check-contracts
 
       - name: Lint with ruff
-        run: uv run ruff check src tests benchmarks
+        run: make lint
 
       # The sha suffix makes every run save its updated incremental cache; the
       # prefix restores the newest one for the same Python and dependency set.
