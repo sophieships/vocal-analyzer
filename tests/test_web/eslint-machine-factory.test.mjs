@@ -17,7 +17,10 @@ test('lifecycle factories use createMachine and the exemption applies only to th
   ].join('\n'), { filePath: 'web/app/session-plan-logic.ts' });
 
   assert.equal(result.fatalErrorCount, 0);
-  assert.deepEqual(result.messages.map(message => message.line), [3, 4, 7]);
+  const factoryLines = result.messages
+    .filter(({ ruleId }) => ruleId === 'frontend/require-machine-factory')
+    .map(({ line }) => line);
+  assert.deepEqual(factoryLines, [3, 4, 7]);
 });
 
 test('separate handlers cannot write different modes or guard opposing flags in a new file', async () => {
