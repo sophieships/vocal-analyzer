@@ -1,5 +1,5 @@
 {
- "commit": "3ac2576a5eb17b62b46d7dbdfb878ad73790fb98",
+ "commit": "42f1a3f5ae3bb2866e0561578f01b81a58ee6d35",
  "metrics": {
   "python.import_cycles": 0,
   "python.modules_in_cycles": 0,
@@ -20,11 +20,11 @@
   "web.shipped_token_reads": 0,
   "web.private_analysis_runtime_patches": 0,
   "web.dialog_roles": 0,
-  "web.listeners_without_signal": 158
+  "web.listeners_without_signal": 157
  },
  "detail": {
   "python.clone_percent": 0.6890630031125898,
-  "web.clone_percent": 0.3322295285314802
+  "web.clone_percent": 0.3311701223810987
  },
  "split_groups": {},
  "split_file_coupling": {},
