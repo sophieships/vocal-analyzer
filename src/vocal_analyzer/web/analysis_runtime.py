@@ -6,11 +6,15 @@ import atexit
 import logging
 import shutil
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
+from concurrent.futures import Executor, ThreadPoolExecutor
 from contextlib import nullcontext
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Unpack
+from typing import Any, ParamSpec, Unpack
+
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
@@ -57,6 +61,38 @@ _job_store: JobStore | None = None
 # worker has not returned. A queued row outside it has no worker coming, so the
 # watchdog may error it; a restart starts empty and reconcile errors those rows.
 _submitted_attempts: set[tuple[str, int]] = set()
+
+
+@dataclass(frozen=True)
+class _AnalysisResources:
+    job_store: JobStore | None
+    executor: Executor | None
+
+
+_app_resources: ContextVar[_AnalysisResources | None] = ContextVar(
+    "analysis_app_resources", default=None
+)
+
+
+class AnalysisResourcesMiddleware:
+    """Bind the app's analysis dependencies for requests and lifespan work."""
+
+    def __init__(
+        self, app: ASGIApp, *, job_store: JobStore | None, executor: Executor | None
+    ) -> None:
+        self.app = app
+        self.resources = (
+            _AnalysisResources(job_store, executor)
+            if job_store is not None or executor is not None
+            else None
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        token = _app_resources.set(self.resources)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _app_resources.reset(token)
 
 
 def _mark_job_terminal(job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
@@ -123,16 +159,25 @@ def _publish_job_update(job_id: str, job: Job) -> None:
         _event_bus.publish(job_id, JobEvent("progress", _job_event_payload(job)))
 
 
+def _configured_job_store() -> JobStore | None:
+    resources = _app_resources.get()
+    if resources is not None and resources.job_store is not None:
+        return resources.job_store
+    return _job_store
+
+
 def _get_job_store() -> JobStore:
     global _job_store
-    if _job_store is None:
-        _job_store = JobStore()
-    return _job_store
+    store = _configured_job_store()
+    if store is None:
+        store = _job_store = JobStore()
+    return store
 
 
 def job_store_root() -> Path:
     """The data root of :func:`_get_job_store`, found without opening its database."""
-    return _job_store.root if _job_store is not None else job_storage.DEFAULT_ROOT
+    store = _configured_job_store()
+    return store.root if store is not None else job_storage.DEFAULT_ROOT
 
 
 def _update_job(
@@ -215,6 +260,19 @@ def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
     )
 
 
+_WorkerArgs = ParamSpec("_WorkerArgs")
+
+
+def _bind_worker_context(worker: Callable[_WorkerArgs, None]) -> Callable[_WorkerArgs, None]:
+    """Carry the app's resources across the executor's thread boundary."""
+    context = copy_context()
+
+    def run(*args: _WorkerArgs.args, **kwargs: _WorkerArgs.kwargs) -> None:
+        context.run(worker, *args, **kwargs)
+
+    return run
+
+
 def _submit_analysis(
     job_id: str, audio_path: Path, plan: _AnalysisPlan, /, *, expect: tuple[JobStatus, int],
     **fields: Unpack[JobFieldUpdate],
@@ -229,10 +287,17 @@ def _submit_analysis(
     )
     if job is None:
         return None
+    resources = _app_resources.get()
+    executor: Executor = _executor
+    run_analysis = _run_analysis
+    if resources is not None:
+        if resources.executor is not None:
+            executor = resources.executor
+        run_analysis = _bind_worker_context(_run_analysis)
     _submitted_attempts.add((job_id, job.attempt))
     try:
-        _executor.submit(
-            _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
+        executor.submit(
+            run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
             plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
             attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
             edited_transcript=plan.edited_transcript,
