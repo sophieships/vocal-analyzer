@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from tests.helpers.realtime_caps import set_caps_after_first_frame
 from tests.helpers.streaming_audio import sine_wave
+from tests.helpers.web_api import _enter_analysis_patches
 from tests.test_web.conftest import AnalysisExecutor
 from vocal_analyzer.engine.audio import load_audio, validate_audio
 from vocal_analyzer.realtime.models import RealtimeConfig
@@ -31,16 +33,7 @@ def _receive_until(websocket, message_type: str) -> dict:
         assert message["type"] == "packet_batch"
 
 
-def test_realtime_stop_finalizes_wav_and_submits_existing_job(
-    tmp_path: Path,
-) -> None:
-    store = JobStore(tmp_path / "jobs")
-    submitted: list[tuple] = []
-
-    def submit_spy(_fn, job_id, audio_path, *args, **kwargs):
-        submitted.append((job_id, audio_path))
-
-
+def test_realtime_stop_finalizes_wav_and_submits_existing_job(client, analysis_store) -> None:
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
     config = RealtimeConfig(
         sample_rate_hz=fixture.sample_rate_hz,
@@ -48,9 +41,10 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(
     )
 
     with (
-        TestClient(create_app(job_store=store, executor=AnalysisExecutor(submit_spy))) as client,
+        ExitStack() as stack,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
+        _enter_analysis_patches(stack)
         websocket.send_json(
             {
                 "type": "start",
@@ -66,21 +60,19 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(
 
         stopped = _receive_until(websocket, "stopped")
 
-    job_id = stopped["job_id"]
-    job = store.get(job_id)
-
+    job = analysis_store.get(stopped["job_id"])
     assert job is not None
+    assert job.status == "done"
     assert job.filename == "realtime-session.wav"
     assert job.input == {
         "goal_profile": "masculine_reference",
         "pitch_floor": 75.0,
         "pitch_ceiling": 600.0,
     }
-    audio_path = store.resolve_audio_path(job.id, job.audio_path)
+    audio_path = analysis_store.resolve_audio_path(job.id, job.audio_path)
     assert audio_path is not None
     info = validate_audio(load_audio(audio_path), audio_path)
     assert info.duration_seconds == 1.1
-    assert submitted == [(job_id, audio_path)]
 
 
 def test_realtime_stop_reports_too_short_recording(tmp_path: Path, monkeypatch) -> None:
@@ -132,14 +124,8 @@ def test_realtime_websocket_reports_active_session_limit(monkeypatch) -> None:
         assert _receive_until(first, "discarded")["type"] == "discarded"
 
 
-def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) -> None:
+def test_realtime_duration_cap_finalizes_recording(client, analysis_store, monkeypatch) -> None:
     """Hitting the duration cap with analyzable audio finalizes the recording."""
-    store = JobStore(tmp_path / "jobs")
-    submitted: list[tuple] = []
-
-    def submit_spy(_fn, job_id, audio_path, *args, **kwargs):
-        submitted.append((job_id, audio_path))
-
 
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
         return RealtimeSession(config, max_duration_s=1.0, **kwargs)
@@ -149,9 +135,10 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.2)
 
     with (
-        TestClient(create_app(job_store=store, executor=AnalysisExecutor(submit_spy))) as client,
+        ExitStack() as stack,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
+        _enter_analysis_patches(stack)
         websocket.send_json(
             {
                 "type": "start",
@@ -166,12 +153,11 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
         stopped = _receive_until(websocket, "stopped")
 
     assert stopped["reason"] == "duration_cap"
-    job = store.get(stopped["job_id"])
+    job = analysis_store.get(stopped["job_id"])
     assert job is not None
+    assert job.status == "done"
     assert job.filename == "realtime-session.wav"
-    audio_path = store.resolve_audio_path(job.id, job.audio_path)
-    assert audio_path is not None
-    assert submitted == [(job.id, audio_path)]
+    assert analysis_store.resolve_audio_path(job.id, job.audio_path) is not None
 
 
 def test_realtime_duration_cap_too_short_reports_timeout(monkeypatch) -> None:
