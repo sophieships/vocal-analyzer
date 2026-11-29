@@ -80,9 +80,11 @@ Rename map for the surface PRs:
 
 `--line-2`, `--amber-deep`, `--azure`, `--f1` to `--f3`,
 `--glow`, `--grain`, `--vignette` and `--font-mono` have no direct successor.
-Benchmarks component styles and canvas charts use redesign tokens. Its results
-table uses neutral text for the classification labels. The other canvas
-readers (`studio/timeline.ts` and `compare.ts`) migrate with their surfaces.
+Benchmarks uses redesign tokens for its stylesheet, canvas charts, and inline
+styles. Benchmark outcomes use `--status-in-*` for pass, `--status-near-*` for
+warn, and `--status-out-*` for fail. The results table uses neutral text for the
+classification labels. The other canvas readers (`studio/timeline.ts` and
+`compare.ts`) migrate with their surfaces.
 
 ## Theming
 

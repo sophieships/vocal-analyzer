@@ -164,16 +164,16 @@
     font-weight: 600;
   }
   .bench-badge-pass {
-    background: color-mix(in srgb, var(--status-in-fill) 15%, transparent);
+    background: var(--status-in-fill);
     color: var(--status-in-ink);
   }
   .bench-badge-fail {
-    background: color-mix(in srgb, var(--error-ink) 15%, transparent);
-    color: var(--error-ink);
+    background: var(--status-out-fill);
+    color: var(--status-out-ink);
   }
   .bench-badge-warn {
-    background: color-mix(in srgb, var(--accent-fill) 15%, transparent);
-    color: var(--accent-ink);
+    background: var(--status-near-fill);
+    color: var(--status-near-ink);
   }
   .bench-class-masculine,
   .bench-class-androgynous,
@@ -184,10 +184,10 @@
     color: var(--status-in-ink);
   }
   .bench-metric-warn {
-    color: var(--accent-ink);
+    color: var(--status-near-ink);
   }
   .bench-metric-fail {
-    color: var(--error-ink);
+    color: var(--status-out-ink);
     font-weight: 600;
   }
   .bench-metric-expected {

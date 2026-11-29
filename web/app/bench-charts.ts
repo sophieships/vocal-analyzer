@@ -27,16 +27,17 @@ export const BenchCharts = (function () {
     function token(name: string) { return cs.getPropertyValue(name).trim(); }
     const accent = token('--accent-fill');
     const secondary = token('--text-3');
-    const passInk = token('--status-in-ink');
-    const fail = token('--error-ink');
+    const pass = token('--status-in-ink');
+    const warn = token('--status-near-ink');
+    const fail = token('--status-out-ink');
     const label = token('--text-2');
     const grid = token('--va-line');
     return {
       tick: secondary,
       label,
       grid,
-      passFill: token('--status-in-fill'),
-      passInk,
+      pass,
+      warn,
       fail,
       accent,
       secondary,
@@ -47,7 +48,7 @@ export const BenchCharts = (function () {
         borderColor: grid,
         borderWidth: 1,
       },
-      series: [accent, secondary, fail, passInk, label],
+      series: [accent, secondary, fail, pass, label],
     };
   }
 
@@ -87,9 +88,8 @@ export const BenchCharts = (function () {
       data: {
         labels: labels,
         datasets: [
-          // The status fill needs a contrasting edge against the chart card.
-          { label: 'Pass', data: passData, backgroundColor: p.passFill, borderColor: p.passInk, borderWidth: 1, stack: 'counts' },
-          { label: 'Warn', data: warnData, backgroundColor: p.accent, stack: 'counts' },
+          { label: 'Pass', data: passData, backgroundColor: p.pass, stack: 'counts' },
+          { label: 'Warn', data: warnData, backgroundColor: p.warn, stack: 'counts' },
           { label: 'Fail', data: failData, backgroundColor: p.fail, stack: 'counts' },
         ],
       },
