@@ -12,10 +12,10 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.result_payloads import PitchReferencePayload
 from benchmarks.validation import egg_f0, svd
 from benchmarks.validation.ptdb_tug import _write_bytes_atomic
 from benchmarks.validation.reference_tracks import evaluate_masked_reference
+from vocal_analyzer.benchmark_reader.result_payloads import PitchReferencePayload
 
 
 def sidecar_path(audio_path: Path) -> Path:

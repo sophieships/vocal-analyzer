@@ -7,13 +7,13 @@ import json
 
 import pytest
 
-import benchmarks.perf.paths as perf_paths
 import benchmarks.perf.run as perf_run
+from benchmarks.perf import fixture_paths, history
 
 
 class TestBuildHistoryRecord:
     def test_records_realtime_websocket_metrics(self):
-        record = perf_run._build_history_record(
+        record = history.build_history_record(
             timestamp="20260401T180000Z",
             git={},
             env={},
@@ -37,10 +37,10 @@ class TestBuildHistoryRecord:
 class TestAppendHistory:
     def test_writes_jsonl_record(self, tmp_path, monkeypatch):
         history_file = tmp_path / "history.jsonl"
-        monkeypatch.setattr(perf_run, "PERF_HISTORY_FILE", history_file)
-        monkeypatch.setattr(perf_run, "ensure_perf_layout", lambda: None)
+        monkeypatch.setattr(history, "PERF_HISTORY_FILE", history_file)
+        monkeypatch.setattr(history, "ensure_perf_layout", lambda: None)
 
-        perf_run._append_history({"timestamp": "20260401T180000Z", "both_median_ms": 123})
+        history.append_history({"timestamp": "20260401T180000Z", "both_median_ms": 123})
 
         rows = history_file.read_text().splitlines()
         assert len(rows) == 1
@@ -63,9 +63,9 @@ class TestMainValidation:
         fixture = fixtures_dir / "sample-recording.mp3"
         fixtures_dir.mkdir(parents=True)
         fixture.write_text("fixture")
-        monkeypatch.setattr(perf_paths, "FIXTURES_DIR", fixtures_dir)
+        monkeypatch.setattr(fixture_paths, "FIXTURES_DIR", fixtures_dir)
 
-        assert perf_paths.resolve_default_fixture() == fixture
+        assert fixture_paths.resolve_default_fixture() == fixture
 
     def test_rejects_missing_fixture(self, tmp_path, monkeypatch):
         fixture = tmp_path / "missing.wav"
@@ -296,7 +296,7 @@ class TestTransactionalArtifacts:
                 raise OSError("disk full")
 
         monkeypatch.setattr(perf_run, "write_json", flaky_write_json)
-        monkeypatch.setattr(perf_run, "_append_history", recorded_history.append)
+        monkeypatch.setattr(history, "append_history", recorded_history.append)
 
         with pytest.raises(
             ValueError,
@@ -320,7 +320,7 @@ class TestTransactionalArtifacts:
 
         staging_dir.mkdir(parents=True, exist_ok=True)
         (staging_dir / "stale.txt").write_text("old perf artifacts")
-        monkeypatch.setattr(perf_run, "_append_history", recorded_history.append)
+        monkeypatch.setattr(history, "append_history", recorded_history.append)
 
         perf_run._write_artifacts(
             run_dir=run_dir,

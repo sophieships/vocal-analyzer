@@ -19,7 +19,7 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
 - `benchmarks/manifest_*.py`: one corpus definition per suite; `benchmarks/suites.py` holds the
   suite registry, lane classification, subset filtering and baseline roots.
 - `download.py`, `normalize.py` (mono, downsampled to the 16 kHz analysis rate), `controls.py`, `run.py`: the pipeline stages.
-- `compare.py` (stability, bless, compare), `tolerances.py`, `validation_report.py`,
+- `compare.py` (stability, bless, compare), `validation_report.py`,
   `history.py`, `baseline_audit.py` (`make bench-audit`), `baseline_delta.py`.
 - `repeatability.py`: headline-metric spread across re-encodes of the public corpus, the evidence
   for [the band-edge tolerance](docs/design/band-edge-tolerance.md) (`make bench-repeatability`).
@@ -221,7 +221,7 @@ that run full suites and may download corpora. Hosted CI does not set it. PR CI 
 and on) and the `public-seed` robustness subset. The network-dependent PVQD fresh-run comparison
 runs weekly and on manual dispatch of the `PVQD Pilot Baseline` workflow; it skips `pitch.mean`
 for `pvqd-pt085-enss`, which differs between macOS and Linux (`BASELINE_METRIC_EXEMPTIONS` in
-`benchmarks/tolerances.py`). Local runs remain the primary gate.
+`src/vocal_analyzer/benchmark_reader/tolerances.py`). Local runs remain the primary gate.
 
 ## Artifacts and baseline policy
 
@@ -237,7 +237,7 @@ counts and artifact directory.
   audio are never committed.
 - Review comparison output before changing tolerances or baselines, and rebless in a dedicated
   commit.
-- `METRIC_TOLERANCES` in `benchmarks/tolerances.py` is the one tolerance table; baseline
+- `METRIC_TOLERANCES` in `src/vocal_analyzer/benchmark_reader/tolerances.py` is the one tolerance table; baseline
   comparison, validation reports and the browser parity gate (`spikes/praat_browser/compare.py`)
   all read it. A metric's allowed delta is the larger of its absolute term and its relative term
   times the baseline value. `voice_quality.alpha_ratio_db` and `voice_quality.hammarberg_index_db`

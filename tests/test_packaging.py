@@ -7,13 +7,10 @@ from pathlib import Path
 from zipfile import ZipFile
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-AUDIO_SUFFIXES = {".aif", ".aiff", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}
 
 
-def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> None:
-    """The built wheel ships benchmark code and public baselines while excluding
-    caches, artifacts, private-local data, perf fixtures, audio payloads, and
-    benchmark markdown filler."""
+def test_wheel_serves_benchmark_artifacts(tmp_path: Path) -> None:
+    """The installed app reads public baseline bundles from its own package."""
     dist_dir = tmp_path / "dist"
     result = subprocess.run(
         ["uv", "build", "--out-dir", str(dist_dir)],
@@ -28,41 +25,6 @@ def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> Non
 
     with ZipFile(wheels[0]) as wheel:
         names = set(wheel.namelist())
-
-    assert "benchmarks/__init__.py" in names
-    assert "benchmarks/run.py" in names
-    assert "benchmarks/perf/run.py" in names
-    # Modules imported by src/vocal_analyzer/web/benchmark_api.py must ship
-    # so the dashboard resolves them from the installed package.
-    for required in (
-        "benchmarks/history.py",
-        "benchmarks/paths.py",
-        "benchmarks/tolerances.py",
-        "benchmarks/perf/history.py",
-        "benchmarks/perf/paths.py",
-    ):
-        assert required in names, f"missing wheel member required by benchmark_api: {required}"
-    assert any(
-        name.startswith("benchmarks/baselines/public/") and name.endswith("/results.json")
-        for name in names
-    )
-
-    excluded_prefixes = (
-        "benchmarks/.artifacts/",
-        "benchmarks/.cache/",
-        "benchmarks/private_local/",
-        "benchmarks/perf/fixtures/",
-    )
-    prefix_offenders = [n for n in names if n.startswith(excluded_prefixes)]
-    assert not prefix_offenders, f"excluded-prefix paths leaked into wheel: {prefix_offenders}"
-
-    audio_offenders = [
-        n for n in names if n.startswith("benchmarks/") and Path(n).suffix.lower() in AUDIO_SUFFIXES
-    ]
-    assert not audio_offenders, f"audio payloads leaked into wheel: {audio_offenders}"
-
-    md_offenders = [n for n in names if n.startswith("benchmarks/") and n.endswith(".md")]
-    assert not md_offenders, f"benchmark markdown leaked into wheel: {md_offenders}"
 
     git_offenders = [n for n in names if n.endswith(("/.gitignore", "/.gitkeep"))]
     assert not git_offenders, f"git placeholder files leaked into wheel: {git_offenders}"
@@ -132,7 +94,9 @@ def _check_base_install(wheel: Path, core_wheel: Path, tmp_path: Path) -> None:
 
 
 def _check_installed_wheel(wheel: Path, core_wheel: Path, tmp_path: Path) -> None:
+    import json
     import socket
+    from urllib.request import urlopen
 
     from scripts.check_packaged_docs import check
 
@@ -140,19 +104,43 @@ def _check_installed_wheel(wheel: Path, core_wheel: Path, tmp_path: Path) -> Non
     outside.mkdir()
     bin_dir, env = _installed(outside, f"{wheel}[web]", str(core_wheel))
     python = bin_dir / "python"
+    missing = subprocess.run(
+        [str(python), "-c", "import benchmarks"],
+        cwd=outside,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert missing.returncode == 1
+    assert "ModuleNotFoundError: No module named 'benchmarks'" in missing.stderr
+
+    env["VOCAL_ANALYZER_DATA_DIR"] = str(outside / "data")
+    env["VOCAL_ANALYZER_CONFIG_DIR"] = str(outside / "config")
+    env["VOCAL_ANALYZER_ARTIFACTS_DIR"] = str(outside / "artifacts")
+    env["VOCAL_ANALYZER_HISTORY_DIR"] = str(outside / "history")
+    env["VOCAL_ANALYZER_RUNS_DIR"] = str(outside / "runs")
     subprocess.run(
         [
             str(python),
             "-c",
-            "from benchmarks import paths; "
-            "assert not paths.IS_CHECKOUT; "
-            "assert 'site-packages' not in str(paths.ARTIFACTS_DIR); "
-            "paths.ensure_layout()",
+            """
+from vocal_analyzer.benchmark_reader import baselines, paths
+
+assert not paths.IS_CHECKOUT
+paths.ensure_layout()
+baseline = baselines.latest_blessed_baseline("public-seed")
+assert baseline
+bundle = baselines.baseline_dir(baseline)
+assert baselines.read_json(bundle / "metadata.json")["suite"] == "public-seed"
+assert baselines.read_json(bundle / "results.json")
+""",
         ],
         check=True,
         cwd=outside,
         env=env,
     )
+    assert (outside / "runs").is_dir()
+    assert (outside / "history").is_dir()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -170,7 +158,10 @@ def _check_installed_wheel(wheel: Path, core_wheel: Path, tmp_path: Path) -> Non
         env=env,
     )
     try:
-        check(f"http://127.0.0.1:{port}")
+        base = f"http://127.0.0.1:{port}"
+        check(base)
+        with urlopen(f"{base}/api/v1/benchmarks/history", timeout=5) as response:
+            assert json.load(response) == {"records": [], "total": 0}
     finally:
         server.terminate()
         server.wait(timeout=10)

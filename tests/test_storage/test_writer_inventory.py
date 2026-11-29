@@ -130,6 +130,11 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
 
 # (module, function, operation) -> (count, where it writes)
 WRITES_ELSEWHERE: dict[tuple[str, str, str], tuple[int, str]] = {
+    ("benchmark_reader/paths.py", "ensure_layout", "mkdir"): (
+        1,
+        "the benchmark runner's cache and run directories under benchmarks/ in a checkout, "
+        "the user cache directory otherwise, or the VOCAL_ANALYZER_*_CACHE overrides",
+    ),
     ("cli/analyze_cmd.py", "analyze", "write_text"): (
         2,
         "the Markdown or HTML report at --output or beside the input audio",

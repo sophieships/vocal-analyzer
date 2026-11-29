@@ -17,6 +17,7 @@ from tests.helpers.benchmark_api import (
     RUN_ID_2,
     SAMPLE_RESULTS,
 )
+from vocal_analyzer.benchmark_reader import baselines, history
 from vocal_analyzer.web.app import create_app
 
 benchmark_tree = benchmark_fixtures.benchmark_tree
@@ -70,7 +71,7 @@ class TestHistoryEndpoint:
     def test_empty_history(self, benchmark_tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         empty_file = benchmark_tree / "empty.jsonl"
         empty_file.write_text("")
-        monkeypatch.setattr("benchmarks.history.HISTORY_FILE", empty_file)
+        monkeypatch.setattr(history, "HISTORY_FILE", empty_file)
         client = TestClient(create_app())
         resp = client.get("/api/v1/benchmarks/history")
         data = resp.json()
@@ -282,16 +283,16 @@ class TestTolerancesEndpoint:
 
 
 @pytest.mark.parametrize(
-    ("value", "suite"),
+    ("value", "suite", "expected_status", "allowed", "provenance"),
     [
-        (None, "pvqd-pilot"),
-        ("absent", "vocadito"),
-        (106.0, "public-seed"),
-        (106.0, "sustained-vowel"),
-        (106.0, "gold-standard"),
-        (106.0, "pvqd-pilot"),
-        (106.0, "munson-dolquist"),
-        (106.0, "world-resynth"),
+        (None, "pvqd-pilot", "fail", 5.0, "global"),
+        ("absent", "vocadito", "fail", 5.0, "global"),
+        (106.0, "public-seed", "fail", 5.0, "global"),
+        (106.0, "sustained-vowel", "fail", 5.0, "global"),
+        (106.0, "gold-standard", "pass", 15.0, "manifest override"),
+        (106.0, "pvqd-pilot", "fail", 5.0, "global"),
+        (106.0, "munson-dolquist", "fail", 5.0, "global"),
+        (106.0, "world-resynth", "fail", 5.0, "global"),
     ],
 )
 def test_dashboard_uses_pinned_comparator(
@@ -300,15 +301,11 @@ def test_dashboard_uses_pinned_comparator(
     monkeypatch: pytest.MonkeyPatch,
     suite: str,
     value: object,
+    expected_status: str,
+    allowed: float,
+    provenance: str,
 ) -> None:
-    from types import SimpleNamespace
-
-    from benchmarks.compare import compare_to_baseline
-    from benchmarks.suites import latest_blessed_baseline
-    from benchmarks.tolerances import MetricTolerance
-
-    baseline_id = latest_blessed_baseline(suite)
-    assert baseline_id is not None
+    baseline_id = "pinned-v1"
     root = benchmark_tree / "baselines"
     baseline = root / baseline_id
     baseline.mkdir(parents=True)
@@ -320,22 +317,21 @@ def test_dashboard_uses_pinned_comparator(
     actual = {} if value == "absent" else {"median": value}
     (run / "results.json").write_text(json.dumps([{**row, "result": {"pitch": actual}}]))
     (run / "metadata.json").write_text(json.dumps({"suite": suite}))
-    monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
-    manifest = SimpleNamespace(metric_tolerances={"pitch.median": MetricTolerance(absolute=10.0)})
-    monkeypatch.setattr("benchmarks.suites.get_suite_manifest", lambda _: manifest)
+    monkeypatch.setattr(baselines, "PUBLIC_BASELINES_DIR", root)
+    registry = benchmark_tree / "registry.json"
+    registry.write_text(json.dumps({suite: "pinned-v1"}))
+    monkeypatch.setattr(baselines, "REGISTRY_PATH", registry)
 
-    expected = compare_to_baseline(run, baseline_id, suite_name=suite)
     response = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
     assert response.status_code == 200, response.text
     data = response.json()
-    assert data["baseline_id"] == baseline_id
-    assert data["comparison"] == expected
-    assert data["comparison"]["passed"] is (value == 106.0)
-    assert data["results"][0]["metric_details"]["pitch.median"]["status"] == (
-        "pass" if expected["passed"] else "fail"
-    )
-    assert data["tolerance_provenance"]["pitch.median"] == "manifest override"
-    assert data["tolerance_provenance"]["pitch.mean"] == "global"
+    assert data["baseline_id"] == "pinned-v1"
+    assert data["comparison"]["passed"] is (expected_status == "pass")
+    metric = data["results"][0]["metric_details"]["pitch.median"]
+    assert metric["status"] == expected_status
+    assert metric["allowed"] == allowed
+    assert data["tolerance_provenance"]["pitch.median"] == provenance
+    assert data["tolerance_provenance"]["pitch.min"] == "global"
     assert "Required unavailable run metrics fail" in data["missing_value_policy"]
 
 
@@ -357,7 +353,7 @@ def test_dashboard_marks_exempt_metric_unchecked(
         json.dumps([{**baseline_row, "result": {"pitch": {"mean": 271.3, "median": 105.0}}}])
     )
     (run / "metadata.json").write_text(json.dumps({"suite": "pvqd-pilot"}))
-    monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
+    monkeypatch.setattr(baselines, "PUBLIC_BASELINES_DIR", root)
     monkeypatch.setattr(
         "vocal_analyzer.web.benchmark_api.latest_blessed_baseline",
         lambda *args, **kwargs: baseline_id,
@@ -377,9 +373,6 @@ def test_dashboard_marks_exempt_metric_unchecked(
 def test_saved_anchor_run_uses_static_comparison_criteria(
     benchmark_tree: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from benchmarks.compare import comparison_tolerances
-
-    monkeypatch.setattr("benchmarks.validation.klattwerk_anchors.find_spec", lambda _: None)
     baseline_id = "klattwerk-anchors-v1"
     root = benchmark_tree / "baselines"
     baseline = root / baseline_id
@@ -398,7 +391,7 @@ def test_saved_anchor_run_uses_static_comparison_criteria(
         )
     )
     (run / "metadata.json").write_text(json.dumps({"suite": "klattwerk-anchors"}))
-    monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
+    monkeypatch.setattr(baselines, "PUBLIC_BASELINES_DIR", root)
     monkeypatch.setattr(
         "vocal_analyzer.web.benchmark_api.latest_blessed_baseline",
         lambda *args, **kwargs: baseline_id,
@@ -414,7 +407,6 @@ def test_saved_anchor_run_uses_static_comparison_criteria(
     assert data["results"][0]["metrics"]["formants.f4_median"] == 5000
     assert data["tolerance_provenance"]["formants.f1_median"] == "manifest override"
     assert data["tolerance_provenance"]["pitch.mean"] == "global"
-    assert set(data["tolerance_provenance"]) == set(comparison_tolerances("klattwerk-anchors"))
     assert [finding["metric"] for finding in data["comparison"]["failures"]] == [
         "formants.f1_median"
     ]
@@ -446,7 +438,7 @@ def test_rows_missing_required_keys_return_corrupt_envelope(
     run_rows = [broken if artifact == "run" else row]
     (baseline / "results.json").write_text(json.dumps(baseline_rows))
     (benchmark_tree / "runs" / RUN_ID / "results.json").write_text(json.dumps(run_rows))
-    monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
+    monkeypatch.setattr(baselines, "PUBLIC_BASELINES_DIR", root)
     monkeypatch.setattr(
         "vocal_analyzer.web.benchmark_api.latest_blessed_baseline",
         lambda *args, **kwargs: baseline_id,

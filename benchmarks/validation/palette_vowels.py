@@ -14,8 +14,8 @@ from zipfile import ZipFile
 
 from benchmarks.manifest_palette import SUITE_NAME, build_manifest, ensure_archive
 from benchmarks.normalize import save_normalized_audio
-from benchmarks.paths import CORPUS_DIR
 from benchmarks.run import analysis_config_for_corridor
+from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR
 from vocal_analyzer.engine.alignment import parse_mfa_textgrid_words
 from vocal_analyzer.engine.analyzer import AnalysisWorkspace, prepare_analysis_workspace
 from vocal_analyzer.engine.audio import load_audio

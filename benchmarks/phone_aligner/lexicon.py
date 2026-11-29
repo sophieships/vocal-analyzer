@@ -11,9 +11,9 @@ never from measured formants.
 from __future__ import annotations
 
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import CACHE_DIR
 from benchmarks.phone_aligner.corpus import Utterance, fetch
 from benchmarks.phone_aligner.edits import TranscriptVariant
+from vocal_analyzer.benchmark_reader.paths import CACHE_DIR
 from vocal_analyzer.engine import pronunciation
 from vocal_analyzer.engine.pronunciation import CMUDICT_MANIFEST, CMUDICT_URL, Lexicon
 

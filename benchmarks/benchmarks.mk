@@ -38,7 +38,7 @@ bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=pub
 	@command -v jq >/dev/null 2>&1 || { echo "bench-compare requires jq"; exit 1; }
 	@tmp=$$(mktemp) && \
 	trap 'rm -f "$$tmp"' EXIT && \
-	baseline=$$(uv run python -c 'import sys; from benchmarks.suites import latest_blessed_baseline, registry_key; suite, corridor = sys.argv[1:]; name = latest_blessed_baseline(suite, corridor=corridor); sys.exit(f"No blessed baseline for registry key {registry_key(suite, corridor=corridor)!r}.") if name is None else print(name)' $(SUITE) $(CORRIDOR)) && \
+	baseline=$$(uv run python -c 'import sys; from vocal_analyzer.benchmark_reader.baselines import latest_blessed_baseline, registry_key; suite, corridor = sys.argv[1:]; name = latest_blessed_baseline(suite, corridor=corridor); sys.exit(f"No blessed baseline for registry key {registry_key(suite, corridor=corridor)!r}.") if name is None else print(name)' $(SUITE) $(CORRIDOR)) && \
 	uv run python -m benchmarks.run --suite $(SUITE) --subset $(BENCH_SUBSET) --corridor $(CORRIDOR) --json > "$$tmp" && \
 	run_dir=$$(jq -er .run_dir "$$tmp") && \
 	uv run python -m benchmarks.compare against-baseline "$$run_dir" "$$baseline" --suite $(SUITE) --subset $(BENCH_SUBSET) --exit-nonzero-on-fail && \

@@ -52,29 +52,13 @@ build-backend = "hatchling.build"
 path = "scripts/hatch_build.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/vocal_analyzer", "benchmarks"]
+packages = ["src/vocal_analyzer"]
 exclude = [
     "/src/vocal_analyzer/web/docs",
     "/src/vocal_analyzer/web/build",
-    "/benchmarks/.artifacts",
-    "/benchmarks/.cache",
-    "/benchmarks/private_local",
-    "/benchmarks/perf/fixtures",
-    "/benchmarks/**/*.aif",
-    "/benchmarks/**/*.aiff",
-    "/benchmarks/**/*.flac",
-    "/benchmarks/**/*.m4a",
-    "/benchmarks/**/*.mp3",
-    "/benchmarks/**/*.ogg",
-    "/benchmarks/**/*.wav",
-    "/benchmarks/**/*.md",
-    "/benchmarks/**/.gitignore",
-    "/benchmarks/**/.gitkeep",
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
-"benchmarks/perception/pvqd_voice_quality_v3_report.json" = "benchmarks/perception/pvqd_voice_quality_v3_report.json"
-"benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
 "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
 "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 # PEP 561 marker so downstream consumers type-check against our annotations.
@@ -82,8 +66,6 @@ exclude = [
 
 # Wheel force-includes must survive a source-distribution build too.
 [tool.hatch.build.targets.sdist.force-include]
-"benchmarks/perception/pvqd_voice_quality_v3_report.json" = "benchmarks/perception/pvqd_voice_quality_v3_report.json"
-"benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
 "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
 "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 

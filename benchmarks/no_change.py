@@ -28,7 +28,6 @@ from typing import Any
 import parselmouth
 
 from benchmarks.download import materialize_manifest
-from benchmarks.metric_lookup import flatten_numeric_metrics
 from benchmarks.no_change_stats import GroupValues, metric_statistics
 from benchmarks.no_change_strata import (
     DIFFERENT_TEXT,
@@ -39,10 +38,11 @@ from benchmarks.no_change_strata import (
     group_entries,
     speaker_of,
 )
-from benchmarks.paths import CACHE_DIR
 from benchmarks.reporting import environment_metadata, git_metadata, now_utc, write_json
 from benchmarks.suites import corpus_provenance
 from benchmarks.transfer import hash_file
+from vocal_analyzer.benchmark_reader.metric_lookup import flatten_numeric_metrics
+from vocal_analyzer.benchmark_reader.paths import CACHE_DIR
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, UnusableAudioError
 from vocal_analyzer.engine.method_versions import analysis_method_versions

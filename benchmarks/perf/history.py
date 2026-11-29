@@ -11,47 +11,93 @@ from __future__ import annotations
 
 import argparse
 import json
-import warnings
 from pathlib import Path
 
-from benchmarks.perf.paths import PERF_HISTORY_FILE, PERF_RUNS_DIR
+from benchmarks.perf.fixture_paths import ensure_perf_layout
 from benchmarks.reporting import write_json
+from vocal_analyzer.benchmark_reader import perf_history
+from vocal_analyzer.benchmark_reader.perf_paths import PERF_HISTORY_FILE, PERF_RUNS_DIR
 
 WARN_THRESHOLD = 0.15  # 15% slower triggers a warning
 FAIL_THRESHOLD = 0.30  # 30% slower triggers a failure
 
 
-# ---- history I/O -------------------------------------------------------------
+def append_history(record: dict[str, object]) -> None:
+    ensure_perf_layout()
+    with PERF_HISTORY_FILE.open("a") as fh:
+        fh.write(json.dumps(record, sort_keys=True) + "\n")
 
 
-def read_history() -> list[dict[str, object]]:
-    """Read the performance history log, oldest first."""
-    if not PERF_HISTORY_FILE.exists():
-        return []
-    rows: list[dict[str, object]] = []
-    try:
-        contents = PERF_HISTORY_FILE.read_text()
-    except OSError as exc:
-        raise ValueError(f"Failed to read history file {PERF_HISTORY_FILE}: {exc}") from exc
-    for line_number, line in enumerate(contents.splitlines(), start=1):
-        if not line.strip():
-            continue
-        try:
-            payload = json.loads(line)
-        except json.JSONDecodeError:
-            warnings.warn(
-                f"Skipping malformed performance history row {line_number} in {PERF_HISTORY_FILE}.",
-                stacklevel=2,
-            )
-            continue
-        if isinstance(payload, dict):
-            rows.append(payload)
-    return rows
+def build_history_record(
+    *,
+    timestamp: str,
+    git: dict[str, object],
+    env: dict[str, str],
+    file_info: dict[str, object],
+    analysis: dict[str, object],
+    memory: dict[str, float],
+    scaling_linear: bool,
+    artifact_dir: str,
+    realtime: dict[str, object] | None = None,
+    realtime_exercise: dict[str, object] | None = None,
+    realtime_websocket: dict[str, object] | None = None,
+    cli: dict[str, object] | None = None,
+    web_pipeline: dict[str, object] | None = None,
+) -> dict[str, object]:
+    modes = analysis.get("modes", {})
+    both = modes.get("both", {})
+    whole = modes.get("whole", {})
+    record = {
+        "timestamp": timestamp,
+        "branch": git.get("branch", "unknown"),
+        "short_sha": git.get("short_sha", "unknown"),
+        "dirty": git.get("dirty", False),
+        "machine": env.get("machine", "unknown"),
+        "python_version": env.get("python_version", "unknown"),
+        "parselmouth_version": env.get("parselmouth_version", "unknown"),
+        "fixture_duration_s": file_info.get("duration_s"),
+        "both_median_ms": both.get("median_ms"),
+        "whole_median_ms": whole.get("median_ms"),
+        "peak_rss_mb": memory.get("peak_rss_mb"),
+        "scaling_linear": scaling_linear,
+        "artifact_dir": artifact_dir,
+    }
+    if realtime:
+        record["realtime_p95_ms"] = realtime.get("p95_ms")
+        record["realtime_packet_count"] = realtime.get("packet_count")
+    if realtime_exercise:
+        record["realtime_exercise_p95_ms"] = realtime_exercise.get("p95_ms")
+        record["realtime_exercise_packet_count"] = realtime_exercise.get("packet_count")
+    if realtime_websocket:
+        record["realtime_ws_p95_ms"] = realtime_websocket.get("p95_ms")
+        record["realtime_ws_packet_count"] = realtime_websocket.get("packet_count")
+        finalization = realtime_websocket.get("finalization", {})
+        record["realtime_ws_finalization_p95_ms"] = (
+            finalization.get("p95_ms") if isinstance(finalization, dict) else None
+        )
+    if web_pipeline:
+        phases = web_pipeline.get("phases", {})
+        total = phases.get("total", {}) if isinstance(phases, dict) else {}
+        analyze = phases.get("analyze_sound", {}) if isinstance(phases, dict) else {}
+        record["web_total_median_ms"] = total.get("median_ms") if isinstance(total, dict) else None
+        record["web_analyze_median_ms"] = (
+            analyze.get("median_ms") if isinstance(analyze, dict) else None
+        )
+    if cli:
+        analyze_cli = cli.get("analyze", {})
+        transcribe_cli = cli.get("transcribe", {})
+        record["cli_analyze_median_ms"] = (
+            analyze_cli.get("median_ms") if isinstance(analyze_cli, dict) else None
+        )
+        record["cli_transcribe_median_ms"] = (
+            transcribe_cli.get("median_ms") if isinstance(transcribe_cli, dict) else None
+        )
+    return record
 
 
 def render_history(limit: int = 10) -> str:
     """Render the most recent performance runs as a text table."""
-    rows = read_history()[-limit:]
+    rows = perf_history.read_history()[-limit:]
     if not rows:
         return "No performance benchmark history yet."
 

@@ -27,15 +27,15 @@ from statistics import median
 import numpy as np
 import parselmouth
 
-from benchmarks.compare import compare_to_baseline
-from benchmarks.metric_lookup import numeric_metric
-from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.repeatability import _formant_values
 from benchmarks.resonance_scale.corpus import split_dir
 from benchmarks.run import run_suite
-from benchmarks.suites import latest_blessed_baseline
-from benchmarks.tolerances import METRIC_TOLERANCES
 from benchmarks.validation.hillenbrand_compare import compare_run_dirs
+from vocal_analyzer.benchmark_reader.baselines import latest_blessed_baseline
+from vocal_analyzer.benchmark_reader.compare import compare_to_baseline
+from vocal_analyzer.benchmark_reader.metric_lookup import numeric_metric
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
+from vocal_analyzer.benchmark_reader.tolerances import METRIC_TOLERANCES
 from vocal_analyzer.engine.analyzer import AnalysisConfig, prepare_analysis_workspace
 from vocal_analyzer.engine.audio import SUPPORTED_EXTENSIONS, load_audio
 from vocal_analyzer.engine.formants import _compute_formant_dispersion_hz

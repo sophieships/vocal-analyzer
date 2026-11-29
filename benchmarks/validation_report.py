@@ -5,23 +5,31 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from math import isfinite, sqrt
 from pathlib import Path
 from statistics import mean, median, stdev
 from typing import Any, cast
 
-from benchmarks.compare import (
-    _allowed_delta,
-    comparison_tolerances,
-    expected_value_findings,
-    is_stress_reference,
-)
-from benchmarks.metric_lookup import flatten_numeric_metrics, numeric_metric
-from benchmarks.models import BenchmarkResultRow, ComparisonFinding, ComparisonResult, suite_lane
+from benchmarks.models import suite_lane
 from benchmarks.reporting import write_json
 from benchmarks.suites import corpus_provenance, get_suite_manifest, suite_choices
-from benchmarks.tolerances import METRIC_TOLERANCES
+from vocal_analyzer.benchmark_reader.findings import (
+    expected_value_findings,
+    is_stress_reference,
+    metric_evidence_payloads,
+)
+from vocal_analyzer.benchmark_reader.metric_lookup import flatten_numeric_metrics, numeric_metric
+from vocal_analyzer.benchmark_reader.models import (
+    BenchmarkResultRow,
+    ComparisonFinding,
+    ComparisonResult,
+)
+from vocal_analyzer.benchmark_reader.tolerances import (
+    METRIC_TOLERANCES,
+    allowed_delta,
+    comparison_tolerances,
+)
 from vocal_analyzer.summaries.evidence_tiers import PATH_EVIDENCE_TIERS, evidence_tier_for_path
 
 VALIDATION_BOUNDARY = (
@@ -434,7 +442,7 @@ def _voice_quality_comparator_agreement(
             if tolerance is None:
                 metric_payload["unchecked_count"] = int(metric_payload["unchecked_count"]) + 1
                 continue
-            if absolute_error <= _allowed_delta(tolerance, expected):
+            if absolute_error <= allowed_delta(tolerance, expected):
                 metric_payload["pass_count"] = int(metric_payload["pass_count"]) + 1
             else:
                 metric_payload["fail_count"] = int(metric_payload["fail_count"]) + 1
@@ -480,30 +488,12 @@ def _voice_quality_comparator_agreement(
 
 
 def _metric_evidence_reasons(row: BenchmarkResultRow) -> set[str]:
-    result = row.get("result")
-    if not isinstance(result, Mapping):
-        return set()
-    evidence = result.get("metric_evidence")
-    if not isinstance(evidence, Mapping):
-        return set()
     reasons: set[str] = set()
-    for payload in evidence.values():
-        if not isinstance(payload, Mapping):
-            continue
+    for payload in metric_evidence_payloads(row):
         raw_reasons = payload.get("reasons")
         if isinstance(raw_reasons, list):
             reasons.update(reason for reason in raw_reasons if isinstance(reason, str))
     return reasons
-
-
-def _metric_evidence_payloads(row: BenchmarkResultRow) -> Iterable[Mapping[str, object]]:
-    result = row.get("result")
-    if not isinstance(result, Mapping):
-        return ()
-    evidence = result.get("metric_evidence")
-    if not isinstance(evidence, Mapping):
-        return ()
-    return tuple(payload for payload in evidence.values() if isinstance(payload, Mapping))
 
 
 def _warning_expectation_summary(
@@ -640,7 +630,7 @@ def _confidence_downgrade_for_rows(rows: Sequence[BenchmarkResultRow]) -> dict[s
     evidence_count = 0
     downgraded_count = 0
     for row in rows:
-        for evidence in _metric_evidence_payloads(row):
+        for evidence in metric_evidence_payloads(row):
             confidence = evidence.get("confidence")
             if isinstance(confidence, str) and confidence:
                 evidence_count += 1

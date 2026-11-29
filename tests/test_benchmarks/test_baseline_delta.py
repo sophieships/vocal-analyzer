@@ -10,7 +10,7 @@ from typing import cast
 import pytest
 
 from benchmarks import baseline_delta
-from benchmarks.models import BenchmarkResultRow
+from vocal_analyzer.benchmark_reader.models import BenchmarkResultRow
 
 
 def _write_blessed_baseline(root: Path, baseline_name: str, rows: list[BenchmarkResultRow]) -> None:

@@ -2,13 +2,13 @@
 
 import pytest
 
+from benchmarks.perf.history import build_history_record
 from benchmarks.perf.realtime import (
     measure_exercise_scoring_latency,
     measure_realtime_stream,
     measure_session_peak_rss,
     run_spread,
 )
-from benchmarks.perf.run import _build_history_record
 
 
 def test_measure_realtime_stream_reports_latency_percentiles() -> None:
@@ -78,7 +78,7 @@ def test_measure_exercise_scoring_latency_reports_exercise_packets() -> None:
 
 
 def test_perf_history_record_includes_realtime_summary() -> None:
-    record = _build_history_record(
+    record = build_history_record(
         timestamp="20260401T180000Z",
         git={},
         env={},

@@ -133,10 +133,10 @@ def test_benchmark_run_not_found_returns_envelope():
 
 
 def test_benchmark_history_unreadable_returns_envelope(monkeypatch):
-    """Failure inside ``benchmarks.history.read_history`` surfaces as a
+    """Failure inside ``vocal_analyzer.benchmark_reader.history.read_history`` surfaces as a
     ``benchmark_history_unreadable`` 500 with the structured envelope.
     """
-    import benchmarks.history as bench_history
+    import vocal_analyzer.benchmark_reader.history as bench_history
     from vocal_analyzer.web.errors import CODE_BENCHMARK_HISTORY_UNREADABLE
 
     def raise_oserror() -> object:

@@ -33,11 +33,11 @@ import parselmouth
 
 from benchmarks.download import materialize_manifest
 from benchmarks.normalize import normalize_manifest
-from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.ptdb_expansion_markdown import render_markdown
 from benchmarks.reporting import git_metadata, timestamp_slug, write_json
-from benchmarks.suites import baseline_root, latest_blessed_baseline
 from benchmarks.validation import egg_f0, pitch_frame_metrics, ptdb_tug, ptdb_tug_rows
+from vocal_analyzer.benchmark_reader.baselines import baseline_root, latest_blessed_baseline
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 
 # REF frame k covers the 32 ms RAPT window starting at k * 10 ms, so its center is
 # 16 ms later. A probe of two rows over 0-40 ms offsets put the REF/EGG agreement

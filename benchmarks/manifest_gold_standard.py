@@ -18,7 +18,6 @@ from benchmarks.manifest_public import ARCHIVES as PUBLIC_ARCHIVES
 from benchmarks.manifest_public import CMU_JMK_ARCHIVE
 from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCHIVES
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
-from benchmarks.tolerances import MetricTolerance
 from benchmarks.validation import (
     arctic_egg,
     comparators,
@@ -26,6 +25,7 @@ from benchmarks.validation import (
     spaa_vowels,
     synthetic_formants,
 )
+from vocal_analyzer.benchmark_reader.tolerances import suite_metric_tolerances
 
 ARCHIVES: dict[str, ArchiveSpec] = {
     "ptdb_tug_speech_data": ArchiveSpec(
@@ -433,14 +433,5 @@ GOLD_STANDARD_MANIFEST = SuiteManifest(
     version="v0.6-arctic-egg-anchor",
     archives=ARCHIVES,
     entries=ENTRIES,
-    metric_tolerances={
-        "pitch.mean": MetricTolerance(absolute=30.0, relative=0.15),
-        "pitch.median": MetricTolerance(absolute=15.0, relative=0.08),
-        # KlattGrid targets are exact at synthesis time, but Burg formant
-        # extraction shifts with high F0 and formant-ceiling stressors. Suite
-        # overrides also apply to the SpAA rows that share this manifest.
-        "formants.f1_median": MetricTolerance(absolute=120.0, relative=0.08),
-        "formants.f2_median": MetricTolerance(absolute=180.0, relative=0.08),
-        "formants.f3_median": MetricTolerance(absolute=220.0, relative=0.08),
-    },
+    metric_tolerances=suite_metric_tolerances("gold-standard"),
 )

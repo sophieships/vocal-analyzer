@@ -41,7 +41,6 @@ from benchmarks.manifest_vocadito import VOCADITO_MANIFEST
 from benchmarks.manifest_world_resynth import WORLD_RESYNTH_MANIFEST
 from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.neural_pitch_report import METHODS, render_summary
-from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.pitch_hybrid import NEAREST_OCTAVE, HybridRule, hybrid_octave_hz
 from benchmarks.reporting import git_metadata, timestamp_slug, write_json
 from benchmarks.validation import pitch_frame_metrics, ptdb_tug, vocadito, world_resynth
@@ -51,6 +50,7 @@ from benchmarks.validation.reference_tracks import (
     agreement_labels,
     nearest_frame_values,
 )
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 

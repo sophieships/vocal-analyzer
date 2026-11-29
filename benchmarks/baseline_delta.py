@@ -16,10 +16,10 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import cast
 
-from benchmarks.metric_lookup import numeric_metric
-from benchmarks.models import BenchmarkResultRow
-from benchmarks.suites import baseline_root
-from benchmarks.tolerances import METRIC_TOLERANCES
+from vocal_analyzer.benchmark_reader.baselines import baseline_root
+from vocal_analyzer.benchmark_reader.metric_lookup import numeric_metric
+from vocal_analyzer.benchmark_reader.models import BenchmarkResultRow
+from vocal_analyzer.benchmark_reader.tolerances import METRIC_TOLERANCES
 
 METRIC_PATHS: tuple[str, ...] = tuple(sorted(METRIC_TOLERANCES.keys()))
 

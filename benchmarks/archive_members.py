@@ -9,8 +9,8 @@ import zipfile
 from pathlib import Path
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
-from benchmarks.paths import CORPUS_DIR
 from benchmarks.validation import vocadito
+from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR
 
 
 def _raw_entry_path(manifest: SuiteManifest, entry: CorpusEntry) -> Path:

@@ -7,8 +7,11 @@ from pathlib import Path
 import pytest
 
 from benchmarks import compare
-from benchmarks.models import BenchmarkResultRow
 from tests.helpers.benchmark_rows import benchmark_row, write_json
+from vocal_analyzer.benchmark_reader import baselines
+from vocal_analyzer.benchmark_reader.baselines import baseline_dir
+from vocal_analyzer.benchmark_reader.compare import compare_to_baseline
+from vocal_analyzer.benchmark_reader.models import BenchmarkResultRow
 
 
 def _with_severity(row: BenchmarkResultRow, severity: float) -> BenchmarkResultRow:
@@ -38,8 +41,8 @@ def test_pvqd_comparison_checks_perception_predictions(
     run_severity: float,
     expected_failures: list[tuple[str, str]],
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("pvqd-v1", "pvqd-pilot")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("pvqd-v1", "pvqd-pilot")
     baseline.mkdir(parents=True)
     write_json(
         baseline / "results.json",
@@ -50,6 +53,6 @@ def test_pvqd_comparison_checks_perception_predictions(
         [_with_severity(benchmark_row("pvqd-bl01-enss"), run_severity)],
     )
 
-    result = compare.compare_to_baseline(tmp_path / "run", "pvqd-v1", suite_name="pvqd-pilot")
+    result = compare_to_baseline(tmp_path / "run", "pvqd-v1", suite_name="pvqd-pilot")
 
     assert [(f["entry_id"], f["metric"]) for f in result["failures"]] == expected_failures

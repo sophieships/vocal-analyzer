@@ -1,16 +1,14 @@
-"""Filesystem paths for performance benchmarks."""
+"""Paths for runner-managed performance benchmark fixtures."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from benchmarks.paths import ARTIFACTS_DIR, BENCHMARKS_DIR, CACHE_DIR, IS_CHECKOUT
+from vocal_analyzer.benchmark_reader.paths import BENCHMARKS_DIR, CACHE_DIR, IS_CHECKOUT
+from vocal_analyzer.benchmark_reader.perf_paths import PERF_RUNS_DIR
 
 PERF_DIR = BENCHMARKS_DIR / "perf"
 FIXTURES_DIR = (PERF_DIR if IS_CHECKOUT else CACHE_DIR / "perf") / "fixtures"
-PERF_ARTIFACTS_DIR = ARTIFACTS_DIR / "perf"
-PERF_RUNS_DIR = PERF_ARTIFACTS_DIR / "runs"
-PERF_HISTORY_FILE = PERF_ARTIFACTS_DIR / "history.jsonl"
 DEFAULT_FIXTURE = FIXTURES_DIR / "sample-recording.wav"
 DEFAULT_FIXTURE_GLOB = "sample-recording.*"
 

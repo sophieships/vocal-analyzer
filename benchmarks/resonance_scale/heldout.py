@@ -17,8 +17,8 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.no_change import concatenate
-from benchmarks.paths import CACHE_DIR
 from benchmarks.resonance_scale.frames import SpeakerFrames, speaker_frames
+from vocal_analyzer.benchmark_reader.paths import CACHE_DIR
 
 SPLIT = "test-clean"
 MIN_FRAMES = 100

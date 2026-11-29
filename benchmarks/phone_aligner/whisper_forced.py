@@ -25,13 +25,13 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import CACHE_DIR
 from benchmarks.phone_aligner.contract import (
     PhoneAlignment,
     PhoneAlignmentRequest,
     proportional_phones,
 )
 from benchmarks.phone_aligner.corpus import fetch
+from vocal_analyzer.benchmark_reader.paths import CACHE_DIR
 from vocal_analyzer.models.transcription import TranscriptSegment
 
 REPOSITORY = "Systran/faster-whisper-small"

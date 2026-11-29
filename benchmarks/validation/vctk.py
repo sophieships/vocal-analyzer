@@ -22,9 +22,9 @@ import parselmouth
 
 from benchmarks.archive_cache import cached_file_matches, publish_with_receipt
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
-from benchmarks.paths import CORPUS_DIR
 from benchmarks.range_reader import RangeReader
 from benchmarks.validation.ptdb_tug import _write_bytes_atomic
+from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR
 
 SUITE = "vctk-continuity"
 VERSION = "vctk-0.92-mic1-v1"

@@ -10,9 +10,9 @@ from statistics import median
 import numpy as np
 import parselmouth
 
-from benchmarks.tolerances import METRIC_TOLERANCES
 from benchmarks.validation import arctic_egg_derive
 from benchmarks.validation.hillenbrand import Readings, Token
+from vocal_analyzer.benchmark_reader.tolerances import METRIC_TOLERANCES
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.formant_analysis import (

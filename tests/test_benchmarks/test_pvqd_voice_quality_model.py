@@ -7,7 +7,6 @@ from typing import cast
 
 import pytest
 
-from benchmarks.models import BenchmarkResultRow
 from benchmarks.perception.pvqd_voice_quality import (
     PVQD_PERCEPTION_MODEL_SCHEMA_VERSION,
     PVQD_VOICE_QUALITY_TARGET_NAMES,
@@ -17,6 +16,7 @@ from benchmarks.perception.pvqd_voice_quality import (
     train_pvqd_voice_quality_model,
 )
 from benchmarks.validation.pvqd import PVQDVoiceQualityTargets
+from vocal_analyzer.benchmark_reader.models import BenchmarkResultRow
 from vocal_analyzer.perception.features import FEATURE_NAMES
 
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")

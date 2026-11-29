@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks import history
+from vocal_analyzer.benchmark_reader import history as history_reader
 
 
 def test_read_history_skips_malformed_json(monkeypatch, tmp_path: Path) -> None:
@@ -20,10 +21,10 @@ def test_read_history_skips_malformed_json(monkeypatch, tmp_path: Path) -> None:
         )
         + "\n"
     )
-    monkeypatch.setattr(history, "HISTORY_FILE", history_file)
+    monkeypatch.setattr(history_reader, "HISTORY_FILE", history_file)
 
     with pytest.warns(UserWarning, match="Skipping malformed history row 2"):
-        rows = history.read_history()
+        rows = history_reader.read_history()
 
     assert [row["timestamp"] for row in rows] == [
         "2026-04-01T00:00:00Z",
@@ -33,7 +34,7 @@ def test_read_history_skips_malformed_json(monkeypatch, tmp_path: Path) -> None:
 
 def test_render_history_tolerates_partial_rows(monkeypatch) -> None:
     monkeypatch.setattr(
-        history,
+        history_reader,
         "read_history",
         lambda: [{"timestamp": "2026-04-01T00:00:00Z"}, {"suite": "public"}],
     )

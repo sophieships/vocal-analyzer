@@ -7,6 +7,8 @@ from pathlib import Path
 
 from benchmarks import compare
 from tests.helpers.benchmark_rows import benchmark_row, write_json
+from vocal_analyzer.benchmark_reader import baselines
+from vocal_analyzer.benchmark_reader.compare import compare_to_baseline
 
 
 def test_bless_run_sanitizes_paths_and_remains_comparable(
@@ -77,7 +79,7 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
         f"# Validation Report\n- Run directory: `{leaked_path}`\n- Machine: mac.lan\n"
     )
 
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
 
     destination = compare.bless_run(run_dir, "public-seed-v1")
 
@@ -106,5 +108,5 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
         "- Machine: <machine>\n"
     )
 
-    comparison = compare.compare_to_baseline(run_dir, "public-seed-v1")
+    comparison = compare_to_baseline(run_dir, "public-seed-v1")
     assert comparison["passed"] is True

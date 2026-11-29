@@ -12,10 +12,10 @@ import parselmouth
 from scipy.fft import next_fast_len, rfft, rfftfreq
 
 from benchmarks.download import download_archive
-from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.reporting import write_json
 from benchmarks.validation import openglot
 from benchmarks.validation.openglot_tables import render_tables
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.constants import DEFAULT_PITCH_FLOOR_HZ
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis

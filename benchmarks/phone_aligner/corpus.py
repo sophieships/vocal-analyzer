@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import IO
 
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR
 from benchmarks.transfer import download_with_retries
 from benchmarks.validation import svd
+from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR, DOWNLOADS_DIR
 from vocal_analyzer.engine.alignment import parse_mfa_textgrid_words
 from vocal_analyzer.models.transcription import TranscriptSegment
 

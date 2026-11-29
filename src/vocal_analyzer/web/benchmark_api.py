@@ -12,19 +12,20 @@ from typing import Any
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-import benchmarks.history as bench_history
-import benchmarks.perf.history as perf_history
-from benchmarks.compare import (
-    _allowed_delta,
-    baseline_dir,
-    compare_to_baseline,
+import vocal_analyzer.benchmark_reader.history as bench_history
+from vocal_analyzer.benchmark_reader import perf_history
+from vocal_analyzer.benchmark_reader.baselines import baseline_dir, latest_blessed_baseline
+from vocal_analyzer.benchmark_reader.compare import compare_to_baseline
+from vocal_analyzer.benchmark_reader.metric_lookup import MISSING_VALUE_POLICY, numeric_metric
+from vocal_analyzer.benchmark_reader.paths import RUNS_DIR
+from vocal_analyzer.benchmark_reader.perf_paths import PERF_RUNS_DIR
+from vocal_analyzer.benchmark_reader.tolerances import (
+    BASELINE_METRIC_EXEMPTIONS,
+    METRIC_TOLERANCES,
+    allowed_delta,
     comparison_tolerances,
+    suite_metric_tolerances,
 )
-from benchmarks.metric_lookup import MISSING_VALUE_POLICY, numeric_metric
-from benchmarks.paths import RUNS_DIR
-from benchmarks.perf.paths import PERF_RUNS_DIR
-from benchmarks.suites import latest_blessed_baseline, suite_metric_tolerances
-from benchmarks.tolerances import BASELINE_METRIC_EXEMPTIONS, METRIC_TOLERANCES
 from vocal_analyzer.web.errors import (
     CODE_BENCHMARK_HISTORY_UNREADABLE,
     CODE_BENCHMARK_RUN_CORRUPT,
@@ -369,7 +370,7 @@ def get_run_results(
                 "delta": abs(actual - expected)
                 if actual is not None and expected is not None
                 else None,
-                "allowed": _allowed_delta(tolerances[key], expected)
+                "allowed": allowed_delta(tolerances[key], expected)
                 if checked and expected is not None
                 else None,
             }

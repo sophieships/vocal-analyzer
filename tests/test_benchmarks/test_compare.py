@@ -8,9 +8,18 @@ import pytest
 
 from benchmarks import compare
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
-from benchmarks.models import SuiteManifest
-from benchmarks.tolerances import MetricTolerance
 from tests.helpers.benchmark_rows import benchmark_row, write_json
+from vocal_analyzer.benchmark_reader import baselines, tolerances
+from vocal_analyzer.benchmark_reader import compare as artifact_comparison
+from vocal_analyzer.benchmark_reader.baselines import (
+    baseline_dir,
+    corridor_from_metadata_dir,
+    suite_from_run_dir,
+)
+from vocal_analyzer.benchmark_reader.compare import compare_to_baseline
+from vocal_analyzer.benchmark_reader.findings import expected_value_findings
+from vocal_analyzer.benchmark_reader.metric_lookup import get_metric
+from vocal_analyzer.benchmark_reader.relations import relation_checks
 
 
 def _run_metadata(*, suite: str = "public-seed", dirty: bool = False) -> dict[str, object]:
@@ -51,8 +60,8 @@ def test_compare_to_baseline_reports_metric_delta_classification_flip_and_missin
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row = benchmark_row("entry-1", tags=("baseline",), pitch_label="androgynous")
@@ -67,7 +76,7 @@ def test_compare_to_baseline_reports_metric_delta_classification_flip_and_missin
     write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
     write_json(tmp_path / "run" / "results.json", [current_row, extra_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["summary"]["failure_count"] == 2
     assert result["summary"]["warning_count"] == 1
@@ -82,8 +91,8 @@ def test_compare_to_baseline_skips_optional_null_metrics(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row = benchmark_row("entry-1")
@@ -96,7 +105,7 @@ def test_compare_to_baseline_skips_optional_null_metrics(
     write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is True
     assert result["summary"] == {"failure_count": 0, "warning_count": 0}
@@ -106,8 +115,8 @@ def test_compare_to_baseline_demotes_missing_subset_rows_to_info(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     write_json(
@@ -119,7 +128,7 @@ def test_compare_to_baseline_demotes_missing_subset_rows_to_info(
     )
     write_json(tmp_path / "run" / "results.json", [benchmark_row("entry-1")])
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         tmp_path / "run",
         "public-seed-v1",
         subset="smoke",
@@ -145,8 +154,8 @@ def test_smoke_compare_fails_on_injected_metric_drift(
     measured value from 120 -> 140 (delta = 20) must surface as a
     metric_delta failure with the correct metric path.
     """
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     write_json(
@@ -158,7 +167,7 @@ def test_smoke_compare_fails_on_injected_metric_drift(
         [benchmark_row("entry-1", pitch_mean=140.0)],
     )
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         tmp_path / "run",
         "public-seed-v1",
         subset="smoke",
@@ -176,7 +185,7 @@ def test_expected_value_without_tolerance_still_requires_metric(actual: float | 
     row["metadata"]["expected_values"] = {"custom": {"foo": 1.0}}
     row["result"]["custom"] = {} if actual is None else {"foo": actual}
 
-    failures, warnings = compare.expected_value_findings(row, {})
+    failures, warnings = expected_value_findings(row, {})
 
     assert warnings == []
     assert failures == (
@@ -190,8 +199,8 @@ def test_gold_standard_expected_value_drift_emits_gold_standard_deviation(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("gold-standard-v0", "gold-standard")
     baseline.mkdir(parents=True)
     anchor = GOLD_STANDARD_MANIFEST.entries[0]
     expected_pitch = anchor.expected_values["pitch"]
@@ -213,7 +222,7 @@ def test_gold_standard_expected_value_drift_emits_gold_standard_deviation(
     write_json(tmp_path / "run" / "results.json", [current_row])
     write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         tmp_path / "run",
         "gold-standard-v0",
         suite_name="gold-standard",
@@ -231,8 +240,8 @@ def test_gold_standard_expected_value_within_tolerance_does_not_emit_deviation(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("gold-standard-v0", "gold-standard")
     baseline.mkdir(parents=True)
     anchor = GOLD_STANDARD_MANIFEST.entries[0]
     expected_pitch = anchor.expected_values["pitch"]
@@ -254,7 +263,7 @@ def test_gold_standard_expected_value_within_tolerance_does_not_emit_deviation(
     write_json(tmp_path / "run" / "results.json", [current_row])
     write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         tmp_path / "run",
         "gold-standard-v0",
         suite_name="gold-standard",
@@ -267,8 +276,8 @@ def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("gold-standard-v0", "gold-standard")
     baseline.mkdir(parents=True)
     anchor = next(
         entry for entry in GOLD_STANDARD_MANIFEST.entries if entry.bucket == "external_pitch_anchor"
@@ -299,7 +308,7 @@ def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
     write_json(tmp_path / "run" / "results.json", [current_row])
     write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         tmp_path / "run",
         "gold-standard-v0",
         suite_name="gold-standard",
@@ -338,11 +347,11 @@ def test_synthetic_voice_quality_relation_checks_cpps_and_hnr_direction() -> Non
     )
     rough["result"]["voice_quality"] = {"cpps_db": 15.75}
 
-    assert compare.relation_checks([clean, breathy, rough]) == []
+    assert relation_checks([clean, breathy, rough]) == []
 
     rough["result"]["voice_quality"]["cpps_db"] = 24.0
 
-    findings = compare.relation_checks([clean, breathy, rough])
+    findings = relation_checks([clean, breathy, rough])
 
     assert any(
         finding["kind"] == "relation"
@@ -378,7 +387,7 @@ def test_synthetic_voice_quality_relation_warns_on_breathy_rough_order() -> None
     )
     rough["result"]["voice_quality"] = {"cpps_db": 19.0}
 
-    findings = compare.relation_checks([clean, breathy, rough])
+    findings = relation_checks([clean, breathy, rough])
 
     assert any(
         finding["kind"] == "relation"
@@ -402,7 +411,7 @@ def test_synthetic_voice_quality_relation_skips_duplicate_roles() -> None:
         relation_role="clean",
     )
 
-    findings = compare.relation_checks([first, second])
+    findings = relation_checks([first, second])
 
     assert findings == [
         {
@@ -421,8 +430,8 @@ def test_gold_standard_formant_expected_value_drift_emits_deviation(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("gold-standard-v0", "gold-standard")
     baseline.mkdir(parents=True)
     anchor = next(
         entry
@@ -450,7 +459,7 @@ def test_gold_standard_formant_expected_value_drift_emits_deviation(
     write_json(tmp_path / "run" / "results.json", [current_row])
     write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         tmp_path / "run",
         "gold-standard-v0",
         suite_name="gold-standard",
@@ -468,8 +477,8 @@ def test_compare_to_baseline_emits_comparator_delta_warning(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -485,7 +494,7 @@ def test_compare_to_baseline_emits_comparator_delta_warning(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is True  # comparator_delta is a warning, not a failure
     matching = [finding for finding in result["warnings"] if finding["kind"] == "comparator_delta"]
@@ -505,8 +514,8 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -518,7 +527,7 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is True
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
@@ -552,8 +561,8 @@ def test_compare_to_baseline_skips_every_malformed_comparator_shape(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -565,7 +574,7 @@ def test_compare_to_baseline_skips_every_malformed_comparator_shape(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is True, label
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"]), label
@@ -578,8 +587,8 @@ def test_compare_to_baseline_silently_ignores_bool_reported_value(
 ) -> None:
     # bool passes isinstance(_, int); compare.py rejects it explicitly and
     # emits no finding at all (compare.py:562-563).
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -595,7 +604,7 @@ def test_compare_to_baseline_silently_ignores_bool_reported_value(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is True
     assert not any(f["kind"] == "comparator_delta" for f in result["warnings"])
@@ -607,8 +616,8 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
     monkeypatch,
 ) -> None:
     """Positive control: reported value within tolerance must not fire."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -626,7 +635,7 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
@@ -646,8 +655,8 @@ def test_compare_to_baseline_skips_non_ok_comparator_status(
     """Anything other than status="ok" — including missing status — must
     never contribute comparator_delta findings, even with drift values
     present that would otherwise fire."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -664,7 +673,7 @@ def test_compare_to_baseline_skips_non_ok_comparator_status(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
     skipped = [finding for finding in result["info"] if finding["kind"] == "comparator_skipped"]
@@ -677,8 +686,8 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
     monkeypatch,
 ) -> None:
     """NaN and infinity in reported values must be ignored, not serialized."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -697,7 +706,7 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
@@ -706,8 +715,8 @@ def test_expected_warning_findings_run_without_baseline_row(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("new-control")
@@ -721,7 +730,7 @@ def test_expected_warning_findings_run_without_baseline_row(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         tmp_path / "run",
         "public-seed-v1",
         subset="robustness",
@@ -740,8 +749,8 @@ def test_expected_warning_findings_fire_on_unexpected_reason(
     monkeypatch,
 ) -> None:
     """An analyzer-emitted reason not in expected_warnings -> failure."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1")
@@ -756,7 +765,7 @@ def test_expected_warning_findings_fire_on_unexpected_reason(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is False
     unexpected = [f for f in result["failures"] if f["kind"] == "unexpected_warning_fired"]
@@ -769,8 +778,8 @@ def test_expected_warning_findings_are_per_row_independent(
     monkeypatch,
 ) -> None:
     """Two rows with different expected_warnings must not cross-contaminate."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     row_a = benchmark_row("entry-a")
@@ -794,7 +803,7 @@ def test_expected_warning_findings_are_per_row_independent(
     )
     write_json(tmp_path / "run" / "results.json", [row_a, row_b])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     warning_findings = [
         f
@@ -823,8 +832,8 @@ def test_expected_warning_handles_malformed_metric_evidence(
     monkeypatch,
 ) -> None:
     """Each defensive branch in _collect_metric_evidence_reasons stays closed."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1")
@@ -837,7 +846,7 @@ def test_expected_warning_handles_malformed_metric_evidence(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     # The "reasons_filtered" case should find "real_reason" among the reasons
     # (empty string and non-string filtered out) and produce no findings.
@@ -861,8 +870,8 @@ def test_expected_warning_lane_inactive_without_declared_list(
     monkeypatch,
 ) -> None:
     """Rows that don't opt into the lane must never surface these findings."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1")
@@ -877,7 +886,7 @@ def test_expected_warning_lane_inactive_without_declared_list(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(
         f["kind"] in {"expected_warning_missing", "unexpected_warning_fired"}
@@ -890,8 +899,8 @@ def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
     monkeypatch,
 ) -> None:
     """A metric path not present on the row is skipped, not emitted as a finding."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -907,7 +916,7 @@ def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
@@ -916,19 +925,9 @@ def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    monkeypatch.setattr(
-        "benchmarks.suites.get_suite_manifest",
-        lambda _suite_name: SuiteManifest(
-            name="public-seed",
-            version="v1",
-            archives={},
-            entries=(),
-            metric_tolerances={},
-        ),
-    )
-    monkeypatch.setattr(compare, "METRIC_TOLERANCES", {})
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    monkeypatch.setattr(tolerances, "METRIC_TOLERANCES", {})
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     current_row = benchmark_row("entry-1", pitch_median=150.0)
@@ -944,7 +943,7 @@ def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
     )
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
@@ -953,18 +952,8 @@ def test_manifest_metric_tolerance_overrides_global(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    monkeypatch.setattr(
-        "benchmarks.suites.get_suite_manifest",
-        lambda _suite_name: SuiteManifest(
-            name="public-seed",
-            version="v1",
-            archives={},
-            entries=(),
-            metric_tolerances={"pitch.mean": MetricTolerance(absolute=20.0)},
-        ),
-    )
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("gold-standard-v1", "gold-standard")
     baseline.mkdir(parents=True)
 
     write_json(
@@ -973,7 +962,9 @@ def test_manifest_metric_tolerance_overrides_global(
     )
     write_json(tmp_path / "run" / "results.json", [benchmark_row("entry-1", pitch_mean=135.0)])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(
+        tmp_path / "run", "gold-standard-v1", suite_name="gold-standard"
+    )
 
     assert result["passed"] is True
 
@@ -1006,8 +997,8 @@ def test_pvqd_pt085_pitch_mean_is_exempt_from_baseline_delta(
     bl01_mean: float,
     expected_failures: list[tuple[str, str]],
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("pvqd-v1", "pvqd-pilot")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("pvqd-v1", "pvqd-pilot")
     baseline.mkdir(parents=True)
     write_json(
         baseline / "results.json",
@@ -1026,7 +1017,7 @@ def test_pvqd_pt085_pitch_mean_is_exempt_from_baseline_delta(
         ],
     )
 
-    result = compare.compare_to_baseline(tmp_path / "run", "pvqd-v1", suite_name="pvqd-pilot")
+    result = compare_to_baseline(tmp_path / "run", "pvqd-v1", suite_name="pvqd-pilot")
 
     assert [(f["entry_id"], f["metric"]) for f in result["failures"]] == expected_failures
     assert result["passed"] is (expected_failures == [])
@@ -1060,7 +1051,7 @@ def test_relation_checks_emits_expected_failures_and_warnings() -> None:
         ),
     ]
 
-    findings = compare.relation_checks(rows)
+    findings = relation_checks(rows)
 
     assert any(
         finding["severity"] == "fail" and finding["group"] == "ravdess-actor01-emotion"
@@ -1090,7 +1081,7 @@ def test_relation_checks_falls_back_to_hz_pitch_variability_for_legacy_rows() ->
         ),
     ]
 
-    findings = compare.relation_checks(rows)
+    findings = relation_checks(rows)
 
     assert findings == [
         {
@@ -1121,7 +1112,7 @@ def test_relation_checks_warns_and_skips_mixed_pitch_variability_units(caplog) -
     ]
 
     caplog.set_level("WARNING")
-    findings = compare.relation_checks(rows)
+    findings = relation_checks(rows)
 
     assert findings == [
         {
@@ -1165,7 +1156,7 @@ def test_relation_checks_cmu_uses_all_repeatability_rows() -> None:
             pitch_median=160.0,
         ),
     ]
-    findings = compare.relation_checks(rows)
+    findings = relation_checks(rows)
     assert len(findings) == 1
     assert findings[0]["severity"] == "warn"
     assert findings[0]["group"] == "cmu-bdl-repeatability"
@@ -1198,7 +1189,7 @@ def test_relation_checks_cmu_within_threshold_no_finding() -> None:
             pitch_median=150.0,
         ),
     ]
-    findings = compare.relation_checks(rows)
+    findings = relation_checks(rows)
     assert findings == []
 
 
@@ -1217,7 +1208,7 @@ def test_relation_checks_thorsten_mixed_classifications() -> None:
             pitch_label="androgynous",
         ),
     ]
-    findings = compare.relation_checks(rows)
+    findings = relation_checks(rows)
     assert len(findings) == 1
     assert findings[0]["severity"] == "warn"
     assert "pitch classification" in findings[0]["message"]
@@ -1238,12 +1229,12 @@ def test_relation_checks_thorsten_uniform_no_finding() -> None:
             pitch_label="masculine",
         ),
     ]
-    findings = compare.relation_checks(rows)
+    findings = relation_checks(rows)
     assert findings == []
 
 
 def test_relation_checks_emits_sustained_vowel_anchor_failures() -> None:
-    findings = compare.relation_checks(
+    findings = relation_checks(
         [
             benchmark_row(
                 "spaa-a",
@@ -1307,7 +1298,7 @@ def test_bless_run_refuses_overwrite_without_force(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     run_dir = _write_bless_run(tmp_path, _run_metadata())
 
     compare.bless_run(run_dir, "test-baseline")
@@ -1351,7 +1342,7 @@ def test_bless_run_rejects_public_run_metadata(
     metadata: dict[str, object],
     match: str,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     run_dir = _write_bless_run(tmp_path, metadata)
 
     with pytest.raises(ValueError, match=match):
@@ -1364,7 +1355,7 @@ def test_bless_run_rejects_dirty_public_baseline_even_with_private_escape_hatch(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     run_dir = _write_bless_run(tmp_path, _run_metadata(dirty=True))
 
     with pytest.raises(ValueError, match="dirty run metadata"):
@@ -1379,7 +1370,7 @@ def test_bless_run_rejects_malformed_git_before_private_dirty_escape_hatch(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
+    monkeypatch.setattr(baselines, "baseline_root", lambda suite_name: tmp_path / suite_name)
     metadata = _run_metadata(suite="private-local", dirty=True)
     git = metadata["git"]
     assert isinstance(git, dict)
@@ -1398,7 +1389,7 @@ def test_bless_run_allows_dirty_private_local_only_with_escape_hatch(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
+    monkeypatch.setattr(baselines, "baseline_root", lambda suite_name: tmp_path / suite_name)
     run_dir = _write_bless_run(tmp_path, _run_metadata(suite="private-local", dirty=True))
 
     with pytest.raises(ValueError, match="--allow-dirty-private-local"):
@@ -1419,23 +1410,23 @@ def test_compare_to_baseline_raises_on_empty_baseline(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     write_json(baseline / "results.json", [])
     write_json(tmp_path / "run" / "results.json", [benchmark_row("entry-1")])
 
     with pytest.raises(ValueError, match="empty baseline"):
-        compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+        compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
 
 def test_compare_to_baseline_raises_on_empty_current_run(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     write_json(
@@ -1445,15 +1436,15 @@ def test_compare_to_baseline_raises_on_empty_current_run(
     write_json(tmp_path / "run" / "results.json", [])
 
     with pytest.raises(ValueError, match="empty run"):
-        compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+        compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
 
 def test_compare_to_baseline_detects_missing_in_current_run(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row_1 = benchmark_row("entry-1", tags=("baseline",))
@@ -1469,7 +1460,7 @@ def test_compare_to_baseline_detects_missing_in_current_run(
     )
     write_json(tmp_path / "run" / "results.json", [current_row_1])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
     missing = [w for w in result["warnings"] if w["kind"] == "missing_in_current_run"]
     assert len(missing) == 1
     assert missing[0]["entry_id"] == "entry-2"
@@ -1479,8 +1470,8 @@ def test_compare_to_baseline_handles_new_classification_metric(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row = benchmark_row("entry-1", tags=("baseline",))
@@ -1492,7 +1483,7 @@ def test_compare_to_baseline_handles_new_classification_metric(
     write_json(baseline / "results.json", [baseline_normalized])
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
     new_class = [w for w in result["warnings"] if w["kind"] == "new_classification"]
     assert len(new_class) == 1
     assert new_class[0]["metric"] == "formant_dispersion"
@@ -1619,8 +1610,8 @@ def test_compare_to_baseline_allows_legacy_baseline_rows_missing_new_science_met
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row = benchmark_row("entry-1", tags=("baseline",))
@@ -1638,7 +1629,7 @@ def test_compare_to_baseline_allows_legacy_baseline_rows_missing_new_science_met
     write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
     assert result["passed"] is True
     assert {warning["metric"] for warning in result["warnings"]} == {
         "formant_dispersion",
@@ -1649,8 +1640,8 @@ def test_compare_to_baseline_allows_legacy_rows_missing_sibilants(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row = benchmark_row("entry-1", tags=("baseline",))
@@ -1659,7 +1650,7 @@ def test_compare_to_baseline_allows_legacy_rows_missing_sibilants(
     write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
     assert result["passed"] is True
     assert result["summary"] == {"failure_count": 0, "warning_count": 0}
 
@@ -1668,8 +1659,8 @@ def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row = benchmark_row("entry-1", tags=("baseline",))
@@ -1679,7 +1670,7 @@ def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
     write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
     write_json(tmp_path / "run" / "results.json", [current_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is False
     missing = [failure for failure in result["failures"] if failure["kind"] == "missing_metric"]
@@ -1696,15 +1687,15 @@ def test_get_metric_includes_entry_id_and_path_context() -> None:
     del row["result"]["formants"]["formant_dispersion_hz"]
 
     with pytest.raises(ValueError, match="entry-1"):
-        compare._get_metric(row, "formants.formant_dispersion_hz")
+        get_metric(row, "formants.formant_dispersion_hz")
 
 
 def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row = benchmark_row("entry-1", tags=("baseline",))
@@ -1722,7 +1713,7 @@ def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
         ],
     )
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is False
     assert result["failures"] == [
@@ -1740,8 +1731,8 @@ def test_compare_to_baseline_fails_when_all_baseline_entries_crash(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     write_json(
@@ -1760,7 +1751,7 @@ def test_compare_to_baseline_fails_when_all_baseline_entries_crash(
         ],
     )
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is False
     assert result["summary"]["failure_count"] == 2
@@ -1772,8 +1763,8 @@ def test_pass_count_deduplicates_by_entry_id(
     monkeypatch,
 ) -> None:
     """One file with multiple failures should count as one failed file, not many."""
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     baseline_row = benchmark_row("entry-1", tags=("baseline",), pitch_label="androgynous")
@@ -1794,7 +1785,7 @@ def test_pass_count_deduplicates_by_entry_id(
     )
     write_json(tmp_path / "run" / "results.json", [current_row, passing_row])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    result = compare_to_baseline(tmp_path / "run", "public-seed-v1")
     assert result["summary"]["failure_count"] == 2  # metric_delta + classification_flip
     failed_files = len({f["entry_id"] for f in result["failures"] if "entry_id" in f})
     assert failed_files == 1  # but only one file failed
@@ -1808,7 +1799,7 @@ def test_suite_from_run_dir_rejects_invalid_metadata_suite(tmp_path: Path) -> No
     write_json(run_dir / "metadata.json", {"suite": None})
 
     with pytest.raises(ValueError, match="valid string 'suite' field"):
-        compare._suite_from_run_dir(run_dir, None)
+        suite_from_run_dir(run_dir, None)
 
 
 def test_suite_from_run_dir_rejects_non_object_metadata(tmp_path: Path) -> None:
@@ -1817,7 +1808,7 @@ def test_suite_from_run_dir_rejects_non_object_metadata(tmp_path: Path) -> None:
     write_json(run_dir / "metadata.json", ["public-seed"])
 
     with pytest.raises(ValueError, match="must contain a JSON object"):
-        compare._suite_from_run_dir(run_dir, None)
+        suite_from_run_dir(run_dir, None)
 
 
 def test_suite_from_run_dir_rejects_explicit_suite_mismatch(tmp_path: Path) -> None:
@@ -1826,7 +1817,7 @@ def test_suite_from_run_dir_rejects_explicit_suite_mismatch(tmp_path: Path) -> N
     write_json(run_dir / "metadata.json", {"suite": "gold-standard"})
 
     with pytest.raises(ValueError, match="does not match run metadata"):
-        compare._suite_from_run_dir(run_dir, "public-seed")
+        suite_from_run_dir(run_dir, "public-seed")
 
 
 def test_parse_args_leaves_suite_unset_for_bless(monkeypatch) -> None:
@@ -1878,7 +1869,7 @@ def test_bless_run_infers_suite_from_metadata_when_omitted(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
+    monkeypatch.setattr(baselines, "baseline_root", lambda suite_name: tmp_path / suite_name)
     run_dir = _write_bless_run(tmp_path, _run_metadata(suite="sustained-vowel"))
 
     destination = compare.bless_run(run_dir, "sustained-vowel-v1")
@@ -1918,7 +1909,7 @@ def test_compare_main_forwards_private_dirty_escape_hatch(
     tmp_path: Path,
     capsys,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
+    monkeypatch.setattr(baselines, "baseline_root", lambda suite_name: tmp_path / suite_name)
     run_dir = _write_bless_run(tmp_path, _run_metadata(suite="private-local", dirty=True))
     monkeypatch.setattr(
         compare,
@@ -1946,27 +1937,13 @@ def test_compare_main_forwards_private_dirty_escape_hatch(
 
 
 def test_compare_main_exits_cleanly_for_value_error(monkeypatch, tmp_path: Path) -> None:
+    run_dir = tmp_path / "run"
+    write_json(run_dir / "metadata.json", {"suite": "invalid"})
     monkeypatch.setattr(
-        compare,
-        "_parse_args",
-        lambda: type(
-            "Args",
-            (),
-            {
-                "command": "against-baseline",
-                "run_dir": str(tmp_path / "run"),
-                "baseline_name": "public-seed-v1",
-                "suite": None,
-            },
-        )(),
-    )
-    monkeypatch.setattr(
-        compare,
-        "compare_to_baseline",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad suite")),
+        sys, "argv", ["compare", "against-baseline", str(run_dir), "public-seed-v1"]
     )
 
-    with pytest.raises(SystemExit, match="bad suite"):
+    with pytest.raises(SystemExit, match="Unsupported benchmark suite: invalid"):
         compare.main()
 
 
@@ -1986,7 +1963,7 @@ def test_compare_main_exits_cleanly_for_runtime_error(monkeypatch, tmp_path: Pat
         )(),
     )
     monkeypatch.setattr(
-        compare,
+        artifact_comparison,
         "compare_to_baseline",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("network failure")),
     )
@@ -2023,14 +2000,14 @@ def test_suite_from_run_dir_warns_on_missing_metadata(
     caplog,
 ) -> None:
     caplog.set_level("WARNING")
-    result = compare._suite_from_run_dir(tmp_path, None)
+    result = suite_from_run_dir(tmp_path, None)
 
     assert result == "public-seed"
     assert "falling back to suite 'public-seed'" in caplog.text
 
 
 def test_relation_checks_sustained_vowel_correct_ordering_produces_no_findings() -> None:
-    findings = compare.relation_checks(
+    findings = relation_checks(
         [
             benchmark_row(
                 "spaa-a",
@@ -2077,16 +2054,16 @@ def test_corridor_from_metadata_dir_rejects_an_unknown_mode(tmp_path: Path) -> N
     write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "corridor": "sideways"})
 
     with pytest.raises(ValueError, match="Unsupported corridor mode: sideways"):
-        compare.corridor_from_metadata_dir(tmp_path)
+        corridor_from_metadata_dir(tmp_path)
 
 
 def _corridor_compare_fixture(tmp_path: Path, monkeypatch, *, run: str, baseline: str) -> Path:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline_dir = compare.baseline_dir("sustained-vowel-v1", "sustained-vowel")
-    baseline_dir.mkdir(parents=True)
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    bundle = baseline_dir("sustained-vowel-v1", "sustained-vowel")
+    bundle.mkdir(parents=True)
     row = benchmark_row("entry-1")
-    write_json(baseline_dir / "results.json", [compare._normalized_result_payload(row)])
-    write_json(baseline_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": baseline})
+    write_json(bundle / "results.json", [compare._normalized_result_payload(row)])
+    write_json(bundle / "metadata.json", {"suite": "sustained-vowel", "corridor": baseline})
     run_dir = tmp_path / "run"
     write_json(run_dir / "results.json", [row])
     write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": run})
@@ -2100,7 +2077,7 @@ def test_compare_to_baseline_rejects_a_corridor_off_run_against_a_corridor_on_ba
     run_dir = _corridor_compare_fixture(tmp_path, monkeypatch, run="off", baseline="on")
 
     with pytest.raises(ValueError, match="Corridor mismatch"):
-        compare.compare_to_baseline(run_dir, "sustained-vowel-v1", suite_name="sustained-vowel")
+        compare_to_baseline(run_dir, "sustained-vowel-v1", suite_name="sustained-vowel")
 
 
 def test_compare_to_baseline_accepts_a_matching_corridor_on_leg(
@@ -2109,7 +2086,7 @@ def test_compare_to_baseline_accepts_a_matching_corridor_on_leg(
 ) -> None:
     run_dir = _corridor_compare_fixture(tmp_path, monkeypatch, run="on", baseline="on")
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         run_dir,
         "sustained-vowel-v1",
         suite_name="sustained-vowel",
@@ -2124,13 +2101,13 @@ def test_compare_to_baseline_reports_a_missing_baseline_as_missing_not_corridor_
 ) -> None:
     # A nonexistent baseline has no metadata.json, so an early corridor check
     # would call it "corridor-off" and blame a leg mismatch for a typo'd name.
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     run_dir = tmp_path / "run"
     write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
 
     with pytest.raises(FileNotFoundError):
-        compare.compare_to_baseline(run_dir, "does-not-exist", suite_name="sustained-vowel")
+        compare_to_baseline(run_dir, "does-not-exist", suite_name="sustained-vowel")
 
 
 def test_bless_run_refuses_to_convert_a_baseline_to_the_other_corridor_leg(
@@ -2139,8 +2116,8 @@ def test_bless_run_refuses_to_convert_a_baseline_to_the_other_corridor_leg(
 ) -> None:
     # `--force` re-blesses one leg; it must never silently replace a corridor-off
     # continuity baseline with corridor-on numbers.
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    destination = compare.baseline_dir("sustained-vowel-v15", "sustained-vowel")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    destination = baseline_dir("sustained-vowel-v15", "sustained-vowel")
     destination.mkdir(parents=True)
     write_json(destination / "results.json", [benchmark_row("entry-1")])
     write_json(destination / "metadata.json", {"suite": "sustained-vowel", "corridor": "off"})
@@ -2165,8 +2142,8 @@ def test_bless_run_still_allows_reblessing_the_same_corridor_leg(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    destination = compare.baseline_dir("sustained-vowel-corridor-on-v1", "sustained-vowel")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    destination = baseline_dir("sustained-vowel-corridor-on-v1", "sustained-vowel")
     destination.mkdir(parents=True)
     write_json(destination / "results.json", [benchmark_row("entry-1")])
     write_json(destination / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
@@ -2195,8 +2172,8 @@ def test_compare_to_baseline_accepts_a_legacy_baseline_against_a_fresh_corridor_
 ) -> None:
     # The real day-one case: a bundle blessed before the corridor field existed
     # vs. a fresh run that records `corridor: "off"`.
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("sustained-vowel-v15", "sustained-vowel")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("sustained-vowel-v15", "sustained-vowel")
     baseline.mkdir(parents=True)
     row = benchmark_row("entry-1")
     write_json(baseline / "results.json", [compare._normalized_result_payload(row)])
@@ -2206,7 +2183,7 @@ def test_compare_to_baseline_accepts_a_legacy_baseline_against_a_fresh_corridor_
     write_json(run_dir / "results.json", [row])
     write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": "off"})
 
-    result = compare.compare_to_baseline(
+    result = compare_to_baseline(
         run_dir,
         "sustained-vowel-v15",
         suite_name="sustained-vowel",
@@ -2253,8 +2230,8 @@ def test_exact_stability_check_threads_the_corridor_into_both_runs(
 def test_method_version_mismatch_warns_and_still_checks_drift(
     tmp_path, monkeypatch, pitch_mean, drifts
 ):
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("methods")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("methods")
     current = benchmark_row("entry-1", pitch_mean=pitch_mean)
     current["result"]["analysis_method_version"] = {
         "pitch.mean": "2",
@@ -2262,7 +2239,7 @@ def test_method_version_mismatch_warns_and_still_checks_drift(
     }
     write_json(baseline / "results.json", [benchmark_row("entry-1")])
     write_json(tmp_path / "run" / "results.json", [current])
-    result = compare.compare_to_baseline(tmp_path / "run", "methods")
+    result = compare_to_baseline(tmp_path / "run", "methods")
     assert [
         warning["reason"]
         for warning in result["warnings"]
@@ -2272,8 +2249,8 @@ def test_method_version_mismatch_warns_and_still_checks_drift(
 
 
 def test_method_version_change_outside_compared_metrics_does_not_warn(tmp_path, monkeypatch):
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("methods")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("methods")
     current = benchmark_row("entry-1")
     # Segment count has no tolerance, and the row carries no sibilant measurements.
     current["result"]["analysis_method_version"] = {
@@ -2283,7 +2260,7 @@ def test_method_version_change_outside_compared_metrics_does_not_warn(tmp_path, 
     write_json(baseline / "results.json", [benchmark_row("entry-1")])
     write_json(tmp_path / "run" / "results.json", [current])
 
-    result = compare.compare_to_baseline(tmp_path / "run", "methods")
+    result = compare_to_baseline(tmp_path / "run", "methods")
 
     assert [
         warning

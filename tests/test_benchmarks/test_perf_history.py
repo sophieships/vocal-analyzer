@@ -5,16 +5,16 @@ import json
 
 import pytest
 
-import benchmarks.perf.history as perf_history
+from benchmarks.perf import history
 from benchmarks.perf.history import (
     _find_run_dir,
     _fraction_change,
     _load_run,
     compare_runs,
-    read_history,
     render_comparison,
     render_history,
 )
+from vocal_analyzer.benchmark_reader import perf_history
 
 
 class TestReadHistory:
@@ -31,7 +31,7 @@ class TestReadHistory:
 
         monkeypatch.setattr(perf_history, "PERF_HISTORY_FILE", BrokenPath())
         monkeypatch.setattr(
-            perf_history,
+            history,
             "_parse_args",
             lambda: argparse.Namespace(compare=None, limit=10),
         )
@@ -40,29 +40,29 @@ class TestReadHistory:
             SystemExit,
             match=r"Failed to read history file /tmp/history\.jsonl",
         ):
-            perf_history.main()
+            history.main()
 
     def test_skips_malformed_lines(self, tmp_path, monkeypatch):
         history_file = tmp_path / "history.jsonl"
         history_file.write_text('{"good": 1}\nnot-json\n{"also_good": 2}\n')
 
-        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", history_file)
+        monkeypatch.setattr(perf_history, "PERF_HISTORY_FILE", history_file)
         with pytest.warns(UserWarning, match="Skipping malformed performance history row 2"):
-            rows = read_history()
+            rows = perf_history.read_history()
         assert len(rows) == 2
 
     def test_skips_non_dict_json_lines(self, tmp_path, monkeypatch):
         history_file = tmp_path / "history.jsonl"
         history_file.write_text('{"good": 1}\n[]\n42\n{"also_good": 2}\n')
 
-        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", history_file)
-        rows = read_history()
+        monkeypatch.setattr(perf_history, "PERF_HISTORY_FILE", history_file)
+        rows = perf_history.read_history()
         assert len(rows) == 2
 
 
 class TestRenderHistory:
     def test_empty_message(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", tmp_path / "missing.jsonl")
+        monkeypatch.setattr(perf_history, "PERF_HISTORY_FILE", tmp_path / "missing.jsonl")
         output = render_history()
         assert "No performance benchmark history" in output
 
@@ -80,7 +80,7 @@ class TestRenderHistory:
             "scaling_linear": True,
         }
         history_file.write_text(json.dumps(record) + "\n")
-        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", history_file)
+        monkeypatch.setattr(perf_history, "PERF_HISTORY_FILE", history_file)
 
         output = render_history()
         assert "main" in output

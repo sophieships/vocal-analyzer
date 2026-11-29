@@ -8,8 +8,8 @@ from typing import Any
 
 import numpy as np
 
-from benchmarks.manifest_klattwerk_anchors import ANCHOR_METRIC_TOLERANCES
 from benchmarks.repeatability import DEFINITIONS, _stats, attribution, definition_matrix
+from vocal_analyzer.benchmark_reader.tolerances import ANCHOR_METRIC_TOLERANCES
 
 
 def add_nominal_errors(row: dict[str, Any]) -> None:

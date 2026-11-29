@@ -61,8 +61,8 @@ jobs:
 
       - name: Compute PVQD cache keys
         run: |
-          echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; from benchmarks.suites import manifest_for_subset; print(corpus_cache_key("pvqd-pilot", "all", manifest_for_subset("pvqd-pilot", "all")))')" >> "$GITHUB_ENV"
-          echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; from benchmarks.suites import manifest_for_subset; print(normalized_cache_key("pvqd-pilot", "all", manifest_for_subset("pvqd-pilot", "all")))')" >> "$GITHUB_ENV"
+          echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.cache_keys import corpus_cache_key; from benchmarks.suites import manifest_for_subset; print(corpus_cache_key("pvqd-pilot", "all", manifest_for_subset("pvqd-pilot", "all")))')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.cache_keys import normalized_cache_key; from benchmarks.suites import manifest_for_subset; print(normalized_cache_key("pvqd-pilot", "all", manifest_for_subset("pvqd-pilot", "all")))')" >> "$GITHUB_ENV"
 
       # GitHub deletes a cache that no run has read for seven days. This job runs once
       # a week, so it found its cache only when it started earlier in the week than the

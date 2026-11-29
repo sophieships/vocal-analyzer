@@ -28,8 +28,8 @@ Python (`src/vocal_analyzer`), top to bottom; a layer imports only layers below 
 4. `engine` and `perception` (siblings; the analyzer calls the PVQD rating at `analyzer.py:97`)
 5. `models` (dataclasses, constants, schema; no imports from above)
 
-Two inner contracts: `web.ui_catalog` sits below `web.preferences`; `benchmarks` enters the product
-through `web.benchmark_api` only and never imports `web`, `cli` or `storage` (ADR 0009). The
+Two inner contracts: `web.ui_catalog` sits below `web.preferences`; the product reads benchmark
+artifacts through `benchmark_reader` and the checkout harness sits outside the product (ADR 0009). The
 import-linter `forbidden` contracts count indirect chains, so the edge `engine.analyzer →
 engine.native_inference` (`analyzer.py:844`) is reported once more under the benchmarks contract, as a
 chain from whichever harness module the run lists first (`benchmarks.run`, `sensitivity`, `perf.measure`
@@ -135,14 +135,14 @@ the benchmark self-comparison judge it.
 
 import-linter 2.15 semantics: `:` siblings may import each other; `forbidden` contracts report indirect
 chains; an unmatched `ignore_imports` entry fails the contract. The benchmarks package stays importable
-from the repo root and from the wheel (ADR 0009).
+from the repo root. The wheel ships the artifact reader (ADR 0009).
 
 ## Falsifiable prediction
 
 After the moves land, `make fitness` passes with both known-violation lists empty, and the contract files
 differ from PR #1039's only by: the deleted known-violation entries, the three new services modules on the
-services row, the deleted `engine-core-below-native-adapter` contract, and the eight `benchmark_api`
-allowances named individually (ADR 0009). The #998 ratchet reads `python.import_cycles` 0,
+services row, the deleted `engine-core-below-native-adapter` contract, and the benchmark import
+boundary described in ADR 0009. The #998 ratchet reads `python.import_cycles` 0,
 `benchmarks.import_cycles` 0 and madge's `web.import_cycles` 0 (from 3, 1, 2): round 2's grimp
 simulation of the table shows no surviving cycle in either package once the two cycle rows are included.
 If any move needs a contract loosened to land, this ADR's layering is wrong for that package.

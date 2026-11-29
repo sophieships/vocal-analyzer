@@ -19,9 +19,9 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.result_payloads import PitchReferencePayload
 from benchmarks.validation.ptdb_tug import PITCH_REFERENCE_THRESHOLDS
 from benchmarks.validation.reference_tracks import evaluate_masked_reference
+from vocal_analyzer.benchmark_reader.result_payloads import PitchReferencePayload
 
 ARCTIC_EGG_SPEAKERS: tuple[str, ...] = ("bdl", "jmk", "slt")
 ARCTIC_EGG_SPEAKER_SEX: dict[str, str] = {"bdl": "male", "jmk": "male", "slt": "female"}

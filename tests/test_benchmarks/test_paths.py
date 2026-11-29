@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from benchmarks.paths import corpus_cache_key, normalized_cache_key
+from benchmarks.cache_keys import corpus_cache_key, normalized_cache_key
 
 
 def test_corpus_cache_key_includes_row_ids_when_no_digest(monkeypatch) -> None:
-    from benchmarks import paths
+    from benchmarks import cache_keys
     from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 
     manifest = SuiteManifest(
@@ -31,7 +31,7 @@ def test_corpus_cache_key_includes_row_ids_when_no_digest(monkeypatch) -> None:
         ),
     )
 
-    monkeypatch.setattr(paths, "_source_hash", lambda _module_name: "source")
+    monkeypatch.setattr(cache_keys, "_source_hash", lambda _module_name: "source")
     first = corpus_cache_key("suite", "all", manifest)
     normalized = normalized_cache_key("suite", "all", manifest)
 
@@ -60,7 +60,7 @@ def test_corpus_cache_key_includes_row_ids_when_no_digest(monkeypatch) -> None:
 def test_writable_directory_overrides(tmp_path, monkeypatch) -> None:
     import runpy
 
-    from benchmarks import paths
+    from vocal_analyzer.benchmark_reader import paths
 
     for name in ("ARTIFACTS", "RUNS", "HISTORY"):
         monkeypatch.setenv(f"VOCAL_ANALYZER_{name}_DIR", str(tmp_path / name))

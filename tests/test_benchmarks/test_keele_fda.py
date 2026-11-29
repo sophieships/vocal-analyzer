@@ -17,9 +17,9 @@ from benchmarks import keele_fda as keele_fda_benchmark
 from benchmarks import transfer
 from benchmarks.keele_fda import AlignedRecording, align_fda, audit_high_passage, compare, score
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import BENCHMARKS_DIR
 from benchmarks.validation import arctic_egg_derive, egg_f0, keele_fda
 from benchmarks.validation.reference_tracks import Track
+from vocal_analyzer.benchmark_reader.paths import BENCHMARKS_DIR
 
 
 def _npy(rows: list[tuple[float, float]]) -> bytes:

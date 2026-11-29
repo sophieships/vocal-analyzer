@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.benchmark_reader import history, perf_history
+
 SAMPLE_HISTORY = [
     {
         "mode": "run",
@@ -254,8 +256,8 @@ def benchmark_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     (run2 / "results.json").write_text(json.dumps(SAMPLE_RESULTS_2))
 
-    monkeypatch.setattr("benchmarks.history.HISTORY_FILE", history_file)
-    monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", perf_history_file)
+    monkeypatch.setattr(history, "HISTORY_FILE", history_file)
+    monkeypatch.setattr(perf_history, "PERF_HISTORY_FILE", perf_history_file)
     monkeypatch.setattr("vocal_analyzer.web.benchmark_api.RUNS_DIR", runs_dir)
     monkeypatch.setattr("vocal_analyzer.web.benchmark_api.PERF_RUNS_DIR", perf_runs)
 

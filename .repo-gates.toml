@@ -31,7 +31,7 @@ count = "edges"
 cwd = "src"
 target = 0
 
-# The same three counts for benchmarks/, the other package the wheel ships.
+# The same three counts for the checkout-only benchmark harness.
 [metrics.metric."benchmarks.import_cycles"]
 tool = "grimp"
 package = "benchmarks"

@@ -13,15 +13,8 @@ from pathlib import Path
 
 import parselmouth
 
-from benchmarks.models import (
-    BenchmarkFailureRow,
-    BenchmarkResultRow,
-    EnvironmentMetadata,
-    GitMetadata,
-    Lane,
-    RunMetadata,
-    RunSummary,
-)
+from benchmarks.models import EnvironmentMetadata, GitMetadata, Lane, RunMetadata, RunSummary
+from vocal_analyzer.benchmark_reader.models import BenchmarkFailureRow, BenchmarkResultRow
 
 
 def now_utc() -> datetime:

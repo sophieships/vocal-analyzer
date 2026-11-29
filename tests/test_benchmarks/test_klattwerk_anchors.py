@@ -9,11 +9,13 @@ from types import SimpleNamespace
 import pytest
 
 from benchmarks import download, normalize, validation_report
-from benchmarks.compare import comparison_tolerances, expected_value_findings, relation_checks
-from benchmarks.models import BenchmarkResultRow
 from benchmarks.suites import get_suite_manifest, manifest_for_subset
 from benchmarks.validation import klattwerk_anchors as anchors
 from benchmarks.validation.synthetic_formants import provenance_path
+from vocal_analyzer.benchmark_reader.findings import expected_value_findings
+from vocal_analyzer.benchmark_reader.models import BenchmarkResultRow
+from vocal_analyzer.benchmark_reader.relations import relation_checks
+from vocal_analyzer.benchmark_reader.tolerances import comparison_tolerances
 
 
 def test_missing_instrument_refuses_suite(monkeypatch: pytest.MonkeyPatch) -> None:

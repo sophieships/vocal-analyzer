@@ -1,14 +1,8 @@
 """Synthetic exact-target anchors, constructed lazily from the optional instrument."""
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
-from benchmarks.tolerances import MetricTolerance
 from benchmarks.validation import klattwerk_anchors
-
-ANCHOR_METRIC_TOLERANCES = {
-    "formants.f1_median": MetricTolerance(absolute=80.0),
-    "formants.f2_median": MetricTolerance(absolute=120.0),
-    "formants.f3_median": MetricTolerance(absolute=150.0),
-}
+from vocal_analyzer.benchmark_reader.tolerances import suite_metric_tolerances
 
 ARCHIVES = {
     "klattwerk_anchors": ArchiveSpec(
@@ -48,5 +42,5 @@ def build_manifest() -> SuiteManifest:
             )
             for anchor in klattwerk_anchors.anchors()
         ),
-        metric_tolerances=ANCHOR_METRIC_TOLERANCES,
+        metric_tolerances=suite_metric_tolerances("klattwerk-anchors"),
     )

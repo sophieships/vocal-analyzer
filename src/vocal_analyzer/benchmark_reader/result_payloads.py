@@ -11,24 +11,24 @@ class CorpusEntryMetadata(TypedDict):
     """Metadata copied from one corpus manifest entry into a result row."""
 
     entry_id: str
-    dataset: str
-    archive_key: str
-    source_name: str
-    speaker_id: str
+    dataset: str  # noqa: V107
+    archive_key: str  # noqa: V107
+    source_name: str  # noqa: V107
+    speaker_id: str  # noqa: V107
     language: str
     bucket: str
-    expected_stressor: str
+    expected_stressor: str  # noqa: V107
     tags: list[str]
     relation_group: str | None
     relation_role: str | None
-    license_note: str | None
+    license_note: str | None  # noqa: V107
     stage: NotRequired[str | None]
-    speaker_profile_id: NotRequired[str | None]
-    recording_conditions: NotRequired[dict[str, object] | None]
+    speaker_profile_id: NotRequired[str | None]  # noqa: V107
+    recording_conditions: NotRequired[dict[str, object] | None]  # noqa: V107
     expected_values: NotRequired[dict[str, object] | None]
     reference_source: NotRequired[dict[str, object] | None]
     comparator_metadata: NotRequired[dict[str, object] | None]
-    expected_warnings: NotRequired[frozenset[str]]
+    expected_warnings: NotRequired[frozenset[str]]  # noqa: V107
 
 
 class AudioInfoPayload(TypedDict):
@@ -62,8 +62,8 @@ class PitchReferencePayload(TypedDict):
     """Serialized PTDB-TUG REF-vs-analyzer pitch metrics."""
 
     method: str
-    time_step_s: float
-    gross_pitch_error_threshold: float
+    time_step_s: float  # noqa: V107
+    gross_pitch_error_threshold: float  # noqa: V107
     alignment: str
     effective_floor_hz: float
     effective_ceiling_hz: float

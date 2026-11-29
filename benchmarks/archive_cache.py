@@ -9,8 +9,8 @@ from pathlib import Path
 from benchmarks.archive_formats import ARCHIVE_FORMATS
 from benchmarks.download_io import _provenance_path, _write_json_atomic
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import DOWNLOADS_DIR, ensure_layout
 from benchmarks.transfer import download_with_retries, hash_file, verify_digest
+from vocal_analyzer.benchmark_reader.paths import DOWNLOADS_DIR, ensure_layout
 
 
 def is_direct_source(spec: ArchiveSpec) -> bool:

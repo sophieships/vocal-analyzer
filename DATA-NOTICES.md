@@ -49,11 +49,11 @@ The browser release also carries those two `src/` JSON files, in its `applicatio
   <https://creativecommons.org/licenses/by/4.0/>.
 - What the repository ships, all changed from the original (no audio and no rating values
   are committed):
-  - `benchmarks/validation/pvqd_rated_manifest_v1.json` (ships in the wheel): file ids,
+  - `benchmarks/validation/pvqd_rated_manifest_v1.json` (in the repository only): file ids,
     file names, rating-file aliases, SHA-256 digests and sizes of 296 PVQD recordings.
   - `src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json` (ships in the
-    wheel) and `benchmarks/perception/pvqd_voice_quality_v3_report.json` (ships in the
-    wheel): a ridge model trained on this project's acoustic features against the mean
+    wheel) and `benchmarks/perception/pvqd_voice_quality_v3_report.json` (in the
+    repository only): a ridge model trained on this project's acoustic features against the mean
     PVQD CAPE-V ratings, and its training report.
   - Per-file measurements in `benchmarks/baselines/public/pvqd-*`.
 - Attribution: "Contains data adapted from the Perceptual Voice Qualities Database (PVQD),

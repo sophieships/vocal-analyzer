@@ -78,7 +78,7 @@ Questions to ask of any change:
 | **Core computation** | Python orchestration around Parselmouth for F0, formants, HNR, intensity and spectral measures; NumPy-only sibilant heuristics; optional ONNX speaker embedding and Whisper transcription |
 | **Domain logic** | Reference bands (`models/ranges.py`), goal profiles (`models/profiles.py`), the metric display registry (`summaries/metric_registry.py`) and plain-English summaries (`summaries/interpreter.py`). Acoustic cues are correlates of perception, not determinants |
 | **Persistence** | Installed: SQLite job index plus JSON and audio sidecars under the OS user data directory, `config.toml` and `preferences.json`. Browser: IndexedDB and OPFS |
-| **Regression** | `benchmarks/`, local-first; its modules and committed public baselines ship in the wheel for the benchmark dashboard |
+| **Regression** | Checkout-only `benchmarks/`; the wheel ships the artifact reader and public baselines |
 
 The CLI and server run anywhere Python runs, with SQLite embedded; the browser version needs
 WebAssembly, workers, IndexedDB and OPFS. Non-goals: multi-tenant storage, cloud sync, a
@@ -360,7 +360,7 @@ returns its `job_id`; **Discard** removes the take. See
 | `build_metric_displays` is the one metric-display contract | Label, family, category and profile behavior change in one place |
 | Scalars in `config.toml`, structured preferences in `preferences.json` | CLI defaults and web layout state stay separate; layouts are catalog-validated |
 | Product data is local only | No account, sync or hosted storage |
-| `benchmarks/` ships only modules and committed public baselines in the wheel | The dashboard works after install; private and audio payloads stay out |
+| The wheel ships the reader and public baseline data | The installed dashboard reads public baselines and local runs |
 
 ---
 
@@ -376,6 +376,6 @@ returns its `job_id`; **Discard** removes the take. See
 | New metric | `engine/`, `models/results.py`, `ranges`, `metric_registry.py`, `interpreter`, `web/docs_registry.py`, benchmarks | Follow `.claude/skills/metric-change/SKILL.md` |
 | Web API or DTO | `web/*_api.py`, `web/analysis_runtime.py`, `web/dto/*`, `web/errors.py`, `docs/api/openapi.json` (`make openapi`) | The OpenAPI artifact is checked in CI; the browser implementation of `ApplicationOperations` must match |
 | Realtime preview | `realtime/*`, `web/realtime_*.py`, `web/app/worker/live-*.ts`, `docs/api/realtime.md` | Packets stay separate from `AnalysisResult` on both transports |
-| Benchmark corpus or tolerances | `benchmarks/manifest_*.py`, `controls.py`, `tolerances.py`, baselines | Rebless in a dedicated, reviewable change ([BENCHMARKS.md](../BENCHMARKS.md)) |
+| Benchmark corpus or tolerances | `benchmarks/manifest_*.py`, `controls.py`, `benchmark_reader/tolerances.py`, baselines | Rebless in a dedicated, reviewable change ([BENCHMARKS.md](../BENCHMARKS.md)) |
 
 Diagrams use [Mermaid](https://mermaid.js.org/), which GitHub renders.

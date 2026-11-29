@@ -14,8 +14,8 @@ import json
 import sys
 from pathlib import Path
 
-from benchmarks.metric_lookup import numeric_metric
-from benchmarks.tolerances import METRIC_TOLERANCES
+from vocal_analyzer.benchmark_reader.metric_lookup import numeric_metric
+from vocal_analyzer.benchmark_reader.tolerances import METRIC_TOLERANCES
 
 LOCK = Path(__file__).resolve().parents[2] / "web/browser-runtime/runtime.lock.json"
 VERSION_COMPONENTS = ("python", "numpy", "parselmouth", "praat")

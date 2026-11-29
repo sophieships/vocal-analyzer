@@ -12,11 +12,11 @@ import parselmouth
 from benchmarks.archive_cache import cached_file_matches, publish_with_receipt
 from benchmarks.download import materialize_manifest
 from benchmarks.models import CorpusEntry, SuiteManifest
-from benchmarks.paths import NORMALIZED_DIR, ensure_layout
 from benchmarks.reporting import write_json
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 from benchmarks.transfer import hash_file
 from benchmarks.validation import csl, ptdb_tug, svd_reference, synthetic_formants, vocadito
+from vocal_analyzer.benchmark_reader.paths import NORMALIZED_DIR, ensure_layout
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
 
 # The rate production analyses at. Audio above it is downsampled by production's own

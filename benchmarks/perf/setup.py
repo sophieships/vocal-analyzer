@@ -8,7 +8,7 @@ from pathlib import Path
 
 import parselmouth
 
-from benchmarks.perf.paths import DEFAULT_FIXTURE, ensure_perf_layout
+from benchmarks.perf.fixture_paths import DEFAULT_FIXTURE, ensure_perf_layout
 
 SUPPORTED_EXTENSIONS = {".aif", ".aiff", ".flac", ".mp3", ".ogg", ".wav"}
 

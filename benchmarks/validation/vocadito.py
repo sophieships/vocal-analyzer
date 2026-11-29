@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.result_payloads import PitchReferencePayload
 from benchmarks.validation import reference_tracks
+from vocal_analyzer.benchmark_reader.result_payloads import PitchReferencePayload
 
 ARCHIVE_URL = "https://zenodo.org/api/records/5578807/files/vocadito.zip/content"
 ARCHIVE_SHA256 = "e0d6b99d3f9c594afe5ae5c4d7bdacebe569e53b809e90b89d1c771c4f9990e3"

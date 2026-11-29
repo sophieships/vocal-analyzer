@@ -8,6 +8,9 @@ import pytest
 
 from benchmarks import compare
 from tests.helpers.benchmark_rows import benchmark_row, write_json
+from vocal_analyzer.benchmark_reader import baselines
+from vocal_analyzer.benchmark_reader.baselines import baseline_dir
+from vocal_analyzer.benchmark_reader.compare import compare_to_baseline
 
 
 @pytest.mark.parametrize(
@@ -31,8 +34,8 @@ def test_compare_to_baseline_checks_spectral_balance_metrics(
     delta: float,
     allowed: float,
 ) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
+    monkeypatch.setattr(baselines, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
     def row(entry_id: str, value: float) -> dict[str, object]:
@@ -51,14 +54,14 @@ def test_compare_to_baseline_checks_spectral_balance_metrics(
     write_json(
         tmp_path / "inside" / "results.json", [row("entry-1", expected), row("entry-2", inside)]
     )
-    within = compare.compare_to_baseline(tmp_path / "inside", "public-seed-v1")
+    within = compare_to_baseline(tmp_path / "inside", "public-seed-v1")
     assert within["passed"] is True
     assert within["failures"] == []
 
     write_json(
         tmp_path / "outside" / "results.json", [row("entry-1", expected), row("entry-2", outside)]
     )
-    beyond = compare.compare_to_baseline(tmp_path / "outside", "public-seed-v1")
+    beyond = compare_to_baseline(tmp_path / "outside", "public-seed-v1")
     assert beyond["passed"] is False
     assert beyond["failures"] == [
         {

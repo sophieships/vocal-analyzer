@@ -30,7 +30,6 @@ import parselmouth
 from scipy import signal
 
 from benchmarks.no_change import analysis_method_key
-from benchmarks.paths import ARTIFACTS_DIR, CACHE_DIR
 from benchmarks.reporting import environment_metadata, git_metadata, now_utc, write_json
 from benchmarks.resonance_scale.checks_report import (
     BASELINE,
@@ -44,6 +43,7 @@ from benchmarks.validation.world_resynth import (
     world_analysis,
     world_synthesis,
 )
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR, CACHE_DIR
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track, summarize_pitch_frame_track

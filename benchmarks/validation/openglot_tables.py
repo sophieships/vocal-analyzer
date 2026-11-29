@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from statistics import median
 
-from benchmarks.metric_lookup import numeric_metric
 from benchmarks.validation.openglot import MeasurementRow as Row
+from vocal_analyzer.benchmark_reader.metric_lookup import numeric_metric
 from vocal_analyzer.engine.voice_quality_primitives import _SLOPE_HIGH_HZ, _SLOPE_LOW_HZ
 
 PERIODICITY_AND_TILT = (

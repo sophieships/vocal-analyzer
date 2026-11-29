@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from math import isfinite
+
+from vocal_analyzer.benchmark_reader.baselines import as_suite
 
 
 @dataclass(frozen=True)
@@ -79,3 +82,57 @@ METRIC_TOLERANCES: dict[str, MetricTolerance] = {
 BASELINE_METRIC_EXEMPTIONS: dict[str, frozenset[str]] = {
     "pvqd-pt085-enss": frozenset({"pitch.mean"}),
 }
+
+
+GOLD_STANDARD_TOLERANCES = {
+    "pitch.mean": MetricTolerance(absolute=30.0, relative=0.15),
+    "pitch.median": MetricTolerance(absolute=15.0, relative=0.08),
+    # KlattGrid targets are exact at synthesis time, but Burg formant
+    # extraction shifts with high F0 and formant-ceiling stressors. Suite
+    # overrides also apply to the SpAA rows that share this manifest.
+    "formants.f1_median": MetricTolerance(absolute=120.0, relative=0.08),
+    "formants.f2_median": MetricTolerance(absolute=180.0, relative=0.08),
+    "formants.f3_median": MetricTolerance(absolute=220.0, relative=0.08),
+}
+
+# CAPE-V ratings run 0-100. 5 points is under the smallest per-target held-out
+# MAE of the shipped model (roughness, 8.7), so a change that moves predictions
+# by a meaningful part of the model's own error fails. Analyses with the formant
+# ceiling search off get no prediction, so only the corridor-on leg compares them.
+PERCEPTION_TOLERANCES = {
+    f"voice_quality_perception.{target}": MetricTolerance(absolute=5.0)
+    for target in ("severity", "roughness", "breathiness", "strain")
+}
+
+ANCHOR_METRIC_TOLERANCES = {
+    "formants.f1_median": MetricTolerance(absolute=80.0),
+    "formants.f2_median": MetricTolerance(absolute=120.0),
+    "formants.f3_median": MetricTolerance(absolute=150.0),
+}
+
+
+def suite_metric_tolerances(suite_name: str) -> Mapping[str, MetricTolerance]:
+    """Return suite overrides shared by saved comparisons and corpus manifests."""
+    suite = as_suite(suite_name)
+    if suite == "gold-standard":
+        return GOLD_STANDARD_TOLERANCES
+    if suite == "pvqd-pilot":
+        return PERCEPTION_TOLERANCES
+    if suite == "klattwerk-anchors":
+        return ANCHOR_METRIC_TOLERANCES
+    return {}
+
+
+def comparison_tolerances(suite_name: str) -> Mapping[str, object]:
+    """Resolve suite-specific criteria shared by comparisons and validation reports."""
+    tolerances = METRIC_TOLERANCES | dict(suite_metric_tolerances(suite_name))
+    if suite_name == "klattwerk-anchors":
+        tolerances.pop("formants.f4_median")
+    return tolerances
+
+
+def allowed_delta(tolerance: object, expected: float) -> float:
+    allowed_delta = getattr(tolerance, "allowed_delta", None)
+    if not callable(allowed_delta):
+        raise ValueError(f"Invalid metric tolerance for expected value {expected!r}")
+    return float(allowed_delta(expected))
