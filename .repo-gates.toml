@@ -124,6 +124,8 @@ paths = ["tests", "benchmarks"]
 pattern = '''(?x)
     \b(?:setattr|patch\.object)\(\s*(?:analysis_runtime|runtime|api_module)
         (?:\s*,\s*["']_\w+|\._\w+(?:\.\w+)*(?:\(\))?\s*,)
+    | \bpatch\.multiple\(\s*(?:analysis_runtime|runtime|api_module)\s*,
+        (?:\s*\w+\s*=[^,()\n]*,)*\s*_\w+\s*=(?!=)
     | \b(?:setattr|patch)\(\s*f?["'](?:vocal_analyzer\.web\.analysis_runtime|\{WEB_RUNTIME\})\._\w+
     | \b(?:analysis_runtime|runtime|api_module)\._\w+(?:\.\w+)*\s*=(?!=)
     | \b(?P<alias>\w+)\s*=\s*(?:analysis_runtime|runtime|api_module)
