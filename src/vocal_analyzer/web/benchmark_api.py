@@ -336,6 +336,13 @@ def get_run_results(
                     )
                 ) from exc
 
+    metric_statuses = {}
+    if comparison:
+        for finding in comparison["warnings"]:
+            metric_statuses[finding.get("entry_id"), finding.get("metric")] = "warn"
+        for finding in comparison["failures"]:
+            metric_statuses[finding.get("entry_id"), finding.get("metric")] = "fail"
+
     rows = []
     for row in results:
         eid = row.get("entry_id", "")
@@ -350,18 +357,13 @@ def get_run_results(
             expected = None
             if baseline_row:
                 expected = _get_metric_value(baseline_row.get("result", {}), key)
-            metric_findings = [
-                finding
-                for finding in (comparison["failures"] if comparison else [])
-                if finding.get("entry_id") == eid and finding.get("metric") == key
-            ]
             checked = (
                 expected is not None
                 and key in tolerances
                 and comparison is not None
                 and key not in BASELINE_METRIC_EXEMPTIONS.get(eid, frozenset())
             )
-            status = "fail" if metric_findings else "pass" if checked else "unknown"
+            status = metric_statuses.get((eid, key), "pass" if checked else "unknown")
             metric_details[key] = {
                 "value": actual,
                 "status": status,

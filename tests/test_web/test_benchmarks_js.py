@@ -265,6 +265,8 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
           plain: summarize(metricCell({{ value: 12.34 }})),
           pass: summarize(metricCell(
             {{ value: 150, status: 'pass', expected: 148, allowed: 5 }})),
+          warn: summarize(metricCell(
+            {{ value: 165, status: 'warn', expected: 150, allowed: 10, delta: 15 }})),
           fail: summarize(metricCell(
             {{ value: 200, status: 'fail', expected: 150, allowed: 5, delta: 50 }})),
         }}));
@@ -287,6 +289,11 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
     ]
     assert pass_cell["children"][0]["text"] == "150.0"
     assert pass_cell["children"][1]["text"] == "expected 148.0 (±5.0)"
+
+    assert [part["text"] for part in out["warn"]["children"]] == [
+        "165.0",
+        "expected 150.0 (±10.0), off by 15.0",
+    ]
 
     fail_cell = out["fail"]
     assert [c["className"] for c in fail_cell["children"]] == [

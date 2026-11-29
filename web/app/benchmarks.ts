@@ -139,7 +139,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
             metaItem('Files analyzed:', data.result_count || 0),
           ];
           if (data.failure_count) {
-            metaItems.push(metaItem('Failures:', data.failure_count, 'color:var(--rust)'));
+            metaItems.push(metaItem('Failures:', data.failure_count, 'color:var(--status-out-ink)'));
           }
           metaEl.replaceChildren(el('div', { class: 'bench-run-meta', children: metaItems }));
         }
@@ -161,7 +161,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
             compEl.replaceChildren(...compNodes);
           } else {
             compEl.replaceChildren(el('span', {
-              style: 'color:var(--fog-2);font-size:0.8rem;',
+              style: 'color:var(--text-3);font-size:0.8rem;',
               text: 'Baseline comparison not yet run for this benchmark',
             }));
           }
@@ -222,9 +222,9 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         const baselineNote = document.getElementById('bench-baseline-note');
         if (baselineNote) {
           baselineNote.textContent = hasBaseline
-            ? 'Comparing against latest blessed baseline. Green = within tolerance, red = outside tolerance.'
+            ? 'Comparing against latest blessed baseline. Green means pass, gray means warning, and purple means fail.'
             : 'No baseline available for this suite.';
-          baselineNote.style.color = hasBaseline ? 'var(--fog-2)' : 'var(--amber-ink)';
+          baselineNote.style.color = hasBaseline ? 'var(--text-3)' : 'var(--status-near-ink)';
         }
       })
       .catch(function (err: Error) {
@@ -234,7 +234,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
           tbody.replaceChildren(el('tr', { children: [
             el('td', {
               attrs: { colspan: '8' },
-              style: 'color:var(--rust);text-align:center',
+              style: 'color:var(--error-ink);text-align:center',
               text: 'Failed to load results: ' + err.message,
             }),
           ] }));
@@ -422,7 +422,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     const host = document.getElementById('bench-' + section + '-empty');
     if (host) {
       host.hidden = false;
-      host.replaceChildren(el('p', { style: 'color:var(--rust)', text: message }));
+      host.replaceChildren(el('p', { style: 'color:var(--error-ink)', text: message }));
     }
   }
 

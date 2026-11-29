@@ -1,5 +1,5 @@
 {
- "commit": "0cc92f8801fb6ce15ff06e6398e777bee690d67c",
+ "commit": "64a0f6a7665efbb4739b3cbbbd7f237aa109a16c",
  "metrics": {
   "python.import_cycles": 0,
   "python.modules_in_cycles": 0,
@@ -17,7 +17,7 @@
   "benchmarks.imports_in_cycles": 0,
   "web.modules_in_cycles": 4,
   "web.imports_in_cycles": 5,
-  "web.shipped_token_reads": 75,
+  "web.shipped_token_reads": 41,
   "web.private_analysis_runtime_patches": 0,
   "web.dialog_roles": 1,
   "web.listeners_without_signal": 159
