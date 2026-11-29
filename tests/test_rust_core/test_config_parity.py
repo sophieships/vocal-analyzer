@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from typing import Any
 
 import pytest
@@ -316,6 +317,14 @@ SEQUENCES = [
 ]
 
 
+_PY314_SET_ELEMENT_ERROR = pytest.mark.xfail(
+    sys.version_info[:2] == (3, 14),
+    reason="Python 3.14 adds set-element context to unhashable type errors",
+    raises=AssertionError,
+    strict=True,
+)
+
+
 NON_OBJECT = [
     "[]",
     "[1]",
@@ -329,8 +338,8 @@ NON_OBJECT = [
     '["sample_rate_hz", "exercise"]',
     '["schema_version"]',
     '["schema_version", "zed", "abc", "zed", "exercise"]',
-    '["x", [1], {}]',
-    '[{"schema_version": "realtime-config-v1"}]',
+    pytest.param('["x", [1], {}]', marks=_PY314_SET_ELEMENT_ERROR),
+    pytest.param('[{"schema_version": "realtime-config-v1"}]', marks=_PY314_SET_ELEMENT_ERROR),
     '""',
     '"schema_version"',
     '"é a\\u0001"',

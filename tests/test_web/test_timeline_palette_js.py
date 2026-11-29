@@ -26,7 +26,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
+from tests.helpers.optional_dependencies import skip_or_fail
 
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -35,22 +35,15 @@ WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
 
 def _require_dom_runtime() -> None:
     """Require node + jsdom; skip locally, fail loudly under CI."""
-    require_failure = os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1"
-
-    def _skip_or_fail(message: str) -> None:
-        if require_failure:
-            raise AssertionError(
-                f"VOCAL_REQUIRE_GOLDEN=1 but {message}. CI must install node and "
-                "run 'make web-golden-install' before pytest."
-            )
-        pytest.skip(message)
-
     if shutil.which("node") is None:
-        _skip_or_fail("node is required for the timeline palette DOM test")
+        skip_or_fail(
+            "node is required for the timeline palette DOM test", flag="VOCAL_REQUIRE_GOLDEN"
+        )
     if not (WEB_GOLDEN_NODE_MODULES / "jsdom").exists():
-        _skip_or_fail(
+        skip_or_fail(
             "tests/web_golden/node_modules/jsdom is missing — "
-            "run 'make web-golden-install' to install jsdom"
+            "run 'make web-golden-install' to install jsdom",
+            flag="VOCAL_REQUIRE_GOLDEN",
         )
 
 

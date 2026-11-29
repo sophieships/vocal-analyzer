@@ -3,12 +3,23 @@
 from __future__ import annotations
 
 import sys
+from importlib import import_module
 from math import log10
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from benchmarks.validation import comparators, export_opensmile
+from tests.helpers.optional_dependencies import dependency_required, skip_or_fail
+
+_REQUIRE_COMPARATORS = "VOCAL_REQUIRE_COMPARATORS"
+
+
+def _import_dependency(name: str) -> ModuleType:
+    if dependency_required(_REQUIRE_COMPARATORS):
+        return import_module(name)
+    return pytest.importorskip(name)
 
 
 def test_pyin_pitch_reports_skipped_when_librosa_missing(
@@ -26,7 +37,7 @@ def test_pyin_pitch_reports_skipped_when_librosa_missing(
 
 
 def test_pyin_pitch_reports_error_when_audio_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    pytest.importorskip("librosa")
+    _import_dependency("librosa")
 
     result = comparators.pyin_pitch(Path("/tmp/definitely-not-a-real-audio-file.wav"))
 
@@ -50,7 +61,7 @@ def test_pyin_pitch_load_failure_stamps_exception_type(
 ) -> None:
     """Each narrowed librosa.load exception type must stamp its class name
     into the reason field."""
-    librosa = pytest.importorskip("librosa")
+    librosa = _import_dependency("librosa")
 
     audio_path = tmp_path / "fake.wav"
     audio_path.write_bytes(b"")
@@ -71,11 +82,11 @@ def test_pyin_pitch_load_failure_catches_libsndfile_error(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    librosa = pytest.importorskip("librosa")
-    soundfile = pytest.importorskip("soundfile")
+    librosa = _import_dependency("librosa")
+    soundfile = _import_dependency("soundfile")
     libsnd_error = getattr(soundfile, "LibsndfileError", None)
     if not isinstance(libsnd_error, type):
-        pytest.skip("soundfile has no LibsndfileError")
+        skip_or_fail("soundfile has no LibsndfileError", flag=_REQUIRE_COMPARATORS)
 
     audio_path = tmp_path / "fake.wav"
     audio_path.write_bytes(b"")
@@ -105,8 +116,8 @@ def test_pyin_pitch_pyin_failure_stamps_exception_type(
 ) -> None:
     """Each narrowed librosa.pyin exception type must stamp its class name
     into the reason field — the pyin failure path is distinct from load."""
-    librosa = pytest.importorskip("librosa")
-    numpy = pytest.importorskip("numpy")
+    librosa = _import_dependency("librosa")
+    numpy = _import_dependency("numpy")
 
     audio_path = tmp_path / "fake.wav"
     audio_path.write_bytes(b"")
@@ -131,9 +142,9 @@ def test_pyin_pitch_pyin_failure_catches_parameter_error(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    librosa = pytest.importorskip("librosa")
-    numpy = pytest.importorskip("numpy")
-    exceptions = pytest.importorskip("librosa.util.exceptions")
+    librosa = _import_dependency("librosa")
+    numpy = _import_dependency("numpy")
+    exceptions = _import_dependency("librosa.util.exceptions")
     parameter_error = exceptions.ParameterError
 
     audio_path = tmp_path / "fake.wav"
@@ -161,8 +172,8 @@ def test_pyin_pitch_reports_error_for_empty_audio(
 ) -> None:
     """A zero-sample librosa.load result must surface as status=error,
     not bubble through to pyin and explode there."""
-    librosa = pytest.importorskip("librosa")
-    numpy = pytest.importorskip("numpy")
+    librosa = _import_dependency("librosa")
+    numpy = _import_dependency("numpy")
 
     audio_path = tmp_path / "empty.wav"
     audio_path.write_bytes(b"")
@@ -187,8 +198,8 @@ def test_pyin_pitch_reports_ok_with_nan_median_for_all_unvoiced(
     NaN median and 0.0 percentage_voiced — not an error. A future
     isfinite-pre-check that flipped this to error would silently turn
     legitimate unvoiced gold-standard rows into spurious findings."""
-    librosa = pytest.importorskip("librosa")
-    numpy = pytest.importorskip("numpy")
+    librosa = _import_dependency("librosa")
+    numpy = _import_dependency("numpy")
     from math import isnan
 
     audio_path = tmp_path / "unvoiced.wav"
@@ -212,9 +223,9 @@ def test_pyin_pitch_reports_ok_with_nan_median_for_all_unvoiced(
 
 
 def test_pyin_pitch_returns_median_when_librosa_available(tmp_path: Path) -> None:
-    librosa = pytest.importorskip("librosa")
-    numpy = pytest.importorskip("numpy")
-    soundfile = pytest.importorskip("soundfile")
+    librosa = _import_dependency("librosa")
+    numpy = _import_dependency("numpy")
+    soundfile = _import_dependency("soundfile")
 
     sample_rate = 22_050
     duration_seconds = 1.0
@@ -269,9 +280,9 @@ def test_opensmile_rows_from_features_converts_units() -> None:
 
 
 def test_export_opensmile_processes_wav_when_available(tmp_path: Path) -> None:
-    pytest.importorskip("opensmile")
-    np = pytest.importorskip("numpy")
-    parselmouth = pytest.importorskip("parselmouth")
+    _import_dependency("opensmile")
+    np = _import_dependency("numpy")
+    parselmouth = _import_dependency("parselmouth")
 
     sample_rate = 16_000
     duration_seconds = 1.0

@@ -19,12 +19,11 @@ What it pins:
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
+from tests.helpers.optional_dependencies import skip_or_fail
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "tests" / "web_golden"
@@ -40,22 +39,13 @@ def _require_runtime() -> None:
     missing runtime fails instead of silently passing; locally the test skips
     cleanly when ``make web-golden-install`` has not been run.
     """
-    require_failure = os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1"
-
-    def _skip_or_fail(message: str) -> None:
-        if require_failure:
-            raise AssertionError(
-                f"VOCAL_REQUIRE_GOLDEN=1 but {message}. CI must install node "
-                "and run 'make web-golden-install' before pytest."
-            )
-        pytest.skip(message)
-
     if shutil.which("node") is None:
-        _skip_or_fail("node is required for the compare DOM test")
+        skip_or_fail("node is required for the compare DOM test", flag="VOCAL_REQUIRE_GOLDEN")
     if not HARNESS_NODE_MODULES.exists():
-        _skip_or_fail(
+        skip_or_fail(
             "tests/web_golden/node_modules is missing — "
-            "run 'make web-golden-install' to install jsdom"
+            "run 'make web-golden-install' to install jsdom",
+            flag="VOCAL_REQUIRE_GOLDEN",
         )
 
 

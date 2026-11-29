@@ -1,5 +1,9 @@
 name: Set up CI test dependencies
 description: Prepare the Python, Node, and Rust environment and build the frontend for lint-and-test.
+inputs:
+  extras:
+    description: Space-separated Python extras to install alongside the dev and docs groups.
+    default: ""
 runs:
   using: composite
   steps:
@@ -47,7 +51,15 @@ runs:
       run: scripts/ci_rust_toolchain.sh
     - name: Install dependencies
       shell: bash
-      run: uv sync --dev --group docs
+      env:
+        CI_TEST_EXTRAS: ${{ inputs.extras }}
+      run: |
+        read -ra extras <<< "$CI_TEST_EXTRAS"
+        args=()
+        for extra in "${extras[@]}"; do
+          args+=(--extra "$extra")
+        done
+        uv sync --dev --group docs "${args[@]}"
 
     - name: Install jsdom for analyzer DOM golden test
       shell: bash
