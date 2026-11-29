@@ -13,7 +13,7 @@ export const SESSION_DELETE_STORES = ['sessions', 'session_summaries', 'jobs', '
  */
 export async function deleteSessionRows(tx: StoreTransaction, id: string, deletedAt: number | null): Promise<StoredSession | undefined> {
   const sessions = tx.objectStore('sessions');
-  const row: StoredSession | undefined = await request(sessions.get(id));
+  const row = await request(sessions.get(id));
   if (deletedAt !== null) await request(tx.objectStore('tombstones').put({ deletedAt }, id));
   await request(sessions.delete(id));
   await request(tx.objectStore('session_summaries').delete(id));
@@ -25,7 +25,7 @@ export async function deleteSessionRows(tx: StoreTransaction, id: string, delete
   for (const job of related) await request(jobs.delete(job.job.id));
   const ids = new Set([row?.audioId, ...related.map(job => job.audioId)].filter((value): value is string => !!value));
   for (const blobId of ids) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, blobId));
-  return row;
+  return row ?? undefined;
 }
 
 /** What completing a rerun did to its recording's sessions: the ids it deleted, and the newest session it replaced. */

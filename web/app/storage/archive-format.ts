@@ -4,7 +4,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import { catalogDefaults } from '../application/catalog-defaults';
 import { validatePreferences } from './preferences';
 import { sha256 } from './blobs';
-import { EMBEDDINGS_KEY } from './import-merge';
+import { EMBEDDINGS_KEY, hasEmbeddingSession } from './import-merge';
 import { currentSessionRow } from './session-provenance';
 import type { LegacySessionRow } from './session-provenance';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord, validateProvenance } from './types';
@@ -155,8 +155,7 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
     // The stored row holds what Settings saved; the app reads it over the catalog config, so it is checked that way.
     if (item.key === 'app-config') validate('AppConfig', item.value && typeof item.value === 'object' && !Array.isArray(item.value) ? {...catalogDefaults.config, ...item.value} : item.value);
     if (item.key === EMBEDDINGS_KEY && (!Array.isArray(item.value)
-      || item.value.some((row: unknown) => !row || typeof row !== 'object'
-        || !('session_id' in row) || typeof row.session_id !== 'string'))) invalid('Backup speaker vectors must each name a session.');
+      || item.value.some(row => !hasEmbeddingSession(row)))) invalid('Backup speaker vectors must each name a session.');
     if (item.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)) {
       const record = normalizePracticeRecord(item.value);
       if (item.key !== RECORD_KEY_PREFIX.PracticeRecord + record.id) invalid('Practice record identity does not match its storage key.');

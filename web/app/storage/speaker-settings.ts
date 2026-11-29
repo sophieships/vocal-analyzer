@@ -1,5 +1,6 @@
 import { ApplicationError } from '../application/contracts';
 import { request } from './database';
+import { EMBEDDINGS_KEY, hasEmbeddingSession } from './import-merge';
 import { tombstoneKey } from './types';
 
 /**
@@ -8,11 +9,11 @@ import { tombstoneKey } from './types';
  * setting is stored as given.
  */
 export async function speakerSettingToStore(tx: IDBTransaction, key: string, previous: unknown, value: unknown, now: () => number): Promise<unknown> {
-  if (key === 'speaker-embeddings') {
+  if (key === EMBEDDINGS_KEY) {
     if (!Array.isArray(value)) throw new ApplicationError('SETTING_INVALID', 'Speaker embeddings must be an array.');
     const retained = [];
     for (const row of value as unknown[]) {
-      if (!row || typeof row !== 'object' || !('session_id' in row) || typeof row.session_id !== 'string') {
+      if (!hasEmbeddingSession(row)) {
         throw new ApplicationError('SETTING_INVALID', 'Speaker embedding requires a session identity.');
       }
       if (!await request(tx.objectStore('tombstones').get(row.session_id))) retained.push(row);

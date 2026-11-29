@@ -247,7 +247,7 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
       removed.recordings++;
     }
     for (const id of journal.jobs) {
-      const job: StoredJob | undefined = await request(tx.objectStore('jobs').get(id));
+      const job = await request(tx.objectStore('jobs').get(id));
       if (!job) continue;
       await deleteSessionRows(tx, job.sessionId, null);
       removed.recordings++;

@@ -157,7 +157,7 @@ export class BrowserStore implements StoreMembers {
     try {
       row = await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
         const jobs = tx.objectStore('jobs');
-        const current: StoredJob | undefined = await request(jobs.get(id));
+        const current = await request(jobs.get(id));
         if (!current || !['queued', 'analyzing', 'transcribing'].includes(current.job.status)
           || (current.owner && current.leaseUntil > this.now())
           || await request(tx.objectStore('tombstones').get(current.sessionId))) return null;
@@ -183,14 +183,14 @@ export class BrowserStore implements StoreMembers {
     }
   }
   /** Every takeover (claim, cancel, retry, recovery) increments the generation, so the lease only decides when another claimant may take over. */
-  private owns(row: StoredJob | undefined, generation: number, owner: string): row is StoredJob {
+  private owns(row: StoredJob | null | undefined, generation: number, owner: string): row is StoredJob {
     return !!row && row.generation === generation && row.owner === owner && claimed(row);
   }
   async renewClaim(id: string, generation: number, owner: string, leaseMs = 60_000): Promise<boolean> {
     if (!Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs a positive lease duration.');
     return transaction(this.database, ['jobs'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
-      const row: StoredJob | undefined = await request(jobs.get(id));
+      const row = await request(jobs.get(id));
       if (!this.owns(row, generation, owner)) return false;
       row.leaseUntil = this.now() + leaseMs;
       await request(jobs.put(row, id));
@@ -203,7 +203,7 @@ export class BrowserStore implements StoreMembers {
     let deleted: string[] = [];
     const saved = await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
-      const row: StoredJob | undefined = await request(jobs.get(id));
+      const row = await request(jobs.get(id));
       if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
@@ -228,7 +228,7 @@ export class BrowserStore implements StoreMembers {
     validate('OperationError', error);
     const failed = await transaction(this.database, ['jobs'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
-      const row: StoredJob | undefined = await request(jobs.get(id));
+      const row = await request(jobs.get(id));
       if (!this.owns(row, generation, owner)) return false;
       row.job = { ...row.job, status: 'error', error };
       row.owner = null; row.leaseUntil = 0;
@@ -241,7 +241,7 @@ export class BrowserStore implements StoreMembers {
   async cancelJob(id: string): Promise<void> {
     await transaction(this.database, ['jobs'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
-      const row: StoredJob | undefined = await request(jobs.get(id));
+      const row = await request(jobs.get(id));
       if (!row || row.job.status === 'done') return;
       row.generation += 1; row.owner = null; row.leaseUntil = 0;
       row.job = { ...row.job, status: 'error', error: { code: 'CANCELLED', message: 'Analysis was canceled.' } };

@@ -7,8 +7,8 @@ import type { LegacySessionRow } from './session-provenance';
 import type { ModelArtifact, PreferencesSnapshot, Staging, StoreName, StoredJob, StoredSession, StoredSessionSummary } from './types';
 
 interface StoreRows {
-  jobs: StoredJob;
-  sessions: StoredSession;
+  jobs: StoredJob | null;
+  sessions: StoredSession | null;
   session_summaries: StoredSessionSummary;
   models: ModelArtifact;
   staging: Staging;
@@ -41,7 +41,7 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 /** Every row of the jobs store except `null` rows, which a damaged database can hold and which carry no job. */
-export async function jobRows(jobs: ReadStore<StoredJob>): Promise<StoredJob[]> {
+export async function jobRows(jobs: ReadStore<StoredJob | null>): Promise<StoredJob[]> {
   return (await request(jobs.getAll())).filter(row => row !== null);
 }
 /**
@@ -60,16 +60,16 @@ async function indexAnalysesByRecord(tx: StoreTransaction): Promise<void> {
       && typeof record.session_id === 'string' && typeof record.id === 'string') named.set(record.session_id, record.id);
   }
   for (const [jobId, recordId] of named) {
-    const row: StoredJob | undefined = await request(jobs.get(jobId));
+    const row = await request(jobs.get(jobId));
     if (row && typeof row.job.input?.record_id !== 'string')
       await request(jobs.put({ ...row, job: { ...row.job, input: { ...row.job.input, record_id: recordId } } }, jobId));
   }
   const sessionKeys = await request(sessions.getAllKeys()) as string[];
   for (const key of sessionKeys) {
-    const job: StoredJob | undefined = await request(jobs.get(key));
+    const job = await request(jobs.get(key));
     const recordId = job?.job.input?.record_id ?? named.get(String(key));
     if (typeof recordId !== 'string') continue;
-    const row: StoredSession | undefined = await request(sessions.get(key));
+    const row = await request(sessions.get(key));
     if (row) await request(sessions.put({ ...row, recordId }, key));
   }
 }

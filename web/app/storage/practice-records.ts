@@ -32,9 +32,9 @@ async function analysesByRecord(tx: StoreTransaction): Promise<Map<string, strin
     if (!known || at > known.at || (at === known.at && (ran > known.ran || (ran === known.ran && id > known.id)))) newest.set(String(recordId), { id, at, ran });
   };
   for (const row of await request(tx.objectStore('jobs').index('record_id').getAll()))
-    note(row.job.input?.record_id, row.job.id, row.job.created_at ?? '', row.job.created_at ?? '');
+    if (row) note(row.job.input?.record_id, row.job.id, row.job.created_at ?? '', row.job.created_at ?? '');
   for (const row of await request(tx.objectStore('sessions').index('record_id').getAll()))
-    note(row.recordId, row.session.id, row.session.timestamp, row.session.result?.analysis.timestamp ?? '');
+    if (row) note(row.recordId, row.session.id, row.session.timestamp, row.session.result?.analysis.timestamp ?? '');
   return new Map([...newest].map(([recordId, { id }]) => [recordId, id]));
 }
 

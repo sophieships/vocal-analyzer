@@ -95,6 +95,7 @@ for (const version of [1, 2]) {
       listedSummary('good', '2026-09-21T00:00:00Z', 210),
       { id: 'empty', filename: null, label: null, timestamp: '' },
     ]);
+    await assert.rejects(store.exportArchive(['empty']), {code: 'NOT_FOUND'});
     await store.deleteSession('empty');
     assert.deepEqual(await store.listSessionIds(), ['good']);
     store.close();
