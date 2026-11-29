@@ -14,7 +14,10 @@ interface HttpEnvironment {
   authKey(): string | null;
   authError(status: number): string | null;
 }
-type HttpRequestInit = RequestInit & { upload?: true };
+type HttpRequestInit = RequestInit & {
+  // An audio upload can take longer than 30 seconds on a slow connection.
+  deadlineExemption?: 'audio-upload' | 'speaker-similarity' | 're-analysis';
+};
 
 const segment = (id: string) => {
   if (typeof id !== 'string' || !id.trim())
@@ -34,11 +37,10 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
   const reads = createRequestCache();
   async function request(
     path: string,
-    { upload, ...init }: HttpRequestInit = {},
+    { deadlineExemption, ...init }: HttpRequestInit = {},
     read?: (response: Response) => Promise<unknown>,
   ): Promise<unknown> {
-    // An audio upload can take longer than 30 seconds on a slow connection.
-    const deadline = upload ? undefined : AbortSignal.timeout(30_000);
+    const deadline = deadlineExemption ? undefined : AbortSignal.timeout(30_000);
     const combined = deadline && init.signal ? combineAbortSignals(init.signal, deadline) : undefined;
     const signal = combined?.signal ?? deadline ?? init.signal;
     const mutates = init.method != null && init.method !== 'GET' && init.method !== 'HEAD';
@@ -147,15 +149,17 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       const data = new FormData();
       data.append('name', name);
       data.append('file', file);
-      return json('/references', 'Reference', { method: 'POST', body: data, upload: true });
+      return json('/references', 'Reference', { method: 'POST', body: data, deadlineExemption: 'audio-upload' });
     },
     async deleteReference(name) {
       await request('/references/' + segment(name), { method: 'DELETE' });
     },
+    // Recomputing missing speaker vectors can take longer than the deadline.
     similarityTrajectory: (reference = 'earliest') =>
       json(
         '/sessions/similarity-trajectory?reference=' + segment(reference),
         'SimilarityTrajectory',
+        { deadlineExemption: 'speaker-similarity' },
       ),
     authStatus: () => json('/auth', 'AuthStatus'),
     checkAuth: () => json('/auth/check', 'AuthCheck', { method: 'POST' }),
@@ -231,15 +235,16 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       body.set('mode', mode);
       if (label) body.set('label', label);
       if (recordId) body.set('record_id', recordId);
-      return json('/jobs', 'JobAccepted', { method: 'POST', body, upload: true });
+      return json('/jobs', 'JobAccepted', { method: 'POST', body, deadlineExemption: 'audio-upload' });
     },
     startAnalysis: (file, settings) =>
-      json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file), upload: true }),
+      json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file), deadlineExemption: 'audio-upload' }),
     rerunSession(id, settings, transcriptSource) {
       const data = form(settings);
       // Whisper's words are the server's default, so only an edited source is sent.
       if (transcriptSource === 'edited') data.set('transcript_source', transcriptSource);
-      return json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', { method: 'POST', body: data });
+      // The server copies the stored recording before acknowledging the job.
+      return json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', { method: 'POST', body: data, deadlineExemption: 're-analysis' });
     },
     putSessionTranscript: (id, words) =>
       json('/sessions/' + segment(id) + '/transcript', 'EditedTranscript', body({ words }, 'PUT')),

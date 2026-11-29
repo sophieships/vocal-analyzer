@@ -66,14 +66,34 @@ test('without AbortSignal.any, a caller abort before the deadline still reports 
   await failure;
 });
 
-test('an audio upload can finish after the request deadline', async (t) => {
-  mockDeadline(t);
-  const app = createHttpApplication(httpEnvironment((_input, init) => new Promise((resolve, reject) => {
+function delayedFetch(payload: unknown): typeof fetch {
+  return (_input, init) => new Promise((resolve, reject) => {
     const signal = init?.signal;
     signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
-    setTimeout(() => resolve(Response.json({ job_id: 'saved' })), 31_000);
-  })));
+    setTimeout(() => resolve(Response.json(payload)), 31_000);
+  });
+}
+
+test('an audio upload can finish after the request deadline', async (t) => {
+  mockDeadline(t);
+  const app = createHttpApplication(httpEnvironment(delayedFetch({ job_id: 'saved' })));
   const accepted = assert.doesNotReject(app.startAnalysis(new File(['RIFF'], 'voice.wav'), {}));
+  t.mock.timers.tick(31_000);
+  await accepted;
+});
+
+test('Progress can read speaker similarity after the request deadline', async (t) => {
+  mockDeadline(t);
+  const app = createHttpApplication(httpEnvironment(delayedFetch({ points: [], reference: null, unavailable_session_count: 2 })));
+  const loaded = assert.doesNotReject(app.similarityTrajectory());
+  t.mock.timers.tick(31_000);
+  await loaded;
+});
+
+test('re-analysis can acknowledge its job after the request deadline', async (t) => {
+  mockDeadline(t);
+  const app = createHttpApplication(httpEnvironment(delayedFetch({ job_id: 'rerun' })));
+  const accepted = assert.doesNotReject(app.rerunSession('take', {}));
   t.mock.timers.tick(31_000);
   await accepted;
 });
