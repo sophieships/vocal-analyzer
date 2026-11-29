@@ -22,6 +22,19 @@ for (const name of [
   cpSync(resolve(source, name), resolve(publicDir, name), { recursive: true });
 }
 
+if (process.env.VITE_APPLICATION_MODE !== "browser") {
+  const redoc = resolve(import.meta.dirname, "node_modules/redoc");
+  const docsAssets = resolve(publicDir, "api-docs");
+  const bundle = readFileSync(resolve(redoc, "bundles/redoc.standalone.js"), "utf8");
+  const remoteLogo = "https://cdn.redoc.ly/redoc/logo-mini.svg";
+  if (!bundle.includes(remoteLogo)) throw new Error("The ReDoc bundle changed its logo URL");
+  mkdirSync(docsAssets);
+  writeFileSync(resolve(docsAssets, "redoc.standalone.js"), bundle.replace(remoteLogo, "../api-docs/logo-mini.svg"));
+  cpSync(resolve(source, "redoc-logo.svg"), resolve(docsAssets, "logo-mini.svg"));
+  cpSync(resolve(redoc, "LICENSE"), resolve(docsAssets, "LICENSE.txt"));
+  cpSync(resolve(redoc, "bundles/redoc.standalone.js.LICENSE.txt"), resolve(docsAssets, "redoc.standalone.js.LICENSE.txt"));
+}
+
 buildSync({
   entryPoints: [resolve(import.meta.dirname, "web/app/theme-init.ts")],
   outfile: resolve(publicDir, "theme.js"),

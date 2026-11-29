@@ -15,6 +15,14 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await app?.close(); });
 
+function policyViolations(page) {
+  const violations = [];
+  page.on('console', message => {
+    if (/content[- ]security[- ]policy|permissions[- ]policy/i.test(message.text())) violations.push(message.text());
+  });
+  return violations;
+}
+
 test('the app shell and Swagger UI send their own security policies', async ({ request }) => {
   const [shell, docs] = await Promise.all([
     request.get(`${app.origin}/`),
@@ -84,13 +92,24 @@ test('an installed app upgraded with a warm shell cache reloads with the server 
   }
 });
 
+test('ReDoc searches the API and loads its logo from the installed app', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'One browser covers the ReDoc search worker and logo');
+  const violations = policyViolations(page);
+  await page.goto(`${app.origin}/api/redoc`);
+  const search = page.getByRole('search');
+  await search.getByRole('textbox', { name: 'Search' }).fill('health');
+  await expect.soft(search.getByText('Health', { exact: true })).toBeVisible();
+  const logo = page.getByRole('img', { name: 'redocly logo' });
+  await expect.soft(logo).toHaveJSProperty('complete', true);
+  expect(violations).toEqual([]);
+  expect(await logo.evaluate(image => new URL(image.currentSrc).origin)).toBe(app.origin);
+  expect(await logo.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+});
+
 test('recording, analyzing and loading the saved audio log no policy violations', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'The fake microphone supports Chromium and Firefox');
   test.setTimeout(120_000);
-  const violations = [];
-  page.on('console', message => {
-    if (/content[- ]security[- ]policy|permissions[- ]policy/i.test(message.text())) violations.push(message.text());
-  });
+  const violations = policyViolations(page);
   await page.addInitScript(toneMicrophone);
   await page.goto(app.origin);
 

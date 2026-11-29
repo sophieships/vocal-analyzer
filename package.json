@@ -31,6 +31,7 @@
     "json-schema-to-typescript": "^16.0.0",
     "knip": "6.41.0",
     "madge": "8.0.0",
+    "redoc": "2.5.4",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^7.3.6"
