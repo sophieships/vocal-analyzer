@@ -20,12 +20,7 @@ from benchmarks.archive_members import (
 from benchmarks.hf_rows_source import _copy_hf_rows_entries
 from benchmarks.mendeley_source import _copy_mendeley_entries
 from benchmarks.models import CorpusEntry, SuiteManifest
-from benchmarks.suites import (
-    get_suite_manifest,
-    manifest_for_subset,
-    subset_choices,
-    suite_choices,
-)
+from benchmarks.suites import get_suite_manifest, manifest_for_subset, subset_choices, suite_choices
 from benchmarks.transfer import download_pinned_file, hash_file
 from benchmarks.validation import (
     klattwerk_anchors,

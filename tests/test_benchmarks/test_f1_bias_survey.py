@@ -9,6 +9,7 @@ import parselmouth
 import pytest
 
 from benchmarks import f1_bias_survey as survey
+from benchmarks import f1_bias_trial
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.synthesis import render_sketch, sketch_from_targets
 
@@ -221,7 +222,7 @@ def test_burg_pre_emphasis_sets_the_default_only_inside_the_context() -> None:
     praat_800 = f1_at(sound.to_formant_burg(maximum_formant=5500.0, pre_emphasis_from=800.0))
     assert praat_50 != praat_800
 
-    with survey.burg_pre_emphasis(800.0):
+    with f1_bias_trial.burg_pre_emphasis(800.0):
         inside = f1_at(sound.to_formant_burg(maximum_formant=5500.0))
         explicit = f1_at(sound.to_formant_burg(maximum_formant=5500.0, pre_emphasis_from=50.0))
     after = f1_at(sound.to_formant_burg(maximum_formant=5500.0))
@@ -230,7 +231,7 @@ def test_burg_pre_emphasis_sets_the_default_only_inside_the_context() -> None:
     assert explicit == praat_50
     assert after == praat_50
 
-    with survey.burg_pre_emphasis(800.0):
+    with f1_bias_trial.burg_pre_emphasis(800.0):
         positional = f1_at(sound.to_formant_burg(None, 5.0, 5500.0, 0.025, 50.0))
     assert positional == praat_50
 

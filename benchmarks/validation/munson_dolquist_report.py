@@ -25,10 +25,10 @@ import parselmouth
 
 from benchmarks.download import materialize_manifest
 from benchmarks.manifest_munson_dolquist import build_manifest
-from benchmarks.metric_lookup import numeric_metric
 from benchmarks.validation import munson_dolquist as md
 from benchmarks.validation.munson_dolquist_markdown import render_markdown
 from benchmarks.validation.munson_dolquist_sibilant_band import sibilant_band_moments
+from vocal_analyzer.benchmark_reader.metric_lookup import numeric_metric
 
 COMPARATOR_PAIRS: tuple[tuple[str | None, str, str], ...] = (
     ("pitch.median", "f0_hz", "Hz"),

@@ -15,8 +15,8 @@ from pathlib import Path
 import numpy as np
 import parselmouth
 
-from benchmarks.paths import CACHE_DIR
 from benchmarks.resonance_scale.corpus import speaker_files
+from vocal_analyzer.benchmark_reader.paths import CACHE_DIR
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 from vocal_analyzer.engine.resonance_scale import HOP_S, HarmonicFrames, voiced_harmonic_frames

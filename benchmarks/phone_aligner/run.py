@@ -19,7 +19,6 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
-from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.phone_aligner import corpus, lexicon, long_takes
 from benchmarks.phone_aligner.contract import (
     AlignedPhone,
@@ -41,6 +40,7 @@ from benchmarks.phone_aligner.scoring import (
 )
 from benchmarks.phone_aligner.whisper_forced import MAX_DURATION_S, WhisperForcedAligner
 from benchmarks.reporting import git_metadata, peak_rss_bytes, timestamp_slug, write_json
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 from vocal_analyzer.engine.analyzer import prepare_analysis_workspace
 from vocal_analyzer.engine.audio import load_audio
 from vocal_analyzer.engine.ctc_alignment import FRAME_ORIGIN_S

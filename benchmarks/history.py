@@ -1,33 +1,12 @@
-"""Append-only local benchmark history."""
+"""Write and display benchmark history records."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import warnings
-from typing import TypedDict
 
 from benchmarks.models import EnvironmentMetadata, GitMetadata
-from benchmarks.paths import HISTORY_FILE, ensure_layout
-
-
-class HistoryRecord(TypedDict):
-    """Append-only benchmark history row."""
-
-    mode: str
-    timestamp: str
-    suite: str
-    baseline_version: str
-    branch: str
-    short_sha: str
-    dirty: bool
-    machine: str
-    python_version: str
-    parselmouth_version: str
-    pass_count: int
-    warn_count: int
-    fail_count: int
-    artifact_dir: str
+from vocal_analyzer.benchmark_reader import history, paths
 
 
 def build_history_record(
@@ -42,7 +21,7 @@ def build_history_record(
     warn_count: int,
     fail_count: int,
     artifact_dir: str,
-) -> HistoryRecord:
+) -> history.HistoryRecord:
     """Build one normalized history record payload."""
     return {
         "mode": mode,
@@ -62,37 +41,16 @@ def build_history_record(
     }
 
 
-def append_history(record: HistoryRecord) -> None:
+def append_history(record: history.HistoryRecord) -> None:
     """Append one run record to the local history log."""
-    ensure_layout()
-    with HISTORY_FILE.open("a") as handle:
+    paths.ensure_layout()
+    with paths.HISTORY_FILE.open("a") as handle:
         handle.write(json.dumps(record, sort_keys=True) + "\n")
-
-
-def read_history() -> list[HistoryRecord]:
-    """Read the local run history, newest last."""
-    if not HISTORY_FILE.exists():
-        return []
-    rows: list[HistoryRecord] = []
-    for line_number, line in enumerate(HISTORY_FILE.read_text().splitlines(), start=1):
-        if not line.strip():
-            continue
-        try:
-            payload = json.loads(line)
-        except json.JSONDecodeError:
-            warnings.warn(
-                f"Skipping malformed history row {line_number} in {HISTORY_FILE}.",
-                stacklevel=2,
-            )
-            continue
-        if isinstance(payload, dict):
-            rows.append(payload)
-    return rows
 
 
 def render_history(limit: int = 10) -> str:
     """Render the most recent benchmark runs as text."""
-    rows = read_history()[-limit:]
+    rows = history.read_history()[-limit:]
     if not rows:
         return "No benchmark history yet."
 

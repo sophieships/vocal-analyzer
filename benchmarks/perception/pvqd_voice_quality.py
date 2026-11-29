@@ -11,9 +11,9 @@ from typing import cast
 import numpy as np
 import numpy.typing as npt
 
-from benchmarks.models import BenchmarkResultRow
 from benchmarks.validation import pvqd
 from benchmarks.validation.pvqd import PVQDVoiceQualityTargets
+from vocal_analyzer.benchmark_reader.models import BenchmarkResultRow
 from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.perception.features import (

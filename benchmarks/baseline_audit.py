@@ -13,11 +13,11 @@ from benchmarks.compare import (
     ARTIFACT_DIR_PLACEHOLDER,
     MACHINE_PLACEHOLDER,
     BaselineProvenanceError,
-    corridor_from_metadata_dir,
     validate_blessing_metadata,
 )
-from benchmarks.paths import PUBLIC_BASELINES_DIR
-from benchmarks.suites import REGISTRY_PATH, parse_registry_key
+from benchmarks.suites import parse_registry_key
+from vocal_analyzer.benchmark_reader.baselines import REGISTRY_PATH, corridor_from_metadata_dir
+from vocal_analyzer.benchmark_reader.paths import PUBLIC_BASELINES_DIR
 
 # Committed baseline bundles are redistributed (including in the published
 # wheel), so they must never carry developer-local provenance. These guard

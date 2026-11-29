@@ -9,7 +9,6 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import mean, median
 
-from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.validation.hillenbrand import VOWELS, corpus_archive, iter_tokens
 from benchmarks.validation.hillenbrand_analysis import (
     TOLERANCES,
@@ -18,6 +17,7 @@ from benchmarks.validation.hillenbrand_analysis import (
     score_token,
 )
 from benchmarks.validation_report import error_statistics
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 
 GROUPS = ("men", "women", "children")
 

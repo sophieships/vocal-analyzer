@@ -3,7 +3,7 @@ from itertools import product
 
 import pytest
 
-from benchmarks.compare import comparison_tolerances
+from vocal_analyzer.benchmark_reader.tolerances import comparison_tolerances
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.synthesis import render_sketch, sketch_from_targets
 

@@ -9,17 +9,8 @@ manifest metadata and downloads selected Mendeley files on demand.
 from __future__ import annotations
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
-from benchmarks.tolerances import MetricTolerance
 from benchmarks.validation import pvqd
-
-# CAPE-V ratings run 0-100. 5 points is under the smallest per-target held-out
-# MAE of the shipped model (roughness, 8.7), so a change that moves predictions
-# by a meaningful part of the model's own error fails. Analyses with the formant
-# ceiling search off get no prediction, so only the corridor-on leg compares them.
-PERCEPTION_TOLERANCES: dict[str, object] = {
-    f"voice_quality_perception.{target}": MetricTolerance(absolute=5.0)
-    for target in ("severity", "roughness", "breathiness", "strain")
-}
+from vocal_analyzer.benchmark_reader.tolerances import suite_metric_tolerances
 
 ARCHIVES: dict[str, ArchiveSpec] = {
     "pvqd_v4": ArchiveSpec(
@@ -70,7 +61,7 @@ def rated_cohort_manifest(
         version="pvqd-rated-v0.1",
         archives=ARCHIVES,
         entries=tuple(_natural_speech_entry(anchor) for anchor in anchors),
-        metric_tolerances=PERCEPTION_TOLERANCES,
+        metric_tolerances=suite_metric_tolerances("pvqd-pilot"),
     )
 
 
@@ -85,5 +76,5 @@ PVQD_PILOT_MANIFEST = SuiteManifest(
     entries=tuple(
         _natural_speech_entry(anchor) for anchor in pvqd.load_rated_natural_speech_anchors()
     ),
-    metric_tolerances=PERCEPTION_TOLERANCES,
+    metric_tolerances=suite_metric_tolerances("pvqd-pilot"),
 )

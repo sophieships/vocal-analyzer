@@ -11,9 +11,9 @@ import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 
-from benchmarks.tolerances import METRIC_TOLERANCES
 from benchmarks.validation.hillenbrand import Readings, corpus_archive, parse_acoustics
 from benchmarks.validation_report import error_statistics
+from vocal_analyzer.benchmark_reader.tolerances import METRIC_TOLERANCES
 
 FORMANTS = ("f1", "f2", "f3", "f4")
 TOLERANCES = tuple(METRIC_TOLERANCES[f"formants.{name}_median"] for name in FORMANTS)

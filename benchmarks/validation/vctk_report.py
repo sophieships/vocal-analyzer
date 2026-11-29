@@ -11,10 +11,11 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.metric_lookup import numeric_metric
-from benchmarks.models import BenchmarkFailureRow, BenchmarkResultRow, SuiteManifest
-from benchmarks.tolerances import METRIC_TOLERANCES
+from benchmarks.models import SuiteManifest
 from benchmarks.validation import vctk
+from vocal_analyzer.benchmark_reader.metric_lookup import numeric_metric
+from vocal_analyzer.benchmark_reader.models import BenchmarkFailureRow, BenchmarkResultRow
+from vocal_analyzer.benchmark_reader.tolerances import METRIC_TOLERANCES
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.summaries.metric_registry import (
     MetricCategory,

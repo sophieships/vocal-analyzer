@@ -39,8 +39,8 @@ from zipfile import ZipFile, is_zipfile
 
 from benchmarks.download_io import _write_json_atomic
 from benchmarks.models import ArchiveSpec, CorpusEntry
-from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR
 from benchmarks.transfer import download_pinned_file, download_with_retries, hash_file
+from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR, DOWNLOADS_DIR
 
 OSF_NODE: Final = "n3twm"
 OSF_PROJECT_URL: Final = f"https://osf.io/{OSF_NODE}/"

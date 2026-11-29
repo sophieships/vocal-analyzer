@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import parselmouth
 
-from benchmarks.result_payloads import PitchReferencePayload
 from benchmarks.validation import pitch_frame_metrics, ptdb_tug
+from vocal_analyzer.benchmark_reader.result_payloads import PitchReferencePayload
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 

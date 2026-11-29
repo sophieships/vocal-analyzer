@@ -23,7 +23,7 @@ type = layers
 layers =
     vocal_analyzer.cli
     vocal_analyzer.web
-    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities : vocal_analyzer.config : vocal_analyzer.goal_settlement : vocal_analyzer.enrollment : vocal_analyzer.native_inference : vocal_analyzer.installed_runtime
+    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities : vocal_analyzer.config : vocal_analyzer.goal_settlement : vocal_analyzer.enrollment : vocal_analyzer.native_inference : vocal_analyzer.installed_runtime : vocal_analyzer.benchmark_reader
     vocal_analyzer.engine : vocal_analyzer.perception
     vocal_analyzer.models
 
@@ -39,23 +39,14 @@ forbidden_modules =
     vocal_analyzer.web
     vocal_analyzer.cli
 
-# The application reaches the benchmark harness through one web adapter.
-[importlinter:contract:benchmarks-enter-through-one-adapter]
-name = Only web.benchmark_api imports the benchmark harness
+# The installed product imports only its own artifact reader.
+[importlinter:contract:product-does-not-import-benchmark-harness]
+name = The installed product does not import the benchmark harness
 type = forbidden
 source_modules =
     vocal_analyzer
 forbidden_modules =
     benchmarks
-ignore_imports =
-    vocal_analyzer.web.benchmark_api -> benchmarks.compare
-    vocal_analyzer.web.benchmark_api -> benchmarks.history
-    vocal_analyzer.web.benchmark_api -> benchmarks.metric_lookup
-    vocal_analyzer.web.benchmark_api -> benchmarks.paths
-    vocal_analyzer.web.benchmark_api -> benchmarks.perf.history
-    vocal_analyzer.web.benchmark_api -> benchmarks.perf.paths
-    vocal_analyzer.web.benchmark_api -> benchmarks.suites
-    vocal_analyzer.web.benchmark_api -> benchmarks.tolerances
 
 # Benchmarks measure the engine; only the realtime websocket perf probe drives the server.
 [importlinter:contract:benchmarks-below-the-shells]
@@ -78,11 +69,3 @@ type = layers
 layers =
     vocal_analyzer.web.preferences
     vocal_analyzer.web.ui_catalog
-
-# benchmarks.paths only names directories, so every suite can import it without cycles.
-[importlinter:contract:benchmark-paths-are-a-leaf]
-name = benchmarks.paths names directories and imports no suite logic
-type = layers
-layers =
-    benchmarks.suites : benchmarks.reporting : benchmarks.manifest_gold_standard : benchmarks.manifest_klattwerk_anchors : benchmarks.manifest_private_local
-    benchmarks.paths

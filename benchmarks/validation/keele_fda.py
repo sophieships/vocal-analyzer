@@ -13,9 +13,9 @@ import numpy as np
 
 from benchmarks import transfer
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import DOWNLOADS_DIR
 from benchmarks.validation import arctic_egg_derive
 from benchmarks.validation.reference_tracks import Track
+from vocal_analyzer.benchmark_reader.paths import DOWNLOADS_DIR
 
 CACHE = DOWNLOADS_DIR / "research-local"
 SAMPLE_RATE_HZ = 20_000

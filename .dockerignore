@@ -33,11 +33,7 @@ tmp/
 scripts/
 .claude/
 
-# benchmarks/ source is needed while building the installed wheel.
-# Generated caches, private fixtures, and audio payloads stay out of
-# the Docker context. Public baseline JSONs are kept because the
-# benchmark dashboard reads them from the installed package to compute
-# metric pass/fail status.
+# Keep benchmark caches, run artifacts, and private data out of the build context.
 benchmarks/.cache/
 benchmarks/.artifacts/
 benchmarks/private_local/
@@ -91,9 +87,7 @@ docker-compose.yml
 !docs/user/**
 !docs/user/**/*.md
 
-# Required wheel force-includes, also used by the benchmark dashboard.
-!benchmarks/perception/pvqd_voice_quality_v1_report.json
-!benchmarks/validation/pvqd_rated_manifest_v1.json
+# Packaged perception model data.
 !src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json
 
 # Frontend build inputs.

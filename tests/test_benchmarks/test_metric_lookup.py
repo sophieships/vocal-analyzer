@@ -2,7 +2,7 @@
 
 import pytest
 
-from benchmarks.metric_lookup import flatten_numeric_metrics, numeric_metric
+from vocal_analyzer.benchmark_reader.metric_lookup import flatten_numeric_metrics, numeric_metric
 
 
 @pytest.mark.parametrize(

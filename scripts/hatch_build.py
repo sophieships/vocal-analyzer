@@ -48,6 +48,21 @@ class CustomBuildHook(BuildHookInterface):
             stamp.write_text(f'"""Written by hatch_build.py."""\n\nREVISION = {revision!r}\n')
             packaged = "vocal_analyzer" if self.target_name == "wheel" else "src/vocal_analyzer"
             build_data["force_include"][str(stamp)] = f"{packaged}/_build.py"
+        if version != "editable":
+            baselines = root / "benchmarks/baselines"
+            artifacts = (
+                baselines / "registry.json",
+                *(baselines / "public").glob("*/metadata.json"),
+                *(baselines / "public").glob("*/results.json"),
+            )
+            destination = (
+                "benchmarks/baselines"
+                if self.target_name == "sdist"
+                else "vocal_analyzer/benchmark_reader/baseline_data"
+            )
+            for path in artifacts:
+                relative = path.relative_to(baselines).as_posix()
+                build_data["force_include"][str(path)] = f"{destination}/{relative}"
         if self.target_name != "wheel":
             return
         frontend = root / "src/vocal_analyzer/web/build"

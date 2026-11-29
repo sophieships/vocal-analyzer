@@ -22,17 +22,8 @@ from benchmarks.controls import (
     generate_selected_controls,
 )
 from benchmarks.history import append_history, build_history_record
-from benchmarks.models import (
-    BenchmarkEntryMetadata,
-    BenchmarkFailureRow,
-    BenchmarkResultRow,
-    BenchmarkSourceKind,
-    ComparisonPlaceholder,
-    RunMetadata,
-    suite_lane,
-)
+from benchmarks.models import ComparisonPlaceholder, RunMetadata, suite_lane
 from benchmarks.normalize import normalize_manifest
-from benchmarks.paths import RUNS_DIR, ensure_layout
 from benchmarks.reporting import (
     environment_metadata,
     git_metadata,
@@ -42,9 +33,7 @@ from benchmarks.reporting import (
     timestamp_slug,
     write_json,
 )
-from benchmarks.result_payloads import AnalysisPayload
 from benchmarks.suites import (
-    as_corridor,
     corridor_choices,
     history_suite_name,
     manifest_for_subset,
@@ -52,6 +41,15 @@ from benchmarks.suites import (
     suite_choices,
 )
 from benchmarks.validation import arctic_egg, ptdb_tug, svd, svd_reference, vocadito, world_resynth
+from vocal_analyzer.benchmark_reader.baselines import as_corridor
+from vocal_analyzer.benchmark_reader.models import (
+    BenchmarkEntryMetadata,
+    BenchmarkFailureRow,
+    BenchmarkResultRow,
+    BenchmarkSourceKind,
+)
+from vocal_analyzer.benchmark_reader.paths import RUNS_DIR, ensure_layout
+from vocal_analyzer.benchmark_reader.result_payloads import AnalysisPayload
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,

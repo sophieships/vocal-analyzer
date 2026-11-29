@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
-from benchmarks.paths import PRIVATE_LOCAL_DIR
+from vocal_analyzer.benchmark_reader.paths import PRIVATE_LOCAL_DIR
 
 
 def manifest_path() -> Path:

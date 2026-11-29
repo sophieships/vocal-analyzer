@@ -10,6 +10,8 @@ are not comparison targets.
 from collections.abc import Mapping
 from math import isfinite
 
+from vocal_analyzer.benchmark_reader.models import BenchmarkResultRow
+
 MISSING_VALUE_POLICY = (
     "Finite numeric leaves only; missing, null, boolean, nonnumeric and non-finite "
     "values are unavailable. Required unavailable run metrics fail; unavailable "
@@ -40,3 +42,15 @@ def flatten_numeric_metrics(payload: object, prefix: str = "") -> dict[str, floa
         elif (metric := numeric_metric({"value": value}, "value")) is not None:
             flattened[path] = metric
     return flattened
+
+
+def get_metric(row: BenchmarkResultRow, path: str) -> float:
+    metric = numeric_metric(row.get("result"), path)
+    if metric is None:
+        entry_id = row.get("entry_id", "<unknown-entry>")
+        raise ValueError(f"Metric lookup failed for entry '{entry_id}' at '{path}'")
+    return metric
+
+
+def has_metric(row: BenchmarkResultRow, path: str) -> bool:
+    return numeric_metric(row.get("result"), path) is not None

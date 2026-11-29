@@ -14,12 +14,12 @@ import numpy as np
 import parselmouth
 
 from benchmarks.archive_cache import download_archive
-from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.reporting import write_json
 from benchmarks.validation import avid, avid_report, egg_f0
 from benchmarks.validation.arctic_egg_derive import DELAY_SEARCH_S, acoustic_delay
 from benchmarks.validation.avid import ORIGINAL_RATE_HZ, Segment
 from benchmarks.validation.reference_tracks import score_masked_reference
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 from vocal_analyzer.engine.analyzer import analyze_sound
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track

@@ -4,7 +4,7 @@ usage: ci_corpus_store.py restore|save KEY PATH [PATH ...]
 
 ``restore`` copies the files stored under KEY into each PATH, and ``save`` copies the
 files in each PATH back. Each PATH is relative to the working directory. KEY names one
-set of sources (``benchmarks.paths.corpus_cache_key``), so a store never mixes the files
+set of sources (``vocal_analyzer.benchmark_reader.paths.corpus_cache_key``), so a store never mixes the files
 of two source sets.
 
 A file enters the store under a ``.tmp`` name and is renamed once it is complete, and

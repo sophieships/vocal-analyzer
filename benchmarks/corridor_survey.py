@@ -38,7 +38,6 @@ import parselmouth
 
 from benchmarks.models import CorpusEntry
 from benchmarks.normalize import normalize_manifest
-from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.reporting import (
     environment_metadata,
     git_metadata,
@@ -49,6 +48,7 @@ from benchmarks.reporting import (
 from benchmarks.run import BENCHMARK_ANALYSIS_CONFIG
 from benchmarks.suites import manifest_for_subset
 from benchmarks.transfer import hash_file
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 from vocal_analyzer.engine.analyzer import prepare_analysis_workspace
 from vocal_analyzer.engine.audio import (
     AudioLoadError,

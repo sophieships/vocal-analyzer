@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks import compare, manifest_private_local, suites
+from benchmarks import manifest_private_local, suites
 from benchmarks.models import suite_lane
+from vocal_analyzer.benchmark_reader import baselines
+from vocal_analyzer.benchmark_reader.baselines import baseline_dir
 
 
 def _write_private_manifest(path: Path) -> None:
@@ -238,37 +240,37 @@ def test_load_private_manifest_rejects_invalid_archive_format(
 
 
 def test_baseline_dir_routes_private_local_to_private_root(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(suites, "PRIVATE_LOCAL_DIR", tmp_path / "private_local")
+    monkeypatch.setattr(baselines, "PRIVATE_LOCAL_DIR", tmp_path / "private_local")
 
-    assert compare.baseline_dir("private-v1", "private-local") == (
+    assert baseline_dir("private-v1", "private-local") == (
         tmp_path / "private_local" / "baselines" / "private-v1"
     )
 
 
 def test_baseline_root_rejects_unknown_suite() -> None:
     with pytest.raises(ValueError, match="Unsupported benchmark suite"):
-        suites.baseline_root("typo-suite")
+        baselines.baseline_root("typo-suite")
 
 
 def test_registry_key_keeps_the_bare_suite_name_for_corridor_off() -> None:
     # Every historical registry entry and baseline bundle keeps its identity.
-    assert suites.registry_key("sustained-vowel") == "sustained-vowel"
-    assert suites.registry_key("sustained-vowel", corridor="off") == "sustained-vowel"
+    assert baselines.registry_key("sustained-vowel") == "sustained-vowel"
+    assert baselines.registry_key("sustained-vowel", corridor="off") == "sustained-vowel"
 
 
 def test_registry_key_namespaces_the_corridor_on_leg() -> None:
-    assert suites.registry_key("sustained-vowel", corridor="on") == "sustained-vowel:corridor-on"
-    assert suites.registry_key("public-seed", corridor="on") == "public-seed:corridor-on"
+    assert baselines.registry_key("sustained-vowel", corridor="on") == "sustained-vowel:corridor-on"
+    assert baselines.registry_key("public-seed", corridor="on") == "public-seed:corridor-on"
 
 
 def test_registry_key_rejects_unknown_corridor_modes() -> None:
     with pytest.raises(ValueError, match="Unsupported corridor mode: sideways"):
-        suites.registry_key("sustained-vowel", corridor="sideways")
+        baselines.registry_key("sustained-vowel", corridor="sideways")
 
 
 @pytest.mark.parametrize("corridor", ["off", "on"])
 def test_parse_registry_key_inverts_registry_key(corridor: str) -> None:
-    key = suites.registry_key("sustained-vowel", corridor=corridor)
+    key = baselines.registry_key("sustained-vowel", corridor=corridor)
 
     assert suites.parse_registry_key(key) == ("sustained-vowel", corridor)
 
@@ -291,10 +293,12 @@ def test_latest_blessed_baseline_returns_none_for_an_unblessed_corridor_leg(
     # baseline) into a spurious test failure.
     registry = tmp_path / "registry.json"
     registry.write_text(json.dumps({"gold-standard": "gold-standard-v0.5-clean-provenance"}))
-    monkeypatch.setattr(suites, "REGISTRY_PATH", registry)
+    monkeypatch.setattr(baselines, "REGISTRY_PATH", registry)
 
-    assert suites.latest_blessed_baseline("gold-standard", corridor="on") is None
-    assert suites.latest_blessed_baseline("gold-standard") == "gold-standard-v0.5-clean-provenance"
+    assert baselines.latest_blessed_baseline("gold-standard", corridor="on") is None
+    assert (
+        baselines.latest_blessed_baseline("gold-standard") == "gold-standard-v0.5-clean-provenance"
+    )
 
 
 def test_history_suite_name_tags_the_corridor_on_leg() -> None:

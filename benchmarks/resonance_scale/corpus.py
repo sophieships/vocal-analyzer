@@ -12,7 +12,7 @@ from pathlib import Path
 
 from benchmarks.download import download_archive
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import CORPUS_DIR
+from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR
 
 FILES_PER_SPEAKER = 60
 

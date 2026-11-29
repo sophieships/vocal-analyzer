@@ -6,7 +6,7 @@ import argparse
 import json
 import subprocess
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import cast
@@ -17,15 +17,11 @@ import parselmouth
 from benchmarks.control_warnings import CONTROL_EXPECTED_WARNINGS
 from benchmarks.ffmpeg_transforms import pitch_shift, require_ffmpeg
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
-from benchmarks.models import (
-    VALID_CONTROL_FORMATS,
-    ControlFormat,
-    ControlReportRow,
-    SuiteManifest,
-)
+from benchmarks.models import VALID_CONTROL_FORMATS, ControlReportRow
 from benchmarks.normalize import normalize_manifest
-from benchmarks.paths import CORPUS_DIR, ensure_layout
 from benchmarks.suites import PUBLIC_ROBUSTNESS_ENTRY_IDS, PUBLIC_SMOKE_ENTRY_IDS
+from vocal_analyzer.benchmark_reader.models import ControlFormat
+from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR, ensure_layout
 
 RNG_SEED = 20260330
 CONTROL_GENERATOR_VERSION = "v19-16khz-normalized"
@@ -476,12 +472,7 @@ def _load_base_audio(base_entry_ids: set[str] | None = None) -> dict[str, Path]:
         filtered_entries = tuple(
             entry for entry in PUBLIC_SEED_MANIFEST.entries if entry.entry_id in base_entry_ids
         )
-        manifest = SuiteManifest(
-            name=PUBLIC_SEED_MANIFEST.name,
-            version=PUBLIC_SEED_MANIFEST.version,
-            archives=PUBLIC_SEED_MANIFEST.archives,
-            entries=filtered_entries,
-        )
+        manifest = replace(manifest, entries=filtered_entries)
     normalized = normalize_manifest(manifest)
     return {entry_id: Path(path) for entry_id, path in normalized.items()}
 

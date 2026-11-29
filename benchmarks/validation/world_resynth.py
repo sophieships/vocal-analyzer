@@ -24,9 +24,9 @@ import parselmouth
 
 from benchmarks.models import ArchiveSpec, CorpusEntry
 from benchmarks.reporting import write_json
-from benchmarks.result_payloads import PitchReferencePayload
 from benchmarks.validation import reference_tracks
 from benchmarks.validation.synthetic_formants import _hash_file, provenance_path
+from vocal_analyzer.benchmark_reader.result_payloads import PitchReferencePayload
 
 SOURCE_URL = "generated://vocal-analyzer/world-resynth-v1"
 METHOD = "world_harvest_cheaptrick_d4c_imposed_f0_v1"

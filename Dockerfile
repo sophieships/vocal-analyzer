@@ -78,7 +78,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 COPY src ./src
 COPY --from=frontend /build/src/vocal_analyzer/web/build ./src/vocal_analyzer/web/build
-COPY benchmarks ./benchmarks
+COPY benchmarks/baselines ./benchmarks/baselines
 COPY scripts/build_docs.py scripts/hatch_build.py ./scripts/
 COPY docs/user ./docs/user
 

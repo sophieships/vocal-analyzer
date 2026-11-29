@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from benchmarks.tolerances import MetricTolerance
+from vocal_analyzer.benchmark_reader.tolerances import MetricTolerance
 
 
 def test_allowed_delta_prefers_larger_of_absolute_and_relative() -> None:

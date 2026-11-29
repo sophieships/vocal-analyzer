@@ -13,8 +13,8 @@ from typing import Any
 
 from benchmarks.download_io import _fetch_json, _write_json_atomic
 from benchmarks.models import ArchiveSpec
-from benchmarks.paths import CORPUS_DIR
 from benchmarks.transfer import download_with_retries, hash_file
+from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR
 
 DATASET_DOI = "10.7910/DVN/M1EKER"
 API = "https://dataverse.harvard.edu/api"
