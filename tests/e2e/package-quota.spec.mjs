@@ -4,8 +4,8 @@
 //
 // The browser profile is a persistent context, so the quota can be lifted by starting the browser
 // again on the same profile. Chromium's quota is lowered through the DevTools protocol, which
-// lasts until the browser closes. Firefox's comes from its temporary storage limit, a preference
-// that applies from launch.
+// lasts until the browser closes. The limited page uses that quota in its storage estimate.
+// Firefox's quota comes from its temporary storage limit, a preference that applies from launch.
 import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { MUTED } from './browsers.mjs';
 import { assembleRelease, applicationCaches, site } from './releases.mjs';
@@ -36,6 +36,12 @@ async function launch(browserType, browserName, headless, profile, origin, { lim
   if (limited && browserName === 'chromium') {
     const session = await context.newCDPSession(page);
     await session.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: CHROMIUM_QUOTA_BYTES });
+    // Chromium's static storage estimate can mask the DevTools quota even while writes enforce it.
+    await context.addInitScript(({ origin, quota }) => {
+      if (location.origin !== origin) return;
+      const estimate = navigator.storage.estimate.bind(navigator.storage);
+      navigator.storage.estimate = async () => ({ ...await estimate(), quota });
+    }, { origin, quota: CHROMIUM_QUOTA_BYTES });
   }
   return { context, page };
 }

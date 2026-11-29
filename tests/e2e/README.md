@@ -47,8 +47,9 @@ storage quota cannot hold it, after importing a saved recording. The install mus
 "This browser has no room for the download. Free some space, then press Retry." before any package file is requested, leave no
 package cache, and keep the recording; started again on the same profile without the limit, the
 browser installs the package. Chromium's quota is set through the DevTools protocol
-(`Storage.overrideQuotaForOrigin`), Firefox's through the
-`dom.quotaManager.temporaryStorage.fixedLimit` preference. WebKit is skipped for the reason below.
+(`Storage.overrideQuotaForOrigin`). The limited Chromium page reports that quota alongside its
+actual storage usage because Chromium can mask the override in its storage estimate. Firefox's quota
+comes from the `dom.quotaManager.temporaryStorage.fixedLimit` preference. WebKit is skipped for the reason below.
 
 `service-worker-lifecycle.spec.mjs` assembles further releases from the same build
 (`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages
