@@ -14,7 +14,10 @@ permissions:
 jobs:
   ci-audit:
     name: CI time audit
-    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 10
     permissions:
       actions: read

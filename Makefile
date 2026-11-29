@@ -342,6 +342,10 @@ audit-deps: ## Check the locked dependencies (all extras, dev and docs) for know
 	uv export --frozen --format requirements-txt --no-emit-project --no-emit-package vocal-analyzer-core --all-extras --group docs -o "$$tmp" >/dev/null && \
 	uvx pip-audit@2.10.1 -r "$$tmp" --disable-pip --require-hashes
 
+.PHONY: audit-web-deps
+audit-web-deps: ## Check the locked runtime npm dependencies for known high or critical vulnerabilities
+	npm audit --omit=dev --audit-level=high
+
 .PHONY: check-openapi
 check-openapi: ## Verify the committed OpenAPI artifact is current
 	uv run python scripts/dump_openapi.py /tmp/vocal-analyzer-openapi.json

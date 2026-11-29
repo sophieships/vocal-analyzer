@@ -5,10 +5,8 @@ on:
     # ready_for_review starts the test jobs that a draft skips.
     types: [opened, synchronize, reopened, ready_for_review]
   schedule:
-    # Nightly run of main on Linux x86_64: everything a pull request runs, plus
-    # branch coverage on 3.11, the 3.12/3.13 legs, Firefox and WebKit. Pull
-    # requests test Python 3.11 and Chromium on the arm64 Mac runners, so this
-    # run is where an x86_64-only, engine-specific or merge-order break shows.
+    # Nightly run of main on Linux x86_64: the PR checks plus branch coverage
+    # on Python 3.11, the 3.12/3.13 legs, Firefox and WebKit.
     # 08:41 UTC, off the hour and clear of benchmark-baselines (Mondays 08:17).
     - cron: "41 8 * * *"
   workflow_dispatch:
@@ -23,17 +21,24 @@ concurrency:
 # 10-minute limit that way).
 env:
   NPM_CONFIG_AUDIT: "false"
+  # CI runs builds and tests explicitly and skips npm install lifecycle scripts.
+  NPM_CONFIG_IGNORE_SCRIPTS: "true"
 
-# Runner selection. CI_RUNNER names the Linux x86_64 fleet runners and is the only
-# variable a run needs. Two optional variables move work off them: CI_RUNNER_LIGHT
-# names a runner kept for the sub-minute jobs, so they never wait behind a test job,
-# and CI_RUNNER_MAC names the arm64 Mac runners that take a pull request's
-# lint-and-test and browser-e2e. With either unset, or with CI_RUNNER set to
-# ubuntu-latest, those jobs run on CI_RUNNER.
+# Dependabot and fork PRs use GitHub-hosted Ubuntu 24.04 for every job. Manual
+# runs from Dependabot branches do too. Other runs use CI_RUNNER for Linux x86_64,
+# CI_RUNNER_LIGHT for sub-minute jobs, and CI_RUNNER_MAC for same-repository
+# PRs' lint-and-test and browser-e2e. The optional variables fall back to
+# CI_RUNNER when unset or when CI_RUNNER is ubuntu-latest.
 
 jobs:
   changes:
-    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     permissions:
       contents: read
       pull-requests: read
@@ -67,7 +72,13 @@ jobs:
   repo-gates:
     name: repo-gates
     if: github.event_name == 'pull_request'
-    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -83,7 +94,13 @@ jobs:
   # trigger would also start the full non-PR matrix after every merge.
   metrics:
     name: Metrics ratchet
-    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -104,7 +121,13 @@ jobs:
         run: make metrics-ratchet
 
   docs-and-shell:
-    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
@@ -119,7 +142,13 @@ jobs:
   lint-and-test:
     needs: changes
     if: needs.changes.outputs.full == 'true' && needs.changes.outputs.draft != 'true'
-    runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the Linux runners.
     timeout-minutes: 60
     env:
@@ -156,6 +185,19 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "24"
+
+      - name: Install ffmpeg (cached)
+        if: runner.environment == 'github-hosted'
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          # BLAS packages and their postinst scripts restore the alternatives links.
+          packages: ffmpeg libblas3 liblapack3
+          version: "1.1"
+          execute_install_scripts: true
+
+      - name: Verify ffmpeg runs
+        if: runner.environment == 'github-hosted'
+        run: ffmpeg -version
 
       # The Mac runners share a user account with a real installation.
       - name: Isolate application data
@@ -277,7 +319,13 @@ jobs:
   browser-e2e:
     needs: changes
     if: needs.changes.outputs.e2e == 'true' && needs.changes.outputs.draft != 'true'
-    runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the Linux runners.
     timeout-minutes: 60
     env:
@@ -307,7 +355,13 @@ jobs:
   packaged-artifacts:
     needs: changes
     if: needs.changes.outputs.artifacts == 'true' && needs.changes.outputs.draft != 'true'
-    runs-on: ${{ vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh).
     timeout-minutes: 30
     # Both runners share one Docker daemon, so the Compose project (and with it the
@@ -334,7 +388,13 @@ jobs:
     name: Rust core
     needs: changes
     if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.draft != 'true'
-    runs-on: ${{ vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh).
     timeout-minutes: 45
     steps:
@@ -359,7 +419,13 @@ jobs:
     name: ${{ needs.changes.outputs.draft == 'true' && 'Draft checks' || 'CI success' }}
     needs: [repo-gates, changes, metrics, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts, rust]
     if: always()
-    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
     permissions:
       contents: read

@@ -4,7 +4,7 @@
 FROM node:24-bookworm-slim AS frontend
 WORKDIR /build
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 COPY vite.config.ts tsconfig.json ./
 COPY web ./web
 COPY src/vocal_analyzer/web/static ./src/vocal_analyzer/web/static

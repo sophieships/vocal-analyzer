@@ -74,10 +74,13 @@ as a regression.
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
 | `pvqd-pilot-baseline.yml` (weekly, manual) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
-| `dependency-audit.yml` (weekly) | `make audit-deps` |
+| `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps` |
 
-Pull requests from forks run on GitHub-hosted runners, and a maintainer approves the
-first workflow run of each new contributor.
+Every job for a Dependabot or fork pull request runs on GitHub-hosted `ubuntu-24.04`.
+A maintainer approves the first workflow run of each new contributor. Same-repository
+agent pull requests, pushes, merge-train runs of same-repository code, and scheduled jobs
+use the repository's self-hosted runner configuration. Manual dispatches on
+`dependabot/` branches also use `ubuntu-24.04`.
 
 ### If you changed X, also run Y
 

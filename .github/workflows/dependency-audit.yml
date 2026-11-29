@@ -1,10 +1,9 @@
 name: Dependency Audit
 
-# Weekly pip-audit of the locked dependency tree (every extra plus the dev and
-# docs groups; the private anchors group is left out). The audit step is
-# informational until 2026-11-11: findings mark the audit step failed in the
-# job log, but the run still succeeds. On or after that date, delete
-# `continue-on-error: true` below so findings fail the run (#332).
+# Weekly audit of the locked dependency trees (#1639). pip-audit checks the Python
+# lock (every extra plus the dev and docs groups; the private anchors group is left
+# out). npm audit checks runtime npm dependencies and fails at high severity
+# or above. Findings from pip-audit also fail the run.
 
 on:
   schedule:
@@ -18,11 +17,20 @@ permissions:
 
 jobs:
   audit:
-    runs-on: ${{ vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v8.0.0
-      - name: Audit locked dependencies
-        continue-on-error: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Audit locked Python dependencies
         run: make audit-deps
+      # Runs after a pip-audit failure too, so one run reports both trees.
+      - name: Audit locked npm dependencies
+        if: ${{ !cancelled() }}
+        run: make audit-web-deps

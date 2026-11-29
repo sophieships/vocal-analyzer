@@ -18,7 +18,13 @@ env:
 
 jobs:
   changes:
-    runs-on: ${{ vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     permissions:
       contents: read
       pull-requests: read
@@ -49,7 +55,13 @@ jobs:
     # 5-13 minutes, and a draft is pushed many times before it is marked ready. Marking a PR
     # ready starts the probe, so the parity matrix still runs before any merge.
     if: needs.changes.outputs.runtime == 'true' && needs.changes.outputs.draft != 'true'
-    runs-on: ${{ vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER }}
     timeout-minutes: 90
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: '4'

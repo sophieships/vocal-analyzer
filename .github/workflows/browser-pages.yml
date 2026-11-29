@@ -39,7 +39,10 @@ env:
 
 jobs:
   package:
-    runs-on: ${{ vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
+      && 'ubuntu-24.04'
+      || vars.CI_RUNNER }}
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
