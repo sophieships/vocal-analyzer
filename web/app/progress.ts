@@ -8,6 +8,7 @@ import { application } from './application/bootstrap';
 import type { Contracts } from './application/contracts';
 import { emptyState } from './components/empty-state';
 import { notice } from './components/notice';
+import { placeSheetNotice } from './components/sheet';
 import { skeleton } from './components/skeleton';
 import { pendingDeletes } from './pending-deletes';
 import { prefs as P, resonanceUnit } from './prefs';
@@ -22,6 +23,7 @@ type Session = Contracts['SessionList']['items'][number];
 const view = document.getElementById('progress-view')!;
 const main = el('main', { class: 'va-progress' });
 const title = el('h1', { class: 'va-progress__title', text: 'Progress' });
+let loadError: HTMLElement | null = null;
 view.append(main);
 
 const state = {
@@ -51,14 +53,17 @@ function render() {
   const sig = signature();
   if (sig === state.painted) return;
   state.painted = sig;
+  loadError?.remove();
+  loadError = null;
   const body: Element[] = [];
   if (!state.ready) {
     body.push(skeleton({ shapes: ['chart'], label: 'Loading your progress' }));
   } else {
     if (state.failed) {
-      body.push(notice({ kind: 'error', title: "Your progress didn't load",
+      loadError = notice({ kind: 'error', title: "Your progress didn't load",
         caption: 'Your recordings are still saved.',
-        actions: [{ label: 'Try again', kind: 'secondary', onPress: () => { void load(); } }] }));
+        actions: [{ label: 'Try again', kind: 'secondary', onPress: () => { void load(); } }] });
+      body.push(loadError);
     }
     const trend = trendSection({
       sessions: state.sessions, practiceRecords: state.practiceRecords, targets: state.targets,
@@ -75,6 +80,7 @@ function render() {
     }
   }
   main.replaceChildren(title, ...body);
+  if (loadError) placeSheetNotice(loadError);
 }
 
 async function load() {

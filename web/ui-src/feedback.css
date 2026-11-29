@@ -85,6 +85,10 @@
     margin: var(--space-4) auto 0;
     padding: 0 var(--gutter-wide);
   }
+  .va-app-notice:empty,
+  .va-undo-slot:empty {
+    display: none;
+  }
 
   /* — Undo bar: one for the page, at its foot or in a row's place, with a 3 px life line over --undo-window — */
   .va-undo {
@@ -179,7 +183,26 @@
     animation: va-sheet-in var(--dur-sheet) var(--ease);
   }
   .va-sheet[open] {
-    display: grid;
+    display: flex;
+    flex-direction: column;
+  }
+  .va-sheet > * {
+    flex-shrink: 0;
+  }
+  .va-sheet__notices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .va-sheet__notices:not(:has(> :not([hidden], :empty))) {
+    display: none;
+  }
+  .va-sheet__notices > .va-undo:not(.va-undo--row) {
+    position: relative;
+    inset: auto;
+    width: auto;
+    max-width: none;
+    transform: none;
   }
   .va-sheet:focus-visible {
     outline: none;
@@ -188,7 +211,7 @@
     from { transform: translateY(100%); }
   }
   .va-sheet__handle {
-    justify-self: center;
+    align-self: center;
     width: 36px;
     height: 5px;
     border-radius: var(--radius-pill);

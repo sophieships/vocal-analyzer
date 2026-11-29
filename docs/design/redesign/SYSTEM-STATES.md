@@ -16,7 +16,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - Deleting the open recording from inside a phone reading returns to the list, with the bar in that row's place.
 - **Confirm sheet** only for actions that aren't deleting the person's data but change what the app can do or overwrite a lot: removing the analyzer, restoring a backup (agreed with Settings). It names exactly what is lost. Both buttons are secondary, "Keep it" comes first, and nothing is red.
 - **Sheet / dialog** for decisions the person started: analyzer download consent, the explain sheet, the delete prompt. Bottom sheet on phones; a dialog (or anchored popover for explain) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
-  - The native modal keeps page controls out of the Tab order. Escape or a tap on the backdrop closes it and returns focus to the opener.
+  - Tab wraps in both directions inside the sheet. Escape or a tap on the backdrop closes it and returns focus to the opener. Navigation cancels open sheets and gives focus to the destination view. A page notice or Undo bar shown while a sheet is open moves into the topmost sheet, then returns to its place on the page.
 
 ## 2. Where notices go, and how they stack
 - **About the open thing** (the reading in Recordings, the Practice take): top of the content column.

@@ -27,6 +27,7 @@ import {createSessionDeletes} from './session-deletes';
 import {erroredRetry} from './errored-retry';
 import {forgetTake} from '../practice-take-log';
 import {showLegacyGoalNotice} from '../goal-notice';
+import {closeSheetsForNavigation} from '../components/sheet';
 import {transcriptEdits} from './transcript-edits';
 import * as bands from './presented-for';
 import {isSample} from '../adapters/sample-recording';
@@ -280,16 +281,18 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
 }
 
 // The route applyRoute last showed; null until the boot route is applied.
-let shownRoute: string | null = null;
+let shownRoute: {route: string; arg: string | null} | null = null;
 
 function applyRoute(route: string, arg: string | null = null) {
+  const dismissedSheets = shownRoute !== null && (shownRoute.route !== route || shownRoute.arg !== arg)
+    && closeSheetsForNavigation();
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup restore in
   // Settings, a Practice save) appear without a page reload.
-  if (route === 'recordings' && shownRoute !== null && shownRoute !== 'recordings' && studioLibrary) {
+  if (route === 'recordings' && shownRoute !== null && shownRoute.route !== 'recordings' && studioLibrary) {
     void studioLibrary.refresh();
   }
-  shownRoute = route;
+  shownRoute = {route, arg};
   if (route === 'recordings') showLegacyGoalNotice(dashboard, document.getElementById('studio-library'));
   Object.keys(ROUTES).forEach((name) => {
     const view = document.getElementById(ROUTES[name]);
@@ -304,6 +307,13 @@ function applyRoute(route: string, arg: string | null = null) {
   }
   if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
     BenchmarkDashboard.activate();
+  }
+  if (dismissedSheets && document.activeElement === document.body) {
+    const view = document.getElementById(ROUTES[route]);
+    const heading = [...view?.querySelectorAll<HTMLElement>('h1') ?? []].find(node => node.getClientRects().length > 0);
+    const target = heading ?? view;
+    target?.setAttribute('tabindex', '-1');
+    target?.focus();
   }
 }
 

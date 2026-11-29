@@ -2,6 +2,7 @@ import {UPLOAD_ACCEPT, isUploadableAudio} from '../application/upload-formats';
 import {application} from '../application/bootstrap';
 import {startAnalysisWithinCap} from '../application/audio-length';
 import {lengthCapAsk} from '../length-cap-notice';
+import {hasOpenSheet, placeSheetNotice} from '../components/sheet';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {uploadQueue} from '../upload-queue';
 import type {FailedJob} from '../job-rows';
@@ -20,15 +21,15 @@ function bindFileIntake(parts: {button: HTMLElement; input: HTMLInputElement; ov
   const {button, input, overlay, onFiles} = parts;
   input.accept = UPLOAD_ACCEPT;
   input.multiple = true;
-  const open = () => input.click();
+  const open = () => { if (!hasOpenSheet()) input.click(); };
   button.addEventListener('click', open);
   input.addEventListener('change', () => {
-    if (input.files?.length) onFiles(Array.from(input.files));
+    if (!hasOpenSheet() && input.files?.length) onFiles(Array.from(input.files));
     input.value = '';
   });
   document.addEventListener('dragover', event => {
     event.preventDefault();
-    overlay.classList.add('active');
+    overlay.classList.toggle('active', !hasOpenSheet());
   });
   document.addEventListener('dragleave', event => {
     if (event.relatedTarget === null) overlay.classList.remove('active');
@@ -36,7 +37,7 @@ function bindFileIntake(parts: {button: HTMLElement; input: HTMLInputElement; ov
   document.addEventListener('drop', event => {
     event.preventDefault();
     overlay.classList.remove('active');
-    if (event.dataTransfer?.files.length) onFiles(Array.from(event.dataTransfer.files));
+    if (!hasOpenSheet() && event.dataTransfer?.files.length) onFiles(Array.from(event.dataTransfer.files));
   });
   return {open};
 }
@@ -63,11 +64,15 @@ interface IntakeHost {
  */
 export function studioIntake(host: IntakeHost) {
   const {notices, noticeSlot} = host;
-  const askAboutLength = lengthCapAsk(node => noticeSlot.prepend(node));
+  const placeNotice = (node: HTMLElement) => {
+    noticeSlot.prepend(node);
+    placeSheetNotice(node);
+  };
+  const askAboutLength = lengthCapAsk(placeNotice);
 
   // The first analysis on a device downloads the analysis runtime, so an upload,
   // a re-run or a retry asks first. False when the user declined or the check failed.
-  async function runtimeAgreed(place = (notice: HTMLElement) => { noticeSlot.prepend(notice); }) {
+  async function runtimeAgreed(place = placeNotice) {
     try {
       return await confirmRuntimeDownload(place);
     } catch (err) {

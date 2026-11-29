@@ -2,6 +2,7 @@ import {ApplicationError, type Contracts, type ErrorInfo} from '../application/c
 import type {DeviceOperations} from '../application/device';
 import {emptyState} from '../components/empty-state';
 import {notice} from '../components/notice';
+import {placeSheetNotice} from '../components/sheet';
 import {skeleton} from '../components/skeleton';
 import {failedState, jobFailure, stateLabel, TRY_AGAIN} from '../job-rows';
 import {showRuntimeDownload} from '../runtime-download';
@@ -82,9 +83,11 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
     if (node) shown.set(subject, node);
     // Errors first, then progress, then warnings, newest first within each kind.
     const rank = (n: HTMLElement) => RANK[[...n.classList].find(c => c.startsWith('va-notice--'))?.slice(11) ?? ''] ?? 3;
-    [...shown.values()].reverse().sort((a, b) => rank(a) - rank(b)).forEach((n, i) => {
+    [...shown.values()].reverse().sort((a, b) => rank(a) - rank(b))
+      .filter(n => n === node || n.parentElement === slot).forEach((n, i) => {
       if (slot.children[i] !== n) slot.insertBefore(n, slot.children[i] ?? null);
     });
+    if (node) placeSheetNotice(node);
     if (node && focus) focusIfLost(focusTarget(node));
   }
 

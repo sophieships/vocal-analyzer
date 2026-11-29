@@ -1,5 +1,6 @@
 import {pendingDeletes} from '../pending-deletes';
 import {el} from '../shared/dom-helpers';
+import {placeSheetNotice} from '../components/sheet';
 
 /*
  * A delete from the Recordings list shows its Undo bar in the deleted row's place: between the
@@ -32,6 +33,7 @@ export function libraryUndoSlot(list: HTMLElement, rows: () => ArrayLike<HTMLEle
       if (next) next.before(node);
       else if (previous) previous.after(node);
       else (list.querySelector('.va-rows') ?? list).append(node);
+      placeSheetNotice(bar);
     },
     /** True while a delete's Undo bar holds a row's place. */
     holding: () => !!slot && !!pendingDeletes.inRowBar(slot.key),

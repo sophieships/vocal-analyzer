@@ -7,6 +7,7 @@ import {button} from '../components/button';
 import {emptyState} from '../components/empty-state';
 import {icon} from '../components/icons';
 import {notice} from '../components/notice';
+import {placeSheetNotice} from '../components/sheet';
 import {searchField} from '../components/search-field';
 import {segmented} from '../components/segmented';
 import {skeleton} from '../components/skeleton';
@@ -147,6 +148,7 @@ function renderNotices() {
     ]}) : null,
     batchNotice(host, state.callbacks.onRetryBatch),
   ].filter((node): node is HTMLElement => node !== null));
+  if (notices.childElementCount) placeSheetNotice(notices);
 }
 
 function renderList() {
