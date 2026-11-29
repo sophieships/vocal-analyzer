@@ -3,7 +3,8 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 const rawHtmlMessage = "Build DOM with createElement, textContent and setAttribute.";
-const rawHtmlProperties = ["innerHTML", "outerHTML", "insertAdjacentHTML"];
+const rawHtmlSetters = ["innerHTML", "outerHTML"];
+const rawHtmlProperties = [...rawHtmlSetters, "insertAdjacentHTML"];
 const documentProperties = ["document", "ownerDocument", "contentDocument"];
 
 const noRawHtml = {
@@ -32,6 +33,11 @@ const noRawHtml = {
           context.report({ node, messageId: "rawHtml" });
         }
       },
+      "ObjectExpression > Property"(node) {
+        if (rawHtmlSetters.includes(getPropertyName(node))) {
+          context.report({ node, messageId: "rawHtml" });
+        }
+      },
       CallExpression(node) {
         const { callee } = node;
         if (callee.type !== "MemberExpression" || callee.object.type !== "Identifier"
@@ -39,7 +45,7 @@ const noRawHtml = {
         for (const source of node.arguments.slice(1)) {
           if (source.type !== "ObjectExpression") continue;
           for (const property of source.properties) {
-            if (rawHtmlProperties.includes(getPropertyName(property))) {
+            if (getPropertyName(property) === "insertAdjacentHTML") {
               context.report({ node: property, messageId: "rawHtml" });
             }
           }
