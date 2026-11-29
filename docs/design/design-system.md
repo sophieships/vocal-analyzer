@@ -79,11 +79,10 @@ Rename map for the surface PRs:
 | `--line` | `--va-line` |
 
 `--line-2`, `--amber-deep`, `--azure`, `--f1` to `--f3`,
-`--glow`, `--grain`, `--vignette` and `--font-mono` have no successor; the last
-surface PR that stops using each one deletes it. Benchmarks is not restyled in
-this wave and keeps the shipped tokens it reads. Canvas readers
-(`studio/timeline.ts`, `compare.ts`, `bench-charts.ts`) read the shipped names
-until their surface moves.
+`--glow`, `--grain`, `--vignette` and `--font-mono` have no direct successor.
+Benchmarks component styles and canvas charts use redesign tokens. Its results
+table uses neutral text for the classification labels. The other canvas
+readers (`studio/timeline.ts` and `compare.ts`) migrate with their surfaces.
 
 ## Theming
 
