@@ -169,6 +169,8 @@ function setStatus(msg: string) { ui.status.textContent = msg; }
 
 // ── activation ─────────────────────────────────────────────────────────────
 
+const gaugeRedrawWarning = "Couldn't update your practice gauges.";
+
 // Until its targets are ready, Practice shows the outline of its transport
 // bar and cockpit in place of the gauges, so they appear once, fully
 // populated, instead of drawing a default band that jumps to the loaded one.
@@ -218,9 +220,10 @@ function activate() {
       updateBands(state); // draw the real band arc on the prefs-resolved gauges
       renderGoalBand(state, ui);
       state.ready = true;
+      if (ui.status.textContent === gaugeRedrawWarning) setStatus("");
     } catch (error) {
       console.warn("Practice could not draw the initial gauges.", error);
-      setStatus("Couldn't update your practice gauges.");
+      setStatus(gaugeRedrawWarning);
     } finally {
       if (isActive()) showLoader(false);
     }
