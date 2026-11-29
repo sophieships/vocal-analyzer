@@ -203,10 +203,15 @@ def test_score_exercise_frame_reports_directional_pitch_misses() -> None:
     [("chant", False, "above_target"), ("constant-pitch", True, "target_met")],
 )
 def test_one_semitone_error_uses_the_exercise_scoring_tolerance(
-    exercise_id: str, within_target: bool, reason: str,
+    exercise_id: str,
+    within_target: bool,
+    reason: str,
 ) -> None:
     score = score_exercise_frame(
-        _by_id(exercise_id), timestamp_s=0.0, voiced=True, f0_hz=190.703356985,
+        _by_id(exercise_id),
+        timestamp_s=0.0,
+        voiced=True,
+        f0_hz=190.703356985,
     )
 
     # One equal-tempered semitone above the 180 Hz anchor, scored in cents.
@@ -325,36 +330,63 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
     assert profile.pitch_high_hz - profile.pitch_low_hz >= 24.0
 
 
-@pytest.mark.parametrize(("patch", "refusal"), [
-    ({"sequences": [{"id": "same"}, {"id": "same"}]}, "sequences must have unique ids"),
-    ({"sequences": [{"segments": []}]}, "segments must not be empty"),
-    ({"scoring_enabled": False,
-      "sequences": [{"segments": [{"id": "a", "advance": "steady"}]}]},
-     "steady advance requires a scored target"),
-    ({"duration_s": None,
-      "sequences": [{"segments": [{"id": "a", "advance": "loop"}]}]},
-     "duration_s must be numeric"),
-    ({"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]},
-     "shows_supplied_text requires supplied_group"),
-    ({"sequences": [{"supplied_group": "level"}]},
-     "supplied_group must name another sequence's group"),
-    ({"sequences": [{"group": "level", "supplied_group": "level"}]},
-     "supplied_group must name another sequence's group"),
-    ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids must be unique"),
-    ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id must be 1-32 characters"),
-    ({"syllable_points": [{"time_s": 9, "value": 180}]},
-     "syllable_points times must not exceed duration_s"),
-    ({"syllable_points": [{"time_s": 0, "value": 180}],
-      "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}]},
-     "one syllable per syllable_points entry"),
-])
+@pytest.mark.parametrize(
+    ("patch", "refusal"),
+    [
+        ({"sequences": [{"id": "same"}, {"id": "same"}]}, "sequences must have unique ids"),
+        ({"sequences": [{"segments": []}]}, "segments must not be empty"),
+        (
+            {
+                "scoring_enabled": False,
+                "sequences": [{"segments": [{"id": "a", "advance": "steady"}]}],
+            },
+            "steady advance requires a scored target",
+        ),
+        (
+            {"duration_s": None, "sequences": [{"segments": [{"id": "a", "advance": "loop"}]}]},
+            "duration_s must be numeric",
+        ),
+        (
+            {"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]},
+            "shows_supplied_text requires supplied_group",
+        ),
+        (
+            {"sequences": [{"supplied_group": "level"}]},
+            "supplied_group must name another sequence's group",
+        ),
+        (
+            {"sequences": [{"group": "level", "supplied_group": "level"}]},
+            "supplied_group must name another sequence's group",
+        ),
+        ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids must be unique"),
+        ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id must be 1-32 characters"),
+        (
+            {"syllable_points": [{"time_s": 9, "value": 180}]},
+            "syllable_points times must not exceed duration_s",
+        ),
+        (
+            {
+                "syllable_points": [{"time_s": 0, "value": 180}],
+                "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}],
+            },
+            "one syllable per syllable_points entry",
+        ),
+    ],
+)
 def test_segment_definition_rejects_invalid_contract(patch, refusal):
     payload = _by_id("constant-pitch").to_dict()
     patch = dict(patch)
     if "sequences" in patch:
         patch["sequences"] = [
-            {"id": "sequence", "title": "Sequence", "end": "stop", "start": "first",
-             "segments": [{"id": "a"}], **row} for row in patch["sequences"]
+            {
+                "id": "sequence",
+                "title": "Sequence",
+                "end": "stop",
+                "start": "first",
+                "segments": [{"id": "a"}],
+                **row,
+            }
+            for row in patch["sequences"]
         ]
     with pytest.raises(ValueError, match=refusal):
         ExerciseDefinition.from_dict({**payload, **patch})
@@ -363,10 +395,20 @@ def test_segment_definition_rejects_invalid_contract(patch, refusal):
 def test_segment_errors_name_the_sequence_and_segment_position():
     payload = _by_id("constant-pitch").to_dict()
     payload["sequences"] = [
-        {"id": "first", "title": "First", "end": "stop", "start": "first",
-         "segments": [{"id": "a"}]},
-        {"id": "second", "title": "Second", "end": "stop", "start": "first",
-         "segments": [{"id": "a"}, {"id": ""}]},
+        {
+            "id": "first",
+            "title": "First",
+            "end": "stop",
+            "start": "first",
+            "segments": [{"id": "a"}],
+        },
+        {
+            "id": "second",
+            "title": "Second",
+            "end": "stop",
+            "start": "first",
+            "segments": [{"id": "a"}, {"id": ""}],
+        },
     ]
     with pytest.raises(ValueError, match=r"sequences\[1\]\.segments\[1\]: id must be"):
         ExerciseDefinition.from_dict(payload)
@@ -384,10 +426,22 @@ def test_definition_without_sequences_and_supplied_text_roundtrip():
     del payload["sequences"]
     assert ExerciseDefinition.from_dict(payload).sequences == ()
     payload["sequences"] = [
-        {"id": "chant", "title": "Chant", "end": "stop", "start": "first",
-         "supplied_group": "level", "segments": [{"id": "speak", "shows_supplied_text": True}]},
-        {"id": "chant-level-1", "title": "Level 1", "end": "wrap", "start": "daily",
-         "group": "level", "segments": [{"id": "sentence", "text": "Hello"}]},
+        {
+            "id": "chant",
+            "title": "Chant",
+            "end": "stop",
+            "start": "first",
+            "supplied_group": "level",
+            "segments": [{"id": "speak", "shows_supplied_text": True}],
+        },
+        {
+            "id": "chant-level-1",
+            "title": "Level 1",
+            "end": "wrap",
+            "start": "daily",
+            "group": "level",
+            "segments": [{"id": "sentence", "text": "Hello"}],
+        },
     ]
     parsed = ExerciseDefinition.from_dict(payload)
     assert parsed.sequences[1].segments[0].text == "Hello"
@@ -395,9 +449,13 @@ def test_definition_without_sequences_and_supplied_text_roundtrip():
 
 
 def test_v2_cents_definition_scores_an_octave_in_cents():
-    exercise = ExerciseDefinition.from_dict({
-        **_by_id("constant-pitch").to_dict(), "tolerance_unit": "cents", "tolerance": 1300,
-    })
+    exercise = ExerciseDefinition.from_dict(
+        {
+            **_by_id("constant-pitch").to_dict(),
+            "tolerance_unit": "cents",
+            "tolerance": 1300,
+        }
+    )
     score = score_exercise_frame(exercise, timestamp_s=0, voiced=True, f0_hz=360)
     assert score.error == pytest.approx(1200)
     assert score.error_unit == "cents"

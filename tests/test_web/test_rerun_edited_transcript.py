@@ -162,6 +162,7 @@ def test_a_retried_edited_rerun_runs_with_the_edited_words_again(client, analysi
     assert retried.status_code == 202, retried.text
     assert transcriber.call_count == 0
     assert analyzed == [["goodbye", "world"]]
-    assert client.get(f"/api/v1/sessions/{rerun}").json()["edited_transcript"]["consumed_by"][
-        "job_id"
-    ] == rerun
+    assert (
+        client.get(f"/api/v1/sessions/{rerun}").json()["edited_transcript"]["consumed_by"]["job_id"]
+        == rerun
+    )

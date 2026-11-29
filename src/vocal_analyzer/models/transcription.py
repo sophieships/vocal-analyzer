@@ -60,8 +60,7 @@ def joined_text(words: Iterable[TranscriptSegment]) -> str:
     """The words as one text: a space between two words, none before a word that joins the
     word before it."""
     return "".join(
-        ("" if i == 0 or word.joins_previous else " ") + word.text
-        for i, word in enumerate(words)
+        ("" if i == 0 or word.joins_previous else " ") + word.text for i, word in enumerate(words)
     )
 
 

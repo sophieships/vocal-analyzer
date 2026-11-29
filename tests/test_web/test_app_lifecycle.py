@@ -23,9 +23,7 @@ def test_periodic_retention_start_is_single_flight() -> None:
     asyncio.run(run())
 
 
-def test_periodic_retention_survives_unexpected_sweep_failure(
-    monkeypatch, caplog
-) -> None:
+def test_periodic_retention_survives_unexpected_sweep_failure(monkeypatch, caplog) -> None:
     async def run() -> None:
         app = FastAPI()
         recovered = threading.Event()

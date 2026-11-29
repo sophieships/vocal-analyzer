@@ -338,9 +338,12 @@ def test_session_headlines_preserve_method_version(tmp_path):
     sessions, _ = store.list_session_headlines(kind="analyze", status="done", label_set=True)
     assert sessions[0].analysis_method_version == version
     assert store.get(job.id).result["analysis"]["analysis_method_version"] == version
-    assert JobStore(tmp_path).list_session_headlines(
-        kind="analyze", status="done", label_set=True
-    )[0][0].analysis_method_version == version
+    assert (
+        JobStore(tmp_path)
+        .list_session_headlines(kind="analyze", status="done", label_set=True)[0][0]
+        .analysis_method_version
+        == version
+    )
 
 
 def test_create_collision_preserves_all_original_artifacts(tmp_path):
@@ -357,6 +360,7 @@ def test_create_collision_preserves_all_original_artifacts(tmp_path):
 
 def test_job_ids_use_full_uuid():
     import uuid
+
     job = Job.new()
     assert len(job.id) == 32
     assert uuid.UUID(hex=job.id).hex == job.id

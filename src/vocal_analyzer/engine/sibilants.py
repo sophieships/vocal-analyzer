@@ -464,11 +464,7 @@ def remeasure_sibilant_segments(
         for frame in segment.frames:
             start = round(frame.start_time * rate)
             view = sibilant_frame_frequency_view(samples[start : start + frame_size], rate)
-            band = (
-                None
-                if view is None
-                else sibilant_spectral_moments(*view, low_hz, high_hz)
-            )
+            band = None if view is None else sibilant_spectral_moments(*view, low_hz, high_hz)
             if band is not None:
                 cog, spread, skewness, kurtosis = band
                 frames.append(

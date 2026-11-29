@@ -32,7 +32,11 @@ WAITING = {
     "note": STILL_RUNNING,
 }
 QUEUED_ROW = {
-    "state": "queued", "name": "Free practice", "caption": "Queued", "bar": None, "opens": True,
+    "state": "queued",
+    "name": "Free practice",
+    "caption": "Queued",
+    "bar": None,
+    "opens": True,
 }
 PRACTICE_ACTIONS = ["Open in Recordings", "Dismiss"]
 
@@ -172,7 +176,10 @@ def test_a_second_lost_stream_on_a_finished_job_ends_both_surfaces_as_done(pendi
     assert finished["row"] is None
     assert finished["failed"] is None
     assert finished["notice"] == [
-        "finished", "The full reading is ready", None, ["Open in Recordings", "Dismiss"],
+        "finished",
+        "The full reading is ready",
+        None,
+        ["Open in Recordings", "Dismiss"],
     ]
 
 
@@ -187,8 +194,7 @@ def test_an_unreadable_status_fails_the_row_and_practice_says_it_could_not_check
     assert case["notice"] == [
         "warning",
         "Couldn't check the full analysis",
-        "Your practice summary is saved. "
-        "Reload to check the analysis in Recordings.",
+        "Your practice summary is saved. Reload to check the analysis in Recordings.",
         PRACTICE_ACTIONS,
     ]
 

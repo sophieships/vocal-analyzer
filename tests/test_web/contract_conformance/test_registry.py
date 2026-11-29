@@ -32,4 +32,3 @@ def test_registry():
 
 def test_no_operation_is_pending():
     assert not PENDING, f"{len(PENDING)} operations await lanes"
-

@@ -60,9 +60,7 @@ def test_analyze_workspace_flags_missing_voice_quality_perception_artifact(
     assert evidence.reasons == ("perception_artifact_missing",)
     # A missing artifact is a benign, expected configuration — not a runtime
     # failure — so it must NOT raise a user-facing measurement warning.
-    assert (
-        VOICE_QUALITY_PERCEPTION_FAILED_WARNING not in result.measurement_warnings
-    )
+    assert VOICE_QUALITY_PERCEPTION_FAILED_WARNING not in result.measurement_warnings
 
 
 def test_analyze_workspace_flags_invalid_voice_quality_perception_artifact(
@@ -109,9 +107,7 @@ def test_analyze_workspace_flags_disabled_voice_quality_perception(
     assert evidence.reasons == ("perception_disabled",)
     # Perception being disabled is a benign configuration, not a runtime
     # failure, so it must NOT raise a user-facing measurement warning.
-    assert (
-        VOICE_QUALITY_PERCEPTION_FAILED_WARNING not in result.measurement_warnings
-    )
+    assert VOICE_QUALITY_PERCEPTION_FAILED_WARNING not in result.measurement_warnings
 
 
 def test_analyze_workspace_omits_perception_evidence_on_success(

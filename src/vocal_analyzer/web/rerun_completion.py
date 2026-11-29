@@ -23,8 +23,9 @@ def _consumer(job: Job) -> TranscriptConsumer | None:
         return None
     taken_at = job.input.get("transcript_taken_at")
     return TranscriptConsumer(
-        TRANSCRIPT_EDIT_METHOD_VERSION, job.id, taken_at if isinstance(taken_at, str)
-        else job.updated_at,
+        TRANSCRIPT_EDIT_METHOD_VERSION,
+        job.id,
+        taken_at if isinstance(taken_at, str) else job.updated_at,
     )
 
 
@@ -63,8 +64,9 @@ def replace_rerun_source(store: JobStore, job_id: str) -> None:
         return
     try:
         siblings = [
-            sibling for other in store.done_reruns_of(source_id) if other != job_id
-            and (sibling := store.get(other)) is not None
+            sibling
+            for other in store.done_reruns_of(source_id)
+            if other != job_id and (sibling := store.get(other)) is not None
         ]
         if any(_request_order(sibling) > _request_order(job) for sibling in siblings):
             store.delete(job_id, remember=True)

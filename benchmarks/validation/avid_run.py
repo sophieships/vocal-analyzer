@@ -218,9 +218,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     started = monotonic()
     pitch, paragraphs, audits = [], [], []
-    with ZipFile(
-        download_archive(avid.ARCHIVE, max_bytes=avid.ARCHIVE_SIZE_BYTES)
-    ) as archive:
+    with ZipFile(download_archive(avid.ARCHIVE, max_bytes=avid.ARCHIVE_SIZE_BYTES)) as archive:
         selection = avid.select_segments(
             row
             for name in avid.LABEL_FILES

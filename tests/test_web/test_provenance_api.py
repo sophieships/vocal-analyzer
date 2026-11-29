@@ -152,8 +152,13 @@ def test_upload_records_a_fixed_formant_ceiling_and_no_preprocessing(client):
 
 def test_held_take_analyses_with_the_ceiling_and_preprocessing_it_was_held_with(client):
     job_id = _upload(
-        client, WAV, "audio/wav", mode="hold", record_id="7a1c2e3d-4b5f-4a6e-8c9d-0e1f2a3b4c5d",
-        max_formant_hz="5000", preprocess="false",
+        client,
+        WAV,
+        "audio/wav",
+        mode="hold",
+        record_id="7a1c2e3d-4b5f-4a6e-8c9d-0e1f2a3b4c5d",
+        max_formant_hz="5000",
+        preprocess="false",
     )
     with ExitStack() as stack:
         _enter_analysis_patches(stack)

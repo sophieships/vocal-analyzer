@@ -108,9 +108,7 @@ def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch
     assert load_config(config_path).show_classification is False
 
 
-def test_saved_analysis_defaults_reach_the_config_analysis_settings(
-    client, tmp_path, monkeypatch
-):
+def test_saved_analysis_defaults_reach_the_config_analysis_settings(client, tmp_path, monkeypatch):
     """Analysis defaults saved through PUT /config are what uploads submit."""
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
@@ -136,9 +134,7 @@ def test_saved_analysis_defaults_reach_the_config_analysis_settings(
     assert settings["sibilant_method"] == "off"
 
 
-def test_update_config_rejects_a_pitch_floor_above_the_saved_ceiling(
-    client, tmp_path, monkeypatch
-):
+def test_update_config_rejects_a_pitch_floor_above_the_saved_ceiling(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
         "vocal_analyzer.config.get_config_path",

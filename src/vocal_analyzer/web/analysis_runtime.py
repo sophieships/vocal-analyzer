@@ -70,8 +70,14 @@ class AnalysisResourcesMiddleware:
             await self.app(scope, receive, send)
 
 
-def _mark_job_terminal(job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
-                       error: str | None = None, result: dict[str, Any] | None = None) -> bool:
+def _mark_job_terminal(
+    job_id: str,
+    *,
+    expect: tuple[JobStatus, int],
+    to: JobStatus,
+    error: str | None = None,
+    result: dict[str, Any] | None = None,
+) -> bool:
     fields: JobFieldUpdate = {
         "error": None if error is None else {"code": CODE_JOB_NOT_COMPLETE, "message": error},
     }
@@ -153,7 +159,10 @@ def job_store_root() -> Path:
 
 
 def _update_job(
-    job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
+    job_id: str,
+    *,
+    expect: tuple[JobStatus, int],
+    to: JobStatus,
     **fields: Unpack[JobFieldUpdate],
 ) -> bool:
     """Move a durable job from ``expect`` to ``to``; False when the row moved on or is gone."""
@@ -233,7 +242,12 @@ def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
 
 
 def _submit_analysis(
-    job_id: str, audio_path: Path, plan: _AnalysisPlan, /, *, expect: tuple[JobStatus, int],
+    job_id: str,
+    audio_path: Path,
+    plan: _AnalysisPlan,
+    /,
+    *,
+    expect: tuple[JobStatus, int],
     **fields: Unpack[JobFieldUpdate],
 ) -> Job | None:
     """Queue the job at ``expect`` under a new attempt and hand it to the analysis executor.
@@ -241,9 +255,7 @@ def _submit_analysis(
     Returns the queued job, or None when the job moved on or is gone.
     """
     cleared: JobFieldUpdate = {"error": None, "speaker_vector_error": None, **fields}
-    job = _get_job_store().advance(
-        job_id, expect=expect, to="queued", bump_attempt=True, **cleared
-    )
+    job = _get_job_store().advance(job_id, expect=expect, to="queued", bump_attempt=True, **cleared)
     if job is None:
         return None
     resources = analysis_resources.get()
@@ -251,9 +263,18 @@ def _submit_analysis(
     attempts.add((job_id, job.attempt))
     try:
         resources.submit(
-            _executor, _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
-            plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
-            attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
+            _executor,
+            _run_analysis,
+            job_id,
+            audio_path,
+            plan.config,
+            plan.whisper_model,
+            plan.whisper_backend,
+            plan.alignment_backend,
+            plan.alignment_language,
+            attempt=job.attempt,
+            rerun_of=plan.rerun_of,
+            input_sha256=plan.input_sha256,
             edited_transcript=plan.edited_transcript,
         )
     except Exception as exc:
@@ -288,7 +309,8 @@ def submit_analysis_job_from_audio(
     store = _get_job_store()
     job_id = (
         uuid.uuid5(uuid.NAMESPACE_URL, f"practice-take:{record_id}").hex
-        if record_id else uuid.uuid4().hex
+        if record_id
+        else uuid.uuid4().hex
     )
     with locked_file(store.root / "take-finalization") if record_id else nullcontext():
         existing = store.get(job_id) if record_id else None
@@ -325,11 +347,18 @@ def submit_analysis_job_from_audio(
             # Errored until the audio is back, so a crash before the copy below leaves a
             # job this path repairs on the next try.
             current = existing
-            while (moved := store.advance(
-                job_id, expect=(current.status, current.attempt), to="error",
-                error={"code": CODE_AUDIO_NOT_FOUND}, audio_path=job.audio_path,
-                filename=job.filename, input=job.input, label=job.label,
-            )) is None:
+            while (
+                moved := store.advance(
+                    job_id,
+                    expect=(current.status, current.attempt),
+                    to="error",
+                    error={"code": CODE_AUDIO_NOT_FOUND},
+                    audio_path=job.audio_path,
+                    filename=job.filename,
+                    input=job.input,
+                    label=job.label,
+                )
+            ) is None:
                 if (reread := store.get(job_id)) is None:
                     return job_id
                 current = reread
@@ -347,12 +376,18 @@ def submit_analysis_job_from_audio(
         if hold:
             if existing is not None:
                 store.advance(
-                    job_id, expect=("error", current.attempt), to="held", message=job.message,
+                    job_id,
+                    expect=("error", current.attempt),
+                    to="held",
+                    message=job.message,
                     error=None,
                 )
             return job_id
         _submit_analysis(
-            job_id, durable_audio, plan, expect=(current.status, current.attempt),
+            job_id,
+            durable_audio,
+            plan,
+            expect=(current.status, current.attempt),
             message=job.message,
         )
         return job_id
@@ -369,7 +404,10 @@ def _run_analysis(
     whisper_backend: str | None = None,
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
-    *, attempt: int, rerun_of: str | None = None, input_sha256: str | None = None,
+    *,
+    attempt: int,
+    rerun_of: str | None = None,
+    input_sha256: str | None = None,
     edited_transcript: EditedTranscript | None = None,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
@@ -413,12 +451,17 @@ def _run_analysis(
         effective_backend = whisper_backend or user_config.whisper_backend
         if edited_transcript is not None:
             transcription: tuple[TranscriptResult | None, dict[str, Any]] | None = (
-                edited_transcript.transcript_result(), {"state": "available", "source": "edited"},
+                edited_transcript.transcript_result(),
+                {"state": "available", "source": "edited"},
             )
         else:
             transcription = transcribe_for_analysis(
-                audio_path, job_id=job_id, model=effective_model, backend=effective_backend,
-                language=resolved_alignment_language, sibilant_method=config.sibilant_method,
+                audio_path,
+                job_id=job_id,
+                model=effective_model,
+                backend=effective_backend,
+                language=resolved_alignment_language,
+                sibilant_method=config.sibilant_method,
                 begin=lambda: step("transcribing", "Transcribing with Whisper..."),
             )
         if transcription is None:
@@ -429,36 +472,49 @@ def _run_analysis(
             if not step("analyzing", message):
                 raise PipelineCancelledError()
 
-        def resolve_speaker(workspace: AnalysisWorkspace) -> tuple[
-            SpeakerEmbeddingData | None, tuple[SpeakerSimilarityResult | None, str | None]
-        ]:
+        def resolve_speaker(
+            workspace: AnalysisWorkspace,
+        ) -> tuple[SpeakerEmbeddingData | None, tuple[SpeakerSimilarityResult | None, str | None]]:
             embedding, reason = try_compute_speaker_embedding(
-                workspace.sound, workspace.audio_info.sample_rate,
+                workspace.sound,
+                workspace.audio_info.sample_rate,
             )
             if embedding is None:
                 logger.info("Session embedding unavailable for job %s (%s).", job_id, reason)
             return embedding, try_compute_speaker_similarity(
-                workspace.sound, workspace.audio_info.sample_rate, config,
+                workspace.sound,
+                workspace.audio_info.sample_rate,
+                config,
                 speaker_embedding=embedding,
             )
 
         output = run_report_stage(
-            sound, audio_path, config=config,
+            sound,
+            audio_path,
+            config=config,
             show_classification=user_config.show_classification,
-            model=effective_model, backend=effective_backend,
+            model=effective_model,
+            backend=effective_backend,
             alignment_backend=requested_alignment_backend,
             alignment_language=resolved_alignment_language,
-            transcript=transcript, transcript_status=transcript_status,
-            resolve_speaker=resolve_speaker, progress=progress,
-            rerun_of=rerun_of, input_sha256=input_sha256,
-            edited_word_count=None if edited_transcript is None
+            transcript=transcript,
+            transcript_status=transcript_status,
+            resolve_speaker=resolve_speaker,
+            progress=progress,
+            rerun_of=rerun_of,
+            input_sha256=input_sha256,
+            edited_word_count=None
+            if edited_transcript is None
             else edited_transcript.changed_word_count,
         )
         session_embedding = output.speaker_embedding
         web_result_blob = output.report
 
         if session_embedding is not None and not save_job_session_embedding(
-            _get_job_store(), job_id, attempt=attempt, embedding=session_embedding,
+            _get_job_store(),
+            job_id,
+            attempt=attempt,
+            embedding=session_embedding,
         ):
             return
 

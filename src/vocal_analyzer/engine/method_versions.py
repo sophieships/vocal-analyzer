@@ -10,19 +10,20 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "sibilants.wide_band.spread_hz": "1",
     "sibilants.wide_band.skewness": "1",
     "sibilants.wide_band.kurtosis": "1",
-
     "corrected_h1_h2_db": "2",
     "h1_a3_db": "2",
-
     # Exact paths: leaf names such as "scale" are too generic to version on their own (#1477).
     **{
         f"resonance_scale.{field}": "2"
         for field in (
-            "scale", "interval_low", "interval_high", "voiced_s", "fit_rms_db",
+            "scale",
+            "interval_low",
+            "interval_high",
+            "voiced_s",
+            "fit_rms_db",
             "template_variety",
         )
     },
-
     "formants.per_vowel.aggregate.f1_median": "4",
     "formants.per_vowel.aggregate.f2_median": "4",
     "formants.per_vowel.aggregate.f3_median": "4",
@@ -58,14 +59,26 @@ _CEILING_SEARCH_METHOD_VERSIONS: dict[str, str] = {
     **{
         f"formants.per_vowel.vowel_segments.{field}": "3"
         for field in (
-            "start_time", "end_time", "duration", "f1", "f2", "f3",
-            "stability_score", "vowel_class",
+            "start_time",
+            "end_time",
+            "duration",
+            "f1",
+            "f2",
+            "f3",
+            "stability_score",
+            "vowel_class",
         )
     },
     **{
         f"formants.per_vowel.vowel_summaries.{field}": "3"
         for field in (
-            "vowel_class", "count", "f1_median", "f2_median", "f3_median", "f1_std", "f2_std",
+            "vowel_class",
+            "count",
+            "f1_median",
+            "f2_median",
+            "f3_median",
+            "f1_std",
+            "f2_std",
         )
     },
     "corrected_h1_h2_db": "4",
@@ -121,10 +134,14 @@ def analysis_method_versions(*, ceiling_search: bool, per_vowel_only: bool) -> d
     if ceiling_search:
         method_versions.update(_CEILING_SEARCH_METHOD_VERSIONS)
     if per_vowel_only:
-        method_versions.update({
-            f"formants.f{i}_median": method_versions[f"formants.per_vowel.aggregate.f{i}_median"]
-            for i in (1, 2, 3)
-        })
+        method_versions.update(
+            {
+                f"formants.f{i}_median": method_versions[
+                    f"formants.per_vowel.aggregate.f{i}_median"
+                ]
+                for i in (1, 2, 3)
+            }
+        )
     return method_versions
 
 

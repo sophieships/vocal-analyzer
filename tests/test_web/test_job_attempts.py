@@ -96,7 +96,9 @@ def test_executor_failure_fences_previous_worker(tmp_path):
     with AnalysisResources(store, executor).bind():
         with pytest.raises(RuntimeError, match="closed"):
             runtime._submit_analysis(
-                "retry", Path("audio.wav"), runtime._plan_analysis(AnalysisSettings()),
+                "retry",
+                Path("audio.wav"),
+                runtime._plan_analysis(AnalysisSettings()),
                 expect=("error", old.attempt + 1),
             )
         failed = store.get("retry")

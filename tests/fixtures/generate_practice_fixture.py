@@ -76,9 +76,7 @@ def build_records(count: int = 120) -> list[dict[str, object]]:
 
 def main() -> None:
     if len(sys.argv) != 2:
-        sys.stderr.write(
-            "usage: generate_practice_fixture.py <output practice_records.json>\n"
-        )
+        sys.stderr.write("usage: generate_practice_fixture.py <output practice_records.json>\n")
         raise SystemExit(2)
     out = sys.argv[1]
     records = build_records()

@@ -244,11 +244,17 @@ def date_reruns_by_their_takes() -> None:
         candidates: list[tuple[str, str]] = []
         while True:
             rows, cursor = store.list_session_headlines(
-                kind="analyze", status="done", label_set=True, limit=200, cursor=cursor,
+                kind="analyze",
+                status="done",
+                label_set=True,
+                limit=200,
+                cursor=cursor,
                 skip_read_errors=True,
             )
             candidates += [
-                (row.id, take_of[row.id]) for row in rows if row.id in take_of
+                (row.id, take_of[row.id])
+                for row in rows
+                if row.id in take_of
                 and datetime.fromisoformat(take_of[row.id]) < datetime.fromisoformat(row.created_at)
             ]
             if cursor is None:

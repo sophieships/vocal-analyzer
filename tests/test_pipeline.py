@@ -186,7 +186,9 @@ def test_report_marks_the_voiced_stretch_without_words(sine_200hz):
     def spans(words):
         transcript = TranscriptResult("", words, "fixture", [])
         report = pipeline.run_analysis_pipeline(
-            sine_200hz, **_inputs(AnalysisConfig()), transcript=transcript,
+            sine_200hz,
+            **_inputs(AnalysisConfig()),
+            transcript=transcript,
         ).report
         return report["transcript"]["non_speech_spans"]
 

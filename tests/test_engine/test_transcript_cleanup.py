@@ -48,34 +48,42 @@ def _words(result):
 
 
 def test_repetition_loop_segment_is_dropped():
-    result, _ = _transcribe_mlx([
-        _segment([(" should", 15.5, 16.9), (" should", 16.9, 18.62)], cr=17.08),
-        _segment([(" Moon.", 124.88, 126.28)], cr=1.13),
-    ])
+    result, _ = _transcribe_mlx(
+        [
+            _segment([(" should", 15.5, 16.9), (" should", 16.9, 18.62)], cr=17.08),
+            _segment([(" Moon.", 124.88, 126.28)], cr=1.13),
+        ]
+    )
     assert _words(result) == [("Moon.", 124.88, 126.28)]
     assert result.full_text == "Moon."
 
 
 def test_silent_low_confidence_segment_is_dropped_and_confident_one_kept():
-    result, _ = _transcribe_mlx([
-        _segment([(" Beep", 84.78, 85.2)], ns=0.75, lp=-1.4),
-        _segment([(" mention,", 142.4, 143.0), (" machine,", 143.1, 143.9)], ns=0.88, lp=-0.4),
-    ])
+    result, _ = _transcribe_mlx(
+        [
+            _segment([(" Beep", 84.78, 85.2)], ns=0.75, lp=-1.4),
+            _segment([(" mention,", 142.4, 143.0), (" machine,", 143.1, 143.9)], ns=0.88, lp=-0.4),
+        ]
+    )
     assert _words(result) == [("mention,", 142.4, 143.0), ("machine,", 143.1, 143.9)]
 
 
 def test_words_without_a_letter_of_the_language_are_dropped():
-    result, _ = _transcribe_mlx([
-        _segment([
-            (" \u0294", 22.86, 23.1),  # LATIN LETTER GLOTTAL STOP, an IPA letter
-            (" \u10da\u10da\u10da\ufffd", 118.54, 119.94),  # Georgian, then a broken byte
-            (" \ufffd", 89.96, 90.0),
-            (" ?", 90.1, 90.2),
-            (" na\u00efve,", 125.0, 125.4),
-            (" 2026", 125.5, 126.0),
-            (" Mo\ufffdon", 126.1, 126.5),
-        ]),
-    ])
+    result, _ = _transcribe_mlx(
+        [
+            _segment(
+                [
+                    (" \u0294", 22.86, 23.1),  # LATIN LETTER GLOTTAL STOP, an IPA letter
+                    (" \u10da\u10da\u10da\ufffd", 118.54, 119.94),  # Georgian, then a broken byte
+                    (" \ufffd", 89.96, 90.0),
+                    (" ?", 90.1, 90.2),
+                    (" na\u00efve,", 125.0, 125.4),
+                    (" 2026", 125.5, 126.0),
+                    (" Mo\ufffdon", 126.1, 126.5),
+                ]
+            ),
+        ]
+    )
     assert _words(result) == [
         ("na\u00efve,", 125.0, 125.4),
         ("2026", 125.5, 126.0),
@@ -103,18 +111,24 @@ def _joins(words):
     return [(word.text, word.joins_previous) for word in words]
 
 
-INITIALS = WhisperSegment([
-    WhisperWord(" My", 0.0, 0.2),
-    WhisperWord(" dog,", 0.2, 0.5),
-    WhisperWord(" P", 0.6, 0.8),
-    WhisperWord(".D.,", 0.8, 1.2),
-    WhisperWord(" was", 1.3, 1.5),
-])
+INITIALS = WhisperSegment(
+    [
+        WhisperWord(" My", 0.0, 0.2),
+        WhisperWord(" dog,", 0.2, 0.5),
+        WhisperWord(" P", 0.6, 0.8),
+        WhisperWord(".D.,", 0.8, 1.2),
+        WhisperWord(" was", 1.3, 1.5),
+    ]
+)
 
 
 def test_a_word_whisper_wrote_without_a_leading_space_joins_the_word_before_it():
     assert _joins(kept_words([INITIALS], "en")) == [
-        ("My", False), ("dog,", False), ("P", False), (".D.,", True), ("was", False),
+        ("My", False),
+        ("dog,", False),
+        ("P", False),
+        (".D.,", True),
+        ("was", False),
     ]
 
 
@@ -123,7 +137,8 @@ def test_a_word_after_a_dropped_word_or_segment_does_not_join():
     loop = WhisperSegment([WhisperWord(" so", 1.0, 1.2)], compression_ratio=17.0)
     after_loop = WhisperSegment([WhisperWord("on", 1.2, 1.4)])
     assert _joins(kept_words([dropped_word, loop, after_loop], "en")) == [
-        ("ok", False), ("on", False),
+        ("ok", False),
+        ("on", False),
     ]
 
 
@@ -134,9 +149,13 @@ def test_no_word_joins_in_a_language_whisper_writes_without_spaces():
 
 
 def test_mlx_keeps_a_continuing_word_and_reads_it_joined():
-    result, _ = _transcribe_mlx([
-        _segment([(" My", 0.0, 0.2), (" dog,", 0.2, 0.5), (" P", 0.6, 0.8), (".D.,", 0.8, 1.2)]),
-    ])
+    result, _ = _transcribe_mlx(
+        [
+            _segment(
+                [(" My", 0.0, 0.2), (" dog,", 0.2, 0.5), (" P", 0.6, 0.8), (".D.,", 0.8, 1.2)]
+            ),
+        ]
+    )
     assert result.full_text == "My dog, P.D.,"
     assert result.to_dict()["segments"][2:] == [
         {"text": "P", "start": 0.6, "end": 0.8},
@@ -162,15 +181,26 @@ class _FasterSegment:
 
 def test_faster_whisper_drops_the_same_output():
     segments = [
-        _FasterSegment(" beep beep", [_FasterWord(91.6, 92.0, " beep"),
-                                      _FasterWord(92.0, 92.4, " beep")], 46.48, -0.16, 0.61),
-        _FasterSegment(" \u0294 Mean.", [_FasterWord(100.0, 100.2, " \u0294"),
-                                         _FasterWord(127.84, 129.24, " Mean.")], 1.1, -0.3, 0.2),
+        _FasterSegment(
+            " beep beep",
+            [_FasterWord(91.6, 92.0, " beep"), _FasterWord(92.0, 92.4, " beep")],
+            46.48,
+            -0.16,
+            0.61,
+        ),
+        _FasterSegment(
+            " \u0294 Mean.",
+            [_FasterWord(100.0, 100.2, " \u0294"), _FasterWord(127.84, 129.24, " Mean.")],
+            1.1,
+            -0.3,
+            0.2,
+        ),
     ]
     module = MagicMock()
     module.WhisperModel.return_value.transcribe.return_value = (iter(segments), MagicMock())
     with patch(
-        "vocal_analyzer.engine._whisper_faster._require_faster_whisper", return_value=module,
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=module,
     ):
         result = transcribe_audio(Path("take.wav"), "tiny", backend="faster-whisper")
     assert _words(result) == [("Mean.", 127.84, 129.24)]
@@ -204,14 +234,16 @@ def test_transcript_saved_before_non_speech_spans_loads_without_them():
 
 def test_faster_whisper_keeps_a_continuing_word_and_reads_it_joined():
     segments = [
-        _FasterSegment(" P.D.,", [_FasterWord(0.6, 0.8, " P"), _FasterWord(0.8, 1.2, ".D.,")],
-                       1.1, -0.3, 0.2),
+        _FasterSegment(
+            " P.D.,", [_FasterWord(0.6, 0.8, " P"), _FasterWord(0.8, 1.2, ".D.,")], 1.1, -0.3, 0.2
+        ),
     ]
     module = MagicMock()
     module.WhisperModel.return_value.transcribe.return_value = (iter(segments), MagicMock())
     _MODEL_CACHE.clear()
     with patch(
-        "vocal_analyzer.engine._whisper_faster._require_faster_whisper", return_value=module,
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=module,
     ):
         result = transcribe_audio(Path("take.wav"), "tiny", backend="faster-whisper")
     _MODEL_CACHE.clear()

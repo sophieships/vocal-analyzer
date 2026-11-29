@@ -100,9 +100,7 @@ class RestoreJournal:
             "created_at": str(data["created_at"]),
             "jobs": tuple(str(item) for item in data["jobs"]),
             "practice_records": tuple(str(item) for item in data["practice_records"]),
-            "references": tuple(
-                (str(name), str(created)) for name, created in data["references"]
-            ),
+            "references": tuple((str(name), str(created)) for name, created in data["references"]),
         }
         if "version" not in data:
             return cls._from_legacy(data, **added)

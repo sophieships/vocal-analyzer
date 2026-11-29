@@ -233,7 +233,10 @@ def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path)
     def git(*args: str) -> str:
         return subprocess.run(
             ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
-            cwd=tmp_path, check=True, capture_output=True, text=True,
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
 
     git("init", "-q", "-b", "main")
@@ -256,11 +259,20 @@ def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path)
     script = Path(__file__).resolve().parents[1] / "scripts/ci_changes.py"
     env = {**os.environ, "EVENT_NAME": "pull_request", "BASE_SHA": base, "HEAD_SHA": head}
     output = subprocess.run(
-        [sys.executable, str(script)], cwd=tmp_path, env=env,
-        check=True, capture_output=True, text=True,
+        [sys.executable, str(script)],
+        cwd=tmp_path,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.split()
     assert output == [
-        "full=false", "artifacts=false", "e2e=false", "runtime=false", "rust=false", "ui=true",
+        "full=false",
+        "artifacts=false",
+        "e2e=false",
+        "runtime=false",
+        "rust=false",
+        "ui=true",
     ]
 
 
@@ -308,7 +320,9 @@ def test_the_local_gate_classifies_uncommitted_and_untracked_files(tmp_path: Pat
     def git(*args: str) -> None:
         subprocess.run(
             ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
-            cwd=tmp_path, check=True, capture_output=True,
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
         )
 
     def ui_output() -> str:
@@ -316,8 +330,12 @@ def test_the_local_gate_classifies_uncommitted_and_untracked_files(tmp_path: Pat
         env = {**os.environ, "EVENT_NAME": "pull_request", "BASE_SHA": "main"}
         env.pop("HEAD_SHA", None)
         output = subprocess.run(
-            [sys.executable, str(script)], cwd=tmp_path, env=env,
-            check=True, capture_output=True, text=True,
+            [sys.executable, str(script)],
+            cwd=tmp_path,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.split()
         return output[-1]
 

@@ -88,9 +88,7 @@ def test_phrase_scores_no_frame_of_a_voice_tracking_the_arc() -> None:
     # 180 -> 192 over 0-3 s, back to 180 at 6 s, up to 200 at 9 s.
     arc = [(0.0, 180.0), (1.5, 186.0), (3.0, 192.0), (4.5, 186.0), (6.0, 180.0), (7.5, 190.0)]
 
-    take = [
-        score_exercise_frame(phrase, timestamp_s=t, voiced=True, f0_hz=hz) for t, hz in arc
-    ]
+    take = [score_exercise_frame(phrase, timestamp_s=t, voiced=True, f0_hz=hz) for t, hz in arc]
 
     assert [score for score in take if score.error is not None] == []
     assert {score.within_target for score in take} == {False}

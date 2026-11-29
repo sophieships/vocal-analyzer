@@ -16,7 +16,10 @@ def create_in_status(store: JobStore, job: Job) -> Job:
         return store.create(job)
     store.create(replace(job, status="queued", phase="queued"))
     moved = store.advance(
-        job.id, expect=("queued", job.attempt), to=job.status, message=job.message,
+        job.id,
+        expect=("queued", job.attempt),
+        to=job.status,
+        message=job.message,
         updated_at=job.updated_at,
     )
     assert moved is not None

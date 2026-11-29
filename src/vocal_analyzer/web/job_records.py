@@ -35,10 +35,15 @@ def list_active_jobs() -> ActiveJobList:
         if job is None or job.status not in {"queued", "transcribing", "analyzing"}:
             continue
         progress = analysis_runtime._job_event_payload(job)
-        items.append(ActiveJobView(
-            id=job.id, name=job.label or job.filename or job.id,
-            phase=progress["phase"], fraction=progress["fraction"], session_id=job.id,
-        ))
+        items.append(
+            ActiveJobView(
+                id=job.id,
+                name=job.label or job.filename or job.id,
+                phase=progress["phase"],
+                fraction=progress["fraction"],
+                session_id=job.id,
+            )
+        )
     return ActiveJobList(items=tuple(items))
 
 

@@ -27,9 +27,7 @@ def test_recovered_upload_preserves_label_identity_and_reuses_job(client, analys
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize(
-    ("label", "stored"), [("  " + "x" * 5000 + " ", "x" * 120), ("   ", None)]
-)
+@pytest.mark.parametrize(("label", "stored"), [("  " + "x" * 5000 + " ", "x" * 120), ("   ", None)])
 def test_upload_label_is_trimmed_and_cut_like_a_live_take_label(
     client, analysis_executor, label, stored
 ):
@@ -114,7 +112,10 @@ def test_finalization_reuses_take_identity_after_lost_response(client, analysis_
     def finalize():
         with resources.bind():
             return analysis_runtime.submit_analysis_job_from_audio(
-                audio, filename="take.wav", hold=True, label="Practice label",
+                audio,
+                filename="take.wav",
+                hold=True,
+                label="Practice label",
                 record_id="retry-take",
             )
 

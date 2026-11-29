@@ -92,6 +92,7 @@ class TestFractionChange:
     def test_zero_before(self):
         assert _fraction_change(0, 100) == 0.0
 
+
 class TestFindRunDir:
     def test_raises_when_no_match(self, tmp_path, monkeypatch):
         monkeypatch.setattr("benchmarks.perf.history.PERF_RUNS_DIR", tmp_path)

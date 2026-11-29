@@ -86,9 +86,7 @@ def _import_legacy(conn: sqlite3.Connection, path: Path) -> None:
         records = _legacy_list(path, LEGACY_RECORDS_FILENAME)
         links: list[tuple[str, str]] = []
         with _transaction(conn):
-            conn.executemany(
-                "INSERT OR IGNORE INTO tombstones VALUES (?)", [(i,) for i in deleted]
-            )
+            conn.executemany("INSERT OR IGNORE INTO tombstones VALUES (?)", [(i,) for i in deleted])
             for entry in records:
                 if not (isinstance(entry, dict) and "id" in entry and "timestamp" in entry):
                     logger.warning("Not importing a malformed practice record: %.200r", entry)

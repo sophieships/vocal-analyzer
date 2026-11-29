@@ -45,9 +45,7 @@ from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR, DOWNLOADS_DIR
 OSF_NODE: Final = "n3twm"
 OSF_PROJECT_URL: Final = f"https://osf.io/{OSF_NODE}/"
 OSF_ARCHIVE_KEY: Final = "munson_dolquist_osf"
-OSF_STORAGE_ZIP: Final = (
-    f"https://files.osf.io/v1/resources/{OSF_NODE}/providers/osfstorage/?zip="
-)
+OSF_STORAGE_ZIP: Final = f"https://files.osf.io/v1/resources/{OSF_NODE}/providers/osfstorage/?zip="
 OSF_FILES_API_URL: Final = (
     f"https://api.osf.io/v2/nodes/{OSF_NODE}/files/osfstorage/?page%5Bsize%5D=100"
 )
@@ -356,9 +354,7 @@ def _restore_workbook_from_zip(destination: Path) -> bool:
     return True
 
 
-def materialize_wav(
-    spec: ArchiveSpec, entry: CorpusEntry, path: Path, *, force: bool
-) -> None:
+def materialize_wav(spec: ArchiveSpec, entry: CorpusEntry, path: Path, *, force: bool) -> None:
     """Reuse a verified WAV or extract it from the local ZIP before requesting it."""
     if not force and cached_wav_matches(entry, path):
         return

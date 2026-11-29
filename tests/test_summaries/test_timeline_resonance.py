@@ -18,8 +18,13 @@ def test_summary_is_the_median_of_row_spacings_not_the_spacing_of_medians():
     # Row values 900, 1200, 1000, 1200, 800: their median is 1000 Hz. The medians of F1 (500)
     # and F3 (2700) would give (2700 - 500) / 2 = 1100 Hz.
     timeline = _tracks(
-        [(300, 1500, 2100), (500, 1500, 2900), (700, 1500, 2700), (400, 1500, 2800),
-         (600, 1500, 2200)],
+        [
+            (300, 1500, 2100),
+            (500, 1500, 2900),
+            (700, 1500, 2700),
+            (400, 1500, 2800),
+            (600, 1500, 2200),
+        ],
         step=0.2,
     )
 
@@ -58,8 +63,14 @@ def test_unordered_missing_and_non_finite_rows_have_no_value():
     resonance = f1_f3_resonance(timeline)
 
     assert resonance.series == [
-        (0.0, 1000.0), (0.1, None), (0.2, None), (0.3, None),
-        (0.4, None), (0.5, None), (0.6, None), (0.7, None),
+        (0.0, 1000.0),
+        (0.1, None),
+        (0.2, None),
+        (0.3, None),
+        (0.4, None),
+        (0.5, None),
+        (0.6, None),
+        (0.7, None),
     ]
     assert resonance.summary.support_s == 0.1
     assert resonance.summary.value_hz is None

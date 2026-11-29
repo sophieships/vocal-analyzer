@@ -178,9 +178,7 @@ def test_the_browser_summaries_name_storage_use_and_the_runtime(more: dict[str, 
     assert rendered["trailingLinks"] == ["Help", "Privacy"]
     # The device steps then deleted the stray files and removed the runtime; the last storage
     # reading, after the import, is best-effort again.
-    assert rendered["summaries"]["Storage and backup"] == (
-        "42 MB used. Not persistent yet."
-    )
+    assert rendered["summaries"]["Storage and backup"] == ("42 MB used. Not persistent yet.")
     assert rendered["summaries"]["Analyzer"] == (
         "Not downloaded yet; it downloads the first time you analyze."
     )

@@ -96,9 +96,7 @@ def test_frame_track_times_match_per_frame_praat_calls(sine_200hz: parselmouth.S
         pitch_ceiling=track.effective_ceiling_hz,
         very_accurate=True,
     )
-    expected = np.array(
-        [pitch.get_time_from_frame_number(i + 1) for i in range(pitch.n_frames)]
-    )
+    expected = np.array([pitch.get_time_from_frame_number(i + 1) for i in range(pitch.n_frames)])
 
     assert track.times_s.shape == expected.shape
     np.testing.assert_allclose(track.times_s, expected)

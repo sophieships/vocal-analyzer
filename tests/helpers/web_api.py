@@ -403,8 +403,9 @@ def _seed_job(
         last_heartbeat if last_heartbeat is not None else time.time(),
         tz=UTC,
     ).isoformat()
-    job = replace(Job.new(id=job_id, input={}, audio_path=str(path), filename=filename),
-                  attempt=attempt)
+    job = replace(
+        Job.new(id=job_id, input={}, audio_path=str(path), filename=filename), attempt=attempt
+    )
     job = job.with_updates(
         status=status,
         phase=status,

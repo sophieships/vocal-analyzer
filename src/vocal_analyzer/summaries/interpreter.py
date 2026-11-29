@@ -49,8 +49,7 @@ def _dispersion_unavailable_explanation() -> str:
     """Explain a missing dispersion: fewer than three usable formants, or a spacing that
     implies an implausible vocal-tract length (``engine/formants.py``)."""
     return (
-        "The formants found did not give a reliable resonance value, so resonance is not "
-        "measured."
+        "The formants found did not give a reliable resonance value, so resonance is not measured."
     )
 
 

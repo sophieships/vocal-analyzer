@@ -53,24 +53,34 @@ def run_report_stage(
         input_sha256 = compute_sha256(audio_path)
     overrides = results_view._preference_overrides()
     profile = resolve_effective_profile(
-        get_profile(config.goal_profile), overrides, show_classification=True,
+        get_profile(config.goal_profile),
+        overrides,
+        show_classification=True,
     )
     return run_analysis_pipeline(
-        sound, config=config, profile=profile,
+        sound,
+        config=config,
+        profile=profile,
         show_classification=show_classification,
         analysis_settings=analysis_settings_payload(
-            config, model=model, backend=backend,
+            config,
+            model=model,
+            backend=backend,
             alignment_backend=alignment_backend,
             alignment_language=alignment_language,
         ),
         capabilities=PipelineCapabilities(),
-        transcript=transcript, transcript_status=transcript_status,
+        transcript=transcript,
+        transcript_status=transcript_status,
         alignment_backend=alignment_backend,
         alignment_language=alignment_language,
-        resolve_speaker=resolve_speaker, progress=progress,
+        resolve_speaker=resolve_speaker,
+        progress=progress,
         provenance=ProvenanceInput(
-            runtime=runtime_descriptor(), input_sha256=input_sha256,
-            profile_overrides=overrides, rerun_of=rerun_of,
+            runtime=runtime_descriptor(),
+            input_sha256=input_sha256,
+            profile_overrides=overrides,
+            rerun_of=rerun_of,
             edited_word_count=edited_word_count,
         ),
     )

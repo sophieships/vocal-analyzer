@@ -9,11 +9,13 @@ from math import log, sqrt
 # Hillenbrand et al. (1995), Table V, as used by klattwerk v0.2.1 (769371cf).
 HILLENBRAND = {
     "masc": {
-        "a": (768.0, 1333.0, 2522.0), "i": (342.0, 2322.0, 3000.0),
+        "a": (768.0, 1333.0, 2522.0),
+        "i": (342.0, 2322.0, 3000.0),
         "u": (378.0, 997.0, 2343.0),
     },
     "fem": {
-        "a": (936.0, 1551.0, 2815.0), "i": (437.0, 2761.0, 3372.0),
+        "a": (936.0, 1551.0, 2815.0),
+        "i": (437.0, 2761.0, 3372.0),
         "u": (459.0, 1105.0, 2735.0),
     },
 }
@@ -48,7 +50,8 @@ def _bandwidths(formants: tuple[float, ...]) -> tuple[float, ...]:
         min(130.0, max(40.0, 30.0 + 0.08 * f1)),
         min(200.0, max(60.0, 40.0 + 0.04 * f2)),
         min(300.0, max(100.0, 60.0 + 0.04 * f3)),
-        60.0 + 0.04 * f4, 70.0 + 0.04 * f5,
+        60.0 + 0.04 * f4,
+        70.0 + 0.04 * f5,
     )
 
 
@@ -71,11 +74,20 @@ def sketch_from_targets(
     formants = _tube(dispersion)
     if vowel is not None:
         blend = min(1.0, max(0.0, log(dispersion / 1000.0) / log(1.17)))
-        formants = tuple(
-            (1 - blend) * m + blend * f
-            for m, f in zip(HILLENBRAND["masc"][vowel], HILLENBRAND["fem"][vowel], strict=True)
-        ) + formants[3:]
+        formants = (
+            tuple(
+                (1 - blend) * m + blend * f
+                for m, f in zip(HILLENBRAND["masc"][vowel], HILLENBRAND["fem"][vowel], strict=True)
+            )
+            + formants[3:]
+        )
     return SketchParams(
-        f0_hz=f0, formants_hz=formants, bandwidths_hz=_bandwidths(formants),
-        oq=0.6, tilt_db=0.0, ah_db=0.0, duration_s=duration_s, vowel=vowel,
+        f0_hz=f0,
+        formants_hz=formants,
+        bandwidths_hz=_bandwidths(formants),
+        oq=0.6,
+        tilt_db=0.0,
+        ah_db=0.0,
+        duration_s=duration_s,
+        vowel=vowel,
     )

@@ -39,6 +39,5 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
         for block, label in ((dark_block, "dark"), (light_block, "light")):
             declarations = re.findall(re.escape(name) + r":\s*([^;]+);", block)
             assert declarations and declarations[0].strip(), (
-                f"{name} (used by refreshPalette) is missing from the "
-                f"{label} theme tokens"
+                f"{name} (used by refreshPalette) is missing from the {label} theme tokens"
             )

@@ -372,9 +372,7 @@ CONFIG_CASES = {
     "text",
     [text for cases in CONFIG_CASES.values() for text in cases],
     ids=[
-        f"{group}-{index}"
-        for group, cases in CONFIG_CASES.items()
-        for index in range(len(cases))
+        f"{group}-{index}" for group, cases in CONFIG_CASES.items() for index in range(len(cases))
     ],
 )
 def test_config_matches_the_reference(text: str) -> None:

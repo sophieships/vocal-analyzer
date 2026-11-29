@@ -175,9 +175,7 @@ def _words(client: TestClient, session_id: str) -> list[str]:
     return [w["text"] for w in edited["words"]]
 
 
-def test_two_reruns_finishing_in_request_order_leave_the_later_request(
-    client, analysis_executor
-):
+def test_two_reruns_finishing_in_request_order_leave_the_later_request(client, analysis_executor):
     source = _practice_take(client)
     first, first_analysis = _request_rerun(client, source, analysis_executor)
     second, second_analysis = _request_rerun(client, source, analysis_executor)
@@ -211,9 +209,7 @@ def test_two_reruns_finishing_newest_request_first_leave_the_newer_request(
     assert _deleted() == sorted([source, first])
 
 
-def test_a_rerun_of_a_recording_deleted_while_it_was_queued_is_discarded(
-    client, analysis_executor
-):
+def test_a_rerun_of_a_recording_deleted_while_it_was_queued_is_discarded(client, analysis_executor):
     source = _practice_take(client)
     rerun, analysis = _request_rerun(client, source, analysis_executor)
     assert client.delete(f"/api/v1/sessions/{source}").status_code == 204
@@ -224,9 +220,7 @@ def test_a_rerun_of_a_recording_deleted_while_it_was_queued_is_discarded(
     assert _deleted() == sorted([source, rerun])
 
 
-def test_completing_a_handled_rerun_again_changes_nothing(
-    client, analysis_executor
-):
+def test_completing_a_handled_rerun_again_changes_nothing(client, analysis_executor):
     source = _practice_take(client)
     first, first_analysis = _request_rerun(client, source, analysis_executor)
     second, second_analysis = _request_rerun(client, source, analysis_executor)
@@ -263,9 +257,7 @@ def test_a_rerun_requested_before_the_request_time_was_stored_counts_as_older(
     assert _deleted() == sorted([source, second])
 
 
-def test_a_retried_rerun_keeps_its_request_time(
-    client, analysis_executor
-):
+def test_a_retried_rerun_keeps_its_request_time(client, analysis_executor):
     source = _practice_take(client)
     rerun, analysis = _request_rerun(client, source, analysis_executor)
     _finish(analysis, load_audio_side_effect=AudioLoadError("bad audio"))

@@ -87,7 +87,9 @@ def _frame_step(times: list[float]) -> float | None:
 
 
 def _unavailable(
-    reason: UnavailableReason, series: list[tuple[float, float | None]], support_s: float = 0.0,
+    reason: UnavailableReason,
+    series: list[tuple[float, float | None]],
+    support_s: float = 0.0,
 ) -> F1F3Resonance:
     summary = F1F3Summary(SUMMARY_ESTIMATOR, None, support_s, reason)
     return F1F3Resonance(ROW_ESTIMATOR, series, summary)

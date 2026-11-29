@@ -35,7 +35,8 @@ def test_every_method_version_key_names_a_result_field() -> None:
     leaves = {path.rsplit(".", 1)[-1] for path in paths}
 
     unknown = [
-        key for key in (*ANALYSIS_METHOD_VERSIONS, *CONDITIONAL_METHOD_FIELDS)
+        key
+        for key in (*ANALYSIS_METHOD_VERSIONS, *CONDITIONAL_METHOD_FIELDS)
         if key not in paths | leaves
     ]
 

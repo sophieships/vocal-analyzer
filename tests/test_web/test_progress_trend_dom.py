@@ -92,8 +92,10 @@ def test_resonance_trend_uses_its_own_domain_and_shows_no_practice(
     """Domain 1050-1425 Hz: 1200 Hz is 8 + (1 - 150/375) * 184 = 118.4, 1250 Hz is
     8 + (1 - 200/375) * 184 = 93.9, and 1000 Hz is under 1050, so it clamps to the bottom, y 192."""
     trend = _trend(scenario_dom(rendered_scenarios, "progress_trend_resonance.json"))
-    assert '<h2 class="va-section" id="progress-trend-title">How your resonance has moved</h2>' \
+    assert (
+        '<h2 class="va-section" id="progress-trend-title">How your resonance has moved</h2>'
         in trend
+    )
     assert _axis_values(trend) == ["1175", "1300"]
     assert _dots(trend, "recordings") == [("192.0", "under"), ("118.4", None), ("93.9", None)]
     assert _dots(trend, "practice") == []

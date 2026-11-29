@@ -108,7 +108,9 @@ def test_the_readout_shows_at_the_pointer_and_hides_on_leave(observed: dict[str,
     case = observed["zoomFromSetting"]
     assert case["shown"]["hidden"] is False
     assert case["shown"]["text"] == [
-        "3:47.4\u201cWhy\u201d", "Pitch172 Hzinside your band", "Resonance (F1\u2013F3)1319 Hz",
+        "3:47.4\u201cWhy\u201d",
+        "Pitch172 Hzinside your band",
+        "Resonance (F1\u2013F3)1319 Hz",
     ]
     assert case["shown"]["state"] == "in"
     # jsdom lays nothing out (the plot is 0 px wide), so the card flips to the left of the pointer.
