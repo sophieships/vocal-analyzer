@@ -165,7 +165,12 @@ export default defineConfig({
   },
   worker: {
     format: "es",
-    rollupOptions: {
+    rolldownOptions: {
+      treeshake: {
+        // Generated validators initialize module-local state. Workers that only
+        // import ApplicationError can omit them.
+        moduleSideEffects: [{ test: /\/web\/app\/application\/validators\.js$/, sideEffects: false }],
+      },
       output: {
         // Workers that load Pyodide, and the ONNX Runtime speaker worker, go to their own
         // directories. The release serves each directory with a Content-Security-Policy that
@@ -181,7 +186,7 @@ export default defineConfig({
     outDir: "../build",
     emptyOutDir: true,
     assetsInlineLimit: 0,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // The benchmark page loads Chart.js on demand; a fixed name lets the browser tests
         // find that request.
