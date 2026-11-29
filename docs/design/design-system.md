@@ -23,6 +23,15 @@ rule) are summarized in `AGENTS.md` and specified in `presentation-policy.md`.
 - DOM is built with `createElement` / `textContent` / `setAttribute` rather than
   raw-HTML setters.
 
+## Accessibility
+
+The web UI targets WCAG 2.2 AA. Chromium end-to-end tests scan Practice,
+Recordings, Progress, Settings, a saved analysis, and an open sheet with axe,
+including its WCAG 2.2 AA target-size rule. Serious and critical findings fail
+the scans. Keyboard tests check sheet focus
+and timeline seeking. Review keyboard access, visible focus, and screen reader
+behavior when changing a surface.
+
 ## Design tokens
 
 `src/vocal_analyzer/web/static/tokens.css` defines CSS custom properties on

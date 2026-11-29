@@ -20,7 +20,7 @@
   "web.shipped_token_reads": 0,
   "web.private_analysis_runtime_patches": 0,
   "web.dialog_roles": 1,
-  "web.listeners_without_signal": 159
+  "web.listeners_without_signal": 158
  },
  "detail": {
   "python.clone_percent": 0.6890630031125898,

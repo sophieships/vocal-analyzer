@@ -7,6 +7,7 @@ import {recordingOf} from './reading';
 import {leaveLibrary} from './library-scroll';
 import {studioPages} from './studio-page';
 import {shell} from '../shell';
+import {closeActiveSheet} from '../components/sheet';
 import {prefs} from '../prefs';
 import {BenchmarkDashboard} from '../benchmarks';
 import {uploadQueue} from '../upload-queue';
@@ -154,7 +155,8 @@ const intake = studioIntake({
 const {runtimeAgreed, open: triggerUpload} = intake;
 const retryErroredJob = erroredRetry({notices, library: studioLibrary, runtimeAgreed, cancellable, follow});
 
-const reportStandIn = createReportStandIn({pane: dashboardMain, runtimeAgreed,
+const reportStandIn = createReportStandIn({pane: dashboardMain,
+  runtimeAgreed: (place, signal) => runtimeAgreed(place, signal, () => waitForRecordings(signal)),
   recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
 // A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
 const pending = pendingReading({show: node => reportStandIn.show(node), retry: retryErroredJob});
@@ -281,8 +283,24 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
 
 // The route applyRoute last showed; null until the boot route is applied.
 let shownRoute: string | null = null;
+const waitingForRecordings = new Set<() => void>();
 
-function applyRoute(route: string, arg: string | null = null) {
+function waitForRecordings(signal: AbortSignal) {
+  if (signal.aborted || (shownRoute === 'recordings' && onRecordings())) return;
+  return new Promise<void>(resolve => {
+    const listener = new AbortController();
+    const finish = () => {
+      waitingForRecordings.delete(finish);
+      listener.abort();
+      resolve();
+    };
+    waitingForRecordings.add(finish);
+    signal.addEventListener('abort', finish, {signal: listener.signal});
+  });
+}
+
+function applyRoute({route, arg}: ReturnType<typeof parseRoute>) {
+  closeActiveSheet();
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup restore in
   // Settings, a Practice save) appear without a page reload.
@@ -290,15 +308,19 @@ function applyRoute(route: string, arg: string | null = null) {
     void studioLibrary.refresh();
   }
   shownRoute = route;
+  const pair = route === 'recordings' ? compareLogic.parseCompareArg(arg) : null;
+  const subview = pair ? 'comparisonTitle' : 'readingTitle';
+  const label = route === 'recordings' && arg ? ROUTES.recordings[subview] : ROUTES[route].label;
+  document.title = label + ' | Vocal Analyzer';
   if (route === 'recordings') showLegacyGoalNotice(dashboard, document.getElementById('studio-library'));
-  Object.keys(ROUTES).forEach((name) => {
-    const view = document.getElementById(ROUTES[name]);
+  Object.entries(ROUTES).forEach(([name, entry]) => {
+    const view = document.getElementById(entry.viewId);
     if (view) view.classList.toggle('hidden', name !== route);
   });
   if (route === 'recordings') {
     // #recordings is the library and never shows a reading on its own (#900).
-    const pair = compareLogic.parseCompareArg(arg);
     dispatch(pair ? {type: 'route', id: pair.aId, vs: pair.bId} : {type: 'route', id: arg, vs: null});
+    for (const finish of waitingForRecordings) finish();
   } else {
     dispatch({type: 'away'});
   }
@@ -310,14 +332,10 @@ function applyRoute(route: string, arg: string | null = null) {
 // Sets the URL to `#<target>` and applies it; `replace` keeps the history entry, and
 // replaceState fires no hashchange.
 function navigate(target: string, replace = false) {
-  if (window.location.hash.replace(/^#/, '') === target) return void applyRoute(...routeOf(target));
+  if (window.location.hash.replace(/^#/, '') === target) return void applyRoute(parseRoute());
   if (!replace) { window.location.hash = target; return; } // triggers hashchange -> applyRoute
   window.history.replaceState(null, '', '#' + target);
-  applyRoute(...routeOf(target));
-}
-function routeOf(target: string): [string, string | null] {
-  const slash = target.indexOf('/');
-  return slash === -1 ? [target, null] : [target.slice(0, slash), target.slice(slash + 1)];
+  applyRoute(parseRoute());
 }
 
 // Back closes the reading in place, and the library focuses the row that was open.
@@ -331,11 +349,8 @@ function closeComparison() {
   if (onRecordings()) studioLibrary.leaveCompare();
 }
 
-window.addEventListener('hashchange', () => {
-  const parsed = parseRoute();
-  applyRoute(parsed.route, parsed.arg);
-});
-queueMicrotask(() => {const bootRoute = parseRoute(); applyRoute(bootRoute.route, bootRoute.arg);});
+window.addEventListener('hashchange', () => applyRoute(parseRoute()));
+queueMicrotask(() => applyRoute(parseRoute()));
 
 if (prefs && typeof prefs.load === 'function') {
   prefs.load().catch((err) => {

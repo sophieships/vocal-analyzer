@@ -18,13 +18,20 @@ interface SheetProps {
   onClose?(): void;
 }
 
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex="0"]';
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+
+let dismiss: (() => void) | null = null;
+
+export function closeActiveSheet() {
+  dismiss?.();
+}
 
 // Bottom sheet: the base of the Confirm, action and Explain sheets. A modal dialog on a
 // full-screen scrim with a handle; focus moves in and Tab stays inside. Esc or one tap on the
 // scrim closes it and focus returns to the opener. Wider than 640 px the same content opens as
 // a popover anchored to the opener. Event: onClose, once, however it closed.
 export function openSheet(props: SheetProps): { panel: HTMLElement; close(): void } {
+  closeActiveSheet();
   const panel = el('div', {
     class: 'va-sheet' + (props.className ? ' ' + props.className : ''),
     attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': props.label, tabindex: '-1' },
@@ -33,33 +40,52 @@ export function openSheet(props: SheetProps): { panel: HTMLElement; close(): voi
   const layer = el('div', { class: 'va-sheet-layer', children: [
     el('div', { class: 'va-scrim', on: { click: () => close() } }), panel,
   ] });
-  let open = true;
-  function close() {
-    if (!open) return;
-    open = false;
-    document.removeEventListener('keydown', onKey, true);
+  const body = document.body;
+  const lifetime = new window.AbortController();
+  const background = new Set<Element>();
+  function inertBackground() {
+    for (const sibling of body.children) {
+      if (sibling === layer || sibling.hasAttribute('inert')) continue;
+      sibling.setAttribute('inert', '');
+      background.add(sibling);
+    }
+  }
+  const observer = new window.MutationObserver(inertBackground);
+  function finish(restoreFocus: boolean) {
+    if (lifetime.signal.aborted) return;
+    dismiss = null;
+    lifetime.abort();
+    observer.disconnect();
     layer.remove();
-    if (props.opener?.isConnected) props.opener.focus();
+    for (const sibling of background) sibling.removeAttribute('inert');
+    if (restoreFocus && props.opener?.isConnected) props.opener.focus();
     props.onClose?.();
   }
+  function close() { finish(true); }
+  const focusable = () => [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
+    .filter(node => !node.closest('[hidden], [inert]') && !node.matches(':disabled'));
   function onKey(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       event.preventDefault();
       close();
     } else if (event.key === 'Tab') {
-      const stops = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const stops = focusable();
       const at = stops.indexOf(document.activeElement as HTMLElement);
       const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1);
       event.preventDefault();
       (stops[next] || panel).focus();
     }
   }
+  dismiss = () => finish(false);
   if (props.anchored !== false) anchor(panel, props.opener, props.explains ?? props.opener);
-  document.addEventListener('keydown', onKey, true);
-  document.body.appendChild(layer);
+  document.addEventListener('keydown', onKey, { capture: true, signal: lifetime.signal });
+  body.appendChild(layer);
   unanchorIfClipped(panel);
   if (props.explains && !panel.classList.contains('va-sheet--anchored')) keepAbove(panel, props.explains);
-  (props.initialFocus || panel.querySelector<HTMLElement>(FOCUSABLE) || panel).focus();
+  (props.initialFocus || focusable()[0] || panel).focus();
+  inertBackground();
+  // An asynchronous delete can add its undo bar directly to the body while the sheet is open.
+  observer.observe(body, { childList: true });
   return { panel, close };
 }
 

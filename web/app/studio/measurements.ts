@@ -8,6 +8,7 @@
  */
 import { icon } from '../components/icons';
 import type { HeaderBack } from '../components/header';
+import { closeActiveSheet } from '../components/sheet';
 import { el } from '../shared/dom-helpers';
 import { channelScale, metricExplain, syncHeader, type ReadingInput } from './reading';
 import * as L from './studio-logic';
@@ -163,6 +164,7 @@ function closeMeasurements() {
 
 function leave(restore: boolean) {
   if (!open) return;
+  closeActiveSheet();
   show(false);
   syncHeader();
   if (!restore) return;

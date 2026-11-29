@@ -32,7 +32,7 @@ export type Reading =
 export type ReadingEvent =
   // The Recordings URL: `id` null for the library, `vs` the other side of a comparison.
   | {type: 'route'; id: string | null; vs: string | null}
-  // Another page shows: a comparison closes, a reading stays for Back.
+  // Another page shows: the reading stays for Back.
   | {type: 'away'}
   | {type: 'loaded'; session: Session}
   | {type: 'pending'}
