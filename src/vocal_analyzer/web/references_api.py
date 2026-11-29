@@ -104,7 +104,8 @@ async def create_reference(
         raise RaisedApiError(
             ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
         ) from exc
-    if any(enrollment.name == normalized_name for enrollment in list_enrollments()):
+    enrollments = await asyncio.to_thread(list_enrollments)
+    if any(enrollment.name == normalized_name for enrollment in enrollments):
         raise RaisedApiError(
             ApiError(
                 code=CODE_REFERENCE_EXISTS,
@@ -122,9 +123,13 @@ async def create_reference(
     try:
         return await _enroll_upload(file, audio_path, normalized_name)
     finally:
-        uploads.safe_unlink(audio_path)
-        with suppress(OSError):
-            upload_dir.rmdir()
+        await asyncio.to_thread(_discard_reference_upload, audio_path)
+
+
+def _discard_reference_upload(audio_path: Path) -> None:
+    uploads.safe_unlink(audio_path)
+    with suppress(OSError):
+        audio_path.parent.rmdir()
 
 
 async def _enroll_upload(file: UploadFile, audio_path: Path, name: str) -> ReferenceView:

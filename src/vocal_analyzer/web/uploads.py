@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import tempfile
-from collections.abc import AsyncIterator
 from contextlib import suppress
 from pathlib import Path
+from typing import BinaryIO
 
 from fastapi import UploadFile
 
@@ -42,15 +43,6 @@ def safe_unlink(path: Path) -> None:
         logger.error("Failed to remove temporary file %s.", path, exc_info=True)
 
 
-async def iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
-    """Yield upload chunks until EOF without blocking the event loop."""
-    while True:
-        chunk = await upload.read(UPLOAD_READ_CHUNK_BYTES)
-        if not chunk:
-            break
-        yield chunk
-
-
 async def save_bounded_upload(
     upload: UploadFile, destination: Path, *, limit: int | None = None
 ) -> bool:
@@ -62,13 +54,26 @@ async def save_bounded_upload(
     own structured API error envelope after the file handle has closed.
     """
     limit = UPLOAD_SIZE_LIMIT_BYTES if limit is None else limit
+    write_task = asyncio.create_task(
+        asyncio.to_thread(_write_bounded_upload, upload.file, destination, limit)
+    )
+    try:
+        return await asyncio.shield(write_task)
+    except asyncio.CancelledError:
+        # Cleanup closes the upload and removes the destination, so it must wait for
+        # the writer thread even when the request is cancelled again meanwhile.
+        while not write_task.done():
+            with suppress(asyncio.CancelledError):
+                await asyncio.wait({write_task})
+        raise
+
+
+def _write_bounded_upload(source: BinaryIO, destination: Path, limit: int) -> bool:
     bytes_written = 0
-    upload_too_large = False
     with destination.open("wb") as handle:
-        async for chunk in iter_upload_chunks(upload):
+        while chunk := source.read(UPLOAD_READ_CHUNK_BYTES):
             bytes_written += len(chunk)
             if bytes_written > limit:
-                upload_too_large = True
-                break
+                return True
             handle.write(chunk)
-    return upload_too_large
+    return False

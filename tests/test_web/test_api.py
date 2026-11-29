@@ -1211,7 +1211,7 @@ def test_upload_sanitizes_filename(client):
 def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch):
     """Oversized cleanup should unlink only after the file handle has closed."""
     monkeypatch.setattr(uploads, "UPLOAD_SIZE_LIMIT_BYTES", 4)
-    writer_state: dict[str, object] = {}
+    monkeypatch.setattr(uploads, "UPLOAD_READ_CHUNK_BYTES", 4)
     unlink_closed_states: list[bool] = []
 
     class _TrackingWriter:
@@ -1222,7 +1222,7 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
 
         def __enter__(self):
             self.path.touch(exist_ok=True)
-            writer_state["writer"] = self
+            writers.append(self)
             return self
 
         def __exit__(self, *_args):
@@ -1232,10 +1232,7 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
         def write(self, chunk: bytes) -> None:
             self.writes.append(chunk)
 
-    async def _fake_chunks(_upload):
-        yield b"1234"
-        yield b"1"
-
+    writers: list[_TrackingWriter] = []
     real_open = Path.open
 
     def _tracking_open(path: Path, *_args, **_kwargs):
@@ -1248,20 +1245,19 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
     original_delete = store.delete
 
     def _tracking_delete(job_id: str) -> bool:
-        writer = writer_state["writer"]
-        unlink_closed_states.append(getattr(writer, "closed", False))
+        unlink_closed_states.append(writers[0].closed)
         return original_delete(job_id)
 
-    monkeypatch.setattr(uploads, "iter_upload_chunks", _fake_chunks)
     monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
     monkeypatch.setattr(store, "delete", _tracking_delete)
 
-    resp = _upload(client)
+    resp = _upload(client, content=b"12345")
 
     assert resp.status_code == 413
     assert resp.json()["error"] == "Upload exceeds 500 MB limit"
     assert unlink_closed_states == [True]
-    assert not any(uploads.upload_dir.iterdir())
+    assert writers[0].writes == [b"1234"]
+    assert not any(store.jobs_dir.iterdir())
 
 
 def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client, monkeypatch):
@@ -1281,9 +1277,6 @@ def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client,
             self.path.touch(exist_ok=True)
             raise OSError("disk full")
 
-    async def _fake_chunks(_upload):
-        yield b"chunk"
-
     real_open = Path.open
 
     def _broken_open(path: Path, *_args, **_kwargs):
@@ -1292,14 +1285,13 @@ def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client,
             return real_open(path, *_args, **_kwargs)
         return _BrokenWriter(path)
 
-    monkeypatch.setattr(uploads, "iter_upload_chunks", _fake_chunks)
     monkeypatch.setattr(analysis_runtime.Path, "open", _broken_open, raising=False)
 
     resp = _upload(client)
 
     assert resp.status_code == 500
     assert resp.json()["error"] == "Failed to save uploaded audio."
-    assert not any(uploads.upload_dir.iterdir())
+    assert not any(analysis_runtime._get_job_store().jobs_dir.iterdir())
 
 
 def test_analysis_failure_sets_error_status(client, monkeypatch):
