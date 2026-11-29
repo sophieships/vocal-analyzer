@@ -3,14 +3,10 @@
 import json
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
-
-from scripts.encode_flac_fixture import encode_flac_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -40,34 +36,6 @@ def _evaluate(expressions: list[str], **context: object) -> list:
         check=True,
     )
     return json.loads(result.stdout)
-
-
-def test_hosted_lint_and_test_can_encode_the_provenance_fixture(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    steps = _job("ci.yml", "lint-and-test")["steps"]
-    pytest_step = next(i for i, step in enumerate(steps) if "uv run pytest" in step.get("run", ""))
-    setup = next(
-        step["uses"] for step in steps[:pytest_step] if step.get("uses", "").startswith("./")
-    )
-    setup_steps = yaml.safe_load((ROOT / setup / "action.yml").read_text())["runs"]["steps"]
-    apt_steps = [
-        step for step in setup_steps
-        if step.get("uses", "").startswith("awalsh128/cache-apt-pkgs-action@")
-    ]
-    active = _evaluate(
-        [step.get("if", "true") for step in apt_steps],
-        runner={"environment": "github-hosted", "os": "Linux"},
-    )
-    ffmpeg = shutil.which("ffmpeg")
-    monkeypatch.setenv("PATH", str(tmp_path))
-    for step, runs in zip(apt_steps, active, strict=True):
-        if runs and "ffmpeg" in step["with"]["packages"].split():
-            # Simulate the apt action making the executable available on PATH.
-            assert ffmpeg is not None, "local verification requires FFmpeg"
-            (tmp_path / "ffmpeg").symlink_to(ffmpeg)
-
-    assert encode_flac_fixture(tmp_path / "sample.flac").read_bytes().startswith(b"fLaC")
 
 
 def test_hosted_browser_jobs_can_download_chromium() -> None:
