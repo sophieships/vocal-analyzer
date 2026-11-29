@@ -9,5 +9,5 @@ const paint = selected ? figma.code`\ncontrol.set(3);` : '';
 export default {
   id: 'rating/option',
   example: figma.code`const control = rating({ question, low, high, onRate });${paint}
-control.radios[2];`,
+control.radios[2].closest("label");`,
 };

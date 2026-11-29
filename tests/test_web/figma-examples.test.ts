@@ -69,7 +69,7 @@ test('Expressiveness has no Standing in the Practice recap', () => {
   assert.equal(execute(text, {}), undefined);
 });
 
-test('Rating options in one form have independent groups and use the native checked property', () => {
+test('Rating options show the visible numeral and keep independent native radio selections', () => {
   const form = document.createElement('form');
   const scope = {
     rating, question: 'How close did it sound?', low: 'Far from it', high: 'Very close',
@@ -77,13 +77,11 @@ test('Rating options in one form have independent groups and use the native chec
   };
   for (const selected of ['True', 'True', 'False']) {
     const example = render('components/rating-option.figma.ts', { Selected: selected });
-    const radio = example.language === 'html'
-      ? JSDOM.fragment(example.text).querySelector('input')
-      : execute<HTMLInputElement>(example.text, scope);
-    assert.ok(radio);
-    form.append(radio);
+    form.append(execute<HTMLElement>(example.text, scope));
   }
-  const [first, second, third] = form.querySelectorAll('input');
+  const labels = [...form.querySelectorAll('label')];
+  assert.deepEqual(labels.map(label => label.textContent), ['3', '3', '3']);
+  const [first, second, third] = labels.map(label => label.querySelector<HTMLInputElement>('input[type="radio"]')!);
   assert.deepEqual([first.checked, second.checked, third.checked], [true, true, false]);
   assert.equal(first.getAttribute('checked'), null);
   assert.equal(first.getAttribute('aria-label'), '3 of 5');
