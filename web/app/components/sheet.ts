@@ -18,16 +18,23 @@ interface SheetProps {
   onClose?(): void;
 }
 
+interface MovedNotice {
+  marker: Comment;
+  restore?: (node: HTMLElement) => void;
+}
+
 interface OpenSheet {
   panel: HTMLDialogElement;
-  route: string;
+  hash: string;
+  historyState: unknown;
+  initialFocus: HTMLElement;
   noticeSlot: HTMLElement;
-  notices: Map<HTMLElement, Comment>;
-  fit(): void;
+  notices: Map<HTMLElement, MovedNotice>;
   settle(restoreFocus: boolean): void;
 }
 
 const sheets = new Map<HTMLDialogElement, OpenSheet>();
+const openListeners = new Set<() => void>();
 
 function topSheet(doc: Document): OpenSheet | undefined {
   return [...sheets.values()].reverse().find(({ panel }) => panel.ownerDocument === doc && panel.isConnected && panel.open);
@@ -37,42 +44,63 @@ export function hasOpenSheet(): boolean {
   return !!topSheet(document);
 }
 
-export function closeSheetsForNavigation(destination: string | null = window.location.hash): boolean {
-  const closing = [...sheets.values()].filter(({ panel, route }) =>
-    panel.ownerDocument === document && route !== destination);
-  for (const sheet of closing.reverse()) sheet.settle(false);
-  return closing.length > 0;
+export function onSheetOpen(listener: () => void) {
+  openListeners.add(listener);
 }
 
-function moveNotice(sheet: OpenSheet, node: HTMLElement, position: Comment) {
+export function captureSheetsForNavigation(): () => boolean {
+  const hash = window.location.hash;
+  const historyState: unknown = window.history.state;
+  // Another history listener may already have opened a sheet for the destination entry.
+  const closing = [...sheets.values()].filter(sheet => sheet.panel.ownerDocument === document && sheet.panel.open
+    && (sheet.hash !== hash || sheet.historyState !== historyState)).reverse();
+  return () => {
+    for (const sheet of closing) sheet.settle(false);
+    return closing.length > 0;
+  };
+}
+
+function moveNotice(sheet: OpenSheet, node: HTMLElement, placement: MovedNotice) {
   if (!sheet.noticeSlot.parentElement) sheet.panel.firstElementChild!.after(sheet.noticeSlot);
-  sheet.notices.set(node, position);
+  sheet.notices.set(node, placement);
   sheet.noticeSlot.append(node);
-  sheet.fit();
 }
 
 /** Places a page notice at its accessible destination and returns that host. */
-export function placeSheetNotice(node: HTMLElement): HTMLElement | null {
+export function placeSheetNotice(node: HTMLElement, restore?: MovedNotice['restore']): HTMLElement | null {
   const page = node.parentElement;
   const sheet = topSheet(node.ownerDocument);
   if (!page || !sheet || sheet.panel.contains(node)) return page;
-  // A comment keeps the original position even in a list that inserts notices by priority.
-  const position = node.ownerDocument.createComment('');
-  node.before(position);
-  sheet.notices.get(node)?.remove();
-  moveNotice(sheet, node, position);
+  const marker = node.ownerDocument.createComment('');
+  node.before(marker);
+  sheet.notices.get(node)?.marker.remove();
+  moveNotice(sheet, node, { marker, restore });
   return sheet.noticeSlot;
 }
 
 const TAB_STOPS = 'a[href], button, input, select, textarea, summary, audio[controls], video[controls], [contenteditable], [tabindex]';
 
-function tabWithin(panel: HTMLDialogElement, event: KeyboardEvent) {
-  if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-  // Native containment can cycle through browser chrome, and WebKit can skip buttons on Tab.
-  const stops = [...panel.querySelectorAll<HTMLElement>(TAB_STOPS)]
+function tabStops(panel: HTMLDialogElement) {
+  return [...panel.querySelectorAll<HTMLElement>(TAB_STOPS)]
     .filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && !node.closest('[inert]')
       && node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible')
     .sort((a, b) => (a.tabIndex || Number.MAX_SAFE_INTEGER) - (b.tabIndex || Number.MAX_SAFE_INTEGER));
+}
+
+export function focusBeforeNoticeRemoval(node: HTMLElement) {
+  const doc = node.ownerDocument;
+  const sheet = topSheet(doc);
+  if (!sheet?.noticeSlot.contains(node) || !node.contains(doc.activeElement)) return;
+  sheet.initialFocus.focus();
+  if (node.contains(doc.activeElement)) {
+    (tabStops(sheet.panel).find(control => !sheet.noticeSlot.contains(control)) ?? sheet.panel).focus();
+  }
+}
+
+function tabWithin(panel: HTMLDialogElement, event: KeyboardEvent) {
+  if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  // Native containment can cycle through browser chrome, and WebKit can skip buttons on Tab.
+  const stops = tabStops(panel);
   event.preventDefault();
   if (!stops.length) return;
   const current = stops.indexOf(panel.ownerDocument.activeElement as HTMLElement);
@@ -94,17 +122,19 @@ export function openSheet(props: SheetProps): { panel: HTMLDialogElement; close(
   const lifetime = new window.AbortController();
   const { signal } = lifetime;
   const doc = panel.ownerDocument;
-  const route = doc.location?.hash ?? '';
+  const hash = window.location.hash;
+  const historyState: unknown = window.history.state;
   const noticeSlot = el('div', { class: 'va-sheet__notices' });
-  const notices = new Map<HTMLElement, Comment>();
+  const notices = new Map<HTMLElement, MovedNotice>();
   const position = props.anchored === false ? null : anchor(panel, props.opener, props.explains ?? props.opener);
   const fit = () => unanchorIfClipped(panel, position);
+  const resize = position && typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(fit) : null;
   const observer = new window.MutationObserver(() => {
     if (!panel.isConnected) {
       settle(true);
       return;
     }
-    for (const [node, marker] of notices) {
+    for (const [node, { marker }] of notices) {
       if (node.parentNode === noticeSlot) continue;
       marker.remove();
       notices.delete(node);
@@ -115,14 +145,16 @@ export function openSheet(props: SheetProps): { panel: HTMLDialogElement; close(
     if (!sheets.delete(panel)) return;
     lifetime.abort();
     observer.disconnect();
-    const restore = restoreFocus && route === doc.location?.hash;
+    resize?.disconnect();
+    const restore = restoreFocus && hash === doc.location?.hash && historyState === doc.defaultView?.history.state;
     const underlying = restore ? topSheet(doc) : undefined;
-    for (const [node, marker] of notices) {
-      if (node.parentNode === noticeSlot && marker.isConnected) {
-        if (underlying) { moveNotice(underlying, node, marker); continue; }
-        marker.replaceWith(node);
+    for (const [node, placement] of notices) {
+      if (node.parentNode === noticeSlot && placement.marker.isConnected) {
+        if (underlying) { moveNotice(underlying, node, placement); continue; }
+        if (placement.restore) placement.restore(node);
+        else placement.marker.replaceWith(node);
       }
-      marker.remove();
+      placement.marker.remove();
     }
     // Removing the modal first on navigation bypasses the browser's previous-focus restoration.
     if (!restore) panel.remove();
@@ -152,19 +184,24 @@ export function openSheet(props: SheetProps): { panel: HTMLDialogElement; close(
 
   if (props.initialFocus) props.initialFocus.autofocus = true;
   const previous = topSheet(document);
-  const sheet = { panel, route, noticeSlot, notices, fit, settle };
+  const sheet: OpenSheet = { panel, hash, historyState, initialFocus: panel, noticeSlot, notices, settle };
   document.body.appendChild(panel);
   sheets.set(panel, sheet);
   observer.observe(document.body, { childList: true });
   observer.observe(document.documentElement, { childList: true });
   observer.observe(noticeSlot, { childList: true });
   panel.showModal();
-  if (previous) for (const [node, marker] of previous.notices) {
+  if (doc.activeElement instanceof window.HTMLElement && panel.contains(doc.activeElement)) {
+    sheet.initialFocus = doc.activeElement;
+  }
+  for (const listener of openListeners) listener();
+  if (previous) for (const [node, placement] of previous.notices) {
     if (node.parentNode !== previous.noticeSlot) continue;
     previous.notices.delete(node);
-    moveNotice(sheet, node, marker);
+    moveNotice(sheet, node, placement);
   }
   fit();
+  resize?.observe(panel);
   if (props.explains && !panel.classList.contains('va-sheet--anchored')) keepAbove(panel, props.explains);
   return { panel, close: () => settle(true) };
 }

@@ -2,7 +2,7 @@ import {UPLOAD_ACCEPT, isUploadableAudio} from '../application/upload-formats';
 import {application} from '../application/bootstrap';
 import {startAnalysisWithinCap} from '../application/audio-length';
 import {lengthCapAsk} from '../length-cap-notice';
-import {hasOpenSheet, placeSheetNotice} from '../components/sheet';
+import {hasOpenSheet, onSheetOpen} from '../components/sheet';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {uploadQueue} from '../upload-queue';
 import type {FailedJob} from '../job-rows';
@@ -22,6 +22,8 @@ function bindFileIntake(parts: {button: HTMLElement; input: HTMLInputElement; ov
   input.accept = UPLOAD_ACCEPT;
   input.multiple = true;
   const open = () => { if (!hasOpenSheet()) input.click(); };
+  const clearOverlay = () => overlay.classList.remove('active');
+  onSheetOpen(clearOverlay);
   button.addEventListener('click', open);
   input.addEventListener('change', () => {
     if (!hasOpenSheet() && input.files?.length) onFiles(Array.from(input.files));
@@ -32,11 +34,11 @@ function bindFileIntake(parts: {button: HTMLElement; input: HTMLInputElement; ov
     overlay.classList.toggle('active', !hasOpenSheet());
   });
   document.addEventListener('dragleave', event => {
-    if (event.relatedTarget === null) overlay.classList.remove('active');
+    if (event.relatedTarget === null) clearOverlay();
   });
   document.addEventListener('drop', event => {
     event.preventDefault();
-    overlay.classList.remove('active');
+    clearOverlay();
     if (!hasOpenSheet() && event.dataTransfer?.files.length) onFiles(Array.from(event.dataTransfer.files));
   });
   return {open};
@@ -45,8 +47,6 @@ function bindFileIntake(parts: {button: HTMLElement; input: HTMLInputElement; ov
 interface IntakeHost {
   parts: {button: HTMLElement; input: HTMLInputElement; overlay: HTMLElement};
   notices: ReturnType<typeof studioNotices>;
-  /** Where the analyzer download's and the length cap's notices go. */
-  noticeSlot: HTMLElement;
   /** True where this page can stop a running analysis. */
   cancellable: boolean;
   shownRoute(): string | null;
@@ -63,16 +63,12 @@ interface IntakeHost {
  * upload, a re-run and a retry each ask.
  */
 export function studioIntake(host: IntakeHost) {
-  const {notices, noticeSlot} = host;
-  const placeNotice = (node: HTMLElement) => {
-    noticeSlot.prepend(node);
-    placeSheetNotice(node);
-  };
-  const askAboutLength = lengthCapAsk(placeNotice);
+  const {notices} = host;
+  const askAboutLength = lengthCapAsk(notices.place);
 
   // The first analysis on a device downloads the analysis runtime, so an upload,
   // a re-run or a retry asks first. False when the user declined or the check failed.
-  async function runtimeAgreed(place = placeNotice,
+  async function runtimeAgreed(place = notices.place,
     signal?: AbortSignal, waitForPrompt?: () => Promise<void> | undefined) {
     try {
       return await confirmRuntimeDownload(place, signal, waitForPrompt);

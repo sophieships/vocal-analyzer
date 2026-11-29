@@ -7,7 +7,7 @@ import {button} from '../components/button';
 import {emptyState} from '../components/empty-state';
 import {icon} from '../components/icons';
 import {notice} from '../components/notice';
-import {placeSheetNotice} from '../components/sheet';
+import {focusBeforeNoticeRemoval, placeSheetNotice} from '../components/sheet';
 import {searchField} from '../components/search-field';
 import {segmented} from '../components/segmented';
 import {skeleton} from '../components/skeleton';
@@ -139,6 +139,7 @@ function renderNotices() {
   if (key === noticeKey) return;
   noticeKey = key;
   const offscreen = state.offscreen;
+  focusBeforeNoticeRemoval(notices);
   notices.replaceChildren(...[
     loadFailed ? notice({kind: 'error', title: "The library didn't load", caption: 'Your recordings are still saved.',
       actions: [{label: 'Try again', onPress: () => { void refresh(); }}]}) : null,

@@ -15,7 +15,7 @@ import { prefs as P, resonanceUnit } from './prefs';
 import { trendSection, type TrendRange } from './progress/trend';
 import type { PracticeRecord } from './progress/trend-math';
 import { el } from './shared/dom-helpers';
-import { parseRoute } from './studio/routes';
+import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { uploadQueue } from './upload-queue';
 
 type Session = Contracts['SessionList']['items'][number];
@@ -107,6 +107,7 @@ async function load() {
   state.failed = sessions.status === 'rejected' || prefsRead.status === 'rejected';
   state.ready = true;
   render();
+  focusRenderedRoute('progress');
 }
 
 function isActive() {

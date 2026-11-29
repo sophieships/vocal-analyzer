@@ -13,10 +13,10 @@ test.beforeAll(async () => {
     import { openSheet } from './web/app/components/sheet';
     import { confirmSheet } from './web/app/components/confirm-sheet';
     import { confirmRuntimeDownload } from './web/app/runtime-consent';
-    import { installDevice } from './web/app/application/bootstrap';
+    import { application, installDevice } from './web/app/application/bootstrap';
     import { studioNotices } from './web/app/studio/studio-notices';
     import { pendingDeletes } from './web/app/pending-deletes';
-    window.sheetProbe = { showAppError, openSheet, confirmSheet, confirmRuntimeDownload, installDevice, studioNotices, pendingDeletes };
+    window.sheetProbe = { application, showAppError, openSheet, confirmSheet, confirmRuntimeDownload, installDevice, studioNotices, pendingDeletes };
   ` });
 });
 test.afterAll(async () => { await app?.close(); });
@@ -25,6 +25,16 @@ test.use({ hasTouch: true, viewport: { width: 1280, height: 800 } });
 
 const pitch = page => page.locator('#studio-top').getByRole('button', { name: 'Explain pitch', exact: true });
 const sampleRow = page => page.locator('.va-library [data-session-id="sample"] .va-row__main');
+
+function dragFile(page, type) {
+  return page.evaluate(type => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['test'], 'unsupported.txt', { type: 'text/plain' }));
+    const event = new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    return event.defaultPrevented;
+  }, type);
+}
 
 async function openSample(page) {
   await page.goto(app.origin + '/#recordings');
@@ -230,6 +240,61 @@ test('browser Back closes a sheet in All measurements and focuses the reading', 
   await expect(open).toBeFocused();
 });
 
+test('same-URL Back keeps the confirmation opened by the destination', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.addEventListener('popstate', () => window.confirmReturnToReading?.());
+  });
+  await openProbe(page);
+  await page.getByRole('button', { name: 'All measurements', exact: true }).press('Enter');
+  await page.getByRole('region', { name: 'All measurements' })
+    .getByRole('button', { name: 'Explain pitch', exact: true }).click();
+  await page.evaluate(() => {
+    window.confirmReturnToReading = () => {
+      window.destinationAnswer = window.sheetProbe.confirmSheet({
+        title: 'Reading decision?', body: 'Apply the change to this reading.', confirmLabel: 'Apply',
+      }, null);
+    };
+  });
+  await page.goBack();
+  await expect(page.getByRole('dialog', { name: 'Pitch' })).toHaveCount(0);
+  const destination = page.getByRole('dialog', { name: 'Reading decision?' });
+  await expect(destination.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await destination.getByRole('button', { name: 'Apply' }).click();
+  expect(await page.evaluate(() => window.destinationAnswer)).toBe(true);
+});
+
+test('navigation focuses Settings once its controls have loaded', async ({ page }) => {
+  await openProbe(page);
+  await pitch(page).click();
+  const controls = page.getByRole('group', { name: 'Resonance unit' });
+  try {
+    await page.evaluate(() => {
+      const { application } = window.sheetProbe;
+      const getProfiles = application.getProfiles;
+      const held = new Promise(resolve => { window.releaseSettings = resolve; });
+      application.getProfiles = async () => {
+        window.profilesHeld = true;
+        await held;
+        return getProfiles();
+      };
+      window.focusLog = [];
+      document.getElementById('settings-view').addEventListener('focusin', event => {
+        window.focusLog.push(event.target.textContent.trim());
+      });
+      window.location.hash = 'settings';
+    });
+    await expect.poll(() => page.evaluate(() => window.profilesHeld)).toBe(true);
+    await expect(page.getByRole('dialog', { name: 'Pitch' })).toHaveCount(0);
+    await expect(controls).toBeHidden();
+    expect(await page.evaluate(() => window.focusLog)).toEqual([]);
+  } finally {
+    await page.evaluate(() => window.releaseSettings?.());
+  }
+  await expect(controls).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeFocused();
+  expect(await page.evaluate(() => window.focusLog)).toEqual(['Settings']);
+});
+
 test('a Recordings notice and Undo take keyboard focus inside a sheet and return to the page', async ({ page }) => {
   await openProbe(page);
   await pitch(page).click();
@@ -281,26 +346,86 @@ test('an app error is announced in the sheet, focuses Dismiss and returns below 
   await expect(page.locator('body > header + #app-error-notice').getByRole('alert')).toContainText('Could not save the recording');
 });
 
+test('dismissing a focused app error returns focus to Cancel', async ({ page }) => {
+  await openProbe(page);
+  await page.evaluate(() => {
+    window.sheetProbe.confirmSheet({
+      title: 'Delete take?', body: 'Remove the recording.', confirmLabel: 'Delete', cancelLabel: 'Cancel',
+    }, null);
+  });
+  const sheet = page.getByRole('dialog', { name: 'Delete take?' });
+  const cancel = sheet.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeFocused();
+  await page.evaluate(() => { window.sheetProbe.showAppError('Could not save', 'Try again later.'); });
+  await expect(sheet.getByRole('button', { name: 'Dismiss' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(cancel).toBeFocused();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('an anchored popover falls back when its error grows', async ({ page }) => {
+  await openProbe(page);
+  await pitch(page).click();
+  const sheet = page.getByRole('dialog', { name: 'Pitch' });
+  const handle = sheet.locator('.va-sheet__handle');
+  await page.evaluate(() => { window.sheetProbe.showAppError('Could not save', 'Try again later.'); });
+  await expect(sheet.getByRole('button', { name: 'Dismiss' })).toBeFocused();
+  await expect(handle).toBeHidden();
+  await page.evaluate(() => {
+    window.sheetProbe.showAppError('Could not save', 'There was a problem with this recording. '.repeat(20));
+  });
+  await expect(handle).toBeVisible();
+  const { x, y, width, height } = await sheet.boundingBox();
+  expect(x).toBeCloseTo(0, 0);
+  expect(width).toBeCloseTo(1280, 0);
+  expect(y + height).toBeCloseTo(800, 0);
+});
+
+test('restored Recordings notices keep progress before warnings', async ({ page }) => {
+  await openProbe(page);
+  await pitch(page).click();
+  const sheet = page.getByRole('dialog', { name: 'Pitch' });
+  await page.evaluate(() => {
+    const notices = window.sheetProbe.studioNotices(document.getElementById('studio-notices'), {
+      retry() {}, remove() {}, cancel() {},
+    });
+    notices.follow('take.wav', 'Transcribing the recording…', { cancellable: false });
+    notices.warn('File warning', 'Only audio files can be analyzed.');
+  });
+  await expect(sheet.getByText('Analyzing take.wav')).toBeVisible();
+  await expect(sheet.getByText('File warning')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#studio-notices .va-notice__title')).toHaveText(['Analyzing take.wav', 'File warning']);
+});
+
+test('opening a sheet clears an active drop overlay', async ({ page }) => {
+  await openSample(page);
+  const overlay = page.locator('#drop-overlay');
+  expect(await dragFile(page, 'dragover')).toBe(true);
+  await expect(overlay).toBeVisible();
+  expect(await pitch(page).evaluate(button => {
+    button.click();
+    return document.getElementById('drop-overlay').classList.contains('active');
+  })).toBe(false);
+  await expect(page.getByRole('dialog', { name: 'Pitch' })).toBeVisible();
+  await expect(overlay).toBeHidden();
+});
+
 test('a sheet blocks the file-drop overlay and cancels file drops', async ({ page }) => {
   await openSample(page);
   await pitch(page).click();
-  const drag = type => page.evaluate(type => {
-    const transfer = new DataTransfer();
-    transfer.items.add(new File(['test'], 'unsupported.txt', { type: 'text/plain' }));
-    const event = new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true });
-    document.dispatchEvent(event);
-    return event.defaultPrevented;
-  }, type);
   const overlay = page.locator('#drop-overlay');
   const warning = page.getByText('unsupported.txt cannot be analyzed', { exact: true });
-  expect(await drag('dragover')).toBe(true);
+  expect(await dragFile(page, 'dragover')).toBe(true);
   await expect(overlay).not.toHaveClass(/active/);
-  expect(await drag('drop')).toBe(true);
+  expect(await dragFile(page, 'drop')).toBe(true);
   await expect(page.getByRole('dialog', { name: 'Pitch' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(warning).toHaveCount(0);
-  expect(await drag('dragover')).toBe(true);
+  expect(await dragFile(page, 'dragover')).toBe(true);
   await expect(overlay).toHaveClass(/active/);
-  expect(await drag('drop')).toBe(true);
+  expect(await dragFile(page, 'drop')).toBe(true);
   await expect(warning).toBeVisible();
 });

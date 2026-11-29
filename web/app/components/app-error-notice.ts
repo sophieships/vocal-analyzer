@@ -1,6 +1,6 @@
 import { el } from '../shared/dom-helpers';
 import { notice } from './notice';
-import { hasOpenSheet, placeSheetNotice } from './sheet';
+import { focusBeforeNoticeRemoval, hasOpenSheet, placeSheetNotice } from './sheet';
 
 let appErrorSlot: HTMLDivElement | undefined;
 
@@ -9,6 +9,7 @@ export function showAppError(title: string, caption: string): HTMLElement {
   const node = notice({
     kind: 'error', title, caption,
     actions: [{ label: 'Dismiss', kind: 'quiet', onPress: () => {
+      focusBeforeNoticeRemoval(node);
       node.remove();
       if (!slot.firstChild) slot.remove();
     } }],

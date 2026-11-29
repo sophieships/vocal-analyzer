@@ -19,7 +19,7 @@ import { select } from './components/select';
 import { notice } from './components/notice';
 import { placeSheetNotice } from './components/sheet';
 import { saveStatus, type SaveStatus } from './components/save-status';
-import { parseRoute } from './studio/routes';
+import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { layoutResetSummary } from './settings-layout-reset';
 import { buildSettingsShell } from './settings-shell';
 
@@ -306,6 +306,7 @@ async function activate() {
     if (call === latestLoad) {
       ui.outline.remove();
       main.hidden = false;
+      focusRenderedRoute('settings');
     }
   }
 }

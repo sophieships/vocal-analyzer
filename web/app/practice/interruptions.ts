@@ -7,7 +7,7 @@
  */
 import { actionBar } from '../components/action-bar';
 import { notice } from '../components/notice';
-import { placeSheetNotice } from '../components/sheet';
+import { focusBeforeNoticeRemoval, placeSheetNotice } from '../components/sheet';
 import { recordingDownloadButton } from '../shared/dom-helpers';
 import type { PracticeSurface } from './surface';
 import type { TakeInterruption } from './take-machine';
@@ -30,6 +30,7 @@ function place(surface: PracticeSurface, node: HTMLElement, bar: HTMLElement | n
   ui.main.dataset.interrupted = state;
   closeOpen = () => {
     closeOpen = null;
+    focusBeforeNoticeRemoval(node);
     node.remove();
     bar?.remove();
     delete ui.main.dataset.interrupted;

@@ -4,7 +4,7 @@ import { browserPrivacyFacts } from './audio-privacy';
 import { button } from './components/button';
 import { factList } from './components/fact-list';
 import { notice } from './components/notice';
-import { openSheet } from './components/sheet';
+import { focusBeforeNoticeRemoval, openSheet } from './components/sheet';
 import type { InstallProgress } from './packages/installer';
 import { formatByteRange, formatBytes } from './packages/device-logic';
 import { el } from './shared/dom-helpers';
@@ -121,7 +121,10 @@ function download(operations: DeviceOperations, bytes: number, show: (node: HTML
         console.warn('The analyzer download failed', error);
         const stopped = notice({ kind: 'error', title: 'The download stopped at ' + formatByteRange(last.receivedBytes, last.totalBytes),
           caption: 'Check the connection, then try again.',
-          actions: [{ label: 'Try again', onPress: attempt }, { label: 'Not now', kind: 'quiet', onPress: () => settle(false) }] });
+          actions: [{ label: 'Try again', onPress: attempt }, { label: 'Not now', kind: 'quiet', onPress: () => {
+            focusBeforeNoticeRemoval(stopped);
+            settle(false);
+          } }] });
         const lost = !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
         show(stopped);
         if (lost) stopped.querySelector('button')!.focus();

@@ -1,6 +1,6 @@
 import { el } from '../shared/dom-helpers';
 import { notice } from './notice';
-import { placeSheetNotice } from './sheet';
+import { focusBeforeNoticeRemoval, placeSheetNotice } from './sheet';
 
 // Offline notice: app-level, at the top of the surface. It lists what still works and what
 // waits for a connection. Event: onDismiss from its Quiet "Got it".
@@ -23,7 +23,7 @@ function offlineNotice(onDismiss: () => void): HTMLElement {
  */
 export function offlineNoticeSlot(anchor: Element, isOnline: () => boolean) {
   const slot = el('div', { class: 'va-app-notice' });
-  const hide = () => { card.remove(); slot.remove(); };
+  const hide = () => { focusBeforeNoticeRemoval(card); card.remove(); slot.remove(); };
   const card = offlineNotice(hide);
   let shown = false;
   const reopen = () => {

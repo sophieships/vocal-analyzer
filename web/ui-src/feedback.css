@@ -228,6 +228,7 @@
     left: var(--sheet-left);
     right: auto;
     width: 360px;
+    max-height: none;
     padding-bottom: var(--space-5);
     border-radius: var(--radius-card);
     animation: none;
