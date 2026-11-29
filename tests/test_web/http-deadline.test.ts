@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { createHttpApplication } from '../../web/app/application/http';
+import { httpEnvironment } from './http-environment-fixture';
+
+function mockDeadline(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    const timeout = new AbortController();
+    setTimeout(() => timeout.abort(new DOMException('Deadline elapsed', 'TimeoutError')), ms);
+    return timeout.signal;
+  });
+}
+
+const stalledFetch: typeof fetch = (_input, init) => new Promise((_resolve, reject) => {
+  const signal = init?.signal;
+  signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+});
+
+test('a request that never receives headers fails with TIMEOUT at the deadline', async (t) => {
+  mockDeadline(t);
+  const app = createHttpApplication(httpEnvironment(stalledFetch));
+  let settled = false;
+  const pending = app.getConfig().finally(() => { settled = true; });
+  const failure = assert.rejects(pending, { code: 'TIMEOUT' });
+
+  t.mock.timers.tick(29_999);
+  await new Promise(setImmediate);
+  assert.equal(settled, false);
+  t.mock.timers.tick(1);
+  await failure;
+});
+
+test('the deadline still applies while reading a response body', async (t) => {
+  mockDeadline(t);
+  const app = createHttpApplication(httpEnvironment(async (_input, init) =>
+    new Response(new ReadableStream({ start(controller) {
+      init?.signal?.addEventListener('abort', () => controller.error(new DOMException('Body aborted', 'AbortError')));
+    } })),
+  ));
+  const failure = assert.rejects(app.getConfig(), { code: 'TIMEOUT' });
+  await new Promise(setImmediate);
+  t.mock.timers.tick(30_000);
+  await failure;
+});
+
+test('a caller abort remains AbortError when it happens before the deadline', async (t) => {
+  mockDeadline(t);
+  const app = createHttpApplication(httpEnvironment(stalledFetch));
+  const caller = new AbortController();
+  const failure = assert.rejects(app.sessionAudio('take', caller.signal), { name: 'AbortError' });
+
+  caller.abort();
+  t.mock.timers.tick(30_000);
+  await failure;
+});
+
+test('an audio upload can finish after the request deadline', async (t) => {
+  mockDeadline(t);
+  const app = createHttpApplication(httpEnvironment((_input, init) => new Promise((resolve, reject) => {
+    const signal = init?.signal;
+    signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+    setTimeout(() => resolve(Response.json({ job_id: 'saved' })), 31_000);
+  })));
+  const accepted = assert.doesNotReject(app.startAnalysis(new File(['RIFF'], 'voice.wav'), {}));
+  t.mock.timers.tick(31_000);
+  await accepted;
+});

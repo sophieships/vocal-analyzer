@@ -5,6 +5,7 @@ import test from 'node:test';
 import defaults from '../../web/app/application/catalog.json';
 import { ApplicationError, validate, validateSettings } from '../../web/app/application/contracts';
 import { createHttpApplication } from '../../web/app/application/http';
+import { httpEnvironment } from './http-environment-fixture';
 import { report } from './analysis-report-fixture';
 import {
   isCurrentEvent,
@@ -12,18 +13,6 @@ import {
   parseWorkerRequest,
 } from '../../web/app/application/worker-protocol';
 
-function environment(fetcher: typeof fetch = async () => new Response('{}')) {
-  return {
-    fetch: fetcher,
-    eventSource: () => new EventTarget() as EventSource,
-    webSocket: () => {
-      throw new Error('Unexpected socket');
-    },
-    origin: 'http://localhost:8642',
-    authKey: () => null,
-    authError: (status: number) => (status === 403 ? 'Update your access key in Settings.' : null),
-  };
-}
 test('invalid settings and versions fail while nullable scientific values survive', () => {
   assert.equal(validate('AnalysisReport', report).analysis.harmonicity.mean_hnr_db, null);
   assert.throws(
@@ -121,7 +110,7 @@ test('worker variants fence stale generations and reject malformed input', () =>
 });
 test('HTTP errors preserve auth and unsupported capability semantics', async () => {
   const app = createHttpApplication(
-    environment(
+    httpEnvironment(
       async () =>
         new Response(
           JSON.stringify({ code: 'forbidden', message: 'Forbidden', details: { scope: 'write' } }),
@@ -144,7 +133,7 @@ test('HTTP errors preserve auth and unsupported capability semantics', async () 
 });
 
 test('job audio and cancellation reject an invalid ID without issuing a request', async () => {
-  const app = createHttpApplication(environment(async () => assert.fail('Unexpected request')));
+  const app = createHttpApplication(httpEnvironment(async () => assert.fail('Unexpected request')));
   await assert.rejects(app.jobAudio(''), { code: 'CONTRACT_INVALID', message: 'A resource ID is required.' });
   await assert.rejects(app.cancelJob(''), { code: 'CONTRACT_INVALID', message: 'A resource ID is required.' });
 });
@@ -158,7 +147,7 @@ test('SSE tolerates keepalives, bounds reconnects and validates terminal identit
   const source = new Source();
   const events: string[] = [];
   const app = createHttpApplication({
-    ...environment(),
+    ...httpEnvironment(),
     eventSource: () => source as unknown as EventSource,
   });
   app.watchJob('job', (event) => events.push(event.type));
@@ -189,7 +178,7 @@ test(
     };
     const calls: string[] = [];
     const app = createHttpApplication(
-      environment(async (input, init) => {
+      httpEnvironment(async (input, init) => {
         const path = String(input);
         calls.push(path);
         if (init?.method === 'HEAD') return new Response(null);
@@ -236,7 +225,7 @@ test(
         this.readyState = 3;
       },
     } as unknown as WebSocket;
-    const live = createHttpApplication({ ...environment(), webSocket: () => socket });
+    const live = createHttpApplication({ ...httpEnvironment(), webSocket: () => socket });
     const events: string[] = [];
     live.startLive({}, (event) => events.push(event.type));
     for (const frame of fixture.liveMessages)
@@ -262,7 +251,7 @@ test('live operations preserve authenticated handshake, controls and invalid-mes
     },
   } as unknown as WebSocket;
   const app = createHttpApplication({
-    ...environment(),
+    ...httpEnvironment(),
     origin: 'https://voice.test',
     authKey: () => 'secret café',
     webSocket(url, protocols) {
@@ -314,7 +303,9 @@ test('default transports send the stored access key on writes and explain a refu
         'This server needs your access key to save. Set it in Settings → Remote access, then try again.',
   );
   assert.equal(calls[0].input, '/api/v1/sessions/take%201');
-  assert.deepEqual(calls[0].init, { method: 'DELETE', keepalive: true, headers: { 'X-Vocal-Auth': 'secret' } });
+  assert.equal(calls[0].init?.method, 'DELETE');
+  assert.equal(calls[0].init?.keepalive, true);
+  assert.equal(new Headers(calls[0].init?.headers).get('X-Vocal-Auth'), 'secret');
 });
 
 test('HTTP preference patches carry the last ETag and a stale tab gets a conflict', async () => {
@@ -337,8 +328,8 @@ test('HTTP preference patches carry the last ETag and a stale tab gets a conflic
     }
     return Response.json(stored, { headers: { ETag: `"v${version}"` } });
   };
-  const first = createHttpApplication(environment(server));
-  const second = createHttpApplication(environment(server));
+  const first = createHttpApplication(httpEnvironment(server));
+  const second = createHttpApplication(httpEnvironment(server));
   await first.getPreferences();
   await second.getPreferences();
 
@@ -372,7 +363,7 @@ test('a preferences read that answers after a patch does not replace the patch E
     if (reads === 2) await readHeld;
     return Response.json({ schema_version: 2 }, { headers: { ETag: '"v1"' } });
   };
-  const tab = createHttpApplication(environment(server));
+  const tab = createHttpApplication(httpEnvironment(server));
   await tab.getPreferences();
 
   const slowRead = tab.getPreferences();
@@ -429,7 +420,7 @@ test('v1 exercise definitions fail each browser boundary before dispatch', () =>
 
 test('native analysis availability accepts completed jobs, reports absence, and propagates read failures', async () => {
   for (const status of [200, 404, 503]) {
-    const app = createHttpApplication(environment(async () => Response.json(
+    const app = createHttpApplication(httpEnvironment(async () => Response.json(
       status === 200 ? {id: 'completed', status: 'done'} : {code: 'read_failed', message: 'unavailable'}, {status},
     )));
     if (status === 503) await assert.rejects(app.hasAnalysis('completed'), {status: 503});

@@ -13,6 +13,8 @@ interface HttpEnvironment {
   authKey(): string | null;
   authError(status: number): string | null;
 }
+type HttpRequestInit = RequestInit & { upload?: true };
+
 const segment = (id: string) => {
   if (typeof id !== 'string' || !id.trim())
     throw new ApplicationError('CONTRACT_INVALID', 'A resource ID is required.');
@@ -29,20 +31,26 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
   };
   const url = (path: string) => '/api/v1' + path;
   const reads = createRequestCache();
-  async function request(path: string, init?: RequestInit): Promise<Response> {
-    const mutates = init?.method != null && init.method !== "GET";
+  async function request(
+    path: string,
+    { upload, ...init }: HttpRequestInit = {},
+    read?: (response: Response) => Promise<unknown>,
+  ): Promise<unknown> {
+    // An audio upload can take longer than 30 seconds on a slow connection.
+    const deadline = upload ? undefined : AbortSignal.timeout(30_000);
+    const signal = deadline && init.signal ? AbortSignal.any([init.signal, deadline]) : deadline ?? init.signal;
+    const mutates = init.method != null && init.method !== 'GET' && init.method !== 'HEAD';
     if (mutates) reads.clear();
-    let response: Response;
     try {
-      response = await env.fetch(url(path), init);
+      let response: Response;
+      try {
+        response = await env.fetch(url(path), { ...init, signal });
+      } catch (error) {
+        throw new ApplicationError('NETWORK_ERROR', error instanceof Error ? error.message : 'Request failed.');
+      }
       if (mutates) reads.clear();
-    } catch (error) {
-      throw new ApplicationError(
-        'NETWORK_ERROR',
-        error instanceof Error ? error.message : 'Request failed.',
-      );
-    }
-    if (!response.ok) {
+      if (response.ok) return read ? await read(response) : response;
+
       let payload: unknown;
       try {
         payload = await response.json();
@@ -60,23 +68,27 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
         response.status,
         error.details,
       );
+    } catch (error) {
+      if (deadline?.aborted && signal?.reason === deadline.reason) {
+        throw new ApplicationError('TIMEOUT', 'The request timed out. Try again.');
+      }
+      signal?.throwIfAborted();
+      throw error;
     }
-    return response;
   }
   async function json<K extends ContractName>(
     path: string,
     name: K,
-    init?: RequestInit,
+    init?: HttpRequestInit,
     onResponse?: (response: Response) => void,
   ): Promise<Contracts[K]> {
-    const load = async (): Promise<unknown> => {
-      const response = await request(path, init);
+    const load = () => request(path, init, async (response) => {
       onResponse?.(response);
       let payload: unknown;
       try { payload = await response.json(); }
       catch { throw new ApplicationError('CONTRACT_INVALID', 'Response was not valid JSON.'); }
       return validate(name, payload);
-    };
+    });
     const payload = !init?.method || init.method === 'GET'
       ? await reads.read(path, load, path === '/config' ? 5000 : 0)
       : await load();
@@ -100,9 +112,13 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     if (file) data.append('file', file);
     return data;
   }
-  async function audio(path: string): Promise<AudioArtifact> {
-    const probe = await env.fetch(url(path), { method: 'HEAD' });
-    if (!probe.ok) await request(path);
+  async function audio(path: string, signal?: AbortSignal): Promise<AudioArtifact> {
+    try {
+      await request(path, { method: 'HEAD', signal });
+    } catch (error) {
+      if (!(error instanceof ApplicationError) || error.status == null) throw error;
+      await request(path, { signal });
+    }
     return { url: url(path), release() {} };
   }
   return {
@@ -127,7 +143,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       const data = new FormData();
       data.append('name', name);
       data.append('file', file);
-      return json('/references', 'Reference', { method: 'POST', body: data });
+      return json('/references', 'Reference', { method: 'POST', body: data, upload: true });
     },
     async deleteReference(name) {
       await request('/references/' + segment(name), { method: 'DELETE' });
@@ -204,17 +220,17 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
         if (!(error instanceof ApplicationError && error.status === 404)) throw error;
       }
     },
-    sessionAudio: (id) => audio('/sessions/' + segment(id) + '/audio'),
+    sessionAudio: (id, signal) => audio('/sessions/' + segment(id) + '/audio', signal),
     jobAudio: id => new Promise(resolve => resolve({ url: url('/jobs/' + segment(id) + '/audio'), release() {} })),
     finalizeRecording(file, settings, mode, label, recordId) {
       const body = form(settings, file);
       body.set('mode', mode);
       if (label) body.set('label', label);
       if (recordId) body.set('record_id', recordId);
-      return json('/jobs', 'JobAccepted', { method: 'POST', body });
+      return json('/jobs', 'JobAccepted', { method: 'POST', body, upload: true });
     },
     startAnalysis: (file, settings) =>
-      json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file) }),
+      json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file), upload: true }),
     rerunSession(id, settings, transcriptSource) {
       const data = form(settings);
       // Whisper's words are the server's default, so only an edited source is sent.
@@ -245,6 +261,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       const maxReconnects = options.maxReconnects ?? 10;
       if (!Number.isInteger(maxReconnects) || maxReconnects < 0)
         throw new ApplicationError('CONTRACT_INVALID', 'Invalid reconnect limit.');
+      // A job event stream can stay open for the duration of the analysis.
       const source = env.eventSource(url('/jobs/' + segment(id) + '/events'));
       let reconnects = 0;
       function fail(error: unknown) {
@@ -321,6 +338,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
             .replace(/\//g, '_')
             .replace(/=+$/, '')
         : '';
+      // The WebSocket stays open for the duration of the live take, beyond the HTTP deadline.
       const socket = env.webSocket(
         endpoint.href,
         key ? ['vocal-realtime', 'vocal-auth.' + encoded] : [],

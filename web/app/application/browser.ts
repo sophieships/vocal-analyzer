@@ -213,7 +213,12 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       return {...session, edited_transcript: editedTranscript ?? null, result: session.result && await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
     },
     async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
-    async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },
+    async sessionAudio(id, signal) {
+      signal?.throwIfAborted();
+      const blob = await (await contextForUse()).store.sessionAudio(id);
+      signal?.throwIfAborted();
+      return audioArtifact(blob);
+    },
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
     startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
     finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
