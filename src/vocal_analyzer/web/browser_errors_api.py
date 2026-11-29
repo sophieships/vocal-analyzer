@@ -10,6 +10,7 @@ from time import monotonic
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, ValidationError
+from starlette.requests import ClientDisconnect
 from starlette.routing import compile_path
 
 from vocal_analyzer.web.dto._base import BaseDTO
@@ -88,7 +89,10 @@ def create_browser_errors_router() -> APIRouter:
             raise HTTPException(429, "Too many browser error reports.")
         reports.append(now)
 
-        report = await _read_report(request)
+        try:
+            report = await _read_report(request)
+        except ClientDisconnect:
+            return Response(status_code=204)
         code = report.code if report.code in _LOGGED_CODES else "unknown"
         route = _log_route(report.route, request.app.openapi()["paths"])
         logger.warning("Browser error code=%s route=%s status=%s", code, route, report.status)

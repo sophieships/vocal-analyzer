@@ -80,6 +80,26 @@ def test_browser_error_rejects_oversize_streams_without_logging(client, caplog) 
     assert caplog.messages == []
 
 
+def test_browser_error_discards_interrupted_upload_without_logging(client, caplog) -> None:
+    async def upload_then_disconnect(scope, receive, send) -> None:
+        messages = iter(
+            [
+                {"type": "http.request", "body": b'{"code":"error"', "more_body": True},
+                {"type": "http.disconnect"},
+            ]
+        )
+
+        async def interrupted_receive() -> dict:
+            return next(messages, {"type": "http.disconnect"})
+
+        await client.app(scope, interrupted_receive, send)
+
+    response = TestClient(upload_then_disconnect).post(REPORT_PATH)
+
+    assert response.status_code == 204
+    assert caplog.messages == []
+
+
 def test_browser_error_reuses_origin_and_access_key_guards(caplog) -> None:
     client = TestClient(create_app(shared_secret="test-key"))
     report = {"code": "unhandledrejection", "message": "", "route": "#practice"}
