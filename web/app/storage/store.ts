@@ -13,8 +13,7 @@ import { validateJson } from './archive-format';
 import { exportArchive } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
-import { holdLock } from '../shared/web-locks';
-import { claimed, ClaimWatch, jobLock, recoverClaims } from './job-claims';
+import { claimed, claimJob, ClaimWatch, owns, recoverClaims, renewClaim } from './job-claims';
 import { carriedFields, deleteSessionRows, replaceRerunSource, SESSION_DELETE_STORES, type EditConsumer } from './session-delete';
 import { putEditedTranscript } from './edited-transcripts';
 
@@ -144,58 +143,11 @@ export class BrowserStore implements StoreMembers {
     });
     this.changed({ kind: 'jobs', id });
   }
-  /**
-   * A claimant holds the job's Web Lock from claim until it calls `release`, so a claim whose lease
-   * lapsed while its tab was throttled or frozen is still alive; only a lapsed lease with no held
-   * lock is taken over. Without Web Locks, liveness is the lease alone.
-   */
-  async claimJob(id: string, owner: string, leaseMs = 60_000): Promise<{ job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance; release: () => Promise<void> } | null> {
-    if (!owner || !Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs an owner and positive lease duration.');
-    const release = this.locks ? await holdLock(this.locks, jobLock(this.database, id), { mode: 'exclusive', ifAvailable: true }) : async () => {};
-    if (!release) return null;
-    let row: StoredJob | null;
-    try {
-      row = await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
-        const jobs = tx.objectStore('jobs');
-        const current = await request(jobs.get(id));
-        if (!current || !['queued', 'analyzing', 'transcribing'].includes(current.job.status)
-          || (current.owner && current.leaseUntil > this.now())
-          || await request(tx.objectStore('tombstones').get(current.sessionId))) return null;
-        current.generation += 1;
-        current.owner = owner;
-        current.leaseUntil = this.now() + leaseMs;
-        current.job.status = 'analyzing';
-        await request(jobs.put(current, id));
-        return current;
-      });
-    } catch (error) { await release(); throw error; }
-    if (!row) { await release(); return null; }
-    this.changed({ kind: 'jobs', id });
-    try {
-      return { job: validate('Job', row.job), generation: row.generation, audio: new Blob([await this.blobs.get(row.audioId)], { type: row.audioType }), provenance: validateProvenance(row.provenance), release };
-    } catch (cause) {
-      const error = cause instanceof ApplicationError ? cause
-        : new ApplicationError('RECORDING_UNREADABLE', 'The saved recording could not be read.', undefined, { reason: String(cause) });
-      try { await this.failJob(id, row.generation, owner, { code: error.code, message: error.message, details: error.details ?? null }); }
-      catch (failError) { console.error(`Could not mark job ${id} failed after its recording read failed.`, failError); }
-      finally { await release(); }
-      throw error;
-    }
+  claimJob(id: string, owner: string, leaseMs?: number): ReturnType<typeof claimJob> {
+    return claimJob(this, this.locks, id, owner, leaseMs);
   }
-  /** Every takeover (claim, cancel, retry, recovery) increments the generation, so the lease only decides when another claimant may take over. */
-  private owns(row: StoredJob | null | undefined, generation: number, owner: string): row is StoredJob {
-    return !!row && row.generation === generation && row.owner === owner && claimed(row);
-  }
-  async renewClaim(id: string, generation: number, owner: string, leaseMs = 60_000): Promise<boolean> {
-    if (!Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs a positive lease duration.');
-    return transaction(this.database, ['jobs'], 'readwrite', async tx => {
-      const jobs = tx.objectStore('jobs');
-      const row = await request(jobs.get(id));
-      if (!this.owns(row, generation, owner)) return false;
-      row.leaseUntil = this.now() + leaseMs;
-      await request(jobs.put(row, id));
-      return true;
-    });
+  renewClaim(id: string, generation: number, owner: string, leaseMs?: number): Promise<boolean> {
+    return renewClaim(this, id, generation, owner, leaseMs);
   }
   /** `consumer` names this job as the user of its source's edited words. */
   async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models'], speakerVectorError: ErrorInfo | null = null, consumer?: EditConsumer): Promise<boolean> {
@@ -204,7 +156,7 @@ export class BrowserStore implements StoreMembers {
     const saved = await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const row = await request(jobs.get(id));
-      if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
+      if (!owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
@@ -229,7 +181,7 @@ export class BrowserStore implements StoreMembers {
     const failed = await transaction(this.database, ['jobs'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const row = await request(jobs.get(id));
-      if (!this.owns(row, generation, owner)) return false;
+      if (!owns(row, generation, owner)) return false;
       row.job = { ...row.job, status: 'error', error };
       row.owner = null; row.leaseUntil = 0;
       await request(jobs.put(row, id));

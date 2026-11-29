@@ -3,15 +3,75 @@
  * claim until release; without Web Locks, liveness is the lease alone. A claimed job whose lease
  * lapsed and whose lock no tab holds is interrupted, at startup and by any tab that saw it claimed.
  */
+import { ApplicationError, validate } from '../application/contracts';
+import type { Contracts, ErrorInfo } from '../application/contracts';
 import { APP_CANCELED } from '../shared/cancellation';
+import { validateProvenance } from './types';
 import { jobRows, request, transaction } from './database';
 import { holdLock } from '../shared/web-locks';
-import type { BrowserStore, StoredJob } from './types';
+import type { AnalysisProvenance, BrowserStore, StoredJob } from './types';
 
 /** A job a claimant is analyzing or transcribing. */
 export const claimed = (row: StoredJob) => ['analyzing', 'transcribing'].includes(row.job.status);
 
-export const jobLock = (database: IDBDatabase, id: string) => `${database.name}:job:${id}`;
+const jobLock = (database: IDBDatabase, id: string) => `${database.name}:job:${id}`;
+
+/**
+ * A claimant holds the job's Web Lock from claim until it calls `release`, so a claim whose lease
+ * lapsed while its tab was throttled or frozen is still alive; only a lapsed lease with no held
+ * lock is taken over. Without Web Locks, liveness is the lease alone.
+ */
+export async function claimJob(
+  store: BrowserStore & { failJob(id: string, generation: number, owner: string, error: ErrorInfo): Promise<boolean> },
+  locks: LockManager | null, id: string, owner: string, leaseMs = 60_000,
+): Promise<{ job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance; release: () => Promise<void> } | null> {
+  if (!owner || !Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs an owner and positive lease duration.');
+  const release = locks ? await holdLock(locks, jobLock(store.database, id), { mode: 'exclusive', ifAvailable: true }) : async () => {};
+  if (!release) return null;
+  let row: StoredJob | null;
+  try {
+    row = await transaction(store.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const current = await request(jobs.get(id));
+      if (!current || !['queued', 'analyzing', 'transcribing'].includes(current.job.status)
+        || (current.owner && current.leaseUntil > store.now())
+        || await request(tx.objectStore('tombstones').get(current.sessionId))) return null;
+      current.generation += 1;
+      current.owner = owner;
+      current.leaseUntil = store.now() + leaseMs;
+      current.job.status = 'analyzing';
+      await request(jobs.put(current, id));
+      return current;
+    });
+  } catch (error) { await release(); throw error; }
+  if (!row) { await release(); return null; }
+  store.changed({ kind: 'jobs', id });
+  try {
+    return { job: validate('Job', row.job), generation: row.generation, audio: new Blob([await store.blobs.get(row.audioId)], { type: row.audioType }), provenance: validateProvenance(row.provenance), release };
+  } catch (cause) {
+    const error = cause instanceof ApplicationError ? cause
+      : new ApplicationError('RECORDING_UNREADABLE', 'The saved recording could not be read.', undefined, { reason: String(cause) });
+    try { await store.failJob(id, row.generation, owner, { code: error.code, message: error.message, details: error.details ?? null }); }
+    catch (failError) { console.error(`Could not mark job ${id} failed after its recording read failed.`, failError); }
+    finally { await release(); }
+    throw error;
+  }
+}
+/** Every takeover (claim, cancel, retry, recovery) increments the generation, so the lease only decides when another claimant may take over. */
+export function owns(row: StoredJob | null | undefined, generation: number, owner: string): row is StoredJob {
+  return !!row && row.generation === generation && row.owner === owner && claimed(row);
+}
+export async function renewClaim(store: BrowserStore, id: string, generation: number, owner: string, leaseMs = 60_000): Promise<boolean> {
+  if (!Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs a positive lease duration.');
+  return transaction(store.database, ['jobs'], 'readwrite', async tx => {
+    const jobs = tx.objectStore('jobs');
+    const row = await request(jobs.get(id));
+    if (!owns(row, generation, owner)) return false;
+    row.leaseUntil = store.now() + leaseMs;
+    await request(jobs.put(row, id));
+    return true;
+  });
+}
 
 export async function recoverClaims(store: BrowserStore, locks: LockManager | null): Promise<void> {
   const held = new Set(locks ? ((await locks.query()).held ?? []).map(lock => lock.name ?? '') : []);

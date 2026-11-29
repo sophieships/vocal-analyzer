@@ -17,8 +17,8 @@ import * as F from '../recordings-format';
 import {el} from '../shared/dom-helpers';
 import {uploadQueue} from '../upload-queue';
 import {batchNotice, showErrored} from '../list-notices';
-import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from '../list-rows';
-import {parseTimestamp} from './compare-logic';
+import {patchJobRow, type RowContext} from '../list-rows';
+import {hasLibraryRows, librarySections, noMatchingRecordings} from './library-sections';
 import {adoptActiveJobs, listAll, practiceIds} from './library-data';
 import {libraryUndoSlot} from './library-undo-slot';
 import {parseRoute} from './routes';
@@ -130,7 +130,7 @@ function openLatest() {
 function renderNotices() {
   if (!host) return;
   const batch = uploadQueue.finishedBatch();
-  const loadFailed = state.failed && !hasRows();
+  const loadFailed = state.failed && !hasLibraryRows(state);
   const key = [loadFailed ? 'failed' : '', state.offscreen?.id ?? '', batch ? batch.id : ''].join('|');
   if (key === noticeKey) return;
   noticeKey = key;
@@ -146,42 +146,6 @@ function renderNotices() {
   ].filter((node): node is HTMLElement => node !== null));
 }
 
-function hasRows() {
-  return state.sessions.length > 0 || state.errored.length > 0 || runningJobs().length > 0 || queueFailures(state.errored).length > 0;
-}
-
-interface ListItem {
-  at: number | null;
-  practice: boolean;
-  name: {label?: string | null; filename?: string | null};
-  node(): HTMLElement;
-}
-
-// Every row the list can show: the page's running uploads and its failures the server does not
-// list yet (both newest, with no time), then the listed failures and recordings.
-function items(ctx: RowContext): ListItem[] {
-  return [
-    ...runningJobs().map(([id, entry]) => ({at: null, practice: !!entry.adopted, name: {filename: entry.filename}, node: () => jobRow(id, entry, ctx)})),
-    ...queueFailures(state.errored).map(failure => ({
-      at: null, practice: false, name: failure.job,
-      node: () => failedRow(failure.job, ctx, failure.hasJob ? undefined : () => uploadQueue.dismiss(failure.job.id)),
-    })),
-    ...state.errored.map(job => ({at: parseTimestamp(job), practice: false, name: job, node: () => failedRow(job, ctx)})),
-    ...state.sessions.map(session => ({
-      at: parseTimestamp(session), practice: !!state.practice[session.id], name: session, node: () => sessionRow(session, ctx),
-    })),
-  ];
-}
-
-function weekSection(group: L.WeekGroup<ListItem>) {
-  return el('section', {class: 'va-week', children: [
-    el('h2', {class: 'va-week__heading', children: group.range
-      ? [el('span', {text: group.name}), document.createTextNode(' '), el('span', {class: 'va-week__range', text: group.range})]
-      : [el('span', {text: group.name})]}),
-    el('div', {class: 'va-rows', attrs: {role: 'list'}, children: group.items.map(item => item.node())}),
-  ]});
-}
-
 function renderList() {
   renderRows();
   undoSlot.place();
@@ -191,7 +155,7 @@ function renderList() {
 // when it failed, the Empty state with the one Upload action, no matches, or the week groups.
 function renderRows() {
   if (!host) return;
-  const any = hasRows();
+  const any = hasLibraryRows(state);
   // While a delete's Undo bar holds the last row's place, the list stays and the Empty state waits.
   const undoing = undoSlot.holding();
   const selecting = select.active();
@@ -214,16 +178,12 @@ function renderRows() {
     }));
     return;
   }
-  const shown = items(rowContext()).filter(item => L.passesFilter(item.practice, state.filter) && L.matchesSearch(item.name, state.query));
-  if (!shown.length) {
-    const query = state.query.trim();
-    list.replaceChildren(el('div', {class: 'va-library__none', attrs: {role: 'status'}, children: query ? [
-      el('p', {text: 'No recordings match “' + query + '”.'}),
-      button({label: 'Clear', kind: 'quiet', onPress: () => { search.clear(); search.input.focus(); }}),
-    ] : [el('p', {text: state.filter === 'practice' ? 'No practice takes yet.' : 'No recordings outside Practice yet.'})]}));
+  const sections = librarySections(state, rowContext());
+  if (!sections.length) {
+    list.replaceChildren(noMatchingRecordings(state, () => { search.clear(); search.input.focus(); }));
     return;
   }
-  list.replaceChildren(...L.groupByWeek(shown, item => item.at, new Date()).map(weekSection));
+  list.replaceChildren(...sections);
   markShown();
 }
 
@@ -282,7 +242,7 @@ function refresh() {
     Object.assign(state, next, {loaded: true, failed: false, withTime: L.sharedDays(next.sessions)});
     select.prune(id => state.sessions.some(s => s.id === id));
     if (!unchanged) render();
-    else if (undoSlot.kept() && !hasRows()) settleLastDelete();
+    else if (undoSlot.kept() && !hasLibraryRows(state)) settleLastDelete();
     openLatest();
   }, error => {
     if (call !== refreshes) return;
@@ -290,7 +250,7 @@ function refresh() {
     // error notice shows with Try again.
     console.warn('Studio library refresh failed; keeping the current list.', error);
     state.failed = true;
-    if (!state.loaded || !hasRows()) render();
+    if (!state.loaded || !hasLibraryRows(state)) render();
   });
 }
 

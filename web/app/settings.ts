@@ -2,31 +2,28 @@ import * as L from './settings-logic';
 import { el } from './shared/dom-helpers';
 import { prefs } from './prefs';
 import { application } from './application/bootstrap';
-import { accessKeyRow, loadAuthStatus } from './settings-access-key';
-import { buildReferencesSection, showReferences } from './settings-references';
-import { buildDeviceSections, deviceState, loadDevice } from './settings-device';
-import { buildReminderSection } from './settings-reminder';
+import { loadAuthStatus } from './settings-access-key';
+import { showReferences } from './settings-references';
+import { deviceState, loadDevice } from './settings-device';
 import { optionLabel, populateOptions, settingRow } from './settings-row';
 import { populateBackendOptions, showBackendWarning, transcriptionGroup } from './settings-whisper-backend';
 import { ApplicationError, type Contracts } from './application/contracts';
 import { analysisDefaults, FORMANT_MODES, SIBILANT_METHODS, type AnalysisDefaults } from './settings-analysis-defaults';
-import { buildProfileSection, loadProfileSection } from './settings-profile';
-import { buildDisplaySection, displayState, loadDisplay } from './settings-display';
+import { loadProfileSection } from './settings-profile';
+import { displayState, loadDisplay } from './settings-display';
 import { loadedValue, saveChange } from './settings-save';
 import * as S from './settings-summaries';
-import { skeleton } from './components/skeleton';
-import { settingsLayout, type SettingsLayout } from './settings-index';
 import { chip } from './components/chip';
 import { numberField } from './components/field';
 import { select } from './components/select';
-import { summaryRow, type SummaryRow } from './components/summary-row';
 import { notice } from './components/notice';
 import { saveStatus, type SaveStatus } from './components/save-status';
 import { parseRoute } from './studio/routes';
-import { buildLayoutResetRow, layoutResetSummary } from './settings-layout-reset';
+import { layoutResetSummary } from './settings-layout-reset';
+import { buildSettingsShell } from './settings-shell';
 
 const view = document.getElementById('settings-view')!;
-interface SettingsControls {
+interface SettingsControls extends ReturnType<typeof buildSettingsShell> {
   whisperModelSelect: HTMLSelectElement;
   whisperBackendSelect: HTMLSelectElement;
   backendWarning: HTMLParagraphElement;
@@ -34,13 +31,6 @@ interface SettingsControls {
   pitchCeilingInput: HTMLInputElement;
   formantModeSelect: HTMLSelectElement;
   sibilantMethodSelect: HTMLSelectElement;
-  authKeyInput: HTMLInputElement;
-  authStatus: HTMLParagraphElement;
-  buildChip: HTMLElement;
-  outline: HTMLElement;
-  loadNotice: HTMLDivElement;
-  body: HTMLDivElement;
-  layout: SettingsLayout;
 }
 interface SettingsState {
   built: boolean;
@@ -77,8 +67,6 @@ const state: SettingsState = {
   authRequired: null,
 };
 const ui = {} as SettingsControls;
-// The More settings sections by key, each opened from its Summary row on a phone.
-const rows: Record<string, SummaryRow> = {};
 // The save status beside each control (SETTINGS.md "Save model").
 const status = {
   whisperModel: saveStatus(),
@@ -142,83 +130,30 @@ function build() {
   ui.formantModeSelect = formantMode.control;
   ui.sibilantMethodSelect = sibilant.control;
 
-  // Hidden until the first load has filled in the targets, the environment's sections and the
-  // packages, so the page lays out once and a control does not move while it is being pressed.
-  // The Skeleton stands in for it meanwhile.
-  const main = el("main", { class: "va-settings", attrs: { hidden: true } });
-  ui.outline = el("div", { class: "va-settings", children: [
-    skeleton({ shapes: ["row", "standing", "standing", "standing", "row", "row"], label: "Loading Settings" }),
-  ] });
-
-  main.appendChild(el("header", { class: "va-settings__head", children: [
-    el("div", { class: "va-settings__title", children: [
-      el("h1", { class: "va-page", text: "Settings" }),
-      ui.buildChip = el("span", {}),
-    ] }),
-    el("p", { class: "va-body", text: "Changes save as you make them." }),
-  ] }));
-  ui.loadNotice = main.appendChild(el("div", {}));
-  ui.body = main.appendChild(el("div", { attrs: { hidden: true } }));
-
-  const accessKey = accessKeyRow(refreshSummaries);
-  ui.authKeyInput = accessKey.input;
-  ui.authStatus = accessKey.status;
-
-  // A restore and its undo replace preferences and settings. Reading them again applies them on
-  // every surface and redraws this page from them.
-  const device = buildDeviceSections(function () {
-    return prefs.reload().then(activate);
-  }, refreshSummaries);
-
-  const section = (id: string, title: string, content: Node[], build?: 'native' | 'browser') => {
-    const row = summaryRow({ id: "settings-" + id, title, content });
-    if (build) row.root.setAttribute("data-" + build + "-settings", "");
-    rows[id] = row;
-    return row;
-  };
-  const sections = [
-    section("display", "Display", buildDisplaySection(refreshSummaries)),
-    section("analysis", "Analysis defaults", [
-      el("p", { class: "va-caption", text:
-        "Used for new analyses. Earlier results keep the settings they were analyzed with. "
-        + "Most voices need no change." }),
-      settingRow("Pitch range",
-        "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
-        + "raise the ceiling if your highest pitch is cut off.",
-        el("div", { class: "va-band-fields", children: [
-          floor, el("span", { class: "va-band-fields__to", text: "to" }), ceiling,
-        ] }), status.pitchRange.root),
-      settingRow(null,
-        "Whole recording measures the formants across all voiced sound. Both also measures each vowel.", formantMode.root, status.formantMode.root),
-      settingRow(null,
-        "Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside "
-        + "transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.",
-        sibilant.root, status.sibilant.root),
-      transcription.root,
-      buildReferencesSection(),
-    ]),
-    section("storage", "Storage and backup", device.storage, "browser"),
-    section("runtime", "Analyzer", device.runtime, "browser"),
-    section("remote", "Remote access", [accessKey.root], "native"),
-    section("layout", "Layout and setup", [
-      buildReminderSection(),
-      buildLayoutResetRow(refreshSummaries),
-    ]),
-  ];
-
-  const profile = buildProfileSection();
-  profile.id = "settings-profile";
-  ui.layout = settingsLayout(profile, sections);
-  ui.body.appendChild(ui.layout.root);
-  window.addEventListener("online", refreshSummaries);
-  window.addEventListener("offline", refreshSummaries);
-
-  view.append(ui.outline, main);
+  Object.assign(ui, buildSettingsShell(view, [
+    el("p", { class: "va-caption", text:
+      "Used for new analyses. Earlier results keep the settings they were analyzed with. "
+      + "Most voices need no change." }),
+    settingRow("Pitch range",
+      "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
+      + "raise the ceiling if your highest pitch is cut off.",
+      el("div", { class: "va-band-fields", children: [
+        floor, el("span", { class: "va-band-fields__to", text: "to" }), ceiling,
+      ] }), status.pitchRange.root),
+    settingRow(null,
+      "Whole recording measures the formants across all voiced sound. Both also measures each vowel.", formantMode.root, status.formantMode.root),
+    settingRow(null,
+      "Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside "
+      + "transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.",
+      sibilant.root, status.sibilant.root),
+    transcription.root,
+  ], refreshSummaries, () => prefs.reload().then(activate)));
   state.built = true;
 }
 
 function refreshSummaries() {
   if (!state.built) return;
+  const { rows } = ui;
   const display = displayState();
   const online = navigator.onLine;
   const shown = deviceState();
