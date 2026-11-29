@@ -1,7 +1,8 @@
 import { ApplicationError } from './contracts';
 import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
-import { restoreArchive, undoRestore, type RestoreSummary, type RestoreUndo } from '../storage/restore';
+import { restoreArchive, undoRestore, type RestoreUndo } from '../storage/restore';
+import type { RestoreSummary } from '../storage/restore-plan';
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
 import { heldRecapLock } from '../shared/web-locks';
 import { audioDurationSeconds } from './audio-length';
