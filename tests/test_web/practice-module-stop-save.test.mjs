@@ -91,6 +91,28 @@ test('a module that stops after the rating keeps the rating in the take log and 
   assert.equal(held.practice.phrase_text, null);
 });
 
+test('a synchronous take-log rewrite failure is reported in the recap transport', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  const records = deferred();
+  c.M.application.listPracticeRecords = () => records.promise;
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line' }), onRecordsLoaded() { throw new Error('records bug'); } });
+  await c.activate();
+  await c.start();
+  await c.stop('held-clone-failure');
+  c.window.structuredClone = value => {
+    if (value?.practice?.phrase_text === null) {
+      throw new c.window.DOMException('Could not clone the take log update.', 'DataCloneError');
+    }
+    return structuredClone(value);
+  };
+  records.resolve({ items: [] });
+  await drain();
+
+  assert.equal(c.hooks.ui.status.textContent, 'Could not clone the take log update.');
+});
+
 test('a module that stops after Save was pressed saves its fields as null', async t => {
   const c = await boot(t);
   c.expectModuleError('phrase-lines');

@@ -12,7 +12,14 @@ const scope = self as unknown as {
   onmessage: ((event: MessageEvent<SpeakerRequest>) => void) | null;
   postMessage(message: unknown): void;
 };
-scope.onmessage = async ({ data }) => {
+scope.onmessage = ({ data }) => {
+  void embed(data).then(
+    embedding => scope.postMessage({ type: 'complete', embedding }),
+    error => scope.postMessage({ type: 'failed', message: error instanceof Error ? error.message : String(error) }),
+  );
+};
+
+async function embed(data: SpeakerRequest) {
   let session: ort.InferenceSession | undefined;
   let moduleUrl: string | undefined;
   try {
@@ -29,12 +36,12 @@ scope.onmessage = async ({ data }) => {
     });
     const tensor = output[session.outputNames[0]];
     if (tensor.type !== 'float32' || tensor.dims.join(',') !== '1,256') throw new Error('Invalid speaker output tensor.');
-    const embedding = normalizeSpeakerEmbedding(tensor.data as Float32Array);
-    scope.postMessage({ type: 'complete', embedding });
-  } catch (error) {
-    scope.postMessage({ type: 'failed', message: error instanceof Error ? error.message : String(error) });
+    return normalizeSpeakerEmbedding(tensor.data as Float32Array);
   } finally {
-    await session?.release();
-    if (moduleUrl) URL.revokeObjectURL(moduleUrl);
+    try {
+      await session?.release();
+    } finally {
+      if (moduleUrl) URL.revokeObjectURL(moduleUrl);
+    }
   }
-};
+}

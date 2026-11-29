@@ -91,7 +91,8 @@ const run: TakeRun = {
 };
 const savedFollow = { ui, unit: () => state.resonanceUnit, away: () => !isActive() };
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
-  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), reloadDeferred: () => library.reloadDeferred(), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name) });
+  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), reloadDeferred: () => library.reloadDeferred(),
+  loadPracticeRecords: () => { void loadPracticeRecords(state); }, watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name) });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({ state, ui, machine: () => run.takeExposure,
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus,
@@ -154,7 +155,7 @@ function loadProfileName(): Promise<boolean> {
     var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
     renderGoalBand(state, ui);
-    if (goalChanged) reloadExercisesAfterTake();
+    if (goalChanged) void reloadExercisesAfterTake();
     if (state.ready && isActive()) showLoader(false);
     return goalChanged;
   }).catch(function (err) {
@@ -167,6 +168,8 @@ function loadProfileName(): Promise<boolean> {
 function setStatus(msg: string) { ui.status.textContent = msg; }
 
 // ── activation ─────────────────────────────────────────────────────────────
+
+const gaugeRedrawWarning = "Couldn't update your practice gauges.";
 
 // Until its targets are ready, Practice shows the outline of its transport
 // bar and cockpit in place of the gauges, so they appear once, fully
@@ -196,9 +199,9 @@ function activate() {
     // refresh keeps today's plan.
     showLoader(false);
     updateBands(state);
-    loadTarget(surface);
-    loadProfileName().then(function (goalChanged) { if (!goalChanged) void reloadExercisesAfterTake(true); });
-    loadPracticeRecords(state);
+    void loadTarget(surface);
+    void loadProfileName().then(function (goalChanged) { if (!goalChanged) void reloadExercisesAfterTake(true); });
+    void loadPracticeRecords(state);
     renderGoalBand(state, ui);
     return;
   }
@@ -207,19 +210,26 @@ function activate() {
   // reveal the fully-populated cockpit once. allSettled (not all) reveals even
   // if a fetch fails; the safety timer guards against a hung request.
   showLoader(true);
-  loadExercises(); // non-blocking: fills the (closed) exercise select in place
-  loadPracticeRecords(state); // non-blocking: seeds the recap's "vs recent" delta
+  void loadExercises(); // non-blocking: fills the (closed) exercise select in place
+  void loadPracticeRecords(state); // non-blocking: seeds the recap's "vs recent" delta
   var revealed = false;
   function reveal() {
     if (revealed) return;
     revealed = true;
-    updateBands(state); // draw the real band arc on the prefs-resolved gauges
-    renderGoalBand(state, ui);
-    state.ready = true;
-    if (isActive()) showLoader(false);
+    try {
+      updateBands(state); // draw the real band arc on the prefs-resolved gauges
+      renderGoalBand(state, ui);
+      state.ready = true;
+      if (ui.status.textContent === gaugeRedrawWarning) setStatus("");
+    } catch (error) {
+      console.warn("Practice could not draw the initial gauges.", error);
+      setStatus(gaugeRedrawWarning);
+    } finally {
+      if (isActive()) showLoader(false);
+    }
   }
   var prefs = P.load();
-  Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
+  void Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
   setTimeout(reveal, 4000);
 }
 function isActive() { return parseRoute().route === "practice"; }

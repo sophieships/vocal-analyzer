@@ -86,6 +86,58 @@ test('onGaugeBuilt receives the live gauge, its domain and formatter', async t =
   assert.equal(gauge.format.numeral(190), '190');
 });
 
+for (const newerMessage of [false, true]) {
+  test(newerMessage ? 'a Practice gauge recovery preserves a newer transport message'
+    : 'a failed Practice redraw clears the outline and its warning clears on recovery', async t => {
+    const c = await boot(t);
+    const navigate = async route => {
+      const changed = new Promise(resolve => c.window.addEventListener('hashchange', resolve, { once: true }));
+      c.window.location.hash = route;
+      await changed;
+      await drain();
+    };
+    let profile = deferred();
+    c.M.application.getConfig = () => profile.promise;
+    let failRedraw = false;
+    c.hooks.registry.registerPracticeModule({
+      id: 'gauge-redraw',
+      onGaugeBuilt(gauge) {
+        const updateBand = gauge.updateBand;
+        gauge.updateBand = () => {
+          if (failRedraw) throw new Error('gauge redraw failed');
+          updateBand();
+        };
+      },
+    });
+    await navigate('practice');
+    const outline = c.window.document.querySelector('[aria-label="Loading your practice targets"]');
+    assert.equal(outline.style.display, 'flex');
+
+    failRedraw = true;
+    profile.resolve(c.bodies.config);
+    await drain();
+
+    assert.equal(outline.style.display, 'none');
+    assert.equal(c.hooks.ui.main.style.display, '');
+    assert.equal(c.hooks.ui.transport.root.style.display, '');
+    assert.equal(c.hooks.ui.status.textContent, "Couldn't update your practice gauges.");
+
+    await navigate('recordings');
+    failRedraw = false;
+    profile = deferred();
+    if (newerMessage) c.M.application.getTargets = async () => { throw new Error('target fetch failed'); };
+    await navigate('practice');
+    assert.equal(outline.style.display, 'flex');
+    profile.resolve(c.bodies.config);
+    await drain();
+
+    assert.equal(outline.style.display, 'none');
+    assert.equal(c.hooks.ui.status.textContent, newerMessage
+      ? "Couldn't refresh your band. This take is scored against the last one loaded."
+      : '');
+  });
+}
+
 test('a module hook that throws stops that module and the recap still opens', async t => {
   const c = await boot(t);
   c.expectModuleError('broken');

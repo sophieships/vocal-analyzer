@@ -85,7 +85,7 @@ export function start(surface: PracticeSurface) {
     return confirmPracticeDownload(ui).then(function (agreed) {
       if (!agreed) return false;
       if (window.location.hash === "#practice" && !takeBusy(state) && !registry.transportLocked(state)) return true;
-      surface.library.loadExercises();
+      void surface.library.loadExercises();
       return false;
     }).finally(function () { waitingForDownload = false; });
   }, function (err) {
@@ -98,8 +98,10 @@ export function start(surface: PracticeSurface) {
     }, function (err) {
       surface.setStatus(errorMessage(err));
     }).finally(function () {
-      surface.library.loadExercises();
+      void surface.library.loadExercises();
     });
+  }).catch(function (err) {
+    surface.setStatus(errorMessage(err));
   });
 }
 

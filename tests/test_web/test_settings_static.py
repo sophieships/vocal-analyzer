@@ -113,6 +113,11 @@ _DOM_SCENARIOS = {
         "fail_first_capabilities": True,
         "steps": [{"snap": "failed"}, {"press": "Try again"}],
     },
+    "config_read_throws_then_retry": {
+        "capabilities": _MLX,
+        "throw_first_config": True,
+        "steps": [{"snap": "failed"}, {"press": "Try again"}],
+    },
     # mlx not installed, but the saved backend (auto) still resolves.
     "mlx_missing_saved_auto": {"capabilities": _MLX},
     # the saved backend itself is the unavailable one.
@@ -160,11 +165,14 @@ def test_the_head_names_the_page_the_save_model_and_the_build(
     assert loaded["saveButtons"] == 0
 
 
-def test_a_failed_load_says_so_hides_the_controls_and_loads_again_on_request(
-    settings_page: dict[str, dict],
+@pytest.mark.parametrize("scenario", ["load_fails_then_retry", "config_read_throws_then_retry"])
+def test_a_failed_load_clears_the_outline_and_offers_a_retry(
+    settings_page: dict[str, dict], scenario: str
 ) -> None:
-    rendered = settings_page["load_fails_then_retry"]
+    rendered = settings_page[scenario]
     failed = rendered["snaps"]["failed"]
+    assert failed["loadingShown"] is False
+    assert failed["mainHidden"] is False
     assert failed["loadNotice"] is not None and failed["loadNotice"].startswith(
         "Settings load failed"
     )

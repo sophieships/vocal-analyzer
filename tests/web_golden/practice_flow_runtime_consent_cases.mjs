@@ -52,6 +52,22 @@ export const RUNTIME_CONSENT_CASES = {
     return { stopped, finished: { notices: downloadNotices(ctx.ui.noticeSlot), clients: ctx.clients.length } };
   },
 
+  async runtime_size_read_rejects_then_start_can_retry() {
+    const ctx = await boot();
+    const runtime = absentRuntime();
+    const readSize = runtime.device.runtimeDownloadSize;
+    let first = true;
+    runtime.device.runtimeDownloadSize = async () => {
+      if (first) { first = false; throw new ctx.window.Error("Download size unavailable"); }
+      return readSize();
+    };
+    ctx.M.installDevice(runtime.device);
+    await ctx.click(ctx.ui.transportBtn);
+    const failed = { status: ctx.ui.status.textContent, clients: ctx.clients.length };
+    await ctx.click(ctx.ui.transportBtn);
+    return { failed, asked: readConsent(ctx.window.document)?.title };
+  },
+
   // Leaving Practice while the download runs: the take does not start on another page.
   async runtime_download_finishes_after_leaving_practice() {
     const ctx = await boot();

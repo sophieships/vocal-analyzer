@@ -138,7 +138,9 @@ function step(state: Editing, event: EditingEvent): Editing {
           const { typed, changed } = leaving(state, state.index, event.text);
           return { ...state, typed, again: state.again || changed, settle: true };
         }
-        default: return state;
+        case 'closed':
+        case 'readOnly':
+        case 'settling': return state;
       }
     case 'rerun-started':
       return state.kind === 'settling' ? { ...words(state), kind: 'readOnly' } : state;

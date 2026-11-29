@@ -63,11 +63,11 @@ export function savedTakeAway(away: boolean) {
   followed?.machine.dispatch({ type: 'away', away });
 }
 
-function refreshSavedAnalysisLists() {
+async function refreshSavedAnalysisLists() {
   // The take is now a done session: tell the library, which lists it. A failure is logged and
   // must not bubble into the queue's event handler and keep the follow from its end.
   try {
-    if (studioLibrary) studioLibrary.refresh();
+    await studioLibrary?.refresh();
   } catch (err) {
     console.warn("Practice saved-analysis Recordings refresh failed", err);
   }
@@ -111,7 +111,7 @@ function effects(host: SavedFollowHost, jobId: string, name: string, player: Car
         return;
       }
       if (event.type === "done") {
-        refreshSavedAnalysisLists();
+        void refreshSavedAnalysisLists();
         dispatch({ type: 'done' });
       } else if (event.type === "failed") {
         if (entry?.code === "CONNECTION_LOST") dispatch({ type: 'ended', outcome: 'unchecked' });

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { build } from 'esbuild';
 import { ApplicationError } from '../../web/app/application/contracts';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { BrowserSpeakerInference, type SpeakerDependencies } from '../../web/app/inference/speaker';
@@ -48,6 +50,42 @@ test('inference frees acoustic heap before model allocation and releases both le
   assert.deepEqual(await inference.infer(new File(['audio'], 'test.wav')), embedding);
   assert.equal(onnx.terminated, true);
   assert.deepEqual(order, ['reserve', 'asset', 'asset', 'asset', 'onnx', 'release-runtime', 'release-package']);
+});
+
+test('a failed speaker session release revokes the module URL and replies once with failure', async () => {
+  const bundle = await build({ entryPoints: ['web/app/inference/speaker.worker.ts'], bundle: true,
+    write: false, format: 'iife', external: ['onnxruntime-web/wasm'] });
+  const ort = {
+    env: { wasm: {} },
+    Tensor: class {},
+    InferenceSession: {
+      async create() {
+        return {
+          inputNames: ['input'], outputNames: ['output'],
+          async run() { return { output: { type: 'float32', dims: [1, 256], data: new Float32Array(256).fill(1) } }; },
+          async release() { throw new Error('Could not release the speaker session.'); },
+        };
+      },
+    },
+  };
+  const replies: unknown[] = [];
+  const revoked: string[] = [];
+  const scope = {
+    onmessage: (_event: { data: unknown }) => {},
+    postMessage: (message: unknown) => { replies.push(structuredClone(message)); },
+  };
+  runInNewContext(bundle.outputFiles[0].text, {
+    self: scope, Blob, Error, require: () => ort,
+    URL: { createObjectURL: () => 'blob:test/speaker-module', revokeObjectURL: (url: string) => revoked.push(url) },
+  });
+  scope.onmessage({ data: {
+    model: new Uint8Array([1]), wasm: new Uint8Array([2]), module: new Uint8Array([3]),
+    frames: 1, features: new Float32Array(80),
+  } });
+  await new Promise<void>(resolve => setImmediate(resolve));
+
+  assert.deepEqual(replies, [{ type: 'failed', message: 'Could not release the speaker session.' }]);
+  assert.deepEqual(revoked, ['blob:test/speaker-module']);
 });
 
 test('removing an active model cancels inference before releasing package storage', async () => {
