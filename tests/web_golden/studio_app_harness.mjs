@@ -262,9 +262,9 @@ export function chooseFile(window, input, name) {
   input.dispatchEvent(new window.Event("change", { bubbles: true }));
 }
 
-// The notices at the top of the Studio column, each as [kind, title, caption, action labels].
+// The app alert and Recordings stack in display order, each as [kind, title, caption, action labels].
 export function notices(doc) {
-  return [...doc.getElementById("studio-notices").children].map((node) => [
+  return [...doc.querySelectorAll("#app-error-notice > *, #studio-notices > *")].map((node) => [
     [...node.classList].find((c) => c.startsWith("va-notice--"))?.slice("va-notice--".length) ?? node.className,
     node.querySelector(".va-notice__title")?.textContent ?? null,
     node.querySelector(".va-notice__caption")?.textContent ?? null,

@@ -1,32 +1,22 @@
 import { el } from '../shared/dom-helpers';
 import { notice } from './notice';
 
-let activeNotice: HTMLElement | null = null;
+let appErrorSlot: HTMLDivElement | undefined;
 
-export function showAppError(
-  title: string,
-  caption: string,
-  recordingsSlot = document.querySelector<HTMLElement>('#analyzer-view:not(.hidden) #studio-notices'),
-): HTMLElement {
+export function showAppError(title: string, caption: string): HTMLElement {
+  const slot = appErrorSlot ??= el('div', { class: 'va-app-notice', attrs: { id: 'app-error-notice' } });
   const node = notice({
     kind: 'error', title, caption,
     actions: [{ label: 'Dismiss', kind: 'quiet', onPress: () => {
-      if (activeNotice !== host) return;
-      host.remove();
-      activeNotice = null;
+      node.remove();
+      if (!slot.firstChild) slot.remove();
     } }],
   });
-  const setup = document.querySelector('.va-first-run__body');
-  const studio = setup ? null : recordingsSlot;
-  const host = studio ? node : el('div', { class: 'va-app-notice', children: [node] });
-  activeNotice?.remove();
-  activeNotice = host;
-  if (setup) setup.prepend(host);
-  else if (studio) studio.prepend(host);
-  else {
+  slot.replaceChildren(node);
+  if (!slot.isConnected) {
     const header = document.querySelector('body > header');
-    if (header) header.after(host);
-    else document.body.prepend(host);
+    if (header) header.after(slot);
+    else document.body.prepend(slot);
   }
   return node;
 }

@@ -101,7 +101,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
   /** An error about the app or library, with Dismiss; it stays until dismissed or replaced. */
   function problem(title: string, caption: string) {
     put('files', null);
-    focusIfLost(focusTarget(showAppError(title, caption, slot)));
+    focusIfLost(focusTarget(showAppError(title, caption)));
   }
 
   return {
