@@ -291,12 +291,6 @@ def serial(tmp_path_factory: pytest.TempPathFactory) -> Audit:
     return _audit(tmp_path_factory.mktemp("serial"))
 
 
-@pytest.mark.xfail(
-    sys.version_info[:2] == (3, 14),
-    reason="Coverage attribution misses the arcs for the second invocation on Python 3.14",
-    raises=AssertionError,
-    strict=True,
-)
 def test_each_node_id_gets_the_outcome_pytest_reported(serial: Audit) -> None:
     assert serial.outcomes == OUTCOMES
     # A passing test whose id holds "::" and spaces keeps its arcs.

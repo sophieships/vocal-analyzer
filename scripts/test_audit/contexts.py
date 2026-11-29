@@ -34,6 +34,16 @@ _stack: list[str] = [""]
 _setups = itertools.count()
 
 
+@pytest.hookimpl(hookwrapper=True)
+def pytest_load_initial_conftests(early_config: pytest.Config) -> Generator[None, None, None]:
+    # The sys.monitoring core used by default on 3.14 disables events after recording
+    # them once, so later test or fixture contexts miss the same arcs.
+    environ = pytest.MonkeyPatch()
+    environ.setenv("COVERAGE_CORE", "ctrace")
+    early_config.add_cleanup(environ.undo)
+    yield
+
+
 def _switch(context: str) -> None:
     cov = coverage.Coverage.current()
     if cov is not None:
