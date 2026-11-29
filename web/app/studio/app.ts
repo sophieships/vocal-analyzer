@@ -169,6 +169,14 @@ const deletes = createSessionDeletes({
   deleted: id => dispatch({type: 'deleted', id}),
 });
 
+let renderedReading: AbortSignal | undefined;
+
+function readingRendered(id: string, signal: AbortSignal) {
+  if (signal.aborted) return;
+  renderedReading = signal;
+  focusRenderedRoute('recordings', id, dashboardMain);
+}
+
 const reading = readingMachine({
   async pending(id) { await studioLibrary.activeJobs; return pending.has(id); },
   // The sample's reading is stored presented, so it opens without the analyzer.
@@ -198,7 +206,7 @@ const reading = readingMachine({
       // Presents the reading again when the goal or the bands change while it is open.
       bands.presentIfChanged(() => { if (!signal.aborted) dispatch({type: 'reload'}); });
       await renderResultPayload(session.result!);
-      if (!signal.aborted) focusRenderedRoute('recordings', id, dashboardMain);
+      readingRendered(id, signal);
     },
     attach: (artifact, signal) => playback.attach(artifact, signal),
     unopened(id, error, again, close) {
@@ -216,7 +224,7 @@ const reading = readingMachine({
     pending(id, signal, reopen) {
       hideResults();
       pending.show(id, signal, reopen);
-      focusRenderedRoute('recordings', id, dashboardMain);
+      readingRendered(id, signal);
     },
     compare(a, b, signal, events) {
       hideResults();
@@ -339,11 +347,14 @@ function applyRoute(destination: ReturnType<typeof parseRoute>) {
   });
   if (route === 'recordings') {
     // #recordings is the library and never shows a reading on its own (#900).
+    const previous = reading.get();
     dispatch(pair ? {type: 'route', id: pair.aId, vs: pair.bId} : {type: 'route', id: arg, vs: null});
     for (const finish of waitingForRecordings) finish();
     if (!arg) {
       if (libraryReady) void libraryReady.then(() => focusRenderedRoute('recordings'));
       else focusRenderedRoute('recordings');
+    } else if (reading.get() === previous && renderedReading && !renderedReading.aborted) {
+      focusRenderedRoute('recordings', arg, dashboardMain);
     }
   } else {
     dispatch({type: 'away'});

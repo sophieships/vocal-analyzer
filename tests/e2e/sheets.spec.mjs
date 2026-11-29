@@ -1,23 +1,14 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
+import { openTakeSettings } from './releases.mjs';
 import { bundleModule } from '../web_golden/module-entry.mjs';
 
 let app;
 let probe;
 test.beforeAll(async () => {
   app = await startInstalledApp();
-  probe = await bundleModule({ contents: `
-    import './web/app/main';
-    import { showAppError } from './web/app/components/app-error-notice';
-    import { openSheet } from './web/app/components/sheet';
-    import { confirmSheet } from './web/app/components/confirm-sheet';
-    import { confirmRuntimeDownload } from './web/app/runtime-consent';
-    import { application, installDevice } from './web/app/application/bootstrap';
-    import { studioNotices } from './web/app/studio/studio-notices';
-    import { pendingDeletes } from './web/app/pending-deletes';
-    window.sheetProbe = { application, showAppError, openSheet, confirmSheet, confirmRuntimeDownload, installDevice, studioNotices, pendingDeletes };
-  ` });
+  probe = await bundleModule('tests/e2e/sheet-probe.mjs');
 });
 test.afterAll(async () => { await app?.close(); });
 
@@ -176,6 +167,15 @@ test('navigation closes stacked sheets once, cancels decisions and focuses the l
     counts: window.closeCounts, confirmed: await window.confirmAnswer, consented: await window.consentAnswer,
     openerFocuses: window.openerFocuses,
   }))).toEqual({ counts: [1, 1], confirmed: false, consented: false, openerFocuses: 0 });
+});
+
+test('browser Back from Practice focuses an already-rendered reading', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('link', { name: 'Practice', exact: true }).click();
+  const sheet = await openTakeSettings(page);
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('#studio-top').getByRole('heading', { name: /^Sample recording/ })).toBeFocused();
 });
 
 test('removing an open panel settles once and returns focus to its connected opener', async ({ page }) => {
