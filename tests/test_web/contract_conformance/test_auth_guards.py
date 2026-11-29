@@ -80,6 +80,11 @@ def test_correct_access_key(guarded, operation, monkeypatch, tmp_path):
         kwargs.update(body={"words": [{"text": "hello"}]}, media_type="application/json")
     elif path in {"/api/v1/config", "/api/v1/preferences"}:
         kwargs.update(body={}, media_type="application/json")
+    elif path == "/api/v1/browser-errors":
+        kwargs.update(
+            body={"code": "error", "message": "", "route": "#practice"},
+            media_type="application/json",
+        )
     elif path == "/api/v1/practice-records":
         kwargs.update(
             body={"record_id": str(uuid4()), "duration_seconds": 1}, media_type="application/json"

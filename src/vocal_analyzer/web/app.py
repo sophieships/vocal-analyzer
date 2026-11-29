@@ -33,6 +33,7 @@ from vocal_analyzer.web.analysis_workers import AnalysisResources
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.backup_api import backup_router
 from vocal_analyzer.web.benchmark_api import benchmark_router
+from vocal_analyzer.web.browser_errors_api import create_browser_errors_router
 from vocal_analyzer.web.docs_router import docs_router
 from vocal_analyzer.web.errors import (
     CODE_HTTP_ERROR,
@@ -356,6 +357,11 @@ def create_app(
         _api_exception_handler,  # type: ignore[arg-type]
     )
     app.include_router(router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}})
+    app.include_router(
+        create_browser_errors_router(),
+        prefix="/api/v1",
+        responses={500: {"model": ApiErrorEnvelope}},
+    )
     app.include_router(jobs_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}})
     app.include_router(
         practice_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}}
