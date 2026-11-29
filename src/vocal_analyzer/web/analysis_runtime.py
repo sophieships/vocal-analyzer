@@ -7,12 +7,13 @@ import logging
 import shutil
 import uuid
 from collections.abc import Callable
-from concurrent.futures import Executor, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
-from contextvars import ContextVar, copy_context
+from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import Any, ParamSpec, Unpack
+from typing import Any, Unpack
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -39,7 +40,7 @@ from vocal_analyzer.storage.job_rows import Job, JobFieldUpdate, JobStatus
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import uploads
-from vocal_analyzer.web.analysis_workers import resolve_analysis_workers
+from vocal_analyzer.web.analysis_workers import AnalysisResources, resolve_analysis_workers
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -63,13 +64,7 @@ _job_store: JobStore | None = None
 _submitted_attempts: set[tuple[str, int]] = set()
 
 
-@dataclass(frozen=True)
-class _AnalysisResources:
-    job_store: JobStore | None
-    executor: Executor | None
-
-
-_app_resources: ContextVar[_AnalysisResources | None] = ContextVar(
+_app_resources: ContextVar[AnalysisResources | None] = ContextVar(
     "analysis_app_resources", default=None
 )
 
@@ -77,15 +72,9 @@ _app_resources: ContextVar[_AnalysisResources | None] = ContextVar(
 class AnalysisResourcesMiddleware:
     """Bind the app's analysis dependencies for requests and lifespan work."""
 
-    def __init__(
-        self, app: ASGIApp, *, job_store: JobStore | None, executor: Executor | None
-    ) -> None:
+    def __init__(self, app: ASGIApp, *, resources: AnalysisResources) -> None:
         self.app = app
-        self.resources = (
-            _AnalysisResources(job_store, executor)
-            if job_store is not None or executor is not None
-            else None
-        )
+        self.resources = resources
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         token = _app_resources.set(self.resources)
@@ -141,11 +130,12 @@ def _job_event_payload(job: Job | dict[str, Any]) -> dict[str, Any]:
 
 
 def _publish_job_update(job_id: str, job: Job) -> None:
+    event_bus = job_event_bus()
     status = job.status
     if status == "done":
-        _event_bus.publish(job_id, JobEvent("done", {"job_id": job_id}))
+        event_bus.publish(job_id, JobEvent("done", {"job_id": job_id}))
     elif status == "error":
-        _event_bus.publish(
+        event_bus.publish(
             job_id,
             JobEvent(
                 "error",
@@ -156,7 +146,21 @@ def _publish_job_update(job_id: str, job: Job) -> None:
             ),
         )
     else:
-        _event_bus.publish(job_id, JobEvent("progress", _job_event_payload(job)))
+        event_bus.publish(job_id, JobEvent("progress", _job_event_payload(job)))
+
+
+def job_event_bus() -> JobEventBus:
+    resources = _app_resources.get()
+    if resources is not None and resources.job_store is not None:
+        return resources.event_bus
+    return _event_bus
+
+
+def submitted_attempts() -> set[tuple[str, int]]:
+    resources = _app_resources.get()
+    if resources is not None and resources.job_store is not None:
+        return resources.submitted_attempts
+    return _submitted_attempts
 
 
 def _configured_job_store() -> JobStore | None:
@@ -192,7 +196,7 @@ def _update_job(
     except Exception as exc:
         logger.exception("Failed to update job %s.", job_id)
         message = f"Failed to persist job state: {exc!r}"
-        _event_bus.publish(
+        job_event_bus().publish(
             job_id,
             JobEvent(
                 "error",
@@ -260,19 +264,6 @@ def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
     )
 
 
-_WorkerArgs = ParamSpec("_WorkerArgs")
-
-
-def _bind_worker_context(worker: Callable[_WorkerArgs, None]) -> Callable[_WorkerArgs, None]:
-    """Carry the app's resources across the executor's thread boundary."""
-    context = copy_context()
-
-    def run(*args: _WorkerArgs.args, **kwargs: _WorkerArgs.kwargs) -> None:
-        context.run(worker, *args, **kwargs)
-
-    return run
-
-
 def _submit_analysis(
     job_id: str, audio_path: Path, plan: _AnalysisPlan, /, *, expect: tuple[JobStatus, int],
     **fields: Unpack[JobFieldUpdate],
@@ -288,22 +279,20 @@ def _submit_analysis(
     if job is None:
         return None
     resources = _app_resources.get()
-    executor: Executor = _executor
-    run_analysis = _run_analysis
-    if resources is not None:
-        if resources.executor is not None:
-            executor = resources.executor
-        run_analysis = _bind_worker_context(_run_analysis)
-    _submitted_attempts.add((job_id, job.attempt))
+    submit: Callable[..., object] = (
+        _executor.submit if resources is None else partial(resources.submit, _executor)
+    )
+    attempts = submitted_attempts()
+    attempts.add((job_id, job.attempt))
     try:
-        executor.submit(
-            run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
+        submit(
+            _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
             plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
             attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
             edited_transcript=plan.edited_transcript,
         )
     except Exception as exc:
-        _submitted_attempts.discard((job_id, job.attempt))
+        attempts.discard((job_id, job.attempt))
         _mark_job_terminal(job_id, expect=("queued", job.attempt), to="error", error=str(exc))
         raise
     return job
@@ -524,4 +513,4 @@ def _run_analysis(
             job_id, expect=(status, attempt), to="error", error=f"Analysis failed: {e}"
         )
     finally:
-        _submitted_attempts.discard((job_id, attempt))
+        submitted_attempts().discard((job_id, attempt))

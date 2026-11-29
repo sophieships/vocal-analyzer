@@ -29,6 +29,7 @@ from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
 from vocal_analyzer.storage.atomic import try_lock_root
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.analysis_workers import AnalysisResources
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.backup_api import backup_router
 from vocal_analyzer.web.benchmark_api import benchmark_router
@@ -309,6 +310,7 @@ def create_app(
 
     ``job_store`` and ``executor`` override the process defaults for this app.
     A supplied executor runs jobs in this process and shuts down with the app.
+    The app drains its accepted jobs before releasing the data-root lock.
     """
     app = FastAPI(
         title="Vocal Analyzer",
@@ -327,9 +329,8 @@ def create_app(
     add_same_origin_write_guard(app)
     app.middleware("http")(_add_nosniff)
     app.middleware("http")(_add_security_headers)
-    app.add_middleware(
-        analysis_runtime.AnalysisResourcesMiddleware, job_store=job_store, executor=executor
-    )
+    analysis_resources = AnalysisResources(job_store, executor)
+    app.add_middleware(analysis_runtime.AnalysisResourcesMiddleware, resources=analysis_resources)
     # Added last, so it runs first: a request for another host reaches no other code.
     app.add_middleware(
         HostAllowlistMiddleware,
@@ -422,8 +423,7 @@ def create_app(
 
     async def stop_app_workers() -> None:
         await _stop_periodic_errored_job_prune(app)
-        if executor is not None:
-            await asyncio.to_thread(executor.shutdown, wait=True, cancel_futures=True)
+        await asyncio.to_thread(analysis_resources.drain)
 
     app.router.on_shutdown.append(stop_app_workers)
     # Last, so the app's workers have stopped writing before a rebuild may start.
