@@ -58,7 +58,12 @@ names prefixed with `va-` to avoid Tailwind's theme variables (`--va-radius-sm`,
 `--va-radius-xs`, `--va-font-sans`). Figma `line` is `--va-line`.
 
 Old and new tokens coexist during the rollout, and each surface PR deletes the
-old rules it stops using. Rename map for the surface PRs:
+old rules it stops using. `web.shipped_token_reads` counts reads in `web/ui-src/`
+and `src/vocal_analyzer/web/static/`. When removing reads, lower the baseline with
+`make metrics-baseline` in the same commit. Delete the shipped block from
+`tokens.css` when the count reaches zero and the canvas readers have migrated.
+
+Rename map for the surface PRs:
 
 | Shipped | Redesign |
 |---|---|
