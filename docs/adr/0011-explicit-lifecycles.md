@@ -82,11 +82,13 @@ reading controller (#1401) replaced the first version's `same(a, b)` with it and
 check and the take machine (#1414) in the same PR, as the first version allowed (Sophie, 7 Nov 2026).
 Rules 5–7 are conventions; rule 8 is how all of them are tested.
 
-ESLint requires browser factories named `create…Machine` to call `createMachine`.
-`web/legacy-lifecycles.txt` lists the remaining browser lifecycles from the survey. Its
-two named factory exemptions let the session and segment machines keep their current
-implementation until the next change. When migrating a listed lifecycle, delete its
-entry and lower `web_legacy_lifecycles` with `make metrics-baseline` in the same commit.
+ESLint requires browser factories named `create…Machine` to call the shared `createMachine`
+import. It also reports captured variables that different handlers assign distinct string
+literals to, or assign opposing flags to when those flags control branches across handlers.
+`web/legacy-lifecycles.txt` lists the surveyed browser sites exempt from the captured-variable
+rule. The session and segment factories also have exemptions by name. When migrating a listed
+site, delete its entry and lower `web_legacy_lifecycles` with `make metrics-baseline` in the same
+commit.
 
 **Scope.**
 
