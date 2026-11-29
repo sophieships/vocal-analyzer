@@ -29,7 +29,10 @@ function project(t) {
   git('init', '-q');
   git('add', '--', ceiling);
   const base = git('write-tree').toString().trim();
-  return { write, check: () => spawnSync('make', ['web-typecheck', `BASE_REF=${base}`], { cwd, encoding: 'utf8' }) };
+  return {
+    write,
+    check: (...options) => spawnSync('make', [...options, 'web-typecheck', 'NODE_DEPS=', `BASE_REF=${base}`], { cwd, encoding: 'utf8' }),
+  };
 }
 
 test('web-typecheck accepts existing test errors and fails when a test adds a wrong type', t => {
@@ -51,4 +54,14 @@ test('web-typecheck rejects an increased ceiling even when the error count fits'
 
   assert.equal(raised.status, 2, raised.stdout + raised.stderr);
   assert.match(raised.stdout + raised.stderr, /ceiling increased from 1 to 2/);
+});
+
+test('nested web-typecheck uses the installed dependencies when the lockfile is newer', t => {
+  const { check } = project(t);
+
+  const plan = check('--dry-run', '--assume-new=package-lock.json');
+
+  assert.equal(plan.status, 0, plan.stderr);
+  assert.match(plan.stdout, /^npm run typecheck$/m);
+  assert.doesNotMatch(plan.stdout, /^npm ci$/m);
 });
