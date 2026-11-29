@@ -12,7 +12,7 @@ jobs:
   contract:
     runs-on: >-
       ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     timeout-minutes: 20
     steps:

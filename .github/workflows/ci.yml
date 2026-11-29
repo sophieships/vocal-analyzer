@@ -24,8 +24,8 @@ env:
   # CI runs builds and tests explicitly and skips npm install lifecycle scripts.
   NPM_CONFIG_IGNORE_SCRIPTS: "true"
 
-# Dependabot and fork PRs use GitHub-hosted Ubuntu for every job. Manual runs
-# from Dependabot branches do too. Other runs use CI_RUNNER for Linux x86_64,
+# Dependabot and fork PRs use GitHub-hosted Ubuntu 24.04 for every job. Manual
+# runs from Dependabot branches do too. Other runs use CI_RUNNER for Linux x86_64,
 # CI_RUNNER_LIGHT for sub-minute jobs, and CI_RUNNER_MAC for same-repository
 # PRs' lint-and-test and browser-e2e. The optional variables fall back to
 # CI_RUNNER when unset or when CI_RUNNER is ubuntu-latest.
@@ -37,7 +37,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     permissions:
       contents: read
@@ -77,7 +77,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
     permissions:
@@ -99,7 +99,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 10
     permissions:
@@ -126,7 +126,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
     steps:
@@ -147,7 +147,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the Linux runners.
     timeout-minutes: 60
@@ -183,6 +183,19 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "24"
+
+      - name: Install ffmpeg (cached)
+        if: runner.environment == 'github-hosted'
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          # BLAS packages and their postinst scripts restore the alternatives links.
+          packages: ffmpeg libblas3 liblapack3
+          version: "1.1"
+          execute_install_scripts: true
+
+      - name: Verify ffmpeg runs
+        if: runner.environment == 'github-hosted'
+        run: ffmpeg -version
 
       # The Mac runners share a user account with a real installation.
       - name: Isolate application data
@@ -307,7 +320,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the Linux runners.
     timeout-minutes: 60
@@ -343,7 +356,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh).
     timeout-minutes: 30
@@ -376,7 +389,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh).
     timeout-minutes: 45
@@ -407,7 +420,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
     permissions:

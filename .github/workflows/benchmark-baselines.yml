@@ -48,7 +48,7 @@ jobs:
   legs:
     runs-on: >-
       ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     timeout-minutes: 5
     outputs:
@@ -96,7 +96,7 @@ jobs:
     needs: legs
     runs-on: >-
       ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     timeout-minutes: 45
 

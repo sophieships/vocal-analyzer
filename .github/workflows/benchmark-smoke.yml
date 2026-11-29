@@ -32,7 +32,7 @@ jobs:
       && (github.event.pull_request.user.login == 'dependabot[bot]'
       || github.event.pull_request.head.repo.full_name != github.repository))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
-      && 'ubuntu-latest'
+      && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     # A cold run downloads 724 MB of third-party corpus archives (94 MB cmu_bdl,
     # 208 MB ravdess, 55 MB emov_sam, plus 130/116/120 MB cmu_clb/rms/slt for the
