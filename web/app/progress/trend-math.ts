@@ -19,7 +19,7 @@ type ClusterAccumulator = Pick<PracticeCluster, 'key' | 'dayKey' | 'exercise' | 
 // servers, sessions without private sidecars, and malformed additive points
 // all degrade to an empty/short series instead of breaking the Progress chart.
 export function similaritySeries(payload: Contracts["SimilarityTrajectory"] | null | undefined) {
-  var points = payload && Array.isArray(payload.points) ? payload.points : [];
+  const points = payload && Array.isArray(payload.points) ? payload.points : [];
   return points
     .filter(function (point) {
       return point
@@ -44,10 +44,10 @@ export function similaritySeries(payload: Contracts["SimilarityTrajectory"] | nu
 // numeric fluctuations from looking like huge movement while retaining more
 // detail than a permanently fixed [-1, 1] speaker-cosine scale.
 export function similarityDomain(values: number[]) {
-  var lo = Math.min.apply(null, values);
-  var hi = Math.max.apply(null, values);
+  let lo = Math.min.apply(null, values);
+  let hi = Math.max.apply(null, values);
   if (!isFinite(lo) || !isFinite(hi)) return { lo: -1, hi: 1 };
-  var pad = Math.max((hi - lo) * 0.15, 0.1);
+  const pad = Math.max((hi - lo) * 0.15, 0.1);
   // The 0.1 minimum padding plus the [-1, 1] clamps guarantee hi > lo for
   // every cosine-range input (similaritySeries filters the rest out).
   lo = Math.max(-1, lo - pad);
@@ -58,9 +58,9 @@ export function similarityDomain(values: number[]) {
 // Trend points ({t: ISO timestamp, v}) from the last `days` days. Points
 // with unparseable timestamps are dropped rather than guessed at.
 export function filterRecentPoints<T extends TrendPoint>(points: T[], days: number, nowMs: number) {
-  var cutoff = nowMs - days * 86400000;
+  const cutoff = nowMs - days * 86400000;
   return (points || []).filter(function (p) {
-    var t = Date.parse(p.t);
+    const t = Date.parse(p.t);
     return !isNaN(t) && t >= cutoff;
   });
 }
@@ -69,15 +69,15 @@ export function filterRecentPoints<T extends TrendPoint>(points: T[], days: numb
 // lists average the two middle values. Empty -> null (no fake zero).
 export function median(values: number[]) {
   if (!values || !values.length) return null;
-  var sorted = values.slice().sort(function (a, b) { return a - b; });
-  var mid = Math.floor(sorted.length / 2);
+  const sorted = values.slice().sort(function (a, b) { return a - b; });
+  const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 // Local calendar day key ("2026-5-9"), so "one practice session" means one day the same way
 // everywhere.
 function dayKeyOf(ms: number) {
-  var d = new Date(ms);
+  const d = new Date(ms);
   return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
 }
 
@@ -87,17 +87,17 @@ function dayKeyOf(ms: number) {
 // total seconds, median pitch and best/median % in the target band. Undated records cluster
 // under "undated" (at=0). Pure; newest cluster first.
 export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
-  var groups: Record<string, ClusterAccumulator> = Object.create(null);
-  var order: string[] = [];
+  const groups: Record<string, ClusterAccumulator> = Object.create(null);
+  const order: string[] = [];
   (records || []).forEach(function (rec) {
     if (!rec) return;
-    var parsed = Date.parse(rec.timestamp);
-    var at = isNaN(parsed) ? 0 : parsed;
-    var dayKey = at ? dayKeyOf(at) : "undated";
+    const parsed = Date.parse(rec.timestamp);
+    const at = isNaN(parsed) ? 0 : parsed;
+    const dayKey = at ? dayKeyOf(at) : "undated";
     // Takes saved before exercise titles moved to sentence case store the old title.
-    var exercise = rec.exercise == null ? null : exerciseName(rec.exercise);
-    var key = dayKey + "|" + (exercise == null ? "" : exercise) + (rec.context ? "|" + contextKey(rec.context) : "");
-    var c = groups[key];
+    const exercise = rec.exercise == null ? null : exerciseName(rec.exercise);
+    const key = dayKey + "|" + (exercise == null ? "" : exercise) + (rec.context ? "|" + contextKey(rec.context) : "");
+    let c = groups[key];
     if (!c) {
       c = groups[key] = {
         key: key, dayKey: dayKey, exercise: exercise, at: at,
@@ -111,8 +111,8 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
     if (rec.median_pitch_hz != null && !isNaN(rec.median_pitch_hz)) c._pitch.push(Number(rec.median_pitch_hz));
     if (rec.percent_in_target != null && !isNaN(rec.percent_in_target)) c._pct.push(Number(rec.percent_in_target));
   });
-  var clusters: PracticeCluster[] = order.map(function (key) {
-    var c = groups[key];
+  const clusters: PracticeCluster[] = order.map(function (key) {
+    const c = groups[key];
     c.takes.sort(function (a, b) { return (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0); });
     return {
       key: c.key,
@@ -155,16 +155,16 @@ export function practiceSeries(clusters: PracticeCluster[], field: string) {
 // analyzed session (so the button opens the widest arc) — when at least two
 // sessions exist and span ≥ COMPARE_ELIGIBLE_DAYS; null otherwise (the button
 // stays hidden). Sessions with an unparseable timestamp are ignored. Pure.
-var COMPARE_ELIGIBLE_DAYS = 14;
+const COMPARE_ELIGIBLE_DAYS = 14;
 export function compareEligible(sessions: Array<Pick<SessionSummary, 'id' | 'timestamp'>>) {
-  var pts = (sessions || [])
+  const pts = (sessions || [])
     .filter(function (s) { return s && s.id != null; })
     .map(function (s) { return { id: s.id, at: Date.parse(s.timestamp) }; })
     .filter(function (p) { return !isNaN(p.at); });
   if (pts.length < 2) return null;
   pts.sort(function (a, b) { return a.at - b.at; });
-  var earliest = pts[0];
-  var latest = pts[pts.length - 1];
+  const earliest = pts[0];
+  const latest = pts[pts.length - 1];
   if ((latest.at - earliest.at) / 86400000 < COMPARE_ELIGIBLE_DAYS) return null;
   return { aId: earliest.id, bId: latest.id };
 }

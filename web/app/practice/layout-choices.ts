@@ -17,10 +17,10 @@ export const GAUGE_CHOICES = [
 ];
 
 export function practiceLayoutBlocks(prefs: Preferences | null) {
-  var saved = prefs && prefs.layout && prefs.layout.practice;
-  var blocks = saved && saved.length ? saved : DEFAULT_PRACTICE_LAYOUT;
+  const saved = prefs && prefs.layout && prefs.layout.practice;
+  const blocks = saved && saved.length ? saved : DEFAULT_PRACTICE_LAYOUT;
   return blocks.map(function (b) {
-    var out: LayoutBlock = { id: b.id, type: b.type };
+    const out: LayoutBlock = { id: b.id, type: b.type };
     if (b.fields && b.fields.length) out.fields = b.fields.slice();
     return out;
   });

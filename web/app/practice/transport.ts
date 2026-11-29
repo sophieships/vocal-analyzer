@@ -45,22 +45,22 @@ export function showGauges(surface: PracticeSurface) {
 // header shows on #practice while a take runs.
 export function syncTransport(surface: PracticeSurface) {
   const { state, ui } = surface;
-  var btn = ui.transportBtn;
-  var kind = takeKind(state), running = takeLive(state), deciding = recapPending(state);
+  const btn = ui.transportBtn;
+  const kind = takeKind(state), running = takeLive(state), deciding = recapPending(state);
   ui.transport.setRunning(running);
   btn.disabled = ['starting', 'stopping', 'recap'].includes(kind) || (!running && registry.transportLocked(state));
   btn.title = deciding ? "Save or discard the finished take first" : "";
-  var live = running || kind === 'starting';
+  const live = running || kind === 'starting';
   if (live) ui.main.setAttribute("data-take", "live");
   else ui.main.removeAttribute("data-take");
-  var docked = live || deciding;
+  const docked = live || deciding;
   ui.transport.root.toggleAttribute("data-docked", docked);
   // The recap's Discard and Save take the circle's and the right end's place while the recap shows;
   // an interruption notice before it carries its own actions.
   ui.transport.root.toggleAttribute("data-recap", deciding && ui.main.hasAttribute("data-recap"));
   shell.setTransport(docked, live);
   // A guided take's Running header is the session header, which opens the session sheet.
-  var guided = !!state.sessionMachine && !state.sessionMachine.view().free;
+  const guided = !!state.sessionMachine && !state.sessionMachine.view().free;
   if (running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? "Free practice");
   renderSessionHeader(state, ui);
   shell.setHeaderSlot(running && window.location.hash === "#practice"

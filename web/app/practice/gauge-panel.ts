@@ -36,7 +36,7 @@ export function rebuildGauges(surface: PracticeSurface) {
 
 // Take settings' Show choice presses the saved gauge choice.
 export function syncGaugePicker(state: PracticeState, ui: PracticeUI) {
-  var choice = GAUGE_CHOICES.find(function (c) { return c.fields.join(",") === state.gaugeFields.join(","); });
+  const choice = GAUGE_CHOICES.find(function (c) { return c.fields.join(",") === state.gaugeFields.join(","); });
   if (!choice || !ui.gaugeChoice) return;
   GAUGE_CHOICES.forEach(function (c, i) { ui.gaugeChoice.children[i].setAttribute("aria-pressed", String(c === choice)); });
 }
@@ -47,15 +47,15 @@ export function syncGaugePicker(state: PracticeState, ui: PracticeUI) {
 function setGauges(surface: PracticeSurface, fields: string[]) {
   const { state } = surface;
   if (fields.join(",") === state.gaugeFields.join(",")) return;
-  var prefs = P && P.get ? P.get() : null;
-  var blocks = practiceLayoutBlocks(prefs);
-  var hasRing = blocks.some(function (b) { return b.type === "ring"; });
+  const prefs = P && P.get ? P.get() : null;
+  let blocks = practiceLayoutBlocks(prefs);
+  const hasRing = blocks.some(function (b) { return b.type === "ring"; });
   if (!hasRing) blocks.push({ id: "ring", type: "ring" });
   blocks = blocks.map(function (b) {
     return b.type === "ring" ? { id: b.id, type: b.type, fields: fields.slice() } : b;
   });
   if (P && P.patch) {
-    var optimistic: Preferences | null = null;
+    let optimistic: Preferences | null = null;
     if (prefs) {
       optimistic = structuredClone(prefs);
       optimistic.layout = optimistic.layout || {};
@@ -94,7 +94,7 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ui.contourTarget = svgEl("path", { class: "va-contour-strip__target", fill: "none", d: "" });
   ui.contourTrace = svgEl("path", { class: "va-contour-strip__trace", d: "" });
   ui.contourDot = svgEl("circle", { class: "va-contour-strip__dot", r: "4", cx: "0", cy: "0", visibility: "hidden" });
-  var contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "va-contour-strip__plot", preserveAspectRatio: "none", "aria-hidden": "true" });
+  const contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "va-contour-strip__plot", preserveAspectRatio: "none", "aria-hidden": "true" });
   contourSvg.append(ui.contourTarget, ui.contourTrace, ui.contourDot);
   ui.contourStrip = el("div", { class: "va-contour-strip", attrs: { "data-block": "exercise_contour", "data-metric": "pitch" }, style: "display:none", children: [
     el("div", { class: "va-contour-strip__head", children: [ui.contourLabel, ui.contourPct] }),

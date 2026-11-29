@@ -25,12 +25,12 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // edits apply between takes without rebuilding the reducers while a live
   // take keeps its frozen pair. Both reducers always run — the trace color
   // and the summary stay correct even when a gauge is hidden.
-  var pitchDisplay = L.createFeedbackDisplay({
+  const pitchDisplay = L.createFeedbackDisplay({
     holdMs: 600,
     refreshMs: 150,
     // No band targeted → no verdict (the gauge's pill says "no band").
     stateFor: function (v) {
-      var reading = pitchReading(state, v);
+      const reading = pitchReading(state, v);
       return reading.state === "none" ? null : reading.state;
     },
   });
@@ -39,7 +39,7 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // live to show contour — but the training outcome is where the median sits,
   // not whether every syllable is in the target band; this marks that central tendency
   // without flattening the contour. Reset with the other reducers per take.
-  var pitchCenter = L.createRollingEstimate({ maxAgeMs: 4000, minSamples: 5 });
+  const pitchCenter = L.createRollingEstimate({ maxAgeMs: 4000, minSamples: 5 });
   // Resonance is a *posture* you hold, not a gesture you modulate, and the live
   // LPC dispersion estimate is sparse and low-confidence — chasing its per-frame
   // value invites correcting artifacts. So the gauge shows a recency-bounded
@@ -50,11 +50,11 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // the window. minSamples holds the readout behind a "stabilizing" state. The
   // gauge draws no target band and gives no verdict: the live estimator is not
   // yet comparable to the offline target band (#561, #662).
-  var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
+  const dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
   // Voicing-onset gate shared by every packet consumer (trace, tallies,
   // displays, summary samples): the first voiced frame after silence is junk
   // more often than signal. Reset with the other reducers per take.
-  var voicingGate = L.createVoicingGate(2);
+  const voicingGate = L.createVoicingGate(2);
   return { pitchDisplay, pitchCenter, dispersionDisplay, voicingGate };
 }
 
@@ -69,36 +69,36 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
 // reflects every packet in the batch — only the redundant paints are dropped.
 export function handlePacket(surface: PracticeSurface, packet: Contracts["RealtimePacket"]) {
   const { state, run, readouts } = surface;
-  var frame = packet.frame;
-  var resonance = (packet && packet.resonance) || null;
-  var nowMs = Date.now();
+  const frame = packet.frame;
+  const resonance = (packet && packet.resonance) || null;
+  const nowMs = Date.now();
   // Onset-gated voicing: the first voiced packet after silence straddles
   // the onset and its F0 is routinely garbage — every consumer below
   // (trace, tallies, displays, summary samples) sees the gated verdict so
   // the junk frame never lands anywhere. See createVoicingGate for the
   // perceptual budget.
-  var voiced = readouts.voicingGate.accept(!!frame.voiced);
-  var voicedF0 = voiced && frame.f0_hz != null ? frame.f0_hz : null;
-  var pitchAmbiguous = L.pitchAmbiguous(frame);
-  var scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
+  const voiced = readouts.voicingGate.accept(!!frame.voiced);
+  const voicedF0 = voiced && frame.f0_hz != null ? frame.f0_hz : null;
+  const pitchAmbiguous = L.pitchAmbiguous(frame);
+  const scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
   // The realtime resonance estimate serializes as `formant_dispersion_hz`
   // (RealtimeResonanceEstimate.to_dict). It is a median over the server's
   // trailing 300 ms window, so it keeps arriving for a few hundred ms after
   // the voice stops; the same voicing gate drops it from silent frames.
-  var disp = voiced ? resonance?.formant_dispersion_hz ?? null : null;
+  const disp = voiced ? resonance?.formant_dispersion_hz ?? null : null;
 
   // One trace slot per packet. Silence and pitch-ambiguous frames both show
   // as gaps, while the fixed slot cadence keeps the last-8-seconds axis true.
   state.trace.push(scoredPitchF0);
   if (state.trace.length > TRACE_LEN) state.trace.shift();
   state.takeTrace.push(scoredPitchF0);
-  var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
+  const frameS = frame.duration_s != null ? frame.duration_s : 0.02;
   // Pitch dwell is per eligible voiced frame — ambiguous contextual holds
   // are omitted from both numerator and denominator.
   // No band targeted → no dwell tally. The tally scores against the take's
   // frozen band (takeBands), never the live profile band a mid-take refresh
   // may have moved.
-  var scoringBands = takeBands(state);
+  const scoringBands = takeBands(state);
   if (voiced) {
     state.voicedS += frameS;
     // The transport's clock starts at the first voiced frame (PRACTICE.md decision 8).
@@ -122,14 +122,14 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
 
   // Both displays advance on every packet (trace color + summary stay
   // correct even when a gauge is hidden); visible gauges render from them.
-  var pitchView = readouts.pitchDisplay.update(nowMs, voicedF0);
-  var centerView = readouts.pitchCenter.update(nowMs, scoredPitchF0);
+  const pitchView = readouts.pitchDisplay.update(nowMs, voicedF0);
+  const centerView = readouts.pitchCenter.update(nowMs, scoredPitchF0);
   // The resonance window spans the take's last 3 s of voiced time, so a silent
   // frame neither adds a sample nor ages one out: through silence the median
   // stays where the voice left it. The readout fades on the pitch readout's
   // schedule, once the voice has been gone longer than its hold.
-  var dispView = readouts.dispersionDisplay.update(state.voicedS * 1000, disp);
-  var dispShown = pitchView.phase === "idle" ? { ...dispView, phase: "idle" } : dispView;
+  const dispView = readouts.dispersionDisplay.update(state.voicedS * 1000, disp);
+  const dispShown = pitchView.phase === "idle" ? { ...dispView, phase: "idle" } : dispView;
   // The trace draws the rolling median only while the voice sounds, so a
   // silent stretch is a gap like the pitch trace's, not the held median.
   state.resonanceTrace.push(voiced && dispView.phase !== "idle" ? dispView.value : null);
@@ -180,16 +180,16 @@ export function renderLive(surface: PracticeSurface) {
   // started. The time inside the band shows only in Guide, and only against a pitch band. A packet
   // carries audio from before it arrived, so the band's count can run ahead of the clock; it
   // never reads more than the clock.
-  var nowMs = Date.now();
-  var guide = ui.main.getAttribute("data-fb") === "guide" && !!takeBands(state).target;
-  var elapsedS = L.takeElapsedS(state.voiceStartMs, nowMs);
+  const nowMs = Date.now();
+  const guide = ui.main.getAttribute("data-fb") === "guide" && !!takeBands(state).target;
+  const elapsedS = L.takeElapsedS(state.voiceStartMs, nowMs);
   ui.transport.render({
     elapsedS: state.voiceStartMs ? elapsedS : null,
     inBandS: guide && state.voiceStartMs ? Math.min(state.inTargetS, elapsedS) : null,
     level: live.level,
   });
   state.gauges.forEach(function (g) {
-    var o = g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
+    const o = g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
     g.render(o);
     announceReadout(state, g, o, nowMs);
   });
@@ -202,7 +202,7 @@ export function renderLive(surface: PracticeSurface) {
 
 // One shared coalescer: rAF in the browser (and the jsdom harness), synchronous
 // when requestAnimationFrame is absent so behavior is identical, uncoalesced.
-var scheduleLiveRender = L.createFrameScheduler<PracticeSurface>(
+const scheduleLiveRender = L.createFrameScheduler<PracticeSurface>(
   (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function")
     ? window.requestAnimationFrame.bind(window)
     : null,

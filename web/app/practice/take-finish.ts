@@ -31,15 +31,15 @@ export async function finishSession(surface: PracticeSurface, end: Extract<TakeS
   if (run.takeExposure && state.liveTake) run.takeExposure.onTakeEnd(state.liveTake.client.captureClock.now(), end.stoppedAtMs !== null);
   persistExposure(surface);
   registry.call('onTakeEnd', state.take, state);
-  var endMs = end.stoppedAtMs ?? Date.now();
-  var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
+  const endMs = end.stoppedAtMs ?? Date.now();
+  const durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
   // A null band (tracking-only profile) flows through: percentInTarget comes
   // back null and every banded readout below degrades to the medians. The
   // band is the take's frozen pair (takeBands) — the same one every packet
   // was tallied against — not whatever the profile says by Stop time.
-  var takeExercise = state.take && state.takeDefinition;
-  var takeTarget = takeExercise ? L.exerciseBand(takeExercise) : takeBands(state).target;
-  var summary = L.summarize(
+  const takeExercise = state.take && state.takeDefinition;
+  const takeTarget = takeExercise ? L.exerciseBand(takeExercise) : takeBands(state).target;
+  const summary = L.summarize(
     state.pitchSamples,
     state.dispersionSamples,
     takeTarget ? takeTarget.low : null,
@@ -53,11 +53,11 @@ export async function finishSession(surface: PracticeSurface, end: Extract<TakeS
   // whatever the dropdown says by the time Save is clicked. The record's
   // exercise field is a display label (PracticeRecordCreate), so store the
   // human title, not the library id the select carries.
-  var exercise = state.take ? state.takeDefinition : (state.exercise ? state.exercisesById[state.exercise] : null);
+  const exercise = state.take ? state.takeDefinition : (state.exercise ? state.exercisesById[state.exercise] : null);
   // Snapshot the guided-session context the take was practiced under, so Save
   // records what was actually done even though resetTransport re-enables the
   // controls (and a stage advance may move on) before Save is clicked.
-  var stageKind = activeStageKind(state);
+  const stageKind = activeStageKind(state);
   state.lastSummary = {
     duration: durationS,
     summary: summary,
@@ -152,7 +152,7 @@ function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercis
   const { state, ui } = surface;
   ui.summaryHeadline.textContent = takeLine(recap);
   surface.decision.resetRatingGate(recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), durationS, takeBands(state)));
-  var quality = L.takeQuality({
+  const quality = L.takeQuality({
     durationS: durationS,
     voicedS: state.voicedS,
     clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0,

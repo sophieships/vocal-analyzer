@@ -25,7 +25,7 @@ function isNum(v: unknown): v is number { return typeof v === "number" && isFini
 export function bandError(metricKey: string, low: unknown, high: unknown) {
   if (!isNum(low) || !isNum(high)) return "Enter two numbers.";
   if (!(low < high)) return "Low must be below high.";
-  var d = DOMAINS[metricKey];
+  const d = DOMAINS[metricKey];
   if (d && (low < d.min || high > d.max)) return "Keep the band between " + d.min + " and " + d.max + " " + d.unit + ".";
   return null;
 }
@@ -36,7 +36,7 @@ export function bandError(metricKey: string, low: unknown, high: unknown) {
 // (docs/design/near-margin.md).
 export function narrowBandNote(metricKey: string, low: unknown, high: unknown) {
   if (!isNum(low) || !isNum(high)) return null;
-  var width = bandWidthSt(metricKey, { low: low, high: high });
+  const width = bandWidthSt(metricKey, { low: low, high: high });
   if (width == null || width >= 1) return null;
   return "This band is narrower than one semitone, so most takes will read near or outside it. You can still save it.";
 }
@@ -128,8 +128,8 @@ export function resonanceReading(dispersionHz: unknown, unit?: string) {
 export function resonanceBand(band: OptionalBand | null | undefined, unit?: string): Band | null {
   if (!band || !isNum(band.low) || !isNum(band.high)) return null;
   if (unit === "vtl_cm") {
-    var low = vtlCm(band.high);
-    var high = vtlCm(band.low);
+    const low = vtlCm(band.high);
+    const high = vtlCm(band.low);
     if (low == null || high == null) return null;
     return { low: low, high: high };
   }
@@ -148,12 +148,12 @@ export function bandsEqual(a: OptionalBand | null | undefined, b: OptionalBand |
 // stays with the edited band; its step context described the old band, so it goes.
 export function diffOverrides(defaults: Record<string, OptionalBand | null | undefined>, edited: Record<string, OptionalBand | null | undefined>,
   saved: Record<string, { anchor?: number | null } | null | undefined> = {}) {
-  var patch: Record<string, (Partial<Band> & { anchor?: number }) | null> = {};
+  const patch: Record<string, (Partial<Band> & { anchor?: number }) | null> = {};
   Object.keys(edited).forEach(function (metric) {
-    var e = edited[metric];
+    const e = edited[metric];
     if (!e || !isNum(e.low) || !isNum(e.high)) return;
-    var def = defaults[metric], anchor = saved[metric]?.anchor;
-    var keep = anchor != null ? { anchor: anchor } : null;
+    const def = defaults[metric], anchor = saved[metric]?.anchor;
+    const keep = anchor != null ? { anchor: anchor } : null;
     if (def && bandsEqual(def, e)) patch[metric] = keep;
     else patch[metric] = { low: e.low, high: e.high, ...keep };
   });
@@ -231,8 +231,8 @@ export function backendAvailability(capabilities: unknown, backendValue: unknown
     }
     return true;
   }
-  var key = normalizeBackendKey(backendValue);
-  var available = key === "auto"
+  const key = normalizeBackendKey(backendValue);
+  const available = key === "auto"
     ? keyAvailable("faster_whisper") || keyAvailable("mlx")
     : keyAvailable(key);
   return { available: available, annotation: available ? null : BACKEND_MISSING_ANNOTATION };

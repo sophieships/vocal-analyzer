@@ -12,7 +12,7 @@ type BenchmarkOperations = Pick<ApplicationOperations, 'getBenchmarkHistory' | '
 
 export function createBenchmarkDashboard(getApplication: () => BenchmarkOperations = () => application) {
 
-  var _initialized = false;
+  let _initialized = false;
   let _historyRecords: BenchmarkRecord[] = [];
   let _tolerances: string[] = [];
   let _latestRunResults: BenchmarkResult[] = [];
@@ -46,8 +46,8 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     'voice_quality.shimmer_local_percent': 'Local Shimmer (%)',
   };
 
-  var _suiteFilter = document.querySelector<HTMLSelectElement>('#bench-suite-filter');
-  var _benchTabs = document.querySelectorAll<HTMLButtonElement>('.bench-tab');
+  const _suiteFilter = document.querySelector<HTMLSelectElement>('#bench-suite-filter');
+  const _benchTabs = document.querySelectorAll<HTMLButtonElement>('.bench-tab');
   const _panels: Record<string, HTMLElement | null> = {
     history: document.getElementById('bench-panel-history'),
     performance: document.getElementById('bench-panel-performance'),
@@ -93,7 +93,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   }
 
   function loadHistory() {
-    var suite = _suiteFilter ? _suiteFilter.value : '';
+    const suite = _suiteFilter ? _suiteFilter.value : '';
     getApplication().getBenchmarkHistory(suite)
       .then(function (data) {
         _historyRecords = benchmarkRecords(data);
@@ -112,8 +112,8 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   }
 
   function renderHistoryChart() {
-    var emptyEl = document.getElementById('bench-history-empty');
-    var canvas = document.querySelector<HTMLCanvasElement>('#bench-history-chart');
+    const emptyEl = document.getElementById('bench-history-empty');
+    const canvas = document.querySelector<HTMLCanvasElement>('#bench-history-chart');
 
     if (!_historyRecords.length) {
       if (emptyEl) emptyEl.hidden = false;
@@ -128,10 +128,10 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   }
 
   function renderRecentRunsTable() {
-    var tbody = document.getElementById('bench-runs-body');
+    const tbody = document.getElementById('bench-runs-body');
     if (!tbody) return;
 
-    var recent = _historyRecords.slice(-20).reverse();
+    const recent = _historyRecords.slice(-20).reverse();
     const rows: HTMLTableRowElement[] = [];
     recent.forEach(function (r) {
       if (!r.run_id) return;
@@ -159,18 +159,18 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
       .then(function (data) {
         detailPanel.hidden = false;
 
-        var title = document.getElementById('bench-run-title');
+        const title = document.getElementById('bench-run-title');
         if (title) {
-          var git = (data.metadata || {}).git || {};
-          var ts = formatTimestamp((data.metadata || {}).timestamp);
+          const git = (data.metadata || {}).git || {};
+          const ts = formatTimestamp((data.metadata || {}).timestamp);
           title.textContent = shortBranch(git.branch) + ' @ ' + (git.short_sha || '') +
             (git.dirty ? ' (uncommitted changes)' : '') + ' — ' + ts;
         }
 
-        var metaEl = document.getElementById('bench-run-meta');
+        const metaEl = document.getElementById('bench-run-meta');
         if (metaEl && data.metadata) {
-          var env = data.metadata.environment || {};
-          var metaItems = [
+          const env = data.metadata.environment || {};
+          const metaItems = [
             metaItem('Suite:', data.metadata.suite || ''),
             metaItem('Subset:', data.metadata.subset || 'all'),
             metaItem('Machine:', env.machine || ''),
@@ -182,12 +182,12 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
           metaEl.replaceChildren(el('div', { class: 'bench-run-meta', children: metaItems }));
         }
 
-        var compEl = document.getElementById('bench-run-comparison');
+        const compEl = document.getElementById('bench-run-comparison');
         if (compEl) {
           if (data.comparison && data.comparison.passed !== undefined) {
-            var badge = data.comparison.passed ? 'bench-badge-pass' : 'bench-badge-fail';
-            var label = data.comparison.passed ? 'BASELINE: PASSED' : 'BASELINE: FAILED';
-            var warns = (data.comparison.warnings || []).length;
+            const badge = data.comparison.passed ? 'bench-badge-pass' : 'bench-badge-fail';
+            const label = data.comparison.passed ? 'BASELINE: PASSED' : 'BASELINE: FAILED';
+            const warns = (data.comparison.warnings || []).length;
             const compNodes: Node[] = [el('span', { class: 'bench-badge ' + badge, text: label })];
             if (warns) {
               compNodes.push(document.createTextNode(' '));
@@ -210,12 +210,12 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
       .catch(function (err) {
         console.error('Failed to load run detail:', err);
         detailPanel.hidden = false;
-        var title = document.getElementById('bench-run-title');
+        const title = document.getElementById('bench-run-title');
         if (title) title.textContent = 'Failed to load run: ' + err.message;
       });
   }
 
-  var DETAIL_COLUMNS = [
+  const DETAIL_COLUMNS = [
     { key: 'pitch.median', label: 'Pitch Median (Hz)' },
     { key: 'formants.f1_median', label: 'F1 (Hz)' },
     { key: 'formants.formant_dispersion_hz', label: 'Formant Disp. (Hz)' },
@@ -226,25 +226,25 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     getApplication().getBenchmarkResults(runId).then(benchmarkResults)
       .then(function (data) {
         _latestRunResults = data.results || [];
-        var hasBaseline = data.has_baseline;
-        var thead = document.querySelector('#bench-results-table thead tr');
-        var tbody = document.getElementById('bench-results-body');
+        const hasBaseline = data.has_baseline;
+        const thead = document.querySelector('#bench-results-table thead tr');
+        const tbody = document.getElementById('bench-results-body');
         if (!tbody) return;
 
         if (thead) {
-          var headLabels = ['Audio File', 'Corpus', 'Pitch Class', 'Formant Class']
+          const headLabels = ['Audio File', 'Corpus', 'Pitch Class', 'Formant Class']
             .concat(DETAIL_COLUMNS.map(function (col) { return col.label; }));
           thead.replaceChildren(
             ...headLabels.map(function (label) { return el('th', { text: label }); })
           );
         }
 
-        var bodyRows = _latestRunResults.map(function (row) {
-          var pitchClass = (row.classifications || {}).pitch || '';
-          var fdClass = (row.classifications || {}).formant_dispersion || '';
-          var details = row.metric_details || {};
+        const bodyRows = _latestRunResults.map(function (row) {
+          const pitchClass = (row.classifications || {}).pitch || '';
+          const fdClass = (row.classifications || {}).formant_dispersion || '';
+          const details = row.metric_details || {};
 
-          var cells = [
+          const cells = [
             el('td', { text: entryLabel(row.entry_id) }),
             el('td', { text: row.dataset || '' }),
             el('td', { class: 'bench-class-' + pitchClass, text: pitchClass }),
@@ -257,7 +257,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         });
         tbody.replaceChildren(...bodyRows);
 
-        var baselineNote = document.getElementById('bench-baseline-note');
+        const baselineNote = document.getElementById('bench-baseline-note');
         if (baselineNote) {
           baselineNote.textContent = hasBaseline
             ? 'Comparing against latest blessed baseline. Green = within tolerance, red = outside tolerance.'
@@ -267,7 +267,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
       })
       .catch(function (err) {
         console.error('Failed to load run results:', err);
-        var tbody = document.getElementById('bench-results-body');
+        const tbody = document.getElementById('bench-results-body');
         if (tbody) {
           tbody.replaceChildren(el('tr', { children: [
             el('td', {
@@ -284,7 +284,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     getApplication().getBenchmarkPerformance()
       .then(function (data) {
         const records = benchmarkRecords(data);
-        var emptyEl = document.getElementById('bench-perf-empty');
+        const emptyEl = document.getElementById('bench-perf-empty');
 
         if (!records.length) {
           if (emptyEl) emptyEl.hidden = false;
@@ -337,10 +337,10 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     const groupLabels: Record<string, string> = {pitch: 'Pitch', formants: 'Formants', voice_quality: 'Voice Quality', other: 'Other'};
     ['pitch', 'formants', 'voice_quality', 'other'].forEach(function (group) {
       if (!groups[group].length) return;
-      var optgroup = document.createElement('optgroup');
+      const optgroup = document.createElement('optgroup');
       optgroup.label = groupLabels[group];
       groups[group].forEach(function (key) {
-        var opt = document.createElement('option');
+        const opt = document.createElement('option');
         opt.value = key;
         opt.textContent = metricLabel(key);
         optgroup.appendChild(opt);
@@ -350,8 +350,8 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   }
 
   function initDrillDown() {
-    var metricSelect = document.querySelector<HTMLSelectElement>('#bench-metric-select');
-    var entrySelect = document.querySelector<HTMLSelectElement>('#bench-entry-select');
+    const metricSelect = document.querySelector<HTMLSelectElement>('#bench-metric-select');
+    const entrySelect = document.querySelector<HTMLSelectElement>('#bench-entry-select');
 
     if (metricSelect) metricSelect.onchange = loadDrillDownData;
     if (entrySelect) entrySelect.onchange = loadDrillDownData;
@@ -368,16 +368,16 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
 
       const byDataset: Record<string, BenchmarkResult[]> = {};
       _latestRunResults.forEach(function (row) {
-        var ds = row.dataset || 'other';
+        const ds = row.dataset || 'other';
         if (!byDataset[ds]) byDataset[ds] = [];
         byDataset[ds].push(row);
       });
 
       Object.keys(byDataset).sort().forEach(function (ds) {
-        var optgroup = document.createElement('optgroup');
+        const optgroup = document.createElement('optgroup');
         optgroup.label = ds.replace(/_/g, ' ');
         byDataset[ds].forEach(function (row) {
-          var opt = document.createElement('option');
+          const opt = document.createElement('option');
           opt.value = row.entry_id;
           opt.textContent = entryLabel(row.entry_id);
           optgroup.appendChild(opt);
@@ -390,7 +390,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     }
 
     if (_historyRecords.length) {
-      var latest = _historyRecords[_historyRecords.length - 1];
+      const latest = _historyRecords[_historyRecords.length - 1];
       if (latest.run_id) {
         getApplication().getBenchmarkResults(latest.run_id).then(benchmarkResults)
           .then(function (data) {
@@ -408,15 +408,15 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   function loadDrillDownData() {
     const metric = document.querySelector<HTMLSelectElement>('#bench-metric-select');
     const entry = document.querySelector<HTMLSelectElement>('#bench-entry-select');
-    var emptyEl = document.getElementById('bench-drilldown-empty');
+    const emptyEl = document.getElementById('bench-drilldown-empty');
 
     if (!metric || !metric.value || !entry || !entry.value) {
       if (emptyEl) emptyEl.hidden = false;
       return;
     }
 
-    var recentRuns = _historyRecords.slice(-20);
-    var runIds = recentRuns
+    const recentRuns = _historyRecords.slice(-20);
+    const runIds = recentRuns
       .filter(function (r) { return r.run_id; })
       .map(function (r) { return r.run_id!; })
       .slice(-10);
@@ -434,7 +434,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         }
         if (emptyEl) emptyEl.hidden = true;
 
-        var title = document.getElementById('bench-drilldown-title');
+        const title = document.getElementById('bench-drilldown-title');
         if (title) title.textContent = metricLabel(metric.value) + ' — ' + entryLabel(entry.value);
 
         return BenchCharts.createDrillDownChart(
@@ -457,7 +457,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   }
 
   function showError(section: string, message: string) {
-    var host = document.getElementById('bench-' + section + '-empty');
+    const host = document.getElementById('bench-' + section + '-empty');
     if (host) {
       host.hidden = false;
       host.replaceChildren(el('p', { style: 'color:var(--rust)', text: message }));
@@ -486,9 +486,9 @@ export function metricCell(detail?: MetricDetail | null) {
     if (!detail || detail.value === null || detail.value === undefined) {
       return el('td', { text: '—' });
     }
-    var val = detail.value.toFixed(1);
+    const val = detail.value.toFixed(1);
     if (detail.status === 'pass') {
-      var exp = detail.expected != null ? detail.expected.toFixed(1) : '?';
+      const exp = detail.expected != null ? detail.expected.toFixed(1) : '?';
       return el('td', { children: [
         el('span', { class: 'bench-metric-pass', text: val }),
         el('span', {
@@ -498,7 +498,7 @@ export function metricCell(detail?: MetricDetail | null) {
       ] });
     }
     if (detail.status === 'fail') {
-      var exp2 = detail.expected != null ? detail.expected.toFixed(1) : '?';
+      const exp2 = detail.expected != null ? detail.expected.toFixed(1) : '?';
       return el('td', { children: [
         el('span', { class: 'bench-metric-fail', text: val }),
         el('span', {

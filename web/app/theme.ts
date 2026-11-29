@@ -2,11 +2,11 @@ export type Theme = 'light' | 'dark';
 /** Settings' Appearance: a saved theme, or "system" when none is saved and the device decides. */
 export type Appearance = 'system' | Theme;
 
-var STORAGE_KEY = "va-theme";
+const STORAGE_KEY = "va-theme";
 
 export function appearance(): Appearance {
   try {
-    var saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "light" || saved === "dark") {
       return saved;
     }
@@ -29,7 +29,7 @@ function deviceTheme(): Theme {
 }
 
 export function preferred(): Theme {
-  var saved = appearance();
+  const saved = appearance();
   return saved !== "system" ? saved : deviceTheme();
 }
 

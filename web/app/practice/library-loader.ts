@@ -24,11 +24,11 @@ export interface LibraryLoaderHost {
 export function createLibraryLoader(host: LibraryLoaderHost) {
   const { state, ui } = host;
   // Numbers each exercise-list request so a reload drops the reply of the one it replaced.
-  var exercisesRequest = 0;
+  let exercisesRequest = 0;
   // The newest request, which a replaced request's promise waits on.
-  var exercisesLatest: Promise<void> = Promise.resolve();
+  let exercisesLatest: Promise<void> = Promise.resolve();
   // The newest request is in flight and rebuilds the plan.
-  var fullReloadInFlight = false;
+  let fullReloadInFlight = false;
 
   // A take in progress holds every reload. A recap waiting for its decision also holds a reload
   // that rebuilds the plan, so the stage the take ran on stays until Save or Discard; an
@@ -43,15 +43,15 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
   // while a reload that rebuilds the plan is in flight, it rebuilds the plan too,
   // since it replaces that reload. The promise resolves once the newest list is in place.
   // The deferred reload's promise, shared by every caller that asked while a take ran.
-  var deferredReloaded: Promise<void> | null = null;
-  var deferredReload: (() => void) | null = null;
+  let deferredReloaded: Promise<void> | null = null;
+  let deferredReload: (() => void) | null = null;
   function loadExercises(reload?: boolean, keepPlan?: boolean): Promise<void> {
     // A success fills the select until a reload replaces it; a failure clears the in-flight
     // guard so the next visit retries — a single bad response must not lock
     // the surface into free-practice-only for the rest of the page's life.
     if (!reload && (state.exercisesLoaded || state.exercisesLoading)) return exercisesLatest;
     state.exercisesLoading = true;
-    var request = ++exercisesRequest;
+    const request = ++exercisesRequest;
     if (fullReloadInFlight) keepPlan = false;
     fullReloadInFlight = !keepPlan;
     // With saved recordings on a device without the runtime, the list needs the
@@ -79,7 +79,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
       // empty plan leaves the rail collapsed and free practice as-is). A plan
       // that was PRESENT but normalized away is a server regression — say so,
       // or a garbage payload is indistinguishable from the feature not existing.
-      var plan = SP ? SP.normalizePlan(data && data.session_plan) : null;
+      const plan = SP ? SP.normalizePlan(data && data.session_plan) : null;
       if (plan) {
         state.plan = plan;
         state.sessionMachine = SP.createSessionMachine(plan);
@@ -117,7 +117,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
   function reloadDeferred() {
     if (!state.exercisesStale || held(state.exercisesKeepPlan)) return;
     state.exercisesStale = false;
-    var settle = deferredReload; deferredReload = null; deferredReloaded = null;
+    const settle = deferredReload; deferredReload = null; deferredReloaded = null;
     void loadExercises(true, state.exercisesKeepPlan).then(settle);
   }
 

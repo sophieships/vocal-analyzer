@@ -132,7 +132,7 @@ export function rollingOpts(view: L.RollingView): GaugeOptions {
 // NUMBER_MIN_MS); a screen reader wants a far calmer
 // cadence, so an announcement fires at most once per hold window (600 ms) and
 // only when the reading actually changed.
-var READOUT_MIN_GAP_MS = 600;
+const READOUT_MIN_GAP_MS = 600;
 
 // Mirror the gauge's held numeral + status phrase into its polite live region, but
 // only a genuinely new reading and no more than once per hold window — the
@@ -143,12 +143,12 @@ export function announceReadout(state: PracticeState, g: Gauge, o: GaugeOptions,
   if (!g.live) return;
   // Share the visible numeral+unit so the spoken line can't drift from what the
   // gauge shows (dispersion Hz or the derived VTL cm), and its pill's phrase.
-  var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
-  var verdict = o.label || g.def.reading(o.numeral ?? null).text;
-  var text = L.gaugeReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), verdict, takeLive(state));
+  const numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
+  const verdict = o.label || g.def.reading(o.numeral ?? null).text;
+  const text = L.gaugeReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), verdict, takeLive(state));
   // The ≥minGap + changed-text gate is pure (practice-logic.ts nextReadout);
   // this half owns the DOM write. State advances only when it announces.
-  var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
+  const next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
   if (!next.announce) return;
   g._lastReadout = next.text;
   g._lastReadoutMs = next.atMs;

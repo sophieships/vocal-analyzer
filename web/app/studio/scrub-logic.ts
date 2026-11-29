@@ -9,10 +9,10 @@
 // or past the recording. NaN/absent current time or duration read as 0. Pure:
 // node-tested.
 export function seekTimeFromKey(key: string, shiftKey: boolean, currentTime: number, duration: number) {
-  var dur = duration > 0 ? duration : 0;
-  var cur = currentTime > 0 ? currentTime : 0;
-  var step = shiftKey ? 5 : 1;
-  var next;
+  const dur = duration > 0 ? duration : 0;
+  const cur = currentTime > 0 ? currentTime : 0;
+  const step = shiftKey ? 5 : 1;
+  let next;
   switch (key) {
     case "ArrowLeft":
     case "ArrowDown":

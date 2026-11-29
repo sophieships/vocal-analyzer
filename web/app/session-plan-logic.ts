@@ -2,13 +2,13 @@ export interface Stage { exerciseId: string; stageKind: string; title: string; d
 export interface Plan { planId: string; title: string; rationale: string; stages: Stage[] }
 export type FeedbackMode = 'guide' | 'glance' | 'blind';
 type StageStatus = 'done' | 'active' | 'upcoming';
-var STAGE_STATUS: Record<string, StageStatus> = { DONE: "done", ACTIVE: "active", UPCOMING: "upcoming" };
-export var FEEDBACK_MODES: string[] = ["guide", "glance", "blind"];
+const STAGE_STATUS: Record<string, StageStatus> = { DONE: "done", ACTIVE: "active", UPCOMING: "upcoming" };
+export const FEEDBACK_MODES: string[] = ["guide", "glance", "blind"];
 export function normalizePlan(payload: unknown): Plan | null {
   if (!payload || typeof payload !== "object") return null;
-  var p = payload as Record<string, unknown>;
-  var rawStages: unknown[] = Array.isArray(p.stages) ? p.stages : [];
-  var stages: Stage[] = [];
+  const p = payload as Record<string, unknown>;
+  const rawStages: unknown[] = Array.isArray(p.stages) ? p.stages : [];
+  const stages: Stage[] = [];
   rawStages.forEach(function (value) {
     if (!value || typeof value !== "object") return;
     const s = value as Record<string, unknown>;
@@ -44,13 +44,13 @@ export function resolveFeedbackMode(savedMode?: string | null, stageKind?: strin
   return savedMode === "guide" || savedMode === "glance" || savedMode === "blind" ? savedMode : "guide";
 }
 export function createSessionMachine(plan: Plan | null) {
-  var stages = (plan && plan.stages) || [];
-  var activeIndex = stages.length ? 0 : -1;
-  var done: Record<string, boolean> = {}; // index -> true once its take is saved/discarded
-  var free = true;
+  const stages = (plan && plan.stages) || [];
+  let activeIndex = stages.length ? 0 : -1;
+  const done: Record<string, boolean> = {}; // index -> true once its take is saved/discarded
+  let free = true;
 
   function doneCount() {
-    var n = 0;
+    let n = 0;
     Object.keys(done).forEach(function (k) {
       if (done[k]) n += 1;
     });
@@ -81,7 +81,7 @@ export function createSessionMachine(plan: Plan | null) {
   function advance() {
     if (free || activeIndex < 0 || activeIndex >= stages.length) return view();
     done[activeIndex] = true;
-    var next = activeIndex + 1;
+    let next = activeIndex + 1;
     while (next < stages.length && done[next]) next += 1;
     if (next < stages.length) activeIndex = next;
     return view();
@@ -100,7 +100,7 @@ export function createSessionMachine(plan: Plan | null) {
   function resume() {
     free = false;
     if (activeIndex >= 0 && done[activeIndex]) {
-      var next = 0;
+      let next = 0;
       while (next < stages.length && done[next]) next += 1;
       if (next < stages.length) activeIndex = next;
     }

@@ -28,9 +28,9 @@ function finite(value: unknown): value is number {
 // metric's own unit, never less than twice the published tolerance.
 function nearReach(metric: string, edge: number, side: BandSide, marginSt?: number | null, tolerance?: number | null) {
   if (!finite(marginSt) || marginSt <= 0) return 0;
-  var reach = marginSt;
+  let reach = marginSt;
   if (FREQUENCY_METRICS[metric]) {
-    var ratio = Math.pow(2, marginSt / 12);
+    const ratio = Math.pow(2, marginSt / 12);
     reach = side === "under" ? edge - edge / ratio : edge * ratio - edge;
   }
   return finite(tolerance) && tolerance > 0 ? Math.max(reach, 2 * tolerance) : reach;
@@ -51,15 +51,15 @@ export function bandStatus(
   tolerance?: number | null,
 ): BandStatus | null {
   if (!finite(value) || !band || !finite(band.low) || !finite(band.high)) return null;
-  var side: BandSide | null = value < band.low ? "under" : value > band.high ? "over" : null;
-  var distance = side === "under" ? band.low - value : side === "over" ? value - band.high : 0;
-  var nearest = Math.min(Math.abs(value - band.low), Math.abs(value - band.high));
+  const side: BandSide | null = value < band.low ? "under" : value > band.high ? "over" : null;
+  const distance = side === "under" ? band.low - value : side === "over" ? value - band.high : 0;
+  const nearest = Math.min(Math.abs(value - band.low), Math.abs(value - band.high));
   if (finite(tolerance) && tolerance > 0 && nearest <= tolerance + EPSILON) {
     return { state: "edge", side: side, distance: distance };
   }
   if (side === null) return { state: "in", side: null, distance: 0 };
-  var edge = side === "under" ? band.low : band.high;
-  var near = distance <= nearReach(metric, edge, side, marginSt, tolerance) + EPSILON;
+  const edge = side === "under" ? band.low : band.high;
+  const near = distance <= nearReach(metric, edge, side, marginSt, tolerance) + EPSILON;
   return { state: near ? "near" : "out", side: side, distance: distance };
 }
 
@@ -85,10 +85,10 @@ export function bandReading(
   opts: { marginSt?: number | null; tolerance?: number | null; approx?: boolean; noBand?: string } = {},
 ): BandReading {
   if (!band) return { state: "none", side: null, text: opts.noBand ?? "no band", near: null };
-  var near = nearBounds(metric, band, opts.marginSt, opts.tolerance);
-  var status = bandStatus(metric, value, band, opts.marginSt, opts.tolerance);
+  const near = nearBounds(metric, band, opts.marginSt, opts.tolerance);
+  const status = bandStatus(metric, value, band, opts.marginSt, opts.tolerance);
   if (!status) return { state: "none", side: null, text: "", near: near };
-  var state = status.state === "edge" ? (status.side === null ? "in" : "near") : status.state;
+  const state = status.state === "edge" ? (status.side === null ? "in" : "near") : status.state;
   return { state: state, side: status.side, text: bandStatusText(status, unit, opts.approx), near: near };
 }
 
@@ -107,7 +107,7 @@ export function bandWidthSt(metric: string, band: StatusBand | null | undefined)
  * `approx` (low confidence) puts "about" before the number.
  */
 export function distanceText(distance: number, unit: string, approx?: boolean) {
-  var rounded = unit === "Hz" ? Math.round(distance) : Math.round(distance * 10) / 10;
+  const rounded = unit === "Hz" ? Math.round(distance) : Math.round(distance * 10) / 10;
   if (rounded === 0) return null;
   return (approx ? "about " : "") + rounded + (unit ? " " + unit : "");
 }
@@ -121,7 +121,7 @@ export function distanceText(distance: number, unit: string, approx?: boolean) {
 export function bandStatusText(status: BandStatus, unit: string, approx?: boolean) {
   if (status.state === "in") return bandSideText(null);
   if (status.state === "edge") return "at the edge of your band";
-  var amount = distanceText(status.distance, unit, approx);
+  const amount = distanceText(status.distance, unit, approx);
   if (status.state === "near") return "near your band, " + (amount || "just") + " " + status.side;
   return (amount || "just") + " " + bandSideText(status.side);
 }

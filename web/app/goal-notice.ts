@@ -7,15 +7,15 @@ import { el, errorMessage } from './shared/dom-helpers';
 // list, to keep it or choose; either answer clears the marker.
 export function showLegacyGoalNotice(host: HTMLElement, before: Element | null) {
   application.getConfig().then(function (config) {
-    var existing = host.querySelector<HTMLElement>('#goal-notice');
+    const existing = host.querySelector<HTMLElement>('#goal-notice');
     if (config.goal_profile_origin !== 'legacy_default') {
       if (existing) existing.remove();
       return;
     }
     if (existing) return;
-    var status = el('p', { class: 'va-caption', attrs: { role: 'status' } });
-    var slot = el('div', { attrs: { id: 'goal-notice' } });
-    var card = notice({
+    const status = el('p', { class: 'va-caption', attrs: { role: 'status' } });
+    const slot = el('div', { attrs: { id: 'goal-notice' } });
+    const card = notice({
       kind: 'warning',
       title: 'Your recordings are shown against the feminine reference, the old default.',
       caption: 'Keep it or choose a goal.',
@@ -25,7 +25,7 @@ export function showLegacyGoalNotice(host: HTMLElement, before: Element | null) 
         { label: 'Choose a goal', kind: 'quiet', onPress: function () { window.location.hash = 'settings'; } },
       ],
     });
-    var keepButton = card.querySelector<HTMLButtonElement>('button');
+    const keepButton = card.querySelector<HTMLButtonElement>('button');
     function keep() {
       if (keepButton) keepButton.disabled = true;
       application.updateConfig({ goal_profile: 'feminine_reference' }).then(function () {

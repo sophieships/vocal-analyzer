@@ -55,13 +55,13 @@ interface SettingsState {
   authRequired: boolean | null;
 }
 
-var PROFILE_FALLBACK = "custom_tracking_only";
-var WHISPER_MODEL_FALLBACK = "small";
-var WHISPER_BACKEND_FALLBACK = "auto";
+const PROFILE_FALLBACK = "custom_tracking_only";
+const WHISPER_MODEL_FALLBACK = "small";
+const WHISPER_BACKEND_FALLBACK = "auto";
 
 
 // ── state ──────────────────────────────────────────────────────────────────
-var state: SettingsState = {
+const state: SettingsState = {
   built: false,
   environment: 'browser',
   whisperModel: WHISPER_MODEL_FALLBACK,
@@ -76,7 +76,7 @@ var state: SettingsState = {
   analysis: analysisDefaults({}),
   authRequired: null,
 };
-let ui = {} as SettingsControls;
+const ui = {} as SettingsControls;
 // The More settings sections by key, each opened from its Summary row on a phone.
 const rows: Record<string, SummaryRow> = {};
 // The save status beside each control (SETTINGS.md "Save model").
@@ -145,7 +145,7 @@ function build() {
   // Hidden until the first load has filled in the targets, the environment's sections and the
   // packages, so the page lays out once and a control does not move while it is being pressed.
   // The Skeleton stands in for it meanwhile.
-  var main = el("main", { class: "va-settings", attrs: { hidden: true } });
+  const main = el("main", { class: "va-settings", attrs: { hidden: true } });
   ui.outline = el("div", { class: "va-settings", children: [
     skeleton({ shapes: ["row", "standing", "standing", "standing", "row", "row"], label: "Loading Settings" }),
   ] });
@@ -279,7 +279,7 @@ function showLoadFailure(failed: boolean) {
 let latestLoad = 0;
 
 async function load(call: number) {
-  var prefsState = prefs.get();
+  const prefsState = prefs.get();
   return Promise.all([
     application.getConfig(),
     application.getProfiles(),
@@ -327,7 +327,7 @@ async function load(call: number) {
     populateOptions(ui.whisperModelSelect, state.supportedWhisperModels);
     // Word-gated needs transcription: the browser build has none, and an installed app
     // may lack every Whisper backend. A saved Word-gated default stays selectable.
-    var canGate = state.environment === "http"
+    const canGate = state.environment === "http"
       && (L.backendAvailability(state.capabilities, "auto").available || state.analysis.sibilant_method === "word_gated");
     populateOptions(ui.sibilantMethodSelect, SIBILANT_METHODS
       .filter(function (m) { return m.value !== "word_gated" || canGate; })

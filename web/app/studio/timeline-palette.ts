@@ -34,11 +34,11 @@ export const STROKE = { line: 2.5, playhead: 2 };
 // resolveTokenRgba (the common case — the committed tokens are plain hex); any
 // other format falls through to the getComputedStyle normalization below.
 export function hexToRgba(hex: string | null, alpha: number) {
-  var m = String(hex || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  const m = String(hex || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (!m) return null;
-  var h = m[1];
+  let h = m[1];
   if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-  var n = parseInt(h, 16);
+  const n = parseInt(h, 16);
   return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
 }
 
@@ -48,13 +48,13 @@ export function hexToRgba(hex: string | null, alpha: number) {
 // (named, oklch(), color-mix()) to one of these, so this is all the parsing
 // resolveTokenRgba needs. Pure: node-tested.
 export function parseRgb(str: string | null) {
-  var m = String(str || "").trim().match(/^rgba?\(([^)]+)\)$/i);
+  const m = String(str || "").trim().match(/^rgba?\(([^)]+)\)$/i);
   if (!m) return null;
-  var parts = m[1].replace(/\//g, " ").split(/[\s,]+/).filter(Boolean);
+  const parts = m[1].replace(/\//g, " ").split(/[\s,]+/).filter(Boolean);
   if (parts.length < 3) return null;
-  var r = parseFloat(parts[0]), g = parseFloat(parts[1]), b = parseFloat(parts[2]);
+  const r = parseFloat(parts[0]), g = parseFloat(parts[1]), b = parseFloat(parts[2]);
   if (isNaN(r) || isNaN(g) || isNaN(b)) return null;
-  var a = parts.length >= 4 ? parseFloat(parts[3]) : 1;
+  let a = parts.length >= 4 ? parseFloat(parts[3]) : 1;
   if (isNaN(a)) a = 1;
   return { r: Math.round(r), g: Math.round(g), b: Math.round(b), a: a };
 }
@@ -65,7 +65,7 @@ export function parseRgb(str: string | null) {
 // so getComputedStyle would then hand back a valid rgb() of the WRONG color and
 // we'd paint it. If the sentinel survives the assignment, the browser rejected
 // the value — the token is unresolvable, not "inherited-and-fine".
-var TOKEN_PROBE_SENTINEL = "rgb(1, 2, 3)";
+const TOKEN_PROBE_SENTINEL = "rgb(1, 2, 3)";
 
 // Resolve a token value (any CSS color) to "rgba(r,g,b,a)" at the given alpha,
 // composing any alpha the token itself carries. The hex fast path covers the
@@ -75,18 +75,18 @@ var TOKEN_PROBE_SENTINEL = "rgb(1, 2, 3)";
 // fallback instead of silently painting the dark palette into a light theme.
 export function resolveTokenRgba(value: string | null, alpha: number) {
   if (value == null || value === "") return null;
-  var fast = hexToRgba(value, alpha);
+  const fast = hexToRgba(value, alpha);
   if (fast) return fast;
   if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
-  var host = document.body || document.documentElement;
+  const host = document.body || document.documentElement;
   if (!host || typeof host.appendChild !== "function") return null;
-  var probe = document.createElement("span");
+  const probe = document.createElement("span");
   probe.style.color = TOKEN_PROBE_SENTINEL; // detect a rejected assignment (below)
   probe.style.color = value;
   host.appendChild(probe);
-  var computed = (window.getComputedStyle(probe).color || "");
+  const computed = (window.getComputedStyle(probe).color || "");
   host.removeChild(probe);
-  var c = parseRgb(computed);
+  const c = parseRgb(computed);
   if (!c) return null;
   // The assignment was rejected — the probe still carries the sentinel, so
   // `value` never took. Treat as unresolvable (the caller warns + keeps the
@@ -103,26 +103,26 @@ export function resolveTokenRgba(value: string | null, alpha: number) {
 // every theme toggle AND every prefs-driven repaint (Settings changes), so a
 // persistently unresolvable token would otherwise re-warn on each — dedupe it
 // to a single breadcrumb.
-var warnedTokens = (typeof Set === "function") ? new Set() : null;
+const warnedTokens = (typeof Set === "function") ? new Set() : null;
 
 // Re-resolve the canvas palette from the live tokens (tokens.css). Solid entries map 1:1 to a
 // custom property; translucent ones derive from a token plus an alpha, the older take's from
 // --chart-older-take-alpha. Any unreadable token keeps its current value.
 export function refreshPalette() {
   if (typeof document === "undefined" || typeof window.getComputedStyle !== "function") return;
-  var cs = window.getComputedStyle(document.documentElement);
+  const cs = window.getComputedStyle(document.documentElement);
   function token(name: string) {
-    var v = (cs.getPropertyValue(name) || "").trim();
+    const v = (cs.getPropertyValue(name) || "").trim();
     return v || null;
   }
   function size(name: string, fallback: number) {
-    var v = parseFloat(token(name) || "");
+    const v = parseFloat(token(name) || "");
     return isFinite(v) && v > 0 ? v : fallback;
   }
   STROKE.line = size("--chart-line", STROKE.line);
   STROKE.playhead = size("--chart-playhead", STROKE.playhead);
-  var older = size("--chart-older-take-alpha", 0.45);
-  var solid: Partial<Record<keyof typeof TL, string>> = {
+  const older = size("--chart-older-take-alpha", 0.45);
+  const solid: Partial<Record<keyof typeof TL, string>> = {
     bg: "--surface-0",
     grid: "--va-line",
     axisText: "--text-3",
@@ -139,10 +139,10 @@ export function refreshPalette() {
     outside: "--status-out-ink",
   };
   (Object.keys(solid) as Array<keyof typeof TL>).forEach(function (key) {
-    var v = token(solid[key]!);
+    const v = token(solid[key]!);
     if (v) TL[key] = v;
   });
-  var translucent: Partial<Record<keyof typeof TL, [string, number]>> = {
+  const translucent: Partial<Record<keyof typeof TL, [string, number]>> = {
     pitchOlder: ["--metric-pitch-line", older],
     dispOlder: ["--metric-resonance-line", older],
     band: ["--band-lane", 1],
@@ -150,9 +150,9 @@ export function refreshPalette() {
     wordCurrent: ["--accent-fill", 0.22],
   };
   (Object.keys(translucent) as Array<keyof typeof TL>).forEach(function (key) {
-    var tokenName = translucent[key]![0];
-    var raw = token(tokenName);
-    var v = resolveTokenRgba(raw, translucent[key]![1]);
+    const tokenName = translucent[key]![0];
+    const raw = token(tokenName);
+    const v = resolveTokenRgba(raw, translucent[key]![1]);
     if (v) {
       TL[key] = v;
     } else if (raw && !(warnedTokens && warnedTokens.has(tokenName))) {

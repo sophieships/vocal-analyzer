@@ -61,12 +61,19 @@ export default defineConfig(
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { frontend: { rules: { "no-raw-html": noRawHtml } } },
     rules: {
+      "no-var": "error",
+      "prefer-const": "error",
       "no-restricted-properties": [
         "error",
         ...rawHtmlProperties.map(property => ({ property, message: rawHtmlMessage })),
       ],
       "frontend/no-raw-html": "error",
     },
+  },
+  {
+    // generate.mjs writes this bundle with Ajv and esbuild; its declarations are theirs.
+    files: ["web/app/application/validators.js"],
+    rules: { "no-var": "off", "prefer-const": "off" },
   },
   {
     files: ["web/**/*.{ts,tsx,mts,cts}", "vite.config.ts"],

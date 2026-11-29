@@ -65,7 +65,7 @@ export function shortLabelOf(m: Metric) {
 // The explain sheet's text: the metric's tooltip, and for the voice-quality rating the model's
 // typical error, which its row does not carry (STUDIO.md, All measurements).
 export function explanationOf(m: Metric) {
-    var mae = m.extras && m.extras.uncertainty_mae;
+    const mae = m.extras && m.extras.uncertainty_mae;
     if (m.key !== "voice_quality_perception" || mae == null) return m.tooltip || "";
     return m.tooltip + " Typically off by about " + Math.round(mae) + " points.";
   }
@@ -74,7 +74,7 @@ const EVIDENCE_TIERS: Record<string, {label: string}> = evidence.tiers;
 
 export function byKey(metrics: Metric[] | undefined, key: string) {
     metrics = metrics || [];
-    for (var i = 0; i < (metrics || []).length; i++) {
+    for (let i = 0; i < (metrics || []).length; i++) {
       if (metrics[i] && metrics[i].key === key) return metrics[i];
     }
     return null;
@@ -98,7 +98,7 @@ export function recordingQualityNotes(metrics: Metric[]) {
 // The recording-quality warnings behind a low-confidence metric: those whose reason code is one
 // of the metric's confidence reasons. The Explain sheet lists them under "In this recording".
 export function confidenceConditions(metric: Metric, metrics: Metric[]) {
-    var reasons = (metric.extras && metric.extras.confidence_reasons) || [];
+    const reasons = (metric.extras && metric.extras.confidence_reasons) || [];
     if (!lowConfidence(metric)) return [];
     return metrics
       .filter(function (m) { return m.category === "warning" && !!m.formatted_value && reasons.indexOf(m.extras?.reason ?? "") >= 0; })
@@ -117,9 +117,9 @@ export function isLead(m: Metric) {
   // off, so the displayed precision can't drift from the other renderers.
 export function splitValueUnit(metric: Metric | null | undefined) {
     if (!metric) return null;
-    var unit = metric.unit || "";
-    var fv = metric.formatted_value || "";
-    var simpleHz = fv === "" || /^-?[\d.,]+\s?Hz$/.test(fv);
+    const unit = metric.unit || "";
+    const fv = metric.formatted_value || "";
+    const simpleHz = fv === "" || /^-?[\d.,]+\s?Hz$/.test(fv);
     if (unit === "Hz" && metric.value != null && simpleHz) {
       return { value: String(Math.round(metric.value)), unit: unit };
     }
@@ -139,7 +139,7 @@ export function lowConfidence(metric: Metric | null | undefined) {
 // names its parts, or null for an ordinary single-value metric. Uses the structured extras when
 // present; without them the row shows the formatted string.
 export function compactCell(metric: Metric): { value: string; detail: string | null } | null {
-    var x = metric.extras || {};
+    const x = metric.extras || {};
     if (metric.key === "f0_distribution" && x.p5_hz != null && x.p95_hz != null && metric.value != null) {
       return {
         value: [x.p5_hz, metric.value, x.p95_hz].map(Math.round).join(" / ") + " Hz",
@@ -151,7 +151,7 @@ export function compactCell(metric: Metric): { value: string; detail: string | n
       return { value: "severity " + Math.round(x.severity * 10) / 10 + " / 100", detail: null };
     }
     if (metric.key === "per_vowel_coverage" && x.segment_count != null && x.vowel_class_count != null) {
-      var detail = "Segments and vowel classes";
+      let detail = "Segments and vowel classes";
       if (x.mean_stability != null) detail += "; stability " + (Math.round(x.mean_stability * 100) / 100).toFixed(2);
       return { value: x.segment_count + " / " + x.vowel_class_count, detail: detail };
     }
@@ -180,6 +180,6 @@ export function mergedJitterShimmer(jitter: Metric, shimmer: Metric): Metric {
 
 // The catalog's name for a metric's evidence tier ("Externally anchored"), or null.
 export function evidenceLabel(metric: Metric) {
-    var tier = metric.extras && metric.extras.evidence_status && metric.extras.evidence_status.tier;
+    const tier = metric.extras && metric.extras.evidence_status && metric.extras.evidence_status.tier;
     return tier && Object.hasOwn(EVIDENCE_TIERS, tier) ? EVIDENCE_TIERS[tier].label : null;
   }
