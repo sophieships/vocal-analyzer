@@ -2,7 +2,7 @@
 
 The pure hex/parse helpers are node-tested in test_timeline_palette_helpers_js.py; the
 getComputedStyle runtime path only runs in a real DOM, so it is exercised
-here under jsdom (like test_studio_static.py's gender-pill harness). Two
+here under jsdom. Two
 behaviors the fallback-and-warn breadcrumb exists for are pinned:
 
   - resolveTokenRgba resolves a named / rgba() token through getComputedStyle

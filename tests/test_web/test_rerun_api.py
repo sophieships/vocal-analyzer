@@ -341,9 +341,6 @@ def test_rerun_session_rejects_unknown_speaker_similarity_method(client):
         data={"speaker_similarity_method": "maybe"},
     )
 
-    # The rerun endpoint surfaces ValueError from _build_analysis_config_from_form
-    # as 422, where upload uses 400 — that's a pre-existing shape difference,
-    # not one this PR introduces.
     assert resp.status_code == 422
     assert "speaker_similarity_method" in resp.json()["error"]
 

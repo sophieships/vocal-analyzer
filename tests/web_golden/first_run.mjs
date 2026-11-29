@@ -1,6 +1,7 @@
 // jsdom harness for first run (web/app/first-run.ts): boots the real app shell over the installed
-// server's API with a config that has no goal profile chosen, runs each named scenario's steps,
-// and prints what first run and the page under it showed after each step, as JSON, for
+// server's API with a config that has no goal profile chosen unless the scenario's `config`
+// overrides it, runs each named scenario's steps, and prints what first run and the page under it
+// showed at boot, after each step with a `snap` name and at the end, as JSON, for
 // tests/test_web/test_first_run_dom.py to assert on.
 //
 // Usage: node first_run.mjs <scenario> [<scenario> ...]

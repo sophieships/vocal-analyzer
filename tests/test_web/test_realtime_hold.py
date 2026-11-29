@@ -168,7 +168,7 @@ def _run_held_session_until_cap_finalizes(
 ) -> tuple[object, list[str], dict]:
     """Start a hold-mode session, send one long-enough audio frame, then stop
     sending so the receive loop trips a cap and finalizes via
-    ``_finalize_and_send_stop`` — no explicit ``stop`` control is sent.
+    ``finalize_and_send_stop`` — no explicit ``stop`` control is sent.
 
     Returns the ``(JobStore, submitted, stopped_message)`` so the caller can
     assert the held-job outcome and which cap reason fired.

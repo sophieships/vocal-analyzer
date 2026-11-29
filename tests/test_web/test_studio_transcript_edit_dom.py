@@ -5,7 +5,7 @@ Drives ``tests/web_golden/studio_transcript_edit.mjs``: the transcript rows
 (web/app/studio/transcript-edits.ts), with a fake store that answers every PUT with "Hi" changed
 to "Hello", a fake re-analysis and a fake answer to the analysis runtime's download question.
 The question itself is web/app/runtime-consent.ts, covered by
-tests/test_web/test_runtime_consent_dom.py. The real timing rule is covered by
+tests/test_web/test_studio_runtime_consent_dom.py. The real timing rule is covered by
 tests/test_models/test_edited_transcript.py and the PUT route by
 tests/test_web/test_transcript_api.py.
 """
