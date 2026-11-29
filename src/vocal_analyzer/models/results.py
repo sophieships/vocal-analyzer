@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from math import isfinite
-from typing import Literal, TypeAlias, TypeVar, cast
+from typing import Any, Literal, TypeAlias, TypeVar, cast
 
 import numpy as np
 
@@ -29,6 +29,7 @@ from vocal_analyzer.models.sibilant_moments import SibilantBandMoments, check_sp
 logger = logging.getLogger(__name__)
 
 _Block = TypeVar("_Block")
+_Payload: TypeAlias = dict[str, Any]
 
 VowelClassName: TypeAlias = Literal[
     "close-front",
@@ -103,7 +104,7 @@ class VowelSegment:
     def __post_init__(self) -> None:
         object.__setattr__(self, "vowel_class", _validate_vowel_class_name(self.vowel_class))
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {
             "start_time": self.start_time,
             "end_time": self.end_time,
@@ -116,7 +117,7 @@ class VowelSegment:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> VowelSegment:
+    def from_dict(cls, data: _Payload) -> VowelSegment:
         return cls(
             start_time=data["start_time"],
             end_time=data["end_time"],
@@ -144,7 +145,7 @@ class VowelClassSummary:
     def __post_init__(self) -> None:
         object.__setattr__(self, "vowel_class", _validate_vowel_class_name(self.vowel_class))
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {
             "vowel_class": self.vowel_class,
             "count": self.count,
@@ -156,7 +157,7 @@ class VowelClassSummary:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> VowelClassSummary:
+    def from_dict(cls, data: _Payload) -> VowelClassSummary:
         return cls(
             vowel_class=data["vowel_class"],
             count=data["count"],
@@ -180,7 +181,7 @@ class FormantAggregate:
     f2_median: float
     f3_median: float | None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {
             "f1_median": self.f1_median,
             "f2_median": self.f2_median,
@@ -188,7 +189,7 @@ class FormantAggregate:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> FormantAggregate:
+    def from_dict(cls, data: _Payload) -> FormantAggregate:
         return cls(
             f1_median=data["f1_median"],
             f2_median=data["f2_median"],
@@ -237,7 +238,7 @@ class WholeRecordingFormantAnalysis:
                     f"within {VTL_CONSISTENCY_TOLERANCE_CM} cm"
                 )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result = {
             "f1_median": self.f1_median,
             "f2_median": self.f2_median,
@@ -255,7 +256,7 @@ class WholeRecordingFormantAnalysis:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> WholeRecordingFormantAnalysis:
+    def from_dict(cls, data: _Payload) -> WholeRecordingFormantAnalysis:
         return cls(
             f1_median=data["f1_median"],
             f2_median=data["f2_median"],
@@ -295,7 +296,7 @@ class PerVowelEvidence:
         if self.mean_stability is not None and not isfinite(self.mean_stability):
             raise ValueError("mean_stability must be finite when provided")
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result = {
             "segment_count": self.segment_count,
             "vowel_class_count": self.vowel_class_count,
@@ -306,7 +307,7 @@ class PerVowelEvidence:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> PerVowelEvidence:
+    def from_dict(cls, data: _Payload) -> PerVowelEvidence:
         return cls(
             segment_count=int(data.get("segment_count", 0)),
             vowel_class_count=int(data.get("vowel_class_count", 0)),
@@ -325,7 +326,7 @@ class PerVowelFormantAnalysis:
     evidence: PerVowelEvidence | None = None
     formant_ceiling_hz: float | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result: dict[str, object] = {
             "aggregate": self.aggregate.to_dict(),
         }
@@ -340,7 +341,7 @@ class PerVowelFormantAnalysis:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> PerVowelFormantAnalysis:
+    def from_dict(cls, data: _Payload) -> PerVowelFormantAnalysis:
         evidence_payload = data.get("evidence")
         evidence: PerVowelEvidence | None
         if isinstance(evidence_payload, dict):
@@ -393,7 +394,7 @@ class AudioInfo:
     # ``build_measurement_warnings``; never gates any metric.
     estimated_snr_db: float | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result = {
             "duration_seconds": self.duration_seconds,
             "sample_rate": self.sample_rate,
@@ -406,7 +407,7 @@ class AudioInfo:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> AudioInfo:
+    def from_dict(cls, data: _Payload) -> AudioInfo:
         return cls(
             duration_seconds=data["duration_seconds"],
             sample_rate=data["sample_rate"],
@@ -449,7 +450,7 @@ class PitchResult:
     iqr_hz: float | None = None
     pitch_dynamism_quotient: float | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result = {
             "mean": self.mean,
             "median": self.median,
@@ -478,7 +479,7 @@ class PitchResult:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> PitchResult:
+    def from_dict(cls, data: _Payload) -> PitchResult:
         return cls(
             mean=data["mean"],
             median=data["median"],
@@ -583,7 +584,7 @@ class FormantResult:
             modes.append("per_vowel")
         return modes
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result: dict[str, object] = {"available_modes": self.available_modes}
         aggregate = self.primary_aggregate()
         if aggregate is not None:
@@ -616,7 +617,7 @@ class FormantResult:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> FormantResult:
+    def from_dict(cls, data: _Payload) -> FormantResult:
         try:
             return cls._from_dict(data)
         except (KeyError, TypeError, ValueError) as exc:
@@ -624,7 +625,7 @@ class FormantResult:
             return cls()
 
     @classmethod
-    def _from_dict(cls, data: dict) -> FormantResult:
+    def _from_dict(cls, data: _Payload) -> FormantResult:
         available_modes = set(data.get("available_modes", []))
         has_flat_aggregate = all(key in data for key in ("f1_median", "f2_median"))
         has_flat_whole = all(
@@ -694,11 +695,11 @@ class HarmonicityResult:
 
     mean_hnr_db: float | None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {"mean_hnr_db": self.mean_hnr_db}
 
     @classmethod
-    def from_dict(cls, data: dict) -> HarmonicityResult:
+    def from_dict(cls, data: _Payload) -> HarmonicityResult:
         return cls(mean_hnr_db=data["mean_hnr_db"])
 
 
@@ -712,14 +713,14 @@ class IntensityResult:
         if self.mean_db is not None and not isfinite(self.mean_db):
             raise ValueError("mean_db must be finite when provided")
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result: dict[str, object] = {}
         if self.mean_db is not None:
             result["mean_db"] = self.mean_db
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> IntensityResult:
+    def from_dict(cls, data: _Payload) -> IntensityResult:
         return cls(mean_db=deserialize_optional_finite(data.get("mean_db")))
 
 
@@ -809,7 +810,7 @@ class VoiceQualityResult:
             return self.corrected_h1_h2_db
         return self.raw_h1_h2_db
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result: dict[str, object] = {}
         if self.raw_h1_h2_db is not None:
             result["raw_h1_h2_db"] = self.raw_h1_h2_db
@@ -838,7 +839,7 @@ class VoiceQualityResult:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> VoiceQualityResult:
+    def from_dict(cls, data: _Payload) -> VoiceQualityResult:
         valid_metrics = (None, *VALID_PREFERRED_METRICS)
         raw_preferred = data.get("preferred_metric")
         # Results saved before 2026-09-19 can name residual H1*, which preferred_value()
@@ -945,7 +946,7 @@ class SibilantResult:
                 "method must be one of " + ", ".join(repr(m) for m in VALID_SIBILANT_METHODS)
             )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {
             "center_of_gravity_hz": self.center_of_gravity_hz,
             "spread_hz": self.spread_hz,
@@ -957,7 +958,7 @@ class SibilantResult:
         } | ({} if self.wide_band is None else {"wide_band": self.wide_band.to_dict()})
 
     @classmethod
-    def from_dict(cls, data: dict) -> SibilantResult | None:
+    def from_dict(cls, data: _Payload) -> SibilantResult | None:
         """Rehydrate; degrade to ``None`` on malformed payloads."""
         try:
             segment_count = int(data.get("segment_count", 0))
@@ -1018,7 +1019,7 @@ class VoiceQualityPerceptionResult:
         if self.evidence_status not in {"externally_validated", "experimental", "descriptive"}:
             raise ValueError("unsupported voice-quality perception evidence_status")
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {
             "severity": self.severity,
             "roughness": self.roughness,
@@ -1035,7 +1036,7 @@ class VoiceQualityPerceptionResult:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> VoiceQualityPerceptionResult | None:
+    def from_dict(cls, data: _Payload) -> VoiceQualityPerceptionResult | None:
         try:
             return cls(
                 severity=float(data["severity"]),
@@ -1090,11 +1091,11 @@ class MetricEvidence:
         if not isinstance(self.reasons, tuple):
             object.__setattr__(self, "reasons", tuple(self.reasons))
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {"confidence": self.confidence, "reasons": list(self.reasons)}
 
     @classmethod
-    def from_dict(cls, data: dict) -> MetricEvidence:
+    def from_dict(cls, data: _Payload) -> MetricEvidence:
         raw_confidence = data.get("confidence")
         if raw_confidence not in VALID_CONFIDENCE_LEVELS:
             logger.warning(
@@ -1147,14 +1148,14 @@ class F0TiltCoherence:
                 + ", ".join(repr(c) for c in VALID_F0_TILT_COHERENCE_CLASSES)
             )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {
             "score": self.score,
             "classification": self.classification,
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> F0TiltCoherence | None:
+    def from_dict(cls, data: _Payload) -> F0TiltCoherence | None:
         """Rehydrate; degrade to ``None`` on malformed payload.
 
         A corrupt history entry must not sink the rest of the result
@@ -1234,7 +1235,7 @@ class SpeakerSimilarityResult:
             if not isinstance(value, str) or not value:
                 raise ValueError(f"{name} must be a non-empty string, got {value!r}")
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         return {
             "cosine_similarity": self.cosine_similarity,
             "reference_name": self.reference_name,
@@ -1245,7 +1246,7 @@ class SpeakerSimilarityResult:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> SpeakerSimilarityResult | None:
+    def from_dict(cls, data: _Payload) -> SpeakerSimilarityResult | None:
         """Rehydrate; degrade to ``None`` on malformed payloads."""
         try:
             return cls(
@@ -1264,7 +1265,9 @@ class SpeakerSimilarityResult:
             return None
 
 
-def _optional_block(data: dict, key: str, reader: Callable[[dict], _Block | None]) -> _Block | None:
+def _optional_block(
+    data: _Payload, key: str, reader: Callable[[_Payload], _Block | None]
+) -> _Block | None:
     """``reader`` applied to the dict under ``key``; ``None`` when it is absent or not a dict."""
     payload = data.get(key)
     if payload is not None and not isinstance(payload, dict):
@@ -1287,11 +1290,7 @@ class AnalysisResult:
     speaker_similarity: SpeakerSimilarityResult | None = None
     resonance_scale: ResonanceScaleResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
-    # Structured per-metric confidence — parallel to
-    # ``measurement_warnings``, keyed by metric name (``"pitch"``,
-    # ``"resonance"``, ``"voice_quality"``, ...). Populated by the
-    # engine via ``build_metric_evidence``. Optional / default-empty
-    # so legacy payloads without this field deserialize cleanly.
+    # Per-metric confidence from build_metric_evidence. Legacy payloads default to empty.
     metric_evidence: dict[str, MetricEvidence] = field(default_factory=dict)
     # Goal profile (`vocal_analyzer.models.profiles`) the renderer
     # should overlay on this result. Stored on the result so saved
@@ -1337,7 +1336,7 @@ class AnalysisResult:
                 )
                 self.spectral_tilt = self.voice_quality.raw_h1_h2_db
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> _Payload:
         result: dict[str, object] = {
             "audio_info": self.audio_info.to_dict(),
             "pitch": self.pitch.to_dict(),
@@ -1373,7 +1372,7 @@ class AnalysisResult:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> AnalysisResult:
+    def from_dict(cls, data: _Payload) -> AnalysisResult:
         voice_quality = _optional_block(data, "voice_quality", VoiceQualityResult.from_dict)
         intensity = _optional_block(data, "intensity", IntensityResult.from_dict)
         sibilants = _optional_block(data, "sibilants", SibilantResult.from_dict)

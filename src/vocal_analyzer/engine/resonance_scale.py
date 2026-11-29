@@ -27,6 +27,7 @@ import json
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib.resources import files
+from typing import Any
 
 import numpy as np
 import parselmouth
@@ -90,7 +91,7 @@ def grid_description() -> dict[str, object]:
     }
 
 
-def templates_from_artifact(data: dict) -> np.ndarray:
+def templates_from_artifact(data: dict[str, Any]) -> np.ndarray:
     """The templates [K, N_BINS] in dB of a template artifact; ``ValueError`` if it does
     not match this module's grid."""
     if data.get("schema_version") != TEMPLATES_SCHEMA_VERSION:

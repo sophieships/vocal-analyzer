@@ -141,11 +141,21 @@ module = [
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# Strict typing across the whole package. ``make typecheck`` runs
-# ``mypy src/vocal_analyzer``; every module is annotated and green.
+# List the per-module flags from mypy's strict mode to scope them to this package.
+# warn_redundant_casts is global-only and enabled above.
 module = ["vocal_analyzer.*"]
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
 disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+warn_unused_ignores = true
 warn_return_any = true
+implicit_reexport = false
+strict_equality = true
+extra_checks = true
 
 [dependency-groups]
 anchors = [

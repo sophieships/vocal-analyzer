@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal, TypeAlias
+from typing import Any, Literal, TypeAlias
 
 AlignmentLayerState: TypeAlias = Literal["available", "unavailable", "error"]
 
@@ -16,14 +16,14 @@ class SegmentLayerStatus:
     reason: str
     message: str | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, str]:
         result = {"state": self.state, "reason": self.reason}
         if self.message is not None:
             result["message"] = self.message
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> SegmentLayerStatus:
+    def from_dict(cls, data: dict[str, Any]) -> SegmentLayerStatus:
         return cls(
             state=data["state"],
             reason=data["reason"],
@@ -56,11 +56,11 @@ class WordSegment:
     start: float
     end: float
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         return {"text": self.text, "start": self.start, "end": self.end}
 
     @classmethod
-    def from_dict(cls, data: dict) -> WordSegment:
+    def from_dict(cls, data: dict[str, Any]) -> WordSegment:
         return cls(text=data["text"], start=data["start"], end=data["end"])
 
 
@@ -80,7 +80,7 @@ class PhoneSegment:
     word_index: int | None = None
     confidence: float | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         result = {"label": self.label, "start": self.start, "end": self.end}
         if self.word_text is not None:
             result["word_text"] = self.word_text
@@ -91,7 +91,7 @@ class PhoneSegment:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> PhoneSegment:
+    def from_dict(cls, data: dict[str, Any]) -> PhoneSegment:
         return cls(
             label=data["label"],
             start=data["start"],
@@ -120,7 +120,7 @@ class AlignedVowelSegment:
     word_index: int | None = None
     confidence: float | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         result = {"label": self.label, "start": self.start, "end": self.end}
         optional = {
             "word_text": self.word_text,
@@ -133,7 +133,7 @@ class AlignedVowelSegment:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict) -> AlignedVowelSegment:
+    def from_dict(cls, data: dict[str, Any]) -> AlignedVowelSegment:
         return cls(
             label=data["label"],
             start=data["start"],
@@ -175,7 +175,7 @@ class AlignmentData:
             if status.state == "available" and not segments:
                 raise ValueError(f"{name} is available but has no segments")
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         return {
             "backend_name": self.backend_name,
             "requested_backend": self.requested_backend,
@@ -189,7 +189,7 @@ class AlignmentData:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> AlignmentData:
+    def from_dict(cls, data: dict[str, Any]) -> AlignmentData:
         return cls(
             backend_name=data.get("backend_name"),
             requested_backend=data.get("requested_backend"),
@@ -250,7 +250,7 @@ class TimelineData:
     vowel_segments: list[AlignedVowelSegment] = field(default_factory=list)
     """Vowel phone intervals normalized for future vowel-aware analysis."""
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         return {
             "duration": self.duration,
             "pitch_contour": [[t, f0] for t, f0 in self.pitch_contour],
@@ -264,7 +264,7 @@ class TimelineData:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> TimelineData:
+    def from_dict(cls, data: dict[str, Any]) -> TimelineData:
         return cls(
             duration=data["duration"],
             pitch_contour=[(t, f0) for t, f0 in data["pitch_contour"]],
