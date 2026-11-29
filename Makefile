@@ -126,8 +126,12 @@ web-install: ## Install front-end build dependencies
 web-build: $(NODE_DEPS) ## Build the frontend (Tailwind CSS, then Vite) for FastAPI and root-hosted static delivery
 	npm run build
 
+.PHONY: web-lint
+web-lint: $(NODE_DEPS) ## Lint frontend code and check TypeScript promise handling and exhaustiveness
+	node_modules/.bin/eslint --max-warnings=0 web vite.config.ts
+
 .PHONY: web-typecheck
-web-typecheck: $(NODE_DEPS) ## Type-check the application and the TypeScript tests
+web-typecheck: $(NODE_DEPS) web-lint ## Lint the frontend, then type-check the application and the TypeScript tests
 	npm run typecheck
 	npm run typecheck:tests
 

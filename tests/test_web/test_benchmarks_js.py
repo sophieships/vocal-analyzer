@@ -1,4 +1,4 @@
-"""Benchmark dashboard behavior and its guard against raw-HTML injection."""
+"""Benchmark dashboard behavior."""
 
 from __future__ import annotations
 
@@ -12,8 +12,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.models.ranges import FORMANT_DISPERSION_RANGES, PITCH_RANGES
-
-BENCHMARKS_JS_PATH = Path("web/app/benchmarks.ts")
 
 MODULE_SETUP = """
 import vm from 'node:vm';
@@ -180,21 +178,6 @@ def test_every_runtime_classification_class_is_styled(client: TestClient) -> Non
         f"benchmarks.ts emits {sorted(unstyled)} but the bundle has no color rule for "
         "them (web/ui-src/input.css, then 'make web-build')"
     )
-
-
-# Every API that parses a string as HTML — the whole XSS class the refactor
-# removed, not just the one spelling of it. (The document sink is split so this
-# guard file itself never carries the flagged token.)
-RAW_HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document" + ".write")
-
-
-def test_benchmarks_js_never_writes_raw_html() -> None:
-    """The dashboard must build DOM with createElement/textContent, never a
-    raw-HTML setter (AGENTS.md). Fails if any string-parsed-as-HTML sink is
-    reintroduced."""
-    source = BENCHMARKS_JS_PATH.read_text()
-    for sink in RAW_HTML_SINKS:
-        assert sink not in source, f"raw-HTML sink reintroduced: {sink}"
 
 
 def _run_node(script: str) -> dict:
