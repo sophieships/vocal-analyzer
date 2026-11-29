@@ -155,7 +155,8 @@ const intake = studioIntake({
 const {runtimeAgreed, open: triggerUpload} = intake;
 const retryErroredJob = erroredRetry({notices, library: studioLibrary, runtimeAgreed, cancellable, follow});
 
-const reportStandIn = createReportStandIn({pane: dashboardMain, runtimeAgreed,
+const reportStandIn = createReportStandIn({pane: dashboardMain,
+  runtimeAgreed: (place, signal) => runtimeAgreed(place, signal, () => waitForRecordings(signal)),
   recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
 // A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
 const pending = pendingReading({show: node => reportStandIn.show(node), retry: retryErroredJob});
@@ -282,6 +283,21 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
 
 // The route applyRoute last showed; null until the boot route is applied.
 let shownRoute: string | null = null;
+const waitingForRecordings = new Set<() => void>();
+
+function waitForRecordings(signal: AbortSignal) {
+  if (signal.aborted || (shownRoute === 'recordings' && onRecordings())) return;
+  return new Promise<void>(resolve => {
+    const listener = new AbortController();
+    const finish = () => {
+      waitingForRecordings.delete(finish);
+      listener.abort();
+      resolve();
+    };
+    waitingForRecordings.add(finish);
+    signal.addEventListener('abort', finish, {signal: listener.signal});
+  });
+}
 
 function applyRoute({route, arg}: ReturnType<typeof parseRoute>) {
   closeActiveSheet();
@@ -304,6 +320,7 @@ function applyRoute({route, arg}: ReturnType<typeof parseRoute>) {
   if (route === 'recordings') {
     // #recordings is the library and never shows a reading on its own (#900).
     dispatch(pair ? {type: 'route', id: pair.aId, vs: pair.bId} : {type: 'route', id: arg, vs: null});
+    for (const finish of waitingForRecordings) finish();
   } else {
     dispatch({type: 'away'});
   }

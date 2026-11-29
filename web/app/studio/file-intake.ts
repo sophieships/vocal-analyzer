@@ -67,9 +67,10 @@ export function studioIntake(host: IntakeHost) {
 
   // The first analysis on a device downloads the analysis runtime, so an upload,
   // a re-run or a retry asks first. False when the user declined or the check failed.
-  async function runtimeAgreed(place = (notice: HTMLElement) => { noticeSlot.prepend(notice); }, signal?: AbortSignal) {
+  async function runtimeAgreed(place = (notice: HTMLElement) => { noticeSlot.prepend(notice); },
+    signal?: AbortSignal, waitForPrompt?: () => Promise<void> | undefined) {
     try {
-      return await confirmRuntimeDownload(place, signal);
+      return await confirmRuntimeDownload(place, signal, waitForPrompt);
     } catch (err) {
       if (!signal?.aborted) notices.problem('Couldn\'t check the analyzer', errorMessage(err));
       return false;
