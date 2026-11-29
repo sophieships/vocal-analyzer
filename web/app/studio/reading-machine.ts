@@ -32,7 +32,7 @@ export type Reading =
 export type ReadingEvent =
   // The Recordings URL: `id` null for the library, `vs` the other side of a comparison.
   | {type: 'route'; id: string | null; vs: string | null}
-  // Another page shows: a comparison closes, a reading stays for Back.
+  // Another page shows: an open reading stays for Back.
   | {type: 'away'}
   | {type: 'loaded'; session: Session}
   | {type: 'pending'}
@@ -94,7 +94,7 @@ function step(state: Reading, event: ReadingEvent): Reading {
       return same ? state : {kind: 'opening', id, keep: false};
     }
     case 'away':
-      return state.kind === 'comparing' ? LIBRARY : state;
+      return state.kind === 'comparing' || state.kind === 'opening' ? LIBRARY : state;
     case 'loaded':
       if (state.kind !== 'opening') return state;
       if (!event.session.result) return {kind: 'unanalyzed', id: state.id, session: event.session};
