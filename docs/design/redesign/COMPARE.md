@@ -1,6 +1,6 @@
 # Compare (two recordings at `#recordings/<older>/vs/<newer>`) — design decisions
 
-The Compare section of STUDIO.md, moved to its own file on 4 Nov 2026 when STUDIO.md reached the size cap. The code is `web/app/studio/compare.ts` and `compare-flow.ts`.
+Compare is part of the Recordings reading. These decisions date to 4 Nov 2026.
 
 - Person picks both recordings (`#recordings/<older>/vs/<newer>`). The Figma App file has no Compare frame; this section is the spec.
 - Header: "Compare Oct 9 and Oct 15" (the recordings' names when both fall on one day), which takes the focus, and a Quiet Close from 640 px; on a phone the header's Back reads Library. Leaving Compare returns to the library with focus on Select (and, from 1024 px, the latest recording open in the rail).

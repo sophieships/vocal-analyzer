@@ -1,6 +1,6 @@
 # Vocal Analyzer — system states (Session 5)
 
-The canvas "Vocal Analyzer — system states" draws every moment below at phone (390) and desktop (1280), dark and light. This file holds the rules behind it, for the implementation session. Everything is built from Session 0 components: Notice, UndoBar, ConfirmSheet, ExplainSheet, EmptyState, ListRow, BandScale, TabBar, Header. Revision 1 (same day) applies the critique at the end, and aligns with `HOME.md`, `PRACTICE.md` and `SETTINGS.md`.
+The canvas "Vocal Analyzer — system states" draws every moment below at phone (390) and desktop (1280), dark and light. This file holds the rules behind it, for the implementation session. Everything is built from Session 0 components: Notice, Undo bar, Confirm sheet, Explain sheet, Empty state, List row, Band-scale, Tab bar, Header. Revision 1 (same day) applies the critique at the end, and aligns with Home design, Practice and Settings and first run.
 
 ## 1. One family, three patterns
 - **Notice: one anatomy.**
@@ -9,12 +9,12 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - The body is one of: a progress bar (only when there is a number), a short list (grouped warnings, what works offline) or a player (a recovered take).
   - At most two actions, the recovering one first.
   - Desktop puts the actions in the end column. A phone always puts them under the text, left-aligned.
-- **UndoBar** whenever the person's own things are removed: recordings, takes, recovered takes, references, stray files, layouts. It acts at once, and the bar takes the removed thing's place for 8 s. Deletion is deferred until the bar ends, which is what makes undo possible even for audio that was never saved.
+- **Undo bar** whenever the person's own things are removed: recordings, takes, recovered takes, references, stray files, layouts. It acts at once, and the bar takes the removed thing's place for 8 s. Deletion is deferred until the bar ends, which is what makes undo possible even for audio that was never saved.
   - One bar at a time: a second removal commits the first.
   - The timer pauses while the bar has focus or hover.
   - Leaving the screen commits the deletion.
   - Deleting the open recording from inside a phone reading returns to the list, with the bar in that row's place.
-- **ConfirmSheet** only for actions that aren't deleting the person's data but change what the app can do or overwrite a lot: removing the analyzer, restoring a backup (agreed with Settings). It names exactly what is lost. Both buttons are secondary, "Keep it" comes first, and nothing is red.
+- **Confirm sheet** only for actions that aren't deleting the person's data but change what the app can do or overwrite a lot: removing the analyzer, restoring a backup (agreed with Settings). It names exactly what is lost. Both buttons are secondary, "Keep it" comes first, and nothing is red.
 - **Sheet / dialog** for decisions the person started: analyzer download consent, the explain sheet, the delete prompt. Bottom sheet on phones; a dialog (or anchored popover for explain) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
 
 ## 2. Where notices go, and how they stack
@@ -28,7 +28,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **About the app** (offline, connection, server, access key): top of whichever surface is showing.
 - **One notice per subject.** A recording's lifecycle updates one notice in place: queued → uploading → analyzing (phase, step n of 4) → finished, failed or cancelled. A batch upload is one notice ("Analyzing 3 recordings — 1 done, 1 measuring resonance, 1 waiting").
 - **Order:** errors first, then progress, then warnings, newest first within each kind. At most two show on a phone and three on desktop; the rest fold into "Show N more updates".
-- **Finished** needs no notice where the result is visible: the row flips to its value, and the skeleton fills in. Practice's saved take is one notice at the top of its content column: the progress notice "Analyzing your take", its caption the step ("Transcribing, step 2 of 4"; queued and the browser's loading are step 1, transcribing 2, analyzing 3, done 4), its bar the job's fraction, and Open in Recordings, which opens the take's panel there (STUDIO.md, Reading); the failed and warning notices' Open in Recordings opens it too. It becomes the saved take's card, the finished notice "The full reading is ready" with the take's Resonance (F1–F3), its player, Open in Recordings and Dismiss (PRACTICE-RESONANCE.md, The saved take's card). A failure is the error notice "The full analysis failed" / "Your practice summary is saved."; a status it cannot read after the event stream ends is the warning "Couldn't check the full analysis", and a job that is gone the warning "The full analysis is no longer available". Each has Dismiss, stays until dismissed or until Start, and never takes focus. A newer Save replaces it.
+- **Finished** needs no notice where the result is visible: the row flips to its value, and the skeleton fills in. Practice's saved take is one notice at the top of its content column: the progress notice "Analyzing your take", its caption the step ("Transcribing, step 2 of 4"; queued and the browser's loading are step 1, transcribing 2, analyzing 3, done 4), its bar the job's fraction, and Open in Recordings, which opens the take's panel there (Recordings reading, Reading); the failed and warning notices' Open in Recordings opens it too. It becomes the saved take's card, the finished notice "The full reading is ready" with the take's Resonance (F1–F3), its player, Open in Recordings and Dismiss (Practice resonance, The saved take's card). A failure is the error notice "The full analysis failed" / "Your practice summary is saved."; a status it cannot read after the event stream ends is the warning "Couldn't check the full analysis", and a job that is gone the warning "The full analysis is no longer available". Each has Dismiss, stays until dismissed or until Start, and never takes focus. A newer Save replaces it.
 - **Warnings after loading are grouped** ("Two parts of this reading are missing", with one line per part). Retry sits on the notice.
 - Progress bars move only when the number moves. Nothing breathes.
 
@@ -50,7 +50,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - Discard acts at once with undo. No question first.
   - After download, the notice reads "Downloaded, not saved here" with Save and analyze / Remove from this browser (also undo).
 - **Microphone:**
-  - While the browser has not decided, Start opens the browser's own prompt directly. A progress notice, "Waiting for your browser", shows while the prompt is up. Its caption is "Choose Allow in its prompt to start.", then "After you allow it, Practice turns the microphone on to show your level whenever Practice is on screen between takes. It records from Start until you press Stop, the take reaches its length limit or you leave the tab.", then where the voice goes for this build and page host (DESIGN-VOICE.md "Where audio goes"). Focus moves to the notice and back to Start when it goes.
+  - While the browser has not decided, Start opens the browser's own prompt directly. A progress notice, "Waiting for your browser", shows while the prompt is up. Its caption is "Choose Allow in its prompt to start.", then "After you allow it, Practice turns the microphone on to show your level whenever Practice is on screen between takes. It records from Start until you press Stop, the take reaches its length limit or you leave the tab.", then where the voice goes for this build and page host (Voice and copy "Where audio goes"). Focus moves to the notice and back to Start when it goes.
   - Denied: a warning plus a recovery page in place of the gauge, with browser-specific steps, Try again and "Add a recording instead".
   - No microphone: a warning, a picker reading "No microphone", and Try again on the circle, the same as Denied.
   - Disconnected mid-take: an error notice says what happened and what is kept, and takes focus. On a phone, the choice sits in Practice's action bar (Discard / Review the take) in place of the tab bar; on desktop the two actions sit on the notice. The gauge dims at the last value. A hidden tab ends the take the same way with a warning notice.
@@ -59,8 +59,8 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **Server unreachable (installed build):** an error notice that retries itself every few seconds and has a "Try now" button. The last-loaded view stays readable at reduced opacity, and actions that need the server say so ("Upload — needs the server"). A refused access key is its own error: "Your access key wasn't accepted", with Open Remote access.
 - **Destructive actions:**
   - Undo for: delete recording, delete practice take, discard or remove a recovered take, remove an earlier analyzer, **Reset to the standard gauges** (Practice layout; Practice is the only page with a layout), delete a speaker reference, delete stray files.
-  - ConfirmSheet for: remove the current analyzer, restore a backup (followed by an undo, SETTINGS.md), and discard a recap's take that was never saved or downloaded ("Keep it" / "Discard the take"; PRACTICE.md decision 11). The take's audio exists nowhere else, so it asks first.
-  - A recording is deleted from its row in the Recordings list (LIBRARY.md); a Practice take's delete takes its practice record too.
+  - Confirm sheet for: remove the current analyzer, restore a backup (followed by an undo, Settings and first run), and discard a recap's take that was never saved or downloaded ("Keep it" / "Discard the take"; Practice decision 11). The take's audio exists nowhere else, so it asks first.
+  - A recording is deleted from its row in the Recordings list (Recordings library); a Practice take's delete takes its practice record too.
 - **Empty states** sit where the content will be.
   - Progress with nothing analyzed: "Your trend starts with your first recording", with Open Practice.
   - Library: one Upload action.
@@ -68,11 +68,11 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - Speaker references: say what a reference is for, then one action.
 
 ## 5. Shell
-Revised 29 Oct 2026 with the UI overhaul (DESIGN-SHELL.md §6 is the shell's spec; this section keeps the rules that touch states).
+Revised 29 Oct 2026 with the UI overhaul (App shell §6 is the shell's spec; this section keeps the rules that touch states).
 - **Phone tab bar:** Practice · Recordings · Progress · Settings, four equal links; the center circle is gone. The phone header keeps the wordmark and the theme toggle only.
 - **Start lives in Practice.** Practice's transport holds Start, in the page at Idle; from Start until the recap resolves the transport takes the tab bar's place, with the 72 px Stop while running. The microphone opens only from Practice, after Start, so it never opens from a page that isn't showing the gauge.
 - **Practice one tap away:** from every page's tab bar, including Recordings' reading sub-page and Settings sub-pages. It isn't while a sheet is open (one tap on the scrim closes it), while a take runs (you're in Practice), or during a recap or interruption (Practice's action bar). First run has no tab bar, and its last step offers Practice live.
-- **Top bar:** at rest it shows the wordmark and the theme toggle. Scrolled, it collapses to 48 px with the page name on `--surface-1` (a surface step, not a rule). While a take runs, it reduces to the exercise and feedback chips. On a sub-page it shows Back: a chevron with the parent's name, the sub-page's title and at most two trailing actions (DESIGN-SHELL.md §6).
+- **Top bar:** at rest it shows the wordmark and the theme toggle. Scrolled, it collapses to 48 px with the page name on `--surface-1` (a surface step, not a rule). While a take runs, it reduces to the exercise and feedback chips. On a sub-page it shows Back: a chevron with the parent's name, the sub-page's title and at most two trailing actions (App shell §6).
 - **640 px and wider:** the sidebar replaces the header. It collapses to its icons while a take is in progress, from Start until the recap is saved or discarded, and expands again after. The Offline chip sits in its foot before the theme toggle.
 
 ## 6. Explain sheet: filled examples
@@ -90,10 +90,10 @@ Revised 29 Oct 2026 with the UI overhaul (DESIGN-SHELL.md §6 is the shell's spe
 - *Does every error say what happened and what to do, without apologizing?* No apologies anywhere, but two errors failed:
   - "Couldn't analyze… it may be shorter than a second, or in a format…" guessed and offered a Retry that couldn't help. It's now a row-level failure naming the reported condition, with an action that can work.
   - The stacking example's error said only "The file is still in your library". It's now an access-key error that points to the fix.
-- *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the ConfirmSheet (#1084). **Reset to the standard gauges** has undo. The other confirms are removing the analyzer and restoring a backup.
+- *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the Confirm sheet (#1084). **Reset to the standard gauges** has undo. The other confirms are removing the analyzer and restoring a backup.
 - *Does the phone shell keep Practice one tap away from everywhere?* From every page, yes. The deliberate exceptions are listed in §5. The circle's Start behavior joined Practice's decision to the shell; since 29 Oct 2026 the circle is gone and Start is Practice's own (§5).
 
 ## 8. Open items
 - The brand icon file (assets/Brand) couldn't be read from the system. The canvas uses a stand-in drawn from the README's description.
-- Resolved: the icons from every session are one list of 38 in DESIGN.md §5, the same as the Figma library's Icons page.
+- Resolved: the icons from every session are one list of 38 in Design system §5, the same as the Figma library's Icons page.
 - Practice's own interruption notices should use the kind icons above (not mic-off or plug in the icon slot), so every notice matches.

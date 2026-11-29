@@ -1,6 +1,6 @@
 # Vocal Analyzer — design system: foundations (Session 0, §1–3)
 
-Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
+Part of the Session 0 design system; [Design system](DESIGN.md) is the index.
 
 ## 1. Rationale
 
@@ -69,7 +69,7 @@ Dark ("night ink") and light ("morning paper") are peers with their own values. 
 
 Every body and label pair is ≥ 4.5 : 1 on all three surfaces; every chart line is ≥ 3 : 1. Fills (`*.fill`) are only ever behind their own ink or behind text.1.
 
-**Essential graphics.** A trace, marker or boundary edge that carries a reading reaches 3 : 1 against the background it is drawn on, measured after alpha compositing, in both themes. A fill below 3 : 1 (the light in-zone, a band lozenge) carries an edge or a word that does reach it. `tests/test_web/graphic-contrast.test.mjs` composites each named graphic from `tokens.css` and checks it; a graphic added to a component gets a row there.
+**Essential graphics.** A trace, marker or boundary edge that carries a reading reaches 3 : 1 against the background it is drawn on, measured after alpha compositing, in both themes. A fill below 3 : 1 (the light in-zone, a band lozenge) carries an edge or a word that does reach it. The graphic contrast test composites each named graphic from the shipped design tokens. Add a case for each new graphic.
 
 ### 2.3 Rules
 
@@ -86,7 +86,7 @@ Every body and label pair is ≥ 4.5 : 1 on all three surfaces; every chart line
   | Action | buttons, links, the circles, focus | accent (ink) |
   | Error | error notices and field errors | error.* |
 
-  A prescribed shape fills sage only while the voice is inside it (PRACTICE.md); before and between takes it is neutral. Inside is never color alone: the lozenge fills and the status word says "inside", or the marker sits within the zone.
+  A prescribed shape fills sage only while the voice is inside it (Practice); before and between takes it is neutral. Inside is never color alone: the lozenge fills and the status word says "inside", or the marker sits within the zone.
 - **Reference ranges** are drawn on no surface until the help sheet describes them (2026-10-29 UI review, Phase 0); the web payloads still carry them. No hue is attached to either end of them.
 - **Hue is never the only carrier.** Inside = filled lozenge; outside = connector whose length is the distance; practice vs reading on charts = dashed vs solid; A vs B in compare = full vs the same hue at opacity 0.45.
 - **No hairlines between sections.** `line` is for control edges and chart baselines. Separation is surface steps and space.

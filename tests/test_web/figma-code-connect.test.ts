@@ -47,3 +47,25 @@ test('classes shown in Code Connect examples have shipped selectors', () => {
   }
   assert.equal(missing.size, 0, `Code Connect classes missing from shipped CSS:\n${[...missing].sort().join('\n')}`);
 });
+
+test('redesign spec names components outside the naming convention section', () => {
+  const mentions: string[] = [];
+  const classes = new Set<string>();
+  for (const path of globSync('docs/design/redesign/**/*.md', { cwd: root }).sort()) {
+    let namingLevel = 0;
+    for (const [index, line] of read(path).split('\n').entries()) {
+      const heading = line.match(/^(#{1,6})\s+(.+?)\s*$/);
+      if (heading && heading[1].length <= namingLevel) namingLevel = 0;
+      if (heading?.[2] === 'Naming convention') namingLevel = heading[1].length;
+      if (namingLevel) continue;
+      for (const [, , span] of line.matchAll(/(\x60+)([^\x60]+)\1/g)) {
+        const name = span.match(/^\.?([\w-]+)$/)?.[1];
+        if (!name || !selectors.has(name)) continue;
+        classes.add(name);
+        mentions.push(`${path}:${index + 1}: .${name}`);
+      }
+    }
+  }
+  assert.equal(mentions.length, 0,
+    `${mentions.length} CSS class mentions (${classes.size} distinct) in the redesign spec:\n${mentions.join('\n')}`);
+});

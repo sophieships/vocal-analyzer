@@ -8,7 +8,7 @@ The Figma files are in one folder in the maintainer's Figma account and are not 
 | Vocal Analyzer — App | Screens built from library instances, one page per surface (Home, Studio, Practice, Settings & first run, System states), plus Explorations and Archive. |
 | Vocal Analyzer — Flows & feedback | FigJam: user flows, the feedback inbox and open questions. For thinking and sticky notes, not final designs. |
 
-Source of truth: the spec in `docs/design/redesign/` and the token file [`src/vocal_analyzer/web/static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css) win over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
+Source of truth: the [redesign spec](README.md) and the shipped design tokens win over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
 
 ## How the folder is organized, and why
 
@@ -35,22 +35,22 @@ All Sections are "Ready for review". Each holds the screen in Dark and its Light
 
 ## Conventions in the files
 
-- Colors, spacing and radii are variables. The `Color` collection has Dark and Light modes. Each variable's Web code syntax is its CSS name in `src/vocal_analyzer/web/static/tokens.css` (for example `var(--status-in-fill)`), including the `va-` names that file uses where Figma's name collides (README.md, "Token names that differ from Figma"): `line` is `var(--va-line)`, `radius/sm` is `var(--va-radius-sm)` and `radius/xs` is `var(--va-radius-xs)`.
+- Colors, spacing and radii are variables. The `Color` collection has Dark and Light modes. Each variable's Web code syntax is its shipped CSS custom property (for example `var(--status-in-fill)`), including the prefixed names used where Figma's name collides (Redesign spec, "Token names that differ from Figma"): `line` is `var(--va-line)`, `radius/sm` is `var(--va-radius-sm)` and `radius/xs` is `var(--va-radius-xs)`.
 - A frame switches theme by changing its variable mode (select the frame, then Layer panel → Apply variable mode). Screens are drawn once in Dark and copied into Light, never redrawn.
-- Components are named as in the component → class table in `README.md`, and each description names its CSS class. Variant properties use `Property=Value` (for example `Style=Primary, Size=Dense, State=Default`).
+- Component descriptions give the library component name. Code Connect supplies examples for components with a shipped counterpart. Variant properties use `Property=Value` (for example `Style=Primary, Size=Dense, State=Default`).
 - Text is set with text styles (Atkinson Hyperlegible Next) and never by hand.
 - Band-scales: to place a value on an instance, set padding on its rows (Design panel → Auto layout). Band row: left = where the band starts, right = the space after it ends. Dot row: left = the value minus half the dot. Connector row: from the dot to the nearest band edge. Figma can't resize layers inside an instance, which is why it's padding. In the App file each band-scale's layer name records its values ("Band-scale · band 0.333–0.667 · dot 0.548").
 - Don't detach instances. If a component can't do something, change the component in the library, or note it on the library's Parking lot page.
 - Every color, padding, gap and corner radius inside the components is a variable, as are control heights. Plain numbers remain only for drawing geometry (icon sizes, the switch knob, chart demo data), band-scale positions and fixed component widths.
-- Dev Mode (Shift + D) is the handoff view: variables show their CSS names, component descriptions name the `va-` class, and annotations (Accessibility, Development) carry aria roles, hit areas and behavior rules.
+- Dev Mode (Shift + D) is the handoff view: variables show their CSS names, Code Connect shows the app’s builder call or markup, and annotations (Accessibility, Development) carry aria roles, hit areas and behavior rules.
 - Manual step still open: switch on Tabular figures in the Number/* and Display/* text styles (Type settings → Details → Numbers). The plugin API can't set OpenType features.
 - Draft copy is flagged in the library's Parking lot (rating question, evidence-tier sentences, Explain sheet sample).
 
 ## Library contents (v1.2, published 18 Oct 2026)
 
 Foundations: Color (Dark/Light), Layout (space with half steps, radius, size, gutter, band-scale geometry, chart, motion), 26 text styles, 4 effect styles, 38 icons + brand mark.
-Components: Band-scale (Inline, Standing, Hero — In, Near, Out, No band, Low confidence), Status pill, Live readout, Live gauge (In, Near, Out), Chart/Trend, Chart/Legend, Timeline/Desktop, Button, Action circle (Practice, Start, Try again, Play, Stop), Switch, Segmented control, Field, Select, Explain control, Rating, Radio option (Desktop, Phone), Stepper, Chip, Delta, Standing, List row, Next card, Section header, Notice, Undo bar, Explain sheet, Evidence tier, Confirm sheet, Empty state, Skeleton, Blind card, Header/Desktop, Header/Phone (Rest, Scrolled, Running), Tab bar, Transport.
+Components: Band-scale/Inline, Band-scale/Standing and Band-scale/Hero (In, Near, Out, No band, with Low confidence on Standing and Hero), Status pill, Live readout, Live gauge (In, Near, Out), Chart/Trend, Chart/Legend, Timeline/Desktop, Button, Action circle (Practice, Start, Try again, Play, Stop), Switch, Segmented/Segment, Segmented control, Field, Select, Explain control, Rating/Option, Rating, Radio option (Desktop, Phone), Stepper/Segment, Stepper, Chip, Delta, Standing, List row, Next card, Section header, Notice, Undo bar, Explain sheet, Evidence tier, Confirm sheet, Empty state, Skeleton, Blind card, Header/Desktop, Header/Phone (Rest, Scrolled, Running), Tab bar, Transport.
 
 Changed since v1.1: half-step spacing and small radii as variables; band-scale positions set by padding; Radio option Layout=Phone; tokenized component internals.
 
-Changed for v1.3 (26 Oct 2026, in the library file and waiting to be published): Evidence tier has the five tiers of DESIGN.md §5 and no "n of 4" counter; component descriptions name the shipped classes (`.va-band-scale`, `.va-status-pill`, `.va-gauge` with its `.lg-*` parts, `.va-explain-sheet`, `.va-nav__link`) and the D10 scale; descriptions that showed `&quot;` as text are fixed; the Cover's version chip reads v1.3. The variables already matched `tokens.css`. Opacity variables are percentages in Figma (`chart/older-take-opacity` = 45) where CSS uses fractions (`--chart-older-take-alpha: .45`).
+Changed for v1.3 (26 Oct 2026, in the library file and waiting to be published): Evidence tier has the five tiers of Design system §5 and no "n of 4" counter; component descriptions recorded the implementation and the D10 scale; descriptions that showed `&quot;` as text are fixed; the Cover's version chip reads v1.3. The variables already matched the shipped design tokens. Opacity variables are percentages in Figma (`chart/older-take-opacity` = 45) where CSS uses fractions (`--chart-older-take-alpha: .45`).
