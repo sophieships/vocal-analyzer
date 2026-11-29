@@ -9,7 +9,7 @@ const description = state === 'current' ? 'current step' : state;
 
 export default {
   id: 'stepper/segment',
-  example: figma.html`<li class="va-stepper__step" data-state="${state}"${current}>
+  example: figma.code`<li class="va-stepper__step" data-state="${state}"${current}>
   <span class="va-stepper__segment" aria-hidden="true"></span>
   <span class="va-stepper__label">Warmup</span>
   <span class="sr-only">, ${description}</span>

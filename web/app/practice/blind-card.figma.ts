@@ -4,7 +4,7 @@ import figma from 'figma';
 
 export default {
   id: 'blind-card',
-  example: figma.html`<div class="va-blind">
+  example: figma.code`<div class="va-blind">
   <p class="va-blind__title">Just you and your ear.</p>
   <div class="va-blind__card">
     <p class="va-blind__label">Listen for</p>

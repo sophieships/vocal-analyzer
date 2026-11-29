@@ -8,5 +8,5 @@ const selected = instance.getEnum('Selected', { False: 'false', True: 'true' });
 
 export default {
   id: 'segmented/segment',
-  example: figma.html`<button class="va-seg__btn" type="button" aria-pressed="${selected}">${label}</button>`,
+  example: figma.code`<button class="va-seg__btn" type="button" aria-pressed="${selected}">${label}</button>`,
 };

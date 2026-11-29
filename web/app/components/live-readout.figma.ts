@@ -9,7 +9,7 @@ const phrase = status === 'in' ? 'inside your band' : '46 Hz under your band';
 
 export default {
   id: 'live-readout',
-  example: figma.html`<div class="va-gauge__readout">
+  example: figma.code`<div class="va-gauge__readout">
   <span class="lg-number">
     <span class="lg-placeholder" aria-hidden="true">– – –</span>
     <span class="lg-value">${value}</span><span class="lg-unit">Hz</span>

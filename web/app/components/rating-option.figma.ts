@@ -3,12 +3,11 @@
 import figma from 'figma';
 
 const instance = figma.selectedInstance;
-const checked = instance.getEnum('Selected', { False: '', True: ' checked' });
+const selected = instance.getEnum('Selected', { False: false, True: true });
+const paint = selected ? figma.code`\ncontrol.set(3);` : '';
 
 export default {
   id: 'rating/option',
-  example: figma.html`<label class="va-rating__option">
-  <input class="va-rating__input" type="radio" name="rating" value="3" aria-label="3 of 5"${checked}>
-  <span aria-hidden="true">3</span>
-</label>`,
+  example: figma.code`const control = rating({ question, low, high, onRate });${paint}
+control.radios[2];`,
 };
