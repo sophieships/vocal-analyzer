@@ -280,6 +280,22 @@ test("the Today's session entry wraps at phone width and 200% text and stays one
   expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(picker.x + picker.width);
 });
 
+test('Tab draws a visible outline on the Practice exercise picker in forced colors', async ({ page }) => {
+  await skipWithoutFileSystem(page);
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openPractice(page);
+  const select = page.getByRole('combobox', { name: 'Exercise', exact: true });
+  const face = page.locator('.va-exercise-picker__main');
+  await select.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(face).toHaveCSS('outline-style', 'none');
+
+  await page.keyboard.press('Tab');
+  await expect(select).toBeFocused();
+  await expect(face).toHaveCSS('outline-style', 'solid');
+  await expect(face).toHaveCSS('outline-width', '2px');
+});
+
 // The phone fold (#1085): at the top of a reading, what must show above the player docked on the
 // tab bar. The release's fixture runtime presents a saved report unchanged. Each fit below that
 // overruns is marked failing with its overrun, measured in Chromium, until the layout fits. The

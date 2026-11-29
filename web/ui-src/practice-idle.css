@@ -10,9 +10,9 @@
     flex-direction: column;
     gap: 0.5rem;
     padding: 0.75rem 1rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--va-line);
     border-radius: 14px;
-    background: var(--raise);
+    background: var(--surface-1);
   }
   .va-exercise-picker__main {
     position: relative;
@@ -43,7 +43,7 @@
   .va-exercise-picker__title {
     font-size: 1.05rem;
     font-weight: 600;
-    color: var(--chalk);
+    color: var(--text-1);
   }
   .va-exercise-picker__caption {
     color: var(--text-2);
@@ -76,9 +76,15 @@
     cursor: pointer;
   }
   .va-exercise-picker__main:has(:focus-visible) {
-    outline: 2px solid var(--focus, var(--amber-ink));
-    outline-offset: 4px;
-    border-radius: 8px;
+    outline: none;
+    border-radius: var(--va-radius-sm);
+    box-shadow: var(--shadow-focus);
+  }
+  @media (forced-colors: active) {
+    .va-exercise-picker__main:has(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
   }
   .va-exercise-picker[data-guided] .va-exercise-picker__main > svg {
     display: none;
