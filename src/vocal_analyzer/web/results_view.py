@@ -85,7 +85,7 @@ def _result_with_live_metrics(
         refreshed["summary"] = presentation.present_summary(
             result, effective_profile, show_classification=load_config().show_classification
         )
-    except Exception:
+    except Exception:  # noqa: BLE001 - keep the saved summary if regeneration fails
         logger.warning(
             "Serving session %s's stored summary: the live-profile summary "
             "rebuild failed (metrics/targets were still rebuilt).",

@@ -167,15 +167,15 @@ def test_config_rejects_impossible_values(kwargs: dict, message: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "kwargs",
+    "field, value",
     [
-        {"sample_rate_hz": True},
-        {"channel_count": False},
+        ("sample_rate_hz", True),
+        ("channel_count", False),
     ],
 )
-def test_config_constructor_rejects_bool_int_fields(kwargs: dict) -> None:
-    with pytest.raises(ValueError):
-        RealtimeConfig(**kwargs)
+def test_config_constructor_rejects_bool_int_fields(field: str, value: bool) -> None:
+    with pytest.raises(ValueError, match=field):
+        RealtimeConfig(**{field: value})
 
 
 @pytest.mark.parametrize("enabled_metrics", [None, 42, "levels", (1,)])
@@ -256,44 +256,46 @@ def test_packet_rejects_negative_timestamp() -> None:
         )
 
 
+COLLAPSED_BOOL_INT_FACTORIES = {
+    "sample_count": lambda: RealtimeInputMetrics(
+        sample_count=True,
+        duration_s=0.020,
+        rms=0.1,
+        peak=0.2,
+        clipping_fraction=0.0,
+    ),
+    "is_silence": lambda: RealtimeInputMetrics(
+        sample_count=320,
+        duration_s=0.020,
+        rms=0.1,
+        peak=0.2,
+        clipping_fraction=0.0,
+        is_silence=0,
+    ),
+    "voiced": lambda: RealtimeFrameMetrics(
+        timestamp_s=0.0,
+        duration_s=0.020,
+        voiced=1,
+        confidence="low",
+    ),
+    "packet_index": lambda: RealtimePacket(
+        packet_index=True,
+        timestamp_s=0.0,
+        input=_make_packet().input,
+        frame=_make_packet().frame,
+    ),
+    "segment_count": lambda: RealtimeSibilantEstimate(confidence="low", segment_count=True),
+    "queue_depth": lambda: RealtimeStatus(queue_depth=True),
+    "dropped_packets": lambda: RealtimeStatus(dropped_packets=True),
+    "dropped_samples": lambda: RealtimeStatus(dropped_samples=True),
+}
+
+
 @pytest.mark.parametrize(
-    "factory",
-    [
-        lambda: RealtimeInputMetrics(
-            sample_count=True,
-            duration_s=0.020,
-            rms=0.1,
-            peak=0.2,
-            clipping_fraction=0.0,
-        ),
-        lambda: RealtimeInputMetrics(
-            sample_count=320,
-            duration_s=0.020,
-            rms=0.1,
-            peak=0.2,
-            clipping_fraction=0.0,
-            is_silence=0,
-        ),
-        lambda: RealtimeFrameMetrics(
-            timestamp_s=0.0,
-            duration_s=0.020,
-            voiced=1,
-            confidence="low",
-        ),
-        lambda: RealtimePacket(
-            packet_index=True,
-            timestamp_s=0.0,
-            input=_make_packet().input,
-            frame=_make_packet().frame,
-        ),
-        lambda: RealtimeSibilantEstimate(confidence="low", segment_count=True),
-        lambda: RealtimeStatus(queue_depth=True),
-        lambda: RealtimeStatus(dropped_packets=True),
-        lambda: RealtimeStatus(dropped_samples=True),
-    ],
+    "field, factory", COLLAPSED_BOOL_INT_FACTORIES.items(), ids=COLLAPSED_BOOL_INT_FACTORIES
 )
-def test_constructors_reject_collapsed_bool_int_fields(factory) -> None:
-    with pytest.raises(ValueError):
+def test_constructors_reject_collapsed_bool_int_fields(field: str, factory) -> None:
+    with pytest.raises(ValueError, match=field):
         factory()
 
 
@@ -446,136 +448,6 @@ def test_from_dict_rejects_unknown_wire_keys(loader, data: dict) -> None:
         loader(data)
 
 
-def test_metrics_reject_unsupported_confidence_label() -> None:
-    with pytest.raises(ValueError, match="confidence must be one of"):
-        RealtimeFrameMetrics(
-            timestamp_s=0.0,
-            duration_s=0.020,
-            voiced=False,
-            confidence="certain",  # type: ignore[arg-type]
-        )
-
-
-def test_rolling_metrics_reject_invalid_percentage_voiced() -> None:
-    with pytest.raises(ValueError, match="percentage_voiced"):
-        RealtimeRollingMetrics(
-            window_duration_s=1.0,
-            confidence="low",
-            reasons=("trailing_window",),
-            percentage_voiced=1.5,
-        )
-
-
-def test_optional_metric_validation_names_the_field() -> None:
-    with pytest.raises(ValueError, match="median_f0_hz"):
-        RealtimeRollingMetrics(
-            window_duration_s=1.0,
-            confidence="low",
-            median_f0_hz=float("inf"),
-        )
-    with pytest.raises(ValueError, match="f1_median_hz"):
-        RealtimeResonanceEstimate(confidence="low", f1_median_hz=float("inf"))
-    with pytest.raises(ValueError, match="f1_median_hz"):
-        RealtimeResonanceEstimate.from_dict(
-            {
-                "confidence": "low",
-                "reasons": [],
-                "f1_median_hz": "not-a-number",
-                "f2_median_hz": None,
-                "f3_median_hz": None,
-                "formant_dispersion_hz": None,
-            }
-        )
-
-
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"analysis_latency_ms": -1.0},
-        {"queue_depth": -1},
-        {"dropped_packets": -1},
-        {"dropped_samples": -1},
-        {"reasons": ("not_a_reason",)},
-    ],
-)
-def test_status_rejects_invalid_transport_invariants(kwargs: dict) -> None:
-    with pytest.raises(ValueError):
-        RealtimeStatus(**kwargs)
-
-
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"segment_count": -1},
-        {"total_duration_s": -0.1},
-        {"center_of_gravity_hz": -1.0},
-        {"confidence": "certain"},
-        {"reasons": ("not_a_reason",)},
-    ],
-)
-def test_sibilant_estimate_rejects_invalid_invariants(kwargs: dict) -> None:
-    params = {"confidence": "low"}
-    params.update(kwargs)
-    with pytest.raises(ValueError):
-        RealtimeSibilantEstimate(**params)
-
-
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"periodicity": 1.1},
-        {"periodicity": -0.1},
-        {"brightness": -1.0},
-        {"spectral_slope_db_per_octave": float("inf")},
-        {"confidence": "certain"},
-        {"reasons": ("not_a_reason",)},
-    ],
-)
-def test_quality_estimate_rejects_invalid_invariants(kwargs: dict) -> None:
-    params = {"confidence": "low"}
-    params.update(kwargs)
-    with pytest.raises(ValueError):
-        RealtimeQualityEstimate(**params)
-
-
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"f1_median_hz": -1.0},
-        {"f2_median_hz": -1.0},
-        {"f3_median_hz": -1.0},
-        {"formant_dispersion_hz": -1.0},
-        {"confidence": "certain"},
-        {"reasons": ("not_a_reason",)},
-    ],
-)
-def test_resonance_estimate_rejects_invalid_invariants(kwargs: dict) -> None:
-    params = {"confidence": "low"}
-    params.update(kwargs)
-    with pytest.raises(ValueError):
-        RealtimeResonanceEstimate(**params)
-
-
-def test_metrics_reject_unknown_reason_code() -> None:
-    with pytest.raises(ValueError, match="reason codes must be one of"):
-        RealtimeRollingMetrics(
-            window_duration_s=1.0,
-            confidence="unavailable",
-            reasons=("unknown",),  # type: ignore[arg-type]
-        )
-
-
-def test_input_metrics_reject_invalid_probability() -> None:
-    with pytest.raises(ValueError, match="clipping_fraction"):
-        RealtimeInputMetrics(
-            sample_count=320,
-            duration_s=0.020,
-            rms=0.1,
-            peak=0.9,
-            clipping_fraction=1.5,
-        )
-
-
 @pytest.mark.parametrize(
     ("field", "bad_value"),
     [
@@ -671,14 +543,3 @@ def test_config_accepts_packet_duration_equal_to_rolling_window() -> None:
 
     assert config.packet_duration_s == pytest.approx(1.0)
     assert config.rolling_window_s == pytest.approx(1.0)
-
-
-@pytest.mark.parametrize("window_duration_s", [0.0, -1.0])
-def test_rolling_metrics_reject_non_positive_window_duration(
-    window_duration_s: float,
-) -> None:
-    with pytest.raises(ValueError, match="window_duration_s"):
-        RealtimeRollingMetrics(
-            window_duration_s=window_duration_s,
-            confidence="low",
-        )

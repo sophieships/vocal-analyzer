@@ -232,7 +232,7 @@ def test_enrollment_direct_construction_rejects_empty_string_field(field: str) -
     ],
 )
 def test_sanitize_name_rejects_invalid(bad_name: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="enrollment name"):
         sanitize_name(bad_name)
 
 

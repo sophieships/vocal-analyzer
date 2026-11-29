@@ -134,10 +134,7 @@ def transcribe(
             f"  Details: {e}"
         )
         raise typer.Exit(1) from None
-    except Exception as e:
-        # Catch-all so an unexpected error in the engine produces a clean
-        # one-line error and exit code 1, not a multi-screen Python
-        # traceback. The exception type is included for debuggability.
+    except Exception as e:  # noqa: BLE001 - report unexpected backend errors at the CLI boundary
         console.print(
             f"[red]Error:[/red] Transcription failed unexpectedly ({type(e).__name__}): {e}"
         )

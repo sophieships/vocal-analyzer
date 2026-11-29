@@ -59,7 +59,7 @@ def _receive_json_with_timeout(websocket, *, timeout_s: float) -> dict:
     def receive() -> None:
         try:
             results.put((True, websocket.receive_json()))
-        except BaseException as exc:
+        except BaseException as exc:  # noqa: BLE001 - forward worker failures to the test
             results.put((False, exc))
 
     Thread(target=receive, daemon=True).start()

@@ -340,21 +340,21 @@ def test_persist_config_update_saves_analysis_modes_and_keeps_other_fields(
 
 
 @pytest.mark.parametrize(
-    "update",
+    "update, field",
     [
-        {"pitch_floor": 700.0},
-        {"pitch_floor": 300.0, "pitch_ceiling": 200.0},
+        ({"pitch_floor": 700.0}, "pitch_floor"),
+        ({"pitch_floor": 300.0, "pitch_ceiling": 200.0}, "pitch_ceiling"),
         # Per vowel alone drops the whole-recording formants history compares.
-        {"formant_mode": "per_vowel"},
-        {"sibilant_method": "ultrasound"},
+        ({"formant_mode": "per_vowel"}, "formant_mode"),
+        ({"sibilant_method": "ultrasound"}, "sibilant_method"),
     ],
 )
 def test_persist_config_update_rejects_invalid_analysis_defaults(
-    tmp_path: Path, update: dict[str, object]
+    tmp_path: Path, update: dict[str, object], field: str
 ) -> None:
     config_path = tmp_path / "config.toml"
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=field):
         persist_config_update(path=config_path, **update)  # type: ignore[arg-type]
     assert not config_path.exists()
 

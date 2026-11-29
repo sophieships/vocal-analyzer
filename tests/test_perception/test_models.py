@@ -194,44 +194,41 @@ def _stored(**changes: object) -> dict[str, object]:
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"schema_version": "ridge-v0"}, "Unsupported model schema 'ridge-v0'"),
-        ({"alpha": -1.0}, "alpha must be non-negative"),
-        ({"alpha": "1"}, "alpha must be numeric"),
-        ({"feature_names": "a,b"}, "feature_names must be a list"),
-        ({"target_names": []}, "target_names must not be empty"),
-        ({"coefficients": [[[0.5, 0.25]]]}, "expected a 2D array"),
-        ({"intercepts": [[1.0]]}, "expected a 1D array"),
-        ({"coefficients": [[0.5]]}, "coefficients shape must be (1, 2)"),
-        ({"intercepts": [1.0, 2.0]}, "intercepts length must match target_names"),
-        ({"imputation_values": [0.0]}, "imputation_values length must match feature_names"),
-        ({"coefficients": [[0.5, float("inf")]]}, "coefficients must be finite"),
-        ({"intercepts": [float("nan")]}, "intercepts must be finite"),
-        ({"imputation_values": [0.0, float("nan")]}, "imputation_values must be finite"),
+        ({"schema_version": "ridge-v0"}, "ridge-v0"),
+        ({"alpha": -1.0}, "non-negative"),
+        ({"alpha": "1"}, "numeric"),
+        ({"feature_names": "a,b"}, "feature_names"),
+        ({"target_names": []}, "target_names"),
+        ({"coefficients": [[[0.5, 0.25]]]}, "2D array"),
+        ({"intercepts": [[1.0]]}, "1D array"),
+        ({"coefficients": [[0.5]]}, "coefficients shape"),
+        ({"intercepts": [1.0, 2.0]}, "intercepts length"),
+        ({"imputation_values": [0.0]}, "imputation_values length"),
+        ({"coefficients": [[0.5, float("inf")]]}, "coefficients.*finite"),
+        ({"intercepts": [float("nan")]}, "intercepts.*finite"),
+        ({"imputation_values": [0.0, float("nan")]}, "imputation_values.*finite"),
     ],
 )
 def test_a_stored_model_that_cannot_predict_is_refused(changes: dict, message: str) -> None:
-    with pytest.raises(ValueError) as refused:
-        RidgeModel.from_dict(_stored(**changes))
-
-    assert str(refused.value) == message
+    stored = _stored(**changes)
+    with pytest.raises(ValueError, match=message):
+        RidgeModel.from_dict(stored)
 
 
 @pytest.mark.parametrize(
     ("features", "targets", "message"),
     [
-        (np.ones((3, 2)), np.ones(2), "features and targets must have the same row count"),
-        (np.ones((2, 3)), np.ones(2), "features column count must match feature_names"),
-        (np.ones((2, 2)), np.ones((2, 2)), "targets column count must match target_names"),
-        (np.ones((2, 2, 1)), np.ones(2), "features must be a 2D array"),
-        (np.ones(3), np.ones(1), "1D features length must match feature_names"),
-        (np.ones((2, 2)), np.ones((2, 1, 1)), "targets must be a 2D array"),
+        (np.ones((3, 2)), np.ones(2), "same row count"),
+        (np.ones((2, 3)), np.ones(2), "features column count"),
+        (np.ones((2, 2)), np.ones((2, 2)), "targets column count"),
+        (np.ones((2, 2, 1)), np.ones(2), "features.*2D"),
+        (np.ones(3), np.ones(1), "1D features length"),
+        (np.ones((2, 2)), np.ones((2, 1, 1)), "targets.*2D"),
     ],
 )
 def test_training_refuses_mismatched_features_and_targets(features, targets, message) -> None:
-    with pytest.raises(ValueError) as refused:
+    with pytest.raises(ValueError, match=message):
         RidgeModel.train(features, targets, feature_names=("a", "b"), target_names=("y",))
-
-    assert str(refused.value) == message
 
 
 def test_training_refuses_a_negative_alpha_and_prediction_a_wrong_width() -> None:

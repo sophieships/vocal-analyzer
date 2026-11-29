@@ -45,8 +45,9 @@ def test_viterbi_backtracks_through_more_states_than_an_int8_holds() -> None:
 
 
 def test_viterbi_refuses_more_tokens_than_frames_can_hold() -> None:
-    with pytest.raises(ValueError):
-        ctc_viterbi(_log_probs([[0.1, 0.9], [0.1, 0.9]]), [1, 1], blank=0)
+    log_probs = _log_probs([[0.1, 0.9], [0.1, 0.9]])
+    with pytest.raises(ValueError, match="frames cannot hold"):
+        ctc_viterbi(log_probs, [1, 1], blank=0)
 
 
 def test_the_wildcard_emits_each_frames_best_non_blank_token() -> None:
@@ -96,7 +97,7 @@ def test_the_checkpointed_trellis_gives_the_plain_trellis_path(ties: bool) -> No
         try:
             expected = _plain_viterbi(log_probs, tokens, 0).tolist()
         except ValueError:
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="frames cannot hold"):
                 ctc_viterbi(log_probs, tokens, 0)
             continue
         for every in (None, 1, 2, 3, 5, 7, max(1, frames - 1), frames, frames + 1):

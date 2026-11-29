@@ -59,7 +59,7 @@ def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
                 "preferences": preferences,
                 "expected": expected,
             })
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown_profile"):
         entry._profile("unknown_profile", {})
     fixture = tmp_path / "target-cases.json"
     fixture.write_text(json.dumps(cases, allow_nan=False))

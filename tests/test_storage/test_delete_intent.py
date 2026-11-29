@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -89,11 +90,11 @@ def test_delete_fails_and_keeps_the_job_when_the_intent_marker_cannot_be_written
     (job_dir / "audio.wav").write_bytes(b"RIFF")
     _fail_marker_writes(monkeypatch)
 
+    delete = (
+        store.delete if operation == "delete" else partial(store.delete_if_status, status="error")
+    )
     with pytest.raises(DeleteIntentError) as raised:
-        if operation == "delete":
-            store.delete("saved1")
-        else:
-            store.delete_if_status("saved1", "error")
+        delete("saved1")
 
     assert raised.value.job_id == "saved1"
     assert raised.value.path == job_dir / ".delete-intent"

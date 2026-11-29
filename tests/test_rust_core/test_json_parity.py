@@ -144,9 +144,8 @@ def test_a_non_finite_float_is_refused_without_allow_nan() -> None:
 def test_malformed_text_is_rejected_as_json_loads_rejects_it(text: str, message: str) -> None:
     with pytest.raises(json.JSONDecodeError):
         json.loads(text)
-    with pytest.raises(ValueError) as rejected:
+    with pytest.raises(ValueError, check=lambda error: str(error) == message):
         _roundtrip(text)
-    assert str(rejected.value) == message
 
 
 def test_a_lone_surrogate_is_rejected() -> None:

@@ -39,11 +39,10 @@ class TestSetupFixture:
         monkeypatch.setattr(perf_setup, "DEFAULT_FIXTURE", tmp_path / "sample-recording.wav")
         monkeypatch.setattr(perf_setup, "ensure_perf_layout", lambda: None)
 
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match=r"Unsupported format '\.txt'") as excinfo:
             perf_setup.setup_fixture(source)
 
         message = str(excinfo.value)
-        assert "Unsupported format '.txt'" in message
         assert ".wav" in message
         assert ".mp3" in message
 

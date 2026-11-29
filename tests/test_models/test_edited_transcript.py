@@ -320,20 +320,32 @@ def test_an_edit_stored_before_joined_words_reads_and_stores_back_as_it_was():
 
 
 @pytest.mark.parametrize(
-    "change",
+    "change, message",
     [
-        {"schema": 2},
-        {"edited_at": ""},
-        {"words": [{"text": "hey", "start": 0, "end": 0.5}]},
-        {"words": [{"text": "hey", "start": 0.6, "end": 0.5, "changed": False}]},
-        {"whisper_words": [{"text": "hi", "start": float("nan"), "end": 0.5}]},
-        {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "probability": 1.5}]},
-        {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "probability": "high"}]},
-        {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "joins_previous": 1}]},
-        {"consumed_by": {"method_version": "1", "job_id": "abc"}},
+        ({"schema": 2}, "schema"),
+        ({"edited_at": ""}, "edited_at"),
+        ({"words": [{"text": "hey", "start": 0, "end": 0.5}]}, "boolean changed"),
+        ({"words": [{"text": "hey", "start": 0.6, "end": 0.5, "changed": False}]}, "words.*finite"),
+        (
+            {"whisper_words": [{"text": "hi", "start": float("nan"), "end": 0.5}]},
+            "whisper_words.*finite",
+        ),
+        (
+            {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "probability": 1.5}]},
+            "probability",
+        ),
+        (
+            {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "probability": "high"}]},
+            "probability",
+        ),
+        (
+            {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "joins_previous": 1}]},
+            "joins_previous",
+        ),
+        ({"consumed_by": {"method_version": "1", "job_id": "abc"}}, "consumed_by"),
     ],
 )
-def test_a_malformed_stored_shape_is_refused(change):
+def test_a_malformed_stored_shape_is_refused(change, message):
     stored = {
         "schema": 1,
         "edited_at": "2026-10-31T09:00:00Z",
@@ -343,5 +355,5 @@ def test_a_malformed_stored_shape_is_refused(change):
         **change,
     }
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         EditedTranscript.from_dict(stored)

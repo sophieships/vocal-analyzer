@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from pathlib import Path
 
 import pytest
@@ -55,14 +56,13 @@ def test_hf_rows_requires_rows_list_with_context(
     monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(hf_rows_source, "_fetch_json", lambda _url: {"rows": {}})
 
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="rows to be a list") as exc_info:
         hf_rows_source._copy_hf_rows_entries(spec, manifest, list(manifest.entries))
 
     message = str(exc_info.value)
     assert "dataset=Thorsten-Voice/TV-44kHz-Full" in message
     assert "config=TV-2021.02-Neutral" in message
     assert "offset=0" in message
-    assert "rows to be a list" in message
 
 
 @pytest.mark.parametrize(
@@ -94,11 +94,10 @@ def test_hf_rows_rejects_invalid_row_fields_with_actionable_errors(
     monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(hf_rows_source, "_fetch_json", lambda _url: {"rows": [row_payload]})
 
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match=re.escape(expected_fragment)) as exc_info:
         hf_rows_source._copy_hf_rows_entries(spec, manifest, list(manifest.entries))
 
     message = str(exc_info.value)
-    assert expected_fragment in message
     assert "dataset=Thorsten-Voice/TV-44kHz-Full" in message
     assert "config=TV-2021.02-Neutral" in message
     assert "offset=0" in message
@@ -134,12 +133,11 @@ def test_hf_rows_rejects_non_http_audio_urls(
         },
     )
 
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="http or https") as exc_info:
         hf_rows_source._copy_hf_rows_entries(spec, manifest, list(manifest.entries))
 
     message = str(exc_info.value)
     assert "row.audio[0].src" in message
-    assert "http or https" in message
     assert audio_src in message
 
 
