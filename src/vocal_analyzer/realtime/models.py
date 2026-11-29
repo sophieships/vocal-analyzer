@@ -8,6 +8,7 @@ from math import isfinite
 from typing import Any, Final, Literal, TypeAlias
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseFrameScore
+from vocal_analyzer.realtime import wire_keys
 
 REALTIME_CONFIG_SCHEMA: Final[str] = "realtime-config-v1"
 REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v2"
@@ -181,32 +182,8 @@ def _coerce_enabled_metrics(metrics: Iterable[str]) -> tuple[RealtimeMetricName,
     return tuple(coerced)
 
 
-def _reject_unknown_keys(
-    dto_name: str,
-    data: Mapping[str, Any],
-    allowed_keys: set[str],
-) -> None:
-    unknown = sorted(set(data) - allowed_keys)
-    if unknown:
-        raise ValueError(f"{dto_name} contains unsupported keys: " + ", ".join(unknown))
-
-
-def _require_wire_key(dto_name: str, data: Mapping[str, Any], key: str) -> None:
-    if key not in data:
-        raise ValueError(f"{dto_name} requires {key!r}")
-
-
-def _require_wire_keys(
-    dto_name: str,
-    data: Mapping[str, Any],
-    keys: Iterable[str],
-) -> None:
-    for key in keys:
-        _require_wire_key(dto_name, data, key)
-
-
 def _require_string(dto_name: str, data: Mapping[str, Any], key: str) -> str:
-    _require_wire_key(dto_name, data, key)
+    wire_keys.require_wire_key(dto_name, data, key)
     value = data[key]
     if not isinstance(value, str):
         raise ValueError(f"{dto_name} field {key!r} must be a string")
@@ -214,7 +191,7 @@ def _require_string(dto_name: str, data: Mapping[str, Any], key: str) -> str:
 
 
 def _require_int(dto_name: str, data: Mapping[str, Any], key: str) -> int:
-    _require_wire_key(dto_name, data, key)
+    wire_keys.require_wire_key(dto_name, data, key)
     return _validate_strict_int(f"{dto_name} field {key!r}", data[key])
 
 
@@ -230,7 +207,7 @@ def _optional_int(
 
 
 def _require_bool(dto_name: str, data: Mapping[str, Any], key: str) -> bool:
-    _require_wire_key(dto_name, data, key)
+    wire_keys.require_wire_key(dto_name, data, key)
     return _validate_bool(f"{dto_name} field {key!r}", data[key])
 
 
@@ -246,7 +223,7 @@ def _optional_bool(
 
 
 def _require_number(dto_name: str, data: Mapping[str, Any], key: str) -> float:
-    _require_wire_key(dto_name, data, key)
+    wire_keys.require_wire_key(dto_name, data, key)
     try:
         return _validate_finite(key, data[key])
     except ValueError as exc:
@@ -269,7 +246,7 @@ def _require_mapping(
     data: Mapping[str, Any],
     key: str,
 ) -> Mapping[str, Any]:
-    _require_wire_key(dto_name, data, key)
+    wire_keys.require_wire_key(dto_name, data, key)
     value = data[key]
     if not isinstance(value, Mapping):
         raise ValueError(f"{dto_name} field {key!r} must be an object")
@@ -406,7 +383,13 @@ class RealtimeConfig:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeConfig:
-        _reject_unknown_keys(
+        if isinstance(data, list):
+            for key in data:
+                if isinstance(key, list | dict):
+                    raise TypeError(
+                        f"RealtimeConfig keys cannot contain values of type '{type(key).__name__}'"
+                    )
+        wire_keys.reject_unknown_keys(
             "RealtimeConfig",
             data,
             {
@@ -422,7 +405,7 @@ class RealtimeConfig:
                 "exercise",
             },
         )
-        _require_wire_key("RealtimeConfig", data, "schema_version")
+        wire_keys.require_wire_key("RealtimeConfig", data, "schema_version")
         return cls(
             schema_version=_require_string("RealtimeConfig", data, "schema_version"),
             sample_rate_hz=_optional_int("RealtimeConfig", data, "sample_rate_hz", 16_000),
@@ -511,7 +494,7 @@ class RealtimeInputMetrics:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeInputMetrics:
-        _reject_unknown_keys(
+        wire_keys.reject_unknown_keys(
             "RealtimeInputMetrics",
             data,
             {
@@ -523,7 +506,7 @@ class RealtimeInputMetrics:
                 "is_silence",
             },
         )
-        _require_wire_keys(
+        wire_keys.require_wire_keys(
             "RealtimeInputMetrics",
             data,
             ("sample_count", "duration_s", "rms", "peak", "clipping_fraction"),
@@ -599,7 +582,7 @@ class RealtimeFrameMetrics:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeFrameMetrics:
-        _reject_unknown_keys(
+        wire_keys.reject_unknown_keys(
             "RealtimeFrameMetrics",
             data,
             {
@@ -614,7 +597,7 @@ class RealtimeFrameMetrics:
                 "clipping_fraction",
             },
         )
-        _require_wire_keys(
+        wire_keys.require_wire_keys(
             "RealtimeFrameMetrics",
             data,
             ("timestamp_s", "duration_s", "voiced", "confidence"),
@@ -706,7 +689,7 @@ class RealtimeRollingMetrics:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeRollingMetrics:
-        _reject_unknown_keys(
+        wire_keys.reject_unknown_keys(
             "RealtimeRollingMetrics",
             data,
             {
@@ -724,7 +707,7 @@ class RealtimeRollingMetrics:
                 "percentage_voiced",
             },
         )
-        _require_wire_keys(
+        wire_keys.require_wire_keys(
             "RealtimeRollingMetrics",
             data,
             ("window_duration_s", "confidence"),
@@ -797,7 +780,7 @@ class RealtimeSibilantEstimate:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeSibilantEstimate:
-        _reject_unknown_keys(
+        wire_keys.reject_unknown_keys(
             "RealtimeSibilantEstimate",
             data,
             {
@@ -811,7 +794,7 @@ class RealtimeSibilantEstimate:
                 "total_duration_s",
             },
         )
-        _require_wire_key("RealtimeSibilantEstimate", data, "confidence")
+        wire_keys.require_wire_key("RealtimeSibilantEstimate", data, "confidence")
         return cls(
             confidence=_validate_confidence(
                 _require_string("RealtimeSibilantEstimate", data, "confidence")
@@ -887,7 +870,7 @@ class RealtimeQualityEstimate:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeQualityEstimate:
-        _reject_unknown_keys(
+        wire_keys.reject_unknown_keys(
             "RealtimeQualityEstimate",
             data,
             {
@@ -898,7 +881,7 @@ class RealtimeQualityEstimate:
                 "spectral_slope_db_per_octave",
             },
         )
-        _require_wire_key("RealtimeQualityEstimate", data, "confidence")
+        wire_keys.require_wire_key("RealtimeQualityEstimate", data, "confidence")
         return cls(
             confidence=_validate_confidence(
                 _require_string("RealtimeQualityEstimate", data, "confidence")
@@ -950,7 +933,7 @@ class RealtimeResonanceEstimate:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeResonanceEstimate:
-        _reject_unknown_keys(
+        wire_keys.reject_unknown_keys(
             "RealtimeResonanceEstimate",
             data,
             {
@@ -962,7 +945,7 @@ class RealtimeResonanceEstimate:
                 "formant_dispersion_hz",
             },
         )
-        _require_wire_key("RealtimeResonanceEstimate", data, "confidence")
+        wire_keys.require_wire_key("RealtimeResonanceEstimate", data, "confidence")
         return cls(
             confidence=_validate_confidence(
                 _require_string("RealtimeResonanceEstimate", data, "confidence")
@@ -1023,7 +1006,7 @@ class RealtimeStatus:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeStatus:
-        _reject_unknown_keys(
+        wire_keys.reject_unknown_keys(
             "RealtimeStatus",
             data,
             {
@@ -1107,7 +1090,7 @@ class RealtimePacket:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimePacket:
-        _reject_unknown_keys(
+        wire_keys.reject_unknown_keys(
             "RealtimePacket",
             data,
             {
@@ -1124,7 +1107,7 @@ class RealtimePacket:
                 "status",
             },
         )
-        _require_wire_keys(
+        wire_keys.require_wire_keys(
             "RealtimePacket",
             data,
             ("schema_version", "packet_index", "timestamp_s", "input", "frame", "status"),
