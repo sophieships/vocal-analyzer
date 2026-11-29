@@ -13,3 +13,4 @@ export {studioLibrary} from '../../web/app/studio/studio-library';
 export {shell} from '../../web/app/shell';
 export {uploadQueue} from '../../web/app/upload-queue';
 export {createMachine} from '../../web/app/shared/machine';
+export {studioNotices} from '../../web/app/studio/studio-notices';

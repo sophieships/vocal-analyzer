@@ -25,3 +25,23 @@ test('leaving an app effect is silent while an IndexedDB AbortError shows an ale
   rejectOnWindow(window, new window.DOMException('The transaction was aborted.', 'AbortError'));
   assert.equal(doc.querySelector('[role="alert"] .va-notice__caption')?.textContent, 'Error code UNEXPECTED_ERROR');
 });
+
+test('window errors and Recordings problems replace each other and leave job notices in place', async (t) => {
+  const { window, doc } = await boot(new FakeServer({ items: [] }));
+  t.after(() => window.close());
+  const recordings = window.vaTestModules.studioNotices(doc.getElementById('studio-notices'), {});
+  const alerts = () => [...doc.querySelectorAll('[role="alert"] .va-notice__title')].map(node => node.textContent);
+
+  recordings.problem("Couldn't delete the recording", 'Disk is full');
+  assert.deepEqual(alerts(), ["Couldn't delete the recording"]);
+  rejectOnWindow(window, new window.Error('Unexpected failure'));
+  recordings.follow('take.wav', 'Transcribing the recording…', { cancellable: false });
+  assert.deepEqual(alerts(), ['Something went wrong']);
+  assert.equal(doc.querySelector('#studio-notices > :first-child .va-notice__title')?.textContent, 'Something went wrong');
+
+  recordings.problem("Couldn't play the recording", 'Device unavailable');
+  assert.deepEqual(alerts(), ["Couldn't play the recording"]);
+  doc.querySelector('[role="alert"] button').click();
+  assert.deepEqual(alerts(), []);
+  assert.equal(doc.querySelector('#studio-notices .va-notice__caption')?.textContent, 'Transcribing the recording…');
+});
