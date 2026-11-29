@@ -24,19 +24,17 @@ runs:
       with:
         node-version: "24"
 
-    - name: Install ffmpeg (cached)
-      if: runner.environment == 'github-hosted'
-      uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
-      with:
-        # BLAS packages and their postinst scripts restore the alternatives links.
-        packages: ffmpeg libblas3 liblapack3
-        version: "1.1"
-        execute_install_scripts: true
-
-    - name: Verify ffmpeg runs
+    # apt-get, because cache-apt-pkgs-action reported success on fresh hosted runners
+    # without restoring the ffmpeg binary (#1695).
+    - name: Install ffmpeg
       if: runner.environment == 'github-hosted'
       shell: bash
-      run: ffmpeg -version
+      run: |
+        if ! command -v ffmpeg >/dev/null; then
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg
+        fi
+        ffmpeg -version
 
     # The Mac runners share a user account with a real installation.
     - name: Isolate application data
