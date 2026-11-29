@@ -41,7 +41,10 @@ reports which optional capabilities are installed.
 
 The pre-commit hook rebuilds the user guide when its sources change, checks the OpenAPI
 artifact when API sources change, runs Ruff when Python, workflow, `pyproject.toml` or
-`Makefile` files change, and applies the file-size cap to staged files.
+`Makefile` files change, and applies the file-size cap to staged files. Ruff checks lint and
+formatting; `make format` formats `src/`, `tests/` and `benchmarks/`. A branch started before a
+formatting commit (listed in `.git-blame-ignore-revs`) catches up with `scripts/reformat-branch`,
+which merges main and formats the branch's own changes the same way.
 
 Any process other than pytest that must not touch your own recordings (a script, an
 ad-hoc server, an agent) needs `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR`
