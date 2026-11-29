@@ -86,6 +86,38 @@ test('onGaugeBuilt receives the live gauge, its domain and formatter', async t =
   assert.equal(gauge.format.numeral(190), '190');
 });
 
+test('a gauge redraw failure clears the initial Practice outline', async t => {
+  const c = await boot(t);
+  const profile = deferred();
+  c.M.application.getConfig = () => profile.promise;
+  let failRedraw = false;
+  c.hooks.registry.registerPracticeModule({
+    id: 'gauge-redraw',
+    onGaugeBuilt(gauge) {
+      const updateBand = gauge.updateBand;
+      gauge.updateBand = () => {
+        if (failRedraw) throw new Error('gauge redraw failed');
+        updateBand();
+      };
+    },
+  });
+  const activated = new Promise(resolve => c.window.addEventListener('hashchange', resolve, { once: true }));
+  c.window.location.hash = 'practice';
+  await activated;
+  await drain();
+  const outline = c.window.document.querySelector('[aria-label="Loading your practice targets"]');
+  assert.equal(outline.style.display, 'flex');
+
+  failRedraw = true;
+  profile.resolve(c.bodies.config);
+  await drain();
+
+  assert.equal(outline.style.display, 'none');
+  assert.equal(c.hooks.ui.main.style.display, '');
+  assert.equal(c.hooks.ui.transport.root.style.display, '');
+  assert.equal(c.hooks.ui.status.textContent, "Couldn't update your practice gauges.");
+});
+
 test('a module hook that throws stops that module and the recap still opens', async t => {
   const c = await boot(t);
   c.expectModuleError('broken');

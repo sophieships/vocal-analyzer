@@ -214,10 +214,16 @@ function activate() {
   function reveal() {
     if (revealed) return;
     revealed = true;
-    updateBands(state); // draw the real band arc on the prefs-resolved gauges
-    renderGoalBand(state, ui);
-    state.ready = true;
-    if (isActive()) showLoader(false);
+    try {
+      updateBands(state); // draw the real band arc on the prefs-resolved gauges
+      renderGoalBand(state, ui);
+      state.ready = true;
+    } catch (error) {
+      console.warn("Practice could not draw the initial gauges.", error);
+      setStatus("Couldn't update your practice gauges.");
+    } finally {
+      if (isActive()) showLoader(false);
+    }
   }
   var prefs = P.load();
   void Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
