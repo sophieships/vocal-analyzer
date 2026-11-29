@@ -95,6 +95,10 @@ export function createTakeMachine(initial: TakeState, enter: (state: TakeState, 
         case 'recap':
         case 'closed':
           break;
+        default: {
+          const unhandled: never = state;
+          void unhandled;
+        }
       }
       enter(state, effects);
     },

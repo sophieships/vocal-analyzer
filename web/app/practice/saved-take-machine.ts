@@ -81,6 +81,11 @@ function scopes(s: SavedState): readonly string[] {
     case 'card': return s.session.has_audio && !s.away ? ['audio'] : [];
     case 'ended':
     case 'hidden': return [];
+    default: {
+      const unhandled: never = s;
+      void unhandled;
+      return [];
+    }
   }
 }
 

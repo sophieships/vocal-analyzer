@@ -176,6 +176,12 @@ function enter(surface: PracticeSurface, take: Take, s: TakeState, { signal, dis
       return;
     case 'closed':
       if (s.message !== null) endStartup(surface, take, s);
+      return;
+    default: {
+      const unhandled: never = s;
+      void unhandled;
+      return;
+    }
   }
 }
 

@@ -57,6 +57,26 @@ export function openId(state: Reading): string | null {
   return 'id' in state ? state.id : null;
 }
 
+/** The job whose notice Cancel stops: a followed upload or retry, or a re-analysis. */
+export function followedJob(state: Reading): string | null {
+  switch (state.kind) {
+    case 'following':
+    case 'reanalyzing': return state.jobId;
+    case 'comparing': return state.rerun?.jobId ?? null;
+    case 'library':
+    case 'opening':
+    case 'open':
+    case 'pending':
+    case 'unavailable':
+    case 'unanalyzed': return null;
+    default: {
+      const unhandled: never = state;
+      void unhandled;
+      return null;
+    }
+  }
+}
+
 /** Whether `id`'s reading, or a comparison of it, is what Recordings shows. */
 export function shows(state: Reading, id: string) {
   return state.kind === 'comparing' ? state.a === id || state.b === id : openId(state) === id;
@@ -104,12 +124,17 @@ function step(state: Reading, event: ReadingEvent): Reading {
             case 'rerun-failed':
               return state.rerun ? {...state, rerun: null} : state;
           }
+          return state;
         case 'library':
         case 'following':
         case 'opening':
         case 'pending':
         case 'unavailable':
         case 'unanalyzed': return state;
+        default: {
+          const unhandled: never = state;
+          return unhandled;
+        }
       }
     case 'follow':
       return {kind: 'following', jobId: event.jobId, name: event.name};
@@ -132,6 +157,10 @@ function step(state: Reading, event: ReadingEvent): Reading {
         case 'opening':
         case 'reanalyzing':
         case 'comparing': return state;
+        default: {
+          const unhandled: never = state;
+          return unhandled;
+        }
       }
   }
 }

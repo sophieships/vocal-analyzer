@@ -170,6 +170,11 @@ function scopes(state: Editing): string[] {
     case 'saveFailed':
     case 'settling':
     case 'readOnly': return [];
+    default: {
+      const unhandled: never = state;
+      void unhandled;
+      return [];
+    }
   }
 }
 
