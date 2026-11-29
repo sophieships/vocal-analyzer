@@ -193,6 +193,13 @@ def test_browser_release_changes_run_browser_tests() -> None:
         assert not needs_browser_e2e([path]), path
 
 
+@pytest.mark.parametrize(
+    "path", ["src/vocal_analyzer/web/app.py", "src/vocal_analyzer/web/realtime_api.py"]
+)
+def test_server_changes_run_installed_browser_tests(path: str) -> None:
+    assert needs_browser_e2e([path])
+
+
 def test_browser_port_sources_run_full_suite_without_packaging() -> None:
     for path in (
         "web/deploy/assemble.mjs",

@@ -63,13 +63,14 @@ ARTIFACT_PATHS = (
     *FRONTEND_PATHS,
 )
 
-# The browser tests build the application and assemble a Pages release around it.
+# The browser tests exercise the Pages release and the installed server.
 BROWSER_E2E_PATHS = (
     "package.json",
     "package-lock.json",
     "vite.config.*",
     "web/app/**",
     "web/deploy/**",
+    "src/vocal_analyzer/web/*.py",
     "src/vocal_analyzer/web/static/**",
     "tests/e2e/**",
     # The live worker's WebAssembly module ships in the release.
