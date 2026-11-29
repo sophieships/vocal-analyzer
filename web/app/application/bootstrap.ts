@@ -14,4 +14,4 @@ const browserApplication: BrowserApplication | null = browserContext ? createBro
 /** Browser-only storage, backup and package operations; null in the native build. */
 export let device: (() => Promise<DeviceOperations>) | null = browserContext ? () => browserContext.then(context => context.device) : null;
 export function installDevice(operations: DeviceOperations | Promise<DeviceOperations> | null): void { device = operations ? async () => operations : null; }
-export let application: ApplicationOperations = withSampleRecording(browserApplication ?? createHttpApplication());
+export let application: ApplicationOperations & Partial<Pick<BrowserApplication, 'dispose'>> = withSampleRecording(browserApplication ?? createHttpApplication());

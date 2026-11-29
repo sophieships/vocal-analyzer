@@ -16,7 +16,7 @@ import { dateLabel } from '../recordings-format';
 import { el, setText } from '../shared/dom-helpers';
 import { currentChain } from './chain-position';
 import { announcement, caption, mark, pinChoices, sameTask, taskOf, taskText,
-  type Reference, type SavedTake, type Task, type ValueFormat } from './snapshot-reference';
+  type Reference, type SavedTake, type Task } from './snapshot-reference';
 import { registerPracticeModule } from './registry';
 import type { Gauge, PracticeState } from './types';
 import { takeKind, takeLive } from './take-machine';
@@ -69,14 +69,14 @@ function pinned(source: 'saved' | 'exploration'): Reference | null {
 function setReference(next: Reference | null) {
   if (!next || !gauge) return;
   reference = next;
-  announcer.textContent = announcement(reference, gauge.format as ValueFormat);
+  announcer.textContent = announcement(reference, gauge.format);
   sync();
 }
 
 function sync() {
   if (!gauge) return;
   gauge.view.setReference(mark(reference, live_resonance_estimator));
-  setText(captionText, caption(reference, gauge.format as ValueFormat));
+  setText(captionText, caption(reference, gauge.format));
   const { matched, other, reason } = choices();
   // sync runs on every live repaint, so each property is written only when it changes.
   ([[takeBtn, !live()], [pinBtn, !matched], [exploreBtn, !other], [clearBtn, reference.source === 'none']] as const)

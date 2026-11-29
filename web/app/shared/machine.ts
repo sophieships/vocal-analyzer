@@ -15,7 +15,7 @@
  * `enter` runs for `initial` when the machine is created. `subscribe` returns an unsubscribe
  * function and does not call the listener with the current state.
  */
-export interface Effects<E> { signal: AbortSignal; dispatch(event: E): void }
+export interface Effects<E> { signal: AbortSignal; dispatch(this: void, event: E): void }
 
 export function createMachine<S, E>(options: {
   initial: S;

@@ -1,6 +1,6 @@
 export interface ElementOptions<Tag extends keyof HTMLElementTagNameMap> {
   class?: string;
-  text?: unknown;
+  text?: string | number | boolean | null;
   attrs?: Record<string, string | number | boolean | null | undefined>;
   style?: string;
   title?: string;

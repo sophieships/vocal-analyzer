@@ -17,7 +17,7 @@
 import { ApplicationError } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
 import { catalogDefaults } from '../application/catalog-defaults';
-import { jobRows, request, transaction } from './database';
+import { jobRows, request, transaction, type StoreTransaction } from './database';
 import { EMBEDDINGS_KEY, REFERENCES_KEY, addedEmbeddings, addedReferences } from './import-merge';
 import { validatePreferences } from './preferences';
 import { currentSessionRow } from './session-provenance';
@@ -64,7 +64,7 @@ const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup be
 const RESTORE_STORES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'staging', 'preferences', 'settings'] as const;
 
 /** The restore of `manifest` onto the stores `tx` holds, worked out before any change. */
-async function plan(tx: IDBTransaction, manifest: Manifest, duplicates: 'error' | 'skip') {
+async function plan(tx: StoreTransaction, manifest: Manifest, duplicates: 'error' | 'skip') {
   const sessions = tx.objectStore('sessions'), settings = tx.objectStore('settings');
   const jobs = await jobRows(tx.objectStore('jobs'));
   const reserved = new Set(jobs.map(row => row.sessionId));
@@ -115,7 +115,7 @@ async function plan(tx: IDBTransaction, manifest: Manifest, duplicates: 'error' 
   const sections = Object.keys(manifest.preferences).filter(section => section !== 'schema_version'
     && !same(read(manifest.preferences)[section as keyof Preferences], read(saved)[section as keyof Preferences])) as Array<keyof Preferences>;
   const after = validatePreferences({ ...saved, ...Object.fromEntries(sections.map(section => [section, manifest.preferences[section]])) });
-  const stored: Partial<AppConfig> | undefined = await request(settings.get('app-config'));
+  const stored = await request(settings.get('app-config')) as Partial<AppConfig> | undefined;
   const current: AppConfig = { ...structuredClone(catalogDefaults.config), ...stored };
   const config = restoredConfig(current, backup.get('app-config'));
   const replaced = [
@@ -141,7 +141,7 @@ function summary(planned: RestorePlan, dryRun: boolean, manifest: Manifest): Res
 }
 
 /** Makes the change `planned` describes inside `tx`, with the journal that undoes it. */
-async function apply(tx: IDBTransaction, store: BrowserStore, planned: RestorePlan, staged: Map<string, string>): Promise<void> {
+async function apply(tx: StoreTransaction, store: BrowserStore, planned: RestorePlan, staged: Map<string, string>): Promise<void> {
   const { accepted, acceptedJobs } = planned;
   const used = new Set([...accepted, ...acceptedJobs].map(row => row.audioId).filter((id): id is string => !!id));
   await store.publishStaged(tx, [...used].map(id => staged.get(id)!));
@@ -261,7 +261,8 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
     const added = new Set(journal.references.map(row => JSON.stringify(tombstoneKey.speakerReference(row))));
     const references: unknown = await request(settings.get(REFERENCES_KEY));
     if (Array.isArray(references)) {
-      const left = references.filter(row => !added.has(JSON.stringify(tombstoneKey.speakerReference(row))));
+      const left = references.filter((row: Parameters<typeof tombstoneKey.speakerReference>[0]) =>
+        !added.has(JSON.stringify(tombstoneKey.speakerReference(row))));
       removed.speaker_references = references.length - left.length;
       if (removed.speaker_references) await request(settings.put(left, REFERENCES_KEY));
     }
@@ -270,7 +271,7 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
     const snapshot: PreferencesSnapshot | undefined = await request(prefs.get('current'));
     const preferences = snapshot?.value ?? { schema_version: 2 as const };
     let value: Record<string, unknown> = { ...preferences };
-    const stored: AppConfig | undefined = await request(settings.get('app-config'));
+    const stored = await request(settings.get('app-config')) as AppConfig | undefined;
     let config = stored ?? journal.config.before;
     for (const name of journal.replaced) {
       const [kind, key] = name.split('.') as ['preferences' | 'settings', string];

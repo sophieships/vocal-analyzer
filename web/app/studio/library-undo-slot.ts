@@ -15,7 +15,7 @@ export function libraryUndoSlot(list: HTMLElement, rows: () => ArrayLike<HTMLEle
      * Keeps `sessionId`'s place for its delete's Undo bar, as pending-deletes' `inRow`, whose
      * `focusNext` focuses the row then in that place; undefined when the row isn't listed.
      */
-    inRow(sessionId: string) {
+    inRow(this: void, sessionId: string) {
       const row = rowOf(sessionId);
       if (!row) return undefined;
       const at = Array.from(rows()).indexOf(row);

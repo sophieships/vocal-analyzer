@@ -87,7 +87,7 @@ function dayKeyOf(ms: number) {
 // total seconds, median pitch and best/median % in the target band. Undated records cluster
 // under "undated" (at=0). Pure; newest cluster first.
 export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
-  const groups: Record<string, ClusterAccumulator> = Object.create(null);
+  const groups: Record<string, ClusterAccumulator> = Object.create(null) as Record<string, ClusterAccumulator>;
   const order: string[] = [];
   (records || []).forEach(function (rec) {
     if (!rec) return;

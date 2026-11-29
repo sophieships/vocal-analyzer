@@ -34,7 +34,7 @@ export interface Recording { name: string; date: string | null; length: string |
 export interface ReadingHandlers {
   /** The phone header's Back state (shell.setBack), or null to leave it. */
   header(config: HeaderBack | null): void;
-  back(): void;
+  back(this: void): void;
   reanalyze(): void;
   /** All measurements: opens the page of every measurement in the reading's place. */
   measurements(): void;
@@ -181,7 +181,7 @@ export function hideReanalyze(hidden: boolean) {
 }
 export function canReanalyze() { return reanalyzeEnabled; }
 
-function setBack(recording: Recording | null) {
+function setBack() {
   // The frames' phone header is Back alone; the page keeps the name.
   backConfig = handlers ? { label: 'Recordings', title: '', onBack: handlers.back } : null;
   syncHeader();
@@ -189,7 +189,7 @@ function setBack(recording: Recording | null) {
 
 /** Gives the phone header the reading's Back while a page stands in for a reading (pending-reading.ts). */
 export function showReadingBack() {
-  setBack(null);
+  setBack();
 }
 
 /**
@@ -210,7 +210,7 @@ export function renderReading(host: HTMLElement, end: HTMLElement | null, input:
   ] }));
   host.classList.remove('hidden');
   end?.replaceChildren(actions(false));
-  setBack(input.recording);
+  setBack();
 }
 
 export function clearReading(host: HTMLElement | null, end: HTMLElement | null) {

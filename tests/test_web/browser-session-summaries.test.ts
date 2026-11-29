@@ -112,6 +112,7 @@ test('a summary repair that fails for lack of space still lists every session an
   await transaction(store.database, ['session_summaries'], 'readwrite', async tx => {
     const summaries = tx.objectStore('session_summaries');
     const older = await request(summaries.get('older'));
+    assert.ok(older);
     await request(summaries.put({ ...older, summary: { ...older.summary, headlines: { f0: 1 } }, headlineKeys: ['f0'] }, 'older'));
   });
   const originalPut = IDBObjectStore.prototype.put;
@@ -124,10 +125,12 @@ test('a summary repair that fails for lack of space still lists every session an
     listedSummary('older', '2026-09-22T00:00:00Z', 180),
   ]);
   const kept = await transaction(store.database, ['session_summaries'], 'readonly', async tx => request(tx.objectStore('session_summaries').get('older')));
+  assert.ok(kept);
   assert.deepEqual(kept.headlineKeys, ['f0']);
   put.mock.restore();
   assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['newer', 'older']);
   const repaired = await transaction(store.database, ['session_summaries'], 'readonly', async tx => request(tx.objectStore('session_summaries').get('older')));
+  assert.ok(repaired);
   assert.deepEqual(repaired.summary, listedSummary('older', '2026-09-22T00:00:00Z', 180));
   store.close();
 });
@@ -143,8 +146,11 @@ test('summaries computed for other headline keys are rebuilt when listed', async
   await transaction(store.database, ['session_summaries'], 'readwrite', async tx => {
     const summaries = tx.objectStore('session_summaries');
     const older = await request(summaries.get('older'));
+    assert.ok(older);
     await request(summaries.put({ ...older, summary: { ...older.summary, headlines: { f0: 1 } }, headlineKeys: ['f0'] }, 'older'));
-    const { headlineKeys: _, ...unversioned } = await request(summaries.get('unversioned'));
+    const unversionedRow = await request(summaries.get('unversioned'));
+    assert.ok(unversionedRow);
+    const { headlineKeys: _, ...unversioned } = unversionedRow;
     await request(summaries.put({ ...unversioned, summary: { ...unversioned.summary, headlines: {} } }, 'unversioned'));
   });
   assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [
@@ -174,7 +180,7 @@ test('completion and import write session summaries and deletion removes them', 
 test('listing sessions reads summaries, so a corrupt full report still lists', async () => {
   const { store } = await setup();
   await saved(store, 'one');
-  await transaction(store.database, ['sessions'], 'readwrite', async tx => {
+  await transaction(store.database, ['sessions'], 'readwrite', async (tx: IDBTransaction) => {
     const sessions = tx.objectStore('sessions');
     const row = await request(sessions.get('one'));
     row.session.result.timeline = 'corrupt';

@@ -162,8 +162,15 @@ function step(state: Editing, event: EditingEvent): Editing {
 
 /** A save runs while saving; a closing reading's last save runs once. */
 function scopes(state: Editing): string[] {
-  if (state.kind === 'saving') return ['save ' + state.round];
-  return state.kind === 'closed' && state.flush ? ['flush'] : [];
+  switch (state.kind) {
+    case 'saving': return ['save ' + state.round];
+    case 'closed': return state.flush ? ['flush'] : [];
+    case 'idle':
+    case 'rowOpen':
+    case 'saveFailed':
+    case 'settling':
+    case 'readOnly': return [];
+  }
 }
 
 /**

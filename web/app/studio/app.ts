@@ -99,9 +99,17 @@ const nameOf = (id: string) => studioLibrary.labelOf(id) || 'this recording';
 
 // The job whose notice Cancel stops: a followed upload or retry, or a re-analysis.
 function followedJob(state: Reading) {
-  if (state.kind === 'following') return state.jobId;
-  if (state.kind === 'reanalyzing') return state.jobId;
-  return state.kind === 'comparing' ? state.rerun?.jobId ?? null : null;
+  switch (state.kind) {
+    case 'following':
+    case 'reanalyzing': return state.jobId;
+    case 'comparing': return state.rerun?.jobId ?? null;
+    case 'library':
+    case 'opening':
+    case 'open':
+    case 'pending':
+    case 'unavailable':
+    case 'unanalyzed': return null;
+  }
 }
 
 const dispatch = (event: ReadingEvent) => reading.dispatch(event);
@@ -274,9 +282,8 @@ export async function renderResultPayload(result: AnalysisReport) {
 
   renderWarnings.push(...playback.show(result));
 
-  if (result.transcript_status && result.transcript_status.message) {
-    renderWarnings.push(String(result.transcript_status.message));
-  }
+  const transcriptWarning = result.transcript_status?.message;
+  if (transcriptWarning) renderWarnings.push(errorMessage(transcriptWarning));
   notices.missingParts(renderWarnings);
 }
 

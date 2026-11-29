@@ -28,7 +28,7 @@ export interface PlaybackHosts {
   /** A notice when the recording would not play. */
   problem(title: string, detail: string): void;
   /** Whether the reading shows: Space and the arrow keys act only then. */
-  isActive(): boolean;
+  isActive(this: void): boolean;
 }
 
 export function createPlayback(hosts: PlaybackHosts) {

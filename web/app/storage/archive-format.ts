@@ -64,12 +64,12 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
   const length = new DataView(header).getUint32(8, false);
   if (length < 1 || length > ARCHIVE_LIMITS.manifestBytes || 12 + length > blob.size) invalid('Backup manifest length is invalid.');
   let envelope: { body?: unknown; sha256?: unknown };
-  try { envelope = JSON.parse(await blob.slice(12, 12 + length).text()); }
+  try { envelope = JSON.parse(await blob.slice(12, 12 + length).text()) as typeof envelope; }
   catch { invalid('Backup manifest is not valid JSON.'); }
   if (!envelope || typeof envelope.body !== 'string' || typeof envelope.sha256 !== 'string'
     || await sha256(new Blob([envelope.body])) !== envelope.sha256) invalid('Backup manifest checksum failed. Use an intact backup.');
   let manifest: Manifest;
-  try { manifest = JSON.parse(envelope.body); }
+  try { manifest = JSON.parse(envelope.body) as Manifest; }
   catch { invalid('Backup contents are not valid JSON.'); }
   validateJson(manifest);
   if (!manifest || manifest.format !== 'vocal-analyzer-backup' || ![1, 2, 3, 4].includes(manifest.version)) invalid('Backup version is unsupported.');
@@ -111,7 +111,7 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
       catch { invalid("A session's report in the backup is not valid JSON."); }
       validateJson(result);
       manifest.sessions[index] = { ...fields, session: { ...fields.session, result } } as LegacySessionRow;
-      results.add(resultId as string);
+      results.add(resultId);
     }
   }
   const sessionIds = new Set<string>();
@@ -155,7 +155,8 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
     // The stored row holds what Settings saved; the app reads it over the catalog config, so it is checked that way.
     if (item.key === 'app-config') validate('AppConfig', item.value && typeof item.value === 'object' && !Array.isArray(item.value) ? {...catalogDefaults.config, ...item.value} : item.value);
     if (item.key === EMBEDDINGS_KEY && (!Array.isArray(item.value)
-      || item.value.some(row => !row || typeof row !== 'object' || typeof row.session_id !== 'string'))) invalid('Backup speaker vectors must each name a session.');
+      || item.value.some((row: unknown) => !row || typeof row !== 'object'
+        || !('session_id' in row) || typeof row.session_id !== 'string'))) invalid('Backup speaker vectors must each name a session.');
     if (item.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)) {
       const record = normalizePracticeRecord(item.value);
       if (item.key !== RECORD_KEY_PREFIX.PracticeRecord + record.id) invalid('Practice record identity does not match its storage key.');

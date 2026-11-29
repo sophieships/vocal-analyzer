@@ -6,7 +6,6 @@ import { createBrowserApplication } from '../../web/app/application/browser';
 import { ANALYSIS_MAX_SECONDS, startAnalysisWithinCap } from '../../web/app/application/audio-length';
 import { recordingFile } from '../../web/app/application/wav';
 import { request, transaction } from '../../web/app/storage/database';
-import type { StoredJob } from '../../web/app/storage/types';
 import type { AnalysisTask } from '../../web/app/worker/scheduler';
 
 const hash = async (blob: Blob) => createHash('sha256').update(new Uint8Array(await blob.arrayBuffer())).digest('hex');
@@ -55,7 +54,8 @@ test('a held take records its hash when it is saved, before it is analyzed', asy
   const {context} = await setup();
   const app = createBrowserApplication(context);
   const {job_id: id} = await app.finalizeRecording(new File(['source'], 'take.wav'), {}, 'hold');
-  const row = await transaction(context.store.database, ['jobs'], 'readonly', async tx => request<StoredJob>(tx.objectStore('jobs').get(id)));
+  const row = await transaction(context.store.database, ['jobs'], 'readonly', async tx => request(tx.objectStore('jobs').get(id)));
+  assert.ok(row);
   assert.equal(row.provenance.input_sha256, SOURCE_SHA256);
   assert.equal(row.provenance.stored_sha256, null);
   app.dispose(); context.store.close();

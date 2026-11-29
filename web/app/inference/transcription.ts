@@ -1,5 +1,5 @@
 import {
-  TranscriptionFailure, validateSpeechSamples, type Transcript, type TranscriptionFailureCode,
+  TranscriptionFailure, validateSpeechSamples, type Transcript, type TranscriptionRequest, type TranscriptionResponse,
 } from './transcription-contract';
 import type { PackageLease } from '../packages/installer';
 import { readPackageFile } from '../packages/files';
@@ -54,7 +54,7 @@ export class BrowserTranscriptionCandidate {
     this.lease.release();
   }
 
-  private request(message: unknown, signal?: AbortSignal): Promise<unknown> {
+  private request(message: TranscriptionRequest, signal?: AbortSignal): Promise<unknown> {
     if (this.pending) throw new Error('Transcription worker is busy.');
     signal?.throwIfAborted();
     return new Promise((resolve, reject) => {
@@ -72,11 +72,11 @@ export class BrowserTranscriptionCandidate {
       };
       this.pending = { reject: (error) => finish(error) };
       signal?.addEventListener('abort', cancel, { once: true });
-      worker.onmessage = ({ data }) => {
+      worker.onmessage = ({ data }: MessageEvent<TranscriptionResponse>) => {
         if (data.type === 'error') {
-          finish(new TranscriptionFailure(data.code as TranscriptionFailureCode, data.message));
+          finish(new TranscriptionFailure(data.code, data.message));
           this.dispose();
-        } else finish(undefined, data.result);
+        } else finish(undefined, data.type === 'result' ? data.result : undefined);
       };
       worker.onerror = (event) => {
         finish(new TranscriptionFailure('runtime_error', event.message));

@@ -50,7 +50,7 @@ const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
 interface JobActions {
   retry(jobId: string, name: string): void;
   remove(jobId: string, name: string): void;
-  cancel(): void;
+  cancel(this: void): void;
 }
 
 /** Moves focus to `target` when the focused control left the screen with what it belonged to. */

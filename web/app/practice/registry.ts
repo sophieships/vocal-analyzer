@@ -127,7 +127,8 @@ export const registry = {
     return modules.map(module => isolated(module, hook, args));
   },
   /** Every module's take context fields; of two modules returning the same field the last registered wins. */
-  takeContext: (state: PracticeState): ModuleTakeFields => Object.assign({}, ...registry.collect('takeContext', state)),
+  takeContext: (state: PracticeState): ModuleTakeFields => registry.collect('takeContext', state)
+    .reduce<ModuleTakeFields>((fields, next) => Object.assign(fields, next), {}),
   transportLocked: (state: PracticeState) => modules.some(module => isolated(module, 'transportLocked', [state])),
   /**
    * The host's save fields plus each module's others. Of two modules returning the same field the first
@@ -145,11 +146,11 @@ export const registry = {
       }
       saveFields.set(module.id, kept);
     }
-    return merged as Partial<Contracts['PracticeRecordCreate']>;
+    return merged;
   },
   /** `payload` with the fields of every module that stopped after `savePayload` set to null. */
   nullStopped<P extends object>(payload: P): P {
-    const nulls = [...saveFields].filter(([id]) => stopped.has(id)).flatMap(([, keys]) => keys.map(key => [key, null]));
-    return { ...payload, ...Object.fromEntries(nulls) };
+    const nulls = [...saveFields].filter(([id]) => stopped.has(id)).flatMap(([, keys]) => keys.map(key => [key, null] as const));
+    return { ...payload, ...Object.fromEntries<null>(nulls) };
   },
 };

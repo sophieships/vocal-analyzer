@@ -2,7 +2,7 @@ import { ApplicationError } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
 import type { TakeLogRecord, TakePatch, TakeWriter } from '../application/take-log';
 import { storageError } from './blobs';
-import { request, transaction } from './database';
+import { request, transaction, type StoreTransaction } from './database';
 import { holdLock } from '../shared/web-locks';
 
 const TAKE_STORES = ['takes', 'chunks'] as const;
@@ -104,7 +104,7 @@ export class TakeLog {
   constructor(readonly database: IDBDatabase, private readonly locks: LockManager | null) {}
   close(): void { this.database.close(); }
   private lockName(id: string): string { return `${this.database.name}:take:${id}`; }
-  private run<T>(mode: IDBTransactionMode, operation: (tx: IDBTransaction) => Promise<T>): Promise<T> {
+  private run<T>(mode: IDBTransactionMode, operation: (tx: StoreTransaction) => Promise<T>): Promise<T> {
     return transaction<T, TakeStore>(this.database, [...TAKE_STORES], mode, operation);
   }
 
@@ -248,10 +248,11 @@ export class TakeLog {
   /** Logs that no running capture holds, oldest first. */
   async list(includeOwned = false): Promise<LoggedTake[]> {
     const held = new Set(this.locks ? ((await this.locks.query()).held ?? []).map(lock => lock.name) : []);
-    const { records, chunkIds } = await this.run('readonly', async tx => ({
-      records: await request(tx.objectStore('takes').getAll()) as unknown[],
-      chunkIds: (await request(tx.objectStore('chunks').getAllKeys())).map(key => String((key as IDBValidKey[])[0])),
-    }));
+    const { records, chunkIds } = await this.run('readonly', async tx => {
+      const records: unknown[] = await request(tx.objectStore('takes').getAll());
+      const keys = await request(tx.objectStore('chunks').getAllKeys()) as [string, number][];
+      return { records, chunkIds: keys.map(key => String(key[0])) };
+    });
     const found = new Map<string, TakeLogRecord | null>();
     for (const value of records) {
       const record = readable(value);

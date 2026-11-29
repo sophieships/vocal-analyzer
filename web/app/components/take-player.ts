@@ -6,7 +6,7 @@ import { waveform } from './waveform';
 // an audio element with no native controls. `load` points it at the take's audio; a source that
 // fails to load (an expired take) swaps the player for a note saying the audio is gone. `clock`
 // writes a time in seconds as the page writes durations.
-export function takePlayer(props: { clock(seconds: number): string }) {
+export function takePlayer(props: { clock(this: void, seconds: number): string }) {
   const { clock } = props;
   const audio = el('audio', { attrs: { preload: 'none' } });
   const play = el('button', { class: 'va-take-player__play', attrs: { type: 'button', 'aria-label': 'Play the take' }, children: [icon('play', 24)] });

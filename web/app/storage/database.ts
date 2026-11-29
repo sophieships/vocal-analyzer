@@ -1,19 +1,48 @@
 import { ApplicationError } from '../application/contracts';
+import type { TakeLogRecord } from '../application/take-log';
 import { storageError } from './blobs';
 import { RECORD_KEY_PREFIX, readableSummaryOf, STORE_NAMES } from './types';
 import { currentSessionRow } from './session-provenance';
 import type { LegacySessionRow } from './session-provenance';
-import type { StoreName, StoredJob, StoredSession } from './types';
+import type { ModelArtifact, PreferencesSnapshot, Staging, StoreName, StoredJob, StoredSession, StoredSessionSummary } from './types';
+
+interface StoreRows {
+  jobs: StoredJob;
+  sessions: StoredSession;
+  session_summaries: StoredSessionSummary;
+  models: ModelArtifact;
+  staging: Staging;
+  takes: TakeLogRecord;
+  chunks: ArrayBuffer;
+}
+
+interface ReadStore<Row> extends IDBObjectStore {
+  get(query: IDBValidKey | IDBKeyRange): IDBRequest<Row | undefined>;
+  getAll(query?: IDBValidKey | IDBKeyRange | null, count?: number): IDBRequest<Row[]>;
+  index(name: string): Omit<IDBIndex, 'getAll'> & {
+    getAll(query?: IDBValidKey | IDBKeyRange | null, count?: number): IDBRequest<Row[]>;
+  };
+}
+
+interface PreferencesStore extends IDBObjectStore {
+  get(query: 'current'): IDBRequest<PreferencesSnapshot | undefined>;
+  get(query: IDBValidKey | IDBKeyRange): IDBRequest<unknown>;
+}
+
+export interface StoreTransaction extends IDBTransaction {
+  objectStore(name: 'preferences'): PreferencesStore;
+  objectStore<Name extends string>(name: Name): ReadStore<Name extends keyof StoreRows ? StoreRows[Name] : unknown>;
+}
 
 export function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error!);
   });
 }
 /** Every row of the jobs store except `null` rows, which a damaged database can hold and which carry no job. */
-export async function jobRows(jobs: IDBObjectStore): Promise<StoredJob[]> {
-  return (await request<Array<StoredJob | null>>(jobs.getAll())).filter((row): row is StoredJob => row !== null);
+export async function jobRows(jobs: ReadStore<StoredJob>): Promise<StoredJob[]> {
+  return (await request(jobs.getAll())).filter(row => row !== null);
 }
 /**
  * Version 6 indexes each analysis by the practice record it was made for (#961): a job by its input's
@@ -21,20 +50,22 @@ export async function jobRows(jobs: IDBObjectStore): Promise<StoredJob[]> {
  * id, and an analysis an older practice record names by `session_id` takes that record's id when it
  * has none.
  */
-async function indexAnalysesByRecord(tx: IDBTransaction): Promise<void> {
+async function indexAnalysesByRecord(tx: StoreTransaction): Promise<void> {
   const jobs = tx.objectStore('jobs'), sessions = tx.objectStore('sessions'), settings = tx.objectStore('settings');
   const named = new Map<string, string>();
   for (const key of await request(settings.getAllKeys())) {
     if (typeof key !== 'string' || !key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)) continue;
     const record = await request(settings.get(key));
-    if (typeof record?.session_id === 'string' && typeof record.id === 'string') named.set(record.session_id, record.id);
+    if (record && typeof record === 'object' && 'session_id' in record && 'id' in record
+      && typeof record.session_id === 'string' && typeof record.id === 'string') named.set(record.session_id, record.id);
   }
   for (const [jobId, recordId] of named) {
     const row: StoredJob | undefined = await request(jobs.get(jobId));
     if (row && typeof row.job.input?.record_id !== 'string')
       await request(jobs.put({ ...row, job: { ...row.job, input: { ...row.job.input, record_id: recordId } } }, jobId));
   }
-  for (const key of await request(sessions.getAllKeys())) {
+  const sessionKeys = await request(sessions.getAllKeys()) as string[];
+  for (const key of sessionKeys) {
     const job: StoredJob | undefined = await request(jobs.get(key));
     const recordId = job?.job.input?.record_id ?? named.get(String(key));
     if (typeof recordId !== 'string') continue;
@@ -70,7 +101,8 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
         cursor.onsuccess = () => {
           const entry = cursor.result;
           if (!entry) return resolve();
-          const row = typeof entry.value === 'object' && entry.value !== null ? change(entry.value) : null;
+          const value: unknown = entry.value;
+          const row = typeof value === 'object' && value !== null ? change(value as Record<string, unknown>) : null;
           if (row) entry.update(row);
           entry.continue();
         };
@@ -111,7 +143,7 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
     // A newer build has upgraded the database past the version this page knows; opening it changes nothing.
     opening.onerror = () => reject(opening.error?.name === 'VersionError'
       ? new ApplicationError('STORAGE_NEWER', 'This page is older than your saved data. Reload to get the current version.')
-      : opening.error);
+      : opening.error!);
     opening.onblocked = () => {
       blocked = true;
       reject(new ApplicationError('STORAGE_BLOCKED', 'Close other Vocal Analyzer tabs, then reload to upgrade storage.'));
@@ -124,10 +156,10 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
 const replaced = new WeakSet<IDBDatabase>();
 export async function transaction<T, Name extends string = StoreName>(
   db: IDBDatabase, names: Name[], mode: IDBTransactionMode,
-  operation: (tx: IDBTransaction) => Promise<T>,
+  operation: (tx: StoreTransaction) => Promise<T>,
 ): Promise<T> {
   if (replaced.has(db)) throw new ApplicationError('STORAGE_UPGRADED', 'Vocal Analyzer was updated in another tab. Reload this page to continue.');
-  const tx = db.transaction(names, mode, { durability: mode === 'readwrite' ? 'strict' : 'default' });
+  const tx: StoreTransaction = db.transaction(names, mode, { durability: mode === 'readwrite' ? 'strict' : 'default' });
   const finished = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error ?? new ApplicationError('STORAGE_ABORTED', 'Storage transaction was interrupted.'));

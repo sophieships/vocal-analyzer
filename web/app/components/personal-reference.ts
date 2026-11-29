@@ -13,7 +13,7 @@ export type ReferenceMark =
   | { variant: 'none' }
   | { variant: 'live' | 'saved' | 'unavailable'; value: number; spread: Range | null; source: string; task: string; estimator: string };
 
-export interface ReferenceNodes { line: HTMLElement; spread: HTMLElement; label: HTMLElement }
+export type ReferenceNodes = { line: HTMLElement; spread: HTMLElement; label: HTMLElement };
 
 const top = (value: number, domain: Domain) => Math.round((1 - place(value, domain).fraction) * 10000) / 100 + '%';
 

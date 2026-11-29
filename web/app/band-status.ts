@@ -16,7 +16,6 @@ export interface StatusBand { low?: number | null; high?: number | null }
 // Metrics whose bands are in Hz: their near margin, in semitones, scales the
 // edge frequency. Expressiveness is already in semitones and adds the margin.
 const FREQUENCY_METRICS: Record<string, true> = { pitch: true, resonance: true };
-const UNITS: Record<string, string> = { pitch: "Hz", resonance: "Hz", expressiveness: "ST" };
 // Keeps an exact margin or tolerance inclusive under float error (6.2 - 6 > 0.2).
 const EPSILON = 1e-9;
 

@@ -34,8 +34,8 @@ export interface BandEditorProps {
   validate(band: Range): string | null;
   /** Saves a band: on drag end, after arrow keys settle, or on a field change. */
   onCommit(band: Range): void;
-  onExplain(opener: HTMLButtonElement): void;
-  reset: { label: string; onPress(): void } | null;
+  onExplain(this: void, opener: HTMLButtonElement): void;
+  reset: { label: string; onPress(this: void): void } | null;
   /** The save status shown beside the name. */
   status: HTMLElement;
 }
@@ -159,7 +159,7 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
   ] });
 }
 
-function resetButton(metric: string, reset: { label: string; onPress(): void }) {
+function resetButton(metric: string, reset: { label: string; onPress(this: void): void }) {
   const node = button({ label: reset.label, kind: 'quiet', dense: true, onPress: reset.onPress });
   node.setAttribute('data-focus', metric + '-reset');
   return node;

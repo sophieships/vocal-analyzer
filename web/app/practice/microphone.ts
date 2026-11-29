@@ -122,7 +122,7 @@ export function createMicrophone(host: {
       if (used) choice.value = used.deviceId;
       inputCount = inputs.length;
       lockChoice();
-      setName(used ? choice.selectedOptions[0].textContent! : null);
+      setName(used ? choice.selectedOptions[0].textContent : null);
       follow(wantLevel);
     }, () => setName(null));
   }

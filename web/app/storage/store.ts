@@ -1,13 +1,14 @@
 import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
-import { openOpfsBlobs, storageError } from './blobs';
+import { openOpfsBlobs } from './blobs';
 import type { BlobRepository } from './blobs';
-import { jobRows, openDatabase, request, transaction } from './database';
+import { collectGarbage, discardStaged, publishStaged, removeUnindexedFiles, stageBlob } from './blob-staging';
+import { jobRows, openDatabase, request, transaction, type StoreTransaction } from './database';
 import { getPreferences, patchPreferences } from './preference-rows';
 import { isCurrentSummary, missing, summaryOf, validateProvenance } from './types';
 import { repairSummaries, summaryFor } from './session-summaries';
 import { putSetting, updateSetting } from './settings';
-import type { AnalysisProvenance, BrowserStore as StoreMembers, ModelArtifact, PreferencesSnapshot, Staging, StoreChange, StoreName, StoredJob, StoredSession, StoredSessionSummary } from './types';
+import type { AnalysisProvenance, BrowserStore as StoreMembers, ModelArtifact, PreferencesSnapshot, StoreChange, StoreName, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { validateJson } from './archive-format';
 import { exportArchive } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
@@ -69,34 +70,14 @@ export class BrowserStore implements StoreMembers {
     for (const listener of this.listeners) listener(change);
   }
   async read<T>(name: StoreName, key: string): Promise<T | undefined> {
-    return transaction(this.database, [name], 'readonly', async tx => request(tx.objectStore(name).get(key)));
+    return transaction(this.database, [name], 'readonly', async tx => request(tx.objectStore(name).get(key)) as Promise<T | undefined>);
   }
   async all<T>(name: StoreName): Promise<T[]> {
-    return transaction(this.database, [name], 'readonly', async tx => request(tx.objectStore(name).getAll()));
+    return transaction(this.database, [name], 'readonly', async tx => request(tx.objectStore(name).getAll()) as Promise<T[]>);
   }
-  async stageBlob(blob: Blob): Promise<string> {
-    const id = crypto.randomUUID();
-    await transaction(this.database, ['staging'], 'readwrite', async tx => {
-      await request(tx.objectStore('staging').add({ state: 'writing', expiresAt: this.now() + 3_600_000 } satisfies Staging, id));
-    });
-    try { await this.blobs.put(id, blob); }
-    catch (error) { await this.discardStaged([id]); storageError(error); }
-    return id;
-  }
-  async publishStaged(tx: IDBTransaction, ids: string[]): Promise<void> {
-    const staging = tx.objectStore('staging');
-    for (const id of ids) {
-      const record: Staging | undefined = await request(staging.get(id));
-      if (!record || record.state !== 'writing') throw new ApplicationError('WRITE_INTERRUPTED', 'The recording write expired. Try again.');
-      await request(staging.delete(id));
-    }
-  }
-  async discardStaged(ids: string[]): Promise<void> {
-    await transaction(this.database, ['staging'], 'readwrite', async tx => {
-      for (const id of ids) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, id));
-    });
-    await this.removeGarbage(ids);
-  }
+  stageBlob(blob: Blob): Promise<string> { return stageBlob(this, blob); }
+  publishStaged(tx: StoreTransaction, ids: string[]): Promise<void> { return publishStaged(tx, ids); }
+  discardStaged(ids: string[]): Promise<void> { return discardStaged(this, ids); }
   async createJob(job: Contracts['Job'], audio: Blob, provenance: AnalysisProvenance, sessionId = job.id): Promise<string> {
     job = structuredClone(validate('Job', job));
     const snapshot = validateProvenance(provenance);
@@ -281,7 +262,7 @@ export class BrowserStore implements StoreMembers {
       const [ids, keys, stored] = await Promise.all([
         request(sessions.getAllKeys()), request(summaries.getAllKeys()), request(summaries.getAll()),
       ]);
-      const byId = new Map(keys.map((key, index) => [String(key), stored[index] as StoredSessionSummary]));
+      const byId = new Map(keys.map(String).map((key, index) => [key, stored[index]]));
       const rows: StoredSessionSummary[] = [];
       const stale: string[] = [];
       for (const id of ids.map(String)) {
@@ -334,54 +315,8 @@ export class BrowserStore implements StoreMembers {
   putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> { return putModel(this, model, blob); }
   getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> { return getModel(this, id); }
   deleteModel(id: string): Promise<void> { return deleteModel(this, id); }
-  private async removeGarbage(ids: string[]): Promise<void> {
-    for (const id of ids) {
-      await this.blobs.remove(id);
-      await transaction(this.database, ['staging'], 'readwrite', async tx => {
-        const staging = tx.objectStore('staging');
-        const row: Staging | undefined = await request(staging.get(id));
-        if (row?.state === 'garbage') await request(staging.delete(id));
-      });
-    }
-  }
-  /**
-   * Removes only files that this database recorded an intent to delete: a garbage staging record
-   * (deletion, discarded or replaced writes) or an expired writing record (an abandoned write).
-   * A file with neither a row nor a staging record is kept, because it is what remains of every
-   * recording when IndexedDB is lost while OPFS survives. `unindexedFiles` lists those files.
-   */
-  async collectGarbage(): Promise<void> {
-    const files = await this.blobs.keys();
-    const { ids, unindexed } = await transaction(this.database, ['staging', 'sessions', 'jobs', 'models'], 'readwrite', async tx => {
-      const sessions: Array<StoredSession | null> = await request(tx.objectStore('sessions').getAll());
-      const jobs = await jobRows(tx.objectStore('jobs'));
-      const models: ModelArtifact[] = await request(tx.objectStore('models').getAll());
-      const referenced = new Set([...sessions.map(row => row?.audioId), ...jobs.map(row => row.audioId), ...models.map(row => row.blobId)]);
-      const staging = tx.objectStore('staging');
-      const keys = new Set((await request(staging.getAllKeys())).map(String));
-      const result: string[] = [];
-      for (const key of keys) {
-        const entry: Staging = await request(staging.get(key));
-        if (!referenced.has(key) && (entry.state === 'garbage' || entry.expiresAt < this.now())) {
-          await request(staging.put({ state: 'garbage', expiresAt: 0 } satisfies Staging, key));
-          result.push(key);
-        }
-      }
-      return { ids: result, unindexed: files.filter(file => !referenced.has(file) && !keys.has(file)) };
-    });
-    this.unindexedFiles = unindexed;
-    await this.removeGarbage(ids);
-  }
-  /**
-   * Deletes files the user chose from `unindexedFiles`. The inventory is taken again first, so a
-   * file that gained a database row or staging record since the list was shown is kept.
-   */
-  async removeUnindexedFiles(ids: string[]): Promise<void> {
-    await this.collectGarbage();
-    const unindexed = new Set(this.unindexedFiles);
-    for (const id of ids) if (unindexed.has(id)) await this.blobs.remove(id);
-    await this.collectGarbage();
-  }
+  collectGarbage(): Promise<void> { return collectGarbage(this); }
+  removeUnindexedFiles(ids: string[]): Promise<void> { return removeUnindexedFiles(this, ids); }
   recover(): Promise<void> { return recoverClaims(this, this.locks); }
   exportArchive(sessionIds?: string[]): Promise<Blob> { return exportArchive(this, sessionIds); }
 }

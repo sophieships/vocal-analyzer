@@ -56,7 +56,7 @@ export class ClaimWatch {
       if (!row || !claimed(row)) return;
       const lapse = row.leaseUntil - this.store.now();
       if (lapse > 0) await new Promise<void>((resolve, reject) => {
-        const abort = () => { clearTimeout(timer); reject(signal.reason); };
+        const abort = () => { clearTimeout(timer); const reason: unknown = signal.reason; reject(reason); };
         const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, lapse);
         signal.addEventListener('abort', abort, { once: true });
       });

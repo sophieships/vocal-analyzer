@@ -86,16 +86,31 @@ function step(state: Reading, event: ReadingEvent): Reading {
     case 'audio':
       return state.kind === 'open' && state.audio === 'loading' ? {...state, audio: event.ok ? 'ready' : 'missing'} : state;
     case 'reanalyze':
-      if (state.kind === 'open' && state.id === event.id && state.audio === 'ready') {
-        return {kind: 'reanalyzing', id: state.id, session: state.session, jobId: null};
-      }
-      return state.kind === 'comparing' && !state.rerun && shows(state, event.id) ? {...state, rerun: {id: event.id, jobId: null}} : state;
     case 'rerun-started':
-      if (state.kind === 'reanalyzing' && state.jobId === null) return {...state, jobId: event.jobId};
-      return state.kind === 'comparing' && state.rerun?.jobId === null ? {...state, rerun: {...state.rerun, jobId: event.jobId}} : state;
     case 'rerun-failed':
-      if (state.kind === 'reanalyzing') return {kind: 'open', id: state.id, session: state.session, audio: 'ready'};
-      return state.kind === 'comparing' && state.rerun ? {...state, rerun: null} : state;
+      switch (state.kind) {
+        case 'open':
+          return event.type === 'reanalyze' && state.id === event.id && state.audio === 'ready'
+            ? {kind: 'reanalyzing', id: state.id, session: state.session, jobId: null} : state;
+        case 'reanalyzing':
+          if (event.type === 'rerun-failed') return {kind: 'open', id: state.id, session: state.session, audio: 'ready'};
+          return event.type === 'rerun-started' && state.jobId === null ? {...state, jobId: event.jobId} : state;
+        case 'comparing':
+          switch (event.type) {
+            case 'reanalyze':
+              return !state.rerun && shows(state, event.id) ? {...state, rerun: {id: event.id, jobId: null}} : state;
+            case 'rerun-started':
+              return state.rerun?.jobId === null ? {...state, rerun: {...state.rerun, jobId: event.jobId}} : state;
+            case 'rerun-failed':
+              return state.rerun ? {...state, rerun: null} : state;
+          }
+        case 'library':
+        case 'following':
+        case 'opening':
+        case 'pending':
+        case 'unavailable':
+        case 'unanalyzed': return state;
+      }
     case 'follow':
       return {kind: 'following', jobId: event.jobId, name: event.name};
     case 'job-failed':
@@ -107,8 +122,17 @@ function step(state: Reading, event: ReadingEvent): Reading {
     case 'deleted':
       return shows(state, event.id) || (state.kind === 'following' && state.jobId === event.id) ? {kind: 'library', closed: true} : state;
     case 'reload':
-      if (state.kind === 'open' || state.kind === 'unanalyzed') return {kind: 'opening', id: state.id, keep: true};
-      return state.kind === 'unavailable' || state.kind === 'pending' ? {kind: 'opening', id: state.id, keep: false} : state;
+      switch (state.kind) {
+        case 'open':
+        case 'unanalyzed': return {kind: 'opening', id: state.id, keep: true};
+        case 'unavailable':
+        case 'pending': return {kind: 'opening', id: state.id, keep: false};
+        case 'library':
+        case 'following':
+        case 'opening':
+        case 'reanalyzing':
+        case 'comparing': return state;
+      }
   }
 }
 

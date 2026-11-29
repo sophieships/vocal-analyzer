@@ -131,7 +131,7 @@ test('undo refuses a journal of another version and changes nothing', async () =
   await source.store.patchPreferences({ target_overrides: { pitch: { low: 160, high: 220 } } }, 0);
   const target = await setup();
   await restoreArchive(target.store, await source.store.exportArchive());
-  await transaction(target.store.database, ['preferences'], 'readwrite', async tx => {
+  await transaction(target.store.database, ['preferences'], 'readwrite', async (tx: IDBTransaction) => {
     const journal = await request(tx.objectStore('preferences').get('last-restore'));
     await request(tx.objectStore('preferences').put({ ...journal, version: 2 }, 'last-restore'));
   });
@@ -204,7 +204,7 @@ test('undo 61 s after the restore is refused, keeps the restore and removes the 
 
 test('undo of a journal written without applied_at is refused', async () => {
   const target = await restoredDevice();
-  await transaction(target.store.database, ['preferences'], 'readwrite', async tx => {
+  await transaction(target.store.database, ['preferences'], 'readwrite', async (tx: IDBTransaction) => {
     const prefs = tx.objectStore('preferences');
     const { applied_at: _, ...journal } = await request(prefs.get('last-restore'));
     await request(prefs.put(journal, 'last-restore'));

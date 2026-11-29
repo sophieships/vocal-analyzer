@@ -13,7 +13,7 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
   private sequence = 0;
   private pending = new Set<number>();
   private stopped = false;
-  constructor(options?: AudioWorkletNodeOptions) {
+  constructor(options?: { processorOptions?: { packetDurationMs?: number } }) {
     super();
     const duration = Number(options?.processorOptions?.packetDurationMs ?? 20);
     this.packetFrames = Math.max(1, Math.round(sampleRate * duration / 1000));

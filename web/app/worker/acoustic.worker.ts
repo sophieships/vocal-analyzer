@@ -68,7 +68,7 @@ async function handle(data: unknown): Promise<void> {
         py.globals.set('_browser_input', JSON.stringify(input));
         const encoded = await py.runPythonAsync(`from browser_entry import ${operation}\n${operation}(_browser_input)`);
         if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
-        const result = JSON.parse(encoded);
+        const result = JSON.parse(encoded) as Record<string, unknown>;
         const heapBytes = py._module.HEAP8.length;
         if (request.type === 'present') terminal = { ...identity, type: 'result', result: validate('AnalysisReport', result.report), artifacts: [], heapBytes };
         else if (request.type === 'exercises') terminal = { ...identity, type: 'exercises-result', result: validate('ExerciseLibrary', result), heapBytes };

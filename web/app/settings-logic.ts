@@ -49,7 +49,7 @@ export function pitchRangeError(floor: unknown, ceiling: unknown) {
   try {
     validateSettings({ pitch_floor: floor, pitch_ceiling: ceiling });
     return null;
-  } catch (_err) {
+  } catch {
     const limit = (validators.AnalysisSettings.errors || []).find(function (error) {
       return error.keyword === "minimum" || error.keyword === "maximum";
     });
@@ -166,7 +166,7 @@ export const BACKEND_MISSING_ANNOTATION = "not installed";
 // Backend option values are hyphenated ("faster-whisper"); the capabilities
 // report keys them with underscores ("faster_whisper"). Normalize so the two
 // line up.
-function normalizeBackendKey(value: unknown) {
+function normalizeBackendKey(value: string | null | undefined) {
   return String(value == null ? "" : value).replace(/-/g, "_");
 }
 
@@ -218,7 +218,7 @@ export function whisperOptionLabel(value: string) {
 //     all-available, so the selector is never bricked. A malformed report
 //     (see capabilitiesMalformed) gets the same all-available treatment
 //     here; the breadcrumb is the caller's job.
-export function backendAvailability(capabilities: unknown, backendValue: unknown) {
+export function backendAvailability(capabilities: unknown, backendValue: string | null | undefined) {
   const transcription = isPlainObject(capabilities) ? capabilities.transcription : null;
   if (!isPlainObject(transcription)) {
     return { available: true, annotation: null };

@@ -86,7 +86,7 @@ async function refreshReferences() {
   let payload;
   try {
     payload = await application.listReferences();
-  } catch (_err) {
+  } catch {
     setReferenceStatus("References unavailable.", true);
     return;
   }

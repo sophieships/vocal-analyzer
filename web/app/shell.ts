@@ -121,7 +121,7 @@ export const shell = {
     syncTabs(parseRoute().route);
   },
   /** The phone header's Back state, or null for the page's own state. */
-  setBack(config: HeaderBack | null) {
+  setBack(this: void, config: HeaderBack | null) {
     back = config;
     if (config) top.setBack(config);
     syncHeaderState(parseRoute().route);

@@ -1,5 +1,5 @@
 import type { Contracts } from '../application/contracts';
-import { jobRows, request } from './database';
+import { jobRows, request, type StoreTransaction } from './database';
 import type { Staging, StoredJob, StoredSession } from './types';
 
 /** The object stores a transaction that deletes a session must hold. */
@@ -11,14 +11,14 @@ export const SESSION_DELETE_STORES = ['sessions', 'session_summaries', 'jobs', '
  * the row. Undoing a restore passes a null `deletedAt`: it leaves no tombstone, so the backup can be
  * restored again.
  */
-export async function deleteSessionRows(tx: IDBTransaction, id: string, deletedAt: number | null): Promise<StoredSession | undefined> {
+export async function deleteSessionRows(tx: StoreTransaction, id: string, deletedAt: number | null): Promise<StoredSession | undefined> {
   const sessions = tx.objectStore('sessions');
   const row: StoredSession | undefined = await request(sessions.get(id));
   if (deletedAt !== null) await request(tx.objectStore('tombstones').put({ deletedAt }, id));
   await request(sessions.delete(id));
   await request(tx.objectStore('session_summaries').delete(id));
   const settings = tx.objectStore('settings');
-  const embeddings: Array<{ session_id: string }> | undefined = await request(settings.get('speaker-embeddings'));
+  const embeddings = await request(settings.get('speaker-embeddings')) as Array<{ session_id: string }> | undefined;
   if (embeddings) await request(settings.put(embeddings.filter(row => row.session_id !== id), 'speaker-embeddings'));
   const jobs = tx.objectStore('jobs');
   const related = (await jobRows(jobs)).filter(job => job.sessionId === id);
@@ -44,7 +44,7 @@ interface RerunCompletion {
  * Discarding deletes `row`'s session the way the person's delete does. `heir` is the newest session
  * replaced, whose practice-record link and edited transcript the rerun takes over (`carriedFields`).
  */
-export async function replaceRerunSource(tx: IDBTransaction, row: StoredJob, deletedAt: number): Promise<RerunCompletion> {
+export async function replaceRerunSource(tx: StoreTransaction, row: StoredJob, deletedAt: number): Promise<RerunCompletion> {
   const sourceId = row.provenance.rerun_of;
   if (!sourceId) return { discarded: false, deleted: [] };
   const requested = (job: StoredJob) => job.job.created_at ?? '';

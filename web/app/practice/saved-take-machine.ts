@@ -74,10 +74,14 @@ function step(s: SavedState, e: SavedEvent): SavedState {
 // `follow` holds the queue subscription for as long as the analysis runs, shown or not; `read`
 // holds one read of the take's session; `audio` holds the card's recording while Practice shows.
 function scopes(s: SavedState): readonly string[] {
-  if (s.kind === 'analyzing') return ['follow'];
-  if (s.kind === 'reading' || (s.kind === 'unread' && s.retrying)) return ['read'];
-  if (s.kind === 'card' && s.session.has_audio && !s.away) return ['audio'];
-  return [];
+  switch (s.kind) {
+    case 'analyzing': return ['follow'];
+    case 'reading': return ['read'];
+    case 'unread': return s.retrying ? ['read'] : [];
+    case 'card': return s.session.has_audio && !s.away ? ['audio'] : [];
+    case 'ended':
+    case 'hidden': return [];
+  }
 }
 
 /** A Save's machine; `enter` starts a scope's effects (saved-analysis.ts). */

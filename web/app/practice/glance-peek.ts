@@ -16,7 +16,7 @@ export function glancePeek(main: HTMLElement) {
   const set = (on: boolean) => setPeek(main, on);
   const button = el('button', { class: 'va-practice__peek', attrs: { type: 'button' }, children: [
     icon('eye', 24), el('span', { text: 'Hold to peek' }),
-  ] }) as HTMLButtonElement;
+  ] });
   // Focus or the window leaving ends a hold whose release this page would never see.
   window.addEventListener('blur', () => set(false));
   return {

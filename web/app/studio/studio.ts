@@ -32,8 +32,7 @@ import {dropMeasurements, openMeasurements, renderMeasurements, setMeasurementsH
     renderStudio(lastResult);
   });
 
-  function renderStudio(input: AnalysisReport) {
-    const result = input as StudioReport;
+  function renderStudio(result: AnalysisReport) {
     lastResult = result;
     lastResonanceUnit = resonanceUnit();
     const reading = { result: result, recording: recording, resonanceUnit: lastResonanceUnit, docsLinks: docsLinks };
@@ -64,7 +63,7 @@ import {dropMeasurements, openMeasurements, renderMeasurements, setMeasurementsH
   function setRecording(next: Recording | null) { recording = next; }
 
   let onStatus: ((title: string, caption: string) => void) | undefined;
-  function setHandlers(next: Omit<ReadingHandlers, 'measurements'> & { status(title: string, caption: string): void }) {
+  function setHandlers(next: Omit<ReadingHandlers, 'measurements'> & { status(this: void, title: string, caption: string): void }) {
     onStatus = next.status;
     setMeasurementsHeader(next.header);
     setReadingHandlers({ ...next, measurements: openMeasurements });

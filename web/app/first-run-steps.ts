@@ -20,7 +20,7 @@ export interface StepContext {
   profiles: Profile[];
   /** The chosen profile's key, or '' while nothing is chosen. */
   choice: string;
-  choose(key: string): void;
+  choose(this: void, key: string): void;
   /** Leaves first run for Practice, ready and not recording, for Recordings' upload picker or for the sample's reading. */
   start(route: 'practice' | 'recordings' | typeof SAMPLE_ROUTE): void;
 }

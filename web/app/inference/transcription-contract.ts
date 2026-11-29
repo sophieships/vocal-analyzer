@@ -25,6 +25,15 @@ export type Transcript = Contracts['Transcript'];
 export type TranscriptionFailureCode =
   | 'invalid_input' | 'model_mismatch' | 'load_failed' | 'invalid_output' | 'resource_limit' | 'runtime_error';
 
+export type TranscriptionRequest =
+  | { type: 'load'; model: Uint8Array; runtimeUrl: string }
+  | { type: 'transcribe'; samples: Float32Array };
+
+export type TranscriptionResponse =
+  | { type: 'ready' }
+  | { type: 'result'; result: Transcript }
+  | { type: 'error'; code: TranscriptionFailureCode; message: string };
+
 export class TranscriptionFailure extends Error {
   constructor(public readonly code: TranscriptionFailureCode, message: string) {
     super(message);

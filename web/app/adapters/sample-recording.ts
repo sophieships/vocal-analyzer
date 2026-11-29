@@ -10,7 +10,7 @@ import {summaryOf} from '../storage/types';
 import {readViewState, writeViewState} from '../shared/view-storage';
 
 export const SAMPLE_ID = 'sample';
-export const SAMPLE_ROUTE = 'recordings/' + SAMPLE_ID;
+export const SAMPLE_ROUTE = `recordings/${SAMPLE_ID}` as const;
 /** When this browser first opened the sample, while it is listed. */
 const LISTED_KEY = 'va-sample-listed';
 // Resolved when the sample is opened: a page that never opens it loads this module without an address to resolve against.

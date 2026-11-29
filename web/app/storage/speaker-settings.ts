@@ -11,8 +11,8 @@ export async function speakerSettingToStore(tx: IDBTransaction, key: string, pre
   if (key === 'speaker-embeddings') {
     if (!Array.isArray(value)) throw new ApplicationError('SETTING_INVALID', 'Speaker embeddings must be an array.');
     const retained = [];
-    for (const row of value) {
-      if (!row || typeof row !== 'object' || typeof row.session_id !== 'string') {
+    for (const row of value as unknown[]) {
+      if (!row || typeof row !== 'object' || !('session_id' in row) || typeof row.session_id !== 'string') {
         throw new ApplicationError('SETTING_INVALID', 'Speaker embedding requires a session identity.');
       }
       if (!await request(tx.objectStore('tombstones').get(row.session_id))) retained.push(row);
@@ -21,8 +21,9 @@ export async function speakerSettingToStore(tx: IDBTransaction, key: string, pre
   }
   if (key === 'speaker-references') {
     if ((previous !== undefined && !Array.isArray(previous)) || !Array.isArray(value)) throw new ApplicationError('SETTING_INVALID', 'Speaker references must be an array.');
-    const kept = new Set(value.map(row => JSON.stringify(tombstoneKey.speakerReference(row))));
-    for (const row of previous ?? []) {
+    type Reference = Parameters<typeof tombstoneKey.speakerReference>[0];
+    const kept = new Set(value.map((row: Reference) => JSON.stringify(tombstoneKey.speakerReference(row))));
+    for (const row of (previous ?? []) as Reference[]) {
       const deleted = tombstoneKey.speakerReference(row);
       if (!kept.has(JSON.stringify(deleted))) await request(tx.objectStore('tombstones').put({ deletedAt: now() }, deleted));
     }

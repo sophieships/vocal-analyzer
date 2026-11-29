@@ -52,9 +52,9 @@ export function authErrorMessage(status: number | undefined) {
 
 export function authorizedFetch(original: typeof fetch, win: StorageWindow): typeof fetch {
   return (input, init) => {
-    const request = input instanceof Request ? input : null;
-    const url = request ? request.url : String(input);
-    const method = init?.method || request?.method;
+    const isRequest = input instanceof Request;
+    const url = isRequest ? input.url : String(input);
+    const method = init?.method || (isRequest ? input.method : undefined);
     const key = isMutatingApiRequest(method, url) ? getKey(win) : null;
     return original(input, key ? withAuthHeader(init, key) : init);
   };

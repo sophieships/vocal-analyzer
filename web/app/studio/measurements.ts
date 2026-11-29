@@ -157,7 +157,7 @@ export function openMeasurements() {
 
 /** Back: leaves through the history entry the page added, so the browser's Forward does not reopen a stale page. */
 function closeMeasurements() {
-  if (window.history.state?.[HISTORY_KEY]) window.history.back();
+  if ((window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY]) window.history.back();
   else leave(true);
 }
 
@@ -180,6 +180,6 @@ export function setMeasurementsHeader(next: (config: HeaderBack | null) => void)
 }
 
 window.addEventListener('popstate', () => {
-  if (!window.history.state?.[HISTORY_KEY]) leave(true);
+  if (!(window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY]) leave(true);
 });
 window.addEventListener('hashchange', () => leave(false));

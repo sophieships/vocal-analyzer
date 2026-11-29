@@ -99,7 +99,7 @@ export function stepContext(initialHz: number, target: TakeContext['target']): S
 /** The saved initial anchor when the saved context still describes `target`'s goal, else null. */
 export function savedInitial(saved: string | null | undefined, target: TakeContext['target']) {
   let parsed: Partial<StepContext>;
-  try { parsed = JSON.parse(saved ?? 'null') ?? {}; } catch { return null; }
+  try { parsed = (JSON.parse(saved ?? 'null') as Partial<StepContext> | null) ?? {}; } catch { return null; }
   const same = parsed.goal_fingerprint === target.goal_fingerprint && parsed.goal_low_hz === target.goal_low_hz
     && parsed.goal_high_hz === target.goal_high_hz && parsed.goal_direction === target.goal_direction;
   return same && typeof parsed.initial_anchor_hz === 'number' ? parsed.initial_anchor_hz : null;

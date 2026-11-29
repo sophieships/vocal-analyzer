@@ -7,9 +7,9 @@ interface EmptyStateProps {
   /** One or two sentences. */
   body: string;
   /** At most one, as the view's Primary; none where the action is already on screen. */
-  action?: { label: string; onPress(): void };
+  action?: { label: string; onPress(this: void): void };
   /** A Secondary beside the action. */
-  alternative?: { label: string; onPress(): void };
+  alternative?: { label: string; onPress(this: void): void };
   /** One caption line under the action. */
   note?: Inline;
 }

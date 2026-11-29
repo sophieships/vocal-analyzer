@@ -25,7 +25,7 @@ export function settingsLayout(profile: HTMLElement, rows: SummaryRow[]): Settin
   ] });
   // Section entries scroll in place: the app's routes are hashes, so an anchor would leave Settings.
   const index: HTMLUListElement = el("ul", { children: [profile, ...sections].map(target => {
-    const title = target === profile ? "Profile and bands" : target.querySelector(".va-section")!.textContent!;
+    const title = target === profile ? "Profile and bands" : target.querySelector(".va-section")!.textContent;
     const entry = el("button", { class: "va-settings__index-link", text: title, attrs: { type: "button" },
       on: { click: () => {
         index.querySelectorAll("[aria-current]").forEach(link => link.removeAttribute("aria-current"));

@@ -20,7 +20,8 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
       // speaker vectors. Preferences, app config, speaker references and practice history belong to
       // the whole profile and are exported only by a full backup.
       const embeddings: unknown = await request(settingsStore.get(EMBEDDINGS_KEY));
-      const rows = Array.isArray(embeddings) ? embeddings.filter(row => ids.includes(row?.session_id)) : [];
+      const rows = Array.isArray(embeddings) ? embeddings.filter((row: unknown) =>
+        !!row && typeof row === 'object' && 'session_id' in row && typeof row.session_id === 'string' && ids.includes(row.session_id)) : [];
       if (rows.length) settings.push({ key: EMBEDDINGS_KEY, value: rows });
       return { sessions: selected, jobs: [], preferences: { schema_version: 2 as const }, settings };
     }
@@ -29,9 +30,11 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     const jobs: ArchivedJob[] = (await jobRows(tx.objectStore('jobs')))
       .filter(row => row.job.status !== 'done')
       // A stored job can hold properties set to undefined (an error without details), which JSON omits.
-      .map(({ job, audioId, audioType, provenance, sessionId }) => ({ job: JSON.parse(JSON.stringify(job)), audioId, audioType, provenance, sessionId }));
+      .map(({ job, audioId, audioType, provenance, sessionId }) => ({
+        job: JSON.parse(JSON.stringify(job)) as ArchivedJob['job'], audioId, audioType, provenance, sessionId,
+      }));
     const preferences: PreferencesSnapshot | undefined = await request(tx.objectStore('preferences').get('current'));
-    const keys = await request(settingsStore.getAllKeys());
+    const keys = await request(settingsStore.getAllKeys()) as string[];
     for (const key of keys) settings.push({ key: String(key), value: await request(settingsStore.get(key)) });
     return { sessions: selected, jobs, preferences: preferences?.value ?? { schema_version: 2 as const }, settings };
   });

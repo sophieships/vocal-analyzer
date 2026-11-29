@@ -380,7 +380,7 @@ export const uploadQueue = {
       watch(job.id, filename);
     }
     failed.forEach((job, i) => { if (outcomes[i] === 'done') emit({type: 'done', id: job.id}); });
-    if (refusal) throw refusal;
+    if (Boolean(refusal)) throw refusal;
     return queued;
   },
 
