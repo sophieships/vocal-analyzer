@@ -47,8 +47,12 @@ def test_hosted_lint_and_test_can_encode_the_provenance_fixture(
 ) -> None:
     steps = _job("ci.yml", "lint-and-test")["steps"]
     pytest_step = next(i for i, step in enumerate(steps) if "uv run pytest" in step.get("run", ""))
+    setup = next(
+        step["uses"] for step in steps[:pytest_step] if step.get("uses", "").startswith("./")
+    )
+    setup_steps = yaml.safe_load((ROOT / setup / "action.yml").read_text())["runs"]["steps"]
     apt_steps = [
-        step for step in steps[:pytest_step]
+        step for step in setup_steps
         if step.get("uses", "").startswith("awalsh128/cache-apt-pkgs-action@")
     ]
     active = _evaluate(

@@ -278,7 +278,7 @@ CI_ENV := .venv-ci
 
 .PHONY: check-ci-imports
 check-ci-imports: ## Collect the test suite with CI's dependency set (no extras) in .venv-ci
-	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv sync --quiet --dev --group docs
+	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv sync --locked --quiet --dev --group docs
 	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv run --no-sync pytest --collect-only -qq -p no:cacheprovider \
 		> $(CI_ENV)/collect.log 2>&1 || { cat $(CI_ENV)/collect.log; exit 1; }
 	@echo "check-ci-imports: the suite collects with CI's dependency set"

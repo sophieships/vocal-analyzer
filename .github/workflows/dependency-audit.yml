@@ -11,6 +11,8 @@ on:
     # weekly CI run (Tuesday).
     - cron: "23 9 * * 3"
   workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/dependency-audit.yml"]
 
 permissions:
   contents: read
@@ -18,14 +20,19 @@ permissions:
 jobs:
   audit:
     runs-on: >-
-      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
       && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v8.0.0
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57 # v8.0.0
+        with:
+          version: "0.13.5"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24"
       - name: Audit locked Python dependencies

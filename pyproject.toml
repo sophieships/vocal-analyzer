@@ -179,6 +179,9 @@ test-audit = [
     "mutmut==3.8.1",
 ]
 
+[tool.uv]
+required-version = "==0.13.5"
+
 [tool.uv.sources]
 vocal-analyzer-core = { path = "rust/crates/vocal-core-py" }
 

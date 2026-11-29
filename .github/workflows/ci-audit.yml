@@ -2,11 +2,13 @@ name: CI time audit
 
 # Compares each CI job's median time over the last 60 pull-request runs with its budget
 # in `.repo-gates.toml` (`[ci_budget.jobs."ci.yml"]`) and opens or comments on the
-# `CI over budget` issue when a job is over.
+# `CI over budget` issue when a job is over on a scheduled or manual run.
 on:
   schedule:
     - cron: "37 6 * * *"
   workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/ci-audit.yml"]
 
 permissions:
   contents: read
@@ -15,7 +17,10 @@ jobs:
   ci-audit:
     name: CI time audit
     runs-on: >-
-      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
+      ${{ ((github.event_name == 'pull_request'
+      && (github.event.pull_request.user.login == 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
       && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 10
@@ -24,8 +29,9 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v6
-      - uses: sophieships/repo-gates/ci-audit@e6f276eabdeb75eb160bc90b91dfed74ffcb165f
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: sophieships/repo-gates/ci-audit@e6f276eabdeb75eb160bc90b91dfed74ffcb165f # v1.0.0
         with:
           workflow: ci.yml
           runs: "60"
+          issue-title: ${{ github.event_name != 'pull_request' && 'CI over budget' || '' }}
