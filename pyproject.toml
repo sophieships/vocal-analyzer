@@ -186,7 +186,7 @@ test-audit = [
 ]
 
 [tool.uv]
-required-version = "==0.13.5"
+required-version = ">=0.13.5,<0.14"
 
 [tool.uv.sources]
 vocal-analyzer-core = { path = "rust/crates/vocal-core-py" }
