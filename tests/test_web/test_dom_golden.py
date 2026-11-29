@@ -50,6 +50,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.optional_dependencies import dependency_required, skip_or_fail
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "tests" / "web_golden"
 HARNESS_ENTRYPOINT = HARNESS_DIR / "render.mjs"
@@ -67,9 +69,7 @@ def _require_runtime() -> None:
     VOCAL_REQUIRE_GOLDEN=1 (the CI workflow does this) so a missing
     runtime fails loudly instead of silently passing.
     """
-    require_failure = os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1"
-
-    if require_failure and os.environ.get("UPDATE_GOLDEN") == "1":
+    if dependency_required("VOCAL_REQUIRE_GOLDEN") and os.environ.get("UPDATE_GOLDEN") == "1":
         raise AssertionError(
             "VOCAL_REQUIRE_GOLDEN=1 and UPDATE_GOLDEN=1 are mutually "
             "exclusive: the require-flag exists so CI fails loudly, "
@@ -77,21 +77,13 @@ def _require_runtime() -> None:
             "Together they would silently bless an unreviewed golden."
         )
 
-    def _skip_or_fail(message: str) -> None:
-        if require_failure:
-            raise AssertionError(
-                f"VOCAL_REQUIRE_GOLDEN=1 but {message}. "
-                "CI must install node and run 'make web-golden-install' "
-                "before invoking pytest."
-            )
-        pytest.skip(message)
-
     if shutil.which("node") is None:
-        _skip_or_fail("node is required for the DOM golden test")
+        skip_or_fail("node is required for the DOM golden test", flag="VOCAL_REQUIRE_GOLDEN")
     if not HARNESS_NODE_MODULES.exists():
-        _skip_or_fail(
+        skip_or_fail(
             "tests/web_golden/node_modules is missing — "
-            "run 'make web-golden-install' to install jsdom"
+            "run 'make web-golden-install' to install jsdom",
+            flag="VOCAL_REQUIRE_GOLDEN",
         )
 
 

@@ -11,12 +11,13 @@ Skips locally without node + jsdom; fails loudly under CI (VOCAL_REQUIRE_GOLDEN)
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from tests.helpers.optional_dependencies import skip_or_fail
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS = REPO_ROOT / "tests" / "web_golden" / "shell_routes.mjs"
@@ -42,9 +43,7 @@ def _require_runtime() -> None:
         message = "tests/web_golden/node_modules is missing — run 'make web-golden-install'"
     if message is None:
         return
-    if os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1":
-        raise AssertionError(f"VOCAL_REQUIRE_GOLDEN=1 but {message}.")
-    pytest.skip(message)
+    skip_or_fail(message, flag="VOCAL_REQUIRE_GOLDEN")
 
 
 @pytest.mark.parametrize("case", CASES)

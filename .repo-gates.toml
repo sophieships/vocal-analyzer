@@ -1,4 +1,4 @@
-version = "e6f276eabdeb75eb160bc90b91dfed74ffcb165f"
+version = "5325d4d007eee89807e98d30e94e18eecf07a784"
 
 # The architecture-metrics ratchet: `make metrics-ratchet` fails when a metric moves
 # away from its target compared with the baseline; `make metrics-baseline` rewrites the
@@ -109,6 +109,20 @@ target = 0
 tool = "knip"
 cwd = "web"
 target = 0
+
+# Read sites for the custom properties in the pre-redesign block of tokens.css.
+[metrics.metric."web.shipped_token_reads"]
+tool = "pattern"
+paths = ["web/ui-src", "src/vocal_analyzer/web/static"]
+pattern = '''(?:\bvar\(\s*|\bgetPropertyValue\(\s*["'`])--(?:amber-(?:deep|fill|ink)|azure|chalk|class-(?:androgynous|feminine|masculine)|f[123]|fog(?:-2)?|glow|grain|ink|line(?:-2)?|mint(?:-ink)?|raise|rust|vignette)(?![\w-])'''
+target = 0
+
+# Remaining browser lifecycles from ADR 0011. Completing a migration removes its entry.
+[metrics.ignore_list.web_legacy_lifecycles]
+kind = "pattern"
+file = "web/legacy-lifecycles.txt"
+pattern = '^web/app/\S+ '
+removals_tighten = true
 
 # Tracked files over the 20,000-byte cap that the cap does not skip.
 [metrics.metric."repo.over_cap_files"]

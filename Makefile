@@ -226,7 +226,7 @@ REPO_GATES := uvx --from git+https://github.com/sophieships/repo-gates@$(REPO_GA
 BASE_REF ?= origin/main
 
 .PHONY: gates
-gates: ## Guard, file-size cap and PR size against BASE_REF
+gates: metrics-ratchet ## Metrics ratchet, guard, file-size cap and PR size against BASE_REF
 	$(REPO_GATES) guard --base $(BASE_REF)
 	$(REPO_GATES) file-size --range $(BASE_REF) HEAD
 	$(REPO_GATES) size --base $(BASE_REF)
@@ -276,16 +276,16 @@ fitness: $(NODE_DEPS) ## Check the Python import contracts against their known v
 	node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json \
 		--output-type err-long web/app
 
-# CI's lint-and-test installs no extras. Collecting the suite with that dependency set, in
+# PR CI's lint-and-test installs no extras. Collecting the suite with that dependency set, in
 # its own environment, fails on a test module that imports a package only an extra brings.
 CI_ENV := .venv-ci
 
 .PHONY: check-ci-imports
-check-ci-imports: ## Collect the test suite with CI's dependency set (no extras) in .venv-ci
+check-ci-imports: ## Collect the test suite with PR CI's dependency set (no extras) in .venv-ci
 	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv sync --locked --quiet --dev --group docs
 	@UV_PROJECT_ENVIRONMENT=$(CI_ENV) uv run --no-sync pytest --collect-only -qq -p no:cacheprovider \
 		> $(CI_ENV)/collect.log 2>&1 || { cat $(CI_ENV)/collect.log; exit 1; }
-	@echo "check-ci-imports: the suite collects with CI's dependency set"
+	@echo "check-ci-imports: the suite collects with PR CI's dependency set"
 
 # scripts/ci_changes.py prints ui=false when every path changed since BASE_REF, uncommitted
 # and untracked files included, is science-only; such a diff cannot change web/app.

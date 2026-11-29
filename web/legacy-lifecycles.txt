@@ -1,0 +1,56 @@
+# Remaining browser entries from the ADR 0011 survey. Remove an entry when its lifecycle migrates.
+# A path followed by :factory names the one existing factory ESLint exempts in that file.
+web/app/settings-save.ts Settings save per control
+web/app/realtime-client.ts Realtime capture client
+web/app/runtime-consent.ts Runtime consent and download
+web/app/upload-queue.ts Upload queue entries and batch
+web/app/settings-device.ts Backup restore with undo bar
+web/app/settings.ts Settings page load
+web/app/pending-deletes.ts Deferred deletes and UndoBar
+web/app/components/undo-bar.ts Undo bar hold and focus
+web/app/settings-profile.ts Band reset with undo
+web/app/first-run.ts First-run wizard
+web/app/take-recovery.ts Take recovery rows
+web/app/prefs.ts Preferences write queue
+web/app/mic-capture-worklet.ts Mic capture worklet protocol
+web/app/components/header.ts Header and shell chrome
+web/app/job-rows.ts Job row state
+web/app/session-plan-logic.ts:createSessionMachine Plan session machine
+web/app/components/live-gauge.ts Live gauge phase and dwell
+web/app/practice-logic.ts Live readout helpers
+web/app/components/sheet.ts Sheet stack
+web/app/theme.ts Theme appearance
+web/app/components/band-editor.ts Small component modes
+web/app/components/player.ts Player dragging
+web/app/components/rating.ts Rating browse and commit
+web/app/benchmarks.ts Benchmarks run detail
+web/app/progress.ts Progress page load
+web/app/studio/audio.ts Reading audio player
+web/app/studio/studio-library.ts Library list load, refresh, and local removal
+web/app/studio/report-stand-in.ts Report stand-in and per-load runtime consent
+web/app/studio/studio-select.ts Library Select mode
+web/app/studio/library-scroll.ts Library scroll restore
+web/app/studio/phrase-loop.ts Phrase loop
+web/app/studio/transcript-follow.ts Transcript follow-playback
+web/app/studio/timeline.ts Timeline zoom
+web/app/studio/presented-for.ts Band re-presentation of an open reading
+web/app/practice/library-loader.ts Library loader deferred reload
+web/app/practice/recap-decision.ts Recap decision
+web/app/practice/recap-rating.ts Recap rating and reveal
+web/app/storage/store.ts Browser job store status
+web/app/worker/scheduler.ts Browser analysis scheduler
+web/app/worker/live-capture.ts Browser live capture
+web/app/practice/pitch-target.ts Pitch target recap and proposal
+web/app/practice/microphone.ts Microphone idle level and permission
+web/app/storage/takes.ts Take log writer
+web/app/application/take-recovery.ts Take recovery save and discard
+web/app/packages/installer.ts Package installer
+web/app/inference/speaker.ts Speaker model capability
+web/app/storage/database.ts IndexedDB open and upgrade
+web/app/storage/restore.ts Browser restore and undo journal
+web/app/application/request-cache.ts Exercises request cache
+web/app/application/http.ts HTTP job watch and live socket
+web/app/practice/feedback-fading.ts Feedback fading and glance peek
+web/app/practice/segments-logic.ts:createSegmentMachine Segment machine
+web/app/application/browser-bootstrap.ts Browser context bootstrap
+web/app/practice/registry.ts Practice module registry

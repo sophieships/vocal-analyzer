@@ -62,9 +62,10 @@ assessment.
 
 ## Run it from source
 
-You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), a C compiler and
-[rustup](https://rustup.rs/); the Rust toolchain version is pinned in
-`rust/rust-toolchain.toml`. The web UI also needs Node.js 24 and npm.
+The supported Python versions are 3.11, 3.12, 3.13, and 3.14. You also need
+[uv](https://docs.astral.sh/uv/), a C compiler, and [rustup](https://rustup.rs/).
+The Rust toolchain version is pinned in `rust/rust-toolchain.toml`. The web UI
+also needs Node.js 24 and npm.
 
 Install the engine and analyze the committed sample clip (a CMU ARCTIC utterance,
 described in [spikes/fixtures/README.md](spikes/fixtures/README.md)):
