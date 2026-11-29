@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ExerciseDefinitionView } from '../../web/app/application/generated';
+import catalog from '../../web/app/application/catalog.json';
+import { validate } from '../../web/app/application/contracts';
+import type { ExerciseDefinitionView, SegmentSequenceView, SegmentView } from '../../web/app/application/generated';
 import { comparableContexts, createTakeContext } from '../../web/app/practice/take-context';
 import { practiceRecord } from '../../web/app/application/take-records';
-import definition from '../fixtures/web/digest_definition.json';
+import definitionFixture from '../fixtures/web/digest_definition.json';
 import { recordingFile } from '../../web/app/application/wav';
 import { context, storage } from './take-context-fixture';
 
 const noBands = {targets: {}, target_directions: {}, near_margins: {}};
+const [definition] = validate('ExerciseLibrary', {
+  ...catalog.exercises.feminine_reference, items: [definitionFixture],
+}).items;
 
 test('comparison uses exposure, definition, supplied text and goal identity, ignoring durations', () => {
   const first = context(), second = context();
@@ -77,7 +82,7 @@ test('a served separation policy is copied into the score method and splits comp
 });
 
 test('the definition digest leaves out the separation policy and display text', async () => {
-  const served = { ...definition, separation_policy: null } as unknown as Parameters<typeof createTakeContext>[0];
+  const served = { ...definition, separation_policy: null };
 
   const ctx = await createTakeContext(served, null, noBands, null, 'guide', null, null);
 
@@ -87,18 +92,22 @@ test('the definition digest leaves out the separation policy and display text', 
 });
 
 test('rewording an exercise keeps its takes comparable; changing its scoring does not', async () => {
-  const take = (exercise: object) => createTakeContext(exercise as Parameters<typeof createTakeContext>[0], null, noBands, null, 'guide', null, null);
-  const [sequence] = definition.sequences;
+  const take = (exercise: ExerciseDefinitionView) => createTakeContext(exercise, null, noBands, null, 'guide', null, null);
+  const sequence = definition.sequences?.[0];
+  assert.ok(sequence);
+  const [first, ...rest] = sequence.segments;
+  const mapSegments = (edit: (segment: SegmentView) => SegmentView): SegmentSequenceView['segments'] =>
+    [edit(first), ...rest.map(edit)];
   const original = await take(definition);
   const reworded = await take({ ...definition, title: 'Echo', summary: 'Hold one note.', cue: 'Hold one easy note on ah.',
     sequences: [{ ...sequence, title: 'Other lines', description: 'Two short lines',
-      segments: sequence.segments.map(segment => ({ ...segment, title: 'Line' })) }] });
+      segments: mapSegments(segment => ({ ...segment, title: 'Line' })) }] });
   const wider = await take({ ...definition, tolerance: 25 });
   const later = await take({ ...definition, targets: [{time_s: 0, value: 180}, {time_s: 0.25, value: 190}] });
   const newText = await take({ ...definition, sequences: [{ ...sequence,
-    segments: sequence.segments.map(segment => ({ ...segment, text: `${segment.text} again` })) }] });
+    segments: mapSegments(segment => ({ ...segment, text: `${segment.text} again` })) }] });
   const newTask = await take({ ...definition, sequences: [{ ...sequence,
-    segments: sequence.segments.map(segment => ({ ...segment, instruction: 'Chant it on one note only.' })) }] });
+    segments: mapSegments(segment => ({ ...segment, instruction: 'Chant it on one note only.' })) }] });
 
   assert.equal(reworded.exercise!.definition_digest, original.exercise!.definition_digest);
   assert.equal(comparableContexts(original, reworded), true);

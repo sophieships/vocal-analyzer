@@ -11,8 +11,7 @@ import { openTakeLog } from '../../web/app/storage/takes';
 import { request, transaction } from '../../web/app/storage/database';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { createBrowserApplication } from '../../web/app/application/browser';
-import { validate } from '../../web/app/application/contracts';
-import catalog from '../../web/app/application/catalog.json';
+import { defaultExercises, unexpectedTranscriptEdit } from './browser-application-fixture';
 import { memoryLocks } from './web-locks-fixture';
 import { flush, logged, recording, settle, twoSeconds, wavReport } from './browser-live-fixture';
 
@@ -27,8 +26,7 @@ async function browserApplication(factory: IDBFactory, locks: LockManager) {
   } });
   return createBrowserApplication({ store, identity: { id: 'test-runtime', version: '1' },
     runtime: { async analyze(task) { return wavReport(await task.file.arrayBuffer()); }, async presentReport(value) { return value; }, cancel() {}, dispose() {} },
-    exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference),
-    editTranscript: async () => assert.fail('This test saves no transcript edit.') });
+    exercises: defaultExercises, editTranscript: unexpectedTranscriptEdit });
 }
 const voice = (i: number) => new Float32Array(1600).map((_, j) => Math.sin((i * 1600 + j) / 7) * 0.8);
 

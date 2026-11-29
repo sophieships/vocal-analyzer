@@ -11,7 +11,7 @@ function contour(): Parameters<typeof ingestExerciseScore>[0] {
 function pitchScore(within: boolean): ExerciseFrameScore {
   return {
     exercise_id: 'pitch-stair', metric: 'pitch_hz', timestamp_s: 2.5, observed_value: 190,
-    target_value: 180, error: 10, within_target: within, score: within ? 1 : 0, reasons: [],
+    target_value: 180, error: 10, within_target: within, score: 0.5, reasons: [],
   };
 }
 
