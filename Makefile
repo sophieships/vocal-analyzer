@@ -226,7 +226,7 @@ REPO_GATES := uvx --from git+https://github.com/sophieships/repo-gates@$(REPO_GA
 BASE_REF ?= origin/main
 
 .PHONY: gates
-gates: ## Guard, file-size cap and PR size against BASE_REF
+gates: metrics-ratchet ## Metrics ratchet, guard, file-size cap and PR size against BASE_REF
 	$(REPO_GATES) guard --base $(BASE_REF)
 	$(REPO_GATES) file-size --range $(BASE_REF) HEAD
 	$(REPO_GATES) size --base $(BASE_REF)
