@@ -87,7 +87,7 @@
     width: 80px;
     height: 3px;
     border-radius: var(--radius-pill);
-    background: var(--line-2);
+    background: var(--va-line);
     overflow: hidden;
   }
   .va-trow__fill {
