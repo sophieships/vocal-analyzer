@@ -12,9 +12,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Form, UploadFile
+from fastapi import APIRouter, Depends, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
+from starlette.requests import ClientDisconnect
 from starlette.responses import FileResponse, Response
 
 from vocal_analyzer.models.edited_transcript import utc_now
@@ -125,12 +126,13 @@ def _analysis_settings_form(
     },
 )
 async def upload_audio(
+    request: Request,
     file: UploadFile,
     settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
     record_id: Annotated[RecordId | None, Form()] = None,
     label: Annotated[str | None, Form()] = None,
     mode: Annotated[Literal["hold", "analyze"], Form()] = "analyze",
-) -> JSONResponse:
+) -> Response:
     """Accept an audio file upload + optional analysis settings.
 
     Settings come from the dashboard sidebar form as multipart fields
@@ -183,11 +185,21 @@ async def upload_audio(
             ),
         ) from exc
 
+    staged = False
     try:
-        upload_too_large = await uploads.save_bounded_upload(file, audio_path)
+        if await uploads.stage_job_upload(request, file, audio_path):
+            raise RaisedApiError(
+                ApiError(
+                    code=CODE_UPLOAD_TOO_LARGE,
+                    message="Upload exceeds 500 MB limit",
+                    status=413,
+                ),
+            )
+        staged = True
+    except ClientDisconnect:
+        return Response(status_code=204)
     except OSError as exc:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
-        store.delete(job_id)
         raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
@@ -196,17 +208,8 @@ async def upload_audio(
             ),
         ) from exc
     finally:
-        await file.close()
-
-    if upload_too_large:
-        store.delete(job_id)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_UPLOAD_TOO_LARGE,
-                message="Upload exceeds 500 MB limit",
-                status=413,
-            ),
-        )
+        if not staged:
+            store.delete(job_id)
 
     label = take_label(label)
     if record_id or label or mode == "hold":

@@ -11,9 +11,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 
 from tests.helpers.web_api import _upload
-from vocal_analyzer.web import analysis_runtime, uploads
+from vocal_analyzer.web import uploads
 
 
 def test_cancelled_upload_returns_only_after_the_writer_exits(tmp_path):
@@ -46,39 +47,110 @@ def test_cancelled_upload_returns_only_after_the_writer_exits(tmp_path):
     assert destination.read_bytes() == b"abc"
 
 
-def test_health_responds_while_upload_write_waits(client, analysis_executor, monkeypatch):
+@pytest.fixture
+def blocked_upload(analysis_store, monkeypatch):
     write_started = threading.Event()
     release_write = threading.Event()
+    paths: list[Path] = []
     real_open = Path.open
-    jobs_dir = analysis_runtime._get_job_store().jobs_dir
 
     @contextmanager
-    def gated_writer(handle):
+    def gated_writer(handle, path):
         def write(chunk):
+            written = handle.write(chunk)
+            handle.flush()
+            paths.append(path)
             write_started.set()
-            assert release_write.wait(timeout=5), "the health request could not release the write"
-            return handle.write(chunk)
+            assert release_write.wait(timeout=10), "the test did not release the write"
+            return written
 
         with handle:
             yield SimpleNamespace(write=write)
 
     def open_upload(path, mode="r", *args, **kwargs):
         handle = real_open(path, mode, *args, **kwargs)
-        if mode == "wb" and path.is_relative_to(jobs_dir) and path.suffix == ".wav":
-            return gated_writer(handle)
+        if mode == "wb" and path.is_relative_to(analysis_store.jobs_dir) and path.suffix == ".wav":
+            return gated_writer(handle, path)
         return handle
 
     monkeypatch.setattr(Path, "open", open_upload)
+    return SimpleNamespace(started=write_started, release=release_write, paths=paths)
+
+
+def test_health_responds_while_upload_write_waits(client, analysis_executor, blocked_upload):
     analysis_executor.run = None
 
     with ThreadPoolExecutor(max_workers=1) as executor:
         upload = executor.submit(_upload, client)
         try:
-            assert write_started.wait(timeout=5)
+            assert blocked_upload.started.wait(timeout=5)
             health = client.get("/api/v1/health")
             assert health.status_code == 200
             assert health.json()["status"] == "ok"
         finally:
-            release_write.set()
+            blocked_upload.release.set()
 
         assert upload.result(timeout=5).status_code == 200
+
+
+@pytest.mark.parametrize("cancel_request", [False, True], ids=["disconnect", "cancellation"])
+def test_interrupted_upload_discards_staged_job(
+    client, analysis_store, analysis_executor, blocked_upload, cancel_request
+):
+    submitted = []
+    analysis_executor.run = lambda _fn, job_id, *args, **kwargs: submitted.append(job_id)
+
+    async def upload_and_interrupt():
+        disconnect_sent = asyncio.Event()
+        disconnect_received = asyncio.Event()
+
+        async def app(scope, receive, send):
+            body_complete = False
+
+            async def receive_with_disconnect():
+                nonlocal body_complete
+                if body_complete:
+                    await disconnect_sent.wait()
+                    disconnect_received.set()
+                    return {"type": "http.disconnect"}
+                message = await receive()
+                body_complete = not message.get("more_body", False)
+                return message
+
+            await client.app(scope, receive_with_disconnect, send)
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url=client.base_url) as http:
+            request = asyncio.create_task(
+                http.post(
+                    "/api/v1/jobs", files={"file": ("take.wav", b"RIFF....WAVE", "audio/wav")}
+                )
+            )
+            try:
+                assert await asyncio.to_thread(blocked_upload.started.wait, 5)
+                (audio_path,) = blocked_upload.paths
+                job_id = audio_path.parent.name
+
+                if cancel_request:
+                    assert request.cancel()
+                    await asyncio.sleep(0)
+                else:
+                    disconnect_sent.set()
+                    await asyncio.wait_for(disconnect_received.wait(), timeout=5)
+                assert not request.done()
+                assert analysis_store.get(job_id) is not None
+                assert audio_path.is_file()
+            finally:
+                blocked_upload.release.set()
+                if cancel_request:
+                    with pytest.raises(asyncio.CancelledError):
+                        await asyncio.wait_for(request, timeout=5)
+                    assert request.cancelled()
+                else:
+                    await asyncio.wait_for(request, timeout=5)
+
+        assert analysis_store.get(job_id) is None
+        assert not audio_path.exists()
+        assert submitted == []
+
+    asyncio.run(upload_and_interrupt())

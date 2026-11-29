@@ -9,7 +9,8 @@ from contextlib import suppress
 from pathlib import Path
 from typing import BinaryIO
 
-from fastapi import UploadFile
+from fastapi import Request, UploadFile
+from starlette.requests import ClientDisconnect
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,23 @@ async def save_bounded_upload(
             with suppress(asyncio.CancelledError):
                 await asyncio.wait({write_task})
         raise
+
+
+async def stage_job_upload(request: Request, file: UploadFile, audio_path: Path) -> bool:
+    # Multipart parsing consumed the request body, so receive can now watch for disconnect.
+    disconnect = asyncio.ensure_future(request.receive())
+    try:
+        try:
+            too_large = await save_bounded_upload(file, audio_path)
+        finally:
+            await file.close()
+    finally:
+        disconnect.cancel()
+        await asyncio.gather(disconnect, return_exceptions=True)
+
+    if not disconnect.cancelled() and disconnect.result()["type"] == "http.disconnect":
+        raise ClientDisconnect
+    return too_large
 
 
 def _write_bounded_upload(source: BinaryIO, destination: Path, limit: int) -> bool:
