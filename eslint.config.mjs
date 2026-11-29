@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { getPropertyName } from "@eslint-community/eslint-utils";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
@@ -6,6 +7,19 @@ const rawHtmlMessage = "Build DOM with createElement, textContent and setAttribu
 const rawHtmlSetters = ["innerHTML", "outerHTML"];
 const rawHtmlProperties = [...rawHtmlSetters, "insertAdjacentHTML"];
 const documentProperties = ["document", "ownerDocument", "contentDocument"];
+
+const lifecycleBaseline = readFileSync(new URL("./web/legacy-lifecycles.txt", import.meta.url), "utf8");
+const legacyFactories = lifecycleBaseline.matchAll(/^(web\/app\/[^:\s]+):(\w+) /gm);
+const factorySelector = ':matches(FunctionDeclaration, VariableDeclarator[init.type=/FunctionExpression$/])[id.name=/^create.+Machine$/]';
+
+function machineFactoryRules(exemption = "") {
+  return {
+    "no-restricted-syntax": ["error", {
+      selector: `${factorySelector}${exemption}:not(:has(CallExpression[callee.name="createMachine"]))`,
+      message: "Build lifecycle factories on createMachine from web/app/shared/machine.ts (ADR 0011).",
+    }],
+  };
+}
 
 const noRawHtml = {
   meta: { schema: [], messages: { rawHtml: rawHtmlMessage } },
@@ -72,6 +86,14 @@ export default defineConfig(
     files: ["web/**/*.{ts,tsx,mts,cts}", "vite.config.ts"],
     languageOptions: { parser: tseslint.parser },
   },
+  {
+    files: ["web/app/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    rules: machineFactoryRules(),
+  },
+  ...Array.from(legacyFactories, ([, file, factory]) => ({
+    files: [file],
+    rules: machineFactoryRules(`[id.name!="${factory}"]`),
+  })),
   {
     files: ["web/app/**/*.ts", "web/vocal-core/**/*.ts"],
     // Code Connect templates import the virtual `figma` module, so tsconfig.json leaves them out.

@@ -110,6 +110,13 @@ tool = "knip"
 cwd = "web"
 target = 0
 
+# Remaining browser lifecycles from ADR 0011. Completing a migration removes its entry.
+[metrics.ignore_list.web_legacy_lifecycles]
+kind = "pattern"
+file = "web/legacy-lifecycles.txt"
+pattern = '^web/app/\S+ '
+removals_tighten = true
+
 # Tracked files over the 20,000-byte cap that the cap does not skip.
 [metrics.metric."repo.over_cap_files"]
 tool = "over_cap"
