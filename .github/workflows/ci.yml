@@ -23,6 +23,8 @@ concurrency:
 # 10-minute limit that way).
 env:
   NPM_CONFIG_AUDIT: "false"
+  # CI runs builds and tests explicitly and skips npm install lifecycle scripts.
+  NPM_CONFIG_IGNORE_SCRIPTS: "true"
 
 # Runner selection. CI_RUNNER names the Linux x86_64 fleet runners and is the only
 # variable a run needs. Two optional variables move work off them: CI_RUNNER_LIGHT
