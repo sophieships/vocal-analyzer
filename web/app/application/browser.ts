@@ -1,3 +1,4 @@
+import { APP_CANCELED } from '../shared/cancellation';
 import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
@@ -101,8 +102,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       const {store, runtime} = ctx;
       heartbeat = setInterval(() => {
         void store.renewClaim(id, generation, owner).then(owned => {
-          if (!owned) controller.abort();
-        }, () => controller.abort());
+          if (!owned) controller.abort(APP_CANCELED);
+        }, () => controller.abort(APP_CANCELED));
       }, 20_000);
       let task = analysisTask(id, claim, ctx.identity);
       const edited = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
@@ -212,7 +213,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       const {session, editedTranscript} = await ctx.store.getSessionRecord(id);
       return {...session, edited_transcript: editedTranscript ?? null, result: session.result && await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
     },
-    async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
+    async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(APP_CANCELED); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
     async sessionAudio(id, signal) {
       signal?.throwIfAborted();
       const blob = await (await contextForUse()).store.sessionAudio(id);
@@ -258,7 +259,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       void publish(id);
       return {close() {callbacks.delete(callback); if (!callbacks.size) listeners.delete(id);}};
     },
-    async cancelJob(id) {const ctx = await contextForUse(); await ctx.store.cancelJob(id); active.get(id)?.abort(); ctx.runtime.cancel(id);},
+    async cancelJob(id) {const ctx = await contextForUse(); await ctx.store.cancelJob(id); active.get(id)?.abort(APP_CANCELED); ctx.runtime.cancel(id);},
     startLive(config, callback, finalize, settings): LiveCapture {
       if (!current) throw new ApplicationError('APPLICATION_LOADING', 'The browser application is still loading.');
       if (!current.live) throw unavailable('Live analysis');
@@ -286,7 +287,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     getBenchmarkPerformance: () => Promise.reject(unavailable('Native benchmark performance')),
     getBenchmarkTolerances: () => Promise.reject(unavailable('Native benchmark tolerances')),
     compareBenchmarks: () => Promise.reject(unavailable('Native benchmark comparison')),
-    dispose() {closed = true; unsubscribe?.(); for (const controller of active.values()) controller.abort(); current?.runtime.dispose(); current?.dispose?.(); listeners.clear();},
+    dispose() {closed = true; unsubscribe?.(); for (const controller of active.values()) controller.abort(APP_CANCELED); current?.runtime.dispose(); current?.dispose?.(); listeners.clear();},
   };
   return operations;
 }

@@ -1,3 +1,4 @@
+import { APP_CANCELED } from '../shared/cancellation';
 import { ApplicationError } from '../application/contracts';
 import { readPackageFile } from '../packages/files';
 import type { PackageManifest } from '../packages/manifest';
@@ -31,7 +32,6 @@ export type SpeakerCapability = {
   state: 'uninstalled' | 'incompatible' | 'unsupported' | 'failed' | 'available';
   reason?: string;
 };
-const abortError = () => new DOMException('Speaker inference canceled.', 'AbortError');
 export class BrowserSpeakerInference {
   private active = new Map<AbortController, Promise<void>>();
   private failure?: string;
@@ -53,7 +53,7 @@ export class BrowserSpeakerInference {
   async infer(file: File, signal?: AbortSignal): Promise<SpeakerEmbedding> {
     signal?.throwIfAborted();
     const controller = new AbortController();
-    const abort = () => controller.abort();
+    const abort = () => controller.abort(signal?.reason);
     signal?.addEventListener('abort', abort, { once: true });
     let finished!: () => void;
     this.active.set(controller, new Promise(resolve => { finished = resolve; }));
@@ -93,7 +93,7 @@ export class BrowserSpeakerInference {
       this.failure = undefined;
       return result.embedding;
     } catch (error) {
-      if (controller.signal.aborted) throw abortError();
+      controller.signal.throwIfAborted();
       throw error;
     } finally {
       worker?.terminate();
@@ -131,7 +131,7 @@ export class BrowserSpeakerInference {
     this.failure = undefined;
   }
 
-  cancel(): void { for (const controller of this.active.keys()) controller.abort(); }
+  cancel(): void { for (const controller of this.active.keys()) controller.abort(APP_CANCELED); }
 
   /**
    * Records a failure to open, validate or read the installed package, which repeats on every
@@ -163,7 +163,12 @@ export class BrowserSpeakerInference {
         signal.removeEventListener('abort', abort);
         worker.onmessage = worker.onerror = worker.onmessageerror = null;
       };
-      const abort = () => { worker.terminate(); cleanup(); reject(abortError()); };
+      const abort = () => {
+        worker.terminate();
+        cleanup();
+        const reason: unknown = signal.reason;
+        reject(reason);
+      };
       worker.onmessage = ({ data }) => {
         const event = data as { type?: string; kind?: string; message?: string };
         if (event.type === 'failed' || event.kind === 'speaker-features-error') {

@@ -3,6 +3,7 @@
  * claim until release; without Web Locks, liveness is the lease alone. A claimed job whose lease
  * lapsed and whose lock no tab holds is interrupted, at startup and by any tab that saw it claimed.
  */
+import { APP_CANCELED } from '../shared/cancellation';
 import { jobRows, request, transaction } from './database';
 import { holdLock } from '../shared/web-locks';
 import type { BrowserStore, StoredJob } from './types';
@@ -47,7 +48,7 @@ export class ClaimWatch {
       .catch(error => { if (!this.closing.signal.aborted) console.warn(`Could not watch the analysis of job ${id} in another tab.`, error); })
       .finally(() => this.watched.delete(id));
   }
-  close(): void { this.closing.abort(); }
+  close(): void { this.closing.abort(APP_CANCELED); }
   private async awaitClaimEnd(id: string): Promise<void> {
     const signal = this.closing.signal;
     for (;;) {

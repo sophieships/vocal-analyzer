@@ -40,7 +40,7 @@ export async function microphone({ autoStart = true, resume = async () => {}, is
     connect(target) { return target; } disconnect() {}
   }
   const sandbox = {
-    console, Error, ArrayBuffer, Float32Array, AudioContext: Context, AudioWorkletNode: Worklet,
+    console, Error, DOMException, ArrayBuffer, Float32Array, AudioContext: Context, AudioWorkletNode: Worklet,
     document: { ...listeners(), visibilityState: 'visible' },
     navigator: { mediaDevices: { ...listeners(), getUserMedia: async () => stream, enumerateDevices: async () => [{ kind: 'audioinput', deviceId: 'mic' }] } },
     location: { hostname: 'localhost' }, isSecureContext: true,

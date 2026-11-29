@@ -11,11 +11,12 @@ import './take-recovery';
 import { ApplicationError } from './application/contracts';
 import { notice } from './components/notice';
 import { el } from './shared/dom-helpers';
+import { APP_CANCELED } from './shared/cancellation';
 
 const failureSlot = el('div', { class: 'va-app-notice' });
 
 function showUnhandledFailure(error: unknown) {
-  if (error instanceof DOMException && error.name === 'AbortError') return;
+  if (error === APP_CANCELED) return;
   const code = error instanceof ApplicationError ? error.code : 'UNEXPECTED_ERROR';
   failureSlot.replaceChildren(notice({
     kind: 'error',
