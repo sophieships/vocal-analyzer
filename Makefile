@@ -131,7 +131,7 @@ web-typecheck: $(NODE_DEPS) ## Strict-check migrated TypeScript modules
 	npm run typecheck
 
 .PHONY: web-test
-web-test: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
+web-test: web-build $(GOLDEN_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
 
 .PHONY: check-contracts
@@ -179,21 +179,18 @@ test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist);
 	$(PYTEST_RUN) $(TEST_PATHS)
 
 # The suite runs once, in CI. Before a push the local gate runs the test files the diff
-# since BASE_REF changes or adds, uncommitted and untracked files included. pytest exits 5
+# since BASE_REF changes or adds, uncommitted and untracked files included, plus the Figma
+# checks, since a stylesheet or spec edit can break them by itself. pytest exits 5
 # when every test in them is deselected (a file of performance tests).
 .PHONY: test-changed
 test-changed: web-build $(GOLDEN_DEPS) ## Run the test files changed since BASE_REF
 	@pytest_files="$$(BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py --changed-tests pytest)"; \
-	node_files="$$(BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py --changed-tests node)"; \
-	if [ -z "$$pytest_files$$node_files" ]; then \
-		echo "test-changed: no test file changed since $(BASE_REF)"; \
-	fi; \
+	node_files="$$( { BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py --changed-tests node; \
+		echo tests/test_web/figma-code-connect.test.ts; } | sort -u)"; \
 	if [ -n "$$pytest_files" ]; then \
 		$(PYTEST_RUN) $$pytest_files || { status=$$?; [ $$status -eq 5 ] || exit $$status; }; \
 	fi; \
-	if [ -n "$$node_files" ]; then \
-		node_modules/.bin/tsx --test $$node_files; \
-	fi
+	node_modules/.bin/tsx --test $$node_files
 
 .PHONY: test-serial
 test-serial: web-build $(GOLDEN_DEPS) ## Run the test suite serially (escape hatch for debugging)

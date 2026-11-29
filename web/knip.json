@@ -7,7 +7,7 @@
     "app/packages/service-worker.ts",
     "app/worker/acoustic.worker.ts"
   ],
-  "project": ["app/**/*.{ts,js,mjs}", "!app/application/generate.mjs"],
+  "project": ["app/**/*.{ts,js,mjs}", "!app/application/generate.mjs", "!app/**/*.figma.ts"],
   "ignore": ["app/**/*.d.ts"],
   "exclude": ["dependencies", "unlisted", "binaries", "unresolved", "catalog", "catalogReferences"],
   "includeEntryExports": true,
