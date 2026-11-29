@@ -22,9 +22,10 @@ needs fixing.
 - Every node test in `tests/test_web` is marked `frontend` unless it is marked
   `live_python`: a node test that checks web/app against Python output computed during the
   test needs that marker, or science-only diffs skip it.
-- CI's test job installs `dev` and `docs` only, no extras and no `anchors`. `make verify`
-  collects the suite in `.venv-ci` with that set, so a test module that imports a package
-  only an extra brings fails locally too.
+- PR CI installs `dev` and `docs`. Nightly and manual CI also install `validation-comparators`
+  on Python 3.11 and `web`, `transcribe` and `neural` on Python 3.14. `make verify` collects the
+  suite in `.venv-ci` with the PR dependency set, so a test module that imports a package only an
+  extra brings fails locally too.
 - Install with `make sync` and `make web-install`. A partial `uv sync --extra web`
   installs cleanly but silently disables transcription and speaker similarity.
 - pytest isolates its own data directories. Any other process that must not touch the
@@ -63,7 +64,7 @@ needs fixing.
   rule, update the pull request to include the rule and start a new pull-request run.
   GitHub reruns use the original workflow revision.
 - A pull request tests Python 3.11 and Chromium. The nightly run of `main` on Linux adds
-  coverage, Python 3.12 and 3.13, Firefox and WebKit, and reports a failure in the open
+  coverage, Python 3.12 through 3.14, Firefox and WebKit, and reports a failure in the open
   issue "Nightly CI failed on main".
 - A CPU-heavy step starts through `scripts/ci_heavy.sh`, which waits for a heavy-job slot
   on a runner host that has `ci-slot` and runs the command at once anywhere else.
