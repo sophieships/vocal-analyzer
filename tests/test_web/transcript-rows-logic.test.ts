@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { AnalysisReport } from '../../web/app/application/contracts';
 import { mostlyOutside, reportWords, rowEdited, rowsWithin, rowWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
 import { makeTimeline } from './analysis-report-fixture';
 import { makeRowWord } from './transcript-fixture';
@@ -113,7 +114,7 @@ test('the caption counts phrases and wordless parts and names bold words only wh
 
 test('when more than two thirds of the words with a verdict sat outside the band, no word is bold and the caption says most did', () => {
   // Four words of a quarter second, one frame each: 140 and 150 Hz under 165-255, 300 Hz over it, 200 Hz inside.
-  const report = (contour: Array<[number, number | null]>, targets: object = band) => ({
+  const report = (contour: Array<[number, number | null]>, targets: NonNullable<AnalysisReport['targets']> = band) => ({
     transcript: { ...take, segments: [seg('one', 0, 0.2), seg('two', 0.25, 0.45), seg('three', 0.5, 0.7), seg('four', 0.75, 0.95)] },
     timeline: makeTimeline({ pitch_contour: contour }), targets,
   });
