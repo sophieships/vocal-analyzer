@@ -211,7 +211,7 @@ def _analyze_target(
         summary = generate_summary(result_obj)
     except MemoryError:
         raise
-    except Exception as exc:  # pragma: no cover - exercised through callers
+    except Exception as exc:  # noqa: BLE001 - report per-entry failures  # pragma: no cover
         logger.warning(
             "Benchmark entry failed: %s (%s)",
             entry_id,

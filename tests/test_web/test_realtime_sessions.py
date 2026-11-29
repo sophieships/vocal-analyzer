@@ -261,7 +261,7 @@ def test_realtime_session_queue_eviction_under_contention_conserves_counts() -> 
         try:
             for _ in range(submitted):
                 session.enqueue_samples(frame)
-        except BaseException as exc:  # pragma: no cover - surfaced via errors
+        except BaseException as exc:  # noqa: BLE001 - report worker failures  # pragma: no cover
             errors.append(exc)
 
     producer = Thread(target=produce, name="contention-producer", daemon=True)

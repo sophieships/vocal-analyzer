@@ -20,6 +20,7 @@ import klattwerk_analysis
 import numpy as np
 import parselmouth
 import scipy
+from klattwerk.spec import SpecError, resolved_document, spec_sha256
 from scipy.signal import welch
 
 from benchmarks.manifest_sensitivity import registered_manifest
@@ -144,6 +145,10 @@ def verify_saved_input(record: dict[str, Any]) -> None:
             raise ValueError("Historical evidence hash mismatch")
 
 
+def _failure(exc: Exception) -> dict[str, str]:
+    return {"error_type": type(exc).__name__, "error": str(exc)}
+
+
 def measure_row(
     item: dict[str, Any],
     output: Path,
@@ -151,9 +156,7 @@ def measure_row(
     filters: dict[str, Any],
     descriptors: dict[str, KlattwerkFormantAnchor],
 ) -> dict[str, Any]:
-    """Keep every registered row and each failed stage while continuing other rows/lanes."""
-    from klattwerk.spec.canonical import resolved_document, spec_sha256
-
+    """Keep registered rows and their failures."""
     row = {
         **item,
         "values": {"current-native-on": None, "current-native-off": None}
@@ -202,12 +205,8 @@ def measure_row(
                 raw_provenance_sha256=hash_file(provenance_path(raw), "sha256"),
                 normalized_provenance_sha256=hash_file(provenance_path(normalized), "sha256"),
             )
-        except Exception as exc:
-            # Row failure retention is part of the registered measurement protocol.
-            row["failures"]["materialization"] = {
-                "error_type": type(exc).__name__,
-                "error": str(exc),
-            }
+        except Exception as exc:  # noqa: BLE001 - record render failures
+            row["failures"]["materialization"] = _failure(exc)
             write_json(row_dir / "row.json", row)
             return row
         if row["repeat_render"]:
@@ -232,8 +231,8 @@ def measure_row(
                     "primary_spec_sha256": spec_sha256(provenance["spec"]),
                     "repeat_spec_sha256": spec_sha256(repeated["spec"]),
                 }
-            except Exception as exc:
-                row["failures"]["identity"] = {"error_type": type(exc).__name__, "error": str(exc)}
+            except Exception as exc:  # noqa: BLE001 - retain repeat-render failures
+                row["failures"]["identity"] = _failure(exc)
     else:
         try:
             verify_saved_input(row)
@@ -241,8 +240,8 @@ def measure_row(
             provenance = json.loads(provenance_path(raw).read_text())
             if spec_sha256(provenance["spec"]) != row["spec_sha256"]:
                 raise ValueError("Saved anchor spec differs from declared catalog")
-        except Exception as exc:
-            row["failures"]["saved_input"] = {"error_type": type(exc).__name__, "error": str(exc)}
+        except (KeyError, OSError, OverflowError, SpecError, TypeError, ValueError) as exc:
+            row["failures"]["saved_input"] = _failure(exc)
             write_json(row_dir / "row.json", row)
             return row
     poles = list(descriptors[row["entry_id"]].formants_hz)
@@ -260,8 +259,8 @@ def measure_row(
                 "slot_statuses": [s["status"] for s in crops[version]["checker"]["frequencies"]],
                 "nominal_slot_signed_error_hz": crops[version]["nominal_slot_signed_error_hz"],
             }
-        except Exception as exc:
-            row["failures"][version] = {"error_type": type(exc).__name__, "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - retain checker failures
+            row["failures"][version] = _failure(exc)
     row["normalized_minus_raw_slot_hz"] = (
         [
             b["value"] - a["value"] if a["value"] is not None and b["value"] is not None else None
@@ -286,8 +285,8 @@ def measure_row(
                     window_match=False,
                 )
                 row["values"][lane] = measured
-            except Exception as exc:
-                row["failures"][lane] = {"error_type": type(exc).__name__, "error": str(exc)}
+            except Exception as exc:  # noqa: BLE001 - retain failed lanes
+                row["failures"][lane] = _failure(exc)
     add_nominal_errors(row)
     write_json(row_dir / "row.json", row)
     return row
@@ -393,8 +392,6 @@ def main() -> None:
         descriptors.update(catalog)
         if len(existing) != 96 or {r["entry_id"] for r in existing} != set(catalog):
             raise ValueError("Anchor input index must retain all 96 saved anchors exactly once")
-        from klattwerk.spec.canonical import resolved_document, spec_sha256
-
         inputs = []
         for saved in existing:
             anchor = catalog[saved["entry_id"]]
@@ -428,8 +425,8 @@ def main() -> None:
                 path = args.output / "filters" / f"{digest}.json"
                 write_json(path, reference)
                 filters[digest] = {"path": str(path), "sha256": hash_file(path, "sha256")}
-            except Exception as exc:
-                filters[digest] = {"error_type": type(exc).__name__, "error": str(exc)}
+            except Exception as exc:  # noqa: BLE001 - retain per-filter failures
+                filters[digest] = _failure(exc)
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             entries = list(
                 pool.map(

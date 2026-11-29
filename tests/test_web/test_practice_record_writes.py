@@ -337,7 +337,7 @@ def test_the_native_writer_refuses_a_non_finite_offset_statistic(
 ) -> None:
     path = tmp_path / "practice.db"
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="not JSON compliant"):
         append_practice_record(
             duration_seconds=8.0,
             percent_in_target=None,

@@ -53,7 +53,7 @@ class TestParseScalingDurations:
 
     @pytest.mark.parametrize("raw", ["", "0,full"])
     def test_rejects_invalid_values(self, raw):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="positive integers"):
             perf_run._parse_scaling_durations(raw)
 
 

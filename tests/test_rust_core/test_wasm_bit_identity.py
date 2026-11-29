@@ -356,7 +356,7 @@ def _native_clock_errors() -> tuple[int, str, str]:
     reading = 0.0
     recovered = rust.accept_pcm_json(SILENCE, '{"timestamp_s": 60}')
     reading = math.nan
-    with pytest.raises(ValueError) as nan:
+    with pytest.raises(ValueError, match="not JSON compliant") as nan:
         rust.accept_pcm_json(SILENCE, '{"timestamp_s": 60.02}')
     return errors, recovered, str(nan.value)
 

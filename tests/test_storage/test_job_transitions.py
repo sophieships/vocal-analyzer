@@ -46,7 +46,7 @@ class JobStoreTransitions(RuleBasedStateMachine):
         job = Job.new(id=job_id).with_updates(status=status, phase=status)
         before = _snapshot(self.store, job_id)
         if status not in INITIAL:
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match=f"cannot be created {status}"):
                 self.store.create(job)
             assert _snapshot(self.store, job_id) == before
             return
@@ -75,7 +75,7 @@ class JobStoreTransitions(RuleBasedStateMachine):
             stale = "none" if current is not None else "missing"
         before = _snapshot(self.store, job_id)
         if (status, to) not in EDGES:
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match=f"{status} -> {to}"):
                 self.store.advance(job_id, expect=(status, attempt), to=to, bump_attempt=bump)
             assert _snapshot(self.store, job_id) == before
             return

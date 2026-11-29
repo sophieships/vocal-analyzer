@@ -33,11 +33,12 @@ def test_create_practice_record_persists_off_event_loop(monkeypatch):
         raise WorkerReachedError
 
     monkeypatch.setattr(practice_api, "append_practice_record", persist)
+    record = practice_api.PracticeRecordCreate(
+        record_id="0a9100d0-0000-4000-8000-000000000001", duration_seconds=1, exercise="test"
+    )
+    response = Response()
     with pytest.raises(WorkerReachedError):
-        record = practice_api.PracticeRecordCreate(
-            record_id="0a9100d0-0000-4000-8000-000000000001", duration_seconds=1, exercise="test"
-        )
-        asyncio.run(practice_api.create_practice_record(record, Response()))
+        asyncio.run(practice_api.create_practice_record(record, response))
     assert worker_threads and worker_threads[0] != loop_thread
 
 

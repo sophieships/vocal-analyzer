@@ -259,7 +259,7 @@ def analyze(
                     f"faster-whisper. {TRANSCRIPTION_INSTALL_HINT}"
                 )
                 raise typer.Exit(1) from exc
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - report failures from any Whisper backend
                 console.print(f"[red]Error:[/red] Transcription failed: {exc}")
                 raise typer.Exit(1) from None
             result = analyze_file(audio_file, config, transcript_segments=transcript.segments)

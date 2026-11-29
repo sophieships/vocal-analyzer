@@ -29,7 +29,7 @@ def wespeaker_model_present() -> bool:
 
         manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
         return resolve_model_path(manifest.name, manifest.version, manifest.filename).exists()
-    except Exception:
+    except (OSError, ValueError):
         return False
 
 

@@ -5,6 +5,7 @@ The restore that reads the record is covered in tests/test_web/test_backup_resto
 
 from __future__ import annotations
 
+import errno
 from pathlib import Path
 
 import pytest
@@ -64,11 +65,11 @@ def test_a_rebuild_that_cannot_copy_the_old_record_puts_the_database_back(
     (tmp_path / "history.json").write_text("[]")
 
     def no_space(files: object) -> None:
-        raise OSError(28, "No space left on device")
+        raise OSError(errno.ENOSPC, "No space left on device")
 
     monkeypatch.setattr(deleted_jobs, "read_moved_rows", no_space)
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, check=lambda error: error.errno == errno.ENOSPC):
         migrate_storage(
             history_path=tmp_path / "history.json",
             sessions_root=tmp_path / "sessions",

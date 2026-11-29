@@ -13,6 +13,7 @@ and strings, compared exactly, tuple for tuple.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import numpy as np
@@ -50,20 +51,22 @@ def test_decoded_samples_are_bit_identical(
 
 
 @pytest.mark.parametrize(
-    ("frame", "channel_count"),
+    ("frame", "channel_count", "message"),
     [
-        (b"", 1),
-        (b"\x00\x00\x00", 1),
-        (np.array([0.5, np.nan], dtype="<f4").tobytes(), 1),
-        (np.array([np.inf, 0.0], dtype="<f4").tobytes(), 2),
-        (np.array([0.1, 0.2, 0.3], dtype="<f4").tobytes(), 2),
+        (b"", 1, "not be empty"),
+        (b"\x00\x00\x00", 1, "float32 PCM"),
+        (np.array([0.5, np.nan], dtype="<f4").tobytes(), 1, "finite"),
+        (np.array([np.inf, 0.0], dtype="<f4").tobytes(), 2, "finite"),
+        (np.array([0.1, 0.2, 0.3], dtype="<f4").tobytes(), 2, "channel_count"),
     ],
 )
-def test_invalid_frames_raise_the_reference_message(frame: bytes, channel_count: int) -> None:
+def test_invalid_frames_raise_the_reference_message(
+    frame: bytes, channel_count: int, message: str
+) -> None:
     frame = memoryview(frame)
-    with pytest.raises(ValueError) as expected:
+    with pytest.raises(ValueError, match=message) as expected:
         decode_pcm_frame(frame, channel_count=channel_count)
-    with pytest.raises(ValueError, match=f"^{expected.value}$"):
+    with pytest.raises(ValueError, match=f"^{re.escape(str(expected.value))}$"):
         vocal_analyzer_core.decode_float32_pcm(frame, channel_count=channel_count)
 
 

@@ -23,9 +23,8 @@ def test_write_json_atomic_cleans_up_temp_file_when_replace_fails(
 
     monkeypatch.setattr(type(path), "replace", fake_replace)
 
-    with pytest.raises(OSError) as exc_info:
+    with pytest.raises(OSError, check=lambda error: error is original_error):
         download_io._write_json_atomic(path, {"source_type": "huggingface_rows"})
 
-    assert exc_info.value is original_error
     assert path.exists() is False
     assert list(tmp_path.glob("*.tmp")) == []

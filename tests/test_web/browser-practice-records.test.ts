@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
-import takeContext from '../fixtures/web/take_context.json';
 import storedWithRetentionCount from '../fixtures/web/practice-record-retention-count.json';
 import { malformedPracticeDetails, practiceRecord, unreadablePracticeDetails } from './practice-record-fixture';
 import { MemoryBlobs, rewriteArchive, setup } from './browser-store-fixture';

@@ -361,7 +361,23 @@ def _rust(text: str) -> tuple[str, str]:
         return "error", str(error)
 
 
-@pytest.mark.parametrize("text", [*TOP_LEVEL, *NON_OBJECT, *EXERCISES, *SEQUENCES])
+CONFIG_CASES = {
+    "top-level": TOP_LEVEL,
+    "non-object": NON_OBJECT,
+    "exercise": EXERCISES,
+    "sequence": SEQUENCES,
+}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [text for cases in CONFIG_CASES.values() for text in cases],
+    ids=[
+        f"{group}-{index}"
+        for group, cases in CONFIG_CASES.items()
+        for index in range(len(cases))
+    ],
+)
 def test_config_matches_the_reference(text: str) -> None:
     assert _rust(text) == _reference(text)
 
@@ -391,7 +407,7 @@ def test_a_non_printable_character_in_a_repr_summary_is_kept() -> None:
     ["", "{", '{"schema_version": "realtime-config-v1",}', "{} {}", "[1, 2", '{"a" 1}', "'x'"],
 )
 def test_malformed_json_is_rejected(text: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(json.JSONDecodeError):
         json.loads(text)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"line 1 column \d+ \(char \d+\)"):
         vocal_analyzer_core.normalize_realtime_config(text)

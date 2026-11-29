@@ -312,20 +312,22 @@ def test_failed_pairs_retain_family_counts_for_every_definition_and_formant() ->
 
 
 @pytest.mark.parametrize(
-    "defect",
+    "defect, message",
     [
-        None,
-        "empty",
-        "unknown",
-        "duplicate",
-        "repeated",
-        "no-failure",
-        "unknown-failure",
-        "unavailable-value",
-        "wrong-input",
+        (None, None),
+        ("empty", "every declared lane"),
+        ("unknown", "unknown lanes"),
+        ("duplicate", "duplicate or unknown lanes"),
+        ("repeated", "Duplicate external lane"),
+        ("no-failure", "explicit failure"),
+        ("unknown-failure", "explicit failure"),
+        ("unavailable-value", "unavailable lane"),
+        ("wrong-input", "different input"),
     ],
 )
-def test_external_join_requires_registered_lanes_and_explicit_failures(monkeypatch, defect) -> None:
+def test_external_join_requires_registered_lanes_and_explicit_failures(
+    monkeypatch, defect, message
+) -> None:
     pytest.importorskip("klattwerk_analysis")
     from benchmarks import sensitivity
 
@@ -381,7 +383,7 @@ def test_external_join_requires_registered_lanes_and_explicit_failures(monkeypat
             inventory["external"]["status"] = "available"
     before = deepcopy(entries)
     if defect:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=message):
             sensitivity.merge_external(entries, external, inventory)
         assert entries == before
     else:

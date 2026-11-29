@@ -144,14 +144,15 @@ def test_ordered_recording_relative_words_pass_including_a_zero_length_word():
 
 
 @pytest.mark.parametrize(
-    "spans",
+    "spans, message",
     [
-        [(-0.1, 0.2)],  # before the recording starts
-        [(0.5, 0.4)],  # ends before it starts
-        [(math.nan, 0.4)],
-        [(0.1, math.inf)],
+        ([(-0.1, 0.2)], "invalid interval"),
+        ([(0.5, 0.4)], "invalid interval"),
+        ([(math.nan, 0.4)], "non-finite time"),
+        ([(0.1, math.inf)], "non-finite time"),
     ],
 )
-def test_words_out_of_order_or_outside_the_recording_are_refused(spans):
-    with pytest.raises(ValueError):
-        check_word_intervals(_words(*spans))
+def test_words_out_of_order_or_outside_the_recording_are_refused(spans, message):
+    words = _words(*spans)
+    with pytest.raises(ValueError, match=message):
+        check_word_intervals(words)

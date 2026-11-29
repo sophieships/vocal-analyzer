@@ -175,7 +175,7 @@ def test_config_set_show_classification_persists(
 
 @pytest.mark.parametrize("bad", [True, 1.5, "14"])
 def test_errored_job_retention_days_rejects_invalid_values(bad: object) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="errored_job_retention_days"):
         UserConfig(errored_job_retention_days=bad)  # type: ignore[arg-type]
 
 
