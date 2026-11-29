@@ -19,7 +19,10 @@ const selectors = new Set<string>();
 function collectClasses(selector: Selector) {
   for (const part of selector) {
     if (part.type === 'class') selectors.add(part.name);
-    if ('selectors' in part) part.selectors?.forEach(collectClasses);
+    if ('selectors' in part && part.selectors) {
+      const nested = part.kind === 'host' ? [part.selectors] : part.selectors;
+      nested.forEach(collectClasses);
+    }
     if ('selector' in part && part.selector) collectClasses(part.selector);
     if ('of' in part) part.of?.forEach(collectClasses);
   }
