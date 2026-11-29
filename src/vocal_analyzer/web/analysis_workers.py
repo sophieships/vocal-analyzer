@@ -1,15 +1,80 @@
-"""Size of the analysis thread pool, read from the environment at import."""
+"""Analysis executor sizing and per-app worker lifetime."""
 
 from __future__ import annotations
 
 import logging
 import os
-from typing import Final
+from collections.abc import Callable
+from concurrent.futures import Executor, Future, wait
+from contextvars import copy_context
+from threading import Lock
+from typing import TYPE_CHECKING, Final, ParamSpec
+
+from vocal_analyzer.web.events import JobEventBus
+
+if TYPE_CHECKING:
+    from vocal_analyzer.storage.jobs import JobStore
 
 logger = logging.getLogger(__name__)
 
 ANALYSIS_WORKERS_ENV_VAR: Final[str] = "VOCAL_ANALYZER_ANALYSIS_WORKERS"
 DEFAULT_ANALYSIS_WORKERS: Final[int] = 2
+_WorkerArgs = ParamSpec("_WorkerArgs")
+
+
+class AnalysisResources:
+    """Analysis dependencies and work owned by one app."""
+
+    def __init__(self, job_store: JobStore | None, executor: Executor | None) -> None:
+        self.job_store = job_store
+        self.executor = executor
+        self.event_bus = JobEventBus()
+        self.submitted_attempts: set[tuple[str, int]] = set()
+        self._shared_work: set[Future[None]] = set()
+        self._submission_lock = Lock()
+        self._draining = False
+
+    def submit(
+        self, shared_executor: Executor, worker: Callable[_WorkerArgs, None], /,
+        *args: _WorkerArgs.args, **kwargs: _WorkerArgs.kwargs,
+    ) -> None:
+        if self.job_store is not None or self.executor is not None:
+            worker = _bind_worker_context(worker)
+        if self.executor is not None:
+            self.executor.submit(worker, *args, **kwargs)
+            return
+        with self._submission_lock:
+            if self._draining:
+                raise RuntimeError("The app is shutting down analysis jobs.")
+            future = shared_executor.submit(worker, *args, **kwargs)
+            # Some of the legacy test patch sites simulate submission without a Future.
+            if not isinstance(future, Future):
+                return
+            self._shared_work.add(future)
+        future.add_done_callback(self._forget_shared_work)
+
+    def _forget_shared_work(self, future: Future[None]) -> None:
+        with self._submission_lock:
+            self._shared_work.discard(future)
+
+    def drain(self) -> None:
+        if self.executor is not None:
+            self.executor.shutdown(wait=True)
+            return
+        with self._submission_lock:
+            self._draining = True
+            pending = tuple(self._shared_work)
+        wait(pending)
+
+
+def _bind_worker_context(worker: Callable[_WorkerArgs, None]) -> Callable[_WorkerArgs, None]:
+    """Carry the app's resources across the executor's thread boundary."""
+    context = copy_context()
+
+    def run(*args: _WorkerArgs.args, **kwargs: _WorkerArgs.kwargs) -> None:
+        context.run(worker, *args, **kwargs)
+
+    return run
 
 
 def resolve_analysis_workers() -> int:

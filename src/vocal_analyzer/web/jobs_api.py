@@ -298,9 +298,10 @@ async def job_events(job_id: str) -> Response:
     """Stream job progress events to the dashboard via Server-Sent Events."""
     job_maintenance.expire_jobs()
     job_records.load_job_record(job_id)
+    event_bus = analysis_runtime.job_event_bus()
 
     def _iter_events() -> Iterator[str]:
-        subscriber = analysis_runtime._event_bus.subscribe(job_id)
+        subscriber = event_bus.subscribe(job_id)
         try:
             latest = analysis_runtime._get_job_store().get(job_id)
             if latest is None:
@@ -363,7 +364,7 @@ async def job_events(job_id: str) -> Response:
                 },
             )
         finally:
-            analysis_runtime._event_bus.unsubscribe(job_id, subscriber)
+            event_bus.unsubscribe(job_id, subscriber)
 
     return StreamingResponse(_iter_events(), media_type="text/event-stream")
 

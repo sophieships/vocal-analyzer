@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -70,14 +71,12 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     pytest.skip(_NODE_REASON)
 
 
-@pytest.fixture
-def client(tmp_path, monkeypatch):
+def setup_analysis_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> JobStore:
     upload_dir = tmp_path / "uploads"
     upload_dir.mkdir()
     store = JobStore(tmp_path / "jobstore")
 
     monkeypatch.setattr(uploads, "upload_dir", upload_dir)
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     # Disable the request-triggered sweep throttle so every route call runs the
     # watchdog deterministically (production floors it at 30s; tests that seed a
     # stale job and hit a route rely on the sweep firing immediately).
@@ -111,6 +110,17 @@ def client(tmp_path, monkeypatch):
         "try_compute_speaker_embedding",
         lambda *_args, **_kwargs: (None, "model_not_downloaded"),
     )
+    return store
+
+
+@pytest.fixture
+def analysis_store(tmp_path, monkeypatch) -> JobStore:
+    return setup_analysis_store(tmp_path, monkeypatch)
+
+
+@contextmanager
+def analysis_client(store: JobStore, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
 
     def _run_inline_strict(fn, *args, **kwargs):
         fn(*args, **kwargs)
@@ -125,6 +135,12 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_strict)
 
     with TestClient(create_app()) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def client(analysis_store, monkeypatch):
+    with analysis_client(analysis_store, monkeypatch) as test_client:
         yield test_client
 
 

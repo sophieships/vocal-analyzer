@@ -15,11 +15,10 @@ from tests.helpers.web_api import (
     _seed_job,
     _upload,
 )
-from tests.test_web.conftest import client as inherited_client
+from tests.test_web.conftest import analysis_client, setup_analysis_store
 from vocal_analyzer import pipeline
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
 from vocal_analyzer.storage.job_cursor import decode_cursor
-from vocal_analyzer.web import analysis_runtime
 
 from ._harness import (
     PinnedDefectError,
@@ -186,8 +185,7 @@ def real_session(tmp_path_factory):
     """Run one acoustic analysis synchronously; optional neural models stay unavailable."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("vocal_analyzer.web.app.check_frontend_bundle", lambda *_args: None)
-        generator = inherited_client.__wrapped__(tmp_path_factory.mktemp("contract-real"), patch)
-        client = next(generator)
+        store = setup_analysis_store(tmp_path_factory.mktemp("contract-real"), patch)
         patch.setattr(pipeline, "prepare_analysis_workspace", _REAL_PREPARE)
 
         def unavailable(*args, **kwargs):
@@ -195,14 +193,12 @@ def real_session(tmp_path_factory):
 
         patch.setattr("vocal_analyzer.engine.transcription.transcribe_audio", unavailable)
         audio = Path(__file__).resolve().parents[3] / "spikes/fixtures/cmu-slt-a0001.wav"
-        try:
+        with analysis_client(store, patch) as client:
             response = _upload(client, content=audio.read_bytes(), sibilant_method="energy")
             assert response.status_code == 200, response.text
             session_id = response.json()["job_id"]
-            assert analysis_runtime._get_job_store().get(session_id).status == "done"
+            assert store.get(session_id).status == "done"
             yield client, session_id
-        finally:
-            generator.close()
 
 
 @pytest.mark.xdist_group(name="contract-real-session")

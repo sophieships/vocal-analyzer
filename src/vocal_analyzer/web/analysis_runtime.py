@@ -6,11 +6,16 @@ import atexit
 import logging
 import shutil
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Unpack
+
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
@@ -35,7 +40,7 @@ from vocal_analyzer.storage.job_rows import Job, JobFieldUpdate, JobStatus
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import uploads
-from vocal_analyzer.web.analysis_workers import resolve_analysis_workers
+from vocal_analyzer.web.analysis_workers import AnalysisResources, resolve_analysis_workers
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -57,6 +62,26 @@ _job_store: JobStore | None = None
 # worker has not returned. A queued row outside it has no worker coming, so the
 # watchdog may error it; a restart starts empty and reconcile errors those rows.
 _submitted_attempts: set[tuple[str, int]] = set()
+
+
+_app_resources: ContextVar[AnalysisResources | None] = ContextVar(
+    "analysis_app_resources", default=None
+)
+
+
+class AnalysisResourcesMiddleware:
+    """Bind the app's analysis dependencies for requests and lifespan work."""
+
+    def __init__(self, app: ASGIApp, *, resources: AnalysisResources) -> None:
+        self.app = app
+        self.resources = resources
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        token = _app_resources.set(self.resources)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _app_resources.reset(token)
 
 
 def _mark_job_terminal(job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
@@ -105,11 +130,12 @@ def _job_event_payload(job: Job | dict[str, Any]) -> dict[str, Any]:
 
 
 def _publish_job_update(job_id: str, job: Job) -> None:
+    event_bus = job_event_bus()
     status = job.status
     if status == "done":
-        _event_bus.publish(job_id, JobEvent("done", {"job_id": job_id}))
+        event_bus.publish(job_id, JobEvent("done", {"job_id": job_id}))
     elif status == "error":
-        _event_bus.publish(
+        event_bus.publish(
             job_id,
             JobEvent(
                 "error",
@@ -120,19 +146,42 @@ def _publish_job_update(job_id: str, job: Job) -> None:
             ),
         )
     else:
-        _event_bus.publish(job_id, JobEvent("progress", _job_event_payload(job)))
+        event_bus.publish(job_id, JobEvent("progress", _job_event_payload(job)))
+
+
+def job_event_bus() -> JobEventBus:
+    resources = _app_resources.get()
+    if resources is not None and resources.job_store is not None:
+        return resources.event_bus
+    return _event_bus
+
+
+def submitted_attempts() -> set[tuple[str, int]]:
+    resources = _app_resources.get()
+    if resources is not None and resources.job_store is not None:
+        return resources.submitted_attempts
+    return _submitted_attempts
+
+
+def _configured_job_store() -> JobStore | None:
+    resources = _app_resources.get()
+    if resources is not None and resources.job_store is not None:
+        return resources.job_store
+    return _job_store
 
 
 def _get_job_store() -> JobStore:
     global _job_store
-    if _job_store is None:
-        _job_store = JobStore()
-    return _job_store
+    store = _configured_job_store()
+    if store is None:
+        store = _job_store = JobStore()
+    return store
 
 
 def job_store_root() -> Path:
     """The data root of :func:`_get_job_store`, found without opening its database."""
-    return _job_store.root if _job_store is not None else job_storage.DEFAULT_ROOT
+    store = _configured_job_store()
+    return store.root if store is not None else job_storage.DEFAULT_ROOT
 
 
 def _update_job(
@@ -147,7 +196,7 @@ def _update_job(
     except Exception as exc:
         logger.exception("Failed to update job %s.", job_id)
         message = f"Failed to persist job state: {exc!r}"
-        _event_bus.publish(
+        job_event_bus().publish(
             job_id,
             JobEvent(
                 "error",
@@ -229,16 +278,21 @@ def _submit_analysis(
     )
     if job is None:
         return None
-    _submitted_attempts.add((job_id, job.attempt))
+    resources = _app_resources.get()
+    submit: Callable[..., object] = (
+        _executor.submit if resources is None else partial(resources.submit, _executor)
+    )
+    attempts = submitted_attempts()
+    attempts.add((job_id, job.attempt))
     try:
-        _executor.submit(
+        submit(
             _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
             plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
             attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
             edited_transcript=plan.edited_transcript,
         )
     except Exception as exc:
-        _submitted_attempts.discard((job_id, job.attempt))
+        attempts.discard((job_id, job.attempt))
         _mark_job_terminal(job_id, expect=("queued", job.attempt), to="error", error=str(exc))
         raise
     return job
@@ -459,4 +513,4 @@ def _run_analysis(
             job_id, expect=(status, attempt), to="error", error=f"Analysis failed: {e}"
         )
     finally:
-        _submitted_attempts.discard((job_id, attempt))
+        submitted_attempts().discard((job_id, attempt))

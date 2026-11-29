@@ -9,6 +9,7 @@ import re
 import sqlite3
 import threading
 from collections.abc import Iterable
+from concurrent.futures import Executor
 from contextlib import suppress
 from os import PathLike
 from pathlib import PurePath
@@ -26,7 +27,9 @@ from starlette.types import Scope
 from vocal_analyzer import __version__
 from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
 from vocal_analyzer.storage.atomic import try_lock_root
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.analysis_workers import AnalysisResources
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.backup_api import backup_router
 from vocal_analyzer.web.benchmark_api import benchmark_router
@@ -290,6 +293,9 @@ def create_app(
     shared_secret: str | None = None,
     allowed_hosts: Iterable[str] | None = None,
     bind_host: str | None = None,
+    *,
+    job_store: JobStore | None = None,
+    executor: Executor | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -301,6 +307,10 @@ def create_app(
     request-path work. The resolved secret is stashed on ``app.state`` so the
     realtime WebSocket can gate its origin check on the same switch. The
     explicit parameter keeps tests from having to mutate process env.
+
+    ``job_store`` and ``executor`` override the process defaults for this app.
+    A supplied executor runs jobs in this process and shuts down with the app.
+    The app drains its accepted jobs before releasing the data-root lock.
     """
     app = FastAPI(
         title="Vocal Analyzer",
@@ -319,6 +329,8 @@ def create_app(
     add_same_origin_write_guard(app)
     app.middleware("http")(_add_nosniff)
     app.middleware("http")(_add_security_headers)
+    analysis_resources = AnalysisResources(job_store, executor)
+    app.add_middleware(analysis_runtime.AnalysisResourcesMiddleware, resources=analysis_resources)
     # Added last, so it runs first: a request for another host reaches no other code.
     app.add_middleware(
         HostAllowlistMiddleware,
@@ -409,11 +421,12 @@ def create_app(
     # One task serializes runs; shutdown joins it.
     app.router.on_startup.append(lambda: _start_periodic_errored_job_prune(app))
 
-    async def stop_periodic_errored_job_prune() -> None:
+    async def stop_app_workers() -> None:
         await _stop_periodic_errored_job_prune(app)
+        await asyncio.to_thread(analysis_resources.drain)
 
-    app.router.on_shutdown.append(stop_periodic_errored_job_prune)
-    # Last, so the periodic sweep has stopped writing before a rebuild may start.
+    app.router.on_shutdown.append(stop_app_workers)
+    # Last, so the app's workers have stopped writing before a rebuild may start.
     app.router.on_shutdown.append(release_server_lock)
     # The docs router must land before the root StaticFiles mount below.
     # StaticFiles is mounted at ``/`` with ``html=True``, which would

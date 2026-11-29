@@ -50,9 +50,8 @@ def watchdog_check(now: float | None = None) -> None:
     ``analyzing``) and its last progress write is older than the timeout; every
     worker write sets ``updated_at``, so a running row's age is the time since
     that write. A ``queued`` job is waiting for a worker and is errored only when
-    this process holds no worker for its attempt
-    (``analysis_runtime._submitted_attempts``): its submit raised after the move
-    to ``queued``. A stale ``held`` job is deleted with its audio.
+    the analysis runtime holds no worker for its attempt. A stale ``held`` job
+    is deleted with its audio.
 
     The scan is a pure index read (``JobStore.list_active``) that never opens a
     result blob. Scan and flip are two steps, so the flip is guarded on the
@@ -67,6 +66,7 @@ def watchdog_check(now: float | None = None) -> None:
     except (OSError, sqlite3.Error):
         logger.exception("Watchdog skipped job scan after a storage read failure.")
         return
+    submitted_attempts = analysis_runtime.submitted_attempts()
     for row in active:
         try:
             updated_at = datetime.fromisoformat(row.updated_at)
@@ -75,9 +75,7 @@ def watchdog_check(now: float | None = None) -> None:
             continue
         if updated_at > cutoff:
             continue
-        if row.status == "queued" and (
-            (row.id, row.attempt) in analysis_runtime._submitted_attempts
-        ):
+        if row.status == "queued" and (row.id, row.attempt) in submitted_attempts:
             continue
         if row.status == "held":
             # An abandoned hold (the recap was never resolved). Erroring it

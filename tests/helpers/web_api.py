@@ -279,6 +279,7 @@ def _upload(
     alignment_language: str | None = None,
     backend: str | None = None,
     goal_profile: str | None = None,
+    record_id: str | None = None,
 ):
     data: dict[str, str] = {}
     if sibilant_method is not None:
@@ -291,6 +292,8 @@ def _upload(
         data["backend"] = backend
     if goal_profile is not None:
         data["goal_profile"] = goal_profile
+    if record_id is not None:
+        data["record_id"] = record_id
     return client.post(
         "/api/v1/jobs",
         files={"file": (filename, BytesIO(content), content_type)},
