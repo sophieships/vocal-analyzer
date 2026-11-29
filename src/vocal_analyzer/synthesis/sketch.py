@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from math import log, sqrt
 
-# Hillenbrand et al. (1995), Table V, as used by klattwerk v0.2.1 (ae2f6eef).
+# Hillenbrand et al. (1995), Table V, as used by klattwerk v0.2.1 (769371cf).
 HILLENBRAND = {
     "masc": {
         "a": (768.0, 1333.0, 2522.0), "i": (342.0, 2322.0, 3000.0),

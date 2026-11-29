@@ -1131,7 +1131,7 @@ wheels = [
 [[package]]
 name = "klattwerk"
 version = "0.2.1"
-source = { git = "https://github.com/sophieships/klattwerk.git?rev=ae2f6eef59d342b58e63125f85d638211b5e48c0#ae2f6eef59d342b58e63125f85d638211b5e48c0" }
+source = { git = "https://github.com/sophieships/klattwerk.git?rev=769371cf0dea7e79f2e423b492928b9a4484155b#769371cf0dea7e79f2e423b492928b9a4484155b" }
 dependencies = [
     { name = "jsonschema" },
     { name = "numpy" },
@@ -1145,7 +1145,7 @@ dependencies = [
 [[package]]
 name = "klattwerk-analysis"
 version = "0.2.0"
-source = { git = "https://github.com/sophieships/klattwerk.git?subdirectory=python%2Fklattwerk-analysis&rev=ae2f6eef59d342b58e63125f85d638211b5e48c0#ae2f6eef59d342b58e63125f85d638211b5e48c0" }
+source = { git = "https://github.com/sophieships/klattwerk.git?subdirectory=python%2Fklattwerk-analysis&rev=769371cf0dea7e79f2e423b492928b9a4484155b#769371cf0dea7e79f2e423b492928b9a4484155b" }
 dependencies = [
     { name = "numpy" },
     { name = "scipy" },
@@ -3471,8 +3471,8 @@ provides-extras = ["transcribe", "web", "neural", "validation-comparators", "per
 
 [package.metadata.requires-dev]
 anchors = [
-    { name = "klattwerk", git = "https://github.com/sophieships/klattwerk.git?rev=ae2f6eef59d342b58e63125f85d638211b5e48c0" },
-    { name = "klattwerk-analysis", git = "https://github.com/sophieships/klattwerk.git?subdirectory=python%2Fklattwerk-analysis&rev=ae2f6eef59d342b58e63125f85d638211b5e48c0" },
+    { name = "klattwerk", git = "https://github.com/sophieships/klattwerk.git?rev=769371cf0dea7e79f2e423b492928b9a4484155b" },
+    { name = "klattwerk-analysis", git = "https://github.com/sophieships/klattwerk.git?subdirectory=python%2Fklattwerk-analysis&rev=769371cf0dea7e79f2e423b492928b9a4484155b" },
 ]
 dev = [
     { name = "fastapi", specifier = ">=0.115.0" },

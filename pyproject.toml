@@ -149,8 +149,8 @@ warn_return_any = true
 
 [dependency-groups]
 anchors = [
-    "klattwerk @ git+https://github.com/sophieships/klattwerk.git@ae2f6eef59d342b58e63125f85d638211b5e48c0",
-    "klattwerk-analysis @ git+https://github.com/sophieships/klattwerk.git@ae2f6eef59d342b58e63125f85d638211b5e48c0#subdirectory=python/klattwerk-analysis",
+    "klattwerk @ git+https://github.com/sophieships/klattwerk.git@769371cf0dea7e79f2e423b492928b9a4484155b",
+    "klattwerk-analysis @ git+https://github.com/sophieships/klattwerk.git@769371cf0dea7e79f2e423b492928b9a4484155b#subdirectory=python/klattwerk-analysis",
 ]
 dev = [
     "fastapi>=0.115.0",

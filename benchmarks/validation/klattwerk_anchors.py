@@ -14,7 +14,7 @@ from benchmarks.reporting import write_json
 from benchmarks.validation.synthetic_formants import _hash_file, provenance_path
 
 VERSION = "0.2.1"
-REVISION = "ae2f6eef59d342b58e63125f85d638211b5e48c0"
+REVISION = "769371cf0dea7e79f2e423b492928b9a4484155b"
 SOURCE_URL = f"https://github.com/sophieships/klattwerk/tree/{REVISION}"
 
 
