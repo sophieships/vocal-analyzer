@@ -79,6 +79,7 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
 - `klattwerk-anchors`: 96 exact-target synthetic cascade vowels from klattwerk 0.2.1 (MIT), pinned
   by Git commit in the dev-only `anchors` group, which `make sync` leaves out; with read access to
   the private source repository, `uv sync --inexact --group anchors` adds it after `make sync`.
+  The nightly CI run of `main` installs it, so its reference tests run every night.
   Rows cross eight F0 values, three tracts and /u/, /ɔ/ (`o`), /ɑ/ (`a`) and /i/;
   the six-row smoke subset is /u/ at 120 and 300 Hz across the three tracts. `safe_domain`
   rows have F1 ≥ max(250 Hz, 2.5 × F0); the rest are `stress`. Proposed F1/F2/F3 criteria are
