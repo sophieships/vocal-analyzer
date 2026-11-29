@@ -6,7 +6,7 @@ import { restoreArchive } from '../../web/app/storage/restore';
 import type { BrowserStore } from '../../web/app/storage/types';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
-import { validate } from '../../web/app/application/contracts';
+import { validate, type Contracts } from '../../web/app/application/contracts';
 import { sha256 } from '../../web/app/storage/blobs';
 import catalogs from '../../web/app/application/catalog.json';
 
@@ -90,8 +90,8 @@ export const report = validate('AnalysisReport', {
   metrics: [],
 });
 export const session = (id: string) => ({ id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report });
-export async function saved(store: Awaited<ReturnType<typeof openBrowserStore>>, id = 'one') {
-  await store.createJob({ id, status: 'queued' }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
+export async function saved(store: Awaited<ReturnType<typeof openBrowserStore>>, id = 'one', fields: Pick<Contracts['Job'], 'input'> = {}) {
+  await store.createJob({ id, status: 'queued', ...fields }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
   const claim = await store.claimJob(id, 'tab-a');
   assert.ok(claim);
   assert.equal(await store.completeJob(id, claim.generation, 'tab-a', session(id)), true);
