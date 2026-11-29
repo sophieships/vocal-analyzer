@@ -5,7 +5,9 @@ import test from 'node:test';
 import { buildSync } from 'esbuild';
 import { memoryCacheStorage } from './browser-cache-fixture';
 
-const code = buildSync({ entryPoints: ['web/app/packages/service-worker.ts'], bundle: true, write: false, format: 'iife' }).outputFiles[0]!.text;
+const code = buildSync({ entryPoints: ['web/app/packages/service-worker.ts'], bundle: true, write: false, format: 'iife',
+  define: { 'import.meta.env': JSON.stringify({ VITE_APPLICATION_MODE: 'browser' }) },
+}).outputFiles[0]!.text;
 const origin = 'https://app.test';
 const descriptor = (path: string, value: string) => ({ path, size_bytes: Buffer.byteLength(value), sha256: createHash('sha256').update(value).digest('hex') });
 

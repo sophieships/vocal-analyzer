@@ -80,6 +80,15 @@ def test_api_documentation_paths(client: TestClient, path: str, marker: str) -> 
     assert marker in response.text
 
 
+@pytest.mark.parametrize("path", ["/api/docs", "/api/redoc", "/api/docs/oauth2-redirect"])
+def test_api_documentation_head_returns_html_metadata(client: TestClient, path: str) -> None:
+    response = client.head(path)
+    assert response.status_code == 200
+    assert response.content == b""
+    assert response.headers["content-type"] == "text/html; charset=utf-8"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+
+
 def test_docs_manifest_returns_500_on_corrupt_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

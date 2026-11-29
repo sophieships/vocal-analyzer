@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import sqlite3
 import threading
 from collections.abc import Iterable
@@ -53,7 +54,7 @@ from vocal_analyzer.web.job_maintenance import (
 )
 from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.practice_api import practice_router
-from vocal_analyzer.web.realtime_api import realtime_router
+from vocal_analyzer.web.realtime_api import REALTIME_WS_PATH, realtime_router
 from vocal_analyzer.web.references_api import references_router
 from vocal_analyzer.web.restore_recovery import settle_restore_journal
 from vocal_analyzer.web.security import (
@@ -75,6 +76,13 @@ ERRORED_JOB_SWEEP_INTERVAL_SECONDS = 24 * 60 * 60
 _ERRORED_JOB_SWEEP_TASK_STATE = "errored_job_sweep_task"
 _ERRORED_JOB_SWEEP_STOP_STATE = "errored_job_sweep_stop"
 _ERRORED_JOB_SWEEP_WORKER_STOP_STATE = "errored_job_sweep_worker_stop"
+_CSP_AUTHORITY = re.compile(r"[a-zA-Z0-9.-]+(?::[0-9]+)?")
+_SERVED_CSP = (
+    "default-src 'self'; script-src 'self'; worker-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+    "media-src 'self' blob:; font-src 'self'; object-src 'none'; "
+    "base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
+)
 
 
 async def _run_periodic_errored_job_prune(
@@ -239,12 +247,33 @@ async def _internal_exception_handler(request: Request, exc: Exception) -> Respo
         response = PlainTextResponse("Internal Server Error", status_code=500)
     # ServerErrorMiddleware runs outside user middleware.
     response.headers["X-Content-Type-Options"] = "nosniff"
+    _set_security_headers(request, response)
     return response
 
 
 async def _add_nosniff(request: Request, call_next: RequestResponseEndpoint) -> Response:
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def _set_security_headers(request: Request, response: Response) -> None:
+    if "Content-Security-Policy" not in response.headers:
+        # Only insert an authority valid in a CSP host source.
+        # IPv6 literals use 'self' because CSP host sources cannot express them.
+        authority = request.headers.get("host", "")
+        connect = "connect-src 'self'"
+        if _CSP_AUTHORITY.fullmatch(authority):
+            scheme = "wss" if request.scope.get("scheme") == "https" else "ws"
+            connect += f" {scheme}://{authority}/api/v1{REALTIME_WS_PATH}"
+        response.headers["Content-Security-Policy"] = f"{_SERVED_CSP}; {connect}"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+
+
+async def _add_security_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    response = await call_next(request)
+    _set_security_headers(request, response)
     return response
 
 
@@ -276,10 +305,9 @@ def create_app(
     app = FastAPI(
         title="Vocal Analyzer",
         version=__version__,
-        docs_url="/api/docs",
-        redoc_url="/api/redoc",
+        docs_url=None,
+        redoc_url=None,
         openapi_url="/api/openapi.json",
-        swagger_ui_oauth2_redirect_url="/api/docs/oauth2-redirect",
     )
     secret = shared_secret if shared_secret is not None else load_shared_secret()
     app.state.shared_secret = secret
@@ -290,6 +318,7 @@ def create_app(
         add_shared_secret_middleware(app, secret)
     add_same_origin_write_guard(app)
     app.middleware("http")(_add_nosniff)
+    app.middleware("http")(_add_security_headers)
     # Added last, so it runs first: a request for another host reaches no other code.
     app.add_middleware(
         HostAllowlistMiddleware,

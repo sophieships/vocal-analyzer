@@ -31,6 +31,9 @@ def test_framework_api_error_envelope(method, path, status, code) -> None:
     assert payload["message"] == payload["error"]
     assert "private implementation detail" not in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == "microphone=(self), camera=(), geolocation=()"
 
 
 def test_non_api_errors_keep_their_bodies() -> None:
@@ -38,3 +41,12 @@ def test_non_api_errors_keep_their_bodies() -> None:
     assert client.get("/missing-static-file").json() == {"detail": "Not Found"}
     assert client.get("/docs/missing-page").json() == {"error": "Unknown docs page"}
     assert client.get("/").headers["x-content-type-options"] == "nosniff"
+
+
+def test_https_shell_limits_socket_source_to_its_realtime_endpoint() -> None:
+    client = TestClient(create_app(), base_url="https://localhost:9443")
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "connect-src 'self' wss://localhost:9443/api/v1/realtime/ws" in response.headers[
+        "content-security-policy"
+    ].split("; ")

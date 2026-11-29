@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { applicationMode } from '../application/mode';
 import { packageCache, packageRequest } from './cache';
 import { fetchVerifiedAsset, parseShellManifest } from './manifest';
 
@@ -27,6 +28,11 @@ async function leaveIfRevoked(): Promise<void> {
 }
 
 scope.addEventListener('install', event => {
+  if (applicationMode === 'http') {
+    // Replace the legacy cache-first worker while its pages are still open.
+    event.waitUntil(scope.skipWaiting());
+    return;
+  }
   event.waitUntil((async () => {
     if (!version) throw new Error('Missing application shell version');
     const response = await fetch(inventoryUrl, { cache: 'no-store' });
@@ -53,10 +59,10 @@ scope.addEventListener('install', event => {
 });
 
 scope.addEventListener('activate', event => {
-  // Activation waits for the previous application's tabs to close, so no page uses an older shell.
+  // Browser releases keep their verified shell until the previous release's tabs close.
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
-      if (name.startsWith(SHELL_PREFIX) && name !== shellName) await caches.delete(name);
+      if (name.startsWith(SHELL_PREFIX) && (applicationMode === 'http' || name !== shellName)) await caches.delete(name);
     }
     await scope.clients.claim();
   })());
@@ -68,6 +74,8 @@ scope.addEventListener('message', event => {
 });
 
 scope.addEventListener('fetch', event => {
+  // Installed navigation needs the current server's headers, including on a warm reload.
+  if (applicationMode === 'http') return;
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== scope.location.origin || url.pathname.startsWith('/api/')) return;

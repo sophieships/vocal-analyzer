@@ -1,10 +1,9 @@
-"""FastAPI router that serves the pre-built user-facing docs site.
+"""FastAPI router for the pre-built user guide and the API docs.
 
-The Markdown → HTML render happens offline via ``scripts/build_docs.py``
-(wired into ``make docs``). At request time this module just reads files
-from packaged ``web/docs/en/`` and ships them as ``text/html``. Keeping the
-rendering out of the hot path is what lets the ``mistune`` dependency live
-in the ``docs`` dependency group instead of the production ``web`` extra.
+The guide's Markdown renders offline via ``scripts/build_docs.py`` (wired
+into ``make docs``). The guide routes serve the packaged HTML from
+``web/docs/en/``, so ``mistune`` is only needed in the ``docs`` dependency
+group. FastAPI renders the API docs.
 """
 
 from __future__ import annotations
@@ -13,7 +12,12 @@ import json
 import logging
 from importlib.resources import files
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from fastapi.openapi.docs import (
+    get_redoc_html,
+    get_swagger_ui_html,
+    get_swagger_ui_oauth2_redirect_html,
+)
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 logger = logging.getLogger(__name__)
@@ -21,6 +25,17 @@ logger = logging.getLogger(__name__)
 DOCS_BUILD_DIR = files("vocal_analyzer").joinpath("web", "docs", "en")
 
 _SLUG_ALLOWED = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+_DOCS_CSP_BASE = (
+    "default-src 'none'; img-src 'self' data:; "
+    "connect-src 'self'; frame-ancestors 'none'; object-src 'none'; "
+    "base-uri 'self'; form-action 'none'"
+)
+_SWAGGER_CSP = (
+    _DOCS_CSP_BASE + "; script-src 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'unsafe-inline' https://cdn.jsdelivr.net"
+)
+_REDOC_CSP = _DOCS_CSP_BASE + "; script-src 'self'; style-src 'unsafe-inline'; worker-src blob:"
+_OAUTH_REDIRECT_PATH = "/api/docs/oauth2-redirect"
 
 _PLACEHOLDER_HTML = (
     "<!DOCTYPE html>\n"
@@ -98,3 +113,42 @@ def docs_manifest() -> Response:
 @docs_router.get("/docs/{slug}", include_in_schema=False)
 def docs_page(slug: str) -> Response:
     return _serve_slug(slug)
+
+
+async def swagger(request: Request) -> HTMLResponse:
+    root = request.scope.get("root_path", "").rstrip("/")
+    response = get_swagger_ui_html(
+        openapi_url=root + request.app.openapi_url,
+        title=f"{request.app.title} - Swagger UI",
+        oauth2_redirect_url=root + _OAUTH_REDIRECT_PATH,
+        swagger_favicon_url=f"{root}/favicon.svg",
+        swagger_ui_parameters={"validatorUrl": None},
+    )
+    response.headers["Content-Security-Policy"] = _SWAGGER_CSP
+    return response
+
+
+async def redoc(request: Request) -> HTMLResponse:
+    root = request.scope.get("root_path", "").rstrip("/")
+    response = get_redoc_html(
+        openapi_url=root + request.app.openapi_url,
+        title=f"{request.app.title} - ReDoc",
+        redoc_js_url=f"{root}/api-docs/redoc.standalone.js",
+        redoc_favicon_url=f"{root}/favicon.svg",
+        with_google_fonts=False,
+    )
+    response.headers["Content-Security-Policy"] = _REDOC_CSP
+    return response
+
+
+async def swagger_oauth_redirect(_request: Request) -> HTMLResponse:
+    response = get_swagger_ui_oauth2_redirect_html()
+    response.headers["Content-Security-Policy"] = _SWAGGER_CSP
+    return response
+
+
+docs_router.add_route("/api/docs", swagger, methods=["GET"], include_in_schema=False)
+docs_router.add_route("/api/redoc", redoc, methods=["GET"], include_in_schema=False)
+docs_router.add_route(
+    _OAUTH_REDIRECT_PATH, swagger_oauth_redirect, methods=["GET"], include_in_schema=False
+)
