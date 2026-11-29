@@ -1,31 +1,65 @@
+import { getPropertyName } from "@eslint-community/eslint-utils";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 const rawHtmlMessage = "Build DOM with createElement, textContent and setAttribute.";
+const rawHtmlProperties = ["innerHTML", "outerHTML", "insertAdjacentHTML"];
+const documentProperties = ["document", "ownerDocument", "contentDocument"];
+
+const noRawHtml = {
+  meta: { schema: [], messages: { rawHtml: rawHtmlMessage } },
+  create(context) {
+    const { sourceCode } = context;
+    const services = sourceCode.parserServices;
+    const checker = services.program?.getTypeChecker();
+
+    function isDocument(receiver, method) {
+      if (receiver.type === "Identifier" && receiver.name === "document") return true;
+      if (documentProperties.includes(getPropertyName(receiver))) return true;
+      if (!checker) return false;
+
+      const type = checker.getNonNullableType(services.getTypeAtLocation(receiver));
+      return checker.getPropertyOfType(type, method)?.declarations?.some(declaration =>
+        declaration.parent.name?.text === "Document"
+        && services.program.isSourceFileDefaultLibrary(declaration.getSourceFile()),
+      );
+    }
+
+    return {
+      MemberExpression(node) {
+        const method = getPropertyName(node);
+        if ((method === "write" || method === "writeln") && isDocument(node.object, method)) {
+          context.report({ node, messageId: "rawHtml" });
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== "MemberExpression" || callee.object.type !== "Identifier"
+          || callee.object.name !== "Object" || getPropertyName(callee) !== "assign") return;
+        for (const source of node.arguments.slice(1)) {
+          if (source.type !== "ObjectExpression") continue;
+          for (const property of source.properties) {
+            if (rawHtmlProperties.includes(getPropertyName(property))) {
+              context.report({ node: property, messageId: "rawHtml" });
+            }
+          }
+        }
+      },
+    };
+  },
+};
 
 export default defineConfig(
   {
     files: ["web/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "vite.config.ts"],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { frontend: { rules: { "no-raw-html": noRawHtml } } },
     rules: {
       "no-restricted-properties": [
         "error",
-        { property: "innerHTML", message: rawHtmlMessage },
-        { property: "outerHTML", message: rawHtmlMessage },
-        { property: "insertAdjacentHTML", message: rawHtmlMessage },
-        { object: "document", property: "write", message: rawHtmlMessage },
-        { object: "document", property: "writeln", message: rawHtmlMessage },
+        ...rawHtmlProperties.map(property => ({ property, message: rawHtmlMessage })),
       ],
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "MemberExpression[object.type='MemberExpression']"
-            + ":matches([object.computed=false][object.property.name='document'], [object.property.value='document'])"
-            + ":matches([computed=false][property.name='write'], [computed=false][property.name='writeln'],"
-            + " [property.value='write'], [property.value='writeln'])",
-          message: rawHtmlMessage,
-        },
-      ],
+      "frontend/no-raw-html": "error",
     },
   },
   {
