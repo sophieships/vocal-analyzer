@@ -17,7 +17,10 @@ permissions:
 
 jobs:
   audit:
-    runs-on: ${{ vars.CI_RUNNER }}
+    runs-on: >-
+      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
+      && 'ubuntu-latest'
+      || vars.CI_RUNNER }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
