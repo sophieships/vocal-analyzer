@@ -94,7 +94,7 @@ export function persistenceText(persistence: StorageUsage['persistence']): strin
     case 'persistent': return 'Storage is persistent: the browser will not delete your recordings to free space.';
     case 'denied': return 'The browser did not grant persistent storage. It can delete your recordings when the device runs low on space, so export a backup regularly.';
     case 'unavailable': return 'This browser cannot keep storage persistent. Export a backup regularly.';
-    default: return 'Storage is not persistent yet: the browser can delete your recordings when the device runs low on space.';
+    case 'best-effort': return 'Storage is not persistent yet: the browser can delete your recordings when the device runs low on space.';
   }
 }
 

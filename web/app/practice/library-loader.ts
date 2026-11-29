@@ -118,7 +118,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     if (!state.exercisesStale || held(state.exercisesKeepPlan)) return;
     state.exercisesStale = false;
     var settle = deferredReload; deferredReload = null; deferredReloaded = null;
-    loadExercises(true, state.exercisesKeepPlan).then(settle);
+    void loadExercises(true, state.exercisesKeepPlan).then(settle);
   }
 
   return { loadExercises, reloadExercisesAfterTake, reloadDeferred };

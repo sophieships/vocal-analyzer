@@ -48,13 +48,13 @@ const noticeSlot = element<HTMLElement>('studio-notices');
 const notices = studioNotices(noticeSlot, {
   retry: (jobId, name) => { void retryErroredJob(jobId, name); },
   remove: (jobId, name) => deletes.deferred(jobId, {errored: true, name}),
-  async cancel() {
+  cancel() {
     const jobId = followedJob(reading.get());
     if (!jobId) return;
     notices.setCancelBusy(true);
-    try {await application.cancelJob(jobId);}
-    catch (error) {notices.problem('Couldn\'t cancel the analysis', errorMessage(error));}
-    finally {notices.setCancelBusy(false);}
+    void application.cancelJob(jobId)
+      .catch(error => notices.problem('Couldn\'t cancel the analysis', errorMessage(error)))
+      .finally(() => notices.setCancelBusy(false));
   },
 });
 // The browser build runs the analysis in this page, so it can stop one; the server build cannot.
@@ -126,7 +126,7 @@ if (studioLibrary) {
     onOpenLatest: id => navigate('recordings/' + id, true),
     onDelete: (sessionIds) => void deletes.now(sessionIds),
     onReanalyze: (sessionId) => void rerunRow(sessionId),
-    onRetry: (jobId) => retryErroredJob(jobId),
+    onRetry: (jobId) => { void retryErroredJob(jobId); },
     onRetryBatch: (jobs) => intake.tryAgain(jobs),
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);

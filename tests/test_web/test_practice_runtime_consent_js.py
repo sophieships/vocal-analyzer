@@ -59,6 +59,13 @@ def test_a_download_that_succeeds_on_try_again_still_begins_the_take(flow) -> No
     assert case["finished"] == {"notices": [], "clients": 1}
 
 
+def test_a_failed_download_size_read_is_reported_and_start_can_retry(flow) -> None:
+    assert flow["runtime_size_read_rejects_then_start_can_retry"] == {
+        "failed": {"status": "Download size unavailable", "clients": 0},
+        "asked": "Download the analyzer once?",
+    }
+
+
 def test_a_download_that_finishes_after_leaving_practice_starts_no_take(flow) -> None:
     assert flow["runtime_download_finishes_after_leaving_practice"] == {"clients": 0}
 

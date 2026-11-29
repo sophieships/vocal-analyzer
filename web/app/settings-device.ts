@@ -79,7 +79,7 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
       el("div", { class: "va-setting__label", text: "Files without a database entry" }), deviceUi.unindexedText, deviceUi.unindexedStatus,
     ] }),
     el("div", { class: "va-setting__control", children: [
-      action("Download files", downloadUnindexed), action("Delete files", deleteUnindexed),
+      action("Download files", () => { void downloadUnindexed(); }), action("Delete files", deleteUnindexed),
     ] }),
   ] });
   deviceUi.unindexedRow.hidden = true;
@@ -120,7 +120,7 @@ export function loadDevice() {
     deviceOps = operations;
     unwatchRuntimeDownload?.();
     unwatchRuntimeDownload = operations.watchRuntimeDownload(function (progress) {
-      if (progress.state === "installed") { renderPackages(); refreshUsage(); }
+      if (progress.state === "installed") { void renderPackages(); refreshUsage(); }
     });
     refreshUsage();
     renderUnindexed();
@@ -267,7 +267,7 @@ function renderPackages() {
   return operations.packages.list().then(function (installed) {
     if (call !== latestPackagesRender) return;
     while (deviceUi.packages.firstChild) deviceUi.packages.removeChild(deviceUi.packages.firstChild);
-    const changed = function () { renderPackages(); refreshUsage(); };
+    const changed = function () { void renderPackages(); refreshUsage(); };
     const runtimeControls = createPackageControls({ id: release.runtimeId, manifestUrl: release.runtimeManifestUrl,
       expectedManifestSha256: release.runtimeManifestSha256, title: "Analyzer", heading: false,
       installer: operations.packages, remove: removeRuntime, onChange: changed });

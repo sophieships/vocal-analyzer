@@ -91,7 +91,8 @@ const run: TakeRun = {
 };
 const savedFollow = { ui, unit: () => state.resonanceUnit, away: () => !isActive() };
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
-  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), reloadDeferred: () => library.reloadDeferred(), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name) });
+  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), reloadDeferred: () => library.reloadDeferred(),
+  loadPracticeRecords: () => { void loadPracticeRecords(state); }, watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name) });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({ state, ui, machine: () => run.takeExposure,
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus,
@@ -154,7 +155,7 @@ function loadProfileName(): Promise<boolean> {
     var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
     renderGoalBand(state, ui);
-    if (goalChanged) reloadExercisesAfterTake();
+    if (goalChanged) void reloadExercisesAfterTake();
     if (state.ready && isActive()) showLoader(false);
     return goalChanged;
   }).catch(function (err) {
@@ -196,9 +197,9 @@ function activate() {
     // refresh keeps today's plan.
     showLoader(false);
     updateBands(state);
-    loadTarget(surface);
-    loadProfileName().then(function (goalChanged) { if (!goalChanged) void reloadExercisesAfterTake(true); });
-    loadPracticeRecords(state);
+    void loadTarget(surface);
+    void loadProfileName().then(function (goalChanged) { if (!goalChanged) void reloadExercisesAfterTake(true); });
+    void loadPracticeRecords(state);
     renderGoalBand(state, ui);
     return;
   }
@@ -207,8 +208,8 @@ function activate() {
   // reveal the fully-populated cockpit once. allSettled (not all) reveals even
   // if a fetch fails; the safety timer guards against a hung request.
   showLoader(true);
-  loadExercises(); // non-blocking: fills the (closed) exercise select in place
-  loadPracticeRecords(state); // non-blocking: seeds the recap's "vs recent" delta
+  void loadExercises(); // non-blocking: fills the (closed) exercise select in place
+  void loadPracticeRecords(state); // non-blocking: seeds the recap's "vs recent" delta
   var revealed = false;
   function reveal() {
     if (revealed) return;
@@ -219,7 +220,7 @@ function activate() {
     if (isActive()) showLoader(false);
   }
   var prefs = P.load();
-  Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
+  void Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
   setTimeout(reveal, 4000);
 }
 function isActive() { return parseRoute().route === "practice"; }

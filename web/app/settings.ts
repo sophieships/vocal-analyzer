@@ -167,7 +167,7 @@ function build() {
   // A restore and its undo replace preferences and settings. Reading them again applies them on
   // every surface and redraws this page from them.
   const device = buildDeviceSections(function () {
-    return prefs.reload().then(load);
+    return prefs.reload().then(activate);
   }, refreshSummaries);
 
   const section = (id: string, title: string, content: Node[], build?: 'native' | 'browser') => {
@@ -271,15 +271,14 @@ function showLoadFailure(failed: boolean) {
   ui.loadNotice.replaceChildren(...(failed ? [notice({
     kind: "error", title: "Settings load failed",
     caption: "Your saved settings couldn't be read, so they can't be changed until they load.",
-    actions: [{ label: "Try again", onPress: () => { void load(); } }],
+    actions: [{ label: "Try again", onPress: () => { void activate(); } }],
   })] : []));
 }
 
 // A load that a newer one has replaced draws nothing, so the newer stored values win.
 let latestLoad = 0;
 
-function load() {
-  const call = ++latestLoad;
+async function load(call: number) {
   var prefsState = prefs.get();
   return Promise.all([
     application.getConfig(),
@@ -338,26 +337,33 @@ function load() {
     syncControls();
     showLoadFailure(false);
     if (state.environment === "http") {
-      loadAuthStatus(ui.authKeyInput, ui.authStatus).then(required => { state.authRequired = required; refreshSummaries(); });
+      void loadAuthStatus(ui.authKeyInput, ui.authStatus).then(required => { state.authRequired = required; refreshSummaries(); });
     }
     return Promise.all([deviceLoaded, loadProfileSection({
       profiles: prof.profiles || [], profileKey: cfg.goal_profile || PROFILE_FALLBACK, chosen: cfg.goal_profile_chosen,
       overrides: pr.target_overrides || {}, resonanceUnit: displayState().resonanceUnit,
     })]);
-  }).catch(function (err) {
-    console.warn("Settings load failed", err);
-    if (call === latestLoad) showLoadFailure(true);
   });
 }
 
-function activate() {
-  if (state.built) { load(); return; }
-  build();
+async function activate() {
+  if (!state.built) build();
+  const call = ++latestLoad;
   const main = view.querySelector("main")!;
-  load().then(function () { ui.outline.remove(); main.hidden = false; });
+  try {
+    await load(call);
+  } catch (err) {
+    console.warn("Settings load failed", err);
+    if (call === latestLoad) showLoadFailure(true);
+  } finally {
+    if (call === latestLoad) {
+      ui.outline.remove();
+      main.hidden = false;
+    }
+  }
 }
 function isActive() { return parseRoute().route === "settings"; }
-window.addEventListener("hashchange", function () { if (isActive()) activate(); });
-if (isActive()) activate();
+window.addEventListener("hashchange", function () { if (isActive()) void activate(); });
+if (isActive()) void activate();
 
 export const settings = { activate };

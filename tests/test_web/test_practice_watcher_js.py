@@ -182,16 +182,11 @@ def test_watchjob_transport_failure_degrades_to_refresh_hint(
     assert outcomes["watchjob_failure"] == NEEDS_REFRESH
 
 
-def test_ready_notice_survives_a_throwing_list_refresh(outcomes: dict[str, object]) -> None:
-    """A post-ready library repaint failure must not replace the finished notice.
-
-    showReady shows the notice, then pings the surfaces that list the take. That
-    side-effect is swallowed-and-logged; without the guard its exception would
-    bubble into the probe's catch and mislabel a ready analysis as needing a
-    refresh.
-    """
-    assert outcomes["ready_throwing_refresh"] == READY
-    assert outcomes["ready_throwing_refresh"] != NEEDS_REFRESH
+@pytest.mark.parametrize("case", ["ready_throwing_refresh", "ready_rejecting_refresh"])
+def test_ready_notice_survives_a_failed_list_refresh(
+    outcomes: dict[str, object], case: str
+) -> None:
+    assert outcomes[case] == "finished | The full reading is ready | "
 
 
 def test_superseded_watcher_cannot_overwrite_current_notice(outcomes: dict[str, object]) -> None:

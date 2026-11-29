@@ -211,10 +211,14 @@ function snapshotSettings(doc) {
 // each config write unanswered until a step releases it (pushing its release onto `held`), and
 // `slow_first_prefs_patch_ms` delays the first preferences write; a step can change them.
 function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults, held }) {
+  let configReads = 0;
   let capabilityReads = 0;
   let references = (scenario.references || []).map((name) => ({ name }));
   return {
-    getConfig: async () => configDoc,
+    getConfig: () => {
+      if (++configReads === 1 && scenario.throw_first_config) throw new Error('config read failed');
+      return Promise.resolve(configDoc);
+    },
     listSessions: async () => ({
       items: scenario.last ? [{ id: 'last', timestamp: '2025-10-15T12:00:00Z', headlines: scenario.last }] : [],
       near_margins: { pitch: 1.0, resonance: 0.5, expressiveness: 0.5 },

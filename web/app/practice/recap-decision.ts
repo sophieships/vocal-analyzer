@@ -212,15 +212,15 @@ export function createRecapDecision(host: RecapDecisionHost) {
 
   // A module that stops while the recap is up loses its fields from the take log row too, which
   // recovery would save after a reload. A rating being written lands first, so the row keeps it.
-  registry.onStop(async () => {
-    await rating.pending()?.catch(() => {});
-    const writer = host.writer();
-    if (writer && state.lastSummary) {
+  registry.onStop(() => {
+    const pending = rating.pending() ?? Promise.resolve();
+    void pending.catch(() => {}).then(() => {
+      const writer = host.writer();
       // A missing row was saved or discarded: there is nothing left to rewrite.
-      writer.update({ practice: { ...practice(), self_rating: state.selfRating } }).catch(error => {
-        if (!(error instanceof ApplicationError && error.code === 'NOT_FOUND')) setStatus(errorMessage(error));
-      });
-    }
+      if (writer && state.lastSummary) return writer.update({ practice: { ...practice(), self_rating: state.selfRating } });
+    }).catch(error => {
+      if (!(error instanceof ApplicationError && error.code === 'NOT_FOUND')) setStatus(errorMessage(error));
+    });
   });
 
   return { resetRatingGate, save: saveSummary, discard: discardSummary };

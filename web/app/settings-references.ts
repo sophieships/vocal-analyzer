@@ -36,7 +36,7 @@ export function buildReferencesSection(): HTMLElement {
   const choose = button({ label: "Choose audio file", kind: "secondary", dense: true, onPress: () => referenceUi.file.click() });
   choose.setAttribute("aria-describedby", "reference-file-name");
   referenceUi.form = el("form", { class: "va-setting__stack",
-    attrs: { id: "reference-form" }, on: { submit: enrollReference }, children: [
+    attrs: { id: "reference-form" }, on: { submit: event => { void enrollReference(event); } }, children: [
       referenceUi.name,
       el("div", { class: "va-setting__control", children: [referenceUi.file, choose, referenceUi.fileName] }),
       el("button", { class: "va-btn va-btn--secondary va-btn--dense", text: "Enroll", attrs: { type: "submit" } }),

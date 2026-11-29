@@ -180,7 +180,7 @@ export class TakeLog {
     const flushNow = () => { if (flushing) flushAgain = true; else void flush(); };
     const page = globalThis as Partial<Pick<Window, 'addEventListener' | 'removeEventListener'>>;
     const flushWhenHidden = () => { if (globalThis.document?.visibilityState === 'hidden') flushNow(); };
-    const interval = setInterval(flush, FLUSH_INTERVAL_MS);
+    const interval = setInterval(() => { void flush(); }, FLUSH_INTERVAL_MS);
     page.addEventListener?.('pagehide', flushNow);
     globalThis.document?.addEventListener('visibilitychange', flushWhenHidden);
     function stopFlushing() {

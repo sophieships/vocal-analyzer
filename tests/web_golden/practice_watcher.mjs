@@ -241,15 +241,12 @@ async function driveWatchJobFailure() {
   return savedNotice(hooks);
 }
 
-// A ready outcome whose post-ready list refresh throws: the finished notice
-// must survive. Without the swallow-and-log guard the refresh exception
-// would bubble into the probe's catch and replace it with the refresh hint.
-async function driveReadyThrowingRefresh() {
+async function driveReadyFailedRefresh(refresh) {
   const sources = [];
   const { window, hooks } = await buildPractice(sources, {
     thrower: () => jsonResponse({ status: "done" }),
   });
-  window.vaTestModules.studioLibrary.refresh = () => { throw new Error("library repaint boom"); };
+  window.vaTestModules.studioLibrary.refresh = refresh;
   hooks.watchSavedAnalysis("thrower", "Free practice");
   exhaust(findSource(sources, "thrower"));
   await drainMicrotasks(8);
@@ -340,7 +337,8 @@ async function main() {
     );
     results.hung_timeout = await driveHung();
     results.watchjob_failure = await driveWatchJobFailure();
-    results.ready_throwing_refresh = await driveReadyThrowingRefresh();
+    results.ready_throwing_refresh = await driveReadyFailedRefresh(() => { throw new Error("library repaint boom"); });
+    results.ready_rejecting_refresh = await driveReadyFailedRefresh(async () => { throw new Error("library refresh failed"); });
     results.superseded = await driveSuperseded();
     results.superseded_live = await driveSupersededLive();
     payload = JSON.stringify(results);

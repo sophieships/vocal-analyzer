@@ -120,7 +120,10 @@ function scopes(state: Reading): string[] {
     case 'open': return ['recording ' + state.id];
     case 'reanalyzing': return ['recording ' + state.id, 'rerun'];
     case 'comparing': return ['compare ' + state.a + ' ' + state.b, ...(state.rerun ? ['rerun ' + state.rerun.id] : [])];
-    default: return [state.kind + ' ' + state.id];
+    case 'opening':
+    case 'pending':
+    case 'unanalyzed':
+    case 'unavailable': return [state.kind + ' ' + state.id];
   }
 }
 
