@@ -1,12 +1,14 @@
 """Backup contract requests use archives exported from the installed fixture."""
 
 import pytest
+from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
 from schemathesis.generation import GenerationMode
 from schemathesis.generation.meta import ParameterLocation
 
 from tests.test_web.installed_backup_fixture import isolate, seed
+from vocal_analyzer.web.app import create_app
 
 from ._harness import cases, check_case, operations, profile
 
@@ -22,10 +24,16 @@ UNDO = OPS["/api/v1/backup/restore/undo"]
 
 
 @pytest.fixture
-def installed(client, tmp_path, monkeypatch):
+def installed(tmp_path, monkeypatch):
     installed = isolate(monkeypatch, tmp_path / "backup-contract")
     seed(installed)
     return installed
+
+
+@pytest.fixture
+def client(installed):
+    with TestClient(create_app(job_store=installed.store)) as test_client:
+        yield test_client
 
 
 def archive(client):
@@ -96,18 +104,19 @@ def test_restore_query_boundaries(client, installed, parameter, value):
 def test_restore_into_empty_installation_and_undo(client, installed, monkeypatch, tmp_path):
     payload = archive(client)
     target = isolate(monkeypatch, tmp_path / "empty-installation")
-    response = check_case(restore_case(payload), client)
-    assert response.status_code == 200
-    assert response.json()["added"] == {
-        "sessions": 1,
-        "unfinished_analyses": 1,
-        "practice_records": 1,
-        "speaker_references": 1,
-    }
-    assert target.store.get("session1").label == "Morning"
-    response = check_case(UNDO.Case(), client)
-    assert response.status_code == 200
-    assert response.json()["removed"] == {
+    with TestClient(create_app(job_store=target.store)) as client:
+        response = check_case(restore_case(payload), client)
+        assert response.status_code == 200
+        assert response.json()["added"] == {
+            "sessions": 1,
+            "unfinished_analyses": 1,
+            "practice_records": 1,
+            "speaker_references": 1,
+        }
+        assert target.store.get("session1").label == "Morning"
+        undone = check_case(UNDO.Case(), client)
+    assert undone.status_code == 200
+    assert undone.json()["removed"] == {
         "recordings": 2,
         "practice_records": 1,
         "speaker_references": 1,

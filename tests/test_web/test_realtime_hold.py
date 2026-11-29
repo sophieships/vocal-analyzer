@@ -8,24 +8,21 @@ from fastapi.testclient import TestClient
 
 from tests.helpers.realtime_caps import set_caps_after_first_frame
 from tests.helpers.streaming_audio import sine_wave
+from tests.test_web.conftest import AnalysisExecutor
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.web.app import create_app
 
 
-def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, monkeypatch) -> None:
+def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path) -> None:
     """A start message carrying finalize {mode: hold, label} makes stop write
     the durable WAV and create the job in the 'held' status — analysis is
     deliberately NOT submitted (that is the Save decision) and the session
     list never shows the held take."""
     from vocal_analyzer.storage.jobs import JobStore
-    from vocal_analyzer.web import analysis_runtime
 
     store = JobStore(tmp_path / "jobstore")
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     submitted: list[str] = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
-    )
+    executor = AnalysisExecutor(lambda *_args, **_kwargs: submitted.append("analysis"))
 
     fixture = sine_wave(
         frequency_hz=180.0,
@@ -38,7 +35,7 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
     )
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=executor)) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json(
@@ -77,18 +74,14 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
         assert all(item["id"] != job_id for item in sessions["items"])
 
 
-def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> None:
+def test_realtime_stop_without_hold_keeps_submitting(tmp_path) -> None:
     """The default stop path (no finalize block) still submits analysis
     immediately — the live-preview dashboard flow is unchanged."""
     from vocal_analyzer.storage.jobs import JobStore
-    from vocal_analyzer.web import analysis_runtime
 
     store = JobStore(tmp_path / "jobstore")
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     submitted: list[str] = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
-    )
+    executor = AnalysisExecutor(lambda *_args, **_kwargs: submitted.append("analysis"))
 
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=1.5)
     config = RealtimeConfig(
@@ -97,7 +90,7 @@ def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> N
     )
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=executor)) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json({"type": "start", "config": config.to_dict()})
@@ -181,14 +174,10 @@ def _run_held_session_until_cap_finalizes(
     assert the held-job outcome and which cap reason fired.
     """
     from vocal_analyzer.storage.jobs import JobStore
-    from vocal_analyzer.web import analysis_runtime
 
     store = JobStore(tmp_path / "jobstore")
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     submitted: list[str] = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
-    )
+    executor = AnalysisExecutor(lambda *_args, **_kwargs: submitted.append("analysis"))
     set_caps_after_first_frame(
         monkeypatch, idle_limit_s=idle_timeout_s, wall_limit_s=wall_timeout_s
     )
@@ -204,7 +193,7 @@ def _run_held_session_until_cap_finalizes(
     )
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=executor)) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json(

@@ -265,7 +265,6 @@ class _FakeTimeline:
 def _run_inline_allow_error(fn, *args, **kwargs):
     """Execute a submitted job inline without post-run assertions."""
     fn(*args, **kwargs)
-    return SimpleNamespace(result=lambda: None)
 
 
 def _upload(

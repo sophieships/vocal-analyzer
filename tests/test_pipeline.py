@@ -82,7 +82,10 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(
     from vocal_analyzer.config import UserConfig
     from vocal_analyzer.engine.transcription import WhisperNotAvailableError
     from vocal_analyzer.pipeline import analysis_settings_payload
+    from vocal_analyzer.storage.job_rows import Job
+    from vocal_analyzer.storage.jobs import JobStore
     from vocal_analyzer.web import analysis_runtime as runtime
+    from vocal_analyzer.web.analysis_workers import AnalysisResources
 
     config = AnalysisConfig()
     monkeypatch.setattr(runtime, "load_audio", lambda _: sine_200hz)
@@ -98,13 +101,15 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(
         "vocal_analyzer.engine.transcription.transcribe_audio",
         Mock(side_effect=WhisperNotAvailableError()),
     )
-    monkeypatch.setattr(runtime, "_update_job", lambda *_args, **_kwargs: True)
-    completed = Mock()
-    monkeypatch.setattr(runtime, "_mark_job_terminal", completed)
     audio = tmp_path / "fixture.wav"
     audio.write_bytes(b"stored upload bytes")
-    runtime._run_analysis("fixture", audio, config, "small", "auto", attempt=1)
-    native = completed.call_args.kwargs["result"]
+    store = JobStore(tmp_path / "data")
+    store.create(Job.new(id="fixture"))
+    with AnalysisResources(store, executor=None).bind():
+        runtime._run_analysis("fixture", audio, config, "small", "auto", attempt=0)
+    job = store.get("fixture")
+    assert job.status == "done"
+    native = job.result
     inputs = _inputs(config)
     inputs["analysis_settings"] = analysis_settings_payload(config, model="small", backend="auto")
     direct = pipeline.run_analysis_pipeline(

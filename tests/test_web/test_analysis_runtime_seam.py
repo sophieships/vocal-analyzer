@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from tests.helpers.web_api import _enter_analysis_patches, _upload
 from vocal_analyzer.engine.audio import AudioLoadError
+from vocal_analyzer.storage import job_storage
 from vocal_analyzer.storage.atomic import try_lock_root
 from vocal_analyzer.storage.backup_archive import read_archive
 from vocal_analyzer.storage.job_rows import Job
@@ -168,6 +169,7 @@ def test_watchdog_recovers_a_stranded_job_in_another_store(analysis_store, tmp_p
 def test_shutdown_drains_accepted_jobs_before_releasing_the_root(
     analysis_store, monkeypatch, injected_executor
 ):
+    monkeypatch.setattr(job_storage, "DEFAULT_ROOT", analysis_store.root)
     worker_count = 1 if injected_executor else resolve_analysis_workers()
     workers_started = Barrier(worker_count + 1)
     finish_first = Event()
@@ -186,7 +188,10 @@ def test_shutdown_drains_accepted_jobs_before_releasing_the_root(
         ThreadPoolExecutor(max_workers=1) as lifespan,
         ExitStack() as clients,
     ):
-        app = create_app(job_store=analysis_store, executor=executor if injected_executor else None)
+        app = (
+            create_app(job_store=analysis_store, executor=executor)
+            if injected_executor else create_app()
+        )
         app.router.on_shutdown.insert(0, shutdown_started.set)
         client = clients.enter_context(TestClient(app))
         try:
@@ -223,7 +228,7 @@ def test_shutdown_drains_accepted_jobs_before_releasing_the_root(
             with pytest.raises(RuntimeError, match="cannot schedule new futures after shutdown"):
                 executor.submit(lambda: None)
         else:
-            with TestClient(create_app(job_store=analysis_store)) as next_client:
+            with TestClient(create_app()) as next_client:
                 upload = _upload(next_client)
                 assert upload.status_code == 200
             assert analysis_store.get(upload.json()["job_id"]).status == "error"

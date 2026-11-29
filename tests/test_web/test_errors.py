@@ -10,7 +10,6 @@ from pydantic import BaseModel, field_validator
 
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime as api_module
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.errors import (
     CODE_JOB_NOT_FOUND,
@@ -177,21 +176,17 @@ def test_audio_not_found_for_live_job_returns_envelope(tmp_path):
     from vocal_analyzer.web.errors import CODE_AUDIO_NOT_FOUND
 
     job_id = "audio-gone"
-    api_module._job_store = JobStore(tmp_path / "jobstore")
+    store = JobStore(tmp_path / "jobstore")
     job = Job.new(
         id=job_id,
         audio_path=str(tmp_path / "missing.wav"),
         filename="x.wav",
     ).with_updates(status="done", phase="done", label="x.wav", result={})
-    api_module._get_job_store().create(job)
-    try:
-        client = _client()
-        resp = client.get(f"/api/v1/jobs/{job_id}/audio")
-        assert resp.status_code == 404
-        body = resp.json()
-        assert body["code"] == CODE_AUDIO_NOT_FOUND
-    finally:
-        api_module._job_store = None
+    store.create(job)
+    client = TestClient(create_app(job_store=store))
+    resp = client.get(f"/api/v1/jobs/{job_id}/audio")
+    assert resp.status_code == 404
+    assert resp.json()["code"] == CODE_AUDIO_NOT_FOUND
 
 
 def test_validation_handler_serializes_when_custom_validator_raises():

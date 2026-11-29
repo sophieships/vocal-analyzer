@@ -46,7 +46,7 @@ def test_cancelled_upload_returns_only_after_the_writer_exits(tmp_path):
     assert destination.read_bytes() == b"abc"
 
 
-def test_health_responds_while_upload_write_waits(client, monkeypatch):
+def test_health_responds_while_upload_write_waits(client, analysis_executor, monkeypatch):
     write_started = threading.Event()
     release_write = threading.Event()
     real_open = Path.open
@@ -69,7 +69,7 @@ def test_health_responds_while_upload_write_waits(client, monkeypatch):
         return handle
 
     monkeypatch.setattr(Path, "open", open_upload)
-    monkeypatch.setattr(analysis_runtime, "_submit_analysis", lambda *args, **kwargs: None)
+    analysis_executor.run = None
 
     with ThreadPoolExecutor(max_workers=1) as executor:
         upload = executor.submit(_upload, client)

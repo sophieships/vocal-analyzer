@@ -6,15 +6,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.analysis_workers import analysis_resources
 
 
-def test_recovered_upload_preserves_label_identity_and_reuses_job(client, monkeypatch):
+def test_recovered_upload_preserves_label_identity_and_reuses_job(client, analysis_executor):
     calls = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit", lambda *args, **kwargs: calls.append(args[1])
-    )
+    analysis_executor.run = lambda *args, **kwargs: calls.append(args[1])
     for _ in range(2):
         response = client.post(
             "/api/v1/jobs",
@@ -33,9 +31,9 @@ def test_recovered_upload_preserves_label_identity_and_reuses_job(client, monkey
     ("label", "stored"), [("  " + "x" * 5000 + " ", "x" * 120), ("   ", None)]
 )
 def test_upload_label_is_trimmed_and_cut_like_a_live_take_label(
-    client, monkeypatch, label, stored
+    client, analysis_executor, label, stored
 ):
-    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *args, **kwargs: None)
+    analysis_executor.run = None
     response = client.post(
         "/api/v1/jobs",
         files={"file": ("take.wav", b"audio", "audio/wav")},
@@ -45,13 +43,13 @@ def test_upload_label_is_trimmed_and_cut_like_a_live_take_label(
     assert analysis_runtime._get_job_store().get(response.json()["job_id"]).label == stored
 
 
-def test_finalization_retry_repairs_crash_before_audio_copy(client, tmp_path, monkeypatch):
+def test_finalization_retry_repairs_crash_before_audio_copy(
+    client, tmp_path, analysis_executor, monkeypatch
+):
     source = tmp_path / "take.wav"
     source.write_bytes(b"durable recording")
     calls = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit", lambda *args, **kwargs: calls.append(args[1])
-    )
+    analysis_executor.run = lambda *args, **kwargs: calls.append(args[1])
     copy = analysis_runtime.shutil.copy2
 
     def crash(*args):
@@ -80,13 +78,9 @@ def test_finalization_retry_repairs_crash_before_audio_copy(client, tmp_path, mo
     assert len(calls) == 2
 
 
-def test_finalization_repair_fences_original_executor(client, tmp_path, monkeypatch):
+def test_finalization_repair_fences_original_executor(client, tmp_path, analysis_executor):
     submissions = []
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *args, **kwargs: submissions.append(kwargs["attempt"]),
-    )
+    analysis_executor.run = lambda *args, **kwargs: submissions.append(kwargs["attempt"])
     source = tmp_path / "source.wav"
     source.write_bytes(b"retained recording")
     store = analysis_runtime._get_job_store()
@@ -112,33 +106,35 @@ def test_finalization_repair_fences_original_executor(client, tmp_path, monkeypa
     )
 
 
-def test_finalization_reuses_take_identity_after_lost_response(tmp_path, monkeypatch):
-    store = JobStore(tmp_path / "jobs")
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
+def test_finalization_reuses_take_identity_after_lost_response(client, analysis_store, tmp_path):
+    resources = analysis_resources.get()
     audio = tmp_path / "take.wav"
     audio.write_bytes(b"recorded audio")
 
     def finalize():
-        return analysis_runtime.submit_analysis_job_from_audio(
-            audio, filename="take.wav", hold=True, label="Practice label", record_id="retry-take"
-        )
+        with resources.bind():
+            return analysis_runtime.submit_analysis_job_from_audio(
+                audio, filename="take.wav", hold=True, label="Practice label",
+                record_id="retry-take",
+            )
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         ids = list(pool.map(lambda _: finalize(), range(3)))
     assert len(set(ids)) == 1
-    job = store.get(ids[0])
+    job = analysis_store.get(ids[0])
     assert job.input["record_id"] == "retry-take"
     assert job.label == "Practice label"
-    assert store.resolve_audio_path(job.id, job.audio_path).read_bytes() == b"recorded audio"
+    saved_audio = analysis_store.resolve_audio_path(job.id, job.audio_path)
+    assert saved_audio.read_bytes() == b"recorded audio"
 
 
 @pytest.mark.parametrize(
     "record_id", ["0123456789ab", "4EC0E4ED-0000-4000-8000-000000000001", "x" * 36]
 )
 def test_an_upload_with_a_record_id_other_than_a_lowercase_uuid_is_refused(
-    client, monkeypatch, record_id
+    client, analysis_executor, record_id
 ):
-    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *args, **kwargs: None)
+    analysis_executor.run = None
 
     response = client.post(
         "/api/v1/jobs",

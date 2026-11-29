@@ -5,15 +5,13 @@ from __future__ import annotations
 
 import time
 import wave
-from pathlib import Path
-from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, realtime_api
+from vocal_analyzer.web import realtime_api
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
 
@@ -60,17 +58,6 @@ def _install_failing_session(monkeypatch, *, fail_at_s: float, total_samples: in
     )
 
 
-def _install_store(tmp_path: Path, monkeypatch) -> JobStore:
-    store = JobStore(tmp_path / "jobs")
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
-    return store
-
-
 def _stream(websocket, duration_s: float, *, hold: bool) -> None:
     start: dict = {
         "type": "start",
@@ -98,12 +85,12 @@ def _control_frames(websocket) -> list[dict]:
 
 
 def test_analysis_failure_after_two_seconds_keeps_the_held_take(tmp_path, monkeypatch) -> None:
-    store = _install_store(tmp_path, monkeypatch)
+    store = JobStore(tmp_path / "jobs")
     # 3 s streamed; the analyzer fails on the chunk at 2 s, after all 3 s arrived.
     _install_failing_session(monkeypatch, fail_at_s=2.0, total_samples=48_000)
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store)) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         _stream(websocket, 3.0, hold=True)
@@ -124,11 +111,11 @@ def test_analysis_failure_after_two_seconds_keeps_the_held_take(tmp_path, monkey
 
 
 def test_analysis_failure_under_one_second_keeps_nothing(tmp_path, monkeypatch) -> None:
-    store = _install_store(tmp_path, monkeypatch)
+    store = JobStore(tmp_path / "jobs")
     _install_failing_session(monkeypatch, fail_at_s=0.5, total_samples=9_600)
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store)) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         _stream(websocket, 0.5, hold=True)

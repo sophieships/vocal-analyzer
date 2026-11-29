@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 import shutil
+from concurrent.futures import Executor, Future
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,6 +28,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.helpers.optional_dependencies import skip_or_fail
+from tests.helpers.web_api import _run_inline_allow_error
 from tests.test_web.practice_flow_harness import run_harness
 from tests.test_web.surface_harness import render_all
 from vocal_analyzer import pipeline
@@ -108,29 +110,52 @@ def analysis_store(tmp_path, monkeypatch) -> JobStore:
     return setup_analysis_store(tmp_path, monkeypatch)
 
 
-@contextmanager
-def analysis_client(store: JobStore, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
+class AnalysisExecutor(Executor):
+    """Run or capture analysis submissions within the test app."""
 
+    def __init__(self, run=None):
+        self.run = run
+
+    def submit(self, fn, /, *args, **kwargs):
+        result = self.run(fn, *args, **kwargs) if self.run is not None else None
+        future = Future()
+        future.set_result(result)
+        return future
+
+
+def _inline_executor(store: JobStore) -> AnalysisExecutor:
     def _run_inline_strict(fn, *args, **kwargs):
-        fn(*args, **kwargs)
-        job_id = args[0] if args else None
-        if job_id is not None:
-            job = analysis_runtime._get_job_store().get(job_id)
-            if job and job.status == "error":
-                message = (job.error or {}).get("message")
-                raise AssertionError(f"Inline analysis failed during test: {message}")
-        return SimpleNamespace(result=lambda: None)
+        _run_inline_allow_error(fn, *args, **kwargs)
+        job = store.get(args[0])
+        if job and job.status == "error":
+            message = (job.error or {}).get("message")
+            raise AssertionError(f"Inline analysis failed during test: {message}")
 
-    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_strict)
+    return AnalysisExecutor(_run_inline_strict)
 
-    with TestClient(create_app()) as test_client:
+
+@pytest.fixture
+def analysis_executor(analysis_store):
+    return _inline_executor(analysis_store)
+
+
+@contextmanager
+def analysis_client(store: JobStore, executor: Executor | None = None):
+    if executor is None:
+        executor = _inline_executor(store)
+    app = create_app(job_store=store, executor=executor)
+    middleware = next(
+        entry for entry in app.user_middleware
+        if entry.cls is analysis_runtime.AnalysisResourcesMiddleware
+    )
+    resources = middleware.kwargs["resources"]
+    with resources.bind(), TestClient(app) as test_client:
         yield test_client
 
 
 @pytest.fixture
-def client(analysis_store, monkeypatch):
-    with analysis_client(analysis_store, monkeypatch) as test_client:
+def client(analysis_store, analysis_executor):
+    with analysis_client(analysis_store, analysis_executor) as test_client:
         yield test_client
 
 

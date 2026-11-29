@@ -6,7 +6,7 @@ from tests.helpers.web_api import _seed_job
 from vocal_analyzer.web import analysis_runtime
 
 
-def test_held_label_survives_completion_into_the_session_list(client, monkeypatch):
+def test_held_label_survives_completion_into_the_session_list(client, analysis_executor):
     """The whole link rests on this seam: a held take's label ('Practice —
     Pitch glide') must survive _mark_job_terminal's filename fallback (gated
     on label is None) and surface in GET /sessions, or the dedupe stops
@@ -18,7 +18,7 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
         )
         analysis_runtime._mark_job_terminal(job_id, expect=("analyzing", attempt), to="done")
 
-    monkeypatch.setattr(analysis_runtime._executor, "submit", worker)
+    analysis_executor.run = worker
     _seed_job("held-label", status="held", filename="realtime-session.wav")
     analysis_runtime._get_job_store().update("held-label", label="Practice — Pitch glide")
 

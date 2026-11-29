@@ -37,6 +37,7 @@ from tests.helpers.web_api import (
     _upload,
     _upload_with_analysis,
 )
+from tests.test_web.conftest import analysis_client
 from vocal_analyzer import enrollment
 from vocal_analyzer.config import UserConfig
 from vocal_analyzer.engine.alignment import AlignmentBackendError
@@ -1167,21 +1168,21 @@ def test_upload_classifies_first_party_importerror_as_error(client):
     )
 
 
-def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp_path):
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "store"))
+def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(
+    client, analysis_store, monkeypatch, tmp_path
+):
     audio_path = tmp_path / "voice.wav"
     audio_path.write_bytes(b"audio")
     _seed_job("evicted1", audio_path=audio_path)
 
-    original_update_job = analysis_runtime._update_job
+    original_advance = analysis_store.advance
 
-    def _evicting_update_job(job_id: str, **fields):
+    def evict_then_advance(job_id: str, **fields):
         if fields.get("message") == "Building timeline data...":
-            analysis_runtime._get_job_store().delete(job_id)
-            return False
-        return original_update_job(job_id, **fields)
+            analysis_store.delete(job_id)
+        return original_advance(job_id, **fields)
 
-    monkeypatch.setattr(analysis_runtime, "_update_job", _evicting_update_job)
+    monkeypatch.setattr(analysis_store, "advance", evict_then_advance)
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
@@ -1294,9 +1295,9 @@ def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client,
     assert not any(analysis_runtime._get_job_store().jobs_dir.iterdir())
 
 
-def test_analysis_failure_sets_error_status(client, monkeypatch):
+def test_analysis_failure_sets_error_status(client, analysis_executor):
     """Known analysis failures should transition the job into error state."""
-    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
+    analysis_executor.run = _run_inline_allow_error
 
     with ExitStack() as stack:
         _enter_analysis_patches(
@@ -1618,7 +1619,7 @@ def test_get_session_audio_not_found(client):
     assert head_resp.status_code == 404
 
 
-def test_get_session_wraps_value_error_from_store(client, monkeypatch):
+def test_get_session_wraps_value_error_from_store(client, analysis_store, monkeypatch):
     """A ValueError from the job store must return the structured envelope.
 
     The session routes historically caught only OSError/JSONDecodeError here,
@@ -1629,7 +1630,7 @@ def test_get_session_wraps_value_error_from_store(client, monkeypatch):
     def _raise(job_id: str) -> None:
         raise ValueError("corrupt row")
 
-    monkeypatch.setattr(analysis_runtime._get_job_store(), "get", _raise)
+    monkeypatch.setattr(analysis_store, "get", _raise)
 
     resp = client.get("/api/v1/sessions/session-1")
     assert resp.status_code == 500
@@ -1641,7 +1642,7 @@ def test_get_session_wraps_value_error_from_store(client, monkeypatch):
 
 
 def test_recordings_play_after_the_data_folder_is_copied_to_a_new_path(
-    client, tmp_path, monkeypatch
+    client, tmp_path
 ):
     """A data folder copied to another path keeps every session's recording (#774)."""
     _upload_with_analysis(client)
@@ -1657,15 +1658,14 @@ def test_recordings_play_after_the_data_folder_is_copied_to_a_new_path(
     new_root = tmp_path / "moved-data"
     shutil.copytree(old_root, new_root)
     shutil.rmtree(old_root)
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(new_root))
-
-    items = _session_items(client)
-    assert {item["id"]: item["has_audio"] for item in items} == dict.fromkeys(recordings, True)
-    for session_id, content in recordings.items():
-        resp = client.get(f"/api/v1/sessions/{session_id}/audio")
-        assert resp.status_code == 200
-        assert resp.content == content
-        assert client.get(f"/api/v1/sessions/{session_id}").json()["has_audio"] is True
+    with analysis_client(JobStore(new_root)) as moved:
+        items = _session_items(moved)
+        assert {item["id"]: item["has_audio"] for item in items} == dict.fromkeys(recordings, True)
+        for session_id, content in recordings.items():
+            resp = moved.get(f"/api/v1/sessions/{session_id}/audio")
+            assert resp.status_code == 200
+            assert resp.content == content
+            assert moved.get(f"/api/v1/sessions/{session_id}").json()["has_audio"] is True
 
 
 # --- Goal profile -------------------------------------------------------------
@@ -2107,16 +2107,12 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
 # ── Held realtime takes: the Save / Discard decision ──────────────────
 
 
-def test_analyze_held_job_submits_and_flips_to_queued(client, monkeypatch):
+def test_analyze_held_job_submits_and_flips_to_queued(client, analysis_executor):
     """POST /jobs/{id}/analyze is the Save go-signal: the held job (WAV
     already durable, settings already stored) flips to queued and lands on
     the executor exactly once."""
     submitted = []
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda fn, *args, **kwargs: submitted.append(args[0]),
-    )
+    analysis_executor.run = lambda fn, *args, **kwargs: submitted.append(args[0])
     _seed_job("held-1", status="held")
 
     resp = client.post("/api/v1/jobs/held-1/analyze")
@@ -2128,13 +2124,11 @@ def test_analyze_held_job_submits_and_flips_to_queued(client, monkeypatch):
     assert job.status == "queued"
 
 
-def test_analyze_held_job_rejects_non_held_status(client, monkeypatch):
+def test_analyze_held_job_rejects_non_held_status(client, analysis_executor):
     """A job that is not waiting on a save decision must not be re-submitted
     through this endpoint — that would race the worker already running it."""
     submitted = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
-    )
+    analysis_executor.run = lambda *a, **k: submitted.append("analysis")
     for job_id, status in (("q-1", "queued"), ("d-1", "done")):
         _seed_job(job_id, status=status)
 
@@ -2145,8 +2139,8 @@ def test_analyze_held_job_rejects_non_held_status(client, monkeypatch):
     assert submitted == []
 
 
-def test_analyze_held_job_404s_when_audio_is_gone(client, monkeypatch):
-    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
+def test_analyze_held_job_404s_when_audio_is_gone(client, analysis_executor):
+    analysis_executor.run = None
     _seed_job("held-2", status="held")
     job = analysis_runtime._get_job_store().get("held-2")
     Path(job.audio_path).unlink()
@@ -2157,15 +2151,11 @@ def test_analyze_held_job_404s_when_audio_is_gone(client, monkeypatch):
     assert resp.json()["code"] == "audio_not_found"
 
 
-def test_analyze_retries_an_errored_job(client, monkeypatch):
+def test_analyze_retries_an_errored_job(client, analysis_executor):
     """POST /jobs/{id}/analyze retries an errored analysis: the job flips from
     error back to queued (error cleared) and lands on the executor once (#348)."""
     submitted = []
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda fn, *args, **kwargs: submitted.append(args[0]),
-    )
+    analysis_executor.run = lambda fn, *args, **kwargs: submitted.append(args[0])
     _seed_job("retry-1", status="error", error="Analysis failed: boom")
 
     resp = client.post("/api/v1/jobs/retry-1/analyze")
@@ -2178,15 +2168,15 @@ def test_analyze_retries_an_errored_job(client, monkeypatch):
     assert job.error is None  # the prior failure is cleared on retry
 
 
-def test_double_retry_is_gated_by_the_transition(client, monkeypatch):
+def test_double_retry_is_gated_by_the_transition(
+    client, analysis_store, analysis_executor, monkeypatch
+):
     """Two retries race: the first flips error→queued, the second must see the
     job already queued and answer with a structured 409 (not a second submit)."""
     submitted = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
-    )
+    analysis_executor.run = lambda fn, *a, **k: submitted.append(a[0])
     _seed_job("retry-race", status="error", error="boom")
-    real_advance = analysis_runtime._get_job_store().advance
+    real_advance = analysis_store.advance
 
     def steal_then_advance(job_id, **kwargs):
         # Another retry wins the flip between this request's status check and
@@ -2194,7 +2184,7 @@ def test_double_retry_is_gated_by_the_transition(client, monkeypatch):
         real_advance(job_id, expect=("error", 0), to="queued", bump_attempt=True)
         return real_advance(job_id, **kwargs)
 
-    monkeypatch.setattr(analysis_runtime._get_job_store(), "advance", steal_then_advance)
+    monkeypatch.setattr(analysis_store, "advance", steal_then_advance)
 
     resp = client.post("/api/v1/jobs/retry-race/analyze")
 
@@ -2204,10 +2194,10 @@ def test_double_retry_is_gated_by_the_transition(client, monkeypatch):
     assert submitted == []
 
 
-def test_retry_of_errored_job_with_pruned_audio_fails_cleanly(client, monkeypatch):
+def test_retry_of_errored_job_with_pruned_audio_fails_cleanly(client, analysis_executor):
     """Retrying an errored job whose audio was already reclaimed (retention
     sweep / manual cleanup) must be a structured 404, never a 500."""
-    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
+    analysis_executor.run = None
     _seed_job("retry-noaudio", status="error", error="boom")
     Path(analysis_runtime._get_job_store().get("retry-noaudio").audio_path).unlink()
 
@@ -2219,11 +2209,11 @@ def test_retry_of_errored_job_with_pruned_audio_fails_cleanly(client, monkeypatc
     assert analysis_runtime._get_job_store().get("retry-noaudio").status == "error"
 
 
-def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
+def test_save_after_expiry_404s_instead_of_conflating(client, analysis_executor):
     """Save on a hold past the watchdog window reads as job-not-found (the
     sweep at the endpoint's entry deletes it first) — not a misleading 409
     the client would take as "already submitted"."""
-    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
+    analysis_executor.run = None
     _seed_job("held-old", status="held", last_heartbeat=100.0)  # epoch-stale
 
     resp = client.post("/api/v1/jobs/held-old/analyze")
@@ -2232,11 +2222,11 @@ def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
     assert resp.json()["code"] == "job_not_found"
 
 
-def test_analyze_held_job_409_carries_the_jobs_actual_status(client, monkeypatch):
+def test_analyze_held_job_409_carries_the_jobs_actual_status(client, analysis_executor):
     """The client needs to distinguish 'already submitted — proceed' from
     other states; the 409 details carry the status. (Errored jobs are now
     submittable via retry, so they 202 instead — covered separately.)"""
-    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
+    analysis_executor.run = None
     for job_id, status in (("st-q", "queued"), ("st-d", "done")):
         _seed_job(job_id, status=status)
 
@@ -2246,16 +2236,16 @@ def test_analyze_held_job_409_carries_the_jobs_actual_status(client, monkeypatch
         assert resp.json()["details"]["status"] == status
 
 
-def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
+def test_analyze_held_job_transition_is_the_submit_gate(
+    client, analysis_store, analysis_executor, monkeypatch
+):
     """If the status-guarded transition loses (a concurrent Save or Discard
     got there first), nothing is submitted — the executor fires exactly once
     per held job no matter how the race lands."""
     submitted = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
-    )
+    analysis_executor.run = lambda fn, *a, **k: submitted.append(a[0])
     _seed_job("held-race", status="held")
-    real_advance = analysis_runtime._get_job_store().advance
+    real_advance = analysis_store.advance
 
     def steal_then_advance(job_id, **kwargs):
         # Simulate the race: another Save wins the flip between this
@@ -2263,7 +2253,7 @@ def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
         real_advance(job_id, expect=("held", 0), to="queued", bump_attempt=True)
         return real_advance(job_id, **kwargs)
 
-    monkeypatch.setattr(analysis_runtime._get_job_store(), "advance", steal_then_advance)
+    monkeypatch.setattr(analysis_store, "advance", steal_then_advance)
 
     resp = client.post("/api/v1/jobs/held-race/analyze")
 

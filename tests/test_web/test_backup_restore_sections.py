@@ -36,8 +36,8 @@ def _only_analysis_settings(manifest: dict) -> None:
 
 
 def test_undo_keeps_one_preference_section_changed_after_the_restore(setup) -> None:  # noqa: F811
-    backup, _, _ = setup
-    with TestClient(create_app()) as client:
+    backup, installed, _ = setup
+    with TestClient(create_app(job_store=installed.store)) as client:
         restored = restore(client, backup).json()
         assert restored["replaced"][:2] == ["preferences.target_overrides", "preferences.display"]
         changed = client.patch(
@@ -59,8 +59,8 @@ def test_undo_keeps_one_preference_section_changed_after_the_restore(setup) -> N
 
 
 def test_undo_keeps_one_setting_changed_after_the_restore(setup) -> None:  # noqa: F811
-    backup, _, _ = setup
-    with TestClient(create_app()) as client:
+    backup, installed, _ = setup
+    with TestClient(create_app(job_store=installed.store)) as client:
         restored = restore(client, _rewrite(backup, _only_analysis_settings)).json()
         assert restored["replaced"] == [
             "settings.pitch_range",
@@ -89,12 +89,12 @@ def test_undo_of_a_restore_stopped_before_its_first_write_keeps_a_later_change(
 ) -> None:
     """The process stops right after the ``applying`` journal is written, and a section is
     changed before the undo."""
-    backup, _, _ = setup
+    backup, installed, _ = setup
 
     def stopped(plan, store):
         raise OSError(5, "Input/output error")
 
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         with monkeypatch.context() as patch:
             patch.setattr(backup_restore, "_apply", stopped)
             # The process ends instead of taking the restore back.
@@ -123,7 +123,7 @@ def test_undo_of_a_restore_stopped_before_its_first_write_keeps_a_later_change(
 
 def test_undo_removes_a_config_file_the_restore_created(setup) -> None:  # noqa: F811
     backup, installed, _ = setup
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         (installed.config / "config.toml").unlink()
         assert restore(client, backup).status_code == 200
         assert (installed.config / "config.toml").is_file()
@@ -153,7 +153,7 @@ def test_a_stopped_restore_journal_from_an_older_build_puts_the_files_back_whole
         ],
     }
     (installed.data / restore_journal.JOURNAL_NAME).write_text(json.dumps(old))
-    with TestClient(create_app()):
+    with TestClient(create_app(job_store=installed.store)):
         assert prefs.read_text() == '{"schema_version": 2}\n'
         # The rollback removed the chosen config; startup then settled the saved sessions'
         # unchosen goal into a new one.
@@ -176,7 +176,7 @@ def test_an_applied_journal_from_an_older_build_is_removed_when_the_server_start
         "files": [],
     }
     journal.write_text(json.dumps(old))
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         undo = client.post(UNDO_URL)
 
         assert undo.status_code == 404

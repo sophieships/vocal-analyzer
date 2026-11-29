@@ -9,6 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.helpers.web_api import _enter_analysis_patches, _seed_job
+from tests.test_web.conftest import analysis_client
 from tests.test_web.installed_backup_fixture import isolate, seed
 from vocal_analyzer.storage.enrollments import load_enrollment
 from vocal_analyzer.web.app import create_app
@@ -22,9 +23,9 @@ MODES = [(401, "auth_required"), (403, "auth_invalid"), (403, "cross_site_reques
 
 
 @pytest.fixture
-def guarded(client, monkeypatch):
+def guarded(analysis_store, monkeypatch):
     monkeypatch.setenv("VOCAL_WEB_SECRET", SECRET)
-    with TestClient(create_app()) as secured:
+    with TestClient(create_app(job_store=analysis_store)) as secured:
         yield secured
 
 
@@ -56,10 +57,18 @@ def test_write_guards(guarded, operation, status, code, extra):
     assert response.json()["code"] == code
 
 
-@pytest.mark.parametrize("operation", WRITES, ids=lambda op: f"{op.method.upper()} {op.path}")
-def test_correct_access_key(guarded, operation, monkeypatch, tmp_path):
+@pytest.fixture
+def guarded_installation(monkeypatch, tmp_path):
+    monkeypatch.setenv("VOCAL_WEB_SECRET", SECRET)
     installed = isolate(monkeypatch, tmp_path / "installed")
     seed(installed)
+    with analysis_client(installed.store) as client:
+        yield client
+
+
+@pytest.mark.parametrize("operation", WRITES, ids=lambda op: f"{op.method.upper()} {op.path}")
+def test_correct_access_key(guarded_installation, operation, monkeypatch):
+    guarded = guarded_installation
     enrollment = load_enrollment("me")
     monkeypatch.setattr(
         "vocal_analyzer.web.references_api.enroll_from_audio", lambda *args, **kwargs: enrollment

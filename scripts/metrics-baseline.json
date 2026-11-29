@@ -17,7 +17,8 @@
   "benchmarks.imports_in_cycles": 0,
   "web.modules_in_cycles": 6,
   "web.imports_in_cycles": 9,
-  "web.shipped_token_reads": 75
+  "web.shipped_token_reads": 75,
+  "web.private_analysis_runtime_patches": 0
  },
  "detail": {
   "python.clone_percent": 1.1300175173301792,
