@@ -22,5 +22,6 @@
     "web/app/**/*.ts",
     "web/vocal-core/**/*.ts",
     "vite.config.ts"
-  ]
+  ],
+  "exclude": ["web/app/**/*.figma.ts"]
 }

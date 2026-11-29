@@ -45,6 +45,7 @@
 @source "../../src/vocal_analyzer/web/static/**/*.html";
 @source "../../src/vocal_analyzer/web/static/**/*.js";
 @source "../app/**/*.ts";
+@source not "../app/**/*.figma.ts";
 
 @theme {
   --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;

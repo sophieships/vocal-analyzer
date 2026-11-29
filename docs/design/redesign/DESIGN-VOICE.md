@@ -1,10 +1,10 @@
 # Vocal Analyzer — design system: voice, critique and handoff (Session 0, §7–9)
 
-Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
+Part of the Session 0 design system; [Design system](DESIGN.md) is the index.
 
 ## 7. Voice and copy
 
-**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21 on #953, which adds it to GLOSSARY.md); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
+**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21 on #953, which adds it to Glossary); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
 
 **Headline patterns.** Past tense for a recording, present for live; second person; "under / over", never "below / above target". A headline names every metric that has a band and drops none. When the metrics' statuses differ, it says so: "Pitch and weight inside your band; resonance 46 Hz under." This rule governs the examples below and the rewrites further down.
 
@@ -13,7 +13,7 @@ Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
 - Your resonance sat near your band, 15 Hz under.
 - Your pitch and resonance both sat inside your bands.
 - Live: inside your band · 46 Hz over your band · near your band, 9 Hz over
-- Status phrases (one shared function, DESIGN.md §4): inside your band · near your band, 15 Hz under · 46 Hz under your band · about before the number at low confidence · at the edge of your band within the band-edge tolerance
+- Status phrases (one shared function, Design system §4): inside your band · near your band, 15 Hz under · 46 Hz under your band · about before the number at low confidence · at the edge of your band within the band-edge tolerance
 - Delta: 11 Hz toward your band since last time · steady · 4 Hz further from your band
 - No band: Your pitch was 181 Hz. (nothing more)
 
@@ -43,12 +43,12 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 **Five rewrites.**
 
 1. *Studio verdict.* Before: "Feminine-leaning pitch, feminine-leaning resonance. Median 200 Hz sits inside your 165–255 Hz target band ✎. Resonance is tracking well too — both leads are in their target bands." After — headline: **Your pitch and resonance both sat inside your bands.** Subline: "Median pitch 200 Hz, resonance 1227 Hz. Bands from your reference profile — change them."
-2. *Runtime download consent.* Before: three paragraphs. After — title: **Download the analyzer once?** No body line; the facts carry it. Facts: Size "42 MB, once" (the release's real size), Kept "In this browser, for later visits and offline use", Privacy "Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.", For "Measuring pitch, resonance and expressiveness". Buttons: Download and continue · Not now (the same on every surface, SYSTEM-STATES.md §4).
+2. *Runtime download consent.* Before: three paragraphs. After — title: **Download the analyzer once?** No body line; the facts carry it. Facts: Size "42 MB, once" (the release's real size), Kept "In this browser, for later visits and offline use", Privacy "Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.", For "Measuring pitch, resonance and expressiveness". Buttons: Download and continue · Not now (the same on every surface, System states §4).
 3. *Practice gauge tooltip* (~70 words, hover only). After — the explain sheet for "Live pitch": "Your pitch right now, with the last eight seconds behind it. Gaps are moments the analyzer wasn't sure. This is a preview; the saved take gets a full reading afterward." Evidence: live preview — not kept as a measurement.
-4. *PVQD caption.* Before: "PVQD perception · severity 23 / 100 · CAPE-V VAS (predicted) · not a gender score · typical held-out error (MAE) on PVQD: 9.1". After — label "Voice quality, estimated", value **severity 23 / 100**, and no caption (STUDIO.md revision 2). Its explain sheet says: "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. It is not about gender, and it is not a diagnosis. Typically off by about 9 points.", the last sentence from this take's typical error. Evidence: externally validated perception.
+4. *PVQD caption.* Before: "PVQD perception · severity 23 / 100 · CAPE-V VAS (predicted) · not a gender score · typical held-out error (MAE) on PVQD: 9.1". After — label "Voice quality, estimated", value **severity 23 / 100**, and no caption (Recordings reading revision 2). Its explain sheet says: "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. It is not about gender, and it is not a diagnosis. Typically off by about 9 points.", the last sentence from this take's typical error. Evidence: externally validated perception.
 5. *Settings resonance help.* Before: "The canonical, vowel-independent resonance metric (Reby & McComb 2003). Vocal-tract length (cm) is the same measurement; pick the unit under Display. ≈ 13.5–14.9 cm vocal tract". After — "Resonance": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. You can show it in centimeters of vocal tract instead, under Display — it is the same measurement." Hint: "1175–1300 Hz is about 13.5–14.9 cm."
 
-**Where audio goes** (#1335, 4 Nov 2026). One sentence per build and page host, for the voice (Practice's "Waiting for your browser" notice, first run's Privacy fact, the runtime download consent's Privacy fact) and for added files (the Recordings empty state's note). A loopback host is `localhost`, a `.localhost` name, a 127.x.x.x address or `[::1]`. A page reached through port forwarding reads as loopback; the page cannot tell.
+**Where audio goes** (#1335, 4 Nov 2026). One sentence per build and page host, for the voice (Practice's "Waiting for your browser" notice, first run's Privacy fact, the runtime download consent's Privacy fact) and for added files (the Recordings empty state's note). Loopback includes the standard local host name and its subdomains, the IPv4 loopback range and the IPv6 loopback address. A page reached through port forwarding reads as loopback; the page cannot tell.
 
 | Case | Voice | Files |
 |---|---|---|
@@ -84,8 +84,8 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 *Icons.* Lucide, the first fourteen glyphs, shown on both themes on board 8 (the full set is in §5).
 
-*Tokens.* Board 9 prints `tokens.css` with `:root[data-theme="dark"]` and `:root[data-theme="light"]` blocks and the type scale as variables, the 17 Oct export of [`static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css).
+*Tokens.* Board 9 prints the 17 Oct export of the shipped design tokens, with dark and light theme blocks and the type scale as variables.
 
 ## 9. Status
 
-The design sessions are finished. Each surface's file in this folder is its spec, and the build runs surface by surface: #1081 Home, #1082 Studio, #1083 Settings and first run, #1084 Practice and #1085 the phone folds, tracked in #899. Where a session note in §8 or in a surface file's critique section disagrees with a decision above it, the decision wins. The 29 Oct 2026 UI overhaul (Sophie's decisions, recorded per surface) removed Home, renamed Studio to Recordings, added Progress, and replaced the header and the tab bar's center circle with a sidebar and four plain tabs (DESIGN-SHELL.md §6); it ships surface by surface in the same way.
+The design sessions are finished. Each surface's file in this folder is its spec, and the build runs surface by surface: #1081 Home, #1082 Studio, #1083 Settings and first run, #1084 Practice and #1085 the phone folds, tracked in #899. Where a session note in §8 or in a surface file's critique section disagrees with a decision above it, the decision wins. The 29 Oct 2026 UI overhaul (the maintainer's decisions, recorded per surface) removed Home, renamed Studio to Recordings, added Progress, and replaced the header and the tab bar's center circle with a sidebar and four plain tabs (App shell §6); it ships surface by surface in the same way.
