@@ -78,22 +78,6 @@ def create_browser_errors_router() -> APIRouter:
     router = APIRouter()
     reports: deque[float] = deque()
 
-    @router.post(
-        "/browser-errors",
-        status_code=204,
-        responses={
-            **WRITE_GUARD_RESPONSES,
-            **TOO_LARGE_RESPONSES,
-            422: {"model": ApiErrorEnvelope},
-            429: {"model": ApiErrorEnvelope},
-        },
-        openapi_extra={
-            "requestBody": {
-                "required": True,
-                "content": {"application/json": {"schema": BrowserErrorReport.model_json_schema()}},
-            },
-        },
-    )
     async def log_browser_error(request: Request) -> Response:
         """Record a browser error without retaining message text or route parameters."""
         now = monotonic()
@@ -109,4 +93,22 @@ def create_browser_errors_router() -> APIRouter:
         logger.warning("Browser error code=%s route=%s status=%s", code, route, report.status)
         return Response(status_code=204)
 
+    router.add_api_route(
+        "/browser-errors",
+        log_browser_error,
+        methods=["POST"],
+        status_code=204,
+        responses={
+            **WRITE_GUARD_RESPONSES,
+            **TOO_LARGE_RESPONSES,
+            422: {"model": ApiErrorEnvelope},
+            429: {"model": ApiErrorEnvelope},
+        },
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {"application/json": {"schema": BrowserErrorReport.model_json_schema()}},
+            },
+        },
+    )
     return router
