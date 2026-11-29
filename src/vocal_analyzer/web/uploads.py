@@ -11,12 +11,14 @@ from typing import BinaryIO
 
 from fastapi import Request, UploadFile
 from starlette.requests import ClientDisconnect
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
 upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
 UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
+_DISCONNECTED = "vocal_analyzer.disconnected"
 
 
 def remove_upload_dir() -> None:
@@ -69,19 +71,47 @@ async def save_bounded_upload(
         raise
 
 
+class DisconnectRecorder:
+    """Note in the request scope when the server reports ``http.disconnect``.
+
+    Each ``@app.middleware("http")`` layer relays ``receive`` through a task group, so the
+    message takes several event-loop turns to reach a route. Upload staging cancels its
+    pending receive once the write ends, which can drop a message still on its way, so it
+    reads this note instead. Install it outside every such layer.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        disconnected = scope[_DISCONNECTED] = asyncio.Event()
+
+        async def recording_receive() -> Message:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                disconnected.set()
+            return message
+
+        await self.app(scope, recording_receive, send)
+
+
 async def stage_job_upload(request: Request, file: UploadFile, audio_path: Path) -> bool:
-    # Multipart parsing consumed the request body, so receive can now watch for disconnect.
-    disconnect = asyncio.ensure_future(request.receive())
+    # Multipart parsing consumed the request body, so a pending receive returns only when the
+    # client disconnects; the server has to be asked for that message to report it.
+    watch = asyncio.ensure_future(request.receive())
     try:
         try:
             too_large = await save_bounded_upload(file, audio_path)
         finally:
             await file.close()
     finally:
-        disconnect.cancel()
-        await asyncio.gather(disconnect, return_exceptions=True)
+        watch.cancel()
+        await asyncio.gather(watch, return_exceptions=True)
 
-    if not disconnect.cancelled() and disconnect.result()["type"] == "http.disconnect":
+    if request.scope[_DISCONNECTED].is_set():
         raise ClientDisconnect
     return too_large
 

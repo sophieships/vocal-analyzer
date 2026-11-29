@@ -14,7 +14,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from tests.helpers.web_api import _upload
-from vocal_analyzer.web import uploads
+from vocal_analyzer.web import analysis_runtime, uploads
 
 
 def test_cancelled_upload_returns_only_after_the_writer_exits(tmp_path):
@@ -154,3 +154,61 @@ def test_interrupted_upload_discards_staged_job(
         assert submitted == []
 
     asyncio.run(upload_and_interrupt())
+
+
+def test_a_disconnect_still_on_its_way_when_the_write_ends_discards_the_job(
+    client, analysis_store, analysis_executor, blocked_upload, monkeypatch
+):
+    """The server reports the disconnect, and the write ends before the message reaches the
+    route. One layer holds the message here until staging gives up on it, as the task-group
+    relay of an ``@app.middleware`` layer does for a few event-loop turns."""
+    submitted = []
+    analysis_executor.run = lambda _fn, job_id, *args, **kwargs: submitted.append(job_id)
+    relay = analysis_runtime.AnalysisResourcesMiddleware.__call__
+
+    async def relay_holding_disconnect(self, scope, receive, send):
+        async def receive_held():
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                blocked_upload.release.set()
+                await asyncio.Event().wait()
+            return message
+
+        await relay(self, scope, receive_held, send)
+
+    monkeypatch.setattr(
+        analysis_runtime.AnalysisResourcesMiddleware, "__call__", relay_holding_disconnect
+    )
+
+    async def upload_then_disconnect():
+        async def server(scope, receive, send):
+            body_complete = False
+
+            async def receive_then_disconnect():
+                nonlocal body_complete
+                if body_complete:
+                    assert await asyncio.to_thread(blocked_upload.started.wait, 5)
+                    return {"type": "http.disconnect"}
+                message = await receive()
+                body_complete = not message.get("more_body", False)
+                return message
+
+            await client.app(scope, receive_then_disconnect, send)
+
+        async with AsyncClient(
+            transport=ASGITransport(app=server), base_url=client.base_url
+        ) as http:
+            return await asyncio.wait_for(
+                http.post(
+                    "/api/v1/jobs", files={"file": ("take.wav", b"RIFF....WAVE", "audio/wav")}
+                ),
+                timeout=10,
+            )
+
+    response = asyncio.run(upload_then_disconnect())
+
+    (audio_path,) = blocked_upload.paths
+    assert response.status_code == 204
+    assert analysis_store.get(audio_path.parent.name) is None
+    assert not audio_path.exists()
+    assert submitted == []
