@@ -100,7 +100,7 @@ tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/user
 tailnet-off: ## Stop exposing the server to the tailnet
 	scripts/tailnet.sh off
 
-## Front-end assets (Vite modules + Tailwind CSS)
+## Front-end assets (Vite)
 
 # Targets that run the front-end toolchain install it first, and again whenever
 # package-lock.json changes. `npm ci` rewrites node_modules/.package-lock.json.
@@ -123,7 +123,7 @@ web-install: ## Install front-end build dependencies
 	npm ci
 
 .PHONY: web-build
-web-build: $(NODE_DEPS) ## Build the frontend (Tailwind CSS, then Vite) for FastAPI and root-hosted static delivery
+web-build: $(NODE_DEPS) ## Build the frontend with Vite for FastAPI and root-hosted static delivery
 	npm run build
 
 .PHONY: web-lint
@@ -135,16 +135,8 @@ web-typecheck: $(NODE_DEPS) web-lint ## Lint the frontend, then type-check the a
 	npm run typecheck
 	npm run typecheck:tests
 
-.PHONY: web-css
-web-css: $(NODE_DEPS) ## Compile the stylesheet without rebuilding the app
-	npm run css
-
 .PHONY: web-test
-web-test: web-css ## Compile CSS and run the node test files
-	$(MAKE) web-test-built
-
-.PHONY: web-test-built
-web-test-built: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the node test files against already-built CSS
+web-test: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the Node test files
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
 
 .PHONY: check-contracts
@@ -176,10 +168,6 @@ web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on por
 .PHONY: web-preview
 web-preview: $(NODE_DEPS) ## Preview the static production bundle
 	npm run preview
-
-.PHONY: css-watch
-css-watch: $(NODE_DEPS) ## Rebuild the CSS bundle on every change (dev loop)
-	npm run css:watch
 
 .PHONY: fonts
 fonts: $(NODE_DEPS) ## Re-copy self-hosted fonts from node_modules into static/fonts

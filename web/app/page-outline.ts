@@ -6,7 +6,6 @@ export interface OutlineRow { height: number; columns?: number }
 // Empty boxes where a page's sections will be, shown while its data loads, so
 // the page's layout is on screen at once. The boxes hold no text or numbers,
 // so the outline does not read as a finished page with missing values.
-// Inline styles and tokens only, so no utility class can be tree-shaken away.
 export function pageOutline(label: string, rows: OutlineRow[]): HTMLDivElement {
   return el("div", {
     attrs: { role: "status", "aria-label": label, "aria-busy": "true" },

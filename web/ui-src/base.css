@@ -1,15 +1,97 @@
-/* ===================================================================
- * Base layer — page surface, atmosphere, typographic helpers.
- * Tokens come from static/tokens.css, which index.html links before this
- * compiled bundle (dist/app.css).
- * =================================================================== */
 @layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
   html {
+    line-height: 1.5;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  code, kbd, samp, pre {
+    font-family: ui-monospace, monospace;
+    font-size: 1em;
+  }
+
+  ol, ul {
+    list-style: none;
+  }
+
+  img, svg, video, canvas, audio {
+    display: block;
+    vertical-align: middle;
+  }
+
+  img, video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  button, input, textarea, select, optgroup, ::file-selector-button {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+    opacity: 1;
+  }
+
+  button, input:where([type="button"], [type="reset"], [type="submit"]), ::file-selector-button {
+    appearance: button;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  ::placeholder {
+    color: color-mix(in oklab, currentColor 50%, transparent);
+    opacity: 1;
+  }
+
+  table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+
+  progress {
+    vertical-align: baseline;
+  }
+
+  summary {
+    display: list-item;
+  }
+
+  :-moz-focusring {
+    outline: auto;
+  }
+
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
   }
 
   body {
-    font-family: var(--font-display);
+    font-family: "Archivo", ui-sans-serif, system-ui, sans-serif;
     background: var(--surface-0);
     color: var(--text-1);
     line-height: 1.6;

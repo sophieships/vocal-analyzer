@@ -64,7 +64,7 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
   const tag = band ? null : liveResonanceTierChip();
   const view = liveGauge({ metric, name: metric === 'pitch' ? 'Pitch' : RESONANCE_F1_F3_NAME, numeral, unit, tag, explain: explain(metric), notes });
   const g = { def, view, hz: view.value, pill: view.pill, format: { numeral, unit }, bandLine: band } as Gauge;
-  g.live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });
+  g.live = el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
   g._lastReadout = '';
   g._lastReadoutMs = 0;
   g.root = el('div', { class: 'va-practice__gauge', attrs: { 'data-metric': metric }, children: [view.root, g.live] });

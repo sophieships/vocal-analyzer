@@ -3,13 +3,8 @@
  * below); it stays until the last redesigned surface stops reading it. The redesign's
  * tokens (docs/design/redesign/) start at "Redesign tokens" further down.
  *
- * Kept as a plain `:root {}` stylesheet (loaded alongside the Tailwind bundle),
- * NOT in Tailwind's `@theme`: the build tree-shakes `@theme` vars that no
- * utility class references, which would silently drop colors used only via
- * `var()` in component CSS or inline styles. Plain custom properties always
- * resolve. The dark palette is the default ("console"); `[data-theme="light"]`
- * is the warm "schematic" inversion. theme.js (built from web/app/theme-init.ts),
- * loaded synchronously in <head>, sets data-theme before paint.
+ * Both palettes use plain custom properties so CSS and canvas readers can
+ * resolve them. theme.js sets data-theme before paint.
  */
 :root,
 [data-theme="dark"] {
@@ -80,9 +75,8 @@
    Redesign tokens (docs/design/redesign/). Each name is the code syntax of a
    variable in the Figma Design System. They sit beside the shipped tokens
    above until the last redesigned surface ships; docs/design/design-system.md
-   maps old names to new. Three names carry a `va-` prefix because Tailwind
-   emits a variable of the same name that its utilities read: --va-radius-sm,
-   --va-radius-xs and --va-font-sans. --va-line is the Figma `line`.
+   maps old names to new. docs/design/redesign/README.md lists the names
+   that carry a `va-` prefix.
    Canvas colors stay solid 6-digit hex; translucent tokens are rgba().
    --------------------------------------------------------------------------- */
 :root {

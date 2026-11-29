@@ -6,7 +6,7 @@ type SkeletonShape = 'standing' | 'row' | 'chart';
 // readers hear the label once ("Loading your progress").
 export function skeleton(props: { shapes: SkeletonShape[]; label?: string }): HTMLElement {
   return el('div', { class: 'va-skeleton', attrs: { role: 'status' }, children: [
-    el('span', { class: 'sr-only', text: props.label ?? 'Loading your progress' }),
+    el('span', { class: 'va-visually-hidden', text: props.label ?? 'Loading your progress' }),
     ...props.shapes.map(shape => el('div', { class: 'va-skeleton__' + shape, attrs: { 'aria-hidden': 'true' } })),
   ] });
 }

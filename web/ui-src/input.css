@@ -1,17 +1,5 @@
-/*
- * Tailwind entry for the vocal-analyzer web UI.
- *
- * Built with the Tailwind v4 CLI (`npm run build`, `make web-build`) into
- * src/vocal_analyzer/web/static/dist/app.css, which Vite includes in the production bundle.
- *
- * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
- * `@theme`: the Tailwind build tree-shakes `@theme` vars that no utility class
- * references, which would silently drop colors used only via `var()`. Only the
- * font family lives in `@theme`: that exposes it as the `--font-display` custom
- * property (and a `font-display` utility) for the base `body` rule and the
- * surfaces' markup, which consume it via `var()`.
- */
-@import "tailwindcss" source(none);
+@layer base, components, utilities;
+
 @import "./base.css";
 @import "./practice-layout.css";
 @import "./practice-idle.css";
@@ -41,31 +29,7 @@
 @import "./studio-player.css";
 @import "./transcript-rows.css";
 
-/* source(none): only these globs, not the repo */
-@source "../../src/vocal_analyzer/web/static/**/*.html";
-@source "../../src/vocal_analyzer/web/static/**/*.js";
-@source "../app/**/*.ts";
-@source not "../app/**/*.figma.ts";
-
-@theme {
-  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
-}
-
-/* ===================================================================
- * Component layer — the redesign's design system, productionized from
- * the prototypes in prototypes/. Tokens resolve from static/tokens.css.
- * =================================================================== */
 @layer components {
-  /* — typographic + color helpers (not real Tailwind utilities) — */
-  .font-700 {
-    font-weight: 700;
-  }
-  .text-fog {
-    color: var(--text-2);
-  }
-  .text-fog2 {
-    color: var(--text-3);
-  }
   .btn-ghost {
     border: 1px solid var(--va-line);
     color: var(--text-1);
@@ -91,7 +55,6 @@
       filter: brightness(1.15);
     }
   }
-
 
   /* — form controls (Settings + selects) — */
   .sel {
@@ -189,18 +152,18 @@
   }
 }
 
-/* ===================================================================
- * Overrides of the utilities an element carries. These rules restyle
- * elements whose markup also sets the same properties with Tailwind
- * utilities (the Practice bar's `top-16`),
- * so a components-layer rule would lose to them. They
- * sit in the utilities layer after the generated utilities, where the
- * later rule wins at equal specificity.
- * =================================================================== */
 @layer utilities {
-  /* Scripts toggle `hidden` on elements that also carry a display utility
-     (`flex`, `grid`); hidden must win over those. */
   .hidden {
     display: none !important;
+  }
+
+  .va-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

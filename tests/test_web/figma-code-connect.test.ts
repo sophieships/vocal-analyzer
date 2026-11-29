@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import test, { before } from 'node:test';
-import { transform, type Selector } from 'lightningcss';
+import { bundle, transform, type Selector } from 'lightningcss';
 import ts from 'typescript';
 
 import { readTokensCss } from './token-contrast.mjs';
@@ -12,8 +11,6 @@ import { readTokensCss } from './token-contrast.mjs';
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
 const root = resolve(import.meta.dirname, '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
-const bundle = 'src/vocal_analyzer/web/static/dist/app.css';
-const encoder = new TextEncoder();
 const selectors = new Set<string>();
 
 function collectClasses(selector: Selector) {
@@ -29,9 +26,9 @@ function collectClasses(selector: Selector) {
 }
 
 before(async () => {
-  for (const [filename, css] of [['app.css', read(bundle)], ['tokens.css', await readTokensCss()]]) {
-    transform({ filename, code: encoder.encode(css), visitor: { Selector: collectClasses } });
-  }
+  const visitor = { Selector: collectClasses };
+  bundle({ filename: resolve(root, 'web/ui-src/input.css'), visitor });
+  transform({ filename: 'tokens.css', code: Buffer.from(await readTokensCss()), visitor });
 });
 
 const interpolation = '__FIGMA_INTERPOLATION__';
@@ -121,25 +118,6 @@ function missingClasses(source: string, known: ReadonlySet<string>) {
   });
   return missing;
 }
-
-const makeCommands = (target: string) => execFileSync('make', ['-n', target], { cwd: root, encoding: 'utf8' });
-
-test('standalone Node tests build only CSS', () => {
-  const standalone = makeCommands('web-test');
-  assert.doesNotMatch(standalone, /npm run build|vite build/);
-  assert.match(standalone, /npm run css/);
-  assert.match(standalone, /tsx --test/);
-});
-
-test('the CI browser module test step reuses the existing build', () => {
-  const target = read('.github/workflows/ci.yml').match(
-    /- name: Test browser application modules\n(?:[ \t]+if:[^\n]+\n)?[ \t]+run: make ([a-z-]+)\s*\n/,
-  )?.[1];
-  assert.ok(target, 'expected a Make target for the browser module tests');
-  const built = makeCommands(target);
-  assert.doesNotMatch(built, /npm run (?:build|css)|vite build/);
-  assert.match(built, /tsx --test/);
-});
 
 test('a missing selector is reported for unquoted markup, builder options and selector calls', () => {
   const template = 'figma.code`<p class=lost-label>Listen for</p>`; '

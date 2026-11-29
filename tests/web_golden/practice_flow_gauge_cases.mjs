@@ -135,7 +135,7 @@ export const GAUGE_CASES = {
     const liveHz = gauges(ctx);
     // What the page shows, leaving out the spoken live regions.
     const shownText = (node) => node.nodeType === 3 ? node.textContent
-      : node.classList?.contains("sr-only") ? "" : [...node.childNodes].map(shownText).join("");
+      : node.classList?.contains("va-visually-hidden") ? "" : [...node.childNodes].map(shownText).join("");
     const pageText = shownText(ctx.window.document.body);
     await ctx.M.prefs.patch({ display: { resonance_unit: "vtl_cm" } });
     await drain();

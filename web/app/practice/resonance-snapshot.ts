@@ -33,7 +33,7 @@ const exploreBtn = control('Pin another take (exploration)', () => setReference(
 const clearBtn = control('Clear', () => setReference(reference.source === 'none' ? null : { source: 'none' }));
 const captionText = el('p', { class: 'va-snapshot__caption' });
 const reasonText = el('p', { class: 'va-snapshot__reason' });
-const announcer = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });
+const announcer = el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
 /** The snapshot's controls, which Take settings shows under "Your mark"; the gauge keeps the mark. */
 export const resonanceMarkPanel = el('div', { class: 'va-snapshot', children: [
   el('div', { class: 'va-snapshot__actions', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),

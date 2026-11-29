@@ -177,7 +177,7 @@ const gaugeRedrawWarning = "Couldn't update your practice gauges.";
 function showLoader(on: boolean) {
   if (on && !ui.loader) {
     ui.loader = pageOutline("Loading your practice targets", [{ height: 52 }, { height: 300, columns: 2 }]);
-    ui.loader.classList.add("max-w-[1180px]", "mx-auto", "px-6");
+    ui.loader.classList.add("va-practice__outline");
     view.appendChild(ui.loader);
   }
   // Reveal with "flex", not "": the outline's column layout relies on

@@ -265,6 +265,15 @@
     color: var(--text-3);
     font: var(--text-caption);
   }
+  .va-release-links nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .va-release-links a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .va-release-links:empty {
     display: none;
   }

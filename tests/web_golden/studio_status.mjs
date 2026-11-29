@@ -192,7 +192,7 @@ function orderDismissFocus() {
 async function loadingAndDeclined() {
   const { doc, modules } = fresh();
   const sk = modules.readingSkeleton("s1.wav");
-  assert.strictEqual(sk.querySelector(".sr-only").textContent, "Loading s1.wav");
+  assert.strictEqual(sk.querySelector(".va-visually-hidden").textContent, "Loading s1.wav");
   let asked = 0;
   const declined = modules.readingDeclined(() => { asked += 1; });
   doc.body.append(declined);
