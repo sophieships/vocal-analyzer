@@ -18,8 +18,9 @@ from vocal_analyzer.web.app import create_app
 @pytest.mark.requires_node
 @pytest.mark.live_python
 def test_an_exported_backup_restores_into_the_browser_version(tmp_path, monkeypatch) -> None:
-    seed(isolate(monkeypatch, tmp_path))
-    with TestClient(create_app()) as client:
+    installed = isolate(monkeypatch, tmp_path)
+    seed(installed)
+    with TestClient(create_app(job_store=installed.store)) as client:
         response = client.get("/api/v1/backup")
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/vnd.vocal-analyzer.backup"
@@ -77,7 +78,7 @@ def _export_with(tmp_path, monkeypatch, job_id: str, result: dict | None) -> dic
             status="done", phase="done", label=job_id, result=result
         )
     )
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         response = client.get("/api/v1/backup")
     assert response.status_code == 200
     backup = tmp_path / "installed.vab"
@@ -165,11 +166,12 @@ async def _download(app, *, disconnect_after: int | None) -> list[dict]:
 
 
 def test_a_download_the_client_abandons_leaves_no_backup_file(tmp_path, monkeypatch) -> None:
-    seed(isolate(monkeypatch, tmp_path))
+    installed = isolate(monkeypatch, tmp_path)
+    seed(installed)
     # Small chunks so the 1,500 bytes of recordings take several body messages.
     monkeypatch.setattr(backup_api, "_CHUNK", 100)
     staging = tmp_path / "data" / "backup-staging"
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         sent = asyncio.run(_download(client.app, disconnect_after=2))
         assert sent[0]["status"] == 200
         assert [item["type"] for item in sent] == [
@@ -184,8 +186,9 @@ def test_a_download_the_client_abandons_leaves_no_backup_file(tmp_path, monkeypa
 
 
 def test_a_second_export_while_one_runs_is_refused(tmp_path, monkeypatch) -> None:
-    seed(isolate(monkeypatch, tmp_path))
-    with TestClient(create_app()) as client:
+    installed = isolate(monkeypatch, tmp_path)
+    seed(installed)
+    with TestClient(create_app(job_store=installed.store)) as client:
         assert backup_api.backup_lock.acquire(blocking=False)
         try:
             response = client.get("/api/v1/backup")
@@ -196,11 +199,12 @@ def test_a_second_export_while_one_runs_is_refused(tmp_path, monkeypatch) -> Non
 
 
 def test_an_export_removes_backup_files_an_earlier_crash_left(tmp_path, monkeypatch) -> None:
-    seed(isolate(monkeypatch, tmp_path))
+    installed = isolate(monkeypatch, tmp_path)
+    seed(installed)
     staging = tmp_path / "data" / "backup-staging"
     staging.mkdir(parents=True)
     (staging / "vocal-analyzer-backup-crashed.vab").write_bytes(b"partial")
     (staging / "notes.txt").write_text("kept")
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         assert client.get("/api/v1/backup").status_code == 200
     assert sorted(path.name for path in staging.iterdir()) == ["notes.txt"]

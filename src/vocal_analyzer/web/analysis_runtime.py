@@ -6,12 +6,9 @@ import atexit
 import logging
 import shutil
 import uuid
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
-from contextvars import ContextVar
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from typing import Any, Unpack
 
@@ -34,13 +31,16 @@ from vocal_analyzer.native_inference import (
     try_compute_speaker_similarity,
 )
 from vocal_analyzer.pipeline import PipelineCancelledError
-from vocal_analyzer.storage import job_storage
 from vocal_analyzer.storage.atomic import locked_file
 from vocal_analyzer.storage.job_rows import Job, JobFieldUpdate, JobStatus
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import uploads
-from vocal_analyzer.web.analysis_workers import AnalysisResources, resolve_analysis_workers
+from vocal_analyzer.web.analysis_workers import (
+    AnalysisResources,
+    analysis_resources,
+    resolve_analysis_workers,
+)
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -56,17 +56,6 @@ from vocal_analyzer.web.transcription_step import transcribe_for_analysis
 logger = logging.getLogger(__name__)
 
 _executor = ThreadPoolExecutor(max_workers=resolve_analysis_workers())
-_event_bus = JobEventBus()
-_job_store: JobStore | None = None
-# The (job id, attempt) pairs this process has handed to the executor and whose
-# worker has not returned. A queued row outside it has no worker coming, so the
-# watchdog may error it; a restart starts empty and reconcile errors those rows.
-_submitted_attempts: set[tuple[str, int]] = set()
-
-
-_app_resources: ContextVar[AnalysisResources | None] = ContextVar(
-    "analysis_app_resources", default=None
-)
 
 
 class AnalysisResourcesMiddleware:
@@ -77,11 +66,8 @@ class AnalysisResourcesMiddleware:
         self.resources = resources
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        token = _app_resources.set(self.resources)
-        try:
+        with self.resources.bind():
             await self.app(scope, receive, send)
-        finally:
-            _app_resources.reset(token)
 
 
 def _mark_job_terminal(job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
@@ -150,38 +136,20 @@ def _publish_job_update(job_id: str, job: Job) -> None:
 
 
 def job_event_bus() -> JobEventBus:
-    resources = _app_resources.get()
-    if resources is not None and resources.job_store is not None:
-        return resources.event_bus
-    return _event_bus
+    return analysis_resources.get().event_bus
 
 
 def submitted_attempts() -> set[tuple[str, int]]:
-    resources = _app_resources.get()
-    if resources is not None and resources.job_store is not None:
-        return resources.submitted_attempts
-    return _submitted_attempts
-
-
-def _configured_job_store() -> JobStore | None:
-    resources = _app_resources.get()
-    if resources is not None and resources.job_store is not None:
-        return resources.job_store
-    return _job_store
+    return analysis_resources.get().submitted_attempts
 
 
 def _get_job_store() -> JobStore:
-    global _job_store
-    store = _configured_job_store()
-    if store is None:
-        store = _job_store = JobStore()
-    return store
+    return analysis_resources.get().job_store
 
 
 def job_store_root() -> Path:
     """The data root of :func:`_get_job_store`, found without opening its database."""
-    store = _configured_job_store()
-    return store.root if store is not None else job_storage.DEFAULT_ROOT
+    return analysis_resources.get().root
 
 
 def _update_job(
@@ -278,15 +246,12 @@ def _submit_analysis(
     )
     if job is None:
         return None
-    resources = _app_resources.get()
-    submit: Callable[..., object] = (
-        _executor.submit if resources is None else partial(resources.submit, _executor)
-    )
-    attempts = submitted_attempts()
+    resources = analysis_resources.get()
+    attempts = resources.submitted_attempts
     attempts.add((job_id, job.attempt))
     try:
-        submit(
-            _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
+        resources.submit(
+            _executor, _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
             plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
             attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
             edited_transcript=plan.edited_transcript,

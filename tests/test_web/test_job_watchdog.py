@@ -23,11 +23,11 @@ def _seed_running(job_id: str, *, attempt: int) -> str:
     return seeded.updated_at
 
 
-def test_watchdog_errors_a_queued_job_whose_attempt_no_worker_holds(client, monkeypatch):
+def test_watchdog_errors_a_queued_job_whose_attempt_no_worker_holds(client):
     """Only the attempt handed to the executor counts; an older attempt's entry does not."""
     _seed_job("stranded", status="queued", last_heartbeat=STALE_AT, attempt=3)
     store = analysis_runtime._get_job_store()
-    monkeypatch.setattr(analysis_runtime, "_submitted_attempts", {("stranded", 2)})
+    analysis_runtime.submitted_attempts().add(("stranded", 2))
 
     job_maintenance.watchdog_check(now=NOW)
 
@@ -85,13 +85,12 @@ def test_watchdog_leaves_a_new_attempt_that_kept_the_scanned_timestamp(client, m
     assert job.attempt == 2
 
 
-def test_a_submitted_job_waits_queued_until_its_worker_ends(client, monkeypatch):
+def test_a_submitted_job_waits_queued_until_its_worker_ends(client, analysis_executor, monkeypatch):
     """Submit hands the attempt to the executor, so the watchdog leaves the waiting row
     alone; once the worker returns without moving it, the row is stranded and errored."""
     _seed_job("handed", status="held", last_heartbeat=STALE_AT)
-    monkeypatch.setattr(analysis_runtime, "_submitted_attempts", set())
     handed: list[tuple] = []
-    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: handed.append((a, k)))
+    analysis_executor.run = lambda *a, **k: handed.append((a, k))
     store = analysis_runtime._get_job_store()
     plan = analysis_runtime._plan_analysis(AnalysisSettings())
 
@@ -105,9 +104,10 @@ def test_a_submitted_job_waits_queued_until_its_worker_ends(client, monkeypatch)
     assert (waiting.status, waiting.attempt) == ("queued", 1)
 
     # The worker ends without a progress write (its first write was refused).
-    monkeypatch.setattr(analysis_runtime, "_update_job", lambda *a, **k: False)
-    (func, *args), kwargs = handed[0]
-    func(*args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "advance", lambda *a, **k: None)
+        (func, *args), kwargs = handed[0]
+        func(*args, **kwargs)
     job_maintenance.watchdog_check(now=later)
 
     stranded = store.get("handed")
@@ -235,11 +235,11 @@ def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client,
 
     monkeypatch.setattr(store, "list_active", racing_list_active)
 
-    subscriber = analysis_runtime._event_bus.subscribe("racer")
+    subscriber = analysis_runtime.job_event_bus().subscribe("racer")
     try:
         job_maintenance.watchdog_check(now=now)
     finally:
-        analysis_runtime._event_bus.unsubscribe("racer", subscriber)
+        analysis_runtime.job_event_bus().unsubscribe("racer", subscriber)
 
     job = store.get("racer")
     assert job is not None

@@ -11,11 +11,11 @@ import json
 import tempfile
 import time
 from collections.abc import Callable
+from concurrent.futures import Executor, Future
 from contextlib import contextmanager
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -24,7 +24,6 @@ from fastapi.testclient import TestClient
 from benchmarks.perf.realtime import BROWSER_METRICS, run_spread
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
 
 REALTIME_WS_URL = "/api/v1/realtime/ws"
@@ -41,13 +40,14 @@ def measure_realtime_websocket_loopback(
     finalize: bool = True,
     isolate_jobs: bool = True,
     receive_timeout_s: float = DEFAULT_RECEIVE_TIMEOUT_S,
-    app_factory: Callable[[], Any] = create_app,
+    app_factory: Callable[..., Any] = create_app,
 ) -> dict[str, object]:
     """Measure synthetic PCM streaming through the local WebSocket endpoint.
 
     ``latency_ms`` is the time from sending a chunk to receiving its packet, and
     ``compute_ms`` the analyzer's own time for that packet, each with every run's median,
     p95 and max and their spread across runs (``run_spread``).
+    With isolated finalization, the factory accepts ``job_store`` and ``executor``.
     """
     if runs < 1:
         raise ValueError("runs must be >= 1")
@@ -79,12 +79,12 @@ def measure_realtime_websocket_loopback(
     dropped_packets = 0
     job_ids = 0
 
-    with _isolated_realtime_jobs(enabled=isolate_jobs and finalize):
+    with _realtime_app_factory(app_factory, isolate=isolate_jobs and finalize) as make_app:
         for _ in range(runs):
             latency_runs.append([])
             compute_runs.append([])
             with (
-                TestClient(app_factory()) as client,
+                TestClient(make_app()) as client,
                 client.websocket_connect(REALTIME_WS_URL) as websocket,
             ):
                 websocket.send_json({"type": "start", "config": config.to_dict()})
@@ -255,24 +255,24 @@ def _receive_until_packet(websocket, *, timeout_s: float) -> dict[str, object]:
     return packets[0]
 
 
+class _FinalizeOnlyExecutor(Executor):
+    """Accept finalized jobs without running the offline analysis."""
+
+    def submit(self, fn, /, *args, **kwargs):
+        future: Future[None] = Future()
+        future.set_result(None)
+        return future
+
+
 @contextmanager
-def _isolated_realtime_jobs(*, enabled: bool):
-    if not enabled:
-        yield
+def _realtime_app_factory(app_factory: Callable[..., Any], *, isolate: bool):
+    if not isolate:
+        yield app_factory
         return
 
-    original_store = analysis_runtime._job_store
-    original_submit = analysis_runtime._executor.submit
     with tempfile.TemporaryDirectory(prefix="vocal-analyzer-realtime-bench-") as temp_dir:
-        analysis_runtime._job_store = JobStore(Path(temp_dir) / "jobs")
-        analysis_runtime._executor.submit = lambda *_args, **_kwargs: SimpleNamespace(
-            result=lambda: None
-        )
-        try:
-            yield
-        finally:
-            analysis_runtime._job_store = original_store
-            analysis_runtime._executor.submit = original_submit
+        store = JobStore(Path(temp_dir) / "jobs")
+        yield lambda: app_factory(job_store=store, executor=_FinalizeOnlyExecutor())
 
 
 def _receive_until(

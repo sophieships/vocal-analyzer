@@ -117,6 +117,23 @@ paths = ["web/ui-src", "src/vocal_analyzer/web/static"]
 pattern = '''(?:\bvar\(\s*|\bgetPropertyValue\(\s*["'`])--(?:amber-(?:deep|fill|ink)|azure|chalk|class-(?:androgynous|feminine|masculine)|f[123]|fog(?:-2)?|glow|grain|ink|line(?:-2)?|mint(?:-ink)?|raise|rust|vignette)(?![\w-])'''
 target = 0
 
+# Count object and string patch targets, assignments, and patches through resource aliases (#1655).
+[metrics.metric."web.private_analysis_runtime_patches"]
+tool = "pattern"
+paths = ["tests", "benchmarks"]
+pattern = '''(?x)
+    \b(?:setattr|patch\.object)\(\s*(?:analysis_runtime|runtime|api_module)
+        (?:\s*,\s*["']_\w+|\._\w+(?:\.\w+)*(?:\(\))?\s*,)
+    | \bpatch\.multiple\(\s*(?:analysis_runtime|runtime|api_module)\s*,
+        (?:\s*\w+\s*=[^,()\n]*,)*\s*_\w+\s*=(?!=)
+    | \b(?:setattr|patch)\(\s*f?["'](?:vocal_analyzer\.web\.analysis_runtime|\{WEB_RUNTIME\})\._\w+
+    | \b(?:analysis_runtime|runtime|api_module)\._\w+(?:\.\w+)*\s*=(?!=)
+    | \b(?P<alias>\w+)\s*=\s*(?:analysis_runtime|runtime|api_module)
+        \._(?:executor|event_bus|job_store|submitted_attempts)\b[^\n]*
+        (?=\n(?:[ \t][^\n]*\n|\n)*?[ \t]+\w+\.(?:setattr|object)\(\s*(?P=alias)\s*,)
+'''
+target = 0
+
 # Remaining browser lifecycles from ADR 0011. Completing a migration removes its entry.
 [metrics.ignore_list.web_legacy_lifecycles]
 kind = "pattern"

@@ -389,7 +389,10 @@ def test_transcribe_payload_error_shows_friendly_hint(tmp_path):
 def test_transcribe_formants_match_web_job(tmp_path, monkeypatch, sine_200hz):
     import json
 
+    from vocal_analyzer.storage.job_rows import Job
+    from vocal_analyzer.storage.jobs import JobStore
     from vocal_analyzer.web import analysis_runtime as runtime
+    from vocal_analyzer.web.analysis_workers import AnalysisResources
 
     audio = tmp_path / "voice.wav"
     sine_200hz.scale_peak(0.8)
@@ -406,17 +409,13 @@ def test_transcribe_formants_match_web_job(tmp_path, monkeypatch, sine_200hz):
     monkeypatch.setattr("vocal_analyzer.engine.transcription.transcribe_audio", transcript)
     monkeypatch.setattr(runtime, "load_config", lambda: UserConfig())
     monkeypatch.setattr(runtime, "try_compute_speaker_embedding", lambda *args: (None, "disabled"))
-    updates = {}
-
-    def update(_job_id, **fields):
-        updates.update(fields)
-        return True
-
-    monkeypatch.setattr(runtime, "_update_job", update)
-    monkeypatch.setattr(runtime, "_mark_job_terminal", update)
-    runtime._run_analysis("test-parity", audio, attempt=1)
-    assert updates["to"] == "done", updates
-    web_formants = updates["result"]["transcript"]["vowel_formants"]
+    store = JobStore(tmp_path / "data")
+    store.create(Job.new(id="test-parity"))
+    with AnalysisResources(store, executor=None).bind():
+        runtime._run_analysis("test-parity", audio, attempt=0)
+    job = store.get("test-parity")
+    assert job.status == "done", job.error
+    web_formants = job.result["transcript"]["vowel_formants"]
     assert web_formants
 
     result = runner.invoke(app, ["transcribe", str(audio), "--format", "json"])

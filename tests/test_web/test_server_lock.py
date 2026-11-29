@@ -7,18 +7,16 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from vocal_analyzer.storage import job_storage
 from vocal_analyzer.storage.atomic import try_lock_root
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
 
 
 def test_a_running_server_holds_the_root_lock_until_it_stops(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path))
-
-    with TestClient(create_app()):
+    with TestClient(create_app(job_store=JobStore(tmp_path))):
         assert try_lock_root(tmp_path, shared=False) is None
 
     rebuild = try_lock_root(tmp_path, shared=False)
@@ -29,7 +27,7 @@ def test_a_running_server_holds_the_root_lock_until_it_stops(
 def test_a_server_does_not_start_while_a_rebuild_holds_the_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path))
+    monkeypatch.setattr(job_storage, "DEFAULT_ROOT", tmp_path)
     rebuild = try_lock_root(tmp_path, shared=False)
     assert rebuild is not None
 
@@ -39,3 +37,5 @@ def test_a_server_does_not_start_while_a_rebuild_holds_the_root(
         TestClient(create_app()),
     ):
         pass
+
+    assert not (tmp_path / "jobs.db").exists()

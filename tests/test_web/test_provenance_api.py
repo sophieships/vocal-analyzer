@@ -91,8 +91,8 @@ def test_rerun_keeps_the_original_hash_and_names_the_original(client, cmu_slt_fl
     assert provenance["rerun_of"] == original
 
 
-def _fail_rerun(client, monkeypatch, original: str) -> str:
-    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
+def _fail_rerun(client, analysis_executor, original: str) -> str:
+    analysis_executor.run = _run_inline_allow_error
     with ExitStack() as stack:
         _enter_analysis_patches(stack, load_audio_side_effect=RuntimeError("decoder crashed"))
         response = client.post(f"/api/v1/sessions/{original}/jobs")
@@ -111,11 +111,11 @@ def _retry(client, job_id: str) -> None:
 
 
 def test_retried_rerun_keeps_the_original_hash_and_names_the_original(
-    client, monkeypatch, cmu_slt_flac
+    client, analysis_executor, cmu_slt_flac
 ):
     expected = hashlib.sha256(cmu_slt_flac.read_bytes()).hexdigest()
     original = _upload(client, cmu_slt_flac, "audio/flac")
-    rerun = _fail_rerun(client, monkeypatch, original)
+    rerun = _fail_rerun(client, analysis_executor, original)
 
     _retry(client, rerun)
 
@@ -124,14 +124,16 @@ def test_retried_rerun_keeps_the_original_hash_and_names_the_original(
     assert provenance["rerun_of"] == original
 
 
-def test_retried_rerun_of_a_session_saved_without_a_hash_keeps_the_null_hash(client, monkeypatch):
+def test_retried_rerun_of_a_session_saved_without_a_hash_keeps_the_null_hash(
+    client, analysis_executor
+):
     original = _upload(client, WAV, "audio/wav")
     store = analysis_runtime._get_job_store()
     saved = store.get(original)
     assert saved is not None and saved.result is not None
     # A session saved before reports carried a provenance block (#1033).
     store.update(original, result={k: v for k, v in saved.result.items() if k != "provenance"})
-    rerun = _fail_rerun(client, monkeypatch, original)
+    rerun = _fail_rerun(client, analysis_executor, original)
 
     _retry(client, rerun)
 

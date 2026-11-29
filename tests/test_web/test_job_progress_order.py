@@ -15,15 +15,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.helpers.web_api import _enter_analysis_patches, _upload_with_analysis
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.analysis_runtime import job_event_bus
 from vocal_analyzer.web.events import JobEvent
 
 
 @pytest.fixture
-def published(monkeypatch) -> list[tuple[str, str, dict[str, Any]]]:
+def published(client, monkeypatch) -> list[tuple[str, str, dict[str, Any]]]:
     """Every ``(job_id, type, data)`` the runtime publishes on its event bus."""
     events: list[tuple[str, str, dict[str, Any]]] = []
-    bus = analysis_runtime._event_bus
+    bus = job_event_bus()
     publish = bus.publish
 
     def record(job_id: str, event: JobEvent) -> None:

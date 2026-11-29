@@ -30,7 +30,7 @@ def restored(tmp_path, monkeypatch):
     def advance(seconds: float) -> None:
         clock[0] = RESTORED_AT + timedelta(seconds=seconds)
 
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         assert restore(client, backup).status_code == 200
         yield client, installed, advance
 

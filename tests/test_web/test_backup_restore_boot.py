@@ -68,7 +68,7 @@ def test_a_section_changed_after_the_journal_was_written_is_kept_and_logged(here
     changed["display"] = {**changed["display"], "default_timeline_zoom": "full"}
     save_preferences(preferences_from_dict(changed))
 
-    with caplog.at_level(logging.WARNING), TestClient(create_app()):
+    with caplog.at_level(logging.WARNING), TestClient(create_app(job_store=here.store)):
         pass
 
     display = load_preferences().display
@@ -80,11 +80,11 @@ def test_a_section_changed_after_the_journal_was_written_is_kept_and_logged(here
 
 def test_starting_twice_gives_the_same_end_state(here) -> None:
     _stopped_journal(here)
-    with TestClient(create_app()):
+    with TestClient(create_app(job_store=here.store)):
         pass
     first = (load_preferences().to_dict(), here.store.get("session1"), _journal_exists(here))
 
-    with TestClient(create_app()):
+    with TestClient(create_app(job_store=here.store)):
         pass
 
     assert (load_preferences().to_dict(), here.store.get("session1"), _journal_exists(here)) == (
@@ -106,7 +106,8 @@ def test_a_restore_stopped_between_preferences_and_settings_is_rolled_back_at_st
     def killed(config):
         raise OSError(5, "Input/output error")
 
-    with monkeypatch.context() as patch, TestClient(create_app()) as client:
+    app = create_app(job_store=installed.store)
+    with monkeypatch.context() as patch, TestClient(app) as client:
         patch.setattr(backup_restore, "save_config", killed)
         # The process ends instead of taking the restore back.
         patch.setattr(backup_restore, "undo_journal", lambda journal, store: None)
@@ -114,7 +115,7 @@ def test_a_restore_stopped_between_preferences_and_settings_is_rolled_back_at_st
     assert installed.store.get("session2") is not None
     assert load_preferences().display.resonance_unit == "dispersion_hz"
 
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         listed = {item["id"] for item in client.get("/api/v1/sessions").json()["items"]}
 
     assert listed == {"session1"}
@@ -147,7 +148,7 @@ def test_the_rollback_runs_before_the_goal_settles_and_jobs_are_reconciled(
 
         monkeypatch.setattr(web_app, name, record)
 
-    with TestClient(create_app()):
+    with TestClient(create_app(job_store=here.store)):
         pass
 
     assert seen == [("settle_goal_profile", False), ("reconcile_abandoned_jobs", False)]
@@ -161,7 +162,7 @@ def test_no_rollback_while_an_index_rebuild_holds_the_data_folder(here) -> None:
     with (
         rebuild,
         pytest.raises(RuntimeError, match="An index rebuild is running on"),
-        TestClient(create_app()),
+        TestClient(create_app(job_store=here.store)),
     ):
         pass
 
@@ -193,7 +194,7 @@ def test_an_applied_journal_past_its_undo_window_is_removed_and_its_items_kept(
         restore_journal, "clock", lambda: datetime(2026, 11, 8, 12, 2, 2, tzinfo=UTC)
     )
 
-    with TestClient(create_app()):
+    with TestClient(create_app(job_store=here.store)):
         pass
 
     assert not _journal_exists(here)
@@ -206,7 +207,7 @@ def test_a_journal_this_build_cannot_read_is_left_and_the_server_starts(here, ca
     newer |= {"jobs": ["session1"], "practice_records": [], "references": []}
     (here.data / restore_journal.JOURNAL_NAME).write_text(json.dumps(newer))
 
-    with caplog.at_level(logging.ERROR), TestClient(create_app()) as client:
+    with caplog.at_level(logging.ERROR), TestClient(create_app(job_store=here.store)) as client:
         assert client.get("/api/v1/sessions/session1").status_code == 200
 
     assert here.store.get("session1") is not None

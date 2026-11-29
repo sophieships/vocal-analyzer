@@ -64,9 +64,9 @@ def test_completed_rerun_replaces_its_source_session(client):
     assert store.deletion_receipt(original_id).exists()
 
 
-def test_failed_rerun_leaves_its_source_session_untouched(client, monkeypatch):
+def test_failed_rerun_leaves_its_source_session_untouched(client, analysis_executor):
     original_id = _upload_practice_take(client)
-    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
+    analysis_executor.run = _run_inline_allow_error
 
     rerun_id = _rerun(client, original_id, load_audio_side_effect=RuntimeError("decoder crashed"))
 
@@ -78,9 +78,9 @@ def test_failed_rerun_leaves_its_source_session_untouched(client, monkeypatch):
     assert store.analyses_by_record() == {RECORD_ID: original_id}
 
 
-def test_retried_rerun_replaces_its_source_once_it_completes(client, monkeypatch):
+def test_retried_rerun_replaces_its_source_once_it_completes(client, analysis_executor):
     original_id = _upload_practice_take(client)
-    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
+    analysis_executor.run = _run_inline_allow_error
     rerun_id = _rerun(client, original_id, load_audio_side_effect=RuntimeError("decoder crashed"))
 
     with ExitStack() as stack:
@@ -236,14 +236,15 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
     assert captured["sibilant_method"] == "off"
 
 
-def test_rerun_session_threads_alignment_settings_to_worker(client):
+def test_rerun_session_threads_alignment_settings_to_worker(client, analysis_executor):
     _upload_with_analysis(client)
 
     sessions = _session_items(client)
     session_id = sessions[0]["id"]
     captured: dict[str, object] = {}
 
-    def fake_run_analysis(
+    def capture_submission(
+        _fn,
         job_id,
         audio_path,
         config,
@@ -259,15 +260,15 @@ def test_rerun_session_threads_alignment_settings_to_worker(client):
         captured["alignment_backend"] = alignment_backend
         captured["alignment_language"] = alignment_language
 
-    with patch(f"{WEB_RUNTIME}._run_analysis", side_effect=fake_run_analysis):
-        resp = client.post(
-            f"/api/v1/sessions/{session_id}/jobs",
-            data={
-                "backend": "faster-whisper",
-                "alignment_backend": "mfa",
-                "alignment_language": "fr",
-            },
-        )
+    analysis_executor.run = capture_submission
+    resp = client.post(
+        f"/api/v1/sessions/{session_id}/jobs",
+        data={
+            "backend": "faster-whisper",
+            "alignment_backend": "mfa",
+            "alignment_language": "fr",
+        },
+    )
 
     assert resp.status_code == 200
     assert captured["whisper_backend"] == "faster-whisper"

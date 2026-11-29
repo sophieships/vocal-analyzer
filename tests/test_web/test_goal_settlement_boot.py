@@ -20,7 +20,7 @@ def test_start_with_saved_sessions_settles_on_the_feminine_reference(
         )
     )
 
-    with TestClient(create_app()):
+    with TestClient(create_app(job_store=installed.store)):
         pass
 
     config = load_config()
@@ -30,9 +30,9 @@ def test_start_with_saved_sessions_settles_on_the_feminine_reference(
 
 
 def test_start_without_saved_sessions_settles_on_tracking_only(tmp_path, monkeypatch) -> None:
-    isolate(monkeypatch, tmp_path / "here")
+    installed = isolate(monkeypatch, tmp_path / "here")
 
-    with TestClient(create_app()):
+    with TestClient(create_app(job_store=installed.store)):
         pass
 
     config = load_config()

@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from tests.helpers.streaming_audio import sine_wave
+from tests.test_web.conftest import AnalysisExecutor
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.recorder import PcmRecorder
@@ -415,17 +416,12 @@ def test_realtime_finalization_failure_discards_temp_audio(
         raise RuntimeError("submit failed")
 
     monkeypatch.setattr(realtime_api, "PcmRecorder", RecordingPcmRecorder)
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
+    store = JobStore(tmp_path / 'jobs')
     monkeypatch.setattr(analysis_runtime, "submit_analysis_job_from_audio", fail_submit)
 
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=AnalysisExecutor())) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json(

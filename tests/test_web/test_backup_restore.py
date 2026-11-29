@@ -102,8 +102,9 @@ def _seed_other_computer(installed: InstalledData) -> None:
 
 
 def _backup_from_other_computer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> bytes:
-    _seed_other_computer(isolate(monkeypatch, tmp_path / "other"))
-    with TestClient(create_app()) as client:
+    installed = isolate(monkeypatch, tmp_path / "other")
+    _seed_other_computer(installed)
+    with TestClient(create_app(job_store=installed.store)) as client:
         response = client.get("/api/v1/backup")
     assert response.status_code == 200
     return response.content
@@ -148,7 +149,7 @@ def setup(tmp_path, monkeypatch):
 
 def test_restore_adds_what_is_missing_and_undo_puts_everything_back(setup) -> None:
     backup, installed, here = setup
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = _state(here)
         response = restore(client, backup)
         assert response.status_code == 200, response.json()
@@ -223,7 +224,7 @@ def test_a_recording_deleted_here_stays_deleted_and_one_undo_removed_comes_back(
     """Undo removes what the restore added without recording it, so the backup can add it
     again; a recording the person deleted on this computer is skipped."""
     backup, installed, _here = setup
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         assert restore(client, backup).json()["added"]["sessions"] == 1
         assert client.post("/api/v1/backup/restore/undo").status_code == 200
         assert restore(client, backup).json()["added"]["sessions"] == 1
@@ -236,8 +237,8 @@ def test_a_recording_deleted_here_stays_deleted_and_one_undo_removed_comes_back(
 
 
 def test_undo_keeps_a_setting_changed_after_therestore(setup) -> None:
-    backup, _, _ = setup
-    with TestClient(create_app()) as client:
+    backup, installed, _ = setup
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = client.get("/api/v1/preferences").json()["target_overrides"]
         assert restore(client, backup).status_code == 200
         changed = client.put("/api/v1/config", json={"goal_profile": "androgynous_reference"})
@@ -252,8 +253,8 @@ def test_undo_keeps_a_setting_changed_after_therestore(setup) -> None:
 
 
 def test_a_dry_run_reports_the_restore_and_changes_nothing(setup) -> None:
-    backup, _, here = setup
-    with TestClient(create_app()) as client:
+    backup, installed, here = setup
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = _state(here)
         response = restore(client, backup, dry_run="true")
         assert response.status_code == 200
@@ -269,8 +270,8 @@ def test_a_dry_run_reports_the_restore_and_changes_nothing(setup) -> None:
 
 
 def test_a_backup_from_a_newer_version_is_refused_and_changes_nothing(setup) -> None:
-    backup, _, here = setup
-    with TestClient(create_app()) as client:
+    backup, installed, here = setup
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = _state(here)
         response = restore(client, _rewrite(backup, lambda manifest: manifest.update(version=5)))
         assert response.status_code == 422
@@ -286,7 +287,7 @@ def test_a_backup_from_a_newer_version_is_refused_and_changes_nothing(setup) -> 
 def test_a_session_whose_report_is_missing_or_doubled_is_refused_and_changes_nothing(
     setup,
 ) -> None:
-    backup, _, here = setup
+    backup, installed, here = setup
 
     def audio_as_report(manifest: dict) -> None:
         manifest["sessions"][0]["resultId"] = manifest["sessions"][0]["audioId"]
@@ -294,7 +295,7 @@ def test_a_session_whose_report_is_missing_or_doubled_is_refused_and_changes_not
     def two_reports(manifest: dict) -> None:
         manifest["sessions"][0]["session"]["result"] = BASE_REPORT
 
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = _state(here)
         for change in (audio_as_report, two_reports):
             response = restore(client, _rewrite(backup, change))
@@ -306,14 +307,14 @@ def test_a_session_whose_report_is_missing_or_doubled_is_refused_and_changes_not
 def test_a_session_whose_edited_transcript_is_unreadable_is_refused_and_changes_nothing(
     setup,
 ) -> None:
-    backup, _, here = setup
+    backup, installed, here = setup
 
     def unreadable_edit(manifest: dict) -> None:
         for row in manifest["sessions"]:
             if row["session"]["id"] == "session2":
                 row["editedTranscript"]["words"][0]["start"] = "soon"
 
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = _state(here)
         response = restore(client, _rewrite(backup, unreadable_edit))
         assert response.status_code == 422
@@ -323,13 +324,13 @@ def test_a_session_whose_edited_transcript_is_unreadable_is_refused_and_changes_
 
 
 def test_a_failure_part_way_takes_the_restore_back(setup, monkeypatch) -> None:
-    backup, _, here = setup
+    backup, installed, here = setup
 
     def disk_full(prefs):
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(backup_restore, "save_preferences", disk_full)
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = _state(here)
         response = restore(client, backup)
         assert response.status_code == 500
@@ -338,9 +339,9 @@ def test_a_failure_part_way_takes_the_restore_back(setup, monkeypatch) -> None:
 
 
 def test_an_upload_over_the_limit_is_refused_and_not_kept(setup, monkeypatch) -> None:
-    backup, _, here = setup
+    backup, installed, here = setup
     monkeypatch.setattr(backup_api, "ARCHIVE_BYTES", 1000)
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = _state(here)
         response = restore(client, backup)
         assert response.status_code == 413
@@ -351,7 +352,7 @@ def test_an_upload_over_the_limit_is_refused_and_not_kept(setup, monkeypatch) ->
 
 def test_a_restore_the_process_stopped_in_is_taken_back_before_the_next(setup) -> None:
     backup, installed, _ = setup
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         assert restore(client, backup).status_code == 200
         # A crash before the last journal write leaves it at "applying".
         journal = restore_journal.read_journal(installed.data)
@@ -368,14 +369,14 @@ def test_a_restore_the_process_stopped_in_is_taken_back_before_the_next(setup) -
 
 
 def test_only_the_preference_sections_in_the_backup_are_replaced(setup) -> None:
-    backup, _, _ = setup
+    backup, installed, _ = setup
     only_bands = _rewrite(
         backup,
         lambda manifest: manifest.update(
             preferences={"target_overrides": manifest["preferences"]["target_overrides"]}
         ),
     )
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         response = restore(client, only_bands, dry_run="true")
         assert response.json()["replaced"] == [
             "preferences.target_overrides",
@@ -389,8 +390,8 @@ def test_only_the_preference_sections_in_the_backup_are_replaced(setup) -> None:
 
 
 def test_refusing_duplicates_changes_nothing(setup) -> None:
-    backup, _, here = setup
-    with TestClient(create_app()) as client:
+    backup, installed, here = setup
+    with TestClient(create_app(job_store=installed.store)) as client:
         before = _state(here)
         response = restore(client, backup, duplicates="refuse")
         assert response.status_code == 409
@@ -414,7 +415,7 @@ def test_a_browser_backup_restores_into_the_installed_app(tmp_path, monkeypatch)
     )
     assert result.returncode == 0, result.stderr
     installed = isolate(monkeypatch, tmp_path / "here")
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         response = restore(client, backup.read_bytes())
         assert response.status_code == 200
         assert response.json()["added"] == {**NOTHING_ADDED, "sessions": 1}

@@ -136,10 +136,10 @@ def test_a_whisper_rerun_runs_whisper_and_carries_the_edit_unused(client):
     assert carried["consumed_by"] is None
 
 
-def test_a_retried_edited_rerun_runs_with_the_edited_words_again(client, monkeypatch):
+def test_a_retried_edited_rerun_runs_with_the_edited_words_again(client, analysis_executor):
     source = _upload_with_analysis(client)
     _edit(client, source, ["goodbye", "world"])
-    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
+    analysis_executor.run = _run_inline_allow_error
     with ExitStack() as stack:
         _enter_analysis_patches(stack, load_audio_side_effect=RuntimeError("decoder crashed"))
         response = client.post(

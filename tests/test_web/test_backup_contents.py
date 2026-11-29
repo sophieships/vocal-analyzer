@@ -35,13 +35,13 @@ def test_a_library_whose_reports_pass_16_mib_restores_into_an_empty_data_folder(
             percent_in_target=None,
             timestamp=f"2026-10-0{number}T10:00:00+00:00",
         )
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=source.store)) as client:
         exported = client.get("/api/v1/backup")
     assert exported.status_code == 200, exported.content[:200]
     assert len(exported.content) > 16 * 1024**2
 
     installed = isolate(monkeypatch, tmp_path / "here")
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         preview = restore(client, exported.content, dry_run="true")
         assert preview.status_code == 200, preview.json()
         assert preview.json()["added"] == {**NOTHING_ADDED, "sessions": 3, "practice_records": 3}
@@ -72,7 +72,7 @@ def test_a_version_3_backup_with_reports_in_the_manifest_still_restores(
 ) -> None:
     fixture = REPO / "tests/fixtures/storage/vab/browser-backup-substitute-v3-main-0a7b0280.vab"
     installed = isolate(monkeypatch, tmp_path / "here")
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         response = restore(client, fixture.read_bytes())
         assert response.status_code == 200, response.json()
         assert response.json()["backup_version"] == 3
@@ -95,12 +95,12 @@ def test_sessions_saved_without_an_analysis_restore_as_they_were(tmp_path, monke
             _job_with_audio(source.store, done, b"\x05" * 50)
         else:
             source.store.create(done)
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=source.store)) as client:
         exported = client.get("/api/v1/backup")
     assert exported.status_code == 200
 
     installed = isolate(monkeypatch, tmp_path / "here")
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(job_store=installed.store)) as client:
         response = restore(client, exported.content)
         assert response.status_code == 200, response.json()
         assert response.json()["added"] == {**NOTHING_ADDED, "sessions": 2}

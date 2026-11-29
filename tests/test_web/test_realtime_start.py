@@ -35,15 +35,13 @@ def test_finalize_intent_parser_tolerates_malformed_blocks(finalize, expected) -
 
 @pytest.mark.parametrize("record_id", ["", "0123456789ab", "take-921", 921])
 def test_realtime_start_refuses_a_finalize_record_id_other_than_a_lowercase_uuid(
-    tmp_path, monkeypatch, record_id
+    tmp_path, record_id
 ) -> None:
     from vocal_analyzer.storage.jobs import JobStore
-    from vocal_analyzer.web import analysis_runtime
 
     store = JobStore(tmp_path / "jobstore")
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store)) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json(

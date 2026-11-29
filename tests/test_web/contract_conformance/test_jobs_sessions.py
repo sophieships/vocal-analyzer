@@ -193,7 +193,7 @@ def real_session(tmp_path_factory):
 
         patch.setattr("vocal_analyzer.engine.transcription.transcribe_audio", unavailable)
         audio = Path(__file__).resolve().parents[3] / "spikes/fixtures/cmu-slt-a0001.wav"
-        with analysis_client(store, patch) as client:
+        with analysis_client(store) as client:
             response = _upload(client, content=audio.read_bytes(), sibilant_method="energy")
             assert response.status_code == 200, response.text
             session_id = response.json()["job_id"]

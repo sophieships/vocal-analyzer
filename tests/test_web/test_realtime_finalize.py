@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import contextlib
 import time
+from contextlib import ExitStack
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from tests.helpers.realtime_caps import set_caps_after_first_frame
 from tests.helpers.streaming_audio import sine_wave
+from tests.helpers.web_api import _enter_analysis_patches
+from tests.test_web.conftest import AnalysisExecutor
 from vocal_analyzer.engine.audio import load_audio, validate_audio
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import (
-    analysis_runtime,
     realtime_api,
     realtime_finalize,
 )
@@ -32,20 +33,7 @@ def _receive_until(websocket, message_type: str) -> dict:
         assert message["type"] == "packet_batch"
 
 
-def test_realtime_stop_finalizes_wav_and_submits_existing_job(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    store = JobStore(tmp_path / "jobs")
-    submitted: list[tuple[object, tuple]] = []
-
-    def submit_spy(fn, *args, **kwargs):
-        submitted.append((fn, args))
-        return SimpleNamespace(result=lambda: None)
-
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
-    monkeypatch.setattr(analysis_runtime._executor, "submit", submit_spy)
-
+def test_realtime_stop_finalizes_wav_and_submits_existing_job(client, analysis_store) -> None:
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
     config = RealtimeConfig(
         sample_rate_hz=fixture.sample_rate_hz,
@@ -53,9 +41,10 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(
     )
 
     with (
-        TestClient(create_app()) as client,
+        ExitStack() as stack,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
+        _enter_analysis_patches(stack)
         websocket.send_json(
             {
                 "type": "start",
@@ -71,37 +60,27 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(
 
         stopped = _receive_until(websocket, "stopped")
 
-    job_id = stopped["job_id"]
-    job = store.get(job_id)
-
+    job = analysis_store.get(stopped["job_id"])
     assert job is not None
+    assert job.status == "done"
     assert job.filename == "realtime-session.wav"
     assert job.input == {
         "goal_profile": "masculine_reference",
         "pitch_floor": 75.0,
         "pitch_ceiling": 600.0,
     }
-    audio_path = store.resolve_audio_path(job.id, job.audio_path)
+    audio_path = analysis_store.resolve_audio_path(job.id, job.audio_path)
     assert audio_path is not None
     info = validate_audio(load_audio(audio_path), audio_path)
     assert info.duration_seconds == 1.1
-    assert submitted
-    assert submitted[0][0] is analysis_runtime._run_analysis
-    assert submitted[0][1][0] == job_id
-    assert submitted[0][1][1] == audio_path
 
 
 def test_realtime_stop_reports_too_short_recording(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
+    store = JobStore(tmp_path / 'jobs')
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.2)
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=AnalysisExecutor())) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json(
@@ -145,17 +124,8 @@ def test_realtime_websocket_reports_active_session_limit(monkeypatch) -> None:
         assert _receive_until(first, "discarded")["type"] == "discarded"
 
 
-def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) -> None:
+def test_realtime_duration_cap_finalizes_recording(client, analysis_store, monkeypatch) -> None:
     """Hitting the duration cap with analyzable audio finalizes the recording."""
-    store = JobStore(tmp_path / "jobs")
-    submitted: list[tuple[object, tuple]] = []
-
-    def submit_spy(fn, *args, **kwargs):
-        submitted.append((fn, args))
-        return SimpleNamespace(result=lambda: None)
-
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
-    monkeypatch.setattr(analysis_runtime._executor, "submit", submit_spy)
 
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
         return RealtimeSession(config, max_duration_s=1.0, **kwargs)
@@ -165,9 +135,10 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.2)
 
     with (
-        TestClient(create_app()) as client,
+        ExitStack() as stack,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
+        _enter_analysis_patches(stack)
         websocket.send_json(
             {
                 "type": "start",
@@ -182,12 +153,11 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
         stopped = _receive_until(websocket, "stopped")
 
     assert stopped["reason"] == "duration_cap"
-    job = store.get(stopped["job_id"])
+    job = analysis_store.get(stopped["job_id"])
     assert job is not None
+    assert job.status == "done"
     assert job.filename == "realtime-session.wav"
-    assert store.resolve_audio_path(job.id, job.audio_path) is not None
-    assert submitted
-    assert submitted[0][0] is analysis_runtime._run_analysis
+    assert analysis_store.resolve_audio_path(job.id, job.audio_path) is not None
 
 
 def test_realtime_duration_cap_too_short_reports_timeout(monkeypatch) -> None:
@@ -264,17 +234,11 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
     """An idle timeout keeps the recording when it is long enough to analyze,
     and a start message that arrives after the idle interval still starts."""
     store = JobStore(tmp_path / "jobs")
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
     set_caps_after_first_frame(monkeypatch, idle_limit_s=0.05, wall_limit_s=5.0)
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=AnalysisExecutor())) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         time.sleep(0.2)
@@ -303,17 +267,11 @@ def test_realtime_wall_timeout_finalizes_when_enough_audio(
 ) -> None:
     """The absolute (wall) cap finalizes a long-enough recording via the receive loop."""
     store = JobStore(tmp_path / "jobs")
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
     set_caps_after_first_frame(monkeypatch, idle_limit_s=5.0, wall_limit_s=0.2)
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=AnalysisExecutor())) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json(
@@ -350,12 +308,7 @@ def test_slow_disk_writes_do_not_truncate_the_finalized_wav(
 
     from vocal_analyzer.realtime.recorder import PcmRecorder
 
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
+    store = JobStore(tmp_path / 'jobs')
 
     original_append = PcmRecorder.append_samples
 
@@ -370,7 +323,7 @@ def test_slow_disk_writes_do_not_truncate_the_finalized_wav(
     config = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=AnalysisExecutor())) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json({"type": "start", "config": config.to_dict()})
@@ -380,9 +333,9 @@ def test_slow_disk_writes_do_not_truncate_the_finalized_wav(
         websocket.send_json({"type": "stop"})
         stopped = _receive_until(websocket, "stopped")
 
-    job = analysis_runtime._job_store.get(stopped["job_id"])
+    job = store.get(stopped["job_id"])
     assert job is not None
-    audio_path = analysis_runtime._job_store.resolve_audio_path(job.id, job.audio_path)
+    audio_path = store.resolve_audio_path(job.id, job.audio_path)
     assert audio_path is not None
     info = validate_audio(load_audio(audio_path), audio_path)
     # Every frame flushed: 6 x 0.2s captured, nothing dropped by the stall.
@@ -397,12 +350,7 @@ def test_mid_stream_disk_failure_surfaces_audio_save_failed(
     (M13's 'don't silently drop the recording' contract), not vanish."""
     from vocal_analyzer.realtime.recorder import PcmRecorder
 
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
+    store = JobStore(tmp_path / 'jobs')
 
     def _failing_append(self, samples):
         raise OSError("disk full")
@@ -413,7 +361,7 @@ def test_mid_stream_disk_failure_surfaces_audio_save_failed(
     config = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=AnalysisExecutor())) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json({"type": "start", "config": config.to_dict()})
@@ -442,12 +390,7 @@ def test_finalize_flush_failure_surfaces_audio_save_failed(
     audio_save_failed instead of finalizing a truncated WAV."""
     from vocal_analyzer.realtime.recorder import PcmRecorder
 
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
+    store = JobStore(tmp_path / 'jobs')
 
     original_append = PcmRecorder.append_samples
     failures = {"count": 0}
@@ -464,7 +407,7 @@ def test_finalize_flush_failure_surfaces_audio_save_failed(
     config = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
 
     with (
-        TestClient(create_app()) as client,
+        TestClient(create_app(job_store=store, executor=AnalysisExecutor())) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
         websocket.send_json({"type": "start", "config": config.to_dict()})

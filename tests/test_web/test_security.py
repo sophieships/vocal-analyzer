@@ -15,13 +15,13 @@ from __future__ import annotations
 
 import logging
 from io import BytesIO
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.test_web.conftest import AnalysisExecutor
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, uploads
+from vocal_analyzer.web import uploads
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.security import (
     AUTH_HEADER,
@@ -311,12 +311,6 @@ def test_multipart_upload_with_key_streams_body_through_middleware(
     upload_dir.mkdir()
     store = JobStore(tmp_path / "jobstore")
     monkeypatch.setattr(uploads, "upload_dir", upload_dir)
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
-    monkeypatch.setattr(
-        analysis_runtime,
-        "_submit_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
-    )
     # Hermetic config/prefs, mirroring the test_api client fixture: the plan
     # step resolves the effective profile via load_config()/load_preferences().
     monkeypatch.setattr(
@@ -329,7 +323,8 @@ def test_multipart_upload_with_key_streams_body_through_middleware(
     )
     payload = b"RIFF" + bytes(range(256)) * 64 + b"WAVE"
 
-    with TestClient(create_app(shared_secret=SECRET)) as client:
+    app = create_app(shared_secret=SECRET, job_store=store, executor=AnalysisExecutor())
+    with TestClient(app) as client:
         resp = client.post(
             "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(payload), "audio/wav")},

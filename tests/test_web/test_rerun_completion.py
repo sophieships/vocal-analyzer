@@ -11,15 +11,16 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import ExitStack
 from functools import partial
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from tests.helpers.web_api import _enter_analysis_patches, _session_items, _upload_with_analysis
+from tests.test_web.conftest import AnalysisExecutor
 from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.storage import deleted_jobs
 from vocal_analyzer.storage.edited_transcripts import edited_transcript_path
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.rerun_completion import replace_rerun_source
@@ -54,8 +55,8 @@ def _crashed_rerun(client: TestClient) -> tuple[str, str]:
     return source, rerun
 
 
-def _boot() -> None:
-    with TestClient(create_app()):
+def _boot(store: JobStore) -> None:
+    with TestClient(create_app(job_store=store)):
         pass
 
 
@@ -67,7 +68,7 @@ def _deleted() -> list[str]:
 def test_a_boot_finishes_the_replacement_a_crash_left_owed(client):
     source, rerun = _crashed_rerun(client)
 
-    _boot()
+    _boot(analysis_runtime._get_job_store())
 
     assert [s["id"] for s in _session_items(client)] == [rerun]
     job = analysis_runtime._get_job_store().get(rerun)
@@ -83,12 +84,12 @@ def test_a_boot_finishes_the_replacement_a_crash_left_owed(client):
 
 def test_a_second_boot_changes_nothing(client):
     source, rerun = _crashed_rerun(client)
-    _boot()
+    _boot(analysis_runtime._get_job_store())
     store = analysis_runtime._get_job_store()
     sidecar = edited_transcript_path(store, rerun).read_text()
     job = store.get(rerun)
 
-    _boot()
+    _boot(analysis_runtime._get_job_store())
 
     assert [s["id"] for s in _session_items(client)] == [rerun]
     assert edited_transcript_path(store, rerun).read_text() == sidecar
@@ -100,7 +101,7 @@ def test_the_sweep_keeps_words_edited_on_the_rerun(client):
     source, rerun = _crashed_rerun(client)
     _edit(client, rerun, ["hi", "there"])
 
-    _boot()
+    _boot(analysis_runtime._get_job_store())
 
     assert [s["id"] for s in _session_items(client)] == [rerun]
     kept = client.get(f"/api/v1/sessions/{rerun}").json()["edited_transcript"]
@@ -118,7 +119,7 @@ def test_a_rerun_saved_before_the_taken_time_was_stored_is_dated_by_its_last_upd
     )
     assert legacy is not None
 
-    _boot()
+    _boot(analysis_runtime._get_job_store())
 
     carried = client.get(f"/api/v1/sessions/{rerun}").json()["edited_transcript"]
     assert carried["consumed_by"]["at"] == legacy.updated_at
@@ -131,7 +132,7 @@ def test_an_unreadable_rerun_does_not_stop_the_boot_or_the_other_replacements(cl
     store = analysis_runtime._get_job_store()
     (store.root / "jobs" / first_rerun / "job.json").write_text("{", encoding="utf-8")
 
-    _boot()
+    _boot(analysis_runtime._get_job_store())
 
     assert _deleted() == [second_source]
     assert store.get(first_source) is not None
@@ -145,16 +146,17 @@ def _practice_take(client: TestClient) -> str:
     return source
 
 
-def _request_rerun(client: TestClient, source: str) -> tuple[str, Callable[[], None]]:
+def _request_rerun(
+    client: TestClient, source: str, executor: AnalysisExecutor
+) -> tuple[str, Callable[[], None]]:
     """Request a re-run of ``source`` with its edited words and hold it in the queue. Returns
     its id and the analysis, which finishes it when called."""
     held: list[Callable[[], None]] = []
 
     def hold(fn, *args, **kwargs):
         held.append(partial(fn, *args, **kwargs))
-        return SimpleNamespace(result=lambda: None)
 
-    with patch.object(analysis_runtime._executor, "submit", hold):
+    with patch.object(executor, "run", hold):
         response = client.post(
             f"/api/v1/sessions/{source}/jobs", data={"transcript_source": "edited"}
         )
@@ -173,10 +175,12 @@ def _words(client: TestClient, session_id: str) -> list[str]:
     return [w["text"] for w in edited["words"]]
 
 
-def test_two_reruns_finishing_in_request_order_leave_the_later_request(client):
+def test_two_reruns_finishing_in_request_order_leave_the_later_request(
+    client, analysis_executor
+):
     source = _practice_take(client)
-    first, first_analysis = _request_rerun(client, source)
-    second, second_analysis = _request_rerun(client, source)
+    first, first_analysis = _request_rerun(client, source, analysis_executor)
+    second, second_analysis = _request_rerun(client, source, analysis_executor)
 
     _finish(first_analysis)
     _finish(second_analysis)
@@ -189,10 +193,12 @@ def test_two_reruns_finishing_in_request_order_leave_the_later_request(client):
     assert _deleted() == sorted([source, first])
 
 
-def test_two_reruns_finishing_newest_request_first_leave_the_newer_request(client):
+def test_two_reruns_finishing_newest_request_first_leave_the_newer_request(
+    client, analysis_executor
+):
     source = _practice_take(client)
-    first, first_analysis = _request_rerun(client, source)
-    second, second_analysis = _request_rerun(client, source)
+    first, first_analysis = _request_rerun(client, source, analysis_executor)
+    second, second_analysis = _request_rerun(client, source, analysis_executor)
 
     _finish(second_analysis)
     _finish(first_analysis)
@@ -205,9 +211,11 @@ def test_two_reruns_finishing_newest_request_first_leave_the_newer_request(clien
     assert _deleted() == sorted([source, first])
 
 
-def test_a_rerun_of_a_recording_deleted_while_it_was_queued_is_discarded(client):
+def test_a_rerun_of_a_recording_deleted_while_it_was_queued_is_discarded(
+    client, analysis_executor
+):
     source = _practice_take(client)
-    rerun, analysis = _request_rerun(client, source)
+    rerun, analysis = _request_rerun(client, source, analysis_executor)
     assert client.delete(f"/api/v1/sessions/{source}").status_code == 204
 
     _finish(analysis)
@@ -216,10 +224,12 @@ def test_a_rerun_of_a_recording_deleted_while_it_was_queued_is_discarded(client)
     assert _deleted() == sorted([source, rerun])
 
 
-def test_completing_a_handled_rerun_again_changes_nothing(client):
+def test_completing_a_handled_rerun_again_changes_nothing(
+    client, analysis_executor
+):
     source = _practice_take(client)
-    first, first_analysis = _request_rerun(client, source)
-    second, second_analysis = _request_rerun(client, source)
+    first, first_analysis = _request_rerun(client, source, analysis_executor)
+    second, second_analysis = _request_rerun(client, source, analysis_executor)
     _finish(first_analysis)
     _finish(second_analysis)
     store = analysis_runtime._get_job_store()
@@ -235,10 +245,12 @@ def test_completing_a_handled_rerun_again_changes_nothing(client):
     assert _deleted() == sorted([source, first])
 
 
-def test_a_rerun_requested_before_the_request_time_was_stored_counts_as_older(client):
+def test_a_rerun_requested_before_the_request_time_was_stored_counts_as_older(
+    client, analysis_executor
+):
     source = _practice_take(client)
-    first, first_analysis = _request_rerun(client, source)
-    second, second_analysis = _request_rerun(client, source)
+    first, first_analysis = _request_rerun(client, source, analysis_executor)
+    second, second_analysis = _request_rerun(client, source, analysis_executor)
     store = analysis_runtime._get_job_store()
     legacy = store.get(second)
     assert legacy is not None
@@ -251,9 +263,11 @@ def test_a_rerun_requested_before_the_request_time_was_stored_counts_as_older(cl
     assert _deleted() == sorted([source, second])
 
 
-def test_a_retried_rerun_keeps_its_request_time(client):
+def test_a_retried_rerun_keeps_its_request_time(
+    client, analysis_executor
+):
     source = _practice_take(client)
-    rerun, analysis = _request_rerun(client, source)
+    rerun, analysis = _request_rerun(client, source, analysis_executor)
     _finish(analysis, load_audio_side_effect=AudioLoadError("bad audio"))
     store = analysis_runtime._get_job_store()
     failed = store.get(rerun)

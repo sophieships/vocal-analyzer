@@ -2,26 +2,30 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
 import pytest
 
 import benchmarks.perf.realtime_websocket as realtime_ws
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.app import create_app
 
 
-def test_websocket_loopback_uses_synthetic_pcm_and_finalizes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_websocket_loopback_uses_synthetic_pcm_and_finalizes(tmp_path: Path) -> None:
     durable_store = JobStore(tmp_path / "durable-jobs")
-    monkeypatch.setattr(analysis_runtime, "_job_store", durable_store)
+    used_roots = []
+
+    def app_factory(job_store=durable_store, **kwargs):
+        assert job_store.root.is_dir()
+        used_roots.append(job_store.root)
+        return create_app(job_store=job_store, **kwargs)
 
     result = realtime_ws.measure_realtime_websocket_loopback(
         runs=1,
         duration_s=1.1,
         budget_ms=1_000.0,
+        app_factory=app_factory,
     )
 
     assert result["status"] == "ok"
@@ -32,20 +36,17 @@ def test_websocket_loopback_uses_synthetic_pcm_and_finalizes(
     assert result["finalization"]["enabled"] is True
     assert result["finalization"]["job_ids"] == 1
     assert durable_store.list()[0] == []
-    assert analysis_runtime._job_store is durable_store
+    (isolated_root,) = used_roots
+    assert not isolated_root.exists()
 
 
-def test_websocket_loopback_reports_cadence_over_budget(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
-
+def test_websocket_loopback_reports_cadence_over_budget(tmp_path: Path) -> None:
     result = realtime_ws.measure_realtime_websocket_loopback(
         runs=1,
         duration_s=0.1,
         budget_ms=0.0,
         finalize=False,
+        app_factory=partial(create_app, job_store=JobStore(tmp_path / "jobs")),
     )
 
     assert result["status"] == "ok"
@@ -55,19 +56,17 @@ def test_websocket_loopback_reports_cadence_over_budget(
     assert result["finalization"]["job_ids"] == 0
 
 
-def test_websocket_send_calls_are_fewer_than_packets(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_websocket_send_calls_are_fewer_than_packets(tmp_path: Path) -> None:
     """Bursting a stream coalesces packets into far fewer batch frames.
 
     The sender emits one ``packet_batch`` frame per drain, so a burst of audio
     produces strictly fewer send calls than packets, with several packets riding
     a single frame.
     """
-    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
-
-    result = realtime_ws.measure_realtime_websocket_send_calls(duration_s=2.0)
+    result = realtime_ws.measure_realtime_websocket_send_calls(
+        duration_s=2.0,
+        app_factory=partial(create_app, job_store=JobStore(tmp_path / "jobs")),
+    )
 
     assert result["status"] == "ok"
     assert result["packet_count"] > 0

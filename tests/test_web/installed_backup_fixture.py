@@ -21,7 +21,6 @@ from vocal_analyzer.storage.enrollments import save_enrollment
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
-from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.practice_records import append_practice_record
 from vocal_analyzer.web.preferences import (
     DisplayPrefs,
@@ -90,7 +89,6 @@ def isolate(monkeypatch: pytest.MonkeyPatch, root: Path) -> InstalledData:
     """Point the job store, practice records, references, config and preferences at ``root``."""
     data, config = root / "data", root / "config"
     store = JobStore(data)
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path", lambda: data / "practice.db"
     )

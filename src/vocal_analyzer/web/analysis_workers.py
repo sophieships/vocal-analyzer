@@ -4,42 +4,65 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import Executor, Future, wait
-from contextvars import copy_context
+from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
+from pathlib import Path
 from threading import Lock
-from typing import TYPE_CHECKING, Final, ParamSpec
+from typing import Final, ParamSpec
 
+from vocal_analyzer.storage import job_storage
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web.events import JobEventBus
-
-if TYPE_CHECKING:
-    from vocal_analyzer.storage.jobs import JobStore
 
 logger = logging.getLogger(__name__)
 
 ANALYSIS_WORKERS_ENV_VAR: Final[str] = "VOCAL_ANALYZER_ANALYSIS_WORKERS"
 DEFAULT_ANALYSIS_WORKERS: Final[int] = 2
 _WorkerArgs = ParamSpec("_WorkerArgs")
+analysis_resources: ContextVar[AnalysisResources] = ContextVar("analysis_app_resources")
 
 
 class AnalysisResources:
     """Analysis dependencies and work owned by one app."""
 
     def __init__(self, job_store: JobStore | None, executor: Executor | None) -> None:
-        self.job_store = job_store
+        self._job_store = job_store
+        self._store_lock = Lock()
         self.executor = executor
         self.event_bus = JobEventBus()
+        # The watchdog uses these pairs to distinguish queued work from stranded rows.
         self.submitted_attempts: set[tuple[str, int]] = set()
         self._shared_work: set[Future[None]] = set()
         self._submission_lock = Lock()
         self._draining = False
 
+    @property
+    def root(self) -> Path:
+        """Resolve the data root before opening the database."""
+        return job_storage.DEFAULT_ROOT if self._job_store is None else self._job_store.root
+
+    @property
+    def job_store(self) -> JobStore:
+        with self._store_lock:
+            if self._job_store is None:
+                self._job_store = JobStore()
+            return self._job_store
+
+    @contextmanager
+    def bind(self) -> Iterator[None]:
+        token = analysis_resources.set(self)
+        try:
+            yield
+        finally:
+            analysis_resources.reset(token)
+
     def submit(
         self, shared_executor: Executor, worker: Callable[_WorkerArgs, None], /,
         *args: _WorkerArgs.args, **kwargs: _WorkerArgs.kwargs,
     ) -> None:
-        if self.job_store is not None or self.executor is not None:
-            worker = _bind_worker_context(worker)
+        worker = _bind_worker_context(worker)
         if self.executor is not None:
             self.executor.submit(worker, *args, **kwargs)
             return
@@ -47,9 +70,6 @@ class AnalysisResources:
             if self._draining:
                 raise RuntimeError("The app is shutting down analysis jobs.")
             future = shared_executor.submit(worker, *args, **kwargs)
-            # Some of the legacy test patch sites simulate submission without a Future.
-            if not isinstance(future, Future):
-                return
             self._shared_work.add(future)
         future.add_done_callback(self._forget_shared_work)
 
