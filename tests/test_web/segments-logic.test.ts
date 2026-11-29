@@ -2,11 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveFeedbackMode } from '../../web/app/session-plan-logic';
 import { createSegmentMachine } from '../../web/app/practice/segments-logic';
-import type { SegmentSequenceView } from '../../web/app/application/generated';
+import type { SegmentSequenceView, SegmentView } from '../../web/app/application/generated';
+import { applyFixtureOverrides } from './fixture-overrides';
 
-function sequence(advance = 'manual', end = 'stop', start = 'first'): SegmentSequenceView {
-  return { id: 'seq', title: 'Sequence', end, start,
-    segments: [{ id: 'A', advance }, { id: 'B', advance }, { id: 'C', advance }] } as SegmentSequenceView;
+function sequence<K extends keyof SegmentSequenceView>(
+  advance: SegmentView['advance'] = 'manual', overrides?: Pick<SegmentSequenceView, K>,
+): SegmentSequenceView {
+  return applyFixtureOverrides<SegmentSequenceView>({
+    id: 'seq', title: 'Sequence', end: 'stop', start: 'first',
+    segments: [{ id: 'A', advance }, { id: 'B', advance }, { id: 'C', advance }],
+  }, overrides);
 }
 const frame = (timestamp_s: number, duration_s = 0.02) => ({ timestamp_s, duration_s });
 const score = { metric: 'pitch_hz', observed_value: 180, within_target: true };
@@ -59,20 +64,20 @@ for (const unvoiced of [false, true]) for (const gap of [0.49, 0.51]) {
 }
 
 test('loop stamps the pass boundary, jumps once, wraps and accepts manual next', () => {
-  const m = createSegmentMachine(sequence('loop', 'wrap'), { duration_s: 10 }); m.startTake();
+  const m = createSegmentMachine(sequence('loop', { end: 'wrap' }), { duration_s: 10 }); m.startTake();
   m.onFrame(frame(9.98), score, true); assert.equal(m.current().id, 'A');
   m.onFrame(frame(10.02), score, true); assert.equal(m.current().id, 'B');
   assert.equal(m.intervals()[0].end_s, 10);
   m.next(11); assert.equal(m.current().id, 'C');
   m.onFrame(frame(20.02), score, true); assert.equal(m.current().id, 'A');
-  const jump = createSegmentMachine(sequence('loop', 'wrap'), { duration_s: 10 }); jump.startTake();
+  const jump = createSegmentMachine(sequence('loop', { end: 'wrap' }), { duration_s: 10 }); jump.startTake();
   jump.onFrame(frame(30.02), score, true); assert.equal(jump.current().id, 'B');
   assert.equal(jump.intervals()[0].end_s, 30);
   jump.onFrame(frame(30.04), score, true); assert.equal(jump.current().id, 'B');
 });
 
 test('take advances once after Stop and interruption leaves the cursor', () => {
-  const m = createSegmentMachine(sequence('take', 'wrap')); m.startTake();
+  const m = createSegmentMachine(sequence('take', { end: 'wrap' })); m.startTake();
   m.onTakeEnd(2, true); m.onTakeEnd(2, true); assert.equal(m.current().id, 'B');
   m.startTake(); assert.equal(m.current().id, 'B');
   m.onTakeEnd(1, false); assert.equal(m.current().id, 'B');
@@ -82,7 +87,7 @@ test('take advances once after Stop and interruption leaves the cursor', () => {
 test('daily selects by local calendar day and keeps each sequence cursor for a visit', () => {
   let date = new Date(1970, 0, 1, 23);
   const cursors = new Map<string, number>(); const options = { now: () => date, cursors };
-  const seq = sequence('take', 'wrap', 'daily');
+  const seq = sequence('take', { end: 'wrap', start: 'daily' });
   const m = createSegmentMachine(seq, options); assert.equal(m.current().id, 'A');
   m.startTake(); m.onTakeEnd(2, true); m.startTake(); assert.equal(m.current().id, 'B');
   m.onTakeEnd(2, true); assert.equal(m.current().id, 'C');
@@ -92,7 +97,7 @@ test('daily selects by local calendar day and keeps each sequence cursor for a v
 });
 
 test('finish freezes the highlight and records complete; Stop alone is incomplete', () => {
-  const m = createSegmentMachine(sequence('manual', 'finish')); m.startTake(); m.onTakeEnd(3, true);
+  const m = createSegmentMachine(sequence('manual', { end: 'finish' })); m.startTake(); m.onTakeEnd(3, true);
   assert.equal(m.outcome(), 'incomplete'); m.startTake(); m.finish(2);
   m.next(3); m.previous(3); assert.equal(m.current().id, 'A');
   assert.equal(m.intervals()[0].end_s, 2); m.onTakeEnd(3, true); assert.equal(m.outcome(), 'complete');
@@ -141,10 +146,10 @@ test('late steady completion splits feedback history at capture 2 without resett
 });
 
 test('late steady completion preserves a preference change hidden by shown feedback', () => {
-  const seq = sequence(); seq.segments = [
+  const seq = sequence('manual', { segments: [
     { id: 'A', advance: 'steady', feedback: 'shown' },
     { id: 'B', advance: 'manual', feedback: 'default' },
-  ] as SegmentSequenceView['segments'];
+  ] });
   const m = createSegmentMachine(seq, { savedMode: 'guide' }); m.startTake(); feed(m, 75);
   m.setFeedback('glance', 3); feed(m, 25, 1.5);
   assert.deepEqual(m.intervals(), [
@@ -155,10 +160,10 @@ test('late steady completion preserves a preference change hidden by shown feedb
 });
 
 test('late steady completion merges adjacent forced blind exposures', () => {
-  const seq = sequence(); seq.segments = [
+  const seq = sequence('manual', { segments: [
     { id: 'A', advance: 'steady', feedback: 'default' },
     { id: 'B', advance: 'manual', feedback: 'hidden' },
-  ] as SegmentSequenceView['segments'];
+  ] });
   const m = createSegmentMachine(seq, { savedMode: 'guide' }); m.startTake(); feed(m, 75);
   m.setFeedback('glance', 3); feed(m, 25, 1.5);
   assert.deepEqual(m.intervals(), [
@@ -192,7 +197,7 @@ test('a move at a feedback interval start replaces that interval', () => {
 
 
 test('loop insertion excludes the already-credited frame crossing capture 1.01', () => {
-  const seq = sequence('loop'); seq.segments = seq.segments.slice(0, 2);
+  const seq = sequence('loop'); seq.segments = [seq.segments[0], seq.segments[1]];
   const m = createSegmentMachine(seq, { duration_s: 1.01 }); m.startTake();
   m.onFrame(frame(1), score, true); assert.equal(m.acceptedSeconds('A'), 0.02);
   m.onFrame(frame(1.02), score, true);
@@ -221,18 +226,18 @@ test('a steady sequence keeps the segment the take reached and idle moves pick t
 
 test('a manual daily sequence keeps its cursor across takes and days within a visit', () => {
   let date = new Date(1970, 0, 2, 12);
-  const m = createSegmentMachine(sequence('manual', 'wrap', 'daily'), { now: () => date });
+  const m = createSegmentMachine(sequence('manual', { end: 'wrap', start: 'daily' }), { now: () => date });
   m.startTake(); m.next(1); assert.equal(m.current().id, 'C');
   m.onTakeEnd(2, true); m.startTake(); assert.equal(m.current().id, 'C');
   date = new Date(1970, 0, 3, 12);
   m.onTakeEnd(2, true); m.startTake(); assert.equal(m.current().id, 'C');
 });
 
-for (const [end, expected] of [['stop', 'B'], ['wrap', 'A']]) {
+for (const [end, expected] of [['stop', 'B'], ['wrap', 'A']] as const) {
   test(`a shorter same-ID sequence normalizes its retained ${end} cursor`, () => {
-    const cursors = new Map<string, number>(); const seq = sequence('manual', end);
+    const cursors = new Map<string, number>(); const seq = sequence('manual', { end });
     const old = createSegmentMachine(seq, { cursors }); old.next(0); old.next(0);
-    const m = createSegmentMachine({ ...seq, segments: seq.segments.slice(0, 2) }, { cursors });
+    const m = createSegmentMachine({ ...seq, segments: [seq.segments[0], seq.segments[1]] }, { cursors });
     assert.equal(m.current().id, expected); m.startTake();
     assert.equal(m.intervals()[0].segment_id, expected);
   });
@@ -281,7 +286,9 @@ test('shared feedback resolution honors forced modes and stage-resolved input', 
 });
 
 test('empty sequences are rejected at construction', () => {
-  assert.throws(() => createSegmentMachine({ ...sequence(), segments: [] }), /segments must not be empty/);
+  const seq = sequence();
+  seq.segments.splice(0);
+  assert.throws(() => createSegmentMachine(seq), /segments must not be empty/);
 });
 
 test('loop sequences require a duration at construction', () => {

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { AnalysisReport } from '../../web/app/application/contracts';
 import { mostlyOutside, reportWords, rowEdited, rowsWithin, rowWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
+import { makeTimeline } from './analysis-report-fixture';
+import { makeRowWord } from './transcript-fixture';
 
 const take = { full_text: '', model_name: 'small', vowel_formants: [] };
 const band = { pitch: { low: 165, high: 255 } };
 const seg = (text: string, start: number, end: number) => ({ text, start, end });
 
 const rowsOf = (segments: Array<{ text: string; start: number; end: number }>) => transcriptRows({
-  transcript: { ...take, segments }, timeline: { pitch_contour: [] }, targets: {},
+  transcript: { ...take, segments }, timeline: makeTimeline(), targets: {},
 }).map(row => row.words.map(w => w.text).join(' '));
 
 // `count` words of a quarter second each, back to back from 0 s, Whisper's leading space kept;
@@ -65,7 +68,7 @@ test('a phrase reads the share of its voiced frames inside the band and each wor
   const contour: Array<[number, number | null]> = [[0, 200], [0.1, 200], [0.2, 150], [0.3, 140], [0.4, null], [0.5, 300], [0.6, 200]];
   const [row] = transcriptRows({
     transcript: { ...take, segments: [seg('in', 0, 0.15), seg('under', 0.2, 0.35), seg('split', 0.5, 0.6)] },
-    timeline: { pitch_contour: contour }, targets: band,
+    timeline: makeTimeline({ pitch_contour: contour }), targets: band,
   });
   // Six voiced frames, three inside.
   assert.equal(row.inBand, 0.5);
@@ -73,10 +76,10 @@ test('a phrase reads the share of its voiced frames inside the band and each wor
 });
 
 test('without a band, or without voiced frames, the shares are null', () => {
-  const report = { transcript: { ...take, segments: [seg('a', 0, 1)] }, timeline: { pitch_contour: [[0, 200]] as Array<[number, number | null]> } };
+  const report = { transcript: { ...take, segments: [seg('a', 0, 1)] }, timeline: makeTimeline({ pitch_contour: [[0, 200]] }) };
   assert.equal(transcriptRows({ ...report, targets: {} })[0].inBand, null);
   assert.equal(transcriptRows({ ...report, targets: {} })[0].words[0].outside, null);
-  const silent = transcriptRows({ ...report, timeline: { pitch_contour: [[5, 200]] }, targets: band })[0];
+  const silent = transcriptRows({ ...report, timeline: makeTimeline({ pitch_contour: [[5, 200]] }), targets: band })[0];
   assert.equal(silent.inBand, null);
   assert.equal(silent.words[0].outside, null);
 });
@@ -84,20 +87,22 @@ test('without a band, or without voiced frames, the shares are null', () => {
 test('wordless stretches are rows of their own, in time order with the phrases, without a share', () => {
   const rows = transcriptRows({
     transcript: { ...take, segments: [seg('late', 10, 11)], non_speech_spans: [{ start: 2, end: 4 }, { start: 20, end: 22 }] },
-    timeline: { pitch_contour: [[3, 200], [10.5, 200]] }, targets: band,
+    timeline: makeTimeline({ pitch_contour: [[3, 200], [10.5, 200]] }), targets: band,
   });
   assert.deepEqual(rows.map(row => [row.kind, row.start, row.inBand]), [['no-words', 2, null], ['phrase', 10, 1], ['no-words', 20, null]]);
 });
 
 test('the words come from the transcript, or from the timeline when the transcript has none', () => {
-  const aligned = [seg('aligned', 0, 1)];
-  assert.deepEqual(reportWords({ transcript: { ...take, segments: [seg('own', 0, 1)] }, timeline: { word_segments: aligned } }), [seg('own', 0, 1)]);
-  assert.deepEqual(reportWords({ transcript: { ...take, segments: [] }, timeline: { word_segments: aligned } }), aligned);
+  const timeline = makeTimeline({ word_segments: [seg('aligned', 0, 1)] });
+  assert.deepEqual(reportWords({ transcript: { ...take, segments: [seg('own', 0, 1)] }, timeline }),
+    [{ text: 'own', start: 0, end: 1 }]);
+  assert.deepEqual(reportWords({ transcript: { ...take, segments: [] }, timeline }),
+    [{ text: 'aligned', start: 0, end: 1 }]);
   assert.deepEqual(reportWords({}), []);
 });
 
 test('the caption counts phrases and wordless parts and names bold words only when a word sat outside', () => {
-  const phrase = (outside: boolean | null, changed = false) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside, changed, unsure: false }] });
+  const phrase = (outside: boolean | null, changed = false) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [makeRowWord({ outside, changed })] });
   const silent = { kind: 'no-words' as const, start: 2, end: 3, inBand: null, words: [] };
   assert.equal(transcriptCaption([phrase(false)]), '1 phrase.');
   assert.equal(transcriptCaption([phrase(false), phrase(true), silent, silent]), '2 phrases, plus 2 parts with no words. Bold words sat mostly outside your band.');
@@ -109,9 +114,9 @@ test('the caption counts phrases and wordless parts and names bold words only wh
 
 test('when more than two thirds of the words with a verdict sat outside the band, no word is bold and the caption says most did', () => {
   // Four words of a quarter second, one frame each: 140 and 150 Hz under 165-255, 300 Hz over it, 200 Hz inside.
-  const report = (contour: Array<[number, number | null]>, targets: object = band) => ({
+  const report = (contour: Array<[number, number | null]>, targets: NonNullable<AnalysisReport['targets']> = band) => ({
     transcript: { ...take, segments: [seg('one', 0, 0.2), seg('two', 0.25, 0.45), seg('three', 0.5, 0.7), seg('four', 0.75, 0.95)] },
-    timeline: { pitch_contour: contour }, targets,
+    timeline: makeTimeline({ pitch_contour: contour }), targets,
   });
   // Three of four outside: 3/4 is more than 2/3.
   const most = transcriptRows(report([[0.1, 140], [0.35, 150], [0.6, 300], [0.85, 200]]));
@@ -129,7 +134,7 @@ test('when more than two thirds of the words with a verdict sat outside the band
 });
 
 test('a word Whisper gave under 0.5 probability reads as unsure, unless the person changed it or the probability is unknown', () => {
-  const report = { transcript: { ...take, segments: [] }, timeline: { pitch_contour: [] }, targets: {} };
+  const report = { transcript: { ...take, segments: [] }, timeline: makeTimeline(), targets: {} };
   const words = rowWords(report, [
     { text: 'moon', start: 0, end: 1, probability: 0.31 },
     { text: 'sure', start: 1, end: 2, probability: 0.5 },
@@ -140,8 +145,8 @@ test('a word Whisper gave under 0.5 probability reads as unsure, unless the pers
   assert.deepEqual(words.map(word => [word.text, word.unsure]),
     [['moon', true], ['sure', false], ['fixed', false], ['unknown', false], ['null', false]]);
   const phrase = (unsure: boolean) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 0.5, words: [
-    { text: 'w', start: 0, end: 0.5, outside: true, changed: false, unsure },
-    { text: 'v', start: 0.5, end: 1, outside: false, changed: false, unsure: false },
+    makeRowWord({ end: 0.5, outside: true, unsure }),
+    makeRowWord({ text: 'v', start: 0.5, outside: false }),
   ] });
   assert.equal(transcriptCaption([phrase(false)]), '1 phrase. Bold words sat mostly outside your band.');
   assert.equal(transcriptCaption([phrase(false), phrase(true)]),
@@ -151,7 +156,7 @@ test('a word Whisper gave under 0.5 probability reads as unsure, unless the pers
 test('edited words take the place of the report\'s, and a wordless stretch they fill becomes their phrase', () => {
   const report = {
     transcript: { ...take, segments: [seg('Hi', 0, 0.5)], non_speech_spans: [{ start: 2, end: 4 }, { start: 6, end: 8 }] },
-    timeline: { pitch_contour: [] }, targets: {},
+    timeline: makeTimeline(), targets: {},
   };
   const rows = transcriptRows(report, [
     { text: 'Hello', start: 0, end: 0.5, changed: true },
@@ -179,7 +184,7 @@ test('a phone shows the first rows that count to at most six, a "No words" row c
 });
 
 test('a word Whisper wrote without a leading space joins the word before it, and no row ends between them', () => {
-  const report = { transcript: { ...take, segments: [] }, timeline: { pitch_contour: [] }, targets: {} };
+  const report = { transcript: { ...take, segments: [] }, timeline: makeTimeline(), targets: {} };
   const words = rowWords(report, [
     { text: ' P', start: 0.6, end: 0.8 },
     { text: '.D.,', start: 0.8, end: 1.2, joins_previous: true },
@@ -189,6 +194,6 @@ test('a word Whisper wrote without a leading space joins the word before it, and
   // A 0.8 s pause would end the row, but not before a word that joins the one before it.
   const rows = transcriptRows({ transcript: { ...take, segments: [
     seg('P', 0, 0.2), { ...seg('.D.,', 1, 1.2), joins_previous: true }, seg('was', 2, 2.2),
-  ] }, timeline: { pitch_contour: [] }, targets: {} });
+  ] }, timeline: makeTimeline(), targets: {} });
   assert.deepEqual(rows.map(row => row.words.map(word => word.text)), [['P', '.D.,'], ['was']]);
 });

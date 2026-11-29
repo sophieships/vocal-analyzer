@@ -9,21 +9,14 @@ import { createBrowserApplication } from '../../web/app/application/browser';
 import type { Contracts } from '../../web/app/application/contracts';
 import { createHttpApplication } from '../../web/app/application/http';
 import type { ApplicationOperations } from '../../web/app/application/operations';
+import { makeReportProvenance } from './analysis-report-fixture';
 import { report, setup, terminal } from './browser-application-fixture';
+import { makeEditedTranscript } from './transcript-fixture';
 
 type EditedTranscript = Contracts['EditedTranscript'];
 
-/** What the rule makes of "hello world" (0-0.5 s, 0.6-1 s) typed as "hello there". */
-const edit: EditedTranscript = {
-  schema: 1, edited_at: '2026-11-01T10:00:00+00:00', consumed_by: null,
-  whisper_words: [{ text: 'hello', start: 0, end: 0.5 }, { text: 'world', start: 0.6, end: 1 }],
-  words: [{ text: 'hello', start: 0, end: 0.5, changed: false }, { text: 'there', start: 0.6, end: 1, changed: true }],
-};
+const edit = makeEditedTranscript();
 const typed = [{ text: 'hello' }, { text: 'there' }];
-const provenance = (edited: boolean) => ({ method_versions: edited ? { transcript_edit: '1' } : {}, analysis_settings: {},
-  input_sha256: null, stored_sha256: null,
-  runtime: { kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: 'b'.repeat(64), application_sha256: 'c'.repeat(64) },
-  profile: { key: 'feminine_reference', target_bands: {}, target_directions: {}, overrides: {} } });
 
 interface Adapter { app: ApplicationOperations; id: string; finish(jobId: string): Promise<void>; seen: string[]; close(): void }
 
@@ -67,7 +60,10 @@ async function browser(): Promise<Adapter> {
   assert.equal(await terminal(app, id), 'done');
   context.runtime.analyze = async task => {
     seen.push('analyze ' + JSON.stringify(task.editedTranscript?.words.map(word => word.text) ?? null));
-    return { ...report, provenance: { ...provenance(!!task.editedTranscript), rerun_of: task.provenance.rerun_of ?? undefined } };
+    return { ...report, provenance: makeReportProvenance({
+      method_versions: task.editedTranscript ? { transcript_edit: '1' } : {},
+      rerun_of: task.provenance.rerun_of ?? undefined,
+    }) };
   };
   return { app, id, seen, finish: async jobId => { assert.equal(await terminal(app, jobId), 'done'); },
     close() { app.dispose(); context.store.close(); } };

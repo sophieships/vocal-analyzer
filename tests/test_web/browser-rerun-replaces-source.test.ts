@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { provenance, session, setup } from './browser-store-fixture';
-import type { BrowserStore } from '../../web/app/storage/types';
+import type { BrowserStore } from '../../web/app/storage/store';
+import { provenance, saved, session, setup } from './browser-store-fixture';
+import { makeEditedTranscript } from './transcript-fixture';
 
 test('a completed rerun replaces its source session and takes over its practice-record link', async () => {
   const { store, blobs } = await setup();
-  await store.createJob({ id: 'source', status: 'queued', input: { record_id: 'take' } }, new Blob(['recording']), provenance);
-  const first = await store.claimJob('source', 'tab-a');
-  assert.equal(await store.completeJob('source', first!.generation, 'tab-a', session('source')), true);
+  await saved(store, 'source', { input: { record_id: 'take' } });
   await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), { ...provenance, rerun_of: 'source' });
   const claim = await store.claimJob('rerun', 'tab-a');
+  assert.ok(claim);
 
-  assert.equal(await store.completeJob('rerun', claim!.generation, 'tab-a', session('rerun')), true);
+  assert.equal(await store.completeJob('rerun', claim.generation, 'tab-a', session('rerun')), true);
 
   assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['rerun']);
   assert.equal((await store.getSessionRecord('rerun')).recordId, 'take');
@@ -23,13 +23,12 @@ test('a completed rerun replaces its source session and takes over its practice-
 
 test('a failed rerun leaves its source session as it was', async () => {
   const { store, blobs } = await setup();
-  await store.createJob({ id: 'source', status: 'queued', input: { record_id: 'take' } }, new Blob(['recording']), provenance);
-  const first = await store.claimJob('source', 'tab-a');
-  assert.equal(await store.completeJob('source', first!.generation, 'tab-a', session('source')), true);
+  await saved(store, 'source', { input: { record_id: 'take' } });
   await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), { ...provenance, rerun_of: 'source' });
   const claim = await store.claimJob('rerun', 'tab-a');
+  assert.ok(claim);
 
-  assert.equal(await store.failJob('rerun', claim!.generation, 'tab-a', { code: 'ANALYSIS_FAILED', message: 'Analysis failed.' }), true);
+  assert.equal(await store.failJob('rerun', claim.generation, 'tab-a', { code: 'ANALYSIS_FAILED', message: 'Analysis failed.' }), true);
 
   assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['source']);
   assert.equal((await store.getSessionRecord('source')).recordId, 'take');
@@ -38,26 +37,24 @@ test('a failed rerun leaves its source session as it was', async () => {
   store.close();
 });
 
-const edited = {
-  schema: 1 as const,
+const edited = makeEditedTranscript({
   edited_at: '2026-11-08T09:00:00+00:00',
   whisper_words: [{ text: 'hello', start: 0, end: 0.8 }],
   words: [{ text: 'hello', start: 0, end: 0.4, changed: false }, { text: 'there', start: 0.4, end: 0.8, changed: true }],
-  consumed_by: null,
-};
+});
 
 /** A practice take saved as session `source`, whose words the person edited to "hello there". */
 async function practiceTake(store: BrowserStore) {
-  await store.createJob({ id: 'source', status: 'queued', input: { record_id: 'take' } }, new Blob(['recording']), provenance);
-  const claim = await store.claimJob('source', 'tab-a');
-  assert.equal(await store.completeJob('source', claim!.generation, 'tab-a', session('source')), true);
+  await saved(store, 'source', { input: { record_id: 'take' } });
   await store.putEditedTranscript('source', edited);
 }
 
 /** Requests rerun `id` of `source` at `requestedAt` and claims it; returns the claim's generation. */
 async function requestRerun(store: BrowserStore, id: string, requestedAt: string): Promise<number> {
   await store.createJob({ id, status: 'queued', created_at: requestedAt, updated_at: requestedAt }, new Blob([id]), { ...provenance, rerun_of: 'source' });
-  return (await store.claimJob(id, 'tab-a'))!.generation;
+  const claim = await store.claimJob(id, 'tab-a');
+  assert.ok(claim);
+  return claim.generation;
 }
 
 async function sessionIds(store: BrowserStore) {

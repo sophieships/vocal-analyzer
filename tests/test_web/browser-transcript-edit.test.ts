@@ -7,24 +7,28 @@ import { createBrowserApplication } from '../../web/app/application/browser';
 import { editToAnalyze } from '../../web/app/application/browser-transcript';
 import { ApplicationError, type Contracts } from '../../web/app/application/contracts';
 import type { AnalysisTask, TranscriptEditInput } from '../../web/app/worker/scheduler';
+import { makeReportProvenance } from './analysis-report-fixture';
 import { agree, report, setup, terminal } from './browser-application-fixture';
+import { makeEditedTranscript } from './transcript-fixture';
 
 type EditedTranscript = Contracts['EditedTranscript'];
 
-/** What the Python rule makes of "hello world" (0-0.5 s, 0.6-1 s) typed as "hello there". */
-const first: EditedTranscript = {
-  schema: 1, edited_at: '2026-11-01T10:00:00+00:00', consumed_by: null,
-  whisper_words: [{ text: 'hello', start: 0, end: 0.5 }, { text: 'world', start: 0.6, end: 1 }],
-  words: [{ text: 'hello', start: 0, end: 0.5, changed: false }, { text: 'there', start: 0.6, end: 1, changed: true }],
-};
-const second: EditedTranscript = { ...first, edited_at: '2026-11-01T10:05:00+00:00',
-  words: [{ text: 'hello', start: 0, end: 0.5, changed: false }, { text: 'friend', start: 0.6, end: 1, changed: true }] };
+const first = makeEditedTranscript();
+const second = makeEditedTranscript({
+  edited_at: '2026-11-01T10:05:00+00:00',
+  words: [{ text: 'hello', start: 0, end: 0.5, changed: false }, { text: 'friend', start: 0.6, end: 1, changed: true }],
+});
 
 /** A browser application with one analyzed recording; `answers` are the runtime's edits, in order. */
 async function editing(answers: EditedTranscript[]) {
   const fixture = await setup();
   const inputs: TranscriptEditInput[] = [];
-  fixture.context.editTranscript = async input => { inputs.push(structuredClone(input)); return answers.shift()!; };
+  fixture.context.editTranscript = async input => {
+    inputs.push(structuredClone(input));
+    const answer = answers.shift();
+    assert.ok(answer);
+    return answer;
+  };
   const app = createBrowserApplication(fixture.context);
   const { job_id: id } = await app.startAnalysis(new File(['source'], 'take.wav', { type: 'audio/wav' }), {});
   assert.equal(await terminal(app, id), 'done');
@@ -36,10 +40,10 @@ function analysingWords(context: Awaited<ReturnType<typeof setup>>['context']): 
   const tasks: AnalysisTask[] = [];
   context.runtime.analyze = async task => {
     tasks.push(task);
-    return { ...report, provenance: { method_versions: task.editedTranscript ? { transcript_edit: '1' } : {}, analysis_settings: {},
-      input_sha256: null, stored_sha256: null, rerun_of: task.provenance.rerun_of ?? undefined,
-      runtime: { kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: 'b'.repeat(64), application_sha256: 'c'.repeat(64) },
-      profile: { key: 'feminine_reference', target_bands: {}, target_directions: {}, overrides: {} } } };
+    return { ...report, provenance: makeReportProvenance({
+      method_versions: task.editedTranscript ? { transcript_edit: '1' } : {},
+      rerun_of: task.provenance.rerun_of ?? undefined,
+    }) };
   };
   return tasks;
 }
