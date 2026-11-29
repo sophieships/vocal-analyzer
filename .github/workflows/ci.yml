@@ -168,8 +168,6 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
 
       # On macOS this action installs Python with sudo; uv provides it there (UV_PYTHON).
       - name: Set up Python
@@ -218,8 +216,6 @@ jobs:
         run: npm ci
 
       - name: Build and type-check frontend
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || 'origin/main' }}
         run: make web-typecheck web-build
 
       # The suite is the job's longest step, so it runs beside the checks below, which
