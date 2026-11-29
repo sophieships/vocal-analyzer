@@ -338,7 +338,7 @@ def test_every_repo_file_the_native_oracle_imports_selects_the_runtime_check() -
 
     assert {
         "spikes/praat_browser/compare.py",
-        "benchmarks/__init__.py",
+        "src/vocal_analyzer/benchmark_reader/__init__.py",
         "tests/__init__.py",
         "tests/helpers/__init__.py",
         "tests/helpers/streaming_audio.py",
