@@ -50,8 +50,8 @@ needs fixing.
 
 ## CI
 
-- Every job for a Dependabot or fork pull request uses GitHub-hosted Ubuntu. Manual
-  dispatches on `dependabot/` branches also use GitHub-hosted Ubuntu. A maintainer
+- Every job for a Dependabot or fork pull request uses GitHub-hosted Ubuntu 24.04.
+  Manual dispatches on `dependabot/` branches also use `ubuntu-24.04`. A maintainer
   approves the first workflow run of a new contributor.
 - Same-repository agent pull requests, pushes, merge-train runs of same-repository code,
   and schedules use the repository runner variables. `CI_RUNNER` selects the Linux x86_64
