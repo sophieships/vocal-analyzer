@@ -3,15 +3,11 @@ import { header, type HeaderBack } from './components/header';
 import { offlineNoticeSlot } from './components/offline-notice';
 import { sidebar } from './components/sidebar';
 import { tabBar } from './components/tab-bar';
-import { parseRoute, ROUTES } from './studio/routes';
+import { parseRoute, ROUTES, type Route } from './studio/routes';
 import { theme } from './theme';
 
 // The app shell: the sidebar from 640 px, the phone header and tab bar under it, around the
 // surfaces. It reads the route, the theme and the connection; it reads no application data.
-
-const PAGE_NAMES: Record<string, string> = {
-  practice: 'Practice', recordings: 'Recordings', progress: 'Progress', settings: 'Settings', benchmarks: 'Benchmarks',
-};
 
 const chrome = {
   onToggleTheme: () => theme.toggle(),
@@ -36,8 +32,8 @@ function syncTabs(route: string) {
   tabs.root.hidden = (transportShown && route === 'practice') || (selectBarShown && route === 'recordings');
 }
 
-function syncHeaderState(route: string) {
-  top.setState(running ? 'running' : back ? 'back' : scrolled ? 'scrolled' : 'rest', PAGE_NAMES[route]);
+function syncHeaderState(route: Route) {
+  top.setState(running ? 'running' : back ? 'back' : scrolled ? 'scrolled' : 'rest', ROUTES[route].label);
   document.documentElement.dataset.header = scrolled && !back && !running ? 'scrolled' : 'rest';
 }
 
@@ -55,8 +51,8 @@ const headingObserver = typeof IntersectionObserver === 'function'
     syncHeaderState(parseRoute().route);
   }, { rootMargin: '-56px 0px 0px 0px' })
   : null;
-function followHeading(route: string) {
-  const heading = document.getElementById(ROUTES[route])?.querySelector('h1') || null;
+function followHeading(route: Route) {
+  const heading = document.getElementById(ROUTES[route].viewId)?.querySelector('h1') || null;
   if (!headingObserver || heading === observed) return;
   if (observed) headingObserver.unobserve(observed);
   observed = heading;

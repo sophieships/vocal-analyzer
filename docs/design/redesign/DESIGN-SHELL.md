@@ -8,6 +8,9 @@ Part of the Session 0 design system; [Design system](DESIGN.md) is the index.
 
 **Pages and routes (29 Oct 2026).** Four pages: Practice (`#practice`, the page the app opens on), Recordings (`#recordings` is the library, `#recordings/<id>` one reading, `#recordings/<a>/vs/<b>` Compare), Progress (`#progress`, the trend) and Settings (`#settings`). Benchmarks (`#benchmarks`) is reached by its URL and from Settings in the installed app. Old links still open: `#studio` and `#analyze`, with their argument, are rewritten to `#recordings` and `#home` to `#practice`, in place, so Back never returns to them; a URL with no hash is rewritten to `#practice` the same way, so the address always names the page. Home is gone: its trend is the Progress page ([Progress](PROGRESS.md)), its rows are the Recordings library, and its goal question for someone on the old feminine default is a notice above the library.
 
+The browser tab starts with the page name, followed by ` | Vocal Analyzer`.
+A reading uses "Analysis" and a comparison uses "Compare".
+
 **Sidebar (640 px and wider).** An aside at the left edge, the height of the viewport: the brand (icon and wordmark, a link to Practice), then a navigation landmark named "Main" with a link to each of the four pages, each a 24 px icon with its label, then at the foot Help (opens `/docs/` in a new tab), the Offline chip and the theme toggle. The current page's link carries `aria-current="page"`, and only one does. There is no header on these widths; each page's `h1` names it. Two widths, both from `--sidebar-w`:
 
 - **Expanded, 240 px,** from 1280 px: icons with labels.
