@@ -115,8 +115,8 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ] });
   // External-focus cue card: the exercise's coaching cue, in outward-facing language. Hidden for
   // free practice (no cue) and in Blind, where the Blind card carries the cue.
-  ui.cueText = el("p", { class: "text-sm leading-relaxed", style: "color:var(--chalk)", text: "" });
-  ui.cueCard = el("div", { class: "cue-card rounded-xl px-5 py-4 w-full", attrs: { "data-block": "cue" }, style: "display:none;border:1px solid var(--line);background:color-mix(in srgb, var(--amber-fill) 4%, transparent)", children: [
+  ui.cueText = el("p", { class: "text-sm leading-relaxed", style: "color:var(--text-1)", text: "" });
+  ui.cueCard = el("div", { class: "cue-card rounded-xl px-5 py-4 w-full", attrs: { "data-block": "cue" }, style: "display:none;border:1px solid var(--va-line);background:color-mix(in srgb, var(--accent-fill) 4%, transparent)", children: [
     el("p", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider mb-1.5", text: "Focus" }),
     ui.cueText,
   ] });

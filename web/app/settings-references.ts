@@ -67,7 +67,7 @@ function showChosenFile() {
 
 function setReferenceStatus(message: string, isError = false) {
   referenceUi.status.textContent = message;
-  referenceUi.status.style.color = isError ? "var(--rust)" : "";
+  referenceUi.status.style.color = isError ? "var(--error-ink)" : "";
 }
 
 function renderReferences(references: References) {

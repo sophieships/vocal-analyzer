@@ -61,87 +61,26 @@
     font-weight: 700;
   }
   .text-fog {
-    color: var(--fog);
+    color: var(--text-2);
   }
   .text-fog2 {
-    color: var(--fog-2);
-  }
-  .delta-up {
-    color: var(--mint-ink);
-  }
-  /* scoreline between flex/grid siblings (used on Studio / Practice) */
-  .score-cell {
-    min-width: 0;
-  }
-  .score-cell + .score-cell {
-    border-left: 1px solid var(--line);
-  }
-
-  /* — buttons — */
-  .btn-amber {
-    background: linear-gradient(180deg, var(--amber-fill), var(--amber-deep));
-    color: #1a1205;
-    font-weight: 700;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.3),
-      0 6px 16px -8px var(--glow);
-    transition: filter 0.2s;
-  }
-  .btn-amber:hover {
-    filter: brightness(1.06);
-  }
-  .btn-amber:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-    filter: saturate(0.45) brightness(0.75);
+    color: var(--text-3);
   }
   .btn-ghost {
-    border: 1px solid var(--line-2);
-    color: var(--chalk);
+    border: 1px solid var(--va-line);
+    color: var(--text-1);
     font-weight: 600;
     transition:
       border-color 0.2s,
       background 0.2s;
   }
   .btn-ghost:hover:not(:disabled) {
-    border-color: var(--fog-2);
-    background: color-mix(in srgb, var(--chalk) 4%, transparent);
+    border-color: var(--text-3);
+    background: color-mix(in srgb, var(--text-1) 4%, transparent);
   }
   .btn-ghost:disabled {
     opacity: 0.45;
     cursor: not-allowed;
-  }
-  .icon-btn {
-    border: 1px solid var(--line-2);
-    color: var(--fog);
-    transition:
-      color 0.2s,
-      border-color 0.2s;
-  }
-  .icon-btn:hover {
-    color: var(--chalk);
-    border-color: var(--fog-2);
-  }
-
-  /* — progress / level bars. Default: breathing (background work).
-       `.bar.live > i`: steady, smooth width transition (live readouts). — */
-  .bar {
-    height: 5px;
-    border-radius: 999px;
-    background: var(--line);
-    overflow: hidden;
-  }
-  .bar > i {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--amber-deep), var(--amber-fill));
-    box-shadow: 0 0 8px var(--glow);
-    animation: breathe 2.2s ease-in-out infinite;
-  }
-  .bar.live > i {
-    animation: none;
-    transition: width 0.12s linear;
   }
   @keyframes breathe {
     0%,
@@ -157,9 +96,9 @@
   /* — form controls (Settings + selects) — */
   .sel {
     appearance: none;
-    background: var(--raise);
-    border: 1px solid var(--line-2);
-    color: var(--chalk);
+    background: var(--surface-1);
+    border: 1px solid var(--va-line);
+    color: var(--text-1);
     font-weight: 600;
     font-size: 0.9rem;
     border-radius: 0.6rem;
@@ -187,37 +126,6 @@
     content: attr(data-size);
     visibility: hidden;
   }
-  /* segmented toggle. `.led .seg` above is a different,
-     scoped element — these bare `.seg` rules style the control container. */
-  /* At large text sizes a segmented control is wider than a phone, so its
-     buttons wrap onto further rows and a long label wraps inside its button.
-     Each button draws its divider as a 1px shadow on its left and top
-     edges; the container's `overflow: hidden` clips the ones on its outer
-     edge, so one row looks the same as with `border-left` dividers. */
-  .seg {
-    display: inline-flex;
-    flex-wrap: wrap;
-    max-width: 100%;
-    border: 1px solid var(--line-2);
-    border-radius: 0.6rem;
-    overflow: hidden;
-    flex: 0 1 auto;
-  }
-  .seg button {
-    flex: 1 1 auto;
-    padding: 0.45rem 0.9rem;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--fog);
-    background: transparent;
-    cursor: pointer;
-    border: 0;
-    box-shadow: -1px -1px 0 var(--line-2);
-  }
-  .seg button.on {
-    background: color-mix(in srgb, var(--amber-fill) 16%, transparent);
-    color: var(--amber-ink);
-  }
   /* — file drop overlay (#drop-overlay), shown while a file is dragged over
      the page — */
   .drop-overlay {
@@ -228,10 +136,10 @@
     align-items: center;
     justify-content: center;
     margin: 1rem;
-    border: 3px dashed var(--amber-fill);
+    border: 3px dashed var(--accent-fill);
     border-radius: 12px;
-    background: color-mix(in srgb, var(--ink) 90%, transparent);
-    color: var(--amber-ink);
+    background: color-mix(in srgb, var(--surface-0) 90%, transparent);
+    color: var(--accent-ink);
     font-size: 1.5rem;
   }
   .drop-overlay.active {
@@ -274,30 +182,9 @@
     flex-direction: column;
     min-width: 0;
   }
-  /* — entrance animation (disabled under reduced-motion for a11y) — */
-  .reveal {
-    opacity: 0;
-    transform: translateY(10px);
-    animation: reveal 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
-  }
-  @keyframes reveal {
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
-    }
-    .reveal {
-      opacity: 1;
-      transform: none;
-      animation: none;
-    }
-    .bar > i,
-    .dot-live {
-      animation: none;
     }
   }
 }
