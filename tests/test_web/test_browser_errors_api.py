@@ -33,6 +33,8 @@ def test_browser_error_logs_code_and_path_without_query_or_message(client, caplo
     [
         ("/api/v1/references/Private%20recording?access_key=secret", "/api/v1/references/{name}"),
         ("/#recordings/Private%20recording?access_key=secret", "/#recordings"),
+        ("/?view=compact#recordings/sample", "/#recordings"),
+        ("/?view=compact#recordings?access_key=secret", "/#recordings"),
         ("/private-route", "unknown"),
     ],
 )

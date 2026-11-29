@@ -58,14 +58,15 @@ async def _read_report(request: Request) -> BrowserErrorReport:
 
 
 def _log_route(route: str, api_paths: Iterable[str]) -> str:
-    path = route.partition("?")[0]
-    screen = _SCREEN_ROUTE.fullmatch(path)
+    path, separator, fragment = route.partition("#")
+    path = path.partition("?")[0]
+    screen_path = path + separator + fragment.partition("?")[0]
+    screen = _SCREEN_ROUTE.fullmatch(screen_path)
     if screen is not None:
         return screen[1]
-    if path == "/":
-        return path
+    if screen_path == "/":
+        return screen_path
     if path.startswith("/api/v1/"):
-        path = path.partition("#")[0]
         if path in api_paths:
             return path
         for template in api_paths:
