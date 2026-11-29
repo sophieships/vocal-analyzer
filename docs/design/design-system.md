@@ -35,45 +35,19 @@ behavior when changing a surface.
 ## Design tokens
 
 `src/vocal_analyzer/web/static/tokens.css` defines CSS custom properties on
-`:root` (dark, the default) and `[data-theme="light"]`. Use `var(--…)` in
-CSS and resolve tokens from the active theme when painting a canvas.
+`:root` and `[data-theme="dark"]` for dark, the default, and
+`[data-theme="light"]` for light. Use `var(--…)` in CSS and resolve tokens
+from the active theme when painting a canvas.
 
-### Redesign tokens
-
-The redesign tokens define surfaces, text, accent, error, status, metric,
-reference, gauge and shadow colors per theme, and space, radius, frame,
-band-scale, chart, motion and type tokens on `:root`. The
+The tokens define surfaces, text, accent, error, status, metric, reference,
+gauge and shadow colors per theme, and space, radius, frame, band-scale, chart,
+motion and type on `:root`. The
 [redesign spec](redesign/README.md) lists the names prefixed with `va-`.
 
-Old and new tokens coexist during the rollout, and each surface PR deletes the
-old rules it stops using. `web.shipped_token_reads` counts reads in `web/ui-src/`
-and `src/vocal_analyzer/web/static/`. When removing reads, lower the baseline with
-`make metrics-baseline` in the same commit. Delete the shipped block from
-`tokens.css` when the count reaches zero and the canvas readers have migrated.
-
-Rename map for the surface PRs:
-
-| Shipped | Redesign |
-|---|---|
-| `--ink` | `--surface-0` |
-| `--raise` | `--surface-1` |
-| `--chalk` | `--text-1` |
-| `--fog` | `--text-2` |
-| `--fog-2` | `--text-3` |
-| `--amber-ink` / `--amber-fill` | `--accent-ink` / `--accent-fill` (the hue changes from amber to ink) |
-| `--rust` | `--error-ink` |
-| `--mint-ink` / `--mint` | `--status-in-ink` / `--status-in-fill` |
-| `--class-*` | none: no surface draws the reference ranges |
-| `--line` | `--va-line` |
-
-`--va-line` also replaces `--line-2` for shared borders. `--amber-deep`,
-`--azure`, `--f1` to `--f3`, `--glow`, `--grain`, `--vignette` and
-`--font-mono` have no direct successor. The redesign uses flat surfaces and
-solid accent fills. Benchmarks uses redesign tokens for its stylesheet, canvas
-charts, and inline styles. Benchmark outcomes use `--status-in-*` for pass,
-`--status-near-*` for warn, and `--status-out-*` for fail. The results table
-uses neutral text for the classification labels. Timeline and Compare share
-the redesign palette in `web/app/studio/timeline-palette.ts`.
+Benchmark outcomes use `--status-in-*` for pass, `--status-near-*` for warn,
+and `--status-out-*` for fail. The results table uses neutral text for the
+classification labels. Timeline and Compare share their palette in
+`web/app/studio/timeline-palette.ts`.
 
 ## Theming
 
