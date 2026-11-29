@@ -405,6 +405,7 @@ JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
 
 @jobs_router.post(
     "/jobs/{job_id}/analyze",
+    status_code=202,
     responses={
         202: {
             "description": "Analysis submitted",

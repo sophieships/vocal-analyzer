@@ -372,6 +372,7 @@ async def rerun_session(
 
 @sessions_router.delete(
     "/sessions/{session_id}",
+    status_code=204,
     responses={
         204: {"description": "Deleted"},
         **WRITE_GUARD_RESPONSES,
