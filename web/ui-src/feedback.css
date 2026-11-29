@@ -86,6 +86,11 @@
     padding: 0 var(--gutter-wide);
   }
 
+  .va-app-notice__rows {
+    display: grid;
+    gap: 0.5rem;
+  }
+
   /* — Undo bar: one for the page, at its foot or in a row's place, with a 3 px life line over --undo-window — */
   .va-undo {
     position: fixed;

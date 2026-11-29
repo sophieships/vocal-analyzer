@@ -1,5 +1,5 @@
 // The redesign tokens (#1078) as each engine computes them on the assembled page, in both themes,
-// beside the shipped tokens and Tailwind's theme variables, whose values must not change. jsdom
+// beside the shipped tokens. jsdom
 // cannot resolve var(), so this runs in a browser against the release (see README.md).
 import { launchFirefoxWithColorScheme } from './browsers.mjs';
 import { expect, skipFirstRun, test } from './fixtures.mjs';

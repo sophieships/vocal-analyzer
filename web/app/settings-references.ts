@@ -29,7 +29,7 @@ export function buildReferencesSection(): HTMLElement {
     id: "reference-name", name: "name", type: "text", maxlength: 64, autocomplete: "off",
     placeholder: "Name", "aria-label": "Reference name" } });
   // The native input stays labeled in the DOM, visually hidden; the button opens its picker.
-  referenceUi.file = el("input", { class: "sr-only", attrs: {
+  referenceUi.file = el("input", { class: "va-visually-hidden", attrs: {
     id: "reference-file", name: "file", type: "file", accept: "audio/*", "aria-label": "Reference audio", tabindex: -1 },
     on: { change: showChosenFile } });
   referenceUi.fileName = el("span", { class: "va-caption", attrs: { id: "reference-file-name" } });
@@ -67,7 +67,7 @@ function showChosenFile() {
 
 function setReferenceStatus(message: string, isError = false) {
   referenceUi.status.textContent = message;
-  referenceUi.status.style.color = isError ? "var(--rust)" : "";
+  referenceUi.status.style.color = isError ? "var(--error-ink)" : "";
 }
 
 function renderReferences(references: References) {

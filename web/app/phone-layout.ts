@@ -1,4 +1,4 @@
-// The phone layout: below Tailwind's sm breakpoint (640px), where the stylesheet's phone rules
+// The phone layout: below 640px, where the stylesheet's phone rules
 // apply. Null in jsdom, which has no matchMedia, and in node tests, which have no window.
 const media = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
 export const phoneLayout = media ? window.matchMedia('(max-width: 639px)') : null;

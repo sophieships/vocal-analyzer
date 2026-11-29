@@ -67,7 +67,7 @@ function pitchValue(value: number | null | undefined, targets: RowContext['targe
   const reading = bandReading('pitch', value, band, 'Hz', {marginSt: nearMargins.pitch});
   return el('div', {class: 'va-row__value', children: [
     el('span', {class: 'va-row__num', attrs: {'data-status': reading.state}, text: Math.round(value) + ' Hz'}),
-    reading.text ? el('span', {class: 'sr-only', text: ', ' + reading.text}) : null,
+    reading.text ? el('span', {class: 'va-visually-hidden', text: ', ' + reading.text}) : null,
     bandScale({metric: 'pitch', size: 'inline', label: 'Pitch', value, band, reading, unit: 'Hz', fallback: {min: PITCH.min, max: PITCH.max}}),
   ]});
 }

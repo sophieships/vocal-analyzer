@@ -123,7 +123,7 @@ function takeRow(take: RecoverableTake, changed: () => void): HTMLElement {
 
 export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null {
   if (!list.length) return null;
-  const rows = el("div", { class: "grid gap-2" });
+  const rows = el("div", { class: "va-app-notice__rows" });
   const region = el("section", { class: "va-app-notice", attrs: { "aria-label": "Unsaved recordings" }, children: [rows] });
   // The region shows while any take in it does, and goes with its last take.
   const changed = () => {
