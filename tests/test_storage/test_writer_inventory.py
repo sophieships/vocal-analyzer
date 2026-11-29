@@ -102,7 +102,7 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
         1,
         "migrate moves into storage/legacy_history.py",
     ),
-    ("web/uploads.py", "save_bounded_upload", "open"): (
+    ("web/uploads.py", "_write_bounded_upload", "open"): (
         1,
         "uploads write into the job store's staging path (jobs_api passes a job's audio path)",
     ),
@@ -166,7 +166,7 @@ WRITES_ELSEWHERE: dict[tuple[str, str, str], tuple[int, str]] = {
         1,
         "the recorder's own temporary files",
     ),
-    ("web/references_api.py", "create_reference", "rmdir"): (
+    ("web/references_api.py", "_discard_reference_upload", "rmdir"): (
         1,
         "the per-upload directory under the temporary upload directory",
     ),
