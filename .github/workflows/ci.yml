@@ -162,6 +162,9 @@ jobs:
       || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the self-hosted runners.
     timeout-minutes: 60
+    environment: >-
+      ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      && matrix.python-version == '3.11' && 'klattwerk-nightly' || '' }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
 
@@ -183,6 +186,12 @@ jobs:
             ${{ github.event_name != 'pull_request' &&
             (matrix.python-version == '3.11' && 'validation-comparators' ||
             matrix.python-version == '3.14' && 'web transcribe neural') || '' }}
+
+      - name: Install the klattwerk reference group
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && matrix.python-version == '3.11'
+        uses: ./.github/actions/klattwerk-anchors
+        with:
+          deploy-key: ${{ secrets.KLATTWERK_DEPLOY_KEY }}
 
       # The suite is the job's longest step, so it runs beside the checks below, which
       # read the tree and the build it starts from. Branch coverage added 54% to the PR
