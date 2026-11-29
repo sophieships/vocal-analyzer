@@ -1001,8 +1001,8 @@ def metrics_by_category(
     return [m for m in displays if m.category is category]
 
 
-def metric_display_to_dict(display: MetricDisplay) -> dict:
-    """Serialize one MetricDisplay for JSON transport."""
+def metric_display_to_dict(display: MetricDisplay) -> dict[str, object]:
+    """Serialize for JSON transport."""
     extras = dict(display.extras)
     status = _evidence_status_for_display(display)
     if status is not None:

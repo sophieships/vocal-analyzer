@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from math import isfinite
-from typing import Annotated
+from typing import Annotated, Any
 
 from annotated_types import Ge, Gt
 
@@ -47,7 +47,7 @@ class ResonanceScaleResult:
                 f"interval_low {self.interval_low!r} exceeds interval_high {self.interval_high!r}"
             )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, float]:
         return {
             "scale": self.scale,
             "interval_low": self.interval_low,
@@ -58,7 +58,7 @@ class ResonanceScaleResult:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> ResonanceScaleResult | None:
+    def from_dict(cls, data: dict[str, Any]) -> ResonanceScaleResult | None:
         """Rehydrate; ``None`` when the payload is malformed."""
         try:
             return cls(

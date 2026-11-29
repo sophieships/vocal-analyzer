@@ -90,7 +90,7 @@ class Enrollment:
             self.preprocessing_id,
         )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         data: dict[str, object] = {
             "name": self.name,
             "embedding": list(self.embedding),
@@ -106,7 +106,7 @@ class Enrollment:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict) -> Enrollment:
+    def from_dict(cls, data: dict[str, object]) -> Enrollment:
         raw_embedding = data["embedding"]
         if not isinstance(raw_embedding, list) or not raw_embedding:
             raise ValueError("enrollment.embedding must be a non-empty list")
@@ -126,7 +126,7 @@ class Enrollment:
         )
 
 
-def _optional_str(data: dict, key: str) -> str | None:
+def _optional_str(data: dict[str, object], key: str) -> str | None:
     value = data.get(key)
     return None if value is None else str(value)
 

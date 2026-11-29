@@ -47,7 +47,7 @@ class SibilantBandMoments:
                 f"band must satisfy 0 <= low < high, got {self.band_low_hz!r}-{self.band_high_hz!r}"
             )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, float]:
         return {
             "center_of_gravity_hz": self.center_of_gravity_hz,
             "spread_hz": self.spread_hz,

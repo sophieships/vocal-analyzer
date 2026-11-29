@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Annotated
+from typing import Annotated, Any
 
 from annotated_types import Ge, Le
 
@@ -37,7 +37,7 @@ class TranscriptSegment:
     probability: WordProbability | None = None
     joins_previous: bool = False
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         data = {"text": self.text, "start": self.start, "end": self.end}
         if self.probability is not None:
             data["probability"] = self.probability
@@ -46,7 +46,7 @@ class TranscriptSegment:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict) -> TranscriptSegment:
+    def from_dict(cls, data: dict[str, Any]) -> TranscriptSegment:
         return cls(
             text=data["text"],
             start=data["start"],
@@ -91,11 +91,11 @@ class NonSpeechSpan:
     start: float
     end: float
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, float]:
         return {"start": self.start, "end": self.end}
 
     @classmethod
-    def from_dict(cls, data: dict) -> NonSpeechSpan:
+    def from_dict(cls, data: dict[str, Any]) -> NonSpeechSpan:
         return cls(start=data["start"], end=data["end"])
 
 
@@ -109,7 +109,7 @@ class VowelFormant:
     f3_median: float | None
     num_frames: int
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         return {
             "segment": self.segment.to_dict(),
             "f1_median": self.f1_median,
@@ -119,7 +119,7 @@ class VowelFormant:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> VowelFormant:
+    def from_dict(cls, data: dict[str, Any]) -> VowelFormant:
         return cls(
             segment=TranscriptSegment.from_dict(data["segment"]),
             f1_median=data["f1_median"],
@@ -151,8 +151,8 @@ class TranscriptResult:
     language: str | None = None
     method_version: str | None = None
 
-    def to_dict(self) -> dict:
-        data = {
+    def to_dict(self) -> dict[str, object]:
+        data: dict[str, object] = {
             "full_text": self.full_text,
             "segments": [s.to_dict() for s in self.segments],
             "model_name": self.model_name,
@@ -167,7 +167,7 @@ class TranscriptResult:
         return data
 
     @classmethod
-    def from_dict(cls, data: dict) -> TranscriptResult:
+    def from_dict(cls, data: dict[str, Any]) -> TranscriptResult:
         return cls(
             full_text=data["full_text"],
             segments=[TranscriptSegment.from_dict(s) for s in data["segments"]],

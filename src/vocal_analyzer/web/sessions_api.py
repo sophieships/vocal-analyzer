@@ -149,7 +149,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
     )
 
 
-def _errored_items(cursor: str | None, limit: int) -> list[dict]:
+def _errored_items(cursor: str | None, limit: int) -> list[dict[str, object]]:
     """List errored analyze jobs for the library's needs-attention group.
 
     Only the first page carries the errored group (there is no separate errored

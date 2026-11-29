@@ -6,13 +6,14 @@ import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from vocal_analyzer.storage.atomic import atomic_write_text
 
 logger = logging.getLogger(__name__)
 
 
-def read_legacy_history(path: Path) -> list[dict]:
+def read_legacy_history(path: Path) -> list[dict[str, Any]]:
     """Read the pre-jobs-store ``history.json`` session list (empty if absent)."""
     if not path.exists() or not path.read_text().strip():
         return []
