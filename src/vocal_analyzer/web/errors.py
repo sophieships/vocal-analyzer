@@ -204,3 +204,5 @@ CODE_BENCHMARK_RUN_CORRUPT = "benchmark_run_corrupt"
 CODE_NEURAL_UNAVAILABLE = "neural_unavailable"
 CODE_BACKUP_EXPORT_FAILED = "backup_export_failed"
 CODE_BACKUP_RESTORE_FAILED = "backup_restore_failed"
+
+API_ERROR_CODES = frozenset(value for name, value in globals().items() if name.startswith("CODE_"))
