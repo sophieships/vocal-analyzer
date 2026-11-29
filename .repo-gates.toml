@@ -110,10 +110,9 @@ tool = "knip"
 cwd = "web"
 target = 0
 
-# Read sites for the custom properties in the pre-redesign block of tokens.css.
 [metrics.metric."web.shipped_token_reads"]
 tool = "pattern"
-paths = ["web/ui-src", "src/vocal_analyzer/web/static"]
+paths = ["web/app", "web/ui-src", "src/vocal_analyzer/web/static"]
 pattern = '''(?:\bvar\(\s*|\bgetPropertyValue\(\s*["'`])--(?:amber-(?:deep|fill|ink)|azure|chalk|class-(?:androgynous|feminine|masculine)|f[123]|fog(?:-2)?|glow|grain|ink|line(?:-2)?|mint(?:-ink)?|raise|rust|vignette)(?![\w-])'''
 target = 0
 due = 2026-12-06
