@@ -53,31 +53,21 @@ export function shortBranch(branch?: string) {
   }
 
 export function metricCell(detail?: MetricDetail | null) {
-    if (!detail || detail.value === null || detail.value === undefined) {
-      return el('td', { text: '—' });
+    const status = detail?.status;
+    const metricClass = status === 'pass' || status === 'warn' || status === 'fail'
+      ? 'bench-metric-' + status : undefined;
+    if (detail?.value == null) {
+      return el('td', { class: metricClass, text: '—' });
     }
     const val = detail.value.toFixed(1);
-    if (detail.status === 'pass') {
-      const exp = detail.expected != null ? detail.expected.toFixed(1) : '?';
-      return el('td', { children: [
-        el('span', { class: 'bench-metric-pass', text: val }),
-        el('span', {
-          class: 'bench-metric-expected',
-          text: 'expected ' + exp + ' (±' + detail.allowed!.toFixed(1) + ')',
-        }),
-      ] });
+    if (!metricClass) {
+      return el('td', { text: val });
     }
-    if (detail.status === 'fail') {
-      const exp2 = detail.expected != null ? detail.expected.toFixed(1) : '?';
-      return el('td', { children: [
-        el('span', { class: 'bench-metric-fail', text: val }),
-        el('span', {
-          class: 'bench-metric-expected',
-          text: 'expected ' + exp2
-            + (detail.allowed != null ? ' (±' + detail.allowed.toFixed(1) + ')' : '')
-            + (detail.delta != null ? ', off by ' + detail.delta.toFixed(1) : ''),
-        }),
-      ] });
-    }
-    return el('td', { text: val });
+    const expected = detail.expected?.toFixed(1) ?? '?';
+    const tolerance = detail.allowed != null ? ' (±' + detail.allowed.toFixed(1) + ')' : '';
+    const offset = status !== 'pass' && detail.delta != null ? ', off by ' + detail.delta.toFixed(1) : '';
+    return el('td', { children: [
+      el('span', { class: metricClass, text: val }),
+      el('span', { class: 'bench-metric-expected', text: 'expected ' + expected + tolerance + offset }),
+    ] });
   }

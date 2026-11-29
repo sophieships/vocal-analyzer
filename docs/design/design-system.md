@@ -57,10 +57,14 @@ Rename map for the surface PRs:
 | `--class-*` | none: no surface draws the reference ranges |
 | `--line` | `--va-line` |
 
-`--va-line` also replaces `--line-2` for shared borders. The redesign uses
-flat surfaces and solid accent fills. The shipped palette remains for the
-benchmark styles and charts. Timeline and Compare share the redesign palette
-in `web/app/studio/timeline-palette.ts`.
+`--va-line` also replaces `--line-2` for shared borders. `--amber-deep`,
+`--azure`, `--f1` to `--f3`, `--glow`, `--grain`, `--vignette` and
+`--font-mono` have no direct successor. The redesign uses flat surfaces and
+solid accent fills. Benchmarks uses redesign tokens for its stylesheet, canvas
+charts, and inline styles. Benchmark outcomes use `--status-in-*` for pass,
+`--status-near-*` for warn, and `--status-out-*` for fail. The results table
+uses neutral text for the classification labels. Timeline and Compare share
+the redesign palette in `web/app/studio/timeline-palette.ts`.
 
 ## Theming
 
