@@ -112,7 +112,6 @@ def docs_page(slug: str) -> Response:
     return _serve_slug(slug)
 
 
-@docs_router.get("/api/docs", include_in_schema=False)
 async def swagger(request: Request) -> HTMLResponse:
     root = request.scope.get("root_path", "").rstrip("/")
     response = get_swagger_ui_html(
@@ -126,7 +125,6 @@ async def swagger(request: Request) -> HTMLResponse:
     return response
 
 
-@docs_router.get("/api/redoc", include_in_schema=False)
 async def redoc(request: Request) -> HTMLResponse:
     root = request.scope.get("root_path", "").rstrip("/")
     response = get_redoc_html(
@@ -139,8 +137,14 @@ async def redoc(request: Request) -> HTMLResponse:
     return response
 
 
-@docs_router.get(_OAUTH_REDIRECT_PATH, include_in_schema=False)
-async def swagger_oauth_redirect() -> HTMLResponse:
+async def swagger_oauth_redirect(_request: Request) -> HTMLResponse:
     response = get_swagger_ui_oauth2_redirect_html()
     response.headers["Content-Security-Policy"] = _API_DOCS_CSP
     return response
+
+
+docs_router.add_route("/api/docs", swagger, methods=["GET"], include_in_schema=False)
+docs_router.add_route("/api/redoc", redoc, methods=["GET"], include_in_schema=False)
+docs_router.add_route(
+    _OAUTH_REDIRECT_PATH, swagger_oauth_redirect, methods=["GET"], include_in_schema=False
+)
