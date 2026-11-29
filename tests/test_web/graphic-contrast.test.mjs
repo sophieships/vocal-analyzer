@@ -10,7 +10,7 @@ import { composite, contrast, parseColor, readTokensCss, themeTokens } from './t
 // A layer is a token name; a stack lists layers bottom first, so
 // ['--surface-0', '--gauge-bed'] is the gauge bed laid on the page.
 const GRAPHICS = [
-  { name: 'Practice contour target path', fg: ['--text-1'], opacity: 0.18, bg: ['--surface-0'], dark: 1.66, light: 1.45, todo: 'The composited target path is below 3:1' },
+  { name: 'Practice contour target path', fg: ['--text-1'], opacity: 0.18, bg: ['--surface-0'], dark: 1.66, light: 1.45, todo: 'The composited target path is below 3:1 (#1731)' },
   { name: 'Practice pitch contour trace and its dot', fg: ['--metric-pitch-ink'], bg: ['--surface-0'], dark: 9.92, light: 5.25 },
   { name: 'Practice resonance contour trace and its dot', fg: ['--metric-resonance-ink'], bg: ['--surface-0'], dark: 10.60, light: 5.91 },
   { name: 'Band-scale pitch dot against its ring', fg: ['--metric-pitch-ink'], bg: ['--surface-1'], dark: 9.07, light: 5.90 },
