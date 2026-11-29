@@ -83,10 +83,10 @@ test.describe('with a saved analysis', () => {
   test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
   test.afterAll(async () => { await server?.close(); });
   test.beforeEach(async ({ page }) => {
-    const file = backupFile([{
-      id: 'take-1', filename: 'take-1.wav', label: null, timestamp: '2026-10-01T00:00:00Z',
-      has_audio: true, result: SPEECH_REPORT,
-    }], { audio: readFileSync(SPEECH_WAV) });
+    const file = backupFile([
+      { id: 'take-1', filename: 'take-1.wav', label: null, timestamp: '2026-10-01T00:00:00Z', has_audio: true, result: SPEECH_REPORT },
+      { id: 'take-2', filename: 'take-2.wav', label: null, timestamp: '2026-10-02T00:00:00Z', has_audio: false, result: SPEECH_REPORT },
+    ], { audio: readFileSync(SPEECH_WAV) });
     await restoreBackup(page, server.url, file);
   });
 
@@ -106,11 +106,27 @@ test.describe('with a saved analysis', () => {
     await page.goto(server.url + '#recordings/take-1');
     const seek = page.getByRole('slider', { name: 'Seek within recording' });
     await agreeToRuntimeDownload(page, seek);
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
     await expect(seek).toBeEnabled();
     await expect(page.locator('#timeline-canvas')).toBeVisible();
     await expectAccessible(page);
     await seek.press('ArrowRight');
     await expect(seek).toHaveAttribute('aria-valuetext', '0:01 of 0:03');
+  });
+
+  test('keyboard seeking moves the timeline by report time without saved audio', async ({ page }) => {
+    await page.goto(server.url + '#recordings/take-2');
+    const seek = page.getByRole('slider', { name: 'Seek within recording' });
+    await agreeToRuntimeDownload(page, seek);
+    await expect(page.locator('#timeline-canvas')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
+    await expect(seek).toBeEnabled();
+    await expect(seek).toHaveAttribute('aria-valuetext', '0:00 of 0:03');
+    await seek.press('ArrowRight');
+    await expect(seek).toHaveAttribute('aria-valuetext', '0:01 of 0:03');
+    await expect(page.locator('#transcript-card .va-trow__word.is-current')).toHaveText('Danger');
+    await seek.press('End');
+    await expect(seek).toHaveAttribute('aria-valuetext', '0:03 of 0:03');
   });
 
   test('the document title follows the current view', async ({ page }) => {

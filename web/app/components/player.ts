@@ -17,6 +17,7 @@ interface PlayerProps {
   ids?: boolean;
   /** The transport stays in its place at every width and never docks as the play bar (the saved take's card). */
   inline?: boolean;
+  seekWithoutAudio?: boolean;
 }
 
 /** The transport's waveform bars. */
@@ -31,6 +32,7 @@ export function player(props: PlayerProps) {
   let available = false;
   let current = 0;
   let duration = 0;
+  const canSeek = () => duration > 0 && (available || props.seekWithoutAudio);
   let wave: ReturnType<typeof waveform> | null = null;
   const id = (name: string) => (props.ids ? { id: name } : {});
   const play = el('button', { class: 'va-player__play', attrs: { type: 'button', ...id('play-btn') },
@@ -52,12 +54,12 @@ export function player(props: PlayerProps) {
 
   function seekFromPointer(clientX: number) {
     const rect = scrub.getBoundingClientRect();
-    if (rect.width <= 0 || !duration) return;
+    if (rect.width <= 0 || !canSeek()) return;
     props.onSeek(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * duration);
   }
   let dragging = false;
   scrub.addEventListener('pointerdown', event => {
-    if (!available) return;
+    if (!canSeek()) return;
     dragging = true;
     if (scrub.setPointerCapture && event.pointerId != null) scrub.setPointerCapture(event.pointerId);
     seekFromPointer(event.clientX);
@@ -66,7 +68,7 @@ export function player(props: PlayerProps) {
   scrub.addEventListener('pointerup', () => { dragging = false; });
   scrub.addEventListener('pointercancel', () => { dragging = false; });
   scrub.addEventListener('keydown', event => {
-    if (!available || !duration) return;
+    if (!canSeek()) return;
     const next = props.keyTime(event.key, event.shiftKey, current, duration);
     if (next === null) return;
     event.preventDefault();
@@ -84,6 +86,7 @@ export function player(props: PlayerProps) {
     fill.style.width = pct;
     knob.style.left = pct;
     wave?.setProgress(duration > 0 ? current / duration : 0);
+    scrub.setAttribute('aria-disabled', String(!canSeek()));
     scrub.setAttribute('aria-valuemax', String(Math.round(duration)));
     scrub.setAttribute('aria-valuenow', String(Math.round(current)));
     scrub.setAttribute('aria-valuetext', props.clock(current) + ' of ' + props.clock(duration));
@@ -97,10 +100,9 @@ export function player(props: PlayerProps) {
     if (speed) speed.disabled = !on;
     if (loop) loop.disabled = !on || !loopable;
     of.hidden = !on;
-    scrub.setAttribute('aria-disabled', on ? 'false' : 'true');
     setPlaying(false);
-    if (on) setTime(current, duration);
-    else {
+    setTime(current, duration);
+    if (!on) {
       setText(now, 'No audio');
       setText(total, '');
     }
