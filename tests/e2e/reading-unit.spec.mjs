@@ -2,10 +2,11 @@
 // and the transport under its lanes, pinned to the window's foot while its place is below the edge. On a phone the transport is the play bar docked on the tab
 // bar, and the timeline docks above it while the transcript is on screen. The fixture report has
 // one phrase; its recording is one second of silence.
+import { contrast } from '../test_web/token-contrast.mjs';
 import { expect, test } from './fixtures.mjs';
 import { openFoldReading } from './phone-fold.mjs';
 import { assembleRelease, site } from './releases.mjs';
-import { longSpeechReport, untranscribedReport } from './seed.mjs';
+import { longSpeechReport, SPEECH_REPORT, untranscribedReport } from './seed.mjs';
 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
@@ -15,6 +16,21 @@ const bottomOf = (page, id) => page.evaluate(id => document.getElementById(id).g
 const topOf = (page, id) => page.evaluate(id => document.getElementById(id).getBoundingClientRect().top, id);
 const showTranscript = page => page.locator('#transcript-card')
   .evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+
+for (const theme of ['light', 'dark']) {
+  test(`a transcript phrase at 0% inside keeps a visible track in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript(choice => { localStorage.setItem('va-theme', choice); }, theme);
+    const report = structuredClone(SPEECH_REPORT);
+    report.timeline.pitch_contour = [[0.5, 120], [1, 120], [1.5, 120], [2, 120]];
+    await openFoldReading(page, server.url, { width: 1280, height: 800 }, report);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const transcript = page.locator('#transcript-card');
+    await expect(transcript.getByText('0% inside', { exact: true })).toBeVisible();
+    const [track, surface] = await transcript.locator('.va-trow__bar').evaluate(bar =>
+      [bar, document.body].map(node => getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number)));
+    expect(contrast(track, surface)).toBeGreaterThanOrEqual(3);
+  });
+}
 
 test('from 640 px the transcript, the timeline and the transport stack in that order, and a short transcript gives its room to the lanes', async ({ page }) => {
   // 780 px keeps the lanes under their most, 1.4 times full (364 px), which would end the unit
