@@ -135,7 +135,7 @@ function effects(host: SavedFollowHost, jobId: string, name: string, player: Car
 
 async function playAudio(jobId: string, player: CardPlayer, signal: AbortSignal) {
   try {
-    const artifact = await application.sessionAudio(jobId);
+    const artifact = await application.sessionAudio(jobId, signal);
     if (signal.aborted) { artifact.release(); return; }
     await player.attach(artifact, signal);
   } catch (error) {

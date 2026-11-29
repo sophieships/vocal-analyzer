@@ -1,3 +1,4 @@
+import { APP_CANCELED } from '../shared/cancellation';
 import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
 import { PackageInUseError, PackageUnsupportedError, WorkerControlError } from './errors';
 import { errorMessage } from '../shared/dom-helpers';
@@ -104,7 +105,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
       }
     })();
   });
-  cancel.addEventListener('click', () => controller?.abort());
+  cancel.addEventListener('click', () => controller?.abort(APP_CANCELED));
   remove.addEventListener('click', () => {
     remove.disabled = true;
     const removePackage = options.remove ?? (() => installer.remove(options.id).then(() => true));

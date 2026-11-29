@@ -165,16 +165,21 @@ def test_the_head_names_the_page_the_save_model_and_the_build(
     assert loaded["saveButtons"] == 0
 
 
-@pytest.mark.parametrize("scenario", ["load_fails_then_retry", "config_read_throws_then_retry"])
+@pytest.mark.parametrize(
+    ("scenario", "code"),
+    [("load_fails_then_retry", " Error code NETWORK_ERROR"), ("config_read_throws_then_retry", "")],
+)
 def test_a_failed_load_clears_the_outline_and_offers_a_retry(
-    settings_page: dict[str, dict], scenario: str
+    settings_page: dict[str, dict], scenario: str, code: str
 ) -> None:
     rendered = settings_page[scenario]
     failed = rendered["snaps"]["failed"]
     assert failed["loadingShown"] is False
     assert failed["mainHidden"] is False
-    assert failed["loadNotice"] is not None and failed["loadNotice"].startswith(
-        "Settings load failed"
+    assert failed["loadNotice"] == (
+        "Settings load failedYour saved settings couldn't be read, "
+        "so they can't be changed until they load."
+        f"{code}Try again"
     )
     assert failed["bodyHidden"] is True
     assert rendered["loadNotice"] is None

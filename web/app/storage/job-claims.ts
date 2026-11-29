@@ -5,6 +5,7 @@
  */
 import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
+import { APP_CANCELED } from '../shared/cancellation';
 import { validateProvenance } from './types';
 import { jobRows, request, transaction } from './database';
 import { holdLock } from '../shared/web-locks';
@@ -107,7 +108,7 @@ export class ClaimWatch {
       .catch(error => { if (!this.closing.signal.aborted) console.warn(`Could not watch the analysis of job ${id} in another tab.`, error); })
       .finally(() => this.watched.delete(id));
   }
-  close(): void { this.closing.abort(); }
+  close(): void { this.closing.abort(APP_CANCELED); }
   private async awaitClaimEnd(id: string): Promise<void> {
     const signal = this.closing.signal;
     for (;;) {

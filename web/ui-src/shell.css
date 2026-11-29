@@ -383,7 +383,7 @@
   }
 
   /* — First run (web/app/first-run.ts): full screen, in place of the shell and the pages — */
-  html[data-first-run] body > :not(.va-first-run) {
+  html[data-first-run] body > :not(.va-first-run, #app-error-notice) {
     display: none !important;
   }
   html[data-first-run] body {
