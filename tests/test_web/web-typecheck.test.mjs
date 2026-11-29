@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempDisposableSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -8,10 +9,9 @@ import test from 'node:test';
 const root = resolve(import.meta.dirname, '../..');
 const ceiling = 'tests/test_web/typecheck-ceiling.txt';
 
-function project(t) {
-  const temp = mkdtempDisposableSync(join(tmpdir(), 'web-typecheck-'));
-  t.after(temp.remove);
-  const { path: cwd } = temp;
+async function project(t) {
+  const cwd = await mkdtemp(join(tmpdir(), 'web-typecheck-'));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, 'tests/test_web'), { recursive: true });
   for (const path of ['.repo-gates.toml', 'Makefile', 'package.json', 'tsconfig.tests.json']) {
     cpSync(join(root, path), join(cwd, path));
@@ -30,13 +30,13 @@ function project(t) {
   git('add', '--', ceiling);
   const base = git('write-tree').toString().trim();
   return {
-    write,
+    cwd, write,
     check: (...options) => spawnSync('make', [...options, 'web-typecheck', 'NODE_DEPS=', `BASE_REF=${base}`], { cwd, encoding: 'utf8' }),
   };
 }
 
-test('web-typecheck accepts existing test errors and fails when a test adds a wrong type', t => {
-  const { write, check } = project(t);
+test('web-typecheck accepts existing test errors and fails when a test adds a wrong type', async t => {
+  const { write, check } = await project(t);
   const within = check();
   assert.equal(within.status, 0, within.stderr);
 
@@ -46,8 +46,9 @@ test('web-typecheck accepts existing test errors and fails when a test adds a wr
   assert.match(over.stdout + over.stderr, /probe\.ts\(1,14\): error TS2322/);
 });
 
-test('web-typecheck rejects an increased ceiling even when the error count fits', t => {
-  const { write, check } = project(t);
+test('web-typecheck rejects an increased ceiling even when the error count fits', async t => {
+  const { cwd, write, check } = await project(t);
+  t.after(() => assert.equal(existsSync(cwd), false));
   write(ceiling, '2\n');
 
   const raised = check();
@@ -56,8 +57,8 @@ test('web-typecheck rejects an increased ceiling even when the error count fits'
   assert.match(raised.stdout + raised.stderr, /ceiling increased from 1 to 2/);
 });
 
-test('nested web-typecheck uses the installed dependencies when the lockfile is newer', t => {
-  const { check } = project(t);
+test('nested web-typecheck uses the installed dependencies when the lockfile is newer', async t => {
+  const { check } = await project(t);
 
   const plan = check('--dry-run', '--assume-new=package-lock.json');
 
