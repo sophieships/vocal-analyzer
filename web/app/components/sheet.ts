@@ -146,7 +146,7 @@ export function openSheet(props: SheetProps): { panel: HTMLDialogElement; close(
     lifetime.abort();
     observer.disconnect();
     resize?.disconnect();
-    const restore = restoreFocus && hash === doc.location?.hash && historyState === doc.defaultView?.history.state;
+    const restore = restoreFocus && hash === doc.location?.hash && historyState === doc.defaultView?.history?.state;
     const underlying = restore ? topSheet(doc) : undefined;
     for (const [node, placement] of notices) {
       if (node.parentNode === noticeSlot && placement.marker.isConnected) {
