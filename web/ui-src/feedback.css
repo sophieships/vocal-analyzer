@@ -157,22 +157,16 @@
   }
 
   /* — Bottom sheet, and the popover it becomes on desktop — */
-  .va-sheet-layer {
-    position: fixed;
-    inset: 0;
-    z-index: 70;
-  }
-  .va-scrim {
-    position: absolute;
-    inset: 0;
+  .va-sheet::backdrop {
     background: var(--scrim);
   }
   .va-sheet {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: grid;
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    border: 0;
     gap: var(--space-3);
     max-height: 85vh;
     overflow-y: auto;
@@ -183,6 +177,9 @@
     box-shadow: var(--shadow-sheet);
     font-family: var(--va-font-sans);
     animation: va-sheet-in var(--dur-sheet) var(--ease);
+  }
+  .va-sheet[open] {
+    display: grid;
   }
   .va-sheet:focus-visible {
     outline: none;
@@ -207,7 +204,7 @@
     border-radius: var(--radius-card);
     animation: none;
   }
-  .va-sheet-layer:has(.va-sheet--anchored) .va-scrim {
+  .va-sheet--anchored::backdrop {
     background: transparent;
   }
   .va-sheet--anchored .va-sheet__handle {

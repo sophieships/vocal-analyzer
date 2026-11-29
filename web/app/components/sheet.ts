@@ -18,49 +18,45 @@ interface SheetProps {
   onClose?(): void;
 }
 
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex="0"]';
-
 // Bottom sheet: the base of the Confirm, action and Explain sheets. A modal dialog on a
 // full-screen scrim with a handle; focus moves in and Tab stays inside. Esc or one tap on the
 // scrim closes it and focus returns to the opener. Wider than 640 px the same content opens as
 // a popover anchored to the opener. Event: onClose, once, however it closed.
-export function openSheet(props: SheetProps): { panel: HTMLElement; close(): void } {
-  const panel = el('div', {
+export function openSheet(props: SheetProps): { panel: HTMLDialogElement; close(): void } {
+  const panel = el('dialog', {
     class: 'va-sheet' + (props.className ? ' ' + props.className : ''),
-    attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': props.label, tabindex: '-1' },
+    attrs: { 'aria-label': props.label },
     children: [el('span', { class: 'va-sheet__handle', attrs: { 'aria-hidden': 'true' } }), ...props.content],
   });
-  const layer = el('div', { class: 'va-sheet-layer', children: [
-    el('div', { class: 'va-scrim', on: { click: () => close() } }), panel,
-  ] });
-  let open = true;
-  function close() {
-    if (!open) return;
-    open = false;
-    document.removeEventListener('keydown', onKey, true);
-    layer.remove();
+
+  const lifetime = new window.AbortController();
+  const { signal } = lifetime;
+  panel.addEventListener('close', () => {
+    lifetime.abort();
+    panel.remove();
     if (props.opener?.isConnected) props.opener.focus();
     props.onClose?.();
+  }, { signal });
+
+  // Backdrop events target the dialog itself, as do presses in its padding.
+  function outsidePanel(event: MouseEvent) {
+    if (event.target !== panel) return false;
+    const { left, right, top, bottom } = panel.getBoundingClientRect();
+    return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
   }
-  function onKey(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      close();
-    } else if (event.key === 'Tab') {
-      const stops = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const at = stops.indexOf(document.activeElement as HTMLElement);
-      const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1);
-      event.preventDefault();
-      (stops[next] || panel).focus();
-    }
-  }
+  let startedOutside = false;
+  panel.addEventListener('pointerdown', event => { startedOutside = outsidePanel(event); }, { signal });
+  panel.addEventListener('click', event => {
+    if (startedOutside && outsidePanel(event)) panel.close();
+  }, { signal });
+
   if (props.anchored !== false) anchor(panel, props.opener, props.explains ?? props.opener);
-  document.addEventListener('keydown', onKey, true);
-  document.body.appendChild(layer);
+  if (props.initialFocus) props.initialFocus.autofocus = true;
+  document.body.appendChild(panel);
+  panel.showModal();
   unanchorIfClipped(panel);
   if (props.explains && !panel.classList.contains('va-sheet--anchored')) keepAbove(panel, props.explains);
-  (props.initialFocus || panel.querySelector<HTMLElement>(FOCUSABLE) || panel).focus();
-  return { panel, close };
+  return { panel, close: () => panel.close() };
 }
 
 // The popover opens under what it explains (the opener, or the row given as `explains`), or over

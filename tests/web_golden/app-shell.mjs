@@ -10,6 +10,7 @@ import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { JSDOM, ResourceLoader } from "jsdom";
 
 import { installFetchClasses } from "./boot-fetch.mjs";
+import installDialogStub from "./dialog-stub.cjs";
 import { appHtml, appScript } from "./module-entry.mjs";
 
 // An http origin: the routes module rewrites a legacy or empty hash with history.replaceState,
@@ -81,6 +82,7 @@ export function holdTimeouts(window, delay) {
 // requestAnimationFrame run as a microtask so paints happen in a fixed order.
 function installShellStubs(window) {
   installFetchClasses(window);
+  installDialogStub(window);
   window.indexedDB = new IDBFactory();
   window.IDBKeyRange = IDBKeyRange;
   window.TextEncoder = TextEncoder;

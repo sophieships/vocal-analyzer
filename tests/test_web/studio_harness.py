@@ -51,6 +51,7 @@ const fs = require('fs');
 const path = require('path');
 
 const appDir = path.resolve('web/app');
+const installDialogStub = require(path.resolve('tests/web_golden/dialog-stub.cjs'));
 const inputs = JSON.parse(process.argv[2]);
 
 function freshWindow() {
@@ -65,6 +66,7 @@ function freshWindow() {
     { url: 'http://localhost/#recordings', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
+  installDialogStub(window);
   // jsdom has no layout; the scroll positions the page asks for are recorded instead.
   window.scrolls = [];
   window.scrollTo = (x, y) => { window.scrolls.push(y); };
@@ -193,7 +195,7 @@ const SCENARIOS = {
       const row = info.closest('.va-measure');
       info.focus();
       info.click();
-      const sheet = window.document.querySelector('[role="dialog"]');
+      const sheet = window.document.querySelector('dialog[open]');
       const read = {
         explain: info.getAttribute('aria-label'),
         cell: row && [...row.children].map((part) => part.textContent),
@@ -206,9 +208,8 @@ const SCENARIOS = {
           text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'),
         })),
       };
-      const escape = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-      window.document.dispatchEvent(escape);
-      read.closed = !window.document.querySelector('[role="dialog"]');
+      sheet.requestClose();
+      read.closed = !window.document.querySelector('dialog[open]');
       read.focusBack = window.document.activeElement === info;
       return read;
     });
@@ -275,7 +276,7 @@ const SCENARIOS = {
     const doc = window.document;
     const hero = doc.querySelector('#studio-top .va-band-scale[data-metric="pitch"]');
     hero.querySelector('button.va-explain').click();
-    const sheet = doc.querySelector('[role="dialog"]');
+    const sheet = doc.querySelector('dialog[open]');
     return {
       dot: hero.querySelector('.bs-dot').getAttribute('data-confidence'),
       chip: hero.querySelector('.va-chip')?.textContent ?? null,
