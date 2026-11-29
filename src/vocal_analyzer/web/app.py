@@ -28,7 +28,7 @@ from vocal_analyzer import __version__
 from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
 from vocal_analyzer.storage.atomic import try_lock_root
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, uploads
 from vocal_analyzer.web.analysis_workers import AnalysisResources
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.backup_api import backup_router
@@ -329,6 +329,7 @@ def create_app(
     app.middleware("http")(_add_security_headers)
     analysis_resources = AnalysisResources(job_store, executor)
     app.add_middleware(analysis_runtime.AnalysisResourcesMiddleware, resources=analysis_resources)
+    app.add_middleware(uploads.DisconnectRecorder)  # outside every @app.middleware layer
     # Added last, so it runs first: a request for another host reaches no other code.
     app.add_middleware(
         HostAllowlistMiddleware,
