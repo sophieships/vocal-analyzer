@@ -115,6 +115,14 @@ needs fixing.
 - A change to `ApplicationOperations` ships in both adapters, or the browser adapter
   throws `CAPABILITY_UNAVAILABLE` for it and the PR body names the gap and its issue.
 
+## Migrations
+
+A migration replaces one form of code with another. Start one only when three things exist:
+a lint rule that rejects the old form in new and changed code; a count of the remaining old
+sites, kept by an ESLint suppressions file or a repo-gates metric, that can only fall; and a
+codemod or a finish date on the tracker. A pull request that removes old sites lowers the
+baseline in the same commit.
+
 ## Design
 
 - The redesign spec in `docs/design/redesign/` describes UI that ships surface by
