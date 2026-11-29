@@ -154,23 +154,6 @@ test('canceling a sheet calls onClose once and returns focus to its opener', () 
   assert.equal(doc.activeElement, from);
 });
 
-test('Tab reaches an editable textarea and skips a hidden control in a sheet', () => {
-  const from = opener();
-  const save = doc.createElement('button');
-  const hidden = doc.createElement('div');
-  hidden.hidden = true;
-  hidden.append(doc.createElement('input'));
-  const notes = doc.createElement('textarea');
-  openSheet({ label: 'Notes', opener: from, content: [save, hidden, notes] });
-  assert.equal(doc.activeElement, save);
-  press('Tab');
-  assert.equal(doc.activeElement, notes);
-  press('Tab');
-  assert.equal(doc.activeElement, save);
-  press('Escape');
-  assert.equal(doc.activeElement, from);
-});
-
 test('the explain sheet keeps its order and lights the catalog tier of each metric', () => {
   const read = (key: string) => {
     openExplainSheet({

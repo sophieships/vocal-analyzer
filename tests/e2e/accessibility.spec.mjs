@@ -39,7 +39,9 @@ test('the open Take settings sheet has no serious or critical accessibility viol
 test('the sheet contains keyboard focus and returns it to the opener on Escape', async ({ page }) => {
   await page.goto('/#practice');
   const opener = page.getByRole('button', { name: 'Take settings', exact: true });
+  const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(opener).toBeVisible();
+  await expect(start).toBeEnabled();
   for (let tabs = 0; tabs < 30 && !await opener.evaluate(node => node === document.activeElement); tabs++) {
     await page.keyboard.press('Tab');
   }
@@ -47,9 +49,8 @@ test('the sheet contains keyboard focus and returns it to the opener on Escape',
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog', { name: 'Take settings' });
   const close = sheet.getByRole('button', { name: 'Close' });
-  const background = page.locator('#practice-view');
+  await start.evaluate(button => button.focus());
   await expect(close).toBeFocused();
-  await expect(background).toHaveAttribute('inert', '');
   await page.keyboard.press('Tab');
   await expect(sheet.getByRole('button', { name: 'Guide', exact: true })).toBeFocused();
   for (let tabs = 0; tabs < 15 && !await close.evaluate(node => node === document.activeElement); tabs++) {
@@ -65,7 +66,8 @@ test('the sheet contains keyboard focus and returns it to the opener on Escape',
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(opener).toBeFocused();
-  await expect(background).not.toHaveAttribute('inert', '');
+  await start.focus();
+  await expect(start).toBeFocused();
 });
 
 test('browser Back dismisses the sheet and restores the background', async ({ page }) => {
@@ -74,7 +76,6 @@ test('browser Back dismisses the sheet and restores the background', async ({ pa
   const sheet = await openTakeSettings(page);
   await page.goBack();
   await expect(sheet).toHaveCount(0);
-  await expect(page.locator('#settings-view')).not.toHaveAttribute('inert', '');
   await expect(page.getByRole('group', { name: 'Resonance unit' })).toBeVisible();
 });
 

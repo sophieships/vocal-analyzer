@@ -9,13 +9,14 @@ test.beforeAll(async () => {
   app = await startInstalledApp();
   probe = await bundleModule({ contents: `
     import './web/app/main';
+    import { showAppError } from './web/app/components/app-error-notice';
     import { openSheet } from './web/app/components/sheet';
     import { confirmSheet } from './web/app/components/confirm-sheet';
     import { confirmRuntimeDownload } from './web/app/runtime-consent';
     import { installDevice } from './web/app/application/bootstrap';
     import { studioNotices } from './web/app/studio/studio-notices';
     import { pendingDeletes } from './web/app/pending-deletes';
-    window.sheetProbe = { openSheet, confirmSheet, confirmRuntimeDownload, installDevice, studioNotices, pendingDeletes };
+    window.sheetProbe = { showAppError, openSheet, confirmSheet, confirmRuntimeDownload, installDevice, studioNotices, pendingDeletes };
   ` });
 });
 test.afterAll(async () => { await app?.close(); });
@@ -187,32 +188,97 @@ test('removing an open panel settles once and returns focus to its connected ope
   })).toEqual({ count: 1, open: false });
 });
 
-test('page alerts and Undo take keyboard focus inside a sheet and return to the page', async ({ page }) => {
+test('Tab skips hidden controls and reaches an editable textarea', async ({ page }) => {
+  await openProbe(page);
+  await page.evaluate(() => {
+    const save = document.createElement('button');
+    save.textContent = 'Save';
+    const hidden = document.createElement('div');
+    hidden.hidden = true;
+    hidden.append(document.createElement('input'));
+    const notes = document.createElement('textarea');
+    notes.setAttribute('aria-label', 'Notes');
+    window.sheetProbe.openSheet({
+      label: 'Edit notes', opener: document.querySelector('#studio-top .va-explain'), content: [save, hidden, notes],
+    });
+  });
+  const sheet = page.getByRole('dialog', { name: 'Edit notes' });
+  const save = sheet.getByRole('button', { name: 'Save' });
+  await expect(save).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sheet.getByRole('textbox', { name: 'Notes' })).toBeFocused();
+  await page.keyboard.type('Keep this take.');
+  await expect(sheet.getByRole('textbox', { name: 'Notes' })).toHaveValue('Keep this take.');
+  await page.keyboard.press('Tab');
+  await expect(save).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(pitch(page)).toBeFocused();
+});
+
+test('browser Back closes a sheet in All measurements and focuses the reading', async ({ page }) => {
+  await openSample(page);
+  const open = page.getByRole('button', { name: 'All measurements', exact: true });
+  await open.press('Enter');
+  const measurements = page.getByRole('region', { name: 'All measurements' });
+  await measurements.getByRole('button', { name: 'Explain pitch', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Pitch' });
+  await expect(sheet).toBeVisible();
+
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(measurements).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
+test('a Recordings notice and Undo take keyboard focus inside a sheet and return to the page', async ({ page }) => {
   await openProbe(page);
   await pitch(page).click();
   const sheet = page.getByRole('dialog', { name: 'Pitch' });
   await page.evaluate(() => {
     window.sheetProbe.studioNotices(document.querySelector('#studio-notices'), {
       retry() {}, remove() {}, cancel() {},
-    }).problem('Could not save the recording', 'Try again from Recordings.');
+    }).warn('One file skipped', 'Only audio files can be analyzed.');
     window.sheetProbe.pendingDeletes.defer({
       keys: ['sheet-notice-test'], label: 'Test recording',
       hide() {}, restore() {}, commit: async () => {},
     });
   });
-  const alert = sheet.getByRole('alert');
-  await expect(alert).toContainText('Could not save the recording');
-  const dismiss = alert.getByRole('button', { name: 'Dismiss' });
+  const notice = sheet.getByRole('status').filter({ hasText: 'One file skipped' });
+  const dismiss = notice.getByRole('button', { name: 'Dismiss' });
   await page.keyboard.press('Tab');
   await expect(dismiss).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(sheet.getByRole('button', { name: 'Undo', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#studio-notices').getByRole('alert')).toContainText('Could not save the recording');
+  const pageNotice = page.locator('#studio-notices').getByRole('status').filter({ hasText: 'One file skipped' });
+  await expect(pageNotice).toBeVisible();
   await expect(page.locator('body > .va-undo').getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
   await expect(dismiss).toHaveCount(0);
-  await page.locator('#studio-notices').getByRole('button', { name: 'Dismiss' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Could not save the recording' })).toHaveCount(0);
+  await pageNotice.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(pageNotice).toHaveCount(0);
+});
+
+test('an app error is announced in the sheet, focuses Dismiss and returns below the page header', async ({ page }) => {
+  await openProbe(page);
+  await pitch(page).click();
+  const sheet = page.getByRole('dialog', { name: 'Pitch' });
+  await page.evaluate(() => {
+    window.sheetProbe.showAppError('Could not save the recording', 'Try again from Recordings.');
+  });
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  const alert = sheet.getByRole('alert');
+  await expect(alert).toMatchAriaSnapshot(`
+    - alert:
+      - paragraph: Could not save the recording
+      - paragraph: Try again from Recordings.
+      - button "Dismiss"
+  `);
+  await expect(alert.getByRole('button', { name: 'Dismiss' })).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.locator('body > header + #app-error-notice').getByRole('alert')).toContainText('Could not save the recording');
 });
 
 test('a sheet blocks the file-drop overlay and cancels file drops', async ({ page }) => {

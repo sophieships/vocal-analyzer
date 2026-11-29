@@ -1,5 +1,6 @@
 import { el } from '../shared/dom-helpers';
 import { notice } from './notice';
+import { hasOpenSheet, placeSheetNotice } from './sheet';
 
 let appErrorSlot: HTMLDivElement | undefined;
 
@@ -18,5 +19,7 @@ export function showAppError(title: string, caption: string): HTMLElement {
     if (header) header.after(slot);
     else document.body.prepend(slot);
   }
+  placeSheetNotice(slot);
+  if (hasOpenSheet()) node.querySelector('button')?.focus();
   return node;
 }
