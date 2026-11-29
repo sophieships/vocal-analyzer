@@ -103,7 +103,10 @@ function rowContext(): RowContext {
     selecting: select.active(), selected: select.selected, withTime: state.withTime, targets: state.targets,
     nearMargins: state.nearMargins, busy: state.busy, onSelect, onRetry, onCancel, onReanalyze,
     onToggle: id => { select.toggle(id); rowOf(id)?.querySelector<HTMLElement>('.va-row__main')?.focus(); },
-    onDelete: id => { const at = indexOf(id); void select.askDelete([id], document.activeElement as HTMLElement | null).then(deleted => { if (deleted) focusAfterDelete(at); }); },
+    onDelete: (id, {opener}) => {
+      const at = indexOf(id);
+      void select.askDelete([id], opener).then(deleted => { if (deleted) focusAfterDelete(at); });
+    },
   };
 }
 
