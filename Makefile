@@ -127,8 +127,9 @@ web-build: $(NODE_DEPS) ## Build the frontend (Tailwind CSS, then Vite) for Fast
 	npm run build
 
 .PHONY: web-typecheck
-web-typecheck: $(NODE_DEPS) ## Strict-check migrated TypeScript modules
+web-typecheck: $(NODE_DEPS) ## Type-check the application and enforce the test diagnostic ceiling
 	npm run typecheck
+	node tests/test_web/check-test-types.mjs "$(BASE_REF)"
 
 .PHONY: web-test
 web-test: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
