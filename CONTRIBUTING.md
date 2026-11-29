@@ -74,7 +74,7 @@ as a regression.
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
 | `pvqd-pilot-baseline.yml` (weekly, manual) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
-| `dependency-audit.yml` (weekly) | `make audit-deps` |
+| `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps` |
 
 Pull requests from forks run on GitHub-hosted runners, and a maintainer approves the
 first workflow run of each new contributor.
