@@ -1,82 +1,6 @@
-/*
- * Design tokens. This first block is the shipped, pre-redesign palette (described
- * below); it stays until the last redesigned surface stops reading it. The redesign's
- * tokens (docs/design/redesign/) start at "Redesign tokens" further down.
- *
- * Both palettes use plain custom properties so CSS and canvas readers can
- * resolve them. theme.js sets data-theme before paint.
- */
-:root,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --ink: #0e1014; /* page surface */
-  --raise: #15181f; /* faint raised (dropzone interior, hover) */
-  --line: #262c38; /* engraved hairline */
-  --line-2: #333b49;
-  --chalk: #ecedf1; /* primary text */
-  --fog: #9aa1b1; /* secondary */
-  /* Dim labels carry instructions and eyebrow copy, so they must still clear
-     WCAG AA small-text contrast: 5.2:1 on --ink, 4.9:1 on --raise (the old
-     #6b7383 measured 3.99:1 — UX review N2). */
-  --fog-2: #7d8699;
-  --amber-fill: #f2b33d; /* signal — fills/meters */
-  --amber-ink: #f2b33d; /* signal — text/links (contrast-safe per theme) */
-  --amber-deep: #b97f1c;
-  --mint: #3fd8a4; /* on-target — fills/bands */
-  --mint-ink: #4fe0ae; /* on-target — text */
-  --rust: #e8675f;
-  --azure: #5aa0e6;
-  --f1: #5aa0e6; /* formant track colors (timeline / vowel space) */
-  --f2: #f2b33d;
-  --f3: #e8675f;
-  /* Gender-classification text (benchmark tables). On --ink / --raise:
-     masculine 5.7:1 / 5.3:1, androgynous 10.9:1 / 10.2:1, feminine
-     5.7:1 / 5.3:1. */
-  --class-masculine: #4a90d9;
-  --class-androgynous: #e6c04a;
-  --class-feminine: #e0609a;
-  --glow: rgba(242, 179, 61, 0.1);
-  --grain: 0.045;
-  --vignette: rgba(0, 0, 0, 0.35);
-}
-
-[data-theme="light"] {
-  color-scheme: light;
-  --ink: #f4f1ea; /* warm drafting paper */
-  --raise: #fbf9f3;
-  --line: #ded8cb; /* warm hairline */
-  --line-2: #cac3b2;
-  --chalk: #23262c; /* ink */
-  --fog: #585b60;
-  /* 4.7:1 on the cream --ink, 5.1:1 on --raise; the old #8c887e measured
-     3.14:1 — the worst AA failure in the UX review (N2). */
-  --fog-2: #6f6b5e;
-  --amber-fill: #e0a52e;
-  --amber-ink: #976310; /* deep ocher — readable on paper */
-  --amber-deep: #b07614;
-  --mint: #2bb082;
-  --mint-ink: #156f52;
-  --rust: #c5524a;
-  --azure: #3c73bd;
-  --f1: #3c73bd;
-  --f2: #b07614;
-  --f3: #c5524a;
-  /* Same hues, darkened for paper. On --ink / --raise: masculine
-     4.7:1 / 5.0:1, androgynous 5.1:1 / 5.5:1, feminine 5.3:1 / 5.6:1. */
-  --class-masculine: #2f6db3;
-  --class-androgynous: #7f6200;
-  --class-feminine: #b0336d;
-  --glow: rgba(224, 165, 46, 0.12);
-  --grain: 0.05;
-  --vignette: rgba(120, 110, 90, 0.05);
-}
-
 /* ---------------------------------------------------------------------------
    Redesign tokens (docs/design/redesign/). Each name is the code syntax of a
-   variable in the Figma Design System. They sit beside the shipped tokens
-   above until the last redesigned surface ships; docs/design/design-system.md
-   maps old names to new. docs/design/redesign/README.md lists the names
-   that carry a `va-` prefix.
+   variable in the Figma Design System. The spec lists the names with a `va-` prefix.
    Canvas colors stay solid 6-digit hex; translucent tokens are rgba().
    --------------------------------------------------------------------------- */
 :root {
@@ -131,6 +55,7 @@
 
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   --surface-0: #141319; --surface-1: #1d1c24; --surface-2: #28272f; --va-line: #36353f;
   --text-1: #f1eff4; --text-2: #b4b1bc; --text-3: #948f9c;
   --accent-ink: #f1eff4; --accent-fill: #f1eff4; --accent-on: #141319; /* the accent is ink */
@@ -148,6 +73,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --surface-0: #f2f1f6; --surface-1: #ffffff; --surface-2: #e8e6ee; --va-line: #d6d3de;
   --text-1: #1b1a21; --text-2: #56545f; --text-3: #66636f;
   --accent-ink: #1b1a21; --accent-fill: #1b1a21; --accent-on: #ffffff;

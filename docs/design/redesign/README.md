@@ -25,9 +25,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 The redesign ships surface by surface. For a redesigned surface the spec leads and the code follows.
 
 - A PR that changes a redesigned surface's behavior amends the spec in the same PR.
-- Old and new CSS coexist during the rollout. Each surface PR deletes the old CSS rules that surface stops using.
-- Every value in the design system is a CSS custom property alongside the shipped tokens. The [design system](../design-system.md) maps the shipped names to the redesign names.
-- The app builds and ships the component stylesheet. The design canvas uses an export.
+- The [design system](../design-system.md) describes the CSS custom properties. The app builds and ships the component stylesheet, and the design canvas uses an export.
 
 **End state.** When the last surface ships, the redesign design system folds into the [design system](../design-system.md), and the rollout spec is retired.
 

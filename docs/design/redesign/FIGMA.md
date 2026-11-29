@@ -8,7 +8,7 @@ The Figma files are in one folder in the maintainer's Figma account and are not 
 | Vocal Analyzer — App | Screens built from library instances, one page per surface (Home, Studio, Practice, Settings & first run, System states), plus Explorations and Archive. |
 | Vocal Analyzer — Flows & feedback | FigJam: user flows, the feedback inbox and open questions. For thinking and sticky notes, not final designs. |
 
-Source of truth: the [redesign spec](README.md) and the shipped design tokens win over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
+Source of truth: the [redesign spec](README.md) and the app's design tokens win over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
 
 ## How the folder is organized, and why
 

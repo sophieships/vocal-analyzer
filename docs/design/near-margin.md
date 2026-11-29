@@ -90,8 +90,7 @@ for #905.
 | Outside | 46 Hz under your band | Median 119 Hz — 46 Hz under your 165–255 Hz target band |
 
 Sides are "under" and "over" on every surface. A distance that rounds to zero reads
-"just under" or "just over". Only an outside value is emphasized (amber); a near value
-is plain text.
+"just under" or "just over".
 
 A metric whose evidence is low confidence puts "about" before the distance ("about
 46 Hz under your band"). Confidence does not move the thresholds.
