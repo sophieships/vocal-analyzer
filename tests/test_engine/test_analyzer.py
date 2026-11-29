@@ -864,9 +864,7 @@ def test_analyze_file_records_the_supplied_speaker_reason(
     sine_200hz: parselmouth.Sound, tmp_path: Path
 ) -> None:
     path = tmp_path / "sine.wav"
-    parselmouth.Sound(0.5 * sine_200hz.values, sine_200hz.sampling_frequency).save(
-        str(path), "WAV"
-    )
+    parselmouth.Sound(0.5 * sine_200hz.values, sine_200hz.sampling_frequency).save(str(path), "WAV")
 
     result = analyze_file(path, speaker_similarity_outcome=(None, "model_not_installed"))
 

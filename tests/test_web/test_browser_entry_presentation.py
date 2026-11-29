@@ -91,7 +91,9 @@ def test_a_saved_report_presents_the_current_profile_and_bands(browser_entry, fe
         "expressiveness": {"low": 3.0, "high": 6.0},
     }
     assert report["target_directions"] == {
-        "pitch": "center", "resonance": "center", "expressiveness": "center",
+        "pitch": "center",
+        "resonance": "center",
+        "expressiveness": "center",
     }
     assert _f0_state(report) == "above"
     assert report["presented_profile"] == {
@@ -173,6 +175,7 @@ def test_both_adapters_present_the_same_f1_f3_summary(browser_entry, feminine_re
 
     assert installed["resonance_f1_f3"] == PRESENTED_RESONANCE
     assert browser["resonance_f1_f3"] == installed["resonance_f1_f3"]
-    assert installed["analysis"]["formants"]["formant_dispersion_hz"] == (
-        stored["analysis"]["formants"]["formant_dispersion_hz"]
+    assert (
+        installed["analysis"]["formants"]["formant_dispersion_hz"]
+        == (stored["analysis"]["formants"]["formant_dispersion_hz"])
     )

@@ -310,8 +310,7 @@ def get_run_results(
         overrides = suite_metric_tolerances(suite)
         tolerances = comparison_tolerances(suite)
         tolerance_provenance = {
-            key: "manifest override" if key in overrides else "global"
-            for key in tolerances
+            key: "manifest override" if key in overrides else "global" for key in tolerances
         }
         # compare_to_baseline reads failures.json itself, so an unparseable one
         # would abort the whole response; report it and serve the rest instead.

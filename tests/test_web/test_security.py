@@ -220,9 +220,7 @@ def test_missing_header_rejected_with_401(method: str) -> None:
 @pytest.mark.parametrize("method", MUTATING_METHODS)
 def test_wrong_header_rejected_with_403(method: str) -> None:
     with TestClient(create_app(shared_secret=SECRET)) as client:
-        resp = client.request(
-            method, "/api/v1/nonexistent", headers={AUTH_HEADER: "nope"}
-        )
+        resp = client.request(method, "/api/v1/nonexistent", headers={AUTH_HEADER: "nope"})
         assert resp.status_code == 403
         body = resp.json()
         assert body["code"] == "auth_invalid"
@@ -232,9 +230,7 @@ def test_wrong_header_rejected_with_403(method: str) -> None:
 @pytest.mark.parametrize("method", ["DELETE", "PATCH"])
 def test_correct_header_passes_the_guard(method: str) -> None:
     with TestClient(create_app(shared_secret=SECRET)) as client:
-        resp = client.request(
-            method, "/api/v1/nonexistent", headers={AUTH_HEADER: SECRET}
-        )
+        resp = client.request(method, "/api/v1/nonexistent", headers={AUTH_HEADER: SECRET})
         # Past the guard → normal routing (404/405 for the made-up path); the
         # guard's own 401/403 is what we assert is gone.
         assert resp.status_code not in (401, 403)

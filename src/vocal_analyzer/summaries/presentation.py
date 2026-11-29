@@ -108,7 +108,10 @@ def present_summary(
 
 
 def present_report(
-    stored: dict[str, Any], *, profile: VoiceGoalProfile, show_classification: bool,
+    stored: dict[str, Any],
+    *,
+    profile: VoiceGoalProfile,
+    show_classification: bool,
 ) -> dict[str, Any]:
     """Refresh a saved report's display from explicit current preferences."""
     result = AnalysisResult.from_dict(stored["analysis"])

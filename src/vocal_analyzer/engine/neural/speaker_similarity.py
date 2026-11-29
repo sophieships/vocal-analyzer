@@ -83,7 +83,8 @@ def compare_speaker_embeddings(
     reference_vector, reference_model_name, reference_model_version = reference
     manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
     if (model_name, model_version) != (manifest.name, manifest.version) or (
-        reference_model_name, reference_model_version
+        reference_model_name,
+        reference_model_version,
     ) != (model_name, model_version):
         return None, "embedding_model_mismatch"
     try:

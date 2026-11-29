@@ -61,9 +61,11 @@ def derive_exercise_target_profile(
     if saved_pitch_anchor_hz is not None:
         raw_anchor, source = saved_pitch_anchor_hz, "saved"
     anchor = _clamp(raw_anchor, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
-    scale = anchor / _clamp(history_anchor, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ) if (
-        source == "saved" and history_anchor is not None
-    ) else 1.0
+    scale = (
+        anchor / _clamp(history_anchor, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
+        if (source == "saved" and history_anchor is not None)
+        else 1.0
+    )
     observed_low = float(median(pitch_lows)) * scale if pitch_lows else anchor - 20.0
     observed_high = float(median(pitch_highs)) * scale if pitch_highs else anchor + 20.0
     observed_low, observed_high = sorted((observed_low, observed_high))

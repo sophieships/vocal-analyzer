@@ -43,9 +43,7 @@ def test_main_records_successful_non_pytest_lane(tmp_path: Path) -> None:
 
 def test_main_records_failed_lane_and_finishes_sample(tmp_path: Path) -> None:
     output = tmp_path / "timings.ndjson"
-    status = verify_benchmark.main(
-        ["--runs", "3", "--output", str(output), "--", "/usr/bin/false"]
-    )
+    status = verify_benchmark.main(["--runs", "3", "--output", str(output), "--", "/usr/bin/false"])
     records = [json.loads(line) for line in output.read_text().splitlines()]
     assert status == 1
     assert len(records) == 3

@@ -125,8 +125,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "method_versions": presentation.headline_method_versions(
                     session.analysis_method_version
                 ),
-                "has_audio": store.resolve_audio_path(session.id, session.audio_path)
-                is not None,
+                "has_audio": store.resolve_audio_path(session.id, session.audio_path) is not None,
                 "has_analysis": session.has_analysis,
             }
         )
@@ -309,9 +308,7 @@ async def rerun_session(
     # When the re-run took the edited words: the edit's ``consumed_by.at`` once it finishes.
     taken_at: dict[str, str] = {}
     if transcript_source == "edited":
-        plan = replace(
-            plan, edited_transcript=transcript_api.rerun_transcript_edit(session_id)
-        )
+        plan = replace(plan, edited_transcript=transcript_api.rerun_transcript_edit(session_id))
         taken_at["transcript_taken_at"] = utc_now()
     source_audio = job_records.require_job_audio(session, message="Session audio not found")
 
@@ -363,9 +360,7 @@ async def rerun_session(
             ),
         ) from exc
 
-    analysis_runtime._submit_analysis(
-        job_id, rerun_audio, plan, expect=(job.status, job.attempt)
-    )
+    analysis_runtime._submit_analysis(job_id, rerun_audio, plan, expect=(job.status, job.attempt))
 
     return JSONResponse({"job_id": job_id})
 

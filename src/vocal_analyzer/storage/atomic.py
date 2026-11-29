@@ -71,7 +71,9 @@ def fsync_directory(path: Path) -> None:
             _directory_fsync_warned = True
             logger.warning(
                 "This filesystem cannot fsync directories (%s); renames and new "
-                "directories under %s may not survive an OS crash.", exc, path,
+                "directories under %s may not survive an OS crash.",
+                exc,
+                path,
             )
     finally:
         os.close(fd)

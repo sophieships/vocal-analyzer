@@ -44,9 +44,7 @@ def show() -> None:
     console.print(f"whisper_backend = [bold]{config.whisper_backend}[/bold]")
     console.print(f"goal_profile  = [bold]{config.goal_profile}[/bold]")
     console.print(f"show_classification = [bold]{str(config.show_classification).lower()}[/bold]")
-    console.print(
-        f"errored_job_retention_days = [bold]{config.errored_job_retention_days}[/bold]"
-    )
+    console.print(f"errored_job_retention_days = [bold]{config.errored_job_retention_days}[/bold]")
     console.print(f"pitch_floor = [bold]{config.pitch_floor:g}[/bold]")
     console.print(f"pitch_ceiling = [bold]{config.pitch_ceiling:g}[/bold]")
     console.print(f"formant_mode = [bold]{config.formant_mode}[/bold]")

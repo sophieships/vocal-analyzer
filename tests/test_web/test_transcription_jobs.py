@@ -35,26 +35,36 @@ def test_concurrent_mlx_jobs_take_turns_in_the_backend_and_finish(analysis_store
             active -= 1
         return {
             "text": " hello ",
-            "segments": [{"words": [
-                {"word": " hello", "start": 0.123456, "end": 0.56789},
-            ]}],
+            "segments": [
+                {
+                    "words": [
+                        {"word": " hello", "start": 0.123456, "end": 0.56789},
+                    ]
+                }
+            ],
         }
 
     executor = ThreadPoolExecutor(max_workers=2)
     with analysis_client(analysis_store, executor) as client, ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
-        stack.enter_context(patch(
-            "vocal_analyzer.engine.transcription.resolve_whisper_backend",
-            side_effect=resolve_backend,
-        ))
-        stack.enter_context(patch(
-            "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
-            return_value=SimpleNamespace(transcribe=transcribe),
-        ))
-        stack.enter_context(patch(
-            "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
-            return_value=[],
-        ))
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.resolve_whisper_backend",
+                side_effect=resolve_backend,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
+                return_value=SimpleNamespace(transcribe=transcribe),
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
         with executor:
             first = _upload(client, filename="first.wav", backend="mlx")
             second = _upload(client, filename="second.wav", backend="mlx")

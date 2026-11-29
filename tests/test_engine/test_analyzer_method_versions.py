@@ -61,7 +61,10 @@ def test_adopted_f4_refit_changes_f4_dispersion_and_vtl_under_the_same_versions(
 
     saved = adopted.formants.whole_recording
     assert (saved.f1_median, saved.f2_median, saved.f3_median, saved.f4_median) == (
-        500.0, 1500.0, 2500.0, 4000.0,
+        500.0,
+        1500.0,
+        2500.0,
+        4000.0,
     )
     # Least-squares slope of 500, 1500, 2500, 4000 Hz over indices 1-4 is 5750 / 5 Hz;
     # VTL is 35,000 / (2 x 1150) cm. With F4 at 3300 Hz the slope is 4700 / 5 = 940 Hz.
@@ -172,5 +175,7 @@ def test_comparison_marks_only_f1_to_f3_between_whole_and_per_vowel_formants():
     rows = _comparison_rows(whole, per_vowel)
 
     assert [name for name, line in rows.items() if "Method" in line] == [
-        "F1 median", "F2 median", "F3 median",
+        "F1 median",
+        "F2 median",
+        "F3 median",
     ]

@@ -20,7 +20,8 @@ def _evaluate(expressions: list[str], **context: object) -> list:
     bodies = [expr.removeprefix("${{").removesuffix("}}") for expr in expressions]
     result = subprocess.run(
         [
-            "node", "-e",
+            "node",
+            "-e",
             """
             const [expressions, context] = JSON.parse(require('node:fs').readFileSync(0));
             const startsWith = (value, prefix) => value.toLowerCase().startsWith(prefix);
@@ -47,8 +48,12 @@ def test_hosted_browser_jobs_can_download_chromium() -> None:
         ],
         github={
             "event_name": "pull_request",
-            "event": {"pull_request": {"user": {"login": "dependabot[bot]"},
-                                       "head": {"repo": {"full_name": repo}}}},
+            "event": {
+                "pull_request": {
+                    "user": {"login": "dependabot[bot]"},
+                    "head": {"repo": {"full_name": repo}},
+                }
+            },
             "repository": repo,
         },
         vars={"CI_RUNNER": "ci-linux", "CI_RUNNER_MAC": "ci-mac"},

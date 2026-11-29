@@ -150,9 +150,11 @@ def test_watchdog_recovers_a_stranded_job_in_another_store(analysis_store, tmp_p
         try:
             assert _upload(first, record_id=RECORD_ID).json() == {"job_id": JOB_ID}
             assert started.wait(timeout=5)
-            other_store.create(Job.new(id=JOB_ID, input={}, filename="stranded.wav").with_updates(
-                attempt=1, updated_at="2000-01-01T00:00:00+00:00"
-            ))
+            other_store.create(
+                Job.new(id=JOB_ID, input={}, filename="stranded.wav").with_updates(
+                    attempt=1, updated_at="2000-01-01T00:00:00+00:00"
+                )
+            )
 
             job = second.get(f"/api/v1/jobs/{JOB_ID}").json()
             assert job["status"] == "error"
@@ -190,7 +192,8 @@ def test_shutdown_drains_accepted_jobs_before_releasing_the_root(
     ):
         app = (
             create_app(job_store=analysis_store, executor=executor)
-            if injected_executor else create_app()
+            if injected_executor
+            else create_app()
         )
         app.router.on_shutdown.insert(0, shutdown_started.set)
         client = clients.enter_context(TestClient(app))

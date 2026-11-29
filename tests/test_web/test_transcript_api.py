@@ -98,9 +98,12 @@ def test_put_with_a_malformed_body_is_422(client):
     assert _put(client, session_id, "hello world").status_code == 422
     assert _put(client, session_id, [1, 2]).status_code == 422
     assert _put(client, session_id, ["hello"]).status_code == 422
-    assert client.put(
-        f"/api/v1/sessions/{session_id}/transcript", json={"words": [], "extra": 1}
-    ).status_code == 422
+    assert (
+        client.put(
+            f"/api/v1/sessions/{session_id}/transcript", json={"words": [], "extra": 1}
+        ).status_code
+        == 422
+    )
     assert client.get(f"/api/v1/sessions/{session_id}").json()["edited_transcript"] is None
 
 
@@ -125,8 +128,9 @@ def test_put_for_a_session_without_a_transcript_is_422(client):
 def test_words_typed_into_a_no_words_row_share_its_span(client):
     _seed_gap_session("gap-1")
 
-    response = _put(client, "gap-1", [*_typed("so"), *_row(30.0, 48.0, "hello", "there"),
-                                      *_typed("then")])
+    response = _put(
+        client, "gap-1", [*_typed("so"), *_row(30.0, 48.0, "hello", "there"), *_typed("then")]
+    )
 
     assert response.status_code == 200, response.text
     # "hello" and "there" have 5 characters each, so they halve 30-48 s.
@@ -141,8 +145,7 @@ def test_words_typed_into_a_no_words_row_share_its_span(client):
 def test_a_span_over_a_kept_word_is_clamped_and_kept_words_ignore_spans(client):
     _seed_gap_session("gap-2")
 
-    response = _put(client, "gap-2", [*_row(20.0, 40.0, "so", "hello", "there"),
-                                      *_typed("then")])
+    response = _put(client, "gap-2", [*_row(20.0, 40.0, "so", "hello", "there"), *_typed("then")])
 
     # "so" matches Whisper and keeps 28-30 s; the insertion is clamped from 20 s to 30 s.
     assert response.json()["words"] == [
@@ -156,8 +159,9 @@ def test_a_span_over_a_kept_word_is_clamped_and_kept_words_ignore_spans(client):
 def test_a_recording_without_whisper_words_takes_words_placed_in_rows(client):
     _seed_job("silent-2", status="done", result={"transcript": None})
 
-    response = _put(client, "silent-2", [*_row(10.0, 12.0, "hi", "there"),
-                                         *_row(20.0, 25.0, "again")])
+    response = _put(
+        client, "silent-2", [*_row(10.0, 12.0, "hi", "there"), *_row(20.0, 25.0, "again")]
+    )
 
     assert response.status_code == 200, response.text
     assert response.json()["whisper_words"] == []

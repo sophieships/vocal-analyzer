@@ -145,7 +145,8 @@ def analysis_client(store: JobStore, executor: Executor | None = None):
         executor = _inline_executor(store)
     app = create_app(job_store=store, executor=executor)
     middleware = next(
-        entry for entry in app.user_middleware
+        entry
+        for entry in app.user_middleware
         if entry.cls is analysis_runtime.AnalysisResourcesMiddleware
     )
     resources = middleware.kwargs["resources"]

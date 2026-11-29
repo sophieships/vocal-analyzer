@@ -25,21 +25,33 @@ INITIAL: Final[frozenset[JobStatus]] = frozenset({"queued", "held", "done", "err
 
 #: Every status change ``JobStore.advance`` admits, as (from, to).
 #: ``docs/design/job-lifecycle.md`` draws it (``scripts/dump_job_edges.py``).
-EDGES: Final[frozenset[tuple[JobStatus, JobStatus]]] = frozenset({
-    # Submit: Save of a held take, retry of an error, and the first submit of a new job.
-    ("held", "queued"), ("error", "queued"), ("queued", "queued"),
-    # The worker. A re-run with edited words skips transcription; a progress write keeps
-    # the status.
-    ("queued", "transcribing"), ("queued", "analyzing"), ("transcribing", "analyzing"),
-    ("transcribing", "transcribing"), ("analyzing", "analyzing"),
-    ("transcribing", "done"), ("analyzing", "done"),
-    ("transcribing", "error"), ("analyzing", "error"),
-    # Executor refusal, reconcile, the watchdog and a failed audio load.
-    ("queued", "error"),
-    # Re-finalizing a take whose audio is missing errors the job until the audio is
-    # copied back, then returns it to held or queued.
-    ("held", "error"), ("error", "error"), ("done", "error"), ("error", "held"),
-})
+EDGES: Final[frozenset[tuple[JobStatus, JobStatus]]] = frozenset(
+    {
+        # Submit: Save of a held take, retry of an error, and the first submit of a new job.
+        ("held", "queued"),
+        ("error", "queued"),
+        ("queued", "queued"),
+        # The worker. A re-run with edited words skips transcription; a progress write keeps
+        # the status.
+        ("queued", "transcribing"),
+        ("queued", "analyzing"),
+        ("transcribing", "analyzing"),
+        ("transcribing", "transcribing"),
+        ("analyzing", "analyzing"),
+        ("transcribing", "done"),
+        ("analyzing", "done"),
+        ("transcribing", "error"),
+        ("analyzing", "error"),
+        # Executor refusal, reconcile, the watchdog and a failed audio load.
+        ("queued", "error"),
+        # Re-finalizing a take whose audio is missing errors the job until the audio is
+        # copied back, then returns it to held or queued.
+        ("held", "error"),
+        ("error", "error"),
+        ("done", "error"),
+        ("error", "held"),
+    }
+)
 
 
 class JobFieldUpdate(TypedDict, total=False):
@@ -180,7 +192,6 @@ class Job:
             speaker_vector_error=data.get("speaker_vector_error"),
             schema_version=str(found),
         )
-
 
 
 @dataclass(frozen=True)

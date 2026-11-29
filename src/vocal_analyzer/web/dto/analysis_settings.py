@@ -230,7 +230,8 @@ class AnalysisSettings(BaseDTO):
     ) -> AnalysisConfig:
         """Resolve the validated sidebar settings through the shared pipeline contract."""
         return resolve_analysis_config(
-            self.model_dump(), default_goal_profile=default_goal_profile,
+            self.model_dump(),
+            default_goal_profile=default_goal_profile,
         )
 
     def resolved_whisper_model(self, *, default: str) -> str:

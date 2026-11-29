@@ -45,11 +45,12 @@ def _collapsed(events: list[tuple[str, str, dict[str, Any]]], job_id: str, key: 
 
 def _types_after_progress(events: list[tuple[str, str, dict[str, Any]]], job_id: str) -> list:
     types = [event_type for event_job, event_type, _ in events if event_job == job_id]
-    return types[len(types) - types[::-1].index("progress"):]
+    return types[len(types) - types[::-1].index("progress") :]
 
 
 def test_a_transcribing_analysis_reports_queued_transcribing_analyzing_then_done(
-    client, published,
+    client,
+    published,
 ):
     job_id = _upload_with_analysis(client)
 
@@ -59,7 +60,8 @@ def test_a_transcribing_analysis_reports_queued_transcribing_analyzing_then_done
 
 
 def test_a_rerun_with_edited_words_goes_from_queued_to_analyzing(
-    client: TestClient, published,
+    client: TestClient,
+    published,
 ):
     source = _upload_with_analysis(client)
     edit = client.put(

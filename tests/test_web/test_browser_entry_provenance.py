@@ -47,16 +47,25 @@ def _analyze(tmp_path, sound, **extra):
 
 
 def test_the_worker_request_provenance_becomes_the_report_block(tmp_path, sine_200hz):
-    report = _analyze(tmp_path, sine_200hz, provenance={
-        "input_sha256": "a" * 64,
-        "stored_sha256": "d" * 64,
-        "rerun_of": "session-1",
-        "runtime": RUNTIME,
-    })
+    report = _analyze(
+        tmp_path,
+        sine_200hz,
+        provenance={
+            "input_sha256": "a" * 64,
+            "stored_sha256": "d" * 64,
+            "rerun_of": "session-1",
+            "runtime": RUNTIME,
+        },
+    )
     block = report["provenance"]
     assert set(block) == {
-        "method_versions", "analysis_settings", "input_sha256", "stored_sha256", "runtime",
-        "profile", "rerun_of",
+        "method_versions",
+        "analysis_settings",
+        "input_sha256",
+        "stored_sha256",
+        "runtime",
+        "profile",
+        "rerun_of",
     }
     assert block["input_sha256"] == "a" * 64
     assert block["stored_sha256"] == "d" * 64
@@ -72,9 +81,16 @@ def test_the_worker_request_provenance_becomes_the_report_block(tmp_path, sine_2
 
 
 def test_a_job_without_hashes_writes_null_hashes_and_no_rerun(tmp_path, sine_200hz):
-    report = _analyze(tmp_path, sine_200hz, provenance={
-        "input_sha256": None, "stored_sha256": None, "rerun_of": None, "runtime": RUNTIME,
-    })
+    report = _analyze(
+        tmp_path,
+        sine_200hz,
+        provenance={
+            "input_sha256": None,
+            "stored_sha256": None,
+            "rerun_of": None,
+            "runtime": RUNTIME,
+        },
+    )
     block = report["provenance"]
     assert (block["input_sha256"], block["stored_sha256"]) == (None, None)
     assert "rerun_of" not in block
@@ -97,12 +113,21 @@ def test_an_edited_transcript_becomes_the_report_transcript_and_is_named_in_prov
         ],
         "consumed_by": None,
     }
-    report = _analyze(tmp_path, sine_200hz, editedTranscript=edited, provenance={
-        "input_sha256": None, "stored_sha256": None, "rerun_of": "session-1", "runtime": RUNTIME,
-    })
+    report = _analyze(
+        tmp_path,
+        sine_200hz,
+        editedTranscript=edited,
+        provenance={
+            "input_sha256": None,
+            "stored_sha256": None,
+            "rerun_of": "session-1",
+            "runtime": RUNTIME,
+        },
+    )
     segments = report["transcript"]["segments"]
     assert [(s["text"], s["start"], s["end"]) for s in segments] == [
-        ("hi", 0.0, 0.229), ("there", 0.229, 0.8),
+        ("hi", 0.0, 0.229),
+        ("there", 0.229, 0.8),
     ]
     assert report["transcript"]["model_name"] == "edited"
     assert report["transcript_status"] == {"state": "available", "source": "edited"}
@@ -188,7 +213,10 @@ def test_the_edit_entry_keeps_a_word_that_joins_the_word_before_it():
     edited = _edit(previous=None, result=report, words=[{"text": "P.D.,"}])
 
     assert edited["whisper_words"][1] == {
-        "text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True,
+        "text": ".D.,",
+        "start": 0.8,
+        "end": 1.2,
+        "joins_previous": True,
     }
     assert edited["words"] == [
         {"text": "P", "start": 0.6, "end": 0.8, "changed": False},
@@ -230,7 +258,9 @@ def test_a_refused_edit_answers_with_the_routes_validation_error(result, words, 
 
 def test_the_block_records_a_fixed_formant_ceiling_and_no_preprocessing(tmp_path, sine_200hz):
     report = _analyze(
-        tmp_path, sine_200hz, settings={"max_formant_hz": 5000, "preprocess": False},
+        tmp_path,
+        sine_200hz,
+        settings={"max_formant_hz": 5000, "preprocess": False},
         provenance=UNHASHED,
     )
 

@@ -177,9 +177,7 @@ class JobStorage:
             json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True),
         )
 
-    def delete_if_status(
-        self, job_id: str, status: JobStatus, *, remember: bool = False
-    ) -> bool:
+    def delete_if_status(self, job_id: str, status: JobStatus, *, remember: bool = False) -> bool:
         """Delete a job (row + on-disk artifacts) only if it still has ``status``.
 
         Used by the sweeps (held-take watchdog/reconcile, errored retention)
@@ -197,9 +195,7 @@ class JobStorage:
         # without a row is crash residue from a row-first delete (invisible
         # here and reclaimed by sweep_orphan_job_dirs), and a create()'s blob
         # only becomes readable once its row commits.
-        row = self._connect().execute(
-            "SELECT 1 FROM jobs WHERE id = ?", (job_id,)
-        ).fetchone()
+        row = self._connect().execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone()
         if row is None:
             return None
         return self.read_job_blob(job_id)
@@ -292,10 +288,10 @@ class JobStorage:
             with self._transaction() as conn:
                 return settle_legacy_history(
                     self.root / "history.json",
-                    is_live=lambda job_id: conn.execute(
-                        "SELECT 1 FROM jobs WHERE id = ?", (job_id,)
-                    ).fetchone()
-                    is not None,
+                    is_live=lambda job_id: (
+                        conn.execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone()
+                        is not None
+                    ),
                     is_deleted=lambda job_id: self.deletion_receipt(job_id).exists(),
                 )
         except (OSError, ValueError, sqlite3.Error):
@@ -362,10 +358,7 @@ class JobStorage:
                 for path in (*entries, *_dir_entries(self.root / "sessions"))
                 if path.is_dir()
                 and TRASH_SUFFIX_RE.search(path.name)
-                and conn.execute(
-                    "SELECT 1 FROM jobs WHERE id = ?", (path.name,)
-                ).fetchone()
-                is None
+                and conn.execute("SELECT 1 FROM jobs WHERE id = ?", (path.name,)).fetchone() is None
             ]
             orphans = [
                 path
@@ -374,10 +367,7 @@ class JobStorage:
                 and not TRASH_SUFFIX_RE.search(path.name)
                 and path.name != LEGACY_TOMBSTONE_DIRNAME
                 and (path / DELETE_INTENT_FILENAME).exists()
-                and conn.execute(
-                    "SELECT 1 FROM jobs WHERE id = ?", (path.name,)
-                ).fetchone()
-                is None
+                and conn.execute("SELECT 1 FROM jobs WHERE id = ?", (path.name,)).fetchone() is None
             ]
             index_rows = int(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
             if history_ids is not None:

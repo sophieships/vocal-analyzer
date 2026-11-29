@@ -99,8 +99,11 @@ def test_an_unhinted_word_opening_an_insertion_joins_the_first_hinted_words():
 
 
 def test_a_recording_without_whisper_words_takes_each_rows_span():
-    typed = [PlacedWord("hi", 10.0, 12.0), PlacedWord("there", 10.0, 12.0),
-             PlacedWord("again", 20.0, 25.0)]
+    typed = [
+        PlacedWord("hi", 10.0, 12.0),
+        PlacedWord("there", 10.0, 12.0),
+        PlacedWord("again", 20.0, 25.0),
+    ]
 
     # "hi" (2) and "there" (5) share 2 s: 10 + 2 * 2 / 7 = 10.571.
     assert time_edited_words((), typed) == (
@@ -281,7 +284,9 @@ INITIALS_REPORT = {
 
 def test_a_word_typed_as_whispers_joined_words_read_keeps_those_words_unchanged():
     edited = apply_transcript_edit(
-        None, INITIALS_REPORT, [PlacedWord("dog,"), PlacedWord("P.D.,"), PlacedWord("was")],
+        None,
+        INITIALS_REPORT,
+        [PlacedWord("dog,"), PlacedWord("P.D.,"), PlacedWord("was")],
         edited_at="t",
     )
 
@@ -293,7 +298,10 @@ def test_a_word_typed_as_whispers_joined_words_read_keeps_those_words_unchanged(
         {"text": "was", "start": 1.3, "end": 1.5, "changed": False},
     ]
     assert edited.to_dict()["whisper_words"][2] == {
-        "text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True,
+        "text": ".D.,",
+        "start": 0.8,
+        "end": 1.2,
+        "joins_previous": True,
     }
     assert edited.transcript_result().full_text == "dog, P.D., was"
 

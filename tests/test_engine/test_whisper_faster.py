@@ -278,7 +278,9 @@ def test_a_transcript_names_its_backend_method_version_and_language():
 
     # With no language requested Whisper's detected one is kept; a requested one wins.
     assert (detected.backend_name, detected.method_version, detected.language) == (
-        "faster-whisper", "1", "es",
+        "faster-whisper",
+        "1",
+        "es",
     )
     assert requested.language == "en"
 

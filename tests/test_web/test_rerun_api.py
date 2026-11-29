@@ -176,7 +176,11 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
@@ -211,7 +215,11 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["sibilant_method"] = config.sibilant_method
         return _FakeAnalysisResult()
@@ -252,7 +260,11 @@ def test_rerun_session_threads_alignment_settings_to_worker(client, analysis_exe
         whisper_backend,
         alignment_backend,
         alignment_language,
-        *, attempt, rerun_of, input_sha256, edited_transcript,
+        *,
+        attempt,
+        rerun_of,
+        input_sha256,
+        edited_transcript,
     ):
         captured["job_id"] = job_id
         captured["audio_path"] = audio_path
@@ -286,7 +298,11 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
@@ -347,7 +363,11 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["sibilant_method"] = config.sibilant_method
         captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]

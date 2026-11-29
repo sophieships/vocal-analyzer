@@ -340,7 +340,8 @@ def test_raw_materialization_repairs_same_size_wav_from_local_zip(
     pin = {"sha256": hashlib.sha256(expected).hexdigest(), "size": len(expected)}
     payload = md.build_manifest_payload([_listing_row(name) | pin], {})
     manifest = manifest_munson_dolquist.build_manifest(
-        md.Stimulus(**row) for row in payload["stimuli"]  # type: ignore[union-attr]
+        md.Stimulus(**row)
+        for row in payload["stimuli"]  # type: ignore[union-attr]
     )
     (entry,) = manifest.entries
     with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:
@@ -367,7 +368,8 @@ def test_single_wav_falls_back_to_its_pin_when_local_zip_lacks_member(
     pin = {"sha256": hashlib.sha256(expected).hexdigest(), "size": len(expected)}
     payload = md.build_manifest_payload([_listing_row("POV_123_sent01_X.wav") | pin], {})
     manifest = manifest_munson_dolquist.build_manifest(
-        md.Stimulus(**row) for row in payload["stimuli"]  # type: ignore[union-attr]
+        md.Stimulus(**row)
+        for row in payload["stimuli"]  # type: ignore[union-attr]
     )
     (entry,) = manifest.entries
     with ZipFile(tmp_path / f"{md.OSF_ARCHIVE_KEY}.zip", "w") as archive:

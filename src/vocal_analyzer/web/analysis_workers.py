@@ -59,8 +59,12 @@ class AnalysisResources:
             analysis_resources.reset(token)
 
     def submit(
-        self, shared_executor: Executor, worker: Callable[_WorkerArgs, None], /,
-        *args: _WorkerArgs.args, **kwargs: _WorkerArgs.kwargs,
+        self,
+        shared_executor: Executor,
+        worker: Callable[_WorkerArgs, None],
+        /,
+        *args: _WorkerArgs.args,
+        **kwargs: _WorkerArgs.kwargs,
     ) -> None:
         worker = _bind_worker_context(worker)
         if self.executor is not None:

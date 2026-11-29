@@ -198,9 +198,7 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "Speaker similarity model",
         "Model speaker (version 2)",
     ]
-    assert initial["packageStatus"][0] == (
-        "Installed. 11 MB download, 25 MB on this device."
-    )
+    assert initial["packageStatus"][0] == ("Installed. 11 MB download, 25 MB on this device.")
     assert initial["runtimeHelp"].endswith(
         "Removing the analyzer frees 25 MB. "
         "It downloads again the next time you analyze a recording."

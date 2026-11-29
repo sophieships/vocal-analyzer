@@ -122,8 +122,9 @@ def test_normalized_anchor_cache_preserves_analysis_metadata_and_repairs_stale_i
     provenance_path(normalized).write_text(json.dumps(stale))
     normalize.normalize_entry(manifest, entry, raw)
     assert normalized.stat().st_mtime != 1_600_000_000
-    assert json.loads(provenance_path(normalized).read_text())["reference_source"] == (
-        json.loads(provenance_path(raw).read_text())["reference_source"]
+    assert (
+        json.loads(provenance_path(normalized).read_text())["reference_source"]
+        == (json.loads(provenance_path(raw).read_text())["reference_source"])
     )
     normalized.write_bytes(b"corrupt")
     normalize.normalize_entry(manifest, entry, raw)

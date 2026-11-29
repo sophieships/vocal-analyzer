@@ -36,9 +36,43 @@ _REPLACEMENT_CHARACTER: Final = "�"
 _LANGUAGE_SCRIPTS: Final[dict[str, str]] = {
     **dict.fromkeys(
         (
-            "af", "ca", "cs", "cy", "da", "de", "en", "es", "et", "eu", "fi", "fr", "ga", "gl",
-            "hr", "hu", "id", "is", "it", "lt", "lv", "ms", "mt", "nl", "nn", "no", "pl", "pt",
-            "ro", "sk", "sl", "sq", "sv", "sw", "tl", "tr", "vi",
+            "af",
+            "ca",
+            "cs",
+            "cy",
+            "da",
+            "de",
+            "en",
+            "es",
+            "et",
+            "eu",
+            "fi",
+            "fr",
+            "ga",
+            "gl",
+            "hr",
+            "hu",
+            "id",
+            "is",
+            "it",
+            "lt",
+            "lv",
+            "ms",
+            "mt",
+            "nl",
+            "nn",
+            "no",
+            "pl",
+            "pt",
+            "ro",
+            "sk",
+            "sl",
+            "sq",
+            "sv",
+            "sw",
+            "tl",
+            "tr",
+            "vi",
         ),
         "LATIN",
     ),
@@ -146,7 +180,8 @@ def kept_words(
                         text=text,
                         start=round(word.start, 3),
                         end=round(word.end, 3),
-                        probability=None if word.probability is None
+                        probability=None
+                        if word.probability is None
                         else round(word.probability, 3),
                         joins_previous=spaced and previous_kept and not word.text[:1].isspace(),
                     )
@@ -156,7 +191,8 @@ def kept_words(
 
 
 def find_non_speech_spans(
-    voiced_times: np.ndarray, words: Sequence[TranscriptSegment],
+    voiced_times: np.ndarray,
+    words: Sequence[TranscriptSegment],
 ) -> list[NonSpeechSpan]:
     """Voiced stretches of at least ``NON_SPEECH_MIN_SECONDS`` that no word overlaps.
 

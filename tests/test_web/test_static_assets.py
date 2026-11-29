@@ -174,9 +174,9 @@ def test_content_hashed_assets_are_cached_as_immutable() -> None:
         for path in assets:
             response = client.get(path)
             assert response.status_code == 200, path
-            assert (
-                response.headers.get("cache-control") == "public, max-age=31536000, immutable"
-            ), path
+            assert response.headers.get("cache-control") == "public, max-age=31536000, immutable", (
+                path
+            )
 
 
 # Runs the served worklet in a fresh V8 context that holds only the
@@ -318,5 +318,3 @@ def test_timeline_repaints_with_the_new_palette_on_theme_toggle(tmp_path: Path) 
     )
     assert result.returncode == 0, f"theme harness failed:\n{result.stdout}\n{result.stderr}"
     assert "OK" in result.stdout
-
-

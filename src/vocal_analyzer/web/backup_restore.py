@@ -157,8 +157,10 @@ def _session(archive: Archive, row: object) -> _Recording:
     except (KeyError, TypeError, ValueError) as exc:
         raise _bad(f"Session {job_id} in the backup has an unreadable result.") from exc
     try:
-        edited = None if row.get("editedTranscript") is None else EditedTranscript.from_dict(
-            row["editedTranscript"]
+        edited = (
+            None
+            if row.get("editedTranscript") is None
+            else EditedTranscript.from_dict(row["editedTranscript"])
         )
     except ValueError as exc:
         raise _bad(f"Session {job_id} in the backup has an unreadable edited transcript.") from exc
@@ -418,9 +420,7 @@ def apply_restore(plan: RestorePlan, store: JobStore) -> None:
     restore_journal.write_journal(store.root, journal)
     try:
         _apply(plan, store)
-        applied = replace(
-            journal, status="applied", applied_at=restore_journal.clock().isoformat()
-        )
+        applied = replace(journal, status="applied", applied_at=restore_journal.clock().isoformat())
         restore_journal.write_journal(store.root, applied)
     except BaseException:
         logger.exception("Backup restore failed; removing what it added.")

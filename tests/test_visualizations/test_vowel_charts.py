@@ -209,7 +209,7 @@ def test_vowel_space_svg_escapes_markup_in_a_class_label(monkeypatch):
     monkeypatch.setattr(
         vowel_charts,
         "VOWEL_CLASSES",
-        {"open": {"f1_center": 720, "f2_center": 1250, "label": "a<b & \"c\" (x)"}},
+        {"open": {"f1_center": 720, "f2_center": 1250, "label": 'a<b & "c" (x)'}},
     )
 
     svg = render_vowel_space_svg(_make_result())

@@ -219,6 +219,8 @@ EVIDENCE_VALIDATION_BOUNDARY: Final = (
     "voice-quality perception metrics only. These tiers do not claim perceived "
     "gender, listener-gender classification, clinical, or outcome validation."
 )
+
+
 def evidence_status_for_metric(metric_key: str) -> dict[str, str] | None:
     """Return display-facing evidence status for a metric registry key."""
     tier = _DISPLAY_METRIC_EVIDENCE_TIERS.get(metric_key)

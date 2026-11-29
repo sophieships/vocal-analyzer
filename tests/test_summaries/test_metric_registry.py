@@ -902,12 +902,14 @@ def test_vtl_and_formant_medians_are_resonance_but_not_default():
 def test_each_family_has_exactly_one_default_metric():
     """Every non-OTHER family declares exactly one canonical default."""
     defaults = [metric_family(key) for key in known_metric_keys() if is_family_default(key)]
-    assert sorted(defaults) == sorted([
-        MetricFamily.PITCH,
-        MetricFamily.RESONANCE,
-        MetricFamily.WEIGHT_QUALITY,
-        MetricFamily.SPECTRAL,
-    ])
+    assert sorted(defaults) == sorted(
+        [
+            MetricFamily.PITCH,
+            MetricFamily.RESONANCE,
+            MetricFamily.WEIGHT_QUALITY,
+            MetricFamily.SPECTRAL,
+        ]
+    )
 
 
 def test_metric_display_to_dict_carries_family_fields():
@@ -916,4 +918,3 @@ def test_metric_display_to_dict_carries_family_fields():
     payload = metric_display_to_dict(dispersion)
     assert payload["family"] == "Resonance"
     assert payload["is_family_default"] is True
-

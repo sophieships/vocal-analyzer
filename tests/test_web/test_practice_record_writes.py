@@ -268,9 +268,7 @@ def test_delete_unknown_id_reports_false(tmp_path: Path) -> None:
     assert len(load_practice_records(path)) == 1
 
 
-@pytest.mark.skipif(
-    os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
-)
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced")
 def test_write_on_an_unreadable_file_is_refused_and_leaves_it_intact(tmp_path: Path) -> None:
     path = tmp_path / "practice.db"
     stored = _append_take(path, "2026-06-01T10:00:00+00:00")
@@ -287,15 +285,32 @@ def test_write_on_an_unreadable_file_is_refused_and_leaves_it_intact(tmp_path: P
     assert path.read_bytes() == original
 
 
-@pytest.mark.parametrize(("field", "corrupt"), [
-    ("context", {"extra": 1}),
-    ("context", {"context_version": "take-context-v2", "chant": {"level": 2}}),
-    ("context", {"feedback": {"saved_mode": "bogus", "intervals": [], "excluded_frames": 0}}),
-    ("segment_scores", [{"segment_id": "a", "extra": 1}]),
-    ("segment_scores", [{"segment_id": "a", "percent_within": 40, "median_offset": None,
-                         "offset_iqr": None, "scored_seconds": 2, "goal_dwell_s": None,
-                         "error_unit": "cents", "eligible": True, "reason": None, "pitch_hz": 1}]),
-])
+@pytest.mark.parametrize(
+    ("field", "corrupt"),
+    [
+        ("context", {"extra": 1}),
+        ("context", {"context_version": "take-context-v2", "chant": {"level": 2}}),
+        ("context", {"feedback": {"saved_mode": "bogus", "intervals": [], "excluded_frames": 0}}),
+        ("segment_scores", [{"segment_id": "a", "extra": 1}]),
+        (
+            "segment_scores",
+            [
+                {
+                    "segment_id": "a",
+                    "percent_within": 40,
+                    "median_offset": None,
+                    "offset_iqr": None,
+                    "scored_seconds": 2,
+                    "goal_dwell_s": None,
+                    "error_unit": "cents",
+                    "eligible": True,
+                    "reason": None,
+                    "pitch_hz": 1,
+                }
+            ],
+        ),
+    ],
+)
 def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplog, field, corrupt):
     """A detail this build cannot read lists as null and survives later writes untouched."""
     from vocal_analyzer.web.dto.practice import PracticeRecordView
@@ -304,8 +319,14 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     if field == "context":
         context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
         corrupt = {**context, **corrupt}
-    row = {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 5,
-           "median_offset": "10", "error_unit": "cents", field: corrupt}
+    row = {
+        "id": "kept",
+        "timestamp": "2026-10-19T10:00:00Z",
+        "duration_seconds": 5,
+        "median_offset": "10",
+        "error_unit": "cents",
+        field: corrupt,
+    }
     path.with_name("practice_records.json").write_text(json.dumps([row]))
     [record] = load_practice_records(path)
     assert record.id == "kept"
@@ -313,8 +334,9 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     assert getattr(record, field) is None
     assert f"Nulling invalid {field}" in caplog.text
     assert PracticeRecordView.from_domain(record, None).duration_seconds == 5
-    append_practice_record(path=path, timestamp="later", record_id="new", duration_seconds=2,
-                           percent_in_target=None)
+    append_practice_record(
+        path=path, timestamp="later", record_id="new", duration_seconds=2, percent_in_target=None
+    )
     assert delete_practice_record("new", path=path) is True
     [stored] = _stored_entries(path)
     assert stored["id"] == "kept"

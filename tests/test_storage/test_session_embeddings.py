@@ -59,9 +59,7 @@ def test_schema_1_sidecar_loads_as_legacy(tmp_path: Path) -> None:
 def test_session_embedding_does_not_resurrect_a_deleted_job(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     path = store.session_embedding_path("deleted-session")
-    embedding = SessionEmbedding(
-        embedding=(1.0,), model_name="model", model_version="version"
-    )
+    embedding = SessionEmbedding(embedding=(1.0,), model_name="model", model_version="version")
 
     with pytest.raises(FileNotFoundError):
         save_session_embedding(path, embedding)
@@ -73,9 +71,7 @@ def test_session_embedding_load_hardens_a_legacy_permissive_sidecar(tmp_path: Pa
     store = JobStore(tmp_path)
     store.create(Job.new(id="legacy-load", input={}))
     path = store.session_embedding_path("legacy-load")
-    embedding = SessionEmbedding(
-        embedding=(1.0,), model_name="model", model_version="version"
-    )
+    embedding = SessionEmbedding(embedding=(1.0,), model_name="model", model_version="version")
     path.write_text(json.dumps(embedding.to_dict()))
     path.chmod(0o644)
 
@@ -93,9 +89,7 @@ def test_session_embedding_load_survives_an_unhardenable_sidecar(
     store = JobStore(tmp_path)
     store.create(Job.new(id="frozen-load", input={}))
     path = store.session_embedding_path("frozen-load")
-    embedding = SessionEmbedding(
-        embedding=(1.0,), model_name="model", model_version="version"
-    )
+    embedding = SessionEmbedding(embedding=(1.0,), model_name="model", model_version="version")
     path.write_text(json.dumps(embedding.to_dict()))
     path.chmod(0o644)
 
@@ -110,17 +104,31 @@ def test_session_embedding_load_survives_an_unhardenable_sidecar(
 @pytest.mark.parametrize(
     "payload, message",
     [
-        ({"schema_version": 3, "embedding": [1], "model_name": "m", "model_version": "v"},
-         "schema_version"),
-        ({"schema_version": 2, "embedding": [1], "model_name": "m", "model_version": "v"},
-         "identity"),
-        ({"schema_version": 1, "embedding": [], "model_name": "m", "model_version": "v"},
-         "non-empty list"),
-        ({"schema_version": 1, "embedding": [float("nan")],
-          "model_name": "m", "model_version": "v"},
-         "finite"),
-        ({"schema_version": 1, "embedding": [1], "model_name": "", "model_version": "v"},
-         "model_name"),
+        (
+            {"schema_version": 3, "embedding": [1], "model_name": "m", "model_version": "v"},
+            "schema_version",
+        ),
+        (
+            {"schema_version": 2, "embedding": [1], "model_name": "m", "model_version": "v"},
+            "identity",
+        ),
+        (
+            {"schema_version": 1, "embedding": [], "model_name": "m", "model_version": "v"},
+            "non-empty list",
+        ),
+        (
+            {
+                "schema_version": 1,
+                "embedding": [float("nan")],
+                "model_name": "m",
+                "model_version": "v",
+            },
+            "finite",
+        ),
+        (
+            {"schema_version": 1, "embedding": [1], "model_name": "", "model_version": "v"},
+            "model_name",
+        ),
     ],
 )
 def test_session_embedding_rejects_malformed_payload(

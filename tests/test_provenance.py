@@ -89,8 +89,12 @@ def test_pipeline_report_carries_the_provenance_block_beside_analysis():
     report = _report(
         AnalysisConfig(optimize_formant_ceiling=False),
         pipeline.ProvenanceInput(
-            runtime={"kind": "installed", "package_version": "0.2.0",
-                     "revision": None, "revision_source": "none"},
+            runtime={
+                "kind": "installed",
+                "package_version": "0.2.0",
+                "revision": None,
+                "revision_source": "none",
+            },
             input_sha256="a" * 64,
             profile_overrides={"pitch": BandOverride(low=160, high=None)},
         ),
@@ -101,8 +105,12 @@ def test_pipeline_report_carries_the_provenance_block_beside_analysis():
         "analysis_settings": {"pitch_floor": 75.0, "model": "small"},
         "input_sha256": "a" * 64,
         "stored_sha256": None,
-        "runtime": {"kind": "installed", "package_version": "0.2.0",
-                    "revision": None, "revision_source": "none"},
+        "runtime": {
+            "kind": "installed",
+            "package_version": "0.2.0",
+            "revision": None,
+            "revision_source": "none",
+        },
         "profile": {
             "key": "feminine_reference",
             "target_bands": {
@@ -125,11 +133,20 @@ def test_ceiling_search_method_versions_follow_the_setting_and_a_rerun_is_record
     )
 
     versions = report["provenance"]["method_versions"]
-    assert {key: versions[key] for key in (
-        "formants.formant_dispersion_hz", "formants.vtl_cm",
-        "formants.f1_median", "formants.f2_median", "formants.f3_median",
-    )} == {
-        "formants.formant_dispersion_hz": "5", "formants.vtl_cm": "5",
-        "formants.f1_median": "7", "formants.f2_median": "7", "formants.f3_median": "7",
+    assert {
+        key: versions[key]
+        for key in (
+            "formants.formant_dispersion_hz",
+            "formants.vtl_cm",
+            "formants.f1_median",
+            "formants.f2_median",
+            "formants.f3_median",
+        )
+    } == {
+        "formants.formant_dispersion_hz": "5",
+        "formants.vtl_cm": "5",
+        "formants.f1_median": "7",
+        "formants.f2_median": "7",
+        "formants.f3_median": "7",
     }
     assert report["provenance"]["rerun_of"] == "0123abcd"

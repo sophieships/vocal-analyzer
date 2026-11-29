@@ -53,12 +53,14 @@ def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
         for name, overrides in OVERRIDES.items():
             preferences = {"target_overrides": overrides}
             expected = present_targets(entry._profile(profile, preferences))
-            cases.append({
-                "name": f"{profile}: {name}",
-                "config": {"goal_profile": profile},
-                "preferences": preferences,
-                "expected": expected,
-            })
+            cases.append(
+                {
+                    "name": f"{profile}: {name}",
+                    "config": {"goal_profile": profile},
+                    "preferences": preferences,
+                    "expected": expected,
+                }
+            )
     with pytest.raises(ValueError, match="unknown_profile"):
         entry._profile("unknown_profile", {})
     fixture = tmp_path / "target-cases.json"

@@ -49,9 +49,7 @@ def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
     # Independent conjugate-pole transfer-function reference at the canonical
     # correction rate, which is not this 44.1 kHz Sound's own rate.
     def corrected(raw, harmonic, pairs):
-        return round(
-            raw - sum(reference_resonator_db(harmonic, f, b, 16000) for f, b in pairs), 2
-        )
+        return round(raw - sum(reference_resonator_db(harmonic, f, b, 16000) for f, b in pairs), 2)
 
     pairs = [(500, 100), (1500, 120)]
     h1 = corrected(10, 200, pairs)

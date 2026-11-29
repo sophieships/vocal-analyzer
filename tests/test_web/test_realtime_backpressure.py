@@ -416,7 +416,7 @@ def test_realtime_finalization_failure_discards_temp_audio(
         raise RuntimeError("submit failed")
 
     monkeypatch.setattr(realtime_api, "PcmRecorder", RecordingPcmRecorder)
-    store = JobStore(tmp_path / 'jobs')
+    store = JobStore(tmp_path / "jobs")
     monkeypatch.setattr(analysis_runtime, "submit_analysis_job_from_audio", fail_submit)
 
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)

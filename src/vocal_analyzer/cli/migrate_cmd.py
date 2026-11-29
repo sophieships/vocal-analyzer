@@ -281,8 +281,7 @@ def _migrate(
                         _unlink_job_db_files(root)
                     except OSError as cleanup_exc:
                         errors.append(
-                            "jobs.db: failed to remove partial rebuild artifacts: "
-                            f"{cleanup_exc}"
+                            f"jobs.db: failed to remove partial rebuild artifacts: {cleanup_exc}"
                         )
             if store is not None:
                 deleted_jobs.write_rows(store.db_path, deleted)

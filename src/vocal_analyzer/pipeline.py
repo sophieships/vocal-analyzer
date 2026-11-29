@@ -180,7 +180,8 @@ def _supplied_speaker_similarity(
         reference_name=config.speaker_reference_name,
         sample_rate_hz=sample_rate_hz,
         embedding_unavailable=lambda: (
-            None if speaker_embedding is not None
+            None
+            if speaker_embedding is not None
             else capabilities.speaker_embedding_unavailable_reason
         ),
         load_reference=load_reference,
@@ -279,7 +280,8 @@ def run_analysis_pipeline(
             }
         else:
             transcript.non_speech_spans = find_non_speech_spans(
-                result.voiced_times, transcript.segments,
+                result.voiced_times,
+                transcript.segments,
             )
             try:
                 from vocal_analyzer.engine.vowel_formants import (
@@ -333,7 +335,10 @@ def run_analysis_pipeline(
     }
     if provenance is not None:
         report["provenance"] = provenance_block(
-            result, analysis_settings=analysis_settings, profile=profile, provenance=provenance,
+            result,
+            analysis_settings=analysis_settings,
+            profile=profile,
+            provenance=provenance,
         )
     if checkpoint is not None:
         checkpoint()
@@ -420,12 +425,20 @@ def analysis_settings_payload(
 
 
 def resolve_analysis_config(
-    settings: Mapping[str, Any], *, default_goal_profile: str,
+    settings: Mapping[str, Any],
+    *,
+    default_goal_profile: str,
 ) -> AnalysisConfig:
     """Resolve validated application settings against an explicit profile default."""
     fields = (
-        "pitch_floor", "pitch_ceiling", "formant_mode", "adaptive_pitch",
-        "optimize_formant_ceiling", "preprocess", "sibilant_method", "speaker_similarity_method",
+        "pitch_floor",
+        "pitch_ceiling",
+        "formant_mode",
+        "adaptive_pitch",
+        "optimize_formant_ceiling",
+        "preprocess",
+        "sibilant_method",
+        "speaker_similarity_method",
     )
     values = {key: settings[key] for key in fields if settings.get(key) is not None}
     if settings.get("max_formant_hz") is not None:
