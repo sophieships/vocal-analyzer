@@ -19,6 +19,9 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: klattwerk
+      - dependency-name: klattwerk-analysis
     groups:
       minor-and-patch:
         update-types: [minor, patch]
