@@ -7,6 +7,7 @@ web/app/upload-queue.ts Upload queue entries and batch
 web/app/settings-device.ts Backup restore with undo bar
 web/app/settings.ts Settings page load
 web/app/pending-deletes.ts Deferred deletes and UndoBar
+web/app/components/undo-bar.ts Undo bar hold and focus
 web/app/settings-profile.ts Band reset with undo
 web/app/first-run.ts First-run wizard
 web/app/take-recovery.ts Take recovery rows
@@ -20,6 +21,8 @@ web/app/practice-logic.ts Live readout helpers
 web/app/components/sheet.ts Sheet stack
 web/app/theme.ts Theme appearance
 web/app/components/band-editor.ts Small component modes
+web/app/components/player.ts Player dragging
+web/app/components/rating.ts Rating browse and commit
 web/app/benchmarks.ts Benchmarks run detail
 web/app/progress.ts Progress page load
 web/app/studio/audio.ts Reading audio player
@@ -33,6 +36,7 @@ web/app/studio/timeline.ts Timeline zoom
 web/app/studio/presented-for.ts Band re-presentation of an open reading
 web/app/practice/library-loader.ts Library loader deferred reload
 web/app/practice/recap-decision.ts Recap decision
+web/app/practice/recap-rating.ts Recap rating and reveal
 web/app/storage/store.ts Browser job store status
 web/app/worker/scheduler.ts Browser analysis scheduler
 web/app/worker/live-capture.ts Browser live capture
