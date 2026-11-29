@@ -3,13 +3,15 @@ import test from 'node:test';
 import { resolveFeedbackMode } from '../../web/app/session-plan-logic';
 import { createSegmentMachine } from '../../web/app/practice/segments-logic';
 import type { SegmentSequenceView, SegmentView } from '../../web/app/application/generated';
+import { applyFixtureOverrides } from './fixture-overrides';
 
-function sequence(advance: SegmentView['advance'] = 'manual', overrides: Partial<SegmentSequenceView> = {}): SegmentSequenceView {
-  return {
+function sequence<K extends keyof SegmentSequenceView>(
+  advance: SegmentView['advance'] = 'manual', overrides?: Pick<SegmentSequenceView, K>,
+): SegmentSequenceView {
+  return applyFixtureOverrides<SegmentSequenceView>({
     id: 'seq', title: 'Sequence', end: 'stop', start: 'first',
     segments: [{ id: 'A', advance }, { id: 'B', advance }, { id: 'C', advance }],
-    ...overrides,
-  };
+  }, overrides);
 }
 const frame = (timestamp_s: number, duration_s = 0.02) => ({ timestamp_s, duration_s });
 const score = { metric: 'pitch_hz', observed_value: 180, within_target: true };
