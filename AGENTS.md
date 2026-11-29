@@ -65,8 +65,11 @@ needs fixing.
   the open issue "CI over budget". Fix the job that got slower. Raising a budget needs
   `ratchet-loosen`; `repo-gates ci-audit --workflow ci.yml --update` lowers budgets to
   1.25 times the current medians and needs no label.
-- Agents never dispatch workflows on `main` or any other branch to confirm runner
-  behavior, and never add temporary diagnostic workflows.
+- To check a change to a workflow that PR CI does not run, an agent starts that workflow
+  by hand on its own PR branch, at most twice per change. Never on `main`, never a
+  workflow that publishes, deploys or writes stored data, and never with an input that
+  selects GitHub-hosted runners. The merge check still comes from PR CI. Every workflow
+  file an agent adds is meant to merge; there are no temporary diagnostic workflows.
 - CI refuses a pull request that loosens a gate (a metric in
   `scripts/metrics-baseline.json`, a file-size allowance or ceiling, a `.gitattributes`
   class, the repo-gates pin) unless it carries the `ratchet-loosen` label. The
