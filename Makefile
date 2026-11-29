@@ -130,8 +130,16 @@ web-build: $(NODE_DEPS) ## Build the frontend (Tailwind CSS, then Vite) for Fast
 web-typecheck: $(NODE_DEPS) ## Strict-check migrated TypeScript modules
 	npm run typecheck
 
+.PHONY: web-css
+web-css: $(NODE_DEPS) ## Compile the stylesheet without rebuilding the app
+	npm run css
+
 .PHONY: web-test
-web-test: web-build $(GOLDEN_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
+web-test: web-css ## Compile CSS and run the node test files
+	$(MAKE) web-test-built
+
+.PHONY: web-test-built
+web-test-built: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the node test files against already-built CSS
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
 
 .PHONY: check-contracts

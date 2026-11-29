@@ -217,7 +217,7 @@ jobs:
 
       - name: Test browser application modules
         if: needs.changes.outputs.ui == 'true'
-        run: make web-test
+        run: make web-test-built
 
       - name: Check generated application contracts
         run: make check-contracts
