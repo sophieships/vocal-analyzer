@@ -43,7 +43,7 @@ export interface BrowserApplication extends ApplicationOperations {
   dispose(): void;
 }
 const defaults = catalogDefaults;
-const unavailable = (feature: string): never => { throw new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`); };
+const unavailable = (feature: string) => new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`);
 const failure = (error: unknown): ErrorInfo => error instanceof ApplicationError
   ? { code: error.code, message: error.message, details: error.details }
   : { code: 'ANALYSIS_FAILED', message: error instanceof Error ? error.message : String(error) };
@@ -156,7 +156,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     return {snapshot, value: {...structuredClone(defaults.preferences), ...snapshot.value}};
   }
   const operations: BrowserApplication = {
-    async getProfiles() { return structuredClone(defaults.profiles); },
+    getProfiles: () => new Promise(resolve => resolve(structuredClone(defaults.profiles))),
     async getConfig() {
       const ctx = await contextForUse();
       const stored = await settleUnchosenGoalProfile(ctx.store, defaults.config);
@@ -165,7 +165,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async updateConfig(update) {
       validate('ConfigUpdate', update);
       if (update.goal_profile != null && !defaults.profiles.profiles.some(profile => profile.key === update.goal_profile)) throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
-      if (update.whisper_model != null || update.whisper_backend != null) unavailable('Native transcription settings');
+      if (update.whisper_model != null || update.whisper_backend != null) throw unavailable('Native transcription settings');
       await saveConfigUpdate((await contextForUse()).store, update);
       return operations.getConfig();
     },
@@ -256,23 +256,31 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async cancelJob(id) {const ctx = await contextForUse(); await ctx.store.cancelJob(id); active.get(id)?.abort(); ctx.runtime.cancel(id);},
     startLive(config, callback, finalize, settings): LiveCapture {
       if (!current) throw new ApplicationError('APPLICATION_LOADING', 'The browser application is still loading.');
-      if (!current.live) return unavailable('Live analysis');
+      if (!current.live) throw unavailable('Live analysis');
       return current.live.startLive(config, callback, finalize, settings);
     },
     ...browserPracticeRecords(async () => (await contextForUse()).store),
     async listReferences() {const ctx = await contextForUse(); return ctx.references ? ctx.references.listReferences() : {references: []};},
-    async createReference(name, file) { const ctx = await contextForUse(); return ctx.references ? ctx.references.createReference(name, file) : unavailable('Speaker enrollment'); },
-    async deleteReference(name) { const ctx = await contextForUse(); if (!ctx.references) return unavailable('Speaker enrollment'); await ctx.references.deleteReference(name); },
-    async similarityTrajectory(reference) {const ctx = await contextForUse(); return ctx.references ? ctx.references.similarityTrajectory(reference) : unavailable('Speaker similarity');},
-    async authStatus() {return {required: false};}, async checkAuth() {return {ok: true};},
-    async getDocsLinks() {return validate('DocsLinks', catalogData.docs_links);},
-    async getEvidenceStatus() {return validate('EvidenceCatalog', catalogData.evidence);},
-    async getBenchmarkHistory() {return unavailable('Native benchmark history');},
-    async getBenchmarkRun() {return unavailable('Native benchmark history');},
-    async getBenchmarkResults() {return unavailable('Native benchmark results');},
-    async getBenchmarkPerformance() {return unavailable('Native benchmark performance');},
-    async getBenchmarkTolerances() {return unavailable('Native benchmark tolerances');},
-    async compareBenchmarks() {return unavailable('Native benchmark comparison');},
+    async createReference(name, file) {
+      const ctx = await contextForUse();
+      if (!ctx.references) throw unavailable('Speaker enrollment');
+      return ctx.references.createReference(name, file);
+    },
+    async deleteReference(name) { const ctx = await contextForUse(); if (!ctx.references) throw unavailable('Speaker enrollment'); await ctx.references.deleteReference(name); },
+    async similarityTrajectory(reference) {
+      const ctx = await contextForUse();
+      if (!ctx.references) throw unavailable('Speaker similarity');
+      return ctx.references.similarityTrajectory(reference);
+    },
+    authStatus: () => Promise.resolve({required: false}), checkAuth: () => Promise.resolve({ok: true}),
+    getDocsLinks: () => new Promise(resolve => resolve(validate('DocsLinks', catalogData.docs_links))),
+    getEvidenceStatus: () => new Promise(resolve => resolve(validate('EvidenceCatalog', catalogData.evidence))),
+    getBenchmarkHistory: () => Promise.reject(unavailable('Native benchmark history')),
+    getBenchmarkRun: () => Promise.reject(unavailable('Native benchmark history')),
+    getBenchmarkResults: () => Promise.reject(unavailable('Native benchmark results')),
+    getBenchmarkPerformance: () => Promise.reject(unavailable('Native benchmark performance')),
+    getBenchmarkTolerances: () => Promise.reject(unavailable('Native benchmark tolerances')),
+    compareBenchmarks: () => Promise.reject(unavailable('Native benchmark comparison')),
     dispose() {closed = true; unsubscribe?.(); for (const controller of active.values()) controller.abort(); current?.runtime.dispose(); current?.dispose?.(); listeners.clear();},
   };
   return operations;

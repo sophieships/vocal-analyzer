@@ -139,8 +139,9 @@ export function validateProvenance(value: unknown): AnalysisProvenance {
   return structuredClone(p);
 }
 function modelList(models: unknown): models is AnalysisProvenance['models'] {
-  return Array.isArray(models) && models.every(model => model && typeof model.id === 'string' && typeof model.version === 'string'
-    && typeof model.sha256 === 'string' && /^[a-f0-9]{64}$/.test(model.sha256));
+  return Array.isArray(models) && models.every((model: unknown) => model && typeof model === 'object'
+    && 'id' in model && typeof model.id === 'string' && 'version' in model && typeof model.version === 'string'
+    && 'sha256' in model && typeof model.sha256 === 'string' && /^[a-f0-9]{64}$/.test(model.sha256));
 }
 /** A session row's speaker models; a malformed list reads as none. */
 export function readableModels(models: unknown): AnalysisProvenance['models'] {

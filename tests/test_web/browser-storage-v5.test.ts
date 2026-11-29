@@ -82,7 +82,7 @@ async function put(store: BrowserStore, rows: Record<string, object>) {
 }
 
 async function sessionRows(store: BrowserStore): Promise<Record<string, unknown>[]> {
-  return transaction(store.database, ['sessions'], 'readonly', async tx => request(tx.objectStore('sessions').getAll()));
+  return transaction(store.database, ['sessions'], 'readonly', async (tx: IDBTransaction) => request(tx.objectStore('sessions').getAll()));
 }
 
 test('the version 5 upgrade moves each version 4 session provenance into its report', async () => {

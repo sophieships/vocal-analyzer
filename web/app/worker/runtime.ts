@@ -73,12 +73,15 @@ async function loadRuntime(manifestUrl: string, expectedHash?: string, progress?
   };
   const originalFetch = globalThis.fetch;
   // Pyodide's loader requests WASM, stdlib and wheels internally. Serve the exact verified bytes.
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = input => new Promise(resolve => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const content = verified.get(new URL(url, manifestUrl).href);
-    if (content) return new Response(content.slice() as BodyInit, { headers: { 'Content-Type': url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+    if (content) {
+      resolve(new Response(content.slice() as BodyInit, { headers: { 'Content-Type': url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } }));
+      return;
+    }
     throw new ApplicationError('PACKAGE_FAILURE', `Unverified runtime asset requested: ${url}`);
-  };
+  });
   try {
     progress?.('Starting the analyzer');
     await import(/* @vite-ignore */ moduleUrl(asset('pyodide.asm.js')));

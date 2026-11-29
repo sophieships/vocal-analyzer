@@ -20,7 +20,7 @@ export type ReferenceRange = NonNullable<AnalysisReport["ranges"]>[string];
 export function movingMedian(series: Series | null, windowSeconds: number): Series {
   series = series || [];
   const n = series.length;
-  const out: Series = new Array(n);
+  const out = new Array<Series[number]>(n);
   const half = windowSeconds / 2;
   let lo = 0;
   let hi = 0; // window is series[lo..hi)
@@ -109,7 +109,7 @@ export function resampleToGrid(series: Series | null, stepSeconds: number): Grid
     lists[idx].push(v);
     if (idx > maxIdx) maxIdx = idx;
   }
-  const values = new Array(maxIdx + 1).fill(null);
+  const values = new Array<Grid['values'][number]>(maxIdx + 1).fill(null);
   for (let k = 0; k <= maxIdx; k++) {
     const vals = lists[k];
     if (!vals) continue;

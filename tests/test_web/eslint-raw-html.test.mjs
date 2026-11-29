@@ -30,7 +30,7 @@ test('frontend lint rejects HTML properties in object literals and allows text a
 
 test('typed frontend lint rejects document aliases and allows writable streams', async () => {
   const [result] = await eslint.lintText([
-    'function render(doc: Document | null, stream: WritableStreamDefaultWriter<string>) {',
+    'export function render(doc: Document | null, stream: WritableStreamDefaultWriter<string>) {',
     '  doc?.["write"]("<p>Example</p>");',
     '  void stream.write("Example");',
     '}',

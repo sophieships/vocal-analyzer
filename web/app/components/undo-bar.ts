@@ -2,7 +2,7 @@ import { el } from '../shared/dom-helpers';
 import { button } from './button';
 
 interface UndoBarProps {
-  onUndo(): void;
+  onUndo(this: void): void;
   /** True while the pointer is over the bar or focus is in it, so its timer can pause. */
   onHold(held: boolean): void;
 }

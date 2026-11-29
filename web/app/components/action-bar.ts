@@ -3,7 +3,7 @@ import { button } from './button';
 
 interface BarAction {
   label: string;
-  onPress(): void;
+  onPress(this: void): void;
 }
 interface RecoverAction extends BarAction {
   /** Secondary while the action is not yet the screen's primary one (Save before the rating). */

@@ -1,5 +1,6 @@
 import {
   TRANSCRIPTION_CANDIDATE, TranscriptionFailure, validateSpeechSamples, validateTranscription,
+  type TranscriptionRequest, type TranscriptionResponse,
 } from './transcription-contract';
 
 interface WhisperModule {
@@ -9,8 +10,8 @@ interface WhisperModule {
 }
 let runtime: WhisperModule | undefined;
 const worker = self as unknown as {
-  onmessage: ((event: MessageEvent) => Promise<void>) | null;
-  postMessage(message: unknown): void;
+  onmessage: ((event: MessageEvent<TranscriptionRequest>) => Promise<void>) | null;
+  postMessage(message: TranscriptionResponse): void;
 };
 worker.onmessage = async ({ data }) => {
   try {
@@ -21,7 +22,9 @@ worker.onmessage = async ({ data }) => {
       if (hash !== TRANSCRIPTION_CANDIDATE.modelSha256 || bytes.length !== TRANSCRIPTION_CANDIDATE.modelBytes) {
         throw new TranscriptionFailure('model_mismatch', 'Model bytes do not match the pinned transcription candidate.');
       }
-      const factory = (await import(/* @vite-ignore */ data.runtimeUrl)).default;
+      const { default: factory } = await import(/* @vite-ignore */ data.runtimeUrl) as {
+        default: (options: { print(): void; printErr(): void }) => Promise<WhisperModule>;
+      };
       runtime = await factory({ print: () => {}, printErr: () => {} });
       if (!runtime?.load(bytes)) throw new TranscriptionFailure('load_failed', 'Whisper model load failed.');
       worker.postMessage({ type: 'ready' });

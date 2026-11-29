@@ -81,10 +81,24 @@ export function createTakeMachine(initial: TakeState, enter: (state: TakeState, 
     // One scope per state: a state with new data keeps its effects, so the save's limit runs on.
     scopes: state => [state.kind],
     enter(state, _scope, effects) {
-      if (state.kind === 'starting' && document.visibilityState === 'hidden') effects.dispatch({ type: 'hidden' });
-      if (state.kind === 'stopping') {
-        const timer = setTimeout(() => effects.dispatch({ type: 'timeout' }), FINALIZE_LIMIT_MS);
-        effects.signal.addEventListener('abort', () => clearTimeout(timer));
+      switch (state.kind) {
+        case 'starting':
+          if (document.visibilityState === 'hidden') effects.dispatch({ type: 'hidden' });
+          break;
+        case 'stopping': {
+          const timer = setTimeout(() => effects.dispatch({ type: 'timeout' }), FINALIZE_LIMIT_MS);
+          effects.signal.addEventListener('abort', () => clearTimeout(timer));
+          break;
+        }
+        case 'idle':
+        case 'running':
+        case 'recap':
+        case 'closed':
+          break;
+        default: {
+          const unhandled: never = state;
+          void unhandled;
+        }
       }
       enter(state, effects);
     },

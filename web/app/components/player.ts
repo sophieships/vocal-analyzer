@@ -112,7 +112,7 @@ export function player(props: PlayerProps) {
   return {
     root,
     /** Space on the page plays or pauses, as Play does. */
-    toggle() { if (available) props.onToggle(); },
+    toggle(this: void) { if (available) props.onToggle(); },
     setPlaying,
     setTime,
     setAudio,

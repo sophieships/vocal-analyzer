@@ -16,7 +16,7 @@ import type {studioNotices} from './studio-notices';
  * drop overlay shown while files are dragged over the page. `open` is Add recording's action,
  * for the other controls that offer it.
  */
-function bindFileIntake(parts: {button: HTMLElement; input: HTMLInputElement; overlay: HTMLElement; onFiles(files: File[]): void}) {
+function bindFileIntake(parts: {button: HTMLElement; input: HTMLInputElement; overlay: HTMLElement; onFiles(this: void, files: File[]): void}) {
   const {button, input, overlay, onFiles} = parts;
   input.accept = UPLOAD_ACCEPT;
   input.multiple = true;

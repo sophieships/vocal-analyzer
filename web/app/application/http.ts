@@ -205,9 +205,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       }
     },
     sessionAudio: (id) => audio('/sessions/' + segment(id) + '/audio'),
-    async jobAudio(id) {
-      return { url: url('/jobs/' + segment(id) + '/audio'), release() {} };
-    },
+    jobAudio: id => new Promise(resolve => resolve({ url: url('/jobs/' + segment(id) + '/audio'), release() {} })),
     finalizeRecording(file, settings, mode, label, recordId) {
       const body = form(settings, file);
       body.set('mode', mode);
@@ -236,13 +234,13 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
         throw error;
       }
     },
-    async cancelJob(id) {
+    cancelJob: id => new Promise((_resolve, reject) => {
       segment(id);
-      throw new ApplicationError(
+      reject(new ApplicationError(
         'CAPABILITY_UNSUPPORTED',
         'This server does not support canceling active analyses.',
-      );
-    },
+      ));
+    }),
     watchJob(id, onEvent, options = {}) {
       const maxReconnects = options.maxReconnects ?? 10;
       if (!Number.isInteger(maxReconnects) || maxReconnects < 0)
@@ -259,7 +257,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
           },
         });
       }
-      function frame(event: MessageEvent) {
+      function frame(event: MessageEvent<string>) {
         let payload: unknown;
         try {
           payload = JSON.parse(event.data);
@@ -274,9 +272,9 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       }
       source.addEventListener('snapshot', frame as EventListener);
       source.addEventListener('progress', frame as EventListener);
-      source.addEventListener('done', (event) => {
+      source.addEventListener('done', (event: MessageEvent<string>) => {
         try {
-          const accepted = validate('JobAccepted', JSON.parse((event as MessageEvent).data));
+          const accepted = validate('JobAccepted', JSON.parse(event.data));
           if (accepted.job_id !== id)
             throw new ApplicationError('CONTRACT_INVALID', 'Job event ID does not match.');
           source.close();
@@ -286,7 +284,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
         }
       });
       source.addEventListener('error', (event) => {
-        const data = (event as MessageEvent).data;
+        const data = (event as MessageEvent<string>).data;
         if (!data) {
           reconnects += 1;
           if (reconnects > maxReconnects)
@@ -369,7 +367,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
           );
         }
       };
-      socket.onmessage = (event) => {
+      socket.onmessage = (event: MessageEvent<string>) => {
         try {
           const message = JSON.parse(event.data) as Record<string, unknown>;
           switch (message.type) {

@@ -6,6 +6,6 @@ try {
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", function () {
     if (appearance() === "system") apply(preferred());
   });
-} catch (e) {
+} catch {
   /* matchMedia may be unavailable; the theme read at load stays */
 }

@@ -91,7 +91,7 @@ test('a module that stops after the rating keeps the rating in the take log and 
   assert.equal(held.practice.phrase_text, null);
 });
 
-test('a synchronous take-log rewrite failure is reported in the recap transport', async t => {
+for (const mode of ['synchronous', 'asynchronous']) test(`the recap transport reports a take-log rewrite failure (${mode})`, async t => {
   const c = await boot(t);
   c.expectModuleError('phrase-lines');
   const records = deferred();
@@ -101,16 +101,23 @@ test('a synchronous take-log rewrite failure is reported in the recap transport'
   await c.activate();
   await c.start();
   await c.stop('held-clone-failure');
-  c.window.structuredClone = value => {
-    if (value?.practice?.phrase_text === null) {
-      throw new c.window.DOMException('Could not clone the take log update.', 'DataCloneError');
-    }
-    return structuredClone(value);
-  };
+  if (mode === 'synchronous') {
+    c.window.structuredClone = value => {
+      if (value?.practice?.phrase_text === null) {
+        throw new c.window.DOMException('Could not clone the take log update.', 'DataCloneError');
+      }
+      return structuredClone(value);
+    };
+  } else {
+    t.mock.method(c.M.TakeLog.prototype, 'update', async () => {
+      throw new c.window.Error('Could not write the take log update.');
+    });
+  }
   records.resolve({ items: [] });
   await drain();
 
-  assert.equal(c.hooks.ui.status.textContent, 'Could not clone the take log update.');
+  assert.equal(c.hooks.ui.status.textContent, mode === 'synchronous'
+    ? 'Could not clone the take log update.' : 'Could not write the take log update.');
 });
 
 test('a module that stops after Save was pressed saves its fields as null', async t => {

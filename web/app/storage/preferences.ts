@@ -66,7 +66,7 @@ export function applyPreferencesPatch(current: Contracts['Preferences'], patch: 
     const updates = patch[section];
     if (!updates) continue;
     const target = { ...value[section] } as Record<string, Record<string, unknown>>;
-    for (const [key, update] of Object.entries(updates)) {
+    for (const [key, update] of Object.entries<(typeof updates)[string]>(updates)) {
       if (update === null) delete target[key];
       else target[key] = section === 'surface_display' ? { ...target[key], ...update } : { ...update };
     }

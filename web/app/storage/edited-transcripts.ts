@@ -15,7 +15,7 @@ export async function putEditedTranscript(store: BrowserStore, id: string, edite
   validateJson(edited);
   await transaction(store.database, ['sessions'], 'readwrite', async tx => {
     const sessions = tx.objectStore('sessions');
-    const row: StoredSession = await request(sessions.get(id)) ?? missing('Session', id);
+    const row = await request(sessions.get(id)) ?? missing('Session', id);
     await request(sessions.put({ ...row, editedTranscript: edited } satisfies StoredSession, id));
   });
   store.changed({ kind: 'sessions', id });

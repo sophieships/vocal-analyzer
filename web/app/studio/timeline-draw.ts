@@ -8,7 +8,7 @@ import { strokeBandLaneEdges } from '../components/band-lane';
 import type { Overflow } from '../components/band-domain';
 import type { Grid } from './timeline-math';
 import { STROKE, TL } from './timeline-palette';
-import type { RowWord, TranscriptRow } from './transcript-rows-logic';
+import type { TranscriptRow } from './transcript-rows-logic';
 
 /** The canvas text face: the design system's sans (--va-font-sans). */
 const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";

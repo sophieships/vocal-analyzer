@@ -1,6 +1,10 @@
 export const EMBEDDINGS_KEY = 'speaker-embeddings';
 export const REFERENCES_KEY = 'speaker-references';
 
+export function hasEmbeddingSession(row: unknown): row is { session_id: string } {
+  return row !== null && typeof row === 'object' && 'session_id' in row && typeof row.session_id === 'string';
+}
+
 /*
  * The record rules of a restore (restore.ts):
  * - Speaker vectors: only rows for sessions the restore adds. Vectors for skipped, deleted or absent

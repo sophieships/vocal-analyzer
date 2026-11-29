@@ -84,7 +84,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     void (async () => {
       try {
         await registerPackageWorker();
-        await installer.install(manifestUrl, { packageId: options.id, signal: controller!.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
+        await installer.install(manifestUrl, { packageId: options.id, signal: controller.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
         await refresh();
         options.onChange?.();
       } catch (error) {

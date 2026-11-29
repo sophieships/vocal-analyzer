@@ -202,14 +202,13 @@ export default defineConfig(
     files: ["web/app/**/*.ts", "web/vocal-core/**/*.ts"],
     // Code Connect templates import the virtual `figma` module, so tsconfig.json leaves them out.
     ignores: ["web/app/**/*.figma.ts"],
-    plugins: { "@typescript-eslint": tseslint.plugin },
+    extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     rules: {
-      "@typescript-eslint/no-floating-promises": "error",
-      "@typescript-eslint/no-misused-promises": "error",
-      "@typescript-eslint/await-thenable": "error",
+      "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
+      "@typescript-eslint/prefer-promise-reject-errors": ["error", { allowThrowingUnknown: true }],
       "@typescript-eslint/switch-exhaustiveness-check": "error",
     },
   },

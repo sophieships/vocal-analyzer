@@ -12,6 +12,7 @@ import pytest
 from tests.test_web.ts_source import extract_function_source, javascript_source
 
 APP_JS_PATH = Path("web/app/studio/app.ts")
+DOM_HELPERS_PATH = Path("web/app/shared/dom-helpers.ts")
 
 
 @pytest.mark.requires_node
@@ -63,6 +64,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     source = javascript_source(APP_JS_PATH)
     helper_source = extract_function_source(source, "function setSummaryFallbackState(message)")
     render_source = extract_function_source(source, "async function renderResultPayload(result)")
+    error_message_source = extract_function_source(
+        javascript_source(DOM_HELPERS_PATH), "function errorMessage(error)"
+    )
     config_json = json.dumps(config)
 
     script = textwrap.dedent(
@@ -70,6 +74,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         const config = {config_json};
         {helper_source}
         {render_source}
+        {error_message_source}
 
         class ClassList {{
           constructor(initial = []) {{
@@ -132,7 +137,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
         const studio = window.VocalAnalyzerStudio;
         function element(id) {{return document.getElementById(id);}}
-        function errorMessage(error) {{return error.message;}}
         const mainContent = elements['main-content'];
         let focusBackAfterRender = false;
         const shell = {{ focusBack() {{}} }};

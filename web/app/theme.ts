@@ -10,7 +10,7 @@ export function appearance(): Appearance {
     if (saved === "light" || saved === "dark") {
       return saved;
     }
-  } catch (e) {
+  } catch {
     /* localStorage may be unavailable (private mode); fall through */
   }
   return "system";
@@ -22,7 +22,7 @@ function deviceTheme(): Theme {
     if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
       return "light";
     }
-  } catch (e) {
+  } catch {
     /* matchMedia may be unavailable; fall through */
   }
   return "dark";
@@ -43,7 +43,7 @@ export function apply(theme: Theme) {
   // them re-resolve their palettes and repaint (timeline, charts).
   try {
     window.dispatchEvent(new CustomEvent("va-theme-change", { detail: { theme: theme } }));
-  } catch (e) {
+  } catch {
     /* CustomEvent may be unavailable in stub environments; best-effort */
   }
 }
@@ -53,7 +53,7 @@ function set(theme: Theme) {
   // Saved before it applies, so a va-theme-change listener reads the new appearance.
   try {
     localStorage.setItem(STORAGE_KEY, next);
-  } catch (e) {
+  } catch {
     /* persistence is best-effort */
   }
   apply(next);
@@ -65,7 +65,7 @@ function setAppearance(choice: Appearance) {
   if (choice !== "system") return set(choice);
   try {
     localStorage.removeItem(STORAGE_KEY);
-  } catch (e) {
+  } catch {
     /* persistence is best-effort */
   }
   apply(preferred());

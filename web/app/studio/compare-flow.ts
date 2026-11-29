@@ -11,13 +11,13 @@ interface CompareFlowHost {
   notices: ReturnType<typeof studioNotices>;
   reportStandIn: ReturnType<typeof createReportStandIn>;
   /** Compare's Close: back to the library. */
-  close(): void;
+  close(this: void): void;
 }
 
 /** What happens next: the pair did not open, or the person asked to analyze one side again. */
 interface CompareEvents {
   failed(): void;
-  reanalyze(id: string): void;
+  reanalyze(this: void, id: string): void;
 }
 
 /** Opening two recordings side by side at #recordings/<a>/vs/<b>, until the comparison is left. */

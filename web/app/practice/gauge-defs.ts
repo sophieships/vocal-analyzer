@@ -18,10 +18,10 @@ export const RES_MIN = 400, RES_MAX = 1600;
 
 type GaugeSources = {
   state: PracticeState;
-  takeBands(): { target: L.Band | null };
+  takeBands(this: void): { target: L.Band | null };
   /** The exercise the gauge shows: the take's while one runs, else the one picked. */
   exercise(): Exercise | null;
-  pitchReading(value: number | null): BandReading;
+  pitchReading(this: void, value: number | null): BandReading;
   pitchDisplay: ReturnType<typeof L.createFeedbackDisplay>;
   dispersionDisplay: ReturnType<typeof L.createRollingEstimate>;
 };

@@ -175,7 +175,7 @@ export function mergedJitterShimmer(jitter: Metric, shimmer: Metric): Metric {
       value: jitter.value,
       formatted_value: jitter.formatted_value + " / " + shimmer.formatted_value,
       parts: { jitter: jitter.formatted_value, shimmer: shimmer.formatted_value },
-    } as Metric;
+    };
   }
 
 // The catalog's name for a metric's evidence tier ("Externally anchored"), or null.

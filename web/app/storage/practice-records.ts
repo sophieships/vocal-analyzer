@@ -5,9 +5,9 @@
 import { ApplicationError, validate } from '../application/contracts';
 import { canonicalDefinition } from '../application/targets';
 import type { Contracts } from '../application/contracts';
-import { request, transaction } from './database';
+import { request, transaction, type StoreTransaction } from './database';
 import { validateJson } from './archive-format';
-import type { BrowserStore, StoredJob, StoredSession } from './types';
+import type { BrowserStore } from './types';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord } from './types';
 
 /** The client-supplied take, without the id, the stamp and the analysis link. */
@@ -24,17 +24,17 @@ function sameTake(stored: Contracts['PracticeRecord'], record: Contracts['Practi
  * A record stores no analysis id: its analysis is the newest one made for it, found through the
  * `record_id` indexes of the jobs and sessions stores. Returns the analysis id per record id.
  */
-async function analysesByRecord(tx: IDBTransaction): Promise<Map<string, string>> {
+async function analysesByRecord(tx: StoreTransaction): Promise<Map<string, string>> {
   // Newest recording first, then newest analysis (`ran`), since a rerun keeps its take's timestamp.
   const newest = new Map<string, { id: string; at: string; ran: string }>();
   const note = (recordId: unknown, id: string, at: string, ran: string) => {
     const known = newest.get(String(recordId));
     if (!known || at > known.at || (at === known.at && (ran > known.ran || (ran === known.ran && id > known.id)))) newest.set(String(recordId), { id, at, ran });
   };
-  for (const row of await request<StoredJob[]>(tx.objectStore('jobs').index('record_id').getAll()))
-    note(row.job.input?.record_id, row.job.id, row.job.created_at ?? '', row.job.created_at ?? '');
-  for (const row of await request<StoredSession[]>(tx.objectStore('sessions').index('record_id').getAll()))
-    note(row.recordId, row.session.id, row.session.timestamp, row.session.result?.analysis.timestamp ?? '');
+  for (const row of await request(tx.objectStore('jobs').index('record_id').getAll()))
+    if (row) note(row.job.input?.record_id, row.job.id, row.job.created_at ?? '', row.job.created_at ?? '');
+  for (const row of await request(tx.objectStore('sessions').index('record_id').getAll()))
+    if (row) note(row.recordId, row.session.id, row.session.timestamp, row.session.result?.analysis.timestamp ?? '');
   return new Map([...newest].map(([recordId, { id }]) => [recordId, id]));
 }
 

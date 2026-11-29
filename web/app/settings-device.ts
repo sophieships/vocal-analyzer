@@ -29,7 +29,7 @@ const deviceUi = {} as DeviceControls;
 let deviceOps: DeviceOperations | null = null;
 
 // Called after a restore and its undo, to read the preferences and settings again.
-let onRestored: () => Promise<unknown> = async () => undefined;
+let onRestored: () => Promise<unknown> = () => Promise.resolve();
 // Called when what the sections' summaries name changed.
 let onChanged: () => void = () => undefined;
 // What the Summary rows name: the last storage reading, and the runtime's unpacked size, or null

@@ -32,7 +32,7 @@ export function openMicrophone(deviceId?: string): Promise<MediaStream> {
 }
 /** The site's microphone permission, or `prompt` where the browser cannot say without asking. */
 export async function microphonePermission(): Promise<PermissionState> {
-  const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).catch(() => null);
+  const status = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null);
   return status?.state ?? 'prompt';
 }
 /**

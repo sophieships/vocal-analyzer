@@ -20,7 +20,7 @@ interface ExplainContent {
   conditions?: string[];
   /** The user guide's page for the metric. */
   readMore?: string | null;
-  setting?: { label: string; onPress(): void };
+  setting?: { label: string; onPress(this: void): void };
 }
 
 // Explain sheet, in a fixed order: the metric's name with a dot in its hue, the explanation,

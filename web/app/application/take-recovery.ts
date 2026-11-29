@@ -58,7 +58,7 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
       let jobId = record.jobId;
       if (!(application && jobId && (await submitPracticeAnalysis(application, jobId)).linked)) jobId = await upload('analyze');
       await remove();
-      return { job_id: jobId! };
+      return { job_id: jobId };
     }
     if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Practice recovery requires practice storage.');
     const context = record.context!;

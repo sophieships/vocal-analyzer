@@ -31,7 +31,7 @@ import {transcriptEdits} from './transcript-edits';
 import * as bands from './presented-for';
 import {isSample} from '../adapters/sample-recording';
 import {runtimeUsableWithoutAsking} from '../runtime-consent';
-import {openId, readingMachine, shows, type Reading, type ReadingEvent} from './reading-machine';
+import {followedJob, openId, readingMachine, shows, type Reading, type ReadingEvent} from './reading-machine';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -96,13 +96,6 @@ let shownName = 'the recording';
 let focusBackAfterRender = false;
 
 const nameOf = (id: string) => studioLibrary.labelOf(id) || 'this recording';
-
-// The job whose notice Cancel stops: a followed upload or retry, or a re-analysis.
-function followedJob(state: Reading) {
-  if (state.kind === 'following') return state.jobId;
-  if (state.kind === 'reanalyzing') return state.jobId;
-  return state.kind === 'comparing' ? state.rerun?.jobId ?? null : null;
-}
 
 const dispatch = (event: ReadingEvent) => reading.dispatch(event);
 // An upload, a retry or an older entry's Re-analyze replaces the open reading: the library
@@ -274,9 +267,8 @@ export async function renderResultPayload(result: AnalysisReport) {
 
   renderWarnings.push(...playback.show(result));
 
-  if (result.transcript_status && result.transcript_status.message) {
-    renderWarnings.push(String(result.transcript_status.message));
-  }
+  const transcriptWarning = result.transcript_status?.message;
+  if (transcriptWarning) renderWarnings.push(errorMessage(transcriptWarning));
   notices.missingParts(renderWarnings);
 }
 

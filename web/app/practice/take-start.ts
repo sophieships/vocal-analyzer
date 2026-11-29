@@ -149,24 +149,40 @@ export function seedRunning(surface: PracticeSurface) {
 
 function enter(surface: PracticeSurface, take: Take, s: TakeState, { signal, dispatch }: Effects<TakeEvent>) {
   const { state, ui } = surface;
-  if (s.kind === 'starting') void arm(surface, take, { signal, dispatch });
-  else if (s.kind === 'running') {
-    state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; void surface.microphone.refresh();
-    // The gauges wait for a voice: the empty plot with its edges, no number yet.
-    state.gauges.forEach(g => g.renderIdle(true));
-  } else if (s.kind === 'stopping') {
-    // Stop finalizes the WAV into a held job (finalize: hold declared at start): Save submits its
-    // analysis, Discard deletes it. The limit ending this state releases the client.
-    surface.figures.hold();
-    syncTransport(surface);
-    take.client.stop();
-    signal.addEventListener('abort', () => take.client.close());
-  } else if (s.kind === 'recap') {
-    // After Stop, the audio of a take whose save failed is offered beside the status message.
-    take.shown = finishSession(surface, s).then(() => {
-      if (s.recording && !s.interruption) ui.status.append(" ", recordingDownloadButton(s.recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
-    });
-  } else if (s.kind === 'closed' && s.message !== null) endStartup(surface, take, s);
+  switch (s.kind) {
+    case 'idle':
+      return;
+    case 'starting':
+      void arm(surface, take, { signal, dispatch });
+      return;
+    case 'running':
+      state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; void surface.microphone.refresh();
+      // The gauges wait for a voice: the empty plot with its edges, no number yet.
+      state.gauges.forEach(g => g.renderIdle(true));
+      return;
+    case 'stopping':
+      // Stop finalizes the WAV into a held job (finalize: hold declared at start): Save submits its
+      // analysis, Discard deletes it. The limit ending this state releases the client.
+      surface.figures.hold();
+      syncTransport(surface);
+      take.client.stop();
+      signal.addEventListener('abort', () => take.client.close());
+      return;
+    case 'recap':
+      // After Stop, the audio of a take whose save failed is offered beside the status message.
+      take.shown = finishSession(surface, s).then(() => {
+        if (s.recording && !s.interruption) ui.status.append(" ", recordingDownloadButton(s.recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
+      });
+      return;
+    case 'closed':
+      if (s.message !== null) endStartup(surface, take, s);
+      return;
+    default: {
+      const unhandled: never = s;
+      void unhandled;
+      return;
+    }
+  }
 }
 
 // A startup that ended before the take ran: nothing was practiced, so there is no recap. A job the
@@ -249,7 +265,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
     // pre-names the eventual session after the exercise.
     const finalize = { mode: "hold" as const, label: exerciseName(exercise?.title) };
     surface.setStatus(startupStatus("Requesting microphone…"));
-    await take.client.start({ config: config, finalize: finalize, take: run.takeWriter!, deviceId: surface.microphone.deviceId() });
+    await take.client.start({ config: config, finalize: finalize, take: run.takeWriter, deviceId: surface.microphone.deviceId() });
   } catch (err) {
     if (signal.aborted) return;
     if (leaving()) { dispatch(CANCEL); return; }

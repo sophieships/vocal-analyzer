@@ -66,7 +66,7 @@ export class BrowserSpeakerInference {
         throw new ApplicationError('MODEL_NOT_INSTALLED', 'The speaker similarity model is not installed. Install it in Settings, under Analyzer.');
       }
       const lease = packageLease = await this.fromPackage(() => this.dependencies.packages.acquire(SPEAKER_PACKAGE_ID));
-      await this.fromPackage(async () => this.validatePackage(lease.manifest));
+      await this.fromPackage(() => this.validatePackage(lease.manifest));
       runtimeLease = await this.dependencies.runtime.reserveLive(controller.signal);
       controller.signal.throwIfAborted();
       const fileBytes = await file.arrayBuffer();
@@ -138,7 +138,7 @@ export class BrowserSpeakerInference {
    * inference until the package is replaced. Other failures (a busy scheduler, unusable audio)
    * affect only the current inference and leave the capability available.
    */
-  private async fromPackage<T>(step: () => Promise<T>): Promise<T> {
+  private async fromPackage<T>(step: () => T | Promise<T>): Promise<T> {
     try { return await step(); }
     catch (error) {
       this.failure = error instanceof Error ? error.message : String(error);

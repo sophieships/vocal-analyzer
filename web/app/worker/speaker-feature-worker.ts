@@ -23,7 +23,8 @@ from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 _speaker_pairs = json.loads(_speaker_comparison)
 json.dumps([cosine_similarity(_speaker_pairs['reference'], vector) for vector in _speaker_pairs['embeddings']])
 `);
-        scope.postMessage({ kind: 'speaker-comparison', id: data.id, scores: JSON.parse(String(encoded)) });
+        const scores: unknown = JSON.parse(String(encoded));
+        scope.postMessage({ kind: 'speaker-comparison', id: data.id, scores });
       } finally {
         py.globals.delete('_speaker_comparison');
         py.globals.delete('_speaker_pairs');

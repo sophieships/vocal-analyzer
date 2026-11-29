@@ -97,7 +97,7 @@ function setAppearance(choice: Appearance) {
     value: choice, read: () => theme.appearance(),
     // The theme store is what the control shows, so drawing it again shows the saved choice.
     show: render,
-    save: async () => { theme.setAppearance(choice); },
+    save: () => new Promise<void>(resolve => { theme.setAppearance(choice); resolve(); }),
     inEffect: () => 'The appearance is unchanged.',
   });
 }

@@ -16,17 +16,17 @@ export function memoryTakeLog(): TakeLogOperations {
     return take;
   };
   const log: TakeLogOperations = {
-    async open(context, take, onFailure) {
+    open: (context, take, onFailure) => new Promise(resolve => {
       const id = context.record_id;
       const record: TakeLogRecord = { version: 1, owner: 'practice', id, startedAt: context.started_at, ...structuredClone(take),
         context: structuredClone(context), sampleCount: 0, chunkCount: 0 };
       takes.set(id, { record, chunks: [] });
       busy.add(id);
       let failed = false;
-      return {
+      resolve({
         id,
-        update: async patch => { Object.assign(entry(id).record, structuredClone(patch)); },
-        flush: async () => {},
+        update: patch => log.update(id, patch),
+        flush: () => Promise.resolve(),
         append(pcm) {
           const stored = takes.get(id);
           if (failed || !stored || !busy.has(id)) return;
@@ -39,27 +39,31 @@ export function memoryTakeLog(): TakeLogOperations {
           stored.record.sampleCount += pcm.byteLength / 2;
           stored.record.chunkCount++;
         },
-        close: async () => { busy.delete(id); },
-        remove: async () => { busy.delete(id); takes.delete(id); },
-      };
-    },
-    async list(includeOwned = false) {
-      return [...takes.values()].filter(take => includeOwned || !busy.has(take.record.id))
+        close() { busy.delete(id); return Promise.resolve(); },
+        remove() { busy.delete(id); takes.delete(id); return Promise.resolve(); },
+      });
+    }),
+    list: (includeOwned = false) => new Promise(resolve => {
+      const list = [...takes.values()].filter(take => includeOwned || !busy.has(take.record.id))
         .map(take => ({ id: take.record.id, record: structuredClone(take.record) }))
         .sort((a, b) => a.record.startedAt.localeCompare(b.record.startedAt));
-    },
-    async read(id) {
+      resolve(list);
+    }),
+    read: id => new Promise(resolve => {
       const take = entry(id);
-      return { record: structuredClone(take.record), chunks: [...take.chunks] };
-    },
-    update: async (id, patch) => { Object.assign(entry(id).record, structuredClone(patch)); },
+      resolve({ record: structuredClone(take.record), chunks: [...take.chunks] });
+    }),
+    update: (id, patch) => new Promise<void>(resolve => {
+      Object.assign(entry(id).record, structuredClone(patch));
+      resolve();
+    }),
     async withLock(id, operation) {
       if (busy.has(id)) throw new ApplicationError('TAKE_BUSY', 'This recording is being saved or recorded in another tab.');
       busy.add(id);
-      try { return await operation(async () => { takes.delete(id); }); } finally { busy.delete(id); }
+      try { return await operation(() => { takes.delete(id); return Promise.resolve(); }); } finally { busy.delete(id); }
     },
     remove: id => log.withLock(id, async remove => remove()),
-    async forget(recordId) { if (!busy.has(recordId)) takes.delete(recordId); },
+    forget(recordId) { if (!busy.has(recordId)) takes.delete(recordId); return Promise.resolve(); },
   };
   return log;
 }

@@ -81,7 +81,7 @@ export function canonicalDefinition(payload: object): string {
     }
     if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
     if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-    if (typeof value === 'object') return `{${Object.entries(value!).sort(([a], [b]) => compareCodePoints(a, b))
+    if (typeof value === 'object') return `{${Object.entries(value).sort(([a], [b]) => compareCodePoints(a, b))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
     throw new Error('definitionDigest requires JSON values.');
   }

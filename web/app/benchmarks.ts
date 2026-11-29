@@ -207,7 +207,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
 
         loadRunResults(runId);
       })
-      .catch(function (err) {
+      .catch(function (err: Error) {
         console.error('Failed to load run detail:', err);
         detailPanel.hidden = false;
         const title = document.getElementById('bench-run-title');
@@ -265,7 +265,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
           baselineNote.style.color = hasBaseline ? 'var(--fog-2)' : 'var(--amber-ink)';
         }
       })
-      .catch(function (err) {
+      .catch(function (err: Error) {
         console.error('Failed to load run results:', err);
         const tbody = document.getElementById('bench-results-body');
         if (tbody) {

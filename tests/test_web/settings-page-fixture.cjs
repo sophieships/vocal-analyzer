@@ -271,7 +271,10 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
       mergePreferences(localPrefs, body);
       return JSON.parse(JSON.stringify(localPrefs));
     },
-    authStatus: async () => ({required: false}),
+    authStatus: async () => {
+      if (faults.auth_status) throw new Error('Access-key status request refused');
+      return {required: false};
+    },
     listReferences: async () => {
       deviceLog.referenceCalls.push(['list']);
       return { references };

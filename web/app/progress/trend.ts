@@ -34,8 +34,8 @@ export interface TrendInput {
   field: string;
   range: TrendRange;
   now: number;
-  onField(field: string): void;
-  onRange(range: TrendRange): void;
+  onField(this: void, field: string): void;
+  onRange(this: void, range: TrendRange): void;
 }
 
 const DAY_MS = 86400000;

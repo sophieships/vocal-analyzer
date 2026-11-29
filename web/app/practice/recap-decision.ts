@@ -24,11 +24,11 @@ export interface RecapDecisionHost {
   state: PracticeState;
   ui: PracticeUI;
   /** The take log the current take writes, or null once the decision released it. */
-  writer(): TakeWriter | null;
+  writer(this: void): TakeWriter | null;
   releaseWriter(): void;
   /** The record fields the take log carries for the recap's take. */
   practice(): Partial<PracticeRecordCreate2>;
-  setStatus(msg: string): void;
+  setStatus(this: void, msg: string): void;
   clearSessionPanel(): void;
   showGauges(): void;
   /** Shows the take's figures beside the recap, which Stop emptied. */

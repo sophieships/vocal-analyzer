@@ -21,11 +21,11 @@ export type TargetDecisionState =
 
 export interface TargetDecisionProps {
   /** Keep today's target: the take's Save applies no step. */
-  onKeep(): void;
+  onKeep(this: void): void;
   /** Use the offered pitch as the starting target. */
-  onAccept(): void;
+  onAccept(this: void): void;
   /** Keep the default anchor. */
-  onDecline(): void;
+  onDecline(this: void): void;
 }
 
 const HOLD_TEXT: Record<HoldReason, (tolerance: number) => string> = {

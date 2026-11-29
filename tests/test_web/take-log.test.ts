@@ -2,8 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { openTakeLog } from '../../web/app/storage/takes';
+import { memoryTakeLog } from '../../web/app/storage/memory-takes';
 import { memoryLocks } from './web-locks-fixture';
 import { context, failOnTakeError } from './take-context-fixture';
+
+test('the memory log rejects a missing row and an uncloneable take without recording it', async t => {
+  const log = memoryTakeLog();
+  await assert.rejects(log.read('expired'), {code: 'NOT_FOUND'});
+  await assert.rejects(log.update('expired', {}), {code: 'NOT_FOUND'});
+  const takeContext = context();
+  t.mock.method(globalThis, 'structuredClone', () => { throw new DOMException('Cannot clone the take.', 'DataCloneError'); });
+  await assert.rejects(log.open(takeContext, {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, failOnTakeError),
+    {name: 'DataCloneError', message: 'Cannot clone the take.'});
+  assert.deepEqual(await log.list(true), []);
+});
 
 test('writer serializes context writes and a full context supersedes a failed write', async t => {
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());

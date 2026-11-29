@@ -1,5 +1,5 @@
 import { application } from './application/bootstrap';
-import { ApplicationError, type Contracts } from './application/contracts';
+import type { Contracts } from './application/contracts';
 import * as L from './practice-logic';
 import { registry, type PracticeSlots } from './practice/registry';
 import { createRecapDecision } from './practice/recap-decision';
