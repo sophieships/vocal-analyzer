@@ -92,8 +92,8 @@ test('the version 5 upgrade moves each version 4 session provenance into its rep
     plain: row('plain', stamped, legacyProvenance),
   });
   const store = await open(indexedDB);
-  assert.deepEqual((await store.getSession('hashed')).result.provenance, block(INPUT, 'first'));
-  assert.deepEqual((await store.getSession('plain')).result.provenance, block(null));
+  assert.deepEqual((await store.getSession('hashed')).result?.provenance, block(INPUT, 'first'));
+  assert.deepEqual((await store.getSession('plain')).result?.provenance, block(null));
   store.close();
   const { rows } = await stored(indexedDB);
   for (const id of ['hashed', 'plain']) {
@@ -113,7 +113,9 @@ test('the version 5 upgrade gives every field of a report stamped with one globa
   const global = { ...stamped, analysis: { ...report.analysis, formants, analysis_method_version: '2' } };
   await seed(indexedDB, 4, ALL_STORES, { global: row('global', global, legacyProvenance) });
   const store = await open(indexedDB);
-  const { method_versions } = (await store.getSession('global')).result.provenance!;
+  const { result } = await store.getSession('global');
+  assert.ok(result?.provenance);
+  const { method_versions } = result.provenance;
   store.close();
   assert.equal(method_versions['formants.f1_median'], '2');
   assert.deepEqual(Object.keys(method_versions).sort(), [
@@ -163,7 +165,7 @@ test('a version 1 or version 2 database upgrades to version 6 with its provenanc
     const { audioType, ...v1 } = row('old', stamped, legacyProvenance);
     await seed(indexedDB, version, ['sessions', 'jobs'], { old: version === 1 ? v1 : { ...v1, audioType } });
     const store = await open(indexedDB);
-    assert.deepEqual((await store.getSession('old')).result.provenance, block(null));
+    assert.deepEqual((await store.getSession('old')).result?.provenance, block(null));
     assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['old']);
     store.close();
     const { version: upgraded, rows } = await stored(indexedDB);
@@ -189,7 +191,7 @@ test('an interrupted version 5 upgrade leaves version 4 and its rows, and the ne
   await assert.rejects(open(closing), { name: 'AbortError' });
   assert.deepEqual(await stored(indexedDB), { version: 4, rows: { one: original } });
   const store = await open(indexedDB);
-  assert.deepEqual((await store.getSession('one')).result.provenance, block(null));
+  assert.deepEqual((await store.getSession('one')).result?.provenance, block(null));
   store.close();
 });
 
@@ -251,7 +253,7 @@ test('a backup whose session rows keep provenance beside the report imports into
   });
   const target = await setup();
   assert.deepEqual(await restoredRecordings(target.store, archive), { added: 1, skipped: 0 });
-  assert.deepEqual((await target.store.getSession('one')).result.provenance, block(INPUT, 'first'));
+  assert.deepEqual((await target.store.getSession('one')).result?.provenance, block(INPUT, 'first'));
   assert.deepEqual((await target.store.getSessionRecord('one')).models, MODELS);
   source.store.close(); target.store.close();
 });
@@ -277,7 +279,7 @@ test('a version 3 backup restores the report block, its models and the session i
   assert.deepEqual(await restoredRecordings(target.store, archive), { added: 1, skipped: 0 });
   const record = await target.store.getSessionRecord('one');
   assert.deepEqual(record.models, MODELS);
-  assert.deepEqual(record.session.result.provenance, block(INPUT, 'first'));
+  assert.deepEqual(record.session.result?.provenance, block(INPUT, 'first'));
   source.store.close(); target.store.close();
 });
 

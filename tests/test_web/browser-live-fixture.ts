@@ -5,7 +5,7 @@ import type { LiveRequest } from '../../web/app/worker/live-protocol';
 import type { WorkerPort } from '../../web/app/worker/scheduler';
 import type { LiveEvent } from '../../web/app/application/operations';
 import { openTakeLog } from '../../web/app/storage/takes';
-import { validate } from '../../web/app/application/contracts';
+import { validate, type Contracts } from '../../web/app/application/contracts';
 
 export const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 export class FakeWorker implements WorkerPort {
@@ -23,7 +23,7 @@ export class FakeWorker implements WorkerPort {
   terminate() {}
   reply(event: object) { this.onmessage?.({ data: { kind: 'live', version: LIVE_PROTOCOL, id: this.messages[0].id, ...event } } as MessageEvent); }
 }
-export const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, channel_count: 1 };
+export const config: Contracts['RealtimeConfig'] = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, channel_count: 1 };
 
 export async function recording(options: { sampleRate?: number; save?: () => Promise<{ job_id: string }>; takes?: BrowserLiveOptions['takes'] } = {}) {
   const worker = new FakeWorker(); const events: LiveEvent[] = [];

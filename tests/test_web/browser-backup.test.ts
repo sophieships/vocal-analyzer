@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { jobProvenance, provenance, report, rewriteArchive, saved, session, setup, restoredRecordings } from './browser-store-fixture';
 import { ARCHIVE_LIMITS } from '../../web/app/storage/archive-format';
-import { ApplicationError, validate } from '../../web/app/application/contracts';
+import { ApplicationError, validate, type AnalysisReport } from '../../web/app/application/contracts';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { restoreArchive } from '../../web/app/storage/restore';
 import catalogs from '../../web/app/application/catalog.json';
@@ -40,12 +40,14 @@ test('archive transfer preserves recording/report/references/preferences/practic
 test('a backup whose reports total more than 16 MiB exports and imports every session, report and practice record', async () => {
   const source = await setup();
   // 700,000 samples of "0.123456," make each report about 6.3 MB, so three pass 16 MiB.
-  const samples = new Array(700_000).fill(0.123456);
+  const samples = new Array<number>(700_000).fill(0.123456);
+  const { timeline } = report;
+  assert.ok(timeline);
   for (const id of ['a', 'b', 'c']) {
     await source.store.createJob({ id, status: 'queued' }, new Blob([`recording ${id}`], { type: 'audio/wav' }), provenance);
     const claim = await source.store.claimJob(id, 'tab-a');
     assert.ok(claim);
-    const result = { ...report, timeline: { ...report.timeline, waveform_samples: samples } };
+    const result: AnalysisReport = { ...report, timeline: { ...timeline, waveform_samples: samples } };
     assert.equal(await source.store.completeJob(id, claim.generation, 'tab-a', { ...session(id), result }), true);
   }
   await source.store.createPracticeRecord(practice('drill'));
@@ -56,6 +58,7 @@ test('a backup whose reports total more than 16 MiB exports and imports every se
   assert.deepEqual((await target.store.listSessionIds()).sort(), ['a', 'b', 'c']);
   for (const id of ['a', 'b', 'c']) {
     const { result } = await target.store.getSession(id);
+    assert.ok(result?.timeline);
     assert.equal(result.timeline.waveform_samples.length, 700_000);
     assert.equal(result.timeline.waveform_samples[699_999], 0.123456);
     assert.equal(result.analysis.pitch?.median, 200);
@@ -142,7 +145,7 @@ test('a session saved without an analysis comes through import and a second expo
   const target = await setup();
   assert.deepEqual(await restoredRecordings(target.store, await middle.store.exportArchive()), { added: 2, skipped: 0 });
   assert.equal((await target.store.getSession('older')).result, null);
-  assert.equal((await target.store.getSession('one')).result.analysis.pitch?.median, 200);
+  assert.equal((await target.store.getSession('one')).result?.analysis.pitch?.median, 200);
   source.store.close(); middle.store.close(); target.store.close();
 });
 

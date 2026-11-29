@@ -7,13 +7,13 @@ import { createTakeRecovery } from '../../web/app/application/take-recovery';
 import { practiceRecord } from '../../web/app/application/take-records';
 import { memoryLocks } from './web-locks-fixture';
 import reportFixture from '../fixtures/web/speech_report.json';
-import { context, storage } from './take-context-fixture';
+import { context, failOnTakeError, storage } from './take-context-fixture';
 import { restoreArchive } from '../../web/app/storage/restore';
 
 for (const stopped of [false, true]) test(`reload ${stopped ? 'after Stop' : 'mid-take'} saves the context identity and chain attribution`, async t => {
   const factory = new IDBFactory();
   const log = await openTakeLog({indexedDB: factory, locks: null});
-  const writer = await log.open(context(), { sampleRate: 8000, maxSamples: 80000, settings: {}, label: 'Frozen title' }, assert.fail);
+  const writer = await log.open(context(), { sampleRate: 8000, maxSamples: 80000, settings: {}, label: 'Frozen title' }, failOnTakeError);
   writer.append(new ArrayBuffer(48000));
   if (stopped) await log.update(writer.id, {jobId: 'held-before-reload', practice: {phrase_text: 'Three syllables', scored_seconds: 2}});
   await writer.close(); log.close();
@@ -46,7 +46,7 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
   const {store, app} = await storage(t);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null});
   t.after(() => log.close());
-  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, failOnTakeError);
   writer.append(new ArrayBuffer(48000)); await writer.close();
   let finalized = 0, mode = 'refused';
   const recovery = createTakeRecovery(log, async () => {
@@ -55,7 +55,7 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
       {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
     return {job_id: 'linked-analysis'};
   }, {
-    hasAnalysis: app.hasAnalysis, listPracticeRecords: app.listPracticeRecords,
+    hasAnalysis: app.hasAnalysis, listPracticeRecords: app.listPracticeRecords, deleteSession: app.deleteSession,
     async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; },
     async createPracticeRecord(value) {
       if (mode === 'refused') throw new ApplicationError('CONTRACT_INVALID', 'refused', 422);
@@ -80,12 +80,13 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
 
 test('expired analysis reuploads with identity and label; failed upload keeps audio for retry', async t => {
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
-  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: 'Held label'}, assert.fail);
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: 'Held label'}, failOnTakeError);
   writer.append(new ArrayBuffer(48000)); await writer.close(); await log.update(writer.id, {jobId: 'expired'});
   const calls: unknown[] = [], submitted: string[] = []; let fail = true, analysis = 'expired';
   const recovery = createTakeRecovery(log, async (_file, _settings, mode, label, recordId) => {
     calls.push([mode, label, recordId]); if (fail) throw new Error('upload offline'); analysis = 'replacement'; return {job_id: 'replacement'};
   }, { async hasAnalysis() { return true; }, async submitHeldJob(id) { submitted.push(id); if (id === 'expired') throw new ApplicationError('NOT_FOUND', 'expired', 404); return {job_id: id}; },
+    async listPracticeRecords() { return {items: [], deleted_ids: []}; },
     async createPracticeRecord(body) { return {...body, id: body.record_id, session_id: analysis} as any; }, async deleteSession() {} });
   await assert.rejects(recovery.save(writer.id), /upload offline/);
   assert.equal((await log.read(writer.id)).chunks[0].byteLength, 48000);
@@ -97,7 +98,7 @@ test('expired analysis reuploads with identity and label; failed upload keeps au
 
 test('recap owns the take until release; discard deletes linked audio before removing log and retries failure', async t => {
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: memoryLocks()}); t.after(() => log.close());
-  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, failOnTakeError);
   writer.append(new ArrayBuffer(48000)); await writer.flush(); await writer.update({jobId: 'held'});
   const {store, app, blobs} = await storage(t);
   await store.createJob({id: 'held', status: 'held'}, new Blob(['audio']),
@@ -125,7 +126,7 @@ test('recap owns the take until release; discard deletes linked audio before rem
 test('recovery gives a saved record whose analysis was deleted a new analysis', async t => {
   const {store, app} = await storage(t);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
-  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, failOnTakeError);
   writer.append(new ArrayBuffer(48000)); await writer.close(); await log.update(writer.id, {practice: {self_rating: 4}});
   await app.createPracticeRecord(practiceRecord(context(), 3, {self_rating: 4}));
   const recovery = createTakeRecovery(log, async () => {
@@ -142,7 +143,7 @@ test('recovery gives a saved record whose analysis was deleted a new analysis', 
 
 test('owned discard uses the recap job and accepts an already deleted job', async t => {
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
-  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, failOnTakeError);
   const deleted: string[] = [];
   const recovery = createTakeRecovery(log, async () => { throw new Error('unused'); }, {
     async hasAnalysis() { throw new Error('unused'); }, async submitHeldJob() { throw new Error('unused'); }, async createPracticeRecord() { throw new Error('unused'); },
@@ -168,7 +169,7 @@ test('recovery accepts the completed session and practice record restored from b
   assert.equal((await target.store.getSession('restored')).has_audio, true);
   assert.equal((await target.store.listJobs()).length, 0);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
-  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, failOnTakeError);
   writer.append(new ArrayBuffer(48000)); await writer.close(); await log.update(writer.id, {jobId: 'restored'});
   const recovery = createTakeRecovery(log, (...args) => target.app.finalizeRecording(...args), target.app);
   const saved = await recovery.save(writer.id);
@@ -191,7 +192,7 @@ const deletes = {
 for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take whose saved record the user deleted deletes its held analysis, and recovery then drops it`, async t => {
   const {store, app} = await storage(t);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
-  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, failOnTakeError);
   writer.append(new ArrayBuffer(48000)); await writer.close();
   const finalized: string[] = []; let lose = true;
   const recovery = createTakeRecovery(log, async (_file, _settings, mode, _label, recordId) => {
@@ -230,7 +231,7 @@ for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take who
 test('a recovered take whose record was deleted before its first save leaves no analysis', async t => {
   const {store, app} = await storage(t);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
-  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, failOnTakeError);
   writer.append(new ArrayBuffer(48000)); await writer.close();
   await app.createPracticeRecord(practiceRecord(context(), 3));
   await app.deletePracticeRecord('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');

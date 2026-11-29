@@ -10,7 +10,7 @@ import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 
 function deviceFor(store: Awaited<ReturnType<typeof openBrowserStore>>) {
   return createDeviceOperations({ store, packages: {} as PackageInstaller, watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, speaker: {} as BrowserSpeakerInference,
-    release: { runtimeId: 'runtime', runtimeManifestUrl: '/m', runtimeManifestSha256: '0'.repeat(64), noticesUrl: '/n', sourcesUrl: '/s' } });
+    release: { runtimeId: 'runtime', runtimeManifestUrl: '/m', runtimeManifestSha256: '0'.repeat(64), runtimeTransferBytes: {}, noticesUrl: '/n', sourcesUrl: '/s' } });
 }
 
 test('settings device operations download and delete only files that still have no database entry', async () => {

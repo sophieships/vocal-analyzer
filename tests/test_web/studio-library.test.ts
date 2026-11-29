@@ -5,6 +5,7 @@ import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import '../web_golden/worker-url.mjs';
 import { createBrowserApplication } from '../../web/app/application/browser';
+import type { RowContext } from '../../web/app/list-rows';
 import { captionPieces, comparePair, deletePrompt, groupByWeek, latestId, matchesSearch, passesFilter, sharedDays } from '../../web/app/studio/studio-library-logic';
 import { timeLabel } from '../../web/app/recordings-format';
 import { validate } from '../../web/app/application/contracts';
@@ -57,7 +58,7 @@ test('a session saved in another tab shows in the Studio library without a reloa
   const otherTab = await openBrowserStore({ ...options, channel: new BroadcastChannel(channel) });
   const unused = async () => { throw new Error('no analysis in this test'); };
   const application = createBrowserApplication({
-    store: studioTab, identity: { id: 'praat', version: '1' }, exercises: unused,
+    store: studioTab, identity: { id: 'praat', version: '1' }, exercises: unused, editTranscript: unused,
     runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
   });
   t.after(() => { application.dispose(); studioTab.close(); otherTab.close(); });
@@ -107,7 +108,7 @@ test('an analysis that fails in another tab shows as a Couldn\'t finish row, and
   const otherTab = await openBrowserStore({ ...options, channel: new BroadcastChannel(channel) });
   const unused = async () => { throw new Error('no analysis in this test'); };
   const application = createBrowserApplication({
-    store: studioTab, identity: { id: 'praat', version: '1' }, exercises: unused,
+    store: studioTab, identity: { id: 'praat', version: '1' }, exercises: unused, editTranscript: unused,
     runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
   });
   t.after(() => { application.dispose(); studioTab.close(); otherTab.close(); });
@@ -258,7 +259,10 @@ test('a Practice take\'s delete prompt says its practice record goes too, one ta
 test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its label and, where the page can stop it, a Cancel', async () => {
   const { jobRow } = await import('../../web/app/list-rows');
   const cancelled: string[] = [];
-  const ctx = { picking: false, picks: [], practice: {}, targets: {}, nearMargins: {}, busy: {}, onPick() {} };
+  const ctx: RowContext = {
+    selecting: false, selected: new Set(), withTime: new Set(), targets: {}, nearMargins: {}, busy: {},
+    onToggle() {}, onDelete() {},
+  };
   const entry = { filename: 'harbour.wav', status: 'analyzing' as const, progress: 'Measuring resonance', fraction: 0.38, hasJob: true };
   const row = jobRow('job-7', entry, { ...ctx, onCancel: id => { cancelled.push(id); } });
   assert.equal(row.querySelector('.va-row__caption')!.textContent, 'Measuring resonance');

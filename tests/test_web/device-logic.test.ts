@@ -41,7 +41,7 @@ test('stored-file extensions follow the audio format', () => {
 
 test('the status shows the runtime download and clears only its own text', () => {
   let listener!: (progress: InstallProgress) => void;
-  const status = { textContent: 'Ready' as string | null };
+  const status = { textContent: 'Ready' };
   showRuntimeDownload({ watchRuntimeDownload: callback => { listener = callback; return () => {}; } }, status);
   const progress = { id: 'runtime-1', totalBytes: 25_000_000 };
   listener({ ...progress, state: 'downloading', receivedBytes: 5_000_000 });

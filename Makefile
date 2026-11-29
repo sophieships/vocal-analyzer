@@ -127,9 +127,9 @@ web-build: $(NODE_DEPS) ## Build the frontend (Tailwind CSS, then Vite) for Fast
 	npm run build
 
 .PHONY: web-typecheck
-web-typecheck: $(NODE_DEPS) ## Type-check the application and enforce the test diagnostic ceiling
+web-typecheck: $(NODE_DEPS) ## Type-check the application and the TypeScript tests
 	npm run typecheck
-	node tests/test_web/check-test-types.mjs "$(BASE_REF)"
+	npm run typecheck:tests
 
 .PHONY: web-css
 web-css: $(NODE_DEPS) ## Compile the stylesheet without rebuilding the app

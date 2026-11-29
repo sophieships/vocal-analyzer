@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import catalog from '../../web/app/application/catalog.json';
+import { validate } from '../../web/app/application/contracts';
+import type { ExerciseDefinitionView, SegmentSequenceView, SegmentView } from '../../web/app/application/generated';
 import { comparableContexts, createTakeContext } from '../../web/app/practice/take-context';
 import { practiceRecord } from '../../web/app/application/take-records';
-import definition from '../fixtures/web/digest_definition.json';
+import definitionFixture from '../fixtures/web/digest_definition.json';
 import { recordingFile } from '../../web/app/application/wav';
 import { context, storage } from './take-context-fixture';
+
+const noBands = {targets: {}, target_directions: {}, near_margins: {}};
+const [definition] = validate('ExerciseLibrary', {
+  ...catalog.exercises.feminine_reference, items: [definitionFixture],
+}).items;
 
 test('comparison uses exposure, definition, supplied text and goal identity, ignoring durations', () => {
   const first = context(), second = context();
@@ -46,7 +54,7 @@ test('takes without a sequence compare by their exposure intervals; older record
 });
 
 test('free practice starts a UUID context without an exercise or score method', async () => {
-  const ctx = await createTakeContext(null, null, {targets: {}, target_directions: {}}, 'custom_tracking_only', 'blind', null, null);
+  const ctx = await createTakeContext(null, null, noBands, 'custom_tracking_only', 'blind', null, null);
   assert.match(ctx.record_id, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
   assert.match(ctx.started_at, /Z$/);
   assert.equal(ctx.exercise, null);
@@ -58,12 +66,11 @@ test('free practice starts a UUID context without an exercise or score method', 
 test('a served separation policy is copied into the score method and splits comparisons', async () => {
   const narrow = { id: 'pitch-stair', schema_version: 'exercise-definition-v2', title: 'Pitch stair', kind: 'pitch_stair',
     metric: 'pitch_hz', duration_s: 10, tolerance: 16, tolerance_unit: 'hz', summary: '', cue: '', stage_kind: 'drill',
-    targets: [{time_s: 0, value: 168}, {time_s: 5, value: 192}], separation_policy: 'unscored-narrow-span' } as const;
-  const targets = {targets: {}, target_directions: {}};
-  const unscored = await createTakeContext(narrow, null, targets, null, 'guide', null, null);
-  const scored = await createTakeContext({...narrow, separation_policy: 'scored'}, null, targets, null, 'guide', null, null);
+    targets: [{time_s: 0, value: 168}, {time_s: 5, value: 192}], separation_policy: 'unscored-narrow-span' } satisfies ExerciseDefinitionView;
+  const unscored = await createTakeContext(narrow, null, noBands, null, 'guide', null, null);
+  const scored = await createTakeContext({...narrow, separation_policy: 'scored'}, null, noBands, null, 'guide', null, null);
   const { separation_policy: _served, ...legacy } = narrow;
-  const before = await createTakeContext(legacy, null, targets, null, 'guide', null, null);
+  const before = await createTakeContext(legacy, null, noBands, null, 'guide', null, null);
   assert.equal(unscored.score_method!.separation_policy, 'unscored-narrow-span');
   assert.equal(scored.score_method!.separation_policy, 'scored');
   assert.equal(before.score_method!.separation_policy, null);
@@ -75,9 +82,9 @@ test('a served separation policy is copied into the score method and splits comp
 });
 
 test('the definition digest leaves out the separation policy and display text', async () => {
-  const served = { ...definition, separation_policy: null } as unknown as Parameters<typeof createTakeContext>[0];
+  const served = { ...definition, separation_policy: null };
 
-  const ctx = await createTakeContext(served, null, {targets: {}, target_directions: {}}, null, 'guide', null, null);
+  const ctx = await createTakeContext(served, null, noBands, null, 'guide', null, null);
 
   // The fixture's digest without title, summary, cue, the sequence's title and description, or the
   // segments' titles, computed by the Python implementation.
@@ -85,19 +92,22 @@ test('the definition digest leaves out the separation policy and display text', 
 });
 
 test('rewording an exercise keeps its takes comparable; changing its scoring does not', async () => {
-  const targets = {targets: {}, target_directions: {}};
-  const take = (exercise: object) => createTakeContext(exercise as Parameters<typeof createTakeContext>[0], null, targets, null, 'guide', null, null);
-  const [sequence] = definition.sequences;
+  const take = (exercise: ExerciseDefinitionView) => createTakeContext(exercise, null, noBands, null, 'guide', null, null);
+  const sequence = definition.sequences?.[0];
+  assert.ok(sequence);
+  const [first, ...rest] = sequence.segments;
+  const mapSegments = (edit: (segment: SegmentView) => SegmentView): SegmentSequenceView['segments'] =>
+    [edit(first), ...rest.map(edit)];
   const original = await take(definition);
   const reworded = await take({ ...definition, title: 'Echo', summary: 'Hold one note.', cue: 'Hold one easy note on ah.',
     sequences: [{ ...sequence, title: 'Other lines', description: 'Two short lines',
-      segments: sequence.segments.map(segment => ({ ...segment, title: 'Line' })) }] });
+      segments: mapSegments(segment => ({ ...segment, title: 'Line' })) }] });
   const wider = await take({ ...definition, tolerance: 25 });
   const later = await take({ ...definition, targets: [{time_s: 0, value: 180}, {time_s: 0.25, value: 190}] });
   const newText = await take({ ...definition, sequences: [{ ...sequence,
-    segments: sequence.segments.map(segment => ({ ...segment, text: `${segment.text} again` })) }] });
+    segments: mapSegments(segment => ({ ...segment, text: `${segment.text} again` })) }] });
   const newTask = await take({ ...definition, sequences: [{ ...sequence,
-    segments: sequence.segments.map(segment => ({ ...segment, instruction: 'Chant it on one note only.' })) }] });
+    segments: mapSegments(segment => ({ ...segment, instruction: 'Chant it on one note only.' })) }] });
 
   assert.equal(reworded.exercise!.definition_digest, original.exercise!.definition_digest);
   assert.equal(comparableContexts(original, reworded), true);

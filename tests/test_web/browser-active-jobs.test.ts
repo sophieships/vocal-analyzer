@@ -10,6 +10,7 @@ test('active jobs include queued and running takes, and drop them when done or f
   const started = new Promise<void>(resolve => {entered = resolve;});
   const completion = new Promise<void>(resolve => {finish = resolve;});
   context.runtime.analyze = async (_task, onProgress) => {
+    assert.ok(onProgress);
     onProgress({phase: 'analyzing', fraction: 0.65, message: 'Measuring resonance', filename: null});
     entered();
     await completion;
