@@ -38,3 +38,12 @@ def test_non_api_errors_keep_their_bodies() -> None:
     assert client.get("/missing-static-file").json() == {"detail": "Not Found"}
     assert client.get("/docs/missing-page").json() == {"error": "Unknown docs page"}
     assert client.get("/").headers["x-content-type-options"] == "nosniff"
+
+
+def test_https_shell_limits_socket_source_to_its_realtime_endpoint() -> None:
+    client = TestClient(create_app(), base_url="https://localhost:9443")
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "connect-src 'self' wss://localhost:9443/api/v1/realtime/ws" in response.headers[
+        "content-security-policy"
+    ].split("; ")

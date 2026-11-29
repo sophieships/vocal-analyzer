@@ -13,7 +13,12 @@ import json
 import logging
 from importlib.resources import files
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from fastapi.openapi.docs import (
+    get_redoc_html,
+    get_swagger_ui_html,
+    get_swagger_ui_oauth2_redirect_html,
+)
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 logger = logging.getLogger(__name__)
@@ -21,6 +26,13 @@ logger = logging.getLogger(__name__)
 DOCS_BUILD_DIR = files("vocal_analyzer").joinpath("web", "docs", "en")
 
 _SLUG_ALLOWED = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+_API_DOCS_CSP = (
+    "default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; "
+    "connect-src 'self'; frame-ancestors 'none'; object-src 'none'; "
+    "base-uri 'self'; form-action 'none'"
+)
+_OAUTH_REDIRECT_PATH = "/api/docs/oauth2-redirect"
 
 _PLACEHOLDER_HTML = (
     "<!DOCTYPE html>\n"
@@ -98,3 +110,37 @@ def docs_manifest() -> Response:
 @docs_router.get("/docs/{slug}", include_in_schema=False)
 def docs_page(slug: str) -> Response:
     return _serve_slug(slug)
+
+
+@docs_router.get("/api/docs", include_in_schema=False)
+async def swagger(request: Request) -> HTMLResponse:
+    root = request.scope.get("root_path", "").rstrip("/")
+    response = get_swagger_ui_html(
+        openapi_url=root + request.app.openapi_url,
+        title=f"{request.app.title} - Swagger UI",
+        oauth2_redirect_url=root + _OAUTH_REDIRECT_PATH,
+        swagger_favicon_url=f"{root}/favicon.svg",
+        swagger_ui_parameters={"validatorUrl": None},
+    )
+    response.headers["Content-Security-Policy"] = _API_DOCS_CSP
+    return response
+
+
+@docs_router.get("/api/redoc", include_in_schema=False)
+async def redoc(request: Request) -> HTMLResponse:
+    root = request.scope.get("root_path", "").rstrip("/")
+    response = get_redoc_html(
+        openapi_url=root + request.app.openapi_url,
+        title=f"{request.app.title} - ReDoc",
+        redoc_favicon_url=f"{root}/favicon.svg",
+        with_google_fonts=False,
+    )
+    response.headers["Content-Security-Policy"] = _API_DOCS_CSP
+    return response
+
+
+@docs_router.get(_OAUTH_REDIRECT_PATH, include_in_schema=False)
+async def swagger_oauth_redirect() -> HTMLResponse:
+    response = get_swagger_ui_oauth2_redirect_html()
+    response.headers["Content-Security-Policy"] = _API_DOCS_CSP
+    return response
