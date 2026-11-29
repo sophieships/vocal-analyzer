@@ -181,8 +181,14 @@ def test_block_records_a_fixed_formant_ceiling_and_no_preprocessing() -> None:
     result = runner.invoke(
         app,
         [
-            "analyze", str(FIXTURES / "cmu-slt-a0001.wav"), "--format", "json", "--no-save",
-            "--max-formant", "5000", "--no-preprocess",
+            "analyze",
+            str(FIXTURES / "cmu-slt-a0001.wav"),
+            "--format",
+            "json",
+            "--no-save",
+            "--max-formant",
+            "5000",
+            "--no-preprocess",
         ],
     )
 

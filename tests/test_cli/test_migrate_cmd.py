@@ -117,14 +117,18 @@ def test_rebuild_index_backfills_headline_columns(tmp_path: Path) -> None:
     assert summary.jobs_indexed == 1
 
     store = JobStore(tmp_path)
-    row = store._connect().execute(
-        """
+    row = (
+        store._connect()
+        .execute(
+            """
         SELECT headline_f0, headline_formant_dispersion,
                headline_pitch_expressiveness, duration_seconds
         FROM jobs WHERE id = ?
         """,
-        ("session-hl",),
-    ).fetchone()
+            ("session-hl",),
+        )
+        .fetchone()
+    )
     assert row["headline_f0"] == 187.5
     assert row["headline_formant_dispersion"] == 1180.0
     assert row["headline_pitch_expressiveness"] == 4.25
@@ -274,8 +278,12 @@ def test_rebuild_index_clears_stale_delete_intent_markers(tmp_path: Path) -> Non
 
 def test_rebuild_after_delete_does_not_reimport_history_or_leave_audio(tmp_path):
     history_path, sessions_root = _write_legacy_session_tree(tmp_path)
-    kwargs = dict(history_path=history_path, sessions_root=sessions_root,
-                  jobs_root=tmp_path, rebuild_index=True)
+    kwargs = dict(
+        history_path=history_path,
+        sessions_root=sessions_root,
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
     assert not migrate_storage(**kwargs).errors
     store = JobStore(tmp_path)
     assert store.delete("session-1")
@@ -287,11 +295,18 @@ def test_rebuild_after_delete_does_not_reimport_history_or_leave_audio(tmp_path)
 def test_rebuild_prefers_newer_job_blob_to_legacy_history(tmp_path):
     history_path, sessions_root = _write_legacy_session_tree(tmp_path)
     store = JobStore(tmp_path)
-    store.create(Job.new(id="session-1", label="newer").with_updates(
-        status="done", result={"newer": True},
-    ))
-    summary = migrate_storage(history_path=history_path, sessions_root=sessions_root,
-                              jobs_root=tmp_path, rebuild_index=True)
+    store.create(
+        Job.new(id="session-1", label="newer").with_updates(
+            status="done",
+            result={"newer": True},
+        )
+    )
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=sessions_root,
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
     assert not summary.errors
     restored = JobStore(tmp_path).get("session-1")
     assert restored.label == "newer"

@@ -111,9 +111,7 @@ class ExerciseTargetPoint:
         return {"time_s": self.time_s, "value": self.value}
 
     @classmethod
-    def from_dict(
-        cls, data: Mapping[str, Any], *, field: str = "targets"
-    ) -> ExerciseTargetPoint:
+    def from_dict(cls, data: Mapping[str, Any], *, field: str = "targets") -> ExerciseTargetPoint:
         mapping(data, cls, field)
         return cls(
             time_s=finite(f"{field}.time_s", data.get("time_s")),
@@ -262,7 +260,7 @@ class ExerciseDefinition:
             ),
             syllable_points=tuple(
                 ExerciseTargetPoint.from_dict(row, field="syllable_points")
-            for row in array(data, "syllable_points")
+                for row in array(data, "syllable_points")
             ),
             scoring_enabled=boolean("scoring_enabled", data.get("scoring_enabled", True)),
             summary=str(data.get("summary", "")),

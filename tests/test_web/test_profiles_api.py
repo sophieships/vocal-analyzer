@@ -74,12 +74,16 @@ def test_profiles_endpoint_surfaces_target_bands(client):
     ids=["low-only", "previously-ignored-high", "explicit-band"],
 )
 def test_androgynous_targets_resolve_saved_overrides(client, override, expected):
-    assert client.put(
-        "/api/v1/config", json={"goal_profile": "androgynous_reference"}
-    ).status_code == 200
-    assert client.patch(
-        "/api/v1/preferences", json={"target_overrides": {"pitch": override}}
-    ).status_code == 200
+    assert (
+        client.put("/api/v1/config", json={"goal_profile": "androgynous_reference"}).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            "/api/v1/preferences", json={"target_overrides": {"pitch": override}}
+        ).status_code
+        == 200
+    )
 
     response = client.get("/api/v1/targets")
     assert response.status_code == 200
@@ -87,12 +91,16 @@ def test_androgynous_targets_resolve_saved_overrides(client, override, expected)
 
 
 def test_androgynous_anchor_only_override_keeps_default_edges(client):
-    assert client.put(
-        "/api/v1/config", json={"goal_profile": "androgynous_reference"}
-    ).status_code == 200
-    assert client.patch(
-        "/api/v1/preferences", json={"target_overrides": {"pitch": {"anchor": 185.3}}}
-    ).status_code == 200
+    assert (
+        client.put("/api/v1/config", json={"goal_profile": "androgynous_reference"}).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            "/api/v1/preferences", json={"target_overrides": {"pitch": {"anchor": 185.3}}}
+        ).status_code
+        == 200
+    )
 
     response = client.get("/api/v1/targets")
     assert response.status_code == 200

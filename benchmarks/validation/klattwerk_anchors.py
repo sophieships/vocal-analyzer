@@ -155,10 +155,9 @@ def is_entry_materialized(path: Path) -> bool:
     if not path.exists() or not provenance_path(path).exists():
         return False
     provenance = json.loads(provenance_path(path).read_text())
-    return (
-        provenance["reference_source"]["klattwerk_revision"] == REVISION
-        and provenance["audio"]["sha256"] == _hash_file(path)
-    )
+    return provenance["reference_source"]["klattwerk_revision"] == REVISION and provenance["audio"][
+        "sha256"
+    ] == _hash_file(path)
 
 
 def materialize_entry(

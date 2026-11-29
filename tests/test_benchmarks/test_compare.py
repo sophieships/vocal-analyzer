@@ -962,9 +962,7 @@ def test_manifest_metric_tolerance_overrides_global(
     )
     write_json(tmp_path / "run" / "results.json", [benchmark_row("entry-1", pitch_mean=135.0)])
 
-    result = compare_to_baseline(
-        tmp_path / "run", "gold-standard-v1", suite_name="gold-standard"
-    )
+    result = compare_to_baseline(tmp_path / "run", "gold-standard-v1", suite_name="gold-standard")
 
     assert result["passed"] is True
 

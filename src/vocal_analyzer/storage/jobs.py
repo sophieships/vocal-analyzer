@@ -41,17 +41,40 @@ class JobStore(JobStorage):
     """SQLite index plus JSON job blobs under ``jobs/<id>/``."""
 
     def _write_row(
-        self, conn: sqlite3.Connection, job: Job, guard: str = "", params: tuple[Any, ...] = (),
+        self,
+        conn: sqlite3.Connection,
+        job: Job,
+        guard: str = "",
+        params: tuple[Any, ...] = (),
     ) -> None:
         """Write ``job``'s index columns onto its row, where the row also matches ``guard``."""
         columns: tuple[str, ...] = (
-            "kind", "status", "phase", "message", "created_at", "updated_at",
-            "label", "audio_path", "filename", "error_code", "schema_version", "attempt",
+            "kind",
+            "status",
+            "phase",
+            "message",
+            "created_at",
+            "updated_at",
+            "label",
+            "audio_path",
+            "filename",
+            "error_code",
+            "schema_version",
+            "attempt",
         )
         values: tuple[Any, ...] = (
-            job.kind, job.status, job.phase, job.message, job.created_at, job.updated_at,
-            job.label, job.audio_path, job.filename, (job.error or {}).get("code"),
-            job.schema_version, job.attempt,
+            job.kind,
+            job.status,
+            job.phase,
+            job.message,
+            job.created_at,
+            job.updated_at,
+            job.label,
+            job.audio_path,
+            job.filename,
+            (job.error or {}).get("code"),
+            job.schema_version,
+            job.attempt,
         )
         columns += ("record_id", "rerun_of")
         values += (job.input.get("record_id"), job.input.get("rerun_of"))
@@ -89,7 +112,10 @@ class JobStore(JobStorage):
         return job
 
     def update(
-        self, job_id: str, *, expected_attempt: int | None = None,
+        self,
+        job_id: str,
+        *,
+        expected_attempt: int | None = None,
         **fields: Unpack[JobFieldUpdate],
     ) -> Job | None:
         """Set fields other than status, phase and attempt; :meth:`advance` changes those."""
@@ -100,8 +126,13 @@ class JobStore(JobStorage):
         return self._write(job_id, attempt, params, dict(fields))
 
     def advance(
-        self, job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
-        bump_attempt: bool = False, expect_updated_at: str | None = None,
+        self,
+        job_id: str,
+        *,
+        expect: tuple[JobStatus, int],
+        to: JobStatus,
+        bump_attempt: bool = False,
+        expect_updated_at: str | None = None,
         **fields: Unpack[JobFieldUpdate],
     ) -> Job | None:
         """Move a job at status ``expect[0]`` and attempt ``expect[1]`` to status ``to``.
@@ -177,9 +208,7 @@ class JobStore(JobStorage):
 
     def attempt_is_current(self, job_id: str, attempt: int) -> bool:
         """Report whether the job still exists and still carries ``attempt``."""
-        row = self._connect().execute(
-            "SELECT attempt FROM jobs WHERE id = ?", (job_id,)
-        ).fetchone()
+        row = self._connect().execute("SELECT attempt FROM jobs WHERE id = ?", (job_id,)).fetchone()
         return row is not None and row["attempt"] == attempt
 
     def _list_where(
@@ -289,7 +318,9 @@ class JobStore(JobStorage):
         return [(row["id"], row["updated_at"]) for row in rows]
 
     def list_active(
-        self, *, kind: JobKind | None = None
+        self,
+        *,
+        kind: JobKind | None = None,
         # ``JobStore.list`` shadows the builtin in annotations at class scope, so
         # the return type must name the builtin explicitly (as list_session_headlines does).
     ) -> builtins.list[ActiveJobRow]:
@@ -329,7 +360,9 @@ class JobStore(JobStorage):
         )
         return [
             ActiveJobRow(
-                id=row["id"], status=row["status"], attempt=row["attempt"],
+                id=row["id"],
+                status=row["status"],
+                attempt=row["attempt"],
                 updated_at=row["updated_at"],
             )
             for row in rows

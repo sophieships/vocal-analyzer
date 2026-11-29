@@ -252,10 +252,14 @@ def test_practice_record_create_needs_a_lowercase_uuid_record_id(
 ):
     path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
-    body = {"duration_seconds": 10.0} if record_id is None else {
-        "duration_seconds": 10.0,
-        "record_id": record_id,
-    }
+    body = (
+        {"duration_seconds": 10.0}
+        if record_id is None
+        else {
+            "duration_seconds": 10.0,
+            "record_id": record_id,
+        }
+    )
 
     response = client.post("/api/v1/practice-records", json=body)
 

@@ -44,9 +44,7 @@ def render_markdown(report: Mapping[str, object]) -> str:
         "| Contrast | Nominal ratio | Pairs | Speakers | "
         + " | ".join(f"`{metric}`" for metric in metrics)
         + " |",
-        "| --- | ---: | ---: | ---: | "
-        + " | ".join("---" for _ in range(len(metrics)))
-        + " |",
+        "| --- | ---: | ---: | ---: | " + " | ".join("---" for _ in range(len(metrics))) + " |",
     ]
     for item in perturbation:
         ratios = _mapping(item["ratios"])
@@ -56,9 +54,7 @@ def render_markdown(report: Mapping[str, object]) -> str:
             cells.append(f"{stats['median']} [{stats['p25']}, {stats['p75']}] n={stats['n']}")
         lines.append(
             f"| {item['change']} | {item['nominal_ratio']} | "
-            f"{item['pairs']} | {item['speakers']} | "
-            + " | ".join(cells)
-            + " |"
+            f"{item['pairs']} | {item['speakers']} | " + " | ".join(cells) + " |"
         )
     band = report.get("sibilant_band")
     if isinstance(band, Mapping):

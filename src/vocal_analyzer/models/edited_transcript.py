@@ -238,7 +238,9 @@ def _written(whisper_words: Sequence[WhisperTimedWord]) -> list[_Written]:
             groups.append([word])
     return [
         _Written(
-            "".join(part.text.strip() for part in parts), parts[0].start, parts[-1].end,
+            "".join(part.text.strip() for part in parts),
+            parts[0].start,
+            parts[-1].end,
             tuple(parts),
         )
         for parts in groups

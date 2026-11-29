@@ -96,9 +96,11 @@ class JobStoreTransitions(RuleBasedStateMachine):
     @invariant()
     def every_change_follows_an_edge_and_no_attempt_goes_back(self) -> None:
         for job_id in IDS:
-            row = self.store._connect().execute(
-                "SELECT status, attempt FROM jobs WHERE id = ?", (job_id,)
-            ).fetchone()
+            row = (
+                self.store._connect()
+                .execute("SELECT status, attempt FROM jobs WHERE id = ?", (job_id,))
+                .fetchone()
+            )
             if row is None:
                 assert job_id not in self.seen
                 continue
@@ -110,7 +112,9 @@ class JobStoreTransitions(RuleBasedStateMachine):
 
 
 JobStoreTransitions.TestCase.settings = settings(
-    max_examples=60, stateful_step_count=25, deadline=None,
+    max_examples=60,
+    stateful_step_count=25,
+    deadline=None,
     suppress_health_check=[HealthCheck.too_slow],
 )
 test_job_store_transitions = JobStoreTransitions.TestCase

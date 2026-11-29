@@ -108,8 +108,7 @@ async def _run_periodic_errored_job_prune(
             # row/storage failures are already isolated by the sweep; this is
             # the last-resort task boundary for an unexpected defect.
             logger.exception(
-                "Periodic errored-job retention sweep failed; the next "
-                "scheduled run will retry."
+                "Periodic errored-job retention sweep failed; the next scheduled run will retry."
             )
 
 
@@ -124,9 +123,7 @@ def _start_periodic_errored_job_prune(
         return
     stop = asyncio.Event()
     worker_stop = threading.Event()
-    task = asyncio.create_task(
-        _run_periodic_errored_job_prune(stop, worker_stop, interval_seconds)
-    )
+    task = asyncio.create_task(_run_periodic_errored_job_prune(stop, worker_stop, interval_seconds))
     setattr(app.state, _ERRORED_JOB_SWEEP_STOP_STATE, stop)
     setattr(app.state, _ERRORED_JOB_SWEEP_WORKER_STOP_STATE, worker_stop)
     setattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, task)

@@ -55,9 +55,7 @@ def check_frontend_bundle(bundle_dir: Path, checkout_root: Path | None) -> None:
     present, otherwise ``None`` (installed wheel or Docker image).
     """
     if not (bundle_dir / "index.html").is_file():
-        raise FrontendBundleError(
-            f"Frontend bundle not found in {bundle_dir}. {_REBUILD_HINT}"
-        )
+        raise FrontendBundleError(f"Frontend bundle not found in {bundle_dir}. {_REBUILD_HINT}")
     if checkout_root is None:
         return
     sources_path = bundle_dir / SOURCES_FILE

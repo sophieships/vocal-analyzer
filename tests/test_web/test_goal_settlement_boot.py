@@ -10,9 +10,7 @@ from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web.app import create_app
 
 
-def test_start_with_saved_sessions_settles_on_the_feminine_reference(
-    tmp_path, monkeypatch
-) -> None:
+def test_start_with_saved_sessions_settles_on_the_feminine_reference(tmp_path, monkeypatch) -> None:
     installed = isolate(monkeypatch, tmp_path / "here")
     installed.store.create(
         Job.new(id="session1", filename="take.wav").with_updates(

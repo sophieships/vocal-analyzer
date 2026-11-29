@@ -45,8 +45,7 @@ def remove_job_dir(job_dir: Path, row_exists: Callable[[str], bool]) -> None:
         return
     except OSError:
         logger.warning(
-            "Deferred cleanup of deleted job artifacts at %s; the orphan "
-            "sweep will retry.",
+            "Deferred cleanup of deleted job artifacts at %s; the orphan sweep will retry.",
             job_dir,
             exc_info=True,
         )

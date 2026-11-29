@@ -288,19 +288,35 @@ def stamp(report: dict, runtime: dict) -> None:
         "input_sha256": "d" * 64,
         "stored_sha256": None,
         "runtime": runtime,
-        "profile": {"key": "feminine_reference", "target_bands": {},
-                    "target_directions": {}, "overrides": {}},
+        "profile": {
+            "key": "feminine_reference",
+            "target_bands": {},
+            "target_directions": {},
+            "overrides": {},
+        },
     }
 
 
 def stamped_suites() -> tuple[dict, dict]:
     native, browser = suites()
-    stamp(native["results"]["speech.wav"]["report"],
-          {"kind": "installed", "package_version": "0.2.0",
-           "revision": "a" * 40, "revision_source": "build"})
-    stamp(browser_report(browser),
-          {"kind": "browser", "runtime_id": "runtime-1",
-           "runtime_manifest_sha256": "b" * 64, "application_sha256": "c" * 64})
+    stamp(
+        native["results"]["speech.wav"]["report"],
+        {
+            "kind": "installed",
+            "package_version": "0.2.0",
+            "revision": "a" * 40,
+            "revision_source": "build",
+        },
+    )
+    stamp(
+        browser_report(browser),
+        {
+            "kind": "browser",
+            "runtime_id": "runtime-1",
+            "runtime_manifest_sha256": "b" * 64,
+            "application_sha256": "c" * 64,
+        },
+    )
     return native, browser
 
 

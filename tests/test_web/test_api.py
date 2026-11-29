@@ -1641,9 +1641,7 @@ def test_get_session_wraps_value_error_from_store(client, analysis_store, monkey
     assert audio_resp.json()["code"] == "session_read_failed"
 
 
-def test_recordings_play_after_the_data_folder_is_copied_to_a_new_path(
-    client, tmp_path
-):
+def test_recordings_play_after_the_data_folder_is_copied_to_a_new_path(client, tmp_path):
     """A data folder copied to another path keeps every session's recording (#774)."""
     _upload_with_analysis(client)
     # Rows written by older versions hold the absolute path under the old folder.

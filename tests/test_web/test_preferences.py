@@ -93,9 +93,7 @@ def test_apply_patch_merges_surface_display_per_field() -> None:
     assert level_only.surface_display["practice"].chant_level == 2
     assert level_only.surface_display["practice"].feedback_mode == "blind"
 
-    mode_only = apply_patch(
-        current, surface_display={"practice": {"feedback_mode": "glance"}}
-    )
+    mode_only = apply_patch(current, surface_display={"practice": {"feedback_mode": "glance"}})
     assert mode_only.surface_display["practice"].chant_level == 3
     assert mode_only.surface_display["practice"].feedback_mode == "glance"
 

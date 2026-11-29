@@ -336,9 +336,7 @@ def joint_scaling(entry_id: str, reference_path: Path, config: AnalysisConfig) -
                 UnusableAudioError,
                 parselmouth.PraatError,
             ) as exc:
-                row.update(
-                    {"measured": None, "error_type": type(exc).__name__, "error": str(exc)}
-                )
+                row.update({"measured": None, "error_type": type(exc).__name__, "error": str(exc)})
                 continue
             residuals = {}
             for name in DEFINITIONS:

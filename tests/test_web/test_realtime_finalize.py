@@ -76,7 +76,7 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(client, analysis_s
 
 
 def test_realtime_stop_reports_too_short_recording(tmp_path: Path, monkeypatch) -> None:
-    store = JobStore(tmp_path / 'jobs')
+    store = JobStore(tmp_path / "jobs")
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.2)
 
     with (
@@ -308,7 +308,7 @@ def test_slow_disk_writes_do_not_truncate_the_finalized_wav(
 
     from vocal_analyzer.realtime.recorder import PcmRecorder
 
-    store = JobStore(tmp_path / 'jobs')
+    store = JobStore(tmp_path / "jobs")
 
     original_append = PcmRecorder.append_samples
 
@@ -350,7 +350,7 @@ def test_mid_stream_disk_failure_surfaces_audio_save_failed(
     (M13's 'don't silently drop the recording' contract), not vanish."""
     from vocal_analyzer.realtime.recorder import PcmRecorder
 
-    store = JobStore(tmp_path / 'jobs')
+    store = JobStore(tmp_path / "jobs")
 
     def _failing_append(self, samples):
         raise OSError("disk full")
@@ -390,7 +390,7 @@ def test_finalize_flush_failure_surfaces_audio_save_failed(
     audio_save_failed instead of finalizing a truncated WAV."""
     from vocal_analyzer.realtime.recorder import PcmRecorder
 
-    store = JobStore(tmp_path / 'jobs')
+    store = JobStore(tmp_path / "jobs")
 
     original_append = PcmRecorder.append_samples
     failures = {"count": 0}

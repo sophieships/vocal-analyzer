@@ -106,9 +106,7 @@ def test_a_report_without_a_provenance_block_presents_the_current_profile(client
     assert report["presented_profile"]["key"] == "androgynous_reference"
 
 
-def test_a_pitch_override_moves_the_target_without_reclassifying_the_report(
-    client, feminine_goal
-):
+def test_a_pitch_override_moves_the_target_without_reclassifying_the_report(client, feminine_goal):
     session_id = _saved_session(client)
     _override_pitch(client, 220, 280)
 

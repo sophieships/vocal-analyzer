@@ -29,12 +29,30 @@ def test_rows_read_the_phrases_and_wordless_stretches_in_time_order(
     )
     # "Hello" sat inside the band, "there," under it: the phrase is half inside, the word bold.
     assert case["rows"] == [
-        {"kind": "phrase", "time": "0:01\u20130:02", "share": "50% inside", "fill": "50%",
-         "words": ["Hello", "there,*"], "text": "Hello there,"},
-        {"kind": "no-words", "time": "0:30\u20130:48", "share": None, "fill": None,
-         "words": [], "text": "No words"},
-        {"kind": "phrase", "time": "2:05\u20132:06", "share": "100% inside", "fill": "100%",
-         "words": ["Moon."], "text": "Moon."},
+        {
+            "kind": "phrase",
+            "time": "0:01\u20130:02",
+            "share": "50% inside",
+            "fill": "50%",
+            "words": ["Hello", "there,*"],
+            "text": "Hello there,",
+        },
+        {
+            "kind": "no-words",
+            "time": "0:30\u20130:48",
+            "share": None,
+            "fill": None,
+            "words": [],
+            "text": "No words",
+        },
+        {
+            "kind": "phrase",
+            "time": "2:05\u20132:06",
+            "share": "100% inside",
+            "fill": "100%",
+            "words": ["Moon."],
+            "text": "Moon.",
+        },
     ]
     assert case["collapsed"] is False
     assert case["showAll"] is None
@@ -60,7 +78,8 @@ def test_up_and_down_in_the_list_move_to_the_phrase_before_or_after(
     case = observed["steps"]
     assert case["afterDown"] == {"seeks": [[30.42, False]], "focused": "0:30\u20130:48"}
     assert case["afterUp"] == {
-        "seeks": [[30.42, False], [1, False]], "focused": "0:01\u20130:02",
+        "seeks": [[30.42, False], [1, False]],
+        "focused": "0:01\u20130:02",
     }
     # Past the last row nothing moves, and in a text box the arrows move the caret.
     assert case["pastLast"] == 2
@@ -76,9 +95,14 @@ def test_the_window_follows_the_spoken_line_until_the_person_scrolls(
     # A second word on the same line does not scroll again.
     assert case["onOneLine"] == 1
     # After a wheel the window stays put and the pill shows the playing row's time.
-    assert case["detached"] == {"scrolls": 1, "pill": {
-        "hidden": False, "text": "Follow playback0:01", "label": "Follow playback, 0:01",
-    }}
+    assert case["detached"] == {
+        "scrolls": 1,
+        "pill": {
+            "hidden": False,
+            "text": "Follow playback0:01",
+            "label": "Follow playback, 0:01",
+        },
+    }
     assert case["paused"] is True
     # The pill follows again at once: the new line 640 px down scrolls to 640 - 100.
     assert case["pressed"] == {"scrolls": [{"top": 540, "behavior": "smooth"}], "pill": True}

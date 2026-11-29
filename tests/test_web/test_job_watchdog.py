@@ -70,7 +70,10 @@ def test_watchdog_leaves_a_new_attempt_that_kept_the_scanned_timestamp(client, m
     def list_then_retry(**kwargs):
         rows = original_list_active(**kwargs)
         store.advance(
-            "retried", expect=("analyzing", 1), to="analyzing", bump_attempt=True,
+            "retried",
+            expect=("analyzing", 1),
+            to="analyzing",
+            bump_attempt=True,
             updated_at=scanned_updated_at,
         )
         return rows

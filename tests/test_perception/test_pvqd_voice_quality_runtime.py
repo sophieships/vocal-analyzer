@@ -321,6 +321,7 @@ def test_pvqd_partial_coverage_downgrades_evidence():
     metric = next(m for m in build_metric_displays(result) if m.key == "voice_quality_perception")
     assert metric_display_to_dict(metric)["extras"]["evidence_status"]["tier"] == "experimental"
 
+
 def test_artifact_without_declared_methods_does_not_load():
     payload = _artifact_payload()
     del payload["method_versions"]
@@ -453,9 +454,7 @@ def test_shipped_artifact_rates_only_searched_ceiling_analyses(max_formant, rate
         assert prediction.model_version == "pvqd-perception-v3"
     else:
         assert prediction is None
-        assert result.metric_evidence["voice_quality_perception"].reasons == (
-            "incompatible_model",
-        )
+        assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
 def test_artifact_declaring_method_2_refuses_method_1_result():

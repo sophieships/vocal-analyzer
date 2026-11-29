@@ -13,9 +13,7 @@ from vocal_analyzer.engine.analyzer import AnalysisConfig
 @pytest.fixture
 def sine_wav(sine_200hz: parselmouth.Sound, tmp_path: Path) -> Path:
     path = tmp_path / "sine.wav"
-    parselmouth.Sound(0.5 * sine_200hz.values, sine_200hz.sampling_frequency).save(
-        str(path), "WAV"
-    )
+    parselmouth.Sound(0.5 * sine_200hz.values, sine_200hz.sampling_frequency).save(str(path), "WAV")
     return path
 
 
@@ -338,9 +336,7 @@ def test_evidence_reason_model_not_downloaded(
     "enrollment",
     [
         pytest.param(_fake_enrollment(model_name="other", model_version="v1"), id="other-model"),
-        pytest.param(
-            _fake_enrollment(artifact_sha256=None, preprocessing_id=None), id="legacy"
-        ),
+        pytest.param(_fake_enrollment(artifact_sha256=None, preprocessing_id=None), id="legacy"),
         pytest.param(_fake_enrollment(artifact_sha256="c" * 64), id="other-artifact"),
         pytest.param(_fake_enrollment(preprocessing_id="d" * 64), id="other-preprocessing"),
     ],

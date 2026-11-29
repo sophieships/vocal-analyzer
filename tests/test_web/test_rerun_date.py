@@ -125,11 +125,16 @@ def test_startup_dates_an_older_practice_rerun_by_its_practice_record(client):
 
 def test_a_records_newest_analysis_of_one_recording_date_is_the_one_analysed_later(client):
     store = analysis_runtime._get_job_store()
-    for job_id, analyzed in (("b-source", "2026-10-28T20:15:00+00:00"),
-                             ("a-rerun", "2026-10-30T19:55:00+00:00")):
+    for job_id, analyzed in (
+        ("b-source", "2026-10-28T20:15:00+00:00"),
+        ("a-rerun", "2026-10-30T19:55:00+00:00"),
+    ):
         job = Job.new(id=job_id, input={"record_id": "rec"}, filename="take.wav").with_updates(
-            status="done", phase="done", label="Take",
-            created_at="2026-10-28T20:14:00+00:00", updated_at=analyzed,
+            status="done",
+            phase="done",
+            label="Take",
+            created_at="2026-10-28T20:14:00+00:00",
+            updated_at=analyzed,
         )
         store.create(job)
 

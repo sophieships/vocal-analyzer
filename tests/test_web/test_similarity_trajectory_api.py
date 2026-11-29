@@ -148,9 +148,7 @@ def test_similarity_trajectory_can_use_named_speaker_reference(client, monkeypat
         ),
     )
 
-    payload = client.get(
-        "/api/v1/sessions/similarity-trajectory?reference=target"
-    ).json()
+    payload = client.get("/api/v1/sessions/similarity-trajectory?reference=target").json()
 
     assert payload["reference"]["kind"] == "speaker_reference"
     assert payload["reference"]["id"] == "target"
@@ -169,12 +167,8 @@ def test_similarity_trajectory_rejects_a_legacy_named_reference(client, monkeypa
     assert response.json()["code"] == "embedding_model_mismatch"
 
 
-def test_similarity_trajectory_rejects_invalid_or_missing_named_reference(
-    client, monkeypatch
-):
-    invalid = client.get(
-        "/api/v1/sessions/similarity-trajectory?reference=Bad%20Name!"
-    )
+def test_similarity_trajectory_rejects_invalid_or_missing_named_reference(client, monkeypatch):
+    invalid = client.get("/api/v1/sessions/similarity-trajectory?reference=Bad%20Name!")
     assert invalid.status_code == 422
     assert invalid.json()["code"] == "invalid_name"
 
@@ -185,9 +179,7 @@ def test_similarity_trajectory_rejects_invalid_or_missing_named_reference(
             similarity_trajectory.EnrollmentNotFoundError("missing")
         ),
     )
-    missing = client.get(
-        "/api/v1/sessions/similarity-trajectory?reference=missing"
-    )
+    missing = client.get("/api/v1/sessions/similarity-trajectory?reference=missing")
     assert missing.status_code == 404
     assert missing.json()["code"] == "reference_not_found"
 

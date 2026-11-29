@@ -1,4 +1,5 @@
 """Shared PCM validation and transport health for realtime adapters."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -7,7 +8,9 @@ from vocal_analyzer.realtime.models import RealtimeReasonCode
 
 
 def decode_pcm_frame(
-    frame: bytes | memoryview, *, channel_count: int,
+    frame: bytes | memoryview,
+    *,
+    channel_count: int,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Decode interleaved little-endian float32 PCM once.
 

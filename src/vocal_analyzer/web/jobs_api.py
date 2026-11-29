@@ -216,8 +216,12 @@ async def upload_audio(
         try:
             accepted = await asyncio.to_thread(
                 analysis_runtime.submit_analysis_job_from_audio,
-                audio_path, filename=filename, settings=settings, hold=mode == "hold",
-                label=label, record_id=record_id,
+                audio_path,
+                filename=filename,
+                settings=settings,
+                hold=mode == "hold",
+                label=label,
+                record_id=record_id,
             )
         finally:
             store.delete(job_id)
@@ -401,7 +405,11 @@ _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 #: retried rerun keeps (ADR 0004), and when it took the edited words.
 JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
     {
-        "record_id", "rerun_of", "input_sha256", "transcript_source", "transcript_taken_at",
+        "record_id",
+        "rerun_of",
+        "input_sha256",
+        "transcript_source",
+        "transcript_taken_at",
         "requested_at",
     }
 )
@@ -493,8 +501,12 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     # answers from the job's actual state instead of double-submitting the executor. The
     # prior failure is cleared, so a retried job carries no stale error once it re-queues.
     submitted = analysis_runtime._submit_analysis(
-        job_id, audio_path, plan, expect=(job.status, job.attempt),
-        message="Queued for analysis", input=retried_input,
+        job_id,
+        audio_path,
+        plan,
+        expect=(job.status, job.attempt),
+        message="Queued for analysis",
+        input=retried_input,
     )
     if submitted is None:
         current = analysis_runtime._get_job_store().get(job_id)

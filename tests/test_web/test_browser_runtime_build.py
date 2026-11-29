@@ -351,8 +351,10 @@ def test_vendored_package_comes_from_the_pinned_sdist(tmp_path: Path) -> None:
     downloads = tmp_path / "downloads"
     downloads.mkdir()
     with tarfile.open(downloads / "annotated_types_source.tar", "w:gz") as archive:
-        for name, body in (("annotated_types-0.7.0/annotated_types/__init__.py", b"X = 1\n"),
-                           ("annotated_types-0.7.0/LICENSE", b"MIT\n")):
+        for name, body in (
+            ("annotated_types-0.7.0/annotated_types/__init__.py", b"X = 1\n"),
+            ("annotated_types-0.7.0/LICENSE", b"MIT\n"),
+        ):
             info = tarfile.TarInfo(name)
             info.size = len(body)
             archive.addfile(info, io.BytesIO(body))

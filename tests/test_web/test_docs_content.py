@@ -257,8 +257,7 @@ def test_tooltip_variable_renders_the_app_tooltip(tmp_path: Path) -> None:
     dst = tmp_path / "build"
     src.mkdir(parents=True)
     (src / "index.md").write_text(
-        "---\ntitle: Tooltip Probe\nslug: index\ncategory: reference\n---\n\n"
-        "{{ tooltip_f0 }}\n",
+        "---\ntitle: Tooltip Probe\nslug: index\ncategory: reference\n---\n\n{{ tooltip_f0 }}\n",
         encoding="utf-8",
     )
 

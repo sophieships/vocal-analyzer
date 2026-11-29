@@ -130,7 +130,9 @@ def test_a_transcripts_language_and_method_version_survive_storage():
     assert (data["language"], data["method_version"]) == ("en", "1")
     restored = TranscriptResult.from_dict(data)
     assert (restored.backend_name, restored.language, restored.method_version) == (
-        "mlx", "en", "1",
+        "mlx",
+        "en",
+        "1",
     )
 
 

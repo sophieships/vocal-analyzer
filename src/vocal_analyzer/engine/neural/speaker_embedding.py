@@ -115,8 +115,7 @@ def compute_speaker_embedding(
         raise
     except Exception as exc:  # onnxruntime raises concrete subclasses of Exception
         raise InferenceFailedError(
-            f"onnxruntime failed while loading or running "
-            f"{manifest.name}/{manifest.version}: {exc}"
+            f"onnxruntime failed while loading or running {manifest.name}/{manifest.version}: {exc}"
         ) from exc
 
     norm = float(np.linalg.norm(embedding))

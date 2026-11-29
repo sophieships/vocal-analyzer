@@ -184,9 +184,7 @@ def sanitize_layout(
             fields = tuple(field for field in fields if field in legal)
             for field in block.fields:
                 if field not in legal:
-                    errors.append(
-                        f"Field {field!r} is not legal in {block.type!r} on {surface!r}."
-                    )
+                    errors.append(f"Field {field!r} is not legal in {block.type!r} on {surface!r}.")
 
         sanitized.append(LayoutBlock(id=block.id, type=block.type, fields=fields))
         seen_ids.add(block.id)

@@ -102,9 +102,9 @@ def test_a_failed_first_target_load_runs_the_take_unscored_and_says_why(flow) ->
         "Couldn't load your band, so this take's pitch isn't scored against one."
     )
     assert case["gauge"]["edgesHidden"] is True
-    assert (
-        "Your band couldn't be loaded, so this take wasn't scored against it."
-    ) in case["recap"]["stats"]
+    assert ("Your band couldn't be loaded, so this take wasn't scored against it.") in case[
+        "recap"
+    ]["stats"]
     assert case["record"] == {"target_low": None, "target_high": None, "percent_in_target": None}
 
 

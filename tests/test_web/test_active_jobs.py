@@ -19,10 +19,20 @@ def test_active_jobs_list_running_and_queued_until_they_finish(client):
 
     assert response.status_code == 200
     assert sorted(response.json()["items"], key=lambda job: job["id"]) == [
-        {"id": "queued", "name": "next.wav", "phase": "queued", "fraction": 0,
-         "session_id": "queued"},
-        {"id": "running", "name": "Free practice", "phase": "analyzing", "fraction": 0.7,
-         "session_id": "running"},
+        {
+            "id": "queued",
+            "name": "next.wav",
+            "phase": "queued",
+            "fraction": 0,
+            "session_id": "queued",
+        },
+        {
+            "id": "running",
+            "name": "Free practice",
+            "phase": "analyzing",
+            "fraction": 0.7,
+            "session_id": "running",
+        },
     ]
     store.advance("running", expect=("analyzing", 0), to="done")
     store.advance("queued", expect=("queued", 0), to="error")

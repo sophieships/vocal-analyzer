@@ -1630,11 +1630,18 @@ def test_method_version_distinguishes_estimator_paths():
 
 @pytest.mark.parametrize("vtl_cm", [17500.0, 17.0])
 def test_invalid_persisted_formants_degrade_with_warning(vtl_cm, caplog):
-    result = FormantResult.from_dict({
-        "whole_recording": {"f1_median": 500.0, "f2_median": 1500.0,
-                            "f3_median": 2500.0, "num_voiced_frames": 12,
-                            "formant_dispersion_hz": 1125.0, "vtl_cm": vtl_cm},
-    })
+    result = FormantResult.from_dict(
+        {
+            "whole_recording": {
+                "f1_median": 500.0,
+                "f2_median": 1500.0,
+                "f3_median": 2500.0,
+                "num_voiced_frames": 12,
+                "formant_dispersion_hz": 1125.0,
+                "vtl_cm": vtl_cm,
+            },
+        }
+    )
     assert result.whole_recording is None
     assert result.per_vowel is None
     assert "Invalid stored formants" in caplog.text

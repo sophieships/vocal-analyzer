@@ -55,7 +55,11 @@ def save_speaker_vector(store: JobStore, job_id: str, embedding: SpeakerEmbeddin
 
 
 def save_job_session_embedding(
-    store: JobStore, job_id: str, *, attempt: int, embedding: SpeakerEmbeddingData,
+    store: JobStore,
+    job_id: str,
+    *,
+    attempt: int,
+    embedding: SpeakerEmbeddingData,
 ) -> bool:
     """Write the job's sidecar; return False when a retry has fenced this worker.
 
@@ -94,16 +98,24 @@ def recompute_speaker_vector(store: JobStore, job_id: str) -> bool:
         sound = load_audio(audio)
         # The analysis embeds the preprocessed sound, gated on the source rate.
         embedding, reason = try_compute_speaker_embedding(
-            preprocess_audio(sound), int(sound.sampling_frequency),
+            preprocess_audio(sound),
+            int(sound.sampling_frequency),
         )
         if embedding is None:
             logger.info("Session embedding still unavailable for job %s (%s).", job_id, reason)
             return False
         save_speaker_vector(store, job_id, embedding)
-    except (AudioLoadError, AudioTooShortError, UnusableAudioError, OSError, TypeError,
-            ValueError) as exc:
-        logger.warning("Recomputing the session embedding for job %s failed.", job_id,
-                       exc_info=True)
+    except (
+        AudioLoadError,
+        AudioTooShortError,
+        UnusableAudioError,
+        OSError,
+        TypeError,
+        ValueError,
+    ) as exc:
+        logger.warning(
+            "Recomputing the session embedding for job %s failed.", job_id, exc_info=True
+        )
         store.update(job_id, expected_attempt=job.attempt, speaker_vector_error=save_failure(exc))
         return False
     store.update(job_id, expected_attempt=job.attempt, speaker_vector_error=None)

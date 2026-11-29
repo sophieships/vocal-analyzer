@@ -50,15 +50,24 @@ def test_records_load_newest_first(tmp_path: Path) -> None:
     path = tmp_path / "practice.db"
     append_practice_record(
         record_id="7ec0bd00-0000-4000-8000-000000000002",
-        duration_seconds=10, percent_in_target=50, timestamp="2026-06-01T00:00:00+00:00", path=path
+        duration_seconds=10,
+        percent_in_target=50,
+        timestamp="2026-06-01T00:00:00+00:00",
+        path=path,
     )
     append_practice_record(
         record_id="7ec0bd00-0000-4000-8000-000000000003",
-        duration_seconds=10, percent_in_target=60, timestamp="2026-06-03T00:00:00+00:00", path=path
+        duration_seconds=10,
+        percent_in_target=60,
+        timestamp="2026-06-03T00:00:00+00:00",
+        path=path,
     )
     append_practice_record(
         record_id="7ec0bd00-0000-4000-8000-000000000004",
-        duration_seconds=10, percent_in_target=70, timestamp="2026-06-02T00:00:00+00:00", path=path
+        duration_seconds=10,
+        percent_in_target=70,
+        timestamp="2026-06-02T00:00:00+00:00",
+        path=path,
     )
     pcts = [r.percent_in_target for r in load_practice_records(path)]
     assert pcts == [60.0, 70.0, 50.0]  # by timestamp desc
@@ -177,9 +186,18 @@ def test_corrupt_band_record_dropped_on_load(tmp_path: Path) -> None:
 
 def test_legacy_record_details_load_as_null_alongside_new_record(tmp_path):
     path = tmp_path / "practice.db"
-    path.with_name("practice_records.json").write_text('[{"id":"old","timestamp":"t0","duration_seconds":1}]')
-    append_practice_record(path=path, timestamp="t1", record_id="new", duration_seconds=2,
-                           percent_in_target=None, error_unit="hz", median_offset=10)
+    path.with_name("practice_records.json").write_text(
+        '[{"id":"old","timestamp":"t0","duration_seconds":1}]'
+    )
+    append_practice_record(
+        path=path,
+        timestamp="t1",
+        record_id="new",
+        duration_seconds=2,
+        percent_in_target=None,
+        error_unit="hz",
+        median_offset=10,
+    )
     new, old = load_practice_records(path)
     assert new.median_offset == 10 and new.error_unit == "hz"
     assert old.error_unit is None and old.median_offset is None and old.offset_iqr is None
@@ -384,11 +402,19 @@ def test_oversized_context_anchor_loads_as_null_without_losing_records(tmp_path)
     path = tmp_path / "practice.db"
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
     context["target"]["anchor_hz"] = 10**400
-    path.with_name("practice_records.json").write_text(json.dumps([
-        {"id": "corrupt", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 5,
-         "context": context},
-        {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 7},
-    ]))
+    path.with_name("practice_records.json").write_text(
+        json.dumps(
+            [
+                {
+                    "id": "corrupt",
+                    "timestamp": "2026-10-19T10:00:00Z",
+                    "duration_seconds": 5,
+                    "context": context,
+                },
+                {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 7},
+            ]
+        )
+    )
     corrupt, kept = load_practice_records(path)
     assert corrupt.id == "corrupt"
     assert corrupt.context is None
@@ -403,12 +429,18 @@ def test_committed_delete_survives_a_fresh_process(tmp_path: Path) -> None:
 
     path = tmp_path / "practice.db"
     append_practice_record(
-        duration_seconds=3, percent_in_target=None, timestamp="2026-10-19T00:00:00Z",
-        record_id="deleted", path=path,
+        duration_seconds=3,
+        percent_in_target=None,
+        timestamp="2026-10-19T00:00:00Z",
+        record_id="deleted",
+        path=path,
     )
     assert delete_practice_record("deleted", path)
     restarted = subprocess.run(
-        [sys.executable, "-c", """
+        [
+            sys.executable,
+            "-c",
+            """
 import sys
 from pathlib import Path
 from vocal_analyzer.web.practice_records import append_practice_record, PracticeRecordDeletedError
@@ -417,13 +449,21 @@ try:
         timestamp="2026-10-19T00:00:00Z", record_id="deleted", path=Path(sys.argv[1]))
 except PracticeRecordDeletedError:
     print("deleted")
-""", str(path)], capture_output=True, text=True, check=True,
+""",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
     )
     assert restarted.stdout.strip() == "deleted"
     assert load_practice_records(path) == []
     append_practice_record(
-        duration_seconds=4, percent_in_target=None, timestamp="2026-10-19T00:00:00Z",
-        record_id="new", path=path,
+        duration_seconds=4,
+        percent_in_target=None,
+        timestamp="2026-10-19T00:00:00Z",
+        record_id="new",
+        path=path,
     )
     assert [record.id for record in load_practice_records(path)] == ["new"]
     assert not (tmp_path / "practice_deleted_ids.json").exists()

@@ -172,9 +172,13 @@ def test_concurrent_transcriptions_serialize_backend_and_keep_own_segments():
             active -= 1
         return {
             "text": word,
-            "segments": [{"words": [
-                {"word": word, "start": offset + 0.123456, "end": offset + 0.56789},
-            ]}],
+            "segments": [
+                {
+                    "words": [
+                        {"word": word, "start": offset + 0.123456, "end": offset + 0.56789},
+                    ]
+                }
+            ],
         }
 
     def request(audio):
