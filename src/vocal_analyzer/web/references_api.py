@@ -202,6 +202,7 @@ async def _enroll_upload(file: UploadFile, audio_path: Path, name: str) -> Refer
 
 @references_router.delete(
     "/references/{name}",
+    status_code=204,
     responses={
         204: {"description": "Deleted"},
         **WRITE_GUARD_RESPONSES,

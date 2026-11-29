@@ -25,6 +25,20 @@ def test_openapi_documents_v1_paths_only() -> None:
 
 
 @pytest.mark.parametrize(
+    ("path", "method", "status"),
+    [
+        ("/api/v1/jobs/{job_id}/analyze", "post", "202"),
+        ("/api/v1/references/{name}", "delete", "204"),
+        ("/api/v1/sessions/{session_id}", "delete", "204"),
+    ],
+)
+def test_openapi_declares_one_success_status(path: str, method: str, status: str) -> None:
+    responses = create_app().openapi()["paths"][path][method]["responses"]
+
+    assert {code for code in responses if code.startswith("2")} == {status}
+
+
+@pytest.mark.parametrize(
     ("status", "phrase", "description"),
     [
         (413, "Content Too Large", "Request Entity Too Large"),
