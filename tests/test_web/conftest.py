@@ -16,7 +16,6 @@ also check for their jsdom node_modules), centralized so every
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 from pathlib import Path
@@ -26,6 +25,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.helpers.optional_dependencies import skip_or_fail
 from tests.test_web.practice_flow_harness import run_harness
 from tests.test_web.surface_harness import render_all
 from vocal_analyzer import pipeline
@@ -56,18 +56,8 @@ def flow() -> dict[str, Any]:
 
 
 def pytest_runtest_setup(item: pytest.Item) -> None:
-    if item.get_closest_marker("requires_node") is None:
-        return
-    if shutil.which("node") is not None:
-        return
-    if os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1":
-        pytest.fail(
-            f"VOCAL_REQUIRE_GOLDEN=1 but {_NODE_REASON}. "
-            "CI must install node before invoking pytest — a silent skip here "
-            "would drop the frontend-logic coverage while CI stayed green.",
-            pytrace=False,
-        )
-    pytest.skip(_NODE_REASON)
+    if item.get_closest_marker("requires_node") is not None and shutil.which("node") is None:
+        skip_or_fail(_NODE_REASON, flag="VOCAL_REQUIRE_GOLDEN")
 
 
 @pytest.fixture
