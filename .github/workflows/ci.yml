@@ -160,7 +160,7 @@ jobs:
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
       && 'ubuntu-24.04'
       || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
-    # Covers the wait for a host slot (scripts/ci_heavy.sh) on the Linux runners.
+    # Covers the wait for a host slot (scripts/ci_heavy.sh) on the self-hosted runners.
     timeout-minutes: 60
     env:
       UV_PYTHON: ${{ matrix.python-version }}
@@ -289,7 +289,7 @@ jobs:
       || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
       && 'ubuntu-24.04'
       || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
-    # Covers the wait for a host slot (scripts/ci_heavy.sh) on the Linux runners.
+    # Covers the wait for a host slot (scripts/ci_heavy.sh) on the self-hosted runners.
     timeout-minutes: 60
     env:
       # Pull requests test Chromium; the nightly and manual runs test all three engines.
