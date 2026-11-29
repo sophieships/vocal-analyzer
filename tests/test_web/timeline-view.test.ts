@@ -2,13 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as V from '../../web/app/studio/timeline-view';
 import type { TranscriptRow } from '../../web/app/studio/transcript-rows-logic';
+import { makeRowWord } from './transcript-fixture';
 
 const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
-const word = (text: string, start: number, end: number) => ({ text, start, end, outside: false });
 const rows: TranscriptRow[] = [
-  { kind: 'phrase', start: 0.5, end: 2, words: [word('the', 0.5, 1), word('harbour', 1.2, 2)], inBand: 1 },
+  { kind: 'phrase', start: 0.5, end: 2, inBand: 1, words: [
+    makeRowWord({ text: 'the', start: 0.5, end: 1, outside: false }),
+    makeRowWord({ text: 'harbour', start: 1.2, end: 2, outside: false }),
+  ] },
   { kind: 'no-words', start: 3, end: 6, words: [], inBand: null },
-  { kind: 'phrase', start: 227, end: 232.4, words: [word('Why', 227, 227.6)], inBand: 0.4 },
+  { kind: 'phrase', start: 227, end: 232.4, inBand: 0.4, words: [
+    makeRowWord({ text: 'Why', start: 227, end: 227.6, outside: false }),
+  ] },
 ];
 
 test('the Phrase shortcut is a 12 s span and Full the whole recording', () => {
@@ -48,7 +53,9 @@ test('the Phrase view fits the row with half a second each side, at least 4 s, i
 });
 
 test('a row too long to fit shows 12 s around the playhead, kept inside the row', () => {
-  const long: TranscriptRow[] = [{ kind: 'phrase', start: 10, end: 70, words: [word('so', 10, 10.4)], inBand: null }];
+  const long: TranscriptRow[] = [{ kind: 'phrase', start: 10, end: 70, inBand: null, words: [
+    makeRowWord({ text: 'so', start: 10, end: 10.4, outside: false }),
+  ] }];
   assert.deepEqual(V.fitView(long, 40, 340), { start: 34, end: 46 });
   assert.deepEqual(V.fitView(long, 10, 340), { start: 9.5, end: 21.5 }, 'at its start the view begins at the pad');
   assert.deepEqual(V.fitView(long, 70, 340), { start: 58.5, end: 70.5 }, 'at its end the view ends at the pad');
@@ -99,7 +106,9 @@ test('the caption names the phrase under the playhead, else the window, else the
 });
 
 test('a caption names one time for a row inside one second', () => {
-  const short: TranscriptRow[] = [{ kind: 'phrase', start: 9.1, end: 9.4, words: [word('Nevertheless,', 9.1, 9.4)], inBand: 1 }];
+  const short: TranscriptRow[] = [{ kind: 'phrase', start: 9.1, end: 9.4, inBand: 1, words: [
+    makeRowWord({ text: 'Nevertheless,', start: 9.1, end: 9.4, outside: false }),
+  ] }];
   assert.equal(V.caption(short, 9.2, { start: 7.25, end: 11.25 }, 340, clock), 'Phrase 1, 0:09');
 });
 

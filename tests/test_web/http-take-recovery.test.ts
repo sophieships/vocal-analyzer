@@ -8,7 +8,7 @@ import { createHttpApplication } from '../../web/app/application/http';
 import { practiceRecord } from '../../web/app/application/take-records';
 import { openTakeLog } from '../../web/app/storage/takes';
 import { createTakeRecovery } from '../../web/app/application/take-recovery';
-import { context } from './take-context-fixture';
+import { context, failOnTakeError } from './take-context-fixture';
 
 const origin = process.env.VA_HTTP_ORIGIN;
 
@@ -27,7 +27,7 @@ test('installed app: saving a recovered take whose record was deleted leaves no 
   });
   const log = await openTakeLog({ indexedDB: new IDBFactory(), locks: null });
   t.after(() => log.close());
-  const writer = await log.open(context(), { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null }, assert.fail);
+  const writer = await log.open(context(), { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null }, failOnTakeError);
   writer.append(new ArrayBuffer(48000));
   await writer.close();
   // The take's record was saved, then deleted in Recordings, before the recovered take is saved.

@@ -11,14 +11,14 @@ function ramp(samples: number): ArrayBuffer {
   for (let i = 0; i < samples; i++) pcm[i] = i % 30000;
   return pcm.buffer;
 }
-function chunk(id: string, body: Uint8Array, littleEndian: boolean): Uint8Array {
+function chunk(id: string, body: Uint8Array, littleEndian: boolean): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(8 + body.length + (body.length % 2));
   out.set([...id].map(c => c.charCodeAt(0)));
   new DataView(out.buffer).setUint32(4, body.length, littleEndian);
   out.set(body, 8);
   return out;
 }
-function concat(...parts: Uint8Array[]): Uint8Array {
+function concat(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
   parts.reduce((offset, part) => { out.set(part, offset); return offset + part.length; }, 0);
   return out;
@@ -63,7 +63,8 @@ test('a WAV file is cut to whole sample frames with its other chunks kept', asyn
   const bytes = concat(new Uint8Array(await plain.arrayBuffer()), chunk('LIST', text('INFOtest'), true));
   new DataView(bytes.buffer).setUint32(40, 0xffffffff, true);
   const file = new File([bytes], 'voice.wav', { type: 'audio/wav' });
-  assert.ok(Math.abs(await audioDurationSeconds(file)! - (LONGER + 8 / RATE)) < 1e-9);
+  const duration = await audioDurationSeconds(file);
+  assert.ok(duration !== null && Math.abs(duration - (LONGER + 8 / RATE)) < 1e-9);
 
   const cut = await firstSeconds(plain, ANALYSIS_MAX_SECONDS);
   assert.equal(cut.name, plain.name);

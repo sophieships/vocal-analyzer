@@ -34,7 +34,7 @@ export function fourAssetModel(prefix = 'a') {
 }
 
 /** Serves `model`, records the asset paths it is asked for, and fails the requests `fails` names. */
-export function serveModel(t: { after(fn: () => void): void }, model: ModelManifest, files: Record<string, Uint8Array>) {
+export function serveModel(t: { after(fn: () => void): void }, model: ModelManifest, files: Record<string, Uint8Array<ArrayBuffer>>) {
   const original = globalThis.fetch;
   const fetched: string[] = [];
   const fails = new Set<string>();

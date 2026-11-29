@@ -11,7 +11,7 @@ test('the exercise library follows the goal profile with and without saved recor
   const goals: string[] = [];
   const app = createBrowserApplication({...context, exercises: async (_reports, {config}) => {
     goals.push(config.goal_profile);
-    return catalog.exercises.feminine_reference;
+    return validate('ExerciseLibrary', catalog.exercises.feminine_reference);
   }});
   await app.getExercises(agree);
   await app.updateConfig({goal_profile: 'masculine_reference'});

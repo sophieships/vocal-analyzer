@@ -64,7 +64,7 @@ test('after any interleaving of key changes and reordered answers, the status sh
       }
       await flush();
       if (newest === null) continue;
-      const key = newest.trim() || null;
+      const key: string | null = newest.trim() || null;
       assert.equal(getKey(window), key);
       if (key === null) {
         assert.equal(row.status.textContent, 'Cleared on this device.');

@@ -206,6 +206,7 @@ test(
     const job = await app.getJob(accepted.job_id);
     assert.equal(job.status, 'done');
     const session = await app.getSession(fixture.jobId);
+    assert.ok(session.result);
     assert.ok(session.result.analysis.pitch.mean > 0);
     assert.ok((await app.listSessions()).items.some((item) => item.id === fixture.jobId));
     assert.equal(
@@ -225,7 +226,7 @@ test(
       onclose: null,
       onerror: null,
       send() {},
-      close() {
+      close(this: { readyState: number }) {
         this.readyState = 3;
       },
     } as unknown as WebSocket;
@@ -250,7 +251,7 @@ test('live operations preserve authenticated handshake, controls and invalid-mes
     send(data: string | ArrayBuffer) {
       sent.push(data);
     },
-    close() {
+    close(this: { readyState: number }) {
       this.readyState = 3;
     },
   } as unknown as WebSocket;

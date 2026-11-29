@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import '../web_golden/worker-url.mjs';
 import type { TranscriptRow } from '../../web/app/studio/transcript-rows-logic';
+import { makeTimeline } from './analysis-report-fixture';
+import { makeRowWord } from './transcript-fixture';
 
 /*
  * The timeline at Phrase fits the transcript row being played (STUDIO.md, Reading item 5): it
@@ -12,16 +15,19 @@ import type { TranscriptRow } from '../../web/app/studio/transcript-rows-logic';
 const noop = () => {};
 (globalThis as any).window ??= { location: { origin: 'http://localhost' }, devicePixelRatio: 1, addEventListener: noop };
 
-const word = (text: string, start: number, end: number) => ({ text, start, end, outside: false, changed: false });
 // A take silent for its first 28 s.
 const rows: TranscriptRow[] = [
-  { kind: 'phrase', start: 28, end: 31, words: [word('Moon,', 28, 28.6), word('mean,', 29, 29.5), word('Monday', 30, 31)], inBand: 0.3 },
-  { kind: 'phrase', start: 34, end: 41, words: [word('Mountain', 34, 35)], inBand: 0.5 },
+  { kind: 'phrase', start: 28, end: 31, inBand: 0.3, words: [
+    makeRowWord({ text: 'Moon,', start: 28, end: 28.6, outside: false }),
+    makeRowWord({ text: 'mean,', start: 29, end: 29.5, outside: false }),
+    makeRowWord({ text: 'Monday', start: 30, end: 31, outside: false }),
+  ] },
+  { kind: 'phrase', start: 34, end: 41, inBand: 0.5, words: [
+    makeRowWord({ text: 'Mountain', start: 34, end: 35, outside: false }),
+  ] },
 ];
 
 async function renderer() {
-  // Routes the app's `?worker&url` imports to a fixture, as the timeline's node harness does.
-  await import('../web_golden/worker-url.mjs');
   const { TimelineRenderer } = await import('../../web/app/studio/timeline');
   const ctx = new Proxy({}, { get: (_t, name) => (name === 'measureText' ? (text: string) => ({ width: String(text).length * 7 }) : noop) });
   const timeline = new TimelineRenderer({
@@ -32,7 +38,7 @@ async function renderer() {
   } as unknown as HTMLCanvasElement);
   const states: Array<{ zoom: string | null; caption: string }> = [];
   timeline.onView(state => states.push(state));
-  timeline.setData({ duration: 340, pitch_contour: [[29, 180], [35, 190]], formant_tracks: [] } as never, null, {});
+  timeline.setData(makeTimeline({ duration: 340, pitch_contour: [[29, 180], [35, 190]] }), null, {});
   timeline.setZoomMode('phrase');
   timeline.setRows(rows);
   return { timeline, states };

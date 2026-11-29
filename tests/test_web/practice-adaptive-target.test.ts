@@ -1,6 +1,7 @@
 // The adaptive pitch target's step rule and the cents score of a take, with hand-worked values.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { TakeTarget } from '../../web/app/application/generated';
 import { nextAnchor, offeredAnchor, savedInitial, stepContext, type TakeEvidence } from '../../web/app/practice/adaptive-target';
 import { centsSummary } from '../../web/app/practice/cents-scoring';
 
@@ -77,8 +78,8 @@ test('the first-use offer is the measured median, only from a usable take', () =
 });
 
 test('a saved step context applies only to the goal it was saved for', () => {
-  const target = { anchor_hz: 154.4, anchor_source: 'saved', anchor_source_record_id: null, goal_low_hz: 165, goal_high_hz: 255,
-    goal_direction: 'raise', goal_fingerprint: 'goal-a' } as const;
+  const target: TakeTarget = { anchor_hz: 154.4, anchor_source: 'saved', anchor_source_record_id: null, goal_low_hz: 165, goal_high_hz: 255,
+    goal_direction: 'up', goal_fingerprint: 'goal-a' };
   const saved = JSON.stringify(stepContext(150, target));
   assert.equal(savedInitial(saved, target), 150);
   assert.equal(savedInitial(saved, { ...target, goal_low_hz: 160 }), null);

@@ -111,8 +111,8 @@ test('a worker silent for ten minutes fails its analysis, and queued work and li
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { runtime, workers } = setup();
   const hung = runtime.analyze(task('one'));
-  let failure: unknown;
-  hung.catch(error => { failure = error; });
+  const failures: unknown[] = [];
+  hung.catch(error => { failures.push(error); });
   const queued = runtime.analyze(task('two'));
   const lease = runtime.reserveLive();
   await flush();
@@ -120,9 +120,10 @@ test('a worker silent for ten minutes fails its analysis, and queued work and li
   workers[0].event({ type: 'progress', progress: { phase: 'analyzing', fraction: 0.25, message: 'Extracting pitch, formants, HNR...', filename: 'voice.wav' } });
   t.mock.timers.tick(599_999);
   await flush();
-  assert.equal(failure, undefined, 'each worker event restarts the limit');
+  assert.equal(failures.length, 0, 'each worker event restarts the limit');
   t.mock.timers.tick(1);
   await flush();
+  const [failure] = failures;
   assert.equal(failure instanceof ApplicationError ? failure.code : failure, 'WORKER_TIMEOUT');
   assert.equal(workers[0].terminated, true);
   const live = await lease;
@@ -269,7 +270,8 @@ test('incompatible runtime fails before fetching or executing application assets
 
 test('a runtime file that fails its integrity check is reported as a package failure', async () => {
   // A distinct URL gives this test a runtime module that has not pinned a runtime yet.
-  const { getRuntime } = await import('../../web/app/worker/runtime.ts?instance=integrity') as typeof import('../../web/app/worker/runtime');
+  const url = new URL('../../web/app/worker/runtime.ts?instance=integrity', import.meta.url);
+  const { getRuntime }: typeof import('../../web/app/worker/runtime') = await import(url.href);
   const originalFetch = globalThis.fetch;
   const asset = (path: string) => ({ path, sha256: 'a'.repeat(64), size_bytes: 1 });
   const files = ['pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json', 'numpy-2.2.5-cp313-cp313-pyodide_2025_0_wasm32.whl'];
@@ -353,8 +355,9 @@ test('speaker inputs cross the validated request boundary and malformed vectors 
   assert.equal(sent.speakerUnavailableReason, 'model_not_installed');
   workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await result;
-  const malformed = { ...task('malformed'), speakerEmbedding: [[1], embedding[1], embedding[2]] as [number[], string, string] };
-  await assert.rejects(runtime.analyze(malformed), error => error instanceof ApplicationError && error.code === 'CONTRACT_INVALID');
+  const malformed = { ...task('malformed'), speakerEmbedding: [[1], embedding[1], embedding[2]] };
+  await assert.rejects(Reflect.apply(runtime.analyze, runtime, [malformed]),
+    error => error instanceof ApplicationError && error.code === 'CONTRACT_INVALID');
   assert.equal(workers[0].messages.length, 1);
   runtime.dispose();
 });

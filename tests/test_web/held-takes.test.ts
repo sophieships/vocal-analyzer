@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import '../web_golden/worker-url.mjs';
+import { analyzeUntilStopped } from './browser-application-fixture';
 import { memoryLocks } from './web-locks-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
@@ -42,10 +43,10 @@ async function browser(t: TestContext, locks: LockManager | null) {
   const store = await openBrowserStore({ indexedDB: new IDBFactory(), blobs, channel: null, locks });
   const unused = async () => { throw new Error('not used in this test'); };
   const application = createBrowserApplication({
-    store, identity: { id: 'praat', version: '1' }, exercises: unused,
+    store, identity: { id: 'praat', version: '1' }, exercises: unused, editTranscript: unused,
     runtime: {
       // An analysis that runs until the application stops it.
-      analyze: (_task, _progress, signal) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('stopped')))),
+      analyze: analyzeUntilStopped,
       presentReport: unused, cancel() {}, dispose() {},
     },
   });

@@ -45,7 +45,7 @@ test('version-two databases gain a summary for every saved session', async () =>
     listedSummary('late', '2026-09-21T00:00:00Z', 210),
     listedSummary('early', '2026-09-20T00:00:00Z', 180),
   ]);
-  assert.equal(summaries[0].analysis.pitch.median, 200);
+  assert.equal(summaries[0].analysis?.pitch.median, 200);
   store.close();
 });
 
@@ -114,9 +114,10 @@ test('a summary repair that fails for lack of space still lists every session an
     const older = await request(summaries.get('older'));
     await request(summaries.put({ ...older, summary: { ...older.summary, headlines: { f0: 1 } }, headlineKeys: ['f0'] }, 'older'));
   });
+  const originalPut = IDBObjectStore.prototype.put;
   const put = t.mock.method(IDBObjectStore.prototype, 'put', function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
     if (this.name === 'session_summaries') throw new DOMException('Full', 'QuotaExceededError');
-    return put.mock.original.apply(this, args);
+    return originalPut.apply(this, args);
   });
   assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [
     listedSummary('newer', '2026-09-22T00:00:00Z', 190),
