@@ -12,7 +12,7 @@ A change between two recordings means something only when the recordings were ma
 
 - **Same passage.** Read the [standard passage](/docs/recording#a-standard-passage) each time.
 - **Same setup.** Same microphone, distance and room; see [Record a good sample](/docs/recording).
-- **Same kind of speech.** Reading and conversation give different numbers. Across 16 studies of voice training, the average pitch gain was 39 Hz in reading but 25 Hz in spontaneous speech ([Schwarz 2023](/docs/sources#schwarz-2023)). Compare readings with readings. To see how your voice carries into everyday speech, record conversation as well and compare it only with other conversation.
+- **Same kind of speech.** Reading and conversation give different numbers. In a review of speech therapy studies, the average pitch gain was 39 Hz in reading but 25 Hz in spontaneous speech ([Schwarz 2023](/docs/sources#schwarz-2023)). Compare readings with readings. To see how your voice carries into everyday speech, record conversation as well and compare it only with other conversation.
 
 Practice takes are a third kind of speech: held notes, glides and short phrases. The **Progress** trend plots every analyzed recording together, including saved Practice takes, so the line mixes kinds of speech. For a clean comparison, compare two readings: in **Recordings**, press **Select**, choose both and press **Compare**.
 

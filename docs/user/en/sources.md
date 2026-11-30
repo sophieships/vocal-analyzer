@@ -25,7 +25,7 @@ Every source on this page was checked against its full text or its abstract, and
 - <span id="holmberg-2010"></span>Holmberg EB, Oates J, Dacakis G, Grant C (2010). Phonetograms, aerodynamic measurements, self-evaluations, and auditory perceptual ratings of male-to-female transsexual voice. *Journal of Voice* 24(5), 511–522. [doi:10.1016/j.jvoice.2009.02.002](https://doi.org/10.1016/j.jvoice.2009.02.002)
   In 25 trans women, pitch accounted for 41–49% of the variation in listeners' gender ratings, with individual exceptions.
 - <span id="schwarz-2023"></span>Schwarz K, Cielo CA, Spritzer PM, et al. (2023). Speech therapy for transgender women: an updated systematic review and meta-analysis. *Systematic Reviews* 12, 128. [doi:10.1186/s13643-023-02267-5](https://doi.org/10.1186/s13643-023-02267-5)
-  Across 16 studies, the average pitch gain after voice training depended on what was recorded: 27 Hz on a sustained /a/, 39 Hz in reading and 25 Hz in spontaneous speech. The review calls 145–165 Hz the ambiguous pitch range.
+  The review included 16 studies: six of speech therapy and ten of phonosurgery. After speech therapy, the average pitch gain depended on what was recorded: 27 Hz on a sustained /a/, 39 Hz in reading and 25 Hz in spontaneous speech. The review calls 145–165 Hz the ambiguous pitch range.
 
 ## Your own view of your voice
 

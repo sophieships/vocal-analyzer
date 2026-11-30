@@ -114,8 +114,9 @@ Setup, the checks to run before a pull request and the repository conventions ar
 
 ## License
 
-MIT; see [LICENSE](LICENSE). The browser version's analyzer bundles GPL-3.0-or-later
-components (Parselmouth and Praat) and is distributed as a whole under that license; see
+MIT; see [LICENSE](LICENSE). The browser version's analyzer bundles Parselmouth
+(GPL-3.0-or-later) and the Praat code it includes (GPL-2.0-or-later). The combined analyzer
+is distributed under GPL-3.0-or-later; see
 [`web/browser-runtime/NOTICES.md`](web/browser-runtime/NOTICES.md). Files derived from
 third-party speech datasets, and the attribution their licenses require, are listed in
 [DATA-NOTICES.md](DATA-NOTICES.md).
