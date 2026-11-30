@@ -1,4 +1,4 @@
-version = "ddbed23c0a30c7b0a88c504a7823e570f443b4b1"
+version = "670719907ec645dd742f1191d52a3857cf5faa2a"
 
 # The architecture-metrics ratchet: `make metrics-ratchet` fails when a metric moves
 # away from its target compared with the baseline; `make metrics-baseline` rewrites the
@@ -96,8 +96,8 @@ target = 0
 # vulture findings at confidence 60 or more in src/vocal_analyzer.
 [metrics.metric."python.vulture_findings"]
 tool = "vulture"
-# Vulture rejects a positional whitelist after the options added by this repo-gates pin.
-paths = ["src/vocal_analyzer", "scripts/vulture_whitelist.py"]
+paths = ["src/vocal_analyzer"]
+whitelist = "scripts/vulture_whitelist.py"
 ignore_decorators = [
     "@*router.delete",
     "@*router.get",
