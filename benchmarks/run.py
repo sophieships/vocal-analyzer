@@ -70,9 +70,9 @@ BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(optimize_formant_ceiling=False)
 # *config* delta is attributable to the corridor alone.
 # Enabling the search is a request: prepare_formant_analysis
 # falls back to the heuristic ceiling per entry (too few voiced frames, or every
-# candidate failing) and analysis is skipped below LOW_SAMPLE_RATE_SKIP_HZ, with
-# only a log line to say so. A row identical across legs may mean the corridor
-# never engaged, not that it agreed.
+# candidate failing) and analysis is skipped below LOW_SAMPLE_RATE_SKIP_HZ;
+# FormantResult.ceiling_search_ran records whether the search ran. A row identical
+# across legs may mean the corridor never engaged, not that it agreed.
 CORRIDOR_ON_ANALYSIS_CONFIG = replace(BENCHMARK_ANALYSIS_CONFIG, optimize_formant_ceiling=True)
 
 

@@ -90,8 +90,7 @@ export function pitchReading(state: PracticeState, value: number | null) {
 // The resonance gauge reads out formant dispersion in Hz by default (the
 // canonical, source-of-truth metric) or VTL in cm (a derived DISPLAY unit,
 // never a 0–100 score) when the user picks it in Settings. Only presentation
-// changes — the gauge's axis stays in Hz. The spoken live-region readout
-// (ringReadout) shares these so it can't drift from the visible numeral+unit.
+// changes — the gauge's axis stays in Hz.
 export function resonanceUnit() {
   const prefs = P && P.get ? P.get() : null;
   return (prefs && prefs.display && prefs.display.resonance_unit) || 'dispersion_hz';

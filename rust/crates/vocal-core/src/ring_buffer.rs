@@ -224,7 +224,7 @@ impl FrameScheduler {
         let chunk_end = chunk_start + sample_count;
         let mut frames = Vec::new();
         while self.next_frame_sample < chunk_end {
-            // Python's int / int: both fit a float64 exactly, so this is one rounding.
+            // Both operands convert to f64 exactly, so the division rounds once.
             let offset = self.next_frame_sample - chunk_start;
             frames.push(FramePosition {
                 packet_index: self.packet_index,

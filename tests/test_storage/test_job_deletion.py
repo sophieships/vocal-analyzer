@@ -79,9 +79,9 @@ def test_delete_never_removes_artifacts_for_a_missing_row(tmp_path: Path) -> Non
 
 
 def test_sweep_ignores_an_in_flight_upload_directory(tmp_path: Path) -> None:
-    """Upload/rerun/realtime callers mkdir and stream audio BEFORE create()
-    commits blob+row. A rowless directory without job.json is such an
-    in-flight upload — sweeping it would destroy the recording mid-upload."""
+    """The sweep reclaims only rowless directories that a row-first delete
+    marked with its delete-intent file; a rowless directory without one keeps
+    its audio."""
     store = JobStore(tmp_path)
     store.create(Job.new(id="live1", input={}))
     in_flight = tmp_path / "jobs" / "uploading1"

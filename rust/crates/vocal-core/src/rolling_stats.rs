@@ -213,7 +213,7 @@ fn frame_from_estimate(
     })
 }
 
-/// `_summarize_frames`: the window's summary, with `success_reason` on success.
+/// The window's summary, with `success_reason` on success.
 pub fn summarize_frames(
     frames: &[PitchFrame],
     window_duration_s: f64,
@@ -296,7 +296,6 @@ fn std_dev_semitones(voiced_values: &[f64]) -> f64 {
     std(&semitones)
 }
 
-/// `_confidence_label`.
 pub fn confidence_label(percentage_voiced: f64, confidences: &[f64]) -> &'static str {
     let mean_confidence = if confidences.is_empty() {
         0.0

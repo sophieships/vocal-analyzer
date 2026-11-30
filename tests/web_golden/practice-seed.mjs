@@ -87,8 +87,8 @@ export async function drivePracticePackets(window, seed) {
     select.value = seed.exercise;
     select.dispatchEvent(new window.Event('change', { bubbles: true }));
   }
-  // Mark the take live so renderSessionStats renders values (not the idle
-  // "—") — but only when there are packets to drive: an EMPTY packets seed
+  // Mark the take live so renderLive paints the packets (it paints nothing
+  // while no take runs) — but only when there are packets to drive: an EMPTY packets seed
   // means "the idle surface", which interaction scenarios (post-paint clicks
   // on the guided-session controls) need unlocked, not mid-take.
   if ((seed.packets || []).length) {

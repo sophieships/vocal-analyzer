@@ -23,8 +23,8 @@ import {
  * #studio-measurements (measurements.ts), which the reading's All measurements button opens.
  *
  * Resonance is led by formant dispersion in Hz (canonical default), VTL is
- * "derived from dispersion", and F1/F2/F3 are detail — matching the metric
- * policy (§4). DOM is built with createElement/textContent (security hook).
+ * "derived from dispersion", and F1/F2/F3 are detail. DOM is built with
+ * createElement/textContent: eslint.config.mjs rejects raw HTML setters.
  * The branchy pure logic lives in studio-logic.ts so it is unit-testable without a DOM.
  */
 

@@ -2426,7 +2426,7 @@
       "type": "string"
     },
     "MetricDisplay": {
-      "description": "A labeled, formatted metric ready to render in any output format.\n\n``value`` is the underlying numeric value (or ``None`` for warnings and\nother text-only entries). ``formatted_value`` is what every renderer\nshould display verbatim \u2014 keeping it on the registry guarantees the web\ndashboard, HTML report, and Markdown report all show the same number of\ndecimal places for the same metric.",
+      "description": "A labeled, formatted metric ready to render in any output format.\n\n``value`` is the underlying numeric value (or ``None`` for warnings and\nother text-only entries). ``formatted_value`` is the display text: the\nHTML and Markdown reports show it verbatim, so both carry the same\ndecimal places, and the web studio shows it too except for plain Hz\nvalues, which it rounds to whole numbers.",
       "properties": {
         "category": {
           "$ref": "#/$defs/MetricCategory"

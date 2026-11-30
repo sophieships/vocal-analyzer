@@ -12,8 +12,9 @@ export type SegmentMachine = ReturnType<typeof createSegmentMachine>;
 
 /**
  * Fields only shown to the person, left out of the definition digest so rewording an exercise keeps
- * its earlier takes comparable. Everything else (targets, tolerance, timing, segment ids, advance,
- * supplied text and each segment's instruction, which says what to do in it) stays in the digest.
+ * its earlier takes comparable. Everything else except the separation policy (targets, tolerance,
+ * timing, segment ids, advance, supplied text and each segment's instruction, which says what to do
+ * in it) stays in the digest.
  */
 const DIGEST_DISPLAY_FIELDS = {
   exercise: ['title', 'summary', 'cue'],

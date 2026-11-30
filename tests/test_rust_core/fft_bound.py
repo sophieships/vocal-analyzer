@@ -41,7 +41,7 @@ differs from the exact one applied to its computed input by at most
 e_s * sqrt(p) * ||input||_2, with e_s = (1 + b_p)(1 + tau) - 1 (b_p for the last pass), so
 the transform's relative normwise error is C(n) = prod_s (1 + e_s) - 1, which also bounds
 each output over ||y||_2. b_p, the p-point transform's own relative error, comes from its
-operations as ``stockham.rs`` orders them (``_butterfly_error``): each rounding is
+operations as ``stockham.rs`` orders them (``butterfly_error``): each rounding is
 delta * (exact value), |delta| <= u, and each constant's error is (k_hat - k) * (its
 input), carried linearly to the outputs. With A[i, j] = |source j's coefficient in output
 component i| * its |delta| bound and V the sources' exact values as rows over the 2p

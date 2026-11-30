@@ -74,9 +74,9 @@ class PVQDFeatureTargetTable:
     provenance from each ``VoiceQualityResult`` so training/reporting can audit
     whether a corrected voice-quality feature came from a successful correction
     or a failed/fallback path. It is sample metadata, not a model feature: the
-    flag stratifies the validation report rather than entering the feature
-    vector, so a corrected-but-fallback value is still modeled while remaining
-    visible as a caveat.
+    flag stays out of the feature vector and ``correction_failure_summary``
+    lists the flagged files, so a corrected-but-fallback value is still
+    modeled while remaining visible as a caveat.
     """
 
     file_ids: tuple[str, ...]

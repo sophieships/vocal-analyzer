@@ -34,20 +34,17 @@ from vocal_analyzer.models.sibilant_moments import SibilantBandMoments
 # most are marked empirical and pinned by a boundary test.
 
 # The 8 kHz high band requires a sample rate of at least 16 kHz, so inputs
-# below this rate are rejected outright. Pinned by
-# test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse
-# and exercised by test_sibilants::test_detect_candidate_frames_rejects_low_sample_rate.
+# below this rate are rejected outright. Exercised by
+# test_sibilants::test_detect_candidate_frames_rejects_low_sample_rate.
 MIN_SAMPLE_RATE_HZ: Final[int] = 16_000
 # Standard short-time analysis grid (25 ms frame / 10 ms hop) — the same
 # scale as Praat's spectral/intensity analysis: long enough for a stable
-# high-band FFT, short enough to localize a frication burst. Pinned by
-# test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse.
+# high-band FFT, short enough to localize a frication burst.
 FRAME_DURATION_S: Final[float] = 0.025
 HOP_DURATION_S: Final[float] = 0.010
 # High-frequency frication band. /s/ energy concentrates in roughly the
 # 4-8 kHz region (Jongman et al. 2000), and 8 kHz is the 16 kHz Nyquist, so
-# this band is the widest one every supported input can compute. Pinned by
-# test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse.
+# this band is the widest one every supported input can compute.
 HIGH_BAND_LOW_HZ: Final[float] = 4_000.0
 HIGH_BAND_HIGH_HZ: Final[float] = 8_000.0
 # Fixed 1-8 kHz analysis band, excluding low-frequency voicing. Batch

@@ -6,11 +6,11 @@
 // outcome and the superseded-watcher guard, writing a JSON object to stdout
 // mapping each case name to the saved take's notice (kind, title, caption). The pytest wrapper
 // (tests/test_web/test_practice_watcher_js.py) asserts the per-case text, so a
-// logic inversion (e.g. swapping showReady/showFailed) fails the suite.
+// logic inversion (e.g. swapping the ready and failed notices) fails the suite.
 //
 // Sibling to surface_render.mjs (the Progress/Practice DOM snapshot harness). Where
 // that one serializes static DOM, this one is *event-driven*: a capturing
-// FakeEventSource lets the test force SSE reconnect exhaustion, and a
+// fake EventSource lets the test force SSE reconnect exhaustion, and a
 // programmable /jobs/{id} probe route lets it drive the probe to done / error
 // / still-running / 404 / network-error / hung outcomes. Each case builds its
 // own fresh JSDOM so the module-level watcher state cannot leak between cases
@@ -67,7 +67,7 @@ function makeFetchStub(bodies, probeResponders) {
 }
 
 // Build a fresh JSDOM with the Practice surface activated. `sources` collects
-// every FakeEventSource so a case can drive frames into the watcher's stream;
+// every fake EventSource so a case can drive frames into the watcher's stream;
 // `probeResponders` is the job-id -> responder map the fetch stub consults.
 async function buildPractice(sources, probeResponders) {
   const bodies = defaultBootBodies();
@@ -234,7 +234,7 @@ async function driveSuperseded() {
   findSource(sources, 'B').emit('progress', progressFrame('transcribing', 0.35));
   await drainMicrotasks(2);
 
-  // A's probe finally resolves "done" — its showReady must NO-OP under the
+  // A's probe finally resolves "done" — its ready notice must NO-OP under the
   // generation guard, leaving take B's notice intact.
   resolveProbeA(jsonResponse({ status: 'done' }));
   await drainMicrotasks(8);

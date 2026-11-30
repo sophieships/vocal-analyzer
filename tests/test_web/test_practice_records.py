@@ -39,7 +39,7 @@ def test_append_and_load_roundtrip(tmp_path: Path) -> None:
     assert loaded[0].id == rec.id
     assert loaded[0].percent_in_target == 68.0
     assert loaded[0].exercise == "pitch-slides"
-    # Every optional float survives the write -> _coerce/_opt_float read cycle.
+    # Every optional float survives the write -> _coerce/opt_float read cycle.
     assert loaded[0].median_pitch_hz == 158.0
     assert loaded[0].median_dispersion_hz == 1200.0
     assert loaded[0].target_low == 145.0
@@ -114,7 +114,7 @@ def test_unreadable_former_records_file_imports_nothing_until_fixed(tmp_path: Pa
 
 def test_garbage_optional_field_is_nulled_not_dropped(tmp_path: Path) -> None:
     # A record with valid required fields but a garbage optional value is kept,
-    # with the bad field coerced to None (the _opt_float recovery path) — not
+    # with the bad field coerced to None (the opt_float recovery path) — not
     # dropped wholesale.
     path = tmp_path / "practice.db"
     path.with_name("practice_records.json").write_text(
@@ -249,7 +249,7 @@ def test_a_resonance_target_take_saved_with_a_band_still_loads(tmp_path: Path) -
 def test_out_of_range_self_rating_is_nulled_not_fatal_on_load(tmp_path: Path) -> None:
     """A corrupt self_rating costs the field, never the record: the rating is
     nulled (logged) and the rest of the summary survives — the same
-    drop-the-field treatment target_low/high get via _opt_float."""
+    drop-the-field treatment target_low/high get via opt_float."""
     path = tmp_path / "practice.db"
     path.with_name("practice_records.json").write_text(
         '[{"id": "bad-rating", "timestamp": "2026-06-01T00:00:00+00:00", '

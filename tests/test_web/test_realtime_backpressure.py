@@ -288,7 +288,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
 
     Deterministic unit guard for the cancelled-disconnect fix: the end-to-end
     disconnect test only reproduces the leak probabilistically (it depends on the
-    cancellation landing before ``to_thread`` dispatches). Here ``_discard_connection``
+    cancellation landing before ``to_thread`` dispatches). Here ``discard_connection``
     is patched to block, so cancelling the task always raises ``CancelledError``
     at the await and exercises the detached-thread fallback.
     """

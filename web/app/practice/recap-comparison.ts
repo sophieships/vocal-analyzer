@@ -1,7 +1,8 @@
 /*
  * The recap's comparisons: the take's median pitch against the last comparable take's as distance
  * to the band, its share on the contour against the last three, and the ear's own last ratings.
- * Only takes with a comparable context count (#954).
+ * Pitch and contour count only takes with a comparable context (#954); the ratings come from earlier
+ * takes of the same exercise.
  */
 import * as L from '../practice-logic';
 import { exerciseName } from '../recordings-format';

@@ -59,7 +59,7 @@ class PitchPayload(TypedDict):
 
 
 class PitchReferencePayload(TypedDict):
-    """Serialized PTDB-TUG REF-vs-analyzer pitch metrics."""
+    """Serialized pitch metrics of the analyzer against a corpus reference track."""
 
     method: str
     time_step_s: float  # noqa: V107

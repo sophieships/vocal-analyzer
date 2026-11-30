@@ -8,12 +8,12 @@ after the lost stream to each outcome, asserting the saved take's notice the use
 actually sees.
 
 Because the assertions are on the rendered notice (not a string grep of the
-source), a logic inversion regresses the suite: swapping ``showReady`` and
-``showFailed`` flips the ``ready`` and ``failed`` cases below.
+source), a logic inversion regresses the suite: swapping the ready and
+failed notices flips the ``ready`` and ``failed`` cases below.
 
 Covered (the #408 follow-up gaps):
     - the direct SSE terminal path (the common case): a live `done`/`error`
-      frame drives the notice via the watcher's own onDone/onError wiring.
+      frame drives the notice through the watcher's upload-queue subscription.
     - exhaustion -> probe outcomes: ready (done) / failed (error) /
       still running (followed again, then the refresh hint on a second loss) /
       non-404 HTTP error / probe-error (network failure).
@@ -101,28 +101,28 @@ def outcomes() -> dict[str, object]:
 
 
 def test_direct_sse_done_shows_analysis_ready(outcomes: dict[str, object]) -> None:
-    """The common path: a live SSE `done` frame -> the finished notice via onDone.
+    """The common path: a live SSE `done` frame -> the finished notice via the queue's `done` event.
 
-    Reaches showReady through the watcher's own onDone wiring (not the probe),
-    so a regression that dropped or rewired onDone is caught here.
+    Reaches the ready notice through the watcher's own queue subscription (not the probe),
+    so a regression that dropped or rewired that subscription is caught here.
     """
     assert outcomes["sse_done"] == READY
 
 
 def test_direct_sse_error_shows_failed(outcomes: dict[str, object]) -> None:
-    """A terminal SSE error frame -> the error notice via the onError wiring."""
+    """A terminal SSE error frame -> the error notice via the queue's `failed` event."""
     assert outcomes["sse_error"] == FAILED
 
 
 def test_probe_ready_shows_analysis_ready(outcomes: dict[str, object]) -> None:
-    """Exhaustion -> probe returns done -> the finished notice (showReady)."""
+    """Exhaustion -> probe returns done -> the finished notice."""
     assert outcomes["ready"] == READY
 
 
 def test_probe_error_status_shows_failed(outcomes: dict[str, object]) -> None:
-    """Exhaustion -> probe returns status=error -> the error notice (showFailed).
+    """Exhaustion -> probe returns status=error -> the error notice.
 
-    Distinct from the ``ready`` case: swapping showReady/showFailed makes both
+    Distinct from the ``ready`` case: swapping the ready and failed notices makes both
     this and test_probe_ready_shows_analysis_ready fail — the behavioral guard.
     """
     assert outcomes["failed"] == FAILED
@@ -188,7 +188,7 @@ def test_superseded_watcher_cannot_overwrite_current_notice(outcomes: dict[str, 
 
     Take A exhausts and its probe is in flight when take B's Save supersedes
     it. When A's probe finally resolves done, the per-take generation guard
-    makes showReady a no-op — take B's notice survives, the only one shown.
+    makes its ready notice a no-op — take B's notice survives, the only one shown.
     """
     assert outcomes["superseded"] == {"notice": TRANSCRIBING, "count": 1}
 
