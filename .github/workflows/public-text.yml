@@ -34,6 +34,6 @@ jobs:
         with:
           fetch-depth: 0
       # Dependabot and fork pull requests get no secrets, so they run the patterns only.
-      - uses: sophieships/repo-gates/public-text@ddbed23c0a30c7b0a88c504a7823e570f443b4b1
+      - uses: sophieships/repo-gates/public-text@670719907ec645dd742f1191d52a3857cf5faa2a
         with:
           private-terms: ${{ secrets.REPO_GATES_PRIVATE_TERMS }}

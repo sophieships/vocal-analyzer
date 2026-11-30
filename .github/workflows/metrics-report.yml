@@ -22,6 +22,6 @@ jobs:
         with:
           version: "0.13.5"
       - run: uv sync --locked --only-dev --python 3.11
-      - uses: sophieships/repo-gates/metrics-report@ddbed23c0a30c7b0a88c504a7823e570f443b4b1
+      - uses: sophieships/repo-gates/metrics-report@670719907ec645dd742f1191d52a3857cf5faa2a
         with:
           issue-title: Weekly metrics report
