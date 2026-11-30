@@ -96,8 +96,25 @@ target = 0
 # vulture findings at confidence 60 or more in src/vocal_analyzer.
 [metrics.metric."python.vulture_findings"]
 tool = "vulture"
-paths = ["src/vocal_analyzer"]
+# Vulture rejects a positional whitelist after the options added by this repo-gates pin.
+paths = ["src/vocal_analyzer", "scripts/vulture_whitelist.py"]
+ignore_decorators = [
+    "@*router.delete",
+    "@*router.get",
+    "@*router.head",
+    "@*router.patch",
+    "@*router.post",
+    "@*router.put",
+    "@*router.websocket",
+    "@app.middleware",
+    "@field_validator",
+    "@model_validator",
+    "@set_app.command",
+]
+ignore_field_bases = ["BaseModel", "TypedDict", "_ContextFields"]
 target = 0
+due = 2026-12-20
+pace_start = { date = 2026-11-29, value = 143 }
 
 # knip's unused files, exports and types in web/app, read from web/app's runtime entry
 # points only (web/knip.json). knip runs in web/, whose package.json has no scripts or
