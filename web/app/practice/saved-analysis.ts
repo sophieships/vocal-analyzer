@@ -6,6 +6,7 @@
  */
 import { application } from '../application/bootstrap';
 import { notice, setNoticeProgress } from '../components/notice';
+import { focusBeforeNoticeRemoval, placeSheetNotice } from '../components/sheet';
 import { el } from '../shared/dom-helpers';
 import type { Effects } from '../shared/machine';
 import { jobStepText } from '../studio/studio-notices';
@@ -156,11 +157,13 @@ function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow[
   function put(next: HTMLElement | null) {
     const hadFocus = focus || (!!node && node.contains(document.activeElement));
     focus = false;
+    if (!next && node) focusBeforeNoticeRemoval(node);
     node?.remove();
     node = next;
     body = null;
     if (!next) return;
     ui.noticeSlot.prepend(next);
+    placeSheetNotice(next);
     if (hadFocus) next.querySelector<HTMLElement>('.va-notice__actions button')?.focus();
   }
   function progress(fraction: number, caption: string) {

@@ -7,7 +7,6 @@ import {recordingOf} from './reading';
 import {leaveLibrary} from './library-scroll';
 import {studioPages} from './studio-page';
 import {shell} from '../shell';
-import {closeActiveSheet} from '../components/sheet';
 import {prefs} from '../prefs';
 import {BenchmarkDashboard} from '../benchmarks';
 import {uploadQueue} from '../upload-queue';
@@ -20,7 +19,7 @@ import {jobProgressText, readingSkeleton, studioNotices} from './studio-notices'
 import {pendingReading} from './pending-reading';
 import {createReportStandIn} from './report-stand-in';
 import {compareFlow} from './compare-flow';
-import {ROUTES, parseRoute} from './routes';
+import {ROUTES, focusRenderedRoute, parseRoute, requestRouteFocus} from './routes';
 import {studioIntake} from './file-intake';
 import type {AnalysisReport} from '../application/contracts';
 import {pendingDeletes} from '../pending-deletes';
@@ -28,6 +27,7 @@ import {createSessionDeletes} from './session-deletes';
 import {erroredRetry} from './errored-retry';
 import {forgetTake} from '../practice-take-log';
 import {showLegacyGoalNotice} from '../goal-notice';
+import {captureSheetsForNavigation} from '../components/sheet';
 import {transcriptEdits} from './transcript-edits';
 import * as bands from './presented-for';
 import {isSample} from '../adapters/sample-recording';
@@ -83,8 +83,10 @@ const edits = transcriptEdits({rows: playback.transcript, runtimeAgreed: () => r
   reanalyze: reanalyzeOpen,
 });
 playback.transcript.editing.onRerun(shown => studio.hideReanalyze(shown));
+const routeEvents = new window.AbortController();
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
+    routeEvents.abort();
     playback.release();
     comparison.releaseAudio();
     if ('dispose' in application && typeof application.dispose === 'function') application.dispose();
@@ -148,7 +150,7 @@ async function rerunRow(sessionId: string) {
 
 const intake = studioIntake({
   parts: {button: element('upload-btn'), input: element<HTMLInputElement>('file-input'), overlay: element('drop-overlay')},
-  notices, noticeSlot, cancellable, shownRoute: () => parseRoute().route, navigate,
+  notices, cancellable, shownRoute: () => parseRoute().route, navigate,
   close: () => dispatch({type: 'close'}),
   follow,
 });
@@ -167,10 +169,23 @@ const deletes = createSessionDeletes({
   deleted: id => dispatch({type: 'deleted', id}),
 });
 
+let renderedReading: AbortSignal | undefined;
+
+function readingRendered(id: string, signal: AbortSignal) {
+  if (signal.aborted) return;
+  renderedReading = signal;
+  focusRenderedRoute('recordings', id, dashboardMain);
+}
+
 const reading = readingMachine({
   async pending(id) { await studioLibrary.activeJobs; return pending.has(id); },
   // The sample's reading is stored presented, so it opens without the analyzer.
-  agreed: (id, signal, again) => isSample(id) ? Promise.resolve(true) : reportStandIn.runtimeAgreed(signal, again, id),
+  async agreed(id, signal, again) {
+    if (isSample(id)) return true;
+    const agreed = await reportStandIn.runtimeAgreed(signal, again, id);
+    if (!agreed && !signal.aborted) focusRenderedRoute('recordings', id, dashboardMain);
+    return agreed;
+  },
   async getSession(id) {
     const presented = bands.presentedNow();
     const session = await application.getSession(id);
@@ -191,25 +206,31 @@ const reading = readingMachine({
       // Presents the reading again when the goal or the bands change while it is open.
       bands.presentIfChanged(() => { if (!signal.aborted) dispatch({type: 'reload'}); });
       await renderResultPayload(session.result!);
+      readingRendered(id, signal);
     },
     attach: (artifact, signal) => playback.attach(artifact, signal),
     unopened(id, error, again, close) {
       hideResults();
       reportStandIn.show(notices.unopened(error, nameOf(id), again, close));
+      focusRenderedRoute('recordings', id, dashboardMain);
     },
     unanalyzed(id, session, signal) {
       hideResults();
       showRecording(session);
       signal.addEventListener('abort', () => notices.clearReading(), {once: true});
       reportStandIn.show(notices.unanalyzed(session.has_audio !== false, () => deletes.deferred(id, {name: nameOf(id)})));
+      focusRenderedRoute('recordings', id, dashboardMain);
     },
     pending(id, signal, reopen) {
       hideResults();
       pending.show(id, signal, reopen);
+      readingRendered(id, signal);
     },
     compare(a, b, signal, events) {
       hideResults();
-      void comparison.open(a, b, signal, events);
+      void comparison.open(a, b, signal, events).then(() => {
+        if (!signal.aborted) focusRenderedRoute('recordings', argOf(reading.get()), dashboardMain);
+      });
     },
   },
   words: edits,
@@ -282,11 +303,11 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
 }
 
 // The route applyRoute last showed; null until the boot route is applied.
-let shownRoute: string | null = null;
+let shownRoute: ReturnType<typeof parseRoute> | null = null;
 const waitingForRecordings = new Set<() => void>();
 
 function waitForRecordings(signal: AbortSignal) {
-  if (signal.aborted || (shownRoute === 'recordings' && onRecordings())) return;
+  if (signal.aborted || (shownRoute?.route === 'recordings' && onRecordings())) return;
   return new Promise<void>(resolve => {
     const listener = new AbortController();
     const finish = () => {
@@ -299,15 +320,22 @@ function waitForRecordings(signal: AbortSignal) {
   });
 }
 
-function applyRoute({route, arg}: ReturnType<typeof parseRoute>) {
-  closeActiveSheet();
+function routeChanged({route, arg}: ReturnType<typeof parseRoute>) {
+  return shownRoute?.route !== route || shownRoute.arg !== arg;
+}
+
+function applyRoute(destination: ReturnType<typeof parseRoute>) {
+  if (routeChanged(destination)) {
+    const close = captureSheetsForNavigation();
+    requestRouteFocus(shownRoute !== null && close() ? destination : undefined);
+  }
+  const {route, arg} = destination;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup restore in
   // Settings, a Practice save) appear without a page reload.
-  if (route === 'recordings' && shownRoute !== null && shownRoute !== 'recordings' && studioLibrary) {
-    void studioLibrary.refresh();
-  }
-  shownRoute = route;
+  const libraryReady = route === 'recordings' && shownRoute !== null && shownRoute.route !== 'recordings'
+    ? studioLibrary.refresh() : undefined;
+  shownRoute = destination;
   const pair = route === 'recordings' ? compareLogic.parseCompareArg(arg) : null;
   const subview = pair ? 'comparisonTitle' : 'readingTitle';
   const label = route === 'recordings' && arg ? ROUTES.recordings[subview] : ROUTES[route].label;
@@ -319,13 +347,21 @@ function applyRoute({route, arg}: ReturnType<typeof parseRoute>) {
   });
   if (route === 'recordings') {
     // #recordings is the library and never shows a reading on its own (#900).
+    const previous = reading.get();
     dispatch(pair ? {type: 'route', id: pair.aId, vs: pair.bId} : {type: 'route', id: arg, vs: null});
     for (const finish of waitingForRecordings) finish();
+    if (!arg) {
+      if (libraryReady) void libraryReady.then(() => focusRenderedRoute('recordings'));
+      else focusRenderedRoute('recordings');
+    } else if (reading.get() === previous && renderedReading && !renderedReading.aborted) {
+      focusRenderedRoute('recordings', arg, dashboardMain);
+    }
   } else {
     dispatch({type: 'away'});
   }
   if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
     BenchmarkDashboard.activate();
+    focusRenderedRoute('benchmarks');
   }
 }
 
@@ -349,7 +385,14 @@ function closeComparison() {
   if (onRecordings()) studioLibrary.leaveCompare();
 }
 
-window.addEventListener('hashchange', () => applyRoute(parseRoute()));
+function followHistory() {
+  const destination = parseRoute();
+  if (routeChanged(destination)) applyRoute(destination);
+}
+
+// Back can dispatch popstate before hashchange. Capture before destination listeners can open sheets.
+window.addEventListener('popstate', followHistory, {capture: true, signal: routeEvents.signal});
+window.addEventListener('hashchange', followHistory, {capture: true, signal: routeEvents.signal});
 queueMicrotask(() => applyRoute(parseRoute()));
 
 if (prefs && typeof prefs.load === 'function') {

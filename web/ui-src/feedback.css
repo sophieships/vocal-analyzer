@@ -85,6 +85,10 @@
     margin: var(--space-4) auto 0;
     padding: 0 var(--gutter-wide);
   }
+  .va-app-notice:empty,
+  .va-undo-slot:empty {
+    display: none;
+  }
 
   .va-app-notice__rows {
     display: grid;
@@ -162,22 +166,16 @@
   }
 
   /* — Bottom sheet, and the popover it becomes on desktop — */
-  .va-sheet-layer {
-    position: fixed;
-    inset: 0;
-    z-index: 70;
-  }
-  .va-scrim {
-    position: absolute;
-    inset: 0;
+  .va-sheet::backdrop {
     background: var(--scrim);
   }
   .va-sheet {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: grid;
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    border: 0;
     gap: var(--space-3);
     max-height: 85vh;
     overflow-y: auto;
@@ -189,6 +187,28 @@
     font-family: var(--va-font-sans);
     animation: va-sheet-in var(--dur-sheet) var(--ease);
   }
+  .va-sheet[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .va-sheet > * {
+    flex-shrink: 0;
+  }
+  .va-sheet__notices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .va-sheet__notices:not(:has(> :not([hidden], :empty))) {
+    display: none;
+  }
+  .va-sheet__notices > .va-undo:not(.va-undo--row) {
+    position: relative;
+    inset: auto;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
   .va-sheet:focus-visible {
     outline: none;
   }
@@ -196,7 +216,7 @@
     from { transform: translateY(100%); }
   }
   .va-sheet__handle {
-    justify-self: center;
+    align-self: center;
     width: 36px;
     height: 5px;
     border-radius: var(--radius-pill);
@@ -208,11 +228,12 @@
     left: var(--sheet-left);
     right: auto;
     width: 360px;
+    max-height: none;
     padding-bottom: var(--space-5);
     border-radius: var(--radius-card);
     animation: none;
   }
-  .va-sheet-layer:has(.va-sheet--anchored) .va-scrim {
+  .va-sheet--anchored::backdrop {
     background: transparent;
   }
   .va-sheet--anchored .va-sheet__handle {
@@ -344,6 +365,10 @@
 }
 
 @layer utilities {
+  .va-sheet__notices > .va-app-notice {
+    margin: 0;
+    padding: 0;
+  }
   @media (max-width: 1023.98px) {
     .va-app-notice {
       padding: 0 var(--space-8);

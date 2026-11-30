@@ -70,9 +70,8 @@ const CONTROLS = 'button, a, input, select, textarea, [contenteditable="true"], 
  */
 export function takeKeys(host: { active(): boolean; taking(): boolean; start(): void; stop(): void; peek(on: boolean): void }) {
   document.addEventListener('keydown', event => {
-    if (event.defaultPrevented || !host.active()) return;
+    if (event.defaultPrevented || !host.active() || document.querySelector('dialog[open]')) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('[role="dialog"], dialog')) return;
     if (event.key === 'Escape') { if (!event.repeat) host.stop(); return; }
     if (event.key !== ' ') return;
     const control = target?.closest(CONTROLS);

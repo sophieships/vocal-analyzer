@@ -8,7 +8,7 @@
  */
 import { icon } from '../components/icons';
 import type { HeaderBack } from '../components/header';
-import { closeActiveSheet } from '../components/sheet';
+import { captureSheetsForNavigation } from '../components/sheet';
 import { el } from '../shared/dom-helpers';
 import { channelScale, metricExplain, syncHeader, type ReadingInput } from './reading';
 import * as L from './studio-logic';
@@ -116,6 +116,7 @@ function unmeasured(input: ReadingInput) {
 
 let open = false;
 let readingScroll = 0;
+let readingHash = '';
 let opener: HTMLElement | null = null;
 let header: ((config: HeaderBack | null) => void) | null = null;
 let backLabel = 'Reading';
@@ -148,6 +149,7 @@ function show(on: boolean) {
 export function openMeasurements() {
   if (open || !page()) return;
   readingScroll = window.scrollY;
+  readingHash = window.location.hash;
   opener = document.activeElement as HTMLElement | null;
   window.history.pushState({ [HISTORY_KEY]: true }, '');
   show(true);
@@ -159,12 +161,18 @@ export function openMeasurements() {
 /** Back: leaves through the history entry the page added, so the browser's Forward does not reopen a stale page. */
 function closeMeasurements() {
   if ((window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY]) window.history.back();
-  else leave(true);
+  else leaveWithSheets();
+}
+
+function leaveWithSheets() {
+  if (!open) return;
+  const close = captureSheetsForNavigation();
+  close();
+  leave(true);
 }
 
 function leave(restore: boolean) {
   if (!open) return;
-  closeActiveSheet();
   show(false);
   syncHeader();
   if (!restore) return;
@@ -182,6 +190,7 @@ export function setMeasurementsHeader(next: (config: HeaderBack | null) => void)
 }
 
 window.addEventListener('popstate', () => {
-  if (!(window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY]) leave(true);
-});
+  if (window.location.hash === readingHash
+    && !(window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY]) leaveWithSheets();
+}, {capture: true});
 window.addEventListener('hashchange', () => leave(false));

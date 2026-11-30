@@ -17,8 +17,9 @@ import { chip } from './components/chip';
 import { numberField } from './components/field';
 import { select } from './components/select';
 import { notice } from './components/notice';
+import { placeSheetNotice } from './components/sheet';
 import { saveStatus, type SaveStatus } from './components/save-status';
-import { parseRoute } from './studio/routes';
+import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { layoutResetSummary } from './settings-layout-reset';
 import { buildSettingsShell } from './settings-shell';
 
@@ -201,14 +202,20 @@ function syncNumber(input: HTMLInputElement, value: number) {
 // ── load + activation ───────────────────────────────────────────────────────
 // A page that could not read the saved settings shows none of them, so no control can save a
 // fallback value over them.
+let loadError: HTMLElement | null = null;
 function showLoadFailure(failed: boolean, error?: unknown) {
   ui.body.hidden = failed;
-  ui.loadNotice.replaceChildren(...(failed ? [notice({
+  loadError?.remove();
+  loadError = failed ? notice({
     kind: "error", title: "Settings load failed",
     caption: "Your saved settings couldn't be read, so they can't be changed until they load."
       + (error instanceof ApplicationError ? " Error code " + error.code : ""),
     actions: [{ label: "Try again", onPress: () => { void activate(); } }],
-  })] : []));
+  }) : null;
+  if (loadError) {
+    ui.loadNotice.append(loadError);
+    placeSheetNotice(loadError);
+  }
 }
 
 // A load that a newer one has replaced draws nothing, so the newer stored values win.
@@ -299,6 +306,7 @@ async function activate() {
     if (call === latestLoad) {
       ui.outline.remove();
       main.hidden = false;
+      focusRenderedRoute('settings');
     }
   }
 }

@@ -23,11 +23,11 @@ export function rowText(name: string, caption: Node[]): HTMLElement[] {
  * The always-visible trash, "Delete <name>", which opens the delete prompt. Disabled with the
  * reason as its title while a delete cannot be sent (`unavailable`, "Needs the server").
  */
-export function rowDelete(name: string, onPress: () => void, unavailable?: string): HTMLElement {
+export function rowDelete(name: string, onPress: (opener: HTMLButtonElement) => void, unavailable?: string): HTMLElement {
   const remove = iconButton('trash-2', 'Delete ' + name) as HTMLButtonElement;
   remove.classList.add('va-row__end', 'va-row__delete');
   if (unavailable) { remove.disabled = true; remove.title = unavailable; }
-  remove.addEventListener('click', onPress);
+  remove.addEventListener('click', () => onPress(remove));
   return remove;
 }
 

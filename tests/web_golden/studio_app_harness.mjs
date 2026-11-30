@@ -213,7 +213,7 @@ export function libRow(doc, id) {
 }
 // The delete prompt (Confirm delete) now open, or null.
 export function deletePrompt(doc) {
-  return [...doc.querySelectorAll('[role="dialog"].va-confirm')].find((d) => /^Delete /.test(d.getAttribute("aria-label"))) ?? null;
+  return [...doc.querySelectorAll('dialog[open].va-confirm')].find((d) => /^Delete /.test(d.getAttribute("aria-label"))) ?? null;
 }
 // Presses the open delete prompt's Delete (or Cancel).
 export function answerDeletePrompt(doc, label = "Delete") {

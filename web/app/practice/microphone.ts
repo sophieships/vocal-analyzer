@@ -8,6 +8,7 @@
 import { whereAudioGoes } from '../audio-privacy';
 import { button } from '../components/button';
 import { notice } from '../components/notice';
+import { placeSheetNotice } from '../components/sheet';
 import { select } from '../components/select';
 import { followLevel, type MicrophoneError, microphoneError, microphonePermission, openMicrophone } from '../microphone-access';
 import { realtimeClient } from '../realtime-client';
@@ -184,6 +185,7 @@ export function createMicrophone(host: {
       parts.push(heading, steps, el('div', { class: 'va-mic-recovery__actions', children: [reveal, uploadInstead()] }));
     } else parts.push(uploadInstead());
     recovery.replaceChildren(...parts);
+    placeSheetNotice(recovery);
     host.main.dataset.micProblem = problem;
     if (!denied) {
       choice.replaceChildren(unnamed(true));
@@ -214,6 +216,7 @@ export function createMicrophone(host: {
     if (waiting) {
       waiting.setAttribute('tabindex', '-1');
       host.noticeSlot.prepend(waiting);
+      placeSheetNotice(waiting);
       waiting.focus();
     } else if (focused && opener?.isConnected) opener.focus();
   }
