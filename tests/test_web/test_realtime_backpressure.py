@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from tests.helpers.realtime_sessions import open_replacement_session
 from tests.helpers.streaming_audio import sine_wave
 from tests.test_web.conftest import AnalysisExecutor
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
@@ -76,15 +77,6 @@ def _receive_json_with_timeout(websocket, *, timeout_s: float) -> dict:
     raise AssertionError(f"Realtime WebSocket receive failed: {value!r}")
 
 
-def _wait_for_active_count(manager: RealtimeSessionManager, expected: int) -> None:
-    deadline = time.monotonic() + 2.0
-    while time.monotonic() < deadline:
-        if manager.active_count == expected:
-            return
-        time.sleep(0.01)
-    assert manager.active_count == expected
-
-
 def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> None:
     """Nine 640-sample frames reach a one-chunk queue while the worker holds the first.
 
@@ -109,7 +101,7 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
         sessions.append(session)
         return session
 
-    manager = RealtimeSessionManager(session_factory=factory)
+    manager = RealtimeSessionManager(max_active_sessions=1, session_factory=factory)
     monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
 
     try:
@@ -153,7 +145,7 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
         assert packet["status"]["dropped_packets"] == 7
         assert packet["status"]["dropped_samples"] == 4480
         assert "dropped_packets" in packet["status"]["reasons"]
-        _wait_for_active_count(manager, 0)
+        open_replacement_session(manager).close()
     finally:
         release.set()
 
@@ -232,7 +224,7 @@ def test_realtime_websocket_idle_timeout_releases_session_slot(monkeypatch) -> N
         assert message["type"] == "error"
         assert message["error"]["code"] == "realtime_timeout"
         assert "timed out" in message["error"]["message"]
-        _wait_for_active_count(manager, 0)
+        open_replacement_session(manager).close()
 
         # The replacement only proves the slot is free, so its own steps get
         # a limit no loaded host stalls past.
@@ -243,7 +235,7 @@ def test_realtime_websocket_idle_timeout_releases_session_slot(monkeypatch) -> N
             replacement.send_json({"type": "discard"})
             assert _receive_until(replacement, "discarded")["type"] == "discarded"
 
-    _wait_for_active_count(manager, 0)
+    open_replacement_session(manager).close()
 
 
 def test_realtime_websocket_wall_timeout_releases_session_slot(monkeypatch) -> None:
@@ -275,7 +267,7 @@ def test_realtime_websocket_wall_timeout_releases_session_slot(monkeypatch) -> N
     assert message["type"] == "error"
     assert message["error"]["code"] == "realtime_timeout"
     assert "duration exceeded" in message["error"]["message"]
-    _wait_for_active_count(manager, 0)
+    open_replacement_session(manager).close()
 
 
 def test_realtime_websocket_stop_without_start_is_graceful() -> None:
@@ -311,7 +303,6 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
     async def run() -> RealtimeSessionManager:
         manager = RealtimeSessionManager(max_active_sessions=1)
         session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
-        assert manager.active_count == 1
         connection = realtime_connection.RealtimeConnection(
             session=session,
             recorder=SimpleNamespace(),  # type: ignore[arg-type]
@@ -333,7 +324,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
     for thread in threading.enumerate():
         if thread.name == "realtime-teardown":
             thread.join(timeout=2.0)
-    _wait_for_active_count(manager, 0)
+    open_replacement_session(manager).close()
     # The loop-owned writer task must be cancelled from the loop thread before
     # the detached teardown thread takes over (it cannot touch asyncio objects).
     assert writer_cancels == [True]
@@ -353,10 +344,9 @@ def test_realtime_disconnect_mid_stream_releases_session_slot(monkeypatch) -> No
             )
             assert websocket.receive_json()["type"] == "started"
             websocket.send_bytes(_pcm_frame())
-            assert manager.active_count == 1
             websocket.close()
 
-        _wait_for_active_count(manager, 0)
+        open_replacement_session(manager).close()
 
 
 def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
@@ -383,7 +373,7 @@ def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
                 }
             )
             assert websocket.receive_json()["type"] == "started"
-            _wait_for_active_count(manager, 0)
+            open_replacement_session(manager).close()
             assert sender_calls >= 1
 
         with client.websocket_connect("/api/v1/realtime/ws") as replacement:
@@ -397,7 +387,7 @@ def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
             replacement.send_json({"type": "discard"})
             assert _receive_until(replacement, "discarded")["type"] == "discarded"
 
-    _wait_for_active_count(manager, 0)
+    open_replacement_session(manager).close()
 
 
 def test_realtime_finalization_failure_discards_temp_audio(

@@ -1,12 +1,12 @@
 {
- "commit": "57bd4ddaaae5a96c25b3acd8f6253d5b08c444c7",
+ "commit": "3ea37e1a8ec69488ebd9d65eab81ca5cad7b8c23",
  "metrics": {
   "python.import_cycles": 0,
   "python.modules_in_cycles": 0,
   "web.import_cycles": 1,
   "python.clone_tokens": 2247,
   "web.clone_tokens": 1023,
-  "python.vulture_findings": 16,
+  "python.vulture_findings": 3,
   "web.knip_findings": 50,
   "repo.over_cap_files": 36,
   "python.mutation_score": 0.7352,
@@ -23,7 +23,7 @@
   "web.listeners_without_signal": 157
  },
  "detail": {
-  "python.clone_percent": 0.6890630031125898,
+  "python.clone_percent": 0.6894795304052188,
   "web.clone_percent": 0.3660002575954892
  },
  "split_groups": {},
