@@ -19,7 +19,7 @@ function watchRuntimeRequests(context, release) {
   const runtimeBase = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
   const paths = new Set();
   let count = 0;
-  context.on('request', request => {
+  context.on('request', (request) => {
     const { pathname } = new URL(request.url());
     if (pathname.startsWith(runtimeBase) || pathname.startsWith('/runtime-packages/')) {
       paths.add(pathname);
@@ -34,11 +34,19 @@ function watchRuntimeRequests(context, release) {
 let assembled;
 test.beforeAll(async ({ browserName }) => {
   // Files of a kilobyte make the runtime a few kilobytes, which the consent sheet gives in KB.
-  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true, assetBytes: 1000 });
+  if (browserName !== 'webkit')
+    assembled = await assembleRelease({ pyodide: true, assetBytes: 1000 });
 });
 
-test('opening Practice requests no runtime file, and Start downloads the runtime only after the user agrees', async ({ context, page, browserName }) => {
-  test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+test('opening Practice requests no runtime file, and Start downloads the runtime only after the user agrees', async ({
+  context,
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName === 'webkit',
+    'Playwright WebKit cannot open the application store and package cache together'
+  );
   const { release, dir } = assembled;
   const server = await site({ dir });
   const runtimeRequests = watchRuntimeRequests(context, release);
@@ -47,56 +55,92 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     await page.goto(server.url);
     await expect(page.locator('#practice-view')).toBeVisible();
     const releaseLinks = page.locator('#release-links');
-    for (const [name, url] of [['Source code and licenses', release.sourcesUrl], ['Notices', release.noticesUrl]]) {
+    for (const [name, url] of [
+      ['Source code and licenses', release.sourcesUrl],
+      ['Notices', release.noticesUrl],
+    ]) {
       const link = releaseLinks.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', new URL(url, server.url).href);
     }
-    await page.evaluate(() => { location.hash = '#practice'; });
+    await page.evaluate(() => {
+      location.hash = '#practice';
+    });
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
     // The exercise list has loaded: it has entries beyond free practice.
-    await expect.poll(() => page.getByRole('combobox', { name: 'Exercise' }).locator('option').count()).toBeGreaterThan(1);
+    await expect
+      .poll(() => page.getByRole('combobox', { name: 'Exercise' }).locator('option').count())
+      .toBeGreaterThan(1);
     expect(runtimeRequests.list()).toEqual([]);
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     // Start opens the consent sheet with the bytes release.json says the host sends for the
     // manifest's files, and requests only the manifest.
     const sheet = page.getByRole('dialog', { name: 'Download the analyzer once?' });
     const manifest = JSON.parse(await readFile(join(dir, release.runtimeManifestUrl), 'utf8'));
-    const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce((sum, asset) => sum + release.runtimeTransferBytes[asset.path], 0);
+    const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce(
+      (sum, asset) => sum + release.runtimeTransferBytes[asset.path],
+      0
+    );
     // The sheet rounds the size as Settings does.
     expect(size).toBeGreaterThan(1000);
     expect(size).toBeLessThan(10_000);
-    await expect(sheet.locator('dl > div').first()).toHaveText(`Size${(size / 1000).toFixed(1)} KB, once`);
-    await expect(sheet).toContainText('Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.');
+    await expect(sheet.locator('dl > div').first()).toHaveText(
+      `Size${(size / 1000).toFixed(1)} KB, once`
+    );
+    await expect(sheet).toContainText(
+      'Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.'
+    );
     await expect(sheet).toContainText('Measuring pitch, resonance and expressiveness');
     await expect(sheet.getByRole('button', { name: 'Download and continue' })).toBeFocused();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
     await sheet.getByRole('button', { name: 'Download and continue' }).click();
     await expect(sheet).toHaveCount(0);
     // After the download the Start that asked begins the take.
-    await expect(page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })).toHaveCount(0);
+    await expect(
+      page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })
+    ).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-    expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
+    expect(
+      runtimeRequests.list().filter((path) => path !== release.runtimeManifestUrl)
+    ).not.toEqual([]);
     const downloaded = runtimeRequests.count();
     await expect(sheet).toHaveCount(0);
     // The take's analyzer hears the tone without reading a runtime file.
-    await expect(page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value')).toHaveText('200');
+    await expect(
+      page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value')
+    ).toHaveText('200');
     expect(runtimeRequests.count()).toBe(downloaded);
   } finally {
     await server.close();
   }
 });
 
-test('a saved report on a device without the runtime opens only after the user agrees, and not again once it is installed', async ({ context, page, browserName }) => {
-  test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+test('a saved report on a device without the runtime opens only after the user agrees, and not again once it is installed', async ({
+  context,
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName === 'webkit',
+    'Playwright WebKit cannot open the application store and package cache together'
+  );
   const { release, dir } = assembled;
   const server = await site({ dir });
   const runtimeRequests = watchRuntimeRequests(context, release);
   try {
     // Recordings imported from a backup, as on a new device.
-    await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z']));
-    await page.evaluate(() => { location.hash = '#recordings'; });
-    const row = name => page.getByRole('region', { name: 'Recordings' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
+    await restoreBackup(
+      page,
+      server.url,
+      reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z'])
+    );
+    await page.evaluate(() => {
+      location.hash = '#recordings';
+    });
+    const row = (name) =>
+      page
+        .getByRole('region', { name: 'Recordings' })
+        .getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
     await row('take-1').click();
     const notice = page.getByRole('dialog', { name: 'Download the analyzer once?' });
     await expect(notice.getByRole('button', { name: 'Download and continue' })).toBeFocused();
@@ -104,8 +148,12 @@ test('a saved report on a device without the runtime opens only after the user a
 
     // Not now leaves the page saying so, with a way to ask again, and Back returns to the library.
     await notice.getByRole('button', { name: 'Not now' }).click();
-    const declined = page.locator('#dashboard-main .va-notice').filter({ hasText: 'This reading opens with the analyzer' });
-    await expect(declined).toContainText('The analyzer downloads once, then stays in this browser.');
+    const declined = page
+      .locator('#dashboard-main .va-notice')
+      .filter({ hasText: 'This reading opens with the analyzer' });
+    await expect(declined).toContainText(
+      'The analyzer downloads once, then stays in this browser.'
+    );
     await expect(declined.getByRole('button', { name: 'Download and open' })).toBeFocused();
     await expect(notice).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Player' })).toBeHidden();
@@ -118,11 +166,15 @@ test('a saved report on a device without the runtime opens only after the user a
     await notice.getByRole('button', { name: 'Download and continue' }).click();
     await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-2');
     await expect(page.locator('#reading-name')).toHaveText('take-2');
-    expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
+    expect(
+      runtimeRequests.list().filter((path) => path !== release.runtimeManifestUrl)
+    ).not.toEqual([]);
 
     // Installed, the runtime opens a report after a reload without asking.
     await page.reload();
-    await page.evaluate(() => { location.hash = '#recordings/take-1'; });
+    await page.evaluate(() => {
+      location.hash = '#recordings/take-1';
+    });
     await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-1');
     await expect(notice).toHaveCount(0);
   } finally {
@@ -130,13 +182,17 @@ test('a saved report on a device without the runtime opens only after the user a
   }
 });
 
-test('delayed reading consent cannot interrupt Settings after navigation', async ({ context, page, browserName }) => {
+test('delayed reading consent cannot interrupt Settings after navigation', async ({
+  context,
+  page,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium', 'The delayed consent regression runs in Chromium');
   const server = await site(assembled);
   const manifest = new URL(assembled.release.runtimeManifestUrl, server.url).href;
   const requested = Promise.withResolvers();
   const resume = Promise.withResolvers();
-  await context.route(manifest, async route => {
+  await context.route(manifest, async (route) => {
     requested.resolve();
     await resume.promise;
     await route.continue();

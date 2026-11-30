@@ -14,7 +14,13 @@ interface SearchFieldProps {
 export function searchField(props: SearchFieldProps) {
   const input = el('input', {
     class: 'va-search__input',
-    attrs: { type: 'search', 'aria-label': props.label, placeholder: props.placeholder, autocomplete: 'off', spellcheck: 'false' },
+    attrs: {
+      type: 'search',
+      'aria-label': props.label,
+      placeholder: props.placeholder,
+      autocomplete: 'off',
+      spellcheck: 'false',
+    },
     on: { input: () => props.onInput(input.value) },
   });
   input.value = props.value ?? '';

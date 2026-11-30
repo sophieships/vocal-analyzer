@@ -4,9 +4,15 @@
 // Recordings, and saved recordings that need the runtime for the exercise list. practice_flow.mjs runs
 // them with its own cases; tests/test_web/test_practice_runtime_consent_js.py asserts on them.
 
-import { IDBFactory } from "fake-indexeddb";
-import { GUIDED_EXERCISES, SAVED_REPORT, boot, drain } from "./practice_flow_fixture.mjs";
-import { absentRuntime, consentButton, downloadButton, downloadNotices, readConsent } from "./runtime_consent_fixture.mjs";
+import { IDBFactory } from 'fake-indexeddb';
+import { GUIDED_EXERCISES, SAVED_REPORT, boot, drain } from './practice_flow_fixture.mjs';
+import {
+  absentRuntime,
+  consentButton,
+  downloadButton,
+  downloadNotices,
+  readConsent,
+} from './runtime_consent_fixture.mjs';
 
 export const RUNTIME_CONSENT_CASES = {
   // A device without the runtime: Start opens the consent sheet before a take can begin.
@@ -20,19 +26,43 @@ export const RUNTIME_CONSENT_CASES = {
     const slot = ctx.ui.noticeSlot;
     await ctx.click(ctx.ui.transportBtn);
     const asked = { ...readConsent(doc), clients: ctx.clients.length };
-    await ctx.click(consentButton(doc, "Not now"));
-    const declined = { sheet: readConsent(doc) !== null, clients: ctx.clients.length, startDisabled: ctx.ui.transportBtn.disabled };
+    await ctx.click(consentButton(doc, 'Not now'));
+    const declined = {
+      sheet: readConsent(doc) !== null,
+      clients: ctx.clients.length,
+      startDisabled: ctx.ui.transportBtn.disabled,
+    };
     await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(consentButton(doc, "Download and continue"));
-    const downloading = { notices: downloadNotices(slot), clients: ctx.clients.length, downloads: runtime.downloads.length };
-    runtime.progress({ state: "downloading", receivedBytes: 11_200_000, totalBytes: 22_400_000 });
+    await ctx.click(consentButton(doc, 'Download and continue'));
+    const downloading = {
+      notices: downloadNotices(slot),
+      clients: ctx.clients.length,
+      downloads: runtime.downloads.length,
+    };
+    runtime.progress({ state: 'downloading', receivedBytes: 11_200_000, totalBytes: 22_400_000 });
     const halfway = downloadNotices(slot);
     await ctx.click(ctx.ui.transportBtn); // a Start while it downloads
-    const startDuring = { sheet: readConsent(doc) !== null, clients: ctx.clients.length, downloads: runtime.downloads.length };
+    const startDuring = {
+      sheet: readConsent(doc) !== null,
+      clients: ctx.clients.length,
+      downloads: runtime.downloads.length,
+    };
     runtime.downloads[0].finish();
     await drain();
-    const finished = { notices: downloadNotices(slot), sheet: readConsent(doc) !== null, clients: ctx.clients.length };
-    return { asked, declined, downloading, halfway, startDuring, finished, checks: runtime.sizes.length };
+    const finished = {
+      notices: downloadNotices(slot),
+      sheet: readConsent(doc) !== null,
+      clients: ctx.clients.length,
+    };
+    return {
+      asked,
+      declined,
+      downloading,
+      halfway,
+      startDuring,
+      finished,
+      checks: runtime.sizes.length,
+    };
   },
 
   // A download that stops and then succeeds on Try again still goes on to the take.
@@ -42,14 +72,17 @@ export const RUNTIME_CONSENT_CASES = {
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
     await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(consentButton(doc, "Download and continue"));
-    runtime.downloads[0].fail(new Error("network"));
+    await ctx.click(consentButton(doc, 'Download and continue'));
+    runtime.downloads[0].fail(new Error('network'));
     await drain();
     const stopped = { clients: ctx.clients.length };
-    await ctx.click(downloadButton(ctx.ui.noticeSlot, "Try again"));
+    await ctx.click(downloadButton(ctx.ui.noticeSlot, 'Try again'));
     runtime.downloads[1].finish();
     await drain();
-    return { stopped, finished: { notices: downloadNotices(ctx.ui.noticeSlot), clients: ctx.clients.length } };
+    return {
+      stopped,
+      finished: { notices: downloadNotices(ctx.ui.noticeSlot), clients: ctx.clients.length },
+    };
   },
 
   async runtime_size_read_rejects_then_start_can_retry() {
@@ -58,7 +91,10 @@ export const RUNTIME_CONSENT_CASES = {
     const readSize = runtime.device.runtimeDownloadSize;
     let first = true;
     runtime.device.runtimeDownloadSize = async () => {
-      if (first) { first = false; throw new ctx.window.Error("Download size unavailable"); }
+      if (first) {
+        first = false;
+        throw new ctx.window.Error('Download size unavailable');
+      }
       return readSize();
     };
     ctx.M.installDevice(runtime.device);
@@ -75,8 +111,8 @@ export const RUNTIME_CONSENT_CASES = {
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
     await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(consentButton(doc, "Download and continue"));
-    await ctx.navigate("settings");
+    await ctx.click(consentButton(doc, 'Download and continue'));
+    await ctx.navigate('settings');
     runtime.downloads[0].finish();
     await drain();
     return { clients: ctx.clients.length };
@@ -91,48 +127,71 @@ export const RUNTIME_CONSENT_CASES = {
     ctx.M.installDevice(runtime.device);
     const slot = ctx.ui.noticeSlot;
     await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(consentButton(doc, "Download and continue"));
-    runtime.progress({ state: "downloading", receivedBytes: 8_000_000, totalBytes: 22_400_000 });
-    runtime.progress({ state: "failed", receivedBytes: 8_000_000, totalBytes: 22_400_000, error: "TypeError: network" });
-    runtime.downloads[0].fail(new Error("network"));
+    await ctx.click(consentButton(doc, 'Download and continue'));
+    runtime.progress({ state: 'downloading', receivedBytes: 8_000_000, totalBytes: 22_400_000 });
+    runtime.progress({
+      state: 'failed',
+      receivedBytes: 8_000_000,
+      totalBytes: 22_400_000,
+      error: 'TypeError: network',
+    });
+    runtime.downloads[0].fail(new Error('network'));
     await drain();
     const stopped = downloadNotices(slot);
-    await ctx.click(downloadButton(slot, "Try again"));
+    await ctx.click(downloadButton(slot, 'Try again'));
     const retried = { notices: downloadNotices(slot), downloads: runtime.downloads.length };
-    runtime.downloads[1].fail(new Error("network"));
+    runtime.downloads[1].fail(new Error('network'));
     await drain();
-    await ctx.click(downloadButton(slot, "Not now"));
+    await ctx.click(downloadButton(slot, 'Not now'));
     const gaveUp = { notices: downloadNotices(slot), clients: ctx.clients.length };
     await ctx.click(ctx.ui.transportBtn);
-    return { stopped, retried, gaveUp, askedAgain: readConsent(doc) !== null, clients: ctx.clients.length };
+    return {
+      stopped,
+      retried,
+      gaveUp,
+      askedAgain: readConsent(doc) !== null,
+      clients: ctx.clients.length,
+    };
   },
 
   // A question open in Practice is the one Recordings' upload waits on: one sheet, and agreeing
   // starts the upload once the download finishes, while Practice stays Ready.
   async runtime_download_asked_on_two_pages() {
-    const ctx = await boot({ ops: { startAnalysis: () => Promise.resolve({ job_id: "job-upload" }) } });
+    const ctx = await boot({
+      ops: { startAnalysis: () => Promise.resolve({ job_id: 'job-upload' }) },
+    });
     const doc = ctx.window.document;
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
-    const sheets = () => doc.querySelectorAll(".va-consent").length;
+    const sheets = () => doc.querySelectorAll('.va-consent').length;
     await ctx.click(ctx.ui.transportBtn);
     await ctx.click(ctx.ui.transportBtn); // a second Start while Practice asks
     const practiceSheets = sheets();
-    await ctx.navigate("recordings");
-    const input = doc.getElementById("file-input");
-    const file = new ctx.window.File(["RIFF"], "take.wav", { type: "audio/wav" });
-    Object.defineProperty(input, "files", { value: [file] });
-    input.dispatchEvent(new ctx.window.Event("change"));
+    await ctx.navigate('recordings');
+    const input = doc.getElementById('file-input');
+    const file = new ctx.window.File(['RIFF'], 'take.wav', { type: 'audio/wav' });
+    Object.defineProperty(input, 'files', { value: [file] });
+    input.dispatchEvent(new ctx.window.Event('change'));
     await drain();
-    const beforeAgree = { sheets: sheets(), uploads: ctx.callsOf("startAnalysis").length };
-    await ctx.click(consentButton(doc, "Download and continue"));
-    const recordings = doc.getElementById("analyzer-view");
-    const downloading = { notices: downloadNotices(recordings).length, uploads: ctx.callsOf("startAnalysis").length };
+    const beforeAgree = { sheets: sheets(), uploads: ctx.callsOf('startAnalysis').length };
+    await ctx.click(consentButton(doc, 'Download and continue'));
+    const recordings = doc.getElementById('analyzer-view');
+    const downloading = {
+      notices: downloadNotices(recordings).length,
+      uploads: ctx.callsOf('startAnalysis').length,
+    };
     runtime.downloads[0].finish();
     await drain();
     return {
-      practiceSheets, beforeAgree, downloading,
-      after: { sheets: sheets(), notices: downloadNotices(doc).length, uploads: ctx.callsOf("startAnalysis").length, clients: ctx.clients.length },
+      practiceSheets,
+      beforeAgree,
+      downloading,
+      after: {
+        sheets: sheets(),
+        notices: downloadNotices(doc).length,
+        uploads: ctx.callsOf('startAnalysis').length,
+        clients: ctx.clients.length,
+      },
     };
   },
 
@@ -144,7 +203,7 @@ export const RUNTIME_CONSENT_CASES = {
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
     await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(consentButton(doc, "Download and continue"));
+    await ctx.click(consentButton(doc, 'Download and continue'));
     runtime.downloads[0].finish();
     await drain();
     // The Start that asked begins the take once the download finishes.
@@ -153,14 +212,14 @@ export const RUNTIME_CONSENT_CASES = {
     await ctx.sing([200, 200, 200]);
     ctx.clock.now += 5000;
     await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
+    ctx.client.cb.onStopped('job-1');
     await drain();
     const firstTake = { sheet: readConsent(doc) !== null, clients: ctx.clients.length };
     await ctx.discard();
     runtime.remove();
     await ctx.click(ctx.ui.transportBtn);
     const afterRemove = { sheet: readConsent(doc) !== null, clients: ctx.clients.length };
-    if (afterRemove.sheet) await ctx.click(consentButton(doc, "Not now"));
+    if (afterRemove.sheet) await ctx.click(consentButton(doc, 'Not now'));
     return { firstTake, afterRemove, downloads: runtime.downloads.length };
   },
 
@@ -173,7 +232,12 @@ export const RUNTIME_CONSENT_CASES = {
     ctx.M.installDevice(runtime.device);
     const slot = ctx.ui.noticeSlot;
     await ctx.click(ctx.ui.transportBtn);
-    const updating = { sheet: readConsent(doc) !== null, notices: downloadNotices(slot), clients: ctx.clients.length, downloads: runtime.downloads.length };
+    const updating = {
+      sheet: readConsent(doc) !== null,
+      notices: downloadNotices(slot),
+      clients: ctx.clients.length,
+      downloads: runtime.downloads.length,
+    };
     runtime.downloads[0].finish();
     await drain();
     return { updating, finished: { notices: downloadNotices(slot), clients: ctx.clients.length } };
@@ -198,47 +262,95 @@ export const RUNTIME_CONSENT_CASES = {
       application: async (M, window) => {
         const files = new Map();
         const store = await M.openBrowserStore({
-          indexedDB: new IDBFactory(), channel: null, locks: null,
+          indexedDB: new IDBFactory(),
+          channel: null,
+          locks: null,
           blobs: {
-            async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
-            async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
+            async put(id, blob) {
+              files.set(id, blob);
+            },
+            async get(id) {
+              return files.get(id);
+            },
+            async remove(id) {
+              files.delete(id);
+            },
+            async keys() {
+              return [...files.keys()];
+            },
           },
         });
         // The store accepts only plain objects of the page's realm, and the
         // harness's structuredClone (Node's) returns objects of Node's realm.
         const nodeClone = window.structuredClone;
         window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
-        const provenance = { settings: {}, config: { goal_profile: "feminine" }, profile: { key: "feminine" }, runtime: { id: "praat", version: "1" }, models: [] };
-        await store.createJob({ id: "one", status: "queued" }, new window.Blob(["recording"], { type: "audio/wav" }), provenance);
-        const claim = await store.claimJob("one", "tab");
-        await store.completeJob("one", claim.generation, "tab", {
-          id: "one", filename: "voice.wav", label: null, timestamp: "2026-09-22T00:00:00Z", has_audio: true, result: SAVED_REPORT,
+        const provenance = {
+          settings: {},
+          config: { goal_profile: 'feminine' },
+          profile: { key: 'feminine' },
+          runtime: { id: 'praat', version: '1' },
+          models: [],
+        };
+        await store.createJob(
+          { id: 'one', status: 'queued' },
+          new window.Blob(['recording'], { type: 'audio/wav' }),
+          provenance
+        );
+        const claim = await store.claimJob('one', 'tab');
+        await store.completeJob('one', claim.generation, 'tab', {
+          id: 'one',
+          filename: 'voice.wav',
+          label: null,
+          timestamp: '2026-09-22T00:00:00Z',
+          has_audio: true,
+          result: SAVED_REPORT,
         });
-        await store.putSetting("app-config", window.JSON.parse('{"goal_profile_chosen": true}'));
+        await store.putSetting('app-config', window.JSON.parse('{"goal_profile_chosen": true}'));
         window.structuredClone = nodeClone;
         M.installDevice(runtime.device);
-        const unused = async () => { throw new Error("no analysis in this case"); };
+        const unused = async () => {
+          throw new Error('no analysis in this case');
+        };
         return M.createBrowserApplication({
           store,
-          identity: { id: "absent-runtime", version: "1" },
+          identity: { id: 'absent-runtime', version: '1' },
           runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
-          exercises: async (reports) => { libraries.push(reports.length); return GUIDED_EXERCISES; },
+          exercises: async (reports) => {
+            libraries.push(reports.length);
+            return GUIDED_EXERCISES;
+          },
         });
       },
     });
     await drain();
     const doc = ctx.window.document;
     const exercises = () => ctx.ui.exerciseSelect.options.length - 1;
-    const opened = { sheet: readConsent(doc) !== null, libraries: [...libraries], exercises: exercises() };
+    const opened = {
+      sheet: readConsent(doc) !== null,
+      libraries: [...libraries],
+      exercises: exercises(),
+    };
     await ctx.click(ctx.ui.transportBtn);
-    const startAsked = { sheets: doc.querySelectorAll(".va-consent").length, clients: ctx.clients.length };
-    await ctx.click(consentButton(doc, "Not now"));
-    const declined = { sheet: readConsent(doc) !== null, libraries: [...libraries], exercises: exercises(), clients: ctx.clients.length };
+    const startAsked = {
+      sheets: doc.querySelectorAll('.va-consent').length,
+      clients: ctx.clients.length,
+    };
+    await ctx.click(consentButton(doc, 'Not now'));
+    const declined = {
+      sheet: readConsent(doc) !== null,
+      libraries: [...libraries],
+      exercises: exercises(),
+      clients: ctx.clients.length,
+    };
     await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(consentButton(doc, "Download and continue"));
+    await ctx.click(consentButton(doc, 'Download and continue'));
     runtime.downloads[0].finish();
     await drain();
-    const agreed = { libraries: [...libraries], exercises: exercises(), clients: ctx.clients.length };
+    const agreed = {
+      libraries: [...libraries],
+      exercises: exercises(),
+      clients: ctx.clients.length,
+    };
     return { opened, startAsked, declined, agreed };
   },
 };

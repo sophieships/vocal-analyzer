@@ -9,7 +9,11 @@ import { waveform } from './waveform';
 export function takePlayer(props: { clock(this: void, seconds: number): string }) {
   const { clock } = props;
   const audio = el('audio', { attrs: { preload: 'none' } });
-  const play = el('button', { class: 'va-take-player__play', attrs: { type: 'button', 'aria-label': 'Play the take' }, children: [icon('play', 24)] });
+  const play = el('button', {
+    class: 'va-take-player__play',
+    attrs: { type: 'button', 'aria-label': 'Play the take' },
+    children: [icon('play', 24)],
+  });
   const elapsed = el('span', { class: 'va-take-player__time va-num', text: '0:00' });
   const total = el('span', { class: 'va-take-player__time va-num', text: '0:00' });
   const wave = el('div', { class: 'va-take-player__wave' });
@@ -23,12 +27,20 @@ export function takePlayer(props: { clock(this: void, seconds: number): string }
     bars.setProgress(progress);
     wave.replaceChildren(bars.root);
   };
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(entries => {
-    const width = entries[0]?.contentRect.width ?? 0;
-    if (width > 0) rebuild(width);
-  }).observe(wave);
-  const gone = el('p', { class: 'va-caption', text: "The take's audio is no longer available to play back.", attrs: { hidden: '' } });
-  const body = el('div', { class: 'va-take-player__body', children: [wave, el('div', { class: 'va-take-player__times', children: [elapsed, total] })] });
+  if (typeof ResizeObserver !== 'undefined')
+    new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      if (width > 0) rebuild(width);
+    }).observe(wave);
+  const gone = el('p', {
+    class: 'va-caption',
+    text: "The take's audio is no longer available to play back.",
+    attrs: { hidden: '' },
+  });
+  const body = el('div', {
+    class: 'va-take-player__body',
+    children: [wave, el('div', { class: 'va-take-player__times', children: [elapsed, total] })],
+  });
   const player = el('div', { class: 'va-take-player', children: [play, body, audio] });
   const root = el('div', { class: 'va-take-player-slot', children: [player, gone] });
 
@@ -36,8 +48,14 @@ export function takePlayer(props: { clock(this: void, seconds: number): string }
     play.replaceChildren(icon(playing ? 'pause' : 'play', 24));
     play.setAttribute('aria-label', playing ? 'Pause' : 'Play the take');
   };
-  const setGone = (isGone: boolean) => { player.hidden = isGone; gone.hidden = !isGone; };
-  play.addEventListener('click', () => { if (audio.paused) void audio.play().catch(() => showPlaying(false)); else audio.pause(); });
+  const setGone = (isGone: boolean) => {
+    player.hidden = isGone;
+    gone.hidden = !isGone;
+  };
+  play.addEventListener('click', () => {
+    if (audio.paused) void audio.play().catch(() => showPlaying(false));
+    else audio.pause();
+  });
   audio.addEventListener('play', () => showPlaying(true));
   audio.addEventListener('pause', () => showPlaying(false));
   audio.addEventListener('timeupdate', () => {
@@ -46,7 +64,9 @@ export function takePlayer(props: { clock(this: void, seconds: number): string }
     bars.setProgress(progress);
   });
   // With preload none, a missing source (the held take expired) surfaces only on Play.
-  audio.addEventListener('error', () => { if (audio.getAttribute('src')) setGone(true); });
+  audio.addEventListener('error', () => {
+    if (audio.getAttribute('src')) setGone(true);
+  });
 
   return {
     root,
@@ -62,8 +82,13 @@ export function takePlayer(props: { clock(this: void, seconds: number): string }
       elapsed.textContent = '0:00';
       total.textContent = clock(durationS);
     },
-    load(url: string) { audio.setAttribute('src', url); },
-    clear() { if (!audio.paused) audio.pause(); audio.removeAttribute('src'); },
+    load(url: string) {
+      audio.setAttribute('src', url);
+    },
+    clear() {
+      if (!audio.paused) audio.pause();
+      audio.removeAttribute('src');
+    },
     setGone,
   };
 }

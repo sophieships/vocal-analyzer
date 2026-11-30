@@ -8,7 +8,13 @@
 import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
+import {
+  agreeToRuntimeDownload,
+  assembleRelease,
+  site,
+  startPracticeTake,
+  takeLogged,
+} from './releases.mjs';
 import { silentWav } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -20,19 +26,33 @@ test.beforeAll(async ({ browserName }) => {
   if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true });
 });
 
-test('upload, a Practice take, backup export and reload request only static files from the release origin', async ({ page, context, browserName }) => {
-  test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+test('upload, a Practice take, backup export and reload request only static files from the release origin', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(
+    browserName === 'webkit',
+    'Playwright WebKit cannot open the application store and package cache together'
+  );
   const served = [];
   // The release's Content-Security-Policy refuses a request to another origin before the browser
   // reports it. With a report URI added to every policy, the page, its workers and the service
   // worker post each refusal to the server, where the audit sees it as a POST.
-  const server = await site(assembled, { onRequest: request => served.push(request), cspReportUri: '/csp-report' });
+  const server = await site(assembled, {
+    onRequest: (request) => served.push(request),
+    cspReportUri: '/csp-report',
+  });
   const requested = [];
-  context.on('request', request => requested.push({
-    url: request.url(), method: request.method(), body: request.postDataBuffer()?.length ?? 0,
-  }));
+  context.on('request', (request) =>
+    requested.push({
+      url: request.url(),
+      method: request.method(),
+      body: request.postDataBuffer()?.length ?? 0,
+    })
+  );
   const sockets = [];
-  page.on('websocket', socket => sockets.push(socket.url()));
+  page.on('websocket', (socket) => sockets.push(socket.url()));
   try {
     await page.goto(`${server.url}/#recordings`);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -40,7 +60,10 @@ test('upload, a Practice take, backup export and reload request only static file
     // Upload: the fixture runtime has no Pyodide, so the analysis fails and the recording is
     // kept as a "Couldn't finish" row.
     await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'audit-upload.wav' });
-    await agreeToRuntimeDownload(page, page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
+    await agreeToRuntimeDownload(
+      page,
+      page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error')
+    );
     const library = page.getByRole('region', { name: 'Recordings' });
     await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
 
@@ -52,8 +75,14 @@ test('upload, a Practice take, backup export and reload request only static file
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 
     // Export: the backup holds the uploaded recording's audio.
-    await page.evaluate(() => { location.hash = '#settings'; });
-    await expect(page.getByText(/^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/)).toBeVisible();
+    await page.evaluate(() => {
+      location.hash = '#settings';
+    });
+    await expect(
+      page.getByText(
+        /^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/
+      )
+    ).toBeVisible();
     const downloaded = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export backup' }).press('Enter');
     const backup = test.info().outputPath('audit.vab');
@@ -61,7 +90,9 @@ test('upload, a Practice take, backup export and reload request only static file
     expect((await readFile(backup)).length).toBeGreaterThan(32_044);
 
     // Reload: the uploaded recording is still listed.
-    await page.evaluate(() => { location.hash = '#recordings'; });
+    await page.evaluate(() => {
+      location.hash = '#recordings';
+    });
     await page.reload();
     await expect(library.getByRole('button', { name: 'Try again audit-upload' })).toBeVisible();
   } finally {
@@ -70,13 +101,19 @@ test('upload, a Practice take, backup export and reload request only static file
 
   const origin = new URL(server.url).origin;
   // The one query the release sends: the page registers the service worker with its shell version.
-  const allowedQuery = (path, query) => query === ''
-    || path === '/package-service-worker.js' && query === `?version=${assembled.shell.version}`;
+  const allowedQuery = (path, query) =>
+    query === '' ||
+    (path === '/package-service-worker.js' && query === `?version=${assembled.shell.version}`);
   const offending = requested.filter(({ url, method, body }) => {
     const { protocol } = new URL(url);
     if (protocol === 'blob:' || protocol === 'data:') return false;
     const parsed = new URL(url);
-    return parsed.origin !== origin || !allowedQuery(parsed.pathname, parsed.search) || method !== 'GET' || body > 0;
+    return (
+      parsed.origin !== origin ||
+      !allowedQuery(parsed.pathname, parsed.search) ||
+      method !== 'GET' ||
+      body > 0
+    );
   });
   expect(offending).toEqual([]);
   expect(sockets).toEqual([]);
@@ -84,8 +121,14 @@ test('upload, a Practice take, backup export and reload request only static file
   expect(served.some(({ path }) => path === '/')).toBe(true);
   expect(served.some(({ path }) => path.endsWith('/manifest.json'))).toBe(true);
   // Pages redirects a page's .html address to the address without it, within the release.
-  const notStatic = served.filter(({ method, path, query, status, file, location }) => method !== 'GET' || !allowedQuery(path, query)
-    || !(status === 200 && [path, `${path}index.html`, `${path}.html`].includes(file)
-      || status === 308 && location.startsWith('/') && !location.startsWith('//')));
+  const notStatic = served.filter(
+    ({ method, path, query, status, file, location }) =>
+      method !== 'GET' ||
+      !allowedQuery(path, query) ||
+      !(
+        (status === 200 && [path, `${path}index.html`, `${path}.html`].includes(file)) ||
+        (status === 308 && location.startsWith('/') && !location.startsWith('//'))
+      )
+  );
   expect(notStatic).toEqual([]);
 });

@@ -5,15 +5,22 @@ import { agreeToRuntimeDownload, assembleRelease, openTakeSettings, site } from 
 import { SPEECH_WAV } from './runtime/studio.mjs';
 import { backupFile, restoreBackup, SPEECH_REPORT } from './seed.mjs';
 
-test.skip(({ browserName }) => browserName !== 'chromium', 'The accessibility baseline runs in Chromium');
+test.skip(
+  ({ browserName }) => browserName !== 'chromium',
+  'The accessibility baseline runs in Chromium'
+);
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
 async function expectAccessible(page) {
-  const { violations } = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze();
+  const { violations } = await new AxeBuilder({ page })
+    .options({ rules: { 'target-size': { enabled: true } } })
+    .analyze();
   const failures = violations
     .filter(({ impact }) => impact === 'serious' || impact === 'critical')
     .map(({ id, impact, nodes }) => ({
-      id, impact, nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+      id,
+      impact,
+      nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
     }));
   expect(failures).toEqual([]);
 }
@@ -30,30 +37,42 @@ test('Settings has no serious or critical accessibility violations', async ({ pa
   await expectAccessible(page);
 });
 
-test('the open Take settings sheet has no serious or critical accessibility violations', async ({ page }) => {
+test('the open Take settings sheet has no serious or critical accessibility violations', async ({
+  page,
+}) => {
   await page.goto('/#practice');
   await openTakeSettings(page);
   await expectAccessible(page);
 });
 
-test('the sheet contains keyboard focus and returns it to the opener on Escape', async ({ page }) => {
+test('the sheet contains keyboard focus and returns it to the opener on Escape', async ({
+  page,
+}) => {
   await page.goto('/#practice');
   const opener = page.getByRole('button', { name: 'Take settings', exact: true });
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(opener).toBeVisible();
   await expect(start).toBeEnabled();
-  for (let tabs = 0; tabs < 30 && !await opener.evaluate(node => node === document.activeElement); tabs++) {
+  for (
+    let tabs = 0;
+    tabs < 30 && !(await opener.evaluate((node) => node === document.activeElement));
+    tabs++
+  ) {
     await page.keyboard.press('Tab');
   }
   await expect(opener).toBeFocused();
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog', { name: 'Take settings' });
   const close = sheet.getByRole('button', { name: 'Close' });
-  await start.evaluate(button => button.focus());
+  await start.evaluate((button) => button.focus());
   await expect(close).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(sheet.getByRole('button', { name: 'Guide', exact: true })).toBeFocused();
-  for (let tabs = 0; tabs < 15 && !await close.evaluate(node => node === document.activeElement); tabs++) {
+  for (
+    let tabs = 0;
+    tabs < 15 && !(await close.evaluate((node) => node === document.activeElement));
+    tabs++
+  ) {
     await page.keyboard.press('Tab');
     await expect(sheet.locator(':focus')).toHaveCount(1);
   }
@@ -81,13 +100,34 @@ test('browser Back dismisses the sheet and restores the background', async ({ pa
 
 test.describe('with a saved analysis', () => {
   let server;
-  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
-  test.afterAll(async () => { await server?.close(); });
+  test.beforeAll(async () => {
+    server = await site(await assembleRelease({ pyodide: true }));
+  });
+  test.afterAll(async () => {
+    await server?.close();
+  });
   test.beforeEach(async ({ page }) => {
-    const file = backupFile([
-      { id: 'take-1', filename: 'take-1.wav', label: null, timestamp: '2026-10-01T00:00:00Z', has_audio: true, result: SPEECH_REPORT },
-      { id: 'take-2', filename: 'take-2.wav', label: null, timestamp: '2026-10-02T00:00:00Z', has_audio: false, result: SPEECH_REPORT },
-    ], { audio: readFileSync(SPEECH_WAV) });
+    const file = backupFile(
+      [
+        {
+          id: 'take-1',
+          filename: 'take-1.wav',
+          label: null,
+          timestamp: '2026-10-01T00:00:00Z',
+          has_audio: true,
+          result: SPEECH_REPORT,
+        },
+        {
+          id: 'take-2',
+          filename: 'take-2.wav',
+          label: null,
+          timestamp: '2026-10-02T00:00:00Z',
+          has_audio: false,
+          result: SPEECH_REPORT,
+        },
+      ],
+      { audio: readFileSync(SPEECH_WAV) }
+    );
     await restoreBackup(page, server.url, file);
   });
 
@@ -115,7 +155,9 @@ test.describe('with a saved analysis', () => {
     await expect(seek).toHaveAttribute('aria-valuetext', '0:01 of 0:03');
   });
 
-  test('keyboard seeking moves the timeline by report time without saved audio', async ({ page }) => {
+  test('keyboard seeking moves the timeline by report time without saved audio', async ({
+    page,
+  }) => {
     await page.goto(server.url + '#recordings/take-2');
     const seek = page.getByRole('slider', { name: 'Seek within recording' });
     await agreeToRuntimeDownload(page, seek);

@@ -17,7 +17,10 @@ import type { Series } from './timeline-math';
 import type { RowWord, TranscriptRow } from './transcript-rows-logic';
 
 export type Zoom = 'phrase' | 'full';
-export interface View { start: number; end: number }
+export interface View {
+  start: number;
+  end: number;
+}
 
 /** The span around the playhead at Phrase when there are no rows to fit, and inside a row too long to fit. */
 export const PHRASE_SECONDS = 12;
@@ -36,7 +39,9 @@ const READ_WINDOW_SECONDS = 0.1;
 
 /** The span the Phrase or Full shortcut sets for a recording of `duration` seconds; `compact` is the phone's docked timeline. */
 export function spanFor(zoom: Zoom, duration: number, compact = false) {
-  return zoom === 'full' ? duration : Math.min(compact ? MIN_SPAN_SECONDS : PHRASE_SECONDS, duration);
+  return zoom === 'full'
+    ? duration
+    : Math.min(compact ? MIN_SPAN_SECONDS : PHRASE_SECONDS, duration);
 }
 
 /** The span after a − press (direction −1, wider) or a + press (1, narrower), clamped to the recording. */
@@ -70,7 +75,8 @@ export function compactCenter(rows: readonly TranscriptRow[], time: number, span
 export function shownRow(rows: readonly TranscriptRow[], time: number): TranscriptRow | null {
   let previous: TranscriptRow | null = null;
   for (const row of rows) {
-    if (time < row.start) return previous && time <= previous.end + FIT_PAD_SECONDS ? previous : row;
+    if (time < row.start)
+      return previous && time <= previous.end + FIT_PAD_SECONDS ? previous : row;
     if (time <= row.end) return row;
     previous = row;
   }
@@ -125,13 +131,24 @@ function wordAt(rows: TranscriptRow[], time: number): RowWord | null {
  * 3:52" or "No words, 0:30 to 0:48"; zoomed with − and +, the phrase under the playhead, else the
  * window, "3:46 to 3:53". `short` (the phone) names the window only.
  */
-export function caption(rows: TranscriptRow[], cursor: number, view: View, duration: number, clock: (s: number) => string, short = false, fitted = false) {
+export function caption(
+  rows: TranscriptRow[],
+  cursor: number,
+  view: View,
+  duration: number,
+  clock: (s: number) => string,
+  short = false,
+  fitted = false
+) {
   if (view.end - view.start >= duration) return 'Whole recording, ' + clock(duration);
   if (short) return clock(view.start) + ' to ' + clock(view.end);
-  const row = fitted ? shownRow(rows, cursor) : phraseAt(rows, cursor)?.row ?? null;
+  const row = fitted ? shownRow(rows, cursor) : (phraseAt(rows, cursor)?.row ?? null);
   if (row?.kind === 'no-words') return 'No words, ' + clockSpan(row.start, row.end, ' to ', clock);
   const phrase = row ? phraseAt(rows, (row.start + row.end) / 2) : null;
-  if (phrase) return 'Phrase ' + phrase.index + ', ' + clockSpan(phrase.row.start, phrase.row.end, ' to ', clock);
+  if (phrase)
+    return (
+      'Phrase ' + phrase.index + ', ' + clockSpan(phrase.row.start, phrase.row.end, ' to ', clock)
+    );
   return clock(view.start) + ' to ' + clock(view.end);
 }
 
@@ -149,7 +166,10 @@ export function valueAt(series: Series, time: number, window = READ_WINDOW_SECON
   for (const [t, value] of series) {
     if (t > time + window) break;
     const gap = Math.abs(t - time);
-    if (value != null && gap <= bestGap) { best = value; bestGap = gap; }
+    if (value != null && gap <= bestGap) {
+      best = value;
+      bestGap = gap;
+    }
   }
   return best;
 }
@@ -164,17 +184,33 @@ export interface Readout {
 
 /** What the cursor readout says at `time`; `resonanceText` formats the dispersion in the unit shown. */
 export function readoutAt(
-  time: number, rows: TranscriptRow[], pitch: Series, resonance: Series, band: TargetBandView | null | undefined,
-  resonanceText: (hz: number) => string,
+  time: number,
+  rows: TranscriptRow[],
+  pitch: Series,
+  resonance: Series,
+  band: TargetBandView | null | undefined,
+  resonanceText: (hz: number) => string
 ): Readout {
   const hz = valueAt(pitch, time);
   const disp = valueAt(resonance, time);
   let read: Readout['pitch'] = null;
   if (hz != null) {
-    const reading = band && band.low != null && band.high != null ? bandReading('pitch', hz, { low: band.low, high: band.high }, 'Hz') : null;
-    read = { text: Math.round(hz) + ' Hz', status: reading ? reading.text : null, state: reading ? reading.state : 'none' };
+    const reading =
+      band && band.low != null && band.high != null
+        ? bandReading('pitch', hz, { low: band.low, high: band.high }, 'Hz')
+        : null;
+    read = {
+      text: Math.round(hz) + ' Hz',
+      status: reading ? reading.text : null,
+      state: reading ? reading.state : 'none',
+    };
   }
-  return { time: clockTenths(time), word: wordAt(rows, time)?.text ?? null, pitch: read, resonance: disp == null ? null : resonanceText(disp) };
+  return {
+    time: clockTenths(time),
+    word: wordAt(rows, time)?.text ?? null,
+    pitch: read,
+    resonance: disp == null ? null : resonanceText(disp),
+  };
 }
 
 /**
@@ -182,8 +218,12 @@ export function readoutAt(
  * side; without a band, the values drawn plus a tenth of their spread on each side (a constant
  * value gets one unit each side); null with nothing to draw. `extent` is [lowest, highest].
  */
-export function laneDomain(band: { low: number; high: number } | null, extent: number[]): Domain | null {
-  if (band && band.low < band.high) return domainFor(band, { fallback: { min: band.low, max: band.high } });
+export function laneDomain(
+  band: { low: number; high: number } | null,
+  extent: number[]
+): Domain | null {
+  if (band && band.low < band.high)
+    return domainFor(band, { fallback: { min: band.low, max: band.high } });
   if (extent.length < 2) return null;
   const [lo, hi] = extent;
   if (!(hi > lo)) return { min: lo - 1, max: hi + 1 };

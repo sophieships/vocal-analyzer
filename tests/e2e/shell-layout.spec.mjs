@@ -7,14 +7,17 @@ import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
-const sidebar = page => page.locator('body > aside.va-sidebar');
-const bodyPaddingLeft = page => page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingLeft));
+const sidebar = (page) => page.locator('body > aside.va-sidebar');
+const bodyPaddingLeft = (page) =>
+  page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingLeft));
 const PAGES = ['Practice', 'Recordings', 'Progress', 'Settings'];
 
 // At 1280 px and wider the sidebar is 240 px tall as the viewport, with each page's label beside
 // its icon; the body starts to its right, the phone header and tab bar are not drawn, and the
 // current page's link is marked for assistive technology.
-test('at desktop width the sidebar is 240 px with labels and marks the current page', async ({ page }) => {
+test('at desktop width the sidebar is 240 px with labels and marks the current page', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/#recordings');
   await expect(page.locator('#analyzer-view')).toBeVisible();
@@ -29,13 +32,25 @@ test('at desktop width the sidebar is 240 px with labels and marks the current p
   for (const name of PAGES) {
     const link = aside.getByRole('link', { name, exact: true });
     await expect(link).toBeVisible();
-    expect((await link.locator('.va-sidebar__label').boundingBox()).width, `${name} label`).toBeGreaterThan(40);
+    expect(
+      (await link.locator('.va-sidebar__label').boundingBox()).width,
+      `${name} label`
+    ).toBeGreaterThan(40);
   }
   await expect(aside.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(aside.getByRole('link', { name: 'Recordings', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(aside.getByRole('link', { name: 'Help', exact: true })).toHaveAttribute('href', '/docs/');
+  await expect(aside.getByRole('link', { name: 'Recordings', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  await expect(aside.getByRole('link', { name: 'Help', exact: true })).toHaveAttribute(
+    'href',
+    '/docs/'
+  );
   await page.goto('/#settings');
-  await expect(aside.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(aside.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
   await expect(aside.locator('[aria-current="page"]')).toHaveCount(1);
 });
 
@@ -85,7 +100,9 @@ test('at desktop width the sidebar collapses while a take is in progress', async
 // scrolls under it, it collapses to 48 px on surface 1 with the page name, and the bars that
 // dock under it follow. Settings is tall enough to scroll only once it has read the saved
 // settings, which needs the origin private file system.
-test('at phone width the header collapses to the page name once the heading scrolls under it', async ({ page }) => {
+test('at phone width the header collapses to the page name once the heading scrolls under it', async ({
+  page,
+}) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/#settings');
@@ -93,7 +110,7 @@ test('at phone width the header collapses to the page name once the heading scro
   await expect(sidebar(page)).toBeHidden();
   const header = page.locator('body > header.va-header');
   await expect(header).toHaveAttribute('data-state', 'rest');
-  expect(await header.evaluate(node => node.getBoundingClientRect().top)).toBe(0);
+  expect(await header.evaluate((node) => node.getBoundingClientRect().top)).toBe(0);
   expect((await header.boundingBox()).height).toBe(56);
   await expect(header.getByRole('link', { name: 'Vocal Analyzer', exact: true })).toBeVisible();
   await expect(header.getByRole('link', { name: 'Settings' })).toBeHidden();
@@ -102,7 +119,7 @@ test('at phone width the header collapses to the page name once the heading scro
   expect((await header.boundingBox()).height).toBe(48);
   await expect(header.getByText('Settings', { exact: true })).toBeVisible();
   await expect(header.getByRole('link', { name: 'Vocal Analyzer', exact: true })).toBeHidden();
-  const background = await header.evaluate(node => getComputedStyle(node).backgroundColor);
+  const background = await header.evaluate((node) => getComputedStyle(node).backgroundColor);
   const surface1 = await page.evaluate(() => {
     const probe = document.body.appendChild(document.createElement('i'));
     probe.style.background = 'var(--surface-1)';
@@ -111,7 +128,7 @@ test('at phone width the header collapses to the page name once the heading scro
     return color;
   });
   expect(background).toBe(surface1);
-  expect(await header.evaluate(node => getComputedStyle(node).borderBottomWidth)).toBe('0px');
+  expect(await header.evaluate((node) => getComputedStyle(node).borderBottomWidth)).toBe('0px');
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(header).toHaveAttribute('data-state', 'rest');
 });
@@ -119,13 +136,18 @@ test('at phone width the header collapses to the page name once the heading scro
 // The phone tab bar holds the four pages as links, each a finger's size and on the viewport's
 // bottom edge, with the current page marked; the Practice tab opens Practice ready, and the
 // microphone opens only from the page that shows the gauge, after Start.
-test('at phone width the tab bar shows the four pages and opens Practice without starting the microphone', async ({ page }) => {
+test('at phone width the tab bar shows the four pages and opens Practice without starting the microphone', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     window.e2eMicrophoneRequests = 0;
     const devices = navigator.mediaDevices;
     if (!devices) return;
     const request = devices.getUserMedia.bind(devices);
-    devices.getUserMedia = (...args) => { window.e2eMicrophoneRequests += 1; return request(...args); };
+    devices.getUserMedia = (...args) => {
+      window.e2eMicrophoneRequests += 1;
+      return request(...args);
+    };
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#recordings');
@@ -157,5 +179,7 @@ test('the page follows the text size set in the browser', async ({ page, browser
   await page.goto('/#practice');
   const link = sidebar(page).getByRole('link', { name: 'Recordings', exact: true });
   // The sidebar's links are 1rem, up to 20 px.
-  expect(await link.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeCloseTo(20);
+  expect(await link.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeCloseTo(
+    20
+  );
 });

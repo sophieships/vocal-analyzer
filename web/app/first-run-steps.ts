@@ -35,24 +35,48 @@ const UNDER_BY_HZ = 15;
 /** Step 2's recording for tracking only, which has no band to place it against. */
 const TRACKING_EXAMPLE_HZ = 180;
 
-const chosenProfile = (ctx: StepContext) => ctx.profiles.find(profile => profile.key === ctx.choice);
-const chosenBand = (ctx: StepContext): Range | null => chosenProfile(ctx)?.target_bands.pitch ?? null;
+const chosenProfile = (ctx: StepContext) =>
+  ctx.profiles.find((profile) => profile.key === ctx.choice);
+const chosenBand = (ctx: StepContext): Range | null =>
+  chosenProfile(ctx)?.target_bands.pitch ?? null;
 
 export function chooseStep(ctx: StepContext): Step {
-  return { heading: 'Choose a starting point', body: [
-    el('p', { class: 'va-body', text: 'A profile sets your bands, the ranges you practice toward. A reference profile uses ranges '
-      + 'from published voice research. It describes those ranges, not you, and you can change it any time.' }),
-    el('div', { class: 'va-card va-first-run__choices', children: [radioGroup({
-      label: 'Starting point', rows: true, value: ctx.choice, onChange: ctx.choose, options: ctx.profiles.map(profileOption),
-    })] }),
-  ] };
+  return {
+    heading: 'Choose a starting point',
+    body: [
+      el('p', {
+        class: 'va-body',
+        text:
+          'A profile sets your bands, the ranges you practice toward. A reference profile uses ranges ' +
+          'from published voice research. It describes those ranges, not you, and you can change it any time.',
+      }),
+      el('div', {
+        class: 'va-card va-first-run__choices',
+        children: [
+          radioGroup({
+            label: 'Starting point',
+            rows: true,
+            value: ctx.choice,
+            onChange: ctx.choose,
+            options: ctx.profiles.map(profileOption),
+          }),
+        ],
+      }),
+    ],
+  };
 }
 
 // A recording's pitch against the band, as a Standing band-scale with its caption under it.
 function example(value: number, band: Range | null, caption: string): Node[] {
   return [
     bandScale({
-      metric: 'pitch', size: 'standing', label: 'Pitch', value, band, unit: 'Hz', fallback: METRICS[0].scale,
+      metric: 'pitch',
+      size: 'standing',
+      label: 'Pitch',
+      value,
+      band,
+      unit: 'Hz',
+      fallback: METRICS[0].scale,
       reading: bandReading('pitch', value, band, 'Hz', { noBand: 'No band' }),
     }),
     el('p', { class: 'va-caption', text: caption }),
@@ -62,38 +86,91 @@ function example(value: number, band: Range | null, caption: string): Node[] {
 /** Two recordings against the chosen profile's pitch band, or one rail and dot for tracking only. */
 export function bandStep(ctx: StepContext): Step {
   const band = chosenBand(ctx);
-  const examples = el('div', { class: 'va-first-run__examples', children: band ? [
-    ...example(Math.round((band.low + band.high) / 2), band, 'Inside your band: the band fills in.'),
-    ...example(band.low - UNDER_BY_HZ, band, `${UNDER_BY_HZ} Hz under your band: a line shows how far.`),
-  ] : example(TRACKING_EXAMPLE_HZ, null, 'No band: the dot shows where a recording sits.') });
+  const examples = el('div', {
+    class: 'va-first-run__examples',
+    children: band
+      ? [
+          ...example(
+            Math.round((band.low + band.high) / 2),
+            band,
+            'Inside your band: the band fills in.'
+          ),
+          ...example(
+            band.low - UNDER_BY_HZ,
+            band,
+            `${UNDER_BY_HZ} Hz under your band: a line shows how far.`
+          ),
+        ]
+      : example(TRACKING_EXAMPLE_HZ, null, 'No band: the dot shows where a recording sits.'),
+  });
   if (!band) {
-    return { heading: 'How your numbers read', body: [
-      el('p', { class: 'va-body', text: 'Every measurement sits on a scale. Tracking only draws no band, so each recording is a dot '
-        + 'on the rail, and Progress shows how your numbers move over time.' }),
-      examples,
-    ] };
+    return {
+      heading: 'How your numbers read',
+      body: [
+        el('p', {
+          class: 'va-body',
+          text:
+            'Every measurement sits on a scale. Tracking only draws no band, so each recording is a dot ' +
+            'on the rail, and Progress shows how your numbers move over time.',
+        }),
+        examples,
+      ],
+    };
   }
-  return { heading: 'How your band reads', body: [
-    el('p', { class: 'va-body', text: 'Every measurement sits on a scale with your band on it. Here are two recordings against the '
-      + `pitch band of the ${chosenProfile(ctx)!.display_name.toLowerCase()} you chose.` }),
-    examples,
-  ] };
+  return {
+    heading: 'How your band reads',
+    body: [
+      el('p', {
+        class: 'va-body',
+        text:
+          'Every measurement sits on a scale with your band on it. Here are two recordings against the ' +
+          `pitch band of the ${chosenProfile(ctx)!.display_name.toLowerCase()} you chose.`,
+      }),
+      examples,
+    ],
+  };
 }
 
 /** Where the voice stays in this build, and a link to the guide's privacy page. */
 export function privacyStep(): Step {
   const { heading, facts } = privacyFacts();
-  return { heading, body: [factList(facts, 'va-card va-first-run__facts'), readMoreLink('/docs/privacy', 'where your voice goes')] };
+  return {
+    heading,
+    body: [
+      factList(facts, 'va-card va-first-run__facts'),
+      readMoreLink('/docs/privacy', 'where your voice goes'),
+    ],
+  };
 }
 
 export function startStep(ctx: StepContext): Step {
-  const live = chosenBand(ctx) ? 'Speak and watch your pitch move against your band.' : 'Speak and watch your pitch move as you go.';
-  return { heading: 'Where would you like to start?', body: [
-    startChoice({ icon: 'mic', title: 'Practice live', onPress: () => ctx.start('practice'),
-      caption: live + ' Uses your microphone; each take is kept in this browser until you save or discard it.' }),
-    startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('recordings'),
-      caption: 'Read a short passage into any recorder app, then add the file. Recordings gives you the full reading.' }),
-    startChoice({ icon: 'chart-line', title: 'Open sample recording', onPress: () => ctx.start(SAMPLE_ROUTE),
-      caption: 'See the full reading of three short sentences, with no microphone or file.' }),
-  ] };
+  const live = chosenBand(ctx)
+    ? 'Speak and watch your pitch move against your band.'
+    : 'Speak and watch your pitch move as you go.';
+  return {
+    heading: 'Where would you like to start?',
+    body: [
+      startChoice({
+        icon: 'mic',
+        title: 'Practice live',
+        onPress: () => ctx.start('practice'),
+        caption:
+          live +
+          ' Uses your microphone; each take is kept in this browser until you save or discard it.',
+      }),
+      startChoice({
+        icon: 'upload',
+        title: 'Analyze a recording',
+        onPress: () => ctx.start('recordings'),
+        caption:
+          'Read a short passage into any recorder app, then add the file. Recordings gives you the full reading.',
+      }),
+      startChoice({
+        icon: 'chart-line',
+        title: 'Open sample recording',
+        onPress: () => ctx.start(SAMPLE_ROUTE),
+        caption: 'See the full reading of three short sentences, with no microphone or file.',
+      }),
+    ],
+  };
 }

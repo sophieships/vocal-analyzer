@@ -25,7 +25,10 @@ export interface PackageControlsOptions {
 }
 
 /** The controls, and the first read of the package's status, which settles once they show it. */
-export function createPackageControls(options: PackageControlsOptions): { element: HTMLElement; ready: Promise<void> } {
+export function createPackageControls(options: PackageControlsOptions): {
+  element: HTMLElement;
+  ready: Promise<void>;
+} {
   const installer = options.installer ?? new PackageInstaller();
   const section = document.createElement('section');
   section.className = 'va-package-controls';
@@ -35,10 +38,26 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   const progress = document.createElement('progress');
   progress.setAttribute('aria-label', `${options.title} download`);
   progress.hidden = true;
-  const actions = Object.assign(document.createElement('div'), { className: 'va-package-controls__actions' });
-  const install = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Install', className: 'btn-ghost' });
-  const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel', className: 'btn-ghost', hidden: true });
-  const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove', className: 'btn-ghost', hidden: true });
+  const actions = Object.assign(document.createElement('div'), {
+    className: 'va-package-controls__actions',
+  });
+  const install = Object.assign(document.createElement('button'), {
+    type: 'button',
+    textContent: 'Install',
+    className: 'btn-ghost',
+  });
+  const cancel = Object.assign(document.createElement('button'), {
+    type: 'button',
+    textContent: 'Cancel',
+    className: 'btn-ghost',
+    hidden: true,
+  });
+  const remove = Object.assign(document.createElement('button'), {
+    type: 'button',
+    textContent: 'Remove',
+    className: 'btn-ghost',
+    hidden: true,
+  });
   actions.append(install, cancel, remove);
   if (options.heading === false) section.append(status, progress, actions);
   else section.append(heading, status, progress, actions);
@@ -49,8 +68,10 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     progress.hidden = value.state === 'installed';
     progress.max = Math.max(1, value.totalBytes);
     progress.value = value.receivedBytes;
-    status.textContent = value.state === 'verifying' ? 'Verifying the download' :
-      `Downloaded ${formatBytes(value.receivedBytes)} of ${formatBytes(value.totalBytes)}`;
+    status.textContent =
+      value.state === 'verifying'
+        ? 'Verifying the download'
+        : `Downloaded ${formatBytes(value.receivedBytes)} of ${formatBytes(value.totalBytes)}`;
   };
   // A status read can finish after a later one that began after an install or removal; only the
   // latest read may write, or the controls keep showing the state from before the change (#653).
@@ -71,7 +92,10 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     if (call !== latestRefresh) return;
     install.hidden = Boolean(installed) || !manifestUrl;
     remove.hidden = !installed;
-    if (!installed) { status.textContent = manifestUrl ? 'Ready to install' : 'Removed'; return; }
+    if (!installed) {
+      status.textContent = manifestUrl ? 'Ready to install' : 'Removed';
+      return;
+    }
     const { download, unpacked } = packageSizes(installed.manifest);
     status.textContent = `Installed. ${formatBytes(download)} download, ${formatBytes(unpacked)} on this device.`;
   };
@@ -84,7 +108,12 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
     void (async () => {
       try {
         await registerPackageWorker();
-        await installer.install(manifestUrl, { packageId: options.id, signal: controller.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
+        await installer.install(manifestUrl, {
+          packageId: options.id,
+          signal: controller.signal,
+          expectedManifestSha256: options.expectedManifestSha256,
+          onProgress: showProgress,
+        });
         await refresh();
         options.onChange?.();
       } catch (error) {
@@ -109,17 +138,33 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   remove.addEventListener('click', () => {
     remove.disabled = true;
     const removePackage = options.remove ?? (() => installer.remove(options.id).then(() => true));
-    void removePackage().then(async removed => { if (removed) { await refresh(); options.onChange?.(); } })
-      .catch(error => { status.textContent = error instanceof PackageInUseError ? packageInUseText() : errorMessage(error); }).finally(() => { remove.disabled = false; });
+    void removePackage()
+      .then(async (removed) => {
+        if (removed) {
+          await refresh();
+          options.onChange?.();
+        }
+      })
+      .catch((error) => {
+        status.textContent =
+          error instanceof PackageInUseError ? packageInUseText() : errorMessage(error);
+      })
+      .finally(() => {
+        remove.disabled = false;
+      });
   });
-  const ready = refresh().catch(error => { status.textContent = errorMessage(error); });
+  const ready = refresh().catch((error) => {
+    status.textContent = errorMessage(error);
+  });
   return { element: section, ready };
 }
 
 /** What a failed install says on the row: what happened, and what the person can do about it. */
 function installFailedText(error: unknown): string {
-  if (error instanceof DOMException && error.name === 'QuotaExceededError') return 'This browser has no room for the download. Free some space, then press Retry.';
-  if (error instanceof PackageUnsupportedError) return 'This browser cannot install this download. Use a current version of Chrome, Firefox or Safari.';
+  if (error instanceof DOMException && error.name === 'QuotaExceededError')
+    return 'This browser has no room for the download. Free some space, then press Retry.';
+  if (error instanceof PackageUnsupportedError)
+    return 'This browser cannot install this download. Use a current version of Chrome, Firefox or Safari.';
   if (error instanceof WorkerControlError) return 'Reload the page, then press Install.';
   return 'The download failed. Check your connection and free space, then press Retry.';
 }

@@ -17,9 +17,15 @@ export class MemoryBlobs implements BlobRepository {
     if (blob.size > this.quota) throw new DOMException('Full', 'QuotaExceededError');
     this.files.set(id, new Blob([blob]));
   }
-  async get(id: string) { return this.files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError')); }
-  async remove(id: string) { this.files.delete(id); }
-  async keys() { return [...this.files.keys()]; }
+  async get(id: string) {
+    return this.files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError'));
+  }
+  async remove(id: string) {
+    this.files.delete(id);
+  }
+  async keys() {
+    return [...this.files.keys()];
+  }
 }
 
 export async function setup() {
@@ -28,7 +34,14 @@ export async function setup() {
   let now = 1000;
   const options = { indexedDB, blobs, channel: null, locks: memoryLocks(), now: () => now };
   const store = await openBrowserStore(options);
-  return { store, blobs, options, advance: (delta: number) => { now += delta; } };
+  return {
+    store,
+    blobs,
+    options,
+    advance: (delta: number) => {
+      now += delta;
+    },
+  };
 }
 
 async function manifestOf(blob: Blob): Promise<{ manifest: any; end: number }> {
@@ -45,13 +58,23 @@ async function archiveOf(body: string, artifacts: Blob[]): Promise<Blob> {
 }
 
 /** Restores `blob` into `store` and counts the recordings it added and skipped: sessions and unfinished analyses together. */
-export async function restoredRecordings(store: BrowserStore, blob: Blob, options?: { duplicates?: 'error' | 'skip' }) {
+export async function restoredRecordings(
+  store: BrowserStore,
+  blob: Blob,
+  options?: { duplicates?: 'error' | 'skip' }
+) {
   const { added, skipped } = await restoreArchive(store, blob, options);
-  return { added: added.sessions + added.unfinished_analyses, skipped: skipped.sessions + skipped.unfinished_analyses };
+  return {
+    added: added.sessions + added.unfinished_analyses,
+    skipped: skipped.sessions + skipped.unfinished_analyses,
+  };
 }
 
-export async function rewriteArchive(blob: Blob, change: (manifest: any) => void,
-  encode: (manifest: any) => string = JSON.stringify): Promise<Blob> {
+export async function rewriteArchive(
+  blob: Blob,
+  change: (manifest: any) => void,
+  encode: (manifest: any) => string = JSON.stringify
+): Promise<Blob> {
   const { manifest, end } = await manifestOf(blob);
   change(manifest);
   return archiveOf(encode(manifest), [blob.slice(end)]);
@@ -63,8 +86,10 @@ export async function asVersion3(blob: Blob): Promise<Blob> {
   const reports = new Map<string, unknown>();
   const recordings: Blob[] = [];
   let offset = end;
-  manifest.artifacts = (manifest.artifacts as Array<{ id: string; byteLength: number; mediaType: string }>).filter(artifact => {
-    const bytes = blob.slice(offset, offset += artifact.byteLength);
+  manifest.artifacts = (
+    manifest.artifacts as Array<{ id: string; byteLength: number; mediaType: string }>
+  ).filter((artifact) => {
+    const bytes = blob.slice(offset, (offset += artifact.byteLength));
     if (artifact.mediaType !== 'application/json') recordings.push(bytes);
     else reports.set(artifact.id, bytes);
     return artifact.mediaType !== 'application/json';
@@ -77,21 +102,68 @@ export async function asVersion3(blob: Blob): Promise<Blob> {
   return archiveOf(JSON.stringify(manifest), recordings);
 }
 
-export const provenance: AnalysisProvenance = { settings: {}, config: { goal_profile: 'feminine' }, profile: { key: 'feminine' }, runtime: { id: 'praat', version: '1' }, models: [] };
+export const provenance: AnalysisProvenance = {
+  settings: {},
+  config: { goal_profile: 'feminine' },
+  profile: { key: 'feminine' },
+  runtime: { id: 'praat', version: '1' },
+  models: [],
+};
 // A job's provenance carries the config and preferences a retry analyzes with.
-export const jobProvenance: AnalysisProvenance = { ...provenance, config: catalogs.config, profile: { key: 'feminine', preferences: { schema_version: 2 } } };
+export const jobProvenance: AnalysisProvenance = {
+  ...provenance,
+  config: catalogs.config,
+  profile: { key: 'feminine', preferences: { schema_version: 2 } },
+};
 export const report = validate('AnalysisReport', {
   analysis: {
-    audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav' },
-    pitch: { mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1 },
-    formants: {}, harmonicity: { mean_hnr_db: null }, spectral_tilt: null,
+    audio_info: {
+      duration_seconds: 1,
+      sample_rate: 16000,
+      num_channels: 1,
+      file_path: 'voice.wav',
+    },
+    pitch: {
+      mean: 200,
+      median: 200,
+      min: 180,
+      max: 220,
+      std_dev: 10,
+      range: 40,
+      percentage_voiced: 1,
+    },
+    formants: {},
+    harmonicity: { mean_hnr_db: null },
+    spectral_tilt: null,
   },
-  timeline: { duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000 },
+  timeline: {
+    duration: 1,
+    pitch_contour: [[0, null]],
+    formant_tracks: [],
+    intensity_contour: [],
+    waveform_samples: [],
+    waveform_sample_rate: 4000,
+  },
   metrics: [],
 });
-export const session = (id: string) => ({ id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report });
-export async function saved(store: Awaited<ReturnType<typeof openBrowserStore>>, id = 'one', fields: Pick<Contracts['Job'], 'input'> = {}) {
-  await store.createJob({ id, status: 'queued', ...fields }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
+export const session = (id: string) => ({
+  id,
+  filename: 'voice.wav',
+  label: null,
+  timestamp: '2026-09-22T00:00:00Z',
+  has_audio: true,
+  result: report,
+});
+export async function saved(
+  store: Awaited<ReturnType<typeof openBrowserStore>>,
+  id = 'one',
+  fields: Pick<Contracts['Job'], 'input'> = {}
+) {
+  await store.createJob(
+    { id, status: 'queued', ...fields },
+    new Blob(['recording'], { type: 'audio/wav' }),
+    provenance
+  );
   const claim = await store.claimJob(id, 'tab-a');
   assert.ok(claim);
   assert.equal(await store.completeJob(id, claim.generation, 'tab-a', session(id)), true);

@@ -2,33 +2,58 @@
 // Practice surface with recording application fakes, and the readers cases use
 // to report what the user saw.
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { VirtualConsole } from "jsdom";
+import { VirtualConsole } from 'jsdom';
 
-import { bootAppShell, holdTimeouts, installClock } from "./app-shell.mjs";
-import { savedNotice } from "./saved-notice.mjs";
-import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
-import { chooseSetting } from "./practice-take-settings.mjs";
+import { bootAppShell, holdTimeouts, installClock } from './app-shell.mjs';
+import { savedNotice } from './saved-notice.mjs';
+import { bootBodyKey, defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
+import { chooseSetting } from './practice-take-settings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
+const REPO_ROOT = resolve(HERE, '..', '..');
 // The guided-ladder exercise library and its served three-stage session plan, shared with the
 // surface_render scenarios: the served Pitch glide and Resonance target (unscored, no targets,
 // its vowel chains left out) and test items for the warmup, phrase and carryover kinds.
-export const GUIDED_EXERCISES = JSON.parse(readFileSync(
-  resolve(REPO_ROOT, "tests/fixtures/web/surfaces/practice_guided_ladder.json"), "utf8",
-)).fetch.exercises;
+export const GUIDED_EXERCISES = JSON.parse(
+  readFileSync(
+    resolve(REPO_ROOT, 'tests/fixtures/web/surfaces/practice_guided_ladder.json'),
+    'utf8'
+  )
+).fetch.exercises;
 // A saved report as a backup carries it; the exercise library reads only its analysis.
 export const SAVED_REPORT = {
   analysis: {
-    audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: "voice.wav" },
-    pitch: { mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1 },
-    formants: {}, harmonicity: { mean_hnr_db: null }, spectral_tilt: null,
+    audio_info: {
+      duration_seconds: 1,
+      sample_rate: 16000,
+      num_channels: 1,
+      file_path: 'voice.wav',
+    },
+    pitch: {
+      mean: 200,
+      median: 200,
+      min: 180,
+      max: 220,
+      std_dev: 10,
+      range: 40,
+      percentage_voiced: 1,
+    },
+    formants: {},
+    harmonicity: { mean_hnr_db: null },
+    spectral_tilt: null,
   },
-  timeline: { duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000 },
+  timeline: {
+    duration: 1,
+    pitch_contour: [[0, null]],
+    formant_tracks: [],
+    intensity_contour: [],
+    waveform_samples: [],
+    waveform_sample_rate: 4000,
+  },
   metrics: [],
 };
 export const OPEN_WINDOWS = new Set();
@@ -36,7 +61,10 @@ export const OPEN_WINDOWS = new Set();
 export function deferred() {
   let resolveIt;
   let rejectIt;
-  const promise = new Promise((res, rej) => { resolveIt = res; rejectIt = rej; });
+  const promise = new Promise((res, rej) => {
+    resolveIt = res;
+    rejectIt = rej;
+  });
   return { promise, resolve: resolveIt, reject: rejectIt };
 }
 
@@ -58,9 +86,13 @@ class FakeClient {
     this.starts.push(options);
     return this.startResult;
   }
-  stop() { this.stops += 1; }
+  stop() {
+    this.stops += 1;
+  }
   close() {}
-  getState() { return "idle"; }
+  getState() {
+    return 'idle';
+  }
 }
 
 // Boot the shell, replace Practice's collaborators with recording fakes, and
@@ -77,16 +109,16 @@ export async function boot(options = {}) {
   const logs = [];
   const preferencesGate = deferred();
   const virtualConsole = new VirtualConsole();
-  virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
+  virtualConsole.on('jsdomError', (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
   // Practice logs expected failures (a failed save, delete or load) at warn
   // or error severity; each case asserts the logs it expects.
-  virtualConsole.on("error", (...args) => logs.push(["error", args.map(String).join(" ")]));
-  virtualConsole.on("warn", (...args) => logs.push(["warn", args.map(String).join(" ")]));
+  virtualConsole.on('error', (...args) => logs.push(['error', args.map(String).join(' ')]));
+  virtualConsole.on('warn', (...args) => logs.push(['warn', args.map(String).join(' ')]));
 
   const dom = await bootAppShell({
     // Boot on Recordings: Practice builds its surface when its route first shows, and a case
     // registers its practice modules before it navigates there.
-    url: (options.origin ?? "http://localhost") + "/index.html#recordings",
+    url: (options.origin ?? 'http://localhost') + '/index.html#recordings',
     virtualConsole,
     beforeParse(window) {
       installClock(window, () => clock.now);
@@ -96,14 +128,17 @@ export async function boot(options = {}) {
       if (options.beforeParse) options.beforeParse(window);
       // jsdom lacks structuredClone; the preference store clones through it.
       window.structuredClone = structuredClone;
-      window.EventSource = class { addEventListener() {} close() {} };
+      window.EventSource = class {
+        addEventListener() {}
+        close() {}
+      };
       window.fetch = async (input, init) => {
-        const url = typeof input === "string" ? input : input.url;
-        const method = (init && init.method) || "GET";
-        if (method !== "GET") throw new Error(`unexpected ${method} ${url} through fetch`);
+        const url = typeof input === 'string' ? input : input.url;
+        const method = (init && init.method) || 'GET';
+        if (method !== 'GET') throw new Error(`unexpected ${method} ${url} through fetch`);
         const key = bootBodyKey(url);
         if (!key) throw new Error(`harness fetch stub has no route for ${url}`);
-        if (key === "preferences" && options.pendingPreferences) {
+        if (key === 'preferences' && options.pendingPreferences) {
           await preferencesGate.promise;
         }
         return jsonResponse(bodies[key]);
@@ -118,10 +153,12 @@ export async function boot(options = {}) {
   if (options.application) M.installApplication(await options.application(M, window));
   const calls = [];
   const clients = [];
-  const record = (op, fn) => (...args) => {
-    calls.push({ op, args: JSON.parse(JSON.stringify(args)) });
-    return fn(...args);
-  };
+  const record =
+    (op, fn) =>
+    (...args) => {
+      calls.push({ op, args: JSON.parse(JSON.stringify(args)) });
+      return fn(...args);
+    };
   const watchers = [];
   const application = M.application;
   // The fake server's newest analysis of the take, which it lists as the record's session.
@@ -130,20 +167,37 @@ export async function boot(options = {}) {
   const ops = {
     submitHeldJob: (id) => Promise.resolve({ job_id: id }),
     hasAnalysis: () => Promise.resolve(true),
-    finalizeRecording: () => { analysis = "recovered-job"; return Promise.resolve({ job_id: "recovered-job" }); },
+    finalizeRecording: () => {
+      analysis = 'recovered-job';
+      return Promise.resolve({ job_id: 'recovered-job' });
+    },
     createPracticeRecord: (body) => Promise.resolve(serverRecord(body)),
     deleteSession: () => Promise.resolve(),
     jobAudio: (id) => Promise.resolve({ url: `blob:${id}`, release() {} }),
     // A saved take's session as the application reads it; without a report the card reads "Not measured",
     // and without audio its player reads "No audio".
-    getSession: (id) => Promise.resolve({ id, filename: null, label: null, timestamp: "2026-01-15T12:00:00Z", has_audio: false, result: null }),
+    getSession: (id) =>
+      Promise.resolve({
+        id,
+        filename: null,
+        label: null,
+        timestamp: '2026-01-15T12:00:00Z',
+        has_audio: false,
+        result: null,
+      }),
     // The native server by default; `environment` picks the browser build,
     // where live capture waits for a running analysis.
-    getCapabilities: () => Promise.resolve({
-      environment: options.environment || "http", analysis: true, live: true, cancel: false, optional: {},
-      ...(options.environment === "browser"
-        ? { analysisMaxSeconds: 120, liveMaxSeconds: 120 } : { analysisMaxSeconds: null, liveMaxSeconds: 600 }),
-    }),
+    getCapabilities: () =>
+      Promise.resolve({
+        environment: options.environment || 'http',
+        analysis: true,
+        live: true,
+        cancel: false,
+        optional: {},
+        ...(options.environment === 'browser'
+          ? { analysisMaxSeconds: 120, liveMaxSeconds: 120 }
+          : { analysisMaxSeconds: null, liveMaxSeconds: 600 }),
+      }),
     // The fake server applies a PATCH to its stored preferences, which later
     // GETs answer from.
     patchPreferences: (patch) => {
@@ -154,41 +208,69 @@ export async function boot(options = {}) {
   };
   for (const [name, fn] of Object.entries(ops)) application[name] = record(name, fn);
   application.watchJob = (jobId, onEvent) => {
-    const watcher = { jobId, onEvent, closed: false, close() { this.closed = true; } };
+    const watcher = {
+      jobId,
+      onEvent,
+      closed: false,
+      close() {
+        this.closed = true;
+      },
+    };
     watchers.push(watcher);
     return watcher;
   };
   const startResults = [];
   M.realtimeClient.create = (callbacks) => {
     // A take that stops into a held job makes that job the fake server's newest analysis of the take.
-    const client = new FakeClient({ ...callbacks, onStopped: (jobId, ...rest) => {
-      if (jobId) analysis = jobId;
-      return callbacks.onStopped(jobId, ...rest);
-    } });
+    const client = new FakeClient({
+      ...callbacks,
+      onStopped: (jobId, ...rest) => {
+        if (jobId) analysis = jobId;
+        return callbacks.onStopped(jobId, ...rest);
+      },
+    });
     if (startResults.length) client.startResult = startResults.shift();
     clients.push(client);
     return client;
   };
   // The shared realtime config enables every realtime metric.
   M.app.getRealtimeConfig = async () => ({
-    schema_version: "realtime-config-v1",
-    enabled_metrics: ["levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance"],
+    schema_version: 'realtime-config-v1',
+    enabled_metrics: ['levels', 'pitch', 'rolling_pitch', 'sibilants', 'quality', 'resonance'],
   });
   const refreshes = { studio: 0 };
-  M.studioLibrary.refresh = () => { refreshes.studio += 1; };
+  M.studioLibrary.refresh = () => {
+    refreshes.studio += 1;
+  };
 
   // The 4 s first-paint safety timer: captured so a case can fire it.
   const safetyTimers = holdTimeouts(window, 4000);
 
   const hooks = M.practiceTestHooks;
   const ctx = {
-    window, M, hooks, ui: hooks.ui, state: hooks.state, calls, clients, watchers, logs,
-    refreshes, clock, safetyTimers, startResults, bodies,
+    window,
+    M,
+    hooks,
+    ui: hooks.ui,
+    state: hooks.state,
+    calls,
+    clients,
+    watchers,
+    logs,
+    refreshes,
+    clock,
+    safetyTimers,
+    startResults,
+    bodies,
     resolvePreferences: () => preferencesGate.resolve(),
-    get client() { return clients[clients.length - 1]; },
+    get client() {
+      return clients[clients.length - 1];
+    },
     callsOf: (op) => calls.filter((c) => c.op === op).map((c) => c.args),
     async navigate(hash) {
-      const changed = new Promise((res) => window.addEventListener("hashchange", res, { once: true }));
+      const changed = new Promise((res) =>
+        window.addEventListener('hashchange', res, { once: true })
+      );
       window.location.hash = hash;
       await changed;
       await drain();
@@ -200,16 +282,16 @@ export async function boot(options = {}) {
     // Discard the recap's take: Discard, then the Confirm sheet's Discard the take.
     async discard() {
       await ctx.click(hooks.ui.discardBtn);
-      await ctx.click(confirmButton(window, "Discard the take"));
+      await ctx.click(confirmButton(window, 'Discard the take'));
     },
     async pick(value) {
       const select = hooks.ui.exerciseSelect;
       select.value = value;
-      select.dispatchEvent(new window.Event("change", { bubbles: true }));
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
       await drain();
     },
     // Choose the live gauges through Take settings' Show.
-    chooseMetric: (label) => chooseSetting(window, "Show", label, ctx.click),
+    chooseMetric: (label) => chooseSetting(window, 'Show', label, ctx.click),
     async startTake() {
       await ctx.click(hooks.ui.transportBtn);
       ctx.client.cb.onStarted({});
@@ -224,7 +306,7 @@ export async function boot(options = {}) {
       await drain();
     },
     // A voiced take stopped at `seconds` and finalized into held job `jobId`.
-    async takeToRecap({ jobId = "job-1", seconds = 30, f0s = [200, 200, 200, 200, 200] } = {}) {
+    async takeToRecap({ jobId = 'job-1', seconds = 30, f0s = [200, 200, 200, 200, 200] } = {}) {
       await ctx.startTake();
       await ctx.sing(f0s);
       clock.now += seconds * 1000;
@@ -234,14 +316,20 @@ export async function boot(options = {}) {
     },
     serverRecord,
   };
-  await ctx.navigate("practice");
+  await ctx.navigate('practice');
   return ctx;
 }
 
 export function mergePrefs(base, patch) {
   const out = JSON.parse(JSON.stringify(base));
   for (const [key, value] of Object.entries(patch)) {
-    if (value && typeof value === "object" && !Array.isArray(value) && out[key] && typeof out[key] === "object") {
+    if (
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      out[key] &&
+      typeof out[key] === 'object'
+    ) {
       out[key] = mergePrefs(out[key], value);
     } else {
       out[key] = value;
@@ -262,10 +350,16 @@ export function voiced(f0, extra = {}) {
 // One realtime ExerciseFrameScore for a pitch exercise.
 export function exerciseScore(exerciseId, timestampS, withinTarget) {
   return {
-    schema_version: "exercise-score-v1", exercise_id: exerciseId, timestamp_s: timestampS,
-    metric: "pitch_hz", target_value: 190, observed_value: withinTarget ? 191 : 240,
-    error: withinTarget ? 1 : 50, within_target: withinTarget, score: withinTarget ? 0.95 : 0.1,
-    reasons: ["live_preview"],
+    schema_version: 'exercise-score-v1',
+    exercise_id: exerciseId,
+    timestamp_s: timestampS,
+    metric: 'pitch_hz',
+    target_value: 190,
+    observed_value: withinTarget ? 191 : 240,
+    error: withinTarget ? 1 : 50,
+    within_target: withinTarget,
+    score: withinTarget ? 0.95 : 0.1,
+    reasons: ['live_preview'],
   };
 }
 
@@ -278,10 +372,10 @@ export function silent() {
 export function shown(node) {
   if (!node || !node.isConnected) return false;
   // The recap's actions show in the transport only while it is in its recap state (practice-recap.css).
-  const actions = node.closest(".va-transport__actions");
-  if (actions && !actions.parentElement.hasAttribute("data-recap")) return false;
+  const actions = node.closest('.va-transport__actions');
+  if (actions && !actions.parentElement.hasAttribute('data-recap')) return false;
   for (let current = node; current; current = current.parentElement) {
-    if (current.style.display === "none" || current.classList.contains("hidden")) return false;
+    if (current.style.display === 'none' || current.classList.contains('hidden')) return false;
   }
   return true;
 }
@@ -293,12 +387,23 @@ export function text(node) {
 // The recap's numbers in reading order: each Standing's label, value, range cue and status, the
 // line naming the band they were scored on, then each Stat cell's label, value and caption.
 export function recapNumbers(ui) {
-  const parts = (node, selectors) => selectors.map((part) => text(node.querySelector(part))).filter(Boolean).join(" ");
-  const scales = Array.from(ui.recapScales.children).filter((node) => node !== ui.recapDelta)
-    .map((node) => node.classList.contains("va-band-scale")
-      ? parts(node, [".bs-label", ".bs-value", ".bs-overflow", ".va-status-pill"]) : text(node));
-  const cells = Array.from(ui.summaryStats.children).map((node) => node.classList.contains("va-stat")
-    ? parts(node, [".va-stat__label", ".va-stat__value", ".va-stat__caption"]) : text(node));
+  const parts = (node, selectors) =>
+    selectors
+      .map((part) => text(node.querySelector(part)))
+      .filter(Boolean)
+      .join(' ');
+  const scales = Array.from(ui.recapScales.children)
+    .filter((node) => node !== ui.recapDelta)
+    .map((node) =>
+      node.classList.contains('va-band-scale')
+        ? parts(node, ['.bs-label', '.bs-value', '.bs-overflow', '.va-status-pill'])
+        : text(node)
+    );
+  const cells = Array.from(ui.summaryStats.children).map((node) =>
+    node.classList.contains('va-stat')
+      ? parts(node, ['.va-stat__label', '.va-stat__value', '.va-stat__caption'])
+      : text(node)
+  );
   return [...scales, ...cells];
 }
 
@@ -309,60 +414,65 @@ export function snapshot(ctx) {
     status: text(ui.status),
     // Start and Stop are one button: each counts as disabled unless the
     // button currently reads it and is enabled.
-    startDisabled: !(text(ui.transportBtn) === "Start" && !ui.transportBtn.disabled),
-    stopDisabled: !(text(ui.transportBtn) === "Stop" && !ui.transportBtn.disabled),
+    startDisabled: !(text(ui.transportBtn) === 'Start' && !ui.transportBtn.disabled),
+    stopDisabled: !(text(ui.transportBtn) === 'Stop' && !ui.transportBtn.disabled),
     selectDisabled: ui.exerciseSelect.disabled,
     // The transport: its state's title until the voice starts, then its time and, in Guide, the
     // time inside the band. A hidden part reads null.
-    transportRunning: ui.transport.root.hasAttribute("data-running"),
-    transportTitle: ui.transport.root.querySelector(".va-transport__title").hidden
-      ? null : text(ui.transport.root.querySelector(".va-transport__title")),
-    transportTime: ui.transport.root.querySelector(".va-transport__time").hidden
-      ? null : text(ui.transport.root.querySelector(".va-transport__time")),
-    inBand: ui.transport.root.querySelector(".va-transport__band").hidden
-      ? null : text(ui.transport.root.querySelector(".va-transport__band")),
+    transportRunning: ui.transport.root.hasAttribute('data-running'),
+    transportTitle: ui.transport.root.querySelector('.va-transport__title').hidden
+      ? null
+      : text(ui.transport.root.querySelector('.va-transport__title')),
+    transportTime: ui.transport.root.querySelector('.va-transport__time').hidden
+      ? null
+      : text(ui.transport.root.querySelector('.va-transport__time')),
+    inBand: ui.transport.root.querySelector('.va-transport__band').hidden
+      ? null
+      : text(ui.transport.root.querySelector('.va-transport__band')),
     recapShown: shown(ui.recapPanel),
     gaugesShown: shown(ui.gaugePanel),
     headline: text(ui.summaryHeadline),
     stats: recapNumbers(ui),
-    recapDelta: Array.from(ui.recapDelta.children).map(text).join(" | ") || null,
+    recapDelta: Array.from(ui.recapDelta.children).map(text).join(' | ') || null,
     saveShown: shown(ui.saveBtn),
     primaryAction: [ui.discardBtn, ui.saveBtn]
-      .filter((btn) => shown(btn) && btn.classList.contains("va-btn--primary")).map(text),
-    takeQualityNote: shown(ui.takeQualityNote) && !ui.takeQualityNote.hidden ? text(ui.takeQualityNote) : null,
+      .filter((btn) => shown(btn) && btn.classList.contains('va-btn--primary'))
+      .map(text),
+    takeQualityNote:
+      shown(ui.takeQualityNote) && !ui.takeQualityNote.hidden ? text(ui.takeQualityNote) : null,
     saveDisabled: ui.saveBtn.disabled,
     discardDisabled: ui.discardBtn.disabled,
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
     savedNotice: savedNotice(ui)?.summary ?? null,
-    targetText: text(bandLine(ui, "value")),
+    targetText: text(bandLine(ui, 'value')),
   };
 }
 
 // A part of the pitch gauge's band line ("label", "value", "edit"), or null without a pitch gauge.
 export function bandLine(ui, part) {
-  return ui.gaugesRow.querySelector(".va-band-line__" + part);
+  return ui.gaugesRow.querySelector('.va-band-line__' + part);
 }
 
 export function gauges(ctx) {
   return ctx.state.gauges.map((g) => {
-    const [hi, lo] = [...g.root.querySelectorAll(".lg-edge")];
+    const [hi, lo] = [...g.root.querySelectorAll('.lg-edge')];
     return {
       title: g.def.title,
       numeral: text(g.hz),
-      unit: text(g.root.querySelector(".lg-unit")),
+      unit: text(g.root.querySelector('.lg-unit')),
       lo: text(lo),
       hi: text(hi),
       edgesHidden: lo.hidden && hi.hidden,
-      zoneShown: !g.root.querySelector(".lg-zone").hidden,
+      zoneShown: !g.root.querySelector('.lg-zone').hidden,
       pill: text(g.pill),
-      status: g.view.root.getAttribute("data-status"),
+      status: g.view.root.getAttribute('data-status'),
       spoken: text(g.live),
     };
   });
 }
 
 export function lastRecord(ctx) {
-  const records = ctx.callsOf("createPracticeRecord");
+  const records = ctx.callsOf('createPracticeRecord');
   return records.length ? records[records.length - 1][0] : null;
 }
 
@@ -373,17 +483,20 @@ export function guidedBodies() {
 // The session header's line and the state of each Stepper segment.
 export function sessionHeaderView(header) {
   return {
-    line: [text(header.root.querySelector(".va-session-header__title")), text(header.root.querySelector(".va-session-header__caption"))],
-    steps: [...header.root.querySelectorAll(".va-stepper__step")].map((step) => step.dataset.state),
+    line: [
+      text(header.root.querySelector('.va-session-header__title')),
+      text(header.root.querySelector('.va-session-header__caption')),
+    ],
+    steps: [...header.root.querySelectorAll('.va-stepper__step')].map((step) => step.dataset.state),
   };
 }
 
 export function errorLogs(ctx) {
-  return ctx.logs.filter(([level]) => level === "error").map(([, message]) => message);
+  return ctx.logs.filter(([level]) => level === 'error').map(([, message]) => message);
 }
 
 export function warnLogs(ctx) {
-  return ctx.logs.filter(([level]) => level === "warn").map(([, message]) => message);
+  return ctx.logs.filter(([level]) => level === 'warn').map(([, message]) => message);
 }
 
 export function closeWindow(window) {
@@ -408,7 +521,9 @@ export function runCases(CASES) {
         OPEN_WINDOWS.clear();
       }
     }
-    await new Promise((res, rej) => process.stdout.write(JSON.stringify(results), (e) => (e ? rej(e) : res())));
+    await new Promise((res, rej) =>
+      process.stdout.write(JSON.stringify(results), (e) => (e ? rej(e) : res()))
+    );
   }
 
   main().catch((err) => {
@@ -420,7 +535,9 @@ export function runCases(CASES) {
 
 // The open Confirm sheet's button named `label`.
 export function confirmButton(window, label) {
-  const button = [...window.document.querySelectorAll(".va-confirm button")].find((node) => node.textContent === label);
+  const button = [...window.document.querySelectorAll('.va-confirm button')].find(
+    (node) => node.textContent === label
+  );
   if (!button) throw new Error(`no "${label}" in an open Confirm sheet`);
   return button;
 }

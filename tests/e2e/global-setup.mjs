@@ -9,15 +9,30 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';
 import { buildInstalledFrontend } from './installed-app.mjs';
-import { assemble, buildBrowserApp, buildBrowserDocs, extractReleaseInputs, writeRuntimeFixture, writeSpeakerPackageFixture } from './release-fixture.mjs';
+import {
+  assemble,
+  buildBrowserApp,
+  buildBrowserDocs,
+  extractReleaseInputs,
+  writeRuntimeFixture,
+  writeSpeakerPackageFixture,
+} from './release-fixture.mjs';
 import { tempRoot } from './temp-root.mjs';
 
 async function assembleRelease(directory, runtime) {
-  const paths = { app: resolve(directory, 'app'), runtime: runtime ?? resolve(directory, 'runtime'), docs: resolve(directory, 'docs'),
-    speaker: resolve(directory, 'speaker'), output: resolve(directory, 'release') };
+  const paths = {
+    app: resolve(directory, 'app'),
+    runtime: runtime ?? resolve(directory, 'runtime'),
+    docs: resolve(directory, 'docs'),
+    speaker: resolve(directory, 'speaker'),
+    output: resolve(directory, 'release'),
+  };
   buildBrowserApp(paths.app);
   for (const worker of ['pyodide-worker', 'speaker-worker']) {
-    await copyFile(resolve(import.meta.dirname, 'pyodide-policy-probe.js'), resolve(paths.app, `assets/${worker}/pyodide-policy-probe.js`));
+    await copyFile(
+      resolve(import.meta.dirname, 'pyodide-policy-probe.js'),
+      resolve(paths.app, `assets/${worker}/pyodide-policy-probe.js`)
+    );
   }
   if (!runtime) await writeRuntimeFixture(paths.runtime);
   await writeSpeakerPackageFixture(paths.speaker, { runnable: true });
@@ -30,14 +45,17 @@ async function assembleRelease(directory, runtime) {
 export default async function globalSetup(config) {
   const { E2E_RELEASE: release, E2E_RUNTIME_DIR: runtime } = process.env;
   if (config.metadata.acousticRuntime && !release && !runtime) {
-    throw new Error('The acoustic runtime tests need E2E_RUNTIME_DIR (a runtime distribution) or E2E_RELEASE (an assembled release)');
+    throw new Error(
+      'The acoustic runtime tests need E2E_RUNTIME_DIR (a runtime distribution) or E2E_RELEASE (an assembled release)'
+    );
   }
   // The installed app's specs run in parallel workers, so its bundle is built here, once.
   if (!config.metadata.acousticRuntime) buildInstalledFrontend();
   const directory = await mkdtemp(resolve(tempRoot(), 'vocal-e2e-'));
   let paths;
   if (!config.metadata.acousticRuntime) paths = await assembleRelease(directory);
-  else if (release) paths = { output: resolve(release), ...await extractReleaseInputs(release, directory) };
+  else if (release)
+    paths = { output: resolve(release), ...(await extractReleaseInputs(release, directory)) };
   else paths = await assembleRelease(directory, resolve(runtime));
   const preview = await startPreview({ dir: paths.output });
   process.env.E2E_ORIGIN = preview.url;

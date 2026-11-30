@@ -11,9 +11,15 @@ const HERO_SCALES = '.va-reading .va-band-scale[data-size="hero"]';
 export async function openFoldReading(page, url, viewport, result = undefined) {
   await skipWithoutFileSystem(page, url);
   await page.setViewportSize(viewport);
-  await restoreBackup(page, url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z'], result));
+  await restoreBackup(
+    page,
+    url,
+    reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z'], result)
+  );
   await chooseFeminineReference(page);
-  await page.evaluate(() => { location.hash = '#recordings/take-3'; });
+  await page.evaluate(() => {
+    location.hash = '#recordings/take-3';
+  });
   const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
   await agreeToRuntimeDownload(page, loaded);
   await expect(loaded).toBeVisible();
@@ -22,46 +28,63 @@ export async function openFoldReading(page, url, viewport, result = undefined) {
 
 // At the top of the page, each of `parts` ([name, selector, index]) whose bottom edge is under the
 // top edge of `bar`, with the overrun in px.
-const overruns = (page, bar, parts) => page.evaluate(([bar, parts]) => {
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  const edge = document.querySelector(bar).getBoundingClientRect().top;
-  const px = value => `${value.toFixed(1)} px`;
-  return parts.flatMap(([name, selector, index]) => {
-    const node = document.querySelectorAll(selector)[index];
-    if (!node) return [`${name} is missing`];
-    const { bottom } = node.getBoundingClientRect();
-    return bottom > edge + 0.5 ? [`${name} ends at ${px(bottom)}, ${px(bottom - edge)} under the top of ${bar} at ${px(edge)}`] : [];
-  });
-}, [bar, parts]);
+const overruns = (page, bar, parts) =>
+  page.evaluate(
+    ([bar, parts]) => {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const edge = document.querySelector(bar).getBoundingClientRect().top;
+      const px = (value) => `${value.toFixed(1)} px`;
+      return parts.flatMap(([name, selector, index]) => {
+        const node = document.querySelectorAll(selector)[index];
+        if (!node) return [`${name} is missing`];
+        const { bottom } = node.getBoundingClientRect();
+        return bottom > edge + 0.5
+          ? [
+              `${name} ends at ${px(bottom)}, ${px(bottom - edge)} under the top of ${bar} at ${px(edge)}`,
+            ]
+          : [];
+      });
+    },
+    [bar, parts]
+  );
 
 // The reading's fold: the headline, the provenance and the three hero scales end above the
 // player docked on the tab bar.
-export const readingFoldProblems = page => overruns(page, '.va-player', [
-  ['the headline', '.va-reading__headline', 0],
-  ['the provenance', '.va-reading__provenance', 0],
-  ...[0, 1, 2].map(index => [`hero scale ${index + 1}`, HERO_SCALES, index]),
-]);
+export const readingFoldProblems = (page) =>
+  overruns(page, '.va-player', [
+    ['the headline', '.va-reading__headline', 0],
+    ['the provenance', '.va-reading__provenance', 0],
+    ...[0, 1, 2].map((index) => [`hero scale ${index + 1}`, HERO_SCALES, index]),
+  ]);
 
 // From the top of the page, scrolls the third hero scale into view at the end of the viewport, as
 // a scroll into view or a focus move does. The page must scroll, the header must leave the scale
 // clear, and the scroll must stop with the scale on the player: the page's bottom scroll padding is
 // the docked player and the tab bar, which sits on the viewport's bottom edge.
-export const thirdScaleRevealProblems = page => page.evaluate(selector => {
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  const scale = document.querySelectorAll(selector)[2];
-  scale.scrollIntoView({ block: 'end', behavior: 'instant' });
-  const box = scale.getBoundingClientRect();
-  const header = document.querySelector('body > header.va-header').getBoundingClientRect();
-  const player = document.querySelector('.va-player').getBoundingClientRect();
-  const tabs = document.querySelector('body > nav.va-tabbar').getBoundingClientRect();
-  const px = value => `${value.toFixed(1)} px`;
-  const problems = [];
-  if (window.scrollY === 0) problems.push('the page does not scroll to reveal the third hero scale');
-  if (box.top < header.bottom - 0.5) problems.push(`the third hero scale starts at ${px(box.top)}, under the header, which ends at ${px(header.bottom)}`);
-  const padding = tabs.bottom - box.bottom;
-  const bars = player.height + tabs.height;
-  // A scroll stops on a whole pixel and the scale's edge can fall between two, so the padding can be
-  // off by up to 1 px.
-  if (Math.abs(padding - bars) >= 1) problems.push(`the bottom scroll padding is ${px(padding)}, not the player and the tab bar's ${px(bars)}`);
-  return problems;
-}, HERO_SCALES);
+export const thirdScaleRevealProblems = (page) =>
+  page.evaluate((selector) => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const scale = document.querySelectorAll(selector)[2];
+    scale.scrollIntoView({ block: 'end', behavior: 'instant' });
+    const box = scale.getBoundingClientRect();
+    const header = document.querySelector('body > header.va-header').getBoundingClientRect();
+    const player = document.querySelector('.va-player').getBoundingClientRect();
+    const tabs = document.querySelector('body > nav.va-tabbar').getBoundingClientRect();
+    const px = (value) => `${value.toFixed(1)} px`;
+    const problems = [];
+    if (window.scrollY === 0)
+      problems.push('the page does not scroll to reveal the third hero scale');
+    if (box.top < header.bottom - 0.5)
+      problems.push(
+        `the third hero scale starts at ${px(box.top)}, under the header, which ends at ${px(header.bottom)}`
+      );
+    const padding = tabs.bottom - box.bottom;
+    const bars = player.height + tabs.height;
+    // A scroll stops on a whole pixel and the scale's edge can fall between two, so the padding can be
+    // off by up to 1 px.
+    if (Math.abs(padding - bars) >= 1)
+      problems.push(
+        `the bottom scroll padding is ${px(padding)}, not the player and the tab bar's ${px(bars)}`
+      );
+    return problems;
+  }, HERO_SCALES);

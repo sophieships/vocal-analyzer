@@ -2,16 +2,18 @@
 // recap waits keeps the old plan until the recap is saved or discarded.
 // tests/test_web/test_practice_recap_flow_js.py asserts on them.
 
-import { boot, drain, sessionHeaderView, text } from "./practice_flow_fixture.mjs";
-import { goalServer, saveGoalInSettings } from "./practice_goal_fixture.mjs";
+import { boot, drain, sessionHeaderView, text } from './practice_flow_fixture.mjs';
+import { goalServer, saveGoalInSettings } from './practice_goal_fixture.mjs';
 
 // The masculine library drops the warmup, so its plan, Lower pitch, starts at Pitch glide and has two
 // stages, and the picker has no Warmup, straw hum.
 function droppedWarmupServer() {
   return goalServer({
     masculine_reference: (body) => {
-      body.items = body.items.filter((item) => item.id !== "sovte-warmup");
-      body.session_plan.stages = body.session_plan.stages.filter((stage) => stage.exercise_id !== "sovte-warmup");
+      body.items = body.items.filter((item) => item.id !== 'sovte-warmup');
+      body.session_plan.stages = body.session_plan.stages.filter(
+        (stage) => stage.exercise_id !== 'sovte-warmup'
+      );
     },
   });
 }
@@ -49,16 +51,25 @@ export const RECAP_GOAL_CASES = {
     const ctx = await boot({ ops: server.ops });
     await guidedTake(ctx);
     const before = planView(ctx);
-    await saveGoalInSettings(ctx, "Masculine reference");
-    ctx.client.cb.onStopped("job-1");
+    await saveGoalInSettings(ctx, 'Masculine reference');
+    ctx.client.cb.onStopped('job-1');
     await drain();
-    await ctx.navigate("practice");
+    await ctx.navigate('practice');
     const waiting = { ...planView(ctx), requests: server.requests() };
     await ctx.click(ctx.ui.skipRatingBtn);
     await ctx.click(ctx.ui.saveBtn);
     const saved = { requests: server.requests(), ...(await afterDecision(ctx)) };
-    const record = ctx.callsOf("createPracticeRecord").at(-1)[0];
-    return { before, waiting, saved, record: { exercise_id: record.exercise_id, plan_id: record.plan_id, stage_kind: record.stage_kind } };
+    const record = ctx.callsOf('createPracticeRecord').at(-1)[0];
+    return {
+      before,
+      waiting,
+      saved,
+      record: {
+        exercise_id: record.exercise_id,
+        plan_id: record.plan_id,
+        stage_kind: record.stage_kind,
+      },
+    };
   },
 
   // The stop is still finalizing when Practice shows again: the recap waits, then Discard.
@@ -66,10 +77,13 @@ export const RECAP_GOAL_CASES = {
     const server = droppedWarmupServer();
     const ctx = await boot({ ops: server.ops });
     await guidedTake(ctx);
-    await saveGoalInSettings(ctx, "Masculine reference");
-    await ctx.navigate("practice");
-    const finishing = { finishing: ctx.hooks.take().kind === 'stopping', requests: server.requests() };
-    ctx.client.cb.onStopped("job-1");
+    await saveGoalInSettings(ctx, 'Masculine reference');
+    await ctx.navigate('practice');
+    const finishing = {
+      finishing: ctx.hooks.take().kind === 'stopping',
+      requests: server.requests(),
+    };
+    ctx.client.cb.onStopped('job-1');
     await drain();
     const waiting = { ...planView(ctx), requests: server.requests() };
     await ctx.discard();

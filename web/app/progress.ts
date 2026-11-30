@@ -45,8 +45,18 @@ const state = {
 };
 
 function signature() {
-  return JSON.stringify([state.ready, state.failed, state.sessions, state.targets, state.nearMargins,
-    state.practiceRecords, state.similarity, state.field, state.range, resonanceUnit(P.get())]);
+  return JSON.stringify([
+    state.ready,
+    state.failed,
+    state.sessions,
+    state.targets,
+    state.nearMargins,
+    state.practiceRecords,
+    state.similarity,
+    state.field,
+    state.range,
+    resonanceUnit(P.get()),
+  ]);
 }
 
 function render() {
@@ -60,23 +70,55 @@ function render() {
     body.push(skeleton({ shapes: ['chart'], label: 'Loading your progress' }));
   } else {
     if (state.failed) {
-      loadError = notice({ kind: 'error', title: "Your progress didn't load",
+      loadError = notice({
+        kind: 'error',
+        title: "Your progress didn't load",
         caption: 'Your recordings are still saved.',
-        actions: [{ label: 'Try again', kind: 'secondary', onPress: () => { void load(); } }] });
+        actions: [
+          {
+            label: 'Try again',
+            kind: 'secondary',
+            onPress: () => {
+              void load();
+            },
+          },
+        ],
+      });
       body.push(loadError);
     }
     const trend = trendSection({
-      sessions: state.sessions, practiceRecords: state.practiceRecords, targets: state.targets,
-      nearMargins: state.nearMargins, resonanceUnit: resonanceUnit(P.get()), similarity: state.similarity,
-      field: state.field, range: state.range, now: Date.now(),
-      onField(field) { state.field = field; render(); },
-      onRange(range) { state.range = range; render(); },
+      sessions: state.sessions,
+      practiceRecords: state.practiceRecords,
+      targets: state.targets,
+      nearMargins: state.nearMargins,
+      resonanceUnit: resonanceUnit(P.get()),
+      similarity: state.similarity,
+      field: state.field,
+      range: state.range,
+      now: Date.now(),
+      onField(field) {
+        state.field = field;
+        render();
+      },
+      onRange(range) {
+        state.range = range;
+        render();
+      },
     });
     if (trend) body.push(trend);
     else if (!state.failed) {
-      body.push(emptyState({ title: 'Your trend starts with your first recording',
-        body: 'Every analyzed recording and practice day is plotted here, so you can see how your voice moves over weeks.',
-        action: { label: 'Open Practice', onPress: () => { window.location.hash = 'practice'; } } }));
+      body.push(
+        emptyState({
+          title: 'Your trend starts with your first recording',
+          body: 'Every analyzed recording and practice day is plotted here, so you can see how your voice moves over weeks.',
+          action: {
+            label: 'Open Practice',
+            onPress: () => {
+              window.location.hash = 'practice';
+            },
+          },
+        })
+      );
     }
   }
   main.replaceChildren(title, ...body);
@@ -86,24 +128,32 @@ function render() {
 async function load() {
   const epoch = ++state.epoch;
   const [prefsRead, sessions, practice, similarity] = await Promise.allSettled([
-    P.load(), application.listSessions(), application.listPracticeRecords(), application.similarityTrajectory(),
+    P.load(),
+    application.listSessions(),
+    application.listPracticeRecords(),
+    application.similarityTrajectory(),
   ]);
   if (epoch !== state.epoch) return;
   if (sessions.status === 'fulfilled') {
-    state.sessions = (sessions.value.items || []).filter(s => !pendingDeletes.isPending('session:' + s.id));
+    state.sessions = (sessions.value.items || []).filter(
+      (s) => !pendingDeletes.isPending('session:' + s.id)
+    );
     state.targets = sessions.value.targets || {};
     state.nearMargins = sessions.value.near_margins || {};
   } else {
     console.warn('Progress: failed to load sessions', sessions.reason);
   }
   if (practice.status === 'fulfilled') {
-    state.practiceRecords = (practice.value.items || []).filter(r => !pendingDeletes.isPending('practice:' + r.id));
+    state.practiceRecords = (practice.value.items || []).filter(
+      (r) => !pendingDeletes.isPending('practice:' + r.id)
+    );
   } else {
     console.warn('Progress: failed to load practice records', practice.reason);
   }
   if (similarity.status === 'fulfilled') state.similarity = similarity.value;
   else console.warn('Progress: failed to load the similarity trajectory', similarity.reason);
-  if (prefsRead.status === 'rejected') console.warn('Progress: failed to load preferences', prefsRead.reason);
+  if (prefsRead.status === 'rejected')
+    console.warn('Progress: failed to load preferences', prefsRead.reason);
   state.failed = sessions.status === 'rejected' || prefsRead.status === 'rejected';
   state.ready = true;
   render();
@@ -119,11 +169,19 @@ function activate() {
   void load();
 }
 
-window.addEventListener('hashchange', () => { if (isActive()) activate(); });
-queueMicrotask(() => { if (isActive()) activate(); });
+window.addEventListener('hashchange', () => {
+  if (isActive()) activate();
+});
+queueMicrotask(() => {
+  if (isActive()) activate();
+});
 // A changed unit or band repaints the chart; a finished analysis adds its recording.
-P.subscribe(() => { if (isActive() && state.ready) render(); });
-uploadQueue.subscribe(event => { if (event.type === 'done' && isActive()) void load(); });
+P.subscribe(() => {
+  if (isActive() && state.ready) render();
+});
+uploadQueue.subscribe((event) => {
+  if (event.type === 'done' && isActive()) void load();
+});
 
 // The surface harness (tests/web_golden/surface_render.mjs) opens and reloads the page through this.
 export const progress = { activate, reload: load };

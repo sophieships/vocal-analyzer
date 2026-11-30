@@ -66,6 +66,7 @@ htmlcov/
 # Analysis data
 *.json
 !pyproject.toml
+!biome.json
 # Web DOM-test fixtures are committed JSON scenarios, not analysis output.
 !tests/fixtures/web/**/*.json
 # Redacted job blobs that pin the storage readers (scripts/redact_sidecars.py).

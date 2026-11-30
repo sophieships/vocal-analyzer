@@ -22,34 +22,54 @@ const speakerVectorFailure = (error: unknown): ErrorInfo => ({
  * Adds the speaker embedding to each analysis and saves it to the speaker history with the session.
  * A failed save completes the job without the vector and records the failure (ADR 0007, point 5).
  */
-export function speakerAnalysisHooks(speaker: BrowserSpeakerInference, history: BrowserSpeakerHistory): Required<Pick<BrowserContext, 'beforeAnalysis' | 'saveSpeakerVector'>> {
+export function speakerAnalysisHooks(
+  speaker: BrowserSpeakerInference,
+  history: BrowserSpeakerHistory
+): Required<Pick<BrowserContext, 'beforeAnalysis' | 'saveSpeakerVector'>> {
   const embeddings = new WeakMap<AnalysisTask, SpeakerEmbedding>();
   return {
     beforeAnalysis: async (task, signal) => {
       task.modelProvenance = [];
       const capability = await speaker.capability();
-      task.speakerUnavailableReason = capability.state === 'incompatible' ? 'embedding_model_mismatch' :
-        capability.state === 'failed' ? 'inference_failed' : 'model_not_installed';
+      task.speakerUnavailableReason =
+        capability.state === 'incompatible'
+          ? 'embedding_model_mismatch'
+          : capability.state === 'failed'
+            ? 'inference_failed'
+            : 'model_not_installed';
       if (capability.state !== 'available') return task;
       try {
         const embedding = await speaker.infer(task.file, signal);
         embeddings.set(task, embedding);
         task.speakerEmbedding = asPipelineEmbedding(embedding);
         task.modelProvenance = [
-          { id: SPEAKER_IDENTITY.model_name, version: SPEAKER_IDENTITY.model_version, sha256: SPEAKER_IDENTITY.artifact_sha256 },
-          { id: 'wespeaker-preprocessing', version: '1', sha256: SPEAKER_IDENTITY.preprocessing_id },
+          {
+            id: SPEAKER_IDENTITY.model_name,
+            version: SPEAKER_IDENTITY.model_version,
+            sha256: SPEAKER_IDENTITY.artifact_sha256,
+          },
+          {
+            id: 'wespeaker-preprocessing',
+            version: '1',
+            sha256: SPEAKER_IDENTITY.preprocessing_id,
+          },
         ];
         if (task.settings.speaker_reference && task.settings.speaker_similarity_method !== 'off') {
-          task.referenceEmbedding = asPipelineEmbedding(await history.reference(task.settings.speaker_reference));
+          task.referenceEmbedding = asPipelineEmbedding(
+            await history.reference(task.settings.speaker_reference)
+          );
         }
       } catch (error) {
         signal.throwIfAborted();
         embeddings.delete(task);
         task.speakerEmbedding = undefined;
         task.modelProvenance = [];
-        task.speakerUnavailableReason = error instanceof ApplicationError && error.code === 'EMBEDDING_MODEL_MISMATCH'
-          ? 'embedding_model_mismatch' : error instanceof ApplicationError && error.code === 'ENROLLMENT_NOT_FOUND'
-            ? 'enrollment_not_found' : 'inference_failed';
+        task.speakerUnavailableReason =
+          error instanceof ApplicationError && error.code === 'EMBEDDING_MODEL_MISMATCH'
+            ? 'embedding_model_mismatch'
+            : error instanceof ApplicationError && error.code === 'ENROLLMENT_NOT_FOUND'
+              ? 'enrollment_not_found'
+              : 'inference_failed';
       }
       return task;
     },
@@ -57,7 +77,12 @@ export function speakerAnalysisHooks(speaker: BrowserSpeakerInference, history: 
       const embedding = embeddings.get(task);
       if (!embedding) return null;
       try {
-        await history.saveSession({ session_id: session.id, label: session.label ?? session.filename ?? session.id, timestamp: session.timestamp, speaker: embedding });
+        await history.saveSession({
+          session_id: session.id,
+          label: session.label ?? session.filename ?? session.id,
+          timestamp: session.timestamp,
+          speaker: embedding,
+        });
         return null;
       } catch (error) {
         console.error(`Could not save the speaker vector of session ${session.id}.`, error);
@@ -74,15 +99,24 @@ export function speakerAnalysisHooks(speaker: BrowserSpeakerInference, history: 
 export async function recomputeFailedSpeakerVectors(
   store: BrowserStore,
   speaker: Pick<BrowserSpeakerInference, 'capability' | 'infer'>,
-  history: Pick<BrowserSpeakerHistory, 'saveSession'>,
+  history: Pick<BrowserSpeakerHistory, 'saveSession'>
 ): Promise<void> {
-  const failed = (await store.listJobs()).filter(job => job.status === 'done' && job.speaker_vector_error);
+  const failed = (await store.listJobs()).filter(
+    (job) => job.status === 'done' && job.speaker_vector_error
+  );
   if (!failed.length || (await speaker.capability()).state !== 'available') return;
   for (const job of failed) {
     try {
       const session = await store.getSession(job.id);
-      const embedding = await speaker.infer(new File([await store.sessionAudio(job.id)], session.filename ?? 'recording.wav'));
-      await history.saveSession({ session_id: session.id, label: session.label ?? session.filename ?? session.id, timestamp: session.timestamp, speaker: embedding });
+      const embedding = await speaker.infer(
+        new File([await store.sessionAudio(job.id)], session.filename ?? 'recording.wav')
+      );
+      await history.saveSession({
+        session_id: session.id,
+        label: session.label ?? session.filename ?? session.id,
+        timestamp: session.timestamp,
+        speaker: embedding,
+      });
       await setSpeakerVectorError(store, job.id, null);
     } catch (error) {
       console.warn(`Recomputing the speaker vector of session ${job.id} failed.`, error);

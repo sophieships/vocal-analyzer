@@ -25,14 +25,17 @@ function isRunning(pid) {
 // Polls `holds` for up to five seconds until it returns true, and returns its last answer.
 async function holdsWithin5s(holds) {
   const deadline = Date.now() + 5_000;
-  while (!holds() && Date.now() < deadline) await new Promise(next => setTimeout(next, 100));
+  while (!holds() && Date.now() < deadline) await new Promise((next) => setTimeout(next, 100));
   return holds();
 }
 
 // Starts tied-process-parent.mjs with a child that sleeps `seconds`, and returns it with the pid
 // and folder it printed and an iterator over the lines it prints after that.
 async function startParent(seconds, options) {
-  const parent = spawn(process.execPath, [PARENT, seconds], { stdio: ['ignore', 'pipe', 'inherit'], ...options });
+  const parent = spawn(process.execPath, [PARENT, seconds], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    ...options,
+  });
   const lines = createInterface({ input: parent.stdout })[Symbol.asyncIterator]();
   const { value } = await lines.next();
   return { parent, lines, ...JSON.parse(value) };
@@ -47,7 +50,7 @@ test('SIGKILL of the parent stops the child it tied to itself and removes the fo
   assert.equal(await holdsWithin5s(() => !existsSync(folder)), true);
 });
 
-test('SIGINT to the parent\'s process group stops the tied child and removes the folder', async () => {
+test("SIGINT to the parent's process group stops the tied child and removes the folder", async () => {
   const { parent, pid, folder } = await startParent('600', { detached: true });
   process.kill(-parent.pid, 'SIGINT');
   await once(parent, 'exit');

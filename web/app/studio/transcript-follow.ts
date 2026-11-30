@@ -16,17 +16,24 @@ import { el } from '../shared/dom-helpers';
 import { bandDelta, followTop, pillPlace, SCROLL_KEYS } from './transcript-follow-logic';
 
 /** The band of the screen the page keeps the playing line in, in viewport px. */
-export interface FollowBand { top: number; bottom: number }
+export interface FollowBand {
+  top: number;
+  bottom: number;
+}
 
 /** The pill's distance from the window's or band's edge. */
 const PILL_GAP = 8;
 
 /** Whether the person is typing in `node`: the caret is in it. */
 export function typing(node: EventTarget | null): boolean {
-  return node instanceof HTMLElement && (node.tagName === 'TEXTAREA' || node.tagName === 'INPUT' || node.isContentEditable);
+  return (
+    node instanceof HTMLElement &&
+    (node.tagName === 'TEXTAREA' || node.tagName === 'INPUT' || node.isContentEditable)
+  );
 }
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const reducedMotion = () =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 export class TranscriptFollow {
   /** "Follow playback", placed by the transcript after its rows. */
@@ -44,16 +51,31 @@ export class TranscriptFollow {
 
   constructor(host: HTMLElement) {
     this._host = host;
-    this.pill = el('button', { class: 'va-btn va-btn--secondary va-btn--dense va-transcript__follow', attrs: { type: 'button', hidden: '' },
-      on: { click: () => { this.attach(); this._follow(); this._place(); } } });
+    this.pill = el('button', {
+      class: 'va-btn va-btn--secondary va-btn--dense va-transcript__follow',
+      attrs: { type: 'button', hidden: '' },
+      on: {
+        click: () => {
+          this.attach();
+          this._follow();
+          this._place();
+        },
+      },
+    });
     const scrolled = (event: Event) => {
       const by = this._scroller();
-      if (by === 'page' || (by === 'list' && this._list!.contains(event.target as Node))) this._detach();
+      if (by === 'page' || (by === 'list' && this._list!.contains(event.target as Node)))
+        this._detach();
     };
-    for (const type of ['wheel', 'touchmove'] as const) document.addEventListener(type, scrolled, { passive: true });
-    document.addEventListener('keydown', event => { if (SCROLL_KEYS.has(event.key) && !typing(event.target)) scrolled(event); });
+    for (const type of ['wheel', 'touchmove'] as const)
+      document.addEventListener(type, scrolled, { passive: true });
+    document.addEventListener('keydown', (event) => {
+      if (SCROLL_KEYS.has(event.key) && !typing(event.target)) scrolled(event);
+    });
     // A press on the window's own box is on its scrollbar; the rows cover the rest of it.
-    host.addEventListener('pointerdown', event => { if (event.target === this._list && this._scroller() === 'list') this._detach(); });
+    host.addEventListener('pointerdown', (event) => {
+      if (event.target === this._list && this._scroller() === 'list') this._detach();
+    });
   }
 
   /** The list the rows are in, after each render. */
@@ -62,7 +84,9 @@ export class TranscriptFollow {
     this._line = null;
     this._shown = '';
   }
-  setBand(band: () => FollowBand | null) { this._band = band; }
+  setBand(band: () => FollowBand | null) {
+    this._band = band;
+  }
   setPlaying(on: boolean) {
     this._playing = on;
     this._place();
@@ -115,7 +139,12 @@ export class TranscriptFollow {
   _lineTop(by: 'list' | 'page', line: HTMLElement) {
     if (by === 'page') return Math.round(line.getBoundingClientRect().top + window.scrollY);
     const list = this._list!;
-    return Math.round(line.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop + list.scrollTop);
+    return Math.round(
+      line.getBoundingClientRect().top -
+        list.getBoundingClientRect().top -
+        list.clientTop +
+        list.scrollTop
+    );
   }
 
   _follow() {
@@ -134,7 +163,10 @@ export class TranscriptFollow {
       else list.scrollTop = next;
       return;
     }
-    window.scrollBy({ top: bandDelta(target.line.getBoundingClientRect().top, this._band()!), behavior });
+    window.scrollBy({
+      top: bandDelta(target.line.getBoundingClientRect().top, this._band()!),
+      behavior,
+    });
   }
 
   _place() {
@@ -147,12 +179,22 @@ export class TranscriptFollow {
     }
     const view = by === 'list' ? this._list!.getBoundingClientRect() : this._band()!;
     const place = pillPlace(target.row.getBoundingClientRect(), view);
-    const key = [by, place.edge, place.arrow, target.start, Math.round(view.top), Math.round(view.bottom)].join();
+    const key = [
+      by,
+      place.edge,
+      place.arrow,
+      target.start,
+      Math.round(view.top),
+      Math.round(view.bottom),
+    ].join();
     if (key === this._shown) return;
     this._shown = key;
     const time = clock(target.start) ?? '0:00';
-    this.pill.replaceChildren(...(place.arrow ? [icon(place.arrow === 'up' ? 'arrow-up' : 'arrow-down', 16)] : []),
-      el('span', { text: 'Follow playback' }), el('span', { class: 'va-transcript__follow-time', text: time }));
+    this.pill.replaceChildren(
+      ...(place.arrow ? [icon(place.arrow === 'up' ? 'arrow-up' : 'arrow-down', 16)] : []),
+      el('span', { text: 'Follow playback' }),
+      el('span', { class: 'va-transcript__follow-time', text: time })
+    );
     this.pill.setAttribute('aria-label', 'Follow playback, ' + time);
     this.pill.dataset.edge = place.edge;
     this.pill.toggleAttribute('data-page', by === 'page');
@@ -161,6 +203,7 @@ export class TranscriptFollow {
     // Against the window inside the transcript section, or fixed against the page's band.
     const top = by === 'list' ? this._list!.offsetTop : view.top;
     const length = by === 'list' ? this._list!.clientHeight : view.bottom - view.top;
-    this.pill.style.top = Math.round(place.edge === 'top' ? top + PILL_GAP : top + length - PILL_GAP - height) + 'px';
+    this.pill.style.top =
+      Math.round(place.edge === 'top' ? top + PILL_GAP : top + length - PILL_GAP - height) + 'px';
   }
 }

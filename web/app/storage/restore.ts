@@ -30,7 +30,10 @@ import { plan, summary, type RestorePlan, type RestoreSummary } from './restore-
 type Preferences = PreferencesSnapshot['value'];
 type AppConfig = Contracts['AppConfig'];
 /** What an undo removed, and the replaced preference sections and settings it kept because they changed after the restore. */
-export interface RestoreUndo { removed: { recordings: number; practice_records: number; speaker_references: number }; kept: string[] }
+export interface RestoreUndo {
+  removed: { recordings: number; practice_records: number; speaker_references: number };
+  kept: string[];
+}
 
 const JOURNAL_KEY = 'last-restore';
 /** How long after a restore its undo is allowed: the 8 s undo bar plus margin for a slow request. */
@@ -54,44 +57,119 @@ interface RestoreJournal {
   config: { stored: boolean; before: AppConfig; after: AppConfig };
 }
 
-const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.' };
-const RESTORE_STORES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'staging', 'preferences', 'settings'] as const;
+const NOT_ANALYZED = {
+  code: 'NOT_ANALYZED',
+  message:
+    'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.',
+};
+const RESTORE_STORES = [
+  'sessions',
+  'session_summaries',
+  'jobs',
+  'tombstones',
+  'practice_tombstones',
+  'staging',
+  'preferences',
+  'settings',
+] as const;
 
 /** Makes the change `planned` describes inside `tx`, with the journal that undoes it. */
-async function apply(tx: StoreTransaction, store: BrowserStore, planned: RestorePlan, staged: Map<string, string>): Promise<void> {
+async function apply(
+  tx: StoreTransaction,
+  store: BrowserStore,
+  planned: RestorePlan,
+  staged: Map<string, string>
+): Promise<void> {
   const { accepted, acceptedJobs } = planned;
-  const used = new Set([...accepted, ...acceptedJobs].map(row => row.audioId).filter((id): id is string => !!id));
-  await store.publishStaged(tx, [...used].map(id => staged.get(id)!));
+  const used = new Set(
+    [...accepted, ...acceptedJobs].map((row) => row.audioId).filter((id): id is string => !!id)
+  );
+  await store.publishStaged(
+    tx,
+    [...used].map((id) => staged.get(id)!)
+  );
   for (const row of accepted) {
-    await request(tx.objectStore('sessions').add({ ...currentSessionRow(row, 'reject'), audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
+    await request(
+      tx.objectStore('sessions').add(
+        {
+          ...currentSessionRow(row, 'reject'),
+          audioId: row.audioId ? staged.get(row.audioId)! : null,
+        },
+        row.session.id
+      )
+    );
     await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
   }
   // No analysis runs for a restored job. One that was queued, running or held comes back as an
   // error, which Studio's library shows as a Couldn't finish row with Try again; take recovery looks for held
   // jobs only at startup, so a held one would stay hidden until a reload.
   for (const row of acceptedJobs) {
-    const job = row.job.status === 'error' ? row.job : { ...row.job, status: 'error' as const, error: NOT_ANALYZED };
-    await request(tx.objectStore('jobs').add({ ...row, job, audioId: staged.get(row.audioId)!, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
+    const job =
+      row.job.status === 'error'
+        ? row.job
+        : { ...row.job, status: 'error' as const, error: NOT_ANALYZED };
+    await request(
+      tx.objectStore('jobs').add(
+        {
+          ...row,
+          job,
+          audioId: staged.get(row.audioId)!,
+          generation: 0,
+          owner: null,
+          leaseUntil: 0,
+        } satisfies StoredJob,
+        job.id
+      )
+    );
   }
   const settings = tx.objectStore('settings');
   for (const { key, value } of planned.practice) await request(settings.add(value, key));
   const { references, embeddings, preferences, config } = planned;
-  if (references.added.length) await request(settings.put([...(references.local as unknown[] | undefined ?? []), ...references.added], REFERENCES_KEY));
-  if (embeddings.added.length) await request(settings.put([...(embeddings.local as unknown[] | undefined ?? []), ...embeddings.added], EMBEDDINGS_KEY));
+  if (references.added.length)
+    await request(
+      settings.put(
+        [...((references.local as unknown[] | undefined) ?? []), ...references.added],
+        REFERENCES_KEY
+      )
+    );
+  if (embeddings.added.length)
+    await request(
+      settings.put(
+        [...((embeddings.local as unknown[] | undefined) ?? []), ...embeddings.added],
+        EMBEDDINGS_KEY
+      )
+    );
   const prefs = tx.objectStore('preferences');
-  if (planned.replaced.some(name => name.startsWith('preferences.'))) {
-    await request(prefs.put({ revision: preferences.revision + 1, value: preferences.after } satisfies PreferencesSnapshot, 'current'));
+  if (planned.replaced.some((name) => name.startsWith('preferences.'))) {
+    await request(
+      prefs.put(
+        {
+          revision: preferences.revision + 1,
+          value: preferences.after,
+        } satisfies PreferencesSnapshot,
+        'current'
+      )
+    );
   }
-  if (planned.replaced.some(name => name.startsWith('settings.'))) await request(settings.put(config.after, 'app-config'));
+  if (planned.replaced.some((name) => name.startsWith('settings.')))
+    await request(settings.put(config.after, 'app-config'));
   for (const [original, id] of staged) {
-    if (!used.has(original)) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 }, id));
+    if (!used.has(original))
+      await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 }, id));
   }
   const journal: RestoreJournal = {
-    version: 1, created_at: new Date(store.now()).toISOString(), applied_at: new Date(store.now()).toISOString(),
-    sessions: accepted.map(row => row.session.id),
-    jobs: acceptedJobs.map(row => row.job.id),
-    practice_records: planned.practice.map(({ key }) => key.slice(RECORD_KEY_PREFIX.PracticeRecord.length)),
-    references: references.added.map(row => ({ name: row.name, created_at: typeof row.created_at === 'string' ? row.created_at : '' })),
+    version: 1,
+    created_at: new Date(store.now()).toISOString(),
+    applied_at: new Date(store.now()).toISOString(),
+    sessions: accepted.map((row) => row.session.id),
+    jobs: acceptedJobs.map((row) => row.job.id),
+    practice_records: planned.practice.map(({ key }) =>
+      key.slice(RECORD_KEY_PREFIX.PracticeRecord.length)
+    ),
+    references: references.added.map((row) => ({
+      name: row.name,
+      created_at: typeof row.created_at === 'string' ? row.created_at : '',
+    })),
     replaced: planned.replaced,
     preferences: { before: preferences.before, after: preferences.after },
     config,
@@ -100,7 +178,10 @@ async function apply(tx: StoreTransaction, store: BrowserStore, planned: Restore
 }
 
 function changedEverything(store: BrowserStore) {
-  store.changed({ kind: 'sessions' }); store.changed({ kind: 'jobs' }); store.changed({ kind: 'preferences' }); store.changed({ kind: 'settings' });
+  store.changed({ kind: 'sessions' });
+  store.changed({ kind: 'jobs' });
+  store.changed({ kind: 'preferences' });
+  store.changed({ kind: 'settings' });
 }
 
 /**
@@ -109,22 +190,31 @@ function changedEverything(store: BrowserStore) {
  * refused, and then nothing changes.
  */
 export async function restoreArchive(
-  store: BrowserStore, blob: Blob, options: { dryRun?: boolean; duplicates?: 'error' | 'skip' } = {},
+  store: BrowserStore,
+  blob: Blob,
+  options: { dryRun?: boolean; duplicates?: 'error' | 'skip' } = {}
 ): Promise<RestoreSummary> {
   const { manifest, artifacts } = await readArchive(blob);
   const duplicates = options.duplicates ?? 'error';
   if (options.dryRun) {
-    return transaction(store.database, [...RESTORE_STORES], 'readonly', async tx => summary(await plan(tx, manifest, duplicates), true, manifest));
+    return transaction(store.database, [...RESTORE_STORES], 'readonly', async (tx) =>
+      summary(await plan(tx, manifest, duplicates), true, manifest)
+    );
   }
   const staged = new Map<string, string>();
   let published = false;
   try {
     for (const [id, artifact] of artifacts) staged.set(id, await store.stageBlob(artifact));
-    const result = await transaction(store.database, [...RESTORE_STORES], 'readwrite', async tx => {
-      const planned = await plan(tx, manifest, duplicates);
-      await apply(tx, store, planned, staged);
-      return summary(planned, false, manifest);
-    });
+    const result = await transaction(
+      store.database,
+      [...RESTORE_STORES],
+      'readwrite',
+      async (tx) => {
+        const planned = await plan(tx, manifest, duplicates);
+        await apply(tx, store, planned, staged);
+        return summary(planned, false, manifest);
+      }
+    );
     published = true;
     changedEverything(store);
     return result;
@@ -138,80 +228,120 @@ const EXPIRED = 'expired';
 
 /** The journal to undo, or EXPIRED when its undo window has passed at `now`. */
 function readJournal(value: unknown, now: number): RestoreJournal | typeof EXPIRED {
-  if (value === undefined) throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'There is no restore to undo.', 404);
+  if (value === undefined)
+    throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'There is no restore to undo.', 404);
   if ((value as { version?: unknown }).version !== 1) {
-    throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'This restore was made by a newer version of the app, so it cannot be undone here.', 409);
+    throw new ApplicationError(
+      'RESTORE_UNDO_UNAVAILABLE',
+      'This restore was made by a newer version of the app, so it cannot be undone here.',
+      409
+    );
   }
   const journal = value as RestoreJournal;
   const appliedAt = journal.applied_at === undefined ? NaN : Date.parse(journal.applied_at);
-  return Number.isNaN(appliedAt) || now - appliedAt > RESTORE_UNDO_WINDOW_S * 1000 ? EXPIRED : journal;
+  return Number.isNaN(appliedAt) || now - appliedAt > RESTORE_UNDO_WINDOW_S * 1000
+    ? EXPIRED
+    : journal;
 }
 
 /** Undoes the last restore: removes what it added and puts back the preferences and settings it replaced, except one changed since. */
 export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
-  const result = await transaction(store.database, [...SESSION_DELETE_STORES, 'preferences'], 'readwrite', async tx => {
-    const prefs = tx.objectStore('preferences'), settings = tx.objectStore('settings');
-    const journal = readJournal(await request(prefs.get(JOURNAL_KEY)), store.now());
-    if (journal === EXPIRED) {
-      await request(prefs.delete(JOURNAL_KEY));
-      return EXPIRED;
-    }
-    const removed = { recordings: 0, practice_records: 0, speaker_references: 0 };
-    // A recording deleted since the restore is already gone, and its tombstone stays.
-    for (const id of journal.sessions) {
-      if (await request(tx.objectStore('sessions').get(id)) === undefined) continue;
-      await deleteSessionRows(tx, id, null);
-      removed.recordings++;
-    }
-    for (const id of journal.jobs) {
-      const job = await request(tx.objectStore('jobs').get(id));
-      if (!job) continue;
-      await deleteSessionRows(tx, job.sessionId, null);
-      removed.recordings++;
-    }
-    for (const id of journal.practice_records) {
-      const key = RECORD_KEY_PREFIX.PracticeRecord + id;
-      if (await request(settings.get(key)) === undefined) continue;
-      await request(settings.delete(key));
-      removed.practice_records++;
-    }
-    const added = new Set(journal.references.map(row => JSON.stringify(tombstoneKey.speakerReference(row))));
-    const references: unknown = await request(settings.get(REFERENCES_KEY));
-    if (Array.isArray(references)) {
-      const left = references.filter((row: Parameters<typeof tombstoneKey.speakerReference>[0]) =>
-        !added.has(JSON.stringify(tombstoneKey.speakerReference(row))));
-      removed.speaker_references = references.length - left.length;
-      if (removed.speaker_references) await request(settings.put(left, REFERENCES_KEY));
-    }
-
-    const kept: string[] = [];
-    const snapshot: PreferencesSnapshot | undefined = await request(prefs.get('current'));
-    const preferences = snapshot?.value ?? { schema_version: 2 as const };
-    let value: Record<string, unknown> = { ...preferences };
-    const stored = await request(settings.get('app-config')) as AppConfig | undefined;
-    let config = stored ?? journal.config.before;
-    for (const name of journal.replaced) {
-      const [kind, key] = name.split('.') as ['preferences' | 'settings', string];
-      if (kind === 'preferences') {
-        const section = key as keyof Preferences;
-        if (!same(preferences[section], journal.preferences.after[section])) { kept.push(name); continue; }
-        const { [section]: _, ...rest } = value;
-        value = journal.preferences.before[section] === undefined ? rest : { ...rest, [section]: journal.preferences.before[section] };
-      } else if (stored && !same(readSetting(key, stored), readSetting(key, journal.config.after))) {
-        kept.push(name);
-      } else {
-        config = copySetting(key, journal.config.before, config);
+  const result = await transaction(
+    store.database,
+    [...SESSION_DELETE_STORES, 'preferences'],
+    'readwrite',
+    async (tx) => {
+      const prefs = tx.objectStore('preferences'),
+        settings = tx.objectStore('settings');
+      const journal = readJournal(await request(prefs.get(JOURNAL_KEY)), store.now());
+      if (journal === EXPIRED) {
+        await request(prefs.delete(JOURNAL_KEY));
+        return EXPIRED;
       }
+      const removed = { recordings: 0, practice_records: 0, speaker_references: 0 };
+      // A recording deleted since the restore is already gone, and its tombstone stays.
+      for (const id of journal.sessions) {
+        if ((await request(tx.objectStore('sessions').get(id))) === undefined) continue;
+        await deleteSessionRows(tx, id, null);
+        removed.recordings++;
+      }
+      for (const id of journal.jobs) {
+        const job = await request(tx.objectStore('jobs').get(id));
+        if (!job) continue;
+        await deleteSessionRows(tx, job.sessionId, null);
+        removed.recordings++;
+      }
+      for (const id of journal.practice_records) {
+        const key = RECORD_KEY_PREFIX.PracticeRecord + id;
+        if ((await request(settings.get(key))) === undefined) continue;
+        await request(settings.delete(key));
+        removed.practice_records++;
+      }
+      const added = new Set(
+        journal.references.map((row) => JSON.stringify(tombstoneKey.speakerReference(row)))
+      );
+      const references: unknown = await request(settings.get(REFERENCES_KEY));
+      if (Array.isArray(references)) {
+        const left = references.filter(
+          (row: Parameters<typeof tombstoneKey.speakerReference>[0]) =>
+            !added.has(JSON.stringify(tombstoneKey.speakerReference(row)))
+        );
+        removed.speaker_references = references.length - left.length;
+        if (removed.speaker_references) await request(settings.put(left, REFERENCES_KEY));
+      }
+
+      const kept: string[] = [];
+      const snapshot: PreferencesSnapshot | undefined = await request(prefs.get('current'));
+      const preferences = snapshot?.value ?? { schema_version: 2 as const };
+      let value: Record<string, unknown> = { ...preferences };
+      const stored = (await request(settings.get('app-config'))) as AppConfig | undefined;
+      let config = stored ?? journal.config.before;
+      for (const name of journal.replaced) {
+        const [kind, key] = name.split('.') as ['preferences' | 'settings', string];
+        if (kind === 'preferences') {
+          const section = key as keyof Preferences;
+          if (!same(preferences[section], journal.preferences.after[section])) {
+            kept.push(name);
+            continue;
+          }
+          const { [section]: _, ...rest } = value;
+          value =
+            journal.preferences.before[section] === undefined
+              ? rest
+              : { ...rest, [section]: journal.preferences.before[section] };
+        } else if (
+          stored &&
+          !same(readSetting(key, stored), readSetting(key, journal.config.after))
+        ) {
+          kept.push(name);
+        } else {
+          config = copySetting(key, journal.config.before, config);
+        }
+      }
+      if (!same(value, preferences)) {
+        await request(
+          prefs.put(
+            {
+              revision: (snapshot?.revision ?? 0) + 1,
+              value: validatePreferences(value),
+            } satisfies PreferencesSnapshot,
+            'current'
+          )
+        );
+      }
+      if (!journal.config.stored && same(config, journal.config.before))
+        await request(settings.delete('app-config'));
+      else if (!same(config, stored)) await request(settings.put(config, 'app-config'));
+      await request(prefs.delete(JOURNAL_KEY));
+      return { removed, kept };
     }
-    if (!same(value, preferences)) {
-      await request(prefs.put({ revision: (snapshot?.revision ?? 0) + 1, value: validatePreferences(value) } satisfies PreferencesSnapshot, 'current'));
-    }
-    if (!journal.config.stored && same(config, journal.config.before)) await request(settings.delete('app-config'));
-    else if (!same(config, stored)) await request(settings.put(config, 'app-config'));
-    await request(prefs.delete(JOURNAL_KEY));
-    return { removed, kept };
-  });
-  if (result === EXPIRED) throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'This restore is kept and can no longer be undone.', 409);
+  );
+  if (result === EXPIRED)
+    throw new ApplicationError(
+      'RESTORE_UNDO_UNAVAILABLE',
+      'This restore is kept and can no longer be undone.',
+      409
+    );
   changedEverything(store);
   await store.collectGarbage();
   return result;

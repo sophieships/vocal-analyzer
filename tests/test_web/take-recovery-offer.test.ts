@@ -11,74 +11,132 @@ import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import type { TakeRecovery } from '../../web/app/application/take-recovery';
 import { context, storage } from './take-context-fixture';
 
-const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
+  'jsdom'
+);
 const { window } = new JSDOM('<body><header></header></body>', { url: 'https://app.test/' });
 Object.assign(globalThis, { window, document: window.document, indexedDB: new IDBFactory() });
 
-test('an interrupted Practice take whose log never got its job id and an interrupted recording give exactly two offers', async t => {
+test('an interrupted Practice take whose log never got its job id and an interrupted recording give exactly two offers', async (t) => {
   const { installApplication, installDevice } = await import('../../web/app/application/bootstrap');
   const { practiceTakeLog } = await import('../../web/app/practice-take-log');
   const { TakeLog } = await import('../../web/app/storage/takes');
   const { store, app } = await storage(t);
   installApplication(app);
-  installDevice(createDeviceOperations({
-    store, packages: {} as PackageInstaller, release: {} as RuntimeRelease, watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, speaker: {} as BrowserSpeakerInference,
-    locks: null, now: () => Date.now() + 11 * 60_000,
-  }));
+  installDevice(
+    createDeviceOperations({
+      store,
+      packages: {} as PackageInstaller,
+      release: {} as RuntimeRelease,
+      watchRuntimeDownload: () => () => {},
+      downloadRuntime: async () => {},
+      speaker: {} as BrowserSpeakerInference,
+      locks: null,
+      now: () => Date.now() + 11 * 60_000,
+    })
+  );
   // Practice logs the take, the worker holds its recording under the take's record id, and the
   // tab closes before the log learns the job id.
   const take = context();
   const log = await practiceTakeLog();
-  const writer = await log.open(take, { sampleRate: 8000, maxSamples: 800_000, settings: {}, label: 'Practice — Pitch glide' }, () => {});
+  const writer = await log.open(
+    take,
+    { sampleRate: 8000, maxSamples: 800_000, settings: {}, label: 'Practice — Pitch glide' },
+    () => {}
+  );
   writer.append(new ArrayBuffer(3 * 8000 * 2));
-  await app.finalizeRecording(recordingFile([new ArrayBuffer(3 * 8000 * 2)], 3 * 8000, 8000, 'realtime-session.wav'), {}, 'hold', 'Practice — Pitch glide', take.record_id);
+  await app.finalizeRecording(
+    recordingFile([new ArrayBuffer(3 * 8000 * 2)], 3 * 8000, 8000, 'realtime-session.wav'),
+    {},
+    'hold',
+    'Practice — Pitch glide',
+    take.record_id
+  );
   await writer.close();
   // A browser-release recording in the same log, whose tab closed while it recorded.
   assert.ok(log instanceof TakeLog);
-  const recording = log.begin({ sampleRate: 8000, maxSamples: 800_000, settings: {}, label: null }, () => {});
+  const recording = log.begin(
+    { sampleRate: 8000, maxSamples: 800_000, settings: {}, label: null },
+    () => {}
+  );
   recording.append(new ArrayBuffer(2 * 8000 * 2));
   await recording.close();
 
   await import('../../web/app/take-recovery');
-  for (let i = 0; i < 200 && !document.querySelector('[aria-label="Unsaved recordings"]'); i += 1) await new Promise(r => setTimeout(r, 10));
+  for (let i = 0; i < 200 && !document.querySelector('[aria-label="Unsaved recordings"]'); i += 1)
+    await new Promise((r) => setTimeout(r, 10));
   const region = document.querySelector('[aria-label="Unsaved recordings"]');
   assert.ok(region, 'the unsaved take is offered');
-  const rows = [...region.firstElementChild!.children].map(row => row.querySelector('p')!.textContent!);
+  const rows = [...region.firstElementChild!.children].map(
+    (row) => row.querySelector('p')!.textContent!
+  );
   assert.equal(rows.length, 2);
-  assert.match(rows[0], /^A live take \(Practice — Pitch glide\) from .+, 0:03 long, was recorded but not saved\.$/);
+  assert.match(
+    rows[0],
+    /^A live take \(Practice — Pitch glide\) from .+, 0:03 long, was recorded but not saved\.$/
+  );
   assert.match(rows[1], /^A live take from .+, 0:02 long, was recorded but not saved\.$/);
 });
 
 test('a take whose record was deleted is offered for Download and Discard only', async () => {
   const { interruptedTake, renderTakeRecovery } = await import('../../web/app/take-recovery');
-  const take = interruptedTake({ id: 'gone', startedAt: null, durationSeconds: 3, label: null, savable: true, deleted: true },
-    { save: async () => { throw new Error('unused'); } } as unknown as TakeRecovery);
+  const take = interruptedTake(
+    { id: 'gone', startedAt: null, durationSeconds: 3, label: null, savable: true, deleted: true },
+    {
+      save: async () => {
+        throw new Error('unused');
+      },
+    } as unknown as TakeRecovery
+  );
   assert.equal(take.save, null);
-  assert.equal(take.description, "A live take, 0:03 long, was found. This take's record was deleted, so it can't be saved again.");
+  assert.equal(
+    take.description,
+    "A live take, 0:03 long, was found. This take's record was deleted, so it can't be saved again."
+  );
   const region = renderTakeRecovery([take])!;
-  assert.deepEqual([...region.querySelectorAll('button')].map(button => button.textContent), ['Download', 'Discard']);
+  assert.deepEqual(
+    [...region.querySelectorAll('button')].map((button) => button.textContent),
+    ['Download', 'Discard']
+  );
 });
 
 test('a Save refused because the record was deleted leaves Download and Discard', async () => {
   const { ApplicationError } = await import('../../web/app/application/contracts');
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
-  const region = renderTakeRecovery([{
-    description: 'A live take was recorded but not saved.',
-    save: async () => { throw new ApplicationError('practice_record_deleted', 'deleted', 409); },
-    download: async () => { throw new Error('unused'); },
-    discard: async () => {},
-  }])!;
-  [...region.querySelectorAll('button')].find(button => button.textContent === 'Save and analyze')!.click();
-  for (let i = 0; i < 100 && region.querySelectorAll('button').length === 3; i += 1) await new Promise(r => setTimeout(r, 1));
-  assert.deepEqual([...region.querySelectorAll('button')].map(button => button.textContent), ['Download', 'Discard']);
+  const region = renderTakeRecovery([
+    {
+      description: 'A live take was recorded but not saved.',
+      save: async () => {
+        throw new ApplicationError('practice_record_deleted', 'deleted', 409);
+      },
+      download: async () => {
+        throw new Error('unused');
+      },
+      discard: async () => {},
+    },
+  ])!;
+  [...region.querySelectorAll('button')]
+    .find((button) => button.textContent === 'Save and analyze')!
+    .click();
+  for (let i = 0; i < 100 && region.querySelectorAll('button').length === 3; i += 1)
+    await new Promise((r) => setTimeout(r, 1));
+  assert.deepEqual(
+    [...region.querySelectorAll('button')].map((button) => button.textContent),
+    ['Download', 'Discard']
+  );
 });
 
 test('a take started at 00:29 local time reads "12:29 am", as the recording rows write the time', async () => {
   const { interruptedTake } = await import('../../web/app/take-recovery');
   const startedAt = new Date(new Date().getFullYear(), 9, 11, 0, 29).toISOString();
-  const take = interruptedTake({ id: 'late', startedAt, durationSeconds: 3, label: null, savable: true, deleted: false },
-    {} as unknown as TakeRecovery);
-  assert.equal(take.description, 'A live take from Oct 11, 12:29 am, 0:03 long, was recorded but not saved.');
+  const take = interruptedTake(
+    { id: 'late', startedAt, durationSeconds: 3, label: null, savable: true, deleted: false },
+    {} as unknown as TakeRecovery
+  );
+  assert.equal(
+    take.description,
+    'A live take from Oct 11, 12:29 am, 0:03 long, was recorded but not saved.'
+  );
 });
 
 // SYSTEM-STATES.md "Take recovery": Discard and Remove from this browser act at once with the undo
@@ -86,25 +144,40 @@ test('a take started at 00:29 local time reads "12:29 am", as the recording rows
 async function offerWithUndo(downloadFirst: boolean) {
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
   const discards: string[] = [];
-  const region = renderTakeRecovery([{
-    description: 'A live take was recorded but not saved.',
-    save: null,
-    download: async () => ({ url: 'blob:take', release() {}, filename: 'unsaved-take.wav' }),
-    discard: async () => { discards.push('discard'); },
-  }])!;
+  const region = renderTakeRecovery([
+    {
+      description: 'A live take was recorded but not saved.',
+      save: null,
+      download: async () => ({ url: 'blob:take', release() {}, filename: 'unsaved-take.wav' }),
+      discard: async () => {
+        discards.push('discard');
+      },
+    },
+  ])!;
   document.body.appendChild(region);
   // jsdom cannot follow the download link.
-  document.addEventListener('click', event => { if ((event.target as HTMLElement).tagName === 'A') event.preventDefault(); }, true);
-  const buttonNamed = (label: string) => [...region.querySelectorAll('button')].find(button => button.textContent === label)!;
+  document.addEventListener(
+    'click',
+    (event) => {
+      if ((event.target as HTMLElement).tagName === 'A') event.preventDefault();
+    },
+    true
+  );
+  const buttonNamed = (label: string) =>
+    [...region.querySelectorAll('button')].find((button) => button.textContent === label)!;
   if (downloadFirst) {
     buttonNamed('Download').click();
-    for (let i = 0; i < 100 && !buttonNamed('Remove from this browser'); i += 1) await new Promise(r => setTimeout(r, 1));
+    for (let i = 0; i < 100 && !buttonNamed('Remove from this browser'); i += 1)
+      await new Promise((r) => setTimeout(r, 1));
   }
   const bar = () => document.querySelector<HTMLElement>('.va-undo');
   const shown = () => ({
     sheet: !!document.querySelector('.va-confirm'),
     bar: bar() && !bar()!.hidden ? bar()!.querySelector('.va-undo__text')!.textContent : null,
-    offerShown: region.isConnected && !region.hidden && !(region.querySelector('.va-notice') as HTMLElement).hidden,
+    offerShown:
+      region.isConnected &&
+      !region.hidden &&
+      !(region.querySelector('.va-notice') as HTMLElement).hidden,
     discards: [...discards],
   });
   return { region, buttonNamed, bar, shown, discards };
@@ -117,15 +190,28 @@ for (const [label, downloadFirst, message] of [
   test(`${label} shows the undo bar with no sheet, Undo brings the offer back, and the take goes once the bar ends`, async () => {
     const offer = await offerWithUndo(downloadFirst);
     offer.buttonNamed(label).click();
-    await new Promise(r => setTimeout(r, 0));
-    assert.deepEqual(offer.shown(), { sheet: false, bar: message, offerShown: false, discards: [] });
-    [...offer.bar()!.querySelectorAll('button')].find(button => button.textContent === 'Undo')!.click();
-    await new Promise(r => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(offer.shown(), {
+      sheet: false,
+      bar: message,
+      offerShown: false,
+      discards: [],
+    });
+    [...offer.bar()!.querySelectorAll('button')]
+      .find((button) => button.textContent === 'Undo')!
+      .click();
+    await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(offer.shown(), { sheet: false, bar: null, offerShown: true, discards: [] });
     offer.buttonNamed(label).click();
     window.dispatchEvent(new window.Event('pagehide'));
-    for (let i = 0; i < 100 && offer.region.isConnected; i += 1) await new Promise(r => setTimeout(r, 1));
-    assert.deepEqual(offer.shown(), { sheet: false, bar: null, offerShown: false, discards: ['discard'] });
+    for (let i = 0; i < 100 && offer.region.isConnected; i += 1)
+      await new Promise((r) => setTimeout(r, 1));
+    assert.deepEqual(offer.shown(), {
+      sheet: false,
+      bar: null,
+      offerShown: false,
+      discards: ['discard'],
+    });
     assert.equal(offer.region.isConnected, false);
   });
 }

@@ -7,10 +7,14 @@ const area = { top: 100, bottom: 400 };
 
 test('the popover goes under the word while it fits there', () => {
   assert.equal(heardAbove({ top: 300, bottom: 320 }, 60, area), false);
-  assert.equal(heardAbove({ top: 316, bottom: 336 }, 60, area), false, 'its foot at 400 px exactly');
+  assert.equal(
+    heardAbove({ top: 316, bottom: 336 }, 60, area),
+    false,
+    'its foot at 400 px exactly'
+  );
 });
 
-test('in the window\'s last row the popover goes above the word', () => {
+test("in the window's last row the popover goes above the word", () => {
   assert.equal(heardAbove({ top: 360, bottom: 380 }, 60, area), true);
 });
 

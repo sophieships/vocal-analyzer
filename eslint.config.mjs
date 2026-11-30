@@ -1,24 +1,31 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { findVariable, getPropertyName } from "@eslint-community/eslint-utils";
-import { defineConfig } from "eslint/config";
-import tseslint from "typescript-eslint";
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { findVariable, getPropertyName } from '@eslint-community/eslint-utils';
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
 
-const rawHtmlMessage = "Build DOM with createElement, textContent and setAttribute.";
-const rawHtmlSetters = ["innerHTML", "outerHTML"];
-const rawHtmlProperties = [...rawHtmlSetters, "insertAdjacentHTML"];
-const documentProperties = ["document", "ownerDocument", "contentDocument"];
+const rawHtmlMessage = 'Build DOM with createElement, textContent and setAttribute.';
+const rawHtmlSetters = ['innerHTML', 'outerHTML'];
+const rawHtmlProperties = [...rawHtmlSetters, 'insertAdjacentHTML'];
+const documentProperties = ['document', 'ownerDocument', 'contentDocument'];
 
-const lifecycleBaseline = readFileSync(new URL("./web/legacy-lifecycles.txt", import.meta.url), "utf8");
+const lifecycleBaseline = readFileSync(
+  new URL('./web/legacy-lifecycles.txt', import.meta.url),
+  'utf8'
+);
 const legacyLifecycles = [...lifecycleBaseline.matchAll(/^(web\/app\/[^:\s]+)(?::(\w+))? /gm)];
-const appFiles = ["web/app/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
-const factorySelector = ':matches(FunctionDeclaration, VariableDeclarator[init.type=/FunctionExpression$/])[id.name=/^create.+Machine$/]';
-const sharedMachineModule = resolve(import.meta.dirname, "web/app/shared/machine");
+const appFiles = ['web/app/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
+const factorySelector =
+  ':matches(FunctionDeclaration, VariableDeclarator[init.type=/FunctionExpression$/])[id.name=/^create.+Machine$/]';
+const sharedMachineModule = resolve(import.meta.dirname, 'web/app/shared/machine');
 
 const requireMachineFactory = {
   meta: {
-    schema: [{ type: "string" }],
-    messages: { useMachine: "Build lifecycle factories on createMachine from web/app/shared/machine.ts (ADR 0011)." },
+    schema: [{ type: 'string' }],
+    messages: {
+      useMachine:
+        'Build lifecycle factories on createMachine from web/app/shared/machine.ts (ADR 0011).',
+    },
   },
   create(context) {
     const { sourceCode } = context;
@@ -27,27 +34,34 @@ const requireMachineFactory = {
     return {
       [factorySelector](node) {
         if (node.id.name !== exemptFactory) {
-          unchecked.set(node.type === "VariableDeclarator" ? node.init : node, node);
+          unchecked.set(node.type === 'VariableDeclarator' ? node.init : node, node);
         }
       },
       CallExpression(node) {
-        if (!unchecked.size || node.callee.type !== "Identifier") return;
+        if (!unchecked.size || node.callee.type !== 'Identifier') return;
         const ancestors = sourceCode.getAncestors(node);
-        if (!ancestors.some(ancestor => unchecked.has(ancestor))) return;
+        if (!ancestors.some((ancestor) => unchecked.has(ancestor))) return;
 
         const binding = findVariable(sourceCode.getScope(node), node.callee)?.defs[0];
-        if (binding?.type !== "ImportBinding" || binding.node.type !== "ImportSpecifier"
-          || binding.node.imported.name !== "createMachine") return;
+        if (
+          binding?.type !== 'ImportBinding' ||
+          binding.node.type !== 'ImportSpecifier' ||
+          binding.node.imported.name !== 'createMachine'
+        )
+          return;
 
         const specifier = binding.parent.source.value;
         if (!/^\.\.?\//.test(specifier)) return;
         const importedModule = resolve(dirname(context.physicalFilename), specifier);
-        if (importedModule === sharedMachineModule || importedModule === `${sharedMachineModule}.ts`) {
+        if (
+          importedModule === sharedMachineModule ||
+          importedModule === `${sharedMachineModule}.ts`
+        ) {
           for (const ancestor of ancestors) unchecked.delete(ancestor);
         }
       },
-      "Program:exit"() {
-        for (const node of unchecked.values()) context.report({ node, messageId: "useMachine" });
+      'Program:exit'() {
+        for (const node of unchecked.values()) context.report({ node, messageId: 'useMachine' });
       },
     };
   },
@@ -63,8 +77,10 @@ function handlerScope(reference, owner) {
 
 function controlsBranch(identifier) {
   let expression = identifier;
-  while (expression.parent.type === "LogicalExpression"
-    || (expression.parent.type === "UnaryExpression" && expression.parent.operator === "!")) {
+  while (
+    expression.parent.type === 'LogicalExpression' ||
+    (expression.parent.type === 'UnaryExpression' && expression.parent.operator === '!')
+  ) {
     expression = expression.parent;
   }
   return expression.parent.test === expression;
@@ -86,20 +102,36 @@ const noImplicitLifecycle = {
           const handler = handlerScope(reference, variable.scope.variableScope);
           if (!handler) continue;
           const expression = reference.writeExpr;
-          if (reference.isWrite() && reference.identifier.parent.operator === "="
-            && expression?.type === "Literal" && (typeof expression.value === "string" || typeof expression.value === "boolean")) {
+          if (
+            reference.isWrite() &&
+            reference.identifier.parent.operator === '=' &&
+            expression?.type === 'Literal' &&
+            (typeof expression.value === 'string' || typeof expression.value === 'boolean')
+          ) {
             writes.push({ handler, value: expression.value });
           }
-          if (reference.isRead() && controlsBranch(reference.identifier)) branchingHandlers.add(handler);
+          if (reference.isRead() && controlsBranch(reference.identifier))
+            branchingHandlers.add(handler);
         }
 
-        const branchingReader = [...branchingHandlers].some(handler => !writes.some(write => write.handler === handler));
-        const handRolled = writes.some((first, index) => writes.slice(index + 1).some(second =>
-          first.handler !== second.handler && first.value !== second.value && typeof first.value === typeof second.value
-          && (typeof first.value === "string" || branchingReader
-            || (branchingHandlers.has(first.handler) && branchingHandlers.has(second.handler))),
-        ));
-        if (handRolled) context.report({ node: node.id, messageId: "useMachine", data: { name: node.id.name } });
+        const branchingReader = [...branchingHandlers].some(
+          (handler) => !writes.some((write) => write.handler === handler)
+        );
+        const handRolled = writes.some((first, index) =>
+          writes
+            .slice(index + 1)
+            .some(
+              (second) =>
+                first.handler !== second.handler &&
+                first.value !== second.value &&
+                typeof first.value === typeof second.value &&
+                (typeof first.value === 'string' ||
+                  branchingReader ||
+                  (branchingHandlers.has(first.handler) && branchingHandlers.has(second.handler)))
+            )
+        );
+        if (handRolled)
+          context.report({ node: node.id, messageId: 'useMachine', data: { name: node.id.name } });
       },
     };
   },
@@ -113,38 +145,46 @@ const noRawHtml = {
     const checker = services.program?.getTypeChecker();
 
     function isDocument(receiver, method) {
-      if (receiver.type === "Identifier" && receiver.name === "document") return true;
+      if (receiver.type === 'Identifier' && receiver.name === 'document') return true;
       if (documentProperties.includes(getPropertyName(receiver))) return true;
       if (!checker) return false;
 
       const type = checker.getNonNullableType(services.getTypeAtLocation(receiver));
-      return checker.getPropertyOfType(type, method)?.declarations?.some(declaration =>
-        declaration.parent.name?.text === "Document"
-        && services.program.isSourceFileDefaultLibrary(declaration.getSourceFile()),
-      );
+      return checker
+        .getPropertyOfType(type, method)
+        ?.declarations?.some(
+          (declaration) =>
+            declaration.parent.name?.text === 'Document' &&
+            services.program.isSourceFileDefaultLibrary(declaration.getSourceFile())
+        );
     }
 
     return {
       MemberExpression(node) {
         const method = getPropertyName(node);
-        if ((method === "write" || method === "writeln") && isDocument(node.object, method)) {
-          context.report({ node, messageId: "rawHtml" });
+        if ((method === 'write' || method === 'writeln') && isDocument(node.object, method)) {
+          context.report({ node, messageId: 'rawHtml' });
         }
       },
-      "ObjectExpression > Property"(node) {
+      'ObjectExpression > Property'(node) {
         if (rawHtmlSetters.includes(getPropertyName(node))) {
-          context.report({ node, messageId: "rawHtml" });
+          context.report({ node, messageId: 'rawHtml' });
         }
       },
       CallExpression(node) {
         const { callee } = node;
-        if (callee.type !== "MemberExpression" || callee.object.type !== "Identifier"
-          || callee.object.name !== "Object" || getPropertyName(callee) !== "assign") return;
+        if (
+          callee.type !== 'MemberExpression' ||
+          callee.object.type !== 'Identifier' ||
+          callee.object.name !== 'Object' ||
+          getPropertyName(callee) !== 'assign'
+        )
+          return;
         for (const source of node.arguments.slice(1)) {
-          if (source.type !== "ObjectExpression") continue;
+          if (source.type !== 'ObjectExpression') continue;
           for (const property of source.properties) {
-            if (getPropertyName(property) === "insertAdjacentHTML") {
-              context.report({ node: property, messageId: "rawHtml" });
+            if (getPropertyName(property) === 'insertAdjacentHTML') {
+              context.report({ node: property, messageId: 'rawHtml' });
             }
           }
         }
@@ -155,61 +195,63 @@ const noRawHtml = {
 
 export default defineConfig(
   {
-    files: ["web/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "vite.config.ts"],
+    files: ['web/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}', 'vite.config.ts'],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: {
       frontend: {
         rules: {
-          "no-raw-html": noRawHtml,
-          "no-implicit-lifecycle": noImplicitLifecycle,
-          "require-machine-factory": requireMachineFactory,
+          'no-raw-html': noRawHtml,
+          'no-implicit-lifecycle': noImplicitLifecycle,
+          'require-machine-factory': requireMachineFactory,
         },
       },
     },
     rules: {
-      "no-var": "error",
-      "prefer-const": "error",
-      "no-restricted-properties": [
-        "error",
-        ...rawHtmlProperties.map(property => ({ property, message: rawHtmlMessage })),
+      'no-var': 'error',
+      'prefer-const': 'error',
+      'no-restricted-properties': [
+        'error',
+        ...rawHtmlProperties.map((property) => ({ property, message: rawHtmlMessage })),
       ],
-      "frontend/no-raw-html": "error",
+      'frontend/no-raw-html': 'error',
     },
   },
   {
     // generate.mjs writes this bundle with Ajv and esbuild; its declarations are theirs.
-    files: ["web/app/application/validators.js"],
-    rules: { "no-var": "off", "prefer-const": "off" },
+    files: ['web/app/application/validators.js'],
+    rules: { 'no-var': 'off', 'prefer-const': 'off' },
   },
   {
-    files: ["web/**/*.{ts,tsx,mts,cts}", "vite.config.ts"],
+    files: ['web/**/*.{ts,tsx,mts,cts}', 'vite.config.ts'],
     languageOptions: { parser: tseslint.parser },
   },
   {
     files: appFiles,
-    rules: { "frontend/require-machine-factory": "error" },
+    rules: { 'frontend/require-machine-factory': 'error' },
   },
   {
     files: appFiles,
     ignores: legacyLifecycles.map(([, file]) => file),
-    rules: { "frontend/no-implicit-lifecycle": "error" },
+    rules: { 'frontend/no-implicit-lifecycle': 'error' },
   },
-  ...legacyLifecycles.filter(([, , factory]) => factory).map(([, file, factory]) => ({
-    files: [file],
-    rules: { "frontend/require-machine-factory": ["error", factory] },
-  })),
+  ...legacyLifecycles
+    .filter(([, , factory]) => factory)
+    .map(([, file, factory]) => ({
+      files: [file],
+      rules: { 'frontend/require-machine-factory': ['error', factory] },
+    })),
   {
-    files: ["web/app/**/*.ts", "web/vocal-core/**/*.ts"],
+    files: ['web/app/**/*.ts', 'web/vocal-core/**/*.ts'],
     // Code Connect templates import the virtual `figma` module, so tsconfig.json leaves them out.
-    ignores: ["web/app/**/*.figma.ts"],
+    ignores: ['web/app/**/*.figma.ts'],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     rules: {
-      "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
-      "@typescript-eslint/prefer-promise-reject-errors": ["error", { allowThrowingUnknown: true }],
-      "@typescript-eslint/switch-exhaustiveness-check": "error",
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+      '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
     },
-  },
+  }
 );

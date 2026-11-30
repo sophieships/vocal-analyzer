@@ -17,40 +17,75 @@ interface RatingProps {
 // value on the way to another never rates the take with it. The chosen value shows raised.
 export function rating(props: RatingProps) {
   const name = uniqueId('rating');
-  const questionId = name + '-question', captionId = name + '-caption';
+  const questionId = name + '-question',
+    captionId = name + '-caption';
   const radios: HTMLInputElement[] = [];
-  let browsing = false, pending = false;
-  const commit = (value: number) => { pending = false; props.onRate(value); };
-  const checked = () => radios.find(radio => radio.checked) ?? null;
+  let browsing = false,
+    pending = false;
+  const commit = (value: number) => {
+    pending = false;
+    props.onRate(value);
+  };
+  const checked = () => radios.find((radio) => radio.checked) ?? null;
   const options = el('div', { class: 'va-rating__options' });
   for (let value = 1; value <= 5; value++) {
     const end = value === 1 ? props.low : value === 5 ? props.high : '';
-    const radio = el('input', { class: 'va-rating__input', attrs: { type: 'radio', name, value: String(value),
-      'aria-label': value + ' of 5' + (end ? ', ' + end : '') } });
+    const radio = el('input', {
+      class: 'va-rating__input',
+      attrs: {
+        type: 'radio',
+        name,
+        value: String(value),
+        'aria-label': value + ' of 5' + (end ? ', ' + end : ''),
+      },
+    });
     radio.addEventListener('change', () => {
-      if (browsing) { browsing = false; pending = true; } else commit(value);
+      if (browsing) {
+        browsing = false;
+        pending = true;
+      } else commit(value);
     });
     radios.push(radio);
-    options.append(el('label', { class: 'va-rating__option', children: [radio, el('span', { text: String(value), attrs: { 'aria-hidden': 'true' } })] }));
+    options.append(
+      el('label', {
+        class: 'va-rating__option',
+        children: [radio, el('span', { text: String(value), attrs: { 'aria-hidden': 'true' } })],
+      })
+    );
   }
-  const caption = el('p', { class: 'va-rating__caption', text: props.caption ?? '', attrs: { id: captionId } });
+  const caption = el('p', {
+    class: 'va-rating__caption',
+    text: props.caption ?? '',
+    attrs: { id: captionId },
+  });
   caption.hidden = !props.caption;
-  const root = el('div', { class: 'va-rating', attrs: { role: 'radiogroup', 'aria-labelledby': questionId, 'aria-describedby': captionId }, children: [
-    el('h3', { class: 'va-rating__question', text: props.question, attrs: { id: questionId } }),
-    caption,
-    options,
-    el('div', { class: 'va-rating__ends', attrs: { 'aria-hidden': 'true' }, children: [el('span', { text: props.low }), el('span', { text: props.high })] }),
-  ] });
-  root.addEventListener('keydown', event => {
+  const root = el('div', {
+    class: 'va-rating',
+    attrs: { role: 'radiogroup', 'aria-labelledby': questionId, 'aria-describedby': captionId },
+    children: [
+      el('h3', { class: 'va-rating__question', text: props.question, attrs: { id: questionId } }),
+      caption,
+      options,
+      el('div', {
+        class: 'va-rating__ends',
+        attrs: { 'aria-hidden': 'true' },
+        children: [el('span', { text: props.low }), el('span', { text: props.high })],
+      }),
+    ],
+  });
+  root.addEventListener('keydown', (event) => {
     if (event.key.startsWith('Arrow')) browsing = true;
     else if ((event.key === 'Enter' || (event.key === ' ' && pending)) && checked()) {
       event.preventDefault();
       commit(Number(checked()!.value));
     }
   });
-  root.addEventListener('pointerdown', () => { browsing = false; });
-  root.addEventListener('focusout', event => {
-    if (pending && checked() && !root.contains(event.relatedTarget as Node | null)) commit(Number(checked()!.value));
+  root.addEventListener('pointerdown', () => {
+    browsing = false;
+  });
+  root.addEventListener('focusout', (event) => {
+    if (pending && checked() && !root.contains(event.relatedTarget as Node | null))
+      commit(Number(checked()!.value));
   });
   return {
     root,
@@ -58,11 +93,22 @@ export function rating(props: RatingProps) {
     /** Shows `value` as chosen, or none, without rating. */
     set(value: number | null) {
       browsing = pending = false;
-      radios.forEach(radio => { radio.checked = Number(radio.value) === value; });
+      radios.forEach((radio) => {
+        radio.checked = Number(radio.value) === value;
+      });
     },
-    setDisabled(disabled: boolean) { radios.forEach(radio => { radio.disabled = disabled; }); },
-    setCaption(text: string) { caption.textContent = text; caption.hidden = !text; },
+    setDisabled(disabled: boolean) {
+      radios.forEach((radio) => {
+        radio.disabled = disabled;
+      });
+    },
+    setCaption(text: string) {
+      caption.textContent = text;
+      caption.hidden = !text;
+    },
     /** Focuses the chosen value, or the first. */
-    focus() { (checked() ?? radios[0]).focus(); },
+    focus() {
+      (checked() ?? radios[0]).focus();
+    },
   };
 }

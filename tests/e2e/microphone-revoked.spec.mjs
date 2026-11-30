@@ -8,31 +8,44 @@ test.use({ launchOptions: fakeMicrophone() });
 
 // Seconds of audio in each recording file of the application store, from each WAV header's byte
 // rate and the bytes after the 44-byte header.
-const recordingSeconds = page => page.evaluate(async () => {
-  const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('vocal-analyzer');
-  const seconds = [];
-  for await (const handle of directory.values()) {
-    if (handle.kind !== 'file') continue;
-    const file = await handle.getFile();
-    const header = new DataView(await file.slice(0, 44).arrayBuffer());
-    seconds.push((file.size - 44) / header.getUint32(28, true));
-  }
-  return seconds;
-});
+const recordingSeconds = (page) =>
+  page.evaluate(async () => {
+    const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(
+      'vocal-analyzer'
+    );
+    const seconds = [];
+    for await (const handle of directory.values()) {
+      if (handle.kind !== 'file') continue;
+      const file = await handle.getFile();
+      const header = new DataView(await file.slice(0, 44).arrayBuffer());
+      seconds.push((file.size - 44) / header.getUint32(28, true));
+    }
+    return seconds;
+  });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
-test.afterAll(async () => { await server?.close(); });
+test.beforeAll(async () => {
+  server = await site(await assembleRelease({ pyodide: true }));
+});
+test.afterAll(async () => {
+  await server?.close();
+});
 
-test('revoking it during a take keeps the take recorded so far and releases the microphone', async ({ page, browserName }) => {
-  test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+test('revoking it during a take keeps the take recorded so far and releases the microphone', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName === 'webkit',
+    'Playwright WebKit cannot open the application store and package cache together'
+  );
   // A browser ends a capture track when the site loses the microphone permission. Playwright
   // cannot revoke a granted permission from a running capture, so the test ends the tracks
   // the page was given with the same `ended` event.
   await page.addInitScript(() => {
     const request = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     window.capturedStreams = [];
-    navigator.mediaDevices.getUserMedia = async constraints => {
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
       const stream = await request(constraints);
       window.capturedStreams.push(stream);
       return stream;
@@ -43,15 +56,20 @@ test('revoking it during a take keeps the take recorded so far and releases the 
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await takeLogged(page);
   await page.evaluate(() => {
-    for (const stream of window.capturedStreams) for (const track of stream.getTracks()) track.dispatchEvent(new Event('ended'));
+    for (const stream of window.capturedStreams)
+      for (const track of stream.getTracks()) track.dispatchEvent(new Event('ended'));
   });
   // The error notice takes focus with the take kept behind it; Review the take opens the recap.
   const ended = page.getByRole('alert').filter({ hasText: 'Microphone access ended.' });
   await expect(ended).toBeFocused();
-  await expect(ended).toContainText('The take up to that point was kept. Review it, then save or discard it.');
+  await expect(ended).toContainText(
+    'The take up to that point was kept. Review it, then save or discard it.'
+  );
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeHidden();
   // Every stream the page opened, the idle level's and the take's, has let go of the microphone.
-  const states = await page.evaluate(() => window.capturedStreams.flatMap(stream => stream.getTracks().map(track => track.readyState)));
+  const states = await page.evaluate(() =>
+    window.capturedStreams.flatMap((stream) => stream.getTracks().map((track) => track.readyState))
+  );
   expect(states.length).toBeGreaterThanOrEqual(1);
   expect(new Set(states)).toEqual(new Set(['ended']));
   // The take log held at least two seconds before the tracks ended, and the saved file keeps them.

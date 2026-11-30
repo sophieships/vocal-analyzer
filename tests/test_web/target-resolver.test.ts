@@ -22,5 +22,7 @@ for (const item of cases) {
 }
 
 test('an unknown goal profile is rejected', () => {
-  assert.throws(() => resolveTargets({ goal_profile: 'unknown_profile' as never }, {}), { code: 'PROFILE_INVALID' });
+  assert.throws(() => resolveTargets({ goal_profile: 'unknown_profile' as never }, {}), {
+    code: 'PROFILE_INVALID',
+  });
 });

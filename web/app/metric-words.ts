@@ -37,9 +37,13 @@ function deltaChange(read: MetricRead): { kind: DeltaKind; change: string } | nu
   if (read.value == null || read.prior == null) return null;
   if (!read.band) {
     const raw = distanceText(Math.abs(read.value - read.prior), read.unit);
-    return { kind: 'plain', change: raw ? raw + (read.value > read.prior ? ' higher' : ' lower') : 'steady' };
+    return {
+      kind: 'plain',
+      change: raw ? raw + (read.value > read.prior ? ' higher' : ' lower') : 'steady',
+    };
   }
-  const now = outside(read.value, read.band), before = outside(read.prior, read.band);
+  const now = outside(read.value, read.band),
+    before = outside(read.prior, read.band);
   if (now === 0 && before > 0) return { kind: 'inside', change: 'moved inside' };
   const moved = distanceText(Math.abs(before - now), read.unit);
   if (!moved) return { kind: 'steady', change: 'steady' };
@@ -55,7 +59,10 @@ function deltaChange(read: MetricRead): { kind: DeltaKind; change: string } | nu
  * higher than last time"). `since` names the earlier recording ("Oct 9" in Compare). Null
  * without both values.
  */
-export function deltaWords(read: MetricRead, since = 'last time'): { kind: DeltaKind; text: string } | null {
+export function deltaWords(
+  read: MetricRead,
+  since = 'last time'
+): { kind: DeltaKind; text: string } | null {
   const delta = deltaChange(read);
   if (!delta) return null;
   const raw = delta.kind === 'plain' && delta.change !== 'steady';
@@ -63,13 +70,15 @@ export function deltaWords(read: MetricRead, since = 'last time'): { kind: Delta
 }
 
 function listText(names: string[]) {
-  return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  return names.length < 2
+    ? names.join('')
+    : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 }
 
 /** Items with the same key, in the order each key first appears. */
 function grouped<T extends { metric: MetricName }>(items: T[], key: (item: T) => string): T[][] {
   const groups = new Map<string, T[]>();
-  items.forEach(item => {
+  items.forEach((item) => {
     const at = key(item);
     groups.set(at, [...(groups.get(at) || []), item]);
   });
@@ -77,7 +86,7 @@ function grouped<T extends { metric: MetricName }>(items: T[], key: (item: T) =>
 }
 
 function names(group: Array<{ metric: MetricName }>) {
-  return listText(group.map(item => item.metric));
+  return listText(group.map((item) => item.metric));
 }
 
 /**
@@ -88,17 +97,37 @@ function names(group: Array<{ metric: MetricName }>) {
  * pitch was 223 Hz and your resonance 1129 Hz." Null when there is nothing to say.
  */
 export function headline(reads: MetricRead[]): string | null {
-  const banded = reads.filter(read => read.status);
+  const banded = reads.filter((read) => read.status);
   if (!banded.length) {
-    const named = reads.filter(read => read.value != null && read.metric !== 'expressiveness');
+    const named = reads.filter((read) => read.value != null && read.metric !== 'expressiveness');
     if (!named.length) return null;
-    return 'Your ' + named.map((read, i) => read.metric + (i ? ' ' : ' was ')
-      + valueText(read.value as number, read.unit)).join(' and your ') + '.';
+    return (
+      'Your ' +
+      named
+        .map(
+          (read, i) =>
+            read.metric + (i ? ' ' : ' was ') + valueText(read.value as number, read.unit)
+        )
+        .join(' and your ') +
+      '.'
+    );
   }
-  const phrased = banded.map(read => ({ metric: read.metric, phrase: bandStatusText(read.status as BandStatus, read.unit) }));
-  const groups = grouped(phrased, item => item.phrase);
-  const together = groups.length === 1 && banded.length > 1 ? (banded.length === 2 ? ' both' : ' all') : '';
-  const text = groups.map(g => 'your ' + names(g) + together + ' sat '
-    + (g.length > 1 ? g[0].phrase.replace(/your band$/, 'your bands') : g[0].phrase)).join('; ');
+  const phrased = banded.map((read) => ({
+    metric: read.metric,
+    phrase: bandStatusText(read.status as BandStatus, read.unit),
+  }));
+  const groups = grouped(phrased, (item) => item.phrase);
+  const together =
+    groups.length === 1 && banded.length > 1 ? (banded.length === 2 ? ' both' : ' all') : '';
+  const text = groups
+    .map(
+      (g) =>
+        'your ' +
+        names(g) +
+        together +
+        ' sat ' +
+        (g.length > 1 ? g[0].phrase.replace(/your band$/, 'your bands') : g[0].phrase)
+    )
+    .join('; ');
   return text.charAt(0).toUpperCase() + text.slice(1) + '.';
 }

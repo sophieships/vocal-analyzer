@@ -15,17 +15,26 @@ export interface BandMetric {
 
 export const METRICS: readonly BandMetric[] = [
   {
-    key: 'pitch', name: 'Pitch', detail: 'median pitch', catalogKey: 'f0',
+    key: 'pitch',
+    name: 'Pitch',
+    detail: 'median pitch',
+    catalogKey: 'f0',
     explanation: tooltips.f0,
     scale: { min: 80, max: 320 },
   },
   {
-    key: 'resonance', name: 'Resonance', detail: 'formant dispersion', catalogKey: 'formant_dispersion',
+    key: 'resonance',
+    name: 'Resonance',
+    detail: 'formant dispersion',
+    catalogKey: 'formant_dispersion',
     explanation: tooltips.formant_dispersion,
     scale: { min: 900, max: 1500 },
   },
   {
-    key: 'expressiveness', name: 'Expressiveness', detail: 'pitch variation', catalogKey: 'pitch_expressiveness',
+    key: 'expressiveness',
+    name: 'Expressiveness',
+    detail: 'pitch variation',
+    catalogKey: 'pitch_expressiveness',
     explanation: tooltips.pitch_expressiveness,
     scale: { min: 0, max: 10 },
   },

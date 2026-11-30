@@ -17,9 +17,8 @@
 // surface_render.mjs (Progress/Practice DOM rendered from seeded state) and
 // practice_watcher.mjs (the saved-analysis SSE watcher).
 
-
-import { exitOnUnhandledRejection } from "./app-shell.mjs";
-import { defaultBootBodies } from "./boot-fetch.mjs";
+import { exitOnUnhandledRejection } from './app-shell.mjs';
+import { defaultBootBodies } from './boot-fetch.mjs';
 import {
   closeWindow,
   runCases,
@@ -36,17 +35,17 @@ import {
   lastRecord,
   guidedBodies,
   warnLogs,
-} from "./practice_flow_fixture.mjs";
-import { EXERCISE_CASES } from "./practice_flow_exercise_cases.mjs";
-import { GAUGE_CASES } from "./practice_flow_gauge_cases.mjs";
-import { GOAL_CASES } from "./practice_flow_goal_cases.mjs";
-import { RUNNING_CASES } from "./practice_flow_running_cases.mjs";
-import { RUNTIME_CONSENT_CASES } from "./practice_flow_runtime_consent_cases.mjs";
-import { SESSION_CASES } from "./practice_flow_session_cases.mjs";
-import { TAKE_END_CASES } from "./practice_flow_take_end_cases.mjs";
-import { TAKE_FIGURES_CASES } from "./practice_flow_take_figures_cases.mjs";
-import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
-import { VOICING_CASES } from "./practice_flow_voicing_cases.mjs";
+} from './practice_flow_fixture.mjs';
+import { EXERCISE_CASES } from './practice_flow_exercise_cases.mjs';
+import { GAUGE_CASES } from './practice_flow_gauge_cases.mjs';
+import { GOAL_CASES } from './practice_flow_goal_cases.mjs';
+import { RUNNING_CASES } from './practice_flow_running_cases.mjs';
+import { RUNTIME_CONSENT_CASES } from './practice_flow_runtime_consent_cases.mjs';
+import { SESSION_CASES } from './practice_flow_session_cases.mjs';
+import { TAKE_END_CASES } from './practice_flow_take_end_cases.mjs';
+import { TAKE_FIGURES_CASES } from './practice_flow_take_figures_cases.mjs';
+import { TARGET_CASES } from './practice_flow_target_cases.mjs';
+import { VOICING_CASES } from './practice_flow_voicing_cases.mjs';
 
 exitOnUnhandledRejection();
 
@@ -63,10 +62,14 @@ const CASES = {
   ...VOICING_CASES,
   async start_request_for_picked_exercise() {
     const ctx = await boot({ bodies: guidedBodies() });
-    await ctx.pick("phrase-read");
+    await ctx.pick('phrase-read');
     await ctx.click(ctx.ui.transportBtn);
     const options = ctx.client.starts[0];
-    return { exercise: options.config.exercise, metrics: options.config.enabled_metrics, finalize: options.finalize };
+    return {
+      exercise: options.config.exercise,
+      metrics: options.config.enabled_metrics,
+      finalize: options.finalize,
+    };
   },
 
   async start_request_for_free_practice() {
@@ -74,7 +77,7 @@ const CASES = {
     await ctx.click(ctx.ui.transportBtn);
     const options = ctx.client.starts[0];
     return {
-      hasExercise: "exercise" in options.config,
+      hasExercise: 'exercise' in options.config,
       metrics: options.config.enabled_metrics,
       finalize: options.finalize,
     };
@@ -87,19 +90,25 @@ const CASES = {
     const starting = snapshot(ctx);
     ctx.ui.transportBtn.disabled = false; // a second click that reaches start()
     await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStatus("Requesting microphone permission…");
+    ctx.client.cb.onStatus('Requesting microphone permission…');
     await drain();
     const preAckStatus = text(ctx.ui.status);
-    await ctx.pick("phrase-read");
+    await ctx.pick('phrase-read');
     const refusedPick = { value: ctx.ui.exerciseSelect.value, title: text(ctx.ui.exerciseTitle) };
     ctx.client.cb.onStarted({});
     await drain();
     const running = snapshot(ctx);
     const entryDisabledWhileRunning = ctx.ui.sessionEntryBtn.disabled;
-    ctx.client.cb.onStatus("Live preview running.");
+    ctx.client.cb.onStatus('Live preview running.');
     await drain();
     return {
-      idle, starting, running, entryDisabledWhileRunning, clients: ctx.clients.length, preAckStatus, refusedPick,
+      idle,
+      starting,
+      running,
+      entryDisabledWhileRunning,
+      clients: ctx.clients.length,
+      preAckStatus,
+      refusedPick,
       statusAfterClientHint: text(ctx.ui.status),
     };
   },
@@ -110,7 +119,9 @@ const CASES = {
     ctx.client.cb.onStarted({});
     await drain();
     // The second click of a double click, after a fast started ack.
-    ctx.ui.transportBtn.dispatchEvent(new ctx.window.MouseEvent("click", { bubbles: true, detail: 2 }));
+    ctx.ui.transportBtn.dispatchEvent(
+      new ctx.window.MouseEvent('click', { bubbles: true, detail: 2 })
+    );
     await drain();
     const afterSecondTap = { ...snapshot(ctx), stops: ctx.client.stops };
     await ctx.click(ctx.ui.transportBtn);
@@ -120,18 +131,18 @@ const CASES = {
   async poor_take_recaps() {
     const ctx = await boot();
     // 5 s of voice in a 30 s take.
-    await ctx.takeToRecap({ jobId: "job-1", seconds: 30 });
+    await ctx.takeToRecap({ jobId: 'job-1', seconds: 30 });
     const silent = snapshot(ctx);
     await ctx.discard();
     await ctx.startTake();
     await ctx.sing([200, 200, 200, 200, 200], { input: { clipping_fraction: 0.06 } });
     ctx.clock.now += 5_000;
     await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-2");
+    ctx.client.cb.onStopped('job-2');
     await drain();
     const clipped = snapshot(ctx);
     await ctx.discard();
-    await ctx.takeToRecap({ jobId: "job-3", seconds: 5 });
+    await ctx.takeToRecap({ jobId: 'job-3', seconds: 5 });
     const fine = snapshot(ctx);
     return { silent, clipped, fine };
   },
@@ -141,33 +152,38 @@ const CASES = {
     await ctx.startTake();
     await ctx.sing([200, 200, 200, 200]);
     ctx.clock.now += 12_000;
-    await ctx.navigate("progress");
+    await ctx.navigate('progress');
     const stops = ctx.client.stops;
-    ctx.client.cb.onStopped("job-4");
+    ctx.client.cb.onStopped('job-4');
     await drain();
-    await ctx.navigate("practice");
+    await ctx.navigate('practice');
     return { stops, after: snapshot(ctx) };
   },
 
   async leave_during_startup_cancels() {
     const results = {};
     const terminals = {
-      stopped: (client) => client.cb.onStopped("job-5"),
+      stopped: (client) => client.cb.onStopped('job-5'),
       discarded: (client) => client.cb.onDiscarded(),
-      error: (client) => client.cb.onError("Recording too short."),
+      error: (client) => client.cb.onError('Recording too short.'),
     };
     for (const [name, deliver] of Object.entries(terminals)) {
       const ctx = await boot();
       await ctx.click(ctx.ui.transportBtn);
-      await ctx.navigate("progress");
+      await ctx.navigate('progress');
       const stops = ctx.client.stops;
       ctx.client.cb.onStarted({}); // a started ack racing the stop
       await drain();
       const afterAck = snapshot(ctx);
       deliver(ctx.client);
       await drain();
-      await ctx.navigate("practice");
-      results[name] = { stops, afterAck, after: snapshot(ctx), deletes: ctx.callsOf("deleteSession") };
+      await ctx.navigate('practice');
+      results[name] = {
+        stops,
+        afterAck,
+        after: snapshot(ctx),
+        deletes: ctx.callsOf('deleteSession'),
+      };
       closeWindow(ctx.window);
     }
     return results;
@@ -181,23 +197,25 @@ const CASES = {
     ctx.startResults.push(firstStart.promise);
     await ctx.click(ctx.ui.transportBtn);
     const first = ctx.client;
-    await ctx.navigate("progress");
+    await ctx.navigate('progress');
     first.cb.onStopped(null);
     await drain();
-    await ctx.navigate("practice");
+    await ctx.navigate('practice');
     const second = await ctx.startTake();
     // The abandoned startup's late terminals land after the newer take began.
-    firstStart.reject(new Error("Permission denied."));
-    first.cb.onError("Permission denied.");
-    first.cb.onStopped("job-stale");
+    firstStart.reject(new Error('Permission denied.'));
+    first.cb.onError('Permission denied.');
+    first.cb.onStopped('job-stale');
     first.cb.onDiscarded();
-    first.cb.onStatus("Stale status.");
+    first.cb.onStatus('Stale status.');
     await drain();
     const afterStale = snapshot(ctx);
     await ctx.click(ctx.ui.transportBtn);
     return {
-      afterStale, secondStops: second.stops, clients: ctx.clients.length,
-      deletes: ctx.callsOf("deleteSession"),
+      afterStale,
+      secondStops: second.stops,
+      clients: ctx.clients.length,
+      deletes: ctx.callsOf('deleteSession'),
     };
   },
 
@@ -208,24 +226,27 @@ const CASES = {
     const holding = {
       loaderShown: shown(loader),
       loaderDisplay: loader.style.display,
-      loaderRole: loader.getAttribute("role"),
-      loaderLabel: loader.getAttribute("aria-label"),
+      loaderRole: loader.getAttribute('role'),
+      loaderLabel: loader.getAttribute('aria-label'),
       mainShown: shown(ctx.ui.main),
       transportShown: shown(ctx.ui.transportBtn),
-      targetText: text(bandLine(ctx.ui, "value")),
+      targetText: text(bandLine(ctx.ui, 'value')),
     };
     targets.resolve(defaultBootBodies().sessions);
     await drain();
     const revealed = {
-      loaderShown: shown(loader), mainShown: shown(ctx.ui.main), transportShown: shown(ctx.ui.transportBtn),
-      targetText: text(bandLine(ctx.ui, "value")),
+      loaderShown: shown(loader),
+      mainShown: shown(ctx.ui.main),
+      transportShown: shown(ctx.ui.transportBtn),
+      targetText: text(bandLine(ctx.ui, 'value')),
     };
     // A warm revisit reveals at once even while its refresh is pending.
     ctx.M.application.getTargets = () => new Promise(() => {});
-    await ctx.navigate("progress");
-    await ctx.navigate("practice");
+    await ctx.navigate('progress');
+    await ctx.navigate('practice');
     return {
-      holding, revealed,
+      holding,
+      revealed,
       revisit: { loaderShown: shown(loader), mainShown: shown(ctx.ui.main) },
     };
   },
@@ -241,23 +262,28 @@ const CASES = {
   async target_refresh_failure_keeps_the_last_band() {
     const ctx = await boot();
     const loaded = snapshot(ctx);
-    ctx.M.application.getTargets = () => Promise.reject(new Error("HTTP 500"));
-    await ctx.navigate("progress");
-    await ctx.navigate("practice");
+    ctx.M.application.getTargets = () => Promise.reject(new Error('HTTP 500'));
+    await ctx.navigate('progress');
+    await ctx.navigate('practice');
     return { loaded, after: snapshot(ctx), warnings: warnLogs(ctx) };
   },
 
   async target_first_load_failure() {
-    const ctx = await boot({ ops: { getTargets: () => Promise.reject(new Error("HTTP 500")) } });
+    const ctx = await boot({ ops: { getTargets: () => Promise.reject(new Error('HTTP 500')) } });
     const after = snapshot(ctx);
     const gauge = gauges(ctx)[0];
     await ctx.takeToRecap();
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);
     return {
-      after, gauge, recap: snapshot(ctx),
-      record: { target_low: record.target_low, target_high: record.target_high,
-        percent_in_target: record.percent_in_target },
+      after,
+      gauge,
+      recap: snapshot(ctx),
+      record: {
+        target_low: record.target_low,
+        target_high: record.target_high,
+        percent_in_target: record.percent_in_target,
+      },
     };
   },
 
@@ -267,8 +293,8 @@ const CASES = {
     // and resolves with a moved band mid-take.
     const refresh = deferred();
     ctx.M.application.getTargets = () => refresh.promise;
-    await ctx.navigate("progress");
-    await ctx.navigate("practice");
+    await ctx.navigate('progress');
+    await ctx.navigate('practice');
     await ctx.startTake();
     const sessions = defaultBootBodies().sessions;
     sessions.targets.pitch = { low: 300, high: 400 };
@@ -279,7 +305,7 @@ const CASES = {
     const afterSinging = snapshot(ctx);
     ctx.clock.now += 5_000;
     await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
+    ctx.client.cb.onStopped('job-1');
     await drain();
     await ctx.click(ctx.ui.skipRatingBtn);
     const recap = snapshot(ctx);
@@ -293,10 +319,10 @@ const CASES = {
     const sessions = defaultBootBodies().sessions;
     sessions.targets.pitch = { low: 300, high: 400 };
     ctx.M.application.getTargets = () => Promise.resolve(sessions);
-    await ctx.navigate("progress");
-    await ctx.navigate("practice");
+    await ctx.navigate('progress');
+    await ctx.navigate('practice');
     const midTake = snapshot(ctx).targetText;
-    ctx.client.cb.onError("Microphone disconnected.");
+    ctx.client.cb.onError('Microphone disconnected.');
     await drain();
     return { midTake, afterReset: snapshot(ctx).targetText };
   },
@@ -308,35 +334,51 @@ const CASES = {
       ops: {
         getExercises: () => {
           attempt += 1;
-          return attempt === 1 ? Promise.reject(new Error("HTTP 502")) : Promise.resolve(body);
+          return attempt === 1 ? Promise.reject(new Error('HTTP 502')) : Promise.resolve(body);
         },
       },
     });
     const options = () => Array.from(ctx.ui.exerciseSelect.options).map((o) => o.value);
     const afterFailure = options();
-    await ctx.navigate("progress");
-    await ctx.navigate("practice");
+    await ctx.navigate('progress');
+    await ctx.navigate('practice');
     const afterRetry = options();
-    await ctx.navigate("progress");
-    await ctx.navigate("practice");
+    await ctx.navigate('progress');
+    await ctx.navigate('practice');
     return { afterFailure, afterRetry, attempts: attempt, warnings: warnLogs(ctx) };
   },
 
   async rail_describes_the_selected_exercise() {
     const bodies = guidedBodies();
-    bodies.exercises.items.find((item) => item.id === "phrase-read").summary = "Read the line, lifting into the last word.";
+    bodies.exercises.items.find((item) => item.id === 'phrase-read').summary =
+      'Read the line, lifting into the last word.';
     const ctx = await boot({ bodies });
-    const free = { title: text(ctx.ui.exerciseTitle), copy: text(ctx.ui.exerciseCopy),
-      cueShown: shown(ctx.ui.cueCard), copyInPicker: ctx.ui.exercisePicker.contains(ctx.ui.exerciseCopy) };
+    const free = {
+      title: text(ctx.ui.exerciseTitle),
+      copy: text(ctx.ui.exerciseCopy),
+      cueShown: shown(ctx.ui.cueCard),
+      copyInPicker: ctx.ui.exercisePicker.contains(ctx.ui.exerciseCopy),
+    };
     const contourShown = {};
-    for (const id of ["sovte-warmup", "pitch-glide", "resonance-target", "carryover-prompt", "phrase-read"]) {
+    for (const id of [
+      'sovte-warmup',
+      'pitch-glide',
+      'resonance-target',
+      'carryover-prompt',
+      'phrase-read',
+    ]) {
       await ctx.pick(id);
       contourShown[id] = shown(ctx.ui.contourStrip);
     }
     return {
-      free, contourShown,
-      picked: { title: text(ctx.ui.exerciseTitle), copy: text(ctx.ui.exerciseCopy),
-        cue: text(ctx.ui.cueText), cueShown: shown(ctx.ui.cueCard) },
+      free,
+      contourShown,
+      picked: {
+        title: text(ctx.ui.exerciseTitle),
+        copy: text(ctx.ui.exerciseCopy),
+        cue: text(ctx.ui.cueText),
+        cueShown: shown(ctx.ui.cueCard),
+      },
     };
   },
 
@@ -346,7 +388,9 @@ const CASES = {
     await ctx.sing([200, 200, 200]);
     const before = gauges(ctx)[0].numeral;
     ctx.clock.now += 500; // past the numeral's refresh pacing
-    ctx.client.cb.onPacket(voiced(230, { frame: { reasons: ["live_preview", "pitch_ambiguous"] } }));
+    ctx.client.cb.onPacket(
+      voiced(230, { frame: { reasons: ['live_preview', 'pitch_ambiguous'] } })
+    );
     await drain();
     return { before, afterAmbiguous: gauges(ctx)[0].numeral };
   },
@@ -356,25 +400,31 @@ const CASES = {
       ...guidedBodies(),
       preferences: {
         ...defaultBootBodies().preferences,
-        layout: { practice: [{ id: "ring", type: "ring", fields: ["f0", "formant_dispersion"] }] },
+        layout: { practice: [{ id: 'ring', type: 'ring', fields: ['f0', 'formant_dispersion'] }] },
       },
     };
     const ctx = await boot({ bodies });
-    await ctx.pick("sovte-warmup");
+    await ctx.pick('sovte-warmup');
     await ctx.startTake();
     [true, true, false, true, true].forEach((hit, i) => {
-      ctx.client.cb.onPacket(voiced(191, {
-        resonance: { formant_dispersion_hz: 1234 }, exercise: exerciseScore("sovte-warmup", i, hit),
-      }));
+      ctx.client.cb.onPacket(
+        voiced(191, {
+          resonance: { formant_dispersion_hz: 1234 },
+          exercise: exerciseScore('sovte-warmup', i, hit),
+        })
+      );
     });
     await drain();
     const observer = new ctx.window.MutationObserver(() => {});
     observer.observe(ctx.window.document.body, {
-      subtree: true, childList: true, attributes: true, characterData: true,
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
     });
     ctx.hooks.renderLive();
     const unchanged = observer.takeRecords().length;
-    const durationBefore = text(ctx.ui.transport.root.querySelector(".va-transport__time"));
+    const durationBefore = text(ctx.ui.transport.root.querySelector('.va-transport__time'));
     ctx.clock.now += 2_000;
     ctx.hooks.renderLive();
     const afterClockTick = observer.takeRecords().length;
@@ -384,7 +434,7 @@ const CASES = {
       contourActive: ctx.state.contour.active,
       unchanged,
       durationBefore,
-      durationAfter: text(ctx.ui.transport.root.querySelector(".va-transport__time")),
+      durationAfter: text(ctx.ui.transport.root.querySelector('.va-transport__time')),
       afterClockTick,
     };
   },

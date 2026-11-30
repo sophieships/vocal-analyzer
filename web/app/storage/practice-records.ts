@@ -11,12 +11,20 @@ import type { BrowserStore } from './types';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord } from './types';
 
 /** The client-supplied take, without the id, the stamp and the analysis link. */
-function take({ id: _id, timestamp: _timestamp, session_id: _session, ...payload }: Contracts['PracticeRecord']): string {
+function take({
+  id: _id,
+  timestamp: _timestamp,
+  session_id: _session,
+  ...payload
+}: Contracts['PracticeRecord']): string {
   return canonicalDefinition(payload);
 }
 
 /** An honest retry carries the stored take. */
-function sameTake(stored: Contracts['PracticeRecord'], record: Contracts['PracticeRecord']): boolean {
+function sameTake(
+  stored: Contracts['PracticeRecord'],
+  record: Contracts['PracticeRecord']
+): boolean {
   return take(stored) === take(record);
 }
 
@@ -29,47 +37,86 @@ async function analysesByRecord(tx: StoreTransaction): Promise<Map<string, strin
   const newest = new Map<string, { id: string; at: string; ran: string }>();
   const note = (recordId: unknown, id: string, at: string, ran: string) => {
     const known = newest.get(String(recordId));
-    if (!known || at > known.at || (at === known.at && (ran > known.ran || (ran === known.ran && id > known.id)))) newest.set(String(recordId), { id, at, ran });
+    if (
+      !known ||
+      at > known.at ||
+      (at === known.at && (ran > known.ran || (ran === known.ran && id > known.id)))
+    )
+      newest.set(String(recordId), { id, at, ran });
   };
   for (const row of await request(tx.objectStore('jobs').index('record_id').getAll()))
-    if (row) note(row.job.input?.record_id, row.job.id, row.job.created_at ?? '', row.job.created_at ?? '');
+    if (row)
+      note(
+        row.job.input?.record_id,
+        row.job.id,
+        row.job.created_at ?? '',
+        row.job.created_at ?? ''
+      );
   for (const row of await request(tx.objectStore('sessions').index('record_id').getAll()))
-    if (row) note(row.recordId, row.session.id, row.session.timestamp, row.session.result?.analysis.timestamp ?? '');
+    if (row)
+      note(
+        row.recordId,
+        row.session.id,
+        row.session.timestamp,
+        row.session.result?.analysis.timestamp ?? ''
+      );
   return new Map([...newest].map(([recordId, { id }]) => [recordId, id]));
 }
 
 function conflict(id: string): ApplicationError {
-  return new ApplicationError('PRACTICE_RECORD_CONFLICT', `Practice record ${id} already holds a different take.`, 409);
+  return new ApplicationError(
+    'PRACTICE_RECORD_CONFLICT',
+    `Practice record ${id} already holds a different take.`,
+    409
+  );
 }
 
-export async function createPracticeRecord(store: BrowserStore, record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
+export async function createPracticeRecord(
+  store: BrowserStore,
+  record: Contracts['PracticeRecord']
+): Promise<Contracts['PracticeRecord']> {
   validateJson(record);
   record = structuredClone(normalizePracticeRecord(validate('PracticeRecord', record)));
   // A take context names the practice record it belongs to.
   if (record.context && record.context.record_id !== record.id) {
-    throw new ApplicationError('CONTRACT_INVALID', `Practice record ${record.id} carries the take context of ${record.context.record_id}.`, 422);
+    throw new ApplicationError(
+      'CONTRACT_INVALID',
+      `Practice record ${record.id} carries the take context of ${record.context.record_id}.`,
+      422
+    );
   }
   const key = RECORD_KEY_PREFIX.PracticeRecord + record.id;
-  const saved = await transaction(store.database, ['settings', 'jobs', 'sessions', 'practice_tombstones'], 'readwrite', async tx => {
-    if (await request(tx.objectStore('practice_tombstones').get(record.id)))
-      throw new ApplicationError('practice_record_deleted', 'This practice record was deleted.', 409);
-    const settings = tx.objectStore('settings');
-    const existing = await request(settings.get(key));
-    if (existing) {
-      // A retry of a lost save carries the same take; a different take under the same id would vanish.
-      const stored = normalizePracticeRecord(existing);
-      if (!sameTake(stored, record)) throw conflict(record.id);
-      return { ...stored, session_id: (await analysesByRecord(tx)).get(record.id) ?? null };
+  const saved = await transaction(
+    store.database,
+    ['settings', 'jobs', 'sessions', 'practice_tombstones'],
+    'readwrite',
+    async (tx) => {
+      if (await request(tx.objectStore('practice_tombstones').get(record.id)))
+        throw new ApplicationError(
+          'practice_record_deleted',
+          'This practice record was deleted.',
+          409
+        );
+      const settings = tx.objectStore('settings');
+      const existing = await request(settings.get(key));
+      if (existing) {
+        // A retry of a lost save carries the same take; a different take under the same id would vanish.
+        const stored = normalizePracticeRecord(existing);
+        if (!sameTake(stored, record)) throw conflict(record.id);
+        return { ...stored, session_id: (await analysesByRecord(tx)).get(record.id) ?? null };
+      }
+      await request(settings.add({ ...record, session_id: null }, key));
+      return { ...record, session_id: (await analysesByRecord(tx)).get(record.id) ?? null };
     }
-    await request(settings.add({ ...record, session_id: null }, key));
-    return { ...record, session_id: (await analysesByRecord(tx)).get(record.id) ?? null };
-  });
+  );
   store.changed({ kind: 'settings', id: key });
   return saved;
 }
 
-export async function listPracticeRecords(store: BrowserStore): Promise<Contracts['PracticeRecord'][]> {
-  return transaction(store.database, ['settings', 'jobs', 'sessions'], 'readonly', async tx => {
+export async function listPracticeRecords(
+  store: BrowserStore
+): Promise<Contracts['PracticeRecord'][]> {
+  return transaction(store.database, ['settings', 'jobs', 'sessions'], 'readonly', async (tx) => {
     const settings = tx.objectStore('settings');
     const keys = await request(settings.getAllKeys());
     const analyses = await analysesByRecord(tx);
@@ -80,21 +127,29 @@ export async function listPracticeRecords(store: BrowserStore): Promise<Contract
         records.push({ ...record, session_id: analyses.get(record.id) ?? null });
       }
     }
-    return records.sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));
+    return records.sort(
+      (a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id)
+    );
   });
 }
 
 export async function deletedPracticeRecordIds(store: BrowserStore): Promise<string[]> {
-  return transaction(store.database, ['practice_tombstones'], 'readonly', async tx =>
-    (await request(tx.objectStore('practice_tombstones').getAllKeys())).map(String));
+  return transaction(store.database, ['practice_tombstones'], 'readonly', async (tx) =>
+    (await request(tx.objectStore('practice_tombstones').getAllKeys())).map(String)
+  );
 }
 
 export async function deletePracticeRecord(store: BrowserStore, id: string): Promise<void> {
-  await transaction(store.database, ['settings', 'practice_tombstones'], 'readwrite', async tx => {
-    if (!await request(tx.objectStore('settings').get(RECORD_KEY_PREFIX.PracticeRecord + id)))
-      throw new ApplicationError('practice_record_not_found', 'Practice record not found', 404);
-    await request(tx.objectStore('practice_tombstones').put({ deletedAt: store.now() }, id));
-    await request(tx.objectStore('settings').delete(RECORD_KEY_PREFIX.PracticeRecord + id));
-  });
+  await transaction(
+    store.database,
+    ['settings', 'practice_tombstones'],
+    'readwrite',
+    async (tx) => {
+      if (!(await request(tx.objectStore('settings').get(RECORD_KEY_PREFIX.PracticeRecord + id))))
+        throw new ApplicationError('practice_record_not_found', 'Practice record not found', 404);
+      await request(tx.objectStore('practice_tombstones').put({ deletedAt: store.now() }, id));
+      await request(tx.objectStore('settings').delete(RECORD_KEY_PREFIX.PracticeRecord + id));
+    }
+  );
   store.changed({ kind: 'settings', id: `practice-record:${id}` });
 }

@@ -20,7 +20,8 @@ export const takeLine = (recap: Pick<Recap, 'exerciseTitle' | 'duration'>) =>
   exerciseName(recap.exerciseTitle) + ' take, ' + (clock(recap.duration) ?? '0:00');
 
 // The recap is being written (take-finish.ts sets the ending display for that time).
-const finishing = (surface: PracticeSurface) => takeKind(surface.state) === 'recap' && surface.run.endingFeedback !== null;
+const finishing = (surface: PracticeSurface) =>
+  takeKind(surface.state) === 'recap' && surface.run.endingFeedback !== null;
 
 // The left end's title and caption per state; null leaves what shows (the clock, Finishing).
 function lead(surface: PracticeSurface, phone: boolean): [string, string] | null {
@@ -30,13 +31,18 @@ function lead(surface: PracticeSurface, phone: boolean): [string, string] | null
   if (finishing(surface)) return null;
   if (kind === 'running' || kind === 'stopping') {
     if (state.voiceStartMs) return null;
-    return phone ? ['0:00', 'Ready when you are'] : ['Ready when you are', 'The clock starts when you speak.'];
+    return phone
+      ? ['0:00', 'Ready when you are']
+      : ['Ready when you are', 'The clock starts when you speak.'];
   }
   if (kind === 'starting') return ['Starting', startupStatus('Requesting microphone…')];
   if (kind === 'recap' && state.lastSummary) return [takeLine(state.lastSummary), NOT_SAVED];
-  if (problem === 'denied') return phone ? ['Blocked', 'Allow the microphone.'] : ['Microphone blocked', 'Allow it in your browser, then try again.'];
+  if (problem === 'denied')
+    return phone
+      ? ['Blocked', 'Allow the microphone.']
+      : ['Microphone blocked', 'Allow it in your browser, then try again.'];
   if (problem === 'missing') return ['No microphone', 'Connect one, then try again.'];
-  return ['Ready', phone ? surface.microphone.name() ?? 'Press Start.' : 'Press Start or Space.'];
+  return ['Ready', phone ? (surface.microphone.name() ?? 'Press Start.') : 'Press Start or Space.'];
 }
 
 // Whether each transport last showed the end of a take (Finishing, a recap): the message that
@@ -46,7 +52,8 @@ const ending = new WeakMap<object, boolean>();
 export function syncTransportStatus(surface: PracticeSurface) {
   const { state, ui } = surface;
   const phone = !!phoneLayout?.matches;
-  const kind = takeKind(state), live = kind === 'running' || kind === 'stopping';
+  const kind = takeKind(state),
+    live = kind === 'running' || kind === 'stopping';
   const next = lead(surface, phone);
   if (next) ui.transport.setLead(next[0], next[1], ending.get(ui.transport) === true);
   else if (kind === 'stopping' || finishing(surface)) ui.transport.setCaption('Finishing…');

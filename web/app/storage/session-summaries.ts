@@ -8,7 +8,7 @@ export function summaryFor(id: string, session: unknown): StoredSessionSummary {
 
 /** Rebuilds each summary from the session row as it is now, so a session saved since the list read keeps its own summary. */
 export async function repairSummaries(database: IDBDatabase, ids: string[]): Promise<void> {
-  await transaction(database, ['sessions', 'session_summaries'], 'readwrite', async tx => {
+  await transaction(database, ['sessions', 'session_summaries'], 'readwrite', async (tx) => {
     const sessions = tx.objectStore('sessions');
     const summaries = tx.objectStore('session_summaries');
     for (const id of ids) {

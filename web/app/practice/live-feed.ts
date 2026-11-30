@@ -31,7 +31,7 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
     // No band targeted → no verdict (the gauge's pill says "no band").
     stateFor: function (v) {
       const reading = pitchReading(state, v);
-      return reading.state === "none" ? null : reading.state;
+      return reading.state === 'none' ? null : reading.state;
     },
   });
   // A faint "center" marker alongside the live pitch needle: the running median
@@ -67,7 +67,7 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
 // state, instead of N times with only the last visible (M9). All of this
 // packet's data is folded into state below, so the coalesced frame still
 // reflects every packet in the batch — only the redundant paints are dropped.
-export function handlePacket(surface: PracticeSurface, packet: Contracts["RealtimePacket"]) {
+export function handlePacket(surface: PracticeSurface, packet: Contracts['RealtimePacket']) {
   const { state, run, readouts } = surface;
   const frame = packet.frame;
   const resonance = (packet && packet.resonance) || null;
@@ -85,7 +85,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   // (RealtimeResonanceEstimate.to_dict). It is a median over the server's
   // trailing 300 ms window, so it keeps arriving for a few hundred ms after
   // the voice stops; the same voicing gate drops it from silent frames.
-  const disp = voiced ? resonance?.formant_dispersion_hz ?? null : null;
+  const disp = voiced ? (resonance?.formant_dispersion_hz ?? null) : null;
 
   // One trace slot per packet. Silence and pitch-ambiguous frames both show
   // as gaps, while the fixed slot cadence keeps the last-8-seconds axis true.
@@ -111,10 +111,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   if (packet && packet.input) state.clippedS += packet.input.clipping_fraction * frameS;
   if (scoredPitchF0 != null) {
     state.pitchScoredS += frameS;
-    if (
-      scoringBands.target &&
-      L.liveState(scoredPitchF0, scoringBands.target) === "in"
-    ) {
+    if (scoringBands.target && L.liveState(scoredPitchF0, scoringBands.target) === 'in') {
       state.inTargetS += frameS;
     }
   }
@@ -129,17 +126,18 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   // stays where the voice left it. The readout fades on the pitch readout's
   // schedule, once the voice has been gone longer than its hold.
   const dispView = readouts.dispersionDisplay.update(state.voicedS * 1000, disp);
-  const dispShown = pitchView.phase === "idle" ? { ...dispView, phase: "idle" } : dispView;
+  const dispShown = pitchView.phase === 'idle' ? { ...dispView, phase: 'idle' } : dispView;
   // The trace draws the rolling median only while the voice sounds, so a
   // silent stretch is a gap like the pitch trace's, not the held median.
-  state.resonanceTrace.push(voiced && dispView.phase !== "idle" ? dispView.value : null);
+  state.resonanceTrace.push(voiced && dispView.phase !== 'idle' ? dispView.value : null);
   if (state.resonanceTrace.length > TRACE_LEN) state.resonanceTrace.shift();
   if (scoredPitchF0 != null) state.pitchSamples.push(scoredPitchF0);
   // Contour accumulation is also per packet (packet.exercise =
   // ExerciseFrameScore): every frame's verdict and observed point must be
   // counted, or a batched drain would undercount the on-contour %. The
   // contour PAINT rides the coalesced renderLive below.
-  if (packet && packet.exercise) ingestExerciseScore(state.contour, packet.exercise, scoredPitchF0 != null);
+  if (packet && packet.exercise)
+    ingestExerciseScore(state.contour, packet.exercise, scoredPitchF0 != null);
 
   // Snapshot the per-packet render inputs; renderLive paints from this plus the
   // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
@@ -157,13 +155,24 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
     run.takeSegmentMachine.onFrame(frame, packet.exercise ?? null, voiced);
     const interval = run.takeSegmentMachine.attribute(frame);
     if (interval) {
-      const sequence = state.takeDefinition!.sequences!.find(sequence => sequence.id === interval.sequence_id)!;
-      segmentIndex = sequence.segments.findIndex(segment => segment.id === interval.segment_id);
+      const sequence = state.takeDefinition!.sequences!.find(
+        (sequence) => sequence.id === interval.sequence_id
+      )!;
+      segmentIndex = sequence.segments.findIndex((segment) => segment.id === interval.segment_id);
     }
     if (state.take) copyExposure(state.take, run.takeSegmentMachine);
     if (before !== JSON.stringify(run.takeSegmentMachine.intervals())) persistExposure(surface);
   }
-  registry.call('onPacket', packet.exercise, voiced, frameS, state.take, state, frame, segmentIndex);
+  registry.call(
+    'onPacket',
+    packet.exercise,
+    voiced,
+    frameS,
+    state.take,
+    state,
+    frame,
+    segmentIndex
+  );
   scheduleLiveRender(surface);
 }
 
@@ -181,7 +190,7 @@ export function renderLive(surface: PracticeSurface) {
   // carries audio from before it arrived, so the band's count can run ahead of the clock; it
   // never reads more than the clock.
   const nowMs = Date.now();
-  const guide = ui.main.getAttribute("data-fb") === "guide" && !!takeBands(state).target;
+  const guide = ui.main.getAttribute('data-fb') === 'guide' && !!takeBands(state).target;
   const elapsedS = L.takeElapsedS(state.voiceStartMs, nowMs);
   ui.transport.render({
     elapsedS: state.voiceStartMs ? elapsedS : null,
@@ -189,7 +198,8 @@ export function renderLive(surface: PracticeSurface) {
     level: live.level,
   });
   state.gauges.forEach(function (g) {
-    const o = g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
+    const o =
+      g.def.key === 'f0' ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
     g.render(o);
     announceReadout(state, g, o, nowMs);
   });
@@ -203,7 +213,7 @@ export function renderLive(surface: PracticeSurface) {
 // One shared coalescer: rAF in the browser (and the jsdom harness), synchronous
 // when requestAnimationFrame is absent so behavior is identical, uncoalesced.
 const scheduleLiveRender = L.createFrameScheduler<PracticeSurface>(
-  (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function")
+  typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
     ? window.requestAnimationFrame.bind(window)
     : null,
   renderLive

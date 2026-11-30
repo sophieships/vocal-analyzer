@@ -8,10 +8,14 @@ function offlineNotice(onDismiss: () => void): HTMLElement {
   return notice({
     kind: 'offline',
     title: "You're offline",
-    body: el('ul', { children: [
-      el('li', { text: 'Still works: Practice, analyzing, Recordings, Progress, Settings and backups.' }),
-      el('li', { text: 'Waits for a connection: updates and Read more links.' }),
-    ] }),
+    body: el('ul', {
+      children: [
+        el('li', {
+          text: 'Still works: Practice, analyzing, Recordings, Progress, Settings and backups.',
+        }),
+        el('li', { text: 'Waits for a connection: updates and Read more links.' }),
+      ],
+    }),
     actions: [{ label: 'Got it', kind: 'quiet', onPress: onDismiss }],
   });
 }
@@ -23,7 +27,11 @@ function offlineNotice(onDismiss: () => void): HTMLElement {
  */
 export function offlineNoticeSlot(anchor: Element, isOnline: () => boolean) {
   const slot = el('div', { class: 'va-app-notice' });
-  const hide = () => { focusBeforeNoticeRemoval(card); card.remove(); slot.remove(); };
+  const hide = () => {
+    focusBeforeNoticeRemoval(card);
+    card.remove();
+    slot.remove();
+  };
   const card = offlineNotice(hide);
   let shown = false;
   const reopen = () => {
@@ -35,7 +43,10 @@ export function offlineNoticeSlot(anchor: Element, isOnline: () => boolean) {
   return {
     sync() {
       if (isOnline()) hide();
-      else if (!shown) { shown = true; reopen(); }
+      else if (!shown) {
+        shown = true;
+        reopen();
+      }
     },
     reopen,
   };

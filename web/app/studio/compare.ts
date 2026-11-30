@@ -1,25 +1,25 @@
 import * as C from './compare-logic';
-import {el} from '../shared/dom-helpers';
-import {AudioController} from './audio';
-import {seekTimeFromKey} from './scrub-logic';
-import {niceTicks} from './timeline-math';
-import {STROKE, TL, refreshPalette} from './timeline-palette';
-import type {Band, CompareModel} from './types';
-import {strokeBandLaneEdges} from '../components/band-lane';
-import {bandScale} from '../components/band-scale';
-import {button} from '../components/button';
-import {chartLegend} from '../components/chart-legend';
-import {chip} from '../components/chip';
-import {delta} from '../components/delta';
-import {player} from '../components/player';
-import {sectionHeader} from '../components/section-header';
-import {segmented} from '../components/segmented';
-import {CHANNEL_DISPLAY, channelRead} from '../metric-channels';
+import { el } from '../shared/dom-helpers';
+import { AudioController } from './audio';
+import { seekTimeFromKey } from './scrub-logic';
+import { niceTicks } from './timeline-math';
+import { STROKE, TL, refreshPalette } from './timeline-palette';
+import type { Band, CompareModel } from './types';
+import { strokeBandLaneEdges } from '../components/band-lane';
+import { bandScale } from '../components/band-scale';
+import { button } from '../components/button';
+import { chartLegend } from '../components/chart-legend';
+import { chip } from '../components/chip';
+import { delta } from '../components/delta';
+import { player } from '../components/player';
+import { sectionHeader } from '../components/section-header';
+import { segmented } from '../components/segmented';
+import { CHANNEL_DISPLAY, channelRead } from '../metric-channels';
 import * as HL from '../metric-words';
-import {resonanceUnit} from '../prefs';
-import {clock, pairLabels} from '../recordings-format';
+import { resonanceUnit } from '../prefs';
+import { clock, pairLabels } from '../recordings-format';
 import * as SL from '../settings-logic';
-import {shell} from '../shell';
+import { shell } from '../shell';
 
 /*
  * Studio's Compare (COMPARE.md): two takes the person picked, the older first. One
@@ -36,8 +36,14 @@ const KEYS = ['f0', 'formant_dispersion', 'pitch_expressiveness'];
 const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
 
 let host: HTMLElement | null = null;
-let state: {model: CompareModel; audios: Record<TakeKey, AudioController>; ready: Record<TakeKey, boolean>;
-  active: TakeKey; overlay: CompareOverlay; transport: ReturnType<typeof player>} | null = null;
+let state: {
+  model: CompareModel;
+  audios: Record<TakeKey, AudioController>;
+  ready: Record<TakeKey, boolean>;
+  active: TakeKey;
+  overlay: CompareOverlay;
+  transport: ReturnType<typeof player>;
+} | null = null;
 
 function targetFor(model: CompareModel, key: string): Band | null {
   const band = model.targets?.[key];
@@ -48,7 +54,10 @@ function targetFor(model: CompareModel, key: string): Band | null {
 // draws lower in the lane, as on the timeline.
 function inUnit(series: OverlaySeries, unit: string): OverlaySeries {
   if (!series || unit !== 'vtl_cm') return series;
-  return {...series, dispersion: {...series.dispersion, values: SL.vtlCmValues(series.dispersion.values)}};
+  return {
+    ...series,
+    dispersion: { ...series.dispersion, values: SL.vtlCmValues(series.dispersion.values) },
+  };
 }
 
 /** Pitch and resonance of both takes over recording progress, 0–100%. */
@@ -61,9 +70,12 @@ class CompareOverlay {
   destroyed = false;
   prepared: Record<TakeKey, ReturnType<typeof C.prepareOverlay>>;
   redraw = () => this.schedule();
-  constructor(public canvas: HTMLCanvasElement, public model: CompareModel) {
+  constructor(
+    public canvas: HTMLCanvasElement,
+    public model: CompareModel
+  ) {
     this.ctx = canvas.getContext('2d');
-    this.prepared = {a: C.prepareOverlay(model.a), b: C.prepareOverlay(model.b)};
+    this.prepared = { a: C.prepareOverlay(model.a), b: C.prepareOverlay(model.b) };
     window.addEventListener('resize', this.redraw);
     window.addEventListener('va-theme-change', this.redraw);
   }
@@ -83,7 +95,12 @@ class CompareOverlay {
     });
   }
 
-  stroke(grid: NonNullable<OverlaySeries>['pitch'] | undefined, duration: number, scaleY: (value: number) => number, color: string) {
+  stroke(
+    grid: NonNullable<OverlaySeries>['pitch'] | undefined,
+    duration: number,
+    scaleY: (value: number) => number,
+    color: string
+  ) {
     const ctx = this.ctx;
     if (!ctx || !grid?.values || !(duration > 0)) return;
     const plotW = this.width - this.plotX;
@@ -94,20 +111,33 @@ class CompareOverlay {
     ctx.beginPath();
     let penDown = false;
     grid.values.forEach((value, i) => {
-      if (value == null) { penDown = false; return; }
+      if (value == null) {
+        penDown = false;
+        return;
+      }
       const x = this.plotX + Math.min(1, (i * grid.step + grid.step / 2) / duration) * plotW;
       if (penDown) ctx.lineTo(x, scaleY(value));
-      else { ctx.moveTo(x, scaleY(value)); penDown = true; }
+      else {
+        ctx.moveTo(x, scaleY(value));
+        penDown = true;
+      }
     });
     ctx.stroke();
   }
 
-  lane(key: 'pitch' | 'dispersion', y: number, label: string, series: Record<TakeKey, OverlaySeries>, target: Band | null) {
+  lane(
+    key: 'pitch' | 'dispersion',
+    y: number,
+    label: string,
+    series: Record<TakeKey, OverlaySeries>,
+    target: Band | null
+  ) {
     const ctx = this.ctx;
     const h = 78;
     const bounds = C.overlayBounds(this.model, key, series.a?.[key], series.b?.[key], target);
     if (!ctx || !bounds) return;
-    const scaleY = (value: number) => y + h - ((value - bounds.low) / (bounds.high - bounds.low)) * h;
+    const scaleY = (value: number) =>
+      y + h - ((value - bounds.low) / (bounds.high - bounds.low)) * h;
     if (target) {
       const top = scaleY(target.high);
       const bottom = scaleY(target.low);
@@ -121,7 +151,10 @@ class CompareOverlay {
     for (const tick of niceTicks(bounds.low, bounds.high, 3)) {
       ctx.strokeStyle = TL.grid;
       ctx.lineWidth = 0.5;
-      ctx.beginPath(); ctx.moveTo(this.plotX, scaleY(tick)); ctx.lineTo(this.width, scaleY(tick)); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(this.plotX, scaleY(tick));
+      ctx.lineTo(this.width, scaleY(tick));
+      ctx.stroke();
       ctx.fillStyle = TL.axisText;
       ctx.fillText(String(tick), this.plotX - 6, scaleY(tick));
     }
@@ -131,7 +164,8 @@ class CompareOverlay {
     ctx.fillText(label, 4, y - 8);
     // The older take (A) in the lane's hue at --chart-older-take-alpha, the newer at full strength.
     const pitch = key === 'pitch';
-    if (series.a) this.stroke(series.a[key], series.a.duration, scaleY, pitch ? TL.pitchOlder : TL.dispOlder);
+    if (series.a)
+      this.stroke(series.a[key], series.a.duration, scaleY, pitch ? TL.pitchOlder : TL.dispOlder);
     if (series.b) this.stroke(series.b[key], series.b.duration, scaleY, pitch ? TL.pitch : TL.disp);
   }
 
@@ -149,9 +183,18 @@ class CompareOverlay {
     this.ctx.fillRect(0, 0, width, this.height);
     const plotWidth = width - this.plotX;
     const unit = resonanceUnit();
-    const series = {a: inUnit(C.sampleOverlay(this.prepared.a, plotWidth), unit), b: inUnit(C.sampleOverlay(this.prepared.b, plotWidth), unit)};
+    const series = {
+      a: inUnit(C.sampleOverlay(this.prepared.a, plotWidth), unit),
+      b: inUnit(C.sampleOverlay(this.prepared.b, plotWidth), unit),
+    };
     this.lane('pitch', 32, 'Pitch (Hz)', series, targetFor(this.model, 'pitch'));
-    this.lane('dispersion', 148, SL.RESONANCE_F1_F3_NAME + ' in ' + SL.resonanceUnitLabel(unit), series, null);
+    this.lane(
+      'dispersion',
+      148,
+      SL.RESONANCE_F1_F3_NAME + ' in ' + SL.resonanceUnitLabel(unit),
+      series,
+      null
+    );
   }
 }
 
@@ -169,13 +212,16 @@ function clear() {
 
 /** Disables "Re-analyze … the same way" while that re-analysis runs. */
 function setBusy(busy: boolean) {
-  for (const node of host?.querySelectorAll<HTMLButtonElement>('.va-compare__method button') ?? []) node.disabled = busy;
+  for (const node of host?.querySelectorAll<HTMLButtonElement>('.va-compare__method button') ?? [])
+    node.disabled = busy;
 }
 
 /** The take's date, or its name when both takes fall on one day. */
 function dateOf(model: CompareModel, key: TakeKey) {
-  const labels = pairLabels({date: model.a.dateLabel ?? null, name: model.a.title ?? 'the older recording'},
-    {date: model.b.dateLabel ?? null, name: model.b.title ?? 'the newer recording'});
+  const labels = pairLabels(
+    { date: model.a.dateLabel ?? null, name: model.a.title ?? 'the older recording' },
+    { date: model.b.dateLabel ?? null, name: model.b.title ?? 'the newer recording' }
+  );
   return labels[key === 'a' ? 0 : 1];
 }
 
@@ -205,28 +251,39 @@ function hear(key: TakeKey) {
 function togglePlay() {
   const current = state;
   if (!current) return;
-  current.audios[current.active].toggle().catch(() => { if (state === current) current.transport.setPlaying(false); });
+  current.audios[current.active].toggle().catch(() => {
+    if (state === current) current.transport.setPlaying(false);
+  });
 }
 
 function audioFor(model: CompareModel, key: TakeKey) {
   const audio = new AudioController();
-  audio.onTimeUpdate(() => { if (state?.active === key) syncTransport(); });
-  audio.onPlayingChange(playing => { if (state?.active === key) state.transport.setPlaying(playing); });
-  audio.onEnded(() => { if (state?.active === key) state.transport.setPlaying(false); });
+  audio.onTimeUpdate(() => {
+    if (state?.active === key) syncTransport();
+  });
+  audio.onPlayingChange((playing) => {
+    if (state?.active === key) state.transport.setPlaying(playing);
+  });
+  audio.onEnded(() => {
+    if (state?.active === key) state.transport.setPlaying(false);
+  });
   const url = model[key].hasAudio ? model[key].audioUrl : undefined;
   if (url) {
-    audio.load(url).then(() => {
-      if (state?.audios[key] !== audio) return;
-      state.ready[key] = true;
-      if (state.active === key) syncTransport();
-    }, error => console.warn('Compare audio did not load', error));
+    audio.load(url).then(
+      () => {
+        if (state?.audios[key] !== audio) return;
+        state.ready[key] = true;
+        if (state.active === key) syncTransport();
+      },
+      (error) => console.warn('Compare audio did not load', error)
+    );
   }
   return audio;
 }
 
 function transport(model: CompareModel) {
   const strip = player({
-    clock: seconds => clock(seconds) ?? '0:00',
+    clock: (seconds) => clock(seconds) ?? '0:00',
     keyTime: seekTimeFromKey,
     onToggle: togglePlay,
     onSpeed() {
@@ -235,20 +292,50 @@ function transport(model: CompareModel) {
       state.audios[state.active === 'a' ? 'b' : 'a'].setSpeed(rate);
       strip.setSpeed(rate);
     },
-    onSeek(seconds) { state?.audios[state.active].seek(seconds); },
+    onSeek(seconds) {
+      state?.audios[state.active].seek(seconds);
+    },
   });
-  const choose = segmented<TakeKey>({label: 'Recording to hear', value: 'b', onChange: hear,
-    options: [{value: 'a', label: 'Hear ' + dateOf(model, 'a')}, {value: 'b', label: 'Hear ' + dateOf(model, 'b')}]});
-  return {strip, node: el('div', {class: 'va-compare__transport', children: [choose, strip.root]})};
+  const choose = segmented<TakeKey>({
+    label: 'Recording to hear',
+    value: 'b',
+    onChange: hear,
+    options: [
+      { value: 'a', label: 'Hear ' + dateOf(model, 'a') },
+      { value: 'b', label: 'Hear ' + dateOf(model, 'b') },
+    ],
+  });
+  return {
+    strip,
+    node: el('div', { class: 'va-compare__transport', children: [choose, strip.root] }),
+  };
 }
 
 function overlaySection(model: CompareModel) {
-  const canvas = el('canvas', {class: 'va-compare__canvas', attrs: {role: 'img',
-    'aria-label': 'Pitch and resonance of ' + dateOf(model, 'a') + ' and ' + dateOf(model, 'b') + ' over recording progress, 0 to 100%'}});
-  const legend = chartLegend('neutral', [{sample: 'line', label: dateOf(model, 'b')}, {sample: 'older', label: dateOf(model, 'a')}]);
-  return {canvas, node: el('section', {class: 'va-compare__overlay', attrs: {'aria-label': 'Over the recording'}, children: [
-    sectionHeader({title: 'Over the recording', controls: [legend]}), canvas,
-  ]})};
+  const canvas = el('canvas', {
+    class: 'va-compare__canvas',
+    attrs: {
+      role: 'img',
+      'aria-label':
+        'Pitch and resonance of ' +
+        dateOf(model, 'a') +
+        ' and ' +
+        dateOf(model, 'b') +
+        ' over recording progress, 0 to 100%',
+    },
+  });
+  const legend = chartLegend('neutral', [
+    { sample: 'line', label: dateOf(model, 'b') },
+    { sample: 'older', label: dateOf(model, 'a') },
+  ]);
+  return {
+    canvas,
+    node: el('section', {
+      class: 'va-compare__overlay',
+      attrs: { 'aria-label': 'Over the recording' },
+      children: [sectionHeader({ title: 'Over the recording', controls: [legend] }), canvas],
+    }),
+  };
 }
 
 // One headline metric: its label, the inline band-scale with the older take's dot, then the Delta
@@ -258,52 +345,116 @@ function movedRow(model: CompareModel, key: string) {
   const newer = C.headlineValue(model.b, key);
   const older = C.headlineValue(model.a, key);
   if (newer == null && older == null) return null;
-  const {read, band, reading} = channelRead(key, newer, older, model.targets || {}, model.margins || {}, resonanceUnit());
+  const { read, band, reading } = channelRead(
+    key,
+    newer,
+    older,
+    model.targets || {},
+    model.margins || {},
+    resonanceUnit()
+  );
   const changed = C.methodChanged(model.a, model.b, key);
   const words = changed ? null : HL.deltaWords(read, dateOf(model, 'a'));
-  return el('div', {class: 'va-compare__row', attrs: {'data-metric': read.metric}, children: [
-    bandScale({metric: read.metric, size: 'inline', label: channel.label, value: newer, band, reading, unit: channel.unit,
-      fallback: {min: channel.min, max: channel.max}, older: changed ? null : older,
-      format: read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined}),
-    changed ? el('div', {class: 'va-compare__method', children: [
-      chip({text: 'Method changed'}),
-      el('p', {class: 'va-caption', text: 'The two recordings were measured with different versions of the analysis.'}),
-      button({label: 'Re-analyze ' + dateOf(model, 'a') + ' the same way', kind: 'secondary', dense: true,
-        onPress: () => model.onReanalyze?.(model.a.id)}),
-    ]}) : words ? delta(words) : null,
-  ]});
+  return el('div', {
+    class: 'va-compare__row',
+    attrs: { 'data-metric': read.metric },
+    children: [
+      bandScale({
+        metric: read.metric,
+        size: 'inline',
+        label: channel.label,
+        value: newer,
+        band,
+        reading,
+        unit: channel.unit,
+        fallback: { min: channel.min, max: channel.max },
+        older: changed ? null : older,
+        format:
+          read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
+      }),
+      changed
+        ? el('div', {
+            class: 'va-compare__method',
+            children: [
+              chip({ text: 'Method changed' }),
+              el('p', {
+                class: 'va-caption',
+                text: 'The two recordings were measured with different versions of the analysis.',
+              }),
+              button({
+                label: 'Re-analyze ' + dateOf(model, 'a') + ' the same way',
+                kind: 'secondary',
+                dense: true,
+                onPress: () => model.onReanalyze?.(model.a.id),
+              }),
+            ],
+          })
+        : words
+          ? delta(words)
+          : null,
+    ],
+  });
 }
 
 function movedSection(model: CompareModel) {
-  const rows = KEYS.map(key => movedRow(model, key)).filter((row): row is HTMLDivElement => row !== null);
-  const legend = chartLegend('neutral', [{sample: 'dot', label: dateOf(model, 'b')}, {sample: 'older-dot', label: dateOf(model, 'a')}]);
-  return el('section', {class: 'va-compare__moved', attrs: {'aria-label': 'What moved'}, children: [
-    sectionHeader({title: 'What moved', controls: [legend]}),
-    ...(rows.length ? rows : [el('p', {class: 'va-caption', text: 'These recordings share no measurement to compare.'})]),
-  ]});
+  const rows = KEYS.map((key) => movedRow(model, key)).filter(
+    (row): row is HTMLDivElement => row !== null
+  );
+  const legend = chartLegend('neutral', [
+    { sample: 'dot', label: dateOf(model, 'b') },
+    { sample: 'older-dot', label: dateOf(model, 'a') },
+  ]);
+  return el('section', {
+    class: 'va-compare__moved',
+    attrs: { 'aria-label': 'What moved' },
+    children: [
+      sectionHeader({ title: 'What moved', controls: [legend] }),
+      ...(rows.length
+        ? rows
+        : [
+            el('p', {
+              class: 'va-caption',
+              text: 'These recordings share no measurement to compare.',
+            }),
+          ]),
+    ],
+  });
 }
 
 function render(model: CompareModel) {
   clear();
   const title = 'Compare ' + dateOf(model, 'a') + ' and ' + dateOf(model, 'b');
-  const heading = el('h1', {class: 'va-compare__title', text: title, attrs: {tabindex: '-1'}});
-  const close = button({label: 'Close', kind: 'quiet', onPress: () => model.onClose?.()});
+  const heading = el('h1', { class: 'va-compare__title', text: title, attrs: { tabindex: '-1' } });
+  const close = button({ label: 'Close', kind: 'quiet', onPress: () => model.onClose?.() });
   close.classList.add('va-compare__close');
   const play = transport(model);
   const overlay = overlaySection(model);
-  host = el('section', {class: 'va-compare', attrs: {id: 'studio-compare', 'data-block': 'compare', 'aria-label': title}, children: [
-    el('div', {class: 'va-compare__head', children: [heading, close]}),
-    play.node, overlay.node, movedSection(model),
-  ]});
-  state = {model, audios: {a: audioFor(model, 'a'), b: audioFor(model, 'b')}, ready: {a: false, b: false}, active: 'b',
-    overlay: new CompareOverlay(overlay.canvas, model), transport: play.strip};
+  host = el('section', {
+    class: 'va-compare',
+    attrs: { id: 'studio-compare', 'data-block': 'compare', 'aria-label': title },
+    children: [
+      el('div', { class: 'va-compare__head', children: [heading, close] }),
+      play.node,
+      overlay.node,
+      movedSection(model),
+    ],
+  });
+  state = {
+    model,
+    audios: { a: audioFor(model, 'a'), b: audioFor(model, 'b') },
+    ready: { a: false, b: false },
+    active: 'b',
+    overlay: new CompareOverlay(overlay.canvas, model),
+    transport: play.strip,
+  };
   document.getElementById('dashboard-main')?.prepend(host);
   syncTransport();
   state.overlay.draw();
-  shell.setBack({label: 'Recordings', title: 'Compare', onBack: () => model.onClose?.()});
+  shell.setBack({ label: 'Recordings', title: 'Compare', onBack: () => model.onClose?.() });
   // The library, and the Compare that opened this, is hidden now.
-  if (document.activeElement === document.body || !document.activeElement?.isConnected) heading.focus();
+  if (document.activeElement === document.body || !document.activeElement?.isConnected)
+    heading.focus();
   return host;
 }
 
-export const compare = {render, clear, setBusy};
+export const compare = { render, clear, setBusy };

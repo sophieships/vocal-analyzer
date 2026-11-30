@@ -23,11 +23,12 @@ import { startChoice } from '../../web/app/components/start-choice';
 import { stepper } from '../../web/app/components/stepper';
 
 // The components touch the document only when called, so the page can come after the imports.
-const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
+  'jsdom'
+);
 const dom = new JSDOM('<body></body>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document });
 const doc = dom.window.document as Document;
-
 
 function mount<T extends Element>(node: T): T {
   doc.body.replaceChildren(node);
@@ -39,29 +40,46 @@ function nameOf(node: Element): string {
   const label = node.getAttribute('aria-label');
   if (label) return label;
   const by = node.getAttribute('aria-labelledby');
-  if (by) return by.split(' ').map(id => doc.getElementById(id)!.textContent).join(' ');
+  if (by)
+    return by
+      .split(' ')
+      .map((id) => doc.getElementById(id)!.textContent)
+      .join(' ');
   const forLabel = node.id && doc.querySelector(`label[for="${node.id}"]`);
   return forLabel ? forLabel.textContent! : node.textContent!;
 }
 
 function describedBy(node: Element): string[] {
-  return (node.getAttribute('aria-describedby') || '').split(' ').filter(Boolean)
-    .map(id => doc.getElementById(id)!.textContent!);
+  return (node.getAttribute('aria-describedby') || '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => doc.getElementById(id)!.textContent!);
 }
 
 const key = (node: Element, name: string, shiftKey = false) => {
-  node.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true }));
+  node.dispatchEvent(
+    new dom.window.KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true })
+  );
   node.dispatchEvent(new dom.window.KeyboardEvent('keyup', { key: name, shiftKey, bubbles: true }));
 };
 
-const settle = () => new Promise(r => setImmediate(r));
+const settle = () => new Promise((r) => setImmediate(r));
 
 test('a button runs its action on press, and a disabled one does not', () => {
   const pressed: string[] = [];
-  const save = mount(button({ label: 'Delete recording', kind: 'secondary', onPress: () => pressed.push('delete') }));
+  const save = mount(
+    button({ label: 'Delete recording', kind: 'secondary', onPress: () => pressed.push('delete') })
+  );
   save.click();
   assert.deepEqual(pressed, ['delete']);
-  const waiting = mount(button({ label: 'Save or discard the take first', kind: 'primary', disabled: true, onPress: () => pressed.push('start') }));
+  const waiting = mount(
+    button({
+      label: 'Save or discard the take first',
+      kind: 'primary',
+      disabled: true,
+      onPress: () => pressed.push('start'),
+    })
+  );
   waiting.click();
   assert.deepEqual(pressed, ['delete']);
   assert.equal(nameOf(waiting), 'Save or discard the take first');
@@ -69,7 +87,9 @@ test('a button runs its action on press, and a disabled one does not', () => {
 
 test('a chip that acts is a button, and one that describes is not', () => {
   const pressed: string[] = [];
-  const offline = mount(chip({ text: 'Offline', icon: 'wifi-off', onPress: () => pressed.push('offline') }));
+  const offline = mount(
+    chip({ text: 'Offline', icon: 'wifi-off', onPress: () => pressed.push('offline') })
+  );
   assert.equal(offline.tagName, 'BUTTON');
   offline.click();
   assert.deepEqual(pressed, ['offline']);
@@ -80,7 +100,9 @@ test('a chip that acts is a button, and one that describes is not', () => {
 
 test('the explain control is named for its metric and hands itself to the sheet as the opener', () => {
   const openers: HTMLElement[] = [];
-  const control = mount(explainControl({ metric: 'pitch', word: true, onPress: o => openers.push(o) }));
+  const control = mount(
+    explainControl({ metric: 'pitch', word: true, onPress: (o) => openers.push(o) })
+  );
   assert.equal(nameOf(control), 'Explain pitch');
   assert.equal(control.textContent, 'Explain');
   assert.equal(control.hasAttribute('title'), false);
@@ -90,10 +112,16 @@ test('the explain control is named for its metric and hands itself to the sheet 
 
 test('a field with an invalid value says why under it and saves nothing', () => {
   const saved: number[] = [];
-  const field = mount(numberField({
-    label: 'Band low edge', unit: 'Hz', value: 165, onSave: v => saved.push(v),
-    validate: v => (Number.isFinite(v) && v < 255 ? null : 'Not saved: your band is still 165–255 Hz'),
-  }));
+  const field = mount(
+    numberField({
+      label: 'Band low edge',
+      unit: 'Hz',
+      value: 165,
+      onSave: (v) => saved.push(v),
+      validate: (v) =>
+        Number.isFinite(v) && v < 255 ? null : 'Not saved: your band is still 165–255 Hz',
+    })
+  );
   const input = field.querySelector('input')!;
   assert.equal(nameOf(input), 'Band low edge');
   assert.deepEqual(describedBy(input), ['Hz']);
@@ -116,19 +144,34 @@ test('a field with an invalid value says why under it and saves nothing', () => 
 test('radio options choose with a press or the arrow keys, with one tab stop', () => {
   const changes: string[] = [];
   const preview = doc.createElement('span');
-  const group = mount(radioGroup({ label: 'Profile', value: 'feminine', onChange: v => changes.push(v), options: [
-    { value: 'feminine', label: 'Feminine', caption: '165–255 Hz', preview },
-    { value: 'androgynous', label: 'Androgynous', caption: '145–175 Hz', preview: doc.createElement('span') },
-    { value: 'tracking', label: 'Tracking only', caption: 'No band' }] }));
+  const group = mount(
+    radioGroup({
+      label: 'Profile',
+      value: 'feminine',
+      onChange: (v) => changes.push(v),
+      options: [
+        { value: 'feminine', label: 'Feminine', caption: '165–255 Hz', preview },
+        {
+          value: 'androgynous',
+          label: 'Androgynous',
+          caption: '145–175 Hz',
+          preview: doc.createElement('span'),
+        },
+        { value: 'tracking', label: 'Tracking only', caption: 'No band' },
+      ],
+    })
+  );
   const radios = [...group.querySelectorAll('[role="radio"]')] as HTMLElement[];
-  const checked = () => radios.filter(r => r.getAttribute('aria-checked') === 'true').map(nameOf);
-  const stops = () => radios.filter(r => r.tabIndex === 0).map(nameOf);
+  const checked = () => radios.filter((r) => r.getAttribute('aria-checked') === 'true').map(nameOf);
+  const stops = () => radios.filter((r) => r.tabIndex === 0).map(nameOf);
   assert.equal(group.getAttribute('role'), 'radiogroup');
   assert.deepEqual(checked(), ['Feminine']);
   assert.deepEqual(describedBy(radios[0]), ['165–255 Hz']);
   assert.equal(radios[2].querySelector('.va-radio__preview'), null);
 
-  radios[0].dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  radios[0].dispatchEvent(
+    new dom.window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })
+  );
   assert.deepEqual(checked(), ['Tracking only']);
   assert.deepEqual(stops(), ['Tracking only']);
   assert.equal(doc.activeElement, radios[2]);
@@ -139,37 +182,85 @@ test('radio options choose with a press or the arrow keys, with one tab stop', (
 
 test('radio rows with nothing chosen keep one tab stop on the first, and choosing it reports it', () => {
   const changes: string[] = [];
-  const group = mount(radioGroup({ label: 'Profile', value: '', rows: true, onChange: v => changes.push(v), options: [
-    { value: 'feminine', label: 'Feminine' }, { value: 'masculine', label: 'Masculine' }] }));
+  const group = mount(
+    radioGroup({
+      label: 'Profile',
+      value: '',
+      rows: true,
+      onChange: (v) => changes.push(v),
+      options: [
+        { value: 'feminine', label: 'Feminine' },
+        { value: 'masculine', label: 'Masculine' },
+      ],
+    })
+  );
   const radios = [...group.querySelectorAll('[role="radio"]')] as HTMLElement[];
   assert.ok(group.classList.contains('va-radio-group--rows'));
-  assert.deepEqual(radios.map(r => r.getAttribute('aria-checked')), ['false', 'false']);
-  assert.deepEqual(radios.map(r => r.tabIndex), [0, -1]);
+  assert.deepEqual(
+    radios.map((r) => r.getAttribute('aria-checked')),
+    ['false', 'false']
+  );
+  assert.deepEqual(
+    radios.map((r) => r.tabIndex),
+    [0, -1]
+  );
   radios[0].click();
   assert.deepEqual(changes, ['feminine']);
 });
 
-test('the stepper marks the current step and says each step\'s state', () => {
-  const steps = mount(stepper({ label: 'Assessment', steps: ['Hum', 'Read', 'Speak'], current: 1 }));
+test("the stepper marks the current step and says each step's state", () => {
+  const steps = mount(
+    stepper({ label: 'Assessment', steps: ['Hum', 'Read', 'Speak'], current: 1 })
+  );
   const items = [...steps.querySelectorAll('li')];
-  assert.deepEqual(items.map(li => li.textContent), ['Hum, done', 'Read, current step', 'Speak, upcoming']);
-  assert.deepEqual(items.map(li => li.getAttribute('aria-current')), [null, 'step', null]);
+  assert.deepEqual(
+    items.map((li) => li.textContent),
+    ['Hum, done', 'Read, current step', 'Speak, upcoming']
+  );
+  assert.deepEqual(
+    items.map((li) => li.getAttribute('aria-current')),
+    [null, 'step', null]
+  );
 });
 
 test('a stepper given which steps are done marks those, in any order, and none current at -1', () => {
-  const out = mount(stepper({ label: 'Session', steps: ['Hum', 'Read', 'Speak'], current: 1, done: [false, false, true] }));
-  assert.deepEqual([...out.querySelectorAll('li')].map(li => li.textContent), ['Hum, upcoming', 'Read, current step', 'Speak, done']);
-  const finished = mount(stepper({ label: 'Session', steps: ['Hum', 'Read'], current: -1, done: [true, true] }));
-  assert.deepEqual([...finished.querySelectorAll('li')].map(li => li.textContent), ['Hum, done', 'Read, done']);
+  const out = mount(
+    stepper({
+      label: 'Session',
+      steps: ['Hum', 'Read', 'Speak'],
+      current: 1,
+      done: [false, false, true],
+    })
+  );
+  assert.deepEqual(
+    [...out.querySelectorAll('li')].map((li) => li.textContent),
+    ['Hum, upcoming', 'Read, current step', 'Speak, done']
+  );
+  const finished = mount(
+    stepper({ label: 'Session', steps: ['Hum', 'Read'], current: -1, done: [true, true] })
+  );
+  assert.deepEqual(
+    [...finished.querySelectorAll('li')].map((li) => li.textContent),
+    ['Hum, done', 'Read, done']
+  );
   assert.equal(finished.querySelector('[aria-current]'), null);
 });
 
 test('a start choice is one button named by its title, described by its caption, that runs on press', () => {
   const pressed: string[] = [];
-  const choice = mount(startChoice({ icon: 'mic', title: 'Practice live', caption: 'Uses your microphone.',
-    onPress: () => pressed.push('practice') }));
+  const choice = mount(
+    startChoice({
+      icon: 'mic',
+      title: 'Practice live',
+      caption: 'Uses your microphone.',
+      onPress: () => pressed.push('practice'),
+    })
+  );
   assert.equal(nameOf(choice), 'Practice live');
-  assert.equal(doc.getElementById(choice.getAttribute('aria-describedby')!)!.textContent, 'Uses your microphone.');
+  assert.equal(
+    doc.getElementById(choice.getAttribute('aria-describedby')!)!.textContent,
+    'Uses your microphone.'
+  );
   assert.equal(choice.querySelectorAll('button').length, 0);
   choice.click();
   assert.deepEqual(pressed, ['practice']);
@@ -193,10 +284,23 @@ test('the save status says Saving, then Saved, and a failure offers Retry and wh
 function editor(overrides: Partial<BandEditorProps> = {}) {
   const commits: Array<{ low: number; high: number }> = [];
   const props: BandEditorProps = {
-    metric: 'pitch', name: 'Pitch', detail: 'median pitch', unit: 'Hz', scale: { min: 80, max: 320 },
-    limits: { min: 80, max: 320 }, step: 1, band: { low: 165, high: 255 }, reference: null, last: null,
-    caption: 'From your feminine reference profile.', note: null, validate: () => null,
-    onCommit: band => commits.push(band), onExplain() {}, reset: null, status: doc.createElement('span'),
+    metric: 'pitch',
+    name: 'Pitch',
+    detail: 'median pitch',
+    unit: 'Hz',
+    scale: { min: 80, max: 320 },
+    limits: { min: 80, max: 320 },
+    step: 1,
+    band: { low: 165, high: 255 },
+    reference: null,
+    last: null,
+    caption: 'From your feminine reference profile.',
+    note: null,
+    validate: () => null,
+    onCommit: (band) => commits.push(band),
+    onExplain() {},
+    reset: null,
+    status: doc.createElement('span'),
     ...overrides,
   };
   return { node: mount(bandEditor(props)), commits };
@@ -214,7 +318,7 @@ test('a band handle steps by one with an arrow and ten with Shift, and saves onc
   key(low, 'ArrowLeft');
   assert.equal((node.querySelector('input') as HTMLInputElement).value, '175');
   assert.deepEqual(commits, []);
-  await new Promise(r => setTimeout(r, 450));
+  await new Promise((r) => setTimeout(r, 450));
   assert.deepEqual(commits, [{ low: 175, high: 255 }]);
 });
 
@@ -230,13 +334,16 @@ test('a band handle stops one step short of the other edge and at the limits', (
 
 test('a band typed into a field saves, and one the check refuses says why and saves nothing', () => {
   const { node, commits } = editor({
-    validate: band => (band.low < band.high ? null : 'Not saved: your band is still 165–255 Hz'),
+    validate: (band) => (band.low < band.high ? null : 'Not saved: your band is still 165–255 Hz'),
   });
   const [low, high] = node.querySelectorAll('input') as unknown as HTMLInputElement[];
   assert.equal(nameOf(high), 'Pitch band, high edge');
   low.value = '300';
   low.dispatchEvent(new dom.window.Event('change'));
-  assert.equal(node.querySelector('.va-field__message')!.textContent, 'Not saved: your band is still 165–255 Hz');
+  assert.equal(
+    node.querySelector('.va-field__message')!.textContent,
+    'Not saved: your band is still 165–255 Hz'
+  );
   assert.deepEqual(commits, []);
   low.value = '150';
   low.dispatchEvent(new dom.window.Event('change'));
@@ -246,9 +353,20 @@ test('a band typed into a field saves, and one the check refuses says why and sa
 
 test('the segmented control presses the chosen segment and reports a new choice once', () => {
   const changes: string[] = [];
-  const group = mount(segmented({ label: 'Feedback', value: 'guide', onChange: v => changes.push(v), options: [
-    { value: 'guide', label: 'Guide' }, { value: 'glance', label: 'Glance' }, { value: 'blind', label: 'Blind' }] }));
-  const pressed = () => [...group.querySelectorAll('[aria-pressed="true"]')].map(b => b.textContent);
+  const group = mount(
+    segmented({
+      label: 'Feedback',
+      value: 'guide',
+      onChange: (v) => changes.push(v),
+      options: [
+        { value: 'guide', label: 'Guide' },
+        { value: 'glance', label: 'Glance' },
+        { value: 'blind', label: 'Blind' },
+      ],
+    })
+  );
+  const pressed = () =>
+    [...group.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent);
   assert.equal(group.getAttribute('role'), 'group');
   assert.equal(nameOf(group), 'Feedback');
   assert.deepEqual(pressed(), ['Guide']);
@@ -256,20 +374,35 @@ test('the segmented control presses the chosen segment and reports a new choice 
   (group.querySelectorAll('button')[2] as HTMLButtonElement).click();
   assert.deepEqual(pressed(), ['Blind']);
   assert.deepEqual(changes, ['blind']);
-  assert.throws(() => segmented({ label: 'One', value: 'a', onChange() {}, options: [{ value: 'a', label: 'A' }] }), RangeError);
+  assert.throws(
+    () =>
+      segmented({ label: 'One', value: 'a', onChange() {}, options: [{ value: 'a', label: 'A' }] }),
+    RangeError
+  );
 });
 
 test('an empty state offers at most its one action, as the Primary', () => {
   const pressed: string[] = [];
-  const first = mount(emptyState({ title: 'Start with one short recording.', body: 'Read aloud for about 30 seconds.',
-    action: { label: 'Record a reading', onPress: () => pressed.push('record') }, note: 'Opens Practice with a passage to read.' }));
+  const first = mount(
+    emptyState({
+      title: 'Start with one short recording.',
+      body: 'Read aloud for about 30 seconds.',
+      action: { label: 'Record a reading', onPress: () => pressed.push('record') },
+      note: 'Opens Practice with a passage to read.',
+    })
+  );
   const actions = [...first.querySelectorAll('button')];
   assert.deepEqual(actions.map(nameOf), ['Record a reading']);
   assert.ok(actions[0].classList.contains('va-btn--primary'));
   actions[0].click();
   assert.deepEqual(pressed, ['record']);
-  assert.equal(first.querySelector('.va-empty__note')!.textContent, 'Opens Practice with a passage to read.');
-  const history = mount(emptyState({ title: 'No takes yet', body: 'Your takes appear here after you stop one.' }));
+  assert.equal(
+    first.querySelector('.va-empty__note')!.textContent,
+    'Opens Practice with a passage to read.'
+  );
+  const history = mount(
+    emptyState({ title: 'No takes yet', body: 'Your takes appear here after you stop one.' })
+  );
   assert.equal(history.querySelectorAll('button').length, 0);
   assert.equal(history.querySelector('h2')!.textContent, 'No takes yet');
 });
@@ -290,8 +423,15 @@ test('a delta carries a glyph beside its words, except a plain change without a 
 
 test('the select shows the chosen option and reports a change', () => {
   const changes: string[] = [];
-  const field = select({ label: 'Pitch search range', value: 'wide', onChange: v => changes.push(v), options: [
-    { value: 'auto', label: 'Automatic' }, { value: 'wide', label: 'Wide, 50–800 Hz' }] });
+  const field = select({
+    label: 'Pitch search range',
+    value: 'wide',
+    onChange: (v) => changes.push(v),
+    options: [
+      { value: 'auto', label: 'Automatic' },
+      { value: 'wide', label: 'Wide, 50–800 Hz' },
+    ],
+  });
   mount(field.root);
   assert.equal(nameOf(field.control), 'Pitch search range');
   assert.equal(field.control.selectedOptions[0].textContent, 'Wide, 50–800 Hz');
@@ -332,7 +472,9 @@ test('a summary row elsewhere is a plain heading over an open section', () => {
 });
 
 test('a summary link leads on, opening the guide in a new tab', () => {
-  const link = mount(summaryLink({ title: 'Help', summary: 'Recording tips.', href: '/docs/', newTab: true }));
+  const link = mount(
+    summaryLink({ title: 'Help', summary: 'Recording tips.', href: '/docs/', newTab: true })
+  );
   assert.equal(link.getAttribute('href'), '/docs/');
   assert.equal(link.getAttribute('target'), '_blank');
   assert.equal(link.getAttribute('rel'), 'noopener');

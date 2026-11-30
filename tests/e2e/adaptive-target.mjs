@@ -20,10 +20,16 @@ import { backupFile, SPEECH_REPORT } from './seed.mjs';
 
 // The two runs: a 390 px phone at 200% text and desktop width at 100%. The application's
 // stylesheet fixes the root font size, so the text size is set on the root element (README.md).
-const textSize = percent => ({ content: `document.addEventListener('DOMContentLoaded', () => {
-  document.documentElement.style.fontSize = '${percent / 100 * 16}px'; });` });
+const textSize = (percent) => ({
+  content: `document.addEventListener('DOMContentLoaded', () => {
+  document.documentElement.style.fontSize = '${(percent / 100) * 16}px'; });`,
+});
 export const RUNS = [
-  { name: 'a 390 px phone at 200% text', viewport: { width: 390, height: 844 }, textSize: textSize(200) },
+  {
+    name: 'a 390 px phone at 200% text',
+    viewport: { width: 390, height: 844 },
+    textSize: textSize(200),
+  },
   { name: 'desktop width', viewport: { width: 1280, height: 800 }, textSize: textSize(100) },
 ];
 
@@ -36,7 +42,19 @@ const GOAL = { low: 200, high: 260 };
 export function historyBackup() {
   const result = structuredClone(SPEECH_REPORT);
   Object.assign(result.analysis.pitch, { median: 180, min: 178, max: 182, mean: 180 });
-  return backupFile([{ id: 'history-1', filename: 'history-1.wav', label: null, timestamp: '2026-10-01T10:00:00.000Z', has_audio: true, result }], { audio: true });
+  return backupFile(
+    [
+      {
+        id: 'history-1',
+        filename: 'history-1.wav',
+        label: null,
+        timestamp: '2026-10-01T10:00:00.000Z',
+        has_audio: true,
+        result,
+      },
+    ],
+    { audio: true }
+  );
 }
 
 // The body of a browser backup file (web/app/storage/BACKUP.md).
@@ -60,16 +78,19 @@ export async function press(page, control, key = 'Enter') {
 }
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
-const recap = page => page.locator('[data-block="summary"]');
+const recap = (page) => page.locator('[data-block="summary"]');
 // Discard and Save and analyze, in the transport while the recap is up.
-const actions = page => page.locator('.va-transport__actions');
-const decision = page => page.locator('.va-target-decision');
-const aside = page => page.locator('.va-target-provenance');
-const deltas = page => recap(page).locator('.va-recap__deltas > *');
-const rating = page => page.getByRole('radiogroup', { name: "How close did that sound to the voice you're building?" });
+const actions = (page) => page.locator('.va-transport__actions');
+const decision = (page) => page.locator('.va-target-decision');
+const aside = (page) => page.locator('.va-target-provenance');
+const deltas = (page) => recap(page).locator('.va-recap__deltas > *');
+const rating = (page) =>
+  page.getByRole('radiogroup', { name: "How close did that sound to the voice you're building?" });
 
 async function route(page, hash) {
-  await page.evaluate(next => { location.hash = next; }, hash);
+  await page.evaluate((next) => {
+    location.hash = next;
+  }, hash);
 }
 
 // Chooses Feminine reference and sets its pitch band to the run's goal band in Settings.
@@ -80,12 +101,18 @@ async function chooseGoal(page) {
   const saved = page.locator('.va-settings-profile .va-settings__section-head [role="status"]');
   await expect(saved).toHaveText('Saved');
   const pitch = page.locator('.va-band-editor[data-metric="pitch"]');
-  for (const [edge, value] of [['low', GOAL.low], ['high', GOAL.high]]) {
+  for (const [edge, value] of [
+    ['low', GOAL.low],
+    ['high', GOAL.high],
+  ]) {
     const field = pitch.getByRole('spinbutton', { name: `Pitch band, ${edge} edge` });
     await press(page, field, 'ControlOrMeta+a');
     await page.keyboard.type(String(value));
     await page.keyboard.press('Enter');
-    await expect(pitch.getByRole('slider', { name: `Pitch band, ${edge} edge` })).toHaveAttribute('aria-valuenow', String(value));
+    await expect(pitch.getByRole('slider', { name: `Pitch band, ${edge} edge` })).toHaveAttribute(
+      'aria-valuenow',
+      String(value)
+    );
     await expect(pitch.getByRole('status')).toHaveText('Saved');
   }
 }
@@ -111,19 +138,28 @@ async function pickExercise(page, id) {
 async function take(page, mode, steps, seconds = 4) {
   const behind = page.getByRole('alert').filter({ hasText: 'Microphone capture fell behind.' });
   for (let attempt = 1; ; attempt += 1) {
-    await page.evaluate(plan => { window.e2eTone = plan; }, steps);
-    await mode.startTake(page, control => press(page, control));
+    await page.evaluate((plan) => {
+      window.e2eTone = plan;
+    }, steps);
+    await mode.startTake(page, (control) => press(page, control));
     const stop = button(page, 'Stop');
-    const elapsed = page.locator('.va-transport__time').filter({ visible: true }).first()
+    const elapsed = page
+      .locator('.va-transport__time')
+      .filter({ visible: true })
+      .first()
       .filter({ hasText: new RegExp(`^0:0[${seconds}-9]$`) });
     await expect(elapsed.or(behind).first()).toBeVisible();
-    if (!await behind.isVisible()) {
-      await press(page, stop).catch(async error => { if (!await behind.isVisible()) throw error; });
+    if (!(await behind.isVisible())) {
+      await press(page, stop).catch(async (error) => {
+        if (!(await behind.isVisible())) throw error;
+      });
       await expect(rating(page).or(behind).first()).toBeVisible();
-      if (!await behind.isVisible()) return;
+      if (!(await behind.isVisible())) return;
     }
     expect(attempt, 'capture fell behind on every attempt').toBeLessThan(3);
-    test.info().annotations.push({ type: 'retake', description: `attempt ${attempt}: capture fell behind` });
+    test
+      .info()
+      .annotations.push({ type: 'retake', description: `attempt ${attempt}: capture fell behind` });
     await press(page, button(behind, 'Discard'));
     await press(page, button(page.locator('.va-confirm'), 'Discard the take'));
     await expect(behind).toBeHidden();
@@ -158,16 +194,20 @@ async function save(page) {
 
 // The recap's text with no number from the take: no percentage, cents or next target.
 async function expectNeutral(page) {
-  const shown = await recap(page).evaluate(node => {
+  const shown = await recap(page).evaluate((node) => {
     const copy = node.cloneNode(true);
-    copy.querySelectorAll('[aria-hidden="true"], [hidden]').forEach(hidden => hidden.remove());
+    copy.querySelectorAll('[aria-hidden="true"], [hidden]').forEach((hidden) => hidden.remove());
     return copy.textContent;
   });
   expect(shown).not.toMatch(/\d\s?%|cents|\d Hz|starting target/);
 }
 
-const cents = record => ({ error_unit: record.error_unit, median_offset: Math.abs(record.median_offset) < 5,
-  offset_iqr: record.offset_iqr >= 0 && record.offset_iqr < 20, scored_seconds: record.scored_seconds >= 3 });
+const cents = (record) => ({
+  error_unit: record.error_unit,
+  median_offset: Math.abs(record.median_offset) < 5,
+  offset_iqr: record.offset_iqr >= 0 && record.offset_iqr < 20,
+  scored_seconds: record.scored_seconds >= 3,
+});
 
 // The whole loop, from a new profile with no goal chosen.
 export async function adaptiveTargetRun(page, mode) {
@@ -189,7 +229,9 @@ export async function adaptiveTargetRun(page, mode) {
   await expect(decision(page)).toContainText('Your pitch sat near 120 Hz in this take.');
   await expect(button(decision(page), 'Use 120 Hz as my starting target')).toBeVisible();
   await press(page, button(decision(page), 'Keep the default 180 Hz'));
-  await expect(decision(page)).toContainText('Next take: target stays at 180 Hz (you kept the default)');
+  await expect(decision(page)).toContainText(
+    'Next take: target stays at 180 Hz (you kept the default)'
+  );
   await discard(page);
   expect(await stored()).toEqual(empty);
 
@@ -197,7 +239,9 @@ export async function adaptiveTargetRun(page, mode) {
   await mode.seedHistory(page, historyBackup());
   await pickExercise(page, 'chant');
   await expect(aside(page)).toContainText('Anchor from your recordings (180 Hz)');
-  await expect(aside(page)).toContainText("This exercise's target180 Hz ±95 cents, about 170–190 Hz");
+  await expect(aside(page)).toContainText(
+    "This exercise's target180 Hz ±95 cents, about 170–190 Hz"
+  );
   const history = await stored();
 
   // A qualifying take at 180 Hz proposes 180 · 2^(50/1200) = 185.2744 Hz, shown and saved to a
@@ -207,7 +251,9 @@ export async function adaptiveTargetRun(page, mode) {
   await expectNeutral(page);
   await expect(decision(page)).toHaveText(/^Saving can move the next take's target\./);
   await rateFour(page);
-  await expect(decision(page)).toContainText('Next take: target steps up to 185.3 Hz when you save');
+  await expect(decision(page)).toContainText(
+    'Next take: target steps up to 185.3 Hz when you save'
+  );
   await discard(page);
   expect(await stored()).toEqual(history);
 
@@ -215,36 +261,62 @@ export async function adaptiveTargetRun(page, mode) {
   // context, and the library reloads with the saved anchor.
   await take(page, mode, [[180, 1]]);
   await skipRating(page);
-  await expect(decision(page)).toContainText('Next take: target steps up to 185.3 Hz when you save');
+  await expect(decision(page)).toContainText(
+    'Next take: target steps up to 185.3 Hz when you save'
+  );
   await expect(deltas(page).first()).toHaveText('Your first take with this band.');
   await save(page);
   await expect(aside(page)).toContainText('Saved practice anchor (185.3 Hz)');
   // 185.3 / 2^(95/1200) = 175.4 and 185.3 · 2^(95/1200) = 195.8 Hz.
-  await expect(aside(page)).toContainText("This exercise's target185.3 Hz ±95 cents, about 175–196 Hz");
+  await expect(aside(page)).toContainText(
+    "This exercise's target185.3 Hz ±95 cents, about 175–196 Hz"
+  );
   const stepped = await stored();
   expect(stepped.records).toHaveLength(1);
   const [first] = stepped.records;
-  expect(cents(first)).toEqual({ error_unit: 'cents', median_offset: true, offset_iqr: true, scored_seconds: true });
+  expect(cents(first)).toEqual({
+    error_unit: 'cents',
+    median_offset: true,
+    offset_iqr: true,
+    scored_seconds: true,
+  });
   expect(first.context.target.anchor_hz).toBe(180);
   const pitch = stepped.preferences.target_overrides.pitch;
   expect({ ...pitch, step_context: JSON.parse(pitch.step_context) }).toEqual({
-    low: GOAL.low, high: GOAL.high, anchor: 185.3,
-    step_context: { initial_anchor_hz: 180, goal_fingerprint: first.context.target.goal_fingerprint,
-      goal_low_hz: GOAL.low, goal_high_hz: GOAL.high, goal_direction: first.context.target.goal_direction },
+    low: GOAL.low,
+    high: GOAL.high,
+    anchor: 185.3,
+    step_context: {
+      initial_anchor_hz: 180,
+      goal_fingerprint: first.context.target.goal_fingerprint,
+      goal_low_hz: GOAL.low,
+      goal_high_hz: GOAL.high,
+      goal_direction: first.context.target.goal_direction,
+    },
   });
 
   // The next take is scored against 185.3 Hz. Three fifths of it at 185.3 Hz and two at 250 Hz
   // (+519 cents) center the median but leave 3 in 5 frames within tolerance: the target holds.
   // Its only earlier take has a different anchor, so nothing is comparable yet.
-  await take(page, mode, [[185.3, 0.6], [250, 0.4]], 5);
+  await take(
+    page,
+    mode,
+    [
+      [185.3, 0.6],
+      [250, 0.4],
+    ],
+    5
+  );
   await skipRating(page);
-  await expect(decision(page)).toContainText('Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents');
+  await expect(decision(page)).toContainText(
+    'Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents'
+  );
   await expect(deltas(page).first()).toHaveText('Your first take with this band.');
   await save(page);
   await expect.poll(async () => (await stored()).records.length).toBe(2);
   const held = await stored();
   expect(held.preferences).toEqual(stepped.preferences);
-  const second = held.records.find(record => record.id !== first.id);
+  const second = held.records.find((record) => record.id !== first.id);
   expect(second.context.target.anchor_hz).toBe(185.3);
   expect(second.error_unit).toBe('cents');
 
@@ -260,15 +332,19 @@ export async function adaptiveTargetRun(page, mode) {
   // stored records' difference.
   await take(page, mode, [[185.3, 1]]);
   await skipRating(page);
-  await expect(decision(page)).toContainText('Next take: target steps up to 190.7 Hz when you save');
+  await expect(decision(page)).toContainText(
+    'Next take: target steps up to 190.7 Hz when you save'
+  );
   await press(page, button(decision(page), "Keep today's target"));
-  await expect(decision(page)).toContainText("Next take: target stays at 185.3 Hz (you kept today's target)");
+  await expect(decision(page)).toContainText(
+    "Next take: target stays at 185.3 Hz (you kept today's target)"
+  );
   const band = await deltas(page).allTextContents();
   await save(page);
   await expect.poll(async () => (await stored()).records.length).toBe(3);
   const kept = await stored();
   expect(kept.preferences).toEqual(stepped.preferences);
-  const third = kept.records.find(record => record.id !== first.id && record.id !== second.id);
+  const third = kept.records.find((record) => record.id !== first.id && record.id !== second.id);
   expect(second.percent_in_target).toBeGreaterThan(50);
   expect(second.percent_in_target).toBeLessThan(70);
   expect(third.percent_in_target).toBeGreaterThan(90);

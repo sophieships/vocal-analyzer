@@ -8,24 +8,29 @@
 // so repeated presses at either end stay pinned instead of running negative
 // or past the recording. NaN/absent current time or duration read as 0. Pure:
 // node-tested.
-export function seekTimeFromKey(key: string, shiftKey: boolean, currentTime: number, duration: number) {
+export function seekTimeFromKey(
+  key: string,
+  shiftKey: boolean,
+  currentTime: number,
+  duration: number
+) {
   const dur = duration > 0 ? duration : 0;
   const cur = currentTime > 0 ? currentTime : 0;
   const step = shiftKey ? 5 : 1;
   let next;
   switch (key) {
-    case "ArrowLeft":
-    case "ArrowDown":
+    case 'ArrowLeft':
+    case 'ArrowDown':
       next = cur - step;
       break;
-    case "ArrowRight":
-    case "ArrowUp":
+    case 'ArrowRight':
+    case 'ArrowUp':
       next = cur + step;
       break;
-    case "Home":
+    case 'Home':
       next = 0;
       break;
-    case "End":
+    case 'End':
       next = dur;
       break;
     default:

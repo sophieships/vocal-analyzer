@@ -9,75 +9,139 @@ import { ARCHIVE_LIMITS, MAGIC, RESULT_MEDIA_TYPE, invalid, validateJson } from 
 import type { ArchivedJob, ArchivedSession, Artifact, Manifest } from './archive-format';
 
 export async function exportArchive(store: BrowserStore, ids?: string[]): Promise<Blob> {
-  const snapshot = await transaction(store.database, ['sessions', 'jobs', 'preferences', 'settings'], 'readonly', async tx => {
-    const sessions = (await request(tx.objectStore('sessions').getAll())).filter(row => row !== null);
-    const selected = ids ? sessions.filter(row => ids.includes(row.session.id)) : sessions;
-    if (ids && new Set(ids).size !== selected.length) throw new ApplicationError('NOT_FOUND', 'One or more selected recordings were deleted.');
-    const settingsStore = tx.objectStore('settings');
-    const settings: Manifest['settings'] = [];
-    if (ids) {
-      // A selective export carries only data about the selected recordings: their rows, audio and
-      // speaker vectors. Preferences, app config, speaker references and practice history belong to
-      // the whole profile and are exported only by a full backup.
-      const embeddings: unknown = await request(settingsStore.get(EMBEDDINGS_KEY));
-      const rows = Array.isArray(embeddings) ? embeddings.filter((row: unknown) =>
-        hasEmbeddingSession(row) && ids.includes(row.session_id)) : [];
-      if (rows.length) settings.push({ key: EMBEDDINGS_KEY, value: rows });
-      return { sessions: selected, jobs: [], preferences: { schema_version: 2 as const }, settings };
+  const snapshot = await transaction(
+    store.database,
+    ['sessions', 'jobs', 'preferences', 'settings'],
+    'readonly',
+    async (tx) => {
+      const sessions = (await request(tx.objectStore('sessions').getAll())).filter(
+        (row) => row !== null
+      );
+      const selected = ids ? sessions.filter((row) => ids.includes(row.session.id)) : sessions;
+      if (ids && new Set(ids).size !== selected.length)
+        throw new ApplicationError('NOT_FOUND', 'One or more selected recordings were deleted.');
+      const settingsStore = tx.objectStore('settings');
+      const settings: Manifest['settings'] = [];
+      if (ids) {
+        // A selective export carries only data about the selected recordings: their rows, audio and
+        // speaker vectors. Preferences, app config, speaker references and practice history belong to
+        // the whole profile and are exported only by a full backup.
+        const embeddings: unknown = await request(settingsStore.get(EMBEDDINGS_KEY));
+        const rows = Array.isArray(embeddings)
+          ? embeddings.filter(
+              (row: unknown) => hasEmbeddingSession(row) && ids.includes(row.session_id)
+            )
+          : [];
+        if (rows.length) settings.push({ key: EMBEDDINGS_KEY, value: rows });
+        return {
+          sessions: selected,
+          jobs: [],
+          preferences: { schema_version: 2 as const },
+          settings,
+        };
+      }
+      // A finished job's recording belongs to its session row; every other job is a recording that
+      // exists only in the jobs store.
+      const jobs: ArchivedJob[] = (await jobRows(tx.objectStore('jobs')))
+        .filter((row) => row.job.status !== 'done')
+        // A stored job can hold properties set to undefined (an error without details), which JSON omits.
+        .map(({ job, audioId, audioType, provenance, sessionId }) => ({
+          job: JSON.parse(JSON.stringify(job)) as ArchivedJob['job'],
+          audioId,
+          audioType,
+          provenance,
+          sessionId,
+        }));
+      const preferences: PreferencesSnapshot | undefined = await request(
+        tx.objectStore('preferences').get('current')
+      );
+      const keys = (await request(settingsStore.getAllKeys())) as string[];
+      for (const key of keys)
+        settings.push({ key: String(key), value: await request(settingsStore.get(key)) });
+      return {
+        sessions: selected,
+        jobs,
+        preferences: preferences?.value ?? { schema_version: 2 as const },
+        settings,
+      };
     }
-    // A finished job's recording belongs to its session row; every other job is a recording that
-    // exists only in the jobs store.
-    const jobs: ArchivedJob[] = (await jobRows(tx.objectStore('jobs')))
-      .filter(row => row.job.status !== 'done')
-      // A stored job can hold properties set to undefined (an error without details), which JSON omits.
-      .map(({ job, audioId, audioType, provenance, sessionId }) => ({
-        job: JSON.parse(JSON.stringify(job)) as ArchivedJob['job'], audioId, audioType, provenance, sessionId,
-      }));
-    const preferences: PreferencesSnapshot | undefined = await request(tx.objectStore('preferences').get('current'));
-    const keys = await request(settingsStore.getAllKeys()) as string[];
-    for (const key of keys) settings.push({ key: String(key), value: await request(settingsStore.get(key)) });
-    return { sessions: selected, jobs, preferences: preferences?.value ?? { schema_version: 2 as const }, settings };
-  });
-  if (snapshot.sessions.length + snapshot.jobs.length > ARCHIVE_LIMITS.artifacts) invalid('Export contains too many recordings. Export a smaller selection.');
+  );
+  if (snapshot.sessions.length + snapshot.jobs.length > ARCHIVE_LIMITS.artifacts)
+    invalid('Export contains too many recordings. Export a smaller selection.');
   const parts: Blob[] = [];
   const artifacts: Artifact[] = [];
   // Rows go through the importer's conversion, so a backup holds only rows the importer accepts.
-  snapshot.sessions = snapshot.sessions.map(row => { validate('Session', row.session); return currentSessionRow(row, 'reject'); });
-  for (const row of snapshot.jobs) { validate('Job', row.job); validateProvenance(row.provenance); }
+  snapshot.sessions = snapshot.sessions.map((row) => {
+    validate('Session', row.session);
+    return currentSessionRow(row, 'reject');
+  });
+  for (const row of snapshot.jobs) {
+    validate('Job', row.job);
+    validateProvenance(row.provenance);
+  }
   for (const row of [...snapshot.sessions, ...snapshot.jobs]) {
-    if (!row.audioId || artifacts.some(artifact => artifact.id === row.audioId)) continue;
+    if (!row.audioId || artifacts.some((artifact) => artifact.id === row.audioId)) continue;
     const blob = await store.blobs.get(row.audioId);
-    if (blob.size > ARCHIVE_LIMITS.artifactBytes) invalid('A recording exceeds the archive artifact limit.');
-    artifacts.push({ id: row.audioId, byteLength: blob.size, mediaType: row.audioType ?? '', sha256: await sha256(blob) });
+    if (blob.size > ARCHIVE_LIMITS.artifactBytes)
+      invalid('A recording exceeds the archive artifact limit.');
+    artifacts.push({
+      id: row.audioId,
+      byteLength: blob.size,
+      mediaType: row.audioType ?? '',
+      sha256: await sha256(blob),
+    });
     parts.push(blob);
   }
   // Audio ids are UUIDs, so a report's id never equals one.
   const sessions: ArchivedSession[] = [];
-  for (const [index, { session: { result, ...session }, ...row }] of snapshot.sessions.entries()) {
+  for (const [
+    index,
+    {
+      session: { result, ...session },
+      ...row
+    },
+  ] of snapshot.sessions.entries()) {
     if (result === null) {
       sessions.push({ ...row, session, resultId: null });
       continue;
     }
     validateJson(result);
     const blob = new Blob([JSON.stringify(result)], { type: RESULT_MEDIA_TYPE });
-    if (blob.size > ARCHIVE_LIMITS.artifactBytes) invalid('A report exceeds the archive artifact limit.');
+    if (blob.size > ARCHIVE_LIMITS.artifactBytes)
+      invalid('A report exceeds the archive artifact limit.');
     const id = `result-${index + 1}`;
-    artifacts.push({ id, byteLength: blob.size, mediaType: RESULT_MEDIA_TYPE, sha256: await sha256(blob) });
+    artifacts.push({
+      id,
+      byteLength: blob.size,
+      mediaType: RESULT_MEDIA_TYPE,
+      sha256: await sha256(blob),
+    });
     parts.push(blob);
     sessions.push({ ...row, session, resultId: id });
   }
   const { jobs, sessions: _, ...rest } = snapshot;
-  const manifest: Omit<Manifest, 'version' | 'sessions'> & { version: 4; sessions: ArchivedSession[] } = {
-    format: 'vocal-analyzer-backup', version: 4, sessions, ...rest, ...(jobs.length ? { jobs } : {}), artifacts,
+  const manifest: Omit<Manifest, 'version' | 'sessions'> & {
+    version: 4;
+    sessions: ArchivedSession[];
+  } = {
+    format: 'vocal-analyzer-backup',
+    version: 4,
+    sessions,
+    ...rest,
+    ...(jobs.length ? { jobs } : {}),
+    artifacts,
   };
   validateJson(manifest);
   const body = JSON.stringify(manifest);
   const envelope = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
-  if (envelope.size > ARCHIVE_LIMITS.manifestBytes) invalid('Export metadata is too large. Export a smaller selection.');
+  if (envelope.size > ARCHIVE_LIMITS.manifestBytes)
+    invalid('Export metadata is too large. Export a smaller selection.');
   const length = new Uint8Array(4);
   new DataView(length.buffer).setUint32(0, envelope.size, false);
-  const archive = new Blob([MAGIC, length, envelope, ...parts], { type: 'application/vnd.vocal-analyzer.backup' });
-  if (archive.size > ARCHIVE_LIMITS.bytes) invalid('Export is too large. Export a smaller selection.');
+  const archive = new Blob([MAGIC, length, envelope, ...parts], {
+    type: 'application/vnd.vocal-analyzer.backup',
+  });
+  if (archive.size > ARCHIVE_LIMITS.bytes)
+    invalid('Export is too large. Export a smaller selection.');
   return archive;
 }
-

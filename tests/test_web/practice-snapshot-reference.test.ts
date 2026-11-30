@@ -2,28 +2,57 @@
 // announcement say, and which gauge mark it becomes (web/app/practice/snapshot-reference.ts).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { announcement, caption, mark, pinChoices, type Reference, type SavedTake } from '../../web/app/practice/snapshot-reference';
+import {
+  announcement,
+  caption,
+  mark,
+  pinChoices,
+  type Reference,
+  type SavedTake,
+} from '../../web/app/practice/snapshot-reference';
 
 const LIVE = 'live_lpc_f1_f3_v1';
 const hz = { numeral: (v: number) => String(Math.round(v)), unit: () => 'Hz' };
 const cm = { numeral: (v: number) => (17500 / v).toFixed(1), unit: () => 'cm' };
-const take = (id: string, hzValue: number, timestamp: string, more: Partial<SavedTake> = {}): SavedTake =>
-  ({ id, median_dispersion_hz: hzValue, timestamp, dispersion_estimator: LIVE, chain_vowel: null, chain_step: null, ...more });
+const take = (
+  id: string,
+  hzValue: number,
+  timestamp: string,
+  more: Partial<SavedTake> = {}
+): SavedTake => ({
+  id,
+  median_dispersion_hz: hzValue,
+  timestamp,
+  dispersion_estimator: LIVE,
+  chain_vowel: null,
+  chain_step: null,
+  ...more,
+});
 const none = { vowel: null, step: null };
 
 test('Pin skips a newer take from another estimator for the older compatible one', () => {
-  const records = [take('old', 1100, '2026-10-01T10:00:00Z'), take('new', 700, '2026-10-20T10:00:00Z', { dispersion_estimator: 'lpc_v0' })];
+  const records = [
+    take('old', 1100, '2026-10-01T10:00:00Z'),
+    take('new', 700, '2026-10-20T10:00:00Z', { dispersion_estimator: 'lpc_v0' }),
+  ];
   const choices = pinChoices(records, LIVE, none);
   assert.equal(choices.matched?.median_dispersion_hz, 1100);
   assert.equal(choices.reason, '');
 });
 
 test('Pin is unavailable, with its reason, when every saved take is from another estimator', () => {
-  const choices = pinChoices([take('new', 700, '2026-10-20T10:00:00Z', { dispersion_estimator: 'lpc_v0' })], LIVE, none);
+  const choices = pinChoices(
+    [take('new', 700, '2026-10-20T10:00:00Z', { dispersion_estimator: 'lpc_v0' })],
+    LIVE,
+    none
+  );
   assert.equal(choices.matched, null);
   assert.equal(choices.other, null);
   assert.equal(choices.reason, 'Pin needs a saved take from the current live estimator.');
-  assert.equal(pinChoices([], LIVE, none).reason, 'Pin needs a saved take with a live resonance reading.');
+  assert.equal(
+    pinChoices([], LIVE, none).reason,
+    'Pin needs a saved take with a live resonance reading.'
+  );
 });
 
 test('Pin defaults to the take of the current vowel and step; another task is only an exploration', () => {
@@ -43,21 +72,60 @@ test('Pin defaults to the take of the current vowel and step; another task is on
 test('the shown unit leaves eligibility alone: Hz is checked before it is converted', () => {
   const records = [take('a', 1100, '2026-10-01T10:00:00Z')];
   assert.equal(pinChoices(records, LIVE, none).matched?.id, 'a');
-  const saved: Reference = { source: 'saved', median: 1100, recordId: 'a', takenAt: 'Oct 1', task: none, audio: true };
-  assert.equal(caption(saved, hz), 'Live snapshot reference · saved take from Oct 1 · no vowel chain · 1100 Hz');
-  assert.equal(caption(saved, cm), 'Live snapshot reference · saved take from Oct 1 · no vowel chain · 15.9 cm');
+  const saved: Reference = {
+    source: 'saved',
+    median: 1100,
+    recordId: 'a',
+    takenAt: 'Oct 1',
+    task: none,
+    audio: true,
+  };
+  assert.equal(
+    caption(saved, hz),
+    'Live snapshot reference · saved take from Oct 1 · no vowel chain · 1100 Hz'
+  );
+  assert.equal(
+    caption(saved, cm),
+    'Live snapshot reference · saved take from Oct 1 · no vowel chain · 15.9 cm'
+  );
 });
 
 test('a live snapshot names the vowel, step and pitch it was taken at, whatever the task is now', () => {
-  const ref: Reference = { source: 'live', median: 1180, lo: 1120, hi: 1240, task: { vowel: 'ee', step: 2 }, pitchHz: 181.4 };
-  assert.equal(caption(ref, hz), 'Live snapshot reference · ee, step 2 · pitch near 181 Hz · 1180 Hz');
-  assert.equal(announcement(ref, hz), 'Set Live snapshot reference · ee, step 2 · pitch near 181 Hz · 1180 Hz; the reading varied over 1120–1240 Hz');
-  assert.equal(announcement(ref, cm), 'Set Live snapshot reference · ee, step 2 · pitch near 181 Hz · 14.8 cm; the reading varied over 14.1–15.6 cm');
+  const ref: Reference = {
+    source: 'live',
+    median: 1180,
+    lo: 1120,
+    hi: 1240,
+    task: { vowel: 'ee', step: 2 },
+    pitchHz: 181.4,
+  };
+  assert.equal(
+    caption(ref, hz),
+    'Live snapshot reference · ee, step 2 · pitch near 181 Hz · 1180 Hz'
+  );
+  assert.equal(
+    announcement(ref, hz),
+    'Set Live snapshot reference · ee, step 2 · pitch near 181 Hz · 1180 Hz; the reading varied over 1120–1240 Hz'
+  );
+  assert.equal(
+    announcement(ref, cm),
+    'Set Live snapshot reference · ee, step 2 · pitch near 181 Hz · 14.8 cm; the reading varied over 14.1–15.6 cm'
+  );
 });
 
 test('an exploration pin says it is not the current task', () => {
-  const ref: Reference = { source: 'exploration', median: 900, recordId: 'oo', takenAt: null, task: { vowel: 'oo', step: 2 }, audio: true };
-  assert.equal(caption(ref, hz), 'Exploration, not your current task · saved take · oo, step 2 · 900 Hz');
+  const ref: Reference = {
+    source: 'exploration',
+    median: 900,
+    recordId: 'oo',
+    takenAt: null,
+    task: { vowel: 'oo', step: 2 },
+    audio: true,
+  };
+  assert.equal(
+    caption(ref, hz),
+    'Exploration, not your current task · saved take · oo, step 2 · 900 Hz'
+  );
   assert.equal(announcement({ source: 'none' }, hz), 'Snapshot reference cleared');
 });
 
@@ -65,14 +133,38 @@ test('each reference becomes a mark naming its source, task and estimator', () =
   const ee = { vowel: 'ee', step: 2 };
   const saved = { source: 'saved', median: 900, recordId: 'a', takenAt: null, task: ee } as const;
   const labels = { task: 'ee, step 2', estimator: 'read by ' + LIVE };
-  assert.deepEqual(mark({ ...saved, audio: true }, LIVE), { variant: 'saved', value: 900, spread: null, source: 'saved take', ...labels });
+  assert.deepEqual(mark({ ...saved, audio: true }, LIVE), {
+    variant: 'saved',
+    value: 900,
+    spread: null,
+    source: 'saved take',
+    ...labels,
+  });
   // A saved take kept without its audio stays readable but says the audio is gone.
-  assert.deepEqual(mark({ ...saved, audio: false }, LIVE),
-    { variant: 'unavailable', value: 900, spread: null, source: 'saved take, audio unavailable', ...labels });
-  assert.deepEqual(mark({ ...saved, source: 'exploration', audio: false }, LIVE),
-    { variant: 'unavailable', value: 900, spread: null, source: 'exploration, audio unavailable', ...labels });
+  assert.deepEqual(mark({ ...saved, audio: false }, LIVE), {
+    variant: 'unavailable',
+    value: 900,
+    spread: null,
+    source: 'saved take, audio unavailable',
+    ...labels,
+  });
+  assert.deepEqual(mark({ ...saved, source: 'exploration', audio: false }, LIVE), {
+    variant: 'unavailable',
+    value: 900,
+    spread: null,
+    source: 'exploration, audio unavailable',
+    ...labels,
+  });
   // A live snapshot keeps the spread its reading had.
-  assert.deepEqual(mark({ source: 'live', median: 1100, lo: 1080, hi: 1130, task: ee, pitchHz: 180 }, LIVE),
-    { variant: 'live', value: 1100, spread: { low: 1080, high: 1130 }, source: 'snapshot', ...labels });
+  assert.deepEqual(
+    mark({ source: 'live', median: 1100, lo: 1080, hi: 1130, task: ee, pitchHz: 180 }, LIVE),
+    {
+      variant: 'live',
+      value: 1100,
+      spread: { low: 1080, high: 1130 },
+      source: 'snapshot',
+      ...labels,
+    }
+  );
   assert.deepEqual(mark({ source: 'none' }, LIVE), { variant: 'none' });
 });

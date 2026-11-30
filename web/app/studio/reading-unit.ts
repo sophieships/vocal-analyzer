@@ -48,9 +48,14 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
     // under the timeline, wherever the pinned transport is drawn.
     const top = (showsTranscript ? parts.transcript : parts.timeline).getBoundingClientRect().top;
     const bottom = parts.timeline.getBoundingClientRect().bottom + parts.player.offsetHeight;
-    const chrome = bottom - top - (showsTranscript ? rows.offsetHeight : 0) - parts.canvas.offsetHeight;
-    const layout = unitLayout({ height: window.innerHeight, chrome, rowCount: showsTranscript ? rows.children.length : 0,
-      rowsHeight: showsTranscript ? rows.scrollHeight : undefined });
+    const chrome =
+      bottom - top - (showsTranscript ? rows.offsetHeight : 0) - parts.canvas.offsetHeight;
+    const layout = unitLayout({
+      height: window.innerHeight,
+      chrome,
+      rowCount: showsTranscript ? rows.children.length : 0,
+      rowsHeight: showsTranscript ? rows.scrollHeight : undefined,
+    });
     parts.transcript.style.setProperty('--transcript-rows', String(layout.rows));
     parts.transcript.style.setProperty('--transcript-cut', layout.cut ? '0.5' : '0');
     renderer.setLayout(layout.lanes);
@@ -66,7 +71,10 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
   // The page pads its end by the dock's height, so what follows the transcript scrolls clear of it.
   function syncDockHeight() {
     const docked = phone() && parts.timeline.hasAttribute('data-docked');
-    document.documentElement.style.setProperty('--timeline-dock-h', (docked ? parts.timeline.offsetHeight : 0) + 'px');
+    document.documentElement.style.setProperty(
+      '--timeline-dock-h',
+      (docked ? parts.timeline.offsetHeight : 0) + 'px'
+    );
   }
   // Docked while the transcript reaches into the band from under the header to the middle of the
   // screen; the docked timeline covers the lower half, which the transcript scrolls up out of.
@@ -76,29 +84,51 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
   let inBand = false;
   const keyboardWithin = () => {
     const focused = document.activeElement;
-    return phone() && focused !== null && (parts.transcript.contains(focused) || parts.timeline.contains(focused)) && focused.matches(':focus-visible');
+    return (
+      phone() &&
+      focused !== null &&
+      (parts.transcript.contains(focused) || parts.timeline.contains(focused)) &&
+      focused.matches(':focus-visible')
+    );
   };
   const syncDocked = () => setDocked(!parts.transcript.hidden && (inBand || keyboardWithin()));
-  const observer = typeof IntersectionObserver === 'function'
-    ? new IntersectionObserver(entries => { inBand = entries[entries.length - 1].isIntersecting; syncDocked(); }, { rootMargin: `-${HEADER_PX}px 0px -50% 0px` })
-    : null;
+  const observer =
+    typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(
+          (entries) => {
+            inBand = entries[entries.length - 1].isIntersecting;
+            syncDocked();
+          },
+          { rootMargin: `-${HEADER_PX}px 0px -50% 0px` }
+        )
+      : null;
   observer?.observe(parts.transcript);
   document.addEventListener('focusin', syncDocked);
   // From 640 px the transport sticks 1 px past the window's foot while its place is below the edge
   // (studio-player.css), so pinned it never shows whole and its lower edge is under the window's.
-  const pin = typeof IntersectionObserver === 'function'
-    ? new IntersectionObserver(entries => {
-      const { boundingClientRect, rootBounds } = entries[entries.length - 1];
-      parts.player.toggleAttribute('data-pinned', rootBounds !== null && boundingClientRect.bottom > rootBounds.bottom);
-    }, { threshold: [0, 1] })
-    : null;
+  const pin =
+    typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(
+          (entries) => {
+            const { boundingClientRect, rootBounds } = entries[entries.length - 1];
+            parts.player.toggleAttribute(
+              'data-pinned',
+              rootBounds !== null && boundingClientRect.bottom > rootBounds.bottom
+            );
+          },
+          { threshold: [0, 1] }
+        )
+      : null;
   pin?.observe(parts.player);
 
   let pending = false;
   function refit() {
     if (pending) return;
     pending = true;
-    requestAnimationFrame(() => { pending = false; fit(); });
+    requestAnimationFrame(() => {
+      pending = false;
+      fit();
+    });
   }
   window.addEventListener('resize', refit);
   phoneLayout?.addEventListener('change', fit);

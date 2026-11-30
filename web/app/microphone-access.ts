@@ -2,33 +2,58 @@
 // a level meter. The live capture in realtime-client.ts and Practice's microphone panel use it.
 /** The browser refused the microphone (`denied`) or has none to give (`missing`). */
 export class MicrophoneError extends Error {
-  constructor(readonly problem: 'denied' | 'missing', message: string) { super(message); }
+  constructor(
+    readonly problem: 'denied' | 'missing',
+    message: string
+  ) {
+    super(message);
+  }
 }
 /** True for a host name that reaches this computer: `localhost`, a `.localhost` name, a 127.x.x.x address or `[::1]` (as `location.hostname` gives it). */
 export function isLoopbackHost(hostname: string): boolean {
-  return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname);
+  return (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '[::1]' ||
+    /^127(\.\d{1,3}){3}$/.test(hostname)
+  );
 }
 export function audioConstructor(): typeof AudioContext | undefined {
-  return globalThis.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  return (
+    globalThis.AudioContext ??
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  );
 }
 export function detectSupport(): { ok: boolean; reason?: string } {
-  if (!window.isSecureContext && !isLoopbackHost(window.location.hostname)) return { ok: false, reason: 'Microphone capture requires a secure context.' };
-  if (!navigator.mediaDevices?.getUserMedia) return { ok: false, reason: 'This browser does not expose microphone capture.' };
-  if (!audioConstructor()) return { ok: false, reason: 'This browser does not support AudioContext.' };
-  if (!globalThis.AudioWorkletNode) return { ok: false, reason: 'This browser does not support AudioWorklet.' };
+  if (!window.isSecureContext && !isLoopbackHost(window.location.hostname))
+    return { ok: false, reason: 'Microphone capture requires a secure context.' };
+  if (!navigator.mediaDevices?.getUserMedia)
+    return { ok: false, reason: 'This browser does not expose microphone capture.' };
+  if (!audioConstructor())
+    return { ok: false, reason: 'This browser does not support AudioContext.' };
+  if (!globalThis.AudioWorkletNode)
+    return { ok: false, reason: 'This browser does not support AudioWorklet.' };
   return { ok: true };
 }
 /** getUserMedia's refusals, by the names browsers give them, as the problem Practice shows; null for any other error. */
 export function microphoneError(error: unknown): MicrophoneError | null {
   if (!(error instanceof Error)) return null;
-  if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return new MicrophoneError('denied', 'Microphone permission was denied.');
-  if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') return new MicrophoneError('missing', 'No microphone was found.');
+  if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError')
+    return new MicrophoneError('denied', 'Microphone permission was denied.');
+  if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError')
+    return new MicrophoneError('missing', 'No microphone was found.');
   return null;
 }
 /** Opens the microphone unprocessed (live analysis needs the raw signal), on `deviceId` when the person chose one. */
 export function openMicrophone(deviceId?: string): Promise<MediaStream> {
-  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
-    ...(deviceId ? { deviceId: { ideal: deviceId } } : {}) } });
+  return navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      ...(deviceId ? { deviceId: { ideal: deviceId } } : {}),
+    },
+  });
 }
 /** The site's microphone permission, or `prompt` where the browser cannot say without asking. */
 export async function microphonePermission(): Promise<PermissionState> {
@@ -53,7 +78,9 @@ export function followLevel(stream: MediaStream, onLevel: (level: number) => voi
   });
   return () => {
     cancelAnimationFrame(frame);
-    stream.getTracks().forEach(track => track.stop());
-    void context.close().catch(error => console.warn('Failed to close the microphone level:', error));
+    stream.getTracks().forEach((track) => track.stop());
+    void context
+      .close()
+      .catch((error) => console.warn('Failed to close the microphone level:', error));
   };
 }

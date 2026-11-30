@@ -4,14 +4,35 @@ import { el } from './shared/dom-helpers';
 import { application } from './application/bootstrap';
 import { ApplicationError } from './application/contracts';
 import type { ApplicationOperations } from './application/operations';
-import { benchmarkRecords, benchmarkRun, benchmarkResults, benchmarkComparison, benchmarkTolerances } from './benchmark-data';
+import {
+  benchmarkRecords,
+  benchmarkRun,
+  benchmarkResults,
+  benchmarkComparison,
+  benchmarkTolerances,
+} from './benchmark-data';
 import type { BenchmarkRecord, BenchmarkResult } from './benchmark-data';
-import { entryLabel, formatTimestamp, metricCell, metricLabel, shortBranch } from './benchmark-format';
+import {
+  entryLabel,
+  formatTimestamp,
+  metricCell,
+  metricLabel,
+  shortBranch,
+} from './benchmark-format';
 
-type BenchmarkOperations = Pick<ApplicationOperations, 'getBenchmarkHistory' | 'getBenchmarkRun' | 'getBenchmarkResults' | 'getBenchmarkPerformance' | 'getBenchmarkTolerances' | 'compareBenchmarks'>;
+type BenchmarkOperations = Pick<
+  ApplicationOperations,
+  | 'getBenchmarkHistory'
+  | 'getBenchmarkRun'
+  | 'getBenchmarkResults'
+  | 'getBenchmarkPerformance'
+  | 'getBenchmarkTolerances'
+  | 'compareBenchmarks'
+>;
 
-export function createBenchmarkDashboard(getApplication: () => BenchmarkOperations = () => application) {
-
+export function createBenchmarkDashboard(
+  getApplication: () => BenchmarkOperations = () => application
+) {
   let _initialized = false;
   let _historyRecords: BenchmarkRecord[] = [];
   let _tolerances: string[] = [];
@@ -56,7 +77,8 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
 
   function loadHistory() {
     const suite = _suiteFilter ? _suiteFilter.value : '';
-    getApplication().getBenchmarkHistory(suite)
+    getApplication()
+      .getBenchmarkHistory(suite)
       .then(function (data) {
         _historyRecords = benchmarkRecords(data);
         return renderHistoryChart();
@@ -97,18 +119,30 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     const rows: HTMLTableRowElement[] = [];
     recent.forEach(function (r) {
       if (!r.run_id) return;
-      rows.push(el('tr', {
-        class: 'bench-row-link',
-        on: { click: function () { loadRunDetail(r.run_id!); } },
-        children: [
-          el('td', { text: formatTimestamp(r.timestamp) }),
-          el('td', { text: shortBranch(r.branch) + ' @ ' + (r.short_sha || '') }),
-          el('td', { text: r.suite || '' }),
-          el('td', { text: r.pass_count || 0, class: 'bench-metric-pass' }),
-          el('td', { text: r.warn_count || 0, class: (r.warn_count ?? 0) > 0 ? 'bench-metric-warn' : undefined }),
-          el('td', { text: r.fail_count || 0, class: (r.fail_count ?? 0) > 0 ? 'bench-metric-fail' : undefined }),
-        ],
-      }));
+      rows.push(
+        el('tr', {
+          class: 'bench-row-link',
+          on: {
+            click: function () {
+              loadRunDetail(r.run_id!);
+            },
+          },
+          children: [
+            el('td', { text: formatTimestamp(r.timestamp) }),
+            el('td', { text: shortBranch(r.branch) + ' @ ' + (r.short_sha || '') }),
+            el('td', { text: r.suite || '' }),
+            el('td', { text: r.pass_count || 0, class: 'bench-metric-pass' }),
+            el('td', {
+              text: r.warn_count || 0,
+              class: (r.warn_count ?? 0) > 0 ? 'bench-metric-warn' : undefined,
+            }),
+            el('td', {
+              text: r.fail_count || 0,
+              class: (r.fail_count ?? 0) > 0 ? 'bench-metric-fail' : undefined,
+            }),
+          ],
+        })
+      );
     });
     tbody.replaceChildren(...rows);
   }
@@ -117,7 +151,9 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     const detailPanel = document.getElementById('bench-run-detail');
     if (!detailPanel) return;
 
-    getApplication().getBenchmarkRun(runId).then(benchmarkRun)
+    getApplication()
+      .getBenchmarkRun(runId)
+      .then(benchmarkRun)
       .then(function (data) {
         detailPanel.hidden = false;
 
@@ -125,8 +161,13 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         if (title) {
           const git = (data.metadata || {}).git || {};
           const ts = formatTimestamp((data.metadata || {}).timestamp);
-          title.textContent = shortBranch(git.branch) + ' @ ' + (git.short_sha || '') +
-            (git.dirty ? ' (uncommitted changes)' : '') + ' — ' + ts;
+          title.textContent =
+            shortBranch(git.branch) +
+            ' @ ' +
+            (git.short_sha || '') +
+            (git.dirty ? ' (uncommitted changes)' : '') +
+            ' — ' +
+            ts;
         }
 
         const metaEl = document.getElementById('bench-run-meta');
@@ -139,7 +180,9 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
             metaItem('Files analyzed:', data.result_count || 0),
           ];
           if (data.failure_count) {
-            metaItems.push(metaItem('Failures:', data.failure_count, 'color:var(--status-out-ink)'));
+            metaItems.push(
+              metaItem('Failures:', data.failure_count, 'color:var(--status-out-ink)')
+            );
           }
           metaEl.replaceChildren(el('div', { class: 'bench-run-meta', children: metaItems }));
         }
@@ -153,17 +196,21 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
             const compNodes: Node[] = [el('span', { class: 'bench-badge ' + badge, text: label })];
             if (warns) {
               compNodes.push(document.createTextNode(' '));
-              compNodes.push(el('span', {
-                class: 'bench-badge bench-badge-warn',
-                text: warns + ' warning' + (warns > 1 ? 's' : ''),
-              }));
+              compNodes.push(
+                el('span', {
+                  class: 'bench-badge bench-badge-warn',
+                  text: warns + ' warning' + (warns > 1 ? 's' : ''),
+                })
+              );
             }
             compEl.replaceChildren(...compNodes);
           } else {
-            compEl.replaceChildren(el('span', {
-              style: 'color:var(--text-3);font-size:0.8rem;',
-              text: 'Baseline comparison not yet run for this benchmark',
-            }));
+            compEl.replaceChildren(
+              el('span', {
+                style: 'color:var(--text-3);font-size:0.8rem;',
+                text: 'Baseline comparison not yet run for this benchmark',
+              })
+            );
           }
         }
 
@@ -185,7 +232,9 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   ];
 
   function loadRunResults(runId: string) {
-    getApplication().getBenchmarkResults(runId).then(benchmarkResults)
+    getApplication()
+      .getBenchmarkResults(runId)
+      .then(benchmarkResults)
       .then(function (data) {
         _latestRunResults = data.results || [];
         const hasBaseline = data.has_baseline;
@@ -194,10 +243,15 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         if (!tbody) return;
 
         if (thead) {
-          const headLabels = ['Audio File', 'Corpus', 'Pitch Class', 'Formant Class']
-            .concat(DETAIL_COLUMNS.map(function (col) { return col.label; }));
+          const headLabels = ['Audio File', 'Corpus', 'Pitch Class', 'Formant Class'].concat(
+            DETAIL_COLUMNS.map(function (col) {
+              return col.label;
+            })
+          );
           thead.replaceChildren(
-            ...headLabels.map(function (label) { return el('th', { text: label }); })
+            ...headLabels.map(function (label) {
+              return el('th', { text: label });
+            })
           );
         }
 
@@ -231,19 +285,24 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         console.error('Failed to load run results:', err);
         const tbody = document.getElementById('bench-results-body');
         if (tbody) {
-          tbody.replaceChildren(el('tr', { children: [
-            el('td', {
-              attrs: { colspan: '8' },
-              style: 'color:var(--error-ink);text-align:center',
-              text: 'Failed to load results: ' + err.message,
-            }),
-          ] }));
+          tbody.replaceChildren(
+            el('tr', {
+              children: [
+                el('td', {
+                  attrs: { colspan: '8' },
+                  style: 'color:var(--error-ink);text-align:center',
+                  text: 'Failed to load results: ' + err.message,
+                }),
+              ],
+            })
+          );
         }
       });
   }
 
   function loadPerfHistory() {
-    getApplication().getBenchmarkPerformance()
+    getApplication()
+      .getBenchmarkPerformance()
       .then(function (data) {
         const records = benchmarkRecords(data);
         const emptyEl = document.getElementById('bench-perf-empty');
@@ -272,7 +331,8 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   }
 
   function loadTolerances() {
-    getApplication().getBenchmarkTolerances()
+    getApplication()
+      .getBenchmarkTolerances()
       .then(function (data) {
         _tolerances = benchmarkTolerances(data);
         populateMetricSelect();
@@ -288,15 +348,28 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     if (!select) return;
     select.replaceChildren();
 
-    const groups: Record<string, string[]> = {pitch: [], formants: [], voice_quality: [], other: []};
-    _tolerances.slice().sort().forEach(function (key) {
-      if (key.startsWith('pitch.')) groups.pitch.push(key);
-      else if (key.startsWith('formants.')) groups.formants.push(key);
-      else if (key.startsWith('voice_quality.')) groups.voice_quality.push(key);
-      else groups.other.push(key);
-    });
+    const groups: Record<string, string[]> = {
+      pitch: [],
+      formants: [],
+      voice_quality: [],
+      other: [],
+    };
+    _tolerances
+      .slice()
+      .sort()
+      .forEach(function (key) {
+        if (key.startsWith('pitch.')) groups.pitch.push(key);
+        else if (key.startsWith('formants.')) groups.formants.push(key);
+        else if (key.startsWith('voice_quality.')) groups.voice_quality.push(key);
+        else groups.other.push(key);
+      });
 
-    const groupLabels: Record<string, string> = {pitch: 'Pitch', formants: 'Formants', voice_quality: 'Voice Quality', other: 'Other'};
+    const groupLabels: Record<string, string> = {
+      pitch: 'Pitch',
+      formants: 'Formants',
+      voice_quality: 'Voice Quality',
+      other: 'Other',
+    };
     ['pitch', 'formants', 'voice_quality', 'other'].forEach(function (group) {
       if (!groups[group].length) return;
       const optgroup = document.createElement('optgroup');
@@ -335,17 +408,19 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         byDataset[ds].push(row);
       });
 
-      Object.keys(byDataset).sort().forEach(function (ds) {
-        const optgroup = document.createElement('optgroup');
-        optgroup.label = ds.replace(/_/g, ' ');
-        byDataset[ds].forEach(function (row) {
-          const opt = document.createElement('option');
-          opt.value = row.entry_id;
-          opt.textContent = entryLabel(row.entry_id);
-          optgroup.appendChild(opt);
+      Object.keys(byDataset)
+        .sort()
+        .forEach(function (ds) {
+          const optgroup = document.createElement('optgroup');
+          optgroup.label = ds.replace(/_/g, ' ');
+          byDataset[ds].forEach(function (row) {
+            const opt = document.createElement('option');
+            opt.value = row.entry_id;
+            opt.textContent = entryLabel(row.entry_id);
+            optgroup.appendChild(opt);
+          });
+          select.appendChild(optgroup);
         });
-        select.appendChild(optgroup);
-      });
 
       loadDrillDownData();
       return;
@@ -354,7 +429,9 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     if (_historyRecords.length) {
       const latest = _historyRecords[_historyRecords.length - 1];
       if (latest.run_id) {
-        getApplication().getBenchmarkResults(latest.run_id).then(benchmarkResults)
+        getApplication()
+          .getBenchmarkResults(latest.run_id)
+          .then(benchmarkResults)
           .then(function (data) {
             _latestRunResults = data.results || [];
             populateEntrySelect();
@@ -379,8 +456,12 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
 
     const recentRuns = _historyRecords.slice(-20);
     const runIds = recentRuns
-      .filter(function (r) { return r.run_id; })
-      .map(function (r) { return r.run_id!; })
+      .filter(function (r) {
+        return r.run_id;
+      })
+      .map(function (r) {
+        return r.run_id!;
+      })
       .slice(-10);
 
     if (!runIds.length) {
@@ -388,7 +469,9 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
       return;
     }
 
-    getApplication().compareBenchmarks(metric.value, runIds, entry.value).then(benchmarkComparison)
+    getApplication()
+      .compareBenchmarks(metric.value, runIds, entry.value)
+      .then(benchmarkComparison)
       .then(function (data) {
         if (!data.entries || !data.entries.length) {
           if (emptyEl) emptyEl.hidden = false;
@@ -430,9 +513,15 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
 }
 
 let dashboard: ReturnType<typeof createBenchmarkDashboard> | undefined;
-export const BenchmarkDashboard = { activate() { (dashboard ??= createBenchmarkDashboard()).activate(); } };
+export const BenchmarkDashboard = {
+  activate() {
+    (dashboard ??= createBenchmarkDashboard()).activate();
+  },
+};
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApplicationError && ['CAPABILITY_UNAVAILABLE', 'CAPABILITY_UNSUPPORTED'].includes(error.code)
-    ? error.message : fallback;
+  return error instanceof ApplicationError &&
+    ['CAPABILITY_UNAVAILABLE', 'CAPABILITY_UNSUPPORTED'].includes(error.code)
+    ? error.message
+    : fallback;
 }

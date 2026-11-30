@@ -8,7 +8,9 @@ import ts from 'typescript';
 
 import { readTokensCss } from './token-contrast.mjs';
 
-const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
+  'jsdom'
+);
 const root = resolve(import.meta.dirname, '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 const selectors = new Set<string>();
@@ -35,16 +37,20 @@ const interpolation = '__FIGMA_INTERPOLATION__';
 
 function visit(node: ts.Node, inspect: (node: ts.Node) => void) {
   inspect(node);
-  node.forEachChild(child => visit(child, inspect));
+  node.forEachChild((child) => visit(child, inspect));
 }
 
 function snippetText(template: ts.TemplateLiteral) {
   if (ts.isNoSubstitutionTemplateLiteral(template)) return template.text;
-  return template.head.text + template.templateSpans.map(span => interpolation + span.literal.text).join('');
+  return (
+    template.head.text +
+    template.templateSpans.map((span) => interpolation + span.literal.text).join('')
+  );
 }
 
 function member(node: ts.Expression) {
-  if (ts.isPropertyAccessExpression(node)) return { name: node.name.text, receiver: node.expression };
+  if (ts.isPropertyAccessExpression(node))
+    return { name: node.name.text, receiver: node.expression };
   if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
     return { name: node.argumentExpression.text, receiver: node.expression };
   }
@@ -52,14 +58,22 @@ function member(node: ts.Expression) {
 
 function collectBuilderClasses(snippet: string, add: (names: string) => void) {
   function literal(value: ts.Expression | undefined) {
-    assert.ok(value && ts.isStringLiteralLike(value), 'use literal class names and selectors in Code Connect examples');
-    assert.ok(!value.text.includes(interpolation), 'use literal class names and selectors in Code Connect examples');
+    assert.ok(
+      value && ts.isStringLiteralLike(value),
+      'use literal class names and selectors in Code Connect examples'
+    );
+    assert.ok(
+      !value.text.includes(interpolation),
+      'use literal class names and selectors in Code Connect examples'
+    );
     return value.text;
   }
-  visit(ts.createSourceFile('example.ts', snippet, ts.ScriptTarget.Latest, true), node => {
-    if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node))
-        && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))
-        && ['class', 'className'].includes(node.name.text)) {
+  visit(ts.createSourceFile('example.ts', snippet, ts.ScriptTarget.Latest, true), (node) => {
+    if (
+      (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
+      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+      ['class', 'className'].includes(node.name.text)
+    ) {
       add(literal(ts.isPropertyAssignment(node) ? node.initializer : node.name));
     }
 
@@ -67,10 +81,17 @@ function collectBuilderClasses(snippet: string, add: (names: string) => void) {
       const op = node.operatorToken.kind;
       if (op >= ts.SyntaxKind.FirstAssignment && op <= ts.SyntaxKind.LastAssignment) {
         const field = member(node.left);
-        if (field && (field.name === 'className'
-            || (field.name === 'value' && member(field.receiver)?.name === 'classList')
-            || (field.name === 'baseVal' && member(field.receiver)?.name === 'className'))) {
-          assert.equal(op, ts.SyntaxKind.EqualsToken, 'assign a literal class string with = in Code Connect examples');
+        if (
+          field &&
+          (field.name === 'className' ||
+            (field.name === 'value' && member(field.receiver)?.name === 'classList') ||
+            (field.name === 'baseVal' && member(field.receiver)?.name === 'className'))
+        ) {
+          assert.equal(
+            op,
+            ts.SyntaxKind.EqualsToken,
+            'assign a literal class string with = in Code Connect examples'
+          );
           add(literal(node.right));
         }
       }
@@ -86,7 +107,8 @@ function collectBuilderClasses(snippet: string, add: (names: string) => void) {
     }
     if (method === 'setAttribute' || method === 'setAttributeNS') {
       const attribute = method === 'setAttribute' ? 0 : 1;
-      if (literal(node.arguments[attribute]).toLowerCase() === 'class') add(literal(node.arguments[attribute + 1]));
+      if (literal(node.arguments[attribute]).toLowerCase() === 'class')
+        add(literal(node.arguments[attribute + 1]));
     }
     if (member(receiver)?.name === 'classList') {
       if (method === 'toggle' || method === 'contains') add(literal(node.arguments[0]));
@@ -105,13 +127,19 @@ function missingClasses(source: string, known: ReadonlySet<string>) {
       if (!known.has(name)) missing.add(name);
     }
   }
-  visit(ts.createSourceFile('template.figma.ts', source, ts.ScriptTarget.Latest, true), node => {
-    if (!ts.isTaggedTemplateExpression(node) || !ts.isPropertyAccessExpression(node.tag)
-        || !ts.isIdentifier(node.tag.expression) || node.tag.expression.text !== 'figma') return;
+  visit(ts.createSourceFile('template.figma.ts', source, ts.ScriptTarget.Latest, true), (node) => {
+    if (
+      !ts.isTaggedTemplateExpression(node) ||
+      !ts.isPropertyAccessExpression(node.tag) ||
+      !ts.isIdentifier(node.tag.expression) ||
+      node.tag.expression.text !== 'figma'
+    )
+      return;
     const snippet = snippetText(node.template).trimStart();
     if (snippet.startsWith('<')) {
       const fragment: DocumentFragment = JSDOM.fragment(snippet);
-      for (const element of fragment.querySelectorAll('[class]')) add(element.getAttribute('class')!);
+      for (const element of fragment.querySelectorAll('[class]'))
+        add(element.getAttribute('class')!);
     } else {
       collectBuilderClasses(snippet, add);
     }
@@ -120,19 +148,30 @@ function missingClasses(source: string, known: ReadonlySet<string>) {
 }
 
 test('a missing selector is reported for unquoted markup, builder options and selector calls', () => {
-  const template = 'figma.code`<p class=lost-label>Listen for</p>`; '
-    + 'figma.code`el("p", { class: "panel lost-panel" }).querySelector(".lost-text")`;';
-  assert.deepEqual([...missingClasses(template, new Set(['panel']))].sort(), ['lost-label', 'lost-panel', 'lost-text']);
+  const template =
+    'figma.code`<p class=lost-label>Listen for</p>`; ' +
+    'figma.code`el("p", { class: "panel lost-panel" }).querySelector(".lost-text")`;';
+  assert.deepEqual([...missingClasses(template, new Set(['panel']))].sort(), [
+    'lost-label',
+    'lost-panel',
+    'lost-text',
+  ]);
 });
 
 test('a missing selector is reported for literal DOM class writes', () => {
-  const template = 'figma.code`label.className = "panel lost-label";'
-    + ' label["className"] = "lost-bracket";'
-    + ' label.setAttribute("class", "lost-attribute");'
-    + ' label.classList.add("panel", "lost-added");'
-    + ' label.classList.toggle("lost-toggle", selected);`;';
-  assert.deepEqual([...missingClasses(template, new Set(['panel']))].sort(),
-    ['lost-added', 'lost-attribute', 'lost-bracket', 'lost-label', 'lost-toggle']);
+  const template =
+    'figma.code`label.className = "panel lost-label";' +
+    ' label["className"] = "lost-bracket";' +
+    ' label.setAttribute("class", "lost-attribute");' +
+    ' label.classList.add("panel", "lost-added");' +
+    ' label.classList.toggle("lost-toggle", selected);`;';
+  assert.deepEqual([...missingClasses(template, new Set(['panel']))].sort(), [
+    'lost-added',
+    'lost-attribute',
+    'lost-bracket',
+    'lost-label',
+    'lost-toggle',
+  ]);
 });
 
 test('class writes that cannot be checked fail with a diagnostic', () => {
@@ -142,7 +181,11 @@ test('class writes that cannot be checked fail with a diagnostic', () => {
     'label.setAttribute("class", classFromState);',
     'label.classList.add(...classes);',
   ]) {
-    assert.throws(() => missingClasses('figma.code`' + snippet + '`', new Set()), /literal class/i, snippet);
+    assert.throws(
+      () => missingClasses('figma.code`' + snippet + '`', new Set()),
+      /literal class/i,
+      snippet
+    );
   }
 });
 
@@ -151,7 +194,11 @@ test('classes shown in Code Connect examples have shipped selectors', () => {
   for (const path of globSync('**/*.figma.ts', { cwd: root, exclude: ['**/node_modules'] })) {
     for (const name of missingClasses(read(path), selectors)) missing.push(`${path}: .${name}`);
   }
-  assert.equal(missing.length, 0, `Code Connect classes missing from shipped CSS:\n${missing.sort().join('\n')}`);
+  assert.equal(
+    missing.length,
+    0,
+    `Code Connect classes missing from shipped CSS:\n${missing.sort().join('\n')}`
+  );
 });
 
 test('redesign spec names components outside the naming convention section', () => {
@@ -172,6 +219,9 @@ test('redesign spec names components outside the naming convention section', () 
       }
     }
   }
-  assert.equal(mentions.length, 0,
-    `${mentions.length} CSS class mentions (${classes.size} distinct) in the redesign spec:\n${mentions.join('\n')}`);
+  assert.equal(
+    mentions.length,
+    0,
+    `${mentions.length} CSS class mentions (${classes.size} distinct) in the redesign spec:\n${mentions.join('\n')}`
+  );
 });

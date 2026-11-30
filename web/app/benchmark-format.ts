@@ -41,33 +41,39 @@ export function formatTimestamp(ts?: string) {
 }
 
 export function entryLabel(entryId?: string) {
-    if (!entryId) return '';
-    return entryId
-      .replace(/^control-/, 'Control: ')
-      .replace(/-/g, ' ');
-  }
+  if (!entryId) return '';
+  return entryId.replace(/^control-/, 'Control: ').replace(/-/g, ' ');
+}
 
 export function shortBranch(branch?: string) {
-    if (!branch) return '';
-    return branch.replace(/^(feat|fix|chore|docs|test)\//, '');
-  }
+  if (!branch) return '';
+  return branch.replace(/^(feat|fix|chore|docs|test)\//, '');
+}
 
 export function metricCell(detail?: MetricDetail | null) {
-    const status = detail?.status;
-    const metricClass = status === 'pass' || status === 'warn' || status === 'fail'
-      ? 'bench-metric-' + status : undefined;
-    if (detail?.value == null) {
-      return el('td', { class: metricClass, text: '—' });
-    }
-    const val = detail.value.toFixed(1);
-    if (!metricClass) {
-      return el('td', { text: val });
-    }
-    const expected = detail.expected?.toFixed(1) ?? '?';
-    const tolerance = detail.allowed != null ? ' (±' + detail.allowed.toFixed(1) + ')' : '';
-    const offset = status !== 'pass' && detail.delta != null ? ', off by ' + detail.delta.toFixed(1) : '';
-    return el('td', { children: [
-      el('span', { class: metricClass, text: val }),
-      el('span', { class: 'bench-metric-expected', text: 'expected ' + expected + tolerance + offset }),
-    ] });
+  const status = detail?.status;
+  const metricClass =
+    status === 'pass' || status === 'warn' || status === 'fail'
+      ? 'bench-metric-' + status
+      : undefined;
+  if (detail?.value == null) {
+    return el('td', { class: metricClass, text: '—' });
   }
+  const val = detail.value.toFixed(1);
+  if (!metricClass) {
+    return el('td', { text: val });
+  }
+  const expected = detail.expected?.toFixed(1) ?? '?';
+  const tolerance = detail.allowed != null ? ' (±' + detail.allowed.toFixed(1) + ')' : '';
+  const offset =
+    status !== 'pass' && detail.delta != null ? ', off by ' + detail.delta.toFixed(1) : '';
+  return el('td', {
+    children: [
+      el('span', { class: metricClass, text: val }),
+      el('span', {
+        class: 'bench-metric-expected',
+        text: 'expected ' + expected + tolerance + offset,
+      }),
+    ],
+  });
+}

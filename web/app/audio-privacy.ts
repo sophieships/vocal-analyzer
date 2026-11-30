@@ -36,9 +36,17 @@ function sentence(subject: 'voice' | 'files', where: Place): Inline {
         : 'Vocal Analyzer runs on this computer. It measures and saves the files you add here and sends them nowhere else.';
     case 'another host':
       return voice
-        ? ['Vocal Analyzer runs on ', host, ' This browser sends your voice to that computer, which measures and saves it. '
-          + 'Until you save or discard a take, this browser also keeps a copy.']
-        : ['Vocal Analyzer runs on ', host, ' This browser sends the files you add to that computer, which measures and saves them.'];
+        ? [
+            'Vocal Analyzer runs on ',
+            host,
+            ' This browser sends your voice to that computer, which measures and saves it. ' +
+              'Until you save or discard a take, this browser also keeps a copy.',
+          ]
+        : [
+            'Vocal Analyzer runs on ',
+            host,
+            ' This browser sends the files you add to that computer, which measures and saves them.',
+          ];
   }
 }
 
@@ -61,10 +69,13 @@ const KEPT: Record<Place, string> = {
 };
 
 function factsFor(where: Place): PrivacyFacts {
-  return { heading: HEADINGS[where], facts: [
-    { label: 'Privacy', text: sentence('voice', where) },
-    { label: 'Kept', text: KEPT[where] },
-  ] };
+  return {
+    heading: HEADINGS[where],
+    facts: [
+      { label: 'Privacy', text: sentence('voice', where) },
+      { label: 'Kept', text: KEPT[where] },
+    ],
+  };
 }
 
 /** The Privacy and Kept facts for this build and host, as first run's step 3 shows them (SETTINGS.md "First run"). */

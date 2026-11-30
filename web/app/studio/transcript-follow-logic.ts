@@ -36,7 +36,10 @@ interface PillPlace {
  * playing row is above the view, at the bottom pointing down when it is below, and at the bottom
  * with no arrow while it is in view.
  */
-export function pillPlace(row: { top: number; bottom: number }, view: { top: number; bottom: number }): PillPlace {
+export function pillPlace(
+  row: { top: number; bottom: number },
+  view: { top: number; bottom: number }
+): PillPlace {
   if (row.bottom <= view.top) return { edge: 'top', arrow: 'up' };
   if (row.top >= view.bottom) return { edge: 'bottom', arrow: 'down' };
   return { edge: 'bottom', arrow: null };

@@ -16,10 +16,10 @@
 // own fresh JSDOM so the module-level watcher state cannot leak between cases
 // (except the superseded case, which deliberately drives two takes in one).
 
-import { VirtualConsole } from "jsdom";
+import { VirtualConsole } from 'jsdom';
 
-import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
-import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
+import { bootAppShell, exitOnUnhandledRejection } from './app-shell.mjs';
+import { bootBodyKey, defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
 
 exitOnUnhandledRejection();
 
@@ -48,7 +48,7 @@ function makeFetchStub(bodies, probeResponders) {
   const probePattern = /\/api\/v1\/jobs\/([^/?]+)$/;
 
   return async (input, init) => {
-    const url = typeof input === "string" ? input : input.url;
+    const url = typeof input === 'string' ? input : input.url;
     const probeMatch = url.match(probePattern);
     if (probeMatch) {
       const jobId = probeMatch[1];
@@ -58,7 +58,7 @@ function makeFetchStub(bodies, probeResponders) {
       }
       const response = await responder(init || {});
       if (!response.ok) return response;
-      return jsonResponse({ id: jobId, ...await response.json() });
+      return jsonResponse({ id: jobId, ...(await response.json()) });
     }
     const key = bootBodyKey(url);
     if (key) return jsonResponse(bodies[key]);
@@ -75,11 +75,11 @@ async function buildPractice(sources, probeResponders) {
   // Fail on script-load / console.error, but NOT on console.warn: the probe's
   // network-error and abort paths warn by design, and this harness exists to
   // drive exactly those paths.
-  virtualConsole.on("jsdomError", (err) => {
+  virtualConsole.on('jsdomError', (err) => {
     process.stderr.write(`[jsdom] ${err.message}\n`);
   });
-  virtualConsole.on("error", (...args) => {
-    process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
+  virtualConsole.on('error', (...args) => {
+    process.stderr.write(`[console.error] ${args.map(String).join(' ')}\n`);
   });
 
   const dom = await bootAppShell({
@@ -115,15 +115,15 @@ async function buildPractice(sources, probeResponders) {
   await drainMicrotasks(8);
 
   const { window } = dom;
-  window.location.hash = "practice";
+  window.location.hash = 'practice';
   window.vaTestModules.practice.activate();
   await drainMicrotasks(8);
 
   const hooks = window.vaTestModules.practiceTestHooks;
-  if (!hooks || typeof hooks.watchSavedAnalysis !== "function" || !hooks.ui) {
+  if (!hooks || typeof hooks.watchSavedAnalysis !== 'function' || !hooks.ui) {
     throw new Error(
-      "window.vaTestModules.practiceTestHooks.watchSavedAnalysis / ui not exposed — the " +
-        "test hook at the end of practice module must export them.",
+      'window.vaTestModules.practiceTestHooks.watchSavedAnalysis / ui not exposed — the ' +
+        'test hook at the end of practice module must export them.'
     );
   }
   return { window, hooks };
@@ -131,11 +131,13 @@ async function buildPractice(sources, probeResponders) {
 
 // The saved take's notice in Practice's notice slot as "kind | title | caption", or null.
 function savedNotice(hooks) {
-  const node = hooks.ui.noticeSlot.querySelector(".va-notice");
+  const node = hooks.ui.noticeSlot.querySelector('.va-notice');
   if (!node) return null;
-  const kind = [...node.classList].find((c) => c.startsWith("va-notice--")).slice("va-notice--".length);
-  const part = (name) => node.querySelector(".va-notice__" + name)?.textContent ?? "";
-  return [kind, part("title"), part("caption")].join(" | ");
+  const kind = [...node.classList]
+    .find((c) => c.startsWith('va-notice--'))
+    .slice('va-notice--'.length);
+  const part = (name) => node.querySelector('.va-notice__' + name)?.textContent ?? '';
+  return [kind, part('title'), part('caption')].join(' | ');
 }
 
 function progressFrame(phase, fraction) {
@@ -151,15 +153,14 @@ async function drainMicrotasks(rounds) {
 // The application's job watcher caps native reconnects at 10; the 11th payload-less error
 // crosses the cap and fires onError({exhausted:true}).
 function exhaust(source) {
-  for (let i = 0; i < 11; i += 1) source.emit("error", undefined);
+  for (let i = 0; i < 11; i += 1) source.emit('error', undefined);
 }
 
 function findSource(sources, jobId) {
-  const src = sources.find((s) => s.url && s.url.includes("/jobs/" + jobId + "/events"));
+  const src = sources.find((s) => s.url && s.url.includes('/jobs/' + jobId + '/events'));
   if (!src) throw new Error(`no EventSource opened for job ${jobId}`);
   return src;
 }
-
 
 // Drive one exhaustion->probe outcome: install the probe responder, start the
 // watcher, exhaust its SSE stream, let the probe settle, and return the notice.
@@ -167,7 +168,7 @@ async function driveOutcome(jobId, responder) {
   const sources = [];
   const probeResponders = { [jobId]: responder };
   const { hooks } = await buildPractice(sources, probeResponders);
-  hooks.watchSavedAnalysis(jobId, "Free practice");
+  hooks.watchSavedAnalysis(jobId, 'Free practice');
   exhaust(findSource(sources, jobId));
   await drainMicrotasks(8);
   return savedNotice(hooks);
@@ -179,7 +180,7 @@ async function driveOutcome(jobId, responder) {
 async function driveDirectFrame(jobId, frameName, frameData) {
   const sources = [];
   const { hooks } = await buildPractice(sources, {});
-  hooks.watchSavedAnalysis(jobId, "Free practice");
+  hooks.watchSavedAnalysis(jobId, 'Free practice');
   findSource(sources, jobId).emit(frameName, frameData);
   await drainMicrotasks(4);
   return savedNotice(hooks);
@@ -189,12 +190,18 @@ async function driveDirectFrame(jobId, frameName, frameData) {
 // exhaustion with the job still running ends on the refresh hint.
 async function driveStillRunning() {
   const sources = [];
-  const { hooks } = await buildPractice(sources, { running: () => jsonResponse({ status: "analyzing" }) });
-  hooks.watchSavedAnalysis("running", "Free practice");
-  exhaust(findSource(sources, "running"));
+  const { hooks } = await buildPractice(sources, {
+    running: () => jsonResponse({ status: 'analyzing' }),
+  });
+  hooks.watchSavedAnalysis('running', 'Free practice');
+  exhaust(findSource(sources, 'running'));
   await drainMicrotasks(8);
-  const streams = sources.filter((s) => s.url.includes("/jobs/running/events"));
-  const reconnected = { notice: savedNotice(hooks), streams: streams.length, firstClosed: streams[0].closed };
+  const streams = sources.filter((s) => s.url.includes('/jobs/running/events'));
+  const reconnected = {
+    notice: savedNotice(hooks),
+    streams: streams.length,
+    firstClosed: streams[0].closed,
+  };
   exhaust(streams[streams.length - 1]);
   await drainMicrotasks(8);
   return { reconnected, after: savedNotice(hooks) };
@@ -208,35 +215,43 @@ async function driveSuperseded() {
   const sources = [];
   let resolveProbeA;
   const probeResponders = {
-    A: () => new Promise((res) => { resolveProbeA = res; }),
-    B: () => jsonResponse({ status: "analyzing" }),
+    A: () =>
+      new Promise((res) => {
+        resolveProbeA = res;
+      }),
+    B: () => jsonResponse({ status: 'analyzing' }),
   };
   const { hooks } = await buildPractice(sources, probeResponders);
 
   // Take A: start the watcher, exhaust it so its probe fires (and hangs,
   // unresolved). The notice now reads A's "checking…".
-  hooks.watchSavedAnalysis("A", "Free practice");
-  exhaust(findSource(sources, "A"));
+  hooks.watchSavedAnalysis('A', 'Free practice');
+  exhaust(findSource(sources, 'A'));
   await drainMicrotasks(4);
 
   // Take B: a new Save supersedes A, and B reaches transcribing.
-  hooks.watchSavedAnalysis("B", "Free practice");
-  findSource(sources, "B").emit("progress", progressFrame("transcribing", 0.35));
+  hooks.watchSavedAnalysis('B', 'Free practice');
+  findSource(sources, 'B').emit('progress', progressFrame('transcribing', 0.35));
   await drainMicrotasks(2);
 
   // A's probe finally resolves "done" — its showReady must NO-OP under the
   // generation guard, leaving take B's notice intact.
-  resolveProbeA(jsonResponse({ status: "done" }));
+  resolveProbeA(jsonResponse({ status: 'done' }));
   await drainMicrotasks(8);
-  return { notice: savedNotice(hooks), count: hooks.ui.noticeSlot.querySelectorAll(".va-notice").length };
+  return {
+    notice: savedNotice(hooks),
+    count: hooks.ui.noticeSlot.querySelectorAll('.va-notice').length,
+  };
 }
 
 // An unavailable watcher transport reports the existing refresh hint.
 async function driveWatchJobFailure() {
   const sources = [];
   const { window, hooks } = await buildPractice(sources, {});
-  window.vaTestModules.application.watchJob = () => { throw new Error("Watcher unavailable"); };
-  hooks.watchSavedAnalysis("nowatch", "Free practice");
+  window.vaTestModules.application.watchJob = () => {
+    throw new Error('Watcher unavailable');
+  };
+  hooks.watchSavedAnalysis('nowatch', 'Free practice');
   await drainMicrotasks(2);
   return savedNotice(hooks);
 }
@@ -244,11 +259,11 @@ async function driveWatchJobFailure() {
 async function driveReadyFailedRefresh(refresh) {
   const sources = [];
   const { window, hooks } = await buildPractice(sources, {
-    thrower: () => jsonResponse({ status: "done" }),
+    thrower: () => jsonResponse({ status: 'done' }),
   });
   window.vaTestModules.studioLibrary.refresh = refresh;
-  hooks.watchSavedAnalysis("thrower", "Free practice");
-  exhaust(findSource(sources, "thrower"));
+  hooks.watchSavedAnalysis('thrower', 'Free practice');
+  exhaust(findSource(sources, 'thrower'));
   await drainMicrotasks(8);
   return savedNotice(hooks);
 }
@@ -261,18 +276,18 @@ async function driveSupersededLive() {
   const sources = [];
   const { hooks } = await buildPractice(sources, {});
 
-  hooks.watchSavedAnalysis("liveA", "Free practice");
-  const sourceA = findSource(sources, "liveA");
+  hooks.watchSavedAnalysis('liveA', 'Free practice');
+  const sourceA = findSource(sources, 'liveA');
   await drainMicrotasks(2);
 
   // Take B supersedes A while A is still streaming, and B reaches transcribing.
-  hooks.watchSavedAnalysis("liveB", "Free practice");
-  findSource(sources, "liveB").emit("progress", progressFrame("transcribing", 0.35));
+  hooks.watchSavedAnalysis('liveB', 'Free practice');
+  findSource(sources, 'liveB').emit('progress', progressFrame('transcribing', 0.35));
   await drainMicrotasks(2);
 
   const openWhileRunning = !sourceA.closed;
   // A's late "done" reaches the queue, which closes A's stream; B's notice stays.
-  sourceA.emit("done", JSON.stringify({ job_id: "liveA" }));
+  sourceA.emit('done', JSON.stringify({ job_id: 'liveA' }));
   await drainMicrotasks(4);
   return { notice: savedNotice(hooks), openWhileRunning, closedAfterDone: sourceA.closed };
 }
@@ -296,12 +311,12 @@ async function driveHung() {
     return realSetTimeout(fn, ms);
   };
   try {
-    hooks.watchSavedAnalysis("hung", "Free practice");
-    exhaust(findSource(sources, "hung"));
+    hooks.watchSavedAnalysis('hung', 'Free practice');
+    exhaust(findSource(sources, 'hung'));
     await drainMicrotasks(2); // let the probe fetch start and hang
     checking = savedNotice(hooks);
-    if (typeof abortTimer !== "function") {
-      throw new Error("the saved-analysis probe did not arm a 10s timeout timer");
+    if (typeof abortTimer !== 'function') {
+      throw new Error('the saved-analysis probe did not arm a 10s timeout timer');
     }
     abortTimer(); // fire the timeout -> the probe deadline
     await drainMicrotasks(8);
@@ -316,29 +331,33 @@ async function main() {
   try {
     const results = {};
     // Direct SSE terminal frames — the common case (no exhaustion / probe).
-    results.sse_done = await driveDirectFrame("sdone", "done", JSON.stringify({ job_id: "sdone" }));
+    results.sse_done = await driveDirectFrame('sdone', 'done', JSON.stringify({ job_id: 'sdone' }));
     results.sse_error = await driveDirectFrame(
-      "serr",
-      "error",
-      JSON.stringify({ code: "boom", message: "Transcription failed" }),
+      'serr',
+      'error',
+      JSON.stringify({ code: 'boom', message: 'Transcription failed' })
     );
     // Exhaustion -> probe outcomes.
-    results.ready = await driveOutcome("ready", () => jsonResponse({ status: "done" }));
-    results.failed = await driveOutcome("failed", () => jsonResponse({ status: "error" }));
+    results.ready = await driveOutcome('ready', () => jsonResponse({ status: 'done' }));
+    results.failed = await driveOutcome('failed', () => jsonResponse({ status: 'error' }));
     results.still_running = await driveStillRunning();
-    results.http_500 = await driveOutcome("srverr", () =>
-      jsonResponse({ code: "INTERNAL_ERROR", message: "boom" }, 500),
+    results.http_500 = await driveOutcome('srverr', () =>
+      jsonResponse({ code: 'INTERNAL_ERROR', message: 'boom' }, 500)
     );
-    results.probe_error = await driveOutcome("neterr", () =>
-      Promise.reject(new Error("network down")),
+    results.probe_error = await driveOutcome('neterr', () =>
+      Promise.reject(new Error('network down'))
     );
-    results.gone_404 = await driveOutcome("gone", () =>
-      jsonResponse({ code: "NOT_FOUND", message: "not found" }, 404),
+    results.gone_404 = await driveOutcome('gone', () =>
+      jsonResponse({ code: 'NOT_FOUND', message: 'not found' }, 404)
     );
     results.hung_timeout = await driveHung();
     results.watchjob_failure = await driveWatchJobFailure();
-    results.ready_throwing_refresh = await driveReadyFailedRefresh(() => { throw new Error("library repaint boom"); });
-    results.ready_rejecting_refresh = await driveReadyFailedRefresh(async () => { throw new Error("library refresh failed"); });
+    results.ready_throwing_refresh = await driveReadyFailedRefresh(() => {
+      throw new Error('library repaint boom');
+    });
+    results.ready_rejecting_refresh = await driveReadyFailedRefresh(async () => {
+      throw new Error('library refresh failed');
+    });
     results.superseded = await driveSuperseded();
     results.superseded_live = await driveSupersededLive();
     payload = JSON.stringify(results);

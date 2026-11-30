@@ -6,13 +6,16 @@
 export function installMediaStubs(window) {
   const media = { played: [], paused: [], answer: null, setPaused: null };
   const paused = new WeakMap();
-  Object.defineProperty(window.HTMLMediaElement.prototype, "paused", {
-    configurable: true, get() { return paused.get(this) ?? true; },
+  Object.defineProperty(window.HTMLMediaElement.prototype, 'paused', {
+    configurable: true,
+    get() {
+      return paused.get(this) ?? true;
+    },
   });
   media.setPaused = (element, value) => {
     if (element.paused === value) return;
     paused.set(element, value);
-    window.setTimeout(() => element.dispatchEvent(new window.Event(value ? "pause" : "play")), 0);
+    window.setTimeout(() => element.dispatchEvent(new window.Event(value ? 'pause' : 'play')), 0);
   };
   window.HTMLMediaElement.prototype.play = function () {
     media.played.push(this);

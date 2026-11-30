@@ -6,16 +6,28 @@ import { resolve } from 'node:path';
 import test, { before } from 'node:test';
 import type { theme as Theme } from '../../web/app/theme';
 
-const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
-const dom = new JSDOM('<html><head><meta name="theme-color" content="#141319"></head><body></body></html>', { url: 'http://localhost/' });
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
+  'jsdom'
+);
+const dom = new JSDOM(
+  '<html><head><meta name="theme-color" content="#141319"></head><body></body></html>',
+  { url: 'http://localhost/' }
+);
 let deviceLight = false;
 const deviceListeners: Array<() => void> = [];
 dom.window.matchMedia = () => ({
-  get matches() { return deviceLight; },
-  addEventListener: (_type: string, listener: () => void) => { deviceListeners.push(listener); },
+  get matches() {
+    return deviceLight;
+  },
+  addEventListener: (_type: string, listener: () => void) => {
+    deviceListeners.push(listener);
+  },
 });
 Object.assign(globalThis, {
-  window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, CustomEvent: dom.window.CustomEvent,
+  window: dom.window,
+  document: dom.window.document,
+  localStorage: dom.window.localStorage,
+  CustomEvent: dom.window.CustomEvent,
 });
 const html = dom.window.document.documentElement;
 
@@ -28,7 +40,7 @@ before(async () => {
 
 function deviceTurns(light: boolean) {
   deviceLight = light;
-  deviceListeners.forEach(listener => listener());
+  deviceListeners.forEach((listener) => listener());
 }
 
 test('with no saved theme the page follows the device as it changes', () => {
@@ -49,9 +61,12 @@ test('a chosen theme is saved and stays when the device changes', () => {
 
 function pressToggleTwice() {
   const seen: Array<{ appearance: string; stored: string | null; shown: string | null }> = [];
-  const listener = () => seen.push({
-    appearance: theme.appearance(), stored: localStorage.getItem('va-theme'), shown: html.getAttribute('data-theme'),
-  });
+  const listener = () =>
+    seen.push({
+      appearance: theme.appearance(),
+      stored: localStorage.getItem('va-theme'),
+      shown: html.getAttribute('data-theme'),
+    });
   dom.window.addEventListener('va-theme-change', listener);
   theme.toggle();
   theme.toggle();
@@ -84,7 +99,7 @@ test('from a saved theme that matches the device, the toggle saves the other one
   assert.equal(theme.appearance(), 'light');
 });
 
-test('System forgets the saved theme and shows the device\'s', () => {
+test("System forgets the saved theme and shows the device's", () => {
   theme.setAppearance('dark');
   deviceLight = true;
   theme.setAppearance('system');
@@ -94,7 +109,7 @@ test('System forgets the saved theme and shows the device\'s', () => {
 });
 
 // The browser's own bar takes the page's background, --surface-0, in the theme shown.
-test('the browser bar color follows the theme shown, saved or the device\'s', () => {
+test("the browser bar color follows the theme shown, saved or the device's", () => {
   const bar = () => document.querySelector('meta[name="theme-color"]')!.getAttribute('content');
   theme.setAppearance('light');
   assert.equal(bar(), '#f2f1f6');

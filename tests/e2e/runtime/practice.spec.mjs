@@ -5,7 +5,9 @@ import { SPEECH_WAV, practiceLogRow, savePracticeTake } from './studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone(SPEECH_WAV) });
 
-test('a Practice take is saved to the practice log and is listed after a reload', async ({ page }) => {
+test('a Practice take is saved to the practice log and is listed after a reload', async ({
+  page,
+}) => {
   await page.goto(process.env.E2E_ORIGIN);
   await savePracticeTake(page);
   await page.reload();

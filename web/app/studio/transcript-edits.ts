@@ -35,7 +35,7 @@ export function transcriptEdits(deps: EditDeps) {
       try {
         return await deps.put(id, words);
       } catch (error) {
-        deps.problem('Couldn\'t save your words', errorMessage(error));
+        deps.problem("Couldn't save your words", errorMessage(error));
         return null;
       }
     },

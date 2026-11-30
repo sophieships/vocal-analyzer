@@ -20,8 +20,11 @@ export interface HeaderBack {
 // title) or Running (the slot a running take fills). From 640 px the sidebar replaces it.
 export function header(options: { onToggleTheme: () => void; onOffline: () => void }) {
   const backText = el('span', { class: 'va-header__back-text' });
-  const back = el('button', { class: 'va-btn va-header__back', attrs: { type: 'button', hidden: true },
-    children: [icon('chevron-left'), backText] });
+  const back = el('button', {
+    class: 'va-btn va-header__back',
+    attrs: { type: 'button', hidden: true },
+    children: [icon('chevron-left'), backText],
+  });
   const title = el('span', { class: 'va-header__title', attrs: { hidden: true } });
   const actions = el('div', { class: 'va-header__actions', attrs: { hidden: true } });
   const slot = el('div', { class: 'va-header__slot', attrs: { hidden: true } });
@@ -29,17 +32,34 @@ export function header(options: { onToggleTheme: () => void; onOffline: () => vo
   offline.hidden = true;
   const themeToggle = iconButton('sun', '') as HTMLButtonElement;
   themeToggle.addEventListener('click', options.onToggleTheme);
-  const root = el('header', { class: 'va-header', attrs: { 'data-state': 'rest' }, children: [
-    el('div', { class: 'va-header__inner', children: [
-      el('div', { class: 'va-header__left', children: [
-        el('a', { class: 'va-header__brand', attrs: { href: '#practice' }, children: [
-          brandMark(28), el('span', { class: 'va-wordmark', text: 'Vocal Analyzer' })] }),
-        back, title,
-      ] }),
-      slot,
-      el('div', { class: 'va-header__right', children: [actions, offline, themeToggle] }),
-    ] }),
-  ] });
+  const root = el('header', {
+    class: 'va-header',
+    attrs: { 'data-state': 'rest' },
+    children: [
+      el('div', {
+        class: 'va-header__inner',
+        children: [
+          el('div', {
+            class: 'va-header__left',
+            children: [
+              el('a', {
+                class: 'va-header__brand',
+                attrs: { href: '#practice' },
+                children: [
+                  brandMark(28),
+                  el('span', { class: 'va-wordmark', text: 'Vocal Analyzer' }),
+                ],
+              }),
+              back,
+              title,
+            ],
+          }),
+          slot,
+          el('div', { class: 'va-header__right', children: [actions, offline, themeToggle] }),
+        ],
+      }),
+    ],
+  });
   let onBack: (() => void) | null = null;
   back.addEventListener('click', () => onBack?.());
 
@@ -59,13 +79,19 @@ export function header(options: { onToggleTheme: () => void; onOffline: () => vo
       setText(title, config.title);
       actions.replaceChildren(...(config.actions || []).slice(0, 2));
     },
-    focusBack() { if (!back.hidden) back.focus(); },
-    setSlot(content: Node | null) { slot.replaceChildren(...(content ? [content] : [])); },
+    focusBack() {
+      if (!back.hidden) back.focus();
+    },
+    setSlot(content: Node | null) {
+      slot.replaceChildren(...(content ? [content] : []));
+    },
     setTheme(theme: 'light' | 'dark') {
       const next = theme === 'dark' ? 'light' : 'dark';
       themeToggle.replaceChildren(icon(next === 'light' ? 'sun' : 'moon'));
       themeToggle.setAttribute('aria-label', 'Switch to ' + next + ' theme');
     },
-    setOffline(isOffline: boolean) { offline.hidden = !isOffline; },
+    setOffline(isOffline: boolean) {
+      offline.hidden = !isOffline;
+    },
   };
 }

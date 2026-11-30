@@ -15,6 +15,6 @@ export function centsSummary(evidence: TakeEvidence): StepScore | null {
     medianOffsetCents: median(errors)!,
     offsetIqrCents: percentile(errors, 0.75)! - percentile(errors, 0.25)!,
     scoredMs: evidence.scoredMs,
-    percentWithin: Math.round(evidence.within / errors.length * 100),
+    percentWithin: Math.round((evidence.within / errors.length) * 100),
   };
 }

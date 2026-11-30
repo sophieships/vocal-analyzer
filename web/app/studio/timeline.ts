@@ -18,10 +18,17 @@ import type { TranscriptRow } from './transcript-rows-logic';
 export type TimelineRanges = NonNullable<AnalysisReport['ranges']>;
 type Sampled = { pitch: Grid; disp: Grid; dispCm: Grid } | null;
 /** What the header shows for the view: the shortcut pressed (none after − or + left the Phrase view) and the caption. */
-export interface ViewState { zoom: V.Zoom | null; caption: string; view: V.View }
+export interface ViewState {
+  zoom: V.Zoom | null;
+  caption: string;
+  view: V.View;
+}
 /** The pointer over the lanes: where, when, and what the readout says there. */
-export interface Hover { x: number; time: number; readout: V.Readout }
-
+export interface Hover {
+  x: number;
+  time: number;
+  readout: V.Readout;
+}
 
 /**
  * Canvas timeline (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): the pitch lane with the
@@ -74,7 +81,11 @@ export class TimelineRenderer {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Timeline requires a 2D canvas context');
     this.ctx = context;
-    this.tracks = { pitch: { y: 0, h: 0, label: 'Pitch' }, disp: { y: 0, h: 0, label: SL.RESONANCE_F1_F3_NAME }, words: { y: 0, h: WORDS_H, label: 'Words' } };
+    this.tracks = {
+      pitch: { y: 0, h: 0, label: 'Pitch' },
+      disp: { y: 0, h: 0, label: SL.RESONANCE_F1_F3_NAME },
+      words: { y: 0, h: WORDS_H, label: 'Words' },
+    };
     this._layout(DESKTOP_LANES);
     this._setupInteraction();
   }
@@ -84,22 +95,34 @@ export class TimelineRenderer {
    * reference ranges that set the lanes' scale and the person's bands, of which only the pitch band
    * is drawn. The words come through setRows.
    */
-  setData(data: TimelineData, resonance: Series | null, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
+  setData(
+    data: TimelineData,
+    resonance: Series | null,
+    ranges: TimelineRanges,
+    targets?: Record<string, TargetBandView | null> | null
+  ) {
     this.data = data;
     this.ranges = ranges;
     this.targets = targets || null;
     this.rows = [];
     this.plainWords = false;
     this._layout(this.lanes);
-    const full =!this.phrase && this.span >= this.duration;
+    const full = !this.phrase && this.span >= this.duration;
     this.duration = data.duration || 0;
     refreshPalette();
     const contours = M.smoothContours(data, resonance);
     this.pitchSeries = contours.pitch;
     this.dispersionSeries = contours.dispersion;
-    this.extents = { pitch: M.seriesExtent(contours.pitch), disp: M.seriesExtent(contours.dispersion) };
+    this.extents = {
+      pitch: M.seriesExtent(contours.pitch),
+      disp: M.seriesExtent(contours.dispersion),
+    };
     this.cursorTime = 0;
-    this.span = this.phrase ? V.spanFor('phrase', this.duration, this.compact) : full ? this.duration : Math.min(this.span, this.duration);
+    this.span = this.phrase
+      ? V.spanFor('phrase', this.duration, this.compact)
+      : full
+        ? this.duration
+        : Math.min(this.span, this.duration);
     this._updateView();
     this._resize();
     this.render();
@@ -137,7 +160,10 @@ export class TimelineRenderer {
       this.span = V.spanFor('phrase', this.duration, this.compact);
       this._updateView();
     }
-    if (before !== this.totalHeight + ':' + this.tracks.pitch.h + ':' + this.compact || this.width !== this.canvas.getBoundingClientRect().width) {
+    if (
+      before !== this.totalHeight + ':' + this.tracks.pitch.h + ':' + this.compact ||
+      this.width !== this.canvas.getBoundingClientRect().width
+    ) {
       this._resize();
       this._notifyView();
       this.render();
@@ -145,13 +171,18 @@ export class TimelineRenderer {
   }
 
   _layout(layout: LaneLayout) {
-    const pitch = this.tracks.pitch, disp = this.tracks.disp, words = this.tracks.words;
+    const pitch = this.tracks.pitch,
+      disp = this.tracks.disp,
+      words = this.tracks.words;
     const hasWords = this.rows.length > 0;
     this.lanes = layout;
     this.compact = layout.compact;
-    pitch.y = layout.compact ? 0 : LABEL_H; pitch.h = layout.pitch;
-    disp.y = pitch.y + pitch.h + layout.gap; disp.h = layout.resonance;
-    words.y = disp.y + disp.h + (hasWords ? layout.gap : 0); words.h = hasWords ? WORDS_H : 0;
+    pitch.y = layout.compact ? 0 : LABEL_H;
+    pitch.h = layout.pitch;
+    disp.y = pitch.y + pitch.h + layout.gap;
+    disp.h = layout.resonance;
+    words.y = disp.y + disp.h + (hasWords ? layout.gap : 0);
+    words.h = hasWords ? WORDS_H : 0;
     this.totalHeight = canvasHeight(layout, hasWords);
   }
 
@@ -202,14 +233,26 @@ export class TimelineRenderer {
     this.render();
   }
 
-  onSeek(fn: (time: number) => void) { this._onSeek = fn; }
-  onView(fn: (state: ViewState) => void) { this._onView = fn; this._notifyView(); }
-  onHover(fn: (hover: Hover | null) => void) { this._onHover = fn; }
+  onSeek(fn: (time: number) => void) {
+    this._onSeek = fn;
+  }
+  onView(fn: (state: ViewState) => void) {
+    this._onView = fn;
+    this._notifyView();
+  }
+  onHover(fn: (hover: Hover | null) => void) {
+    this._onHover = fn;
+  }
 
   _updateView() {
     const fitted = this.phrase && !this.compact;
-    const center = this.compact && this.phrase ? V.compactCenter(this.rows, this.cursorTime, this.span) : this.cursorTime;
-    const view = fitted ? V.fitView(this.rows, this.cursorTime, this.duration) : V.viewFor(center, this.span, this.duration);
+    const center =
+      this.compact && this.phrase
+        ? V.compactCenter(this.rows, this.cursorTime, this.span)
+        : this.cursorTime;
+    const view = fitted
+      ? V.fitView(this.rows, this.cursorTime, this.duration)
+      : V.viewFor(center, this.span, this.duration);
     this.viewStart = view.start;
     this.viewEnd = view.end;
     // A fitted view's length changes from row to row; the contour grid follows it.
@@ -223,11 +266,23 @@ export class TimelineRenderer {
   _notifyView() {
     if (!this._onView || !this.data) return;
     const view = { start: this.viewStart, end: this.viewEnd };
-    this._onView({ zoom: this.zoom(), view, caption: V.caption(this.rows, this.cursorTime, view, this.duration, s => clock(s) ?? '0:00', this.compact, this.phrase && !this.compact) });
+    this._onView({
+      zoom: this.zoom(),
+      view,
+      caption: V.caption(
+        this.rows,
+        this.cursorTime,
+        view,
+        this.duration,
+        (s) => clock(s) ?? '0:00',
+        this.compact,
+        this.phrase && !this.compact
+      ),
+    });
   }
 
   _resize() {
-    const dpr = this.dpr = window.devicePixelRatio || 1;
+    const dpr = (this.dpr = window.devicePixelRatio || 1);
     const rect = this.canvas.getBoundingClientRect();
     this.width = rect.width;
     this.canvas.width = rect.width * dpr;
@@ -251,80 +306,167 @@ export class TimelineRenderer {
 
   /** The visible slice of a fixed grid, padded one bucket each side so strokes run off the edges. */
   _visibleBuckets(step: number, length: number) {
-    return { k0: Math.max(0, Math.floor(this.viewStart / step) - 1), k1: Math.min(length - 1, Math.floor(this.viewEnd / step) + 1) };
+    return {
+      k0: Math.max(0, Math.floor(this.viewStart / step) - 1),
+      k1: Math.min(length - 1, Math.floor(this.viewEnd / step) + 1),
+    };
   }
 
   /** The band a lane shades: the person's resolved band, or none. */
   _laneBand(band: TargetBandView | null | undefined) {
-    return band && band.low != null && band.high != null ? { low: band.low, high: band.high } : null;
+    return band && band.low != null && band.high != null
+      ? { low: band.low, high: band.high }
+      : null;
   }
 
   /** The resonance value in the unit shown: "1319 Hz", or "13.3 cm" when Settings says cm. */
   resonanceText(hz: number) {
-    return resonanceUnit() === 'vtl_cm' ? (SL.vtlCm(hz) ?? 0).toFixed(1) + ' cm' : Math.round(hz) + ' Hz';
+    return resonanceUnit() === 'vtl_cm'
+      ? (SL.vtlCm(hz) ?? 0).toFixed(1) + ' cm'
+      : Math.round(hz) + ' Hz';
   }
 
   render() {
     if (!this.data) return;
-    const ctx = this.ctx, w = this.width;
+    const ctx = this.ctx,
+      w = this.width;
     if (w <= 0 || this.viewEnd - this.viewStart <= 0) return;
     ctx.fillStyle = TL.bg;
     ctx.fillRect(0, 0, w, this.totalHeight);
     const grids = this.sampled;
     const cm = resonanceUnit() === 'vtl_cm';
-    const pitch = this._drawScale(this.tracks.pitch, TL.pitch, this.extents.pitch,
-      this._laneBand(this.targets?.pitch), v => Math.round(v) + ' Hz');
+    const pitch = this._drawScale(
+      this.tracks.pitch,
+      TL.pitch,
+      this.extents.pitch,
+      this._laneBand(this.targets?.pitch),
+      (v) => Math.round(v) + ' Hz'
+    );
     // The resonance lane draws no band: the whole-recording band does not describe its F1–F3
     // spacing (docs/science/resonance-estimators.md), so the lane scales to the values drawn.
     // In cm the extent inverts (a longer tract is a lower dispersion), so it is re-sorted.
-    const disp = this._drawScale(this.tracks.disp, TL.disp,
-      cm ? this.extents.disp.map(v => SL.vtlCm(v)!).sort((a, b) => a - b) : this.extents.disp,
-      null, cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz');
+    const disp = this._drawScale(
+      this.tracks.disp,
+      TL.disp,
+      cm ? this.extents.disp.map((v) => SL.vtlCm(v)!).sort((a, b) => a - b) : this.extents.disp,
+      null,
+      cm ? (v) => v.toFixed(1) + ' cm' : (v) => Math.round(v) + ' Hz'
+    );
     const labels = [...pitch.labels, ...disp.labels];
     // The edge numbers stand in a column at the right edge, and what runs in time (the contours,
     // the words, the time axis and the playhead) stops short of it, so no line runs under a number.
-    const plot = this.plotWidth = w - D.edgeColumn(ctx, labels);
+    const plot = (this.plotWidth = w - D.edgeColumn(ctx, labels));
     this._drawContour(this.tracks.pitch, grids?.pitch ?? null, pitch.at, TL.pitch);
-    this._drawContour(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, disp.at, TL.disp);
+    this._drawContour(
+      this.tracks.disp,
+      grids ? (cm ? grids.dispCm : grids.disp) : null,
+      disp.at,
+      TL.disp
+    );
     const view = { start: this.viewStart, end: this.viewEnd };
     // A take with no transcript has no words lane (_layout).
     if (this.rows.length && plot / (view.end - view.start) >= V.WORDS_PX_PER_SECOND) {
-      const first = D.drawWords(ctx, plot, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t), this.plainWords);
+      const first = D.drawWords(
+        ctx,
+        plot,
+        this.tracks.words,
+        this.rows,
+        view,
+        this.cursorTime,
+        (t) => this._timeToX(t),
+        this.plainWords
+      );
       const name = D.wordsLabel(ctx, this.tracks.words, first);
       if (name) labels.push(name);
-    } else if (this.rows.length) D.drawPhraseBlocks(ctx, plot, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
-    D.drawTimeAxis(ctx, plot, this.totalHeight - 2, M.timeTicks(this.viewStart, this.viewEnd, plot), t => this._timeToX(t));
-    const top = this.tracks.pitch.y, bottom = this.tracks.words.y + this.tracks.words.h;
+    } else if (this.rows.length)
+      D.drawPhraseBlocks(ctx, plot, this.tracks.words, this.rows, view, this.cursorTime, (t) =>
+        this._timeToX(t)
+      );
+    D.drawTimeAxis(
+      ctx,
+      plot,
+      this.totalHeight - 2,
+      M.timeTicks(this.viewStart, this.viewEnd, plot),
+      (t) => this._timeToX(t)
+    );
+    const top = this.tracks.pitch.y,
+      bottom = this.tracks.words.y + this.tracks.words.h;
     if (this.hover) D.drawPointerLine(ctx, this.hover.x, top, bottom);
-    if (this.cursorTime >= this.viewStart && this.cursorTime <= this.viewEnd) D.drawCursorLine(ctx, this._timeToX(this.cursorTime), top, bottom);
+    if (this.cursorTime >= this.viewStart && this.cursorTime <= this.viewEnd)
+      D.drawCursorLine(ctx, this._timeToX(this.cursorTime), top, bottom);
     for (const label of labels) D.drawLabel(ctx, label);
   }
 
   // The value axis is the band-scale's scale rule (D10); a value beyond it draws at the lane's edge, dashed.
   // Draws the lane's band strip; returns the lane's name and edge numbers, which render() draws over
   // everything else, and the value-to-y map its contour takes (null with nothing to scale to).
-  _drawScale(lane: D.Lane, color: string, extent: number[], band: { low: number; high: number } | null, label: (value: number) => string) {
+  _drawScale(
+    lane: D.Lane,
+    color: string,
+    extent: number[],
+    band: { low: number; high: number } | null,
+    label: (value: number) => string
+  ) {
     const w = this.width;
     const labels = [D.laneLabel(lane, color)];
     const domain = V.laneDomain(band, extent);
     if (!domain) return { labels, at: null };
-    const at = (v: number) => { const p = place(v, domain); return { y: lane.y + lane.h - p.fraction * lane.h, overflow: p.overflow }; };
-    labels.push(...(band ? D.drawBandStrip(this.ctx, w, at(band.high).y, at(band.low).y, { high: label(band.high), low: label(band.low) }, this.dpr)
-      : D.extentLabels(w, lane, { high: label(extent[1]), low: label(extent[0]) })));
+    const at = (v: number) => {
+      const p = place(v, domain);
+      return { y: lane.y + lane.h - p.fraction * lane.h, overflow: p.overflow };
+    };
+    labels.push(
+      ...(band
+        ? D.drawBandStrip(
+            this.ctx,
+            w,
+            at(band.high).y,
+            at(band.low).y,
+            { high: label(band.high), low: label(band.low) },
+            this.dpr
+          )
+        : D.extentLabels(w, lane, { high: label(extent[1]), low: label(extent[0]) }))
+    );
     return { labels, at };
   }
 
-  _drawContour(lane: D.Lane, grid: Grid | null, at: ((value: number) => { y: number; overflow: Overflow }) | null, color: string) {
+  _drawContour(
+    lane: D.Lane,
+    grid: Grid | null,
+    at: ((value: number) => { y: number; overflow: Overflow }) | null,
+    color: string
+  ) {
     if (!at || !grid || !(grid.step > 0) || !grid.values.length) return;
     const vis = this._visibleBuckets(grid.step, grid.values.length);
-    D.drawContour(this.ctx, this.plotWidth, lane, grid, vis.k0, vis.k1, t => this._timeToX(t), at, color);
+    D.drawContour(
+      this.ctx,
+      this.plotWidth,
+      lane,
+      grid,
+      vis.k0,
+      vis.k1,
+      (t) => this._timeToX(t),
+      at,
+      color
+    );
   }
 
   _setHover(x: number | null) {
     if (x == null || !this.data) this.hover = null;
     else {
       const time = this._xToTime(x);
-      this.hover = { x, time, readout: V.readoutAt(time, this.rows, this.pitchSeries, this.dispersionSeries, this.targets?.pitch, hz => this.resonanceText(hz)) };
+      this.hover = {
+        x,
+        time,
+        readout: V.readoutAt(
+          time,
+          this.rows,
+          this.pitchSeries,
+          this.dispersionSeries,
+          this.targets?.pitch,
+          (hz) => this.resonanceText(hz)
+        ),
+      };
     }
     this.render();
     this._onHover?.(this.hover);
@@ -332,11 +474,16 @@ export class TimelineRenderer {
 
   _setupInteraction() {
     const xOf = (e: MouseEvent) => e.clientX - this.canvas.getBoundingClientRect().left;
-    this.canvas.addEventListener('click', e => { if (this._onSeek) this._onSeek(this._xToTime(xOf(e))); });
-    this.canvas.addEventListener('pointermove', e => this._setHover(xOf(e)));
+    this.canvas.addEventListener('click', (e) => {
+      if (this._onSeek) this._onSeek(this._xToTime(xOf(e)));
+    });
+    this.canvas.addEventListener('pointermove', (e) => this._setHover(xOf(e)));
     this.canvas.addEventListener('pointerleave', () => this._setHover(null));
     // A drag-resize fires `resize` dozens of times a second; one rebuild and repaint per frame.
-    const raf = typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame.bind(window) : (cb: () => void) => setTimeout(cb, 16);
+    const raf =
+      typeof window.requestAnimationFrame === 'function'
+        ? window.requestAnimationFrame.bind(window)
+        : (cb: () => void) => setTimeout(cb, 16);
     window.addEventListener('resize', () => {
       if (!this.data || this._resizePending) return;
       this._resizePending = true;
@@ -348,8 +495,12 @@ export class TimelineRenderer {
       });
     });
     // Theme toggles repaint with the new tokens; a resonance-unit flip redraws the lane in Hz or cm.
-    window.addEventListener('va-theme-change', () => { refreshPalette(); if (this.data) this.render(); });
-    prefs.subscribe(() => { if (this.data) this.render(); });
+    window.addEventListener('va-theme-change', () => {
+      refreshPalette();
+      if (this.data) this.render();
+    });
+    prefs.subscribe(() => {
+      if (this.data) this.render();
+    });
   }
 }
-

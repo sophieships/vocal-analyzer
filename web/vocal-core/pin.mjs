@@ -17,7 +17,11 @@ function pinSource(bytes) {
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return `// Written by \`make rust-wasm-pin\` (web/vocal-core/pin.mjs); \`make rust-wasm-check\` rebuilds the
 // module from rust/ and fails unless the committed module and this pin match the build.
-export const VOCAL_CORE_MODULE = { path: 'vocal_core_wasm.wasm', sha256: '${sha256}', size_bytes: ${bytes.length} };
+export const VOCAL_CORE_MODULE = {
+  path: 'vocal_core_wasm.wasm',
+  sha256: '${sha256}',
+  size_bytes: ${bytes.length},
+};
 `;
 }
 
@@ -31,8 +35,10 @@ if (mode === 'write') {
   writeFileSync(PIN, pinSource(bytes));
 } else {
   const problems = [];
-  if (!readFileSync(MODULE).equals(bytes)) problems.push(`${MODULE} differs from the module built at ${built}.`);
-  if (readFileSync(PIN, 'utf8') !== pinSource(bytes)) problems.push(`${PIN} does not pin the built module.`);
+  if (!readFileSync(MODULE).equals(bytes))
+    problems.push(`${MODULE} differs from the module built at ${built}.`);
+  if (readFileSync(PIN, 'utf8') !== pinSource(bytes))
+    problems.push(`${PIN} does not pin the built module.`);
   if (problems.length) {
     console.error([...problems, 'Run `make rust-wasm-pin` and commit both files.'].join('\n'));
     process.exit(1);

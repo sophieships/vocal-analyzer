@@ -28,20 +28,31 @@ import { build } from 'esbuild';
 const ROOT = resolve(import.meta.dirname, '..');
 const RATE_HZ = 48_000;
 const FRAME = 960;
-const { values: args } = parseArgs({ options: {
-  runs: { type: 'string', default: '5' }, seconds: { type: 'string', default: '30' },
-  pace: { type: 'string', default: 'realtime' }, browser: { type: 'string', default: 'chromium' },
-  out: { type: 'string' }, serve: { type: 'boolean', default: false },
-  host: { type: 'string', default: '127.0.0.1' }, port: { type: 'string', default: '0' },
-} });
+const { values: args } = parseArgs({
+  options: {
+    runs: { type: 'string', default: '5' },
+    seconds: { type: 'string', default: '30' },
+    pace: { type: 'string', default: 'realtime' },
+    browser: { type: 'string', default: 'chromium' },
+    out: { type: 'string' },
+    serve: { type: 'boolean', default: false },
+    host: { type: 'string', default: '127.0.0.1' },
+    port: { type: 'string', default: '0' },
+  },
+});
 if (!['realtime', 'fast'].includes(args.pace)) throw new Error('--pace is realtime or fast');
 
 /** The fixture as 48 kHz float32, `seconds` long. */
 function input(seconds) {
   const wav = readFileSync(resolve(ROOT, 'spikes/fixtures/cmu-slt-a0001.wav'));
   const data = wav.indexOf('data', 12);
-  const source = new Int16Array(wav.buffer.slice(wav.byteOffset + data + 8, wav.byteOffset + data + 8 + wav.readUInt32LE(data + 4)));
-  const length = Math.round(seconds * RATE_HZ / FRAME) * FRAME;
+  const source = new Int16Array(
+    wav.buffer.slice(
+      wav.byteOffset + data + 8,
+      wav.byteOffset + data + 8 + wav.readUInt32LE(data + 4)
+    )
+  );
+  const length = Math.round((seconds * RATE_HZ) / FRAME) * FRAME;
   const output = new Float32Array(length);
   for (let n = 0; n < length; n++) {
     const position = (n / 3) % source.length;
@@ -67,18 +78,35 @@ self.onmessage = async ({ data }) => {
 
 async function workerSource() {
   const bundled = await build({
-    stdin: { contents: WORKER_ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false,
-    format: 'esm', target: 'es2022', logLevel: 'silent',
-    plugins: [{ name: 'module-url', setup(builder) {
-      builder.onResolve({ filter: /\.wasm\?url$/ }, () => ({ path: 'module-url', namespace: 'module-url' }));
-      builder.onLoad({ filter: /.*/, namespace: 'module-url' }, () => ({ contents: 'export default "/vocal_core_wasm.wasm";' }));
-    } }],
+    stdin: { contents: WORKER_ENTRY, resolveDir: ROOT, loader: 'ts' },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    target: 'es2022',
+    logLevel: 'silent',
+    plugins: [
+      {
+        name: 'module-url',
+        setup(builder) {
+          builder.onResolve({ filter: /\.wasm\?url$/ }, () => ({
+            path: 'module-url',
+            namespace: 'module-url',
+          }));
+          builder.onLoad({ filter: /.*/, namespace: 'module-url' }, () => ({
+            contents: 'export default "/vocal_core_wasm.wasm";',
+          }));
+        },
+      },
+    ],
   });
   return bundled.outputFiles[0].text;
 }
 
 // The page: runs every take in the worker and leaves the summary in window.benchResult.
-const PAGE = (runs, pace) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+const PAGE = (
+  runs,
+  pace
+) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Live worker measurement</title><button id="run">Run</button><pre id="out">Ready: ${runs} runs, pace ${pace}.</pre>
 <script type="module">
 const out = document.getElementById('out');
@@ -134,18 +162,28 @@ document.getElementById('run').onclick = () => run().catch(error => { out.textCo
 const files = {
   '/': ['text/html', PAGE(Number(args.runs), args.pace)],
   '/worker.js': ['text/javascript', await workerSource()],
-  '/vocal_core_wasm.wasm': ['application/wasm', readFileSync(resolve(ROOT, 'web/vocal-core/vocal_core_wasm.wasm'))],
+  '/vocal_core_wasm.wasm': [
+    'application/wasm',
+    readFileSync(resolve(ROOT, 'web/vocal-core/vocal_core_wasm.wasm')),
+  ],
   '/input.f32': ['application/octet-stream', Buffer.from(input(Number(args.seconds)).buffer)],
 };
 const server = createServer((request, response) => {
   const file = files[new URL(request.url, 'http://bench.invalid').pathname];
-  if (!file) { response.writeHead(404).end(); return; }
+  if (!file) {
+    response.writeHead(404).end();
+    return;
+  }
   // Cross-origin isolation makes performance.measureUserAgentSpecificMemory available.
-  response.writeHead(200, { 'Content-Type': file[0], 'Cross-Origin-Opener-Policy': 'same-origin',
-    'Cross-Origin-Embedder-Policy': 'require-corp', 'Cache-Control': 'no-store' });
+  response.writeHead(200, {
+    'Content-Type': file[0],
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
+    'Cache-Control': 'no-store',
+  });
   response.end(file[1]);
 });
-await new Promise(done => server.listen(Number(args.port), args.host, done));
+await new Promise((done) => server.listen(Number(args.port), args.host, done));
 const url = `http://${args.host}:${server.address().port}/`;
 if (args.serve) {
   console.log(`Serving ${url}; stop with Ctrl-C.`);
@@ -157,8 +195,14 @@ if (args.serve) {
     const page = await browser.newPage();
     await page.goto(url);
     await page.click('#run');
-    const handle = await page.waitForFunction(() => window.benchResult, null, { timeout: 0, polling: 500 });
-    const result = { browser: `${args.browser} ${browser.version()}`, ...await handle.jsonValue() };
+    const handle = await page.waitForFunction(() => window.benchResult, null, {
+      timeout: 0,
+      polling: 500,
+    });
+    const result = {
+      browser: `${args.browser} ${browser.version()}`,
+      ...(await handle.jsonValue()),
+    };
     const text = JSON.stringify(result, null, 2);
     console.log(text);
     if (args.out) writeFileSync(args.out, text + '\n');

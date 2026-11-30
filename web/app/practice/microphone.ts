@@ -10,7 +10,13 @@ import { button } from '../components/button';
 import { notice } from '../components/notice';
 import { placeSheetNotice } from '../components/sheet';
 import { select } from '../components/select';
-import { followLevel, type MicrophoneError, microphoneError, microphonePermission, openMicrophone } from '../microphone-access';
+import {
+  followLevel,
+  type MicrophoneError,
+  microphoneError,
+  microphonePermission,
+  openMicrophone,
+} from '../microphone-access';
 import { realtimeClient } from '../realtime-client';
 import { icon } from '../components/icons';
 import { el, inlineNodes, setText } from '../shared/dom-helpers';
@@ -19,7 +25,9 @@ import { readViewState, writeViewState } from '../shared/view-storage';
 type Browser = 'chrome' | 'firefox' | 'safari';
 
 const BROWSERS: Array<{ value: Browser; label: string }> = [
-  { value: 'chrome', label: 'Chrome or Edge' }, { value: 'firefox', label: 'Firefox' }, { value: 'safari', label: 'Safari' },
+  { value: 'chrome', label: 'Chrome or Edge' },
+  { value: 'firefox', label: 'Firefox' },
+  { value: 'safari', label: 'Safari' },
 ];
 
 // How to allow the microphone again in each browser, ending at the circle that reads Try again.
@@ -44,12 +52,18 @@ const STEPS: Record<Browser, string[]> = {
 // The chosen microphone's device id, remembered in this browser.
 const DEVICE_KEY = 'va.practice.microphone';
 // When Practice has the microphone on, the same in every build; the waiting notice says it.
-const MICROPHONE_ON = 'After you allow it, Practice turns the microphone on to show your level whenever Practice is on screen '
-  + 'between takes. It records from Start until you press Stop, the take reaches its length limit or you leave the tab.';
-const uploadInstead = () => el('a', { class: 'va-btn va-btn--secondary', attrs: { href: '#recordings' },
-  children: [icon('upload', 18), el('span', { text: 'Add a recording instead' })] });
+const MICROPHONE_ON =
+  'After you allow it, Practice turns the microphone on to show your level whenever Practice is on screen ' +
+  'between takes. It records from Start until you press Stop, the take reaches its length limit or you leave the tab.';
+const uploadInstead = () =>
+  el('a', {
+    class: 'va-btn va-btn--secondary',
+    attrs: { href: '#recordings' },
+    children: [icon('upload', 18), el('span', { text: 'Add a recording instead' })],
+  });
 // What the Select reads with no named input: before the browser shares names, or with none found.
-const unnamed = (missing: boolean) => el('option', { text: missing ? 'No microphone' : 'Default microphone', attrs: { value: '' } });
+const unnamed = (missing: boolean) =>
+  el('option', { text: missing ? 'No microphone' : 'Default microphone', attrs: { value: '' } });
 
 function thisBrowser(): Browser {
   const agent = navigator.userAgent;
@@ -72,15 +86,27 @@ export function createMicrophone(host: {
   setStartLabel(label: 'Start' | 'Try again'): void;
 }) {
   // The inputs' Select, filled once the browser shares their names; until then it reads the default.
-  const picker = select({ label: 'Microphone', options: [{ value: '', label: 'Default microphone' }], value: '', onChange: () => {
-    writeViewState(DEVICE_KEY, choice.value);
-    setName(choice.selectedOptions[0]?.textContent ?? null);
-    if (listening) { quiet(); follow(wantLevel); }
-  } });
+  const picker = select({
+    label: 'Microphone',
+    options: [{ value: '', label: 'Default microphone' }],
+    value: '',
+    onChange: () => {
+      writeViewState(DEVICE_KEY, choice.value);
+      setName(choice.selectedOptions[0]?.textContent ?? null);
+      if (listening) {
+        quiet();
+        follow(wantLevel);
+      }
+    },
+  });
   const choice = picker.control;
   choice.disabled = true;
   const fill = el('span', { class: 'va-mic__fill' });
-  const level = el('span', { class: 'va-mic__level', attrs: { 'aria-hidden': 'true', hidden: '' }, children: [fill] });
+  const level = el('span', {
+    class: 'va-mic__level',
+    attrs: { 'aria-hidden': 'true', hidden: '' },
+    children: [fill],
+  });
   const field = el('div', { class: 'va-mic', children: [picker.root, level] });
   let inputCount = 0;
   const recovery = el('div', { class: 'va-mic-recovery' });
@@ -100,58 +126,91 @@ export function createMicrophone(host: {
   function showLevel(value: number | null) {
     idleLevel = value;
     fill.style.width = Math.round((value ?? 0) * 100) + '%';
-    watchers.forEach(watcher => watcher.level(value));
+    watchers.forEach((watcher) => watcher.level(value));
   }
   function setName(text: string | null) {
     deviceName = text;
-    watchers.forEach(watcher => watcher.name());
+    watchers.forEach((watcher) => watcher.name());
   }
   // One input or none leaves nothing to choose, and a take keeps the one it opened.
-  function lockChoice() { choice.disabled = inputCount < 2 || !wantLevel; }
+  function lockChoice() {
+    choice.disabled = inputCount < 2 || !wantLevel;
+  }
 
   // Names and lists the inputs; names come only once the site may use the microphone.
   function refresh() {
-    return navigator.mediaDevices?.enumerateDevices?.().then(devices => {
-      const inputs = devices.filter(device => device.kind === 'audioinput' && device.deviceId && device.label);
-      granted ||= inputs.length > 0;
-      // The one chosen on this page, else the one this browser remembers, else the system default.
-      const chosen = [choice.value, readViewState(DEVICE_KEY)];
-      const used = chosen.map(id => inputs.find(device => device.deviceId === id)).find(Boolean)
-        ?? inputs.find(device => device.deviceId === 'default') ?? inputs[0];
-      choice.replaceChildren(...(inputs.length ? inputs.map(device => el('option', { text: device.label.replace(/^Default - /, ''), attrs: { value: device.deviceId } }))
-        : [unnamed(host.main.dataset.micProblem === 'missing')]));
-      if (used) choice.value = used.deviceId;
-      inputCount = inputs.length;
-      lockChoice();
-      setName(used ? choice.selectedOptions[0].textContent : null);
-      follow(wantLevel);
-    }, () => setName(null));
+    return navigator.mediaDevices?.enumerateDevices?.().then(
+      (devices) => {
+        const inputs = devices.filter(
+          (device) => device.kind === 'audioinput' && device.deviceId && device.label
+        );
+        granted ||= inputs.length > 0;
+        // The one chosen on this page, else the one this browser remembers, else the system default.
+        const chosen = [choice.value, readViewState(DEVICE_KEY)];
+        const used =
+          chosen.map((id) => inputs.find((device) => device.deviceId === id)).find(Boolean) ??
+          inputs.find((device) => device.deviceId === 'default') ??
+          inputs[0];
+        choice.replaceChildren(
+          ...(inputs.length
+            ? inputs.map((device) =>
+                el('option', {
+                  text: device.label.replace(/^Default - /, ''),
+                  attrs: { value: device.deviceId },
+                })
+              )
+            : [unnamed(host.main.dataset.micProblem === 'missing')])
+        );
+        if (used) choice.value = used.deviceId;
+        inputCount = inputs.length;
+        lockChoice();
+        setName(used ? choice.selectedOptions[0].textContent : null);
+        follow(wantLevel);
+      },
+      () => setName(null)
+    );
   }
 
-  function deviceId() { return granted && choice.value ? choice.value : undefined; }
+  function deviceId() {
+    return granted && choice.value ? choice.value : undefined;
+  }
 
   // The idle level runs while Practice shows with no take, the tab is visible and the site may
   // use the microphone. A take opens its own capture, so the level lets go of it first.
   function follow(idle: boolean) {
     wantLevel = idle;
     lockChoice();
-    const on = idle && granted && capturable() && window.location.hash === '#practice' && document.visibilityState === 'visible';
+    const on =
+      idle &&
+      granted &&
+      capturable() &&
+      window.location.hash === '#practice' &&
+      document.visibilityState === 'visible';
     level.hidden = !on;
-    if (!on) { quiet(); return; }
+    if (!on) {
+      quiet();
+      return;
+    }
     if (listening || opening) return;
     const token = ++openGeneration;
     opening = true;
-    openMicrophone(deviceId()).then(stream => {
-      if (token !== openGeneration || !opening || !wantLevel) { stream.getTracks().forEach(track => track.stop()); return; }
-      opening = false;
-      showLevel(0);
-      listening = followLevel(stream, showLevel);
-    }, error => {
-      if (token === openGeneration) opening = false;
-      console.warn('The idle microphone level could not start.', error);
-      level.hidden = true;
-      showLevel(null);
-    });
+    openMicrophone(deviceId()).then(
+      (stream) => {
+        if (token !== openGeneration || !opening || !wantLevel) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        opening = false;
+        showLevel(0);
+        listening = followLevel(stream, showLevel);
+      },
+      (error) => {
+        if (token === openGeneration) opening = false;
+        console.warn('The idle microphone level could not start.', error);
+        level.hidden = true;
+        showLevel(null);
+      }
+    );
   }
   function quiet() {
     opening = false;
@@ -163,26 +222,46 @@ export function createMicrophone(host: {
   function showProblem(problem: MicrophoneError['problem']) {
     problemOpener ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const denied = problem === 'denied';
-    const warning = notice({ kind: 'warning',
+    const warning = notice({
+      kind: 'warning',
       title: denied ? 'Your browser blocked the microphone' : 'No microphone was found.',
-      caption: denied ? 'Practice needs it to hear you. Nothing was recorded.' : 'Connect a microphone, then press Try again.' });
+      caption: denied
+        ? 'Practice needs it to hear you. Nothing was recorded.'
+        : 'Connect a microphone, then press Try again.',
+    });
     warning.setAttribute('tabindex', '-1');
     const parts: Node[] = [warning];
     if (denied) {
       const heading = el('h3', { class: 'va-mic-recovery__heading' });
       const steps = el('ol', { class: 'va-mic-recovery__steps' });
       const show = (browser: Browser) => {
-        setText(heading, 'Allow the microphone in ' + BROWSERS.find(option => option.value === browser)!.label);
-        steps.replaceChildren(...STEPS[browser].map(step => el('li', { text: step })));
+        setText(
+          heading,
+          'Allow the microphone in ' + BROWSERS.find((option) => option.value === browser)!.label
+        );
+        steps.replaceChildren(...STEPS[browser].map((step) => el('li', { text: step })));
       };
       show(thisBrowser());
       // The other browsers' steps are one press away: the Quiet button gives its place to their Select.
-      const others = select({ label: 'Browser', options: BROWSERS, value: thisBrowser(), onChange: show });
-      const reveal = button({ label: 'Steps for another browser', kind: 'quiet', onPress: () => {
-        reveal.replaceWith(others.root);
-        others.control.focus();
-      } });
-      parts.push(heading, steps, el('div', { class: 'va-mic-recovery__actions', children: [reveal, uploadInstead()] }));
+      const others = select({
+        label: 'Browser',
+        options: BROWSERS,
+        value: thisBrowser(),
+        onChange: show,
+      });
+      const reveal = button({
+        label: 'Steps for another browser',
+        kind: 'quiet',
+        onPress: () => {
+          reveal.replaceWith(others.root);
+          others.control.focus();
+        },
+      });
+      parts.push(
+        heading,
+        steps,
+        el('div', { class: 'va-mic-recovery__actions', children: [reveal, uploadInstead()] })
+      );
     } else parts.push(uploadInstead());
     recovery.replaceChildren(...parts);
     placeSheetNotice(recovery);
@@ -211,8 +290,16 @@ export function createMicrophone(host: {
   function wait(on: boolean, opener: HTMLElement | null) {
     const focused = !!waiting && waiting === document.activeElement;
     waiting?.remove();
-    waiting = on ? notice({ kind: 'progress', title: 'Waiting for your browser',
-      caption: ['Choose Allow in its prompt to start. ' + MICROPHONE_ON + ' ', ...inlineNodes(whereAudioGoes('voice'))] }) : null;
+    waiting = on
+      ? notice({
+          kind: 'progress',
+          title: 'Waiting for your browser',
+          caption: [
+            'Choose Allow in its prompt to start. ' + MICROPHONE_ON + ' ',
+            ...inlineNodes(whereAudioGoes('voice')),
+          ],
+        })
+      : null;
     if (waiting) {
       waiting.setAttribute('tabindex', '-1');
       host.noticeSlot.prepend(waiting);
@@ -221,7 +308,9 @@ export function createMicrophone(host: {
     } else if (focused && opener?.isConnected) opener.focus();
   }
 
-  navigator.mediaDevices?.addEventListener?.('devicechange', () => { void refresh(); });
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+    void refresh();
+  });
   document.addEventListener('visibilitychange', () => follow(wantLevel));
   window.addEventListener('hashchange', () => follow(wantLevel));
   void refresh();
@@ -239,7 +328,9 @@ export function createMicrophone(host: {
     /** The idle level, 0 to 1, while it runs; null while it is off. */
     level: () => idleLevel,
     /** Hears of a new input name and of each idle level (null when the level stops). */
-    watch(watcher: { name(): void; level(value: number | null): void }) { watchers.push(watcher); },
+    watch(watcher: { name(): void; level(value: number | null): void }) {
+      watchers.push(watcher);
+    },
     /**
      * Resolves true when a take may open the microphone: the site may use it, or the browser just
      * allowed it at its prompt. A block or a missing microphone shows the recovery page.
@@ -250,10 +341,13 @@ export function createMicrophone(host: {
       if (!granted) await refresh();
       const permission = granted ? 'granted' : await microphonePermission();
       quiet();
-      if (permission === 'granted') { clearProblem(); return true; }
+      if (permission === 'granted') {
+        clearProblem();
+        return true;
+      }
       wait(permission === 'prompt', opener);
       try {
-        (await openMicrophone(deviceId())).getTracks().forEach(track => track.stop());
+        (await openMicrophone(deviceId())).getTracks().forEach((track) => track.stop());
       } catch (error) {
         wait(false, opener);
         const refused = microphoneError(error);

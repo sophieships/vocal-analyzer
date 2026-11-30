@@ -8,7 +8,7 @@ export const parseWorkerRequest = (value: unknown): WorkerRequest =>
 export const parseWorkerEvent = (value: unknown): WorkerEvent => validate('WorkerEvent', value);
 export function isCurrentEvent(
   event: WorkerEvent,
-  active: { requestId: string; jobId: string; generation: number },
+  active: { requestId: string; jobId: string; generation: number }
 ): boolean {
   return (
     event.requestId === active.requestId &&

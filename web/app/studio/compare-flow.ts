@@ -1,11 +1,11 @@
-import {application} from '../application/bootstrap';
-import type {AudioArtifact} from '../application/operations';
-import {errorMessage} from '../shared/dom-helpers';
-import {compare} from './compare';
-import {recordingOf} from './reading';
-import type {createReportStandIn} from './report-stand-in';
-import {analyzed, sessionModel} from './session-model';
-import {readingSkeleton, type studioNotices} from './studio-notices';
+import { application } from '../application/bootstrap';
+import type { AudioArtifact } from '../application/operations';
+import { errorMessage } from '../shared/dom-helpers';
+import { compare } from './compare';
+import { recordingOf } from './reading';
+import type { createReportStandIn } from './report-stand-in';
+import { analyzed, sessionModel } from './session-model';
+import { readingSkeleton, type studioNotices } from './studio-notices';
 
 interface CompareFlowHost {
   notices: ReturnType<typeof studioNotices>;
@@ -22,7 +22,7 @@ interface CompareEvents {
 
 /** Opening two recordings side by side at #recordings/<a>/vs/<b>, until the comparison is left. */
 export function compareFlow(host: CompareFlowHost) {
-  const {notices, reportStandIn} = host;
+  const { notices, reportStandIn } = host;
   let artifacts: AudioArtifact[] = [];
 
   function releaseAudio() {
@@ -32,8 +32,16 @@ export function compareFlow(host: CompareFlowHost) {
 
   // Loads the pair under `signal`; leaving the comparison aborts it, which tears the view down.
   async function open(aId: string, bId: string, signal: AbortSignal, events: CompareEvents) {
-    signal.addEventListener('abort', () => { compare.clear(); releaseAudio(); }, {once: true});
-    if (!await reportStandIn.runtimeAgreed(signal, () => void open(aId, bId, signal, events))) return;
+    signal.addEventListener(
+      'abort',
+      () => {
+        compare.clear();
+        releaseAudio();
+      },
+      { once: true }
+    );
+    if (!(await reportStandIn.runtimeAgreed(signal, () => void open(aId, bId, signal, events))))
+      return;
     reportStandIn.show(readingSkeleton('the comparison'));
 
     let a;
@@ -43,7 +51,7 @@ export function compareFlow(host: CompareFlowHost) {
     } catch (err) {
       if (signal.aborted) return;
       events.failed();
-      notices.problem('Couldn\'t open the comparison', errorMessage(err));
+      notices.problem("Couldn't open the comparison", errorMessage(err));
       return;
     }
     if (signal.aborted) return;
@@ -52,14 +60,17 @@ export function compareFlow(host: CompareFlowHost) {
       notices.olderComparison(recordingOf(analyzed(a) ? b : a).name);
       return;
     }
-    const resolved = await Promise.allSettled([a.has_audio ? application.sessionAudio(aId) : null, b.has_audio ? application.sessionAudio(bId) : null]);
-    const failed = resolved.find(result => result.status === 'rejected');
-    const loaded = resolved.map(result => result.status === 'fulfilled' ? result.value : null);
+    const resolved = await Promise.allSettled([
+      a.has_audio ? application.sessionAudio(aId) : null,
+      b.has_audio ? application.sessionAudio(bId) : null,
+    ]);
+    const failed = resolved.find((result) => result.status === 'rejected');
+    const loaded = resolved.map((result) => (result.status === 'fulfilled' ? result.value : null));
     if (failed || signal.aborted) {
       for (const artifact of loaded) artifact?.release();
       if (failed && !signal.aborted) {
         events.failed();
-        notices.problem('Couldn\'t load the audio', errorMessage(failed.reason));
+        notices.problem("Couldn't load the audio", errorMessage(failed.reason));
       }
       return;
     }
@@ -68,11 +79,12 @@ export function compareFlow(host: CompareFlowHost) {
     compare.render({
       a: sessionModel(aId, a, loaded[0]),
       b: sessionModel(bId, b, loaded[1]),
-      targets: b.result.targets || a.result.targets, margins: b.result.near_margins || a.result.near_margins,
+      targets: b.result.targets || a.result.targets,
+      margins: b.result.near_margins || a.result.near_margins,
       onClose: host.close,
       onReanalyze: events.reanalyze,
     });
   }
 
-  return {open, releaseAudio};
+  return { open, releaseAudio };
 }

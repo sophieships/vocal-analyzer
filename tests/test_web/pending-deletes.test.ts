@@ -4,15 +4,19 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import '../web_golden/worker-url.mjs';
 
-const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
+  'jsdom'
+);
 // The module builds its page-wide bar when it loads, so a page exists first.
 const shell = new JSDOM('<body></body>', { url: 'http://localhost/#practice' });
 Object.assign(globalThis, { window: shell.window, document: shell.window.document });
 const modules = async () => ({
-  ...await import('../../web/app/pending-deletes'),
-  ...await import('../../web/app/application/http'),
+  ...(await import('../../web/app/pending-deletes')),
+  ...(await import('../../web/app/application/http')),
 });
-type DeferredDelete = Parameters<ReturnType<typeof import('../../web/app/pending-deletes').createPendingDeletes>['defer']>[0];
+type DeferredDelete = Parameters<
+  ReturnType<typeof import('../../web/app/pending-deletes').createPendingDeletes>['defer']
+>[0];
 
 // A clock the test advances by hand; nothing runs until it does.
 function fakeClock() {
@@ -21,8 +25,14 @@ function fakeClock() {
   const timers = new Map<number, { at: number; fn: () => void }>();
   return {
     now: () => now,
-    setTimeout(fn: () => void, ms: number) { next += 1; timers.set(next, { at: now + ms, fn }); return next; },
-    clearTimeout(handle: unknown) { timers.delete(handle as number); },
+    setTimeout(fn: () => void, ms: number) {
+      next += 1;
+      timers.set(next, { at: now + ms, fn });
+      return next;
+    },
+    clearTimeout(handle: unknown) {
+      timers.delete(handle as number);
+    },
     /** How many timers are waiting to run. */
     waiting: () => timers.size,
     async advance(ms: number) {
@@ -32,14 +42,17 @@ function fakeClock() {
         timers.delete(handle);
         timer.fn();
       }
-      for (let i = 0; i < 5; i += 1) await new Promise(r => setImmediate(r));
+      for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
     },
   };
 }
 
 async function page() {
   const { createPendingDeletes } = await modules();
-  const dom = new JSDOM('<body><ul><li><button id="r1">r1</button></li><li><button id="r2">r2</button></li></ul></body>', { url: 'http://localhost/#practice' });
+  const dom = new JSDOM(
+    '<body><ul><li><button id="r1">r1</button></li><li><button id="r2">r2</button></li></ul></body>',
+    { url: 'http://localhost/#practice' }
+  );
   const clock = fakeClock();
   const pending = createPendingDeletes({
     window: dom.window,
@@ -54,15 +67,29 @@ async function page() {
 }
 
 // A delete that records what happened to it.
-function item(id: string, events: string[], overrides: Partial<DeferredDelete> = {}): DeferredDelete {
+function item(
+  id: string,
+  events: string[],
+  overrides: Partial<DeferredDelete> = {}
+): DeferredDelete {
   return {
     keys: ['session:' + id],
     label: id + '.wav',
-    hide: () => { events.push('hide ' + id); },
-    commit: async () => { events.push('commit ' + id); },
-    restore: () => { events.push('restore ' + id); },
-    committed: () => { events.push('committed ' + id); },
-    failed: (error) => { events.push('failed ' + id + ': ' + (error as Error).message); },
+    hide: () => {
+      events.push('hide ' + id);
+    },
+    commit: async () => {
+      events.push('commit ' + id);
+    },
+    restore: () => {
+      events.push('restore ' + id);
+    },
+    committed: () => {
+      events.push('committed ' + id);
+    },
+    failed: (error) => {
+      events.push('failed ' + id + ': ' + (error as Error).message);
+    },
     ...overrides,
   };
 }
@@ -101,12 +128,35 @@ test('Undo cancels the delete and restores the row', async () => {
 test('Undo tells the delete it was undone after restoring it, and a failed commit does not', async () => {
   const { clock, pending, bar } = await page();
   const events: string[] = [];
-  pending.defer(item('s1', events, { undone: () => { events.push('undone s1'); } }));
+  pending.defer(
+    item('s1', events, {
+      undone: () => {
+        events.push('undone s1');
+      },
+    })
+  );
   (bar().querySelector('button') as HTMLButtonElement).click();
-  pending.defer(item('s2', events, { undone: () => { events.push('undone s2'); },
-    commit: async () => { events.push('commit s2'); throw new Error('500'); } }));
+  pending.defer(
+    item('s2', events, {
+      undone: () => {
+        events.push('undone s2');
+      },
+      commit: async () => {
+        events.push('commit s2');
+        throw new Error('500');
+      },
+    })
+  );
   await clock.advance(8000);
-  assert.deepEqual(events, ['hide s1', 'restore s1', 'undone s1', 'hide s2', 'commit s2', 'restore s2', 'failed s2: 500']);
+  assert.deepEqual(events, [
+    'hide s1',
+    'restore s1',
+    'undone s1',
+    'hide s2',
+    'commit s2',
+    'restore s2',
+    'failed s2: 500',
+  ]);
 });
 
 test('pagehide sends pending deletes at once', async () => {
@@ -148,7 +198,14 @@ test('a second delete sends the first and takes the bar', async () => {
   await clock.advance(7999);
   assert.deepEqual(events, ['hide s1', 'commit s1', 'hide s2', 'committed s1']);
   await clock.advance(1);
-  assert.deepEqual(events, ['hide s1', 'commit s1', 'hide s2', 'committed s1', 'commit s2', 'committed s2']);
+  assert.deepEqual(events, [
+    'hide s1',
+    'commit s1',
+    'hide s2',
+    'committed s1',
+    'commit s2',
+    'committed s2',
+  ]);
 });
 
 test('Undo restores only the delete the bar names', async () => {
@@ -210,12 +267,26 @@ test('the timer stops while focus is in the bar', async () => {
 test('focus the page moves onto Undo leaves the timer running, and focus the person brings back holds it', async () => {
   const { doc, clock, pending, bar } = await page();
   const events: string[] = [];
-  pending.defer(item('s1', events, { hide: () => { events.push('hide s1'); pending.focusRowAt([], 0); } }));
+  pending.defer(
+    item('s1', events, {
+      hide: () => {
+        events.push('hide s1');
+        pending.focusRowAt([], 0);
+      },
+    })
+  );
   assert.equal(doc.activeElement, bar().querySelector('button'));
   await clock.advance(8000);
   assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
 
-  pending.defer(item('s2', events, { hide: () => { events.push('hide s2'); pending.focusRowAt([], 0); } }));
+  pending.defer(
+    item('s2', events, {
+      hide: () => {
+        events.push('hide s2');
+        pending.focusRowAt([], 0);
+      },
+    })
+  );
   (doc.getElementById('r1') as HTMLElement).focus();
   (bar().querySelector('button') as HTMLButtonElement).focus();
   await clock.advance(60000);
@@ -240,7 +311,14 @@ test('leaving the screen sends the delete once, and a sub-route of the same scre
 test('a failed delete comes back with its error', async () => {
   const { clock, pending } = await page();
   const events: string[] = [];
-  pending.defer(item('s1', events, { commit: async () => { events.push('commit s1'); throw new Error('500'); } }));
+  pending.defer(
+    item('s1', events, {
+      commit: async () => {
+        events.push('commit s1');
+        throw new Error('500');
+      },
+    })
+  );
   await clock.advance(8000);
   assert.deepEqual(events, ['hide s1', 'commit s1', 'restore s1', 'failed s1: 500']);
 });
@@ -249,7 +327,14 @@ test('rows stay pending until their own delete has been sent', async () => {
   const { clock, pending } = await page();
   const events: string[] = [];
   let release!: () => void;
-  pending.defer(item('s1', events, { commit: () => new Promise<void>(r => { release = r; }) }));
+  pending.defer(
+    item('s1', events, {
+      commit: () =>
+        new Promise<void>((r) => {
+          release = r;
+        }),
+    })
+  );
   await clock.advance(8000);
   assert.equal(pending.isPending('session:s1'), true);
   release();
@@ -261,7 +346,16 @@ test('a confirmed delete is sent at once with no bar, and its row stays pending 
   const { clock, pending, bar } = await page();
   const events: string[] = [];
   let release!: () => void;
-  const sent = pending.send(item('s1', events, { commit: () => { events.push('commit s1'); return new Promise<void>(r => { release = r; }); } }));
+  const sent = pending.send(
+    item('s1', events, {
+      commit: () => {
+        events.push('commit s1');
+        return new Promise<void>((r) => {
+          release = r;
+        });
+      },
+    })
+  );
   assert.deepEqual(events, ['hide s1', 'commit s1']);
   assert.equal(bar().hidden, true);
   assert.equal(clock.waiting(), 0);
@@ -276,12 +370,24 @@ test('a confirmed delete that fails restores its row with its error', async () =
   const { pending } = await page();
   const events: string[] = [];
   const restoredWhilePending: boolean[] = [];
-  await pending.send(item('s1', events, {
-    commit: async () => { events.push('commit s1'); throw new Error('500'); },
-    restore: () => { events.push('restore s1'); restoredWhilePending.push(pending.isPending('session:s1')); },
-  }));
+  await pending.send(
+    item('s1', events, {
+      commit: async () => {
+        events.push('commit s1');
+        throw new Error('500');
+      },
+      restore: () => {
+        events.push('restore s1');
+        restoredWhilePending.push(pending.isPending('session:s1'));
+      },
+    })
+  );
   assert.deepEqual(events, ['hide s1', 'commit s1', 'restore s1', 'failed s1: 500']);
-  assert.deepEqual(restoredWhilePending, [false], 'a refresh the restore starts lists the row again');
+  assert.deepEqual(
+    restoredWhilePending,
+    [false],
+    'a refresh the restore starts lists the row again'
+  );
 });
 
 test('an in-row delete hands its list the bar, which stands in the row and leaves the page foot', async () => {
@@ -330,7 +436,13 @@ test('focus moves to the next row after a delete, and to Undo when no row is lef
 test('when Undo closes the bar from focus, focus returns to where the delete left it', async () => {
   const { doc, clock, pending, bar } = await page();
   const events: string[] = [];
-  pending.defer(item('s1', events, { hide: () => { (doc.getElementById('r2') as HTMLElement).focus(); } }));
+  pending.defer(
+    item('s1', events, {
+      hide: () => {
+        (doc.getElementById('r2') as HTMLElement).focus();
+      },
+    })
+  );
   (bar().querySelector('button') as HTMLElement).focus();
   (bar().querySelector('button') as HTMLElement).click();
   assert.equal(doc.activeElement!.id, 'r2');
@@ -341,7 +453,10 @@ test('the server build sends a flushed delete with keepalive', async () => {
   const { createHttpApplication } = await modules();
   const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
   const http = createHttpApplication({
-    fetch: async (input, init) => { calls.push({ url: String(input), init }); return new Response(null, { status: 204 }); },
+    fetch: async (input, init) => {
+      calls.push({ url: String(input), init });
+      return new Response(null, { status: 204 });
+    },
     origin: 'http://localhost',
     authKey: () => null,
   });

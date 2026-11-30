@@ -1,38 +1,45 @@
-import {createPlayback} from './playback';
-import {studio} from './studio';
-import {studioLibrary} from './studio-library';
-import {compare} from './compare';
+import { createPlayback } from './playback';
+import { studio } from './studio';
+import { studioLibrary } from './studio-library';
+import { compare } from './compare';
 import * as compareLogic from './compare-logic';
-import {recordingOf} from './reading';
-import {leaveLibrary} from './library-scroll';
-import {studioPages} from './studio-page';
-import {shell} from '../shell';
-import {prefs} from '../prefs';
-import {BenchmarkDashboard} from '../benchmarks';
-import {uploadQueue} from '../upload-queue';
-import {registerPackageWorker} from '../packages/register';
-import {errorMessage} from '../shared/dom-helpers';
-import {application, device} from '../application/bootstrap';
-import {applicationMode} from '../application/mode';
-import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
-import {jobProgressText, readingSkeleton, studioNotices} from './studio-notices';
-import {pendingReading} from './pending-reading';
-import {createReportStandIn} from './report-stand-in';
-import {compareFlow} from './compare-flow';
-import {ROUTES, focusRenderedRoute, parseRoute, requestRouteFocus} from './routes';
-import {studioIntake} from './file-intake';
-import type {AnalysisReport} from '../application/contracts';
-import {pendingDeletes} from '../pending-deletes';
-import {createSessionDeletes} from './session-deletes';
-import {erroredRetry} from './errored-retry';
-import {forgetTake} from '../practice-take-log';
-import {showLegacyGoalNotice} from '../goal-notice';
-import {captureSheetsForNavigation} from '../components/sheet';
-import {transcriptEdits} from './transcript-edits';
+import { recordingOf } from './reading';
+import { leaveLibrary } from './library-scroll';
+import { studioPages } from './studio-page';
+import { shell } from '../shell';
+import { prefs } from '../prefs';
+import { BenchmarkDashboard } from '../benchmarks';
+import { uploadQueue } from '../upload-queue';
+import { registerPackageWorker } from '../packages/register';
+import { errorMessage } from '../shared/dom-helpers';
+import { application, device } from '../application/bootstrap';
+import { applicationMode } from '../application/mode';
+import { collectSettingsObject, getRealtimeConfig } from './realtime-config';
+import { jobProgressText, readingSkeleton, studioNotices } from './studio-notices';
+import { pendingReading } from './pending-reading';
+import { createReportStandIn } from './report-stand-in';
+import { compareFlow } from './compare-flow';
+import { ROUTES, focusRenderedRoute, parseRoute, requestRouteFocus } from './routes';
+import { studioIntake } from './file-intake';
+import type { AnalysisReport } from '../application/contracts';
+import { pendingDeletes } from '../pending-deletes';
+import { createSessionDeletes } from './session-deletes';
+import { erroredRetry } from './errored-retry';
+import { forgetTake } from '../practice-take-log';
+import { showLegacyGoalNotice } from '../goal-notice';
+import { captureSheetsForNavigation } from '../components/sheet';
+import { transcriptEdits } from './transcript-edits';
 import * as bands from './presented-for';
-import {isSample} from '../adapters/sample-recording';
-import {runtimeUsableWithoutAsking} from '../runtime-consent';
-import {followedJob, openId, readingMachine, shows, type Reading, type ReadingEvent} from './reading-machine';
+import { isSample } from '../adapters/sample-recording';
+import { runtimeUsableWithoutAsking } from '../runtime-consent';
+import {
+  followedJob,
+  openId,
+  readingMachine,
+  shows,
+  type Reading,
+  type ReadingEvent,
+} from './reading-machine';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -44,26 +51,32 @@ function element<T extends HTMLElement>(id: string): T {
  * and summary together. What Recordings shows is reading-machine.ts's state; this file draws it.
  */
 
-
 const noticeSlot = element<HTMLElement>('studio-notices');
 const notices = studioNotices(noticeSlot, {
-  retry: (jobId, name) => { void retryErroredJob(jobId, name); },
-  remove: (jobId, name) => deletes.deferred(jobId, {errored: true, name}),
+  retry: (jobId, name) => {
+    void retryErroredJob(jobId, name);
+  },
+  remove: (jobId, name) => deletes.deferred(jobId, { errored: true, name }),
   cancel() {
     const jobId = followedJob(reading.get());
     if (!jobId) return;
     notices.setCancelBusy(true);
-    void application.cancelJob(jobId)
-      .catch(error => notices.problem('Couldn\'t cancel the analysis', errorMessage(error)))
+    void application
+      .cancelJob(jobId)
+      .catch((error) => notices.problem("Couldn't cancel the analysis", errorMessage(error)))
       .finally(() => notices.setCancelBusy(false));
   },
 });
 // The browser build runs the analysis in this page, so it can stop one; the server build cannot.
 const cancellable = applicationMode === 'browser';
 if (device) {
-  void device().then(operations => { notices.followRuntimeDownload(operations); },
+  void device().then(
+    (operations) => {
+      notices.followRuntimeDownload(operations);
+    },
     // Surfaces that use the application report a storage or release failure themselves.
-    error => console.warn('Runtime download status unavailable', error));
+    (error) => console.warn('Runtime download status unavailable', error)
+  );
 }
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
@@ -72,24 +85,30 @@ const onRecordings = () => parseRoute().route === 'recordings';
 const studioPage = studioPages(dashboard, element('studio-library'), onRecordings);
 
 const playback = createPlayback({
-  player: element('studio-player'), timeline: element('timeline-container'), transcript: element('transcript-card'),
+  player: element('studio-player'),
+  timeline: element('timeline-container'),
+  transcript: element('transcript-card'),
   problem: (title, detail) => notices.problem(title, detail),
   // Space and the arrows act on the open reading while Recordings shows.
   isActive: () => onRecordings() && ['open', 'reanalyzing'].includes(reading.get().kind),
 });
 // The browser build asks for the analyzer's download at the first edit; its notices go where the reading's do.
-const edits = transcriptEdits({rows: playback.transcript, runtimeAgreed: () => runtimeAgreed(), problem: notices.problem,
+const edits = transcriptEdits({
+  rows: playback.transcript,
+  runtimeAgreed: () => runtimeAgreed(),
+  problem: notices.problem,
   put: (id, words) => application.putSessionTranscript(id, words, runtimeUsableWithoutAsking),
   reanalyze: reanalyzeOpen,
 });
-playback.transcript.editing.onRerun(shown => studio.hideReanalyze(shown));
+playback.transcript.editing.onRerun((shown) => studio.hideReanalyze(shown));
 const routeEvents = new window.AbortController();
-window.addEventListener('pagehide', event => {
+window.addEventListener('pagehide', (event) => {
   if (!event.persisted) {
     routeEvents.abort();
     playback.release();
     comparison.releaseAudio();
-    if ('dispose' in application && typeof application.dispose === 'function') application.dispose();
+    if ('dispose' in application && typeof application.dispose === 'function')
+      application.dispose();
   }
 });
 
@@ -104,13 +123,13 @@ const dispatch = (event: ReadingEvent) => reading.dispatch(event);
 // An upload, a retry or an older entry's Re-analyze replaces the open reading: the library
 // follows the job and opens its recording when it finishes.
 function follow(jobId: string, name: string) {
-  dispatch({type: 'close'});
-  dispatch({type: 'follow', jobId, name});
+  dispatch({ type: 'close' });
+  dispatch({ type: 'follow', jobId, name });
 }
 
 function reanalyzeOpen() {
   const id = openId(reading.get());
-  if (id) dispatch({type: 'reanalyze', id});
+  if (id) dispatch({ type: 'reanalyze', id });
 }
 
 if (studioLibrary) {
@@ -119,10 +138,12 @@ if (studioLibrary) {
       leaveLibrary(sessionId);
       openSession(sessionId);
     },
-    onOpenLatest: id => navigate('recordings/' + id, true),
+    onOpenLatest: (id) => navigate('recordings/' + id, true),
     onDelete: (sessionIds) => void deletes.now(sessionIds),
     onReanalyze: (sessionId) => void rerunRow(sessionId),
-    onRetry: (jobId) => { void retryErroredJob(jobId); },
+    onRetry: (jobId) => {
+      void retryErroredJob(jobId);
+    },
     onRetryBatch: (jobs) => intake.tryAgain(jobs),
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
@@ -130,43 +151,73 @@ if (studioLibrary) {
       window.location.hash = target;
     },
     onUpload: () => triggerUpload(),
-    onCancel: cancellable ? (jobId) => {
-      application.cancelJob(jobId).catch((error) => notices.problem('Couldn\'t cancel the analysis', errorMessage(error)));
-    } : undefined,
+    onCancel: cancellable
+      ? (jobId) => {
+          application
+            .cancelJob(jobId)
+            .catch((error) => notices.problem("Couldn't cancel the analysis", errorMessage(error)));
+        }
+      : undefined,
   });
 }
 
 // A row's Re-analyze, on an entry an older version saved: its new analysis opens when it finishes.
 async function rerunRow(sessionId: string) {
-  if (!await runtimeAgreed()) return;
+  if (!(await runtimeAgreed())) return;
   const name = studioLibrary.labelOf(sessionId) || shownName;
   try {
     const data = await application.rerunSession(sessionId, await collectSettingsObject());
     follow(data.job_id, name);
   } catch (err) {
-    notices.problem('Couldn\'t re-analyze ' + name, errorMessage(err));
+    notices.problem("Couldn't re-analyze " + name, errorMessage(err));
   }
 }
 
 const intake = studioIntake({
-  parts: {button: element('upload-btn'), input: element<HTMLInputElement>('file-input'), overlay: element('drop-overlay')},
-  notices, cancellable, shownRoute: () => parseRoute().route, navigate,
-  close: () => dispatch({type: 'close'}),
+  parts: {
+    button: element('upload-btn'),
+    input: element<HTMLInputElement>('file-input'),
+    overlay: element('drop-overlay'),
+  },
+  notices,
+  cancellable,
+  shownRoute: () => parseRoute().route,
+  navigate,
+  close: () => dispatch({ type: 'close' }),
   follow,
 });
-const {runtimeAgreed, open: triggerUpload} = intake;
-const retryErroredJob = erroredRetry({notices, library: studioLibrary, runtimeAgreed, cancellable, follow});
+const { runtimeAgreed, open: triggerUpload } = intake;
+const retryErroredJob = erroredRetry({
+  notices,
+  library: studioLibrary,
+  runtimeAgreed,
+  cancellable,
+  follow,
+});
 
-const reportStandIn = createReportStandIn({pane: dashboardMain,
+const reportStandIn = createReportStandIn({
+  pane: dashboardMain,
   runtimeAgreed: (place, signal) => runtimeAgreed(place, signal, () => waitForRecordings(signal)),
-  recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
+  recording: async (sessionId) => ({
+    artifact: await application.sessionAudio(sessionId),
+    filename: studioLibrary.fileOf(sessionId) || 'recording',
+  }),
+});
 // A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
-const pending = pendingReading({show: node => reportStandIn.show(node), retry: retryErroredJob});
-const comparison = compareFlow({notices, reportStandIn, close: closeComparison});
+const pending = pendingReading({
+  show: (node) => reportStandIn.show(node),
+  retry: retryErroredJob,
+});
+const comparison = compareFlow({ notices, reportStandIn, close: closeComparison });
 const deletes = createSessionDeletes({
-  application, forgetTake, pendingDeletes, library: studioLibrary, notices, openSession,
-  isOpen: id => shows(reading.get(), id),
-  deleted: id => dispatch({type: 'deleted', id}),
+  application,
+  forgetTake,
+  pendingDeletes,
+  library: studioLibrary,
+  notices,
+  openSession,
+  isOpen: (id) => shows(reading.get(), id),
+  deleted: (id) => dispatch({ type: 'deleted', id }),
 });
 
 let renderedReading: AbortSignal | undefined;
@@ -178,7 +229,10 @@ function readingRendered(id: string, signal: AbortSignal) {
 }
 
 const reading = readingMachine({
-  async pending(id) { await studioLibrary.activeJobs; return pending.has(id); },
+  async pending(id) {
+    await studioLibrary.activeJobs;
+    return pending.has(id);
+  },
   // The sample's reading is stored presented, so it opens without the analyzer.
   async agreed(id, signal, again) {
     if (isSample(id)) return true;
@@ -192,19 +246,34 @@ const reading = readingMachine({
     bands.noteOpened(presented);
     return session;
   },
-  sessionAudio: id => application.sessionAudio(id),
+  sessionAudio: (id) => application.sessionAudio(id),
   view: {
-    skeleton: id => { hideResults(); reportStandIn.show(readingSkeleton(nameOf(id))); },
-    clear: () => { hideResults(); reportStandIn.show(null); },
+    skeleton: (id) => {
+      hideResults();
+      reportStandIn.show(readingSkeleton(nameOf(id)));
+    },
+    clear: () => {
+      hideResults();
+      reportStandIn.show(null);
+    },
     async render(id, session, signal) {
       // Opening the sample lists it, and the library beside the reading shows its row.
       if (isSample(id)) void studioLibrary.refresh();
       else edits.open(id, session.edited_transcript, signal);
-      signal.addEventListener('abort', () => { playback.detach(); notices.clearReading(); }, {once: true});
+      signal.addEventListener(
+        'abort',
+        () => {
+          playback.detach();
+          notices.clearReading();
+        },
+        { once: true }
+      );
       reportStandIn.show(null);
       showRecording(session);
       // Presents the reading again when the goal or the bands change while it is open.
-      bands.presentIfChanged(() => { if (!signal.aborted) dispatch({type: 'reload'}); });
+      bands.presentIfChanged(() => {
+        if (!signal.aborted) dispatch({ type: 'reload' });
+      });
       await renderResultPayload(session.result!);
       readingRendered(id, signal);
     },
@@ -217,8 +286,12 @@ const reading = readingMachine({
     unanalyzed(id, session, signal) {
       hideResults();
       showRecording(session);
-      signal.addEventListener('abort', () => notices.clearReading(), {once: true});
-      reportStandIn.show(notices.unanalyzed(session.has_audio !== false, () => deletes.deferred(id, {name: nameOf(id)})));
+      signal.addEventListener('abort', () => notices.clearReading(), { once: true });
+      reportStandIn.show(
+        notices.unanalyzed(session.has_audio !== false, () =>
+          deletes.deferred(id, { name: nameOf(id) })
+        )
+      );
       focusRenderedRoute('recordings', id, dashboardMain);
     },
     pending(id, signal, reopen) {
@@ -235,16 +308,18 @@ const reading = readingMachine({
   },
   words: edits,
   runtimeAgreed: () => runtimeAgreed(),
-  rerun: async (id, words) => (await application.rerunSession(id, await collectSettingsObject(), words)).job_id,
+  rerun: async (id, words) =>
+    (await application.rerunSession(id, await collectSettingsObject(), words)).job_id,
   jobs: uploadQueue,
   notices: {
-    follow: (name, verb) => notices.follow(name, jobProgressText({phase: 'queued'}), {verb, cancellable}),
-    step: progress => notices.step(progress),
-    done: node => notices.done(node),
+    follow: (name, verb) =>
+      notices.follow(name, jobProgressText({ phase: 'queued' }), { verb, cancellable }),
+    step: (progress) => notices.step(progress),
+    done: (node) => notices.done(node),
     failed: (jobId, error) => notices.failed(jobId, error),
     problem: (title, caption) => notices.problem(title, caption),
   },
-  name: id => studioLibrary.labelOf(id) || shownName,
+  name: (id) => studioLibrary.labelOf(id) || shownName,
   navigate,
 });
 
@@ -252,7 +327,7 @@ const reading = readingMachine({
 // enabled once the open recording's audio is ready. The view effects above hide the reading in
 // every state that does not draw it.
 let lastOpen: string | null = null;
-reading.subscribe(state => {
+reading.subscribe((state) => {
   const library = state.kind === 'library' || state.kind === 'following';
   setStudioPage(library ? 'library' : 'report', library ? lastOpen : null);
   lastOpen = openId(state);
@@ -308,7 +383,7 @@ const waitingForRecordings = new Set<() => void>();
 
 function waitForRecordings(signal: AbortSignal) {
   if (signal.aborted || (shownRoute?.route === 'recordings' && onRecordings())) return;
-  return new Promise<void>(resolve => {
+  return new Promise<void>((resolve) => {
     const listener = new AbortController();
     const finish = () => {
       waitingForRecordings.delete(finish);
@@ -316,11 +391,11 @@ function waitForRecordings(signal: AbortSignal) {
       resolve();
     };
     waitingForRecordings.add(finish);
-    signal.addEventListener('abort', finish, {signal: listener.signal});
+    signal.addEventListener('abort', finish, { signal: listener.signal });
   });
 }
 
-function routeChanged({route, arg}: ReturnType<typeof parseRoute>) {
+function routeChanged({ route, arg }: ReturnType<typeof parseRoute>) {
   return shownRoute?.route !== route || shownRoute.arg !== arg;
 }
 
@@ -329,18 +404,21 @@ function applyRoute(destination: ReturnType<typeof parseRoute>) {
     const close = captureSheetsForNavigation();
     requestRouteFocus(shownRoute !== null && close() ? destination : undefined);
   }
-  const {route, arg} = destination;
+  const { route, arg } = destination;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup restore in
   // Settings, a Practice save) appear without a page reload.
-  const libraryReady = route === 'recordings' && shownRoute !== null && shownRoute.route !== 'recordings'
-    ? studioLibrary.refresh() : undefined;
+  const libraryReady =
+    route === 'recordings' && shownRoute !== null && shownRoute.route !== 'recordings'
+      ? studioLibrary.refresh()
+      : undefined;
   shownRoute = destination;
   const pair = route === 'recordings' ? compareLogic.parseCompareArg(arg) : null;
   const subview = pair ? 'comparisonTitle' : 'readingTitle';
   const label = route === 'recordings' && arg ? ROUTES.recordings[subview] : ROUTES[route].label;
   document.title = label + ' | Vocal Analyzer';
-  if (route === 'recordings') showLegacyGoalNotice(dashboard, document.getElementById('studio-library'));
+  if (route === 'recordings')
+    showLegacyGoalNotice(dashboard, document.getElementById('studio-library'));
   Object.entries(ROUTES).forEach(([name, entry]) => {
     const view = document.getElementById(entry.viewId);
     if (view) view.classList.toggle('hidden', name !== route);
@@ -348,7 +426,9 @@ function applyRoute(destination: ReturnType<typeof parseRoute>) {
   if (route === 'recordings') {
     // #recordings is the library and never shows a reading on its own (#900).
     const previous = reading.get();
-    dispatch(pair ? {type: 'route', id: pair.aId, vs: pair.bId} : {type: 'route', id: arg, vs: null});
+    dispatch(
+      pair ? { type: 'route', id: pair.aId, vs: pair.bId } : { type: 'route', id: arg, vs: null }
+    );
     for (const finish of waitingForRecordings) finish();
     if (!arg) {
       if (libraryReady) void libraryReady.then(() => focusRenderedRoute('recordings'));
@@ -357,7 +437,7 @@ function applyRoute(destination: ReturnType<typeof parseRoute>) {
       focusRenderedRoute('recordings', arg, dashboardMain);
     }
   } else {
-    dispatch({type: 'away'});
+    dispatch({ type: 'away' });
   }
   if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
     BenchmarkDashboard.activate();
@@ -369,14 +449,17 @@ function applyRoute(destination: ReturnType<typeof parseRoute>) {
 // replaceState fires no hashchange.
 function navigate(target: string, replace = false) {
   if (window.location.hash.replace(/^#/, '') === target) return void applyRoute(parseRoute());
-  if (!replace) { window.location.hash = target; return; } // triggers hashchange -> applyRoute
+  if (!replace) {
+    window.location.hash = target;
+    return;
+  } // triggers hashchange -> applyRoute
   window.history.replaceState(null, '', '#' + target);
   applyRoute(parseRoute());
 }
 
 // Back closes the reading in place, and the library focuses the row that was open.
 function closeReading() {
-  dispatch({type: 'close'});
+  dispatch({ type: 'close' });
 }
 
 // Compare's Close: the focus returns to Select.
@@ -391,8 +474,8 @@ function followHistory() {
 }
 
 // Back can dispatch popstate before hashchange. Capture before destination listeners can open sheets.
-window.addEventListener('popstate', followHistory, {capture: true, signal: routeEvents.signal});
-window.addEventListener('hashchange', followHistory, {capture: true, signal: routeEvents.signal});
+window.addEventListener('popstate', followHistory, { capture: true, signal: routeEvents.signal });
+window.addEventListener('hashchange', followHistory, { capture: true, signal: routeEvents.signal });
 queueMicrotask(() => applyRoute(parseRoute()));
 
 if (prefs && typeof prefs.load === 'function') {
@@ -405,24 +488,32 @@ function openSession(sessionId: string) {
   navigate('recordings/' + sessionId);
 }
 
-
 export const app = {
   getRealtimeConfig,
   openSession,
 };
 
-studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeReading, reanalyze: reanalyzeOpen});
-application.getDocsLinks().then(studio.setDocsLinks, (err) => {
-  console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
+studio.setHandlers({
+  status: notices.problem,
+  header: shell.setBack,
+  back: closeReading,
+  reanalyze: reanalyzeOpen,
 });
-
+application.getDocsLinks().then(studio.setDocsLinks, (err) => {
+  console.warn(
+    'The user guide links could not be loaded; metric explanations show no Read more link.',
+    err
+  );
+});
 
 function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
   focusBackAfterRender = studioPage(page, sessionId, argOf(reading.get())) ?? focusBackAfterRender;
 }
 // The reading's route argument, the one the library remembered its scroll for.
 function argOf(state: Reading) {
-  return state.kind === 'comparing' ? compareLogic.compareArg(state.a, state.b).slice('recordings/'.length) : openId(state);
+  return state.kind === 'comparing'
+    ? compareLogic.compareArg(state.a, state.b).slice('recordings/'.length)
+    : openId(state);
 }
 
 function hideResults() {
@@ -432,6 +523,7 @@ function hideResults() {
   studio.clear();
 }
 
-
-
-if ('serviceWorker' in navigator) void registerPackageWorker().catch(error => console.warn('Service worker registration failed:', error));
+if ('serviceWorker' in navigator)
+  void registerPackageWorker().catch((error) =>
+    console.warn('Service worker registration failed:', error)
+  );

@@ -9,7 +9,10 @@ export function showReleaseLinks(host: Element, links: ReleaseLinks): void {
   const document = host.ownerDocument;
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label', 'Source code and licenses');
-  for (const [label, href] of [['Source code and licenses', links.sourcesUrl], ['Notices', links.noticesUrl]]) {
+  for (const [label, href] of [
+    ['Source code and licenses', links.sourcesUrl],
+    ['Notices', links.noticesUrl],
+  ]) {
     const link = document.createElement('a');
     link.setAttribute('href', href);
     link.textContent = label;

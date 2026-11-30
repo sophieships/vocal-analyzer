@@ -68,7 +68,7 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
   let focusAfterBar: HTMLElement | null = null;
   let route = routeOf(env.window.location.hash);
 
-  const bar = undoBar({ onUndo: () => undo(), onHold: held => hold(held) });
+  const bar = undoBar({ onUndo: () => undo(), onHold: (held) => hold(held) });
   doc.body.appendChild(bar.root);
 
   function stopTimer() {
@@ -79,7 +79,9 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
 
   function startTimer(ms: number) {
     deadline = env.now() + ms;
-    timer = env.setTimeout(() => { void expire(); }, ms);
+    timer = env.setTimeout(() => {
+      void expire();
+    }, ms);
   }
 
   function hold(held: boolean) {
@@ -99,15 +101,23 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
   function hideBar(item: DeferredDelete | null, undone: boolean) {
     const hadFocus = bar.root.contains(doc.activeElement);
     bar.hide();
-    if (hadFocus && item?.inRow) { if (!undone) item.inRow.focusNext(); }
-    else if (hadFocus && focusAfterBar && focusAfterBar.isConnected) focusAfterBar.focus();
+    if (hadFocus && item?.inRow) {
+      if (!undone) item.inRow.focusNext();
+    } else if (hadFocus && focusAfterBar && focusAfterBar.isConnected) focusAfterBar.focus();
     focusAfterBar = null;
   }
 
   function settle(item: DeferredDelete, result: Promise<void>): Promise<void> {
     return result.then(
-      () => { committing.delete(item); item.committed?.(); },
-      (error: unknown) => { committing.delete(item); item.restore(); item.failed?.(error); },
+      () => {
+        committing.delete(item);
+        item.committed?.();
+      },
+      (error: unknown) => {
+        committing.delete(item);
+        item.restore();
+        item.failed?.(error);
+      }
     );
   }
 
@@ -125,7 +135,11 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
   async function expire(): Promise<void> {
     timer = null;
     const item = take();
-    if (item) await settle(item, Promise.resolve().then(() => item.commit()));
+    if (item)
+      await settle(
+        item,
+        Promise.resolve().then(() => item.commit())
+      );
   }
 
   /**
@@ -136,7 +150,11 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     const item = take();
     if (!item) return Promise.resolve();
     let started: Promise<void>;
-    try { started = item.commit(); } catch (error) { started = Promise.reject(error); }
+    try {
+      started = item.commit();
+    } catch (error) {
+      started = Promise.reject(error);
+    }
     return settle(item, started);
   }
 
@@ -169,11 +187,15 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
    * list refresh keeps the row hidden, until the delete settles; a failed one restores the row.
    */
   function send(item: Omit<DeferredDelete, 'label' | 'undoMessage' | 'inRow'>): Promise<void> {
-    const sent: DeferredDelete = {...item, label: ''};
+    const sent: DeferredDelete = { ...item, label: '' };
     committing.add(sent);
     sent.hide();
     let started: Promise<void>;
-    try { started = sent.commit(); } catch (error) { started = Promise.reject(error); }
+    try {
+      started = sent.commit();
+    } catch (error) {
+      started = Promise.reject(error);
+    }
     return settle(sent, started);
   }
 
@@ -195,7 +217,9 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     else bar.focusUndo();
   }
 
-  env.window.addEventListener('pagehide', () => { void flush(); });
+  env.window.addEventListener('pagehide', () => {
+    void flush();
+  });
   doc.addEventListener('visibilitychange', () => {
     if (doc.visibilityState === 'hidden') void flush();
   });
@@ -206,7 +230,16 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     route = next;
   });
 
-  return { defer, send, undo, flush, isPending, inRowBar, focusRowAt, focusUndo: () => bar.focusUndo() };
+  return {
+    defer,
+    send,
+    undo,
+    flush,
+    isPending,
+    inRowBar,
+    focusRowAt,
+    focusUndo: () => bar.focusUndo(),
+  };
 }
 
 export type PendingDeletes = ReturnType<typeof createPendingDeletes>;
@@ -216,6 +249,6 @@ export const pendingDeletes: PendingDeletes = createPendingDeletes({
   document,
   delayMs: UNDO_DELAY_MS,
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-  clearTimeout: handle => window.clearTimeout(handle as number),
+  clearTimeout: (handle) => window.clearTimeout(handle as number),
   now: () => Date.now(),
 });

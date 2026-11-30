@@ -2,19 +2,45 @@ import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
 import { openOpfsBlobs } from './blobs';
 import type { BlobRepository } from './blobs';
-import { collectGarbage, discardStaged, publishStaged, removeUnindexedFiles, stageBlob } from './blob-staging';
+import {
+  collectGarbage,
+  discardStaged,
+  publishStaged,
+  removeUnindexedFiles,
+  stageBlob,
+} from './blob-staging';
 import { jobRows, openDatabase, request, transaction, type StoreTransaction } from './database';
 import { getPreferences, patchPreferences } from './preference-rows';
 import { isCurrentSummary, missing, summaryOf, validateProvenance } from './types';
 import { repairSummaries, summaryFor } from './session-summaries';
 import { putSetting, updateSetting } from './settings';
-import type { AnalysisProvenance, BrowserStore as StoreMembers, ModelArtifact, PreferencesSnapshot, StoreChange, StoreName, StoredJob, StoredSession, StoredSessionSummary } from './types';
+import type {
+  AnalysisProvenance,
+  BrowserStore as StoreMembers,
+  ModelArtifact,
+  PreferencesSnapshot,
+  StoreChange,
+  StoreName,
+  StoredJob,
+  StoredSession,
+  StoredSessionSummary,
+} from './types';
 import { validateJson } from './archive-format';
 import { exportArchive } from './interchange';
-import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
+import {
+  createPracticeRecord,
+  deletePracticeRecord,
+  listPracticeRecords,
+} from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
 import { claimed, claimJob, ClaimWatch, owns, recoverClaims, renewClaim } from './job-claims';
-import { carriedFields, deleteSessionRows, replaceRerunSource, SESSION_DELETE_STORES, type EditConsumer } from './session-delete';
+import {
+  carriedFields,
+  deleteSessionRows,
+  replaceRerunSource,
+  SESSION_DELETE_STORES,
+  type EditConsumer,
+} from './session-delete';
 import { putEditedTranscript } from './edited-transcripts';
 
 export interface StoreOptions {
@@ -29,12 +55,14 @@ export interface StoreOptions {
 
 export async function openBrowserStore(options: StoreOptions = {}): Promise<BrowserStore> {
   const factory = options.indexedDB ?? globalThis.indexedDB;
-  if (!factory) throw new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB support.');
+  if (!factory)
+    throw new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB support.');
   const name = options.name ?? 'vocal-analyzer';
-  const blobs = options.blobs ?? await openOpfsBlobs(name);
+  const blobs = options.blobs ?? (await openOpfsBlobs(name));
   const db = await openDatabase(factory, name);
-  const channel = options.channel === undefined ? new BroadcastChannel(`${name}:changes`) : options.channel;
-  const locks = options.locks === undefined ? globalThis.navigator?.locks ?? null : options.locks;
+  const channel =
+    options.channel === undefined ? new BroadcastChannel(`${name}:changes`) : options.channel;
+  const locks = options.locks === undefined ? (globalThis.navigator?.locks ?? null) : options.locks;
   const store = new BrowserStore(db, blobs, channel, options.now ?? Date.now, locks);
   await store.recover();
   return store;
@@ -50,16 +78,25 @@ export class BrowserStore implements StoreMembers {
     readonly blobs: BlobRepository,
     private readonly channel: BroadcastChannel | null,
     readonly now: () => number,
-    private readonly locks: LockManager | null = null,
+    private readonly locks: LockManager | null = null
   ) {
     this.claims = new ClaimWatch(this, locks);
-    if (channel) channel.onmessage = (event: MessageEvent<StoreChange>) => {
-      if (event.data && ['sessions', 'jobs', 'preferences', 'settings', 'models'].includes(event.data.kind)) {
-        for (const listener of this.listeners) listener(event.data);
-      }
-    };
+    if (channel)
+      channel.onmessage = (event: MessageEvent<StoreChange>) => {
+        if (
+          event.data &&
+          ['sessions', 'jobs', 'preferences', 'settings', 'models'].includes(event.data.kind)
+        ) {
+          for (const listener of this.listeners) listener(event.data);
+        }
+      };
   }
-  close(): void { this.claims.close(); this.channel?.close(); this.database.close(); this.listeners.clear(); }
+  close(): void {
+    this.claims.close();
+    this.channel?.close();
+    this.database.close();
+    this.listeners.clear();
+  }
   subscribe(listener: (change: StoreChange) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -69,41 +106,102 @@ export class BrowserStore implements StoreMembers {
     for (const listener of this.listeners) listener(change);
   }
   async read<T>(name: StoreName, key: string): Promise<T | undefined> {
-    return transaction(this.database, [name], 'readonly', async tx => request(tx.objectStore(name).get(key)) as Promise<T | undefined>);
+    return transaction(
+      this.database,
+      [name],
+      'readonly',
+      async (tx) => request(tx.objectStore(name).get(key)) as Promise<T | undefined>
+    );
   }
   async all<T>(name: StoreName): Promise<T[]> {
-    return transaction(this.database, [name], 'readonly', async tx => request(tx.objectStore(name).getAll()) as Promise<T[]>);
+    return transaction(
+      this.database,
+      [name],
+      'readonly',
+      async (tx) => request(tx.objectStore(name).getAll()) as Promise<T[]>
+    );
   }
-  stageBlob(blob: Blob): Promise<string> { return stageBlob(this, blob); }
-  publishStaged(tx: StoreTransaction, ids: string[]): Promise<void> { return publishStaged(tx, ids); }
-  discardStaged(ids: string[]): Promise<void> { return discardStaged(this, ids); }
-  async createJob(job: Contracts['Job'], audio: Blob, provenance: AnalysisProvenance, sessionId = job.id): Promise<string> {
+  stageBlob(blob: Blob): Promise<string> {
+    return stageBlob(this, blob);
+  }
+  publishStaged(tx: StoreTransaction, ids: string[]): Promise<void> {
+    return publishStaged(tx, ids);
+  }
+  discardStaged(ids: string[]): Promise<void> {
+    return discardStaged(this, ids);
+  }
+  async createJob(
+    job: Contracts['Job'],
+    audio: Blob,
+    provenance: AnalysisProvenance,
+    sessionId = job.id
+  ): Promise<string> {
     job = structuredClone(validate('Job', job));
     const snapshot = validateProvenance(provenance);
     validateJson(snapshot);
-    if (!['queued', 'held'].includes(job.status)) throw new ApplicationError('JOB_STATE', 'New jobs must be queued or held.');
+    if (!['queued', 'held'].includes(job.status))
+      throw new ApplicationError('JOB_STATE', 'New jobs must be queued or held.');
     const audioId = await this.stageBlob(audio);
     try {
-      const accepted = await transaction(this.database, ['jobs', 'sessions', 'tombstones', 'staging'], 'readwrite', async tx => {
-        if (await request(tx.objectStore('tombstones').get(sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
-        const existing = await jobRows(tx.objectStore('jobs'));
-        const sameTake = job.input?.record_id ? existing.find(row => row.job.input?.record_id === job.input!.record_id) : undefined;
-        if (sameTake) return sameTake.job.id;
-        if (existing.some(row => row.sessionId === sessionId) || await request(tx.objectStore('sessions').get(sessionId))) {
-          throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
+      const accepted = await transaction(
+        this.database,
+        ['jobs', 'sessions', 'tombstones', 'staging'],
+        'readwrite',
+        async (tx) => {
+          if (await request(tx.objectStore('tombstones').get(sessionId)))
+            throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+          const existing = await jobRows(tx.objectStore('jobs'));
+          const sameTake = job.input?.record_id
+            ? existing.find((row) => row.job.input?.record_id === job.input!.record_id)
+            : undefined;
+          if (sameTake) return sameTake.job.id;
+          if (
+            existing.some((row) => row.sessionId === sessionId) ||
+            (await request(tx.objectStore('sessions').get(sessionId)))
+          ) {
+            throw new ApplicationError(
+              'SESSION_EXISTS',
+              'This recording identity is already in use.'
+            );
+          }
+          await this.publishStaged(tx, [audioId]);
+          await request(
+            tx.objectStore('jobs').add(
+              {
+                job,
+                audioId,
+                audioType: audio.type,
+                provenance: snapshot,
+                sessionId,
+                generation: 0,
+                owner: null,
+                leaseUntil: 0,
+              } satisfies StoredJob,
+              job.id
+            )
+          );
+          return job.id;
         }
-        await this.publishStaged(tx, [audioId]);
-        await request(tx.objectStore('jobs').add({ job, audioId, audioType: audio.type, provenance: snapshot, sessionId, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
-        return job.id;
-      });
+      );
       if (accepted !== job.id) await this.discardStaged([audioId]);
       else this.changed({ kind: 'jobs', id: job.id });
       return accepted;
-    } catch (error) { await this.discardStaged([audioId]); throw error; }
+    } catch (error) {
+      await this.discardStaged([audioId]);
+      throw error;
+    }
   }
   async hasAnalysis(id: string): Promise<boolean> {
-    return transaction(this.database, ['jobs', 'sessions'], 'readonly', async tx =>
-      !!(await request(tx.objectStore('jobs').get(id)) || await request(tx.objectStore('sessions').get(id))));
+    return transaction(
+      this.database,
+      ['jobs', 'sessions'],
+      'readonly',
+      async (tx) =>
+        !!(
+          (await request(tx.objectStore('jobs').get(id))) ||
+          (await request(tx.objectStore('sessions').get(id)))
+        )
+    );
   }
   async getJob(id: string): Promise<Contracts['Job']> {
     const row = await this.read<StoredJob>('jobs', id);
@@ -111,17 +209,25 @@ export class BrowserStore implements StoreMembers {
     return validate('Job', row?.job ?? missing('Job', id));
   }
   async listJobs(): Promise<Contracts['Job'][]> {
-    const rows = await transaction(this.database, ['jobs'], 'readonly', async tx => jobRows(tx.objectStore('jobs')));
+    const rows = await transaction(this.database, ['jobs'], 'readonly', async (tx) =>
+      jobRows(tx.objectStore('jobs'))
+    );
     for (const row of rows) if (claimed(row)) this.claims.watch(row.job.id);
-    return rows.map(row => validate('Job', row.job));
+    return rows.map((row) => validate('Job', row.job));
   }
   async retryJob(id: string): Promise<void> {
-    await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
+    await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async (tx) => {
       const jobs = tx.objectStore('jobs');
-      const row: StoredJob = await request(jobs.get(id)) ?? missing('Job', id);
-      if (!['held', 'error'].includes(row.job.status)) throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, { status: row.job.status });
-      if (await request(tx.objectStore('tombstones').get(row.sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
-      row.generation += 1; row.owner = null; row.leaseUntil = 0;
+      const row: StoredJob = (await request(jobs.get(id))) ?? missing('Job', id);
+      if (!['held', 'error'].includes(row.job.status))
+        throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
+          status: row.job.status,
+        });
+      if (await request(tx.objectStore('tombstones').get(row.sessionId)))
+        throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+      row.generation += 1;
+      row.owner = null;
+      row.leaseUntil = 0;
       const { error: _error, ...job } = row.job;
       row.job = { ...job, status: 'queued' };
       await request(jobs.put(row, id));
@@ -129,15 +235,19 @@ export class BrowserStore implements StoreMembers {
     this.changed({ kind: 'jobs', id });
   }
   async getJobRecord(id: string): Promise<StoredJob> {
-    const row = await this.read<StoredJob>('jobs', id) ?? missing('Job', id);
-    validate('Job', row.job); validateProvenance(row.provenance);
+    const row = (await this.read<StoredJob>('jobs', id)) ?? missing('Job', id);
+    validate('Job', row.job);
+    validateProvenance(row.provenance);
     return row;
   }
   async submitHeldJob(id: string): Promise<void> {
-    await transaction(this.database, ['jobs'], 'readwrite', async tx => {
+    await transaction(this.database, ['jobs'], 'readwrite', async (tx) => {
       const jobs = tx.objectStore('jobs');
-      const row: StoredJob = await request(jobs.get(id)) ?? missing('Job', id);
-      if (row.job.status !== 'held') throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, { status: row.job.status });
+      const row: StoredJob = (await request(jobs.get(id))) ?? missing('Job', id);
+      if (row.job.status !== 'held')
+        throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
+          status: row.job.status,
+        });
       row.job.status = 'queued';
       await request(jobs.put(row, id));
     });
@@ -150,40 +260,85 @@ export class BrowserStore implements StoreMembers {
     return renewClaim(this, id, generation, owner, leaseMs);
   }
   /** `consumer` names this job as the user of its source's edited words. */
-  async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models'], speakerVectorError: ErrorInfo | null = null, consumer?: EditConsumer): Promise<boolean> {
+  async completeJob(
+    id: string,
+    generation: number,
+    owner: string,
+    session: Contracts['Session'],
+    models?: AnalysisProvenance['models'],
+    speakerVectorError: ErrorInfo | null = null,
+    consumer?: EditConsumer
+  ): Promise<boolean> {
     session = structuredClone(validate('Session', session));
     let deleted: string[] = [];
-    const saved = await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', async tx => {
-      const jobs = tx.objectStore('jobs');
-      const row = await request(jobs.get(id));
-      if (!owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
-      if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
-      if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
-      if (models) row.provenance = validateProvenance({ ...row.provenance, models });
-      const rerun = await replaceRerunSource(tx, row, this.now());
-      ({ deleted } = rerun);
-      if (rerun.discarded) return true;
-      await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models,
-        ...carriedFields(row.job.input?.record_id, rerun.heir, consumer) } satisfies StoredSession, session.id));
-      await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
-      row.job = { ...row.job, status: 'done', result: session.result, speaker_vector_error: speakerVectorError };
-      row.owner = null; row.leaseUntil = 0;
-      await request(jobs.put(row, id));
-      return true;
-    });
-    if (saved) { this.changed({ kind: 'sessions', id: session.id }); this.changed({ kind: 'jobs', id }); }
+    const saved = await transaction(
+      this.database,
+      [...SESSION_DELETE_STORES],
+      'readwrite',
+      async (tx) => {
+        const jobs = tx.objectStore('jobs');
+        const row = await request(jobs.get(id));
+        if (
+          !owns(row, generation, owner) ||
+          (await request(tx.objectStore('tombstones').get(row.sessionId)))
+        )
+          return false;
+        if (session.id !== row.sessionId || !session.has_audio)
+          throw new ApplicationError(
+            'SESSION_INVALID',
+            'Completed session must reference its recording and reserved session identity.'
+          );
+        if (await request(tx.objectStore('sessions').get(session.id)))
+          throw new ApplicationError(
+            'SESSION_EXISTS',
+            'This recording identity is already in use.'
+          );
+        if (models) row.provenance = validateProvenance({ ...row.provenance, models });
+        const rerun = await replaceRerunSource(tx, row, this.now());
+        ({ deleted } = rerun);
+        if (rerun.discarded) return true;
+        await request(
+          tx.objectStore('sessions').add(
+            {
+              session,
+              audioId: row.audioId,
+              audioType: row.audioType,
+              models: row.provenance.models,
+              ...carriedFields(row.job.input?.record_id, rerun.heir, consumer),
+            } satisfies StoredSession,
+            session.id
+          )
+        );
+        await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
+        row.job = {
+          ...row.job,
+          status: 'done',
+          result: session.result,
+          speaker_vector_error: speakerVectorError,
+        };
+        row.owner = null;
+        row.leaseUntil = 0;
+        await request(jobs.put(row, id));
+        return true;
+      }
+    );
+    if (saved) {
+      this.changed({ kind: 'sessions', id: session.id });
+      this.changed({ kind: 'jobs', id });
+    }
     for (const id of deleted) this.changed({ kind: 'sessions', id });
     if (deleted[0]) await this.collectGarbage();
     return saved;
   }
   async failJob(id: string, generation: number, owner: string, error: ErrorInfo): Promise<boolean> {
     validate('OperationError', error);
-    const failed = await transaction(this.database, ['jobs'], 'readwrite', async tx => {
+    const failed = await transaction(this.database, ['jobs'], 'readwrite', async (tx) => {
       const jobs = tx.objectStore('jobs');
       const row = await request(jobs.get(id));
       if (!owns(row, generation, owner)) return false;
       row.job = { ...row.job, status: 'error', error };
-      row.owner = null; row.leaseUntil = 0;
+      row.owner = null;
+      row.leaseUntil = 0;
       await request(jobs.put(row, id));
       return true;
     });
@@ -191,12 +346,18 @@ export class BrowserStore implements StoreMembers {
     return failed;
   }
   async cancelJob(id: string): Promise<void> {
-    await transaction(this.database, ['jobs'], 'readwrite', async tx => {
+    await transaction(this.database, ['jobs'], 'readwrite', async (tx) => {
       const jobs = tx.objectStore('jobs');
       const row = await request(jobs.get(id));
       if (!row || row.job.status === 'done') return;
-      row.generation += 1; row.owner = null; row.leaseUntil = 0;
-      row.job = { ...row.job, status: 'error', error: { code: 'CANCELLED', message: 'Analysis was canceled.' } };
+      row.generation += 1;
+      row.owner = null;
+      row.leaseUntil = 0;
+      row.job = {
+        ...row.job,
+        status: 'error',
+        error: { code: 'CANCELLED', message: 'Analysis was canceled.' },
+      };
       await request(jobs.put(row, id));
     });
     this.changed({ kind: 'jobs', id });
@@ -208,40 +369,58 @@ export class BrowserStore implements StoreMembers {
    * storage quota is full) the list is still returned and the next list tries the repair again.
    */
   async listSessionSummaries(): Promise<StoredSessionSummary[]> {
-    const { rows, stale } = await transaction(this.database, ['sessions', 'session_summaries'], 'readonly', async tx => {
-      const sessions = tx.objectStore('sessions');
-      const summaries = tx.objectStore('session_summaries');
-      const [ids, keys, stored] = await Promise.all([
-        request(sessions.getAllKeys()), request(summaries.getAllKeys()), request(summaries.getAll()),
-      ]);
-      const byId = new Map(keys.map(String).map((key, index) => [key, stored[index]]));
-      const rows: StoredSessionSummary[] = [];
-      const stale: string[] = [];
-      for (const id of ids.map(String)) {
-        let row = byId.get(id);
-        if (!row || !isCurrentSummary(row)) {
-          row = summaryFor(id, await request(sessions.get(id)));
-          stale.push(id);
+    const { rows, stale } = await transaction(
+      this.database,
+      ['sessions', 'session_summaries'],
+      'readonly',
+      async (tx) => {
+        const sessions = tx.objectStore('sessions');
+        const summaries = tx.objectStore('session_summaries');
+        const [ids, keys, stored] = await Promise.all([
+          request(sessions.getAllKeys()),
+          request(summaries.getAllKeys()),
+          request(summaries.getAll()),
+        ]);
+        const byId = new Map(keys.map(String).map((key, index) => [key, stored[index]]));
+        const rows: StoredSessionSummary[] = [];
+        const stale: string[] = [];
+        for (const id of ids.map(String)) {
+          let row = byId.get(id);
+          if (!row || !isCurrentSummary(row)) {
+            row = summaryFor(id, await request(sessions.get(id)));
+            stale.push(id);
+          }
+          rows.push(row);
         }
-        rows.push(row);
+        return { rows, stale };
       }
-      return { rows, stale };
-    });
-    validate('SessionList', { items: rows.map(row => row.summary), next_cursor: null });
-    for (const row of rows) if (row.analysis) validate('AnalysisReport', { analysis: row.analysis });
+    );
+    validate('SessionList', { items: rows.map((row) => row.summary), next_cursor: null });
+    for (const row of rows)
+      if (row.analysis) validate('AnalysisReport', { analysis: row.analysis });
     if (stale.length) await repairSummaries(this.database, stale).catch(() => undefined);
-    return rows.sort((a, b) => b.summary.timestamp.localeCompare(a.summary.timestamp) || a.summary.id.localeCompare(b.summary.id));
+    return rows.sort(
+      (a, b) =>
+        b.summary.timestamp.localeCompare(a.summary.timestamp) ||
+        a.summary.id.localeCompare(b.summary.id)
+    );
   }
   async listSessionIds(): Promise<string[]> {
-    return transaction(this.database, ['sessions'], 'readonly', async tx => (await request(tx.objectStore('sessions').getAllKeys())).map(String));
+    return transaction(this.database, ['sessions'], 'readonly', async (tx) =>
+      (await request(tx.objectStore('sessions').getAllKeys())).map(String)
+    );
   }
   async getSessionRecord(id: string): Promise<StoredSession> {
-    const row = await this.read<StoredSession>('sessions', id) ?? missing('Session', id);
+    const row = (await this.read<StoredSession>('sessions', id)) ?? missing('Session', id);
     validate('Session', row.session);
     return row;
   }
-  async getSession(id: string): Promise<Contracts['Session']> { return (await this.getSessionRecord(id)).session; }
-  putEditedTranscript(id: string, edited: Contracts['EditedTranscript']): Promise<void> { return putEditedTranscript(this, id, edited); }
+  async getSession(id: string): Promise<Contracts['Session']> {
+    return (await this.getSessionRecord(id)).session;
+  }
+  putEditedTranscript(id: string, edited: Contracts['EditedTranscript']): Promise<void> {
+    return putEditedTranscript(this, id, edited);
+  }
   async sessionAudio(id: string): Promise<Blob> {
     const row = await this.getSessionRecord(id);
     if (!row.audioId) missing('Audio', id);
@@ -252,23 +431,62 @@ export class BrowserStore implements StoreMembers {
     return new Blob([await this.blobs.get(row.audioId)], { type: row.audioType });
   }
   async deleteSession(id: string): Promise<void> {
-    await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', tx => deleteSessionRows(tx, id, this.now()));
-    this.changed({ kind: 'sessions', id }); this.changed({ kind: 'jobs' });
+    await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', (tx) =>
+      deleteSessionRows(tx, id, this.now())
+    );
+    this.changed({ kind: 'sessions', id });
+    this.changed({ kind: 'jobs' });
     await this.collectGarbage();
   }
-  getPreferences(): Promise<PreferencesSnapshot> { return getPreferences(this); }
-  patchPreferences(patch: Contracts['PreferencesPatch'], expectedRevision: number): Promise<PreferencesSnapshot> { return patchPreferences(this, patch, expectedRevision); }
-  createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> { return createPracticeRecord(this, record); }
-  listPracticeRecords(): Promise<Contracts['PracticeRecord'][]> { return listPracticeRecords(this); }
-  deletePracticeRecord(id: string): Promise<void> { return deletePracticeRecord(this, id); }
-  async getSetting<T>(key: string): Promise<T | undefined> { return this.read<T>('settings', key); }
-  putSetting(key: string, value: unknown): Promise<void> { return putSetting(this, key, value); }
-  updateSetting<T>(key: string, update: (value: T | undefined) => T): Promise<void> { return updateSetting(this, key, update); }
-  putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> { return putModel(this, model, blob); }
-  getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> { return getModel(this, id); }
-  deleteModel(id: string): Promise<void> { return deleteModel(this, id); }
-  collectGarbage(): Promise<void> { return collectGarbage(this); }
-  removeUnindexedFiles(ids: string[]): Promise<void> { return removeUnindexedFiles(this, ids); }
-  recover(): Promise<void> { return recoverClaims(this, this.locks); }
-  exportArchive(sessionIds?: string[]): Promise<Blob> { return exportArchive(this, sessionIds); }
+  getPreferences(): Promise<PreferencesSnapshot> {
+    return getPreferences(this);
+  }
+  patchPreferences(
+    patch: Contracts['PreferencesPatch'],
+    expectedRevision: number
+  ): Promise<PreferencesSnapshot> {
+    return patchPreferences(this, patch, expectedRevision);
+  }
+  createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
+    return createPracticeRecord(this, record);
+  }
+  listPracticeRecords(): Promise<Contracts['PracticeRecord'][]> {
+    return listPracticeRecords(this);
+  }
+  deletePracticeRecord(id: string): Promise<void> {
+    return deletePracticeRecord(this, id);
+  }
+  async getSetting<T>(key: string): Promise<T | undefined> {
+    return this.read<T>('settings', key);
+  }
+  putSetting(key: string, value: unknown): Promise<void> {
+    return putSetting(this, key, value);
+  }
+  updateSetting<T>(key: string, update: (value: T | undefined) => T): Promise<void> {
+    return updateSetting(this, key, update);
+  }
+  putModel(
+    model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>,
+    blob: Blob
+  ): Promise<ModelArtifact> {
+    return putModel(this, model, blob);
+  }
+  getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> {
+    return getModel(this, id);
+  }
+  deleteModel(id: string): Promise<void> {
+    return deleteModel(this, id);
+  }
+  collectGarbage(): Promise<void> {
+    return collectGarbage(this);
+  }
+  removeUnindexedFiles(ids: string[]): Promise<void> {
+    return removeUnindexedFiles(this, ids);
+  }
+  recover(): Promise<void> {
+    return recoverClaims(this, this.locks);
+  }
+  exportArchive(sessionIds?: string[]): Promise<Blob> {
+    return exportArchive(this, sessionIds);
+  }
 }

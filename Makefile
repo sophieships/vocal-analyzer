@@ -126,6 +126,14 @@ web-install: ## Install front-end build dependencies
 web-build: $(NODE_DEPS) ## Build the frontend with Vite for FastAPI and root-hosted static delivery
 	npm run build
 
+.PHONY: web-format
+web-format: $(NODE_DEPS) ## Format frontend code (JavaScript and TypeScript) with Biome
+	node_modules/.bin/biome format --write .
+
+.PHONY: web-format-check
+web-format-check: $(NODE_DEPS) ## Check the formatting of frontend code with Biome
+	node_modules/.bin/biome ci .
+
 .PHONY: web-lint
 web-lint: $(NODE_DEPS) ## Lint frontend code and check TypeScript promise handling and exhaustiveness
 	node_modules/.bin/eslint --max-warnings=0 web vite.config.ts
@@ -202,7 +210,7 @@ test-perf: ## Run sustained timing/scaling contracts outside the ordinary gate
 	uv run pytest -q -m performance
 
 .PHONY: lint
-lint: ## Lint src/, tests/, benchmarks/ and check their formatting
+lint: web-format-check ## Lint src/, tests/, benchmarks/ and check Python and frontend formatting
 	uv run ruff check src tests benchmarks
 	uv run ruff format --check src tests benchmarks
 

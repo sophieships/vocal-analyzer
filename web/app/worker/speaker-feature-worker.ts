@@ -11,11 +11,16 @@ export interface SpeakerFeatureRequest {
   embeddings?: number[][];
 }
 export async function handleSpeakerFeatures(data: SpeakerFeatureRequest): Promise<void> {
-  const scope = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void };
+  const scope = self as unknown as {
+    postMessage(message: unknown, transfer?: Transferable[]): void;
+  };
   try {
     const py = await getRuntime(data.manifestUrl, data.expectedApplicationSha256);
     if (data.kind === 'speaker-compare') {
-      py.globals.set('_speaker_comparison', JSON.stringify({ reference: data.reference, embeddings: data.embeddings }));
+      py.globals.set(
+        '_speaker_comparison',
+        JSON.stringify({ reference: data.reference, embeddings: data.embeddings })
+      );
       try {
         const encoded = await py.runPythonAsync(`
 import json
@@ -46,12 +51,18 @@ _speaker_result
 `);
       const value = JSON.parse(String(raw)) as { frames: number; features: number[] };
       const features = Float32Array.from(value.features);
-      scope.postMessage({ kind: 'speaker-features', id: data.id, frames: value.frames, features }, [features.buffer]);
+      scope.postMessage({ kind: 'speaker-features', id: data.id, frames: value.frames, features }, [
+        features.buffer,
+      ]);
     } finally {
       py.FS.unlink(path);
       py.globals.delete('_speaker_result');
     }
   } catch (error) {
-    scope.postMessage({ kind: 'speaker-features-error', id: data.id, message: error instanceof Error ? error.message : String(error) });
+    scope.postMessage({
+      kind: 'speaker-features-error',
+      id: data.id,
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 }
