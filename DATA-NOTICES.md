@@ -13,9 +13,11 @@ The browser release also carries those two `src/` JSON files, in its `applicatio
 
 - Source: <http://festvox.org/cmu_arctic/>, voices slt, bdl, clb, rms and jmk (release 0.95)
   and the bdl, jmk and slt originals with EGG channels.
-- License: the CMU ARCTIC license, Copyright (c) 2003 Carnegie Mellon University. Full text,
-  copied unchanged from the voice package's `COPYING`:
+- License: the CMU ARCTIC license. The full text is the slt voice package's `COPYING`,
+  Copyright (c) 2003 Carnegie Mellon University, copied unchanged:
   [`src/vocal_analyzer/web/static/licenses/cmu-arctic-COPYING.txt`](src/vocal_analyzer/web/static/licenses/cmu-arctic-COPYING.txt).
+  The bdl and jmk packages carry the same text. The clb and rms packages carry the same terms
+  with 2005 and 2004 copyright notices.
   It permits any use if the copyright notice, conditions and disclaimer are kept, every
   modification is clearly marked, and the original authors' names are not deleted.
 - Authors: the CMU ARCTIC databases were built by John Kominek and Alan W Black at the

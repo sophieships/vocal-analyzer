@@ -61,7 +61,7 @@ or "Warmup, straw hum", with a comma between an exercise and its variant; labels
 "Practice — free practice" read the same. The exercise library titles carry the comma, so the
 Practice picker and session plan show the same names; takes saved under the older
 em-dash titles ("Warmup — straw hum") read with a comma. An uploaded file is its file name
-without the audio extension ("2026.01.05.demo_reading"); since an upload is labeled with its file name, any
+without the audio extension ("2026.05.28.read_aloud"); since an upload is labeled with its file name, any
 name loses an audio extension. A saved live-microphone session, whose file is always
 `realtime-session.wav`, is "Live take". The date ("28 Oct", with the year outside this
 year) and the length (m:ss, `recordingWhen`) sit beside the name, never inside it. Stored
