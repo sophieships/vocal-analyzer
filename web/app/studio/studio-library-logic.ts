@@ -4,19 +4,44 @@
  * functions of the listed items and the current time.
  */
 import * as F from '../recordings-format';
-import {parseTimestamp} from './compare-logic';
+import { parseTimestamp } from './compare-logic';
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 export type LibraryFilter = 'all' | 'recordings' | 'practice';
-export interface WeekGroup<T> { key: string; name: string; range: string; items: T[] }
-interface Named { label?: string | null; filename?: string | null; id?: string }
-interface Dated extends Named { id: string; timestamp: string }
+export interface WeekGroup<T> {
+  key: string;
+  name: string;
+  range: string;
+  items: T[];
+}
+interface Named {
+  label?: string | null;
+  filename?: string | null;
+  id?: string;
+}
+interface Dated extends Named {
+  id: string;
+  timestamp: string;
+}
 
 /** Local midnight of the Monday that starts `date`'s ISO week. */
 function weekStart(date: Date) {
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
   return start;
 }
 
@@ -39,10 +64,14 @@ function weekRange(start: Date) {
  * per month named by the month alone ("July"), with its year when that is not this year. An item
  * with no time (an upload still running) or a time after this week leads This week.
  */
-export function groupByWeek<T>(items: T[], timeOf: (item: T) => number | null, now: Date): Array<WeekGroup<T>> {
+export function groupByWeek<T>(
+  items: T[],
+  timeOf: (item: T) => number | null,
+  now: Date
+): Array<WeekGroup<T>> {
   const thisWeek = weekStart(now);
   const lastWeek = addDays(thisWeek, -7);
-  const timed = items.map(item => ({ item, at: timeOf(item) }));
+  const timed = items.map((item) => ({ item, at: timeOf(item) }));
   // Untimed items (uploads in flight) lead, in the order given; the rest run newest first.
   const rank = (at: number | null) => (at === null || isNaN(at) ? Infinity : at);
   timed.sort((a, b) => (rank(a.at) === rank(b.at) ? 0 : rank(b.at) > rank(a.at) ? 1 : -1));
@@ -50,13 +79,19 @@ export function groupByWeek<T>(items: T[], timeOf: (item: T) => number | null, n
   for (const { item, at } of timed) {
     let key, name, range;
     if (at === null || isNaN(at) || at >= thisWeek.getTime()) {
-      key = 'this-week'; name = 'This week'; range = weekRange(thisWeek);
+      key = 'this-week';
+      name = 'This week';
+      range = weekRange(thisWeek);
     } else if (at >= lastWeek.getTime()) {
-      key = 'last-week'; name = 'Last week'; range = weekRange(lastWeek);
+      key = 'last-week';
+      name = 'Last week';
+      range = weekRange(lastWeek);
     } else {
       const date = new Date(at);
       key = 'month-' + date.getFullYear() + '-' + date.getMonth();
-      name = MONTH_NAMES[date.getMonth()] + (date.getFullYear() === now.getFullYear() ? '' : ' ' + date.getFullYear());
+      name =
+        MONTH_NAMES[date.getMonth()] +
+        (date.getFullYear() === now.getFullYear() ? '' : ' ' + date.getFullYear());
       range = '';
     }
     const last = groups[groups.length - 1];
@@ -70,7 +105,9 @@ export function groupByWeek<T>(items: T[], timeOf: (item: T) => number | null, n
 export function matchesSearch(item: Named, query: string) {
   const words = query.trim().toLowerCase();
   if (!words) return true;
-  return [item.label, item.filename, F.displayName(item)].some(text => !!text && text.toLowerCase().includes(words));
+  return [item.label, item.filename, F.displayName(item)].some(
+    (text) => !!text && text.toLowerCase().includes(words)
+  );
 }
 
 /** True when an item of that kind shows under the filter. Uploads and failures count as recordings. */
@@ -88,13 +125,22 @@ export function sharedDays(items: Array<{ id: string; timestamp?: string | null 
     const key = [day.getFullYear(), day.getMonth(), day.getDate()].join('-');
     (byDay[key] ??= []).push(item.id);
   }
-  return new Set(Object.values(byDay).filter(ids => ids.length > 1).flat());
+  return new Set(
+    Object.values(byDay)
+      .filter((ids) => ids.length > 1)
+      .flat()
+  );
 }
 
 /** The caption's pieces: "Jul 17", "7:42 pm" when `withTime`, and "4:11". */
-export function captionPieces(item: { timestamp?: string; duration_seconds?: number | null }, withTime: boolean) {
+export function captionPieces(
+  item: { timestamp?: string; duration_seconds?: number | null },
+  withTime: boolean
+) {
   const when = F.recordingWhen(item);
-  return [when.date, withTime ? F.timeLabel(item.timestamp) : null, when.length].filter((piece): piece is string => !!piece);
+  return [when.date, withTime ? F.timeLabel(item.timestamp) : null, when.length].filter(
+    (piece): piece is string => !!piece
+  );
 }
 
 /** The newest recording's id, or null with none. */
@@ -108,25 +154,53 @@ export function latestId(sessions: Dated[]) {
 
 /** The two selected recordings, older first; null unless exactly two are selected. */
 export function comparePair(selected: string[], sessions: Dated[]) {
-  const picked = selected.map(id => sessions.find(s => s.id === id)).filter((s): s is Dated => !!s);
+  const picked = selected
+    .map((id) => sessions.find((s) => s.id === id))
+    .filter((s): s is Dated => !!s);
   if (picked.length !== 2) return null;
   picked.sort((a, b) => (parseTimestamp(a) ?? 0) - (parseTimestamp(b) ?? 0));
   return { aId: picked[0].id, bId: picked[1].id };
 }
 
-const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+const COUNT_WORDS = [
+  '',
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+];
 
 /** What a delete prompt names: a recording with its caption pieces, or a failed analysis; a Practice take's record goes too. */
-export interface Deletable { name: string; pieces: string[]; timestamp?: string | null; failed?: boolean; practice?: boolean }
+export interface Deletable {
+  name: string;
+  pieces: string[];
+  timestamp?: string | null;
+  failed?: boolean;
+  practice?: boolean;
+}
 
 /** "from July" when every recording falls in one month (with the year outside this one), else "from Jul 3 to Oct 28". */
 function spanOf(items: Deletable[], now: Date) {
-  const times = items.map(parseTimestamp).filter((at): at is number => at !== null).sort((a, b) => a - b);
+  const times = items
+    .map(parseTimestamp)
+    .filter((at): at is number => at !== null)
+    .sort((a, b) => a - b);
   if (!times.length) return null;
   const first = new Date(times[0]);
   const last = new Date(times[times.length - 1]);
   if (first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear()) {
-    return MONTH_NAMES[first.getMonth()] + (first.getFullYear() === now.getFullYear() ? '' : ' ' + first.getFullYear());
+    return (
+      MONTH_NAMES[first.getMonth()] +
+      (first.getFullYear() === now.getFullYear() ? '' : ' ' + first.getFullYear())
+    );
   }
   return F.dateLabel(first) + ' to ' + F.dateLabel(last);
 }
@@ -137,22 +211,35 @@ function spanOf(items: Deletable[], now: Date) {
  * Practice takes add that their practice records go too.
  */
 export function deletePrompt(items: Deletable[], now = new Date()) {
-  const takes = items.filter(item => item.practice).length;
+  const takes = items.filter((item) => item.practice).length;
   if (items.length === 1) {
     const [item] = items;
     const body = item.failed
       ? item.name + '. Its file and its failed analysis are deleted.'
       : [item.name, ...item.pieces].join(', ') + '. Its audio and its reading are deleted.';
-    return { title: 'Delete this recording?', body: body + (takes ? ' Its practice record goes too.' : '') + " This can't be undone." };
+    return {
+      title: 'Delete this recording?',
+      body: body + (takes ? ' Its practice record goes too.' : '') + " This can't be undone.",
+    };
   }
   const span = spanOf(items, now);
   const count = (n: number) => COUNT_WORDS[n] ?? String(n);
-  const records = takes === items.length ? ' Their practice records go too.'
-    : takes === 1 ? ' One is a Practice take; its practice record goes too.'
-    : takes ? ' ' + count(takes) + ' are Practice takes; their practice records go too.' : '';
+  const records =
+    takes === items.length
+      ? ' Their practice records go too.'
+      : takes === 1
+        ? ' One is a Practice take; its practice record goes too.'
+        : takes
+          ? ' ' + count(takes) + ' are Practice takes; their practice records go too.'
+          : '';
   return {
     title: 'Delete ' + items.length + ' recordings?',
-    body: count(items.length) + ' recordings' + (span ? ' from ' + span : '') + '. Their audio and their readings are deleted.' + records + " This can't be undone.",
+    body:
+      count(items.length) +
+      ' recordings' +
+      (span ? ' from ' + span : '') +
+      '. Their audio and their readings are deleted.' +
+      records +
+      " This can't be undone.",
   };
 }
-

@@ -15,7 +15,9 @@ export interface TakeLogRecord {
   maxSamples: number;
   sampleCount: number;
   chunkCount: number;
-  settings: AnalysisSettings & { exercise?: NonNullable<Contracts['RealtimeStart']['exercise']> | null };
+  settings: AnalysisSettings & {
+    exercise?: NonNullable<Contracts['RealtimeStart']['exercise']> | null;
+  };
   context?: Contracts['TakeContext'];
   jobId?: string;
   practice?: Partial<PracticeRecordCreate2>;
@@ -23,7 +25,12 @@ export interface TakeLogRecord {
   /** Set when a save found the take's practice record deleted; the take cannot be saved again. */
   deleted?: boolean;
 }
-export type TakePatch = Partial<Pick<TakeLogRecord, 'context' | 'jobId' | 'practice' | 'sampleRate' | 'maxSamples' | 'settings' | 'deleted'>>;
+export type TakePatch = Partial<
+  Pick<
+    TakeLogRecord,
+    'context' | 'jobId' | 'practice' | 'sampleRate' | 'maxSamples' | 'settings' | 'deleted'
+  >
+>;
 export interface TakeWriter {
   readonly id: string;
   update(patch: TakePatch): Promise<void>;

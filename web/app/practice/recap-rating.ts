@@ -27,15 +27,26 @@ export function createRecapRating(host: RecapRatingHost) {
   let shown = false;
   let render = () => {};
   let writing: Promise<void> | null = null;
-  const ratingControl = rating({ question: "How close did that sound to the voice you're building?",
-    low: 'Far from it', high: 'Very close', onRate: value => void choose(value).catch(() => {}) });
-  const skip = button({ label: 'Skip to the numbers', kind: 'quiet', onPress: () => void choose(null).catch(() => {}) });
+  const ratingControl = rating({
+    question: "How close did that sound to the voice you're building?",
+    low: 'Far from it',
+    high: 'Very close',
+    onRate: (value) => void choose(value).catch(() => {}),
+  });
+  const skip = button({
+    label: 'Skip to the numbers',
+    kind: 'quiet',
+    onPress: () => void choose(null).catch(() => {}),
+  });
   // A failed rating write reports here, beside the rating; an alert, so it is announced.
   let ratingError = el('p', { class: 'va-recap__error', attrs: { role: 'alert', hidden: '' } });
   ui.skipRatingBtn = skip;
   ui.ratingRadios = ratingControl.radios;
   const gate = el('p', { class: 'va-caption', text: 'Rate it by ear before you see the numbers.' });
-  ui.ratingBlock = el('div', { class: 'va-recap__rate', children: [ratingControl.root, gate, skip, ratingError] });
+  ui.ratingBlock = el('div', {
+    class: 'va-recap__rate',
+    children: [ratingControl.root, gate, skip, ratingError],
+  });
 
   function showError(error: unknown) {
     const shownError = ratingError.cloneNode(false) as HTMLParagraphElement;
@@ -54,27 +65,39 @@ export function createRecapRating(host: RecapRatingHost) {
     ratingError.hidden = true;
     ratingControl.setDisabled(true);
     const writer = host.writer();
-    writing = (writer && state.take ? writer.update({ context: state.take, practice: { ...host.practice(), self_rating: value } }) : Promise.resolve())
-      .then(() => {
-        state.selfRating = value;
-        ratingControl.setDisabled(false);
-        ratingControl.setCaption(value === null ? '' : earHistory(state) ?? '');
-        if (!shown) {
-          shown = true;
-          gate.remove();
-          skip.remove();
-          ui.ratingBlock.after(ui.numbersBlock);
-          render();
-          host.revealed();
+    writing = (
+      writer && state.take
+        ? writer.update({
+            context: state.take,
+            practice: { ...host.practice(), self_rating: value },
+          })
+        : Promise.resolve()
+    )
+      .then(
+        () => {
+          state.selfRating = value;
+          ratingControl.setDisabled(false);
+          ratingControl.setCaption(value === null ? '' : (earHistory(state) ?? ''));
+          if (!shown) {
+            shown = true;
+            gate.remove();
+            skip.remove();
+            ui.ratingBlock.after(ui.numbersBlock);
+            render();
+            host.revealed();
+          }
+          if (focus) (value === null ? ui.numbersBlock : ratingControl).focus();
+        },
+        (error) => {
+          ratingControl.setDisabled(false);
+          ratingControl.set(state.selfRating);
+          showError(error);
+          throw error;
         }
-        if (focus) (value === null ? ui.numbersBlock : ratingControl).focus();
-      }, error => {
-        ratingControl.setDisabled(false);
-        ratingControl.set(state.selfRating);
-        showError(error);
-        throw error;
-      })
-      .finally(() => { writing = null; });
+      )
+      .finally(() => {
+        writing = null;
+      });
     return writing;
   }
 
@@ -96,7 +119,7 @@ export function createRecapRating(host: RecapRatingHost) {
       ui.recapLane.replaceChildren();
     },
     /** Reveals the numbers with no rating unless one was given, as Save before rating does; rejects when the write fails. */
-    ensureShown: () => (shown ? writing ?? Promise.resolve() : choose(state.selfRating, false)),
+    ensureShown: () => (shown ? (writing ?? Promise.resolve()) : choose(state.selfRating, false)),
     shown: () => shown,
     /** The rating write under way, if any. */
     pending: () => writing,

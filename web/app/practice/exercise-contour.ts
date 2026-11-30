@@ -6,7 +6,8 @@ import type { Exercise, PracticeState, PracticeUI } from './types';
 // Exercise-contour strip geometry (viewBox units) + how many observed points
 // the live trace keeps (one exercise loop at the 20 ms packet cadence covers
 // the strip; the cap bounds memory during a long take).
-export const CONTOUR_W = 560, CONTOUR_H = 64;
+export const CONTOUR_W = 560,
+  CONTOUR_H = 64;
 const CONTOUR_POINTS_MAX = 600;
 
 // Only drill/phrase exercises with target points carry a live contour STRIP.
@@ -17,7 +18,7 @@ const CONTOUR_POINTS_MAX = 600;
 function exerciseHasContour(exercise: Exercise | null) {
   return !!(
     exercise &&
-    (exercise.stage_kind === "drill" || exercise.stage_kind === "phrase") &&
+    (exercise.stage_kind === 'drill' || exercise.stage_kind === 'phrase') &&
     exercise.targets &&
     exercise.targets.length
   );
@@ -27,13 +28,23 @@ function exerciseHasContour(exercise: Exercise | null) {
 // clear the tally and hide the strip when the current selection has no
 // contour. Called whenever the exercise selection changes (manual pick or a
 // stage advance).
-export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exercise: Exercise | null, range: { min: number; max: number }) {
-  if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) {
+export function resetExerciseContour(
+  state: PracticeState,
+  ui: PracticeUI,
+  exercise: Exercise | null,
+  range: { min: number; max: number }
+) {
+  if (
+    !exercise ||
+    exercise.scoring_enabled === false ||
+    !exercise.targets ||
+    !exercise.targets.length
+  ) {
     state.contour.active = false;
     state.contour.within = 0;
     state.contour.scored = 0;
     state.contour.reason = null;
-    ui.contourStrip.style.display = "none";
+    ui.contourStrip.style.display = 'none';
     return;
   }
   state.contour = {
@@ -47,23 +58,39 @@ export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exerc
     points: [],
     lastDot: null,
     reason: null,
-    band: exercise.separation_policy === "band-only",
+    band: exercise.separation_policy === 'band-only',
   };
   // A band-only exercise (Phrase) fills the band it is scored on in place of its target line.
   const band = state.contour.band ? L.exerciseBand(exercise) : null;
-  ui.contourTarget.setAttribute("d", band
-    ? L.bandPath(band, range.min, range.max, CONTOUR_W, CONTOUR_H)
-    : L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H));
+  ui.contourTarget.setAttribute(
+    'd',
+    band
+      ? L.bandPath(band, range.min, range.max, CONTOUR_W, CONTOUR_H)
+      : L.contourPath(
+          exercise.targets,
+          exercise.duration_s,
+          range.min,
+          range.max,
+          CONTOUR_W,
+          CONTOUR_H
+        )
+  );
   // The band fills like the live gauge's contour ribbon: a neutral, never a metric hue.
-  ui.contourTarget.setAttribute("fill", band ? "color-mix(in srgb, var(--text-1) 9%, transparent)" : "none");
+  ui.contourTarget.setAttribute(
+    'fill',
+    band ? 'color-mix(in srgb, var(--text-1) 9%, transparent)' : 'none'
+  );
   // The line's wide stroke would reach past the band's edges, which are the scored edges.
-  ui.contourTarget.setAttribute("stroke-opacity", band ? "0" : "1");
-  ui.contourTrace.setAttribute("d", "");
-  ui.contourDot.setAttribute("visibility", "hidden");
-  ui.contourStrip.setAttribute("data-metric", exercise.metric === "formant_dispersion_hz" ? "resonance" : "pitch");
-  ui.contourLabel.textContent = exercise.title + (band ? " target band" : " contour");
-  ui.contourPct.textContent = band ? "" : "—";
-  ui.contourStrip.style.display = exerciseHasContour(exercise) ? "" : "none";
+  ui.contourTarget.setAttribute('stroke-opacity', band ? '0' : '1');
+  ui.contourTrace.setAttribute('d', '');
+  ui.contourDot.setAttribute('visibility', 'hidden');
+  ui.contourStrip.setAttribute(
+    'data-metric',
+    exercise.metric === 'formant_dispersion_hz' ? 'resonance' : 'pitch'
+  );
+  ui.contourLabel.textContent = exercise.title + (band ? ' target band' : ' contour');
+  ui.contourPct.textContent = band ? '' : '—';
+  ui.contourStrip.style.display = exerciseHasContour(exercise) ? '' : 'none';
 }
 
 // Fold one streamed exercise-frame score into the live contour tally + trace
@@ -71,7 +98,11 @@ export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exerc
 // drain has to count every frame's verdict and plot every observed point, or
 // the on-contour % undercounts), while the paint below is coalesced per
 // animation frame with the rest of the live render.
-export function ingestExerciseScore(c: PracticeState["contour"], score: Contracts["RealtimePacket"]["exercise"], gatedVoiced: boolean) {
+export function ingestExerciseScore(
+  c: PracticeState['contour'],
+  score: Contracts['RealtimePacket']['exercise'],
+  gatedVoiced: boolean
+) {
   if (!c.active || !score || score.exercise_id !== c.id) return;
   c.nowS = score.timestamp_s;
   c.onPath = gatedVoiced && score.within_target === true && !score.reason;
@@ -82,7 +113,7 @@ export function ingestExerciseScore(c: PracticeState["contour"], score: Contract
   // (which, per the gate, it effectively still is). Dispersion-metric
   // scores don't ride frame voicing (the rolling estimate spans windows),
   // so they pass untouched.
-  if (score.metric === "pitch_hz" && !gatedVoiced) {
+  if (score.metric === 'pitch_hz' && !gatedVoiced) {
     c.points.push(null);
     if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
     return;
@@ -106,14 +137,17 @@ export function ingestExerciseScore(c: PracticeState["contour"], score: Contract
 // marker at the last observed point, and the on-contour %. Runs from the
 // coalesced renderLive — once per animation frame, after every packet in
 // the batch has been ingested above.
-export function renderExerciseContour(c: PracticeState["contour"], ui: PracticeUI) {
+export function renderExerciseContour(c: PracticeState['contour'], ui: PracticeUI) {
   if (!c.active) return;
-  setAttr(ui.contourTrace, "d", L.contourTracePath(c.points));
+  setAttr(ui.contourTrace, 'd', L.contourTracePath(c.points));
   if (c.lastDot) {
-    setAttr(ui.contourDot, "cx", c.lastDot.x.toFixed(1));
-    setAttr(ui.contourDot, "cy", c.lastDot.y.toFixed(1));
-    setAttr(ui.contourDot, "visibility", "visible");
+    setAttr(ui.contourDot, 'cx', c.lastDot.x.toFixed(1));
+    setAttr(ui.contourDot, 'cy', c.lastDot.y.toFixed(1));
+    setAttr(ui.contourDot, 'visibility', 'visible');
   }
   const pct = L.onContourPercent(c.within, c.scored);
-  setText(ui.contourPct, pct != null ? "on contour " + pct + "%" : c.reason ?? (c.band ? "" : "—"));
+  setText(
+    ui.contourPct,
+    pct != null ? 'on contour ' + pct + '%' : (c.reason ?? (c.band ? '' : '—'))
+  );
 }

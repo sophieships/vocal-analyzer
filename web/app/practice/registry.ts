@@ -39,17 +39,33 @@ export interface PracticeModule {
   onRecordsLoaded?(records: PracticeState['practiceRecords'], state: PracticeState): void;
   /** Fires on a user change and on every library load, with the same exercise when it did not change. */
   onExerciseChange?(def: Exercise | null, state: PracticeState): void;
-  onContourSetup?(def: Exercise | null, range: { min: number; max: number }, geometry: { width: number; height: number }, state: PracticeState): void;
+  onContourSetup?(
+    def: Exercise | null,
+    range: { min: number; max: number },
+    geometry: { width: number; height: number },
+    state: PracticeState
+  ): void;
   onGaugeBuilt?(gauge: Gauge, def: GaugeDefinition, state: PracticeState): void;
   transportLocked?(state: PracticeState): boolean;
   /** Before the take context is made, so its fields are frozen with it and the take log stores them. */
   takeContext?(state: PracticeState): ModuleTakeFields;
   onTakeStart?(ctx: Take, state: PracticeState): void;
-  onPacket?(score: Contracts['RealtimePacket']['exercise'], gated: boolean, frameS: number, ctx: Take, state: PracticeState, frame: Contracts['RealtimePacket']['frame'], segmentIndex: number | null): void;
+  onPacket?(
+    score: Contracts['RealtimePacket']['exercise'],
+    gated: boolean,
+    frameS: number,
+    ctx: Take,
+    state: PracticeState,
+    frame: Contracts['RealtimePacket']['frame'],
+    segmentIndex: number | null
+  ): void;
   onRenderLive?(state: PracticeState): void;
   onTakeEnd?(ctx: Take, state: PracticeState): void;
   /** `numbers` and `afterNumbers` enter the page only when the rating or Skip reveals the numbers; `decision` enters it at once. */
-  recapNodes?(summary: Recap, ctx: Take): { headline?: Node[]; numbers?: Node[]; afterNumbers?: Node[]; decision?: Node[] };
+  recapNodes?(
+    summary: Recap,
+    ctx: Take
+  ): { headline?: Node[]; numbers?: Node[]; afterNumbers?: Node[]; decision?: Node[] };
   /** The rating or Skip put the recap's numbers in the page. */
   onReveal?(state: PracticeState): void;
   savePayload?(ctx: Take, summary: Recap): Partial<Contracts['PracticeRecordCreate']>;
@@ -71,8 +87,9 @@ let reportStop = () => {};
 
 /** Modules register at import time, before `practice.ts` builds the surface and calls `build`. */
 export function registerPracticeModule(module: PracticeModule) {
-  if (built) throw new Error(`Practice module registered after the surface was built: ${module.id}`);
-  if (modules.some(registered => registered.id === module.id)) {
+  if (built)
+    throw new Error(`Practice module registered after the surface was built: ${module.id}`);
+  if (modules.some((registered) => registered.id === module.id)) {
     throw new Error(`Practice module already registered: ${module.id}`);
   }
   modules.push(module);
@@ -87,20 +104,29 @@ function stop(module: PracticeModule, hook: Hook, error: unknown) {
   if (stopped.has(module.id)) return;
   stopped.add(module.id);
   console.error(`Practice module ${module.id} stopped: its ${hook} hook threw.`, error);
-  stopLines?.prepend(el('p', { class: 'va-practice__stop-message', attrs: { role: 'alert' },
-    text: `${module.feature} stopped working. Your take still saves without it.` }));
+  stopLines?.prepend(
+    el('p', {
+      class: 'va-practice__stop-message',
+      attrs: { role: 'alert' },
+      text: `${module.feature} stopped working. Your take still saves without it.`,
+    })
+  );
   // After the caller's synchronous step, so a stop inside `savePayload` reaches a host holding the new payload.
   queueMicrotask(reportStop);
 }
 
 /** Calls `module[hook]` with the module as `this`. A hook that throws, or returns a promise that rejects, stops its module. */
-function isolated<K extends Hook>(module: PracticeModule, hook: K, args: Args<K>): Result<K> | undefined {
+function isolated<K extends Hook>(
+  module: PracticeModule,
+  hook: K,
+  args: Args<K>
+): Result<K> | undefined {
   if (stopped.has(module.id)) return undefined;
   try {
     const method = module[hook] as ((...args: Args<K>) => Result<K>) | undefined;
     const result = method?.apply(module, args);
     if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function')
-      (result as PromiseLike<unknown>).then(undefined, error => stop(module, hook, error));
+      (result as PromiseLike<unknown>).then(undefined, (error) => stop(module, hook, error));
     return result;
   } catch (error) {
     stop(module, hook, error);
@@ -117,32 +143,47 @@ export const registry = {
     registry.call('build', slots, state, host);
   },
   /** `callback` runs after each module stops. */
-  onStop(callback: () => void) { reportStop = callback; },
+  onStop(callback: () => void) {
+    reportStop = callback;
+  },
   /** Calls `hook` on every running module, in registration order. */
   call<K extends Hook>(hook: K, ...args: Args<K>) {
     for (const module of modules) isolated(module, hook, args);
   },
   /** Calls `hook` on every running module and returns what each returned. */
   collect<K extends Hook>(hook: K, ...args: Args<K>): Array<Result<K> | undefined> {
-    return modules.map(module => isolated(module, hook, args));
+    return modules.map((module) => isolated(module, hook, args));
   },
   /** Every module's take context fields; of two modules returning the same field the last registered wins. */
-  takeContext: (state: PracticeState): ModuleTakeFields => registry.collect('takeContext', state)
-    .reduce<ModuleTakeFields>((fields, next) => Object.assign(fields, next), {}),
-  transportLocked: (state: PracticeState) => modules.some(module => isolated(module, 'transportLocked', [state])),
+  takeContext: (state: PracticeState): ModuleTakeFields =>
+    registry
+      .collect('takeContext', state)
+      .reduce<ModuleTakeFields>((fields, next) => Object.assign(fields, next), {}),
+  transportLocked: (state: PracticeState) =>
+    modules.some((module) => isolated(module, 'transportLocked', [state])),
   /**
    * The host's save fields plus each module's others. Of two modules returning the same field the first
    * registered wins; the collision is logged.
    */
-  savePayload(ctx: Take, summary: Recap, hostFields: object): Partial<Contracts['PracticeRecordCreate']> {
+  savePayload(
+    ctx: Take,
+    summary: Recap,
+    hostFields: object
+  ): Partial<Contracts['PracticeRecordCreate']> {
     const merged: Record<string, unknown> = { ...hostFields };
     for (const module of modules) {
       const fields = isolated(module, 'savePayload', [ctx, summary]) ?? {};
       const kept: string[] = [];
       for (const [key, value] of Object.entries(fields)) {
         if (key in hostFields) continue;
-        if (key in merged) console.error(`Practice module ${module.id} save field ${key} collides with an earlier module; keeping the first.`);
-        else { merged[key] = value; kept.push(key); }
+        if (key in merged)
+          console.error(
+            `Practice module ${module.id} save field ${key} collides with an earlier module; keeping the first.`
+          );
+        else {
+          merged[key] = value;
+          kept.push(key);
+        }
       }
       saveFields.set(module.id, kept);
     }
@@ -150,7 +191,9 @@ export const registry = {
   },
   /** `payload` with the fields of every module that stopped after `savePayload` set to null. */
   nullStopped<P extends object>(payload: P): P {
-    const nulls = [...saveFields].filter(([id]) => stopped.has(id)).flatMap(([, keys]) => keys.map(key => [key, null] as const));
+    const nulls = [...saveFields]
+      .filter(([id]) => stopped.has(id))
+      .flatMap(([, keys]) => keys.map((key) => [key, null] as const));
     return { ...payload, ...Object.fromEntries<null>(nulls) };
   },
 };

@@ -38,16 +38,21 @@
 //     "steps": [...]                  // optional: run after clicks, see runStep
 //   }
 
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 
-import { VirtualConsole } from "jsdom";
+import { VirtualConsole } from 'jsdom';
 
-import { bootAppShell, exitOnUnhandledRejection, holdTimeouts, installClock } from "./app-shell.mjs";
-import { defaultBootBodies } from "./boot-fetch.mjs";
-import { makeFetchStub } from "./scenario-fetch.mjs";
-import { drivePracticePackets, renderPracticeSummary } from "./practice-seed.mjs";
-import { serialize } from "./serialize.mjs";
+import {
+  bootAppShell,
+  exitOnUnhandledRejection,
+  holdTimeouts,
+  installClock,
+} from './app-shell.mjs';
+import { defaultBootBodies } from './boot-fetch.mjs';
+import { makeFetchStub } from './scenario-fetch.mjs';
+import { drivePracticePackets, renderPracticeSummary } from './practice-seed.mjs';
+import { serialize } from './serialize.mjs';
 
 exitOnUnhandledRejection();
 
@@ -72,7 +77,7 @@ function writeStdout(payload) {
   });
 }
 
-async function buildJsdom(bodies, options = {}, view = "progress") {
+async function buildJsdom(bodies, options = {}, view = 'progress') {
   const controls = {
     offline: Boolean(options.offline),
     routes: options.routes || [],
@@ -85,7 +90,7 @@ async function buildJsdom(bodies, options = {}, view = "progress") {
   };
   // Warnings the scenario declares as expected are recorded, not failures.
   const expected = (args) => {
-    const text = args.map(String).join(" ");
+    const text = args.map(String).join(' ');
     const match = controls.expectConsole.find((needle) => text.includes(needle));
     if (match) controls.seenConsole.add(match);
     return Boolean(match);
@@ -94,16 +99,16 @@ async function buildJsdom(bodies, options = {}, view = "progress") {
   // Any error-class signal from the page fails the run (the pytest wrapper
   // treats stderr output as a failure), so a console.warn from a broken
   // boot fetch or a script-load error cannot pass silently.
-  virtualConsole.on("jsdomError", (err) => {
+  virtualConsole.on('jsdomError', (err) => {
     process.stderr.write(`[jsdom] ${err.message}\n`);
   });
-  virtualConsole.on("error", (...args) => {
+  virtualConsole.on('error', (...args) => {
     if (expected(args)) return;
-    process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
+    process.stderr.write(`[console.error] ${args.map(String).join(' ')}\n`);
   });
-  virtualConsole.on("warn", (...args) => {
+  virtualConsole.on('warn', (...args) => {
     if (expected(args)) return;
-    process.stderr.write(`[console.warn] ${args.map(String).join(" ")}\n`);
+    process.stderr.write(`[console.warn] ${args.map(String).join(' ')}\n`);
   });
 
   const dom = await bootAppShell({
@@ -119,7 +124,7 @@ async function buildJsdom(bodies, options = {}, view = "progress") {
       // document for optimistic writes.
       window.structuredClone = structuredClone;
       // `"offline": true` reports the browser offline, so the server build cannot send a delete.
-      if (controls.offline) Object.defineProperty(window.navigator, "onLine", { get: () => false });
+      if (controls.offline) Object.defineProperty(window.navigator, 'onLine', { get: () => false });
       controls.undoTimers = holdTimeouts(window, 8000);
 
       // Practice's start() guards on window.RealtimeClient; the harness
@@ -163,7 +168,7 @@ async function setHashAndWait(window, hash) {
   const target = `#${hash}`;
   if (window.location.hash === target) return;
   const changed = new Promise((resolve) => {
-    window.addEventListener("hashchange", resolve, { once: true });
+    window.addEventListener('hashchange', resolve, { once: true });
   });
   window.location.hash = hash;
   await changed;
@@ -191,7 +196,7 @@ async function setHashAndWait(window, hash) {
 //                                    rebuilt since the last markPaint
 async function runStep(window, controls, paint, step, scenarioPath) {
   const firstBlock = () => {
-    const main = window.document.querySelector("#progress-view main.va-progress");
+    const main = window.document.querySelector('#progress-view main.va-progress');
     return main ? main.firstElementChild : null;
   };
   if (step.click) {
@@ -200,52 +205,54 @@ async function runStep(window, controls, paint, step, scenarioPath) {
     target.click();
   } else if (step.hash) {
     await setHashAndWait(window, step.hash);
-  } else if (step.call === "reload") {
+  } else if (step.call === 'reload') {
     const reload = window.vaTestModules.progress.reload();
     if (step.await !== false) await reload;
   } else if (step.release) {
     const held = controls.held[step.release] || [];
-    if (!held.length) throw new Error(`release found no held request: ${step.release} in ${scenarioPath}`);
+    if (!held.length)
+      throw new Error(`release found no held request: ${step.release} in ${scenarioPath}`);
     delete controls.held[step.release];
     held.forEach((answer) => answer());
-  } else if (step.undo === "expire") {
+  } else if (step.undo === 'expire') {
     const timers = [...controls.undoTimers.values()];
     if (!timers.length) throw new Error(`undo expire found no pending delete in ${scenarioPath}`);
     controls.undoTimers.clear();
     timers.forEach((fire) => fire());
-  } else if (step.undo === "click") {
-    const button = window.document.querySelector(".va-undo:not([hidden]) button");
+  } else if (step.undo === 'click') {
+    const button = window.document.querySelector('.va-undo:not([hidden]) button');
     if (!button) throw new Error(`undo click found no undo bar in ${scenarioPath}`);
     button.click();
   } else if (step.routes) {
     controls.routes.push(...step.routes);
   } else if (step.sse) {
     const sources = controls.eventSources.filter(
-      (source) => !source.closed && new RegExp(step.sse).test(source.url),
+      (source) => !source.closed && new RegExp(step.sse).test(source.url)
     );
-    if (!sources.length) throw new Error(`sse step found no open stream: ${step.sse} in ${scenarioPath}`);
+    if (!sources.length)
+      throw new Error(`sse step found no open stream: ${step.sse} in ${scenarioPath}`);
     for (let i = 0; i < (step.repeat || 1); i += 1) {
       for (const source of sources) {
-        const init = "data" in step ? { data: JSON.stringify(step.data) } : {};
+        const init = 'data' in step ? { data: JSON.stringify(step.data) } : {};
         const event = new window.MessageEvent(step.event, init);
         for (const listener of source.listeners[step.event] || []) listener(event);
       }
     }
   } else if (step.sseClosed) {
     const open = controls.eventSources.filter(
-      (source) => !source.closed && new RegExp(step.sseClosed).test(source.url),
+      (source) => !source.closed && new RegExp(step.sseClosed).test(source.url)
     );
     if (open.length) throw new Error(`job stream still open: ${step.sseClosed} in ${scenarioPath}`);
   } else if (step.upload) {
-    const input = window.document.getElementById("file-input");
+    const input = window.document.getElementById('file-input');
     if (!input) throw new Error(`upload step found no file input in ${scenarioPath}`);
-    const files = step.upload.map((name) => new window.File(["RIFF"], name, { type: "audio/wav" }));
-    Object.defineProperty(input, "files", { value: files, configurable: true });
-    input.dispatchEvent(new window.Event("change"));
+    const files = step.upload.map((name) => new window.File(['RIFF'], name, { type: 'audio/wav' }));
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    input.dispatchEvent(new window.Event('change'));
   } else if (step.throwOnce) {
-    const [moduleName, fnName] = step.throwOnce.split(".");
+    const [moduleName, fnName] = step.throwOnce.split('.');
     const target = window.vaTestModules[moduleName];
-    if (!target || typeof target[fnName] !== "function") {
+    if (!target || typeof target[fnName] !== 'function') {
       throw new Error(`throwOnce names no exported function: ${step.throwOnce} in ${scenarioPath}`);
     }
     const original = target[fnName];
@@ -258,11 +265,11 @@ async function runStep(window, controls, paint, step, scenarioPath) {
   } else if (step.markPaint) {
     paint.main = firstBlock();
     if (!paint.main) throw new Error(`markPaint found no Progress content in ${scenarioPath}`);
-  } else if ("expectRepaint" in step) {
+  } else if ('expectRepaint' in step) {
     const repainted = firstBlock() !== paint.main;
     if (repainted !== step.expectRepaint) {
       throw new Error(
-        `expected Progress ${step.expectRepaint ? "to" : "not to"} repaint in ${scenarioPath}`,
+        `expected Progress ${step.expectRepaint ? 'to' : 'not to'} repaint in ${scenarioPath}`
       );
     }
   } else {
@@ -276,8 +283,8 @@ async function runStep(window, controls, paint, step, scenarioPath) {
 // the caller (main) can fail the whole run — the pytest wrapper treats a
 // non-zero exit as a harness failure.
 async function renderScenario(scenarioPath) {
-  const scenario = JSON.parse(readFileSync(scenarioPath, "utf8"));
-  const view = scenario.view || "progress";
+  const scenario = JSON.parse(readFileSync(scenarioPath, 'utf8'));
+  const view = scenario.view || 'progress';
 
   const bodies = defaultBootBodies();
   Object.assign(bodies, scenario.fetch || {});
@@ -290,8 +297,8 @@ async function renderScenario(scenarioPath) {
   const dom = await buildJsdom(bodies, options, view);
   const { window } = dom;
   try {
-    if (view === "practice") {
-      await setHashAndWait(window, "practice");
+    if (view === 'practice') {
+      await setHashAndWait(window, 'practice');
       window.vaTestModules.practice.activate();
       await drainMicrotasks(8);
       // A scenario with `packets` drives the live path (feedback-mode tests);
@@ -305,7 +312,7 @@ async function renderScenario(scenarioPath) {
     } else {
       // Re-activate Progress so the seeded fetch bodies repaint deterministically regardless of
       // boot timing.
-      await setHashAndWait(window, "progress");
+      await setHashAndWait(window, 'progress');
       window.vaTestModules.progress.activate();
       await drainMicrotasks(8);
     }
@@ -316,9 +323,7 @@ async function renderScenario(scenarioPath) {
     for (const selector of scenario.clicks || []) {
       const target = window.document.querySelector(selector);
       if (!target) {
-        throw new Error(
-          `clicks selector matched nothing: ${selector} in ${scenarioPath}`,
-        );
+        throw new Error(`clicks selector matched nothing: ${selector} in ${scenarioPath}`);
       }
       target.click();
       await drainMicrotasks(3);
@@ -334,7 +339,7 @@ async function renderScenario(scenarioPath) {
       }
     }
 
-    const rootId = view === "practice" ? "practice-view" : "progress-view";
+    const rootId = view === 'practice' ? 'practice-view' : 'progress-view';
     const root = window.document.getElementById(rootId);
     if (!root) {
       throw new Error(`#${rootId} not found in DOM for ${scenarioPath}`);
@@ -342,15 +347,17 @@ async function renderScenario(scenarioPath) {
     let html = serialize(root);
     // `"withDialog": true` appends the open dialog (a sheet sits outside the view).
     if (scenario.withDialog) {
-      const dialog = window.document.querySelector("dialog[open]");
+      const dialog = window.document.querySelector('dialog[open]');
       if (!dialog) throw new Error(`withDialog found no open dialog in ${scenarioPath}`);
       html += serialize(dialog);
     }
     // `"withFocus": true` appends the focused control's accessible name.
     if (scenario.withFocus) {
       const focused = window.document.activeElement;
-      const name = focused && (focused.getAttribute("aria-label") || focused.textContent.trim());
-      const text = String(name || focused?.tagName || "none").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      const name = focused && (focused.getAttribute('aria-label') || focused.textContent.trim());
+      const text = String(name || focused?.tagName || 'none')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;');
       html += `<p data-harness-focus="">${text}</p>`;
     }
     return html;
@@ -362,9 +369,7 @@ async function renderScenario(scenarioPath) {
 async function main() {
   const scenarioPaths = process.argv.slice(2);
   if (scenarioPaths.length === 0) {
-    process.stderr.write(
-      "usage: node surface_render.mjs <scenario1.json> [scenario2.json ...]\n",
-    );
+    process.stderr.write('usage: node surface_render.mjs <scenario1.json> [scenario2.json ...]\n');
     process.exit(2);
   }
 

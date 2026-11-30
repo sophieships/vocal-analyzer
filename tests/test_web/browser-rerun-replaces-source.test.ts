@@ -7,30 +7,53 @@ import { makeEditedTranscript } from './transcript-fixture';
 test('a completed rerun replaces its source session and takes over its practice-record link', async () => {
   const { store, blobs } = await setup();
   await saved(store, 'source', { input: { record_id: 'take' } });
-  await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), { ...provenance, rerun_of: 'source' });
+  await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), {
+    ...provenance,
+    rerun_of: 'source',
+  });
   const claim = await store.claimJob('rerun', 'tab-a');
   assert.ok(claim);
 
   assert.equal(await store.completeJob('rerun', claim.generation, 'tab-a', session('rerun')), true);
 
-  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['rerun']);
+  assert.deepEqual(
+    (await store.listSessionSummaries()).map((row) => row.summary.id),
+    ['rerun']
+  );
   assert.equal((await store.getSessionRecord('rerun')).recordId, 'take');
   await assert.rejects(store.getSession('source'), { code: 'NOT_FOUND' });
-  await assert.rejects(store.createJob({ id: 'source', status: 'queued' }, new Blob(['again']), provenance), { code: 'SESSION_DELETED' });
-  assert.deepEqual(await Promise.all([...blobs.files.values()].map(blob => blob.text())), ['copy']);
+  await assert.rejects(
+    store.createJob({ id: 'source', status: 'queued' }, new Blob(['again']), provenance),
+    { code: 'SESSION_DELETED' }
+  );
+  assert.deepEqual(await Promise.all([...blobs.files.values()].map((blob) => blob.text())), [
+    'copy',
+  ]);
   store.close();
 });
 
 test('a failed rerun leaves its source session as it was', async () => {
   const { store, blobs } = await setup();
   await saved(store, 'source', { input: { record_id: 'take' } });
-  await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), { ...provenance, rerun_of: 'source' });
+  await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), {
+    ...provenance,
+    rerun_of: 'source',
+  });
   const claim = await store.claimJob('rerun', 'tab-a');
   assert.ok(claim);
 
-  assert.equal(await store.failJob('rerun', claim.generation, 'tab-a', { code: 'ANALYSIS_FAILED', message: 'Analysis failed.' }), true);
+  assert.equal(
+    await store.failJob('rerun', claim.generation, 'tab-a', {
+      code: 'ANALYSIS_FAILED',
+      message: 'Analysis failed.',
+    }),
+    true
+  );
 
-  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['source']);
+  assert.deepEqual(
+    (await store.listSessionSummaries()).map((row) => row.summary.id),
+    ['source']
+  );
   assert.equal((await store.getSessionRecord('source')).recordId, 'take');
   assert.equal(await (await store.sessionAudio('source')).text(), 'recording');
   assert.equal(blobs.files.size, 2);
@@ -40,7 +63,10 @@ test('a failed rerun leaves its source session as it was', async () => {
 const edited = makeEditedTranscript({
   edited_at: '2026-11-08T09:00:00+00:00',
   whisper_words: [{ text: 'hello', start: 0, end: 0.8 }],
-  words: [{ text: 'hello', start: 0, end: 0.4, changed: false }, { text: 'there', start: 0.4, end: 0.8, changed: true }],
+  words: [
+    { text: 'hello', start: 0, end: 0.4, changed: false },
+    { text: 'there', start: 0.4, end: 0.8, changed: true },
+  ],
 });
 
 /** A practice take saved as session `source`, whose words the person edited to "hello there". */
@@ -51,22 +77,31 @@ async function practiceTake(store: BrowserStore) {
 
 /** Requests rerun `id` of `source` at `requestedAt` and claims it; returns the claim's generation. */
 async function requestRerun(store: BrowserStore, id: string, requestedAt: string): Promise<number> {
-  await store.createJob({ id, status: 'queued', created_at: requestedAt, updated_at: requestedAt }, new Blob([id]), { ...provenance, rerun_of: 'source' });
+  await store.createJob(
+    { id, status: 'queued', created_at: requestedAt, updated_at: requestedAt },
+    new Blob([id]),
+    { ...provenance, rerun_of: 'source' }
+  );
   const claim = await store.claimJob(id, 'tab-a');
   assert.ok(claim);
   return claim.generation;
 }
 
 async function sessionIds(store: BrowserStore) {
-  return (await store.listSessionSummaries()).map(row => row.summary.id);
+  return (await store.listSessionSummaries()).map((row) => row.summary.id);
 }
 
 async function assertDeleted(store: BrowserStore, id: string) {
   await assert.rejects(store.getSession(id), { code: 'NOT_FOUND' });
-  await assert.rejects(store.createJob({ id, status: 'queued' }, new Blob(['again']), provenance), { code: 'SESSION_DELETED' });
+  await assert.rejects(store.createJob({ id, status: 'queued' }, new Blob(['again']), provenance), {
+    code: 'SESSION_DELETED',
+  });
 }
 
-for (const order of [['first', 'second'], ['second', 'first']]) {
+for (const order of [
+  ['first', 'second'],
+  ['second', 'first'],
+]) {
   test(`two reruns finishing ${order.join(' then ')} leave the later request`, async () => {
     const { store, blobs } = await setup();
     await practiceTake(store);
@@ -75,15 +110,21 @@ for (const order of [['first', 'second'], ['second', 'first']]) {
       second: await requestRerun(store, 'second', '2026-11-08T10:01:00.000Z'),
     };
 
-    for (const id of order) assert.equal(await store.completeJob(id, generations[id], 'tab-a', session(id)), true);
+    for (const id of order)
+      assert.equal(await store.completeJob(id, generations[id], 'tab-a', session(id)), true);
 
     assert.deepEqual(await sessionIds(store), ['second']);
     const kept = await store.getSessionRecord('second');
     assert.equal(kept.recordId, 'take');
-    assert.deepEqual(kept.editedTranscript?.words.map(word => word.text), ['hello', 'there']);
+    assert.deepEqual(
+      kept.editedTranscript?.words.map((word) => word.text),
+      ['hello', 'there']
+    );
     await assertDeleted(store, 'source');
     await assertDeleted(store, 'first');
-    assert.deepEqual(await Promise.all([...blobs.files.values()].map(blob => blob.text())), ['second']);
+    assert.deepEqual(await Promise.all([...blobs.files.values()].map((blob) => blob.text())), [
+      'second',
+    ]);
     store.close();
   });
 }

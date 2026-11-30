@@ -6,16 +6,21 @@ import { NAV_ITEMS } from './nav-items';
 // Tab bar (phones): Practice · Recordings · Progress · Settings, four equal tabs. The current tab
 // carries .is-current and aria-current="page", and a pill behind its icon.
 export function tabBar() {
-  const tabs = NAV_ITEMS.map(([route, text, name]) => el('a', {
-    class: 'va-tab', attrs: { href: '#' + route, 'data-route': route },
-    children: [
-      el('span', { class: 'va-tab__icon', children: [icon(name, 24)] }),
-      el('span', { class: 'va-tab__label', text }),
-    ],
-  }));
+  const tabs = NAV_ITEMS.map(([route, text, name]) =>
+    el('a', {
+      class: 'va-tab',
+      attrs: { href: '#' + route, 'data-route': route },
+      children: [
+        el('span', { class: 'va-tab__icon', children: [icon(name, 24)] }),
+        el('span', { class: 'va-tab__label', text }),
+      ],
+    })
+  );
   const root = el('nav', { class: 'va-tabbar', attrs: { 'aria-label': 'Main' }, children: tabs });
   return {
     root,
-    setCurrent(route: string) { markCurrent(tabs, route); },
+    setCurrent(route: string) {
+      markCurrent(tabs, route);
+    },
   };
 }

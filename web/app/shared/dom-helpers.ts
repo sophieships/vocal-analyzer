@@ -4,9 +4,12 @@ export interface ElementOptions<Tag extends keyof HTMLElementTagNameMap> {
   attrs?: Record<string, string | number | boolean | null | undefined>;
   style?: string;
   title?: string;
-  on?: { [EventName in keyof HTMLElementEventMap]?: (
-    this: HTMLElementTagNameMap[Tag], event: HTMLElementEventMap[EventName]
-  ) => void };
+  on?: {
+    [EventName in keyof HTMLElementEventMap]?: (
+      this: HTMLElementTagNameMap[Tag],
+      event: HTMLElementEventMap[EventName]
+    ) => void;
+  };
   children?: Array<Node | null | undefined | false>;
 }
 
@@ -15,11 +18,14 @@ export type Inline = string | Array<string | Node>;
 
 /** `content` as nodes to append, each string as a text node. */
 export function inlineNodes(content: Inline): Node[] {
-  return (typeof content === 'string' ? [content] : content).map(part => typeof part === 'string' ? document.createTextNode(part) : part);
+  return (typeof content === 'string' ? [content] : content).map((part) =>
+    typeof part === 'string' ? document.createTextNode(part) : part
+  );
 }
 
 export function el<Tag extends keyof HTMLElementTagNameMap>(
-  tag: Tag, opts: ElementOptions<Tag> = {},
+  tag: Tag,
+  opts: ElementOptions<Tag> = {}
 ): HTMLElementTagNameMap[Tag] {
   const node = document.createElement(tag);
   if (opts.class) node.className = opts.class;
@@ -27,7 +33,7 @@ export function el<Tag extends keyof HTMLElementTagNameMap>(
   if (opts.attrs) {
     for (const [name, value] of Object.entries(opts.attrs)) node.setAttribute(name, String(value));
   }
-  if (opts.style) node.setAttribute("style", opts.style);
+  if (opts.style) node.setAttribute('style', opts.style);
   if (opts.title) node.title = opts.title;
   if (opts.on) {
     for (const name of Object.keys(opts.on) as Array<keyof HTMLElementEventMap>) {
@@ -42,9 +48,11 @@ export function el<Tag extends keyof HTMLElementTagNameMap>(
 }
 
 export function svgEl<Tag extends keyof SVGElementTagNameMap>(
-  tag: Tag, attrs: Record<string, string | number> = {}, text?: string | number,
+  tag: Tag,
+  attrs: Record<string, string | number> = {},
+  text?: string | number
 ): SVGElementTagNameMap[Tag] {
-  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
   if (text != null) node.textContent = String(text);
   return node;
@@ -66,7 +74,7 @@ export function errorMessage(error: unknown): string {
 }
 
 export function triggerDownload(url: string, filename: string): void {
-  const link = document.createElement("a");
+  const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
@@ -78,17 +86,23 @@ export function triggerDownload(url: string, filename: string): void {
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   triggerDownload(url, filename);
-  setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+  setTimeout(function () {
+    URL.revokeObjectURL(url);
+  }, 0);
 }
 
 // Offers a take that could not be saved for download.
 export function recordingDownloadButton(recording: File, className?: string): HTMLButtonElement {
-  return el("button", {
-    class: className, text: "Download the take", attrs: { type: "button" },
-    on: { click() {
-      const url = URL.createObjectURL(recording);
-      triggerDownload(url, recording.name);
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-    } },
+  return el('button', {
+    class: className,
+    text: 'Download the take',
+    attrs: { type: 'button' },
+    on: {
+      click() {
+        const url = URL.createObjectURL(recording);
+        triggerDownload(url, recording.name);
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      },
+    },
   });
 }

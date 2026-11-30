@@ -3,7 +3,9 @@ import { appOrigin, dragFile, openProbe, openSample, pitch, useSheetApp } from '
 
 useSheetApp();
 
-test('the centered delete prompt wraps Tab in both directions and Escape returns to the opener', async ({ page }) => {
+test('the centered delete prompt wraps Tab in both directions and Escape returns to the opener', async ({
+  page,
+}) => {
   await openSample(page);
   await page.goto(appOrigin() + '/#recordings');
   const opener = page.locator('.va-library .va-row__delete');
@@ -18,9 +20,14 @@ test('the centered delete prompt wraps Tab in both directions and Escape returns
   expect(height).toBeLessThanOrEqual(220);
   expect(y + height / 2).toBeCloseTo(400, 0);
 
-  await opener.evaluate(button => button.focus());
+  await opener.evaluate((button) => button.focus());
   await expect(cancel).toBeFocused();
-  for (const [key, target] of [['Shift+Tab', remove], ['Tab', cancel], ['Tab', remove], ['Shift+Tab', cancel]]) {
+  for (const [key, target] of [
+    ['Shift+Tab', remove],
+    ['Tab', cancel],
+    ['Tab', remove],
+    ['Shift+Tab', cancel],
+  ]) {
     await page.keyboard.press(key);
     await expect(target).toBeFocused();
   }
@@ -46,7 +53,9 @@ test('the Explain popover fits below the pitch row on desktop', async ({ page })
   await expect(sheet.locator('.va-sheet__handle')).toBeHidden();
 });
 
-test('the phone sheet sits at the bottom and only the backdrop tap dismisses it', async ({ page }) => {
+test('the phone sheet sits at the bottom and only the backdrop tap dismisses it', async ({
+  page,
+}) => {
   await openSample(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const opener = pitch(page);
@@ -67,17 +76,23 @@ test('the phone sheet sits at the bottom and only the backdrop tap dismisses it'
   await expect(opener).toBeFocused();
 });
 
-test('a popover uses the side with room and falls back when neither side fits', async ({ page }) => {
+test('a popover uses the side with room and falls back when neither side fits', async ({
+  page,
+}) => {
   await openProbe(page);
   for (const height of [350, 540]) {
-    await page.evaluate(height => {
+    await page.evaluate((height) => {
       const opener = document.createElement('button');
       opener.textContent = 'Anchor';
       opener.style.cssText = 'position: fixed; top: 440px; left: 200px; width: 80px; height: 28px;';
       document.body.append(opener);
       const content = document.createElement('div');
       content.style.height = height + 'px';
-      window.geometrySheet = window.sheetProbe.openSheet({ label: 'Panel sizing', opener, content: [content] });
+      window.geometrySheet = window.sheetProbe.openSheet({
+        label: 'Panel sizing',
+        opener,
+        content: [content],
+      });
     }, height);
     const sheet = page.getByRole('dialog', { name: 'Panel sizing' });
     const box = await sheet.boundingBox();
@@ -98,24 +113,32 @@ test('a popover uses the side with room and falls back when neither side fits', 
   }
 });
 
-test('removing an open panel settles once and returns focus to its connected opener', async ({ page }) => {
+test('removing an open panel settles once and returns focus to its connected opener', async ({
+  page,
+}) => {
   await openProbe(page);
   await page.evaluate(() => {
     window.closeCount = 0;
     const button = document.createElement('button');
     button.textContent = 'First action';
     window.removedSheet = window.sheetProbe.openSheet({
-      label: 'Remove this sheet', opener: document.querySelector('#studio-top .va-explain'),
-      content: [button], onClose: () => { window.closeCount += 1; },
+      label: 'Remove this sheet',
+      opener: document.querySelector('#studio-top .va-explain'),
+      content: [button],
+      onClose: () => {
+        window.closeCount += 1;
+      },
     });
   });
   await expect(page.getByRole('button', { name: 'First action' })).toBeFocused();
   await page.evaluate(() => window.removedSheet.panel.remove());
   await expect(pitch(page)).toBeFocused();
-  expect(await page.evaluate(() => {
-    window.removedSheet.close();
-    return { count: window.closeCount, open: window.removedSheet.panel.open };
-  })).toEqual({ count: 1, open: false });
+  expect(
+    await page.evaluate(() => {
+      window.removedSheet.close();
+      return { count: window.closeCount, open: window.removedSheet.panel.open };
+    })
+  ).toEqual({ count: 1, open: false });
 });
 
 test('Tab skips hidden controls and reaches an editable textarea', async ({ page }) => {
@@ -129,7 +152,9 @@ test('Tab skips hidden controls and reaches an editable textarea', async ({ page
     const notes = document.createElement('textarea');
     notes.setAttribute('aria-label', 'Notes');
     window.sheetProbe.openSheet({
-      label: 'Edit notes', opener: document.querySelector('#studio-top .va-explain'), content: [save, hidden, notes],
+      label: 'Edit notes',
+      opener: document.querySelector('#studio-top .va-explain'),
+      content: [save, hidden, notes],
     });
   });
   const sheet = page.getByRole('dialog', { name: 'Edit notes' });
@@ -145,17 +170,26 @@ test('Tab skips hidden controls and reaches an editable textarea', async ({ page
   await expect(pitch(page)).toBeFocused();
 });
 
-test('a Recordings notice and Undo take keyboard focus inside a sheet and return to the page', async ({ page }) => {
+test('a Recordings notice and Undo take keyboard focus inside a sheet and return to the page', async ({
+  page,
+}) => {
   await openProbe(page);
   await pitch(page).click();
   const sheet = page.getByRole('dialog', { name: 'Pitch' });
   await page.evaluate(() => {
-    window.sheetProbe.studioNotices(document.querySelector('#studio-notices'), {
-      retry() {}, remove() {}, cancel() {},
-    }).warn('One file skipped', 'Only audio files can be analyzed.');
+    window.sheetProbe
+      .studioNotices(document.querySelector('#studio-notices'), {
+        retry() {},
+        remove() {},
+        cancel() {},
+      })
+      .warn('One file skipped', 'Only audio files can be analyzed.');
     window.sheetProbe.pendingDeletes.defer({
-      keys: ['sheet-notice-test'], label: 'Test recording',
-      hide() {}, restore() {}, commit: async () => {},
+      keys: ['sheet-notice-test'],
+      label: 'Test recording',
+      hide() {},
+      restore() {},
+      commit: async () => {},
     });
   });
   const notice = sheet.getByRole('status').filter({ hasText: 'One file skipped' });
@@ -165,15 +199,22 @@ test('a Recordings notice and Undo take keyboard focus inside a sheet and return
   await page.keyboard.press('Tab');
   await expect(sheet.getByRole('button', { name: 'Undo', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
-  const pageNotice = page.locator('#studio-notices').getByRole('status').filter({ hasText: 'One file skipped' });
+  const pageNotice = page
+    .locator('#studio-notices')
+    .getByRole('status')
+    .filter({ hasText: 'One file skipped' });
   await expect(pageNotice).toBeVisible();
-  await expect(page.locator('body > .va-undo').getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await expect(
+    page.locator('body > .va-undo').getByRole('button', { name: 'Undo', exact: true })
+  ).toBeVisible();
   await expect(dismiss).toHaveCount(0);
   await pageNotice.getByRole('button', { name: 'Dismiss' }).click();
   await expect(pageNotice).toHaveCount(0);
 });
 
-test('an app error is announced in the sheet, focuses Dismiss and returns below the page header', async ({ page }) => {
+test('an app error is announced in the sheet, focuses Dismiss and returns below the page header', async ({
+  page,
+}) => {
   await openProbe(page);
   await pitch(page).click();
   const sheet = page.getByRole('dialog', { name: 'Pitch' });
@@ -193,20 +234,30 @@ test('an app error is announced in the sheet, focuses Dismiss and returns below 
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(1);
-  await expect(page.locator('body > header + #app-error-notice').getByRole('alert')).toContainText('Could not save the recording');
+  await expect(page.locator('body > header + #app-error-notice').getByRole('alert')).toContainText(
+    'Could not save the recording'
+  );
 });
 
 test('dismissing a focused app error returns focus to Cancel', async ({ page }) => {
   await openProbe(page);
   await page.evaluate(() => {
-    window.sheetProbe.confirmSheet({
-      title: 'Delete take?', body: 'Remove the recording.', confirmLabel: 'Delete', cancelLabel: 'Cancel',
-    }, null);
+    window.sheetProbe.confirmSheet(
+      {
+        title: 'Delete take?',
+        body: 'Remove the recording.',
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+      },
+      null
+    );
   });
   const sheet = page.getByRole('dialog', { name: 'Delete take?' });
   const cancel = sheet.getByRole('button', { name: 'Cancel', exact: true });
   await expect(cancel).toBeFocused();
-  await page.evaluate(() => { window.sheetProbe.showAppError('Could not save', 'Try again later.'); });
+  await page.evaluate(() => {
+    window.sheetProbe.showAppError('Could not save', 'Try again later.');
+  });
   await expect(sheet.getByRole('button', { name: 'Dismiss' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(cancel).toBeFocused();
@@ -220,11 +271,16 @@ test('an anchored popover falls back when its error grows', async ({ page }) => 
   await pitch(page).click();
   const sheet = page.getByRole('dialog', { name: 'Pitch' });
   const handle = sheet.locator('.va-sheet__handle');
-  await page.evaluate(() => { window.sheetProbe.showAppError('Could not save', 'Try again later.'); });
+  await page.evaluate(() => {
+    window.sheetProbe.showAppError('Could not save', 'Try again later.');
+  });
   await expect(sheet.getByRole('button', { name: 'Dismiss' })).toBeFocused();
   await expect(handle).toBeHidden();
   await page.evaluate(() => {
-    window.sheetProbe.showAppError('Could not save', 'There was a problem with this recording. '.repeat(20));
+    window.sheetProbe.showAppError(
+      'Could not save',
+      'There was a problem with this recording. '.repeat(20)
+    );
   });
   await expect(handle).toBeVisible();
   const { x, y, width, height } = await sheet.boundingBox();
@@ -239,7 +295,9 @@ test('restored Recordings notices keep progress before warnings', async ({ page 
   const sheet = page.getByRole('dialog', { name: 'Pitch' });
   await page.evaluate(() => {
     const notices = window.sheetProbe.studioNotices(document.getElementById('studio-notices'), {
-      retry() {}, remove() {}, cancel() {},
+      retry() {},
+      remove() {},
+      cancel() {},
     });
     notices.follow('take.wav', 'Transcribing the recording…', { cancellable: false });
     notices.warn('File warning', 'Only audio files can be analyzed.');
@@ -247,7 +305,10 @@ test('restored Recordings notices keep progress before warnings', async ({ page 
   await expect(sheet.getByText('Analyzing take.wav')).toBeVisible();
   await expect(sheet.getByText('File warning')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#studio-notices .va-notice__title')).toHaveText(['Analyzing take.wav', 'File warning']);
+  await expect(page.locator('#studio-notices .va-notice__title')).toHaveText([
+    'Analyzing take.wav',
+    'File warning',
+  ]);
 });
 
 test('opening a sheet clears an active drop overlay', async ({ page }) => {
@@ -255,10 +316,12 @@ test('opening a sheet clears an active drop overlay', async ({ page }) => {
   const overlay = page.locator('#drop-overlay');
   expect(await dragFile(page, 'dragover')).toBe(true);
   await expect(overlay).toBeVisible();
-  expect(await pitch(page).evaluate(button => {
-    button.click();
-    return document.getElementById('drop-overlay').classList.contains('active');
-  })).toBe(false);
+  expect(
+    await pitch(page).evaluate((button) => {
+      button.click();
+      return document.getElementById('drop-overlay').classList.contains('active');
+    })
+  ).toBe(false);
   await expect(page.getByRole('dialog', { name: 'Pitch' })).toBeVisible();
   await expect(overlay).toBeHidden();
 });

@@ -18,17 +18,26 @@ import { takeBusy } from './take-machine';
 
 // A section: its label, then its control. The Microphone's Select brings its own label.
 function section(label: string | null, children: Node[]) {
-  return el('section', { class: 'va-take-settings__section', children: [
-    label === null ? null : el('h3', { class: 'va-take-settings__label', text: label }), ...children,
-  ] });
+  return el('section', {
+    class: 'va-take-settings__section',
+    children: [
+      label === null ? null : el('h3', { class: 'va-take-settings__label', text: label }),
+      ...children,
+    ],
+  });
 }
 
 function buildSections(surface: PracticeSurface): TakeSettingsSections {
   const { ui } = surface;
   return {
     feedback: section('Feedback', [ui.feedbackControl]),
-    show: section('Show', [ui.gaugeChoice,
-      el('p', { class: 'va-caption', text: 'Exercises choose what they train; this applies to free practice.' })]),
+    show: section('Show', [
+      ui.gaugeChoice,
+      el('p', {
+        class: 'va-caption',
+        text: 'Exercises choose what they train; this applies to free practice.',
+      }),
+    ]),
     microphone: section(null, [surface.microphone.field]),
     mark: section('Your mark', [resonanceMarkPanel]),
   };
@@ -38,8 +47,12 @@ function buildSections(surface: PracticeSurface): TakeSettingsSections {
 export function buildTakeSettings(surface: PracticeSurface, setGauges: (fields: string[]) => void) {
   const { ui } = surface;
   ui.feedbackControl = surface.fading.feedbackControl();
-  ui.gaugeChoice = segmented({ label: 'Show', options: GAUGE_CHOICES.map(choice => ({ value: choice.key, label: choice.label })),
-    value: 'pitch', onChange: key => setGauges(GAUGE_CHOICES.find(choice => choice.key === key)!.fields) });
+  ui.gaugeChoice = segmented({
+    label: 'Show',
+    options: GAUGE_CHOICES.map((choice) => ({ value: choice.key, label: choice.label })),
+    value: 'pitch',
+    onChange: (key) => setGauges(GAUGE_CHOICES.find((choice) => choice.key === key)!.fields),
+  });
   ui.takeSettings = buildSections(surface);
 }
 
@@ -49,17 +62,32 @@ export function syncTakeSettings(surface: PracticeSurface) {
   if (!ui.takeSettings) return;
   const taking = takeBusy(state);
   ui.takeSettings.show.hidden = state.exercise !== '';
-  ui.gaugeChoice.querySelectorAll('button').forEach(node => { node.disabled = taking; });
-  ui.takeSettings.mark.hidden = !state.gauges.some(gauge => gauge.def.key === 'formant_dispersion');
+  ui.gaugeChoice.querySelectorAll('button').forEach((node) => {
+    node.disabled = taking;
+  });
+  ui.takeSettings.mark.hidden = !state.gauges.some(
+    (gauge) => gauge.def.key === 'formant_dispersion'
+  );
 }
 
 export function openTakeSettings(surface: PracticeSurface, opener: HTMLElement) {
   const sections = surface.ui.takeSettings;
   syncTakeSettings(surface);
   const close = iconButton('x', 'Close') as HTMLButtonElement;
-  const sheet = openSheet({ label: 'Take settings', opener, className: 'va-take-settings', content: [
-    el('div', { class: 'va-take-settings__head', children: [el('h2', { class: 'va-sheet__title', text: 'Take settings' }), close] }),
-    sections.feedback, sections.show, sections.microphone, sections.mark,
-  ] });
+  const sheet = openSheet({
+    label: 'Take settings',
+    opener,
+    className: 'va-take-settings',
+    content: [
+      el('div', {
+        class: 'va-take-settings__head',
+        children: [el('h2', { class: 'va-sheet__title', text: 'Take settings' }), close],
+      }),
+      sections.feedback,
+      sections.show,
+      sections.microphone,
+      sections.mark,
+    ],
+  });
   close.addEventListener('click', () => sheet.close());
 }

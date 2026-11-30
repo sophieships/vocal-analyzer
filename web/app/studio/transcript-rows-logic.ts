@@ -32,7 +32,14 @@ export interface RowWord {
   joins_previous: boolean;
 }
 /** A timed word as a transcript, Whisper's or the person's edit, carries it; `probability` is Whisper's, 0..1, when known. */
-export interface TimedWord { text: string; start: number; end: number; changed?: boolean; probability?: number | null; joins_previous?: boolean }
+export interface TimedWord {
+  text: string;
+  start: number;
+  end: number;
+  changed?: boolean;
+  probability?: number | null;
+  joins_previous?: boolean;
+}
 export interface TranscriptRow {
   kind: 'phrase' | 'no-words';
   start: number;
@@ -93,7 +100,10 @@ function voicedShare(contour: Series, band: TargetBandView, start: number, end: 
 
 function endsRow(word: TimedWord, next: TimedWord) {
   const pause = next.start - word.end;
-  return pause > ROW_PAUSE_SECONDS || (pause > SENTENCE_PAUSE_SECONDS && SENTENCE_END.test(word.text.trim()));
+  return (
+    pause > ROW_PAUSE_SECONDS ||
+    (pause > SENTENCE_PAUSE_SECONDS && SENTENCE_END.test(word.text.trim()))
+  );
 }
 
 // The break after row[i], ranked: both sides keep MIN_SIDE_WORDS, then a sentence end, then a
@@ -112,21 +122,29 @@ function better(a: number[], b: number[]) {
 
 // A row over ROW_MAX_SECONDS or ROW_MAX_WORDS, split at its best break until each part is under both.
 function split(row: TimedWord[]): TimedWord[][] {
-  if (row.length < 2 || (row.length <= ROW_MAX_WORDS && row[row.length - 1].end - row[0].start <= ROW_MAX_SECONDS)) return [row];
+  if (
+    row.length < 2 ||
+    (row.length <= ROW_MAX_WORDS && row[row.length - 1].end - row[0].start <= ROW_MAX_SECONDS)
+  )
+    return [row];
   let best = -1;
   for (let i = 0; i < row.length - 1; i++) {
-    if (!row[i + 1].joins_previous && (best < 0 || better(breakRank(row, i), breakRank(row, best)))) best = i;
+    if (!row[i + 1].joins_previous && (best < 0 || better(breakRank(row, i), breakRank(row, best))))
+      best = i;
   }
   if (best < 0) return [row];
   return [...split(row.slice(0, best + 1)), ...split(row.slice(best + 1))];
 }
 
 function phrasesOf(segments: TimedWord[]) {
-  const sorted = segments.filter(s => s && s.text && isFinite(s.start) && isFinite(s.end)).sort((a, b) => a.start - b.start);
+  const sorted = segments
+    .filter((s) => s && s.text && isFinite(s.start) && isFinite(s.end))
+    .sort((a, b) => a.start - b.start);
   const phrases: TimedWord[][] = [];
   for (const segment of sorted) {
     const current = phrases[phrases.length - 1];
-    if (current && (segment.joins_previous || !endsRow(current[current.length - 1], segment))) current.push(segment);
+    if (current && (segment.joins_previous || !endsRow(current[current.length - 1], segment)))
+      current.push(segment);
     else phrases.push([segment]);
   }
   return phrases.flatMap(split);
@@ -143,26 +161,40 @@ function bandShare(result: Report) {
 /** `words` as a row reads them: trimmed, each marked whether it sat mostly outside the band, whether Whisper was unsure of it and whether it joins the word before it. */
 export function rowWords(result: Report, words: TimedWord[]): RowWord[] {
   const share = bandShare(result);
-  return words.map(word => {
+  return words.map((word) => {
     const own = share(word.start, word.end);
     const changed = word.changed === true;
-    return { text: String(word.text).trim(), start: word.start, end: word.end,
-      outside: own === null ? null : own < 0.5, changed,
+    return {
+      text: String(word.text).trim(),
+      start: word.start,
+      end: word.end,
+      outside: own === null ? null : own < 0.5,
+      changed,
       unsure: !changed && typeof word.probability === 'number' && word.probability < UNSURE_BELOW,
-      joins_previous: word.joins_previous === true };
+      joins_previous: word.joins_previous === true,
+    };
   });
 }
 
 /** The rows of a report's transcript, or of `words` in its place, in time order. */
-export function transcriptRows(result: Report, words: TimedWord[] = reportWords(result)): TranscriptRow[] {
+export function transcriptRows(
+  result: Report,
+  words: TimedWord[] = reportWords(result)
+): TranscriptRow[] {
   const share = bandShare(result);
-  const rows: TranscriptRow[] = phrasesOf(words).map(phrase => {
+  const rows: TranscriptRow[] = phrasesOf(words).map((phrase) => {
     const start = phrase[0].start;
     const end = phrase[phrase.length - 1].end;
-    return { kind: 'phrase', start, end, inBand: share(start, end), words: rowWords(result, phrase) };
+    return {
+      kind: 'phrase',
+      start,
+      end,
+      inBand: share(start, end),
+      words: rowWords(result, phrase),
+    };
   });
   for (const span of result.transcript?.non_speech_spans ?? []) {
-    if (rows.some(row => row.start < span.end && row.end > span.start)) continue;
+    if (rows.some((row) => row.start < span.end && row.end > span.start)) continue;
     rows.push({ kind: 'no-words', start: span.start, end: span.end, words: [], inBand: null });
   }
   return rows.sort((a, b) => a.start - b.start);
@@ -173,8 +205,8 @@ export function transcriptRows(result: Report, words: TimedWord[] = reportWords(
  * then no word is bold, since the few plain words would read as the marked ones (Sophie, #1287 item 1).
  */
 export function mostlyOutside(rows: TranscriptRow[]) {
-  const judged = rows.flatMap(row => row.words).filter(word => word.outside !== null);
-  return judged.filter(word => word.outside).length * 3 > judged.length * 2;
+  const judged = rows.flatMap((row) => row.words).filter((word) => word.outside !== null);
+  return judged.filter((word) => word.outside).length * 3 > judged.length * 2;
 }
 
 /**
@@ -194,7 +226,7 @@ export function rowsWithin(rows: TranscriptRow[], most: number) {
 
 /** True when the row holds a word of the person's edit that Whisper did not write there. */
 export function rowEdited(row: TranscriptRow) {
-  return row.words.some(word => word.changed);
+  return row.words.some((word) => word.changed);
 }
 
 function count(n: number, one: string, many: string) {
@@ -203,16 +235,20 @@ function count(n: number, one: string, many: string) {
 
 /** "46 phrases, plus 2 parts with no words. You edited 1. Bold words sat mostly outside your band. Wavy underlines mark words Whisper was unsure of." */
 export function transcriptCaption(rows: TranscriptRow[], edited = rows.filter(rowEdited).length) {
-  const phrases = rows.filter(row => row.kind === 'phrase').length;
+  const phrases = rows.filter((row) => row.kind === 'phrase').length;
   const silent = rows.length - phrases;
   const parts = [];
   if (phrases) parts.push(count(phrases, 'phrase', 'phrases'));
-  if (silent) parts.push((phrases ? 'plus ' : '') + count(silent, 'part', 'parts') + ' with no words');
+  if (silent)
+    parts.push((phrases ? 'plus ' : '') + count(silent, 'part', 'parts') + ' with no words');
   let caption = parts.join(', ') + '.';
   if (edited) caption += ' You edited ' + edited + '.';
-  if (rows.some(row => row.words.some(word => word.outside))) {
-    caption += mostlyOutside(rows) ? ' Most words sat outside your band.' : ' Bold words sat mostly outside your band.';
+  if (rows.some((row) => row.words.some((word) => word.outside))) {
+    caption += mostlyOutside(rows)
+      ? ' Most words sat outside your band.'
+      : ' Bold words sat mostly outside your band.';
   }
-  if (rows.some(row => row.words.some(word => word.unsure))) caption += ' Wavy underlines mark words Whisper was unsure of.';
+  if (rows.some((row) => row.words.some((word) => word.unsure)))
+    caption += ' Wavy underlines mark words Whisper was unsure of.';
   return caption;
 }

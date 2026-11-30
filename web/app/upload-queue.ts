@@ -1,11 +1,11 @@
-import {application} from './application/bootstrap';
-import {ApplicationError} from './application/contracts';
-import {startAnalysisWithinCap} from './application/audio-length';
-import {lengthCapAsk} from './length-cap-notice';
-import {isUploadableAudio} from './application/upload-formats';
-import {errorMessage} from './shared/dom-helpers';
-import {canTryAgain, type FailedJob} from './job-rows';
-import {displayName} from './recordings-format';
+import { application } from './application/bootstrap';
+import { ApplicationError } from './application/contracts';
+import { startAnalysisWithinCap } from './application/audio-length';
+import { lengthCapAsk } from './length-cap-notice';
+import { isUploadableAudio } from './application/upload-formats';
+import { errorMessage } from './shared/dom-helpers';
+import { canTryAgain, type FailedJob } from './job-rows';
+import { displayName } from './recordings-format';
 
 /*
  * The analyses this page started: one job per uploaded file, followed to its end.
@@ -42,14 +42,19 @@ export interface UploadEntry {
 }
 
 export type QueueEvent =
-  | {type: 'changed'}
-  | {type: 'progress'; id: string}
-  | {type: 'done'; id: string}
+  | { type: 'changed' }
+  | { type: 'progress'; id: string }
+  | { type: 'done'; id: string }
   /** `name` is the recording's display name (recordings-format.ts). */
-  | {type: 'failed'; id: string; name: string}
-  | {type: 'retried'; id: string};
+  | { type: 'failed'; id: string; name: string }
+  | { type: 'retried'; id: string };
 
-interface BatchFile {jobId: string | null; filename: string; outcome: 'running' | 'done' | 'failed'; code?: string}
+interface BatchFile {
+  jobId: string | null;
+  filename: string;
+  outcome: 'running' | 'done' | 'failed';
+  code?: string;
+}
 
 export interface BatchSummary {
   id: number;
@@ -63,18 +68,20 @@ export interface BatchSummary {
 }
 
 /** "37 of 40 analyzed. 3 couldn't finish." */
-export function batchSummaryText(summary: Pick<BatchSummary, 'total' | 'analyzed' | 'failed'>): string {
+export function batchSummaryText(
+  summary: Pick<BatchSummary, 'total' | 'analyzed' | 'failed'>
+): string {
   const head = `${summary.analyzed} of ${summary.total} analyzed.`;
   return summary.failed ? `${head} ${summary.failed} couldn't finish.` : head;
 }
 
 const jobs = new Map<string, UploadEntry>();
 const listeners = new Set<(event: QueueEvent) => void>();
-const subscriptions = new Map<string, {close(): void}>();
+const subscriptions = new Map<string, { close(): void }>();
 let batches = 0;
 // Numbers each chosen file's temporary id, so two files with the same name and size stay apart.
 let uploads = 0;
-let batch: {id: number; files: Map<string, BatchFile>} | null = null;
+let batch: { id: number; files: Map<string, BatchFile> } | null = null;
 let finishedBatch: BatchSummary | null = null;
 
 function emit(event: QueueEvent) {
@@ -82,7 +89,7 @@ function emit(event: QueueEvent) {
 }
 
 // A recording over the length cap asks at the top of the page, outside any list that re-renders.
-const askAboutLength = lengthCapAsk(node => {
+const askAboutLength = lengthCapAsk((node) => {
   node.classList.add('va-app-notice');
   document.querySelector('body > header')!.after(node);
 });
@@ -100,16 +107,19 @@ function settleBatch(key: string, outcome: 'done' | 'failed', jobId: string | nu
 function finishBatchWhenSettled() {
   if (!batch) return;
   const files = [...batch.files.values()];
-  if (files.some(file => file.outcome === 'running')) return;
-  const failedFiles = files.filter(file => file.outcome === 'failed');
+  if (files.some((file) => file.outcome === 'running')) return;
+  const failedFiles = files.filter((file) => file.outcome === 'failed');
   finishedBatch = {
     id: batch.id,
     total: files.length,
     analyzed: files.length - failedFiles.length,
     failed: failedFiles.length,
-    failedIds: failedFiles.flatMap(file => file.jobId ? [file.jobId] : []),
-    retryable: failedFiles.flatMap(file => file.jobId && canTryAgain({code: file.code})
-      ? [{id: file.jobId, filename: file.filename, code: file.code}] : []),
+    failedIds: failedFiles.flatMap((file) => (file.jobId ? [file.jobId] : [])),
+    retryable: failedFiles.flatMap((file) =>
+      file.jobId && canTryAgain({ code: file.code })
+        ? [{ id: file.jobId, filename: file.filename, code: file.code }]
+        : []
+    ),
   };
   batch = null;
 }
@@ -126,44 +136,50 @@ function rekeyBatch(tempId: string, jobId: string) {
 // A file the person chose not to analyze (declined the length question) leaves the batch.
 function dropFromBatch(key: string) {
   if (!batch?.files.delete(key)) return;
-  if (!batch.files.size) { batch = null; return; }
+  if (!batch.files.size) {
+    batch = null;
+    return;
+  }
   finishBatchWhenSettled();
 }
 
 // Files chosen while a batch runs join it, so its one notice and its summary count them too.
-function startBatch(keys: Array<{key: string; filename: string; jobId: string | null}>) {
-  const files = keys.map(({key, filename, jobId}) => [key, {jobId, filename, outcome: 'running' as const}] as const);
+function startBatch(keys: Array<{ key: string; filename: string; jobId: string | null }>) {
+  const files = keys.map(
+    ({ key, filename, jobId }) => [key, { jobId, filename, outcome: 'running' as const }] as const
+  );
   if (batch) {
     for (const [key, file] of files) batch.files.set(key, file);
     return;
   }
   if (keys.length < 2) return;
   finishedBatch = null;
-  batch = {id: ++batches, files: new Map(files)};
+  batch = { id: ++batches, files: new Map(files) };
 }
 
 // Jobs another surface created that this page follows (adopt); Try again keeps them adopted.
 const adoptedIds = new Set<string>();
 // Ceiling for the status check after a lost stream, so a hung request cannot keep a row checking.
 const PROBE_TIMEOUT_MS = 10000;
-const LOST = {code: 'CONNECTION_LOST', message: ''};
+const LOST = { code: 'CONNECTION_LOST', message: '' };
 
 function finish(jobId: string) {
   jobs.delete(jobId);
   settleBatch(jobId, 'done', jobId);
-  emit({type: 'done', id: jobId});
+  emit({ type: 'done', id: jobId });
 }
 
-function fail(jobId: string, filename: string, error: {code: string; message?: string}) {
-  const entry = jobs.get(jobId) || {filename, status: 'error', hasJob: true};
+function fail(jobId: string, filename: string, error: { code: string; message?: string }) {
+  const entry = jobs.get(jobId) || { filename, status: 'error', hasJob: true };
   entry.status = 'error';
   entry.code = error.code;
-  entry.message = error.code === 'CONNECTION_LOST'
-    ? 'Lost connection to the analyzer. Reload the page to see the result.'
-    : error.message || 'Analysis failed';
+  entry.message =
+    error.code === 'CONNECTION_LOST'
+      ? 'Lost connection to the analyzer. Reload the page to see the result.'
+      : error.message || 'Analysis failed';
   jobs.set(jobId, entry);
   settleBatch(jobId, 'failed', jobId, error.code);
-  emit({type: 'failed', id: jobId, name: displayName({filename: entry.filename})});
+  emit({ type: 'failed', id: jobId, name: displayName({ filename: entry.filename }) });
 }
 
 // The event stream ran out of reconnects while the analyzer may still be working: ask for the
@@ -171,44 +187,56 @@ function fail(jobId: string, filename: string, error: {code: string; message?: s
 // followed again, once; a status that cannot be read fails the row as a lost connection.
 function checkLostJob(jobId: string, filename: string) {
   const entry = jobs.get(jobId);
-  if (!entry) { fail(jobId, filename, LOST); return; }
+  if (!entry) {
+    fail(jobId, filename, LOST);
+    return;
+  }
   entry.checking = true;
-  emit({type: 'progress', id: jobId});
+  emit({ type: 'progress', id: jobId });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(new Error('The job status check timed out')), PROBE_TIMEOUT_MS);
   });
   // A retry or a dismissal while the check runs replaced the entry; its answer is stale.
   const stale = () => jobs.get(jobId) !== entry;
-  Promise.race([application.getJob(jobId), timeout]).then(job => {
-    if (stale()) return;
-    delete entry.checking;
-    if (job.status === 'done') finish(jobId);
-    else if (job.status === 'error') fail(jobId, filename, job.error ?? {code: 'ANALYSIS_FAILED'});
-    else if (!entry.reconnected) {
-      entry.reconnected = true;
-      // The status names the step until the stream reports progress again.
-      entry.phase = job.phase || job.status;
-      if (job.status !== 'queued') entry.status = 'analyzing';
-      watch(jobId, filename);
-      emit({type: 'progress', id: jobId});
-    } else fail(jobId, filename, LOST);
-  }, (error: unknown) => {
-    if (stale()) return;
-    delete entry.checking;
-    if (error instanceof ApplicationError && error.status === 404) {
-      fail(jobId, filename, {code: 'JOB_GONE', message: 'The analysis is no longer available.'});
-    } else {
-      console.warn('The job status check after a lost stream failed', error);
-      fail(jobId, filename, LOST);
-    }
-  }).finally(() => clearTimeout(timer));
+  Promise.race([application.getJob(jobId), timeout])
+    .then(
+      (job) => {
+        if (stale()) return;
+        delete entry.checking;
+        if (job.status === 'done') finish(jobId);
+        else if (job.status === 'error')
+          fail(jobId, filename, job.error ?? { code: 'ANALYSIS_FAILED' });
+        else if (!entry.reconnected) {
+          entry.reconnected = true;
+          // The status names the step until the stream reports progress again.
+          entry.phase = job.phase || job.status;
+          if (job.status !== 'queued') entry.status = 'analyzing';
+          watch(jobId, filename);
+          emit({ type: 'progress', id: jobId });
+        } else fail(jobId, filename, LOST);
+      },
+      (error: unknown) => {
+        if (stale()) return;
+        delete entry.checking;
+        if (error instanceof ApplicationError && error.status === 404) {
+          fail(jobId, filename, {
+            code: 'JOB_GONE',
+            message: 'The analysis is no longer available.',
+          });
+        } else {
+          console.warn('The job status check after a lost stream failed', error);
+          fail(jobId, filename, LOST);
+        }
+      }
+    )
+    .finally(() => clearTimeout(timer));
 }
 
 function watch(jobId: string, filename: string) {
   subscriptions.get(jobId)?.close();
   // Closed on done or error, so no later event can bring back a row that has left.
-  const subscription = application.watchJob(jobId, event => {
+  const subscription = application.watchJob(jobId, (event) => {
     if (event.type === 'progress') {
       const entry = jobs.get(jobId);
       if (!entry) return;
@@ -216,14 +244,15 @@ function watch(jobId: string, filename: string) {
       if (event.progress.message) entry.progress = event.progress.message;
       entry.fraction = event.progress.fraction;
       entry.phase = event.progress.phase;
-      emit({type: 'progress', id: jobId});
+      emit({ type: 'progress', id: jobId });
       return;
     }
     if (event.type === 'reconnecting') return;
     subscription.close();
     subscriptions.delete(jobId);
     if (event.type === 'done') finish(jobId);
-    else if (event.type === 'error' && event.error.code === 'CONNECTION_LOST') checkLostJob(jobId, filename);
+    else if (event.type === 'error' && event.error.code === 'CONNECTION_LOST')
+      checkLostJob(jobId, filename);
     else if (event.type === 'error') fail(jobId, filename, event.error);
   });
   subscriptions.set(jobId, subscription);
@@ -232,27 +261,29 @@ function watch(jobId: string, filename: string) {
 function start(list: File[], ids: string[]) {
   list.forEach((file, i) => {
     const tempId = ids[i];
-    jobs.set(tempId, {filename: file.name, status: 'queued', hasJob: false});
-    emit({type: 'changed'});
-    startAnalysisWithinCap(application, file, {}, askAboutLength).then(data => {
-      jobs.delete(tempId);
-      if (!data) {
-        dropFromBatch(tempId);
-        emit({type: 'changed'});
-        return;
-      }
-      rekeyBatch(tempId, data.job_id);
-      jobs.set(data.job_id, {filename: file.name, status: 'queued', hasJob: true});
-      emit({type: 'changed'});
-      watch(data.job_id, file.name);
-    }).catch(error => {
-      const entry = jobs.get(tempId) || {filename: file.name, status: 'error', hasJob: false};
-      entry.status = 'error';
-      entry.message = errorMessage(error);
-      jobs.set(tempId, entry);
-      settleBatch(tempId, 'failed', null);
-      emit({type: 'failed', id: tempId, name: displayName({filename: file.name})});
-    });
+    jobs.set(tempId, { filename: file.name, status: 'queued', hasJob: false });
+    emit({ type: 'changed' });
+    startAnalysisWithinCap(application, file, {}, askAboutLength)
+      .then((data) => {
+        jobs.delete(tempId);
+        if (!data) {
+          dropFromBatch(tempId);
+          emit({ type: 'changed' });
+          return;
+        }
+        rekeyBatch(tempId, data.job_id);
+        jobs.set(data.job_id, { filename: file.name, status: 'queued', hasJob: true });
+        emit({ type: 'changed' });
+        watch(data.job_id, file.name);
+      })
+      .catch((error) => {
+        const entry = jobs.get(tempId) || { filename: file.name, status: 'error', hasJob: false };
+        entry.status = 'error';
+        entry.message = errorMessage(error);
+        jobs.set(tempId, entry);
+        settleBatch(tempId, 'failed', null);
+        emit({ type: 'failed', id: tempId, name: displayName({ filename: file.name }) });
+      });
   });
 }
 
@@ -265,11 +296,15 @@ const retrying = new Set<string>();
  * no, 'queued' when the job is waiting for the analyzer (or already running) and
  * 'done' when it had already finished. A refusal rejects.
  */
-export async function retryFailedJob(jobId: string, agree: () => Promise<boolean>, onStart?: () => void) {
+export async function retryFailedJob(
+  jobId: string,
+  agree: () => Promise<boolean>,
+  onStart?: () => void
+) {
   if (retrying.has(jobId)) return 'busy' as const;
   retrying.add(jobId);
   try {
-    if (!await agree()) return 'declined' as const;
+    if (!(await agree())) return 'declined' as const;
     onStart?.();
     try {
       await application.submitHeldJob(jobId);
@@ -291,7 +326,9 @@ export const uploadQueue = {
 
   subscribe(listener: (event: QueueEvent) => void) {
     listeners.add(listener);
-    return () => { listeners.delete(listener); };
+    return () => {
+      listeners.delete(listener);
+    };
   },
 
   /**
@@ -302,17 +339,24 @@ export const uploadQueue = {
     const list = Array.from(files).filter(isUploadableAudio);
     if (!list.length) return Promise.resolve();
     const ids = list.map(() => 'pending-' + ++uploads);
-    return agree().then(agreed => {
-      if (!agreed) return;
-      startBatch(list.map((file, i) => ({key: ids[i], filename: file.name, jobId: null})));
-      start(list, ids);
-    }, error => {
-      list.forEach((file, i) => {
-        jobs.set(ids[i], {filename: file.name, status: 'error', hasJob: false,
-          message: 'The analyzer could not be checked: ' + errorMessage(error)});
-      });
-      emit({type: 'changed'});
-    });
+    return agree().then(
+      (agreed) => {
+        if (!agreed) return;
+        startBatch(list.map((file, i) => ({ key: ids[i], filename: file.name, jobId: null })));
+        start(list, ids);
+      },
+      (error) => {
+        list.forEach((file, i) => {
+          jobs.set(ids[i], {
+            filename: file.name,
+            status: 'error',
+            hasJob: false,
+            message: 'The analyzer could not be checked: ' + errorMessage(error),
+          });
+        });
+        emit({ type: 'changed' });
+      }
+    );
   },
 
   /**
@@ -321,26 +365,33 @@ export const uploadQueue = {
    * its one event stream. `row: false` is a job Studio's notice follows: it gets no row of its
    * own and is no Practice take.
    */
-  adopt(jobId: string, name: string, {row = true} = {}) {
+  adopt(jobId: string, name: string, { row = true } = {}) {
     if (row) adoptedIds.add(jobId);
     // A failed entry is followed again (Try again); a running one keeps its stream.
     if (jobs.has(jobId) && jobs.get(jobId)!.status !== 'error') return;
-    jobs.set(jobId, {filename: name, status: 'queued', hasJob: true, ...(row ? {adopted: true as const} : {rowless: true as const})});
+    jobs.set(jobId, {
+      filename: name,
+      status: 'queued',
+      hasJob: true,
+      ...(row ? { adopted: true as const } : { rowless: true as const }),
+    });
     try {
       watch(jobId, name);
     } finally {
       if (!subscriptions.has(jobId)) jobs.delete(jobId);
-      emit({type: 'changed'});
+      emit({ type: 'changed' });
     }
   },
 
   /** True for a job the page adopted (a Practice take), whether or not it still has an entry. */
-  isAdopted(jobId: string) { return adoptedIds.has(jobId); },
+  isAdopted(jobId: string) {
+    return adoptedIds.has(jobId);
+  },
 
   /** Removes a failed upload that never reached the server; nothing else lists it. */
   dismiss(id: string) {
     if (!jobs.delete(id)) return;
-    emit({type: 'changed'});
+    emit({ type: 'changed' });
   },
 
   /**
@@ -351,7 +402,10 @@ export const uploadQueue = {
     let changed = false;
     for (const id of ids) {
       const entry = jobs.get(id);
-      if (entry && entry.status === 'error') { jobs.delete(id); changed = true; }
+      if (entry && entry.status === 'error') {
+        jobs.delete(id);
+        changed = true;
+      }
     }
     return changed;
   },
@@ -366,39 +420,60 @@ export const uploadQueue = {
     const askOnce = () => (agreed ??= agree());
     const queued: string[] = [];
     let refusal: unknown = null;
-    const outcomes = await Promise.all(failed.map(job => retryFailedJob(job.id, askOnce).catch(error => {
-      refusal ??= error;
-      return 'refused' as const;
-    })));
+    const outcomes = await Promise.all(
+      failed.map((job) =>
+        retryFailedJob(job.id, askOnce).catch((error) => {
+          refusal ??= error;
+          return 'refused' as const;
+        })
+      )
+    );
     const requeued = failed.filter((_, i) => outcomes[i] === 'queued');
-    startBatch(requeued.map(job => ({key: job.id, filename: job.filename || job.id, jobId: job.id})));
+    startBatch(
+      requeued.map((job) => ({ key: job.id, filename: job.filename || job.id, jobId: job.id }))
+    );
     for (const job of requeued) {
       const filename = job.filename || job.label || job.id;
-      jobs.set(job.id, {filename, status: 'queued', hasJob: true, ...(adoptedIds.has(job.id) ? {adopted: true as const} : {})});
+      jobs.set(job.id, {
+        filename,
+        status: 'queued',
+        hasJob: true,
+        ...(adoptedIds.has(job.id) ? { adopted: true as const } : {}),
+      });
       queued.push(job.id);
-      emit({type: 'retried', id: job.id});
+      emit({ type: 'retried', id: job.id });
       watch(job.id, filename);
     }
-    failed.forEach((job, i) => { if (outcomes[i] === 'done') emit({type: 'done', id: job.id}); });
+    failed.forEach((job, i) => {
+      if (outcomes[i] === 'done') emit({ type: 'done', id: job.id });
+    });
     if (Boolean(refusal)) throw refusal;
     return queued;
   },
 
   /** The summary of the last batch to finish, until it is dismissed or another batch starts. */
-  finishedBatch(): BatchSummary | null { return finishedBatch; },
+  finishedBatch(): BatchSummary | null {
+    return finishedBatch;
+  },
 
   /** True while a batch has files still uploading or analyzing. */
-  batchRunning(): boolean { return batch !== null; },
+  batchRunning(): boolean {
+    return batch !== null;
+  },
 
   /** True when the job belongs to the running batch or the finished one, whose summary reports it. */
   inBatch(jobId: string): boolean {
-    if (batch && (batch.files.has(jobId) || [...batch.files.values()].some(file => file.jobId === jobId))) return true;
+    if (
+      batch &&
+      (batch.files.has(jobId) || [...batch.files.values()].some((file) => file.jobId === jobId))
+    )
+      return true;
     return !!finishedBatch && finishedBatch.failedIds.includes(jobId);
   },
 
   dismissBatch() {
     if (!finishedBatch) return;
     finishedBatch = null;
-    emit({type: 'changed'});
+    emit({ type: 'changed' });
   },
 };

@@ -9,7 +9,9 @@ const heapBytes = 286e6;
 
 /** An edited transcript as the Python rule stores it. */
 const edited = {
-  schema: 1, edited_at: '2026-11-01T10:00:00+00:00', consumed_by: null,
+  schema: 1,
+  edited_at: '2026-11-01T10:00:00+00:00',
+  consumed_by: null,
   whisper_words: [{ text: 'hello', start: 0, end: 0.8 }],
   words: [{ text: 'hi', start: 0, end: 0.8, changed: true }],
 };
@@ -17,7 +19,11 @@ const edited = {
 test('saving words sends the stored edit, the report and the words, and accepts only an edit result', async () => {
   const { runtime, workers } = setup();
   const words = [{ text: 'hi' }, { text: 'there', start: 0.8, end: 1.2 }];
-  const saved = runtime.editTranscript({ previous: edited as never, result: report as never, words });
+  const saved = runtime.editTranscript({
+    previous: edited as never,
+    result: report as never,
+    words,
+  });
   await flush();
   const { request, bytes } = workers[0].messages[0];
   assert.equal(request.type, 'edit-transcript');
@@ -34,7 +40,7 @@ test('saving words sends the stored edit, the report and the words, and accepts 
   runtime.dispose();
 });
 
-test('an analysis with the person\'s words carries their edited transcript to the worker', async () => {
+test("an analysis with the person's words carries their edited transcript to the worker", async () => {
   const { runtime, workers } = setup();
   const analysis = runtime.analyze({ ...task('rerun'), editedTranscript: edited as never });
   const plain = runtime.analyze(task('plain'));
@@ -54,11 +60,23 @@ test('the worker saves words with the Python edit entry and answers a refused ed
   const events: any[] = [];
   const globals = new Map<string, unknown>();
   const calls: Array<{ code: string; input: unknown }> = [];
-  const answers = [JSON.stringify(edited), JSON.stringify({ error: { code: 'validation_failed', message: 'This recording has no transcript to edit.' } })];
+  const answers = [
+    JSON.stringify(edited),
+    JSON.stringify({
+      error: { code: 'validation_failed', message: 'This recording has no transcript to edit.' },
+    }),
+  ];
   const context: Record<string, any> = {
-    ArrayBuffer, Uint8Array, URL, crypto, TextEncoder, TextDecoder,
+    ArrayBuffer,
+    Uint8Array,
+    URL,
+    crypto,
+    TextEncoder,
+    TextDecoder,
     testPython: {
-      FS: {}, globals, _module: { HEAP8: { length: heapBytes } },
+      FS: {},
+      globals,
+      _module: { HEAP8: { length: heapBytes } },
       runPythonAsync: async (code: string) => {
         if (code.includes('gc.collect')) return undefined;
         calls.push({ code, input: JSON.parse(globals.get('_browser_input') as string) });
@@ -69,8 +87,22 @@ test('the worker saves words with the Python edit entry and answers a refused ed
   };
   runInNewContext(await bundledWorker(), context);
   const words = [{ text: 'hi', start: 0, end: 0.8 }];
-  const send = (id: string) => context.onmessage({ data: { request: { version: 1, requestId: id, jobId: id, generation: 0, type: 'edit-transcript',
-    previous: null, result: report, words }, manifestUrl: 'https://example.test/runtime.json' } });
+  const send = (id: string) =>
+    context.onmessage({
+      data: {
+        request: {
+          version: 1,
+          requestId: id,
+          jobId: id,
+          generation: 0,
+          type: 'edit-transcript',
+          previous: null,
+          result: report,
+          words,
+        },
+        manifestUrl: 'https://example.test/runtime.json',
+      },
+    });
   send('save');
   await flush();
   send('refused');
@@ -78,8 +110,17 @@ test('the worker saves words with the Python edit entry and answers a refused ed
 
   assert.match(calls[0].code, /from browser_entry import edit_transcript_json/);
   assert.deepEqual(calls[0].input, { previous: null, result: report, words });
-  const terminals = events.filter(event => event.type !== 'ready' && event.type !== 'progress');
-  assert.deepEqual(terminals.map(event => [event.requestId, event.type]), [['save', 'edit-transcript-result'], ['refused', 'error']]);
-  assert.deepEqual({ ...terminals[1].error }, { code: 'validation_failed', message: 'This recording has no transcript to edit.' });
+  const terminals = events.filter((event) => event.type !== 'ready' && event.type !== 'progress');
+  assert.deepEqual(
+    terminals.map((event) => [event.requestId, event.type]),
+    [
+      ['save', 'edit-transcript-result'],
+      ['refused', 'error'],
+    ]
+  );
+  assert.deepEqual(
+    { ...terminals[1].error },
+    { code: 'validation_failed', message: 'This recording has no transcript to edit.' }
+  );
   assert.equal(globals.size, 0);
 });

@@ -4,7 +4,9 @@ import figma from 'figma';
 
 const instance = figma.selectedInstance;
 const metric = instance.getEnum('Metric', {
-  Pitch: 'pitch', Resonance: 'resonance', Expressiveness: 'expressiveness',
+  Pitch: 'pitch',
+  Resonance: 'resonance',
+  Expressiveness: 'expressiveness',
 });
 const status = instance.getEnum('Status', {
   In: { value: 'insideValue', band: 'band' },

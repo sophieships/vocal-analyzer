@@ -12,11 +12,18 @@ function evaluates() {
 
 async function probe() {
   const source = 'export default new Function("return true")();';
-  const blobModule = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
-    .then(module => module.default ? 'evaluates' : 'refuses eval', error => `refused: ${error.name}`);
-  const webAssembly = await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(() => true, () => false);
+  const blobModule = await import(
+    URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+  ).then(
+    (module) => (module.default ? 'evaluates' : 'refuses eval'),
+    (error) => `refused: ${error.name}`
+  );
+  const webAssembly = await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(
+    () => true,
+    () => false
+  );
   return { eval: evaluates(), blobModule, webAssembly };
 }
 
-if (typeof WorkerGlobalScope !== 'undefined') probe().then(result => postMessage(result));
+if (typeof WorkerGlobalScope !== 'undefined') probe().then((result) => postMessage(result));
 else globalThis.pyodidePolicyProbe = probe();

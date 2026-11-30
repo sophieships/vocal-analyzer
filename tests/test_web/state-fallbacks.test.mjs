@@ -6,9 +6,12 @@ import { moduleCode } from './realtime-ui-fixture.mjs';
 
 async function machineOptions(path, create, ...args) {
   const sandbox = {};
-  runInNewContext(await moduleCode(path, {
-    '../shared/machine': 'export const createMachine = options => options;',
-  }), sandbox);
+  runInNewContext(
+    await moduleCode(path, {
+      '../shared/machine': 'export const createMachine = options => options;',
+    }),
+    sandbox
+  );
   return sandbox.subject[create](...args);
 }
 
@@ -27,12 +30,21 @@ test('reloading an unknown reading state leaves it in place', async () => {
 });
 
 test('an unknown saved take state starts no effects', async () => {
-  const { scopes } = await machineOptions('web/app/practice/saved-take-machine.ts', 'createSavedTakeMachine', () => {});
+  const { scopes } = await machineOptions(
+    'web/app/practice/saved-take-machine.ts',
+    'createSavedTakeMachine',
+    () => {}
+  );
   assert.deepEqual(Array.from(scopes({ kind: 'unexpected' })), []);
 });
 
 test('an unknown editing state starts no effects', async () => {
-  const { scopes } = await machineOptions('web/app/studio/editing-machine.ts', 'editingMachine', null, async () => null);
+  const { scopes } = await machineOptions(
+    'web/app/studio/editing-machine.ts',
+    'editingMachine',
+    null,
+    async () => null
+  );
   assert.deepEqual(Array.from(scopes({ kind: 'unexpected' })), []);
 });
 

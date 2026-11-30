@@ -3,7 +3,11 @@
 import figma from 'figma';
 
 const instance = figma.selectedInstance;
-const direction = instance.getEnum('Direction', { Toward: 'toward', Away: 'away', Steady: 'steady' });
+const direction = instance.getEnum('Direction', {
+  Toward: 'toward',
+  Away: 'away',
+  Steady: 'steady',
+});
 
 export default {
   id: 'delta',

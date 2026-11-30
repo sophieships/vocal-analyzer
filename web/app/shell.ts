@@ -29,11 +29,15 @@ let transportShown = false;
 let selectBarShown = false;
 
 function syncTabs(route: string) {
-  tabs.root.hidden = (transportShown && route === 'practice') || (selectBarShown && route === 'recordings');
+  tabs.root.hidden =
+    (transportShown && route === 'practice') || (selectBarShown && route === 'recordings');
 }
 
 function syncHeaderState(route: Route) {
-  top.setState(running ? 'running' : back ? 'back' : scrolled ? 'scrolled' : 'rest', ROUTES[route].label);
+  top.setState(
+    running ? 'running' : back ? 'back' : scrolled ? 'scrolled' : 'rest',
+    ROUTES[route].label
+  );
   document.documentElement.dataset.header = scrolled && !back && !running ? 'scrolled' : 'rest';
 }
 
@@ -42,15 +46,22 @@ function syncHeaderState(route: Route) {
 // below checks for it. A view that draws its heading again detaches the observed one, which the
 // observer reports; it then follows the new heading.
 let observed: Element | null = null;
-const headingObserver = typeof IntersectionObserver === 'function'
-  ? new IntersectionObserver((entries) => {
-    const entry = entries[entries.length - 1];
-    if (!entry.target.isConnected) { followHeading(parseRoute().route); return; }
-    const box = entry.boundingClientRect;
-    scrolled = !entry.isIntersecting && box.height > 0 && box.top < entry.rootBounds!.top;
-    syncHeaderState(parseRoute().route);
-  }, { rootMargin: '-56px 0px 0px 0px' })
-  : null;
+const headingObserver =
+  typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry.target.isConnected) {
+            followHeading(parseRoute().route);
+            return;
+          }
+          const box = entry.boundingClientRect;
+          scrolled = !entry.isIntersecting && box.height > 0 && box.top < entry.rootBounds!.top;
+          syncHeaderState(parseRoute().route);
+        },
+        { rootMargin: '-56px 0px 0px 0px' }
+      )
+    : null;
 function followHeading(route: Route) {
   const heading = document.getElementById(ROUTES[route].viewId)?.querySelector('h1') || null;
   if (!headingObserver || heading === observed) return;
@@ -75,7 +86,8 @@ function syncTheme() {
 }
 
 // The browser build's offline notice, at the top of the surface (components/offline-notice.ts).
-const offline = applicationMode === 'browser' ? offlineNoticeSlot(top.root, () => navigator.onLine) : null;
+const offline =
+  applicationMode === 'browser' ? offlineNoticeSlot(top.root, () => navigator.onLine) : null;
 function syncConnection() {
   side.setOffline(!navigator.onLine);
   top.setOffline(!navigator.onLine);
@@ -84,10 +96,20 @@ function syncConnection() {
 
 window.addEventListener('hashchange', applyRoute);
 // A view that drew no heading yet when its route opened is followed once the page scrolls.
-window.addEventListener('scroll', () => {
-  if (!observed?.isConnected) { followHeading(parseRoute().route); return; }
-  if (scrolled && observed.getBoundingClientRect().height === 0) { scrolled = false; syncHeaderState(parseRoute().route); }
-}, { passive: true });
+window.addEventListener(
+  'scroll',
+  () => {
+    if (!observed?.isConnected) {
+      followHeading(parseRoute().route);
+      return;
+    }
+    if (scrolled && observed.getBoundingClientRect().height === 0) {
+      scrolled = false;
+      syncHeaderState(parseRoute().route);
+    }
+  },
+  { passive: true }
+);
 window.addEventListener('va-theme-change', syncTheme);
 window.addEventListener('online', syncConnection);
 window.addEventListener('offline', syncConnection);
@@ -123,7 +145,9 @@ export const shell = {
     syncHeaderState(parseRoute().route);
   },
   /** Focuses the phone header's Back while it shows. */
-  focusBack() { top.focusBack(); },
+  focusBack() {
+    top.focusBack();
+  },
   /** The phone header's Running state shows `content`; null returns to the page's own state. */
   setHeaderSlot(content: Node | null) {
     running = content !== null;

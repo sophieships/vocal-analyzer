@@ -22,18 +22,18 @@ import type { PracticeUI } from './types';
 
 export function showRecap(surface: PracticeSurface) {
   const { state, ui } = surface;
-  ui.gaugePanel.style.display = "none";
-  ui.recapPanel.style.display = "";
-  ui.main.setAttribute("data-recap", "");
+  ui.gaugePanel.style.display = 'none';
+  ui.recapPanel.style.display = '';
+  ui.main.setAttribute('data-recap', '');
   renderSessionPlan(state, ui); // the rail locks while the recap decision pends
   syncTransport(surface);
 }
 
 export function showGauges(surface: PracticeSurface) {
   const { state, ui } = surface;
-  ui.recapPanel.style.display = "none";
-  ui.main.removeAttribute("data-recap");
-  ui.gaugePanel.style.display = "";
+  ui.recapPanel.style.display = 'none';
+  ui.main.removeAttribute('data-recap');
+  ui.gaugePanel.style.display = '';
   syncTransport(surface);
   renderSessionPlan(state, ui); // re-render the rail with the current lock state
 }
@@ -47,25 +47,34 @@ export function showGauges(surface: PracticeSurface) {
 export function syncTransport(surface: PracticeSurface) {
   const { state, ui } = surface;
   const btn = ui.transportBtn;
-  const kind = takeKind(state), running = takeLive(state), deciding = recapPending(state);
+  const kind = takeKind(state),
+    running = takeLive(state),
+    deciding = recapPending(state);
   ui.transport.setRunning(running);
-  btn.disabled = ['starting', 'stopping', 'recap'].includes(kind) || (!running && registry.transportLocked(state));
-  btn.title = deciding ? "Save or discard the finished take first" : "";
+  btn.disabled =
+    ['starting', 'stopping', 'recap'].includes(kind) ||
+    (!running && registry.transportLocked(state));
+  btn.title = deciding ? 'Save or discard the finished take first' : '';
   const live = running || kind === 'starting';
-  if (live) ui.main.setAttribute("data-take", "live");
-  else ui.main.removeAttribute("data-take");
+  if (live) ui.main.setAttribute('data-take', 'live');
+  else ui.main.removeAttribute('data-take');
   const docked = live || deciding;
-  ui.transport.root.toggleAttribute("data-docked", docked);
+  ui.transport.root.toggleAttribute('data-docked', docked);
   // The recap's Discard and Save take the circle's and the right end's place while the recap shows;
   // an interruption notice before it carries its own actions.
-  ui.transport.root.toggleAttribute("data-recap", deciding && ui.main.hasAttribute("data-recap"));
+  ui.transport.root.toggleAttribute('data-recap', deciding && ui.main.hasAttribute('data-recap'));
   shell.setTransport(docked, live);
   // A guided take's Running header is the session header, which opens the session sheet.
   const guided = !!state.sessionMachine && !state.sessionMachine.view().free;
-  if (running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? "Free practice");
+  if (running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? 'Free practice');
   renderSessionHeader(state, ui);
-  shell.setHeaderSlot(running && window.location.hash === "#practice"
-    ? (guided ? ui.runningSessionHeader.root : ui.runningHeader.root) : null);
+  shell.setHeaderSlot(
+    running && window.location.hash === '#practice'
+      ? guided
+        ? ui.runningSessionHeader.root
+        : ui.runningHeader.root
+      : null
+  );
   // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
   surface.microphone.follow(!docked);
   syncTransportStatus(surface);
@@ -143,7 +152,9 @@ export function persistExposure(surface: PracticeSurface) {
   if (!state.take) return;
   if (run.takeExposure) copyExposure(state.take, run.takeExposure);
   if (run.takeWriter) {
-    void run.takeWriter.update({ context: state.take }).catch(error => surface.setStatus(errorMessage(error)));
+    void run.takeWriter
+      .update({ context: state.take })
+      .catch((error) => surface.setStatus(errorMessage(error)));
   }
   surface.fading.applyFeedbackMode();
 }
@@ -195,13 +206,13 @@ export function resetTransport(surface: PracticeSurface, msg: string) {
   syncTransport(surface);
   renderSessionPlan(state, ui);
   // syncTransport wrote Ready's own caption; a message replaces it until the next state change.
-  if (msg && msg !== "Ready") surface.setStatus(msg);
+  if (msg && msg !== 'Ready') surface.setStatus(msg);
 }
 
 // Delete a held take's WAV/job. On failure the job lingers until the
 // server watchdog reaps it — log loudly, never block the next take.
 export function deleteHeldJob(jobId: string) {
   application.deleteSession(jobId).catch(function (err) {
-    console.error("Practice discard failed to delete the held take", err);
+    console.error('Practice discard failed to delete the held take', err);
   });
 }

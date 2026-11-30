@@ -5,7 +5,14 @@ import { bandStatus, bandStatusText, bandWidthSt, distanceText } from '../../web
 // Expected boundaries are worked by hand: a Hz band's near zone runs from
 // low / 2^(m/12) to high * 2^(m/12); 2^(1/12) = 1.059463, 2^(1/24) = 1.029302.
 
-function state(metric: string, value: number, low: number, high: number, margin?: number, tolerance?: number) {
+function state(
+  metric: string,
+  value: number,
+  low: number,
+  high: number,
+  margin?: number,
+  tolerance?: number
+) {
   var status = bandStatus(metric, value, { low: low, high: high }, margin, tolerance);
   return status && status.state;
 }
@@ -70,7 +77,11 @@ test('resonance 1100-1175 Hz has near boundaries at 1068.685135 and 1209.430128 
 });
 
 test('within the tolerance of an edge, on either side, reads at the edge', () => {
-  assert.deepEqual(bandStatus('expressiveness', 3.1, { low: 3, high: 6 }, 0.5, 0.2), { state: 'edge', side: null, distance: 0 });
+  assert.deepEqual(bandStatus('expressiveness', 3.1, { low: 3, high: 6 }, 0.5, 0.2), {
+    state: 'edge',
+    side: null,
+    distance: 0,
+  });
   var under = bandStatus('expressiveness', 2.8, { low: 3, high: 6 }, 0.5, 0.2);
   assert.equal(under && under.state, 'edge');
   assert.equal(under && under.side, 'under');
@@ -95,19 +106,37 @@ test('a missing value or band gives no status', () => {
 test('status wording names the state, the distance and the side', () => {
   var band = { low: 165, high: 255 };
   assert.equal(bandStatusText(bandStatus('pitch', 200, band, 1)!, 'Hz'), 'inside your band');
-  assert.equal(bandStatusText(bandStatus('pitch', 254, band, 1, 2)!, 'Hz'), 'at the edge of your band');
-  assert.equal(bandStatusText(bandStatus('pitch', 155.8, band, 1)!, 'Hz'), 'near your band, 9 Hz under');
+  assert.equal(
+    bandStatusText(bandStatus('pitch', 254, band, 1, 2)!, 'Hz'),
+    'at the edge of your band'
+  );
+  assert.equal(
+    bandStatusText(bandStatus('pitch', 155.8, band, 1)!, 'Hz'),
+    'near your band, 9 Hz under'
+  );
   assert.equal(bandStatusText(bandStatus('pitch', 119, band, 1)!, 'Hz'), '46 Hz under your band');
   assert.equal(bandStatusText(bandStatus('pitch', 290, band, 1)!, 'Hz'), '35 Hz over your band');
-  assert.equal(bandStatusText(bandStatus('pitch', 164.6, band, 1)!, 'Hz'), 'near your band, just under');
+  assert.equal(
+    bandStatusText(bandStatus('pitch', 164.6, band, 1)!, 'Hz'),
+    'near your band, just under'
+  );
   assert.equal(bandStatusText(bandStatus('pitch', 164.8, band)!, 'Hz'), 'just under your band');
-  assert.equal(bandStatusText(bandStatus('expressiveness', 2.4, { low: 3, high: 6 }, 0.5)!, 'ST'), '0.6 ST under your band');
+  assert.equal(
+    bandStatusText(bandStatus('expressiveness', 2.4, { low: 3, high: 6 }, 0.5)!, 'ST'),
+    '0.6 ST under your band'
+  );
 });
 
 test('low confidence puts "about" before the number and keeps the state', () => {
   var band = { low: 165, high: 255 };
-  assert.equal(bandStatusText(bandStatus('pitch', 119, band, 1)!, 'Hz', true), 'about 46 Hz under your band');
-  assert.equal(bandStatusText(bandStatus('pitch', 160, band, 1)!, 'Hz', true), 'near your band, about 5 Hz under');
+  assert.equal(
+    bandStatusText(bandStatus('pitch', 119, band, 1)!, 'Hz', true),
+    'about 46 Hz under your band'
+  );
+  assert.equal(
+    bandStatusText(bandStatus('pitch', 160, band, 1)!, 'Hz', true),
+    'near your band, about 5 Hz under'
+  );
   assert.equal(bandStatusText(bandStatus('pitch', 200, band, 1)!, 'Hz', true), 'inside your band');
 });
 

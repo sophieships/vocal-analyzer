@@ -23,7 +23,12 @@ export type Transcript = Contracts['Transcript'];
 
 /** Why candidate inference stopped; a cancelled run rejects with an `AbortError` instead. */
 export type TranscriptionFailureCode =
-  | 'invalid_input' | 'model_mismatch' | 'load_failed' | 'invalid_output' | 'resource_limit' | 'runtime_error';
+  | 'invalid_input'
+  | 'model_mismatch'
+  | 'load_failed'
+  | 'invalid_output'
+  | 'resource_limit'
+  | 'runtime_error';
 
 export type TranscriptionRequest =
   | { type: 'load'; model: Uint8Array; runtimeUrl: string }
@@ -35,7 +40,10 @@ export type TranscriptionResponse =
   | { type: 'error'; code: TranscriptionFailureCode; message: string };
 
 export class TranscriptionFailure extends Error {
-  constructor(public readonly code: TranscriptionFailureCode, message: string) {
+  constructor(
+    public readonly code: TranscriptionFailureCode,
+    message: string
+  ) {
     super(message);
     this.name = 'TranscriptionFailure';
   }
@@ -43,15 +51,25 @@ export class TranscriptionFailure extends Error {
 
 export function validateSpeechSamples(samples: Float32Array): void {
   if (!samples.length || samples.length > TRANSCRIPTION_CANDIDATE.maxSeconds * 16_000) {
-    throw new TranscriptionFailure('invalid_input',
-      'Transcription candidate requires 0 < duration <= 30 seconds at 16000 Hz.');
+    throw new TranscriptionFailure(
+      'invalid_input',
+      'Transcription candidate requires 0 < duration <= 30 seconds at 16000 Hz.'
+    );
   }
   if (samples.some((value) => !Number.isFinite(value) || Math.abs(value) > 1)) {
-    throw new TranscriptionFailure('invalid_input', 'Transcription requires finite normalized mono PCM.');
+    throw new TranscriptionFailure(
+      'invalid_input',
+      'Transcription requires finite normalized mono PCM.'
+    );
   }
 }
 
-interface CandidateWord { text: string; start: number; end: number; confidence: null }
+interface CandidateWord {
+  text: string;
+  start: number;
+  end: number;
+  confidence: null;
+}
 
 /** The candidate runtime's raw output as the shared transcript. Its timing gate is stricter
  * than the shared interval rule: each word has positive length, ends within `duration` and
@@ -61,21 +79,39 @@ interface CandidateWord { text: string; start: number; end: number; confidence: 
  * engine/transcript_cleanup.py `kept_words`. */
 export function validateTranscription(value: unknown, duration: number): Transcript {
   const result = value as { text?: unknown; language?: unknown; words?: CandidateWord[] } | null;
-  if (!result || typeof result.text !== 'string' || result.language !== 'en' || !Array.isArray(result.words)) {
+  if (
+    !result ||
+    typeof result.text !== 'string' ||
+    result.language !== 'en' ||
+    !Array.isArray(result.words)
+  ) {
     throw new TranscriptionFailure('invalid_output', 'Invalid structured Whisper result.');
   }
   let previousEnd = 0;
   const segments = result.words.map((word, i) => {
-    if (!word || typeof word.text !== 'string' || !word.text.trim() ||
-        !Number.isFinite(word.start) || !Number.isFinite(word.end) ||
-        word.start < previousEnd || word.end <= word.start || word.end > duration ||
-        word.confidence !== null) {
-      throw new TranscriptionFailure('invalid_output',
-        `Whisper timing quality gate failed at ${JSON.stringify(word)} (previous end ${previousEnd}, duration ${duration}).`);
+    if (
+      !word ||
+      typeof word.text !== 'string' ||
+      !word.text.trim() ||
+      !Number.isFinite(word.start) ||
+      !Number.isFinite(word.end) ||
+      word.start < previousEnd ||
+      word.end <= word.start ||
+      word.end > duration ||
+      word.confidence !== null
+    ) {
+      throw new TranscriptionFailure(
+        'invalid_output',
+        `Whisper timing quality gate failed at ${JSON.stringify(word)} (previous end ${previousEnd}, duration ${duration}).`
+      );
     }
     previousEnd = word.end;
-    return { text: word.text.trim(), start: word.start, end: word.end,
-      ...(i && !/^\s/.test(word.text) ? { joins_previous: true } : {}) };
+    return {
+      text: word.text.trim(),
+      start: word.start,
+      end: word.end,
+      ...(i && !/^\s/.test(word.text) ? { joins_previous: true } : {}),
+    };
   });
   return validate('Transcript', {
     full_text: result.text.trim(),
@@ -95,5 +131,6 @@ export const BROWSER_ALIGNMENT_CAPABILITY = {
   backend: null,
   model: null,
   method: null,
-  message: 'Browser phoneme alignment has not passed the labeled-speech quality and resource gates.',
+  message:
+    'Browser phoneme alignment has not passed the labeled-speech quality and resource gates.',
 } as const;

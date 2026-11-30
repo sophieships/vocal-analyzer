@@ -21,27 +21,38 @@ function supportText(seconds: number) {
 }
 
 function unavailableCaption(reason: string | null | undefined) {
-  return reason === "short_support"
-    ? "Too little voice to measure: under half a second."
-    : "Not measured for this take.";
+  return reason === 'short_support'
+    ? 'Too little voice to measure: under half a second.'
+    : 'Not measured for this take.';
 }
 
 /** The take's Resonance (F1–F3) as a Stat cell in `unit`; a session without the summary reads "Not measured for this take.". */
 export function savedResonance(session: Contracts['Session'], unit: string): HTMLElement {
   const summary = session.result?.resonance_f1_f3?.summary;
   if (summary && summary.value_hz != null) {
-    return statCell({ label: LABEL, metric: 'resonance',
+    return statCell({
+      label: LABEL,
+      metric: 'resonance',
       value: resonanceText(summary.value_hz, unit),
-      caption: "The middle value over " + supportText(summary.support_s) + " of your voice." });
+      caption: 'The middle value over ' + supportText(summary.support_s) + ' of your voice.',
+    });
   }
-  return statCell({ label: LABEL, metric: 'resonance', placeholder: true,
-    value: PLACEHOLDER + " " + resonanceUnitLabel(unit), caption: unavailableCaption(summary?.unavailable_reason) });
+  return statCell({
+    label: LABEL,
+    metric: 'resonance',
+    placeholder: true,
+    value: PLACEHOLDER + ' ' + resonanceUnitLabel(unit),
+    caption: unavailableCaption(summary?.unavailable_reason),
+  });
 }
 
 /** The body shown when the take's result could not be read; Retry reads it again. */
 export function savedResonanceFailed(onRetry: () => void): HTMLElement {
-  return el('div', { class: 'va-saved-card__failed', children: [
-    el('p', { text: "Couldn't load the take's resonance." }),
-    button({ label: "Retry", kind: 'secondary', dense: true, onPress: onRetry }),
-  ] });
+  return el('div', {
+    class: 'va-saved-card__failed',
+    children: [
+      el('p', { text: "Couldn't load the take's resonance." }),
+      button({ label: 'Retry', kind: 'secondary', dense: true, onPress: onRetry }),
+    ],
+  });
 }

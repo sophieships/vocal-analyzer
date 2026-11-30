@@ -31,8 +31,10 @@ if (mode === 'write') {
   writeFileSync(PIN, pinSource(bytes));
 } else {
   const problems = [];
-  if (!readFileSync(MODULE).equals(bytes)) problems.push(`${MODULE} differs from the module built at ${built}.`);
-  if (readFileSync(PIN, 'utf8') !== pinSource(bytes)) problems.push(`${PIN} does not pin the built module.`);
+  if (!readFileSync(MODULE).equals(bytes))
+    problems.push(`${MODULE} differs from the module built at ${built}.`);
+  if (readFileSync(PIN, 'utf8') !== pinSource(bytes))
+    problems.push(`${PIN} does not pin the built module.`);
   if (problems.length) {
     console.error([...problems, 'Run `make rust-wasm-pin` and commit both files.'].join('\n'));
     process.exit(1);

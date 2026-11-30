@@ -8,7 +8,8 @@ import { bundledWorker, FakeWorker, flush, report, setup, task } from './browser
 
 /** WebAssembly memory after an analysis of a 10 s take. */
 const heapBytes = 286e6;
-const cancelled = (error: unknown) => error instanceof ApplicationError && error.code === 'CANCELLED';
+const cancelled = (error: unknown) =>
+  error instanceof ApplicationError && error.code === 'CANCELLED';
 
 test('serializes analyses and transfers disposable bytes while preserving source input', async () => {
   const { runtime, workers } = setup();
@@ -61,7 +62,9 @@ test('cancel/retry recreates worker and rejects stale delivery even with same st
   assert.equal(workers[0].terminated, true);
   const b = runtime.analyze(task('one'));
   await flush();
-  staleHandler({ data: { ...staleRequest, type: 'result', result: report, artifacts: [], heapBytes } } as MessageEvent);
+  staleHandler({
+    data: { ...staleRequest, type: 'result', result: report, artifacts: [], heapBytes },
+  } as MessageEvent);
   workers[1].event({ type: 'result', result: report, artifacts: [], heapBytes });
   assert.deepEqual(await b, report);
   runtime.dispose();
@@ -107,17 +110,27 @@ test('live reservation waits for active analysis and holds queued batch until re
   runtime.dispose();
 });
 
-test('a worker silent for ten minutes fails its analysis, and queued work and live capture go on', async t => {
+test('a worker silent for ten minutes fails its analysis, and queued work and live capture go on', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { runtime, workers } = setup();
   const hung = runtime.analyze(task('one'));
   const failures: unknown[] = [];
-  hung.catch(error => { failures.push(error); });
+  hung.catch((error) => {
+    failures.push(error);
+  });
   const queued = runtime.analyze(task('two'));
   const lease = runtime.reserveLive();
   await flush();
   t.mock.timers.tick(599_999);
-  workers[0].event({ type: 'progress', progress: { phase: 'analyzing', fraction: 0.25, message: 'Extracting pitch, formants, HNR...', filename: 'voice.wav' } });
+  workers[0].event({
+    type: 'progress',
+    progress: {
+      phase: 'analyzing',
+      fraction: 0.25,
+      message: 'Extracting pitch, formants, HNR...',
+      filename: 'voice.wav',
+    },
+  });
   t.mock.timers.tick(599_999);
   await flush();
   assert.equal(failures.length, 0, 'each worker event restarts the limit');
@@ -138,7 +151,9 @@ test('a worker silent for ten minutes fails its analysis, and queued work and li
 test('a lease released as reusable keeps its worker for queued work; a crash while idle drops it', async () => {
   const { runtime, workers } = setup();
   const live = await runtime.reserveLive();
-  live.worker.onmessage = () => { throw new Error('the live handler outlived its lease'); };
+  live.worker.onmessage = () => {
+    throw new Error('the live handler outlived its lease');
+  };
   const a = runtime.analyze(task('one'));
   await flush();
   assert.equal(workers[0].messages.length, 0, 'queued work waits for the lease');
@@ -163,9 +178,17 @@ test('a lease released as reusable keeps its worker for queued work; a crash whi
 test('an analysis that fails to load the runtime package reports the package failure', async () => {
   let failures = 0;
   const workers: FakeWorker[] = [];
-  const runtime = new BrowserAnalysisRuntime({ manifestUrl: 'https://example.test/runtime/manifest.json',
-    onPackageFailure: () => { failures += 1; },
-    createWorker: () => { const worker = new FakeWorker(); workers.push(worker); return worker; } });
+  const runtime = new BrowserAnalysisRuntime({
+    manifestUrl: 'https://example.test/runtime/manifest.json',
+    onPackageFailure: () => {
+      failures += 1;
+    },
+    createWorker: () => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker;
+    },
+  });
   const engine = runtime.analyze(task('one'));
   const rejectedEngine = assert.rejects(engine, /Praat failed/);
   await flush();
@@ -175,7 +198,10 @@ test('an analysis that fails to load the runtime package reports the package fai
   const load = runtime.analyze(task('two'));
   const rejectedLoad = assert.rejects(load, /integrity check failed/);
   await flush();
-  workers[1].event({ type: 'error', error: { code: 'PACKAGE_FAILURE', message: 'Package integrity check failed: pyodide.asm.wasm' } });
+  workers[1].event({
+    type: 'error',
+    error: { code: 'PACKAGE_FAILURE', message: 'Package integrity check failed: pyodide.asm.wasm' },
+  });
   await rejectedLoad;
   assert.equal(failures, 1);
   assert.equal(workers[1].terminated, true);
@@ -233,7 +259,10 @@ test('live reservations made while the worker is leased wait their turn; an abor
   const withdrawn = runtime.reserveLive(abort.signal);
   const rejected = assert.rejects(withdrawn, cancelled);
   let granted = false;
-  const second = runtime.reserveLive().then(lease => { granted = true; return lease; });
+  const second = runtime.reserveLive().then((lease) => {
+    granted = true;
+    return lease;
+  });
   abort.abort();
   await rejected;
   await flush();
@@ -254,18 +283,35 @@ test('incompatible runtime fails before fetching or executing application assets
   globalThis.fetch = async (url) => {
     calls.push(String(url));
     return Response.json({
-      schema_version: 1, runtime_id: 'incompatible',
-      versions: { pyodide: '0.1', python: '3.13.2', numpy: '2.2.5', parselmouth: '0.4.7', praat: '6.1.38' },
+      schema_version: 1,
+      runtime_id: 'incompatible',
+      versions: {
+        pyodide: '0.1',
+        python: '3.13.2',
+        numpy: '2.2.5',
+        parselmouth: '0.4.7',
+        praat: '6.1.38',
+      },
       pyodide: { index_url: 'pyodide/', files: [asset('pyodide/pyodide.mjs')] },
       parselmouth: asset('parselmouth.whl'),
-      application: { ...asset('application.zip'), source_revision: 'test', worker_protocol_version: 1 },
-      source: asset('source.tar.gz'), build_record: asset('build.json'),
+      application: {
+        ...asset('application.zip'),
+        source_revision: 'test',
+        worker_protocol_version: 1,
+      },
+      source: asset('source.tar.gz'),
+      build_record: asset('build.json'),
     });
   };
   try {
-    await assert.rejects(getRuntime('https://example.test/manifest.json'), error => error instanceof ApplicationError && error.code === 'PACKAGE_FAILURE');
+    await assert.rejects(
+      getRuntime('https://example.test/manifest.json'),
+      (error) => error instanceof ApplicationError && error.code === 'PACKAGE_FAILURE'
+    );
     assert.deepEqual(calls, ['https://example.test/manifest.json']);
-  } finally { globalThis.fetch = originalFetch; }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('a runtime file that fails its integrity check is reported as a package failure', async () => {
@@ -274,19 +320,48 @@ test('a runtime file that fails its integrity check is reported as a package fai
   const { getRuntime }: typeof import('../../web/app/worker/runtime') = await import(url.href);
   const originalFetch = globalThis.fetch;
   const asset = (path: string) => ({ path, sha256: 'a'.repeat(64), size_bytes: 1 });
-  const files = ['pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json', 'numpy-2.2.5-cp313-cp313-pyodide_2025_0_wasm32.whl'];
-  globalThis.fetch = async (url) => String(url).endsWith('/manifest.json') ? Response.json({
-    schema_version: 1, runtime_id: 'damaged',
-    versions: { pyodide: '0.29.5', python: '3.13.2', numpy: '2.2.5', parselmouth: '0.4.7', praat: '6.1.38' },
-    pyodide: { index_url: 'pyodide/', files: files.map(name => asset(`pyodide/${name}`)) },
-    parselmouth: asset('parselmouth.whl'),
-    application: { ...asset('application.zip'), source_revision: 'test', worker_protocol_version: 1 },
-    source: asset('source.tar.gz'), build_record: asset('build.json'),
-  }) : new Response(new Uint8Array([1]));
+  const files = [
+    'pyodide.mjs',
+    'pyodide.asm.js',
+    'pyodide.asm.wasm',
+    'python_stdlib.zip',
+    'pyodide-lock.json',
+    'numpy-2.2.5-cp313-cp313-pyodide_2025_0_wasm32.whl',
+  ];
+  globalThis.fetch = async (url) =>
+    String(url).endsWith('/manifest.json')
+      ? Response.json({
+          schema_version: 1,
+          runtime_id: 'damaged',
+          versions: {
+            pyodide: '0.29.5',
+            python: '3.13.2',
+            numpy: '2.2.5',
+            parselmouth: '0.4.7',
+            praat: '6.1.38',
+          },
+          pyodide: { index_url: 'pyodide/', files: files.map((name) => asset(`pyodide/${name}`)) },
+          parselmouth: asset('parselmouth.whl'),
+          application: {
+            ...asset('application.zip'),
+            source_revision: 'test',
+            worker_protocol_version: 1,
+          },
+          source: asset('source.tar.gz'),
+          build_record: asset('build.json'),
+        })
+      : new Response(new Uint8Array([1]));
   try {
-    await assert.rejects(getRuntime('https://example.test/manifest.json'),
-      error => error instanceof ApplicationError && error.code === 'PACKAGE_FAILURE' && /integrity check failed/.test(error.message));
-  } finally { globalThis.fetch = originalFetch; }
+    await assert.rejects(
+      getRuntime('https://example.test/manifest.json'),
+      (error) =>
+        error instanceof ApplicationError &&
+        error.code === 'PACKAGE_FAILURE' &&
+        /integrity check failed/.test(error.message)
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('worker publishes terminal result only after async Python cleanup permits the next job', async () => {
@@ -297,56 +372,110 @@ test('worker publishes terminal result only after async Python cleanup permits t
   const inputs: any[] = [];
   let finishCleanup: (() => void) | undefined;
   const context: Record<string, any> = {
-    ArrayBuffer, Uint8Array, URL, crypto, TextEncoder, TextDecoder,
+    ArrayBuffer,
+    Uint8Array,
+    URL,
+    crypto,
+    TextEncoder,
+    TextDecoder,
     testPython: {
-      FS: { writeFile: (name: string, value: Uint8Array) => files.set(name, value), unlink: (name: string) => files.delete(name) },
+      FS: {
+        writeFile: (name: string, value: Uint8Array) => files.set(name, value),
+        unlink: (name: string) => files.delete(name),
+      },
       globals,
       _module: { HEAP8: { length: heapBytes } },
-      runPythonAsync: async (code: string) => code.includes('gc.collect')
-        ? new Promise<void>(resolve => { finishCleanup = resolve; })
-        : (inputs.push(JSON.parse(globals.get('_browser_input') as string)), JSON.stringify({ report })),
+      runPythonAsync: async (code: string) =>
+        code.includes('gc.collect')
+          ? new Promise<void>((resolve) => {
+              finishCleanup = resolve;
+            })
+          : (inputs.push(JSON.parse(globals.get('_browser_input') as string)),
+            JSON.stringify({ report })),
     },
     postMessage: (event: unknown) => events.push(event),
   };
   runInNewContext(await bundledWorker(), context);
   const send = (id: string) => {
     const { file, ...input } = task(id);
-    context.onmessage({ data: { request: { ...input, version: 1, type: 'analyze', filename: file.name,
-      audio: { id, kind: 'audio', byteLength: 6 } }, bytes: new ArrayBuffer(6), manifestUrl: 'https://example.test/runtime.json' } });
+    context.onmessage({
+      data: {
+        request: {
+          ...input,
+          version: 1,
+          type: 'analyze',
+          filename: file.name,
+          audio: { id, kind: 'audio', byteLength: 6 },
+        },
+        bytes: new ArrayBuffer(6),
+        manifestUrl: 'https://example.test/runtime.json',
+      },
+    });
   };
   send('first');
   await flush();
   assert.ok(finishCleanup);
-  assert.equal(events.filter(event => event.type === 'result').length, 0);
+  assert.equal(events.filter((event) => event.type === 'result').length, 0);
   assert.equal(files.size, 0);
   assert.equal(globals.size, 0);
   finishCleanup();
   await flush();
-  assert.equal(events.filter(event => event.type === 'result').length, 1);
+  assert.equal(events.filter((event) => event.type === 'result').length, 1);
   send('second');
   await flush();
   finishCleanup!();
   await flush();
-  assert.equal(events.filter(event => event.type === 'error').length, 0);
-  assert.equal(events.filter(event => event.type === 'result').length, 2);
+  assert.equal(events.filter((event) => event.type === 'error').length, 0);
+  assert.equal(events.filter((event) => event.type === 'result').length, 2);
   // The pipeline receives the job's hashes and runtime identity with the loaded application package's hash.
-  assert.deepEqual(inputs[0].provenance, { input_sha256: 'e'.repeat(64), stored_sha256: null, rerun_of: null,
-    runtime: { kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: 'f'.repeat(64), application_sha256: 'a'.repeat(64) } });
+  assert.deepEqual(inputs[0].provenance, {
+    input_sha256: 'e'.repeat(64),
+    stored_sha256: null,
+    rerun_of: null,
+    runtime: {
+      kind: 'browser',
+      runtime_id: 'test-runtime',
+      runtime_manifest_sha256: 'f'.repeat(64),
+      application_sha256: 'a'.repeat(64),
+    },
+  });
   // Browser reports name the application package that produced them.
-  assert.ok(events.filter(event => event.type === 'result').every(event => event.result.runtime_sha256 === 'a'.repeat(64)));
+  assert.ok(
+    events
+      .filter((event) => event.type === 'result')
+      .every((event) => event.result.runtime_sha256 === 'a'.repeat(64))
+  );
   // Each result reports the worker's WebAssembly memory, which the scheduler uses to retire it.
-  assert.ok(events.filter(event => event.type === 'result').every(event => event.heapBytes === heapBytes));
+  assert.ok(
+    events
+      .filter((event) => event.type === 'result')
+      .every((event) => event.heapBytes === heapBytes)
+  );
 });
 
 test('speaker inputs cross the validated request boundary and malformed vectors fail before dispatch', async () => {
-  const { asPipelineEmbedding, SPEAKER_IDENTITY } = await import('../../web/app/inference/speaker-identity');
-  const embedding = asPipelineEmbedding({ schema_version: 2, ...SPEAKER_IDENTITY,
-    embedding: [1, ...Array(255).fill(0)] });
+  const { asPipelineEmbedding, SPEAKER_IDENTITY } = await import(
+    '../../web/app/inference/speaker-identity'
+  );
+  const embedding = asPipelineEmbedding({
+    schema_version: 2,
+    ...SPEAKER_IDENTITY,
+    embedding: [1, ...Array(255).fill(0)],
+  });
   const { runtime, workers } = setup();
-  const input = { ...task('speaker'), speakerEmbedding: embedding, referenceEmbedding: embedding,
+  const input = {
+    ...task('speaker'),
+    speakerEmbedding: embedding,
+    referenceEmbedding: embedding,
     speakerUnavailableReason: 'model_not_installed',
-    modelProvenance: [{ id: SPEAKER_IDENTITY.model_name, version: SPEAKER_IDENTITY.model_version,
-      sha256: SPEAKER_IDENTITY.artifact_sha256 }] };
+    modelProvenance: [
+      {
+        id: SPEAKER_IDENTITY.model_name,
+        version: SPEAKER_IDENTITY.model_version,
+        sha256: SPEAKER_IDENTITY.artifact_sha256,
+      },
+    ],
+  };
   const result = runtime.analyze(input);
   await flush();
   const sent = workers[0].messages[0].request;
@@ -356,8 +485,10 @@ test('speaker inputs cross the validated request boundary and malformed vectors 
   workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await result;
   const malformed = { ...task('malformed'), speakerEmbedding: [[1], embedding[1], embedding[2]] };
-  await assert.rejects(Reflect.apply(runtime.analyze, runtime, [malformed]),
-    error => error instanceof ApplicationError && error.code === 'CONTRACT_INVALID');
+  await assert.rejects(
+    Reflect.apply(runtime.analyze, runtime, [malformed]),
+    (error) => error instanceof ApplicationError && error.code === 'CONTRACT_INVALID'
+  );
   assert.equal(workers[0].messages.length, 1);
   runtime.dispose();
 });

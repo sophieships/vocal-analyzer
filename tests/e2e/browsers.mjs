@@ -8,7 +8,12 @@ export const MUTED = {
 // Chromium's muted launch arguments with a fake microphone that grants itself and plays
 // `audioFile` (a WAV file at an absolute path) as the captured audio when one is given.
 export function fakeMicrophoneArgs(audioFile) {
-  return [...MUTED.chromium.args, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...audioFile ? [`--use-file-for-fake-audio-capture=${audioFile}`] : []];
+  return [
+    ...MUTED.chromium.args,
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    ...(audioFile ? [`--use-file-for-fake-audio-capture=${audioFile}`] : []),
+  ];
 }
 
 // Muted launch options (a worker fixture for `test.use`) that also give the browser a fake
@@ -17,25 +22,51 @@ export function fakeMicrophoneArgs(audioFile) {
 // site may already use the microphone, as after an earlier visit allowed it, so Practice asks
 // nothing before a take.
 export function fakeMicrophone(audioFile) {
-  return [async ({ browserName }, use) => {
-    if (browserName === 'chromium') {
-      await use({ args: fakeMicrophoneArgs(audioFile) });
-    } else if (browserName === 'firefox') {
-      await use({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true, 'permissions.default.microphone': 1, 'media.navigator.audio.fake_frequency': 220 } });
-    } else await use({});
-  }, { scope: 'worker' }];
+  return [
+    async ({ browserName }, use) => {
+      if (browserName === 'chromium') {
+        await use({ args: fakeMicrophoneArgs(audioFile) });
+      } else if (browserName === 'firefox') {
+        await use({
+          firefoxUserPrefs: {
+            ...MUTED.firefox.firefoxUserPrefs,
+            'media.navigator.streams.fake': true,
+            'media.navigator.permission.disabled': true,
+            'permissions.default.microphone': 1,
+            'media.navigator.audio.fake_frequency': 220,
+          },
+        });
+      } else await use({});
+    },
+    { scope: 'worker' },
+  ];
 }
 
 // Muted launch options (a worker fixture for `test.use`) in which the browser refuses every
 // microphone request, as it does after the user denies the permission prompt.
 export function deniedMicrophone() {
-  return [async ({ browserName }, use) => {
-    if (browserName === 'chromium') {
-      await use({ args: [...MUTED.chromium.args, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream=deny'] });
-    } else if (browserName === 'firefox') {
-      await use({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'media.navigator.streams.fake': true, 'permissions.default.microphone': 2 } });
-    } else await use({});
-  }, { scope: 'worker' }];
+  return [
+    async ({ browserName }, use) => {
+      if (browserName === 'chromium') {
+        await use({
+          args: [
+            ...MUTED.chromium.args,
+            '--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream=deny',
+          ],
+        });
+      } else if (browserName === 'firefox') {
+        await use({
+          firefoxUserPrefs: {
+            ...MUTED.firefox.firefoxUserPrefs,
+            'media.navigator.streams.fake': true,
+            'permissions.default.microphone': 2,
+          },
+        });
+      } else await use({});
+    },
+    { scope: 'worker' },
+  ];
 }
 
 // Launches Firefox (`playwright.firefox`) muted, as a device whose own setting asks for the
@@ -44,7 +75,12 @@ export function deniedMicrophone() {
 // release is, and the page then reads the browser's own setting. Chromium and WebKit keep the
 // emulated scheme, so `page.emulateMedia` serves them.
 export function launchFirefoxWithColorScheme(firefox, scheme) {
-  return firefox.launch({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'ui.systemUsesDarkTheme': scheme === 'dark' ? 1 : 0 } });
+  return firefox.launch({
+    firefoxUserPrefs: {
+      ...MUTED.firefox.firefoxUserPrefs,
+      'ui.systemUsesDarkTheme': scheme === 'dark' ? 1 : 0,
+    },
+  });
 }
 
 // An init script (for `context.addInitScript`) that makes the microphone a synthetic voice: a
@@ -57,8 +93,8 @@ export function toneMicrophone() {
   window.e2eTone = [[180, 1]];
   const open = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
   if (!open) return;
-  navigator.mediaDevices.getUserMedia = async constraints => {
-    (await open(constraints)).getTracks().forEach(track => track.stop());
+  navigator.mediaDevices.getUserMedia = async (constraints) => {
+    (await open(constraints)).getTracks().forEach((track) => track.stop());
     const context = new AudioContext();
     const voice = context.createOscillator();
     voice.type = 'sawtooth';
@@ -79,7 +115,10 @@ export function toneMicrophone() {
     const [track] = capture.stream.getAudioTracks();
     const stop = track.stop.bind(track);
     // The page can stop the track more than once; the context closes once.
-    track.stop = () => { stop(); if (context.state !== 'closed') void context.close(); };
+    track.stop = () => {
+      stop();
+      if (context.state !== 'closed') void context.close();
+    };
     return capture.stream;
   };
 }
@@ -88,5 +127,7 @@ export function toneMicrophone() {
 // playing `steps` ([Hz, seconds] pairs, 0 Hz for silence). Call it before the context's pages load.
 export async function playTone(context, steps) {
   await context.addInitScript(toneMicrophone);
-  await context.addInitScript(plan => { window.e2eTone = plan; }, steps);
+  await context.addInitScript((plan) => {
+    window.e2eTone = plan;
+  }, steps);
 }

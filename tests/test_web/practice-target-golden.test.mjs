@@ -8,33 +8,53 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { serialize } from '../web_golden/serialize.mjs';
 import { drain } from './practice-registry-fixture.mjs';
-import { button, extras, decision, library, qualifyingTake, recapText, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import {
+  button,
+  extras,
+  decision,
+  library,
+  qualifyingTake,
+  recapText,
+  reveal,
+  setup,
+  sing,
+} from './practice-pitch-target-fixture.mjs';
 
 const GOLDEN = new URL('../fixtures/web/practice_target_golden/', import.meta.url);
 
 // The recap and the blocks under the stage, against tests/fixtures/web/practice_target_golden/<name>.html.
 function golden(c, name) {
   const main = c.hooks.ui.main;
-  const html = serialize(main.querySelector('[data-block="summary"]')) + serialize(c.hooks.ui.extras);
+  const html =
+    serialize(main.querySelector('[data-block="summary"]')) + serialize(c.hooks.ui.extras);
   const file = new URL(`${name}.html`, GOLDEN);
   if (process.env.UPDATE_GOLDEN === '1') writeFileSync(file, html);
-  assert.equal(html, readFileSync(file, 'utf8'), `${name}.html differs; regenerate with make web-golden-update and review the diff`);
+  assert.equal(
+    html,
+    readFileSync(file, 'utf8'),
+    `${name}.html differs; regenerate with make web-golden-update and review the diff`
+  );
 }
 
-const deltas = c => [...c.hooks.ui.recapDelta.children].map(node => node.textContent);
+const deltas = (c) => [...c.hooks.ui.recapDelta.children].map((node) => node.textContent);
 
 // Pitch stair at the saved 185.3 Hz anchor and 12 Hz either side, served unscored: steps 173.3 and
 // 197.3 Hz lie within ±155 cents of each other.
 function narrowStair(lib) {
-  const stair = lib.items.find(item => item.id === 'pitch-stair');
+  const stair = lib.items.find((item) => item.id === 'pitch-stair');
   stair.separation_policy = 'unscored-narrow-span';
-  stair.targets = [173.3, 185.3, 197.3, 185.3, 173.3].map((value, i) => ({ time_s: i * 2.5, value }));
+  stair.targets = [173.3, 185.3, 197.3, 185.3, 173.3].map((value, i) => ({
+    time_s: i * 2.5,
+    value,
+  }));
 }
 
-test('the adaptive target offers, steps, holds and is kept across one learner\'s takes', async t => {
+test("the adaptive target offers, steps, holds and is kept across one learner's takes", async (t) => {
   const c = await setup(t, { source: 'default', goal: [200, 260] });
   // The fake server lists the saved takes newest first.
-  c.M.application.listPracticeRecords = async () => ({ items: c.creates.map(body => ({ ...body, id: body.record_id })).reverse() });
+  c.M.application.listPracticeRecords = async () => ({
+    items: c.creates.map((body) => ({ ...body, id: body.record_id })).reverse(),
+  });
 
   // First use: the 180 Hz default anchor. 3 s centered 701.955 cents under it (120 Hz) offers 120 Hz
   // once the rating is skipped; keeping the default and discarding write nothing.
@@ -45,7 +65,10 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   assert.equal(decision(c), '');
   assert.doesNotMatch(recapText(c), /\d%|cents|120 Hz/);
   await reveal(c);
-  assert.equal(decision(c), 'Your pitch sat near 120 Hz in this take.Use 120 Hz as my starting targetKeep the default 180 Hz');
+  assert.equal(
+    decision(c),
+    'Your pitch sat near 120 Hz in this take.Use 120 Hz as my starting targetKeep the default 180 Hz'
+  );
   golden(c, 'first-use-offer');
   await c.click(button(c, 'Keep the default 180 Hz'));
   assert.equal(decision(c), 'Next take: target stays at 180 Hz (you kept the default)');
@@ -62,7 +85,10 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   await qualifyingTake(c, 'take-2');
   assert.equal(decision(c), "Saving can move the next take's target.Keep today's target");
   await reveal(c);
-  assert.equal(decision(c), "Next take: target steps up to 185.3 Hz when you saveKeep today's target");
+  assert.equal(
+    decision(c),
+    "Next take: target steps up to 185.3 Hz when you saveKeep today's target"
+  );
   golden(c, 'step-proposal');
   await c.discard();
   assert.deepEqual([c.patches, c.creates], [[], []]);
@@ -79,10 +105,23 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   const { step_context, ...pitch } = c.patches[0].target_overrides.pitch;
   assert.deepEqual(pitch, { anchor: 185.3 });
   const [first] = c.creates;
-  assert.deepEqual(JSON.parse(step_context), { initial_anchor_hz: 180, goal_fingerprint: first.context.target.goal_fingerprint,
-    goal_low_hz: 200, goal_high_hz: 260, goal_direction: null });
-  assert.deepEqual([first.error_unit, first.median_offset, first.offset_iqr, first.scored_seconds, first.context.target.anchor_hz],
-    ['cents', 0, 0, 8, 180]);
+  assert.deepEqual(JSON.parse(step_context), {
+    initial_anchor_hz: 180,
+    goal_fingerprint: first.context.target.goal_fingerprint,
+    goal_low_hz: 200,
+    goal_high_hz: 260,
+    goal_direction: null,
+  });
+  assert.deepEqual(
+    [
+      first.error_unit,
+      first.median_offset,
+      first.offset_iqr,
+      first.scored_seconds,
+      first.context.target.anchor_hz,
+    ],
+    ['cents', 0, 0, 8, 180]
+  );
   assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
   // 185.3 · 2^(∓95/1200) = 175.4 and 195.8 Hz.
   assert.match(extras(c), /This exercise's target185\.3 Hz ±95 cents, about 175–196 Hz/);
@@ -95,23 +134,39 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   sing(c, [240, 0, true], [160, 519, false]);
   await c.stop('take-4');
   await reveal(c);
-  assert.equal(decision(c), 'Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents');
+  assert.equal(
+    decision(c),
+    'Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents'
+  );
   assert.deepEqual(deltas(c), ['Your first take with this band.']);
   golden(c, 'hold-spread');
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.equal(c.patches.length, 1);
-  assert.deepEqual([c.creates[1].context.target.anchor_hz, c.creates[1].median_offset, c.creates[1].percent_in_target], [185.3, 0, 60]);
+  assert.deepEqual(
+    [
+      c.creates[1].context.target.anchor_hz,
+      c.creates[1].median_offset,
+      c.creates[1].percent_in_target,
+    ],
+    [185.3, 0, 60]
+  );
 
   // Qualifying again proposes 185.3 · 2^(50/1200) = 190.7 Hz; kept, the save writes no step. Its
   // median sits inside the band like the comparable take's, and its 80 % on the contour against that
   // take's 60 % reads 20 points more.
   await qualifyingTake(c, 'take-5');
   await reveal(c);
-  assert.equal(decision(c), "Next take: target steps up to 190.7 Hz when you saveKeep today's target");
+  assert.equal(
+    decision(c),
+    "Next take: target steps up to 190.7 Hz when you saveKeep today's target"
+  );
   await c.click(button(c, "Keep today's target"));
   assert.equal(decision(c), "Next take: target stays at 185.3 Hz (you kept today's target)");
-  assert.deepEqual(deltas(c), ['Inside your band, like last time', '20 points more on the contour than your last take']);
+  assert.deepEqual(deltas(c), [
+    'Inside your band, like last time',
+    '20 points more on the contour than your last take',
+  ]);
   golden(c, 'kept');
   await c.click(c.hooks.ui.saveBtn);
   await drain();
@@ -127,8 +182,19 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   for (let i = 0; i < 200; i++) {
     c.clients.at(-1).cb.onPacket({
       frame: { voiced: true, f0_hz: 185.3, duration_s: 0.02, rms_dbfs: -20, timestamp_s: i * 0.02 },
-      exercise: { exercise_id: stair, metric: 'pitch_hz', observed_value: 185.3, target_value: 185.3, error: null,
-        error_unit: 'cents', within_target: false, score: 0, reasons: [], reason: 'steps too close to score', timestamp_s: i * 0.02 },
+      exercise: {
+        exercise_id: stair,
+        metric: 'pitch_hz',
+        observed_value: 185.3,
+        target_value: 185.3,
+        error: null,
+        error_unit: 'cents',
+        within_target: false,
+        score: 0,
+        reasons: [],
+        reason: 'steps too close to score',
+        timestamp_s: i * 0.02,
+      },
     });
   }
   await c.stop('take-6');

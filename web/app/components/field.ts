@@ -22,9 +22,16 @@ export function numberField(props: FieldProps): HTMLElement {
   const id = uniqueId('va-field');
   const unitId = id + '-unit';
   const messageId = id + '-message';
-  const input = el('input', { class: 'va-field__input', attrs: {
-    id, type: 'number', inputmode: 'decimal', step: props.step ?? 'any', 'aria-describedby': unitId,
-  } });
+  const input = el('input', {
+    class: 'va-field__input',
+    attrs: {
+      id,
+      type: 'number',
+      inputmode: 'decimal',
+      step: props.step ?? 'any',
+      'aria-describedby': unitId,
+    },
+  });
   input.value = String(props.value);
   const message = el('p', { class: 'va-field__message', attrs: { id: messageId, hidden: '' } });
   input.addEventListener('change', () => {
@@ -36,9 +43,18 @@ export function numberField(props: FieldProps): HTMLElement {
     message.hidden = problem === null;
     if (problem === null) props.onSave(value);
   });
-  return el('div', { class: 'va-field', children: [
-    el('label', { class: 'va-field__label', text: props.label, attrs: { for: id } }),
-    el('span', { class: 'va-field__box', children: [input, el('span', { class: 'va-field__unit', text: props.unit, attrs: { id: unitId } })] }),
-    message,
-  ] });
+  return el('div', {
+    class: 'va-field',
+    children: [
+      el('label', { class: 'va-field__label', text: props.label, attrs: { for: id } }),
+      el('span', {
+        class: 'va-field__box',
+        children: [
+          input,
+          el('span', { class: 'va-field__unit', text: props.unit, attrs: { id: unitId } }),
+        ],
+      }),
+      message,
+    ],
+  });
 }

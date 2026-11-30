@@ -4,8 +4,14 @@ import figma from 'figma';
 
 const instance = figma.selectedInstance;
 const kind = instance.getEnum('Kind', {
-  Neutral: 'neutral', In: 'in', Near: 'near', Out: 'out', Error: 'error',
-  Pitch: 'pitch', Resonance: 'resonance', Expressiveness: 'expressiveness',
+  Neutral: 'neutral',
+  In: 'in',
+  Near: 'near',
+  Out: 'out',
+  Error: 'error',
+  Pitch: 'pitch',
+  Resonance: 'resonance',
+  Expressiveness: 'expressiveness',
 });
 
 export default {

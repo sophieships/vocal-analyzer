@@ -13,13 +13,30 @@ import type { bandLine } from './band-line';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
-  duration: number; summary: ReturnType<typeof L.summarize>;
-  exerciseTitle: string | null; exerciseId: string | null; exerciseAdherence: number | null; exerciseReason: string | null;
-  recordId: string; targetLow: number | null; targetHigh: number | null;
-  feedbackMode: string; stageKind: string | null; planId: string | null;
+  duration: number;
+  summary: ReturnType<typeof L.summarize>;
+  exerciseTitle: string | null;
+  exerciseId: string | null;
+  exerciseAdherence: number | null;
+  exerciseReason: string | null;
+  recordId: string;
+  targetLow: number | null;
+  targetHigh: number | null;
+  feedbackMode: string;
+  stageKind: string | null;
+  planId: string | null;
 };
-export type GaugeDefinition = {key: string; title: string; unit: string; round?: number; min: number; max: number;
-  band?(): L.Band | null; display(): ReturnType<typeof L.createFeedbackDisplay> | ReturnType<typeof L.createRollingEstimate>;
+export type GaugeDefinition = {
+  key: string;
+  title: string;
+  unit: string;
+  round?: number;
+  min: number;
+  max: number;
+  band?(): L.Band | null;
+  display():
+    | ReturnType<typeof L.createFeedbackDisplay>
+    | ReturnType<typeof L.createRollingEstimate>;
   /** A value read against the gauge's band, by the shared band-status rule. */
   reading(value: number | null): BandReading;
   /** The band, near boundary, contour and fallback that set the gauge's domain. */
@@ -27,16 +44,34 @@ export type GaugeDefinition = {key: string; title: string; unit: string; round?:
   /** The trace samples, oldest first, one per packet; null is a gap. */
   trace(): ReadonlyArray<number | null>;
   /** A moving contour's ribbon on the gauge's domain, with "now" at `nowX`; null without one. */
-  ribbon?(domain: {min: number; max: number}, nowX: number): {area: string; center: string; inside: boolean} | null};
-export type GaugeOptions = {phase: string; marker?: number | null; numeral?: number | null; state?: L.FeedbackState | null; label?: string | null; band?: {lo: number; hi: number} | null; ghost?: number | null};
+  ribbon?(
+    domain: { min: number; max: number },
+    nowX: number
+  ): { area: string; center: string; inside: boolean } | null;
+};
+export type GaugeOptions = {
+  phase: string;
+  marker?: number | null;
+  numeral?: number | null;
+  state?: L.FeedbackState | null;
+  label?: string | null;
+  band?: { lo: number; hi: number } | null;
+  ghost?: number | null;
+};
 export interface Gauge {
-  def: GaugeDefinition; view: LiveGauge;
-  hz: HTMLElement; pill: HTMLElement; live: HTMLParagraphElement; root: HTMLDivElement;
-  format: {numeral(value: number | null | undefined): string; unit(): string};
+  def: GaugeDefinition;
+  view: LiveGauge;
+  hz: HTMLElement;
+  pill: HTMLElement;
+  live: HTMLParagraphElement;
+  root: HTMLDivElement;
+  format: { numeral(value: number | null | undefined): string; unit(): string };
   /** The pitch gauge's band line; null on resonance. */
   bandLine: ReturnType<typeof bandLine> | null;
-  _lastReadout: string; _lastReadoutMs: number;
-  updateBand(): void; render(options: GaugeOptions): void;
+  _lastReadout: string;
+  _lastReadoutMs: number;
+  updateBand(): void;
+  render(options: GaugeOptions): void;
   /** No number to show: at rest, or armed once a take has started and waits for a voice. */
   renderIdle(armed: boolean): void;
 }
@@ -44,28 +79,73 @@ export interface PracticeState {
   ready: boolean;
   /** The newest take: its machine and realtime client (take-machine.ts); null before the first. */
   liveTake: LiveTake | null;
-  target: L.Band | null; resonanceTarget: L.Band | null; targetLoadFailed: boolean; targetLoaded: boolean;
+  target: L.Band | null;
+  resonanceTarget: L.Band | null;
+  targetLoadFailed: boolean;
+  targetLoaded: boolean;
   take: TakeContext | null;
-  takeDefinition: Exercise | null; takeResonanceTarget: L.Band | null; takeTargetLoadFailed: boolean;
-  sequenceId?: string; segmentCursors: Map<string, number>;
-  libraryProfile: Contracts['ExerciseLibrary']['profile'] | null; targets: Contracts['Targets'];
-  resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean; exercisesKeepPlan: boolean;
-  pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>; resonanceTrace: Array<number | null>;
+  takeDefinition: Exercise | null;
+  takeResonanceTarget: L.Band | null;
+  takeTargetLoadFailed: boolean;
+  sequenceId?: string;
+  segmentCursors: Map<string, number>;
+  libraryProfile: Contracts['ExerciseLibrary']['profile'] | null;
+  targets: Contracts['Targets'];
+  resonanceUnit: string;
+  exercise: string;
+  exercisesById: Record<string, Exercise>;
+  exercisesLoaded: boolean;
+  exercisesLoading: boolean;
+  exercisesStale: boolean;
+  exercisesKeepPlan: boolean;
+  pitchSamples: number[];
+  dispersionSamples: number[];
+  trace: Array<number | null>;
+  resonanceTrace: Array<number | null>;
   /** The whole take's scored pitch, one slot per packet with null for a gap, for the recap's lane. */
   takeTrace: Array<number | null>;
-  live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: number} | null;
+  live: {
+    pitchView: L.FeedbackView;
+    centerView: L.RollingView;
+    dispView: L.RollingView;
+    level: number;
+  } | null;
   startMs: number;
   /** When the first voiced frame of the take arrived; 0 before it. The transport clock counts from it. */
   voiceStartMs: number;
   /** The take's input level (0–1) per frame, for the recap's Waveform. */
-  levels: number[]; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
-  gaugeFields: string[]; gauges: Gauge[];
-  plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
-  contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null; band?: boolean;
+  levels: number[];
+  voicedS: number;
+  pitchScoredS: number;
+  inTargetS: number;
+  audioS: number;
+  clippedS: number;
+  gaugeFields: string[];
+  gauges: Gauge[];
+  plan: SP.Plan | null;
+  sessionMachine: ReturnType<typeof SP.createSessionMachine> | null;
+  feedbackMode: string;
+  contour: {
+    active: boolean;
+    id: string | null;
+    duration: number;
+    min: number;
+    max: number;
+    within: number;
+    scored: number;
+    points: Array<L.Point | null>;
+    lastDot: L.Point | null;
+    reason: string | null;
+    band?: boolean;
     /** The latest score's exercise time, and whether that frame was on the path. */
-    nowS?: number; onPath?: boolean};
-  selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
-  goalProfile?: string; lastSummary?: Recap | null;
+    nowS?: number;
+    onPath?: boolean;
+  };
+  selfRating: number | null;
+  practiceRecords: Contracts['PracticeRecordList']['items'];
+  practiceRecordsFailed: boolean;
+  goalProfile?: string;
+  lastSummary?: Recap | null;
 }
 /** The Take settings sheet's sections, built once by take-settings.ts and moved into the sheet. */
 export interface TakeSettingsSections {

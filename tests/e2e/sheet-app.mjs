@@ -12,18 +12,22 @@ export function useSheetApp() {
     app = await startInstalledApp();
     probe = await bundleModule('tests/e2e/sheet-probe.mjs');
   });
-  test.afterAll(async () => { await app?.close(); });
+  test.afterAll(async () => {
+    await app?.close();
+  });
 
   test.use({ hasTouch: true, viewport: { width: 1280, height: 800 } });
 }
 
 export const appOrigin = () => app.origin;
 
-export const pitch = page => page.locator('#studio-top').getByRole('button', { name: 'Explain pitch', exact: true });
-export const sampleRow = page => page.locator('.va-library [data-session-id="sample"] .va-row__main');
+export const pitch = (page) =>
+  page.locator('#studio-top').getByRole('button', { name: 'Explain pitch', exact: true });
+export const sampleRow = (page) =>
+  page.locator('.va-library [data-session-id="sample"] .va-row__main');
 
 export function dragFile(page, type) {
-  return page.evaluate(type => {
+  return page.evaluate((type) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File(['test'], 'unsupported.txt', { type: 'text/plain' }));
     const event = new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true });
@@ -41,10 +45,12 @@ export async function openSample(page) {
 }
 
 export async function openProbe(page) {
-  await page.route(/\/assets\/index-[\w-]+\.js$/, route => route.fulfill({ contentType: 'text/javascript', body: probe }));
+  await page.route(/\/assets\/index-[\w-]+\.js$/, (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: probe })
+  );
   for (const asset of ['reading.json', 'sample.wav']) {
     const path = fileURLToPath(new URL('../../web/app/sample/' + asset, import.meta.url));
-    await page.route('**/sample/' + asset, route => route.fulfill({ path }));
+    await page.route('**/sample/' + asset, (route) => route.fulfill({ path }));
   }
   await openSample(page);
 }

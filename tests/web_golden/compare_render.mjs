@@ -10,32 +10,38 @@
 // canned model. Each take's audio is captured as it is made, so the harness can report its
 // metadata and playback state.
 
-import assert from "node:assert";
-import { createRequire } from "node:module";
+import assert from 'node:assert';
+import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { JSDOM, VirtualConsole } from "jsdom";
+import { JSDOM, VirtualConsole } from 'jsdom';
 
-import { installMediaStubs } from "./media-stubs.mjs";
+import { installMediaStubs } from './media-stubs.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
+const REPO_ROOT = resolve(HERE, '..', '..');
 
 const virtualConsole = new VirtualConsole();
 let sawError = false;
-virtualConsole.on("jsdomError", (err) => { sawError = true; process.stderr.write(`[jsdom] ${err.message}\n`); });
-virtualConsole.on("error", (...a) => { sawError = true; process.stderr.write(`[console.error] ${a.map(String).join(" ")}\n`); });
+virtualConsole.on('jsdomError', (err) => {
+  sawError = true;
+  process.stderr.write(`[jsdom] ${err.message}\n`);
+});
+virtualConsole.on('error', (...a) => {
+  sawError = true;
+  process.stderr.write(`[console.error] ${a.map(String).join(' ')}\n`);
+});
 
 const dom = new JSDOM(
   '<!doctype html><html><body><main id="dashboard-main"><section id="detail-pane"></section></main></body></html>',
   {
-    url: "http://localhost/index.html", // routes.ts calls replaceState, which jsdom refuses on file:
-    runScripts: "dangerously",
+    url: 'http://localhost/index.html', // routes.ts calls replaceState, which jsdom refuses on file:
+    runScripts: 'dangerously',
     pretendToBeVisual: true,
     virtualConsole,
-  },
+  }
 );
 const { window } = dom;
 // A frame runs at once, so paints land in order; one asked for from inside a frame (a playing
@@ -44,16 +50,30 @@ let inFrame = false;
 window.requestAnimationFrame = (cb) => {
   if (inFrame) return window.setTimeout(() => cb(16), 16);
   inFrame = true;
-  try { cb(0); } finally { inFrame = false; }
+  try {
+    cb(0);
+  } finally {
+    inFrame = false;
+  }
   return 0;
 };
 // Every canvas call and style assignment, in order, so a test can read what was painted.
 const canvasCalls = [];
 window.HTMLCanvasElement.prototype.getContext = function () {
-  return new Proxy({}, {
-    get: (_t, name) => (...args) => { canvasCalls.push([name, args]); },
-    set: (_t, name, value) => { canvasCalls.push(["=" + name, [value]]); return true; },
-  });
+  return new Proxy(
+    {},
+    {
+      get:
+        (_t, name) =>
+        (...args) => {
+          canvasCalls.push([name, args]);
+        },
+      set: (_t, name, value) => {
+        canvasCalls.push(['=' + name, [value]]);
+        return true;
+      },
+    }
+  );
 };
 window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
   return { width: 720, height: 252, left: 0, right: 720, top: 0, bottom: 252 };
@@ -67,188 +87,322 @@ const made = [];
 function Audio() {
   const audio = new window.Audio();
   let time = 0;
-  Object.defineProperty(audio, "currentTime", { configurable: true, get: () => time, set: (t) => { time = t; } });
+  Object.defineProperty(audio, 'currentTime', {
+    configurable: true,
+    get: () => time,
+    set: (t) => {
+      time = t;
+    },
+  });
   made.push(audio);
   return audio;
 }
 function loaded(audio, duration) {
-  Object.defineProperty(audio, "duration", { configurable: true, value: duration });
-  audio.dispatchEvent(new window.Event("loadedmetadata"));
+  Object.defineProperty(audio, 'duration', { configurable: true, value: duration });
+  audio.dispatchEvent(new window.Event('loadedmetadata'));
 }
 
-Object.assign(globalThis, {window, document: window.document, Audio, localStorage: window.localStorage, requestAnimationFrame: window.requestAnimationFrame,
-  getComputedStyle: window.getComputedStyle.bind(window)});
-const {compare: Compare} = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
-const {prefs} = require(resolve(REPO_ROOT, 'web/app/prefs.ts'));
+Object.assign(globalThis, {
+  window,
+  document: window.document,
+  Audio,
+  localStorage: window.localStorage,
+  requestAnimationFrame: window.requestAnimationFrame,
+  getComputedStyle: window.getComputedStyle.bind(window),
+});
+const { compare: Compare } = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
+const { prefs } = require(resolve(REPO_ROOT, 'web/app/prefs.ts'));
 const originalPrefsGet = prefs.get;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 function metrics(pitchClass, resClass) {
   return [
-    { key: "f0", classification: pitchClass, value: 140 },
-    { key: "formant_dispersion", classification: resClass, value: 1100 },
+    { key: 'f0', classification: pitchClass, value: 140 },
+    { key: 'formant_dispersion', classification: resClass, value: 1100 },
   ];
 }
 
 const model = {
   a: {
-    id: "sess-a", title: "Tuesday glide", dateLabel: "Jun 24", durationSeconds: 30,
+    id: 'sess-a',
+    title: 'Tuesday glide',
+    dateLabel: 'Jun 24',
+    durationSeconds: 30,
     headlines: { f0: 140, formant_dispersion: 1100, pitch_expressiveness: 2.5 },
-    metrics: metrics("masculine", "androgynous"), hasAudio: true, audioUrl: "/api/v1/sessions/sess-a/audio",
+    metrics: metrics('masculine', 'androgynous'),
+    hasAudio: true,
+    audioUrl: '/api/v1/sessions/sess-a/audio',
     timeline: {
       duration: 30,
-      pitch_contour: [[0, 140], [10, 150], [20, null], [30, 160]],
-      formant_tracks: [[0, 500, 1500, 2700], [15, 520, 1520, 2720], [30, 540, 1540, 2740]],
+      pitch_contour: [
+        [0, 140],
+        [10, 150],
+        [20, null],
+        [30, 160],
+      ],
+      formant_tracks: [
+        [0, 500, 1500, 2700],
+        [15, 520, 1520, 2720],
+        [30, 540, 1540, 2740],
+      ],
     },
-    resonance: [[0, 1100], [15, 1100], [30, 1100]],
+    resonance: [
+      [0, 1100],
+      [15, 1100],
+      [30, 1100],
+    ],
     ranges: {
-      pitch: { masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 } },
-      formant_dispersion: { masculine: { low: 850, high: 1200 }, androgynous: { low: 1050, high: 1300 }, feminine: { low: 1175, high: 1600 } },
+      pitch: {
+        masculine: { low: 90, high: 155 },
+        androgynous: { low: 140, high: 180 },
+        feminine: { low: 165, high: 255 },
+      },
+      formant_dispersion: {
+        masculine: { low: 850, high: 1200 },
+        androgynous: { low: 1050, high: 1300 },
+        feminine: { low: 1175, high: 1600 },
+      },
     },
   },
   b: {
-    id: "sess-b", title: "Today glide", dateLabel: "Jul 4", durationSeconds: 31,
+    id: 'sess-b',
+    title: 'Today glide',
+    dateLabel: 'Jul 4',
+    durationSeconds: 31,
     headlines: { f0: 160, formant_dispersion: 1090, pitch_expressiveness: 3.5 },
-    metrics: metrics("androgynous", "androgynous"), hasAudio: true, audioUrl: "/api/v1/sessions/sess-b/audio",
+    metrics: metrics('androgynous', 'androgynous'),
+    hasAudio: true,
+    audioUrl: '/api/v1/sessions/sess-b/audio',
     timeline: {
       duration: 31,
-      pitch_contour: [[0, 150], [10, 170], [20, 180], [31, 165]],
-      formant_tracks: [[0, 500, 1500, 2800], [15, 520, 1520, 2820], [31, 540, 1540, 2840]],
+      pitch_contour: [
+        [0, 150],
+        [10, 170],
+        [20, 180],
+        [31, 165],
+      ],
+      formant_tracks: [
+        [0, 500, 1500, 2800],
+        [15, 520, 1520, 2820],
+        [31, 540, 1540, 2840],
+      ],
     },
-    resonance: [[0, 1150], [15, 1150], [31, 1150]],
+    resonance: [
+      [0, 1150],
+      [15, 1150],
+      [31, 1150],
+    ],
     ranges: {
-      pitch: { masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 } },
-      formant_dispersion: { masculine: { low: 850, high: 1200 }, androgynous: { low: 1050, high: 1300 }, feminine: { low: 1175, high: 1600 } },
+      pitch: {
+        masculine: { low: 90, high: 155 },
+        androgynous: { low: 140, high: 180 },
+        feminine: { low: 165, high: 255 },
+      },
+      formant_dispersion: {
+        masculine: { low: 850, high: 1200 },
+        androgynous: { low: 1050, high: 1300 },
+        feminine: { low: 1175, high: 1600 },
+      },
     },
   },
   targets: {
-    pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1600 }, expressiveness: { low: 3, high: 6 },
+    pitch: { low: 165, high: 255 },
+    resonance: { low: 1175, high: 1600 },
+    expressiveness: { low: 3, high: 6 },
   },
-  onClose() { model._closed = true; },
+  onClose() {
+    model._closed = true;
+  },
 };
 
-model.onReanalyze = (id) => { model._reanalyzed = id; };
+model.onReanalyze = (id) => {
+  model._reanalyzed = id;
+};
 Compare.render(model);
-assert.strictEqual(sawError, false, "render produced no console/jsdom error");
+assert.strictEqual(sawError, false, 'render produced no console/jsdom error');
 
 const doc = window.document;
-const section = doc.getElementById("studio-compare");
-assert.strictEqual(section.parentElement.id, "dashboard-main", "mounted inside the Studio main column");
-assert.ok(doc.getElementById("detail-pane").isConnected, "the single-session detail pane is left in place");
-assert.strictEqual(doc.getElementById("dashboard-main").firstElementChild, section, "compare mounts above the detail pane");
+const section = doc.getElementById('studio-compare');
+assert.strictEqual(
+  section.parentElement.id,
+  'dashboard-main',
+  'mounted inside the Studio main column'
+);
+assert.ok(
+  doc.getElementById('detail-pane').isConnected,
+  'the single-session detail pane is left in place'
+);
+assert.strictEqual(
+  doc.getElementById('dashboard-main').firstElementChild,
+  section,
+  'compare mounts above the detail pane'
+);
 
 // Header: the two takes by date, older first, and Close.
-assert.strictEqual(section.querySelector("h1").textContent, "Compare Jun 24 and Jul 4");
-assert.strictEqual(doc.activeElement, section.querySelector("h1"), "focus moves to the heading");
-const buttonNamed = (label) => [...section.querySelectorAll("button")].find((b) => b.textContent === label);
-buttonNamed("Close").click();
-assert.strictEqual(model._closed, true, "Close leaves Compare");
+assert.strictEqual(section.querySelector('h1').textContent, 'Compare Jun 24 and Jul 4');
+assert.strictEqual(doc.activeElement, section.querySelector('h1'), 'focus moves to the heading');
+const buttonNamed = (label) =>
+  [...section.querySelectorAll('button')].find((b) => b.textContent === label);
+buttonNamed('Close').click();
+assert.strictEqual(model._closed, true, 'Close leaves Compare');
 
 // One Audio per take, each loading its own recording.
-assert.deepStrictEqual(made.map((a) => a.src.replace(/^.*\/api/, "/api")),
-  ["/api/v1/sessions/sess-a/audio", "/api/v1/sessions/sess-b/audio"]);
+assert.deepStrictEqual(
+  made.map((a) => a.src.replace(/^.*\/api/, '/api')),
+  ['/api/v1/sessions/sess-a/audio', '/api/v1/sessions/sess-b/audio']
+);
 const play = section.querySelector(".va-player__play, [aria-label='Play']");
 assert.strictEqual(play.disabled, true, "play waits for the newer take's audio");
 loaded(made[0], 30);
 loaded(made[1], 31);
 await flush();
-assert.strictEqual(play.disabled, false, "the newer take can play once loaded");
-assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:31", "the transport shows the newer take");
+assert.strictEqual(play.disabled, false, 'the newer take can play once loaded');
+assert.strictEqual(
+  section.querySelector('.va-player__total').textContent,
+  '0:31',
+  'the transport shows the newer take'
+);
 
 // Hear Jun 24 / Hear Jul 4 keeps the place and resumes only if a take was playing.
 const hear = [...section.querySelectorAll('[aria-label="Recording to hear"] button')];
-assert.deepStrictEqual(hear.map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
-  [["Hear Jun 24", "false"], ["Hear Jul 4", "true"]]);
+assert.deepStrictEqual(
+  hear.map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+  [
+    ['Hear Jun 24', 'false'],
+    ['Hear Jul 4', 'true'],
+  ]
+);
 play.click();
 await flush();
 made[1].currentTime = 15.5;
 hear[0].click();
 await flush();
 assert.strictEqual(made[0].currentTime, 15, "Jun 24 seeks to Jul 4's place (half way)");
-assert.strictEqual(plays(made[0]), 1, "switching from a playing take resumes on the other");
-assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:30");
+assert.strictEqual(plays(made[0]), 1, 'switching from a playing take resumes on the other');
+assert.strictEqual(section.querySelector('.va-player__total').textContent, '0:30');
 play.click();
 await flush();
 made[0].currentTime = 7.5;
 hear[1].click();
 await flush();
 assert.strictEqual(made[1].currentTime, 7.75, "Jul 4 seeks to Jun 24's place (a quarter)");
-assert.strictEqual(plays(made[1]), 1, "switching from a paused take does not start playback");
+assert.strictEqual(plays(made[1]), 1, 'switching from a paused take does not start playback');
 
 // The overlay draws both takes in each lane's hue: the older (Jun 24) at the
 // --chart-older-take-alpha of .45, the newer solid (the dark tokens: no stylesheet here).
-const strokes = new Set(canvasCalls.filter(([name]) => name === "=strokeStyle").map(([, [value]]) => value));
-for (const color of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)", "#e5c062"]) {
-  assert.ok(strokes.has(color), `the overlay strokes ${color}; it stroked ${[...strokes].join(", ")}`);
+const strokes = new Set(
+  canvasCalls.filter(([name]) => name === '=strokeStyle').map(([, [value]]) => value)
+);
+for (const color of ['rgba(114,201,236,0.45)', '#72c9ec', 'rgba(229,192,98,0.45)', '#e5c062']) {
+  assert.ok(
+    strokes.has(color),
+    `the overlay strokes ${color}; it stroked ${[...strokes].join(', ')}`
+  );
 }
-const texts = canvasCalls.filter(([name]) => name === "fillText").map(([, [text]]) => text);
-assert.ok(texts.includes("Pitch (Hz)") && texts.includes("Resonance (F1–F3) in Hz"), `lane labels: ${texts}`);
+const texts = canvasCalls.filter(([name]) => name === 'fillText').map(([, [text]]) => text);
+assert.ok(
+  texts.includes('Pitch (Hz)') && texts.includes('Resonance (F1–F3) in Hz'),
+  `lane labels: ${texts}`
+);
 // The resonance lane's ticks, drawn after the pitch lane's label and before its own.
 const resonanceTicks = (calls, label) => {
-  const drawn = calls.filter(([name]) => name === "fillText").map(([, [text]]) => text);
-  return drawn.slice(drawn.indexOf("Pitch (Hz)") + 1, drawn.indexOf(label));
+  const drawn = calls.filter(([name]) => name === 'fillText').map(([, [text]]) => text);
+  return drawn.slice(drawn.indexOf('Pitch (Hz)') + 1, drawn.indexOf(label));
 };
 // The takes' series are 1100 and 1150 Hz: bounds padded 8 % to 1096–1154, ticks every 20 Hz.
-assert.deepStrictEqual(resonanceTicks(canvasCalls, "Resonance (F1–F3) in Hz"), ["1100", "1120", "1140"]);
-const legend = (title) => [...section.querySelectorAll("section")].find((n) => n.getAttribute("aria-label") === title)
-  .querySelector(".va-legend, [class*=legend]").textContent;
-assert.strictEqual(legend("Over the recording"), "Jul 4Jun 24");
-const paints = () => canvasCalls.filter(([name]) => name === "setTransform").length;
+assert.deepStrictEqual(resonanceTicks(canvasCalls, 'Resonance (F1–F3) in Hz'), [
+  '1100',
+  '1120',
+  '1140',
+]);
+const legend = (title) =>
+  [...section.querySelectorAll('section')]
+    .find((n) => n.getAttribute('aria-label') === title)
+    .querySelector('.va-legend, [class*=legend]').textContent;
+assert.strictEqual(legend('Over the recording'), 'Jul 4Jun 24');
+const paints = () => canvasCalls.filter(([name]) => name === 'setTransform').length;
 const before = paints();
-window.dispatchEvent(new window.Event("va-theme-change"));
-assert.ok(paints() > before, "a theme change repaints the canvas");
+window.dispatchEvent(new window.Event('va-theme-change'));
+assert.ok(paints() > before, 'a theme change repaints the canvas');
 
 // What moved: per metric the newer value, both dots, and the Delta since the older take.
-const rows = [...section.querySelectorAll(".va-compare__row")];
-assert.deepStrictEqual(rows.map((r) => [
-  r.querySelector(".bs-label").textContent, r.querySelector(".bs-value").textContent,
-  r.querySelectorAll(".bs-dot").length, r.querySelectorAll(".bs-dot--older").length,
-  r.querySelector(".va-delta").className.replace("va-delta va-delta--", ""), r.querySelector(".va-delta").textContent,
-]), [
-  ["Pitch", "160 Hz", 2, 1, "toward", "20 Hz toward your band since Jun 24"],
-  ["Resonance", "1090 Hz", 2, 1, "away", "10 Hz further from your band since Jun 24"],
-  ["Expressiveness", "3.5 ST", 2, 1, "inside", "moved inside since Jun 24"],
-]);
-assert.strictEqual(legend("What moved"), "Jul 4Jun 24");
+const rows = [...section.querySelectorAll('.va-compare__row')];
+assert.deepStrictEqual(
+  rows.map((r) => [
+    r.querySelector('.bs-label').textContent,
+    r.querySelector('.bs-value').textContent,
+    r.querySelectorAll('.bs-dot').length,
+    r.querySelectorAll('.bs-dot--older').length,
+    r.querySelector('.va-delta').className.replace('va-delta va-delta--', ''),
+    r.querySelector('.va-delta').textContent,
+  ]),
+  [
+    ['Pitch', '160 Hz', 2, 1, 'toward', '20 Hz toward your band since Jun 24'],
+    ['Resonance', '1090 Hz', 2, 1, 'away', '10 Hz further from your band since Jun 24'],
+    ['Expressiveness', '3.5 ST', 2, 1, 'inside', 'moved inside since Jun 24'],
+  ]
+);
+assert.strictEqual(legend('What moved'), 'Jul 4Jun 24');
 
 // A metric measured with a different method has no delta: the chip, the reason, and a
 // Re-analyze of the older take.
-Compare.render({ ...model, a: { ...model.a, method_versions: { f0: "1" } }, b: { ...model.b, method_versions: { f0: "2" } } });
+Compare.render({
+  ...model,
+  a: { ...model.a, method_versions: { f0: '1' } },
+  b: { ...model.b, method_versions: { f0: '2' } },
+});
 const changed = doc.querySelector('#studio-compare .va-compare__row[data-metric="pitch"]');
-assert.strictEqual(changed.querySelector(".va-delta"), null, "no delta across methods");
-assert.strictEqual(changed.querySelector(".bs-dot--older"), null, "no older dot across methods");
-assert.strictEqual(changed.querySelector(".va-compare__method p").textContent,
-  "The two recordings were measured with different versions of the analysis.");
+assert.strictEqual(changed.querySelector('.va-delta'), null, 'no delta across methods');
+assert.strictEqual(changed.querySelector('.bs-dot--older'), null, 'no older dot across methods');
+assert.strictEqual(
+  changed.querySelector('.va-compare__method p').textContent,
+  'The two recordings were measured with different versions of the analysis.'
+);
 assert.match(changed.textContent, /^Pitch.*Method changed/);
-[...changed.querySelectorAll("button")].find((b) => b.textContent === "Re-analyze Jun 24 the same way").click();
-assert.strictEqual(model._reanalyzed, "sess-a");
-assert.strictEqual(made.length, 4, "a new render makes a fresh pair of takes");
+[...changed.querySelectorAll('button')]
+  .find((b) => b.textContent === 'Re-analyze Jun 24 the same way')
+  .click();
+assert.strictEqual(model._reanalyzed, 'sess-a');
+assert.strictEqual(made.length, 4, 'a new render makes a fresh pair of takes');
 loaded(made[2], 30);
 loaded(made[3], 31);
 
 // setBusy() disables the Re-analyze while it runs; clear() removes the section.
-const same = () => [...doc.querySelectorAll("#studio-compare button")].find((b) => / the same way$/.test(b.textContent));
+const same = () =>
+  [...doc.querySelectorAll('#studio-compare button')].find((b) =>
+    / the same way$/.test(b.textContent)
+  );
 Compare.setBusy(true);
-assert.strictEqual(same().disabled, true, "busy disables Re-analyze … the same way");
+assert.strictEqual(same().disabled, true, 'busy disables Re-analyze … the same way');
 Compare.setBusy(false);
 assert.strictEqual(same().disabled, false);
 Compare.clear();
-assert.strictEqual(doc.getElementById("studio-compare"), null, "clear() removes the section");
+assert.strictEqual(doc.getElementById('studio-compare'), null, 'clear() removes the section');
 
 // With Settings' resonance unit at cm the resonance lane is drawn in cm: 1100 Hz is 15.91 cm and
 // 1150 Hz is 15.22 cm (35000 / (2 × Hz)), padded to 15.16–15.97 with ticks every 0.2 cm. The
 // axis inverts, so the newer take's higher spacing draws below the older take's line.
-prefs.get = () => ({ display: { resonance_unit: "vtl_cm" } });
+prefs.get = () => ({ display: { resonance_unit: 'vtl_cm' } });
 canvasCalls.length = 0;
 Compare.render(model);
-assert.deepStrictEqual(resonanceTicks(canvasCalls, "Resonance (F1–F3) in cm"), ["15.2", "15.4", "15.6", "15.8"]);
+assert.deepStrictEqual(resonanceTicks(canvasCalls, 'Resonance (F1–F3) in cm'), [
+  '15.2',
+  '15.4',
+  '15.6',
+  '15.8',
+]);
 const firstY = (color) => {
-  const start = canvasCalls.findIndex(([name, [value]]) => name === "=strokeStyle" && value === color);
-  return canvasCalls.slice(start).find(([name]) => name === "moveTo")[1][1];
+  const start = canvasCalls.findIndex(
+    ([name, [value]]) => name === '=strokeStyle' && value === color
+  );
+  return canvasCalls.slice(start).find(([name]) => name === 'moveTo')[1][1];
 };
-assert.ok(firstY("#e5c062") > firstY("rgba(229,192,98,0.45)"), "in cm the newer take (15.22 cm) draws below the older (15.91 cm)");
+assert.ok(
+  firstY('#e5c062') > firstY('rgba(229,192,98,0.45)'),
+  'in cm the newer take (15.22 cm) draws below the older (15.91 cm)'
+);
 prefs.get = originalPrefsGet;
 Compare.clear();
 
-assert.strictEqual(sawError, false, "no console/jsdom error across the whole run");
-process.stdout.write("OK\n");
+assert.strictEqual(sawError, false, 'no console/jsdom error across the whole run');
+process.stdout.write('OK\n');

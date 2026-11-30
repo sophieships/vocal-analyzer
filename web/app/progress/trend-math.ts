@@ -2,42 +2,60 @@ import { contextKey } from '../practice/take-context';
 import { exerciseName } from '../recordings-format';
 import type { Contracts } from '../application/contracts';
 import type { SessionSummary } from '../application/generated';
-export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> & Partial<Contracts['PracticeRecord']>;
+export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> &
+  Partial<Contracts['PracticeRecord']>;
 export type Range = readonly [number, number];
-export interface TrendPoint { t: string; v: number }
-export interface PracticeCluster {
-  key: string; dayKey: string; exercise: string | null; at: number;
-  takes: PracticeRecord[]; takeCount: number; totalSeconds: number;
-  medianPitchHz: number | null;
-  medianPercentInTarget: number | null; bestPercentInTarget: number | null;
+export interface TrendPoint {
+  t: string;
+  v: number;
 }
-type ClusterAccumulator = Pick<PracticeCluster, 'key' | 'dayKey' | 'exercise' | 'at' | 'takes' | 'totalSeconds'> & {
-  _pitch: number[]; _pct: number[];
+export interface PracticeCluster {
+  key: string;
+  dayKey: string;
+  exercise: string | null;
+  at: number;
+  takes: PracticeRecord[];
+  takeCount: number;
+  totalSeconds: number;
+  medianPitchHz: number | null;
+  medianPercentInTarget: number | null;
+  bestPercentInTarget: number | null;
+}
+type ClusterAccumulator = Pick<
+  PracticeCluster,
+  'key' | 'dayKey' | 'exercise' | 'at' | 'takes' | 'totalSeconds'
+> & {
+  _pitch: number[];
+  _pct: number[];
 };
 
 // Validate and chronologically sort the public trajectory payload. Legacy
 // servers, sessions without private sidecars, and malformed additive points
 // all degrade to an empty/short series instead of breaking the Progress chart.
-export function similaritySeries(payload: Contracts["SimilarityTrajectory"] | null | undefined) {
+export function similaritySeries(payload: Contracts['SimilarityTrajectory'] | null | undefined) {
   const points = payload && Array.isArray(payload.points) ? payload.points : [];
   return points
     .filter(function (point) {
-      return point
-        && typeof point.similarity === "number"
-        && isFinite(point.similarity)
-        && point.similarity >= -1
-        && point.similarity <= 1
-        && !isNaN(Date.parse(point.timestamp));
+      return (
+        point &&
+        typeof point.similarity === 'number' &&
+        isFinite(point.similarity) &&
+        point.similarity >= -1 &&
+        point.similarity <= 1 &&
+        !isNaN(Date.parse(point.timestamp))
+      );
     })
     .map(function (point) {
       return {
         t: point.timestamp,
         v: point.similarity,
         sessionId: point.session_id == null ? null : String(point.session_id),
-        label: point.label == null ? "" : String(point.label),
+        label: point.label == null ? '' : String(point.label),
       };
     })
-    .sort(function (a, b) { return Date.parse(a.t) - Date.parse(b.t); });
+    .sort(function (a, b) {
+      return Date.parse(a.t) - Date.parse(b.t);
+    });
 }
 
 // A bounded, non-zero similarity domain. The 0.1 minimum padding keeps tiny
@@ -69,7 +87,9 @@ export function filterRecentPoints<T extends TrendPoint>(points: T[], days: numb
 // lists average the two middle values. Empty -> null (no fake zero).
 export function median(values: number[]) {
   if (!values || !values.length) return null;
-  const sorted = values.slice().sort(function (a, b) { return a - b; });
+  const sorted = values.slice().sort(function (a, b) {
+    return a - b;
+  });
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
@@ -78,7 +98,7 @@ export function median(values: number[]) {
 // everywhere.
 function dayKeyOf(ms: number) {
   const d = new Date(ms);
-  return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+  return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
 }
 
 // Group practice records into clusters, one "practice session" per (calendar day, exercise,
@@ -87,33 +107,51 @@ function dayKeyOf(ms: number) {
 // total seconds, median pitch and best/median % in the target band. Undated records cluster
 // under "undated" (at=0). Pure; newest cluster first.
 export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
-  const groups: Record<string, ClusterAccumulator> = Object.create(null) as Record<string, ClusterAccumulator>;
+  const groups: Record<string, ClusterAccumulator> = Object.create(null) as Record<
+    string,
+    ClusterAccumulator
+  >;
   const order: string[] = [];
   (records || []).forEach(function (rec) {
     if (!rec) return;
     const parsed = Date.parse(rec.timestamp);
     const at = isNaN(parsed) ? 0 : parsed;
-    const dayKey = at ? dayKeyOf(at) : "undated";
+    const dayKey = at ? dayKeyOf(at) : 'undated';
     // Takes saved before exercise titles moved to sentence case store the old title.
     const exercise = rec.exercise == null ? null : exerciseName(rec.exercise);
-    const key = dayKey + "|" + (exercise == null ? "" : exercise) + (rec.context ? "|" + contextKey(rec.context) : "");
+    const key =
+      dayKey +
+      '|' +
+      (exercise == null ? '' : exercise) +
+      (rec.context ? '|' + contextKey(rec.context) : '');
     let c = groups[key];
     if (!c) {
       c = groups[key] = {
-        key: key, dayKey: dayKey, exercise: exercise, at: at,
-        takes: [], totalSeconds: 0, _pitch: [], _pct: [],
+        key: key,
+        dayKey: dayKey,
+        exercise: exercise,
+        at: at,
+        takes: [],
+        totalSeconds: 0,
+        _pitch: [],
+        _pct: [],
       };
       order.push(key);
     }
     c.takes.push(rec);
     if (at > c.at) c.at = at;
-    if (rec.duration_seconds && !isNaN(rec.duration_seconds)) c.totalSeconds += Number(rec.duration_seconds);
-    if (rec.median_pitch_hz != null && !isNaN(rec.median_pitch_hz)) c._pitch.push(Number(rec.median_pitch_hz));
-    if (rec.percent_in_target != null && !isNaN(rec.percent_in_target)) c._pct.push(Number(rec.percent_in_target));
+    if (rec.duration_seconds && !isNaN(rec.duration_seconds))
+      c.totalSeconds += Number(rec.duration_seconds);
+    if (rec.median_pitch_hz != null && !isNaN(rec.median_pitch_hz))
+      c._pitch.push(Number(rec.median_pitch_hz));
+    if (rec.percent_in_target != null && !isNaN(rec.percent_in_target))
+      c._pct.push(Number(rec.percent_in_target));
   });
   const clusters: PracticeCluster[] = order.map(function (key) {
     const c = groups[key];
-    c.takes.sort(function (a, b) { return (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0); });
+    c.takes.sort(function (a, b) {
+      return (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0);
+    });
     return {
       key: c.key,
       dayKey: c.dayKey,
@@ -127,7 +165,9 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
       bestPercentInTarget: c._pct.length ? Math.max.apply(null, c._pct) : null,
     };
   });
-  clusters.sort(function (a, b) { return b.at - a.at; });
+  clusters.sort(function (a, b) {
+    return b.at - a.at;
+  });
   return clusters;
 }
 
@@ -140,13 +180,17 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
 // Clusters without a median pitch are dropped rather than plotted as zero,
 // and the points come out oldest -> newest to match the analyzed series.
 export function practiceSeries(clusters: PracticeCluster[], field: string) {
-  if (field !== "f0") return [];
+  if (field !== 'f0') return [];
   return (clusters || [])
-    .filter(function (c) { return c.medianPitchHz != null && !isNaN(c.medianPitchHz); })
-    .map(function (c) {
-      return { t: (c.takes[0] && c.takes[0].timestamp) || "", v: c.medianPitchHz!, at: c.at };
+    .filter(function (c) {
+      return c.medianPitchHz != null && !isNaN(c.medianPitchHz);
     })
-    .sort(function (a, b) { return a.at - b.at; });
+    .map(function (c) {
+      return { t: (c.takes[0] && c.takes[0].timestamp) || '', v: c.medianPitchHz!, at: c.at };
+    })
+    .sort(function (a, b) {
+      return a.at - b.at;
+    });
 }
 
 // Eligibility for the trend's compare link ("Hear Sep 1 against Oct 14"): A/B compare only earns a
@@ -158,11 +202,19 @@ export function practiceSeries(clusters: PracticeCluster[], field: string) {
 const COMPARE_ELIGIBLE_DAYS = 14;
 export function compareEligible(sessions: Array<Pick<SessionSummary, 'id' | 'timestamp'>>) {
   const pts = (sessions || [])
-    .filter(function (s) { return s && s.id != null; })
-    .map(function (s) { return { id: s.id, at: Date.parse(s.timestamp) }; })
-    .filter(function (p) { return !isNaN(p.at); });
+    .filter(function (s) {
+      return s && s.id != null;
+    })
+    .map(function (s) {
+      return { id: s.id, at: Date.parse(s.timestamp) };
+    })
+    .filter(function (p) {
+      return !isNaN(p.at);
+    });
   if (pts.length < 2) return null;
-  pts.sort(function (a, b) { return a.at - b.at; });
+  pts.sort(function (a, b) {
+    return a.at - b.at;
+  });
   const earliest = pts[0];
   const latest = pts[pts.length - 1];
   if ((latest.at - earliest.at) / 86400000 < COMPARE_ELIGIBLE_DAYS) return null;

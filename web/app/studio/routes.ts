@@ -2,7 +2,12 @@ import { hasOpenSheet } from '../components/sheet';
 
 export const ROUTES = {
   practice: { viewId: 'practice-view', label: 'Practice' },
-  recordings: { viewId: 'analyzer-view', label: 'Recordings', readingTitle: 'Analysis', comparisonTitle: 'Compare' },
+  recordings: {
+    viewId: 'analyzer-view',
+    label: 'Recordings',
+    readingTitle: 'Analysis',
+    comparisonTitle: 'Compare',
+  },
   progress: { viewId: 'progress-view', label: 'Progress' },
   settings: { viewId: 'settings-view', label: 'Settings' },
   benchmarks: { viewId: 'benchmark-view', label: 'Benchmarks' },
@@ -19,7 +24,8 @@ const LEGACY_ROUTES: Array<[pattern: RegExp, route: string]> = [
 ];
 
 function currentRoute(hash: string): string {
-  for (const [pattern, route] of LEGACY_ROUTES) if (pattern.test(hash)) return hash.replace(pattern, route);
+  for (const [pattern, route] of LEGACY_ROUTES)
+    if (pattern.test(hash)) return hash.replace(pattern, route);
   return hash;
 }
 
@@ -57,9 +63,17 @@ export function focusRenderedRoute(route: Route, arg: string | null = null, scop
   pendingFocus = undefined;
   if (hasOpenSheet()) return;
   const active = document.activeElement;
-  if (active && active !== document.body && active.isConnected && !active.closest('[hidden], .hidden')) return;
+  if (
+    active &&
+    active !== document.body &&
+    active.isConnected &&
+    !active.closest('[hidden], .hidden')
+  )
+    return;
   const view = scope ?? document.getElementById(ROUTES[route].viewId);
-  const heading = [...view?.querySelectorAll<HTMLElement>('h1') ?? []].find(node => node.getClientRects().length > 0);
+  const heading = [...(view?.querySelectorAll<HTMLElement>('h1') ?? [])].find(
+    (node) => node.getClientRects().length > 0
+  );
   const target = heading ?? view;
   target?.setAttribute('tabindex', '-1');
   target?.focus();

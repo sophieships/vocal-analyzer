@@ -17,9 +17,17 @@ import type { ApplicationOperations, JobEvent, LiveCapture, TranscriptSource } f
 import { validatePreferencesPatch } from '../storage/preferences';
 import { sha256 } from '../storage/blobs';
 import type { AnalysisProvenance } from '../storage/types';
-import type { BrowserAnalysisRuntime, AnalysisTask, TranscriptEditInput } from '../worker/scheduler';
+import type {
+  BrowserAnalysisRuntime,
+  AnalysisTask,
+  TranscriptEditInput,
+} from '../worker/scheduler';
 import { noEditedTranscript, saveTranscriptEdit } from './browser-transcript';
-import { createBrowserAnalysis, failure, type BrowserAnalysisContext } from '../adapters/browser-analysis';
+import {
+  createBrowserAnalysis,
+  failure,
+  type BrowserAnalysisContext,
+} from '../adapters/browser-analysis';
 
 export interface BrowserContext extends BrowserAnalysisContext {
   runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'presentReport' | 'cancel' | 'dispose'>;
@@ -29,69 +37,152 @@ export interface BrowserContext extends BrowserAnalysisContext {
   requestPersistence?: () => Promise<unknown>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
   /** Builds the exercise library from saved reports with the analysis runtime, which downloads it when it is not on this device. */
-  exercises: (reports: AnalysisReport[], context: Pick<AnalysisTask, 'config' | 'preferences'>) => Promise<Contracts['ExerciseLibrary']>;
+  exercises: (
+    reports: AnalysisReport[],
+    context: Pick<AnalysisTask, 'config' | 'preferences'>
+  ) => Promise<Contracts['ExerciseLibrary']>;
   /** The edited transcript the analysis runtime's Python makes of a save, which downloads the runtime when it is not on this device. */
   editTranscript: (input: TranscriptEditInput) => Promise<Contracts['EditedTranscript']>;
-  references?: Pick<ApplicationOperations, 'listReferences' | 'createReference' | 'deleteReference' | 'similarityTrajectory'>;
+  references?: Pick<
+    ApplicationOperations,
+    'listReferences' | 'createReference' | 'deleteReference' | 'similarityTrajectory'
+  >;
   dispose?(): void;
 }
 export interface BrowserApplication extends ApplicationOperations {
   dispose(): void;
 }
 const defaults = catalogDefaults;
-const unavailable = (feature: string) => new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`);
+const unavailable = (feature: string) =>
+  new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`);
 
 /** Durable original recordings precede claims; worker generations fence every completion. */
-export function createBrowserApplication(context: BrowserContext | Promise<BrowserContext>): BrowserApplication {
+export function createBrowserApplication(
+  context: BrowserContext | Promise<BrowserContext>
+): BrowserApplication {
   const owner = crypto.randomUUID();
-  const ready = Promise.resolve(context).then(value => { current = value; return value; });
+  const ready = Promise.resolve(context).then((value) => {
+    current = value;
+    return value;
+  });
   let current: BrowserContext | undefined;
   let revision: number | undefined;
   let closed = false;
   const listeners = new Map<string, Set<(event: JobEvent) => void>>();
   // Holds the exercise library until the saved sessions, goal or targets change, in this tab or another one.
   const exercises = createRequestCache();
-  const emit = (id: string, event: JobEvent) => { for (const callback of listeners.get(id) ?? []) callback(event); };
+  const emit = (id: string, event: JobEvent) => {
+    for (const callback of listeners.get(id) ?? []) callback(event);
+  };
   async function contextForUse() {
-    if (closed) throw new ApplicationError('APPLICATION_CLOSED', 'The browser application is closed.');
+    if (closed)
+      throw new ApplicationError('APPLICATION_CLOSED', 'The browser application is closed.');
     return ready;
   }
   async function publish(id: string) {
     try {
       const job = await (await contextForUse()).store.getJob(id);
       if (job.status === 'done') emit(id, { type: 'done', jobId: id });
-      else if (job.status === 'error') emit(id, { type: 'error', error: job.error ?? { code: 'ANALYSIS_FAILED', message: 'Analysis failed.' } });
-      else emit(id, { type: 'progress', progress: progress.get(id) ?? { phase: job.status, fraction: 0, message: job.progress ?? job.status, filename: job.filename ?? null } });
-    } catch (error) { emit(id, { type: 'error', error: failure(error) }); }
+      else if (job.status === 'error')
+        emit(id, {
+          type: 'error',
+          error: job.error ?? { code: 'ANALYSIS_FAILED', message: 'Analysis failed.' },
+        });
+      else
+        emit(id, {
+          type: 'progress',
+          progress: progress.get(id) ?? {
+            phase: job.status,
+            fraction: 0,
+            message: job.progress ?? job.status,
+            filename: job.filename ?? null,
+          },
+        });
+    } catch (error) {
+      emit(id, { type: 'error', error: failure(error) });
+    }
   }
-  const { run, active, progress } = createBrowserAnalysis(owner, contextForUse, () => closed, publish, emit);
+  const { run, active, progress } = createBrowserAnalysis(
+    owner,
+    contextForUse,
+    () => closed,
+    publish,
+    emit
+  );
   let unsubscribe: (() => void) | undefined;
   // Operations reject with the same context error; this reports failures of the startup work itself.
-  ready.then(async ({store}) => {
-    if (closed) return;
-    unsubscribe = store.subscribe(change => {
-      if (change.kind === 'sessions' || change.kind === 'preferences' || (change.kind === 'settings' && change.id === 'app-config')) exercises.clear();
-      if (change.kind === 'jobs') {
-        for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
-      }
-    });
-    for (const job of await store.listJobs()) if (job.status === 'queued') void run(job.id);
-  }).catch(error => console.error('The browser application could not start its saved analysis queue.', error));
+  ready
+    .then(async ({ store }) => {
+      if (closed) return;
+      unsubscribe = store.subscribe((change) => {
+        if (
+          change.kind === 'sessions' ||
+          change.kind === 'preferences' ||
+          (change.kind === 'settings' && change.id === 'app-config')
+        )
+          exercises.clear();
+        if (change.kind === 'jobs') {
+          for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
+        }
+      });
+      for (const job of await store.listJobs()) if (job.status === 'queued') void run(job.id);
+    })
+    .catch((error) =>
+      console.error('The browser application could not start its saved analysis queue.', error)
+    );
 
-  async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null, recordId?: string, source: AnalysisSource = {}, transcriptSource?: TranscriptSource) {
+  async function enqueue(
+    upload: File,
+    settings: AnalysisSettings,
+    mode: 'queued' | 'held' = 'queued',
+    label: string | null = null,
+    recordId?: string,
+    source: AnalysisSource = {},
+    transcriptSource?: TranscriptSource
+  ) {
     validateSettings(settings);
     if (recordId !== undefined) validate('RecordId', recordId);
-    const {store, identity, models, requestPersistence} = await contextForUse();
+    const { store, identity, models, requestPersistence } = await contextForUse();
     const file = await analyzableFile(upload);
     await checkAnalysisLength(file);
-    const provenance = jobProvenance(defaults.profiles, settings, await operations.getConfig(), (await readPreferences()).value, identity, models ?? [], await inputHashes(upload, file, source, sha256));
+    const provenance = jobProvenance(
+      defaults.profiles,
+      settings,
+      await operations.getConfig(),
+      (await readPreferences()).value,
+      identity,
+      models ?? [],
+      await inputHashes(upload, file, source, sha256)
+    );
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp: source.recordedAt ?? now, created_at: now, updated_at: now, input: {settings, ...(recordId ? { record_id: recordId } : {}), ...(transcriptSource ? { transcript_source: transcriptSource } : {})}, error: null}, file, provenance);
+    const accepted = await store.createJob(
+      {
+        id,
+        status: mode,
+        kind: 'analyze',
+        filename: file.name,
+        label,
+        timestamp: source.recordedAt ?? now,
+        created_at: now,
+        updated_at: now,
+        input: {
+          settings,
+          ...(recordId ? { record_id: recordId } : {}),
+          ...(transcriptSource ? { transcript_source: transcriptSource } : {}),
+        },
+        error: null,
+      },
+      file,
+      provenance
+    );
     // A failed request leaves storage best-effort; the recording is already saved.
-    if (requestPersistence) void requestPersistence().catch(error => console.warn('Persistent storage request failed', error));
+    if (requestPersistence)
+      void requestPersistence().catch((error) =>
+        console.warn('Persistent storage request failed', error)
+      );
     if (mode === 'queued' && accepted === id) void run(id);
-    return {job_id: accepted};
+    return { job_id: accepted };
   }
   /**
    * Reads preferences without changing the revision that `patchPreferences` checks. Only the
@@ -101,25 +192,45 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
    */
   async function readPreferences() {
     const snapshot = await (await contextForUse()).store.getPreferences();
-    return {snapshot, value: {...structuredClone(defaults.preferences), ...snapshot.value}};
+    return { snapshot, value: { ...structuredClone(defaults.preferences), ...snapshot.value } };
   }
   const operations: BrowserApplication = {
-    getProfiles: () => new Promise(resolve => resolve(structuredClone(defaults.profiles))),
+    getProfiles: () => new Promise((resolve) => resolve(structuredClone(defaults.profiles))),
     async getConfig() {
       const ctx = await contextForUse();
       const stored = await settleUnchosenGoalProfile(ctx.store, defaults.config);
-      return validate('AppConfig', {...structuredClone(defaults.config), ...stored, capabilities: ctx.capabilities ? await ctx.capabilities() : defaults.config.capabilities});
+      return validate('AppConfig', {
+        ...structuredClone(defaults.config),
+        ...stored,
+        capabilities: ctx.capabilities ? await ctx.capabilities() : defaults.config.capabilities,
+      });
     },
     async updateConfig(update) {
       validate('ConfigUpdate', update);
-      if (update.goal_profile != null && !defaults.profiles.profiles.some(profile => profile.key === update.goal_profile)) throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
-      if (update.whisper_model != null || update.whisper_backend != null) throw unavailable('Native transcription settings');
+      if (
+        update.goal_profile != null &&
+        !defaults.profiles.profiles.some((profile) => profile.key === update.goal_profile)
+      )
+        throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
+      if (update.whisper_model != null || update.whisper_backend != null)
+        throw unavailable('Native transcription settings');
       await saveConfigUpdate((await contextForUse()).store, update);
       return operations.getConfig();
     },
-    async getCapabilities() { const ctx = await contextForUse(); return {environment: 'browser', analysis: true, live: !!ctx.live, cancel: true, analysisMaxSeconds: ANALYSIS_MAX_SECONDS, liveMaxSeconds: ANALYSIS_MAX_SECONDS, optional: (await operations.getConfig()).capabilities}; },
+    async getCapabilities() {
+      const ctx = await contextForUse();
+      return {
+        environment: 'browser',
+        analysis: true,
+        live: !!ctx.live,
+        cancel: true,
+        analysisMaxSeconds: ANALYSIS_MAX_SECONDS,
+        liveMaxSeconds: ANALYSIS_MAX_SECONDS,
+        optional: (await operations.getConfig()).capabilities,
+      };
+    },
     async getPreferences() {
-      const {snapshot, value} = await readPreferences();
+      const { snapshot, value } = await readPreferences();
       revision = snapshot.revision;
       return value;
     },
@@ -128,113 +239,221 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       if (revision === undefined) await operations.getPreferences();
       const result = await (await contextForUse()).store.patchPreferences(patch, revision!);
       revision = result.revision;
-      return {...structuredClone(defaults.preferences), ...result.value};
+      return { ...structuredClone(defaults.preferences), ...result.value };
     },
     async getTargets() {
       return resolveTargets(await operations.getConfig(), (await readPreferences()).value);
     },
     async getExercises(runtimeUsable) {
       const ctx = await contextForUse();
-      const library = await exercises.read('library', async () => {
-        const analyses = (await ctx.store.listSessionSummaries()).flatMap(({analysis}) => analysis ? [{analysis}] : []);
-        const config = await operations.getConfig();
-        const preferences = (await readPreferences()).value;
-        // Without saved recordings or a saved pitch anchor the library is the catalog's: no runtime needed.
-        if (!analyses.length && preferences.target_overrides?.pitch?.anchor == null) return defaults.exercises[config.goal_profile];
-        if (!await runtimeUsable()) throw new ApplicationError('CANCELLED', 'The exercise list needs the analyzer, which is not downloaded.');
-        return ctx.exercises(analyses.slice(0, 100), {config, preferences});
-      }, Infinity) as Contracts['ExerciseLibrary'];
+      const library = (await exercises.read(
+        'library',
+        async () => {
+          const analyses = (await ctx.store.listSessionSummaries()).flatMap(({ analysis }) =>
+            analysis ? [{ analysis }] : []
+          );
+          const config = await operations.getConfig();
+          const preferences = (await readPreferences()).value;
+          // Without saved recordings or a saved pitch anchor the library is the catalog's: no runtime needed.
+          if (!analyses.length && preferences.target_overrides?.pitch?.anchor == null)
+            return defaults.exercises[config.goal_profile];
+          if (!(await runtimeUsable()))
+            throw new ApplicationError(
+              'CANCELLED',
+              'The exercise list needs the analyzer, which is not downloaded.'
+            );
+          return ctx.exercises(analyses.slice(0, 100), { config, preferences });
+        },
+        Infinity
+      )) as Contracts['ExerciseLibrary'];
       return structuredClone(library);
     },
     async listSessions() {
       const ctx = await contextForUse();
-      const {store} = ctx;
+      const { store } = ctx;
       const sessions = await store.listSessionSummaries();
       const targets = await operations.getTargets();
       const jobs = await store.listJobs();
-      return {items: sessions.map(row => row.summary), next_cursor: null,
-      errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', code: job.error?.code ?? null, has_audio: true})), ...targets};
+      return {
+        items: sessions.map((row) => row.summary),
+        next_cursor: null,
+        errored: jobs
+          .filter((job) => job.status === 'error')
+          .map((job) => ({
+            id: job.id,
+            label: job.label ?? null,
+            filename: job.filename ?? null,
+            timestamp: job.timestamp ?? job.created_at ?? '',
+            error: job.error?.message ?? 'Analysis failed.',
+            code: job.error?.code ?? null,
+            has_audio: true,
+          })),
+        ...targets,
+      };
     },
     async getSession(id) {
       const ctx = await contextForUse();
-      const {session, editedTranscript} = await ctx.store.getSessionRecord(id);
-      return {...session, edited_transcript: editedTranscript ?? null, result: session.result && await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
+      const { session, editedTranscript } = await ctx.store.getSessionRecord(id);
+      return {
+        ...session,
+        edited_transcript: editedTranscript ?? null,
+        result:
+          session.result &&
+          (await ctx.runtime.presentReport(session.result, {
+            config: await operations.getConfig(),
+            preferences: (await readPreferences()).value,
+          })),
+      };
     },
-    async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(APP_CANCELED); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
+    async deleteSession(id) {
+      const ctx = await contextForUse();
+      active.get(id)?.abort(APP_CANCELED);
+      ctx.runtime.cancel(id);
+      await ctx.store.deleteSession(id);
+    },
     async sessionAudio(id, signal) {
       signal?.throwIfAborted();
       const blob = await (await contextForUse()).store.sessionAudio(id);
       signal?.throwIfAborted();
       return audioArtifact(blob);
     },
-    async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
-    startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
-    finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
+    async jobAudio(id) {
+      return audioArtifact(await (await contextForUse()).store.jobAudio(id));
+    },
+    startAnalysis(file, settings, original) {
+      return enqueue(file, settings, 'queued', null, undefined, { original });
+    },
+    finalizeRecording(file, settings, mode, label, recordId) {
+      return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId);
+    },
     // A rerun's job input names its transcript source, as the installed job's does (JOB_CONTEXT_KEYS).
     async rerunSession(id, settings, transcriptSource = 'whisper') {
       const ctx = await contextForUse();
-      const {session: original, editedTranscript} = await ctx.store.getSessionRecord(id);
+      const { session: original, editedTranscript } = await ctx.store.getSessionRecord(id);
       if (transcriptSource === 'edited' && !editedTranscript) throw noEditedTranscript();
-      return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result?.provenance?.input_sha256 ?? null, rerunOf: id, recordedAt: original.timestamp}, transcriptSource);
+      return enqueue(
+        new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'),
+        settings,
+        'queued',
+        original.label,
+        undefined,
+        {
+          sha256: original.result?.provenance?.input_sha256 ?? null,
+          rerunOf: id,
+          recordedAt: original.timestamp,
+        },
+        transcriptSource
+      );
     },
     async putSessionTranscript(id, words, runtimeUsable) {
       const ctx = await contextForUse();
       return saveTranscriptEdit(ctx.store, ctx.editTranscript, id, words, runtimeUsable);
     },
     async submitHeldJob(id) {
-      const {store} = await contextForUse();
+      const { store } = await contextForUse();
       // A completed analysis restored from a backup keeps only its session; it answers as the server's done job does.
       const job = await store.getJob(id).catch(async (error: unknown) => {
-        if (await store.hasAnalysis(id)) throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {status: 'done'});
+        if (await store.hasAnalysis(id))
+          throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
+            status: 'done',
+          });
         throw error;
       });
-      if (job.status === 'error') await store.retryJob(id); else await store.submitHeldJob(id);
+      if (job.status === 'error') await store.retryJob(id);
+      else await store.submitHeldJob(id);
       void run(id);
-      return {job_id: id};
+      return { job_id: id };
     },
-    async getJob(id) { return (await contextForUse()).store.getJob(id); },
+    async getJob(id) {
+      return (await contextForUse()).store.getJob(id);
+    },
     async listActiveJobs() {
       const jobs = await (await contextForUse()).store.listJobs();
-      return {items: jobs.filter(job => ['queued', 'analyzing', 'transcribing'].includes(job.status)).map(job => ({
-        id: job.id, name: job.label || job.filename || job.id, session_id: job.id,
-        phase: progress.get(job.id)?.phase ?? job.status, fraction: progress.get(job.id)?.fraction ?? 0,
-      }))};
+      return {
+        items: jobs
+          .filter((job) => ['queued', 'analyzing', 'transcribing'].includes(job.status))
+          .map((job) => ({
+            id: job.id,
+            name: job.label || job.filename || job.id,
+            session_id: job.id,
+            phase: progress.get(job.id)?.phase ?? job.status,
+            fraction: progress.get(job.id)?.fraction ?? 0,
+          })),
+      };
     },
-    async hasAnalysis(id) { return (await contextForUse()).store.hasAnalysis(id); },
+    async hasAnalysis(id) {
+      return (await contextForUse()).store.hasAnalysis(id);
+    },
     watchJob(id, callback) {
-      let callbacks = listeners.get(id); if (!callbacks) {callbacks = new Set(); listeners.set(id, callbacks);} callbacks.add(callback);
+      let callbacks = listeners.get(id);
+      if (!callbacks) {
+        callbacks = new Set();
+        listeners.set(id, callbacks);
+      }
+      callbacks.add(callback);
       void publish(id);
-      return {close() {callbacks.delete(callback); if (!callbacks.size) listeners.delete(id);}};
+      return {
+        close() {
+          callbacks.delete(callback);
+          if (!callbacks.size) listeners.delete(id);
+        },
+      };
     },
-    async cancelJob(id) {const ctx = await contextForUse(); await ctx.store.cancelJob(id); active.get(id)?.abort(APP_CANCELED); ctx.runtime.cancel(id);},
+    async cancelJob(id) {
+      const ctx = await contextForUse();
+      await ctx.store.cancelJob(id);
+      active.get(id)?.abort(APP_CANCELED);
+      ctx.runtime.cancel(id);
+    },
     startLive(config, callback, finalize, settings): LiveCapture {
-      if (!current) throw new ApplicationError('APPLICATION_LOADING', 'The browser application is still loading.');
+      if (!current)
+        throw new ApplicationError(
+          'APPLICATION_LOADING',
+          'The browser application is still loading.'
+        );
       if (!current.live) throw unavailable('Live analysis');
       return current.live.startLive(config, callback, finalize, settings);
     },
     ...browserPracticeRecords(async () => (await contextForUse()).store),
-    async listReferences() {const ctx = await contextForUse(); return ctx.references ? ctx.references.listReferences() : {references: []};},
+    async listReferences() {
+      const ctx = await contextForUse();
+      return ctx.references ? ctx.references.listReferences() : { references: [] };
+    },
     async createReference(name, file) {
       const ctx = await contextForUse();
       if (!ctx.references) throw unavailable('Speaker enrollment');
       return ctx.references.createReference(name, file);
     },
-    async deleteReference(name) { const ctx = await contextForUse(); if (!ctx.references) throw unavailable('Speaker enrollment'); await ctx.references.deleteReference(name); },
+    async deleteReference(name) {
+      const ctx = await contextForUse();
+      if (!ctx.references) throw unavailable('Speaker enrollment');
+      await ctx.references.deleteReference(name);
+    },
     async similarityTrajectory(reference) {
       const ctx = await contextForUse();
       if (!ctx.references) throw unavailable('Speaker similarity');
       return ctx.references.similarityTrajectory(reference);
     },
-    authStatus: () => Promise.resolve({required: false}), checkAuth: () => Promise.resolve({ok: true}),
-    getDocsLinks: () => new Promise(resolve => resolve(validate('DocsLinks', catalogData.docs_links))),
-    getEvidenceStatus: () => new Promise(resolve => resolve(validate('EvidenceCatalog', catalogData.evidence))),
+    authStatus: () => Promise.resolve({ required: false }),
+    checkAuth: () => Promise.resolve({ ok: true }),
+    getDocsLinks: () =>
+      new Promise((resolve) => resolve(validate('DocsLinks', catalogData.docs_links))),
+    getEvidenceStatus: () =>
+      new Promise((resolve) => resolve(validate('EvidenceCatalog', catalogData.evidence))),
     getBenchmarkHistory: () => Promise.reject(unavailable('Native benchmark history')),
     getBenchmarkRun: () => Promise.reject(unavailable('Native benchmark history')),
     getBenchmarkResults: () => Promise.reject(unavailable('Native benchmark results')),
     getBenchmarkPerformance: () => Promise.reject(unavailable('Native benchmark performance')),
     getBenchmarkTolerances: () => Promise.reject(unavailable('Native benchmark tolerances')),
     compareBenchmarks: () => Promise.reject(unavailable('Native benchmark comparison')),
-    dispose() {closed = true; unsubscribe?.(); for (const controller of active.values()) controller.abort(APP_CANCELED); current?.runtime.dispose(); current?.dispose?.(); listeners.clear();},
+    dispose() {
+      closed = true;
+      unsubscribe?.();
+      for (const controller of active.values()) controller.abort(APP_CANCELED);
+      current?.runtime.dispose();
+      current?.dispose?.();
+      listeners.clear();
+    },
   };
   return operations;
 }

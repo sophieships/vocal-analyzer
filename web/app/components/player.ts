@@ -35,22 +35,58 @@ export function player(props: PlayerProps) {
   const canSeek = () => duration > 0 && (available || props.seekWithoutAudio);
   let wave: ReturnType<typeof waveform> | null = null;
   const id = (name: string) => (props.ids ? { id: name } : {});
-  const play = el('button', { class: 'va-player__play', attrs: { type: 'button', ...id('play-btn') },
-    on: { click: () => { if (available) props.onToggle(); } } });
+  const play = el('button', {
+    class: 'va-player__play',
+    attrs: { type: 'button', ...id('play-btn') },
+    on: {
+      click: () => {
+        if (available) props.onToggle();
+      },
+    },
+  });
   const fill = el('span', { class: 'va-player__fill' });
   const knob = el('span', { class: 'va-player__knob' });
-  const scrub = el('div', { class: 'va-player__scrub', attrs: { ...id('scrub'), role: 'slider', tabindex: '0',
-    'aria-label': 'Seek within recording', 'aria-valuemin': '0' },
-  children: [el('span', { class: 'va-player__rail', children: [fill] }), knob] });
+  const scrub = el('div', {
+    class: 'va-player__scrub',
+    attrs: {
+      ...id('scrub'),
+      role: 'slider',
+      tabindex: '0',
+      'aria-label': 'Seek within recording',
+      'aria-valuemin': '0',
+    },
+    children: [el('span', { class: 'va-player__rail', children: [fill] }), knob],
+  });
   const now = el('span', { class: 'va-player__now' });
   const of = el('span', { class: 'va-player__of', text: 'of' });
   const total = el('span', { class: 'va-player__total' });
   let loopable = false;
-  const loop = props.onLoop ? el('button', { class: 'va-player__loop', attrs: { type: 'button', ...id('loop-btn'),
-    'aria-label': 'Loop phrase', title: 'Loop phrase', 'aria-pressed': 'false' },
-  children: [icon('repeat', 20)], on: { click: () => { if (available && loopable) props.onLoop!(); } } }) : null;
-  const speed = props.onSpeed ? el('button', { class: 'va-player__speed', text: '1×',
-    attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed!() } }) : null;
+  const loop = props.onLoop
+    ? el('button', {
+        class: 'va-player__loop',
+        attrs: {
+          type: 'button',
+          ...id('loop-btn'),
+          'aria-label': 'Loop phrase',
+          title: 'Loop phrase',
+          'aria-pressed': 'false',
+        },
+        children: [icon('repeat', 20)],
+        on: {
+          click: () => {
+            if (available && loopable) props.onLoop!();
+          },
+        },
+      })
+    : null;
+  const speed = props.onSpeed
+    ? el('button', {
+        class: 'va-player__speed',
+        text: '1×',
+        attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' },
+        on: { click: () => props.onSpeed!() },
+      })
+    : null;
 
   function seekFromPointer(clientX: number) {
     const rect = scrub.getBoundingClientRect();
@@ -58,16 +94,23 @@ export function player(props: PlayerProps) {
     props.onSeek(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * duration);
   }
   let dragging = false;
-  scrub.addEventListener('pointerdown', event => {
+  scrub.addEventListener('pointerdown', (event) => {
     if (!canSeek()) return;
     dragging = true;
-    if (scrub.setPointerCapture && event.pointerId != null) scrub.setPointerCapture(event.pointerId);
+    if (scrub.setPointerCapture && event.pointerId != null)
+      scrub.setPointerCapture(event.pointerId);
     seekFromPointer(event.clientX);
   });
-  scrub.addEventListener('pointermove', event => { if (dragging) seekFromPointer(event.clientX); });
-  scrub.addEventListener('pointerup', () => { dragging = false; });
-  scrub.addEventListener('pointercancel', () => { dragging = false; });
-  scrub.addEventListener('keydown', event => {
+  scrub.addEventListener('pointermove', (event) => {
+    if (dragging) seekFromPointer(event.clientX);
+  });
+  scrub.addEventListener('pointerup', () => {
+    dragging = false;
+  });
+  scrub.addEventListener('pointercancel', () => {
+    dragging = false;
+  });
+  scrub.addEventListener('keydown', (event) => {
     if (!canSeek()) return;
     const next = props.keyTime(event.key, event.shiftKey, current, duration);
     if (next === null) return;
@@ -82,7 +125,8 @@ export function player(props: PlayerProps) {
   function setTime(seconds: number, length: number) {
     current = seconds || 0;
     duration = length || 0;
-    const pct = (duration > 0 ? Math.max(0, Math.min(1, current / duration)) * 100 : 0).toFixed(2) + '%';
+    const pct =
+      (duration > 0 ? Math.max(0, Math.min(1, current / duration)) * 100 : 0).toFixed(2) + '%';
     fill.style.width = pct;
     knob.style.left = pct;
     wave?.setProgress(duration > 0 ? current / duration : 0);
@@ -109,12 +153,17 @@ export function player(props: PlayerProps) {
   }
   setAudio(false);
 
-  const root = el('section', { class: props.inline ? 'va-player va-player--inline' : 'va-player', attrs: { 'aria-label': 'Player' },
-    children: [play, now, of, scrub, total, loop, speed] });
+  const root = el('section', {
+    class: props.inline ? 'va-player va-player--inline' : 'va-player',
+    attrs: { 'aria-label': 'Player' },
+    children: [play, now, of, scrub, total, loop, speed],
+  });
   return {
     root,
     /** Space on the page plays or pauses, as Play does. */
-    toggle(this: void) { if (available) props.onToggle(); },
+    toggle(this: void) {
+      if (available) props.onToggle();
+    },
     setPlaying,
     setTime,
     setAudio,
@@ -124,7 +173,10 @@ export function player(props: PlayerProps) {
       wave = null;
       const loudest = peaks?.length ? Math.max(...peaks.map(Math.abs)) : 0;
       if (peaks && loudest > 0) {
-        wave = waveform(peaks.map(peak => Math.abs(peak) / loudest), WAVE_BARS);
+        wave = waveform(
+          peaks.map((peak) => Math.abs(peak) / loudest),
+          WAVE_BARS
+        );
         scrub.insertBefore(wave.root, knob);
         wave.setProgress(duration > 0 ? current / duration : 0);
       }

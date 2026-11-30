@@ -2,7 +2,7 @@ import type { TimelineData } from '../application/generated';
 import type { AnalysisReport } from '../application/contracts';
 export type Series = TimelineData['pitch_contour'];
 export type Grid = { step: number; values: Array<number | null> };
-export type ReferenceRange = NonNullable<AnalysisReport["ranges"]>[string];
+export type ReferenceRange = NonNullable<AnalysisReport['ranges']>[string];
 /*
  * Pure time-series math for the Studio timeline — extracted so the smoothing
  * behavior (the difference between legible contours and per-frame spike noise)
@@ -45,7 +45,9 @@ export function movingMedian(series: Series | null, windowSeconds: number): Seri
       out[i] = [t, v];
       continue;
     }
-    vals.sort(function (a, b) { return a - b; });
+    vals.sort(function (a, b) {
+      return a - b;
+    });
     out[i] = [t, vals[Math.floor(vals.length / 2)]];
   }
   return out;
@@ -56,7 +58,9 @@ export function movingMedian(series: Series | null, windowSeconds: number): Seri
 // still break the contour. Leading/trailing null runs have no anchor on one
 // side and are left untouched.
 export function bridgeGaps(series: Series | null, maxGapSeconds: number): Series {
-  const out: Series = (series || []).map(function (p) { return [p[0], p[1]]; });
+  const out: Series = (series || []).map(function (p) {
+    return [p[0], p[1]];
+  });
   let prev = -1; // index of the last non-null point
   for (let i = 0; i < out.length; i++) {
     if (out[i][1] == null) continue;
@@ -113,7 +117,9 @@ export function resampleToGrid(series: Series | null, stepSeconds: number): Grid
   for (let k = 0; k <= maxIdx; k++) {
     const vals = lists[k];
     if (!vals) continue;
-    vals.sort(function (a, b) { return a - b; });
+    vals.sort(function (a, b) {
+      return a - b;
+    });
     values[k] = vals[Math.floor(vals.length / 2)];
   }
   return { step: stepSeconds, values: values };
@@ -143,7 +149,8 @@ export function niceTicks(lo: number | null, hi: number | null, count: number) {
 
 // [min, max] of a series' non-null values; [] when it has none.
 export function seriesExtent(series: Series | null): number[] {
-  let lo = Infinity, hi = -Infinity;
+  let lo = Infinity,
+    hi = -Infinity;
   for (const p of series || []) {
     const v = p[1];
     if (v == null || !Number.isFinite(v)) continue;
@@ -157,20 +164,28 @@ export function seriesExtent(series: Series | null): number[] {
 // band edges and the target band, padded 8% each side. Including the contour
 // keeps a voice outside the reference bands on its own lane instead of drawing
 // over the next one. Null when there is nothing to scale.
-export function laneBounds(values: number[], range: ReferenceRange | null | undefined, target: { low?: number | null; high?: number | null } | null | undefined) {
+export function laneBounds(
+  values: number[],
+  range: ReferenceRange | null | undefined,
+  target: { low?: number | null; high?: number | null } | null | undefined
+) {
   const vals = values.slice();
   if (range) {
-    (["masculine", "androgynous", "feminine"] as const).forEach(function (name) {
+    (['masculine', 'androgynous', 'feminine'] as const).forEach(function (name) {
       const band = range[name];
       if (band && band.low != null) vals.push(Number(band.low));
       if (band && band.high != null) vals.push(Number(band.high));
     });
   }
-  if (target && target.low != null && target.high != null) vals.push(Number(target.low), Number(target.high));
+  if (target && target.low != null && target.high != null)
+    vals.push(Number(target.low), Number(target.high));
   if (!vals.length) return null;
   let lo = Math.min.apply(null, vals);
   let hi = Math.max.apply(null, vals);
-  if (!(hi > lo)) { lo -= 1; hi += 1; }
+  if (!(hi > lo)) {
+    lo -= 1;
+    hi += 1;
+  }
   const pad = (hi - lo) * 0.08;
   return { low: lo - pad, high: hi + pad };
 }
@@ -184,15 +199,18 @@ export function timeTicks(viewStart: number, viewEnd: number, plotWidth: number)
   const intervals = [0.5, 1, 2, 5, 10, 30, 60];
   let iv = intervals[intervals.length - 1];
   for (let n = 0; n < intervals.length; n++) {
-    if (plotWidth / (span / intervals[n]) >= 60) { iv = intervals[n]; break; }
+    if (plotWidth / (span / intervals[n]) >= 60) {
+      iv = intervals[n];
+      break;
+    }
   }
   const ticks = [];
   for (let k = Math.ceil(viewStart / iv); k * iv <= viewEnd; k++) {
     const t = k * iv;
     const m = Math.floor(t / 60);
     const sec = t - m * 60;
-    const whole = String(Math.floor(sec)).padStart(2, "0");
-    const label = m + ":" + (iv < 1 ? whole + "." + Math.round((sec % 1) * 10) : whole);
+    const whole = String(Math.floor(sec)).padStart(2, '0');
+    const label = m + ':' + (iv < 1 ? whole + '.' + Math.round((sec % 1) * 10) : whole);
     ticks.push({ time: t, label: label });
   }
   return ticks;

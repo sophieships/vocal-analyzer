@@ -14,10 +14,9 @@ export interface PrefsStore {
   patch(update: PreferencesPatch, optimisticNext?: Preferences | null): Promise<Preferences>;
 }
 
-export function createStore(options: {
-  operations?: PreferencesOperations;
-  onError?: (error: unknown) => void;
-} = {}): PrefsStore {
+export function createStore(
+  options: { operations?: PreferencesOperations; onError?: (error: unknown) => void } = {}
+): PrefsStore {
   const operations = options.operations || {
     getPreferences: () => application.getPreferences(),
     patchPreferences: (patch: PreferencesPatch) => application.patchPreferences(patch),
@@ -34,8 +33,11 @@ export function createStore(options: {
 
   function notify() {
     for (const listener of listeners) {
-      try { listener(state); }
-      catch (error) { console.error('prefs subscriber threw; continuing', error); }
+      try {
+        listener(state);
+      } catch (error) {
+        console.error('prefs subscriber threw; continuing', error);
+      }
     }
   }
 
@@ -50,17 +52,20 @@ export function createStore(options: {
 
   function fetchPreferences(): Promise<Preferences> {
     const writesAtRequest = writes;
-    const request = operations.getPreferences().then((data) => {
-      if (writes !== writesAtRequest) return state ?? data;
-      for (const write of pending) write.previous = data;
-      if (pending.size && state !== null) return state;
-      state = data;
-      notify();
-      return data;
-    }).catch((error: unknown) => {
-      if (loadPromise === request) loadPromise = null;
-      throw error;
-    });
+    const request = operations
+      .getPreferences()
+      .then((data) => {
+        if (writes !== writesAtRequest) return state ?? data;
+        for (const write of pending) write.previous = data;
+        if (pending.size && state !== null) return state;
+        state = data;
+        notify();
+        return data;
+      })
+      .catch((error: unknown) => {
+        if (loadPromise === request) loadPromise = null;
+        throw error;
+      });
     loadPromise = request;
     return request;
   }
@@ -125,12 +130,13 @@ export const prefs = createStore();
  * only these fields, and the server merges per field, so other stored fields are kept.
  */
 export function patchSurfaceDisplays(
-  store: PrefsStore, surfaces: Record<string, SurfaceDisplayDTO>,
+  store: PrefsStore,
+  surfaces: Record<string, SurfaceDisplayDTO>
 ): Promise<Preferences> {
   const current = store.get();
   const optimistic = current ? structuredClone(current) : undefined;
   if (optimistic) {
-    const display = optimistic.surface_display ||= {};
+    const display = (optimistic.surface_display ||= {});
     for (const [surface, fields] of Object.entries(surfaces)) {
       display[surface] = { ...display[surface], ...fields };
     }

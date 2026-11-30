@@ -21,7 +21,7 @@ function restoreScroll(top: number, content: HTMLElement) {
   stopScrollRestore();
   // The page changes under the reader, so the scroll jumps: a smooth scroll (from a page-wide
   // scroll-behavior) would still run when the new page shows and take the reader's first scroll.
-  const apply = () => window.scrollTo({top, behavior: 'instant'});
+  const apply = () => window.scrollTo({ top, behavior: 'instant' });
   apply();
   if (Math.round(window.scrollY) >= Math.round(top) || typeof ResizeObserver !== 'function') return;
   const observer = new ResizeObserver(() => {
@@ -35,19 +35,19 @@ function restoreScroll(top: number, content: HTMLElement) {
     for (const type of READER_INPUT) window.removeEventListener(type, stop);
     stopActive = null;
   }
-  for (const type of READER_INPUT) window.addEventListener(type, stop, {passive: true});
+  for (const type of READER_INPUT) window.addEventListener(type, stop, { passive: true });
   observer.observe(content);
   stopActive = stop;
 }
 
 // The library page's scroll position when a row or Compare opened `arg`'s reading, and the one
 // Back restores.
-let leaving: {arg: string; scrollY: number} | null = null;
+let leaving: { arg: string; scrollY: number } | null = null;
 let returnTo: number | null = null;
 
 /** Remembers where the library is as a row or Compare opens the reading at `arg`. */
 export function leaveLibrary(arg: string) {
-  leaving = {arg, scrollY: window.scrollY};
+  leaving = { arg, scrollY: window.scrollY };
 }
 
 /**
@@ -59,7 +59,7 @@ export function showReading(arg: string | null) {
   const opened = leaving?.arg === arg ? leaving : null;
   leaving = null;
   returnTo = opened ? opened.scrollY : null;
-  window.scrollTo({top: 0, behavior: 'instant'}); // instant, as in restoreScroll
+  window.scrollTo({ top: 0, behavior: 'instant' }); // instant, as in restoreScroll
   return opened !== null;
 }
 

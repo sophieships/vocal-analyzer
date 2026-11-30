@@ -27,9 +27,14 @@ export function discardLiveCore(): void {
 }
 
 async function loadLiveCore(): Promise<VocalCore> {
-  if (typeof WebAssembly !== 'object') throw new ApplicationError('UNSUPPORTED_BROWSER', 'WebAssembly is required for live analysis.');
+  if (typeof WebAssembly !== 'object')
+    throw new ApplicationError('UNSUPPORTED_BROWSER', 'WebAssembly is required for live analysis.');
   const response = await fetch(new URL(moduleUrl, import.meta.url));
-  if (!response.ok) throw new ApplicationError('ENGINE_ERROR', `The live analyzer could not be loaded (HTTP ${response.status}).`);
+  if (!response.ok)
+    throw new ApplicationError(
+      'ENGINE_ERROR',
+      `The live analyzer could not be loaded (HTTP ${response.status}).`
+    );
   const bytes = new Uint8Array(await response.arrayBuffer());
   await verifyAsset(bytes, VOCAL_CORE_MODULE);
   return loadVocalCore(await WebAssembly.compile(bytes));

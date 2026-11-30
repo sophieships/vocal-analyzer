@@ -19,23 +19,59 @@ const SPEAKER_ID = 'wespeaker@3';
 function fakeDevice(window, spec, log, writeResonanceUnit) {
   let before = null;
   const installed = new Map([
-    [RUNTIME_ID, { id: RUNTIME_ID, manifestUrl: '/packages/runtime-1/manifest.json', manifest: {
-      schema_version: 1, runtime_id: RUNTIME_ID,
-      pyodide: { files: [{
-        path: 'pyodide.wasm', sha256: '', size_bytes: 10000000, uncompressed_size_bytes: 24000000,
-      }] },
-      parselmouth: { path: 'parselmouth.whl', sha256: '', size_bytes: 1000000 },
-      application: { path: 'app.whl', sha256: '', size_bytes: 300000 },
-    } }],
-    [MODEL_ID, { id: MODEL_ID, manifestUrl: '/packages/speaker/manifest.json', manifest: {
-      schema_version: 1, kind: 'model', package_id: 'speaker', version: '2',
-      assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26400000 }],
-    } }],
+    [
+      RUNTIME_ID,
+      {
+        id: RUNTIME_ID,
+        manifestUrl: '/packages/runtime-1/manifest.json',
+        manifest: {
+          schema_version: 1,
+          runtime_id: RUNTIME_ID,
+          pyodide: {
+            files: [
+              {
+                path: 'pyodide.wasm',
+                sha256: '',
+                size_bytes: 10000000,
+                uncompressed_size_bytes: 24000000,
+              },
+            ],
+          },
+          parselmouth: { path: 'parselmouth.whl', sha256: '', size_bytes: 1000000 },
+          application: { path: 'app.whl', sha256: '', size_bytes: 300000 },
+        },
+      },
+    ],
+    [
+      MODEL_ID,
+      {
+        id: MODEL_ID,
+        manifestUrl: '/packages/speaker/manifest.json',
+        manifest: {
+          schema_version: 1,
+          kind: 'model',
+          package_id: 'speaker',
+          version: '2',
+          assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26400000 }],
+        },
+      },
+    ],
   ]);
-  if (spec.speaker_installed) installed.set(SPEAKER_ID, { id: SPEAKER_ID, manifestUrl: '/models/abc/manifest.json', manifest: {
-    schema_version: 1, kind: 'model', package_id: 'wespeaker', version: '3',
-    assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26500000 }, { path: 'ort.wasm', sha256: '', size_bytes: 12700000 }],
-  } });
+  if (spec.speaker_installed)
+    installed.set(SPEAKER_ID, {
+      id: SPEAKER_ID,
+      manifestUrl: '/models/abc/manifest.json',
+      manifest: {
+        schema_version: 1,
+        kind: 'model',
+        package_id: 'wespeaker',
+        version: '3',
+        assets: [
+          { path: 'model.onnx', sha256: '', size_bytes: 26500000 },
+          { path: 'ort.wasm', sha256: '', size_bytes: 12700000 },
+        ],
+      },
+    });
   let unindexed = ['file-a', 'file-b'];
   const runtime = installed.get(RUNTIME_ID);
   const downloadWatchers = new Set();
@@ -45,22 +81,41 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
       // Installs the runtime as a download another surface started does, and reports it.
       finishRuntimeDownload() {
         installed.set(RUNTIME_ID, runtime);
-        for (const watcher of downloadWatchers) watcher({ state: 'installed', id: RUNTIME_ID, receivedBytes: 1, totalBytes: 1 });
+        for (const watcher of downloadWatchers)
+          watcher({ state: 'installed', id: RUNTIME_ID, receivedBytes: 1, totalBytes: 1 });
       },
     },
-    release: { runtimeId: RUNTIME_ID, runtimeManifestUrl: 'http://localhost/runtime/manifest.json',
-      runtimeManifestSha256: 'a'.repeat(64), noticesUrl: 'http://localhost/runtime/NOTICES.md',
+    release: {
+      runtimeId: RUNTIME_ID,
+      runtimeManifestUrl: 'http://localhost/runtime/manifest.json',
+      runtimeManifestSha256: 'a'.repeat(64),
+      noticesUrl: 'http://localhost/runtime/NOTICES.md',
       sourcesUrl: 'http://localhost/sources.html',
-      speakerPackage: { packageId: SPEAKER_ID, manifestUrl: 'http://localhost/models/abc/manifest.json',
-        manifestSha256: 'b'.repeat(64), downloadBytes: 39262493 } },
-    speakerCapability: async () => ({ state: installed.has(SPEAKER_ID) ? 'available' : 'uninstalled' }),
-    removeSpeakerModel: async () => { log.removedSpeakerModels += 1; installed.delete(SPEAKER_ID); },
-    watchRuntimeDownload: (watcher) => { downloadWatchers.add(watcher); return () => downloadWatchers.delete(watcher); },
+      speakerPackage: {
+        packageId: SPEAKER_ID,
+        manifestUrl: 'http://localhost/models/abc/manifest.json',
+        manifestSha256: 'b'.repeat(64),
+        downloadBytes: 39262493,
+      },
+    },
+    speakerCapability: async () => ({
+      state: installed.has(SPEAKER_ID) ? 'available' : 'uninstalled',
+    }),
+    removeSpeakerModel: async () => {
+      log.removedSpeakerModels += 1;
+      installed.delete(SPEAKER_ID);
+    },
+    watchRuntimeDownload: (watcher) => {
+      downloadWatchers.add(watcher);
+      return () => downloadWatchers.delete(watcher);
+    },
     downloadRuntime: async () => {},
     packages: {
       status: async (id) => installed.get(id) || null,
       list: async () => [...installed.values()],
-      install: async () => { throw new Error('install is not part of this scenario'); },
+      install: async () => {
+        throw new Error('install is not part of this scenario');
+      },
       remove: async function (id) {
         log.removedPackages.push(id);
         if (id === RUNTIME_ID && this.owner.state.runtimeInUse) {
@@ -71,8 +126,11 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
     },
     usage: async (request) => {
       log.usageRequests.push(!!request);
-      return { usage: 42000000, quota: 1200000000,
-        persistence: request ? (spec.grant ? 'persistent' : 'denied') : 'best-effort' };
+      return {
+        usage: 42000000,
+        quota: 1200000000,
+        persistence: request ? (spec.grant ? 'persistent' : 'denied') : 'best-effort',
+      };
     },
     exportBackup: async () => new window.Blob(['backup bytes']),
     // Adds 2 recordings and 1 practice record, skips 1 recording, and replaces the display
@@ -83,15 +141,26 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
         log.imported.push(file.name);
         before = writeResonanceUnit('vtl_cm');
       }
-      return { dry_run: !!options.dryRun, backup_version: 4,
+      return {
+        dry_run: !!options.dryRun,
+        backup_version: 4,
         added: { sessions: 2, unfinished_analyses: 0, practice_records: 1, speaker_references: 0 },
-        skipped: { sessions: 1, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 },
-        replaced: ['preferences.display', 'settings.pitch_range'] };
+        skipped: {
+          sessions: 1,
+          unfinished_analyses: 0,
+          practice_records: 0,
+          speaker_references: 0,
+        },
+        replaced: ['preferences.display', 'settings.pitch_range'],
+      };
     },
     undoRestore: async () => {
       log.undone.push(log.imported[log.imported.length - 1]);
       writeResonanceUnit(before);
-      return { removed: { recordings: 2, practice_records: 1, speaker_references: 0 }, kept: ['settings.pitch_range'] };
+      return {
+        removed: { recordings: 2, practice_records: 1, speaker_references: 0 },
+        kept: ['settings.pitch_range'],
+      };
     },
     unindexedFiles: () => [...unindexed],
     readUnindexedFile: async (id) =>
@@ -105,8 +174,8 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
 
 async function driveDevice(window, scenario, device, log) {
   const doc = window.document;
-  const button = (root, text) => Array.from(root.querySelectorAll('button'))
-    .find((b) => b.textContent === text && !b.hidden);
+  const button = (root, text) =>
+    Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text && !b.hidden);
   const rowOf = (text) => button(doc, text).closest('.va-setting');
   const entry = (id) => doc.querySelector(`[data-package="${id}"]`);
   const help = (id) => entry(id) && entry(id).querySelector('p.va-caption').textContent;
@@ -123,12 +192,16 @@ async function driveDevice(window, scenario, device, log) {
       });
     };
   }
-  doc.addEventListener('click', (event) => {
-    const link = event.target;
-    if (link.tagName !== 'A' || !link.download) return;
-    out.downloads.push(link.download);
-    event.preventDefault();
-  }, true);
+  doc.addEventListener(
+    'click',
+    (event) => {
+      const link = event.target;
+      if (link.tagName !== 'A' || !link.download) return;
+      out.downloads.push(link.download);
+      event.preventDefault();
+    },
+    true
+  );
   // Answers the open Confirm sheet, and records what it asked in `asked`.
   const answerSheet = (choice, asked = out.confirms) => {
     const sheet = doc.querySelector('dialog[open]');
@@ -146,13 +219,19 @@ async function driveDevice(window, scenario, device, log) {
     usage: storageRow.querySelector('p.va-body').textContent,
     persistence: storageRow.querySelector('p[role=status]').textContent,
     packageTitles: Array.from(doc.querySelectorAll('[data-package] h2')).map((h) => h.textContent),
-    packageStatus: Array.from(doc.querySelectorAll('[data-package] section p[role=status]'))
-      .map((p) => p.textContent),
+    packageStatus: Array.from(doc.querySelectorAll('[data-package] section p[role=status]')).map(
+      (p) => p.textContent
+    ),
     runtimeHelp: help(RUNTIME_ID),
     modelHelp: help(MODEL_ID),
     speakerHelp: help(SPEAKER_ID),
-    speakerStatus: entry(SPEAKER_ID) && entry(SPEAKER_ID).querySelector('section p[role=status]').textContent,
-    speakerButtons: entry(SPEAKER_ID) && Array.from(entry(SPEAKER_ID).querySelectorAll('button')).filter((b) => !b.hidden).map((b) => b.textContent),
+    speakerStatus:
+      entry(SPEAKER_ID) && entry(SPEAKER_ID).querySelector('section p[role=status]').textContent,
+    speakerButtons:
+      entry(SPEAKER_ID) &&
+      Array.from(entry(SPEAKER_ID).querySelectorAll('button'))
+        .filter((b) => !b.hidden)
+        .map((b) => b.textContent),
     unindexedHidden: rowOf('Delete files').hidden,
     unindexedText: rowOf('Delete files').querySelector('.va-caption').textContent,
   };
@@ -169,15 +248,22 @@ async function driveDevice(window, scenario, device, log) {
 
   const input = doc.querySelector('input[type=file][accept=".vab"]');
   const choose = async () => {
-    Object.defineProperty(input, 'files', { configurable: true, value: [new window.File(['vab'], 'old-phone.vab')] });
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new window.File(['vab'], 'old-phone.vab')],
+    });
     input.dispatchEvent(new window.Event('change', { bubbles: true }));
     await settle(24);
   };
   const preferencesShown = (reads) => ({
     preferenceReads: log.preferenceReads - reads,
     sharedResonanceUnit: window.fixture.prefs.get().display.resonance_unit,
-    shownResonanceUnit: doc.querySelector('.va-seg[aria-label="Resonance unit"] [aria-pressed="true"]').textContent,
-    shownTimelineZoom: doc.querySelector('.va-seg[aria-label="Timeline opens at"] [aria-pressed="true"]').textContent,
+    shownResonanceUnit: doc.querySelector(
+      '.va-seg[aria-label="Resonance unit"] [aria-pressed="true"]'
+    ).textContent,
+    shownTimelineZoom: doc.querySelector(
+      '.va-seg[aria-label="Timeline opens at"] [aria-pressed="true"]'
+    ).textContent,
   });
   out.restoreSheets = [];
   await choose();
@@ -205,8 +291,11 @@ async function driveDevice(window, scenario, device, log) {
   }
 
   // The current runtime asks first; Keep it leaves it installed.
-  const barText = () => (bar && !bar.hidden ? bar.querySelector('.va-undo__text').textContent : null);
-  const pressUndo = () => { if (barText()) button(bar, 'Undo').click(); };
+  const barText = () =>
+    bar && !bar.hidden ? bar.querySelector('.va-undo__text').textContent : null;
+  const pressUndo = () => {
+    if (barText()) button(bar, 'Undo').click();
+  };
   const runtimeStatus = () => entry(RUNTIME_ID).querySelector('section p[role=status]').textContent;
   out.runtimeSheets = [];
   const removeRuntime = async (choice) => {
@@ -235,10 +324,14 @@ async function driveDevice(window, scenario, device, log) {
     };
   }
   // An older package goes with the undo bar: Undo keeps it, and the bar ending removes it.
-  const modelShown = () => ({ undoBar: barText(), entryShown: !!entry(MODEL_ID) && !entry(MODEL_ID).hidden,
-    removed: [...log.removedPackages] });
+  const modelShown = () => ({
+    undoBar: barText(),
+    entryShown: !!entry(MODEL_ID) && !entry(MODEL_ID).hidden,
+    removed: [...log.removedPackages],
+  });
   out.modelButtons = Array.from(entry(MODEL_ID).querySelectorAll('button'))
-    .filter((b) => !b.hidden).map((b) => b.textContent);
+    .filter((b) => !b.hidden)
+    .map((b) => b.textContent);
   button(entry(MODEL_ID), 'Remove').click();
   await settle(24);
   out.modelPending = modelShown();
@@ -257,7 +350,9 @@ async function driveDevice(window, scenario, device, log) {
     out.afterSpeakerRemoval = entry(SPEAKER_ID) && {
       help: help(SPEAKER_ID),
       status: entry(SPEAKER_ID).querySelector('section p[role=status]').textContent,
-      buttons: Array.from(entry(SPEAKER_ID).querySelectorAll('button')).filter((b) => !b.hidden).map((b) => b.textContent),
+      buttons: Array.from(entry(SPEAKER_ID).querySelectorAll('button'))
+        .filter((b) => !b.hidden)
+        .map((b) => b.textContent),
     };
   }
 
@@ -267,8 +362,12 @@ async function driveDevice(window, scenario, device, log) {
   out.unindexedDownloads = out.downloads;
   out.unindexedStatus = rowOf('Delete files').querySelector('p[role=status]').textContent;
   // Stray files go with the undo bar and no sheet.
-  const strayShown = () => ({ sheet: !!doc.querySelector('dialog[open]'), undoBar: barText(),
-    rowHidden: rowOf('Delete files').hidden, removed: [...log.removedFiles] });
+  const strayShown = () => ({
+    sheet: !!doc.querySelector('dialog[open]'),
+    undoBar: barText(),
+    rowHidden: rowOf('Delete files').hidden,
+    removed: [...log.removedFiles],
+  });
   button(doc, 'Delete files').click();
   await settle();
   out.strayPending = strayShown();
@@ -281,8 +380,9 @@ async function driveDevice(window, scenario, device, log) {
   if (doc.querySelector('dialog[open]')) answerSheet('Delete 2 stored files');
   window.dispatchEvent(new window.Event('pagehide'));
   await settle();
-  out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.va-setting'))
-    .find((row) => row.textContent.includes('Files without a database entry')).hidden;
+  out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.va-setting')).find((row) =>
+    row.textContent.includes('Files without a database entry')
+  ).hidden;
   return out;
 }
 
@@ -291,14 +391,18 @@ async function importBeforeStoreOpens(window, openStore, log) {
   const doc = window.document;
   const input = doc.querySelector('input[type=file][accept=".vab"]');
   const status = input.parentElement.querySelector('p[role=status]');
-  Object.defineProperty(input, 'files', { configurable: true,
-    value: [new window.File(['vab'], 'old-phone.vab')] });
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [new window.File(['vab'], 'old-phone.vab')],
+  });
   input.dispatchEvent(new window.Event('change', { bubbles: true }));
   await settle();
   const beforeOpen = { status: status.textContent, imported: [...log.imported] };
   openStore();
   await waitFor(() => doc.querySelector('dialog[open]'));
-  Array.from(doc.querySelectorAll('dialog[open] button')).find((b) => b.textContent === 'Restore').click();
+  Array.from(doc.querySelectorAll('dialog[open] button'))
+    .find((b) => b.textContent === 'Restore')
+    .click();
   await waitFor(() => status.textContent.startsWith('Restored'));
   return { beforeOpen, afterOpen: { status: status.textContent, imported: [...log.imported] } };
 }

@@ -10,5 +10,10 @@ export const catalogDefaults = {
   profiles: validate('Profiles', catalogData.profiles),
   preferences: validate('Preferences', catalogData.preferences),
   // Keyed by goal profile: with no saved sessions the library differs only by the goal's direction.
-  exercises: Object.fromEntries(Object.entries(catalogData.exercises).map(([key, library]) => [key, validate('ExerciseLibrary', library)])),
+  exercises: Object.fromEntries(
+    Object.entries(catalogData.exercises).map(([key, library]) => [
+      key,
+      validate('ExerciseLibrary', library),
+    ])
+  ),
 };

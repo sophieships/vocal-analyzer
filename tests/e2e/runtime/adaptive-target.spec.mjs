@@ -14,24 +14,32 @@ test.use({ launchOptions: fakeMicrophone() });
 test.describe.configure({ mode: 'parallel' });
 
 const origin = process.env.E2E_ORIGIN;
-const pressRow = page => row => press(page, row);
+const pressRow = (page) => (row) => press(page, row);
 
 // The application store's preferences and practice records (web/app/storage/README.md).
-const stored = page => page.evaluate(async () => {
-  const done = request => new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+const stored = (page) =>
+  page.evaluate(async () => {
+    const done = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const db = await done(indexedDB.open('vocal-analyzer'));
+    try {
+      const tx = db.transaction(['preferences', 'settings']);
+      const [preferences, records] = await Promise.all([
+        done(tx.objectStore('preferences').get('current')),
+        done(
+          tx
+            .objectStore('settings')
+            .getAll(IDBKeyRange.bound('practice-record:', 'practice-record:￿'))
+        ),
+      ]);
+      return { preferences: preferences?.value ?? null, records };
+    } finally {
+      db.close();
+    }
   });
-  const db = await done(indexedDB.open('vocal-analyzer'));
-  try {
-    const tx = db.transaction(['preferences', 'settings']);
-    const [preferences, records] = await Promise.all([done(tx.objectStore('preferences').get('current')),
-      done(tx.objectStore('settings').getAll(IDBKeyRange.bound('practice-record:', 'practice-record:￿')))]);
-    return { preferences: preferences?.value ?? null, records };
-  } finally {
-    db.close();
-  }
-});
 
 async function newProfile(browser, run) {
   const context = await browser.newContext({ viewport: run.viewport, reducedMotion: 'reduce' });
@@ -49,18 +57,27 @@ const browserMode = (browser, run) => ({
   },
   // The export of this profile, imported into a new one.
   async exportAndImport(page) {
-    await page.evaluate(() => { location.hash = '#settings'; });
+    await page.evaluate(() => {
+      location.hash = '#settings';
+    });
     await openSettingsSection(page, 'Storage and backup', pressRow(page));
     const downloaded = page.waitForEvent('download');
     await press(page, page.getByRole('button', { name: 'Export backup', exact: true }));
     const saved = test.info().outputPath('adaptive-target.vab');
     await (await downloaded).saveAs(saved);
     const buffer = await readFile(saved);
-    expect(backupBody(buffer).preferences.target_overrides.pitch).toEqual((await stored(page)).preferences.target_overrides.pitch);
+    expect(backupBody(buffer).preferences.target_overrides.pitch).toEqual(
+      (await stored(page)).preferences.target_overrides.pitch
+    );
     const context = await newProfile(browser, run);
     try {
       const fresh = await context.newPage();
-      await restoreBackup(fresh, origin, { name: 'adaptive-target.vab', mimeType: 'application/octet-stream', buffer }, pressRow(fresh));
+      await restoreBackup(
+        fresh,
+        origin,
+        { name: 'adaptive-target.vab', mimeType: 'application/octet-stream', buffer },
+        pressRow(fresh)
+      );
       return (await stored(fresh)).preferences;
     } finally {
       await context.close();
@@ -68,12 +85,19 @@ const browserMode = (browser, run) => ({
   },
   async startTake(page, pressKey) {
     await pressKey(page.getByRole('button', { name: 'Start', exact: true }));
-    await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }), pressKey);
+    await agreeToRuntimeDownload(
+      page,
+      page.getByRole('button', { name: 'Stop', exact: true }),
+      pressKey
+    );
   },
 });
 
 for (const run of RUNS) {
-  test(`the adaptive target steps, holds and survives a backup in the browser release on ${run.name}`, async ({ browser, browserName }) => {
+  test(`the adaptive target steps, holds and survives a backup in the browser release on ${run.name}`, async ({
+    browser,
+    browserName,
+  }) => {
     test.skip(browserName !== 'chromium', 'The golden scenario runs in Chromium');
     const context = await newProfile(browser, run);
     try {

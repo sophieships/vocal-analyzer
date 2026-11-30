@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
-import { MemoryBlobs, jobProvenance, provenance, report, saved, session, setup, restoredRecordings } from './browser-store-fixture';
+import {
+  MemoryBlobs,
+  jobProvenance,
+  provenance,
+  report,
+  saved,
+  session,
+  setup,
+  restoredRecordings,
+} from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
@@ -21,7 +30,10 @@ test('save, reload, audio, and deletion survive database reopen', async () => {
   assert.equal(blobs.files.size, 0);
   assert.deepEqual(await reopened.listSessionSummaries(), []);
   await assert.rejects(reopened.getSession('one'), { code: 'NOT_FOUND' });
-  await assert.rejects(reopened.createJob({ id: 'one', status: 'queued' }, new Blob(['new']), provenance), { code: 'SESSION_DELETED' });
+  await assert.rejects(
+    reopened.createJob({ id: 'one', status: 'queued' }, new Blob(['new']), provenance),
+    { code: 'SESSION_DELETED' }
+  );
   reopened.close();
 });
 
@@ -29,14 +41,20 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   const { store, options, advance } = await setup();
   const other = await openBrowserStore(options);
   await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
-  const [a, b] = await Promise.all([store.claimJob('one', 'a', 100), other.claimJob('one', 'b', 100)]);
+  const [a, b] = await Promise.all([
+    store.claimJob('one', 'a', 100),
+    other.claimJob('one', 'b', 100),
+  ]);
   assert.equal(Number(!!a) + Number(!!b), 1);
   const first = a ?? b!;
   await first.release();
   advance(101);
   const newer = await other.claimJob('one', 'new');
   assert.ok(newer);
-  assert.equal(await store.completeJob('one', first.generation, a ? 'a' : 'b', session('one')), false);
+  assert.equal(
+    await store.completeJob('one', first.generation, a ? 'a' : 'b', session('one')),
+    false
+  );
   await store.cancelJob('one');
   assert.equal(await other.completeJob('one', newer.generation, 'new', session('one')), false);
   assert.equal((await other.getJob('one')).error?.code, 'CANCELLED');
@@ -53,7 +71,8 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   await other.deleteSession('two');
   assert.equal(await store.completeJob('two', claim!.generation, 'a', session('two')), false);
   assert.deepEqual(await store.listSessionSummaries(), []);
-  store.close(); other.close();
+  store.close();
+  other.close();
 });
 
 test('a claim whose lease lapsed without a takeover still renews and completes', async () => {
@@ -63,7 +82,10 @@ test('a claim whose lease lapsed without a takeover still renews and completes',
   advance(10_000);
   assert.equal(await store.renewClaim('one', claim!.generation, 'hidden-tab', 100), true);
   advance(10_000);
-  assert.equal(await store.completeJob('one', claim!.generation, 'hidden-tab', session('one')), true);
+  assert.equal(
+    await store.completeJob('one', claim!.generation, 'hidden-tab', session('one')),
+    true
+  );
   assert.equal((await store.getJob('one')).status, 'done');
   assert.deepEqual(await store.getSession('one'), session('one'));
   store.close();
@@ -77,10 +99,14 @@ test('a claim whose tab still holds its lock survives another tab opening after 
   const other = await openBrowserStore(options);
   assert.equal((await other.getJob('one')).status, 'analyzing');
   assert.equal(await other.claimJob('one', 'other-tab'), null);
-  assert.equal(await store.completeJob('one', claim!.generation, 'hidden-tab', session('one')), true);
+  assert.equal(
+    await store.completeJob('one', claim!.generation, 'hidden-tab', session('one')),
+    true
+  );
   await claim!.release();
   assert.deepEqual(await other.getSession('one'), session('one'));
-  store.close(); other.close();
+  store.close();
+  other.close();
 });
 
 test('a claim whose lock was released without completing is interrupted when another tab opens', async () => {
@@ -90,16 +116,19 @@ test('a claim whose lock was released without completing is interrupted when ano
   advance(10_000);
   const other = await openBrowserStore(options);
   assert.equal((await other.getJob('one')).error?.code, 'INTERRUPTED');
-  store.close(); other.close();
+  store.close();
+  other.close();
 });
 
-test('the recording read error propagates when the failed claim cannot be recorded', async t => {
+test('the recording read error propagates when the failed claim cannot be recorded', async (t) => {
   const errors = t.mock.method(console, 'error', () => {});
   const { store, blobs } = await setup();
   await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
   blobs.files.delete((await store.getJobRecord('one')).audioId);
   const saveFailure = new Error('database closed');
-  store.failJob = async () => { throw saveFailure; };
+  store.failJob = async () => {
+    throw saveFailure;
+  };
   await assert.rejects(store.claimJob('one', 'tab-a'), { code: 'RECORDING_UNREADABLE' });
   assert.equal(errors.mock.calls[0]?.arguments[1], saveFailure);
   store.close();
@@ -109,15 +138,28 @@ test('stale preferences reject, merge per field, and preserve nullable scientifi
   const { store, options } = await setup();
   const other = await openBrowserStore(options);
   const initial = await other.getPreferences();
-  await store.patchPreferences({ display: { resonance_unit: 'vtl_cm' }, target_overrides: { f0: { low: 100, high: 200 } } }, initial.revision);
-  await assert.rejects(other.patchPreferences({ display: { default_timeline_zoom: 'full' } }, initial.revision), { code: 'PREFERENCES_CONFLICT' });
+  await store.patchPreferences(
+    { display: { resonance_unit: 'vtl_cm' }, target_overrides: { f0: { low: 100, high: 200 } } },
+    initial.revision
+  );
+  await assert.rejects(
+    other.patchPreferences({ display: { default_timeline_zoom: 'full' } }, initial.revision),
+    { code: 'PREFERENCES_CONFLICT' }
+  );
   const fresh = await other.getPreferences();
-  const next = await other.patchPreferences({ display: { default_timeline_zoom: 'full' }, target_overrides: { f0: { low: null } } }, fresh.revision);
+  const next = await other.patchPreferences(
+    { display: { default_timeline_zoom: 'full' }, target_overrides: { f0: { low: null } } },
+    fresh.revision
+  );
   assert.deepEqual(next.value.display, { resonance_unit: 'vtl_cm', default_timeline_zoom: 'full' });
   assert.deepEqual(next.value.target_overrides, { f0: { low: null } });
-  await assert.rejects(store.patchPreferences({ target_overrides: { f0: { low: 300, high: 200 } } }, next.revision), { code: 'PREFERENCES_INVALID' });
+  await assert.rejects(
+    store.patchPreferences({ target_overrides: { f0: { low: 300, high: 200 } } }, next.revision),
+    { code: 'PREFERENCES_INVALID' }
+  );
   assert.equal((await store.getPreferences()).revision, next.revision);
-  store.close(); other.close();
+  store.close();
+  other.close();
 });
 
 test('recovery expires abandoned jobs and staged blobs while keeping live writes and saved audio', async () => {
@@ -142,7 +184,10 @@ test('quota failure never publishes the new job or harms existing recordings', a
   const { store, blobs } = await setup();
   await saved(store);
   blobs.quota = 0;
-  await assert.rejects(store.createJob({ id: 'failed', status: 'queued' }, new Blob(['too big']), provenance), { code: 'STORAGE_QUOTA' });
+  await assert.rejects(
+    store.createJob({ id: 'failed', status: 'queued' }, new Blob(['too big']), provenance),
+    { code: 'STORAGE_QUOTA' }
+  );
   await assert.rejects(store.getJob('failed'), { code: 'NOT_FOUND' });
   assert.equal(await (await store.sessionAudio('one')).text(), 'recording');
   assert.equal(blobs.files.size, 1);
@@ -155,11 +200,19 @@ test('BroadcastChannel announces changes and authoritative revision rejects stal
   const name = crypto.randomUUID();
   const a = await openBrowserStore({ ...options, channel: new BroadcastChannel(name) });
   const b = await openBrowserStore({ ...options, channel: new BroadcastChannel(name) });
-  const received = new Promise<void>(resolve => b.subscribe(change => { if (change.kind === 'preferences') resolve(); }));
+  const received = new Promise<void>((resolve) =>
+    b.subscribe((change) => {
+      if (change.kind === 'preferences') resolve();
+    })
+  );
   await a.patchPreferences({ display: { resonance_unit: 'vtl_cm' } }, 0);
   await received;
-  await assert.rejects(b.patchPreferences({ display: { resonance_unit: 'dispersion_hz' } }, 0), ApplicationError);
-  a.close(); b.close();
+  await assert.rejects(
+    b.patchPreferences({ display: { resonance_unit: 'dispersion_hz' } }, 0),
+    ApplicationError
+  );
+  a.close();
+  b.close();
 });
 
 test('garbage collection preserves a new write registered after its file inventory', async () => {
@@ -184,17 +237,36 @@ test('version-one metadata upgrades without losing saved recordings or preferenc
   await blobs.put('audio', new Blob(['older audio']));
   const legacy = indexedDB.open('vocal-analyzer', 1);
   legacy.onupgradeneeded = () => {
-    for (const name of ['sessions', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging']) legacy.result.createObjectStore(name);
-    legacy.transaction!.objectStore('sessions').put({ session: session('one'), audioId: 'audio', provenance }, 'one');
-    legacy.transaction!.objectStore('preferences').put({ revision: 3, value: { schema_version: 2 } }, 'current');
+    for (const name of [
+      'sessions',
+      'jobs',
+      'tombstones',
+      'preferences',
+      'settings',
+      'models',
+      'staging',
+    ])
+      legacy.result.createObjectStore(name);
+    legacy
+      .transaction!.objectStore('sessions')
+      .put({ session: session('one'), audioId: 'audio', provenance }, 'one');
+    legacy
+      .transaction!.objectStore('preferences')
+      .put({ revision: 3, value: { schema_version: 2 } }, 'current');
   };
   await new Promise<void>((resolve, reject) => {
-    legacy.onsuccess = () => { legacy.result.close(); resolve(); };
+    legacy.onsuccess = () => {
+      legacy.result.close();
+      resolve();
+    };
     legacy.onerror = () => reject(legacy.error);
   });
   const store = await openBrowserStore({ indexedDB, blobs, channel: null, locks: memoryLocks() });
   assert.equal((await store.getSessionRecord('one')).audioType, '');
-  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['one']);
+  assert.deepEqual(
+    (await store.listSessionSummaries()).map((row) => row.summary.id),
+    ['one']
+  );
   assert.equal(await (await store.sessionAudio('one')).text(), 'older audio');
   assert.equal((await store.getPreferences()).revision, 3);
   store.close();
@@ -203,46 +275,89 @@ test('version-one metadata upgrades without losing saved recordings or preferenc
 test('a null job row does not block startup, recovery, the job list, new recordings, deletion or restore', async () => {
   const { store, options, advance } = await setup();
   await saved(store, 'one');
-  await store.createJob({ id: 'held', status: 'held' }, new Blob(['held recording']), jobProvenance);
-  await store.createJob({ id: 'busy', status: 'queued' }, new Blob(['busy recording']), jobProvenance);
+  await store.createJob(
+    { id: 'held', status: 'held' },
+    new Blob(['held recording']),
+    jobProvenance
+  );
+  await store.createJob(
+    { id: 'busy', status: 'queued' },
+    new Blob(['busy recording']),
+    jobProvenance
+  );
   await (await store.claimJob('busy', 'closed-tab', 100))!.release();
-  await transaction(store.database, ['jobs'], 'readwrite', async tx => request(tx.objectStore('jobs').put(null, 'empty')));
+  await transaction(store.database, ['jobs'], 'readwrite', async (tx) =>
+    request(tx.objectStore('jobs').put(null, 'empty'))
+  );
   store.close();
   advance(10_000);
   const reopened = await openBrowserStore(options);
-  assert.deepEqual((await reopened.listJobs()).map(job => [job.id, job.status, job.error?.code]), [
-    ['busy', 'error', 'INTERRUPTED'],
-    ['held', 'held', undefined],
-    ['one', 'done', undefined],
-  ]);
-  await reopened.createJob({ id: 'two', status: 'held' }, new Blob(['second recording']), jobProvenance);
+  assert.deepEqual(
+    (await reopened.listJobs()).map((job) => [job.id, job.status, job.error?.code]),
+    [
+      ['busy', 'error', 'INTERRUPTED'],
+      ['held', 'held', undefined],
+      ['one', 'done', undefined],
+    ]
+  );
+  await reopened.createJob(
+    { id: 'two', status: 'held' },
+    new Blob(['second recording']),
+    jobProvenance
+  );
   await reopened.deleteSession('one');
-  assert.deepEqual((await reopened.listJobs()).map(job => job.id), ['busy', 'held', 'two']);
+  assert.deepEqual(
+    (await reopened.listJobs()).map((job) => job.id),
+    ['busy', 'held', 'two']
+  );
   assert.equal(await (await reopened.jobAudio('held')).text(), 'held recording');
   const source = await setup();
   await saved(source.store, 'three');
-  assert.deepEqual(await restoredRecordings(reopened, await source.store.exportArchive()), { added: 1, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(reopened, await source.store.exportArchive()), {
+    added: 1,
+    skipped: 0,
+  });
   assert.deepEqual(await reopened.listSessionIds(), ['three']);
   const target = await setup();
-  assert.deepEqual(await restoredRecordings(target.store, await reopened.exportArchive()), { added: 4, skipped: 0 });
-  assert.deepEqual((await target.store.listJobs()).map(job => job.id), ['busy', 'held', 'two']);
-  reopened.close(); source.store.close(); target.store.close();
+  assert.deepEqual(await restoredRecordings(target.store, await reopened.exportArchive()), {
+    added: 4,
+    skipped: 0,
+  });
+  assert.deepEqual(
+    (await target.store.listJobs()).map((job) => job.id),
+    ['busy', 'held', 'two']
+  );
+  reopened.close();
+  source.store.close();
+  target.store.close();
 });
 
 test('settings updates serialize across tabs and session deletion removes its speaker vector', async () => {
   const { store, options } = await setup();
   const other = await openBrowserStore(options);
   await Promise.all([
-    store.updateSetting<string[]>('speaker-references', rows => [...(rows ?? []), 'one']),
-    other.updateSetting<string[]>('speaker-references', rows => [...(rows ?? []), 'two']),
+    store.updateSetting<string[]>('speaker-references', (rows) => [...(rows ?? []), 'one']),
+    other.updateSetting<string[]>('speaker-references', (rows) => [...(rows ?? []), 'two']),
   ]);
-  assert.deepEqual((await store.getSetting<string[]>('speaker-references'))?.sort(), ['one', 'two']);
+  assert.deepEqual((await store.getSetting<string[]>('speaker-references'))?.sort(), [
+    'one',
+    'two',
+  ]);
   await saved(store);
-  await store.putSetting('speaker-embeddings', [{ session_id: 'one', speaker: { embedding: [0.1] } }, { session_id: 'two', speaker: { embedding: [0.2] } }]);
+  await store.putSetting('speaker-embeddings', [
+    { session_id: 'one', speaker: { embedding: [0.1] } },
+    { session_id: 'two', speaker: { embedding: [0.2] } },
+  ]);
   await other.deleteSession('one');
-  await store.updateSetting<Array<{ session_id: string; speaker: { embedding: number[] } }>>('speaker-embeddings', rows => [...(rows ?? []), { session_id: 'one', speaker: { embedding: [0.3] } }]);
-  assert.deepEqual(await store.getSetting('speaker-embeddings'), [{ session_id: 'two', speaker: { embedding: [0.2] } }]);
-  store.close(); other.close();
+  await store.updateSetting<Array<{ session_id: string; speaker: { embedding: number[] } }>>(
+    'speaker-embeddings',
+    (rows) => [...(rows ?? []), { session_id: 'one', speaker: { embedding: [0.3] } }]
+  );
+  assert.deepEqual(await store.getSetting('speaker-embeddings'), [
+    { session_id: 'two', speaker: { embedding: [0.2] } },
+  ]);
+  store.close();
+  other.close();
 });
 
 test('completed analysis atomically records the models that produced its report', async () => {
@@ -250,10 +365,17 @@ test('completed analysis atomically records the models that produced its report'
   await store.createJob({ id: 'modeled', status: 'queued' }, new Blob(['audio']), provenance);
   const claim = await store.claimJob('modeled', 'owner');
   const models = [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }];
-  assert.equal(await store.completeJob('modeled', claim!.generation, 'owner', session('modeled'), models), true);
+  assert.equal(
+    await store.completeJob('modeled', claim!.generation, 'owner', session('modeled'), models),
+    true
+  );
   models[0].version = 'changed-after-save';
-  assert.deepEqual((await store.getSessionRecord('modeled')).models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
-  assert.deepEqual((await store.getJobRecord('modeled')).provenance.models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
+  assert.deepEqual((await store.getSessionRecord('modeled')).models, [
+    { id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) },
+  ]);
+  assert.deepEqual((await store.getJobRecord('modeled')).provenance.models, [
+    { id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) },
+  ]);
   store.close();
 });
 
@@ -262,9 +384,21 @@ test('a write that resumes after its staging lease expired removes its own file'
   const put = blobs.put.bind(blobs);
   let resume!: () => void;
   let writing!: () => void;
-  const started = new Promise<void>(resolve => { writing = resolve; });
-  blobs.put = async (id, blob) => { writing(); await new Promise<void>(resolve => { resume = resolve; }); await put(id, blob); };
-  const created = store.createJob({ id: 'late', status: 'queued' }, new Blob(['late write']), provenance);
+  const started = new Promise<void>((resolve) => {
+    writing = resolve;
+  });
+  blobs.put = async (id, blob) => {
+    writing();
+    await new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    await put(id, blob);
+  };
+  const created = store.createJob(
+    { id: 'late', status: 'queued' },
+    new Blob(['late write']),
+    provenance
+  );
   await started;
   advance(3_600_001);
   await store.recover();
@@ -294,18 +428,33 @@ test('a connection replaced by a newer database version asks the user to reload'
   const { store, options } = await setup();
   const upgrade = options.indexedDB.open('vocal-analyzer', 7);
   await new Promise<void>((resolve, reject) => {
-    upgrade.onsuccess = () => { upgrade.result.close(); resolve(); };
+    upgrade.onsuccess = () => {
+      upgrade.result.close();
+      resolve();
+    };
     upgrade.onerror = () => reject(upgrade.error);
   });
-  await assert.rejects(store.listSessionSummaries(), { code: 'STORAGE_UPGRADED', message: /Reload this page/ });
+  await assert.rejects(store.listSessionSummaries(), {
+    code: 'STORAGE_UPGRADED',
+    message: /Reload this page/,
+  });
   store.close();
 });
 
-async function withDirectory<T>(getDirectory: () => Promise<unknown>, run: () => Promise<T>): Promise<T> {
+async function withDirectory<T>(
+  getDirectory: () => Promise<unknown>,
+  run: () => Promise<T>
+): Promise<T> {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { storage: { getDirectory } } });
-  try { return await run(); }
-  finally { if (original) Object.defineProperty(globalThis, 'navigator', original); }
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { storage: { getDirectory } },
+  });
+  try {
+    return await run();
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'navigator', original);
+  }
 }
 function fakeDirectory(file: object): unknown {
   const directory = { getDirectoryHandle: async () => directory, getFileHandle: async () => file };
@@ -313,19 +462,50 @@ function fakeDirectory(file: object): unknown {
 }
 
 test('opening file storage reports private-mode and missing write support as storage unavailable', async () => {
-  await withDirectory(async () => { throw new DOMException('Security error when calling GetDirectory', 'SecurityError'); }, async () => {
-    await assert.rejects(openOpfsBlobs(), { code: 'STORAGE_UNAVAILABLE', message: /normal window/ });
-  });
-  await withDirectory(async () => fakeDirectory({}), async () => {
-    await assert.rejects(openOpfsBlobs(), { code: 'STORAGE_UNAVAILABLE', message: /does not support writing/ });
-  });
-  const denied = { createWritable: async () => { throw new DOMException('Denied', 'SecurityError'); } };
-  await withDirectory(async () => fakeDirectory(denied), async () => {
-    await assert.rejects(openOpfsBlobs(), { code: 'STORAGE_UNAVAILABLE' });
-  });
+  await withDirectory(
+    async () => {
+      throw new DOMException('Security error when calling GetDirectory', 'SecurityError');
+    },
+    async () => {
+      await assert.rejects(openOpfsBlobs(), {
+        code: 'STORAGE_UNAVAILABLE',
+        message: /normal window/,
+      });
+    }
+  );
+  await withDirectory(
+    async () => fakeDirectory({}),
+    async () => {
+      await assert.rejects(openOpfsBlobs(), {
+        code: 'STORAGE_UNAVAILABLE',
+        message: /does not support writing/,
+      });
+    }
+  );
+  const denied = {
+    createWritable: async () => {
+      throw new DOMException('Denied', 'SecurityError');
+    },
+  };
+  await withDirectory(
+    async () => fakeDirectory(denied),
+    async () => {
+      await assert.rejects(openOpfsBlobs(), { code: 'STORAGE_UNAVAILABLE' });
+    }
+  );
   let closed = false;
-  const writable = { createWritable: async () => ({ close: async () => { closed = true; } }) };
-  await withDirectory(async () => fakeDirectory(writable), async () => { await openOpfsBlobs(); });
+  const writable = {
+    createWritable: async () => ({
+      close: async () => {
+        closed = true;
+      },
+    }),
+  };
+  await withDirectory(
+    async () => fakeDirectory(writable),
+    async () => {
+      await openOpfsBlobs();
+    }
+  );
   assert.ok(closed);
 });
-

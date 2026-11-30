@@ -15,8 +15,18 @@ import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
 import { el, setText } from '../shared/dom-helpers';
 import { currentChain } from './chain-position';
-import { announcement, caption, mark, pinChoices, sameTask, taskOf, taskText,
-  type Reference, type SavedTake, type Task } from './snapshot-reference';
+import {
+  announcement,
+  caption,
+  mark,
+  pinChoices,
+  sameTask,
+  taskOf,
+  taskText,
+  type Reference,
+  type SavedTake,
+  type Task,
+} from './snapshot-reference';
 import { registerPracticeModule } from './registry';
 import type { Gauge, PracticeState } from './types';
 import { takeKind, takeLive } from './take-machine';
@@ -25,21 +35,34 @@ let state: PracticeState;
 let reference: Reference = { source: 'none' };
 let records: readonly SavedTake[] = [];
 let gauge: Gauge | null = null;
-let cached: { records: readonly SavedTake[]; key: string; choices: ReturnType<typeof pinChoices> } | null = null;
-const control = (label: string, onPress: () => void) => button({ label, kind: 'secondary', dense: true, onPress });
+let cached: {
+  records: readonly SavedTake[];
+  key: string;
+  choices: ReturnType<typeof pinChoices>;
+} | null = null;
+const control = (label: string, onPress: () => void) =>
+  button({ label, kind: 'secondary', dense: true, onPress });
 const takeBtn = control('Snapshot', () => setReference(live()));
 const pinBtn = control('Pin matching take', () => setReference(pinned('saved')));
-const exploreBtn = control('Pin another take (exploration)', () => setReference(pinned('exploration')));
-const clearBtn = control('Clear', () => setReference(reference.source === 'none' ? null : { source: 'none' }));
+const exploreBtn = control('Pin another take (exploration)', () =>
+  setReference(pinned('exploration'))
+);
+const clearBtn = control('Clear', () =>
+  setReference(reference.source === 'none' ? null : { source: 'none' })
+);
 const captionText = el('p', { class: 'va-snapshot__caption' });
 const reasonText = el('p', { class: 'va-snapshot__reason' });
 const announcer = el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
 /** The snapshot's controls, which Take settings shows under "Your mark"; the gauge keeps the mark. */
-export const resonanceMarkPanel = el('div', { class: 'va-snapshot', children: [
-  el('div', { class: 'va-snapshot__actions', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),
-  captionText, reasonText,
-  announcer,
-] });
+export const resonanceMarkPanel = el('div', {
+  class: 'va-snapshot',
+  children: [
+    el('div', { class: 'va-snapshot__actions', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),
+    captionText,
+    reasonText,
+    announcer,
+  ],
+});
 
 function task(): Task {
   const chain = currentChain(state);
@@ -49,21 +72,38 @@ function task(): Task {
 function live(): Reference | null {
   const view = takeLive(state) ? state.live?.dispView : null;
   if (!view?.stable || view.value === null) return null;
-  return { source: 'live', median: view.value, lo: view.lo, hi: view.hi, task: task(), pitchHz: state.live?.centerView.value ?? null };
+  return {
+    source: 'live',
+    median: view.value,
+    lo: view.lo,
+    hi: view.hi,
+    task: task(),
+    pitchHz: state.live?.centerView.value ?? null,
+  };
 }
 
 /** Pin's choices for the task now, recomputed only when the records or the task change (sync runs per frame). */
 function choices() {
-  const now = task(), key = taskText(now);
-  if (cached?.records !== records || cached.key !== key) cached = { records, key, choices: pinChoices(records, live_resonance_estimator, now) };
+  const now = task(),
+    key = taskText(now);
+  if (cached?.records !== records || cached.key !== key)
+    cached = { records, key, choices: pinChoices(records, live_resonance_estimator, now) };
   return cached.choices;
 }
 
 function pinned(source: 'saved' | 'exploration'): Reference | null {
   const { matched, other } = choices();
   const record = source === 'saved' ? matched : other;
-  return record && { source, median: record.median_dispersion_hz!, recordId: record.id,
-    takenAt: record.timestamp ? dateLabel(record.timestamp) : null, task: taskOf(record), audio: !!record.session_id };
+  return (
+    record && {
+      source,
+      median: record.median_dispersion_hz!,
+      recordId: record.id,
+      takenAt: record.timestamp ? dateLabel(record.timestamp) : null,
+      task: taskOf(record),
+      audio: !!record.session_id,
+    }
+  );
 }
 
 function setReference(next: Reference | null) {
@@ -79,8 +119,16 @@ function sync() {
   setText(captionText, caption(reference, gauge.format));
   const { matched, other, reason } = choices();
   // sync runs on every live repaint, so each property is written only when it changes.
-  ([[takeBtn, !live()], [pinBtn, !matched], [exploreBtn, !other], [clearBtn, reference.source === 'none']] as const)
-    .forEach(([node, off]) => { if (node.disabled !== off) node.disabled = off; });
+  (
+    [
+      [takeBtn, !live()],
+      [pinBtn, !matched],
+      [exploreBtn, !other],
+      [clearBtn, reference.source === 'none'],
+    ] as const
+  ).forEach(([node, off]) => {
+    if (node.disabled !== off) node.disabled = off;
+  });
   setText(reasonText, reason);
 }
 
@@ -96,9 +144,15 @@ registerPracticeModule({
     gauge = built;
     sync();
   },
-  onRecordsLoaded(list) { records = list; sync(); },
+  onRecordsLoaded(list) {
+    records = list;
+    sync();
+  },
   // A pin of the task the take starts on names the take's reference; the take context freezes it.
-  takeContext: () => ({ snapshot_source_record_id: reference.source === 'saved' && sameTask(reference.task, task()) ? reference.recordId : null }),
+  takeContext: () => ({
+    snapshot_source_record_id:
+      reference.source === 'saved' && sameTask(reference.task, task()) ? reference.recordId : null,
+  }),
   onTakeStart: () => sync(),
   onRenderLive: () => sync(),
   onExerciseChange: () => sync(),

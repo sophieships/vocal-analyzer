@@ -109,7 +109,7 @@ interface ClockFailure {
 
 export async function loadVocalCore(
   module: WebAssembly.Module,
-  { nowMs = () => performance.now() }: VocalCoreOptions = {},
+  { nowMs = () => performance.now() }: VocalCoreOptions = {}
 ): Promise<VocalCore> {
   const clock: ClockFailure = {};
   const now_ms = (): number => {
@@ -124,7 +124,9 @@ export async function loadVocalCore(
   const exports = instance.exports;
   for (const name of EXPORTED_FUNCTIONS) {
     if (typeof exports[name] !== 'function') {
-      throw new TypeError(`The vocal-core module does not export ${name}; rebuild it with make rust-wasm.`);
+      throw new TypeError(
+        `The vocal-core module does not export ${name}; rebuild it with make rust-wasm.`
+      );
     }
   }
   if (!(exports.memory instanceof WebAssembly.Memory)) {
@@ -151,7 +153,10 @@ export async function loadVocalCore(
       return core.memory.buffer.byteLength;
     },
     liveAllocations() {
-      return { count: core.live_allocation_count() >>> 0, bytes: core.live_allocation_bytes() >>> 0 };
+      return {
+        count: core.live_allocation_count() >>> 0,
+        bytes: core.live_allocation_bytes() >>> 0,
+      };
     },
   };
 }
@@ -258,7 +263,9 @@ class WasmLiveSession implements LiveSession {
       throw new Error('This live session was freed.');
     }
     if (this.#active) {
-      throw new Error(`This live session is inside acceptPcmJson; ${what} after that call returns.`);
+      throw new Error(
+        `This live session is inside acceptPcmJson; ${what} after that call returns.`
+      );
     }
     return this.#handle;
   }

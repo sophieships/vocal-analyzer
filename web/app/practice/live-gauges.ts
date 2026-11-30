@@ -24,14 +24,16 @@ import { takeLive } from './take-machine';
 
 const PACKETS_PER_S = 50;
 /** The trace's window in seconds: 8, or 12 on a phone held sideways (PRACTICE.md decision 9). */
-const windowS = () => landscapePhone?.matches ? 12 : 8;
+const windowS = () => (landscapePhone?.matches ? 12 : 8);
 /** Trace length in packets: the longest window at the 20 ms packet cadence. */
 export const TRACE_LEN = 12 * PACKETS_PER_S;
 
 /** The last `slots` trace samples, oldest first, padded so the newest always lands at the marker. */
 function padded(samples: ReadonlyArray<number | null>, slots: number) {
   const recent = samples.slice(-slots);
-  return Array<number | null>(slots - recent.length).fill(null).concat(recent);
+  return Array<number | null>(slots - recent.length)
+    .fill(null)
+    .concat(recent);
 }
 
 /**
@@ -39,40 +41,85 @@ function padded(samples: ReadonlyArray<number | null>, slots: number) {
  * live F1–F3 estimate's own entry, whose tier is the chip beside the name.
  */
 function explain(metric: 'pitch' | 'resonance') {
-  const pitch = METRICS.find(m => m.key === 'pitch')!;
-  const content = metric === 'pitch'
-    ? { key: pitch.catalogKey, name: pitch.name, explanation: pitch.explanation }
-    : { key: LIVE_RESONANCE_KEY, name: RESONANCE_F1_F3_NAME, explanation: tooltips[LIVE_RESONANCE_KEY] };
-  return explainControl({ metric, onPress: opener => openExplainSheet({
-    ...content, hue: metric, evidence, readMore: (docsLinks as Record<string, string>)[content.key] ?? null,
-  }, opener) });
+  const pitch = METRICS.find((m) => m.key === 'pitch')!;
+  const content =
+    metric === 'pitch'
+      ? { key: pitch.catalogKey, name: pitch.name, explanation: pitch.explanation }
+      : {
+          key: LIVE_RESONANCE_KEY,
+          name: RESONANCE_F1_F3_NAME,
+          explanation: tooltips[LIVE_RESONANCE_KEY],
+        };
+  return explainControl({
+    metric,
+    onPress: (opener) =>
+      openExplainSheet(
+        {
+          ...content,
+          hue: metric,
+          evidence,
+          readMore: (docsLinks as Record<string, string>)[content.key] ?? null,
+        },
+        opener
+      ),
+  });
 }
 
 const note = (text: string, when: string, form?: 'wide' | 'narrow') =>
-  el('p', { class: 'lg-note' + (form ? ' lg-note--' + form : ''), text, attrs: { 'data-when': when } });
+  el('p', {
+    class: 'lg-note' + (form ? ' lg-note--' + form : ''),
+    text,
+    attrs: { 'data-when': when },
+  });
 
 export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
-  const numeral = (value: number | null | undefined) => gaugeNumeralText(def, value, state.resonanceUnit);
+  const numeral = (value: number | null | undefined) =>
+    gaugeNumeralText(def, value, state.resonanceUnit);
   const unit = () => gaugeUnitLabel(def, state.resonanceUnit);
   const metric = def.key === 'f0' ? 'pitch' : 'resonance';
   const band = metric === 'pitch' ? bandLine() : null;
   const notes = band
     ? [band.root, note('Your pitch shows here as you speak.', 'idle')]
-    // On a phone the idle resonance gauge is one row that wraps: "Resonance (F1–F3) Experimental – – – Hz live estimate, no band".
-    : [note('Live estimate, so it has no band.', 'idle', 'wide'), note('live estimate, no band', 'idle', 'narrow'),
-      note(RESONANCE_NO_BAND, 'armed live')];
+    : // On a phone the idle resonance gauge is one row that wraps: "Resonance (F1–F3) Experimental – – – Hz live estimate, no band".
+      [
+        note('Live estimate, so it has no band.', 'idle', 'wide'),
+        note('live estimate, no band', 'idle', 'narrow'),
+        note(RESONANCE_NO_BAND, 'armed live'),
+      ];
   const tag = band ? null : liveResonanceTierChip();
-  const view = liveGauge({ metric, name: metric === 'pitch' ? 'Pitch' : RESONANCE_F1_F3_NAME, numeral, unit, tag, explain: explain(metric), notes });
-  const g = { def, view, hz: view.value, pill: view.pill, format: { numeral, unit }, bandLine: band } as Gauge;
+  const view = liveGauge({
+    metric,
+    name: metric === 'pitch' ? 'Pitch' : RESONANCE_F1_F3_NAME,
+    numeral,
+    unit,
+    tag,
+    explain: explain(metric),
+    notes,
+  });
+  const g = {
+    def,
+    view,
+    hz: view.value,
+    pill: view.pill,
+    format: { numeral, unit },
+    bandLine: band,
+  } as Gauge;
   g.live = el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
   g._lastReadout = '';
   g._lastReadoutMs = 0;
-  g.root = el('div', { class: 'va-practice__gauge', attrs: { 'data-metric': metric }, children: [view.root, g.live] });
+  g.root = el('div', {
+    class: 'va-practice__gauge',
+    attrs: { 'data-metric': metric },
+    children: [view.root, g.live],
+  });
   // Whether this take has shown a number yet: until then a silent frame keeps the gauge armed.
   let heard = false;
 
   g.updateBand = () => view.setScale(def.scale());
-  g.renderIdle = armed => { heard = false; view.idle({ armed }); };
+  g.renderIdle = (armed) => {
+    heard = false;
+    view.idle({ armed });
+  };
   g.render = (o: GaugeOptions) => {
     const contour = !!def.scale().contour;
     const domain = view.domain();
@@ -88,10 +135,13 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
     // Without a band the pill would repeat the resonance note, so it shows only "Stabilizing…".
     const text = o.label ?? (band ? reading.text : '');
     view.render({
-      value, marker: o.marker ?? null, center: o.ghost ?? null,
+      value,
+      marker: o.marker ?? null,
+      center: o.ghost ?? null,
       reading: { ...reading, text },
       spread: o.band ? { low: o.band.lo, high: o.band.hi } : null,
-      trace, ribbon: def.ribbon?.(domain, view.nowX()) ?? null,
+      trace,
+      ribbon: def.ribbon?.(domain, view.nowX()) ?? null,
     });
   };
   registry.call('onGaugeBuilt', g, def, state);
@@ -116,14 +166,14 @@ export function liveOpts(view: L.FeedbackView, centerView: L.RollingView): Gauge
 // p25..p75 spread, and the pill reads "Stabilizing…" until enough voiced
 // samples have accrued. There is never a verdict (see dispersionDisplay).
 export function rollingOpts(view: L.RollingView): GaugeOptions {
-  if (view.phase === "idle") return { phase: "idle" };
+  if (view.phase === 'idle') return { phase: 'idle' };
   return {
     phase: view.phase,
     marker: view.value,
     numeral: view.value,
     state: null,
     band: view.lo != null && view.hi != null ? { lo: view.lo, hi: view.hi } : null,
-    label: view.stable ? null : "Stabilizing…",
+    label: view.stable ? null : 'Stabilizing…',
   };
 }
 
@@ -143,12 +193,24 @@ export function announceReadout(state: PracticeState, g: Gauge, o: GaugeOptions,
   if (!g.live) return;
   // Share the visible numeral+unit so the spoken line can't drift from what the
   // gauge shows (dispersion Hz or the derived VTL cm), and its pill's phrase.
-  const numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
+  const numeral =
+    o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
   const verdict = o.label || g.def.reading(o.numeral ?? null).text;
-  const text = L.gaugeReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), verdict, takeLive(state));
+  const text = L.gaugeReadout(
+    g.def.title,
+    numeral,
+    gaugeUnitLabel(g.def, state.resonanceUnit),
+    verdict,
+    takeLive(state)
+  );
   // The ≥minGap + changed-text gate is pure (practice-logic.ts nextReadout);
   // this half owns the DOM write. State advances only when it announces.
-  const next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
+  const next = L.nextReadout(
+    { text: g._lastReadout, atMs: g._lastReadoutMs },
+    text,
+    nowMs,
+    READOUT_MIN_GAP_MS
+  );
   if (!next.announce) return;
   g._lastReadout = next.text;
   g._lastReadoutMs = next.atMs;
@@ -156,5 +218,7 @@ export function announceReadout(state: PracticeState, g: Gauge, o: GaugeOptions,
 }
 
 export function updateBands(state: PracticeState) {
-  state.gauges.forEach(function (g) { g.updateBand(); });
+  state.gauges.forEach(function (g) {
+    g.updateBand();
+  });
 }

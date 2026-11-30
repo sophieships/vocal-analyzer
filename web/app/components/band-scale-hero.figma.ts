@@ -4,7 +4,9 @@ import figma from 'figma';
 
 const instance = figma.selectedInstance;
 const metric = instance.getEnum('Metric', {
-  Pitch: 'pitch', Resonance: 'resonance', Expressiveness: 'expressiveness',
+  Pitch: 'pitch',
+  Resonance: 'resonance',
+  Expressiveness: 'expressiveness',
 });
 const status = instance.getEnum('Status', {
   In: { value: 'insideValue', band: 'band' },
@@ -16,7 +18,8 @@ const status = instance.getEnum('Status', {
 const low = status.low === true;
 const references = instance.getBoolean('Reference ranges')
   ? figma.code`
-// Reference ranges appear in the help sheet.` : '';
+// Reference ranges appear in the help sheet.`
+  : '';
 
 export default {
   id: 'band-scale/hero',

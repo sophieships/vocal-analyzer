@@ -13,23 +13,43 @@ import { makeRowWord } from './transcript-fixture';
  */
 
 const noop = () => {};
-(globalThis as any).window ??= { location: { origin: 'http://localhost' }, devicePixelRatio: 1, addEventListener: noop };
+(globalThis as any).window ??= {
+  location: { origin: 'http://localhost' },
+  devicePixelRatio: 1,
+  addEventListener: noop,
+};
 
 // A take silent for its first 28 s.
 const rows: TranscriptRow[] = [
-  { kind: 'phrase', start: 28, end: 31, inBand: 0.3, words: [
-    makeRowWord({ text: 'Moon,', start: 28, end: 28.6, outside: false }),
-    makeRowWord({ text: 'mean,', start: 29, end: 29.5, outside: false }),
-    makeRowWord({ text: 'Monday', start: 30, end: 31, outside: false }),
-  ] },
-  { kind: 'phrase', start: 34, end: 41, inBand: 0.5, words: [
-    makeRowWord({ text: 'Mountain', start: 34, end: 35, outside: false }),
-  ] },
+  {
+    kind: 'phrase',
+    start: 28,
+    end: 31,
+    inBand: 0.3,
+    words: [
+      makeRowWord({ text: 'Moon,', start: 28, end: 28.6, outside: false }),
+      makeRowWord({ text: 'mean,', start: 29, end: 29.5, outside: false }),
+      makeRowWord({ text: 'Monday', start: 30, end: 31, outside: false }),
+    ],
+  },
+  {
+    kind: 'phrase',
+    start: 34,
+    end: 41,
+    inBand: 0.5,
+    words: [makeRowWord({ text: 'Mountain', start: 34, end: 35, outside: false })],
+  },
 ];
 
 async function renderer() {
   const { TimelineRenderer } = await import('../../web/app/studio/timeline');
-  const ctx = new Proxy({}, { get: (_t, name) => (name === 'measureText' ? (text: string) => ({ width: String(text).length * 7 }) : noop) });
+  const ctx = new Proxy(
+    {},
+    {
+      get: (_t, name) =>
+        name === 'measureText' ? (text: string) => ({ width: String(text).length * 7 }) : noop,
+    }
+  );
   const timeline = new TimelineRenderer({
     getContext: () => ctx,
     getBoundingClientRect: () => ({ width: 600, height: 0, left: 0, top: 0 }),
@@ -37,14 +57,27 @@ async function renderer() {
     style: {},
   } as unknown as HTMLCanvasElement);
   const states: Array<{ zoom: string | null; caption: string }> = [];
-  timeline.onView(state => states.push(state));
-  timeline.setData(makeTimeline({ duration: 340, pitch_contour: [[29, 180], [35, 190]] }), null, {});
+  timeline.onView((state) => states.push(state));
+  timeline.setData(
+    makeTimeline({
+      duration: 340,
+      pitch_contour: [
+        [29, 180],
+        [35, 190],
+      ],
+    }),
+    null,
+    {}
+  );
   timeline.setZoomMode('phrase');
   timeline.setRows(rows);
   return { timeline, states };
 }
 
-const view = (timeline: { viewStart: number; viewEnd: number }) => [timeline.viewStart, timeline.viewEnd];
+const view = (timeline: { viewStart: number; viewEnd: number }) => [
+  timeline.viewStart,
+  timeline.viewEnd,
+];
 
 test('a take that opens on silence shows its first row at 0:00', async () => {
   const { timeline, states } = await renderer();

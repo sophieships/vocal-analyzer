@@ -25,24 +25,34 @@ interface RecoverableTake {
   discard(): Promise<void>;
 }
 
-function describe(take: { startedAt: string | null; label: string | null; durationSeconds: number | null }, ending: string): string {
+function describe(
+  take: { startedAt: string | null; label: string | null; durationSeconds: number | null },
+  ending: string
+): string {
   const when = dateLabel(take.startedAt);
   const time = timeLabel(take.startedAt);
   const length = clock(take.durationSeconds);
-  return "A live take" + (take.label ? " (" + take.label + ")" : "")
-    + (when ? " from " + when + (time ? ", " + time : "") : "")
-    + (length ? ", " + length + " long," : "") + " " + ending;
+  return (
+    'A live take' +
+    (take.label ? ' (' + take.label + ')' : '') +
+    (when ? ' from ' + when + (time ? ', ' + time : '') : '') +
+    (length ? ', ' + length + ' long,' : '') +
+    ' ' +
+    ending
+  );
 }
 
 export function interruptedTake(take: InterruptedTake, takes: TakeRecovery): RecoverableTake {
   return {
-    description: !take.savable ? "An unsaved recording that this version of Vocal Analyzer cannot read was found."
-      : take.deleted ? describe(take, "was found.") + " " + TAKE_RECORD_DELETED
-        : describe(take, "was recorded but not saved."),
+    description: !take.savable
+      ? 'An unsaved recording that this version of Vocal Analyzer cannot read was found.'
+      : take.deleted
+        ? describe(take, 'was found.') + ' ' + TAKE_RECORD_DELETED
+        : describe(take, 'was recorded but not saved.'),
     save: take.savable && !take.deleted ? () => takes.save(take.id) : null,
     async download() {
       const file = await takes.file(take.id);
-      return { ...audioArtifact(file), filename: take.savable ? "unsaved-take.wav" : file.name };
+      return { ...audioArtifact(file), filename: take.savable ? 'unsaved-take.wav' : file.name };
     },
     discard: () => takes.discard(take.id),
   };
@@ -50,9 +60,11 @@ export function interruptedTake(take: InterruptedTake, takes: TakeRecovery): Rec
 
 export function heldTake(take: HeldTake): RecoverableTake {
   return {
-    description: describe(take, "was stopped but not saved."),
+    description: describe(take, 'was stopped but not saved.'),
     save: () => application.submitHeldJob(take.id),
-    async download() { return { ...await application.jobAudio(take.id), filename: "unsaved-take.wav" }; },
+    async download() {
+      return { ...(await application.jobAudio(take.id)), filename: 'unsaved-take.wav' };
+    },
     discard: () => application.deleteSession(take.id),
   };
 }
@@ -64,12 +76,14 @@ export function heldTake(take: HeldTake): RecoverableTake {
 // `changed` runs when the take is hidden, shown again or deleted.
 function takeRow(take: RecoverableTake, changed: () => void): HTMLElement {
   // The notice is a status region, so a message here is announced.
-  const status = el("p");
+  const status = el('p');
   let downloaded = false;
   async function act(operation: () => Promise<string | null>) {
-    const buttons = [...row.querySelectorAll("button")];
-    buttons.forEach(button => { button.disabled = true; });
-    status.textContent = "";
+    const buttons = [...row.querySelectorAll('button')];
+    buttons.forEach((button) => {
+      button.disabled = true;
+    });
+    status.textContent = '';
     try {
       const message = await operation();
       if (message === null) return;
@@ -77,58 +91,106 @@ function takeRow(take: RecoverableTake, changed: () => void): HTMLElement {
     } catch (error) {
       status.textContent = errorMessage(error);
       // A take whose record the user deleted can never be saved: leave Download and Discard.
-      if (error instanceof ApplicationError && error.code === "practice_record_deleted") {
-        buttons.find(button => button.textContent === "Save and analyze")?.remove();
+      if (error instanceof ApplicationError && error.code === 'practice_record_deleted') {
+        buttons.find((button) => button.textContent === 'Save and analyze')?.remove();
       }
     } finally {
-      buttons.forEach(button => { button.disabled = false; });
+      buttons.forEach((button) => {
+        button.disabled = false;
+      });
     }
   }
   const save = take.save;
-  const download = button({ label: "Download", kind: "secondary", dense: true, onPress() { void act(async () => {
-    const artifact = await take.download();
-    triggerDownload(artifact.url, artifact.filename);
-    setTimeout(() => artifact.release(), 0);
-    downloaded = true;
-    [...row.querySelectorAll("button")].find(button => button.textContent === "Discard")!.textContent = "Remove from this browser";
-    return "Downloaded. Remove it from this browser when you no longer need it here.";
-  }); } });
-  const actions = [
-    ...(save ? [{ label: "Save and analyze", onPress() { void act(async () => {
-      await save();
-      row.replaceWith(notice({ kind: "finished", title: "The take was saved",
-        caption: "Its analysis is running, and it appears with your recordings when it finishes." }));
-      return null;
-    }); } }] : []),
-    { label: "Discard", onPress() {
-      const removed = downloaded ? "Removed the take from this browser" : "Discarded the take";
-      status.textContent = "";
-      pendingDeletes.defer({
-        keys: [], label: "the take", undoMessage: removed,
-        hide() {
-          if (row.contains(document.activeElement)) pendingDeletes.focusUndo();
-          row.hidden = true;
-          changed();
-        },
-        commit: () => take.discard(),
-        restore() { row.hidden = false; changed(); },
-        committed() { row.remove(); changed(); },
-        failed(error) { status.textContent = errorMessage(error); },
+  const download = button({
+    label: 'Download',
+    kind: 'secondary',
+    dense: true,
+    onPress() {
+      void act(async () => {
+        const artifact = await take.download();
+        triggerDownload(artifact.url, artifact.filename);
+        setTimeout(() => artifact.release(), 0);
+        downloaded = true;
+        [...row.querySelectorAll('button')].find(
+          (button) => button.textContent === 'Discard'
+        )!.textContent = 'Remove from this browser';
+        return 'Downloaded. Remove it from this browser when you no longer need it here.';
       });
-    } },
+    },
+  });
+  const actions = [
+    ...(save
+      ? [
+          {
+            label: 'Save and analyze',
+            onPress() {
+              void act(async () => {
+                await save();
+                row.replaceWith(
+                  notice({
+                    kind: 'finished',
+                    title: 'The take was saved',
+                    caption:
+                      'Its analysis is running, and it appears with your recordings when it finishes.',
+                  })
+                );
+                return null;
+              });
+            },
+          },
+        ]
+      : []),
+    {
+      label: 'Discard',
+      onPress() {
+        const removed = downloaded ? 'Removed the take from this browser' : 'Discarded the take';
+        status.textContent = '';
+        pendingDeletes.defer({
+          keys: [],
+          label: 'the take',
+          undoMessage: removed,
+          hide() {
+            if (row.contains(document.activeElement)) pendingDeletes.focusUndo();
+            row.hidden = true;
+            changed();
+          },
+          commit: () => take.discard(),
+          restore() {
+            row.hidden = false;
+            changed();
+          },
+          committed() {
+            row.remove();
+            changed();
+          },
+          failed(error) {
+            status.textContent = errorMessage(error);
+          },
+        });
+      },
+    },
   ];
-  const row = notice({ kind: "warning", title: take.description, body: el("div", { children: [download, status] }), actions });
+  const row = notice({
+    kind: 'warning',
+    title: take.description,
+    body: el('div', { children: [download, status] }),
+    actions,
+  });
   return row;
 }
 
 export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null {
   if (!list.length) return null;
-  const rows = el("div", { class: "va-app-notice__rows" });
-  const region = el("section", { class: "va-app-notice", attrs: { "aria-label": "Unsaved recordings" }, children: [rows] });
+  const rows = el('div', { class: 'va-app-notice__rows' });
+  const region = el('section', {
+    class: 'va-app-notice',
+    attrs: { 'aria-label': 'Unsaved recordings' },
+    children: [rows],
+  });
   // The region shows while any take in it does, and goes with its last take.
   const changed = () => {
     if (!rows.childElementCount) region.remove();
-    else region.hidden = ![...rows.children].some(row => !(row as HTMLElement).hidden);
+    else region.hidden = ![...rows.children].some((row) => !(row as HTMLElement).hidden);
   };
   for (const take of list) rows.appendChild(takeRow(take, changed));
   return region;
@@ -136,17 +198,27 @@ export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null 
 
 async function offerRecovery() {
   const log = await practiceTakeLog();
-  const takes = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
+  const takes = createTakeRecovery(
+    log,
+    (...args) => application.finalizeRecording(...args),
+    application
+  );
   const records = await log.list(true);
   // A held job is the Practice log's own take when the log names its job or the job names the log.
-  const linked = new Set(records.map(row => row.record?.jobId));
-  const logged = new Set(records.map(row => row.id));
-  const recovered = (await takes.list()).map(take => interruptedTake(take, takes));
+  const linked = new Set(records.map((row) => row.record?.jobId));
+  const logged = new Set(records.map((row) => row.id));
+  const recovered = (await takes.list()).map((take) => interruptedTake(take, takes));
   if (device) {
     const held = await (await device()).heldTakes();
-    recovered.push(...held.filter(take => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId))).map(heldTake));
+    recovered.push(
+      ...held
+        .filter((take) => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId)))
+        .map(heldTake)
+    );
   }
   const region = renderTakeRecovery(recovered);
   if (region) document.querySelector('body > header')!.after(region);
 }
-void offerRecovery().catch(error => console.error('Unsaved recordings could not be checked.', error));
+void offerRecovery().catch((error) =>
+  console.error('Unsaved recordings could not be checked.', error)
+);

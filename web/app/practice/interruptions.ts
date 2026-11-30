@@ -20,7 +20,12 @@ export function closeInterruption() {
   closeOpen?.();
 }
 
-function place(surface: PracticeSurface, node: HTMLElement, bar: HTMLElement | null, state: string) {
+function place(
+  surface: PracticeSurface,
+  node: HTMLElement,
+  bar: HTMLElement | null,
+  state: string
+) {
   const { ui } = surface;
   closeInterruption();
   node.setAttribute('tabindex', '-1');
@@ -52,35 +57,65 @@ export function showInterruption(surface: PracticeSurface, interruption: TakeInt
     const outcome = await decision.discard();
     if (outcome === 'kept') return;
     closeInterruption();
-    if (outcome === 'discarded') { ui.exerciseSelect.focus(); return; }
+    if (outcome === 'discarded') {
+      ui.exerciseSelect.focus();
+      return;
+    }
     // The recap shows why the discard failed, beside its own Discard.
     showRecap(surface);
     ui.discardBtn.focus();
   };
-  const actions = [{ label: 'Review the take', kind: 'primary' as const, onPress: review }, { label: 'Discard', onPress: () => void discard() }];
+  const actions = [
+    { label: 'Review the take', kind: 'primary' as const, onPress: review },
+    { label: 'Discard', onPress: () => void discard() },
+  ];
   const node = notice({
     kind: interruption.cause === 'tab-hidden' ? 'warning' : 'error',
     title: interruption.message,
-    caption: interruption.recording ? undefined : 'The take up to that point was kept. Review it, then save or discard it.',
-    body: interruption.recording ? recordingDownloadButton(interruption.recording, 'va-btn va-btn--secondary va-btn--dense') : null,
+    caption: interruption.recording
+      ? undefined
+      : 'The take up to that point was kept. Review it, then save or discard it.',
+    body: interruption.recording
+      ? recordingDownloadButton(interruption.recording, 'va-btn va-btn--secondary va-btn--dense')
+      : null,
     actions,
   });
-  place(surface, node, actionBar({ label: 'The interrupted take', discard: actions[1], recover: actions[0] }), 'take');
+  place(
+    surface,
+    node,
+    actionBar({ label: 'The interrupted take', discard: actions[1], recover: actions[0] }),
+    'take'
+  );
 }
 
 /** The take heard no voice: nothing is kept, the circle reads Try again, and Back to exercises returns to Idle. */
 export async function endWithoutVoice(surface: PracticeSurface) {
   const { ui } = surface;
-  if (await surface.decision.discard(ui.discardBtn, false) !== 'discarded') {
+  if ((await surface.decision.discard(ui.discardBtn, false)) !== 'discarded') {
     showRecap(surface);
     ui.discardBtn.focus();
     return;
   }
-  place(surface, notice({
-    kind: 'warning',
-    title: 'No voice was heard in this take',
-    caption: 'Nothing was kept. Check which microphone Take settings names, then press Try again.',
-    actions: [{ label: 'Back to exercises', kind: 'quiet', onPress: () => { closeInterruption(); ui.exerciseSelect.focus(); } }],
-  }), null, 'no-voice');
+  place(
+    surface,
+    notice({
+      kind: 'warning',
+      title: 'No voice was heard in this take',
+      caption:
+        'Nothing was kept. Check which microphone Take settings names, then press Try again.',
+      actions: [
+        {
+          label: 'Back to exercises',
+          kind: 'quiet',
+          onPress: () => {
+            closeInterruption();
+            ui.exerciseSelect.focus();
+          },
+        },
+      ],
+    }),
+    null,
+    'no-voice'
+  );
   setStartLabel(surface, 'Try again');
 }

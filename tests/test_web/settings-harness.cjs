@@ -9,10 +9,12 @@ const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
 const path = require('path');
 const root = path.resolve(path.dirname(settingsPath), '../..');
 const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
-const { settle, waitFor, fakeDevice, driveDevice, importBeforeStoreOpens } =
-  require(path.join(root, 'tests/test_web/settings-device-fixture.cjs'));
-const { prefsDoc, stubApplication, driveReferences, snapshotSettings } =
-  require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
+const { settle, waitFor, fakeDevice, driveDevice, importBeforeStoreOpens } = require(
+  path.join(root, 'tests/test_web/settings-device-fixture.cjs')
+);
+const { prefsDoc, stubApplication, driveReferences, snapshotSettings } = require(
+  path.join(root, 'tests/test_web/settings-page-fixture.cjs')
+);
 let bundle;
 
 // The control a step names: by aria-label (a band handle) or by the text of its <label> (a
@@ -21,8 +23,9 @@ const { labeled: control } = require(path.join(root, 'tests/test_web/settings-pa
 const field = (doc, name) => control(doc, name, true);
 
 function buttonNamed(doc, text) {
-  const found = Array.from(doc.querySelectorAll('button, [role="radio"]'))
-    .find((node) => node.textContent === text && !node.closest('[hidden]'));
+  const found = Array.from(doc.querySelectorAll('button, [role="radio"]')).find(
+    (node) => node.textContent === text && !node.closest('[hidden]')
+  );
   if (!found) throw new Error(`no button named ${text}`);
   return found;
 }
@@ -40,12 +43,14 @@ async function runStep(window, step, faults, held) {
     const bar = doc.querySelector('.va-undo');
     if (bar && !bar.hidden) buttonNamed(doc, 'Undo').click();
   } else if (step.radio) {
-    const radio = Array.from(doc.querySelectorAll('[role="radio"]'))
-      .find((node) => node.querySelector('.va-radio__label').textContent === step.radio);
+    const radio = Array.from(doc.querySelectorAll('[role="radio"]')).find(
+      (node) => node.querySelector('.va-radio__label').textContent === step.radio
+    );
     radio.click();
   } else if (step.segment) {
     Array.from(doc.querySelectorAll(`.va-seg[aria-label="${step.of}"] button`))
-      .find((node) => node.textContent === step.segment).click();
+      .find((node) => node.textContent === step.segment)
+      .click();
   } else if (step.headerToggle) {
     window.fixture.theme.toggle();
   } else if (step.key) {
@@ -59,7 +64,8 @@ async function runStep(window, step, faults, held) {
     await changed;
   } else if (step.open) {
     Array.from(doc.querySelectorAll('.va-summary__toggle'))
-      .find((node) => node.querySelector('.va-section').textContent === step.open).click();
+      .find((node) => node.querySelector('.va-section').textContent === step.open)
+      .click();
   } else if (step.offline) {
     Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
     window.dispatchEvent(new window.Event('offline'));
@@ -77,10 +83,11 @@ async function runStep(window, step, faults, held) {
 }
 
 async function render(scenario) {
-  const dom = new JSDOM(
-    '<!doctype html><html><body><div id="settings-view"></div></body></html>',
-    { url: 'http://localhost/#practice', runScripts: 'dangerously', pretendToBeVisual: true },
-  );
+  const dom = new JSDOM('<!doctype html><html><body><div id="settings-view"></div></body></html>', {
+    url: 'http://localhost/#practice',
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+  });
   const { window } = dom;
   installDialogStub(window);
   const configDoc = {
@@ -105,11 +112,26 @@ async function render(scenario) {
   window.eval(bundle);
   const configUpdates = [];
   const deviceLog = {
-    usageRequests: [], removedPackages: [], removedSpeakerModels: 0, removedFiles: [], imported: [], undone: [], preferenceReads: 0,
-    preferencePatches: [], referenceCalls: [],
+    usageRequests: [],
+    removedPackages: [],
+    removedSpeakerModels: 0,
+    removedFiles: [],
+    imported: [],
+    undone: [],
+    preferenceReads: 0,
+    preferencePatches: [],
+    referenceCalls: [],
   };
   window.fixture.installApplication(
-    stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults, held }));
+    stubApplication(window, scenario, {
+      configDoc,
+      localPrefs,
+      deviceLog,
+      configUpdates,
+      faults,
+      held,
+    })
+  );
   let device = null;
   let openStore = null;
   if (scenario.device) {
@@ -120,7 +142,9 @@ async function render(scenario) {
     });
     device.packages.owner = device;
     if (scenario.device.opens_late) {
-      const opening = new Promise((resolve) => { openStore = () => resolve(device); });
+      const opening = new Promise((resolve) => {
+        openStore = () => resolve(device);
+      });
       window.fixture.installDevice(opening);
     } else {
       window.fixture.installDevice(device);
@@ -134,14 +158,20 @@ async function render(scenario) {
   for (const step of scenario.steps || []) {
     await runStep(window, step, faults, held);
     if (step.snap) {
-      snaps[step.snap] = { ...snapshotSettings(doc), preferencePatches: JSON.parse(JSON.stringify(deviceLog.preferencePatches)) };
+      snaps[step.snap] = {
+        ...snapshotSettings(doc),
+        preferencePatches: JSON.parse(JSON.stringify(deviceLog.preferencePatches)),
+      };
     }
   }
-  const deviceResult = !device ? null
-    : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
-    : await driveDevice(window, scenario, device, deviceLog);
+  const deviceResult = !device
+    ? null
+    : openStore
+      ? await importBeforeStoreOpens(window, openStore, deviceLog)
+      : await driveDevice(window, scenario, device, deviceLog);
   const referenceResult = scenario.drive_references
-    ? await driveReferences(window, deviceLog) : null;
+    ? await driveReferences(window, deviceLog)
+    : null;
   const select = control(doc, 'Whisper backend');
   return {
     ...snapshotSettings(doc),
@@ -152,22 +182,31 @@ async function render(scenario) {
     device: deviceResult,
     references: referenceResult,
     deviceLog,
-    browserSectionsHidden: Array.from(doc.querySelectorAll('[data-browser-settings]'))
-      .every((node) => node.hidden),
-    nativeSectionsHidden: Array.from(doc.querySelectorAll('[data-native-settings]'))
-      .every((node) => node.hidden),
+    browserSectionsHidden: Array.from(doc.querySelectorAll('[data-browser-settings]')).every(
+      (node) => node.hidden
+    ),
+    nativeSectionsHidden: Array.from(doc.querySelectorAll('[data-native-settings]')).every(
+      (node) => node.hidden
+    ),
     guideLinks: Array.from(doc.querySelectorAll('a[target="_blank"]'))
       .filter((node) => node.querySelector('.va-section') && !node.closest('[hidden]'))
       .map((node) => [node.querySelector('.va-section').textContent, node.getAttribute('href')]),
     index: Array.from(doc.querySelectorAll('nav[aria-label="Settings sections"] li'))
-      .filter((item) => !item.hidden).map((item) => item.querySelector('button, .va-section').textContent),
-    trailingLinks: Array.from(doc.querySelectorAll('.va-settings__sections > .va-settings__links li'))
-      .filter((item) => !item.hidden).map((item) => item.querySelector('.va-section').textContent),
+      .filter((item) => !item.hidden)
+      .map((item) => item.querySelector('button, .va-section').textContent),
+    trailingLinks: Array.from(
+      doc.querySelectorAll('.va-settings__sections > .va-settings__links li')
+    )
+      .filter((item) => !item.hidden)
+      .map((item) => item.querySelector('.va-section').textContent),
     configUpdates,
     storedPreferences: localPrefs,
     value: select.value,
     options: Array.from(select.options).map((o) => ({
-      value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
+      value: o.value,
+      disabled: o.disabled,
+      selected: o.selected,
+      text: o.textContent,
     })),
   };
 }
@@ -176,7 +215,10 @@ async function render(scenario) {
   const { pathToFileURL } = require('url');
   const moduleEntry = path.join(root, 'tests/web_golden/module-entry.mjs');
   const { bundleModule } = await import(pathToFileURL(moduleEntry).href);
-  bundle = (await bundleModule({ contents: `
+  bundle = (
+    await bundleModule(
+      {
+        contents: `
     export {settings} from ${JSON.stringify(settingsPath)};
     export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
     export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
@@ -185,10 +227,19 @@ async function render(scenario) {
     export {theme} from ${JSON.stringify(path.join(root, 'web/app/theme.ts'))};
     export {ApplicationError}
       from ${JSON.stringify(path.join(root, 'web/app/application/contracts.ts'))};
-  ` }, 'fixture')).toString();
+  `,
+      },
+      'fixture'
+    )
+  ).toString();
   const out = {};
   for (const name of Object.keys(scenarios)) {
-    out[name] = await render(scenarios[name]).catch((e) => { throw new Error(`scenario ${name}: ${e.stack}`); });
+    out[name] = await render(scenarios[name]).catch((e) => {
+      throw new Error(`scenario ${name}: ${e.stack}`);
+    });
   }
   process.stdout.write(JSON.stringify(out));
-})().catch((e) => { process.stderr.write((e && e.stack) || String(e)); process.exit(1); });
+})().catch((e) => {
+  process.stderr.write((e && e.stack) || String(e));
+  process.exit(1);
+});

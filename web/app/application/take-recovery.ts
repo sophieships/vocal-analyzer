@@ -21,7 +21,8 @@ export interface InterruptedTake {
   deleted: boolean;
 }
 export const TAKE_RECORD_DELETED = "This take's record was deleted, so it can't be saved again.";
-const recordDeleted = () => new ApplicationError('practice_record_deleted', TAKE_RECORD_DELETED, 409);
+const recordDeleted = () =>
+  new ApplicationError('practice_record_deleted', TAKE_RECORD_DELETED, 409);
 export interface TakeRecovery {
   list(): Promise<InterruptedTake[]>;
   /** The take in the saved recording format, or the log's raw bytes when it cannot be read. */
@@ -33,73 +34,126 @@ export interface TakeRecovery {
   discard(id: string): Promise<void>;
 }
 
-interface RecoveredSave { job_id: string; practice?: Contracts['PracticeRecord'] }
+interface RecoveredSave {
+  job_id: string;
+  practice?: Contracts['PracticeRecord'];
+}
 
-export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock' | 'update' | 'forget'>,
-  finalize: BrowserLiveOptions['finalize'], application?: Pick<ApplicationOperations, 'createPracticeRecord' | 'listPracticeRecords' | 'submitHeldJob' | 'deleteSession' | 'hasAnalysis'>): TakeRecovery {
+export function createTakeRecovery(
+  takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock' | 'update' | 'forget'>,
+  finalize: BrowserLiveOptions['finalize'],
+  application?: Pick<
+    ApplicationOperations,
+    | 'createPracticeRecord'
+    | 'listPracticeRecords'
+    | 'submitHeldJob'
+    | 'deleteSession'
+    | 'hasAnalysis'
+  >
+): TakeRecovery {
   async function recording(id: string) {
     const { record, chunks } = await takes.read(id);
-    if (!record) return { record, file: new File(chunks, `unsaved-take-${id}.pcm`, { type: 'application/octet-stream' }) };
-    const sampleCount = chunks.reduce((total, chunk) => total + chunk.byteLength / BYTES_PER_SAMPLE, 0);
-    return { record, sampleCount, file: recordingFile(chunks, sampleCount, record.sampleRate, 'realtime-session.wav') };
+    if (!record)
+      return {
+        record,
+        file: new File(chunks, `unsaved-take-${id}.pcm`, { type: 'application/octet-stream' }),
+      };
+    const sampleCount = chunks.reduce(
+      (total, chunk) => total + chunk.byteLength / BYTES_PER_SAMPLE,
+      0
+    );
+    return {
+      record,
+      sampleCount,
+      file: recordingFile(chunks, sampleCount, record.sampleRate, 'realtime-session.wav'),
+    };
   }
   async function save(id: string, remove: () => Promise<void>): Promise<RecoveredSave> {
     const { record, sampleCount, file } = await recording(id);
-    if (!record) throw new ApplicationError('TAKE_UNREADABLE', 'This recording was stored by another version of Vocal Analyzer. Download it or discard it.');
+    if (!record)
+      throw new ApplicationError(
+        'TAKE_UNREADABLE',
+        'This recording was stored by another version of Vocal Analyzer. Download it or discard it.'
+      );
     if (record.deleted) throw recordDeleted();
     const { exercise, ...settings } = record.settings;
     async function upload(mode: 'hold' | 'analyze') {
-      if (sampleCount! < record!.sampleRate) throw new ApplicationError('AUDIO_TOO_SHORT', 'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.');
-      const jobId = (await finalize(file, settings, mode, record!.label ?? undefined, record!.context?.record_id)).job_id;
+      if (sampleCount! < record!.sampleRate)
+        throw new ApplicationError(
+          'AUDIO_TOO_SHORT',
+          'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.'
+        );
+      const jobId = (
+        await finalize(file, settings, mode, record!.label ?? undefined, record!.context?.record_id)
+      ).job_id;
       await takes.update(id, { jobId });
       return jobId;
     }
     if (record.owner === 'recording') {
       let jobId = record.jobId;
-      if (!(application && jobId && (await submitPracticeAnalysis(application, jobId)).linked)) jobId = await upload('analyze');
+      if (!(application && jobId && (await submitPracticeAnalysis(application, jobId)).linked))
+        jobId = await upload('analyze');
       await remove();
       return { job_id: jobId };
     }
-    if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Practice recovery requires practice storage.');
+    if (!application)
+      throw new ApplicationError('TAKE_UNREADABLE', 'Practice recovery requires practice storage.');
     const context = record.context!;
     // The record is created while its analysis is held, and only the analysis it links is submitted:
     // a save refused because the record was deleted leaves no analysis behind.
     async function link(jobId: string): Promise<Contracts['PracticeRecord'] | null> {
       let practice: Contracts['PracticeRecord'];
       try {
-        practice = await application!.createPracticeRecord(practiceRecord(context, sampleCount! / record!.sampleRate, {
-          exercise: exercise?.title ?? null, ...record!.practice,
-        }));
+        practice = await application!.createPracticeRecord(
+          practiceRecord(context, sampleCount! / record!.sampleRate, {
+            exercise: exercise?.title ?? null,
+            ...record!.practice,
+          })
+        );
       } catch (error) {
-        if (!(error instanceof ApplicationError && error.code === 'practice_record_deleted')) throw error;
+        if (!(error instanceof ApplicationError && error.code === 'practice_record_deleted'))
+          throw error;
         await deleteAnalysis(jobId);
         await takes.update(id, { deleted: true });
         throw recordDeleted();
       }
       // The record's analysis is the newest one made for its id.
-      if (practice.session_id === jobId) return (await submitPracticeAnalysis(application!, jobId)).linked ? practice : null;
+      if (practice.session_id === jobId)
+        return (await submitPracticeAnalysis(application!, jobId)).linked ? practice : null;
       // The held analysis carries no record id (held before #961), so a new upload, which does, is the record's.
       if (!practice.session_id) return null;
       // The record has another analysis of this take, so the held one is not needed.
       await deleteAnalysis(jobId);
       return practice;
     }
-    const practice = await link(record.jobId ?? await upload('hold')) ?? await link(await upload('hold'));
-    if (!practice) throw new ApplicationError('NOT_FOUND', 'The analysis is unavailable. Save again to retry.', 404);
+    const practice =
+      (await link(record.jobId ?? (await upload('hold')))) ?? (await link(await upload('hold')));
+    if (!practice)
+      throw new ApplicationError(
+        'NOT_FOUND',
+        'The analysis is unavailable. Save again to retry.',
+        404
+      );
     await remove();
     return { job_id: practice.session_id!, practice };
   }
   async function deleteAnalysis(jobId: string) {
-    try { await application!.deleteSession(jobId); }
-    catch (error) { if (!(error instanceof ApplicationError && error.status === 404)) throw error; }
+    try {
+      await application!.deleteSession(jobId);
+    } catch (error) {
+      if (!(error instanceof ApplicationError && error.status === 404)) throw error;
+    }
   }
   async function discard(id: string, remove: () => Promise<void>, knownJobId?: string | null) {
     const { record } = await takes.read(id);
     const jobId = record?.jobId ?? knownJobId;
     if (jobId) {
-      if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Discard requires analysis storage.');
+      if (!application)
+        throw new ApplicationError('TAKE_UNREADABLE', 'Discard requires analysis storage.');
       // A practice record that links this analysis keeps it: the take was saved.
-      const linked = record?.context && (await application.listPracticeRecords()).items.some(saved => saved.session_id === jobId);
+      const linked =
+        record?.context &&
+        (await application.listPracticeRecords()).items.some((saved) => saved.session_id === jobId);
       if (!linked) await deleteAnalysis(jobId);
     }
     await remove();
@@ -108,22 +162,34 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
     async list() {
       const rows = await takes.list();
       // A take whose record was deleted is not offered, and its rows go: the delete was on purpose.
-      const deleted = application && rows.some(row => row.record?.owner === 'practice')
-        ? new Set((await application.listPracticeRecords()).deleted_ids) : new Set<string>();
+      const deleted =
+        application && rows.some((row) => row.record?.owner === 'practice')
+          ? new Set((await application.listPracticeRecords()).deleted_ids)
+          : new Set<string>();
       const offered = [];
       for (const row of rows) {
-        if (row.record?.owner === 'practice' && deleted.has(row.record.context!.record_id)) await takes.forget(row.id);
+        if (row.record?.owner === 'practice' && deleted.has(row.record.context!.record_id))
+          await takes.forget(row.id);
         else offered.push(row);
       }
       return offered.map(({ id, record }) => ({
-        id, startedAt: record?.startedAt ?? null, label: record?.label ?? null, savable: !!record, deleted: !!record?.deleted,
+        id,
+        startedAt: record?.startedAt ?? null,
+        label: record?.label ?? null,
+        savable: !!record,
+        deleted: !!record?.deleted,
         durationSeconds: record ? record.sampleCount / record.sampleRate : null,
       }));
     },
-    async file(id) { return (await recording(id)).file; },
-    save: id => takes.withLock(id, remove => save(id, remove)),
-    saveOwned: async writer => { await writer.flush(); return save(writer.id, () => writer.remove()); },
-    discard: id => takes.withLock(id, remove => discard(id, remove)),
+    async file(id) {
+      return (await recording(id)).file;
+    },
+    save: (id) => takes.withLock(id, (remove) => save(id, remove)),
+    saveOwned: async (writer) => {
+      await writer.flush();
+      return save(writer.id, () => writer.remove());
+    },
+    discard: (id) => takes.withLock(id, (remove) => discard(id, remove)),
     discardOwned: (writer, jobId) => discard(writer.id, () => writer.remove(), jobId),
   };
 }

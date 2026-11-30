@@ -17,14 +17,18 @@ export const BenchCharts = (function () {
     if (_followsTheme) return;
     _followsTheme = true;
     window.addEventListener('va-theme-change', function () {
-      Object.values(_redraw).forEach(function (draw) { draw!(); });
+      Object.values(_redraw).forEach(function (draw) {
+        draw!();
+      });
     });
   }
 
   // Canvas cannot resolve CSS custom properties.
   function _palette() {
     const cs = window.getComputedStyle(document.documentElement);
-    function token(name: string) { return cs.getPropertyValue(name).trim(); }
+    function token(name: string) {
+      return cs.getPropertyValue(name).trim();
+    }
     const accent = token('--accent-fill');
     const secondary = token('--text-3');
     const pass = token('--status-in-ink');
@@ -69,19 +73,31 @@ export const BenchCharts = (function () {
     return branch.replace(/^(feat|fix|chore|docs|test)\//, '').substring(0, 20);
   }
 
-  async function createHistoryChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[], onClick?: (record: BenchmarkRecord) => void) {
+  async function createHistoryChart(
+    canvas: HTMLCanvasElement | null,
+    records: BenchmarkRecord[],
+    onClick?: (record: BenchmarkRecord) => void
+  ) {
     const Chart = await loadChart();
     _destroy('history');
     if (!canvas) return null;
-    _track('history', function () { void createHistoryChart(canvas, records, onClick); });
+    _track('history', function () {
+      void createHistoryChart(canvas, records, onClick);
+    });
     const p = _palette();
 
     const labels = records.map(function (r) {
       return _formatDate(r.timestamp);
     });
-    const passData = records.map(function (r) { return r.pass_count || 0; });
-    const warnData = records.map(function (r) { return r.warn_count || 0; });
-    const failData = records.map(function (r) { return r.fail_count || 0; });
+    const passData = records.map(function (r) {
+      return r.pass_count || 0;
+    });
+    const warnData = records.map(function (r) {
+      return r.warn_count || 0;
+    });
+    const failData = records.map(function (r) {
+      return r.fail_count || 0;
+    });
 
     _charts['history'] = new Chart<'bar' | 'line'>(canvas, {
       type: 'bar',
@@ -143,11 +159,16 @@ export const BenchCharts = (function () {
     return _charts['history'];
   }
 
-  async function createPerfTimingChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[]) {
+  async function createPerfTimingChart(
+    canvas: HTMLCanvasElement | null,
+    records: BenchmarkRecord[]
+  ) {
     const Chart = await loadChart();
     _destroy('perfTiming');
     if (!canvas) return null;
-    _track('perfTiming', function () { void createPerfTimingChart(canvas, records); });
+    _track('perfTiming', function () {
+      void createPerfTimingChart(canvas, records);
+    });
     const p = _palette();
 
     const labels = records.map(function (r) {
@@ -165,8 +186,22 @@ export const BenchCharts = (function () {
       data: {
         labels: labels,
         datasets: [
-          { label: 'Both modes (s)', data: bothData, borderColor: p.accent, backgroundColor: resolveTokenRgba(p.accent, 0.1) ?? undefined, fill: true, tension: 0.3 },
-          { label: 'Whole only (s)', data: wholeData, borderColor: p.secondary, backgroundColor: resolveTokenRgba(p.secondary, 0.1) ?? undefined, fill: true, tension: 0.3 },
+          {
+            label: 'Both modes (s)',
+            data: bothData,
+            borderColor: p.accent,
+            backgroundColor: resolveTokenRgba(p.accent, 0.1) ?? undefined,
+            fill: true,
+            tension: 0.3,
+          },
+          {
+            label: 'Whole only (s)',
+            data: wholeData,
+            borderColor: p.secondary,
+            backgroundColor: resolveTokenRgba(p.secondary, 0.1) ?? undefined,
+            fill: true,
+            tension: 0.3,
+          },
         ],
       },
       options: {
@@ -197,11 +232,16 @@ export const BenchCharts = (function () {
     return _charts['perfTiming'];
   }
 
-  async function createPerfMemoryChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[]) {
+  async function createPerfMemoryChart(
+    canvas: HTMLCanvasElement | null,
+    records: BenchmarkRecord[]
+  ) {
     const Chart = await loadChart();
     _destroy('perfMemory');
     if (!canvas) return null;
-    _track('perfMemory', function () { void createPerfMemoryChart(canvas, records); });
+    _track('perfMemory', function () {
+      void createPerfMemoryChart(canvas, records);
+    });
     const p = _palette();
 
     const labels = records.map(function (r) {
@@ -215,9 +255,7 @@ export const BenchCharts = (function () {
       type: 'bar',
       data: {
         labels: labels,
-        datasets: [
-          { label: 'Peak RSS (MB)', data: rssData, backgroundColor: p.secondary },
-        ],
+        datasets: [{ label: 'Peak RSS (MB)', data: rssData, backgroundColor: p.secondary }],
       },
       options: {
         responsive: true,
@@ -247,11 +285,16 @@ export const BenchCharts = (function () {
     return _charts['perfMemory'];
   }
 
-  async function createDrillDownChart(canvas: HTMLCanvasElement | null, compareData: BenchmarkComparison) {
+  async function createDrillDownChart(
+    canvas: HTMLCanvasElement | null,
+    compareData: BenchmarkComparison
+  ) {
     const Chart = await loadChart();
     _destroy('drilldown');
     if (!canvas || !compareData) return null;
-    _track('drilldown', function () { void createDrillDownChart(canvas, compareData); });
+    _track('drilldown', function () {
+      void createDrillDownChart(canvas, compareData);
+    });
     const p = _palette();
 
     const labels = compareData.runs.map(function (r) {

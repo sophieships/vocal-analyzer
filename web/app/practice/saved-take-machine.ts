@@ -14,7 +14,14 @@ export type SavedState =
   // The analysis runs. `shown`: its progress notice is on the page. `waits`: live capture waits
   // for it (the browser build's one acoustic worker). `checking`: the queue asks the job's status
   // after a lost stream.
-  | { kind: 'analyzing'; shown: boolean; waits: boolean; phase: string; fraction: number; checking: boolean }
+  | {
+      kind: 'analyzing';
+      shown: boolean;
+      waits: boolean;
+      phase: string;
+      fraction: number;
+      checking: boolean;
+    }
   // The analysis finished; the progress notice stays while the take's session is read.
   | { kind: 'reading' }
   // `away`: Practice is not the page shown, so the card's player holds no audio.
@@ -27,11 +34,15 @@ export type SavedState =
   | { kind: 'hidden' };
 
 export type SavedEvent =
-  | { type: 'progress'; phase: string; fraction: number } | { type: 'checking' }
+  | { type: 'progress'; phase: string; fraction: number }
+  | { type: 'checking' }
   | { type: 'waits'; waits: boolean }
-  | { type: 'done' } | { type: 'ended'; outcome: SavedOutcome }
+  | { type: 'done' }
+  | { type: 'ended'; outcome: SavedOutcome }
   // `away`: Practice was not the page shown when the read answered.
-  | { type: 'read'; session: Contracts['Session']; away: boolean } | { type: 'unread' } | { type: 'retry' }
+  | { type: 'read'; session: Contracts['Session']; away: boolean }
+  | { type: 'unread' }
+  | { type: 'retry' }
   // Practice was left (`away`) or shown again.
   | { type: 'away'; away: boolean }
   // Dismiss, or the press of Start: the notice leaves the page.
@@ -39,14 +50,22 @@ export type SavedEvent =
   // A newer Save replaced this one.
   | { type: 'replaced' };
 
-const SAVED_START: SavedState = { kind: 'analyzing', shown: true, waits: false, phase: 'queued', fraction: 0, checking: false };
+const SAVED_START: SavedState = {
+  kind: 'analyzing',
+  shown: true,
+  waits: false,
+  phase: 'queued',
+  fraction: 0,
+  checking: false,
+};
 const HIDDEN: SavedState = { kind: 'hidden' };
 
 function step(s: SavedState, e: SavedEvent): SavedState {
   if (e.type === 'replaced') return s.kind === 'hidden' ? s : HIDDEN;
   switch (s.kind) {
     case 'analyzing':
-      if (e.type === 'progress') return { ...s, phase: e.phase, fraction: e.fraction, checking: false };
+      if (e.type === 'progress')
+        return { ...s, phase: e.phase, fraction: e.fraction, checking: false };
       if (e.type === 'checking') return s.checking ? s : { ...s, checking: true };
       if (e.type === 'waits') return s.waits === e.waits ? s : { ...s, waits: e.waits };
       if (e.type === 'dismiss') return s.shown ? { ...s, shown: false } : s;
@@ -59,7 +78,8 @@ function step(s: SavedState, e: SavedEvent): SavedState {
       return e.type === 'dismiss' ? HIDDEN : s;
     case 'unread':
       if (e.type === 'retry') return s.retrying ? s : { kind: 'unread', retrying: true };
-      if (s.retrying && e.type === 'read') return { kind: 'card', session: e.session, away: e.away };
+      if (s.retrying && e.type === 'read')
+        return { kind: 'card', session: e.session, away: e.away };
       if (s.retrying && e.type === 'unread') return { kind: 'unread', retrying: false };
       return e.type === 'dismiss' ? HIDDEN : s;
     case 'card':
@@ -67,7 +87,8 @@ function step(s: SavedState, e: SavedEvent): SavedState {
       return e.type === 'dismiss' ? HIDDEN : s;
     case 'ended':
       return e.type === 'dismiss' ? HIDDEN : s;
-    case 'hidden': return s;
+    case 'hidden':
+      return s;
   }
 }
 
@@ -75,12 +96,17 @@ function step(s: SavedState, e: SavedEvent): SavedState {
 // holds one read of the take's session; `audio` holds the card's recording while Practice shows.
 function scopes(s: SavedState): readonly string[] {
   switch (s.kind) {
-    case 'analyzing': return ['follow'];
-    case 'reading': return ['read'];
-    case 'unread': return s.retrying ? ['read'] : [];
-    case 'card': return s.session.has_audio && !s.away ? ['audio'] : [];
+    case 'analyzing':
+      return ['follow'];
+    case 'reading':
+      return ['read'];
+    case 'unread':
+      return s.retrying ? ['read'] : [];
+    case 'card':
+      return s.session.has_audio && !s.away ? ['audio'] : [];
     case 'ended':
-    case 'hidden': return [];
+    case 'hidden':
+      return [];
     default: {
       const unhandled: never = s;
       void unhandled;
@@ -90,6 +116,8 @@ function scopes(s: SavedState): readonly string[] {
 }
 
 /** A Save's machine; `enter` starts a scope's effects (saved-analysis.ts). */
-export function createSavedTakeMachine(enter: (state: SavedState, scope: string, effects: Effects<SavedEvent>) => void) {
+export function createSavedTakeMachine(
+  enter: (state: SavedState, scope: string, effects: Effects<SavedEvent>) => void
+) {
   return createMachine<SavedState, SavedEvent>({ initial: SAVED_START, step, scopes, enter });
 }

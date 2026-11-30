@@ -7,11 +7,11 @@ let loading: Promise<typeof Chart> | undefined;
  * A failed load is retried on the next call.
  */
 export function loadChart(): Promise<typeof Chart> {
-  return loading ??= import('chart.js/auto').then(
-    module => module.default,
+  return (loading ??= import('chart.js/auto').then(
+    (module) => module.default,
     (error: unknown) => {
       loading = undefined;
       throw error;
-    },
-  );
+    }
+  ));
 }

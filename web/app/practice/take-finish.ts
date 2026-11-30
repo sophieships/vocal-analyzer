@@ -22,13 +22,22 @@ import type { Exercise, PracticeState, Recap } from './types';
 // The recap's entry (take-machine.ts): a take that ended without Stop shows its interruption before
 // the recap; one that heard no voice ends without a recap. `end.message` is for the status line
 // once the take has ended, in place of the recap's "Not saved yet.".
-export async function finishSession(surface: PracticeSurface, end: Extract<TakeState, { kind: 'recap' }>) {
+export async function finishSession(
+  surface: PracticeSurface,
+  end: Extract<TakeState, { kind: 'recap' }>
+) {
   const { state, run } = surface;
-  run.endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(state), surface.fading.forcedFeedback(true)) || "guide";
+  run.endingFeedback =
+    SP.resolveFeedbackMode(
+      state.feedbackMode,
+      effectiveStageKind(state),
+      surface.fading.forcedFeedback(true)
+    ) || 'guide';
   surface.figures.hold();
   syncTransport(surface);
-  surface.setStatus("Finishing…");
-  if (run.takeExposure && state.liveTake) run.takeExposure.onTakeEnd(state.liveTake.client.captureClock.now(), end.stoppedAtMs !== null);
+  surface.setStatus('Finishing…');
+  if (run.takeExposure && state.liveTake)
+    run.takeExposure.onTakeEnd(state.liveTake.client.captureClock.now(), end.stoppedAtMs !== null);
   persistExposure(surface);
   registry.call('onTakeEnd', state.take, state);
   const endMs = end.stoppedAtMs ?? Date.now();
@@ -45,15 +54,24 @@ export async function finishSession(surface: PracticeSurface, end: Extract<TakeS
     takeTarget ? takeTarget.low : null,
     takeTarget ? takeTarget.high : null
   );
-  if (takeTarget && takeExercise && takeExercise.metric === "formant_dispersion_hz") {
-    summary.percentInTarget = L.summarize(state.dispersionSamples, [], takeTarget.low, takeTarget.high).percentInTarget;
+  if (takeTarget && takeExercise && takeExercise.metric === 'formant_dispersion_hz') {
+    summary.percentInTarget = L.summarize(
+      state.dispersionSamples,
+      [],
+      takeTarget.low,
+      takeTarget.high
+    ).percentInTarget;
   }
   // Snapshot the exercise label now — resetTransport re-enables the select
   // while the recap is up, and a save must record what was practiced, not
   // whatever the dropdown says by the time Save is clicked. The record's
   // exercise field is a display label (PracticeRecordCreate), so store the
   // human title, not the library id the select carries.
-  const exercise = state.take ? state.takeDefinition : (state.exercise ? state.exercisesById[state.exercise] : null);
+  const exercise = state.take
+    ? state.takeDefinition
+    : state.exercise
+      ? state.exercisesById[state.exercise]
+      : null;
   // Snapshot the guided-session context the take was practiced under, so Save
   // records what was actually done even though resetTransport re-enables the
   // controls (and a stage advance may move on) before Save is clicked.
@@ -63,7 +81,9 @@ export async function finishSession(surface: PracticeSurface, end: Extract<TakeS
     summary: summary,
     exerciseTitle: exercise ? exercise.title : null,
     exerciseId: exercise ? exercise.id : null,
-    exerciseAdherence: exercise ? L.onContourPercent(state.contour.within, state.contour.scored) : null,
+    exerciseAdherence: exercise
+      ? L.onContourPercent(state.contour.within, state.contour.scored)
+      : null,
     exerciseReason: exercise ? state.contour.reason : null,
     recordId: state.take!.record_id,
     // The band the take was actually scored against (or null for a
@@ -86,11 +106,22 @@ export async function finishSession(surface: PracticeSurface, end: Extract<TakeS
     // the contract both fields document.
     planId: stageKind && state.plan ? state.plan.planId : null,
   };
-  run.takePractice = registry.savePayload(state.take, state.lastSummary, summaryPayload(state.lastSummary));
+  run.takePractice = registry.savePayload(
+    state.take,
+    state.lastSummary,
+    summaryPayload(state.lastSummary)
+  );
   let writeError: unknown;
   if (run.takeWriter) {
-    try { await run.takeWriter.update({ context: state.take!, practice: run.takePractice, ...(end.heldJobId ? { jobId: end.heldJobId } : {}) }); }
-    catch (error) { writeError = error; }
+    try {
+      await run.takeWriter.update({
+        context: state.take!,
+        practice: run.takePractice,
+        ...(end.heldJobId ? { jobId: end.heldJobId } : {}),
+      });
+    } catch (error) {
+      writeError = error;
+    }
   }
   run.endingFeedback = null;
   resetTransport(surface, writeError ? errorMessage(writeError) : end.message);
@@ -113,7 +144,7 @@ export function giveHeldJob(surface: PracticeSurface, jobId: string) {
   if (!state.lastSummary) return;
   armRecapPlayer(surface, state.lastSummary, jobId);
   surface.setStatus(NOT_SAVED);
-  void run.takeWriter?.update({ jobId }).catch(error => surface.setStatus(errorMessage(error)));
+  void run.takeWriter?.update({ jobId }).catch((error) => surface.setStatus(errorMessage(error)));
 }
 
 // Listen-back player: the take's length and levels, pointed at the held take's audio, or hidden
@@ -126,44 +157,69 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap, heldJobId: strin
   ui.recapPlayer.setTake(recap.duration, state.levels);
   // Take recovery offers held takes that no recap holds (#805). Saving or discarding moves the
   // take out of held, so the lock is released only when the next recap replaces this one.
-  void run.recapLock?.then(release => release?.());
-  run.recapLock = heldJobId && "locks" in navigator
-    ? holdLock(navigator.locks, heldRecapLock(heldJobId)).catch(error => {
-      console.warn("Another tab may offer this take for recovery while its recap is open.", error);
-      return null;
-    })
-    : null;
+  void run.recapLock?.then((release) => release?.());
+  run.recapLock =
+    heldJobId && 'locks' in navigator
+      ? holdLock(navigator.locks, heldRecapLock(heldJobId)).catch((error) => {
+          console.warn(
+            'Another tab may offer this take for recovery while its recap is open.',
+            error
+          );
+          return null;
+        })
+      : null;
   ui.recapPlayer.root.hidden = !heldJobId;
   if (!heldJobId) return;
-  application.jobAudio(heldJobId).then(artifact => {
-    if (state.lastSummary !== recap) { artifact.release(); return; }
-    run.recapAudioArtifact = artifact;
-    ui.recapPlayer.load(artifact.url);
-  }).catch(error => {
-    if (state.lastSummary !== recap) return;
-    console.warn("Practice take audio could not load", error);
-    ui.recapPlayer.setGone(true);
-  });
+  application
+    .jobAudio(heldJobId)
+    .then((artifact) => {
+      if (state.lastSummary !== recap) {
+        artifact.release();
+        return;
+      }
+      run.recapAudioArtifact = artifact;
+      ui.recapPlayer.load(artifact.url);
+    })
+    .catch((error) => {
+      if (state.lastSummary !== recap) return;
+      console.warn('Practice take audio could not load', error);
+      ui.recapPlayer.setGone(true);
+    });
 }
 
 // Fresh recap: the take's line and player, the Rating, and the numbers waiting for the ear.
-function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercise | null, durationS: number,
-  stageKind: ReturnType<typeof activeStageKind>) {
+function fillRecap(
+  surface: PracticeSurface,
+  recap: Recap,
+  takeExercise: Exercise | null,
+  durationS: number,
+  stageKind: ReturnType<typeof activeStageKind>
+) {
   const { state, ui } = surface;
   ui.summaryHeadline.textContent = takeLine(recap);
-  surface.decision.resetRatingGate(recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), durationS, takeBands(state)));
+  surface.decision.resetRatingGate(
+    recapNumbers(
+      ui,
+      state,
+      recap,
+      takeExercise || null,
+      takeLoadFailed(state),
+      durationS,
+      takeBands(state)
+    )
+  );
   const quality = L.takeQuality({
     durationS: durationS,
     voicedS: state.voicedS,
     clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0,
   });
-  ui.takeQualityNote.textContent = quality.reason || "";
+  ui.takeQualityNote.textContent = quality.reason || '';
   ui.takeQualityNote.hidden = !quality.reason;
   ui.saveBtn.disabled = false;
   ui.discardBtn.disabled = false;
   // The "moves you to the next stage" hint only applies inside a guided ladder.
-  ui.saveHint.style.display = stageKind ? "" : "none";
-  ui.saveError.style.display = "none";
+  ui.saveHint.style.display = stageKind ? '' : 'none';
+  ui.saveError.style.display = 'none';
   for (const nodes of registry.collect('recapNodes', recap, state.take)) {
     surface.slots.recapHeadline.append(...(nodes?.headline || []));
     surface.slots.recapNumbers.append(...(nodes?.numbers || []));
@@ -172,16 +228,20 @@ function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercis
   }
 }
 
-
 function summaryPayload(s: Recap) {
   return {
     duration_seconds: s.duration,
     target_low: s.summary.percentInTarget !== null ? s.targetLow : null,
     target_high: s.summary.percentInTarget !== null ? s.targetHigh : null,
     percent_in_target: s.summary.percentInTarget,
-    exercise: s.exerciseTitle, exercise_id: s.exerciseId, exercise_adherence: s.exerciseAdherence,
-    median_pitch_hz: s.summary.medianPitch, median_dispersion_hz: s.summary.medianDispersion,
-    feedback_mode: s.feedbackMode, stage_kind: s.stageKind, plan_id: s.planId,
+    exercise: s.exerciseTitle,
+    exercise_id: s.exerciseId,
+    exercise_adherence: s.exerciseAdherence,
+    median_pitch_hz: s.summary.medianPitch,
+    median_dispersion_hz: s.summary.medianDispersion,
+    feedback_mode: s.feedbackMode,
+    stage_kind: s.stageKind,
+    plan_id: s.planId,
   };
 }
 
@@ -190,12 +250,15 @@ function summaryPayload(s: Recap) {
 // tracked: the recap must render "couldn't load", not the factually wrong
 // "your first take", to a user with history behind a failed fetch.
 export function loadPracticeRecords(state: PracticeState) {
-  return application.listPracticeRecords().then(function (data) {
-    state.practiceRecords = (data && data.items) || [];
-    state.practiceRecordsFailed = false;
-    registry.call('onRecordsLoaded', state.practiceRecords, state);
-  }).catch(function (err) {
-    state.practiceRecordsFailed = true;
-    console.warn("Practice records load failed; the recap says so instead of a delta.", err);
-  });
+  return application
+    .listPracticeRecords()
+    .then(function (data) {
+      state.practiceRecords = (data && data.items) || [];
+      state.practiceRecordsFailed = false;
+      registry.call('onRecordsLoaded', state.practiceRecords, state);
+    })
+    .catch(function (err) {
+      state.practiceRecordsFailed = true;
+      console.warn('Practice records load failed; the recap says so instead of a delta.', err);
+    });
 }

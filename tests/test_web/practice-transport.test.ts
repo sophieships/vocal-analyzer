@@ -8,9 +8,15 @@ import test from 'node:test';
 import { transport } from '../../web/app/components/transport';
 import { takeKeys } from '../../web/app/practice/practice-controls';
 
-const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
+  'jsdom'
+);
 const dom = new JSDOM('<body></body>', { url: 'http://localhost/' });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, Element: dom.window.Element });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  Element: dom.window.Element,
+});
 const doc = dom.window.document as Document;
 
 const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -19,9 +25,14 @@ const shown = (root: HTMLElement, name: string) => {
   return node.hidden ? null : node.textContent;
 };
 const parts = (root: HTMLElement) => ({
-  title: shown(root, 'title'), caption: root.querySelector('.va-transport__caption')!.textContent,
-  time: shown(root, 'time'), band: shown(root, 'band'), label: root.querySelector('.va-transport__label')!.textContent,
-  word: shown(root, 'word'), level: (root.querySelector('.va-transport__level') as HTMLElement).hidden ? null
+  title: shown(root, 'title'),
+  caption: root.querySelector('.va-transport__caption')!.textContent,
+  time: shown(root, 'time'),
+  band: shown(root, 'band'),
+  label: root.querySelector('.va-transport__label')!.textContent,
+  word: shown(root, 'word'),
+  level: (root.querySelector('.va-transport__level') as HTMLElement).hidden
+    ? null
     : (root.querySelector('.va-transport__fill') as HTMLElement).style.width,
 });
 const make = (onPress: (event: MouseEvent) => void = () => {}) => {
@@ -32,25 +43,51 @@ const make = (onPress: (event: MouseEvent) => void = () => {}) => {
 
 test('the transport reads its state until the voice starts, then counts from it with the time in the band', () => {
   const presses: number[] = [];
-  const t = make(event => presses.push(event.detail));
+  const t = make((event) => presses.push(event.detail));
   doc.body.append(t.root);
   t.setLead('Ready', 'Press Start or Space.');
-  assert.deepEqual(parts(t.root), { title: 'Ready', caption: 'Press Start or Space.', time: null, band: null, label: 'Start', word: null, level: null });
+  assert.deepEqual(parts(t.root), {
+    title: 'Ready',
+    caption: 'Press Start or Space.',
+    time: null,
+    band: null,
+    label: 'Start',
+    word: null,
+    level: null,
+  });
   t.setRunning(true);
   t.setLead('Ready when you are', 'The clock starts when you speak.');
   t.setRight({ device: null, word: 'Listening' });
   t.render({ elapsedS: null, inBandS: null, level: 0.3 });
-  assert.deepEqual(parts(t.root), { title: 'Ready when you are', caption: 'The clock starts when you speak.', time: null, band: null,
-    label: 'Stop', word: 'Listening', level: '30%' });
+  assert.deepEqual(parts(t.root), {
+    title: 'Ready when you are',
+    caption: 'The clock starts when you speak.',
+    time: null,
+    band: null,
+    label: 'Stop',
+    word: 'Listening',
+    level: '30%',
+  });
   t.render({ elapsedS: 75.4, inBandS: 42, level: 0.55 });
-  assert.deepEqual(parts(t.root), { title: null, caption: '', time: '1:15', band: '0:42 inside your band', label: 'Stop', word: 'Listening', level: '55%' });
+  assert.deepEqual(parts(t.root), {
+    title: null,
+    caption: '',
+    time: '1:15',
+    band: '0:42 inside your band',
+    label: 'Stop',
+    word: 'Listening',
+    level: '55%',
+  });
   t.setCaption('Finishing…');
   assert.deepEqual([parts(t.root).time, parts(t.root).caption], ['1:15', 'Finishing…']);
   t.button.click();
   assert.deepEqual(presses, [0]);
   t.setRunning(false);
   t.setLead('Ready', 'Press Start or Space.');
-  assert.deepEqual([parts(t.root).title, parts(t.root).time, parts(t.root).label], ['Ready', null, 'Start']);
+  assert.deepEqual(
+    [parts(t.root).title, parts(t.root).time, parts(t.root).label],
+    ['Ready', null, 'Start']
+  );
 });
 
 test('a message written into the caption stays while the state repeats, and goes when it changes', () => {
@@ -68,16 +105,29 @@ test('without a time in the band (Glance, Blind or no band) the transport shows 
   t.setRunning(true);
   t.render({ elapsedS: 12, inBandS: 8, level: 0.2 });
   t.render({ elapsedS: 13, inBandS: null, level: 1.4 });
-  assert.deepEqual([parts(t.root).time, parts(t.root).band, parts(t.root).level], ['0:13', null, '100%']);
+  assert.deepEqual(
+    [parts(t.root).time, parts(t.root).band, parts(t.root).level],
+    ['0:13', null, '100%']
+  );
 });
 
 test('Space starts and Esc stops a take, except on a focused control or inside a dialog', () => {
   const calls: string[] = [];
   let active = true;
-  takeKeys({ active: () => active, taking: () => false, start: () => calls.push('start'), stop: () => calls.push('stop'),
-    peek: on => calls.push(on ? 'peek' : 'unpeek') });
+  takeKeys({
+    active: () => active,
+    taking: () => false,
+    start: () => calls.push('start'),
+    stop: () => calls.push('stop'),
+    peek: (on) => calls.push(on ? 'peek' : 'unpeek'),
+  });
   const press = (target: Element, key: string, repeat = false) => {
-    const event = new dom.window.KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+    const event = new dom.window.KeyboardEvent('keydown', {
+      key,
+      repeat,
+      bubbles: true,
+      cancelable: true,
+    });
     target.dispatchEvent(event);
     return event.defaultPrevented;
   };
@@ -113,10 +163,20 @@ test('while a take runs, Space held is the peek key and never starts or stops th
   const peekButton = doc.createElement('button');
   peekButton.className = 'va-practice__peek';
   doc.body.append(page, stop, peekButton);
-  takeKeys({ active: () => true, taking: () => true, start: () => calls.push('start'), stop: () => calls.push('stop'),
-    peek: on => calls.push(on ? 'peek' : 'unpeek') });
+  takeKeys({
+    active: () => true,
+    taking: () => true,
+    start: () => calls.push('start'),
+    stop: () => calls.push('stop'),
+    peek: (on) => calls.push(on ? 'peek' : 'unpeek'),
+  });
   const key = (target: Element, type: string, key: string, repeat = false) => {
-    const event = new dom.window.KeyboardEvent(type, { key, repeat, bubbles: true, cancelable: true });
+    const event = new dom.window.KeyboardEvent(type, {
+      key,
+      repeat,
+      bubbles: true,
+      cancelable: true,
+    });
     target.dispatchEvent(event);
     return event.defaultPrevented;
   };

@@ -132,10 +132,18 @@ export class AudioController {
     this._duration = 0;
   }
 
-  get duration() { return this._duration; }
-  get currentTime() { return this._audio.currentTime; }
-  get playing() { return !this._audio.paused; }
-  get speed() { return this._speed; }
+  get duration() {
+    return this._duration;
+  }
+  get currentTime() {
+    return this._audio.currentTime;
+  }
+  get playing() {
+    return !this._audio.paused;
+  }
+  get speed() {
+    return this._speed;
+  }
 
   /** Rejects as the element's play() does: an AbortError when a pause interrupted it. */
   async play() {
@@ -169,10 +177,16 @@ export class AudioController {
     return next;
   }
 
-  onTimeUpdate(fn: (time: number) => void) { this._onTimeUpdate = fn; }
-  onEnded(fn: () => void) { this._onEnded = fn; }
+  onTimeUpdate(fn: (time: number) => void) {
+    this._onTimeUpdate = fn;
+  }
+  onEnded(fn: () => void) {
+    this._onEnded = fn;
+  }
   /** Called from the element's `play` and `pause` events, whoever started or stopped it. */
-  onPlayingChange(fn: (playing: boolean) => void) { this._onPlayingChange = fn; }
+  onPlayingChange(fn: (playing: boolean) => void) {
+    this._onPlayingChange = fn;
+  }
 
   _startAnimationLoop() {
     this._stopAnimationLoop();
@@ -205,5 +219,3 @@ export class AudioController {
     return `${messages[error.code] || 'Audio playback failed.'}${detail}`;
   }
 }
-
-

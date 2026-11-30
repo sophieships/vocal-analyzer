@@ -13,7 +13,11 @@ import { el } from './shared/dom-helpers';
 let size: Promise<number> | null = null;
 // The question on screen, then the download it started, shared by every action that asks meanwhile.
 // `notice` is the download's notice, moved by each surface that asks to its own `place`.
-interface Pending { answered: Promise<boolean>; notice: HTMLElement | null; place: (notice: HTMLElement) => void }
+interface Pending {
+  answered: Promise<boolean>;
+  notice: HTMLElement | null;
+  place: (notice: HTMLElement) => void;
+}
 let pending: Pending | null = null;
 
 /**
@@ -35,15 +39,20 @@ export async function runtimeUsableWithoutAsking(): Promise<boolean> {
  * without the sheet. "Not now", in the sheet or on a failed download, resolves false. Only the
  * runtime manifest, which gives the size, is downloaded first.
  */
-export async function confirmRuntimeDownload(place: (notice: HTMLElement) => void, signal?: AbortSignal,
-  waitForPrompt?: () => Promise<void> | undefined): Promise<boolean> {
+export async function confirmRuntimeDownload(
+  place: (notice: HTMLElement) => void,
+  signal?: AbortSignal,
+  waitForPrompt?: () => Promise<void> | undefined
+): Promise<boolean> {
   if (signal?.aborted) return false;
   if (!device) return true;
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (pending) return joined(pending, place);
   const operations = await device();
   if (signal?.aborted) return false;
-  size ??= operations.runtimeDownloadSize().finally(() => { size = null; });
+  size ??= operations.runtimeDownloadSize().finally(() => {
+    size = null;
+  });
   const bytes = await size;
   if (signal?.aborted) return false;
   if (bytes === 0) return true;
@@ -58,7 +67,9 @@ export async function confirmRuntimeDownload(place: (notice: HTMLElement) => voi
     if (pending) return joined(pending, place);
   }
   const question: Pending = { answered: Promise.resolve(false), notice: null, place };
-  question.answered = ask(operations, bytes, opener, question, update).finally(() => { pending = null; });
+  question.answered = ask(operations, bytes, opener, question, update).finally(() => {
+    pending = null;
+  });
   pending = question;
   return question.answered;
 }
@@ -69,9 +80,15 @@ function joined(question: Pending, place: (notice: HTMLElement) => void) {
   return question.answered;
 }
 
-async function ask(operations: DeviceOperations, bytes: number, opener: HTMLElement | null, question: Pending, update: boolean): Promise<boolean> {
-  if (!update && !await consentSheet(bytes, opener)) return false;
-  const installed = await download(operations, bytes, node => {
+async function ask(
+  operations: DeviceOperations,
+  bytes: number,
+  opener: HTMLElement | null,
+  question: Pending,
+  update: boolean
+): Promise<boolean> {
+  if (!update && !(await consentSheet(bytes, opener))) return false;
+  const installed = await download(operations, bytes, (node) => {
     question.notice?.remove();
     question.place(node);
     question.notice = node;
@@ -86,49 +103,109 @@ function consentSheet(bytes: number, opener: HTMLElement | null): Promise<boolea
   const title = 'Download the analyzer once?';
   // The consent shows only in the browser build, so it lists that build's facts.
   const [privacy, kept] = browserPrivacyFacts().facts;
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     let yes = false;
-    const agree = button({ label: 'Download and continue', kind: 'primary', onPress: () => { yes = true; sheet.close(); } });
-    const sheet = openSheet({ label: title, opener, initialFocus: agree, className: 'va-consent va-sheet--dialog', anchored: false, onClose: () => resolve(yes),
+    const agree = button({
+      label: 'Download and continue',
+      kind: 'primary',
+      onPress: () => {
+        yes = true;
+        sheet.close();
+      },
+    });
+    const sheet = openSheet({
+      label: title,
+      opener,
+      initialFocus: agree,
+      className: 'va-consent va-sheet--dialog',
+      anchored: false,
+      onClose: () => resolve(yes),
       content: [
         el('h2', { class: 'va-sheet__title', text: title }),
-        factList([
-          { label: 'Size', text: formatBytes(bytes) + ', once' },
-          kept, privacy,
-          { label: 'For', text: 'Measuring pitch, resonance and expressiveness' },
-        ], 'va-card va-consent__facts'),
-        el('div', { class: 'va-sheet__actions', children: [agree, button({ label: 'Not now', kind: 'quiet', onPress: () => sheet.close() })] }),
-      ] });
+        factList(
+          [
+            { label: 'Size', text: formatBytes(bytes) + ', once' },
+            kept,
+            privacy,
+            { label: 'For', text: 'Measuring pitch, resonance and expressiveness' },
+          ],
+          'va-card va-consent__facts'
+        ),
+        el('div', {
+          class: 'va-sheet__actions',
+          children: [
+            agree,
+            button({ label: 'Not now', kind: 'quiet', onPress: () => sheet.close() }),
+          ],
+        }),
+      ],
+    });
   });
 }
 
 // Downloads the runtime behind a progress notice. A failure shows where it stopped, with Try
 // again, which resumes it, and Not now. Resolves true once installed, false for Not now.
-function download(operations: DeviceOperations, bytes: number, show: (node: HTMLElement) => void): Promise<boolean> {
-  return new Promise(resolve => {
-    let last: Pick<InstallProgress, 'receivedBytes' | 'totalBytes'> = { receivedBytes: 0, totalBytes: bytes };
-    const progress = notice({ kind: 'progress', title: 'Downloading the analyzer', caption: formatByteRange(0, bytes) });
+function download(
+  operations: DeviceOperations,
+  bytes: number,
+  show: (node: HTMLElement) => void
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    let last: Pick<InstallProgress, 'receivedBytes' | 'totalBytes'> = {
+      receivedBytes: 0,
+      totalBytes: bytes,
+    };
+    const progress = notice({
+      kind: 'progress',
+      title: 'Downloading the analyzer',
+      caption: formatByteRange(0, bytes),
+    });
     const caption = progress.querySelector('.va-notice__caption')!;
-    const unwatch = operations.watchRuntimeDownload(update => {
-      if (update.state !== 'downloading' && update.state !== 'verifying' && update.state !== 'failed') return;
+    const unwatch = operations.watchRuntimeDownload((update) => {
+      if (
+        update.state !== 'downloading' &&
+        update.state !== 'verifying' &&
+        update.state !== 'failed'
+      )
+        return;
       last = update;
       caption.textContent = formatByteRange(update.receivedBytes, update.totalBytes);
     });
-    const settle = (installed: boolean) => { unwatch(); resolve(installed); };
+    const settle = (installed: boolean) => {
+      unwatch();
+      resolve(installed);
+    };
     const attempt = () => {
       show(progress);
-      operations.downloadRuntime().then(() => settle(true), error => {
-        console.warn('The analyzer download failed', error);
-        const stopped = notice({ kind: 'error', title: 'The download stopped at ' + formatByteRange(last.receivedBytes, last.totalBytes),
-          caption: 'Check the connection, then try again.',
-          actions: [{ label: 'Try again', onPress: attempt }, { label: 'Not now', kind: 'quiet', onPress: () => {
-            focusBeforeNoticeRemoval(stopped);
-            settle(false);
-          } }] });
-        const lost = !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
-        show(stopped);
-        if (lost) stopped.querySelector('button')!.focus();
-      });
+      operations.downloadRuntime().then(
+        () => settle(true),
+        (error) => {
+          console.warn('The analyzer download failed', error);
+          const stopped = notice({
+            kind: 'error',
+            title:
+              'The download stopped at ' + formatByteRange(last.receivedBytes, last.totalBytes),
+            caption: 'Check the connection, then try again.',
+            actions: [
+              { label: 'Try again', onPress: attempt },
+              {
+                label: 'Not now',
+                kind: 'quiet',
+                onPress: () => {
+                  focusBeforeNoticeRemoval(stopped);
+                  settle(false);
+                },
+              },
+            ],
+          });
+          const lost =
+            !document.activeElement ||
+            document.activeElement === document.body ||
+            !document.activeElement.isConnected;
+          show(stopped);
+          if (lost) stopped.querySelector('button')!.focus();
+        }
+      );
     };
     attempt();
   });

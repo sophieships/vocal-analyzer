@@ -14,38 +14,61 @@ import type { PracticeUI } from './types';
 
 export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRecapDecision>) {
   ui.summaryHeadline = el('p', { class: 'va-recap__take' });
-  ui.recapPlayer = takePlayer({ clock: seconds => clock(seconds) ?? '0:00' });
+  ui.recapPlayer = takePlayer({ clock: (seconds) => clock(seconds) ?? '0:00' });
   // Why a poor take was poor, said with no number, before the rating.
   ui.takeQualityNote = el('p', { class: 'va-caption', attrs: { hidden: '' } });
   ui.recapDelta = el('div', { class: 'va-recap__deltas' });
   // Out of the page until the rating or Skip; tabindex -1 so Skip can hand it focus.
-  ui.numbersBlock = el('div', { class: 'va-recap__numbers', attrs: { tabindex: '-1' }, children: [
-    el('div', { class: 'va-recap__figures', children: [
-      ui.recapScales = el('div', { class: 'va-recap__standing' }),
-      ui.summaryStats = el('div', { class: 'va-recap__stats' }),
-    ] }),
-    ui.recapNumbers = el('div'),
-    ui.recapAfterNumbers = el('div'),
-    ui.recapLane = el('div'),
-  ] });
-  ui.summaryActions = actionBar({ label: 'The finished take', className: 'va-action-bar--recap',
+  ui.numbersBlock = el('div', {
+    class: 'va-recap__numbers',
+    attrs: { tabindex: '-1' },
+    children: [
+      el('div', {
+        class: 'va-recap__figures',
+        children: [
+          (ui.recapScales = el('div', { class: 'va-recap__standing' })),
+          (ui.summaryStats = el('div', { class: 'va-recap__stats' })),
+        ],
+      }),
+      (ui.recapNumbers = el('div')),
+      (ui.recapAfterNumbers = el('div')),
+      (ui.recapLane = el('div')),
+    ],
+  });
+  ui.summaryActions = actionBar({
+    label: 'The finished take',
+    className: 'va-action-bar--recap',
     discard: { label: 'Discard', onPress: () => void decision.discard() },
-    recover: { label: 'Save and analyze', kind: 'secondary', onPress: decision.save } });
+    recover: { label: 'Save and analyze', kind: 'secondary', onPress: decision.save },
+  });
   [ui.discardBtn, ui.saveBtn] = Array.from(ui.summaryActions.querySelectorAll('button'));
   ui.transport.setActions(ui.summaryActions);
   // Saving a take in a guided session also advances the ladder; say so.
-  ui.saveHint = el('p', { class: 'va-caption', style: 'display:none', text: 'Saving moves you to the next stage.' });
+  ui.saveHint = el('p', {
+    class: 'va-caption',
+    style: 'display:none',
+    text: 'Saving moves you to the next stage.',
+  });
   // Save and Discard failures report here, at the end of the recap. An alert, so it is announced.
-  ui.saveError = el('p', { class: 'va-recap__error', style: 'display:none', attrs: { role: 'alert' } });
-  return el('section', { class: 'va-recap', attrs: { 'data-block': 'summary', tabindex: '-1', 'aria-label': 'Take recap' }, style: 'display:none', children: [
-    ui.summaryHeadline,
-    ui.recapPlayer.root,
-    ui.takeQualityNote,
-    ui.recapHeadline = el('div'),
-    ui.ratingBlock,
-    // The next take's target, with Keep before the reveal.
-    ui.recapDecision = el('div'),
-    ui.saveHint,
-    ui.saveError,
-  ] });
+  ui.saveError = el('p', {
+    class: 'va-recap__error',
+    style: 'display:none',
+    attrs: { role: 'alert' },
+  });
+  return el('section', {
+    class: 'va-recap',
+    attrs: { 'data-block': 'summary', tabindex: '-1', 'aria-label': 'Take recap' },
+    style: 'display:none',
+    children: [
+      ui.summaryHeadline,
+      ui.recapPlayer.root,
+      ui.takeQualityNote,
+      (ui.recapHeadline = el('div')),
+      ui.ratingBlock,
+      // The next take's target, with Keep before the reveal.
+      (ui.recapDecision = el('div')),
+      ui.saveHint,
+      ui.saveError,
+    ],
+  });
 }

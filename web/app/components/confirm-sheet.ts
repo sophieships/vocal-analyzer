@@ -24,14 +24,32 @@ interface ConfirmRequest {
 // Secondary unless the request makes the confirming one Primary; the keeping one is first and
 // focused, and nothing is red. Resolves true only for the confirming button; the keeping
 // button, Esc and the scrim keep the data and resolve false.
-export function confirmSheet(request: ConfirmRequest, opener: HTMLElement | null = document.activeElement as HTMLElement | null): Promise<boolean> {
+export function confirmSheet(
+  request: ConfirmRequest,
+  opener: HTMLElement | null = document.activeElement as HTMLElement | null
+): Promise<boolean> {
   return new Promise((resolve) => {
     let confirmed = false;
-    const keep = button({ label: request.cancelLabel ?? 'Keep it', kind: 'secondary', onPress: () => sheet.close() });
-    const confirm = button({ label: request.confirmLabel, kind: request.confirmKind ?? 'secondary', onPress: () => { confirmed = true; sheet.close(); } });
+    const keep = button({
+      label: request.cancelLabel ?? 'Keep it',
+      kind: 'secondary',
+      onPress: () => sheet.close(),
+    });
+    const confirm = button({
+      label: request.confirmLabel,
+      kind: request.confirmKind ?? 'secondary',
+      onPress: () => {
+        confirmed = true;
+        sheet.close();
+      },
+    });
     if (request.confirmIcon) confirm.prepend(icon(request.confirmIcon, 18));
     const sheet = openSheet({
-      label: request.title, opener, initialFocus: keep, anchored: !request.dialog, onClose: () => resolve(confirmed),
+      label: request.title,
+      opener,
+      initialFocus: keep,
+      anchored: !request.dialog,
+      onClose: () => resolve(confirmed),
       className: 'va-confirm' + (request.dialog ? ' va-sheet--dialog' : ''),
       content: [
         el('h2', { class: 'va-sheet__title', text: request.title }),

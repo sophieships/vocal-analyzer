@@ -49,11 +49,23 @@ export interface StoredSessionSummary {
 }
 export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
   const { result } = session;
-  const identity = { id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio };
-  if (result === null) return { summary: { ...identity, has_analysis: false }, analysis: null, headlineKeys: [...session_headline_keys] };
+  const identity = {
+    id: session.id,
+    filename: session.filename,
+    label: session.label,
+    timestamp: session.timestamp,
+    has_audio: session.has_audio,
+  };
+  if (result === null)
+    return {
+      summary: { ...identity, has_analysis: false },
+      analysis: null,
+      headlineKeys: [...session_headline_keys],
+    };
   return {
     summary: {
-      ...identity, has_analysis: true,
+      ...identity,
+      has_analysis: true,
       duration_seconds: result.analysis.audio_info.duration_seconds,
       headlines: sessionHeadlines(result),
       method_versions: result.method_versions,
@@ -75,17 +87,28 @@ export function readableSummaryOf(row: unknown): StoredSessionSummary | null {
 }
 /** The list entry for a session row that `readableSummaryOf` rejects: its key plus whichever list fields are intact. */
 export function unreadableSummaryOf(id: string, row: unknown): StoredSessionSummary {
-  const session = ((row as { session?: unknown } | undefined)?.session ?? {}) as Record<string, unknown>;
+  const session = ((row as { session?: unknown } | undefined)?.session ?? {}) as Record<
+    string,
+    unknown
+  >;
   const text = (value: unknown) => (typeof value === 'string' ? value : null);
   return {
-    summary: { id, filename: text(session.filename), label: text(session.label), timestamp: text(session.timestamp) ?? '' },
+    summary: {
+      id,
+      filename: text(session.filename),
+      label: text(session.label),
+      timestamp: text(session.timestamp) ?? '',
+    },
     analysis: null,
     headlineKeys: [...session_headline_keys],
   };
 }
 export function isCurrentSummary(stored: StoredSessionSummary): boolean {
-  return Array.isArray(stored.headlineKeys) && stored.headlineKeys.length === session_headline_keys.length
-    && stored.headlineKeys.every((key, index) => key === session_headline_keys[index]);
+  return (
+    Array.isArray(stored.headlineKeys) &&
+    stored.headlineKeys.length === session_headline_keys.length &&
+    stored.headlineKeys.every((key, index) => key === session_headline_keys[index])
+  );
 }
 export interface StoredJob {
   job: Contracts['Job'];
@@ -115,44 +138,85 @@ export interface ModelArtifact {
  * and enrollment time, so a later enrollment under the same name is a different item.
  */
 export const tombstoneKey = {
-  speakerReference: (row: { name: string; created_at?: unknown }): IDBValidKey =>
-    ['speaker-reference', row.name, typeof row.created_at === 'string' ? row.created_at : ''],
+  speakerReference: (row: { name: string; created_at?: unknown }): IDBValidKey => [
+    'speaker-reference',
+    row.name,
+    typeof row.created_at === 'string' ? row.created_at : '',
+  ],
 };
 export const RECORD_KEY_PREFIX = { PracticeRecord: 'practice-record:' } as const;
-export interface Staging { state: 'writing' | 'garbage'; expiresAt: number }
+export interface Staging {
+  state: 'writing' | 'garbage';
+  expiresAt: number;
+}
 export const missing = (kind: string, id: string): never => {
   throw new ApplicationError('NOT_FOUND', `${kind} ${id} was not found.`, 404);
 };
-export interface StoreChange { kind: 'sessions' | 'jobs' | 'preferences' | 'settings' | 'models'; id?: string }
+export interface StoreChange {
+  kind: 'sessions' | 'jobs' | 'preferences' | 'settings' | 'models';
+  id?: string;
+}
 
 export function validateProvenance(value: unknown): AnalysisProvenance {
   if (!value || typeof value !== 'object' || Array.isArray(value)) invalid();
   const p = value as AnalysisProvenance;
   validateSettings(p.settings);
-  if (!p.config || typeof p.config !== 'object' || Array.isArray(p.config)
-    || !p.profile || typeof p.profile !== 'object' || Array.isArray(p.profile)
-    || !p.runtime || typeof p.runtime.id !== 'string' || !p.runtime.id
-    || typeof p.runtime.version !== 'string' || !p.runtime.version) invalid();
+  if (
+    !p.config ||
+    typeof p.config !== 'object' ||
+    Array.isArray(p.config) ||
+    !p.profile ||
+    typeof p.profile !== 'object' ||
+    Array.isArray(p.profile) ||
+    !p.runtime ||
+    typeof p.runtime.id !== 'string' ||
+    !p.runtime.id ||
+    typeof p.runtime.version !== 'string' ||
+    !p.runtime.version
+  )
+    invalid();
   if (!modelList(p.models)) invalid();
-  for (const hash of [p.input_sha256, p.stored_sha256]) if (hash != null && (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) invalid();
+  for (const hash of [p.input_sha256, p.stored_sha256])
+    if (hash != null && (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) invalid();
   if (p.rerun_of != null && typeof p.rerun_of !== 'string') invalid();
   return structuredClone(p);
 }
 function modelList(models: unknown): models is AnalysisProvenance['models'] {
-  return Array.isArray(models) && models.every((model: unknown) => model && typeof model === 'object'
-    && 'id' in model && typeof model.id === 'string' && 'version' in model && typeof model.version === 'string'
-    && 'sha256' in model && typeof model.sha256 === 'string' && /^[a-f0-9]{64}$/.test(model.sha256));
+  return (
+    Array.isArray(models) &&
+    models.every(
+      (model: unknown) =>
+        model &&
+        typeof model === 'object' &&
+        'id' in model &&
+        typeof model.id === 'string' &&
+        'version' in model &&
+        typeof model.version === 'string' &&
+        'sha256' in model &&
+        typeof model.sha256 === 'string' &&
+        /^[a-f0-9]{64}$/.test(model.sha256)
+    )
+  );
 }
 /** A session row's speaker models; a malformed list reads as none. */
 export function readableModels(models: unknown): AnalysisProvenance['models'] {
   return modelList(models) ? models : [];
 }
-function invalid(): never { throw new ApplicationError('PROVENANCE_INVALID', 'Saved analysis provenance is incomplete.'); }
+function invalid(): never {
+  throw new ApplicationError('PROVENANCE_INVALID', 'Saved analysis provenance is incomplete.');
+}
 
 const PRACTICE_DETAILS_DEFAULTS = {
-    error_unit: null, median_offset: null, offset_iqr: null, scored_seconds: null,
-    segment_scores: null, phrase_text: null, chain_vowel: null, chain_index: null,
-    chain_step: null, context: null,
+  error_unit: null,
+  median_offset: null,
+  offset_iqr: null,
+  scored_seconds: null,
+  segment_scores: null,
+  phrase_text: null,
+  chain_vowel: null,
+  chain_index: null,
+  chain_step: null,
+  context: null,
 };
 
 export function normalizePracticeRecord(value: unknown): Contracts['PracticeRecord'] {
@@ -160,11 +224,14 @@ export function normalizePracticeRecord(value: unknown): Contracts['PracticeReco
   const { retention_dropped_count: _dropped, ...stored } = value as Record<string, unknown>;
   let record: Contracts['PracticeRecord'] = {
     ...PRACTICE_DETAILS_DEFAULTS,
-    ...validate('PracticeRecord', {...stored, context: null, segment_scores: null}),
+    ...validate('PracticeRecord', { ...stored, context: null, segment_scores: null }),
   };
   for (const field of ['context', 'segment_scores'] as const) {
     try {
-      record = validate('PracticeRecord', {...record, [field]: (value as Record<string, unknown>)[field] ?? null});
+      record = validate('PracticeRecord', {
+        ...record,
+        [field]: (value as Record<string, unknown>)[field] ?? null,
+      });
     } catch (error) {
       if (!(error instanceof ApplicationError) || error.code !== 'CONTRACT_INVALID') throw error;
       console.warn(`Practice record ${record.id}: ${field} could not be read and shows as empty.`);
@@ -173,8 +240,18 @@ export function normalizePracticeRecord(value: unknown): Contracts['PracticeReco
   return record;
 }
 
-export const STORE_NAMES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
-export type StoreName = typeof STORE_NAMES[number];
+export const STORE_NAMES = [
+  'sessions',
+  'session_summaries',
+  'jobs',
+  'tombstones',
+  'practice_tombstones',
+  'preferences',
+  'settings',
+  'models',
+  'staging',
+] as const;
+export type StoreName = (typeof STORE_NAMES)[number];
 
 /**
  * The members of the store class in store.ts that the archive, model and practice-record modules use.

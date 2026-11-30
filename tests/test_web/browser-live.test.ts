@@ -2,8 +2,19 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { ApplicationError } from '../../web/app/application/contracts';
 import { ARCHIVE_LIMITS } from '../../web/app/storage/archive-format';
-import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS, maxRecordingSamples } from '../../web/app/worker/live-capture';
-import { FakeWorker, config, flush, recording, twoSeconds, wavReport } from './browser-live-fixture';
+import {
+  createBrowserLiveRuntime,
+  MAX_PREVIEW_CHUNKS,
+  maxRecordingSamples,
+} from '../../web/app/worker/live-capture';
+import {
+  FakeWorker,
+  config,
+  flush,
+  recording,
+  twoSeconds,
+  wavReport,
+} from './browser-live-fixture';
 import { liveWorker } from './live-worker-fixture';
 import { taskProvenance } from './browser-worker-fixture';
 import { LIVE_PROTOCOL, parseLiveRequest } from '../../web/app/worker/live-protocol';
@@ -13,61 +24,96 @@ import type { WorkerPort } from '../../web/app/worker/scheduler';
 import { WORKER_PROTOCOL_VERSION } from '../../web/app/application/worker-protocol';
 import type { LiveEvent } from '../../web/app/application/operations';
 
-
 test('droppable bounded previews retain complete original recording at source rate', async () => {
-  const worker = new FakeWorker(); const events: LiveEvent[] = [];
+  const worker = new FakeWorker();
+  const events: LiveEvent[] = [];
   let saved: File | undefined;
-  const runtime = createBrowserLiveRuntime({ manifestUrl: 'https://example.test/manifest.json',
+  const runtime = createBrowserLiveRuntime({
+    manifestUrl: 'https://example.test/manifest.json',
     runtime: { reserveLive: async () => ({ worker, release() {} }) },
-    finalize: async file => { saved = file; return { job_id: 'saved' }; },
+    finalize: async (file) => {
+      saved = file;
+      return { job_id: 'saved' };
+    },
   });
-  const capture = runtime.startLive(config, event => events.push(event));
-  await flush(); worker.reply({ type: 'started', config });
+  const capture = runtime.startLive(config, (event) => events.push(event));
+  await flush();
+  worker.reply({ type: 'started', config });
   for (let i = 0; i < 10; i++) capture.sendAudio(new Float32Array(1600).fill(i / 10).buffer);
   assert.equal(worker.messages.length, 2);
-  const feed = worker.messages[1]; assert.equal(feed.type, 'feed');
+  const feed = worker.messages[1];
+  assert.equal(feed.type, 'feed');
   worker.reply({ type: 'packets', sequence: 0, packets: [] });
-  const next = worker.messages[2]; assert.equal(next.type, 'feed');
+  const next = worker.messages[2];
+  assert.equal(next.type, 'feed');
   if (next.type !== 'feed') throw new Error('missing feed');
   assert.equal(next.droppedPackets, 9 - MAX_PREVIEW_CHUNKS);
   assert.equal(next.timestamp, 0.6);
-  capture.stop(); await flush();
+  capture.stop();
+  await flush();
   assert.equal(saved?.size, 44 + 16000 * 2);
   const bytes = await saved!.arrayBuffer();
   assert.equal(new DataView(bytes).getUint32(24, true), 16000);
   const samples = new Int16Array(bytes.slice(44));
-  assert.equal(samples[0], 0); assert.equal(samples[15999], 29490);
+  assert.equal(samples[0], 0);
+  assert.equal(samples[15999], 29490);
   assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'saved' });
 });
 
 test('an interruption before one second of audio keeps nothing and aborts the reservation', async () => {
-  const worker = new FakeWorker(); const events: LiveEvent[] = [];
-  let signal: AbortSignal | undefined; let finalized = false;
-  const runtime = createBrowserLiveRuntime({ manifestUrl: '/manifest.json',
-    runtime: { reserveLive: async input => { signal = input; return { worker, release() {} }; } },
-    finalize: async () => { finalized = true; return { job_id: 'bad' }; },
+  const worker = new FakeWorker();
+  const events: LiveEvent[] = [];
+  let signal: AbortSignal | undefined;
+  let finalized = false;
+  const runtime = createBrowserLiveRuntime({
+    manifestUrl: '/manifest.json',
+    runtime: {
+      reserveLive: async (input) => {
+        signal = input;
+        return { worker, release() {} };
+      },
+    },
+    finalize: async () => {
+      finalized = true;
+      return { job_id: 'bad' };
+    },
   });
-  const capture = runtime.startLive(config, event => events.push(event));
-  await flush(); worker.reply({ type: 'started', config });
-  capture.sendAudio(new Float32Array(1600).buffer); worker.onerror!({} as ErrorEvent);
-  assert.equal(capture.isOpen(), false); assert.equal(signal?.aborted, true);
-  assert.equal(finalized, false); assert.equal(events.at(-1)?.type, 'error');
+  const capture = runtime.startLive(config, (event) => events.push(event));
+  await flush();
+  worker.reply({ type: 'started', config });
+  capture.sendAudio(new Float32Array(1600).buffer);
+  worker.onerror!({} as ErrorEvent);
+  assert.equal(capture.isOpen(), false);
+  assert.equal(signal?.aborted, true);
+  assert.equal(finalized, false);
+  assert.equal(events.at(-1)?.type, 'error');
 });
 
 const previewFailures: [string, (worker: FakeWorker) => void][] = [
-  ['worker crash', worker => worker.onerror!({} as ErrorEvent)],
-  ['unreadable worker message', worker => worker.onmessageerror!({} as MessageEvent)],
-  ['worker error response', worker => worker.reply({ type: 'error', error: { code: 'LIVE_FAILED', message: 'Preview failed.' } })],
-  ['malformed packet', worker => worker.reply({ type: 'packets', sequence: 7, packets: [] })],
+  ['worker crash', (worker) => worker.onerror!({} as ErrorEvent)],
+  ['unreadable worker message', (worker) => worker.onmessageerror!({} as MessageEvent)],
+  [
+    'worker error response',
+    (worker) =>
+      worker.reply({ type: 'error', error: { code: 'LIVE_FAILED', message: 'Preview failed.' } }),
+  ],
+  ['malformed packet', (worker) => worker.reply({ type: 'packets', sequence: 7, packets: [] })],
 ];
 for (const [name, breakPreview] of previewFailures) {
   test(`a preview failure keeps the recorded take: ${name}`, async () => {
     const { worker, events, saves, capture } = await recording();
-    twoSeconds(capture); breakPreview(worker); await flush();
+    twoSeconds(capture);
+    breakPreview(worker);
+    await flush();
     assert.equal(capture.isOpen(), false);
-    assert.deepEqual(events.slice(1).map(event => event.type), ['interrupted', 'stopped']);
+    assert.deepEqual(
+      events.slice(1).map((event) => event.type),
+      ['interrupted', 'stopped']
+    );
     assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
-    assert.equal(saves.length, 1); assert.equal(saves[0].mode, 'hold'); assert.equal(saves[0].label, 'Practice');
+    assert.equal(saves.length, 1);
+    assert.equal(saves[0].mode, 'hold');
+    assert.equal(saves[0].label, 'Practice');
     assert.equal(saves[0].file.size, 44 + 32000 * 2);
   });
 }
@@ -76,20 +122,28 @@ test('a live worker that stops responding keeps the recorded take', async () => 
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const { events, saves, capture } = await recording();
-    twoSeconds(capture); mock.timers.tick(30000); await flush();
-    const interrupted = events.find(event => event.type === 'interrupted');
-    assert.match(interrupted?.type === 'interrupted' ? interrupted.error.message : '', /stopped responding/);
+    twoSeconds(capture);
+    mock.timers.tick(30000);
+    await flush();
+    const interrupted = events.find((event) => event.type === 'interrupted');
+    assert.match(
+      interrupted?.type === 'interrupted' ? interrupted.error.message : '',
+      /stopped responding/
+    );
     assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
     assert.equal(saves[0].file.size, 44 + 32000 * 2);
-  } finally { mock.timers.reset(); }
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('the duration limit keeps audio up to the limit and saves it', async () => {
-  const sampleRate = 8000; const chunk = 700000;
+  const sampleRate = 8000;
+  const chunk = 700000;
   const { events, saves, capture } = await recording({ sampleRate });
   while (capture.isOpen()) capture.sendAudio(new Float32Array(chunk).fill(0.5).buffer);
   await flush();
-  const interrupted = events.find(event => event.type === 'interrupted');
+  const interrupted = events.find((event) => event.type === 'interrupted');
   assert.ok(interrupted?.type === 'interrupted');
   assert.equal(interrupted.error.code, 'RESOURCE_EXHAUSTED');
   assert.match(interrupted.error.message, /limit of 5 minutes/);
@@ -105,12 +159,21 @@ test('the recording limit is the stated duration at 48 kHz and fits a backup art
 });
 
 test('a save failure on stop hands the take back for download', async () => {
-  const { events, capture } = await recording({ save: async () => { throw new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.'); } });
-  twoSeconds(capture); capture.stop(); await flush();
+  const { events, capture } = await recording({
+    save: async () => {
+      throw new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.');
+    },
+  });
+  twoSeconds(capture);
+  capture.stop();
+  await flush();
   const last = events.at(-1);
   assert.ok(last?.type === 'error');
   assert.equal(last.error.code, 'STORAGE_QUOTA');
-  assert.match(last.error.message, /could not be saved\. Browser storage is full\. Download the take/);
+  assert.match(
+    last.error.message,
+    /could not be saved\. Browser storage is full\. Download the take/
+  );
   assert.equal(last.recording?.size, 44 + 32000 * 2);
   const samples = new Int16Array((await last.recording!.arrayBuffer()).slice(44));
   assert.equal(samples[31999], 8192);
@@ -118,36 +181,72 @@ test('a save failure on stop hands the take back for download', async () => {
 
 test('a save that finishes after the capture is closed still reports the held job', async () => {
   let resolveSave!: (result: { job_id: string }) => void;
-  const { events, capture } = await recording({ save: () => new Promise(resolve => { resolveSave = resolve; }) });
-  twoSeconds(capture); capture.stop(); await flush();
+  const { events, capture } = await recording({
+    save: () =>
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+  });
+  twoSeconds(capture);
+  capture.stop();
+  await flush();
   capture.close();
-  resolveSave({ job_id: 'held-late' }); await flush();
+  resolveSave({ job_id: 'held-late' });
+  await flush();
   assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held-late' });
 });
 
 test('a save that fails after the capture is closed still hands the take back', async () => {
   let rejectSave!: (error: Error) => void;
-  const { events, capture } = await recording({ save: () => new Promise((_resolve, reject) => { rejectSave = reject; }) });
-  twoSeconds(capture); capture.stop(); await flush();
+  const { events, capture } = await recording({
+    save: () =>
+      new Promise((_resolve, reject) => {
+        rejectSave = reject;
+      }),
+  });
+  twoSeconds(capture);
+  capture.stop();
+  await flush();
   capture.close();
-  rejectSave(new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.')); await flush();
+  rejectSave(new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.'));
+  await flush();
   const last = events.at(-1);
   assert.equal(last?.type === 'error' ? last.recording?.size : 0, 44 + 32000 * 2);
 });
 
 test('a take discarded while it is saved reports only the discard', async () => {
   let resolveSave!: (result: { job_id: string }) => void;
-  const { events, capture } = await recording({ save: () => new Promise(resolve => { resolveSave = resolve; }) });
-  twoSeconds(capture); capture.stop(); await flush();
+  const { events, capture } = await recording({
+    save: () =>
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+  });
+  twoSeconds(capture);
+  capture.stop();
+  await flush();
   capture.discard();
-  resolveSave({ job_id: 'held-late' }); await flush();
-  assert.deepEqual(events.map(event => event.type).filter(type => type !== 'packet'), ['started', 'discarded']);
+  resolveSave({ job_id: 'held-late' });
+  await flush();
+  assert.deepEqual(
+    events.map((event) => event.type).filter((type) => type !== 'packet'),
+    ['started', 'discarded']
+  );
 });
 
 test('a save failure after a preview failure hands the take back for download', async () => {
-  const { worker, events, capture } = await recording({ save: async () => { throw new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.'); } });
-  twoSeconds(capture); worker.onerror!({} as ErrorEvent); await flush();
-  assert.deepEqual(events.slice(1).map(event => event.type), ['interrupted', 'error']);
+  const { worker, events, capture } = await recording({
+    save: async () => {
+      throw new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.');
+    },
+  });
+  twoSeconds(capture);
+  worker.onerror!({} as ErrorEvent);
+  await flush();
+  assert.deepEqual(
+    events.slice(1).map((event) => event.type),
+    ['interrupted', 'error']
+  );
   const last = events.at(-1);
   assert.equal(last?.type === 'error' ? last.recording?.size : 0, 44 + 32000 * 2);
 });
@@ -170,47 +269,91 @@ class ProtocolWorker implements WorkerPort {
   postMessage(message: unknown, transfer?: Transferable[]) {
     const data = structuredClone(message, { transfer }) as Record<string, unknown>;
     // Like the worker's onmessage, each request is handled as it arrives, without waiting for the last.
-    void this.answer(data).then(reply => this.onmessage?.({ data: reply } as MessageEvent));
+    void this.answer(data).then((reply) => this.onmessage?.({ data: reply } as MessageEvent));
   }
-  terminate() { this.terminated = true; }
-  send(data: object) { this.onmessage?.({ data } as MessageEvent); }
+  terminate() {
+    this.terminated = true;
+  }
+  send(data: object) {
+    this.onmessage?.({ data } as MessageEvent);
+  }
   private async answer(data: Record<string, unknown>): Promise<object> {
     if (data.kind === 'live') {
       const replies: object[] = [];
-      await (await this.live).handle(data, reply => replies.push(reply));
+      await (await this.live).handle(data, (reply) => replies.push(reply));
       const error = data.type === 'close' ? this.closeError : undefined;
       if (data.type === 'close') this.closeError = undefined;
       return error ? { ...replies[0], type: 'error', error } : replies[0];
     }
-    const { request, bytes } = data as { request: { jobId: string; requestId: string; generation: number }; bytes: ArrayBuffer };
+    const { request, bytes } = data as {
+      request: { jobId: string; requestId: string; generation: number };
+      bytes: ArrayBuffer;
+    };
     this.analyses += 1;
-    return { version: WORKER_PROTOCOL_VERSION, jobId: request.jobId, requestId: request.requestId,
-      generation: request.generation, type: 'result', result: wavReport(bytes), artifacts: [], heapBytes: this.heapBytes };
+    return {
+      version: WORKER_PROTOCOL_VERSION,
+      jobId: request.jobId,
+      requestId: request.requestId,
+      generation: request.generation,
+      type: 'result',
+      result: wavReport(bytes),
+      artifacts: [],
+      heapBytes: this.heapBytes,
+    };
   }
 }
-const appConfig = { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', goal_profile_chosen: true, show_classification: true,
-  supported_models: ['tiny'], supported_backends: ['auto'], whisper_model: 'tiny', whisper_backend: 'auto' };
+const appConfig = {
+  analysis_settings: {},
+  capabilities: {},
+  goal_profile: 'feminine_reference',
+  goal_profile_chosen: true,
+  show_classification: true,
+  supported_models: ['tiny'],
+  supported_backends: ['auto'],
+  whisper_model: 'tiny',
+  whisper_backend: 'auto',
+};
 /** Live capture on the real scheduler, with Save queueing the take's analysis as the application does. */
 function practice() {
   const workers: ProtocolWorker[] = [];
-  const scheduler = new BrowserAnalysisRuntime({ manifestUrl: '/manifest.json', createWorker: () => {
-    const worker = new ProtocolWorker(); workers.push(worker); return worker;
-  } });
+  const scheduler = new BrowserAnalysisRuntime({
+    manifestUrl: '/manifest.json',
+    createWorker: () => {
+      const worker = new ProtocolWorker();
+      workers.push(worker);
+      return worker;
+    },
+  });
   const analyses: Promise<unknown>[] = [];
-  const live = createBrowserLiveRuntime({ manifestUrl: '/manifest.json', runtime: scheduler,
-    finalize: async file => {
+  const live = createBrowserLiveRuntime({
+    manifestUrl: '/manifest.json',
+    runtime: scheduler,
+    finalize: async (file) => {
       const jobId = crypto.randomUUID();
-      analyses.push(scheduler.analyze({ jobId, requestId: jobId, generation: 1, file, settings: {},
-        preferences: { schema_version: 2 }, config: appConfig, provenance: taskProvenance }));
+      analyses.push(
+        scheduler.analyze({
+          jobId,
+          requestId: jobId,
+          generation: 1,
+          file,
+          settings: {},
+          preferences: { schema_version: 2 },
+          config: appConfig,
+          provenance: taskProvenance,
+        })
+      );
       return { job_id: jobId };
-    } });
+    },
+  });
   async function take(end: 'stop' | 'discard') {
     const events: LiveEvent[] = [];
-    const capture = live.startLive(config, event => events.push(event));
+    const capture = live.startLive(config, (event) => events.push(event));
     await waitFor(() => capture.isOpen());
     twoSeconds(capture);
     capture[end]();
-    await waitFor(() => events.some(event => event.type === (end === 'stop' ? 'stopped' : 'discarded')));
+    await waitFor(() =>
+      events.some((event) => event.type === (end === 'stop' ? 'stopped' : 'discarded'))
+    );
     return events;
   }
   return { workers, scheduler, analyses, live, take };
@@ -218,7 +361,10 @@ function practice() {
 // A new worker bundles the live handler and compiles its WebAssembly core first, which takes
 // longer than many event-loop turns.
 const waitFor = async (done: () => boolean) => {
-  for (let i = 0; i < 1000; i++) { if (done()) return; await new Promise(resolve => setTimeout(resolve, 5)); }
+  for (let i = 0; i < 1000; i++) {
+    if (done()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
   throw new Error('The expected state was not reached.');
 };
 
@@ -259,17 +405,24 @@ test('a packet from an earlier take is dropped by the next take on the same work
   const { workers, scheduler, live, take } = practice();
   await take('discard');
   const events: LiveEvent[] = [];
-  const capture = live.startLive(config, event => events.push(event));
+  const capture = live.startLive(config, (event) => events.push(event));
   await waitFor(() => capture.isOpen());
   const worker = workers[0];
   const earlier = { kind: 'live', version: LIVE_PROTOCOL, id: crypto.randomUUID() };
   worker.send({ ...earlier, type: 'packets', sequence: 0, packets: [] });
-  worker.send({ ...earlier, type: 'error', error: { code: 'CANCELLED', message: 'Live session is no longer current.' } });
+  worker.send({
+    ...earlier,
+    type: 'error',
+    error: { code: 'CANCELLED', message: 'Live session is no longer current.' },
+  });
   twoSeconds(capture);
   await flush();
   capture.discard();
   await take('stop');
-  assert.deepEqual(events.map(event => event.type).filter(type => type !== 'packet'), ['started', 'discarded']);
+  assert.deepEqual(
+    events.map((event) => event.type).filter((type) => type !== 'packet'),
+    ['started', 'discarded']
+  );
   assert.equal(workers.length, 1);
   scheduler.dispose();
 });
@@ -293,7 +446,7 @@ test('a failed close terminates the worker and the next take starts on a new one
 test('a worker that does not answer close is terminated', async () => {
   const { workers, scheduler, live } = practice();
   const events: LiveEvent[] = [];
-  const capture = live.startLive(config, event => events.push(event));
+  const capture = live.startLive(config, (event) => events.push(event));
   await waitFor(() => capture.isOpen());
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
@@ -302,6 +455,8 @@ test('a worker that does not answer close is terminated', async () => {
     assert.equal(workers[0].terminated, false);
     mock.timers.tick(30000);
     assert.equal(workers[0].terminated, true);
-  } finally { mock.timers.reset(); }
+  } finally {
+    mock.timers.reset();
+  }
   scheduler.dispose();
 });

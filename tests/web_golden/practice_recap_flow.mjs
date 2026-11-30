@@ -10,9 +10,9 @@
 // the JSON this prints. Sibling to practice_flow.mjs (the rest of the take
 // lifecycle).
 
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory } from 'fake-indexeddb';
 
-import { exitOnUnhandledRejection } from "./app-shell.mjs";
+import { exitOnUnhandledRejection } from './app-shell.mjs';
 import {
   GUIDED_EXERCISES,
   SAVED_REPORT,
@@ -30,9 +30,9 @@ import {
   lastRecord,
   guidedBodies,
   errorLogs,
-} from "./practice_flow_fixture.mjs";
-import { RECAP_GOAL_CASES } from "./practice_recap_goal_cases.mjs";
-import { savedNotice } from "./saved-notice.mjs";
+} from './practice_flow_fixture.mjs';
+import { RECAP_GOAL_CASES } from './practice_recap_goal_cases.mjs';
+import { savedNotice } from './saved-notice.mjs';
 
 exitOnUnhandledRejection();
 
@@ -40,17 +40,22 @@ const NUMBER = /\d\s*(Hz|%|cm)/;
 
 // Every text in the Practice view that holds a number with a unit.
 function numbersInView(ctx) {
-  const view = ctx.window.document.getElementById("practice-view");
+  const view = ctx.window.document.getElementById('practice-view');
   const walker = ctx.window.document.createTreeWalker(view, ctx.window.NodeFilter.SHOW_TEXT);
   const found = [];
-  while (walker.nextNode()) if (NUMBER.test(walker.currentNode.data)) found.push(walker.currentNode.data);
+  while (walker.nextNode())
+    if (NUMBER.test(walker.currentNode.data)) found.push(walker.currentNode.data);
   return found;
 }
 
 // The recap's blocks in the order they sit in the page; a block outside the page is left out.
 function readOrder(ctx) {
   const { ui } = ctx;
-  return [["listen", ui.recapPlayer.root], ["rate", ui.ratingBlock], ["numbers", ui.numbersBlock]]
+  return [
+    ['listen', ui.recapPlayer.root],
+    ['rate', ui.ratingBlock],
+    ['numbers', ui.numbersBlock],
+  ]
     .filter(([, node]) => ui.recapPanel.contains(node))
     .sort(([, a], [, b]) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))
     .map(([name]) => name);
@@ -59,29 +64,29 @@ function readOrder(ctx) {
 // What holds the focus: a rating value ("3 of 5"), the numbers, or another element's text.
 function focused(ctx) {
   const active = ctx.window.document.activeElement;
-  if (active === ctx.ui.numbersBlock) return "numbers";
-  return active.getAttribute("aria-label")?.split(",")[0] ?? text(active);
+  if (active === ctx.ui.numbersBlock) return 'numbers';
+  return active.getAttribute('aria-label')?.split(',')[0] ?? text(active);
 }
 
 // The Rating as it reads now: its caption, the chosen value, and the note and Skip under it.
 function ratingNow(ctx) {
   const { ui } = ctx;
   return {
-    caption: text(ui.ratingBlock.querySelector(".va-rating__caption")),
+    caption: text(ui.ratingBlock.querySelector('.va-rating__caption')),
     checked: ui.ratingRadios.map((radio) => radio.checked),
-    gate: text(ui.ratingBlock.querySelector(":scope > .va-caption")),
+    gate: text(ui.ratingBlock.querySelector(':scope > .va-caption')),
     skipShown: ui.skipRatingBtn.isConnected,
   };
 }
 
 // Pitch through the take: its heading, sentence and band edges, or null when it is not drawn.
 function lane(ctx) {
-  const block = ctx.ui.recapLane.querySelector(".va-recap__lane");
+  const block = ctx.ui.recapLane.querySelector('.va-recap__lane');
   if (!block) return null;
   return {
-    heading: text(block.querySelector("h2")),
-    sentence: text(block.querySelector(".va-caption")),
-    edges: Array.from(block.querySelectorAll(".va-recap__lane-edge")).map(text),
+    heading: text(block.querySelector('h2')),
+    sentence: text(block.querySelector('.va-caption')),
+    edges: Array.from(block.querySelectorAll('.va-recap__lane-edge')).map(text),
   };
 }
 
@@ -91,18 +96,23 @@ function beforeRating(ctx) {
   const rating = ui.ratingBlock.querySelector('[role="radiogroup"]');
   return {
     recap: snapshot(ctx),
-    playLabel: ui.recapPlayer.root.querySelector(".va-take-player__play").getAttribute("aria-label"),
-    audioCalls: ctx.callsOf("jobAudio"),
-    audioSrc: ui.recapPlayer.audio.getAttribute("src"),
-    waveformBars: ui.recapPlayer.root.querySelectorAll(".va-waveform__bar").length,
-    question: text(ctx.window.document.getElementById(rating.getAttribute("aria-labelledby"))),
-    radios: ui.ratingRadios.map((radio) => radio.getAttribute("aria-label")),
-    ends: Array.from(ui.ratingBlock.querySelectorAll(".va-rating__ends > *")).map(text),
+    playLabel: ui.recapPlayer.root
+      .querySelector('.va-take-player__play')
+      .getAttribute('aria-label'),
+    audioCalls: ctx.callsOf('jobAudio'),
+    audioSrc: ui.recapPlayer.audio.getAttribute('src'),
+    waveformBars: ui.recapPlayer.root.querySelectorAll('.va-waveform__bar').length,
+    question: text(ctx.window.document.getElementById(rating.getAttribute('aria-labelledby'))),
+    radios: ui.ratingRadios.map((radio) => radio.getAttribute('aria-label')),
+    ends: Array.from(ui.ratingBlock.querySelectorAll('.va-rating__ends > *')).map(text),
     rating: ratingNow(ctx),
     skip: text(ui.skipRatingBtn),
-    actions: Array.from(ui.summaryActions.querySelectorAll("button")).map((node) => [text(node), node.className]),
+    actions: Array.from(ui.summaryActions.querySelectorAll('button')).map((node) => [
+      text(node),
+      node.className,
+    ]),
     actionsInTransport: ui.transport.root.contains(ui.summaryActions),
-    transportRecap: ui.transport.root.hasAttribute("data-recap"),
+    transportRecap: ui.transport.root.hasAttribute('data-recap'),
     numbersInPage: ui.numbersBlock.isConnected,
     numbersInView: numbersInView(ctx),
     readOrder: readOrder(ctx),
@@ -123,7 +133,8 @@ function afterReveal(ctx) {
 // The take `rating_reveals_the_numbers` sings: the onset frame the voicing gate refuses, then 17
 // seconds at 200 Hz and 8 at 300 Hz in 2.08 s frames, each at 1190 Hz live resonance.
 async function singRatedTake(ctx) {
-  const frame = (f0) => voiced(f0, { frame: { duration_s: 2.08 }, resonance: { formant_dispersion_hz: 1190 } });
+  const frame = (f0) =>
+    voiced(f0, { frame: { duration_s: 2.08 }, resonance: { formant_dispersion_hz: 1190 } });
   ctx.client.cb.onPacket(frame(200));
   for (let i = 0; i < 17; i++) ctx.client.cb.onPacket(frame(200));
   for (let i = 0; i < 8; i++) ctx.client.cb.onPacket(frame(300));
@@ -142,7 +153,7 @@ const CASES = {
     ctx.clock.now += 10_000; // the stop round trip
     ctx.ui.transportBtn.disabled = false; // a second click that reaches stop()
     await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
+    ctx.client.cb.onStopped('job-1');
     await drain();
     return { finishing, stops: ctx.client.stops, ...beforeRating(ctx) };
   },
@@ -153,14 +164,27 @@ const CASES = {
   async rating_reveals_the_numbers() {
     const ctx = await boot();
     await ctx.startTake();
-    const earlier = (id, median, rating) => ({ id, timestamp: "2026-01-14T10:00:00Z", exercise: null, exercise_id: null,
-      duration_seconds: 60, percent_in_target: 50, median_pitch_hz: median, exercise_adherence: null, self_rating: rating,
-      context: structuredClone(ctx.state.take) });
-    ctx.state.practiceRecords = [earlier("r3", 280, 4), earlier("r2", 150, 3), earlier("r1", 200, 3)];
+    const earlier = (id, median, rating) => ({
+      id,
+      timestamp: '2026-01-14T10:00:00Z',
+      exercise: null,
+      exercise_id: null,
+      duration_seconds: 60,
+      percent_in_target: 50,
+      median_pitch_hz: median,
+      exercise_adherence: null,
+      self_rating: rating,
+      context: structuredClone(ctx.state.take),
+    });
+    ctx.state.practiceRecords = [
+      earlier('r3', 280, 4),
+      earlier('r2', 150, 3),
+      earlier('r1', 200, 3),
+    ];
     await singRatedTake(ctx);
     ctx.clock.now += 84_000;
     await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
+    ctx.client.cb.onStopped('job-1');
     await drain();
     const before = beforeRating(ctx);
     await ctx.click(ctx.ui.ratingRadios[3]);
@@ -168,12 +192,18 @@ const CASES = {
     await ctx.click(ctx.ui.ratingRadios[4]);
     const changed = afterReveal(ctx);
     await ctx.click(ctx.ui.saveBtn);
-    return { before, after, changed, record: lastRecord(ctx), submitted: ctx.callsOf("submitHeldJob") };
+    return {
+      before,
+      after,
+      changed,
+      record: lastRecord(ctx),
+      submitted: ctx.callsOf('submitHeldJob'),
+    };
   },
 
   async skip_reveals_the_numbers_unrated() {
     const ctx = await boot();
-    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.takeToRecap({ jobId: 'job-1' });
     await ctx.click(ctx.ui.skipRatingBtn);
     const after = afterReveal(ctx);
     await ctx.click(ctx.ui.saveBtn);
@@ -184,46 +214,60 @@ const CASES = {
   // Discard the take deletes the held take.
   async discard_asks_first() {
     const ctx = await boot();
-    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.takeToRecap({ jobId: 'job-1' });
     await ctx.click(ctx.ui.discardBtn);
-    const sheet = ctx.window.document.querySelector(".va-confirm");
+    const sheet = ctx.window.document.querySelector('.va-confirm');
     const asked = {
-      title: text(sheet.querySelector(".va-sheet__title")),
-      body: text(sheet.querySelector(".va-sheet__body")),
-      buttons: Array.from(sheet.querySelectorAll("button")).map(text),
+      title: text(sheet.querySelector('.va-sheet__title')),
+      body: text(sheet.querySelector('.va-sheet__body')),
+      buttons: Array.from(sheet.querySelectorAll('button')).map(text),
       focused: text(ctx.window.document.activeElement),
     };
-    await ctx.click(confirmButton(ctx.window, "Keep it"));
-    const kept = { ...snapshot(ctx), sheetOpen: ctx.window.document.querySelector(".va-confirm") !== null,
-      deletes: ctx.callsOf("deleteSession"), focused: ctx.window.document.activeElement === ctx.ui.discardBtn,
-      numbersInPage: ctx.ui.numbersBlock.isConnected };
+    await ctx.click(confirmButton(ctx.window, 'Keep it'));
+    const kept = {
+      ...snapshot(ctx),
+      sheetOpen: ctx.window.document.querySelector('.va-confirm') !== null,
+      deletes: ctx.callsOf('deleteSession'),
+      focused: ctx.window.document.activeElement === ctx.ui.discardBtn,
+      numbersInPage: ctx.ui.numbersBlock.isConnected,
+    };
     await ctx.discard();
-    return { asked, kept, after: snapshot(ctx), deletes: ctx.callsOf("deleteSession"), records: ctx.callsOf("createPracticeRecord") };
+    return {
+      asked,
+      kept,
+      after: snapshot(ctx),
+      deletes: ctx.callsOf('deleteSession'),
+      records: ctx.callsOf('createPracticeRecord'),
+    };
   },
 
   async save_linked() {
     const submit = deferred();
     const ctx = await boot({ ops: { submitHeldJob: () => submit.promise } });
-    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.takeToRecap({ jobId: 'job-1' });
     await ctx.click(ctx.ui.ratingRadios[3]);
     await ctx.click(ctx.ui.saveBtn);
     const inFlight = snapshot(ctx);
     ctx.ui.discardBtn.click();
     await drain();
-    const sheetOpenedMidSave = ctx.window.document.querySelector(".va-confirm") !== null;
-    submit.resolve({ job_id: "job-1" });
+    const sheetOpenedMidSave = ctx.window.document.querySelector('.va-confirm') !== null;
+    submit.resolve({ job_id: 'job-1' });
     await drain();
     const saved = snapshot(ctx);
     const status = text(ctx.ui.status);
     const focusedAfterSave = ctx.window.document.activeElement;
     const noticeTookFocus = !!savedNotice(ctx.ui)?.node.contains(focusedAfterSave);
     const watcher = ctx.watchers[0];
-    watcher.onEvent({ type: "done" });
+    watcher.onEvent({ type: 'done' });
     await drain();
     return {
-      inFlight, saved, sheetOpenedMidSave, status, noticeTookFocus,
-      submitted: ctx.callsOf("submitHeldJob"),
-      deletes: ctx.callsOf("deleteSession"),
+      inFlight,
+      saved,
+      sheetOpenedMidSave,
+      status,
+      noticeTookFocus,
+      submitted: ctx.callsOf('submitHeldJob'),
+      deletes: ctx.callsOf('deleteSession'),
       record: lastRecord(ctx),
       watched: ctx.watchers.map((w) => w.jobId),
       noticeAfterDone: savedNotice(ctx.ui)?.summary ?? null,
@@ -233,24 +277,24 @@ const CASES = {
 
   async save_submit_outcomes() {
     const outcomes = {
-      not_found: new Error("gone"),
-      conflict_analyzing: { status: 409, details: { status: "analyzing" } },
-      conflict_error: { status: 409, details: { status: "error" } },
+      not_found: new Error('gone'),
+      conflict_analyzing: { status: 409, details: { status: 'analyzing' } },
+      conflict_error: { status: 409, details: { status: 'error' } },
       server_error: { status: 500, details: null },
     };
     const results = {};
     for (const [name, spec] of Object.entries(outcomes)) {
       const ctx = await boot({
         ops: {
-          submitHeldJob: id => {
-            if (id === "recovered-job") return Promise.resolve({ job_id: id });
+          submitHeldJob: (id) => {
+            if (id === 'recovered-job') return Promise.resolve({ job_id: id });
             const AE = ctx.M.ApplicationError;
-            if (name === "not_found") return Promise.reject(new AE("NOT_FOUND", "gone", 404));
-            return Promise.reject(new AE("HTTP", "refused", spec.status, spec.details));
+            if (name === 'not_found') return Promise.reject(new AE('NOT_FOUND', 'gone', 404));
+            return Promise.reject(new AE('HTTP', 'refused', spec.status, spec.details));
           },
         },
       });
-      await ctx.takeToRecap({ jobId: "job-9" });
+      await ctx.takeToRecap({ jobId: 'job-9' });
       await ctx.click(ctx.ui.saveBtn);
       results[name] = {
         after: snapshot(ctx),
@@ -268,27 +312,32 @@ const CASES = {
       ops: {
         createPracticeRecord: (body) => {
           attempt += 1;
-          if (attempt === 1) return Promise.reject(new ctx.M.ApplicationError("NETWORK_ERROR", "Failed to fetch"));
+          if (attempt === 1)
+            return Promise.reject(new ctx.M.ApplicationError('NETWORK_ERROR', 'Failed to fetch'));
           if (attempt === 2) {
-            return Promise.reject(new ctx.M.ApplicationError("HTTP", "bad", 422));
+            return Promise.reject(new ctx.M.ApplicationError('HTTP', 'bad', 422));
           }
           return Promise.resolve(ctx.serverRecord(body));
         },
       },
     });
-    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.takeToRecap({ jobId: 'job-1' });
     await ctx.click(ctx.ui.saveBtn);
     const networkFailure = snapshot(ctx);
     await ctx.click(ctx.ui.saveBtn);
     const refused = snapshot(ctx);
     await ctx.click(ctx.ui.saveBtn);
     const saved = snapshot(ctx);
-    const firstTakeIds = ctx.callsOf("createPracticeRecord").map((args) => args[0].record_id);
-    await ctx.takeToRecap({ jobId: "job-2" });
+    const firstTakeIds = ctx.callsOf('createPracticeRecord').map((args) => args[0].record_id);
+    await ctx.takeToRecap({ jobId: 'job-2' });
     const secondRecap = snapshot(ctx);
     await ctx.click(ctx.ui.saveBtn);
     return {
-      networkFailure, refused, saved, firstTakeIds, secondRecap,
+      networkFailure,
+      refused,
+      saved,
+      firstTakeIds,
+      secondRecap,
       secondTakeId: lastRecord(ctx).record_id,
       errors: errorLogs(ctx),
     };
@@ -297,12 +346,16 @@ const CASES = {
   async save_after_another_tab_upgraded_the_store() {
     const ctx = await boot({
       ops: {
-        createPracticeRecord: () => Promise.reject(new ctx.M.ApplicationError(
-          "STORAGE_UPGRADED", "Vocal Analyzer was updated in another tab. Reload this page to continue.",
-        )),
+        createPracticeRecord: () =>
+          Promise.reject(
+            new ctx.M.ApplicationError(
+              'STORAGE_UPGRADED',
+              'Vocal Analyzer was updated in another tab. Reload this page to continue.'
+            )
+          ),
       },
     });
-    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.takeToRecap({ jobId: 'job-1' });
     await ctx.click(ctx.ui.saveBtn);
     return snapshot(ctx);
   },
@@ -317,32 +370,50 @@ const CASES = {
     let hasAnalysis = null;
     let writes = 0;
     const ctx = await boot({
-      environment: "browser",
+      environment: 'browser',
       application: async (M, window) => {
         const files = new Map();
         const store = await M.openBrowserStore({
-          indexedDB: new IDBFactory(), channel: null, locks: null,
+          indexedDB: new IDBFactory(),
+          channel: null,
+          locks: null,
           blobs: {
-            async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
-            async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
+            async put(id, blob) {
+              files.set(id, blob);
+            },
+            async get(id) {
+              return files.get(id);
+            },
+            async remove(id) {
+              files.delete(id);
+            },
+            async keys() {
+              return [...files.keys()];
+            },
           },
         });
         // The store accepts only plain objects of the page's realm, and the
         // harness's structuredClone (Node's) returns objects of Node's realm.
         const nodeClone = window.structuredClone;
         window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
-        await store.putSetting("app-config", window.JSON.parse('{"goal_profile_chosen": true}'));
+        await store.putSetting('app-config', window.JSON.parse('{"goal_profile_chosen": true}'));
         const app = M.createBrowserApplication({
           store,
-          identity: { id: "praat", version: "1" },
+          identity: { id: 'praat', version: '1' },
           runtime: {
             analyze: async () => window.JSON.parse(JSON.stringify(SAVED_REPORT)),
-            presentReport: async (report) => report, cancel() {}, dispose() {},
+            presentReport: async (report) => report,
+            cancel() {},
+            dispose() {},
           },
           exercises: async () => GUIDED_EXERCISES,
         });
         // Node's File: saving a take hashes its bytes, and jsdom's File has no arrayBuffer().
-        ({ job_id: heldJobId } = await app.finalizeRecording(new File(["take"], "take.wav", { type: "audio/wav" }), {}, "hold"));
+        ({ job_id: heldJobId } = await app.finalizeRecording(
+          new File(['take'], 'take.wav', { type: 'audio/wav' }),
+          {},
+          'hold'
+        ));
         window.structuredClone = nodeClone;
         submitHeldJob = app.submitHeldJob;
         getJob = app.getJob;
@@ -355,10 +426,12 @@ const CASES = {
         createPracticeRecord: (body) => {
           writes += 1;
           if (writes === 1) {
-            return Promise.reject(new ctx.M.ApplicationError(
-              "STORAGE_QUOTA",
-              "Storage is full. Export recordings, then delete recordings or downloaded models to free space.",
-            ));
+            return Promise.reject(
+              new ctx.M.ApplicationError(
+                'STORAGE_QUOTA',
+                'Storage is full. Export recordings, then delete recordings or downloaded models to free space.'
+              )
+            );
           }
           return Promise.resolve(ctx.serverRecord(body));
         },
@@ -366,7 +439,8 @@ const CASES = {
     });
     // The store's IndexedDB requests settle over more turns than one drain.
     const settled = async () => {
-      for (let i = 0; i < 40 && shown(ctx.ui.recapPanel) && ctx.ui.saveBtn.disabled; i += 1) await drain();
+      for (let i = 0; i < 40 && shown(ctx.ui.recapPanel) && ctx.ui.saveBtn.disabled; i += 1)
+        await drain();
     };
     await ctx.takeToRecap({ jobId: heldJobId });
     await ctx.click(ctx.ui.saveBtn);
@@ -378,60 +452,71 @@ const CASES = {
       failed,
       saved: snapshot(ctx),
       heldJobId,
-      submitted: ctx.callsOf("submitHeldJob").length,
+      submitted: ctx.callsOf('submitHeldJob').length,
       watched: ctx.watchers.map((w) => w.jobId),
-      deletes: ctx.callsOf("deleteSession"),
+      deletes: ctx.callsOf('deleteSession'),
       jobStatus: (await getJob(heldJobId)).status,
     };
   },
 
   async save_records_the_take_as_practiced() {
     const ctx = await boot({ bodies: guidedBodies() });
-    await ctx.pick("sovte-warmup");
+    await ctx.pick('sovte-warmup');
     await ctx.startTake();
     // The first voiced packet is the onset the voicing gate refuses; the
     // other four score 3 of 4 frames on the contour.
     [true, true, false, true, true].forEach((within, i) => {
-      ctx.client.cb.onPacket(voiced(191, { exercise: exerciseScore("sovte-warmup", i, within) }));
+      ctx.client.cb.onPacket(voiced(191, { exercise: exerciseScore('sovte-warmup', i, within) }));
     });
     await drain();
     ctx.clock.now += 30_000;
     await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
+    ctx.client.cb.onStopped('job-1');
     await drain();
-    await ctx.pick("phrase-read"); // changed between Stop and Save
+    await ctx.pick('phrase-read'); // changed between Stop and Save
     await ctx.click(ctx.ui.saveBtn);
     return { record: lastRecord(ctx) };
   },
 
   async discard_deletes_the_held_take() {
     const ctx = await boot();
-    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.takeToRecap({ jobId: 'job-1' });
     await ctx.discard();
     const after = snapshot(ctx);
-    return { after, deletes: ctx.callsOf("deleteSession"), records: ctx.callsOf("createPracticeRecord") };
+    return {
+      after,
+      deletes: ctx.callsOf('deleteSession'),
+      records: ctx.callsOf('createPracticeRecord'),
+    };
   },
 
   // Take recovery in another tab skips a held take whose recap holds its lock.
   async recap_holds_a_lock_on_its_held_take() {
     const ctx = await boot();
     const held = new Set();
-    Object.defineProperty(ctx.window.navigator, "locks", { configurable: true, value: {
-      async request(name, _options, callback) {
-        held.add(name);
-        try { return await callback({ name }); } finally { held.delete(name); }
+    Object.defineProperty(ctx.window.navigator, 'locks', {
+      configurable: true,
+      value: {
+        async request(name, _options, callback) {
+          held.add(name);
+          try {
+            return await callback({ name });
+          } finally {
+            held.delete(name);
+          }
+        },
       },
-    } });
-    await ctx.takeToRecap({ jobId: "job-1" });
+    });
+    await ctx.takeToRecap({ jobId: 'job-1' });
     const firstRecap = [...held];
     await ctx.discard();
-    await ctx.takeToRecap({ jobId: "job-2" });
+    await ctx.takeToRecap({ jobId: 'job-2' });
     return { firstRecap, secondRecap: [...held] };
   },
 
   async discard_delete_failure() {
-    const ctx = await boot({ ops: { deleteSession: () => Promise.reject(new Error("503")) } });
-    await ctx.takeToRecap({ jobId: "job-1" });
+    const ctx = await boot({ ops: { deleteSession: () => Promise.reject(new Error('503')) } });
+    await ctx.takeToRecap({ jobId: 'job-1' });
     await ctx.discard();
     return { after: snapshot(ctx), errors: errorLogs(ctx) };
   },

@@ -3,15 +3,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { drain } from './practice-registry-fixture.mjs';
-import { button, extras, decision, library, numbers, qualifyingTake, recapText, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import {
+  button,
+  extras,
+  decision,
+  library,
+  numbers,
+  qualifyingTake,
+  recapText,
+  reveal,
+  setup,
+  sing,
+} from './practice-pitch-target-fixture.mjs';
 
-test('a qualifying take proposes the next target and saves it only with the take', async t => {
+test('a qualifying take proposes the next target and saves it only with the take', async (t) => {
   const c = await setup(t);
-  assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, '200–260 Hz');
+  assert.equal(
+    c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent,
+    '200–260 Hz'
+  );
   assert.match(extras(c), /This exercise's target180 Hz ±95 cents, about 170–190 Hz/);
   assert.match(extras(c), /Anchor from your recordings \(180 Hz\)/);
   await qualifyingTake(c, 'take-1');
-  assert.equal(recapText(c).includes('185.3'), false, 'nothing about the outcome before the rating');
+  assert.equal(
+    recapText(c).includes('185.3'),
+    false,
+    'nothing about the outcome before the rating'
+  );
   await reveal(c);
   assert.match(numbers(c), /80% within ±95 cents of the target/);
   assert.match(decision(c), /Next take: target steps up to 185\.3 Hz when you save/);
@@ -19,16 +37,29 @@ test('a qualifying take proposes the next target and saves it only with the take
   c.library = library(185.3, 'saved');
   await c.click(c.hooks.ui.saveBtn);
   await drain();
-  assert.deepEqual(c.patches, [{ target_overrides: { pitch: { anchor: 185.3, step_context: JSON.stringify({
-    initial_anchor_hz: 180, goal_fingerprint: c.creates[0].context.target.goal_fingerprint, goal_low_hz: 200, goal_high_hz: 260, goal_direction: null,
-  }) } } }]);
+  assert.deepEqual(c.patches, [
+    {
+      target_overrides: {
+        pitch: {
+          anchor: 185.3,
+          step_context: JSON.stringify({
+            initial_anchor_hz: 180,
+            goal_fingerprint: c.creates[0].context.target.goal_fingerprint,
+            goal_low_hz: 200,
+            goal_high_hz: 260,
+            goal_direction: null,
+          }),
+        },
+      },
+    },
+  ]);
   assert.equal(c.creates[0].error_unit, 'cents');
   assert.equal(c.creates[0].median_offset, 0);
   assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
   assert.equal(c.hooks.ui.transportBtn.disabled, false);
 });
 
-test('Discard and Keep write nothing; Keep moves focus to the line that replaced it', async t => {
+test('Discard and Keep write nothing; Keep moves focus to the line that replaced it', async (t) => {
   const c = await setup(t);
   await qualifyingTake(c, 'take-1');
   await reveal(c);
@@ -37,12 +68,15 @@ test('Discard and Keep write nothing; Keep moves focus to the line that replaced
   await qualifyingTake(c, 'take-2');
   await reveal(c);
   await c.click(button(c, "Keep today's target"));
-  assert.equal(c.window.document.activeElement.textContent, "Next take: target stays at 180 Hz (you kept today's target)");
+  assert.equal(
+    c.window.document.activeElement.textContent,
+    "Next take: target stays at 180 Hz (you kept today's target)"
+  );
   await c.click(c.hooks.ui.saveBtn);
   assert.deepEqual(c.patches, []);
 });
 
-test('Start waits for the saved target to load, and Retry loads it', async t => {
+test('Start waits for the saved target to load, and Retry loads it', async (t) => {
   const c = await setup(t);
   await qualifyingTake(c, 'take-1');
   await reveal(c);
@@ -59,7 +93,7 @@ test('Start waits for the saved target to load, and Retry loads it', async t => 
   assert.equal(c.hooks.state.take.target.anchor_hz, 185.3);
 });
 
-test('a failed write keeps the confirmed target and offers a retry', async t => {
+test('a failed write keeps the confirmed target and offers a retry', async (t) => {
   const c = await setup(t);
   await qualifyingTake(c, 'take-1');
   await reveal(c);
@@ -74,30 +108,34 @@ test('a failed write keeps the confirmed target and offers a retry', async t => 
   assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
 });
 
-for (const action of ['discardBtn', 'saveBtn']) for (const refreshFails of [false, true]) {
-  test(`resetting the anchor during the recap keeps the band and cancels the step (${action}, refresh ${refreshFails ? 'fails' : 'loads'})`, async t => {
-    const pitch = { low: 200, high: 260, anchor: 185.3, step_context: null };
-    const c = await setup(t, { anchor: 185.3, source: 'saved', pitch });
-    await qualifyingTake(c, 'take-1');
-    await reveal(c);
-    assert.match(decision(c), /target steps up to 190\.7 Hz/);
-    c.library = library(180, 'history');
-    c.exerciseFails = refreshFails ? 1 : 0;
-    await c.click(button(c, 'Use my recordings'));
-    assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 200, high: 260 } } }]);
-    assert.equal(c.window.document.activeElement.getAttribute('role'), 'status');
-    assert.equal(decision(c), 'Your band or anchor changed during this take, so the next target is not moved');
-    await (action === 'discardBtn' ? c.discard() : c.click(c.hooks.ui.saveBtn));
-    await drain();
-    assert.equal(c.patches.length, 1, 'no anchor write after the reset');
-    if (refreshFails) await c.click(button(c, 'Retry'));
-    assert.match(extras(c), /Anchor from your recordings \(180 Hz\)/);
-    await c.start();
-    assert.equal(c.hooks.state.take.target.anchor_hz, 180);
-  });
-}
+for (const action of ['discardBtn', 'saveBtn'])
+  for (const refreshFails of [false, true]) {
+    test(`resetting the anchor during the recap keeps the band and cancels the step (${action}, refresh ${refreshFails ? 'fails' : 'loads'})`, async (t) => {
+      const pitch = { low: 200, high: 260, anchor: 185.3, step_context: null };
+      const c = await setup(t, { anchor: 185.3, source: 'saved', pitch });
+      await qualifyingTake(c, 'take-1');
+      await reveal(c);
+      assert.match(decision(c), /target steps up to 190\.7 Hz/);
+      c.library = library(180, 'history');
+      c.exerciseFails = refreshFails ? 1 : 0;
+      await c.click(button(c, 'Use my recordings'));
+      assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 200, high: 260 } } }]);
+      assert.equal(c.window.document.activeElement.getAttribute('role'), 'status');
+      assert.equal(
+        decision(c),
+        'Your band or anchor changed during this take, so the next target is not moved'
+      );
+      await (action === 'discardBtn' ? c.discard() : c.click(c.hooks.ui.saveBtn));
+      await drain();
+      assert.equal(c.patches.length, 1, 'no anchor write after the reset');
+      if (refreshFails) await c.click(button(c, 'Retry'));
+      assert.match(extras(c), /Anchor from your recordings \(180 Hz\)/);
+      await c.start();
+      assert.equal(c.hooks.state.take.target.anchor_hz, 180);
+    });
+  }
 
-test('a failed reset keeps the saved anchor and focuses its status', async t => {
+test('a failed reset keeps the saved anchor and focuses its status', async (t) => {
   const c = await setup(t, { anchor: 185.3, source: 'saved', pitch: { anchor: 185.3 } });
   c.patchFails = 1;
   await c.click(button(c, 'Use my recordings'));
@@ -108,22 +146,33 @@ test('a failed reset keeps the saved anchor and focuses its status', async t => 
   assert.ok(button(c, 'Retry'));
 });
 
-test('a goal refresh during capture keeps the frozen target and saves no step', async t => {
-  const c = await setup(t, { anchor: 120, source: 'saved', goal: [130, 140], pitch: { anchor: 120 } });
+test('a goal refresh during capture keeps the frozen target and saves no step', async (t) => {
+  const c = await setup(t, {
+    anchor: 120,
+    source: 'saved',
+    goal: [130, 140],
+    pitch: { anchor: 120 },
+  });
   await c.start();
   c.bodies.sessions.targets.pitch = { low: 110, high: 150 };
   await c.activate();
   sing(c, [320, 0, true], [80, 200, false]);
   assert.equal(c.hooks.state.take.target.anchor_hz, 120);
-  assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, '130–140 Hz');
+  assert.equal(
+    c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent,
+    '130–140 Hz'
+  );
   await c.stop('take-1');
   await reveal(c);
-  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
+  assert.match(
+    decision(c),
+    /Your band or anchor changed during this take, so the next target is not moved/
+  );
   await c.click(c.hooks.ui.saveBtn);
   assert.deepEqual(c.patches, []);
 });
 
-test('deleting the source recording during capture keeps the frozen target and saves no step', async t => {
+test('deleting the source recording during capture keeps the frozen target and saves no step', async (t) => {
   const c = await setup(t, { anchor: 120, source: 'history', goal: [130, 140] });
   await c.start();
   // Another tab deletes the recordings the anchor came from: the list after the take serves the default.
@@ -133,7 +182,10 @@ test('deleting the source recording during capture keeps the frozen target and s
   assert.match(extras(c), /Anchor from your recordings \(120 Hz\)/);
   await c.stop('take-1');
   await reveal(c);
-  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
+  assert.match(
+    decision(c),
+    /Your band or anchor changed during this take, so the next target is not moved/
+  );
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, []);
@@ -147,7 +199,7 @@ async function firstUseTake(c, id) {
   await c.stop(id);
 }
 
-test('first use offers the measured anchor only once the take is rated or skipped', async t => {
+test('first use offers the measured anchor only once the take is rated or skipped', async (t) => {
   const c = await setup(t, { source: 'default', goal: [165, 255] });
   await firstUseTake(c, 'take-1');
   const recap = c.hooks.ui.main.querySelector('[data-block="summary"]');
@@ -163,7 +215,7 @@ test('first use offers the measured anchor only once the take is rated or skippe
   assert.equal(c.hooks.ui.recapDecision.closest('[inert]'), null);
 });
 
-test('accepting the offer writes the starting target at once, whatever happens to the take', async t => {
+test('accepting the offer writes the starting target at once, whatever happens to the take', async (t) => {
   const c = await setup(t, { source: 'default', goal: [165, 255] });
   assert.match(extras(c), /Default anchor \(180 Hz\)/);
   await firstUseTake(c, 'take-1');
@@ -181,7 +233,7 @@ test('accepting the offer writes the starting target at once, whatever happens t
   assert.match(extras(c), /Saved practice anchor \(120 Hz\)/);
 });
 
-test('after accepting, the take just recorded stays at 180 Hz and the next take steps from 120 Hz', async t => {
+test('after accepting, the take just recorded stays at 180 Hz and the next take steps from 120 Hz', async (t) => {
   const c = await setup(t, { source: 'default', goal: [165, 255] });
   await firstUseTake(c, 'take-1');
   await reveal(c);
@@ -191,7 +243,11 @@ test('after accepting, the take just recorded stays at 180 Hz and the next take 
   await drain();
   assert.equal(c.patches.length, 1);
   assert.equal(c.creates[0].context.target.anchor_hz, 180);
-  assert.equal(c.creates[0].median_offset.toFixed(3), '-701.955', 'the take is scored against 180 Hz');
+  assert.equal(
+    c.creates[0].median_offset.toFixed(3),
+    '-701.955',
+    'the take is scored against 180 Hz'
+  );
   await c.start();
   assert.equal(c.hooks.state.take.target.anchor_hz, 120);
   sing(c, [150, 0, true]);
@@ -207,10 +263,17 @@ test('after accepting, the take just recorded stays at 180 Hz and the next take 
   assert.equal(JSON.parse(c.patches[1].target_overrides.pitch.step_context).initial_anchor_hz, 120);
 });
 
-for (const [source, anchor, label] of [['default', 180, 'Default anchor \\(180 Hz\\)'],
-  ['history', 180, 'Anchor from your recordings \\(180 Hz\\)'], ['saved', 185.3, 'Saved practice anchor \\(185\\.3 Hz\\)']]) {
-  test(`the anchor line names a ${source} anchor while idle, recording and in the recap`, async t => {
-    const c = await setup(t, { anchor, source, pitch: source === 'saved' ? { anchor } : undefined });
+for (const [source, anchor, label] of [
+  ['default', 180, 'Default anchor \\(180 Hz\\)'],
+  ['history', 180, 'Anchor from your recordings \\(180 Hz\\)'],
+  ['saved', 185.3, 'Saved practice anchor \\(185\\.3 Hz\\)'],
+]) {
+  test(`the anchor line names a ${source} anchor while idle, recording and in the recap`, async (t) => {
+    const c = await setup(t, {
+      anchor,
+      source,
+      pitch: source === 'saved' ? { anchor } : undefined,
+    });
     const line = new RegExp(label);
     assert.match(extras(c), line);
     await c.start();
@@ -223,7 +286,7 @@ for (const [source, anchor, label] of [['default', 180, 'Default anchor \\(180 H
   });
 }
 
-test('a revisit loads the anchor that recordings saved or imported elsewhere moved', async t => {
+test('a revisit loads the anchor that recordings saved or imported elsewhere moved', async (t) => {
   const c = await setup(t, { anchor: 180, source: 'default' });
   assert.match(extras(c), /Default anchor \(180 Hz\)/);
   c.library = library(172, 'history');
@@ -232,7 +295,7 @@ test('a revisit loads the anchor that recordings saved or imported elsewhere mov
   assert.equal(c.hooks.ui.exerciseSelect.value, 'chant');
 });
 
-test('declining the offer, or a take under 2 s, leaves the default anchor unstepped', async t => {
+test('declining the offer, or a take under 2 s, leaves the default anchor unstepped', async (t) => {
   const c = await setup(t, { source: 'default' });
   await c.start();
   sing(c, [150, -701.955, false]);
@@ -253,14 +316,17 @@ test('declining the offer, or a take under 2 s, leaves the default anchor unstep
   assert.deepEqual(c.patches, []);
 });
 
-test('before the rating, recaps that differ only in outcome offer the same actions and the same DOM', async t => {
+test('before the rating, recaps that differ only in outcome offer the same actions and the same DOM', async (t) => {
   const c = await setup(t);
-  const actions = () => [...c.hooks.ui.main.querySelectorAll('button')].filter(node => !node.hidden && node.style.display !== 'none'
-    && !node.closest('[inert]')).map(node => node.textContent);
+  const actions = () =>
+    [...c.hooks.ui.main.querySelectorAll('button')]
+      .filter((node) => !node.hidden && node.style.display !== 'none' && !node.closest('[inert]'))
+      .map((node) => node.textContent);
   // The recap's markup with each class list sorted.
   const recap = () => {
     const copy = c.hooks.ui.main.querySelector('[data-block="summary"]').cloneNode(true);
-    for (const node of [copy, ...copy.querySelectorAll('[class]')]) node.setAttribute('class', [...node.classList].sort().join(' '));
+    for (const node of [copy, ...copy.querySelectorAll('[class]')])
+      node.setAttribute('class', [...node.classList].sort().join(' '));
     return copy.outerHTML;
   };
   // A centered take, 80% within tolerance, that steps the target; then a bimodal take with none within.
@@ -282,13 +348,22 @@ test('before the rating, recaps that differ only in outcome offer the same actio
   assert.match(holdingShown, /0% within ±95 cents of the target/);
 });
 
-test('the recap compares the median pitch with comparable takes only', async t => {
+test('the recap compares the median pitch with comparable takes only', async (t) => {
   const c = await setup(t);
   await c.start();
   const ctx = structuredClone(c.hooks.state.take);
   const title = c.hooks.state.takeDefinition.title;
-  const record = (id, median, context) => ({ id, timestamp: '2026-10-20T10:00:00Z', exercise: title, exercise_id: 'chant',
-    duration_seconds: 8, percent_in_target: 50, median_pitch_hz: median, exercise_adherence: 100, context });
+  const record = (id, median, context) => ({
+    id,
+    timestamp: '2026-10-20T10:00:00Z',
+    exercise: title,
+    exercise_id: 'chant',
+    duration_seconds: 8,
+    percent_in_target: 50,
+    median_pitch_hz: median,
+    exercise_adherence: 100,
+    context,
+  });
   // The newest take has another goal, so the take compared is the one at 160 Hz, under the 170–190 Hz target.
   const other = record('r2', 180, { ...ctx, target: { ...ctx.target, goal_fingerprint: 'other' } });
   c.hooks.state.practiceRecords = [other, record('r1', 160, ctx)];

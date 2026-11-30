@@ -6,33 +6,27 @@
 // before emit. The output is line-oriented so diffs against the
 // committed golden are human-readable.
 
-const SKIP_TAGS = new Set(["SCRIPT"]);
+const SKIP_TAGS = new Set(['SCRIPT']);
 
 function escapeAttr(value) {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;");
+  return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
 function escapeText(value) {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function collapseWhitespace(text) {
   // Collapse runs of whitespace (including newlines) to a single space.
   // Preserve a single leading/trailing space so adjacent inline elements
   // don't visually run together.
-  return text.replace(/\s+/g, " ");
+  return text.replace(/\s+/g, ' ');
 }
 
 function serializeElement(el, depth, out) {
   if (SKIP_TAGS.has(el.tagName)) return;
 
-  const indent = "  ".repeat(depth);
+  const indent = '  '.repeat(depth);
   const tag = el.tagName.toLowerCase();
 
   const attrs = [];
@@ -41,11 +35,23 @@ function serializeElement(el, depth, out) {
   }
   attrs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
-  const attrStr = attrs.map(([n, v]) => ` ${n}="${escapeAttr(v)}"`).join("");
+  const attrStr = attrs.map(([n, v]) => ` ${n}="${escapeAttr(v)}"`).join('');
 
   const voidTags = new Set([
-    "area", "base", "br", "col", "embed", "hr", "img", "input",
-    "link", "meta", "param", "source", "track", "wbr",
+    'area',
+    'base',
+    'br',
+    'col',
+    'embed',
+    'hr',
+    'img',
+    'input',
+    'link',
+    'meta',
+    'param',
+    'source',
+    'track',
+    'wbr',
   ]);
 
   if (voidTags.has(tag)) {
@@ -78,7 +84,7 @@ function serializeElement(el, depth, out) {
     } else if (child.nodeType === 3) {
       const text = collapseWhitespace(child.textContent).trim();
       if (text.length > 0) {
-        out.push(`${"  ".repeat(depth + 1)}${escapeText(text)}`);
+        out.push(`${'  '.repeat(depth + 1)}${escapeText(text)}`);
       }
     }
   }
@@ -88,5 +94,5 @@ function serializeElement(el, depth, out) {
 export function serialize(root) {
   const out = [];
   serializeElement(root, 0, out);
-  return out.join("\n") + "\n";
+  return out.join('\n') + '\n';
 }

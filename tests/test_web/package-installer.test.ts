@@ -4,7 +4,11 @@ import test, { type TestContext } from 'node:test';
 import { PackageDamagedError, PackageInstaller } from '../../web/app/packages/installer';
 import type { PackageEnvironment } from '../../web/app/packages/environment';
 import { packageCache } from '../../web/app/packages/cache';
-import { parseModelManifest, parseShellManifest, type ModelManifest } from '../../web/app/packages/manifest';
+import {
+  parseModelManifest,
+  parseShellManifest,
+  type ModelManifest,
+} from '../../web/app/packages/manifest';
 import { memoryCacheStorage } from './browser-cache-fixture';
 import { memoryLocks } from './web-locks-fixture';
 import { contents, environment, manifest, remote } from './package-installer-fixture';
@@ -25,45 +29,65 @@ function hashedBytes(t: TestContext): () => number {
 function delivered(channel: BroadcastChannel): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('No package change arrived')), 5000);
-    channel.addEventListener('message', () => { clearTimeout(timer); resolve(); }, { once: true });
+    channel.addEventListener(
+      'message',
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true }
+    );
   });
 }
 
 function server(t: { after(fn: () => void): void }, model = manifest, payload = contents) {
   const original = globalThis.fetch;
-  globalThis.fetch = async input => String(input).endsWith('manifest.json')
-    ? new Response(JSON.stringify(model)) : new Response(payload);
-  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (input) =>
+    String(input).endsWith('manifest.json')
+      ? new Response(JSON.stringify(model))
+      : new Response(payload);
+  t.after(() => {
+    globalThis.fetch = original;
+  });
 }
 
-test('verified install is readable offline and removal preserves unrelated user storage', async t => {
+test('verified install is readable offline and removal preserves unrelated user storage', async (t) => {
   server(t);
   const env = environment();
   await env.caches.open('user-session-sentinel');
   const installer = new PackageInstaller(env);
   const progress: string[] = [];
-  const installed = await installer.install(remote, { onProgress: item => progress.push(item.state) });
+  const installed = await installer.install(remote, {
+    onProgress: (item) => progress.push(item.state),
+  });
   assert.equal(installed.id, 'voice-model@1');
   assert.equal(progress.at(-1), 'installed');
-  globalThis.fetch = async () => { throw new Error('Airplane mode'); };
+  globalThis.fetch = async () => {
+    throw new Error('Airplane mode');
+  };
   const lease = await installer.acquire(installed.id);
   assert.deepEqual(await lease.readAsset('model.bin'), contents);
-  globalThis.fetch = async input => String(input).endsWith('manifest.json')
-    ? new Response(JSON.stringify(manifest)) : new Response(contents);
+  globalThis.fetch = async (input) =>
+    String(input).endsWith('manifest.json')
+      ? new Response(JSON.stringify(manifest))
+      : new Response(contents);
   assert.equal((await installer.install(remote)).id, installed.id);
   await assert.rejects(installer.remove(installed.id), /in use/);
   lease.release();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   await installer.remove(installed.id);
   assert.equal(await installer.status(installed.id), null);
   assert.equal(await env.caches.has('user-session-sentinel'), true);
 });
 
-test('the download size comes from the manifest alone, and is 0 once the package is installed', async t => {
+test('the download size comes from the manifest alone, and is 0 once the package is installed', async (t) => {
   server(t);
   const requested: string[] = [];
   const serve = globalThis.fetch;
-  globalThis.fetch = async (input, init) => { requested.push(new URL(String(input)).pathname); return serve(input, init); };
+  globalThis.fetch = async (input, init) => {
+    requested.push(new URL(String(input)).pathname);
+    return serve(input, init);
+  };
   const installer = new PackageInstaller(environment());
   const options = { packageId: 'voice-model@1' };
   assert.equal(await installer.downloadSize(remote, options), contents.byteLength);
@@ -74,7 +98,7 @@ test('the download size comes from the manifest alone, and is 0 once the package
   assert.deepEqual(requested, []);
 });
 
-test('a page hashes an installed package once; its later acquires compare the manifest only', async t => {
+test('a page hashes an installed package once; its later acquires compare the manifest only', async (t) => {
   server(t);
   const env = environment();
   const { id } = await new PackageInstaller(env).install(remote);
@@ -90,11 +114,14 @@ test('a page hashes an installed package once; its later acquires compare the ma
   lease.release();
 });
 
-test('an installation, removal or damage in another tab makes this tab verify the package again', async t => {
+test('an installation, removal or damage in another tab makes this tab verify the package again', async (t) => {
   server(t);
   const name = crypto.randomUUID();
   const [here, there] = [new BroadcastChannel(name), new BroadcastChannel(name)];
-  t.after(() => { here.close(); there.close(); });
+  t.after(() => {
+    here.close();
+    there.close();
+  });
   const storage = { caches: memoryCacheStorage(), locks: memoryLocks() };
   const page = new PackageInstaller(environment(undefined, { ...storage, channel: here }));
   const other = new PackageInstaller(environment(undefined, { ...storage, channel: there }));
@@ -117,7 +144,10 @@ test('an installation, removal or damage in another tab makes this tab verify th
   assert.ok(hashed() >= verified + contents.byteLength);
 
   const cache = await storage.caches.open(packageCache(id));
-  await cache.put(new URL('model.bin', manifestUrl), new Response(new Uint8Array(contents.byteLength)));
+  await cache.put(
+    new URL('model.bin', manifestUrl),
+    new Response(new Uint8Array(contents.byteLength))
+  );
   const lease = await other.acquire(id);
   change = delivered(here);
   await assert.rejects(lease.readAsset('model.bin'), PackageDamagedError);
@@ -126,14 +156,17 @@ test('an installation, removal or damage in another tab makes this tab verify th
   await assert.rejects(page.status(id), PackageDamagedError);
 });
 
-test('after a worker rejects a package this page verified, the next acquire finds the damage', async t => {
+test('after a worker rejects a package this page verified, the next acquire finds the damage', async (t) => {
   server(t);
   const env = environment();
   const installer = new PackageInstaller(env);
   const installed = await installer.install(remote);
   (await installer.acquire(installed.id)).release();
   const cache = await env.caches.open(packageCache(installed.id));
-  await cache.put(new URL('model.bin', installed.manifestUrl), new Response(new Uint8Array(contents.byteLength)));
+  await cache.put(
+    new URL('model.bin', installed.manifestUrl),
+    new Response(new Uint8Array(contents.byteLength))
+  );
   (await installer.acquire(installed.id)).release();
   installer.changed(installed.id);
   await assert.rejects(installer.acquire(installed.id), PackageDamagedError);
@@ -143,40 +176,68 @@ test('after a worker rejects a package this page verified, the next acquire find
   lease.release();
 });
 
-test('pinned installed manifests can be reused after an offline reload', async t => {
+test('pinned installed manifests can be reused after an offline reload', async (t) => {
   server(t);
   const installer = new PackageInstaller(environment());
-  const options = { packageId: 'voice-model@1', expectedManifestSha256: createHash('sha256').update(JSON.stringify(manifest)).digest('hex') };
-  await assert.rejects(installer.install(remote, { ...options, packageId: 'unexpected@1' }), /identity/);
+  const options = {
+    packageId: 'voice-model@1',
+    expectedManifestSha256: createHash('sha256').update(JSON.stringify(manifest)).digest('hex'),
+  };
+  await assert.rejects(
+    installer.install(remote, { ...options, packageId: 'unexpected@1' }),
+    /identity/
+  );
   await installer.install(remote, options);
-  globalThis.fetch = async () => { throw new Error('Airplane mode'); };
+  globalThis.fetch = async () => {
+    throw new Error('Airplane mode');
+  };
   assert.equal((await installer.install(remote, options)).id, options.packageId);
   // A release naming other manifest bytes needs a download, and a failed one keeps the package.
-  await assert.rejects(installer.install(remote, { ...options, expectedManifestSha256: '0'.repeat(64) }), /Airplane mode/);
+  await assert.rejects(
+    installer.install(remote, { ...options, expectedManifestSha256: '0'.repeat(64) }),
+    /Airplane mode/
+  );
   server(t);
-  await assert.rejects(installer.install(remote, { ...options, expectedManifestSha256: '0'.repeat(64) }), /integrity/);
-  assert.equal((await installer.status(options.packageId))?.manifestSha256, options.expectedManifestSha256);
+  await assert.rejects(
+    installer.install(remote, { ...options, expectedManifestSha256: '0'.repeat(64) }),
+    /integrity/
+  );
+  assert.equal(
+    (await installer.status(options.packageId))?.manifestSha256,
+    options.expectedManifestSha256
+  );
 });
 
-test('corrupt and interrupted downloads never publish an installed package', async t => {
+test('corrupt and interrupted downloads never publish an installed package', async (t) => {
   server(t, manifest, new Uint8Array(contents.length));
   const installer = new PackageInstaller(environment());
-  await assert.rejects(installer.install(remote, { expectedManifestSha256: '0'.repeat(64) }), /integrity/);
+  await assert.rejects(
+    installer.install(remote, { expectedManifestSha256: '0'.repeat(64) }),
+    /integrity/
+  );
   assert.equal(await installer.status('voice-model@1'), null);
   await assert.rejects(installer.install(remote), /integrity/);
   assert.equal(await installer.status('voice-model@1'), null);
-  globalThis.fetch = async input => String(input).endsWith('manifest.json')
-    ? new Response(JSON.stringify(manifest)) : new Response(contents);
+  globalThis.fetch = async (input) =>
+    String(input).endsWith('manifest.json')
+      ? new Response(JSON.stringify(manifest))
+      : new Response(contents);
   const abort = new AbortController();
-  await assert.rejects(installer.install(remote, { signal: abort.signal, onProgress: progress => {
-    if (progress.receivedBytes) abort.abort();
-  } }), { name: 'AbortError' });
+  await assert.rejects(
+    installer.install(remote, {
+      signal: abort.signal,
+      onProgress: (progress) => {
+        if (progress.receivedBytes) abort.abort();
+      },
+    }),
+    { name: 'AbortError' }
+  );
   assert.equal(await installer.status('voice-model@1'), null);
   await installer.install(remote);
   assert.ok(await installer.status('voice-model@1'));
 });
 
-test('corrupted cache is detected on the next page and a retry repairs the package', async t => {
+test('corrupted cache is detected on the next page and a retry repairs the package', async (t) => {
   server(t);
   const env = environment();
   const installed = await new PackageInstaller(env).install(remote);
@@ -185,49 +246,103 @@ test('corrupted cache is detected on the next page and a retry repairs the packa
   const installer = new PackageInstaller(env);
   await assert.rejects(installer.status(installed.id), PackageDamagedError);
   await assert.rejects(installer.acquire(installed.id), PackageDamagedError);
-  assert.deepEqual((await installer.list()).map(entry => [entry.id, entry instanceof PackageDamagedError]), [[installed.id, true]]);
+  assert.deepEqual(
+    (await installer.list()).map((entry) => [entry.id, entry instanceof PackageDamagedError]),
+    [[installed.id, true]]
+  );
   await installer.install(remote);
   const lease = await installer.acquire(installed.id);
   assert.deepEqual(await lease.readAsset('model.bin'), contents);
   lease.release();
 });
 
-test('quota failure and failed upgrade preserve the previous installed version', async t => {
+test('quota failure and failed upgrade preserve the previous installed version', async (t) => {
   server(t);
   const env = environment();
   const installer = new PackageInstaller(env);
   await installer.install(remote);
   env.estimate = async () => ({ usage: 10, quota: 10 });
-  globalThis.fetch = async input => String(input).endsWith('manifest.json')
-    ? new Response(JSON.stringify({ ...manifest, version: '2' })) : new Response(contents);
+  globalThis.fetch = async (input) =>
+    String(input).endsWith('manifest.json')
+      ? new Response(JSON.stringify({ ...manifest, version: '2' }))
+      : new Response(contents);
   await assert.rejects(installer.install(remote), { name: 'QuotaExceededError' });
   assert.ok(await installer.status('voice-model@1'));
   assert.equal(await installer.status('voice-model@2'), null);
   assert.equal(await env.caches.has(packageCache('voice-model@2')), false);
 });
 
-test('an immutable package identity rejects different contents', async t => {
+test('an immutable package identity rejects different contents', async (t) => {
   server(t);
   const installer = new PackageInstaller(environment());
   await installer.install(remote);
-  globalThis.fetch = async () => new Response(JSON.stringify({ ...manifest, versions: { model: 'changed' } }));
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ ...manifest, versions: { model: 'changed' } }));
   await assert.rejects(installer.install(remote), /different contents/);
   assert.ok(await installer.status('voice-model@1'));
 });
 
 test('manifest validation rejects unsafe paths and allocation sizes', () => {
-  assert.throws(() => parseModelManifest({ ...manifest, assets: [{ ...manifest.assets[0], path: '../outside' }] }), /path/);
-  assert.throws(() => parseModelManifest({ ...manifest, assets: [{ ...manifest.assets[0], size_bytes: Infinity }] }), /size/);
-  assert.throws(() => parseShellManifest({ version: 'a'.repeat(64), files: [{ ...manifest.assets[0], path: '/app.js', size_bytes: -1 }] }), /size/);
+  assert.throws(
+    () =>
+      parseModelManifest({ ...manifest, assets: [{ ...manifest.assets[0], path: '../outside' }] }),
+    /path/
+  );
+  assert.throws(
+    () =>
+      parseModelManifest({
+        ...manifest,
+        assets: [{ ...manifest.assets[0], size_bytes: Infinity }],
+      }),
+    /size/
+  );
+  assert.throws(
+    () =>
+      parseShellManifest({
+        version: 'a'.repeat(64),
+        files: [{ ...manifest.assets[0], path: '/app.js', size_bytes: -1 }],
+      }),
+    /size/
+  );
 });
 
 test('sharded model files validate declared pieces and whole-file integrity', async () => {
   const half = Math.floor(contents.length / 2);
   const parts = [contents.slice(0, half), contents.slice(half)];
-  const assets = parts.map((part, index) => ({ path: `model.part${index}`, size_bytes: part.length, sha256: createHash('sha256').update(part).digest('hex') }));
-  const packageManifest = parseModelManifest({ ...manifest, assets, files: [{ ...manifest.assets[0], parts: assets.map(item => item.path) }] });
-  const lease = { manifest: packageManifest, readAsset: async (path: string) => parts[assets.findIndex(item => item.path === path)]! };
+  const assets = parts.map((part, index) => ({
+    path: `model.part${index}`,
+    size_bytes: part.length,
+    sha256: createHash('sha256').update(part).digest('hex'),
+  }));
+  const packageManifest = parseModelManifest({
+    ...manifest,
+    assets,
+    files: [{ ...manifest.assets[0], parts: assets.map((item) => item.path) }],
+  });
+  const lease = {
+    manifest: packageManifest,
+    readAsset: async (path: string) => parts[assets.findIndex((item) => item.path === path)]!,
+  };
   assert.deepEqual(await readPackageFile(lease, 'model.bin'), contents);
-  assert.throws(() => parseModelManifest({ ...packageManifest, files: [{ ...packageManifest.files![0], parts: ['undeclared'] }] }), /undeclared/);
-  await assert.rejects(readPackageFile({ ...lease, manifest: { ...packageManifest, files: [{ ...packageManifest.files![0]!, sha256: '0'.repeat(64) }] } }, 'model.bin'), /integrity/);
+  assert.throws(
+    () =>
+      parseModelManifest({
+        ...packageManifest,
+        files: [{ ...packageManifest.files![0], parts: ['undeclared'] }],
+      }),
+    /undeclared/
+  );
+  await assert.rejects(
+    readPackageFile(
+      {
+        ...lease,
+        manifest: {
+          ...packageManifest,
+          files: [{ ...packageManifest.files![0]!, sha256: '0'.repeat(64) }],
+        },
+      },
+      'model.bin'
+    ),
+    /integrity/
+  );
 });

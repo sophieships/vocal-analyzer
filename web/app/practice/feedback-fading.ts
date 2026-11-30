@@ -13,22 +13,23 @@ import type { PracticeState, PracticeUI } from './types';
 import { takeBusy } from './take-machine';
 
 export const FEEDBACK_CHOICES = [
-  { value: "guide", label: "Guide" },
-  { value: "glance", label: "Glance" },
-  { value: "blind", label: "Blind" },
+  { value: 'guide', label: 'Guide' },
+  { value: 'glance', label: 'Glance' },
+  { value: 'blind', label: 'Blind' },
 ] as const;
 
 // What each mode does, under the choice.
 const FEEDBACK_NOTES: Record<string, string> = {
-  guide: "Guide shows the number, your band and the trace while you speak. You can change this during a take.",
+  guide:
+    'Guide shows the number, your band and the trace while you speak. You can change this during a take.',
   glance: "Glance keeps the band's fill and hides the number. Press and hold to peek.",
-  blind: "Blind hides the gauge. You listen; the numbers wait for the recap.",
+  blind: 'Blind hides the gauge. You listen; the numbers wait for the recap.',
 };
 
 // The locked chip a stage that forces Blind shows in place of the feedback choice.
 export function blindForStageChip() {
-  const node = chip({ text: "Blind for this stage", icon: "lock" });
-  node.setAttribute("role", "note");
+  const node = chip({ text: 'Blind for this stage', icon: 'lock' });
+  node.setAttribute('role', 'note');
   return node;
 }
 
@@ -37,7 +38,7 @@ export function blindForStageChip() {
 export function savedFeedbackMode(prefs: Preferences | null) {
   const sd = prefs && prefs.surface_display && prefs.surface_display.practice;
   const mode = sd && sd.feedback_mode;
-  return SP && mode && SP.FEEDBACK_MODES.indexOf(mode) !== -1 ? mode : "guide";
+  return SP && mode && SP.FEEDBACK_MODES.indexOf(mode) !== -1 ? mode : 'guide';
 }
 
 export interface FeedbackFadingHost {
@@ -64,15 +65,17 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
   // segmented control. Stats keep accruing — only the visuals change.
   // `ending`: the take is being finished into its recap, which keeps the segment's display.
   function forcedFeedback(ending = false): 'blind' | 'guide' | null {
-    const feedback = (ending || takeBusy(state)) && state.take && host.machine()?.current().feedback;
+    const feedback =
+      (ending || takeBusy(state)) && state.take && host.machine()?.current().feedback;
     return feedback === 'hidden' ? 'blind' : feedback === 'shown' ? 'guide' : null;
   }
 
   function applyFeedbackMode() {
     if (!ui.main || !SP) return;
-    const effective = host.endingFeedback()
-      || SP.resolveFeedbackMode(state.feedbackMode, host.stageKind(), forcedFeedback());
-    ui.main.setAttribute("data-fb", effective);
+    const effective =
+      host.endingFeedback() ||
+      SP.resolveFeedbackMode(state.feedbackMode, host.stageKind(), forcedFeedback());
+    ui.main.setAttribute('data-fb', effective);
     const forced = forcedFeedback() !== null || SP.stageForcesBlind(host.stageKind());
     FEEDBACK_CHOICES.forEach(function (choice) {
       const btn = ui.feedbackButtons[choice.value];
@@ -82,16 +85,16 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
       // saved mode it will return to — a disabled Guide reading as pressed
       // told the user (and aria-pressed told their screen reader) the
       // opposite of what the gauges were doing.
-      btn.setAttribute("aria-pressed", choice.value === effective ? "true" : "false");
+      btn.setAttribute('aria-pressed', choice.value === effective ? 'true' : 'false');
       // A carryover stage locks the control to blind (ear-first by design).
       btn.disabled = forced;
-      btn.title = forced ? "This stage is always Blind." : "";
+      btn.title = forced ? 'This stage is always Blind.' : '';
     });
     if (modeChoice) {
       const stageLocked = SP.stageForcesBlind(host.stageKind());
       modeChoice.hidden = stageLocked;
       ui.feedbackLock.hidden = !stageLocked;
-      setText(ui.feedbackNote, FEEDBACK_NOTES[effective] ?? "");
+      setText(ui.feedbackNote, FEEDBACK_NOTES[effective] ?? '');
     }
     host.showMode(effective, forced);
   }
@@ -102,29 +105,43 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
   // resolves still lands and still PATCHes. The PATCH names ONLY feedback_mode —
   // the server merges per field, so this can never clobber another stored field.
   function setFeedbackMode(mode: string) {
-    if ((mode !== "guide" && mode !== "glance" && mode !== "blind") || mode === state.feedbackMode) return;
+    if ((mode !== 'guide' && mode !== 'glance' && mode !== 'blind') || mode === state.feedbackMode)
+      return;
     state.feedbackMode = mode;
     // A change during startup (the microphone prompt) applies to the take from its first frame.
     const machine = host.machine();
     if (machine && takeBusy(state)) {
-      machine.setFeedback(SP.resolveFeedbackMode(mode, host.stageKind()), state.liveTake?.client.captureClock.now() ?? 0);
+      machine.setFeedback(
+        SP.resolveFeedbackMode(mode, host.stageKind()),
+        state.liveTake?.client.captureClock.now() ?? 0
+      );
       host.persistExposure();
     }
     applyFeedbackMode();
     patchSurfaceDisplays(P, { practice: { feedback_mode: mode } }).catch(function (err) {
-      console.warn("Practice feedback mode failed to save", err);
+      console.warn('Practice feedback mode failed to save', err);
       host.setStatus("Couldn't save the feedback mode.");
     });
   }
 
   function feedbackControl() {
-    const control = modeChoice = segmented({ label: "Feedback", options: [...FEEDBACK_CHOICES], value: "guide", onChange: setFeedbackMode });
+    const control = (modeChoice = segmented({
+      label: 'Feedback',
+      options: [...FEEDBACK_CHOICES],
+      value: 'guide',
+      onChange: setFeedbackMode,
+    }));
     ui.feedbackButtons = {};
-    FEEDBACK_CHOICES.forEach(function (choice, i) { ui.feedbackButtons[choice.value] = control.children[i] as HTMLButtonElement; });
+    FEEDBACK_CHOICES.forEach(function (choice, i) {
+      ui.feedbackButtons[choice.value] = control.children[i] as HTMLButtonElement;
+    });
     ui.feedbackLock = blindForStageChip();
     ui.feedbackLock.hidden = true;
-    ui.feedbackNote = el("p", { class: "va-caption" });
-    return el("div", { class: "va-take-settings__feedback", children: [control, ui.feedbackLock, ui.feedbackNote] });
+    ui.feedbackNote = el('p', { class: 'va-caption' });
+    return el('div', {
+      class: 'va-take-settings__feedback',
+      children: [control, ui.feedbackLock, ui.feedbackNote],
+    });
   }
 
   return { forcedFeedback, applyFeedbackMode, feedbackControl, setFeedbackMode };

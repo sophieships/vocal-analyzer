@@ -5,21 +5,35 @@
 // by the jsdom flow cases (tests/web_golden/practice_flow_take_figures_cases.mjs).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, startPracticeTake } from './releases.mjs';
+import {
+  agreeToRuntimeDownload,
+  assembleRelease,
+  chooseFeminineReference,
+  site,
+  startPracticeTake,
+} from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
-test.afterAll(async () => { await server?.close(); });
-test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
+test.beforeAll(async () => {
+  server = await site(await assembleRelease({ pyodide: true }));
+});
+test.afterAll(async () => {
+  await server?.close();
+});
+test.beforeEach(async ({ context }) => {
+  await playTone(context, [[200, 1]]);
+});
 
-const transport = page => page.locator('#practice-view .va-transport');
-const pitch = page => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
-const fontSize = locator => locator.evaluate(node => getComputedStyle(node).fontSize);
+const transport = (page) => page.locator('#practice-view .va-transport');
+const pitch = (page) => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
+const fontSize = (locator) => locator.evaluate((node) => getComputedStyle(node).fontSize);
 
-test('on a desktop the transport records with the input level, the readout is 128 px, and Esc stops', async ({ page }) => {
+test('on a desktop the transport records with the input level, the readout is 128 px, and Esc stops', async ({
+  page,
+}) => {
   await skipWithoutFileSystem(page, server.url);
   await page.setViewportSize({ width: 1280, height: 900 });
   await startPracticeTake(page);
@@ -31,13 +45,20 @@ test('on a desktop the transport records with the input level, the readout is 12
   // follows the number by the 150 ms hold (PRACTICE.md decision 3).
   await expect(pitch(page).locator('.lg-name')).toBeHidden();
   await expect(pitch(page).locator('.va-status-pill')).toHaveText('inside your band');
-  const [value, pill] = await Promise.all(['.lg-value', '.va-status-pill'].map(part => pitch(page).locator(part).boundingBox()));
+  const [value, pill] = await Promise.all(
+    ['.lg-value', '.va-status-pill'].map((part) => pitch(page).locator(part).boundingBox())
+  );
   expect(pill.x).toBeGreaterThan(value.x + value.width);
   // The tone is Web Audio's sawtooth at a gain of 0.15. The built-in wave is band-limited and scaled
   // to a peak of 1, so its Gibbs overshoot (1.179 times the ideal sawtooth's peak) is scaled away:
   // its RMS is 0.15 / (sqrt(3) * 1.179), -22.7 dBFS, 17.3 dB above the meter's -40 dBFS floor of a
   // 40 dB span, 43% of it. The level is measured per frame, so it is read within a point.
-  const level = async () => parseFloat(await transport(page).locator('.va-transport__fill').evaluate(fill => fill.style.width));
+  const level = async () =>
+    parseFloat(
+      await transport(page)
+        .locator('.va-transport__fill')
+        .evaluate((fill) => fill.style.width)
+    );
   await expect.poll(level).toBeGreaterThanOrEqual(42);
   expect(await level()).toBeLessThanOrEqual(44);
   // The clock runs while the voice sounds; the jsdom flow cases time it.
@@ -47,7 +68,9 @@ test('on a desktop the transport records with the input level, the readout is 12
   await expect(transport(page)).not.toHaveAttribute('data-running');
 });
 
-test('on a phone the transport replaces the tab bar and the header shows the running exercise', async ({ page }) => {
+test('on a phone the transport replaces the tab bar and the header shows the running exercise', async ({
+  page,
+}) => {
   await skipWithoutFileSystem(page, server.url);
   await page.setViewportSize({ width: 390, height: 844 });
   await startPracticeTake(page);
@@ -68,7 +91,9 @@ test('on a phone the transport replaces the tab bar and the header shows the run
   // On a phone the pill sits under the number.
   await expect(pitch(page).locator('.lg-name')).toBeHidden();
   await expect(pitch(page).locator('.va-status-pill')).toHaveText('inside your band');
-  const [value, pill] = await Promise.all(['.lg-value', '.va-status-pill'].map(part => pitch(page).locator(part).boundingBox()));
+  const [value, pill] = await Promise.all(
+    ['.lg-value', '.va-status-pill'].map((part) => pitch(page).locator(part).boundingBox())
+  );
   expect(pill.y).toBeGreaterThanOrEqual(value.y + value.height);
   // The hollow median ring keeps out of the band's edge numbers at the plot's right whatever the
   // median, so it never shares a column with them.
@@ -83,22 +108,30 @@ test('on a phone the transport replaces the tab bar and the header shows the run
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 });
 
-test('Space pressed on the page, with no control focused, starts a take and Esc stops it', async ({ page }) => {
+test('Space pressed on the page, with no control focused, starts a take and Esc stops it', async ({
+  page,
+}) => {
   await skipWithoutFileSystem(page, server.url);
   await page.setViewportSize({ width: 1280, height: 900 });
   await chooseFeminineReference(page);
-  await page.evaluate(() => { location.hash = '#practice'; });
+  await page.evaluate(() => {
+    location.hash = '#practice';
+  });
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   const focusOnPage = async () => {
-    await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   };
   // On a device without the analyzer, Space asks first like Start; after the download the take
   // that Space asked for starts.
   await focusOnPage();
   await page.keyboard.press(' ');
-  expect(await agreeToRuntimeDownload(page, transport(page).getByText('Recording', { exact: true }))).toBe(true);
+  expect(
+    await agreeToRuntimeDownload(page, transport(page).getByText('Recording', { exact: true }))
+  ).toBe(true);
   await expect(transport(page).getByText('Recording', { exact: true })).toBeVisible();
   await expect(transport(page)).toHaveAttribute('data-running');
   // A take stopped before Practice hears its voice ends as No voice was heard, with no recap.

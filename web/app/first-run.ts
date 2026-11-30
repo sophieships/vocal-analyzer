@@ -11,7 +11,14 @@ import { brandMark } from './components/brand-mark';
 import { button } from './components/button';
 import { saveStatus } from './components/save-status';
 import { stepper } from './components/stepper';
-import { bandStep, chooseStep, privacyStep, startStep, type Step, type StepContext } from './first-run-steps';
+import {
+  bandStep,
+  chooseStep,
+  privacyStep,
+  startStep,
+  type Step,
+  type StepContext,
+} from './first-run-steps';
 import { saveChange, saveGoalProfile } from './settings-save';
 import { el } from './shared/dom-helpers';
 import { parseRoute } from './studio/routes';
@@ -39,8 +46,12 @@ const root = el('div', { class: 'va-first-run' });
 
 function context(): StepContext {
   return {
-    profiles: state.profiles, choice: state.choice,
-    choose(key) { state.choice = key; drawFooter(); },
+    profiles: state.profiles,
+    choice: state.choice,
+    choose(key) {
+      state.choice = key;
+      drawFooter();
+    },
     start: finish,
   };
 }
@@ -48,17 +59,31 @@ function context(): StepContext {
 // Draws the step and moves focus to its heading, so a screen reader starts each step at its top.
 function render() {
   const step = STEPS[state.step](context());
-  const heading = el('h1', { class: 'va-page va-first-run__heading', text: step.heading, attrs: { id: 'first-run-heading', tabindex: '-1' } });
+  const heading = el('h1', {
+    class: 'va-page va-first-run__heading',
+    text: step.heading,
+    attrs: { id: 'first-run-heading', tabindex: '-1' },
+  });
   root.replaceChildren(
-    el('div', { class: 'va-first-run__top', children: [
-      brandMark(32), el('span', { class: 'va-wordmark', text: 'Vocal Analyzer' }),
-      state.step < 3 ? button({ label: 'Skip setup', kind: 'quiet', onPress: skip }) : null,
-    ] }),
+    el('div', {
+      class: 'va-first-run__top',
+      children: [
+        brandMark(32),
+        el('span', { class: 'va-wordmark', text: 'Vocal Analyzer' }),
+        state.step < 3 ? button({ label: 'Skip setup', kind: 'quiet', onPress: skip }) : null,
+      ],
+    }),
     stepper({ label: 'Setup steps', steps: STEP_NAMES, current: state.step }),
-    el('section', { class: 'va-first-run__body', attrs: { 'aria-labelledby': 'first-run-heading' }, children: [
-      el('p', { class: 'va-caption', text: `Step ${state.step + 1} of ${STEPS.length}` }), heading, ...step.body,
-    ] }),
-    footer,
+    el('section', {
+      class: 'va-first-run__body',
+      attrs: { 'aria-labelledby': 'first-run-heading' },
+      children: [
+        el('p', { class: 'va-caption', text: `Step ${state.step + 1} of ${STEPS.length}` }),
+        heading,
+        ...step.body,
+      ],
+    }),
+    footer
   );
   drawFooter();
   window.scrollTo(0, 0);
@@ -68,17 +93,42 @@ function render() {
 // Continue is disabled, with the reason as its label, until a starting point is chosen.
 function drawFooter() {
   const waiting = state.step === 0 && !state.choice;
-  footer.replaceChildren(...[
-    state.step < 3 ? button({ label: waiting ? 'Choose a starting point to continue' : 'Continue', kind: 'primary',
-      disabled: waiting || state.busy, onPress: next }) : null,
-    state.step === 2 ? status.root : null,
-    state.step === 0 ? el('p', { class: 'va-caption', text: state.rerun ? 'Skipping keeps your profile as it is.'
-      : 'Skipping starts you on tracking only, with no bands.' }) : null,
-    state.step > 0 ? el('div', { class: 'va-first-run__links', children: [
-      button({ label: 'Back', kind: 'quiet', onPress: () => go(state.step - 1) }),
-      state.step === 3 ? button({ label: 'Go to Practice instead', kind: 'quiet', onPress: () => finish('practice') }) : null,
-    ] }) : null,
-  ].filter(node => node !== null));
+  footer.replaceChildren(
+    ...[
+      state.step < 3
+        ? button({
+            label: waiting ? 'Choose a starting point to continue' : 'Continue',
+            kind: 'primary',
+            disabled: waiting || state.busy,
+            onPress: next,
+          })
+        : null,
+      state.step === 2 ? status.root : null,
+      state.step === 0
+        ? el('p', {
+            class: 'va-caption',
+            text: state.rerun
+              ? 'Skipping keeps your profile as it is.'
+              : 'Skipping starts you on tracking only, with no bands.',
+          })
+        : null,
+      state.step > 0
+        ? el('div', {
+            class: 'va-first-run__links',
+            children: [
+              button({ label: 'Back', kind: 'quiet', onPress: () => go(state.step - 1) }),
+              state.step === 3
+                ? button({
+                    label: 'Go to Practice instead',
+                    kind: 'quiet',
+                    onPress: () => finish('practice'),
+                  })
+                : null,
+            ],
+          })
+        : null,
+    ].filter((node) => node !== null)
+  );
 }
 
 function go(step: number) {
@@ -89,13 +139,24 @@ function go(step: number) {
 // Leaving step 3 saves the profile, so Skip on steps 1–3 can still start on tracking only.
 function next() {
   if (state.step < 2) return go(state.step + 1);
-  const name = state.profiles.find(profile => profile.key === state.choice)?.display_name;
+  const name = state.profiles.find((profile) => profile.key === state.choice)?.display_name;
   // The footer shows whether the profile is saving: busy while it is, idle again after a failure.
   void saveChange(status, {
-    value: true, read: () => state.busy,
-    show(busy) { state.busy = busy; drawFooter(); },
-    save: () => saveGoalProfile(state.choice).then(() => { state.busy = false; go(3); }),
-    inEffect: () => state.rerun ? 'Your profile is unchanged.' : `${name} is not saved yet; you are on tracking only.`,
+    value: true,
+    read: () => state.busy,
+    show(busy) {
+      state.busy = busy;
+      drawFooter();
+    },
+    save: () =>
+      saveGoalProfile(state.choice).then(() => {
+        state.busy = false;
+        go(3);
+      }),
+    inEffect: () =>
+      state.rerun
+        ? 'Your profile is unchanged.'
+        : `${name} is not saved yet; you are on tracking only.`,
   });
 }
 
@@ -104,9 +165,14 @@ function skip() {
   if (state.busy) return;
   state.busy = true;
   writeViewState(SKIPPED_KEY, 'skipped');
-  void saveGoalProfile(TRACKING_ONLY).catch((error: unknown) => {
-    console.warn('First run: tracking only did not save; this browser skips setup all the same.', error);
-  }).then(() => finish('practice'));
+  void saveGoalProfile(TRACKING_ONLY)
+    .catch((error: unknown) => {
+      console.warn(
+        'First run: tracking only did not save; this browser skips setup all the same.',
+        error
+      );
+    })
+    .then(() => finish('practice'));
 }
 
 function finish(route: string) {
@@ -122,24 +188,37 @@ function finish(route: string) {
 
 /** Opens first run at step 1. From Settings (`rerun`), the saved profile starts chosen. */
 export function openFirstRun(rerun = false): Promise<void> {
-  return Promise.all([application.getConfig(), application.getProfiles()]).then(([config, list]) => {
-    Object.assign(state, {
-      step: 0, busy: false, rerun, returnTo: parseRoute().route, profiles: list.profiles,
-      choice: rerun && config.goal_profile_chosen ? config.goal_profile : '',
-    });
-    status.clear();
-    document.documentElement.dataset.firstRun = '';
-    document.body.append(root);
-    render();
-  });
+  return Promise.all([application.getConfig(), application.getProfiles()]).then(
+    ([config, list]) => {
+      Object.assign(state, {
+        step: 0,
+        busy: false,
+        rerun,
+        returnTo: parseRoute().route,
+        profiles: list.profiles,
+        choice: rerun && config.goal_profile_chosen ? config.goal_profile : '',
+      });
+      status.clear();
+      document.documentElement.dataset.firstRun = '';
+      document.body.append(root);
+      render();
+    }
+  );
 }
 
 /** Opens first run when the app starts for someone with no goal profile chosen, except at the sample's link. */
 export function startFirstRun(): Promise<void> {
-  return application.getConfig().then((config) => {
-    const asked = window.location.hash !== '#' + SAMPLE_ROUTE && !config.goal_profile_chosen && config.goal_profile_origin !== 'legacy_default' && readViewState(SKIPPED_KEY) !== 'skipped';
-    return asked ? openFirstRun() : undefined;
-  }).catch((error: unknown) => {
-    console.warn('First run did not open: the settings or profiles could not be read.', error);
-  });
+  return application
+    .getConfig()
+    .then((config) => {
+      const asked =
+        window.location.hash !== '#' + SAMPLE_ROUTE &&
+        !config.goal_profile_chosen &&
+        config.goal_profile_origin !== 'legacy_default' &&
+        readViewState(SKIPPED_KEY) !== 'skipped';
+      return asked ? openFirstRun() : undefined;
+    })
+    .catch((error: unknown) => {
+      console.warn('First run did not open: the settings or profiles could not be read.', error);
+    });
 }

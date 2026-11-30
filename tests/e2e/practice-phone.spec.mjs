@@ -3,28 +3,45 @@
 // The running take hears a microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, openTakeSettings, site, agreeToRuntimeDownload, takeLogged } from './releases.mjs';
+import {
+  assembleRelease,
+  chooseChipOption,
+  chooseFeminineReference,
+  openTakeSettings,
+  site,
+  agreeToRuntimeDownload,
+  takeLogged,
+} from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
-test.afterAll(async () => { await server?.close(); });
-test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
+test.beforeAll(async () => {
+  server = await site(await assembleRelease({ pyodide: true }));
+});
+test.afterAll(async () => {
+  await server?.close();
+});
+test.beforeEach(async ({ context }) => {
+  await playTone(context, [[200, 1]]);
+});
 
 // The first live gauge lies wholly inside the viewport and the page has not scrolled.
 async function expectGaugeOnFirstScreen(page) {
   const gauge = page.locator('#practice-view .va-gauge').first();
   await expect(gauge).toBeVisible();
   const box = await gauge.boundingBox();
-  const { scrollY, innerHeight } = await page.evaluate(() => ({ scrollY: window.scrollY, innerHeight: window.innerHeight }));
+  const { scrollY, innerHeight } = await page.evaluate(() => ({
+    scrollY: window.scrollY,
+    innerHeight: window.innerHeight,
+  }));
   expect(scrollY).toBe(0);
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(innerHeight);
 }
 
-const transportButtons = page => page.getByRole('button', { name: /^(Start|Stop)$/ });
+const transportButtons = (page) => page.getByRole('button', { name: /^(Start|Stop)$/ });
 
 test('idle, the gauge is on the first screen beside one Start button', async ({ page }) => {
   await skipWithoutFileSystem(page, server.url);
@@ -42,12 +59,20 @@ test('idle, the gauge is on the first screen beside one Start button', async ({ 
   expect(guide.y - (label.y + label.height)).toBeLessThan(16);
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
   expect(overflow).toBe(0);
 });
 
-test('a running take keeps the gauge on the first screen, folds the exercise picker away and restores it on Stop', async ({ page, browserName }) => {
-  test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+test('a running take keeps the gauge on the first screen, folds the exercise picker away and restores it on Stop', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName === 'webkit',
+    'Playwright WebKit cannot open the application store and package cache together'
+  );
   await page.goto(`${server.url}#practice`);
   await chooseFeminineReference(page);
   const start = page.getByRole('button', { name: 'Start', exact: true });
@@ -81,7 +106,10 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeHidden();
 });
 
-test('Tab moves through Practice in the order the controls appear on screen', async ({ browserName, page }) => {
+test('Tab moves through Practice in the order the controls appear on screen', async ({
+  browserName,
+  page,
+}) => {
   // WebKit on macOS follows Safari: Tab skips buttons and Option-Tab reaches them.
   const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
   await page.goto(`${server.url}#practice`);
@@ -98,7 +126,13 @@ test('Tab moves through Practice in the order the controls appear on screen', as
       return true;
     });
     if (!inView) break;
-    reached.push(await page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim()));
+    reached.push(
+      await page.evaluate(
+        () =>
+          document.activeElement.getAttribute('aria-label') ??
+          document.activeElement.textContent.trim()
+      )
+    );
     await page.keyboard.press(tab);
   }
   expect(reached).toEqual(expect.arrayContaining(['Explain pitch', 'Start', 'Take settings']));
@@ -108,19 +142,25 @@ test('Tab moves through Practice in the order the controls appear on screen', as
     window.scrollTo({ top: 0, behavior: 'instant' });
     const stops = [...document.querySelectorAll('[data-tab-stop]')]
       .sort((a, b) => Number(a.dataset.tabStop) - Number(b.dataset.tabStop))
-      .map(node => ({ name: node.getAttribute('aria-label') ?? node.textContent.trim(), box: node.getBoundingClientRect() }));
+      .map((node) => ({
+        name: node.getAttribute('aria-label') ?? node.textContent.trim(),
+        box: node.getBoundingClientRect(),
+      }));
     const problems = [];
     for (let index = 1; index < stops.length; index += 1) {
       const [before, after] = [stops[index - 1], stops[index]];
       const sameRow = after.box.top < before.box.bottom && before.box.top < after.box.bottom;
-      if (sameRow ? after.box.left < before.box.left : after.box.top < before.box.top) problems.push(`${after.name} after ${before.name}`);
+      if (sameRow ? after.box.left < before.box.left : after.box.top < before.box.top)
+        problems.push(`${after.name} after ${before.name}`);
     }
     return problems;
   });
   expect(outOfOrder).toEqual([]);
 });
 
-test('a control keeps focus when the window turns wider than a phone and back', async ({ page }) => {
+test('a control keeps focus when the window turns wider than a phone and back', async ({
+  page,
+}) => {
   await page.goto(`${server.url}#practice`);
   const settings = page.getByRole('button', { name: 'Take settings', exact: true });
   await settings.focus();

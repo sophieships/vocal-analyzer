@@ -3,17 +3,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deferred, drain } from './practice-registry-fixture.mjs';
-import { decision, extras, library, qualifyingTake, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import {
+  decision,
+  extras,
+  library,
+  qualifyingTake,
+  reveal,
+  setup,
+  sing,
+} from './practice-pitch-target-fixture.mjs';
 
 // Constant pitch scores within ±115 cents; the goal band is 165–255 Hz.
-const corridor = (anchor, pitch = { anchor }) =>
-  ({ anchor, source: 'saved', goal: [165, 255], pitch, exercise: 'constant-pitch' });
+const corridor = (anchor, pitch = { anchor }) => ({
+  anchor,
+  source: 'saved',
+  goal: [165, 255],
+  pitch,
+  exercise: 'constant-pitch',
+});
 
 // Each case: the saved anchor, and the anchor a qualifying take (median 0, 80% within) saves.
 // 150 Hz steps up toward the band, 150 · 2^(50/1200) = 154.3953, saved to 0.1 Hz as 154.4.
 // 300 Hz steps down toward it, 300 · 2^(−50/1200) = 291.4596, saved as 291.5.
-for (const [start, saved] of [[150, 154.4], [300, 291.5]]) {
-  test(`a qualifying take from ${start} Hz saves the step as ${saved} Hz`, async t => {
+for (const [start, saved] of [
+  [150, 154.4],
+  [300, 291.5],
+]) {
+  test(`a qualifying take from ${start} Hz saves the step as ${saved} Hz`, async (t) => {
     const c = await setup(t, corridor(start));
     await qualifyingTake(c, 'take-1');
     await reveal(c);
@@ -22,11 +38,14 @@ for (const [start, saved] of [[150, 154.4], [300, 291.5]]) {
     await drain();
     assert.equal(c.patches.length, 1);
     assert.equal(c.patches[0].target_overrides.pitch.anchor, saved);
-    assert.equal(JSON.parse(c.patches[0].target_overrides.pitch.step_context).initial_anchor_hz, start);
+    assert.equal(
+      JSON.parse(c.patches[0].target_overrides.pitch.step_context).initial_anchor_hz,
+      start
+    );
   });
 }
 
-test('after a reload, a retreat from 154.4 Hz returns to the initial 150 Hz and keeps it as the initial bound', async t => {
+test('after a reload, a retreat from 154.4 Hz returns to the initial 150 Hz and keeps it as the initial bound', async (t) => {
   const first = await setup(t, corridor(150));
   await qualifyingTake(first, 'take-1');
   await reveal(first);
@@ -56,24 +75,30 @@ test('after a reload, a retreat from 154.4 Hz returns to the initial 150 Hz and 
   assert.equal(JSON.parse(retreated.step_context).initial_anchor_hz, 150);
 });
 
-test('a band edit during the recap cancels the pending step', async t => {
+test('a band edit during the recap cancels the pending step', async (t) => {
   const c = await setup(t);
   await qualifyingTake(c, 'take-1');
   await reveal(c);
   assert.match(decision(c), /Next take: target steps up to 185\.3 Hz when you save/);
   await c.M.prefs.patch({ target_overrides: { pitch: { low: 210, high: 270 } } });
   await drain();
-  assert.match(decision(c), /Your band or anchor changed during this take, so the next target is not moved/);
+  assert.match(
+    decision(c),
+    /Your band or anchor changed during this take, so the next target is not moved/
+  );
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 210, high: 270 } } }]);
 });
 
-test('Start stays locked while the step is being written', async t => {
+test('Start stays locked while the step is being written', async (t) => {
   const c = await setup(t);
   const write = deferred();
   const patch = c.M.application.patchPreferences;
-  c.M.application.patchPreferences = async body => { await write.promise; return patch(body); };
+  c.M.application.patchPreferences = async (body) => {
+    await write.promise;
+    return patch(body);
+  };
   await qualifyingTake(c, 'take-1');
   await reveal(c);
   c.library = library(185.3, 'saved');

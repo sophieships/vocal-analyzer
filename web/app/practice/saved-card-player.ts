@@ -13,14 +13,18 @@ export function savedCardPlayer() {
   // Each attach gets its own element, so a load that `signal` ended can never touch a later one.
   let audio: AudioController | null = null;
   const strip = player({
-    clock: seconds => clock(seconds) ?? '0:00',
+    clock: (seconds) => clock(seconds) ?? '0:00',
     keyTime: seekTimeFromKey,
     inline: true,
     onToggle() {
       const playing = audio;
-      playing?.toggle().catch(() => { if (audio === playing) strip.setPlaying(false); });
+      playing?.toggle().catch(() => {
+        if (audio === playing) strip.setPlaying(false);
+      });
     },
-    onSeek(seconds) { audio?.seek(seconds); },
+    onSeek(seconds) {
+      audio?.seek(seconds);
+    },
   });
   // The card is a status region, announced whole when it changes; the player's own region is off,
   // so its ticking clock does not announce the card again.
@@ -35,7 +39,7 @@ export function savedCardPlayer() {
     const next = new AudioController();
     audio = next;
     next.onTimeUpdate(() => strip.setTime(next.currentTime, next.duration));
-    next.onPlayingChange(playing => strip.setPlaying(playing));
+    next.onPlayingChange((playing) => strip.setPlaying(playing));
     next.onEnded(() => strip.setPlaying(false));
     const detach = () => {
       if (audio !== next) return;

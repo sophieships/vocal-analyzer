@@ -1,5 +1,5 @@
-import {forgetLibraryScroll, showLibrary, showReading} from './library-scroll';
-import {studioLibrary} from './studio-library';
+import { forgetLibraryScroll, showLibrary, showReading } from './library-scroll';
+import { studioLibrary } from './studio-library';
 
 /**
  * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>. Below
@@ -13,7 +13,11 @@ import {studioLibrary} from './studio-library';
  */
 export function studioPages(dashboard: HTMLElement, library: HTMLElement, isActive: () => boolean) {
   let shown: 'library' | 'report' | null = null;
-  return function setStudioPage(page: 'library' | 'report', sessionId: string | null, open: string | null): boolean | null {
+  return function setStudioPage(
+    page: 'library' | 'report',
+    sessionId: string | null,
+    open: string | null
+  ): boolean | null {
     if (shown === page) return null;
     shown = page;
     dashboard.dataset.studioPage = page;
@@ -23,7 +27,7 @@ export function studioPages(dashboard: HTMLElement, library: HTMLElement, isActi
     }
     if (page === 'report') return showReading(open);
     const kept = showLibrary(library);
-    if (sessionId) studioLibrary.focusRow(sessionId, {preventScroll: kept});
+    if (sessionId) studioLibrary.focusRow(sessionId, { preventScroll: kept });
     return null;
   };
 }

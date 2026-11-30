@@ -20,7 +20,9 @@ async function openFirstRun(page) {
 }
 
 async function expectFits(page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
   expect(overflow).toBe(0);
   // The Switch draws a 28 px track and takes presses over 44 px around it (controls.css).
   for (const control of await page.locator('.va-first-run button:not([role="switch"])').all()) {
@@ -35,17 +37,25 @@ async function continueTo(page, heading) {
   await expectFits(page);
 }
 
-test('a new profile chooses its starting point in four steps and opens Practice ready', async ({ page }) => {
+test('a new profile chooses its starting point in four steps and opens Practice ready', async ({
+  page,
+}) => {
   await openFirstRun(page);
   await expectFits(page);
-  await expect(page.getByRole('button', { name: 'Choose a starting point to continue' })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Choose a starting point to continue' })
+  ).toBeDisabled();
   await page.getByRole('radio', { name: 'Feminine reference' }).click();
 
   await continueTo(page, 'How your band reads');
   await expect(page.locator('.va-first-run__examples .va-band-scale')).toHaveCount(2);
 
   await continueTo(page, 'Your voice stays in this browser');
-  await expect(page.getByText('Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.'
+    )
+  ).toBeVisible();
 
   await continueTo(page, 'Where would you like to start?');
   await expect(page.getByRole('button', { name: 'Skip setup' })).toHaveCount(0);
@@ -60,8 +70,13 @@ test('a new profile chooses its starting point in four steps and opens Practice 
   // The choice saved: a reload opens Practice, and Settings shows the profile chosen.
   await page.reload();
   await expect(page.locator('.va-first-run')).toHaveCount(0);
-  await page.evaluate(() => { location.hash = '#settings'; });
-  await expect(page.getByRole('radio', { name: 'Feminine reference' })).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(() => {
+    location.hash = '#settings';
+  });
+  await expect(page.getByRole('radio', { name: 'Feminine reference' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
 });
 
 test('Skip setup starts on tracking only and opens Practice', async ({ page }) => {
@@ -71,14 +86,23 @@ test('Skip setup starts on tracking only and opens Practice', async ({ page }) =
   await page.getByRole('button', { name: 'Skip setup' }).click();
 
   await expect(page.locator('.va-first-run')).toHaveCount(0);
-  await expect(page.locator('#practice-view').getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+  await expect(
+    page.locator('#practice-view').getByRole('button', { name: 'Start', exact: true })
+  ).toBeVisible();
   await expect(page.locator('body > nav.va-tabbar')).toBeVisible();
 
   await page.reload();
-  await expect(page.locator('#practice-view').getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+  await expect(
+    page.locator('#practice-view').getByRole('button', { name: 'Start', exact: true })
+  ).toBeVisible();
   await expect(page.locator('.va-first-run')).toHaveCount(0);
-  await page.evaluate(() => { location.hash = '#settings'; });
-  await expect(page.getByRole('radio', { name: 'Tracking only' })).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(() => {
+    location.hash = '#settings';
+  });
+  await expect(page.getByRole('radio', { name: 'Tracking only' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
 });
 
 test('Analyze a recording opens Recordings with its file picker', async ({ page }) => {

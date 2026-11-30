@@ -18,10 +18,19 @@ interface EditorProps {
 }
 
 // Browsers without `field-sizing` grow the text to its lines by hand.
-const sizesItself = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
+const sizesItself =
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('field-sizing', 'content');
 
-export function rowEditor(props: EditorProps): { input: HTMLTextAreaElement; place(caret: number): void } {
-  const input = el('textarea', { class: 'va-trow__input', attrs: { rows: 1, 'aria-label': props.label, spellcheck: 'true' } });
+export function rowEditor(props: EditorProps): {
+  input: HTMLTextAreaElement;
+  place(caret: number): void;
+} {
+  const input = el('textarea', {
+    class: 'va-trow__input',
+    attrs: { rows: 1, 'aria-label': props.label, spellcheck: 'true' },
+  });
   input.value = props.text;
   const fit = () => {
     if (sizesItself) return;
@@ -29,7 +38,7 @@ export function rowEditor(props: EditorProps): { input: HTMLTextAreaElement; pla
     input.style.height = input.scrollHeight + 'px';
   };
   input.addEventListener('input', fit);
-  input.addEventListener('keydown', event => {
+  input.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
     if (event.key === 'Enter') {
       event.preventDefault();

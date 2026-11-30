@@ -15,7 +15,15 @@ export interface AudioArtifact {
 export function audioArtifact(blob: Blob): AudioArtifact {
   const url = URL.createObjectURL(blob);
   let released = false;
-  return {url, release() { if (!released) {released = true; URL.revokeObjectURL(url);} }};
+  return {
+    url,
+    release() {
+      if (!released) {
+        released = true;
+        URL.revokeObjectURL(url);
+      }
+    },
+  };
 }
 export type LiveEvent =
   | { type: 'started'; config: Contracts['RealtimeConfig'] }
@@ -37,7 +45,11 @@ export interface LiveCapture extends Subscription {
 }
 export type TranscriptSource = 'whisper' | 'edited';
 /** One word as the person typed it, with the span in seconds of the row they typed it into. */
-export interface TypedWord { text: string; start?: number; end?: number }
+export interface TypedWord {
+  text: string;
+  start?: number;
+  end?: number;
+}
 
 export interface ApplicationOperations {
   getTargets(): Promise<Contracts['Targets']>;
@@ -48,7 +60,7 @@ export interface ApplicationOperations {
   getExercises(runtimeUsable: () => Promise<boolean>): Promise<Contracts['ExerciseLibrary']>;
   listPracticeRecords(): Promise<Contracts['PracticeRecordList']>;
   createPracticeRecord(
-    record: Contracts['PracticeRecordCreate'],
+    record: Contracts['PracticeRecordCreate']
   ): Promise<Contracts['PracticeRecord']>;
   deletePracticeRecord(id: string): Promise<void>;
   listReferences(): Promise<Contracts['ReferenceList']>;
@@ -64,7 +76,11 @@ export interface ApplicationOperations {
   getBenchmarkResults(id: string): Promise<Contracts['BenchmarkPayload']>;
   getBenchmarkPerformance(): Promise<Contracts['BenchmarkPayload']>;
   getBenchmarkTolerances(): Promise<Contracts['BenchmarkPayload']>;
-  compareBenchmarks(metric: string, runIds: string[], entryId?: string): Promise<Contracts['BenchmarkPayload']>;
+  compareBenchmarks(
+    metric: string,
+    runIds: string[],
+    entryId?: string
+  ): Promise<Contracts['BenchmarkPayload']>;
   getConfig(): Promise<Contracts['AppConfig']>;
   updateConfig(update: Contracts['ConfigUpdate']): Promise<Contracts['AppConfig']>;
   getCapabilities(): Promise<{
@@ -86,17 +102,35 @@ export interface ApplicationOperations {
   deleteSession(id: string): Promise<void>;
   sessionAudio(id: string, signal?: AbortSignal): Promise<AudioArtifact>;
   jobAudio(id: string): Promise<AudioArtifact>;
-  finalizeRecording(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string): Promise<Contracts['JobAccepted']>;
+  finalizeRecording(
+    file: File,
+    settings: AnalysisSettings,
+    mode: 'hold' | 'analyze',
+    label?: string,
+    recordId?: string
+  ): Promise<Contracts['JobAccepted']>;
   /** `original` is the file the person chose when `file` is cut from it; the browser records its SHA-256 as the analysis input. */
-  startAnalysis(file: File, settings: AnalysisSettings, original?: File): Promise<Contracts['JobAccepted']>;
+  startAnalysis(
+    file: File,
+    settings: AnalysisSettings,
+    original?: File
+  ): Promise<Contracts['JobAccepted']>;
   /** `transcriptSource` "edited" analyzes with the session's edited transcript instead of Whisper's words. */
-  rerunSession(id: string, settings: AnalysisSettings, transcriptSource?: TranscriptSource): Promise<Contracts['JobAccepted']>;
+  rerunSession(
+    id: string,
+    settings: AnalysisSettings,
+    transcriptSource?: TranscriptSource
+  ): Promise<Contracts['JobAccepted']>;
   /**
    * Replaces a session's edited transcript with `words`, in order, and returns what was stored. The
    * browser build times the words with the analysis runtime; `runtimeUsable` says whether it may be
    * used, and false rejects with `CANCELLED` and stores nothing.
    */
-  putSessionTranscript(id: string, words: TypedWord[], runtimeUsable: () => Promise<boolean>): Promise<Contracts['EditedTranscript']>;
+  putSessionTranscript(
+    id: string,
+    words: TypedWord[],
+    runtimeUsable: () => Promise<boolean>
+  ): Promise<Contracts['EditedTranscript']>;
   submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;
   /** Queued and running analyses, including jobs started by another page. */
   listActiveJobs(): Promise<Contracts['ActiveJobList']>;
@@ -105,13 +139,13 @@ export interface ApplicationOperations {
   watchJob(
     id: string,
     onEvent: (event: JobEvent) => void,
-    options?: { maxReconnects?: number },
+    options?: { maxReconnects?: number }
   ): Subscription;
   cancelJob(id: string): Promise<void>;
   startLive(
     config: Contracts['RealtimeStart'],
     onEvent: (event: LiveEvent) => void,
     finalize?: { mode: 'hold'; label?: string; record_id?: string },
-    settings?: AnalysisSettings,
+    settings?: AnalysisSettings
   ): LiveCapture;
 }

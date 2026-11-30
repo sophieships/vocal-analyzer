@@ -3,7 +3,12 @@
 // way a browser does while the library is still short.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { forgetLibraryScroll, leaveLibrary, showLibrary, showReading } from '../../web/app/studio/library-scroll';
+import {
+  forgetLibraryScroll,
+  leaveLibrary,
+  showLibrary,
+  showReading,
+} from '../../web/app/studio/library-scroll';
 
 const listeners = new Map<string, Set<() => void>>();
 let observers: Array<{ grow(): void; disconnected: boolean }> = [];
@@ -12,21 +17,42 @@ let timers: Array<() => void> = [];
 
 Object.assign(globalThis, {
   window: {
-    get scrollY() { return page.scrollY; },
-    scrollTo({ top }: { top: number }) { page.scrollY = Math.min(top, page.height); },
+    get scrollY() {
+      return page.scrollY;
+    },
+    scrollTo({ top }: { top: number }) {
+      page.scrollY = Math.min(top, page.height);
+    },
     addEventListener(type: string, fn: () => void) {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type)!.add(fn);
     },
-    removeEventListener(type: string, fn: () => void) { listeners.get(type)?.delete(fn); },
-    setTimeout(fn: () => void) { timers.push(fn); return timers.length; },
-    clearTimeout(id: number) { timers[id - 1] = () => {}; },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn);
+    },
+    setTimeout(fn: () => void) {
+      timers.push(fn);
+      return timers.length;
+    },
+    clearTimeout(id: number) {
+      timers[id - 1] = () => {};
+    },
   },
   ResizeObserver: class {
     constructor(callback: () => void) {
-      const self = { disconnected: false, grow: () => { if (!self.disconnected) callback(); } };
+      const self = {
+        disconnected: false,
+        grow: () => {
+          if (!self.disconnected) callback();
+        },
+      };
       observers.push(self);
-      Object.assign(this, { observe() {}, disconnect() { self.disconnected = true; } });
+      Object.assign(this, {
+        observe() {},
+        disconnect() {
+          self.disconnected = true;
+        },
+      });
     }
   },
 });
@@ -39,7 +65,10 @@ function reset(height: number) {
   timers = [];
   listeners.clear();
 }
-const grow = (height: number) => { page.height = height; observers.forEach(o => o.grow()); };
+const grow = (height: number) => {
+  page.height = height;
+  observers.forEach((o) => o.grow());
+};
 // A row at `top` opens its reading; Back then finds the library `height` tall.
 function backFrom(top: number, height: number) {
   page.height = Math.max(page.height, top);
@@ -74,7 +103,7 @@ test('a library already laid out is restored at once and nothing keeps watching 
 test('the reader scrolling first, or the reading opening again, stops the restore', () => {
   reset(885);
   backFrom(1171, 885);
-  listeners.get('wheel')!.forEach(fn => fn());
+  listeners.get('wheel')!.forEach((fn) => fn());
   page.scrollY = 300;
   grow(2400);
   assert.equal(page.scrollY, 300);
@@ -90,7 +119,7 @@ test('the reader scrolling first, or the reading opening again, stops the restor
 test('a library that never grows enough stops being watched after the time limit', () => {
   reset(885);
   backFrom(1171, 885);
-  timers.forEach(fn => fn());
+  timers.forEach((fn) => fn());
   page.scrollY = 0;
   grow(2400);
   assert.equal(page.scrollY, 0);

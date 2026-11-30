@@ -11,21 +11,35 @@ import { SPEECH_REPORT, backupFile } from './seed.mjs';
 let app;
 
 test.beforeAll(async ({ browserName, request }) => {
-  test.skip(browserName !== 'chromium', 'Presenting a reading again works the same in every engine');
+  test.skip(
+    browserName !== 'chromium',
+    'Presenting a reading again works the same in every engine'
+  );
   test.setTimeout(240_000);
   app = await startInstalledApp();
-  const take = { id: 'take-1', filename: 'take-1.wav', label: null,
-    timestamp: '2026-10-01T10:00:00.000Z', has_audio: true, result: SPEECH_REPORT };
-  const restored = await request.post(`${app.origin}/api/v1/backup/restore`,
-    { multipart: { file: backupFile([take], { audio: true }) } });
+  const take = {
+    id: 'take-1',
+    filename: 'take-1.wav',
+    label: null,
+    timestamp: '2026-10-01T10:00:00.000Z',
+    has_audio: true,
+    result: SPEECH_REPORT,
+  };
+  const restored = await request.post(`${app.origin}/api/v1/backup/restore`, {
+    multipart: { file: backupFile([take], { audio: true }) },
+  });
   expect(restored.status()).toBe(200);
   // The feminine reference's resonance band is 1175-1300 Hz. Chosen here, so the test's one visit
   // to Settings is its first: each visit draws the band editors again once the recordings load.
-  const goal = await request.put(`${app.origin}/api/v1/config`, { data: { goal_profile: 'feminine_reference' } });
+  const goal = await request.put(`${app.origin}/api/v1/config`, {
+    data: { goal_profile: 'feminine_reference' },
+  });
   expect(goal.status()).toBe(200);
 });
 
-test.afterAll(async () => { await app?.close(); });
+test.afterAll(async () => {
+  await app?.close();
+});
 
 test('a band edited in Settings redraws the reading left open in Recordings', async ({ page }) => {
   await page.goto(`${app.origin}#recordings/take-1`);

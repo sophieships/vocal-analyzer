@@ -16,7 +16,8 @@ export interface BandLineView {
 }
 
 /** A pitch band as Practice prints it, e.g. "165–255 Hz". */
-export const bandText = (band: { low: number; high: number }) => Math.round(band.low) + '–' + Math.round(band.high) + ' Hz';
+export const bandText = (band: { low: number; high: number }) =>
+  Math.round(band.low) + '–' + Math.round(band.high) + ' Hz';
 
 /** The goal band's value: "—" until the targets first load, then the band, "Couldn't load" or "No band". */
 export function bandValue(view: Pick<BandLineView, 'band' | 'loaded' | 'loadFailed'>) {
@@ -29,12 +30,23 @@ export function bandValue(view: Pick<BandLineView, 'band' | 'loaded' | 'loadFail
 export function bandLine() {
   const label = el('span', { class: 'va-band-line__label', text: 'Your band' });
   const value = el('span', { class: 'va-band-line__value', text: '—' });
-  const root = el('p', { class: 'va-band-line lg-note', attrs: { 'data-when': 'idle armed' }, children: [
-    label, value,
-    el('a', { class: 'va-link va-band-line__edit', text: 'Edit', attrs: { href: '#settings', 'aria-label': 'Edit your pitch band' } }),
-  ] });
+  const root = el('p', {
+    class: 'va-band-line lg-note',
+    attrs: { 'data-when': 'idle armed' },
+    children: [
+      label,
+      value,
+      el('a', {
+        class: 'va-link va-band-line__edit',
+        text: 'Edit',
+        attrs: { href: '#settings', 'aria-label': 'Edit your pitch band' },
+      }),
+    ],
+  });
   return {
-    root, label, value,
+    root,
+    label,
+    value,
     render(view: BandLineView) {
       if (!view.loaded && !view.loadFailed) return;
       label.hidden = !view.band;

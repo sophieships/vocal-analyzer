@@ -7,7 +7,9 @@ import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ baseURL: process.env.E2E_ORIGIN, timezoneId: 'America/New_York' });
 
-test('a weekly practice reminder downloads as a recurring event at the chosen time', async ({ page }) => {
+test('a weekly practice reminder downloads as a recurring event at the chosen time', async ({
+  page,
+}) => {
   await skipWithoutFileSystem(page);
   // Wednesday 14 October 2026, 09:00 in New York; the next Friday is the 16th.
   await page.clock.setFixedTime(new Date('2026-10-14T13:00:00Z'));
@@ -24,10 +26,14 @@ test('a weekly practice reminder downloads as a recurring event at the chosen ti
   expect(ics).toContain('\r\nTZID:America/New_York\r\n');
   expect(ics).toContain('\r\nDTSTART;TZID=America/New_York:20261016T073000\r\n');
   expect(ics).toContain('\r\nRRULE:FREQ=WEEKLY;BYDAY=FR\r\n');
-  await expect(page.getByRole('status').filter({ hasText: 'Open the downloaded file' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Open the downloaded file' })
+  ).toBeVisible();
 });
 
-test('at tablet width and 200% text the reminder controls stay inside the page', async ({ page }) => {
+test('at tablet width and 200% text the reminder controls stay inside the page', async ({
+  page,
+}) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto('/#settings');

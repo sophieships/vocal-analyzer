@@ -15,7 +15,10 @@ for (const theme of ['dark', 'light']) {
     const [r, g, b] = parseColor(tokens['--accent-fill']);
     const highlight = composite([r, g, b, 0.22], parseColor(tokens['--surface-0']));
     const ratio = contrast(parseColor(tokens['--text-1']), highlight);
-    assert.ok(Math.abs(ratio - EXPECTED[theme]) < 0.006, `${theme} current word: ${ratio.toFixed(2)}:1`);
+    assert.ok(
+      Math.abs(ratio - EXPECTED[theme]) < 0.006,
+      `${theme} current word: ${ratio.toFixed(2)}:1`
+    );
     assert.ok(ratio >= 4.5, `${theme} current word is under 4.5:1`);
   });
 }

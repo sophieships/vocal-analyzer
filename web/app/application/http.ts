@@ -24,10 +24,12 @@ const segment = (id: string) => {
     throw new ApplicationError('CONTRACT_INVALID', 'A resource ID is required.');
   return encodeURIComponent(id);
 };
-export function createHttpApplication(transports: Partial<HttpEnvironment> = {}): ApplicationOperations {
+export function createHttpApplication(
+  transports: Partial<HttpEnvironment> = {}
+): ApplicationOperations {
   const env: HttpEnvironment = {
     fetch: transports.fetch ?? authorizedFetch((input, init) => window.fetch(input, init), window),
-    eventSource: transports.eventSource ?? (url => new EventSource(url)),
+    eventSource: transports.eventSource ?? ((url) => new EventSource(url)),
     webSocket: transports.webSocket ?? ((url, protocols) => new WebSocket(url, protocols)),
     origin: transports.origin ?? window.location.origin,
     authKey: transports.authKey ?? (() => getKey(window)),
@@ -38,10 +40,11 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
   async function request(
     path: string,
     { deadlineExemption, ...init }: HttpRequestInit = {},
-    read?: (response: Response) => Promise<unknown>,
+    read?: (response: Response) => Promise<unknown>
   ): Promise<unknown> {
     const deadline = deadlineExemption ? undefined : AbortSignal.timeout(30_000);
-    const combined = deadline && init.signal ? combineAbortSignals(init.signal, deadline) : undefined;
+    const combined =
+      deadline && init.signal ? combineAbortSignals(init.signal, deadline) : undefined;
     const signal = combined?.signal ?? deadline ?? init.signal;
     const mutates = init.method != null && init.method !== 'GET' && init.method !== 'HEAD';
     if (mutates) reads.clear();
@@ -50,7 +53,10 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       try {
         response = await env.fetch(url(path), { ...init, signal });
       } catch (error) {
-        throw new ApplicationError('NETWORK_ERROR', error instanceof Error ? error.message : 'Request failed.');
+        throw new ApplicationError(
+          'NETWORK_ERROR',
+          error instanceof Error ? error.message : 'Request failed.'
+        );
       }
       if (mutates) reads.clear();
       if (response.ok) return read ? await read(response) : response;
@@ -62,7 +68,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
         throw new ApplicationError(
           'HTTP_ERROR',
           env.authError(response.status) || response.statusText || 'Request failed.',
-          response.status,
+          response.status
         );
       }
       const error = validate('OperationError', payload);
@@ -70,7 +76,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
         error.code,
         env.authError(response.status) || error.message,
         response.status,
-        error.details,
+        error.details
       );
     } catch (error) {
       if (deadline?.aborted && signal?.reason === deadline.reason) {
@@ -86,21 +92,30 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     path: string,
     name: K,
     init?: HttpRequestInit,
-    onResponse?: (response: Response) => void,
+    onResponse?: (response: Response) => void
   ): Promise<Contracts[K]> {
-    const load = () => request(path, init, async (response) => {
-      onResponse?.(response);
-      let payload: unknown;
-      try { payload = await response.json(); }
-      catch { throw new ApplicationError('CONTRACT_INVALID', 'Response was not valid JSON.'); }
-      return validate(name, payload);
-    });
-    const payload = !init?.method || init.method === 'GET'
-      ? await reads.read(path, load, path === '/config' ? 5000 : 0)
-      : await load();
+    const load = () =>
+      request(path, init, async (response) => {
+        onResponse?.(response);
+        let payload: unknown;
+        try {
+          payload = await response.json();
+        } catch {
+          throw new ApplicationError('CONTRACT_INVALID', 'Response was not valid JSON.');
+        }
+        return validate(name, payload);
+      });
+    const payload =
+      !init?.method || init.method === 'GET'
+        ? await reads.read(path, load, path === '/config' ? 5000 : 0)
+        : await load();
     return payload as Contracts[K];
   }
-  const body = (data: unknown, method: string, headers: Record<string, string> = {}): RequestInit => ({
+  const body = (
+    data: unknown,
+    method: string,
+    headers: Record<string, string> = {}
+  ): RequestInit => ({
     method,
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(data),
@@ -133,11 +148,20 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     listPracticeRecords: () => json('/practice-records', 'PracticeRecordList'),
     async createPracticeRecord(record) {
       try {
-        return await json('/practice-records', 'PracticeRecord', body(validate('PracticeRecordCreate', record), 'POST'));
+        return await json(
+          '/practice-records',
+          'PracticeRecord',
+          body(validate('PracticeRecordCreate', record), 'POST')
+        );
       } catch (error) {
         // The same code the browser store raises, so callers handle one conflict.
         if (error instanceof ApplicationError && error.code === 'practice_record_conflict')
-          throw new ApplicationError('PRACTICE_RECORD_CONFLICT', error.message, error.status, error.details);
+          throw new ApplicationError(
+            'PRACTICE_RECORD_CONFLICT',
+            error.message,
+            error.status,
+            error.details
+          );
         throw error;
       }
     },
@@ -149,7 +173,11 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       const data = new FormData();
       data.append('name', name);
       data.append('file', file);
-      return json('/references', 'Reference', { method: 'POST', body: data, deadlineExemption: 'audio-upload' });
+      return json('/references', 'Reference', {
+        method: 'POST',
+        body: data,
+        deadlineExemption: 'audio-upload',
+      });
     },
     async deleteReference(name) {
       await request('/references/' + segment(name), { method: 'DELETE' });
@@ -159,13 +187,17 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       json(
         '/sessions/similarity-trajectory?reference=' + segment(reference),
         'SimilarityTrajectory',
-        { deadlineExemption: 'speaker-similarity' },
+        { deadlineExemption: 'speaker-similarity' }
       ),
     authStatus: () => json('/auth', 'AuthStatus'),
     checkAuth: () => json('/auth/check', 'AuthCheck', { method: 'POST' }),
     getDocsLinks: () => json('/docs-links', 'DocsLinks'),
     getEvidenceStatus: () => json('/evidence-status', 'EvidenceCatalog'),
-    getBenchmarkHistory: (suite) => json('/benchmarks/history?limit=200' + (suite ? '&suite=' + segment(suite) : ''), 'BenchmarkPayload'),
+    getBenchmarkHistory: (suite) =>
+      json(
+        '/benchmarks/history?limit=200' + (suite ? '&suite=' + segment(suite) : ''),
+        'BenchmarkPayload'
+      ),
     getBenchmarkRun: (id) => json('/benchmarks/runs/' + segment(id), 'BenchmarkPayload'),
     getBenchmarkResults: (id) =>
       json('/benchmarks/runs/' + segment(id) + '/results', 'BenchmarkPayload'),
@@ -176,8 +208,9 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
         '/benchmarks/compare?metric=' +
           segment(metric) +
           '&run_ids=' +
-          encodeURIComponent(runIds.join(',')) + (entryId ? '&entry_id=' + segment(entryId) : ''),
-        'BenchmarkPayload',
+          encodeURIComponent(runIds.join(',')) +
+          (entryId ? '&entry_id=' + segment(entryId) : ''),
+        'BenchmarkPayload'
       ),
     getConfig: () => json('/config', 'AppConfig', { cache: 'no-store' }),
     updateConfig: (update) =>
@@ -199,7 +232,9 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       });
     },
     async patchPreferences(patch) {
-      const precondition: Record<string, string> = preferencesTag ? { 'If-Match': preferencesTag } : {};
+      const precondition: Record<string, string> = preferencesTag
+        ? { 'If-Match': preferencesTag }
+        : {};
       try {
         return await json(
           '/preferences',
@@ -208,18 +243,23 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
           (response) => {
             preferencesWrites += 1;
             preferencesTag = response.headers.get('ETag');
-          },
+          }
         );
       } catch (error) {
         // The same code the browser store raises, so callers handle one conflict.
         if (error instanceof ApplicationError && error.code === 'preferences_conflict')
-          throw new ApplicationError('PREFERENCES_CONFLICT', error.message, error.status, error.details);
+          throw new ApplicationError(
+            'PREFERENCES_CONFLICT',
+            error.message,
+            error.status,
+            error.details
+          );
         throw error;
       }
     },
     listSessions: (cursor) =>
       json('/sessions?limit=50' + (cursor ? '&cursor=' + segment(cursor) : ''), 'SessionList'),
-    getSession: id => json('/sessions/' + segment(id), 'Session'),
+    getSession: (id) => json('/sessions/' + segment(id), 'Session'),
     async deleteSession(id) {
       try {
         // keepalive: a delete flushed as the page is hidden or closed must still reach the server.
@@ -229,22 +269,37 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       }
     },
     sessionAudio: (id, signal) => audio('/sessions/' + segment(id) + '/audio', signal),
-    jobAudio: id => new Promise(resolve => resolve({ url: url('/jobs/' + segment(id) + '/audio'), release() {} })),
+    jobAudio: (id) =>
+      new Promise((resolve) =>
+        resolve({ url: url('/jobs/' + segment(id) + '/audio'), release() {} })
+      ),
     finalizeRecording(file, settings, mode, label, recordId) {
       const body = form(settings, file);
       body.set('mode', mode);
       if (label) body.set('label', label);
       if (recordId) body.set('record_id', recordId);
-      return json('/jobs', 'JobAccepted', { method: 'POST', body, deadlineExemption: 'audio-upload' });
+      return json('/jobs', 'JobAccepted', {
+        method: 'POST',
+        body,
+        deadlineExemption: 'audio-upload',
+      });
     },
     startAnalysis: (file, settings) =>
-      json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file), deadlineExemption: 'audio-upload' }),
+      json('/jobs', 'JobAccepted', {
+        method: 'POST',
+        body: form(settings, file),
+        deadlineExemption: 'audio-upload',
+      }),
     rerunSession(id, settings, transcriptSource) {
       const data = form(settings);
       // Whisper's words are the server's default, so only an edited source is sent.
       if (transcriptSource === 'edited') data.set('transcript_source', transcriptSource);
       // The server copies the stored recording before acknowledging the job.
-      return json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', { method: 'POST', body: data, deadlineExemption: 're-analysis' });
+      return json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', {
+        method: 'POST',
+        body: data,
+        deadlineExemption: 're-analysis',
+      });
     },
     putSessionTranscript: (id, words) =>
       json('/sessions/' + segment(id) + '/transcript', 'EditedTranscript', body({ words }, 'PUT')),
@@ -253,19 +308,24 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     getJob: (id) => json('/jobs/' + segment(id), 'Job'),
     listActiveJobs: () => json('/jobs?status=active', 'ActiveJobList'),
     async hasAnalysis(id) {
-      try { await json('/jobs/' + segment(id), 'Job'); return true; }
-      catch (error) {
+      try {
+        await json('/jobs/' + segment(id), 'Job');
+        return true;
+      } catch (error) {
         if (error instanceof ApplicationError && error.status === 404) return false;
         throw error;
       }
     },
-    cancelJob: id => new Promise((_resolve, reject) => {
-      segment(id);
-      reject(new ApplicationError(
-        'CAPABILITY_UNSUPPORTED',
-        'This server does not support canceling active analyses.',
-      ));
-    }),
+    cancelJob: (id) =>
+      new Promise((_resolve, reject) => {
+        segment(id);
+        reject(
+          new ApplicationError(
+            'CAPABILITY_UNSUPPORTED',
+            'This server does not support canceling active analyses.'
+          )
+        );
+      }),
     watchJob(id, onEvent, options = {}) {
       const maxReconnects = options.maxReconnects ?? 10;
       if (!Number.isInteger(maxReconnects) || maxReconnects < 0)
@@ -317,8 +377,8 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
             fail(
               new ApplicationError(
                 'CONNECTION_LOST',
-                'Lost connection to the analyzer. Reload the page to see the result.',
-              ),
+                'Lost connection to the analyzer. Reload the page to see the result.'
+              )
             );
           else onEvent({ type: 'reconnecting', attempt: reconnects });
           return;
@@ -341,7 +401,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       const key = env.authKey();
       const encoded = key
         ? btoa(
-            Array.from(new TextEncoder().encode(key), (byte) => String.fromCharCode(byte)).join(''),
+            Array.from(new TextEncoder().encode(key), (byte) => String.fromCharCode(byte)).join('')
           )
             .replace(/\+/g, '-')
             .replace(/\//g, '_')
@@ -350,7 +410,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       // The WebSocket stays open for the duration of the live take, beyond the HTTP deadline.
       const socket = env.webSocket(
         endpoint.href,
-        key ? ['vocal-realtime', 'vocal-auth.' + encoded] : [],
+        key ? ['vocal-realtime', 'vocal-auth.' + encoded] : []
       );
       socket.binaryType = 'arraybuffer';
       function close() {
@@ -383,14 +443,14 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
               config,
               ...settings,
               ...(finalize ? { finalize } : {}),
-            }),
+            })
           );
         } catch {
           fail(
             new ApplicationError(
               'NETWORK_ERROR',
-              'Realtime start failed before the session was ready.',
-            ),
+              'Realtime start failed before the session was ready.'
+            )
           );
         }
       };
@@ -435,7 +495,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
           fail(
             error instanceof SyntaxError
               ? new ApplicationError('CONTRACT_INVALID', 'Realtime server sent an invalid message.')
-              : error,
+              : error
           );
         }
       };

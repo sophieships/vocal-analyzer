@@ -2,13 +2,26 @@
 // application's WebAssembly analyzer; Chromium supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, site, agreeToRuntimeDownload, takeLogged } from './releases.mjs';
+import {
+  assembleRelease,
+  chooseFeminineReference,
+  site,
+  agreeToRuntimeDownload,
+  takeLogged,
+} from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
-test('a take whose tab crashed mid-capture is offered on the next load until it is discarded', async ({ context, page, browserName }) => {
+test('a take whose tab crashed mid-capture is offered on the next load until it is discarded', async ({
+  context,
+  page,
+  browserName,
+}) => {
   // Crashing a renderer (no pagehide, no visibility change, no unload) needs the DevTools protocol.
-  test.skip(browserName !== 'chromium', 'The renderer crash is sent through the Chromium DevTools protocol');
+  test.skip(
+    browserName !== 'chromium',
+    'The renderer crash is sent through the Chromium DevTools protocol'
+  );
   const server = await site(await assembleRelease({ pyodide: true }));
   try {
     await page.goto(`${server.url}#practice`);
@@ -31,21 +44,31 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     const offer = reopened.getByRole('region', { name: 'Unsaved recordings' });
     await expect(offer).toContainText(/A live take .*, 0:0[2-9] long, was recorded but not saved/);
     await expect(offer.getByRole('button', { name: 'Save and analyze' })).toBeVisible();
-    const [download] = await Promise.all([reopened.waitForEvent('download'), offer.getByRole('button', { name: 'Download' }).click()]);
+    const [download] = await Promise.all([
+      reopened.waitForEvent('download'),
+      offer.getByRole('button', { name: 'Download' }).click(),
+    ]);
     expect(download.suggestedFilename()).toBe('unsaved-take.wav');
     // A downloaded take is removed without a confirmation, when the undo bar closes 8 s later.
     await offer.getByRole('button', { name: 'Remove from this browser' }).click();
     await expect(offer).toBeHidden();
     await expect(reopened.locator('.va-undo')).toContainText('Removed the take from this browser');
-    const logged = () => reopened.evaluate(() => new Promise((resolve, reject) => {
-      const opening = indexedDB.open('vocal-analyzer-takes');
-      opening.onerror = () => reject(opening.error);
-      opening.onsuccess = () => {
-        const count = opening.result.transaction('chunks').objectStore('chunks').count();
-        count.onsuccess = () => { opening.result.close(); resolve(count.result); };
-        count.onerror = () => reject(count.error);
-      };
-    }));
+    const logged = () =>
+      reopened.evaluate(
+        () =>
+          new Promise((resolve, reject) => {
+            const opening = indexedDB.open('vocal-analyzer-takes');
+            opening.onerror = () => reject(opening.error);
+            opening.onsuccess = () => {
+              const count = opening.result.transaction('chunks').objectStore('chunks').count();
+              count.onsuccess = () => {
+                opening.result.close();
+                resolve(count.result);
+              };
+              count.onerror = () => reject(count.error);
+            };
+          })
+      );
     await expect.poll(logged, { timeout: 20000 }).toBe(0);
   } finally {
     await server.close();

@@ -3,7 +3,11 @@
 import figma from 'figma';
 
 const instance = figma.selectedInstance;
-const value = instance.getEnum('Status', { In: 'insideValue', Out: 'outsideValue', Near: 'nearValue' });
+const value = instance.getEnum('Status', {
+  In: 'insideValue',
+  Out: 'outsideValue',
+  Near: 'nearValue',
+});
 
 export default {
   id: 'live-gauge',

@@ -9,11 +9,11 @@
 // practice.ts exports and tests/web_golden/app-entry.ts re-exports.
 export async function renderPracticeSummary(window, seed) {
   const hooks = window.vaTestModules.practiceTestHooks;
-  if (!hooks || typeof hooks.finishSession !== "function" || !hooks.state) {
+  if (!hooks || typeof hooks.finishSession !== 'function' || !hooks.state) {
     throw new Error(
-      "window.vaTestModules.practiceTestHooks is not exposed — check that " +
-        "practice.ts still exports practiceTestHooks with { finishSession, state } " +
-        "and that tests/web_golden/app-entry.ts re-exports it.",
+      'window.vaTestModules.practiceTestHooks is not exposed — check that ' +
+        'practice.ts still exports practiceTestHooks with { finishSession, state } ' +
+        'and that tests/web_golden/app-entry.ts re-exports it.'
     );
   }
   const state = hooks.state;
@@ -21,7 +21,7 @@ export async function renderPracticeSummary(window, seed) {
   state.pitchSamples = seed.pitchSamples || [];
   state.dispersionSamples = seed.dispersionSamples || [];
   // "target" present-but-null = explicit band-less (tracking-only) profile.
-  state.target = "target" in seed ? seed.target : { low: 165, high: 255 };
+  state.target = 'target' in seed ? seed.target : { low: 165, high: 255 };
   state.resonanceTarget = seed.resonanceTarget || null;
   state.targetLoaded = true;
   // finishSession derives duration from startMs and the Stop time (and reports
@@ -30,17 +30,23 @@ export async function renderPracticeSummary(window, seed) {
   const START_BASE_MS = 1_000_000;
   state.startMs = START_BASE_MS;
   state.voicedS = seed.voicedSeconds || 0;
-  state.pitchScoredS = seed.pitchScoredSeconds != null
-    ? seed.pitchScoredSeconds
-    : (seed.voicedSeconds || 0);
+  state.pitchScoredS =
+    seed.pitchScoredSeconds != null ? seed.pitchScoredSeconds : seed.voicedSeconds || 0;
   state.inTargetS = seed.inTargetSeconds || 0;
   // Pitch through the take: one slot per packet across the take's length.
   state.takeTrace = seed.takeTrace || seed.pitchSamples || [];
   state.audioS = seed.durationSeconds || 0;
-  state.exercise = seed.exercise || "";
+  state.exercise = seed.exercise || '';
   state.exercisesById = seed.exercisesById || {};
   await hooks.freezeTake();
-  await revealOnRequest(hooks, hooks.finishSession({ stoppedAtMs: START_BASE_MS + (seed.durationSeconds || 0) * 1000, heldJobId: seed.heldJobId || null }), seed);
+  await revealOnRequest(
+    hooks,
+    hooks.finishSession({
+      stoppedAtMs: START_BASE_MS + (seed.durationSeconds || 0) * 1000,
+      heldJobId: seed.heldJobId || null,
+    }),
+    seed
+  );
 }
 
 // Waits for finishSession (a take with no voice is discarded first). `reveal: true` then shows the
@@ -58,26 +64,28 @@ async function revealOnRequest(hooks, finished, seed) {
 // microphone. Skips finishSession: this is the *live* half, not the recap.
 export async function drivePracticePackets(window, seed) {
   const hooks = window.vaTestModules.practiceTestHooks;
-  if (!hooks || typeof hooks.handlePacket !== "function" || !hooks.state) {
+  if (!hooks || typeof hooks.handlePacket !== 'function' || !hooks.state) {
     throw new Error(
-      "window.vaTestModules.practiceTestHooks.handlePacket is not exposed — practice.ts " +
-        "must export practiceTestHooks with { handlePacket, state }.",
+      'window.vaTestModules.practiceTestHooks.handlePacket is not exposed — practice.ts ' +
+        'must export practiceTestHooks with { handlePacket, state }.'
     );
   }
   const state = hooks.state;
   // "target" present-but-null means an explicit band-less (tracking-only)
   // profile — distinct from absent, which seeds the default band.
-  state.target = "target" in seed ? seed.target : { low: 165, high: 255 };
+  state.target = 'target' in seed ? seed.target : { low: 165, high: 255 };
   state.resonanceTarget = seed.resonanceTarget || null;
   state.targetLoaded = true;
   // Arm an exercise the way a user would — pick it in the (free-mode)
   // transport select — BEFORE the take goes live: the change handler runs
   // setupExerciseContour, and it refuses picks once a take is running.
   if (seed.exercise) {
-    const select = window.document.querySelector("#practice-view select.va-exercise-picker__select");
-    if (!select) throw new Error("practice exercise select not found for seed.exercise");
+    const select = window.document.querySelector(
+      '#practice-view select.va-exercise-picker__select'
+    );
+    if (!select) throw new Error('practice exercise select not found for seed.exercise');
     select.value = seed.exercise;
-    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
   }
   // Mark the take live so renderLive paints the packets (it paints nothing
   // while no take runs) — but only when there are packets to drive: an EMPTY packets seed
@@ -99,10 +107,12 @@ export async function drivePracticePackets(window, seed) {
     // take) — including its aside re-render, so scenarios can pin that the
     // frozen provenance keeps governing what the user sees.
     if (seed.midStream && index === seed.midStream.afterPackets) {
-      if ("target" in seed.midStream) state.target = seed.midStream.target;
-      if ("resonanceTarget" in seed.midStream) state.resonanceTarget = seed.midStream.resonanceTarget;
-      if ("targetLoadFailed" in seed.midStream) state.targetLoadFailed = seed.midStream.targetLoadFailed;
-      if (typeof hooks.renderGoalBand === "function") hooks.renderGoalBand();
+      if ('target' in seed.midStream) state.target = seed.midStream.target;
+      if ('resonanceTarget' in seed.midStream)
+        state.resonanceTarget = seed.midStream.resonanceTarget;
+      if ('targetLoadFailed' in seed.midStream)
+        state.targetLoadFailed = seed.midStream.targetLoadFailed;
+      if (typeof hooks.renderGoalBand === 'function') hooks.renderGoalBand();
     }
     hooks.handlePacket(packet);
   });
@@ -110,10 +120,13 @@ export async function drivePracticePackets(window, seed) {
   // tallies (renderPracticeSummary seeds state directly instead; this path
   // is for scenarios where the drive itself is the subject).
   if (seed.finish) {
-    const finished = hooks.finishSession({ stoppedAtMs: state.startMs + (seed.durationSeconds || 0) * 1000 });
+    const finished = hooks.finishSession({
+      stoppedAtMs: state.startMs + (seed.durationSeconds || 0) * 1000,
+    });
     if (seed.expectedSummary) {
       for (const [key, expected] of Object.entries(seed.expectedSummary)) {
-        if (state.lastSummary[key] !== expected) throw new Error(key + ': ' + state.lastSummary[key] + ' != ' + expected);
+        if (state.lastSummary[key] !== expected)
+          throw new Error(key + ': ' + state.lastSummary[key] + ' != ' + expected);
       }
     }
     await revealOnRequest(hooks, finished, seed);

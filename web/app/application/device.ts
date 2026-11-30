@@ -102,65 +102,104 @@ export function createDeviceOperations(options: {
   now?: () => number;
 }): DeviceOperations {
   const { store } = options;
-  const locks = options.locks === undefined ? globalThis.navigator?.locks ?? null : options.locks;
+  const locks = options.locks === undefined ? (globalThis.navigator?.locks ?? null) : options.locks;
   const now = options.now ?? Date.now;
   // Null when the jobs could not be read; the next change reads them again.
-  const failedJobIds = () => store.listJobs().then(
-    jobs => jobs.filter(job => job.status === 'error').map(job => job.id).sort().join('\n'),
-    error => { console.error('Failed analyses could not be checked.', error); return null; });
+  const failedJobIds = () =>
+    store.listJobs().then(
+      (jobs) =>
+        jobs
+          .filter((job) => job.status === 'error')
+          .map((job) => job.id)
+          .sort()
+          .join('\n'),
+      (error) => {
+        console.error('Failed analyses could not be checked.', error);
+        return null;
+      }
+    );
   return {
     release: options.release,
     packages: options.packages,
     watchRuntimeDownload: options.watchRuntimeDownload,
     downloadRuntime: options.downloadRuntime,
-    runtimeDownloadSize: () => options.packages.downloadSize(options.release.runtimeManifestUrl, {
-      packageId: options.release.runtimeId, expectedManifestSha256: options.release.runtimeManifestSha256,
-      transferBytes: options.release.runtimeTransferBytes,
-    }),
-    runtimeInstalled: () => options.packages.installed({
-      packageId: options.release.runtimeId, expectedManifestSha256: options.release.runtimeManifestSha256,
-    }),
+    runtimeDownloadSize: () =>
+      options.packages.downloadSize(options.release.runtimeManifestUrl, {
+        packageId: options.release.runtimeId,
+        expectedManifestSha256: options.release.runtimeManifestSha256,
+        transferBytes: options.release.runtimeTransferBytes,
+      }),
+    runtimeInstalled: () =>
+      options.packages.installed({
+        packageId: options.release.runtimeId,
+        expectedManifestSha256: options.release.runtimeManifestSha256,
+      }),
     earlierRuntimeStored: () => options.packages.storesOtherRuntime(options.release.runtimeId),
     speakerCapability: () => options.speaker.capability(),
     removeSpeakerModel: () => options.speaker.remove(),
-    watchSessions: listener => store.subscribe(change => { if (change.kind === 'sessions') listener(); }),
+    watchSessions: (listener) =>
+      store.subscribe((change) => {
+        if (change.kind === 'sessions') listener();
+      }),
     watchFailedJobs(listener) {
       // Progress updates also change jobs; reading the failed set once they settle keeps them from reloading the library.
       let known = failedJobIds();
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const unsubscribe = store.subscribe(change => {
+      const unsubscribe = store.subscribe((change) => {
         if (change.kind !== 'jobs') return;
         clearTimeout(timer);
         timer = setTimeout(() => {
-          known = known.then(async before => {
+          known = known.then(async (before) => {
             const after = await failedJobIds();
             if (before !== null && after !== null && before !== after) listener();
             return after;
           });
         }, 250);
       });
-      return () => { clearTimeout(timer); unsubscribe(); };
+      return () => {
+        clearTimeout(timer);
+        unsubscribe();
+      };
     },
     usage: storageUsage,
     exportBackup: () => store.exportArchive(),
-    restoreBackup: (file, options = {}) => restoreArchive(store, file, { dryRun: options.dryRun, duplicates: 'skip' }),
+    restoreBackup: (file, options = {}) =>
+      restoreArchive(store, file, { dryRun: options.dryRun, duplicates: 'skip' }),
     undoRestore: () => undoRestore(store),
     unindexedFiles: () => [...store.unindexedFiles],
     async readUnindexedFile(id) {
-      if (!store.unindexedFiles.includes(id)) throw new ApplicationError('NOT_FOUND', 'This file now belongs to a saved recording or was deleted.');
+      if (!store.unindexedFiles.includes(id))
+        throw new ApplicationError(
+          'NOT_FOUND',
+          'This file now belongs to a saved recording or was deleted.'
+        );
       return store.blobs.get(id);
     },
-    removeUnindexedFiles: ids => store.removeUnindexedFiles(ids),
+    removeUnindexedFiles: (ids) => store.removeUnindexedFiles(ids),
     async heldTakes() {
-      const held = locks ? new Set(((await locks.query()).held ?? []).map(lock => lock.name)) : null;
-      const jobs = (await store.listJobs()).filter(job => job.status === 'held' && (held
-        ? !held.has(heldRecapLock(job.id))
-        : now() - Date.parse(job.created_at ?? '') > UNLOCKED_HOLD_MS));
-      return Promise.all(jobs.map(async job => ({
-        id: job.id, startedAt: job.created_at ?? null, label: job.label ?? null, recordId: typeof job.input?.record_id === 'string' ? job.input.record_id : null,
-        // A recording that cannot be read is still offered, without its length, so it can be discarded.
-        durationSeconds: await store.jobAudio(job.id).then(audioDurationSeconds).catch(() => null),
-      })));
+      const held = locks
+        ? new Set(((await locks.query()).held ?? []).map((lock) => lock.name))
+        : null;
+      const jobs = (await store.listJobs()).filter(
+        (job) =>
+          job.status === 'held' &&
+          (held
+            ? !held.has(heldRecapLock(job.id))
+            : now() - Date.parse(job.created_at ?? '') > UNLOCKED_HOLD_MS)
+      );
+      return Promise.all(
+        jobs.map(async (job) => ({
+          id: job.id,
+          startedAt: job.created_at ?? null,
+          label: job.label ?? null,
+          recordId: typeof job.input?.record_id === 'string' ? job.input.record_id : null,
+          // A recording that cannot be read is still offered, without its length, so it can be discarded.
+          durationSeconds: await store
+            .jobAudio(job.id)
+            .then(audioDurationSeconds)
+            .catch(() => null),
+        }))
+      );
     },
   };
 }

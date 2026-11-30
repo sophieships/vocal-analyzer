@@ -2,7 +2,16 @@
 // capture runs the application's WebAssembly analyzer; the browsers supply a fake microphone.
 import { test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, controlled, expect, loggedTakeSeconds, openInstalledApplication, site, startPracticeTake, takeLogged } from './releases.mjs';
+import {
+  assembleRelease,
+  controlled,
+  expect,
+  loggedTakeSeconds,
+  openInstalledApplication,
+  site,
+  startPracticeTake,
+  takeLogged,
+} from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -13,8 +22,14 @@ test.beforeAll(async ({ browserName }) => {
   if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true });
 });
 
-test('after the runtime is installed, Practice live capture starts with the network off', async ({ page, browserName }) => {
-  test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+test('after the runtime is installed, Practice live capture starts with the network off', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName === 'webkit',
+    'Playwright WebKit cannot open the application store and package cache together'
+  );
   const { release, dir } = assembled;
   const server = await site({ dir });
   try {
@@ -23,7 +38,15 @@ test('after the runtime is installed, Practice live capture starts with the netw
     // runner's load, so it is always kept and then discarded.
     await startPracticeTake(page);
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-    await expect.poll(() => page.evaluate(async id => (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok, release.runtimeId)).toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async (id) =>
+            (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok,
+          release.runtimeId
+        )
+      )
+      .toBe(true);
     await takeLogged(page);
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
@@ -35,11 +58,22 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await server.close();
     // The release's runtime on the network is unreachable: neither the closed server nor the HTTP
     // cache answers. The HTTP cache holds it only if the page loaded the runtime from there.
-    expect(await page.evaluate(url => fetch(url).then(() => 'online', () => 'offline'), release.runtimeManifestUrl),
-      'the runtime was loaded from the network URL rather than the installed package').toBe('offline');
+    expect(
+      await page.evaluate(
+        (url) =>
+          fetch(url).then(
+            () => 'online',
+            () => 'offline'
+          ),
+        release.runtimeManifestUrl
+      ),
+      'the runtime was loaded from the network URL rather than the installed package'
+    ).toBe('offline');
     await page.reload({ waitUntil: 'commit' });
     await controlled(page);
-    await page.evaluate(() => { location.hash = '#practice'; });
+    await page.evaluate(() => {
+      location.hash = '#practice';
+    });
     const start = page.getByRole('button', { name: 'Start' });
     await expect(start).toBeEnabled();
     await start.click();

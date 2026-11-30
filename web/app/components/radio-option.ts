@@ -27,18 +27,41 @@ export function radioGroup<Value extends string>(props: RadioGroupProps<Value>):
   let chosen: Value | '' = props.value;
   const cards = props.options.map((option) => {
     const labelId = uniqueId('va-radio');
-    const caption = option.caption ? el('span', { class: 'va-radio__caption', text: option.caption, attrs: { id: labelId + '-caption' } }) : null;
+    const caption = option.caption
+      ? el('span', {
+          class: 'va-radio__caption',
+          text: option.caption,
+          attrs: { id: labelId + '-caption' },
+        })
+      : null;
     const attrs: Record<string, string> = { role: 'radio', 'aria-labelledby': labelId };
     if (caption) attrs['aria-describedby'] = labelId + '-caption';
-    return el('div', { class: 'va-radio', attrs, on: { click: () => choose(option.value), keydown: onKey }, children: [
-      el('span', { class: 'va-radio__mark', attrs: { 'aria-hidden': 'true' } }),
-      el('span', { class: 'va-radio__text', children: [el('span', { class: 'va-radio__label', text: option.label, attrs: { id: labelId } }), caption] }),
-      option.preview ? el('span', { class: 'va-radio__preview', attrs: { 'aria-hidden': 'true' }, children: [option.preview] }) : null,
-    ] });
+    return el('div', {
+      class: 'va-radio',
+      attrs,
+      on: { click: () => choose(option.value), keydown: onKey },
+      children: [
+        el('span', { class: 'va-radio__mark', attrs: { 'aria-hidden': 'true' } }),
+        el('span', {
+          class: 'va-radio__text',
+          children: [
+            el('span', { class: 'va-radio__label', text: option.label, attrs: { id: labelId } }),
+            caption,
+          ],
+        }),
+        option.preview
+          ? el('span', {
+              class: 'va-radio__preview',
+              attrs: { 'aria-hidden': 'true' },
+              children: [option.preview],
+            })
+          : null,
+      ],
+    });
   });
   // With nothing chosen yet, the first option holds the group's one Tab stop.
   function paint() {
-    const none = !props.options.some(option => option.value === chosen);
+    const none = !props.options.some((option) => option.value === chosen);
     props.options.forEach((option, i) => {
       cards[i].setAttribute('aria-checked', String(option.value === chosen));
       cards[i].tabIndex = option.value === chosen || (none && i === 0) ? 0 : -1;
@@ -48,11 +71,11 @@ export function radioGroup<Value extends string>(props: RadioGroupProps<Value>):
     const changed = value !== chosen;
     chosen = value;
     paint();
-    cards[props.options.findIndex(option => option.value === value)].focus();
+    cards[props.options.findIndex((option) => option.value === value)].focus();
     if (changed) props.onChange(value);
   }
   function onKey(event: KeyboardEvent) {
-    const at = props.options.findIndex(option => option.value === chosen);
+    const at = props.options.findIndex((option) => option.value === chosen);
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (event.key === ' ' || event.key === 'Enter') {
       const index = cards.indexOf(event.currentTarget as HTMLDivElement);
@@ -65,5 +88,9 @@ export function radioGroup<Value extends string>(props: RadioGroupProps<Value>):
     event.preventDefault();
   }
   paint();
-  return el('div', { class: 'va-radio-group' + (props.rows ? ' va-radio-group--rows' : ''), attrs: { role: 'radiogroup', 'aria-label': props.label }, children: cards });
+  return el('div', {
+    class: 'va-radio-group' + (props.rows ? ' va-radio-group--rows' : ''),
+    attrs: { role: 'radiogroup', 'aria-label': props.label },
+    children: cards,
+  });
 }

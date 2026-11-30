@@ -11,11 +11,19 @@ import type { Range } from './status-pill';
 
 export type ReferenceMark =
   | { variant: 'none' }
-  | { variant: 'live' | 'saved' | 'unavailable'; value: number; spread: Range | null; source: string; task: string; estimator: string };
+  | {
+      variant: 'live' | 'saved' | 'unavailable';
+      value: number;
+      spread: Range | null;
+      source: string;
+      task: string;
+      estimator: string;
+    };
 
 export type ReferenceNodes = { line: HTMLElement; spread: HTMLElement; label: HTMLElement };
 
-const top = (value: number, domain: Domain) => Math.round((1 - place(value, domain).fraction) * 10000) / 100 + '%';
+const top = (value: number, domain: Domain) =>
+  Math.round((1 - place(value, domain).fraction) * 10000) / 100 + '%';
 
 export function referenceNodes(): ReferenceNodes {
   return {
@@ -26,7 +34,12 @@ export function referenceNodes(): ReferenceNodes {
 }
 
 /** Places `mark` on a vertical axis over `domain`; `format` writes a canonical value with its unit. */
-export function drawReference(nodes: ReferenceNodes, mark: ReferenceMark, domain: Domain, format: (value: number) => string) {
+export function drawReference(
+  nodes: ReferenceNodes,
+  mark: ReferenceMark,
+  domain: Domain,
+  format: (value: number) => string
+) {
   const shown = mark.variant !== 'none';
   for (const node of Object.values(nodes)) if (node.hidden === shown) node.hidden = !shown;
   if (mark.variant === 'none') return;
@@ -39,7 +52,8 @@ export function drawReference(nodes: ReferenceNodes, mark: ReferenceMark, domain
   if (spread) {
     const [low, high] = [Math.min(spread.low, spread.high), Math.max(spread.low, spread.high)];
     nodes.spread.style.top = top(high, domain);
-    nodes.spread.style.height = Math.round((place(high, domain).fraction - place(low, domain).fraction) * 10000) / 100 + '%';
+    nodes.spread.style.height =
+      Math.round((place(high, domain).fraction - place(low, domain).fraction) * 10000) / 100 + '%';
   }
   setText(nodes.label, [format(mark.value), mark.source, mark.task, mark.estimator].join(' · '));
 }

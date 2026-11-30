@@ -20,7 +20,7 @@ test('invalid settings and versions fail while nullable scientific values surviv
       validate('AnalysisReport', {
         analysis: { ...report.analysis, harmonicity: { mean_hnr_db: 'missing' } },
       }),
-    ApplicationError,
+    ApplicationError
   );
   assert.throws(() => validateSettings({ pitch_floor: 500, pitch_ceiling: 100 }), ApplicationError);
   assert.throws(() => validateSettings({ model: 'unsupported-model' }), ApplicationError);
@@ -28,19 +28,19 @@ test('invalid settings and versions fail while nullable scientific values surviv
   assert.throws(() => validateSettings({ pitch_floor: Number.NaN }), ApplicationError);
   assert.throws(
     () => validateSettings({ pitch_ceiling: Number.POSITIVE_INFINITY }),
-    ApplicationError,
+    ApplicationError
   );
   assert.deepEqual(
     validate('PreferencesPatch', {
       surface_display: { analyze: null },
       target_overrides: { f0: null },
     }),
-    { surface_display: { analyze: null }, target_overrides: { f0: null } },
+    { surface_display: { analyze: null }, target_overrides: { f0: null } }
   );
   assert.throws(() => validate('Preferences', { schema_version: 900 }), ApplicationError);
   assert.throws(
     () => validate('RealtimePacket', { schema_version: 'realtime-packet-v99' }),
-    ApplicationError,
+    ApplicationError
   );
 });
 test("a report's transcript words take Whisper's probability in 0..1 or none", () => {
@@ -53,11 +53,15 @@ test("a report's transcript words take Whisper's probability in 0..1 or none", (
     { text: 'maybe', start: 0.5, end: 0.9 },
   ];
   const checked = validate('AnalysisReport', withWords(words));
-  assert.deepEqual(checked.transcript?.segments.map(word => word.probability), [0.42, undefined]);
+  assert.deepEqual(
+    checked.transcript?.segments.map((word) => word.probability),
+    [0.42, undefined]
+  );
   for (const probability of [1.5, -0.1, 'high'])
     assert.throws(
-      () => validate('AnalysisReport', withWords([{ text: 'sure', start: 0, end: 0.4, probability }])),
-      ApplicationError,
+      () =>
+        validate('AnalysisReport', withWords([{ text: 'sure', start: 0, end: 0.4, probability }])),
+      ApplicationError
     );
 });
 test("an edited transcript's Whisper words take a probability in 0..1 or none", () => {
@@ -73,10 +77,13 @@ test("an edited transcript's Whisper words take a probability in 0..1 or none", 
     { text: 'there', start: 0.5, end: 1 },
   ];
   const checked = validate('EditedTranscript', edit(words));
-  assert.deepEqual(checked.whisper_words.map(word => word.probability), [0.42, undefined]);
+  assert.deepEqual(
+    checked.whisper_words.map((word) => word.probability),
+    [0.42, undefined]
+  );
   assert.throws(
     () => validate('EditedTranscript', edit([{ text: 'hi', start: 0, end: 0.5, probability: 2 }])),
-    ApplicationError,
+    ApplicationError
   );
 });
 test('worker variants fence stale generations and reject malformed input', () => {
@@ -90,23 +97,46 @@ test('worker variants fence stale generations and reject malformed input', () =>
     config: defaults.config,
     preferences: defaults.preferences,
     settings: {},
-    provenance: { input_sha256: null, stored_sha256: null, rerun_of: null,
-      runtime: { kind: 'browser', runtime_id: 'runtime', runtime_manifest_sha256: 'f'.repeat(64) } },
+    provenance: {
+      input_sha256: null,
+      stored_sha256: null,
+      rerun_of: null,
+      runtime: { kind: 'browser', runtime_id: 'runtime', runtime_manifest_sha256: 'f'.repeat(64) },
+    },
   };
   assert.equal(parseWorkerRequest(request).type, 'analyze');
-  assert.throws(() => parseWorkerRequest({ ...request, provenance: { ...request.provenance, input_sha256: 'not-a-hash' } }), ApplicationError);
+  assert.throws(
+    () =>
+      parseWorkerRequest({
+        ...request,
+        provenance: { ...request.provenance, input_sha256: 'not-a-hash' },
+      }),
+    ApplicationError
+  );
   const event = parseWorkerEvent({ ...active, version: 1, type: 'cancelled' });
   assert.equal(isCurrentEvent(event, active), true);
   assert.equal(isCurrentEvent(event, { ...active, generation: 3 }), false);
   assert.throws(() => parseWorkerRequest({ ...request, version: 2 }), ApplicationError);
   assert.throws(() => parseWorkerRequest({ ...request, generation: -1 }), ApplicationError);
   assert.throws(() => parseWorkerEvent({ ...event, type: 'unknown' }), ApplicationError);
-  const edit = { ...active, version: 1, type: 'edit-transcript', previous: null, result: null,
-    words: [{ text: 'hi' }, { text: 'there', start: 1, end: 2 }] };
+  const edit = {
+    ...active,
+    version: 1,
+    type: 'edit-transcript',
+    previous: null,
+    result: null,
+    words: [{ text: 'hi' }, { text: 'there', start: 1, end: 2 }],
+  };
   assert.equal(parseWorkerRequest(edit).type, 'edit-transcript');
   // A typed word is the PUT body's word: text and an optional row span, nothing the rule decides.
-  assert.throws(() => parseWorkerRequest({ ...edit, words: [{ text: 'hi', changed: true }] }), ApplicationError);
-  assert.throws(() => parseWorkerRequest({ ...request, editedTranscript: { schema: 2 } }), ApplicationError);
+  assert.throws(
+    () => parseWorkerRequest({ ...edit, words: [{ text: 'hi', changed: true }] }),
+    ApplicationError
+  );
+  assert.throws(
+    () => parseWorkerRequest({ ...request, editedTranscript: { schema: 2 } }),
+    ApplicationError
+  );
 });
 test('HTTP errors preserve auth and unsupported capability semantics', async () => {
   const app = createHttpApplication(
@@ -114,9 +144,9 @@ test('HTTP errors preserve auth and unsupported capability semantics', async () 
       async () =>
         new Response(
           JSON.stringify({ code: 'forbidden', message: 'Forbidden', details: { scope: 'write' } }),
-          { status: 403 },
-        ),
-    ),
+          { status: 403 }
+        )
+    )
   );
   await assert.rejects(
     app.deleteSession('job'),
@@ -124,18 +154,24 @@ test('HTTP errors preserve auth and unsupported capability semantics', async () 
       error instanceof ApplicationError &&
       error.status === 403 &&
       error.message.includes('Settings') &&
-      error.details?.scope === 'write',
+      error.details?.scope === 'write'
   );
   await assert.rejects(
     app.cancelJob('job'),
-    (error) => error instanceof ApplicationError && error.code === 'CAPABILITY_UNSUPPORTED',
+    (error) => error instanceof ApplicationError && error.code === 'CAPABILITY_UNSUPPORTED'
   );
 });
 
 test('job audio and cancellation reject an invalid ID without issuing a request', async () => {
   const app = createHttpApplication(httpEnvironment(async () => assert.fail('Unexpected request')));
-  await assert.rejects(app.jobAudio(''), { code: 'CONTRACT_INVALID', message: 'A resource ID is required.' });
-  await assert.rejects(app.cancelJob(''), { code: 'CONTRACT_INVALID', message: 'A resource ID is required.' });
+  await assert.rejects(app.jobAudio(''), {
+    code: 'CONTRACT_INVALID',
+    message: 'A resource ID is required.',
+  });
+  await assert.rejects(app.cancelJob(''), {
+    code: 'CONTRACT_INVALID',
+    message: 'A resource ID is required.',
+  });
 });
 test('SSE tolerates keepalives, bounds reconnects and validates terminal identities', () => {
   class Source extends EventTarget {
@@ -160,7 +196,7 @@ test('SSE tolerates keepalives, bounds reconnects and validates terminal identit
         message: 'Analyzing',
         filename: 'take.wav',
       }),
-    }),
+    })
   );
   source.dispatchEvent(new Event('error'));
   source.dispatchEvent(new MessageEvent('done', { data: JSON.stringify({ job_id: 'wrong' }) }));
@@ -190,7 +226,7 @@ test(
         }
         assert.ok(path in fixture.responses, path);
         return new Response(fixture.responses[path]);
-      }),
+      })
     );
     const config = await app.getConfig();
     assert.ok(config.analysis_settings);
@@ -206,7 +242,7 @@ test(
     assert.ok((await app.listSessions()).items.some((item) => item.id === fixture.jobId));
     assert.equal(
       (await app.sessionAudio(fixture.jobId)).url,
-      `/api/v1/sessions/${fixture.jobId}/audio`,
+      `/api/v1/sessions/${fixture.jobId}/audio`
     );
     const frames = fixture.responses[`/api/v1/jobs/${fixture.jobId}/events`]
       .split('\n\n')
@@ -231,7 +267,7 @@ test(
     for (const frame of fixture.liveMessages)
       socket.onmessage!(new MessageEvent('message', { data: JSON.stringify(frame) }));
     assert.deepEqual(events, ['started', 'discarded']);
-  },
+  }
 );
 
 test('live operations preserve authenticated handshake, controls and invalid-message errors', () => {
@@ -264,7 +300,7 @@ test('live operations preserve authenticated handshake, controls and invalid-mes
   const capture = app.startLive(
     { schema_version: 'realtime-config-v1', model: 'small' },
     (event) => events.push(event.type),
-    { mode: 'hold', label: 'Practice' },
+    { mode: 'hold', label: 'Practice' }
   );
   socket.onopen!(new Event('open'));
   assert.equal(JSON.parse(sent[0] as string).finalize.mode, 'hold');
@@ -273,7 +309,7 @@ test('live operations preserve authenticated handshake, controls and invalid-mes
   capture.stop();
   assert.equal(JSON.parse(sent[2] as string).type, 'stop');
   socket.onmessage!(
-    new MessageEvent('message', { data: JSON.stringify({ type: 'packet_batch', packets: null }) }),
+    new MessageEvent('message', { data: JSON.stringify({ type: 'packet_batch', packets: null }) })
   );
   assert.deepEqual(events, ['error']);
   assert.equal(capture.isOpen(), false);
@@ -292,7 +328,9 @@ test('default transports send the stored access key on writes and explain a refu
       location: { origin: 'http://localhost:8642' },
     },
   });
-  t.after(() => { delete (globalThis as Record<string, unknown>).window; });
+  t.after(() => {
+    delete (globalThis as Record<string, unknown>).window;
+  });
   const app = createHttpApplication();
   await assert.rejects(
     app.deleteSession('take 1'),
@@ -300,7 +338,7 @@ test('default transports send the stored access key on writes and explain a refu
       error instanceof ApplicationError &&
       error.status === 401 &&
       error.message ===
-        'This server needs your access key to save. Set it in Settings → Remote access, then try again.',
+        'This server needs your access key to save. Set it in Settings → Remote access, then try again.'
   );
   assert.equal(calls[0].input, '/api/v1/sessions/take%201');
   assert.equal(calls[0].init?.method, 'DELETE');
@@ -319,8 +357,11 @@ test('HTTP preference patches carry the last ETag and a stale tab gets a conflic
       preconditions.push(ifMatch);
       if (ifMatch !== null && ifMatch !== `"v${version}"`)
         return Response.json(
-          { code: 'preferences_conflict', message: 'Preferences changed since this page read them.' },
-          { status: 409 },
+          {
+            code: 'preferences_conflict',
+            message: 'Preferences changed since this page read them.',
+          },
+          { status: 409 }
         );
       const patch = JSON.parse(init.body as string);
       stored = { ...stored, display: { ...(stored.display as object), ...patch.display } };
@@ -339,7 +380,7 @@ test('HTTP preference patches carry the last ETag and a stale tab gets a conflic
     (error) =>
       error instanceof ApplicationError &&
       error.code === 'PREFERENCES_CONFLICT' &&
-      error.status === 409,
+      error.status === 409
   );
   assert.deepEqual(stored.display, { resonance_unit: 'vtl_cm' });
 
@@ -352,12 +393,17 @@ test('HTTP preference patches carry the last ETag and a stale tab gets a conflic
 test('a preferences read that answers after a patch does not replace the patch ETag', async () => {
   const preconditions: (string | null)[] = [];
   let releaseRead: () => void = () => {};
-  const readHeld = new Promise<void>((resolve) => { releaseRead = resolve; });
+  const readHeld = new Promise<void>((resolve) => {
+    releaseRead = resolve;
+  });
   let reads = 0;
   const server: typeof fetch = async (_input, init) => {
     if (init?.method === 'PATCH') {
       preconditions.push(new Headers(init.headers).get('If-Match'));
-      return Response.json({ schema_version: 2 }, { headers: { ETag: `"v${preconditions.length + 1}"` } });
+      return Response.json(
+        { schema_version: 2 },
+        { headers: { ETag: `"v${preconditions.length + 1}"` } }
+      );
     }
     reads += 1;
     if (reads === 2) await readHeld;
@@ -375,20 +421,47 @@ test('a preferences read that answers after a patch does not replace the patch E
   assert.deepEqual(preconditions, ['"v1"', '"v2"']);
 });
 
-for (const {name, fields} of invalidPracticeDetails) test(`practice contract rejects ${name}`, () => {
-  assert.throws(() => validate('PracticeRecordCreate', {duration_seconds: 5, ...fields}), ApplicationError);
-  assert.throws(() => validate('PracticeRecord', {...practiceRecord('invalid'), ...fields}), ApplicationError);
-});
-for (const level of [true, '3', 0, 5]) test(`chant level rejects ${JSON.stringify(level)}`, () => {
-  assert.throws(() => validate('PreferencesPatch', {surface_display: {practice: {chant_level: level}}}), ApplicationError);
-  assert.throws(() => validate('Preferences', {schema_version: 2, surface_display: {practice: {chant_level: level}}}), ApplicationError);
-});
+for (const { name, fields } of invalidPracticeDetails)
+  test(`practice contract rejects ${name}`, () => {
+    assert.throws(
+      () => validate('PracticeRecordCreate', { duration_seconds: 5, ...fields }),
+      ApplicationError
+    );
+    assert.throws(
+      () => validate('PracticeRecord', { ...practiceRecord('invalid'), ...fields }),
+      ApplicationError
+    );
+  });
+for (const level of [true, '3', 0, 5])
+  test(`chant level rejects ${JSON.stringify(level)}`, () => {
+    assert.throws(
+      () => validate('PreferencesPatch', { surface_display: { practice: { chant_level: level } } }),
+      ApplicationError
+    );
+    assert.throws(
+      () =>
+        validate('Preferences', {
+          schema_version: 2,
+          surface_display: { practice: { chant_level: level } },
+        }),
+      ApplicationError
+    );
+  });
 
 test('realtime contracts reject the malformed segments the Python worker rejects', () => {
   const exercise = defaults.exercises.feminine_reference.items[0];
   const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, channel_count: 1 };
-  const sequence = { id: 'sequence', title: 'Sequence', end: 'stop', start: 'first', segments: [{ id: 'a' }] };
-  const withSequence = (patch: object) => ({ ...config, exercise: { ...exercise, sequences: [{ ...sequence, ...patch }] } });
+  const sequence = {
+    id: 'sequence',
+    title: 'Sequence',
+    end: 'stop',
+    start: 'first',
+    segments: [{ id: 'a' }],
+  };
+  const withSequence = (patch: object) => ({
+    ...config,
+    exercise: { ...exercise, sequences: [{ ...sequence, ...patch }] },
+  });
   assert.doesNotThrow(() => validate('RealtimeConfig', withSequence({})));
   assert.doesNotThrow(() => validate('RealtimeStart', withSequence({})));
   for (const patch of [
@@ -410,20 +483,34 @@ test('v1 exercise definitions fail each browser boundary before dispatch', () =>
   library.items[0].schema_version = 'exercise-definition-v1' as never;
   assert.throws(() => validate('ExerciseLibrary', library), ApplicationError);
   for (const name of ['RealtimeStart', 'RealtimeConfig'] as const) {
-    const config = {schema_version: 'realtime-config-v1', sample_rate_hz: 48000,
-      exercise: library.items[0]};
-    assert.doesNotThrow(() => validate(name, {...config, exercise: {...config.exercise,
-      schema_version: 'exercise-definition-v2'}}));
+    const config = {
+      schema_version: 'realtime-config-v1',
+      sample_rate_hz: 48000,
+      exercise: library.items[0],
+    };
+    assert.doesNotThrow(() =>
+      validate(name, {
+        ...config,
+        exercise: { ...config.exercise, schema_version: 'exercise-definition-v2' },
+      })
+    );
     assert.throws(() => validate(name, config), ApplicationError);
   }
 });
 
 test('native analysis availability accepts completed jobs, reports absence, and propagates read failures', async () => {
   for (const status of [200, 404, 503]) {
-    const app = createHttpApplication(httpEnvironment(async () => Response.json(
-      status === 200 ? {id: 'completed', status: 'done'} : {code: 'read_failed', message: 'unavailable'}, {status},
-    )));
-    if (status === 503) await assert.rejects(app.hasAnalysis('completed'), {status: 503});
+    const app = createHttpApplication(
+      httpEnvironment(async () =>
+        Response.json(
+          status === 200
+            ? { id: 'completed', status: 'done' }
+            : { code: 'read_failed', message: 'unavailable' },
+          { status }
+        )
+      )
+    );
+    if (status === 503) await assert.rejects(app.hasAnalysis('completed'), { status: 503 });
     else if (status === 200) assert.equal(await app.hasAnalysis('completed'), true);
     else assert.equal(await app.hasAnalysis('completed'), false);
   }

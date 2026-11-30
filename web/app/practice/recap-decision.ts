@@ -50,11 +50,17 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // user deleted the take's record.
   let saveClosed = false;
 
-  const rating = createRecapRating({ state, ui, writer: host.writer, practice, revealed: () => {
-    setButtonKind(ui.saveBtn, 'primary');
-    host.showTakeNumbers();
-    registry.call('onReveal', state);
-  } });
+  const rating = createRecapRating({
+    state,
+    ui,
+    writer: host.writer,
+    practice,
+    revealed: () => {
+      setButtonKind(ui.saveBtn, 'primary');
+      host.showTakeNumbers();
+      registry.call('onReveal', state);
+    },
+  });
 
   // Show a failure in a copy of the alert that replaces it. A screen reader announces an alert
   // when it is added; one hidden and shown again with the same text, within one frame, is not
@@ -62,7 +68,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
   function showAlert<T extends HTMLElement>(alert: T, text: string): T {
     const shown = alert.cloneNode(false) as T;
     shown.textContent = text;
-    shown.style.display = "";
+    shown.style.display = '';
     alert.replaceWith(shown);
     return shown;
   }
@@ -84,8 +90,14 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // list has that id, the take is saved and only its recap is left to clear.
   async function storedElsewhere(err: unknown, recordId: string) {
     if (!(err instanceof ApplicationError && err.status === 409)) return false;
-    try { return (await application.listPracticeRecords()).items.some(record => record.id === recordId); }
-    catch (error) { console.warn("Practice records could not be listed after a 409", error); return false; }
+    try {
+      return (await application.listPracticeRecords()).items.some(
+        (record) => record.id === recordId
+      );
+    } catch (error) {
+      console.warn('Practice records could not be listed after a 409', error);
+      return false;
+    }
   }
 
   // Discard keeps the active rung: the user discards a take to do it again. A take that was never
@@ -93,19 +105,31 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // (a take with no voice keeps nothing worth asking about). A failure to discard reports under the
   // recap's buttons, in the alert Save failures use, and gives focus back to the button pressed.
   // The teardown after it is the page's own work: a throw there is a page bug, left uncaught.
-  async function discardSummary(pressed: HTMLButtonElement = ui.discardBtn, confirm = true): Promise<'discarded' | 'kept' | 'failed'> {
+  async function discardSummary(
+    pressed: HTMLButtonElement = ui.discardBtn,
+    confirm = true
+  ): Promise<'discarded' | 'kept' | 'failed'> {
     if (deciding || !state.lastSummary) return 'failed';
     // A failure from an earlier try goes first, so a repeated one is announced again.
-    ui.saveError.style.display = "none";
+    ui.saveError.style.display = 'none';
     if (confirm) {
       // While the sheet is open, and in the turn between its answer and the lock, no other
       // decision starts.
       deciding = true;
       // Keep it gives focus back to the recap's Discard even where a click does not focus a button;
       // from an interruption notice, to whatever held focus.
-      const opener = ui.recapPanel.style.display === 'none' ? document.activeElement as HTMLElement | null : pressed;
-      const discard = await confirmSheet({ title: 'Discard this take?',
-        body: 'It was never saved, so its recording and numbers are deleted for good.', confirmLabel: 'Discard the take' }, opener);
+      const opener =
+        ui.recapPanel.style.display === 'none'
+          ? (document.activeElement as HTMLElement | null)
+          : pressed;
+      const discard = await confirmSheet(
+        {
+          title: 'Discard this take?',
+          body: 'It was never saved, so its recording and numbers are deleted for good.',
+          confirmLabel: 'Discard the take',
+        },
+        opener
+      );
       deciding = false;
       if (!discard) return 'kept';
     }
@@ -114,10 +138,17 @@ export function createRecapDecision(host: RecapDecisionHost) {
     const failure = await (async () => {
       const writer = host.writer();
       if (!writer) return;
-      const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
+      const recovery = createTakeRecovery(
+        await practiceTakeLog(),
+        (...args) => application.finalizeRecording(...args),
+        application
+      );
       await recovery.discardOwned(writer, jobId);
       host.releaseWriter();
-    })().then(() => null, (error: unknown) => "Couldn't discard: " + errorMessage(error));
+    })().then(
+      () => null,
+      (error: unknown) => "Couldn't discard: " + errorMessage(error)
+    );
     lockRecapDecision(false);
     if (failure !== null) {
       // Focus first, as Save does, then the alert.
@@ -126,7 +157,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       return 'failed';
     }
     registry.call('onDiscard', state.take, state);
-    setStatus("Stopped.");
+    setStatus('Stopped.');
     state.lastSummary = null;
     state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'discarded' });
     host.showTakeNumbers();
@@ -140,87 +171,118 @@ export function createRecapDecision(host: RecapDecisionHost) {
     if (deciding || !state.lastSummary) return;
     const s = state.lastSummary;
     lockRecapDecision(true);
-    ui.saveError.style.display = "none";
+    ui.saveError.style.display = 'none';
     // A failed rating write reports beside the rating, as it does from Show results; any other
     // failure reports under Save. Either gives focus back to Save once Save is enabled again, or
     // to Discard when the failure leaves Save disabled.
-    let ratingFailed = false, failure: string | null = null;
+    let ratingFailed = false,
+      failure: string | null = null;
     (async () => {
-      await rating.ensureShown().catch(error => { ratingFailed = true; throw error; });
+      await rating.ensureShown().catch((error) => {
+        ratingFailed = true;
+        throw error;
+      });
       const log = await practiceTakeLog();
       const writer = host.writer()!;
       const jobId = heldJobId(state);
-      await writer.update({ context: state.take!, practice: { ...practice(), self_rating: state.selfRating }, ...(jobId ? { jobId } : {}) });
+      await writer.update({
+        context: state.take!,
+        practice: { ...practice(), self_rating: state.selfRating },
+        ...(jobId ? { jobId } : {}),
+      });
       // A module that stops during the save's later awaits loses its fields from the record it sends;
       // the fields the host lays over the take log's row stay the host's.
-      const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), { ...application,
-        createPracticeRecord: body => application.createPracticeRecord({ ...registry.nullStopped(body),
-          self_rating: state.selfRating, ...contextFields(state.take!) } as typeof body) });
+      const recovery = createTakeRecovery(
+        log,
+        (...args) => application.finalizeRecording(...args),
+        {
+          ...application,
+          createPracticeRecord: (body) =>
+            application.createPracticeRecord({
+              ...registry.nullStopped(body),
+              self_rating: state.selfRating,
+              ...contextFields(state.take!),
+            } as typeof body),
+        }
+      );
       return recovery.saveOwned(writer);
-    })().then(function ({ job_id, practice: saved }) {
-      host.releaseWriter();
-      if (!saved) throw new Error('The practice record was not saved.');
-      registry.call('onSaved', saved, state);
-      setStatus("Saved to your practice log.");
-      // Hand the bay back to the gauges, ready for the next take; the saved take's notice
-      // follows its analysis at the top of the column.
-      host.watchSavedAnalysis(job_id, exerciseName(saved.exercise));
-      state.lastSummary = null;
-      state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'saved' });
-      host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
-      host.showGauges();
-      host.advanceStage(); // move the ladder to the next rung after a saved take
-      host.reloadDeferred(); // a goal changed while the recap waited: its plan replaces this one now
-      host.loadPracticeRecords(); // keep the recap delta fresh for the next take
-    }).catch(async function (err: unknown) {
-      console.error("Practice save failed", err);
-      if (ratingFailed) { failure = errorMessage(err); return; }
-      // The save deleted the analysis it made, which no record links; Discard clears the take.
-      if (err instanceof ApplicationError && err.code === "practice_record_deleted") {
-        saveClosed = true;
-        failure = TAKE_RECORD_DELETED;
-        return;
-      }
-      if (await storedElsewhere(err, s.recordId)) {
-        saveClosed = true;
-        failure = "This take is already in your practice log.";
-        return;
-      }
-      // An auth refusal (401/403) is fixable — point at the key field instead
-      // of blaming the session content. Other 4xx will fail identically
-      // forever — don't tell the user to retry a request the server refused.
-      // An error that never reached a server (the browser build's own store)
-      // carries its own advice, such as reloading or freeing space.
-      const status = err instanceof ApplicationError ? err.status : undefined;
-      const serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
-      failure = authErrorMessage(status)
-        || (status != null && status >= 400 && status < 500
-          ? "The server refused this take (HTTP " + status + "), so it can't be saved."
-          : serverFailure
-            ? "Couldn't save. Check the server and try again."
-            : "Couldn't save: " + errorMessage(err));
-    }).finally(() => {
-      lockRecapDecision(false);
-      if (failure === null) return;
-      // Focus first: a focus change cuts off speech already under way. A failed rating write
-      // reports beside the rating.
-      // When Save stays disabled, Discard is the one action left.
-      (saveClosed ? ui.discardBtn : ui.saveBtn).focus();
-      if (!ratingFailed) ui.saveError = showAlert(ui.saveError, failure);
-    });
+    })()
+      .then(function ({ job_id, practice: saved }) {
+        host.releaseWriter();
+        if (!saved) throw new Error('The practice record was not saved.');
+        registry.call('onSaved', saved, state);
+        setStatus('Saved to your practice log.');
+        // Hand the bay back to the gauges, ready for the next take; the saved take's notice
+        // follows its analysis at the top of the column.
+        host.watchSavedAnalysis(job_id, exerciseName(saved.exercise));
+        state.lastSummary = null;
+        state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'saved' });
+        host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
+        host.showGauges();
+        host.advanceStage(); // move the ladder to the next rung after a saved take
+        host.reloadDeferred(); // a goal changed while the recap waited: its plan replaces this one now
+        host.loadPracticeRecords(); // keep the recap delta fresh for the next take
+      })
+      .catch(async function (err: unknown) {
+        console.error('Practice save failed', err);
+        if (ratingFailed) {
+          failure = errorMessage(err);
+          return;
+        }
+        // The save deleted the analysis it made, which no record links; Discard clears the take.
+        if (err instanceof ApplicationError && err.code === 'practice_record_deleted') {
+          saveClosed = true;
+          failure = TAKE_RECORD_DELETED;
+          return;
+        }
+        if (await storedElsewhere(err, s.recordId)) {
+          saveClosed = true;
+          failure = 'This take is already in your practice log.';
+          return;
+        }
+        // An auth refusal (401/403) is fixable — point at the key field instead
+        // of blaming the session content. Other 4xx will fail identically
+        // forever — don't tell the user to retry a request the server refused.
+        // An error that never reached a server (the browser build's own store)
+        // carries its own advice, such as reloading or freeing space.
+        const status = err instanceof ApplicationError ? err.status : undefined;
+        const serverFailure =
+          status != null || (err instanceof ApplicationError && err.code === 'NETWORK_ERROR');
+        failure =
+          authErrorMessage(status) ||
+          (status != null && status >= 400 && status < 500
+            ? 'The server refused this take (HTTP ' + status + "), so it can't be saved."
+            : serverFailure
+              ? "Couldn't save. Check the server and try again."
+              : "Couldn't save: " + errorMessage(err));
+      })
+      .finally(() => {
+        lockRecapDecision(false);
+        if (failure === null) return;
+        // Focus first: a focus change cuts off speech already under way. A failed rating write
+        // reports beside the rating.
+        // When Save stays disabled, Discard is the one action left.
+        (saveClosed ? ui.discardBtn : ui.saveBtn).focus();
+        if (!ratingFailed) ui.saveError = showAlert(ui.saveError, failure);
+      });
   }
 
   // A module that stops while the recap is up loses its fields from the take log row too, which
   // recovery would save after a reload. A rating being written lands first, so the row keeps it.
   registry.onStop(() => {
     const pending = rating.pending() ?? Promise.resolve();
-    void pending.catch(() => {}).then(() => {
-      const writer = host.writer();
-      // A missing row was saved or discarded: there is nothing left to rewrite.
-      if (writer && state.lastSummary) return writer.update({ practice: { ...practice(), self_rating: state.selfRating } });
-    }).catch(error => {
-      if (!(error instanceof ApplicationError && error.code === 'NOT_FOUND')) setStatus(errorMessage(error));
-    });
+    void pending
+      .catch(() => {})
+      .then(() => {
+        const writer = host.writer();
+        // A missing row was saved or discarded: there is nothing left to rewrite.
+        if (writer && state.lastSummary)
+          return writer.update({ practice: { ...practice(), self_rating: state.selfRating } });
+      })
+      .catch((error) => {
+        if (!(error instanceof ApplicationError && error.code === 'NOT_FOUND'))
+          setStatus(errorMessage(error));
+      });
   });
 
   return { resetRatingGate, save: saveSummary, discard: discardSummary };

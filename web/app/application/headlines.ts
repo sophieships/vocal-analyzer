@@ -8,7 +8,7 @@ export type SessionHeadlines = NonNullable<SessionSummary['headlines']>;
 export function sessionHeadlines(report: AnalysisReport): SessionHeadlines {
   const headlines: SessionHeadlines = {};
   for (const key of session_headline_keys) {
-    const value = report.metrics?.find(metric => metric.key === key)?.value;
+    const value = report.metrics?.find((metric) => metric.key === key)?.value;
     if (value != null) headlines[key] = value;
   }
   return headlines;

@@ -24,7 +24,9 @@ export function saveStatus(): SaveStatus {
     root.setAttribute('data-state', state);
     root.replaceChildren(...children);
   }
-  function clear() { show('idle', []); }
+  function clear() {
+    show('idle', []);
+  }
   return {
     root,
     clear,

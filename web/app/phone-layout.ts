@@ -5,4 +5,5 @@ export const phoneLayout = media ? window.matchMedia('(max-width: 639px)') : nul
 // A phone held sideways: landscape and too short for the portrait layout, where Practice's running
 // view puts the gauge beside a vertical transport rail (PRACTICE.md decision 9). Null in jsdom.
 export const landscapePhone = media
-  ? window.matchMedia('(orientation: landscape) and (max-height: 500px)') : null;
+  ? window.matchMedia('(orientation: landscape) and (max-height: 500px)')
+  : null;

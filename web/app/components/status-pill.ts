@@ -5,7 +5,10 @@
  */
 import { el, setAttr, setText } from '../shared/dom-helpers';
 
-export interface Range { low: number; high: number }
+export interface Range {
+  low: number;
+  high: number;
+}
 export interface BandReading {
   state: 'in' | 'near' | 'out' | 'none';
   side: 'under' | 'over' | null;
