@@ -5,7 +5,7 @@
   "python.modules_in_cycles": 0,
   "web.import_cycles": 1,
   "python.clone_tokens": 2247,
-  "web.clone_tokens": 916,
+  "web.clone_tokens": 1023,
   "python.vulture_findings": 143,
   "web.knip_findings": 50,
   "repo.over_cap_files": 36,
