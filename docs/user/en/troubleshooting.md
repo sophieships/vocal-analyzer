@@ -51,7 +51,7 @@ In the browser version, recordings are kept in this browser, for this web addres
 Each line under **Recording quality** names a problem with the recording, and [Recording quality](/docs/first-result#recording-quality) says which numbers it affects. What to do:
 
 - **Recording appears noisy**: record in a quieter room, closer to the microphone. See [Room and noise](/docs/recording#room-and-noise).
-- **Sample rate is below 16 kHz**: record at 16 kHz or higher. Re-exporting a low-rate file at a higher rate doesn't restore what it lost. Video-call and phone-call audio is often lower.
+- **Sample rate is below 16 kHz**: record at 16 kHz or higher. Video-call and phone-call audio is often lower. Exporting a low-rate file again at a higher rate does not add back the high frequencies it lacks.
 - **Recording appears clipped**: lower the input level or move back from the microphone. See [Level](/docs/recording#level).
 - **High pitch makes formant tracking less accurate**: nothing to fix. Read resonance as approximate.
 

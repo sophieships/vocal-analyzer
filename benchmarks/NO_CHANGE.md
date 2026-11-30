@@ -4,7 +4,8 @@
 voice that did not change (#1376). Each estimator change can report the minimal detectable change
 (MDC95) it leaves beside its accuracy. The harness reports; it gates nothing. #1376 records the
 change rule: a metric changed when the difference is larger than the same passage varies between
-days for the same voice on the same setup.
+days for the same voice on the same setup. Trends and Compare do not apply the rule yet; that work
+waits on recordings of one passage on five days.
 
 - **Strata** (`benchmarks/no_change_strata.py`). A stratum is a list of groups; a group is one
   speaker's recordings that should measure the same.
@@ -13,8 +14,9 @@ days for the same voice on the same setup.
     members are repetitions 1 and 2, so the signed difference is take 2 minus take 1. Neutral has
     normal intensity only; strong calm is its own group. 288 files, 144 groups.
   - `different_text_same_session`: one speaker's different sentences. PTDB-TUG (the 400 rows of
-    the expansion study, 20 per speaker, 10 women and 10 men, 48 kHz, ODbL-1.0) and CMU ARCTIC
-    `arctic_a0001`–`a0032` for bdl, clb, jmk, rms and slt (16 kHz).
+    the expansion study, 20 per speaker, 10 women and 10 men, 48 kHz, ODbL-1.0 for the database and
+    DbCL-1.0 for its contents) and CMU ARCTIC `arctic_a0001`–`a0032` for bdl, clb, jmk, rms and slt
+    (16 kHz).
   - `duration_k1`, `duration_k2`, `duration_k4`, `duration_k8`: each speaker's stratum-2
     sentences shuffled with a seeded draw and cut into disjoint runs of k, each run written end to
     end as one WAV. No sentence repeats inside a run or across runs of one k; leftovers are unused.
