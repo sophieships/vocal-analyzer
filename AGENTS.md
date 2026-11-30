@@ -65,9 +65,8 @@ needs fixing.
   GitHub reruns use the original workflow revision.
 - A pull request tests Python 3.11 and Chromium. The nightly run of `main` on Linux adds
   coverage, Python 3.12 through 3.14, Firefox and WebKit, and reports a failure in the open
-  issue "Nightly CI failed on main". Its 3.11 leg also installs the private `anchors` group
-  with a read-only deploy key from the `klattwerk-nightly` environment, which admits only
-  `main`; no pull request job can read that key.
+  issue "Nightly CI failed on main". Its 3.11 leg also installs the `anchors` group
+  (klattwerk at a pinned commit) for the klattwerk reference tests.
 - A CPU-heavy step starts through `scripts/ci_heavy.sh`, which waits for a heavy-job slot
   on a runner host that has `ci-slot` and runs the command at once anywhere else.
 - Each CI job has a time budget in seconds in `.repo-gates.toml`
