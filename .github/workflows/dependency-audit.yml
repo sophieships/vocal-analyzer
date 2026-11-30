@@ -1,9 +1,9 @@
 name: Dependency Audit
 
 # Weekly audit of the locked dependency trees (#1639). pip-audit checks the Python
-# lock (every extra plus the dev and docs groups; the private anchors group is left
-# out). npm audit checks runtime npm dependencies and fails at high severity
-# or above. Findings from pip-audit also fail the run.
+# lock (every extra plus the dev and docs groups; the anchors group is left out). npm
+# audit checks runtime npm dependencies and fails at high severity or above. Findings
+# from pip-audit also fail the run.
 
 on:
   schedule:
