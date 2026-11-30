@@ -133,7 +133,11 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/native-oracle/bin/python" -r "$RUNNER_TEMP/native-requirements.txt"
           npm install --prefix "$RUNNER_TEMP/browser-probe" playwright@1.58.2
           read -ra browsers <<< "$PARITY_BROWSERS"
-          "$RUNNER_TEMP/browser-probe/node_modules/.bin/playwright" install --with-deps "${browsers[@]}"
+          # The self-hosted runners have the browsers' system libraries, and their account has
+          # no sudo for --with-deps to install them with.
+          deps=()
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then deps=(--with-deps); fi
+          "$RUNNER_TEMP/browser-probe/node_modules/.bin/playwright" install "${deps[@]}" "${browsers[@]}"
       - name: Run the native oracle
         env:
           PYTHONPATH: src:.:web/browser-runtime

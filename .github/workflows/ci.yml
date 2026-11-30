@@ -306,7 +306,11 @@ jobs:
           node-version: "24"
       - run: npm ci
       - name: Install Playwright browsers
-        run: node_modules/.bin/playwright install --with-deps $E2E_BROWSERS
+        env:
+          # The self-hosted runners have the browsers' system libraries, and their account has
+          # no sudo for --with-deps to install them with.
+          PLAYWRIGHT_INSTALL_ARGS: ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }}
+        run: node_modules/.bin/playwright install $PLAYWRIGHT_INSTALL_ARGS $E2E_BROWSERS
       # uv builds the Rust binding, a dependency of the package, from rust/.
       - name: Install the pinned Rust toolchain
         run: scripts/ci_rust_toolchain.sh
