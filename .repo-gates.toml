@@ -248,3 +248,25 @@ target = 0.8
 "src/vocal_analyzer/web/app.py" = 20217
 "tests/test_models/test_results.py" = 54700
 "tests/test_summaries/test_metric_registry.py" = 35408
+
+# Lines that `repo-gates public-text` patterns may not fail. An entry exempts its whole
+# line from every pattern (never from a private term), so each entry names the
+# placeholder it admits.
+[public_text]
+allow = [
+    # The app's own port on loopback, in the guides, the Makefile, the container files
+    # and tests.
+    { line = '\bhttps?://(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0):8642\b' },
+    # Servers that tests and the deploy guides start on other loopback ports.
+    { path = "tests/*", line = '\bhttps?://(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0):\d+' },
+    { path = "docs/deploy/*", line = '\bhttp://127\.0\.0\.1:\d+' },
+    # Invented tailnet names in tests. A real tailnet name has six hex digits after
+    # "tail", which these do not.
+    { path = "tests/*", line = '(?i)(?<![\w-])(?:[\w-]+\.tail(?:1234)?|host)\.ts\.net\b' },
+    # The home directory of Pyodide's in-browser file system; "[/]" keeps this line from
+    # matching the pattern itself.
+    { line = '[/]home/pyodide/' },
+    # Placeholder home directories in test fixtures; "[/]" keeps this line from matching
+    # the pattern itself.
+    { path = "tests/*", line = '[/]Users/(?:dev|me)/' },
+]

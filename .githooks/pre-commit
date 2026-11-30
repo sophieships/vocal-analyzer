@@ -1,17 +1,33 @@
 #!/bin/bash
-# Git pre-commit hook: file-size cap, user-docs build freshness, OpenAPI drift, and Ruff.
+# Git pre-commit hook: file-size cap, public text, user-docs build freshness, OpenAPI
+# drift, and Ruff.
 set -euo pipefail
 
 PROJECT_ROOT="$(git rev-parse --show-toplevel)"
 
 changed_paths=$(git diff --cached --name-only || true)
 
-REPO_GATES_SHA=$(sed -n 's/^version *= *"\([0-9a-f]\{40\}\)".*/\1/p' "$PROJECT_ROOT/.repo-gates.toml")
-# Git exports GIT_DIR and GIT_INDEX_FILE to hooks. uv fetches the pinned commit with git,
-# and with GIT_DIR set it writes to this repository's config (core.bare=true) instead of
-# its cache, so uv runs without them and repo-gates then runs with them.
-REPO_GATES_PY=$(env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE uvx -q --from "git+https://github.com/sophieships/repo-gates@$REPO_GATES_SHA" python -c 'import sys; print(sys.executable)')
+# shellcheck source=.githooks/repo-gates-python.sh
+source "$PROJECT_ROOT/.githooks/repo-gates-python.sh"
 "$REPO_GATES_PY" -m repo_gates file-size --staged || exit 1
+
+# Public text: the lines this commit adds name no private detail. The staged tree becomes
+# a commit object that no ref names (git gc removes it), so `public-text --range` judges
+# exactly the added lines, with the allow entries matched by path. During a merge,
+# MERGE_HEAD is a second parent and only what the resolution adds is judged. The private
+# terms come from the file repo-gates reads by default or from $REPO_GATES_PRIVATE_TERMS;
+# without that file only the patterns run.
+parents=""
+excluded=""
+for parent in HEAD MERGE_HEAD; do
+    if parent_sha=$(git rev-parse -q --verify "$parent^{commit}"); then
+        parents="$parents -p $parent_sha"
+        excluded="$excluded ^$parent_sha"
+    fi
+done
+# shellcheck disable=SC2086 # $parents is a list of options and SHAs, split on purpose.
+staged_commit=$(git commit-tree $parents -m "staged changes" "$(git write-tree)")
+"$REPO_GATES_PY" -m repo_gates public-text --range "$staged_commit$excluded" </dev/null || exit 1
 
 # Rebuild the docs site whenever the content, layout, nav, or build
 # script changes. The build output lives under src/vocal_analyzer/web/docs/ (which

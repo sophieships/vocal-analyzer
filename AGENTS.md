@@ -49,6 +49,26 @@ needs fixing.
   `CI success` passes; never squash or rebase.
 - Commits are conventional (`type(scope): subject`) and atomic, one logical change each.
 
+## Public text
+
+- Commit messages, pull request and issue titles and bodies, comments and files are
+  public. They carry no local file paths, links into the maintainer's private notes,
+  local session IDs or transcript paths, host or machine names, or values measured from
+  the maintainer's own recordings. The `Claude-Session:` trailer that Claude Code on the
+  web adds may stay. Evidence that needs those details stays outside the
+  repository; describe the result in words or reproduce it with a public fixture.
+- `repo-gates public-text` enforces this, except for recorded values, which no pattern
+  can recognize. The pre-commit hook checks the staged lines, the `commit-msg` hook the
+  message, `make public-text` (part of `make gates` and the pre-push hook) the commits
+  since `BASE_REF`, and the `Public text` workflow a pull request's commits, title and
+  body, again after each edit. Check a pull request or issue body before posting it with
+  `uvx --from git+https://github.com/sophieships/repo-gates@<sha> repo-gates public-text --file body.md`,
+  where `<sha>` is `version` in `.repo-gates.toml`.
+- The hooks and `make public-text` also check the private-terms file repo-gates reads
+  (`REPO_GATES_PRIVATE_TERMS`, or its default path) when it exists. A placeholder that a
+  pattern fails, such as an invented host in a test, goes under `[public_text] allow` in
+  `.repo-gates.toml`, which needs `ratchet-loosen`. Never allow a real detail; replace it.
+
 ## CI
 
 - Every job for a Dependabot or fork pull request uses GitHub-hosted Ubuntu 24.04.
