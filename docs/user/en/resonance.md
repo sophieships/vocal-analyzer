@@ -54,7 +54,7 @@ The app's reference bands for formant dispersion, in {{ formant_dispersion_unit 
 | Androgynous | {{ formant_dispersion_androgynous_low }} | {{ formant_dispersion_androgynous_high }} |
 | Feminine | {{ formant_dispersion_feminine_low }} | {{ formant_dispersion_feminine_high }} |
 
-These bands come from the project's own review of published adult ranges, not from listener tests. Resonance is linked to how listeners judge gender, but no study has measured how much ([Leung 2018](/docs/sources#leung-2018)). Listeners in one study relied on formants most when pitch was between 145 and 165 Hz ([Gelfer 2013](/docs/sources#gelfer-2013)). Use the bands to see which way your resonance moves, not as a verdict; see [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
+These bands come from the project's own review of published adult ranges, not from listener tests. Resonance is linked to how listeners judge gender, but the review gives no pooled figure for how much ([Leung 2018](/docs/sources#leung-2018)). Listeners in one study relied on formants most when pitch was between 145 and 165 Hz ([Gelfer 2013](/docs/sources#gelfer-2013)). Use the bands to see which way your resonance moves, not as a verdict; see [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
 
 ## When it's unreliable
 
