@@ -3,6 +3,7 @@
 // scenario's steps (a select or field change, a click, an arrow key on a band handle) and reports
 // what the page showed after the steps it names and at the end.
 const { JSDOM } = require('jsdom');
+const installDialogStub = require('../web_golden/dialog-stub.cjs');
 const [settingsPath] = process.argv.slice(2);
 const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
 const path = require('path');
@@ -81,6 +82,7 @@ async function render(scenario) {
     { url: 'http://localhost/#practice', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
+  installDialogStub(window);
   const configDoc = {
     goal_profile: scenario.goal_profile || 'feminine_reference',
     goal_profile_chosen: scenario.goal_profile_chosen !== false,

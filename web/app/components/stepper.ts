@@ -21,7 +21,7 @@ export function stepper(props: StepperProps): HTMLElement {
     const item = el('li', { class: 'va-stepper__step', attrs: { 'data-state': state }, children: [
       el('span', { class: 'va-stepper__segment', attrs: { 'aria-hidden': 'true' } }),
       el('span', { class: 'va-stepper__label', text: step }),
-      el('span', { class: 'sr-only', text: ', ' + STATE_WORDS[state] }),
+      el('span', { class: 'va-visually-hidden', text: ', ' + STATE_WORDS[state] }),
     ] });
     if (state === 'current') item.setAttribute('aria-current', 'step');
     return item;

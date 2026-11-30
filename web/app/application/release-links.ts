@@ -8,11 +8,9 @@ export interface ReleaseLinks {
 export function showReleaseLinks(host: Element, links: ReleaseLinks): void {
   const document = host.ownerDocument;
   const nav = document.createElement('nav');
-  nav.className = 'flex items-center gap-4';
   nav.setAttribute('aria-label', 'Source code and licenses');
   for (const [label, href] of [['Source code and licenses', links.sourcesUrl], ['Notices', links.noticesUrl]]) {
     const link = document.createElement('a');
-    link.className = 'underline underline-offset-2';
     link.setAttribute('href', href);
     link.textContent = label;
     nav.append(link);

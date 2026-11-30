@@ -1,3 +1,4 @@
+import { APP_CANCELED } from '../shared/cancellation';
 import { ANALYSIS_MAX_SECONDS, liveLimitMessage } from '../application/audio-length';
 import { ApplicationError, validate, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/contracts';
@@ -94,7 +95,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       let sessionOpen = false;
       function clearTimer() { if (timer !== undefined) clearTimeout(timer); timer = undefined; }
       function release() {
-        clearTimer(); reservation.abort();
+        clearTimer(); reservation.abort(APP_CANCELED);
         const held = lease;
         lease = undefined;
         if (held) {

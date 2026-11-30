@@ -69,7 +69,7 @@ def test_playback_marks_the_row_and_the_word_being_spoken(observed: dict[str, An
 def test_the_time_plays_the_phrase_and_a_word_seeks_to_itself(observed: dict[str, Any]) -> None:
     case = observed["seeks"]
     assert case["seeks"] == [[30.42, True], [124.92, False]]
-    assert case["label"] == "Play from 0:30"
+    assert case["label"] == "Play 0:30\u20130:48"
 
 
 def test_up_and_down_in_the_list_move_to_the_phrase_before_or_after(

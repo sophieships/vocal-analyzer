@@ -39,6 +39,42 @@
     display: grid;
     gap: var(--space-3);
   }
+  .va-settings input[type="time"]::-webkit-datetime-edit {
+    padding-block: 0;
+  }
+  .va-settings input[type="time"]::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+  }
+  .va-package-controls {
+    margin-block: 1.5rem;
+  }
+  .va-package-controls > h2 {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+  }
+  .va-package-controls > p {
+    margin-top: 0.5rem;
+    color: var(--text-2);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .va-package-controls > progress {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+  .va-package-controls__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+  .va-package-controls__actions > button {
+    height: 2.5rem;
+    padding-inline: 1rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
   .set-label {
     font-weight: 600;
   }

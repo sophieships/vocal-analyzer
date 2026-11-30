@@ -1,5 +1,6 @@
 import { application } from './application/bootstrap';
 import { notice } from './components/notice';
+import { placeSheetNotice } from './components/sheet';
 import { el, errorMessage } from './shared/dom-helpers';
 
 // Someone who never chose a goal but had recordings when tracking only became the unchosen
@@ -7,7 +8,7 @@ import { el, errorMessage } from './shared/dom-helpers';
 // list, to keep it or choose; either answer clears the marker.
 export function showLegacyGoalNotice(host: HTMLElement, before: Element | null) {
   application.getConfig().then(function (config) {
-    const existing = host.querySelector<HTMLElement>('#goal-notice');
+    const existing = host.ownerDocument.getElementById('goal-notice');
     if (config.goal_profile_origin !== 'legacy_default') {
       if (existing) existing.remove();
       return;
@@ -37,6 +38,7 @@ export function showLegacyGoalNotice(host: HTMLElement, before: Element | null) 
     }
     slot.append(card);
     host.insertBefore(slot, before);
+    placeSheetNotice(slot);
   }, function (err) {
     console.warn('Recordings: failed to load config', err);
   });

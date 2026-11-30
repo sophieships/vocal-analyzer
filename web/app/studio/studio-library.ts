@@ -7,6 +7,7 @@ import {button} from '../components/button';
 import {emptyState} from '../components/empty-state';
 import {icon} from '../components/icons';
 import {notice} from '../components/notice';
+import {focusBeforeNoticeRemoval, placeSheetNotice} from '../components/sheet';
 import {searchField} from '../components/search-field';
 import {segmented} from '../components/segmented';
 import {skeleton} from '../components/skeleton';
@@ -103,7 +104,10 @@ function rowContext(): RowContext {
     selecting: select.active(), selected: select.selected, withTime: state.withTime, targets: state.targets,
     nearMargins: state.nearMargins, busy: state.busy, onSelect, onRetry, onCancel, onReanalyze,
     onToggle: id => { select.toggle(id); rowOf(id)?.querySelector<HTMLElement>('.va-row__main')?.focus(); },
-    onDelete: id => { const at = indexOf(id); void select.askDelete([id], document.activeElement as HTMLElement | null).then(deleted => { if (deleted) focusAfterDelete(at); }); },
+    onDelete: (id, {opener}) => {
+      const at = indexOf(id);
+      void select.askDelete([id], opener).then(deleted => { if (deleted) focusAfterDelete(at); });
+    },
   };
 }
 
@@ -135,6 +139,7 @@ function renderNotices() {
   if (key === noticeKey) return;
   noticeKey = key;
   const offscreen = state.offscreen;
+  focusBeforeNoticeRemoval(notices);
   notices.replaceChildren(...[
     loadFailed ? notice({kind: 'error', title: "The library didn't load", caption: 'Your recordings are still saved.',
       actions: [{label: 'Try again', onPress: () => { void refresh(); }}]}) : null,
@@ -144,6 +149,7 @@ function renderNotices() {
     ]}) : null,
     batchNotice(host, state.callbacks.onRetryBatch),
   ].filter((node): node is HTMLElement => node !== null));
+  if (notices.childElementCount) placeSheetNotice(notices);
 }
 
 function renderList() {

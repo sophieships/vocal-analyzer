@@ -9,9 +9,6 @@ export async function readTokensCss() {
   return readFile(tokensPath, 'utf8');
 }
 
-// Every custom property a theme sets, from all of its blocks in file order
-// (the shipped tokens first, the redesign tokens after them). Dark is also
-// the bare `:root` theme.
 export function themeTokens(css, theme) {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const tokens = {};

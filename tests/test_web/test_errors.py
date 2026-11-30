@@ -91,7 +91,9 @@ def test_upload_no_file_provided_branch():
     import asyncio
 
     async def call() -> object:
-        return await api_module.upload_audio(file=file, settings=AnalysisSettings())
+        return await api_module.upload_audio(
+            request=MagicMock(), file=file, settings=AnalysisSettings()
+        )
 
     with pytest.raises(RaisedApiError) as exc_info:
         asyncio.run(call())

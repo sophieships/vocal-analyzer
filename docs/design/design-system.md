@@ -1,10 +1,9 @@
 # Web design system
 
-The web UI (Practice / Recordings / Progress / Settings) is **strict TypeScript ES modules built by Vite** (`web/app/`), styled with **Tailwind CSS v4 compiled to a committed
-bundle** plus a small layer of design tokens and component classes. This doc
-covers the tokens, theming, components, fonts, and the build. The behavioral
-contracts (preferences, the UI catalog, the canonical-default-metric rule) are
-summarized in `AGENTS.md` and specified in `presentation-policy.md`.
+The web UI (Practice / Recordings / Progress / Settings) uses strict TypeScript
+in `web/app/` and component stylesheets in `web/ui-src/`. Vite bundles both.
+The behavioral contracts (preferences, the UI catalog, the canonical-default-metric
+rule) are summarized in `AGENTS.md` and specified in `presentation-policy.md`.
 
 ## Surfaces & rendering
 
@@ -24,66 +23,31 @@ summarized in `AGENTS.md` and specified in `presentation-policy.md`.
 - DOM is built with `createElement` / `textContent` / `setAttribute` rather than
   raw-HTML setters.
 
+## Accessibility
+
+The web UI targets WCAG 2.2 AA. Chromium end-to-end tests scan Practice,
+Recordings, Progress, Settings, a saved analysis, and an open sheet with axe,
+including its WCAG 2.2 AA target-size rule. Serious and critical findings fail
+the scans. Keyboard tests check sheet focus
+and timeline seeking. Review keyboard access, visible focus, and screen reader
+behavior when changing a surface.
+
 ## Design tokens
 
 `src/vocal_analyzer/web/static/tokens.css` defines CSS custom properties on
-`:root` (dark, the default) and `[data-theme="light"]`. Tokens are plain CSS
-(not Tailwind `@theme`) so they are never tree-shaken. Groups:
+`:root` and `[data-theme="dark"]` for dark, the default, and
+`[data-theme="light"]` for light. Use `var(--…)` in CSS and resolve tokens
+from the active theme when painting a canvas.
 
-- **Surfaces / lines:** `--ink` (page), `--raise` (raised), `--line` /
-  `--line-2` (hairlines).
-- **Text:** `--chalk` (primary), `--fog` (secondary), `--fog-2` (dim labels).
-- **Signal:** `--amber-fill` / `--amber-ink` / `--amber-deep` (primary action),
-  `--mint*` (on-target), `--rust` (off / error), `--azure`. Traces, markers and
-  band edges drawn on the page use the `-ink` steps (`--amber-ink`,
-  `--mint-ink`) or `--fog-2`, which reach 3:1 on `--ink` in both themes; the
-  `-fill` steps are for fills behind text. Prescribed targets and reference
-  numbers are neutral (`--fog-2`, `--fog`), never mint.
-- **Formant tracks:** `--f1` / `--f2` / `--f3` (timeline + vowel space).
-- **Gender classification:** `--class-masculine` / `--class-androgynous` /
-  `--class-feminine` (classification text; AA on `--ink` and `--raise` in both
-  themes).
-- **Atmosphere:** `--glow`, `--grain`, `--vignette`.
+The tokens define surfaces, text, accent, error, status, metric, reference,
+gauge and shadow colors per theme, and space, radius, frame, band-scale, chart,
+motion and type on `:root`. The
+[redesign spec](redesign/README.md) lists the names prefixed with `va-`.
 
-Use tokens via `var(--…)` (or the Tailwind utilities that map to them); don't
-hardcode hex values in JS or component CSS.
-
-### Redesign tokens
-
-The same file holds the redesign tokens below the shipped ones: surfaces,
-text, accent, error, status, metric, reference, gauge and shadow colors per
-theme, and space, radius, frame, band-scale, chart, motion and type tokens on
-`:root`. `docs/design/redesign/` specifies them, and its README lists the three
-names prefixed with `va-` to avoid Tailwind's theme variables (`--va-radius-sm`,
-`--va-radius-xs`, `--va-font-sans`). Figma `line` is `--va-line`.
-
-Old and new tokens coexist during the rollout, and each surface PR deletes the
-old rules it stops using. `web.shipped_token_reads` counts reads in `web/ui-src/`
-and `src/vocal_analyzer/web/static/`. When removing reads, lower the baseline with
-`make metrics-baseline` in the same commit. Delete the shipped block from
-`tokens.css` when the count reaches zero and the canvas readers have migrated.
-
-Rename map for the surface PRs:
-
-| Shipped | Redesign |
-|---|---|
-| `--ink` | `--surface-0` |
-| `--raise` | `--surface-1` |
-| `--chalk` | `--text-1` |
-| `--fog` | `--text-2` |
-| `--fog-2` | `--text-3` |
-| `--amber-ink` / `--amber-fill` | `--accent-ink` / `--accent-fill` (the hue changes from amber to ink) |
-| `--rust` | `--error-ink` |
-| `--mint-ink` / `--mint` | `--status-in-ink` / `--status-in-fill` |
-| `--class-*` | none: no surface draws the reference ranges |
-| `--line` | `--va-line` |
-
-`--line-2`, `--amber-deep`, `--azure`, `--f1` to `--f3`,
-`--glow`, `--grain`, `--vignette` and `--font-mono` have no successor; the last
-surface PR that stops using each one deletes it. Benchmarks is not restyled in
-this wave and keeps the shipped tokens it reads. Canvas readers
-(`studio/timeline.ts`, `compare.ts`, `bench-charts.ts`) read the shipped names
-until their surface moves.
+Benchmark outcomes use `--status-in-*` for pass, `--status-near-*` for warn,
+and `--status-out-*` for fail. The results table uses neutral text for the
+classification labels. Timeline and Compare share their palette in
+`web/app/studio/timeline-palette.ts`.
 
 ## Theming
 
@@ -96,65 +60,31 @@ until their surface moves.
 
 ## Component classes
 
-Component classes live in `web/ui-src/input.css` and the stylesheets it imports, one per
-component family or surface part (`controls.css`, `practice-recap.css`), under
-`@layer components` (explicit rules, so never tree-shaken) and compile into the bundle:
-
-- **Buttons:** `.btn-amber` (primary) and `.btn-ghost`, each with a `:disabled` state,
-  `.icon-btn`. Each screen has one primary action in
-  `.btn-amber`; every other action is `.btn-ghost`.
-- **Meters / pills:** `.led .seg` (segmented LED meter), `.pill` (status).
-- **Settings controls:** `.set-row`, `.set-label`, `.set-help`, `.num`, `.to`,
-  `.switch` (toggle), `.seg` (segmented control), `.sel` (select).
-
-A rule that restyles an element whose markup sets the same property with a
-utility (the Practice ring's
-width over `w-full`, `.hidden` over display utilities) would lose to that
-utility from `@layer components`. Those rules sit in `@layer utilities` at the
-end of `input.css`, after the generated utilities, where the later rule wins.
-
-Everything else is Tailwind utilities (incl. arbitrary values like
-`text-[2.4rem]`), which the compiler tree-shakes by scanning the static
-sources.
+Component stylesheets are imported from `web/ui-src/input.css` and usually
+live in the `components` cascade layer. The `base` layer defines element
+defaults. The `utilities` layer contains app-level overrides, including the
+rules for hidden content and screen-reader-only labels. Put component-specific
+spacing, layout and typography on the component's selectors.
 
 ## Fonts (self-hosted)
 
-`--font-display` is **Archivo**, declared in `@theme` (the only thing kept in `@theme`).
-The redesign family is **Atkinson Hyperlegible Next** (SIL OFL 1.1), a
-variable font from `@fontsource-variable/atkinson-hyperlegible-next`, read
-through `--va-font-sans`. Its face is declared and self-hosted, and no
-shipped rule uses it: each redesigned surface applies `--va-font-sans` in its
-own PR. The `va-<surface>` classes are already the roots of the live views, so
-a rule on them would change the shipped surfaces. The last surface PR removes
-Archivo with its last consumers.
-
-Every `@font-face` rule is in `web/ui-src/fonts.css`, except Atkinson
-Hyperlegible Next's in `web/ui-src/font-sans.css`, which the user guide's
-stylesheet shares; each has `font-display: optional`, and `index.html`
-preloads the above-the-fold Archivo files. The
-`static/fonts/*.woff2` files are **copied from `node_modules`** by
-`web/ui-src/copy-fonts.mjs` (`npm run fonts` / `make fonts`) and committed;
-their licenses are in `static/licenses/`. `url()`s resolve relative to the
-served bundle at `/dist/app.css`, hence `../fonts/`.
+Redesigned surfaces use the variable font **Atkinson Hyperlegible Next**
+through `--va-font-sans`. **Archivo** remains the default for legacy content.
+The faces in `web/ui-src/fonts.css` and `web/ui-src/font-sans.css` use
+`font-display: optional`, and `index.html` preloads the above-the-fold fonts
+to avoid text reflow. `make fonts` copies the committed WOFF2 files from
+`node_modules`. Vite fingerprints the Archivo fonts. The app and guide share
+Atkinson Hyperlegible Next at its stable path under `/fonts/`.
 
 ## Build
 
-The bundle `src/vocal_analyzer/web/static/dist/app.css` is a build output,
-ignored by git. The Tailwind v4 CLI compiles it from `web/ui-src/input.css`,
-which imports the other stylesheets in `web/ui-src/`, and Vite then includes it
-in the served build.
-
-- `make web-build` (`npm run build`) — compile the CSS bundle, then run Vite.
-  Every build of the front end runs this script: the wheel build
-  (`scripts/hatch_build.py`), the Docker frontend stage, the Pages release
-  workflow and `make service-install`.
-- `make css-watch` — recompile the CSS bundle on change while `make web-dev`
-  serves it.
-- `make web-install` — install Vite, TypeScript, the Tailwind CLI, and fonts; `make fonts` — re-copy
-  the woff2 files.
+`make web-build` bundles the stylesheets and TypeScript with Vite. Both
+the installed app and the browser release load the resulting fingerprinted
+stylesheet. `make web-dev` serves live CSS updates, and `make web-install`
+installs the front-end tools and fonts.
 
 A server started from a source checkout refuses a build made before a change to
-any file in `web/ui-src/`; the error names `make web-build`.
+any file in `web/ui-src/`. The error names `make web-build`.
 
 ## Where the UI differs from the prototypes
 
@@ -199,13 +129,10 @@ them, except for these deliberate differences:
 
 ### Canvas theming
 
-Canvases can't read `var()` at draw time: `studio/timeline.ts` resolves its palette
-from the live tokens via `getComputedStyle` (`refreshPalette()`) and repaints
-on the `va-theme-change` event that `web/app/theme.ts` dispatches on every theme
-switch. A drift test pins every referenced token to plain hex in both theme
-blocks of `tokens.css`. New canvas/SVG surfaces should follow the same
-pattern (or stick to `var()`-capable SVG, like the vowel panels and trend
-chart do).
+Timeline and Compare call `refreshPalette()` to resolve canvas colors through
+`getComputedStyle`, then repaint on the `va-theme-change` event from
+`web/app/theme.ts`. The vowel panels and trend chart use SVG, which can read
+`var()` directly.
 
 ## Module build
 

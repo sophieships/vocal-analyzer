@@ -21,28 +21,34 @@ export const BenchCharts = (function () {
     });
   }
 
-  // A canvas cannot use var(), so the charts read the theme tokens (tokens.css)
-  // each time they draw.
+  // Canvas cannot resolve CSS custom properties.
   function _palette() {
     const cs = window.getComputedStyle(document.documentElement);
     function token(name: string) { return cs.getPropertyValue(name).trim(); }
+    const accent = token('--accent-fill');
+    const secondary = token('--text-3');
+    const pass = token('--status-in-ink');
+    const warn = token('--status-near-ink');
+    const fail = token('--status-out-ink');
+    const label = token('--text-2');
+    const grid = token('--va-line');
     return {
-      tick: token('--fog-2'),
-      label: token('--fog'),
-      grid: token('--line'),
-      pass: token('--mint'),
-      warn: token('--amber-fill'),
-      fail: token('--rust'),
-      amber: token('--amber-fill'),
-      azure: token('--azure'),
+      tick: secondary,
+      label,
+      grid,
+      pass,
+      warn,
+      fail,
+      accent,
+      secondary,
       tooltip: {
-        backgroundColor: token('--raise'),
-        titleColor: token('--chalk'),
-        bodyColor: token('--fog'),
-        borderColor: token('--line-2'),
+        backgroundColor: token('--surface-1'),
+        titleColor: token('--text-1'),
+        bodyColor: label,
+        borderColor: grid,
         borderWidth: 1,
       },
-      series: [token('--amber-fill'), token('--azure'), token('--rust'), token('--mint'), token('--fog')],
+      series: [accent, secondary, fail, pass, label],
     };
   }
 
@@ -159,8 +165,8 @@ export const BenchCharts = (function () {
       data: {
         labels: labels,
         datasets: [
-          { label: 'Both modes (s)', data: bothData, borderColor: p.amber, backgroundColor: resolveTokenRgba(p.amber, 0.1) ?? undefined, fill: true, tension: 0.3 },
-          { label: 'Whole only (s)', data: wholeData, borderColor: p.azure, backgroundColor: resolveTokenRgba(p.azure, 0.1) ?? undefined, fill: true, tension: 0.3 },
+          { label: 'Both modes (s)', data: bothData, borderColor: p.accent, backgroundColor: resolveTokenRgba(p.accent, 0.1) ?? undefined, fill: true, tension: 0.3 },
+          { label: 'Whole only (s)', data: wholeData, borderColor: p.secondary, backgroundColor: resolveTokenRgba(p.secondary, 0.1) ?? undefined, fill: true, tension: 0.3 },
         ],
       },
       options: {
@@ -210,7 +216,7 @@ export const BenchCharts = (function () {
       data: {
         labels: labels,
         datasets: [
-          { label: 'Peak RSS (MB)', data: rssData, backgroundColor: p.azure },
+          { label: 'Peak RSS (MB)', data: rssData, backgroundColor: p.secondary },
         ],
       },
       options: {

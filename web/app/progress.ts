@@ -8,13 +8,14 @@ import { application } from './application/bootstrap';
 import type { Contracts } from './application/contracts';
 import { emptyState } from './components/empty-state';
 import { notice } from './components/notice';
+import { placeSheetNotice } from './components/sheet';
 import { skeleton } from './components/skeleton';
 import { pendingDeletes } from './pending-deletes';
 import { prefs as P, resonanceUnit } from './prefs';
 import { trendSection, type TrendRange } from './progress/trend';
 import type { PracticeRecord } from './progress/trend-math';
 import { el } from './shared/dom-helpers';
-import { parseRoute } from './studio/routes';
+import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { uploadQueue } from './upload-queue';
 
 type Session = Contracts['SessionList']['items'][number];
@@ -22,6 +23,7 @@ type Session = Contracts['SessionList']['items'][number];
 const view = document.getElementById('progress-view')!;
 const main = el('main', { class: 'va-progress' });
 const title = el('h1', { class: 'va-progress__title', text: 'Progress' });
+let loadError: HTMLElement | null = null;
 view.append(main);
 
 const state = {
@@ -51,14 +53,17 @@ function render() {
   const sig = signature();
   if (sig === state.painted) return;
   state.painted = sig;
+  loadError?.remove();
+  loadError = null;
   const body: Element[] = [];
   if (!state.ready) {
     body.push(skeleton({ shapes: ['chart'], label: 'Loading your progress' }));
   } else {
     if (state.failed) {
-      body.push(notice({ kind: 'error', title: "Your progress didn't load",
+      loadError = notice({ kind: 'error', title: "Your progress didn't load",
         caption: 'Your recordings are still saved.',
-        actions: [{ label: 'Try again', kind: 'secondary', onPress: () => { void load(); } }] }));
+        actions: [{ label: 'Try again', kind: 'secondary', onPress: () => { void load(); } }] });
+      body.push(loadError);
     }
     const trend = trendSection({
       sessions: state.sessions, practiceRecords: state.practiceRecords, targets: state.targets,
@@ -75,6 +80,7 @@ function render() {
     }
   }
   main.replaceChildren(title, ...body);
+  if (loadError) placeSheetNotice(loadError);
 }
 
 async function load() {
@@ -101,6 +107,7 @@ async function load() {
   state.failed = sessions.status === 'rejected' || prefsRead.status === 'rejected';
   state.ready = true;
   render();
+  focusRenderedRoute('progress');
 }
 
 function isActive() {

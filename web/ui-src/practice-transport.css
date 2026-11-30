@@ -63,6 +63,13 @@
     font-size: 0.8125rem;
     line-height: 1.4;
   }
+  .va-transport__caption > button {
+    height: 2rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
   .va-transport__caption:empty {
     display: none;
   }

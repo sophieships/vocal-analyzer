@@ -1,7 +1,9 @@
 import {ApplicationError, type Contracts, type ErrorInfo} from '../application/contracts';
 import type {DeviceOperations} from '../application/device';
+import {showAppError} from '../components/app-error-notice';
 import {emptyState} from '../components/empty-state';
 import {notice} from '../components/notice';
+import {focusBeforeNoticeRemoval, placeSheetNotice} from '../components/sheet';
 import {skeleton} from '../components/skeleton';
 import {failedState, jobFailure, stateLabel, TRY_AGAIN} from '../job-rows';
 import {showRuntimeDownload} from '../runtime-download';
@@ -42,8 +44,7 @@ export function jobStepText(phase: string): string {
   return words + ', step ' + step + ' of 4';
 }
 
-/** What a notice is about: the app or library, the job this page follows, or the open reading. */
-type Subject = 'app' | 'job' | 'reading';
+type Subject = 'files' | 'job' | 'reading';
 const RANK: Record<string, number> = {error: 0, offline: 0, progress: 1, warning: 2};
 const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
 
@@ -75,17 +76,30 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
   let job: {node: HTMLElement; name: string; caption: string; cancel: HTMLButtonElement | null} | null = null;
   let download = '';
 
-  function put(subject: Subject, node: HTMLElement | null, focus = false) {
-    shown.get(subject)?.remove();
-    if (subject === 'job' && job?.node !== node) job = null;
-    shown.delete(subject);
-    if (node) shown.set(subject, node);
+  function insert(node: HTMLElement) {
+    slot.prepend(node);
     // Errors first, then progress, then warnings, newest first within each kind.
-    const rank = (n: HTMLElement) => RANK[[...n.classList].find(c => c.startsWith('va-notice--'))?.slice(11) ?? ''] ?? 3;
-    [...shown.values()].reverse().sort((a, b) => rank(a) - rank(b)).forEach((n, i) => {
+    const rank = (n: Element) => RANK[[...n.classList].find(c => c.startsWith('va-notice--'))?.slice(11) ?? ''] ?? 3;
+    [...slot.children].sort((a, b) => rank(a) - rank(b)).forEach((n, i) => {
       if (slot.children[i] !== n) slot.insertBefore(n, slot.children[i] ?? null);
     });
-    if (node && focus) focusIfLost(focusTarget(node));
+  }
+
+  function place(node: HTMLElement) {
+    insert(node);
+    placeSheetNotice(node, insert);
+  }
+
+  function put(subject: Subject, node: HTMLElement | null, focus = false) {
+    const previous = shown.get(subject);
+    if (previous && !node) focusBeforeNoticeRemoval(previous);
+    previous?.remove();
+    if (subject === 'job' && job?.node !== node) job = null;
+    shown.delete(subject);
+    if (!node) return;
+    shown.set(subject, node);
+    place(node);
+    if (focus) focusIfLost(focusTarget(node));
   }
 
   // A download the followed job started reads in its caption; one the consent started has its own
@@ -97,15 +111,16 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
 
   /** An error about the app or library, with Dismiss; it stays until dismissed or replaced. */
   function problem(title: string, caption: string) {
-    const node = notice({kind: 'error', title, caption, actions: [{label: 'Dismiss', kind: 'quiet', onPress: () => put('app', null)}]});
-    put('app', node, true);
+    put('files', null);
+    focusIfLost(focusTarget(showAppError(title, caption)));
   }
 
   return {
+    place,
     problem,
     /** A note about the person's files (one that was skipped), with Dismiss. */
     warn(title: string, caption: string) {
-      put('app', notice({kind: 'warning', title, caption, actions: [{label: 'Dismiss', kind: 'quiet', onPress: () => put('app', null)}]}));
+      put('files', notice({kind: 'warning', title, caption, actions: [{label: 'Dismiss', kind: 'quiet', onPress: () => put('files', null)}]}));
     },
     /** Follows a job: "Analyzing take" (or `verb`), its step as the caption, and Cancel where this page can stop it. */
     follow(name: string, caption: string, options: {verb?: string; cancellable: boolean}) {

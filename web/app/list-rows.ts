@@ -36,7 +36,7 @@ export interface RowContext {
   onSelect?: (id: string) => void;
   onToggle(id: string): void;
   /** Opens the delete prompt for a recording or a failed analysis. */
-  onDelete(id: string, options: {errored: boolean}): void;
+  onDelete(id: string, options: {errored: boolean; opener: HTMLButtonElement}): void;
   onRetry?: (id: string) => void;
   onReanalyze?: (id: string) => void;
   onCancel?: (id: string) => void;
@@ -54,7 +54,7 @@ function deletesReachable() {
 }
 
 /** The row's trash, disabled with "Needs the server" while a delete cannot be sent. */
-function trash(name: string, onPress: () => void) {
+function trash(name: string, onPress: (opener: HTMLButtonElement) => void) {
   return rowDelete(name, onPress, deletesReachable() ? undefined : 'Needs the server');
 }
 
@@ -67,7 +67,7 @@ function pitchValue(value: number | null | undefined, targets: RowContext['targe
   const reading = bandReading('pitch', value, band, 'Hz', {marginSt: nearMargins.pitch});
   return el('div', {class: 'va-row__value', children: [
     el('span', {class: 'va-row__num', attrs: {'data-status': reading.state}, text: Math.round(value) + ' Hz'}),
-    reading.text ? el('span', {class: 'sr-only', text: ', ' + reading.text}) : null,
+    reading.text ? el('span', {class: 'va-visually-hidden', text: ', ' + reading.text}) : null,
     bandScale({metric: 'pitch', size: 'inline', label: 'Pitch', value, band, reading, unit: 'Hz', fallback: {min: PITCH.min, max: PITCH.max}}),
   ]});
 }
@@ -94,7 +94,7 @@ export function sessionRow(session: SessionSummary, ctx: RowContext) {
   reanalyze?.classList.add('va-row__retry');
   return listRow('done', {'data-session-id': session.id}, [
     main, reanalyze ?? pitchValue(session.headlines?.f0, ctx.targets, ctx.nearMargins),
-    ctx.selecting ? null : trash(name, () => ctx.onDelete(session.id, {errored: false})),
+    ctx.selecting ? null : trash(name, opener => ctx.onDelete(session.id, {errored: false, opener})),
   ]);
 }
 
@@ -180,7 +180,7 @@ export function failedRow(job: J.FailedJob, ctx: RowContext, dismiss?: () => voi
   retry?.setAttribute('aria-label', (cancelled ? 'Analyze ' : J.TRY_AGAIN + ' ') + name);
   retry?.classList.add('va-row__retry');
   const end = dismiss ? button({label: 'Dismiss', kind: 'quiet', dense: true, onPress: dismiss})
-    : trash(name, () => { if (!ctx.busy[job.id]) ctx.onDelete(job.id, {errored: true}); });
+    : trash(name, opener => { if (!ctx.busy[job.id]) ctx.onDelete(job.id, {errored: true, opener}); });
   if (dismiss) end.setAttribute('aria-label', 'Dismiss ' + name);
   end.classList.add('va-row__end');
   if (busy) end.setAttribute('disabled', '');

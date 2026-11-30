@@ -24,17 +24,8 @@ runs:
       with:
         node-version: "24"
 
-    # apt-get, because cache-apt-pkgs-action reported success on fresh hosted runners
-    # without restoring the ffmpeg binary (#1695).
     - name: Install ffmpeg
-      if: runner.environment == 'github-hosted'
-      shell: bash
-      run: |
-        if ! command -v ffmpeg >/dev/null; then
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends ffmpeg
-        fi
-        ffmpeg -version
+      uses: ./.github/actions/install-ffmpeg
 
     # The Mac runners share a user account with a real installation.
     - name: Isolate application data

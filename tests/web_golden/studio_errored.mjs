@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert";
 
 import { JSDOM, VirtualConsole } from "jsdom";
+import installDialogStub from "./dialog-stub.cjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
@@ -52,6 +53,7 @@ const dom = new JSDOM(html, {
 });
 
 const { window } = dom;
+installDialogStub(window);
 Object.assign(globalThis, {window, document: window.document, localStorage: {getItem: () => null, setItem() {}}});
 window.Element.prototype.scrollIntoView = function () {};
 console.warn = (...args) => warnings.push(args.map(String).join(' '));
@@ -81,7 +83,7 @@ function pressDelete(id) {
   const trash = erroredRow(id).querySelector(".va-row__delete");
   assert.strictEqual(trash.getAttribute("aria-label"), "Delete " + id);
   trash.click();
-  const prompt = window.document.querySelector('[role="dialog"].va-confirm');
+  const prompt = window.document.querySelector('dialog[open].va-confirm');
   assert.ok(prompt, "the trash opens the delete prompt");
   assert.strictEqual(prompt.querySelector(".va-sheet__title").textContent, "Delete this recording?");
   assert.strictEqual(prompt.querySelector(".va-sheet__body").textContent,

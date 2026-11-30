@@ -342,7 +342,7 @@ async function renderScenario(scenarioPath) {
     let html = serialize(root);
     // `"withDialog": true` appends the open dialog (a sheet sits outside the view).
     if (scenario.withDialog) {
-      const dialog = window.document.querySelector("[role='dialog']");
+      const dialog = window.document.querySelector("dialog[open]");
       if (!dialog) throw new Error(`withDialog found no open dialog in ${scenarioPath}`);
       html += serialize(dialog);
     }

@@ -131,7 +131,7 @@ async function driveDevice(window, scenario, device, log) {
   }, true);
   // Answers the open Confirm sheet, and records what it asked in `asked`.
   const answerSheet = (choice, asked = out.confirms) => {
-    const sheet = doc.querySelector('[role="dialog"]');
+    const sheet = doc.querySelector('dialog[open]');
     asked.push({
       title: sheet.querySelector('h2').textContent,
       body: sheet.querySelector('p').textContent,
@@ -181,7 +181,7 @@ async function driveDevice(window, scenario, device, log) {
   });
   out.restoreSheets = [];
   await choose();
-  if (doc.querySelector('[role="dialog"]')) {
+  if (doc.querySelector('dialog[open]')) {
     out.statusUnderSheet = backupStatus.textContent;
     answerSheet('Cancel', out.restoreSheets);
     await settle();
@@ -190,7 +190,7 @@ async function driveDevice(window, scenario, device, log) {
     await choose();
   }
   const readsBeforeRestore = log.preferenceReads;
-  if (doc.querySelector('[role="dialog"]')) answerSheet('Restore', out.restoreSheets);
+  if (doc.querySelector('dialog[open]')) answerSheet('Restore', out.restoreSheets);
   await settle(24);
   out.importStatus = backupStatus.textContent;
   out.afterImport = preferencesShown(readsBeforeRestore);
@@ -212,7 +212,7 @@ async function driveDevice(window, scenario, device, log) {
   const removeRuntime = async (choice) => {
     button(entry(RUNTIME_ID), 'Remove').click();
     await settle();
-    if (doc.querySelector('[role="dialog"]')) answerSheet(choice, out.runtimeSheets);
+    if (doc.querySelector('dialog[open]')) answerSheet(choice, out.runtimeSheets);
     await settle(24);
   };
   await removeRuntime('Keep it');
@@ -267,7 +267,7 @@ async function driveDevice(window, scenario, device, log) {
   out.unindexedDownloads = out.downloads;
   out.unindexedStatus = rowOf('Delete files').querySelector('p[role=status]').textContent;
   // Stray files go with the undo bar and no sheet.
-  const strayShown = () => ({ sheet: !!doc.querySelector('[role="dialog"]'), undoBar: barText(),
+  const strayShown = () => ({ sheet: !!doc.querySelector('dialog[open]'), undoBar: barText(),
     rowHidden: rowOf('Delete files').hidden, removed: [...log.removedFiles] });
   button(doc, 'Delete files').click();
   await settle();
@@ -278,7 +278,7 @@ async function driveDevice(window, scenario, device, log) {
   out.strayUndone = strayShown();
   button(doc, 'Delete files').click();
   await settle();
-  if (doc.querySelector('[role="dialog"]')) answerSheet('Delete 2 stored files');
+  if (doc.querySelector('dialog[open]')) answerSheet('Delete 2 stored files');
   window.dispatchEvent(new window.Event('pagehide'));
   await settle();
   out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.va-setting'))
@@ -297,8 +297,8 @@ async function importBeforeStoreOpens(window, openStore, log) {
   await settle();
   const beforeOpen = { status: status.textContent, imported: [...log.imported] };
   openStore();
-  await waitFor(() => doc.querySelector('[role="dialog"]'));
-  Array.from(doc.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Restore').click();
+  await waitFor(() => doc.querySelector('dialog[open]'));
+  Array.from(doc.querySelectorAll('dialog[open] button')).find((b) => b.textContent === 'Restore').click();
   await waitFor(() => status.textContent.startsWith('Restored'));
   return { beforeOpen, afterOpen: { status: status.textContent, imported: [...log.imported] } };
 }

@@ -45,8 +45,8 @@ export async function sampleSummary(): Promise<SessionSummary | null> {
 // The bundled file plays from its own address, so there is nothing to release.
 // A blob, as the browser build plays every recording: a static server without range requests
 // gives the player an unknown duration.
-async function sampleAudio(): Promise<AudioArtifact> {
-  const response = await fetch(audioUrl());
+async function sampleAudio(signal?: AbortSignal): Promise<AudioArtifact> {
+  const response = await fetch(audioUrl(), { signal });
   if (!response.ok) throw new Error(`The sample recording's audio did not load (HTTP ${response.status}).`);
   return audioArtifact(await response.blob());
 }
@@ -59,7 +59,7 @@ export function withSampleRecording(operations: ApplicationOperations): Applicat
   return {
     ...operations,
     getSession: id => isSample(id) ? sampleSession() : operations.getSession(id),
-    sessionAudio: id => isSample(id) ? sampleAudio() : operations.sessionAudio(id),
+    sessionAudio: (id, signal) => isSample(id) ? sampleAudio(signal) : operations.sessionAudio(id, signal),
     deleteSession: async id => { if (isSample(id)) writeViewState(LISTED_KEY, ''); else await operations.deleteSession(id); },
   };
 }

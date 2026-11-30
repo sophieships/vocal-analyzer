@@ -15,6 +15,7 @@
 // has focus or the pointer. Whether a delete can be sent at all is the row's
 // question (list-rows.ts deletesReachable): an unreachable server disables it.
 import { undoBar } from './components/undo-bar';
+import { placeSheetNotice } from './components/sheet';
 
 const UNDO_DELAY_MS = 8000;
 
@@ -155,6 +156,7 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     bar.root.classList.toggle('va-undo--row', !!item.inRow);
     if (!item.inRow && bar.root.parentNode !== doc.body) doc.body.appendChild(bar.root);
     bar.show(item.undoMessage ?? 'Deleted ' + item.label);
+    if (!item.inRow) placeSheetNotice(bar.root);
     item.hide();
     const active = doc.activeElement as HTMLElement | null;
     if (active && active !== doc.body && !bar.root.contains(active)) focusAfterBar = active;

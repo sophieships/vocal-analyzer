@@ -1,3 +1,4 @@
+import './error-handlers';
 import './shell';
 import './practice/pitch-target';
 import './practice/vowel-chains';

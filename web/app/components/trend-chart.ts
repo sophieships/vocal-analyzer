@@ -46,19 +46,23 @@ export function trendChart(props: TrendChartProps): SVGSVGElement {
   let chart = draw(props, WIDTH, fixedHeight(WIDTH));
   if (typeof ResizeObserver !== 'function') return chart;
   let drawn = WIDTH + 'x' + fixedHeight(WIDTH);
-  const observer = new ResizeObserver(entries => {
-    if (!chart.isConnected) { observer.disconnect(); return; }
-    const width = Math.round(entries[0].contentRect.width);
-    if (!width) return;
-    const fills = props.fill?.() === true;
-    const height = fills ? Math.round(entries[0].contentRect.height) : fixedHeight(width);
-    if (!height || width + 'x' + height === drawn) return;
-    drawn = width + 'x' + height;
-    const next = draw(props, width, height);
-    observer.unobserve(chart);
-    chart.replaceWith(next);
-    chart = next;
-    observer.observe(chart);
+  const observer = new ResizeObserver(([entry]) => {
+    // Observing the replacement during resize delivery leaves its first notification undelivered.
+    requestAnimationFrame(() => {
+      if (!chart.isConnected) { observer.disconnect(); return; }
+      if (entry.target !== chart) return;
+      const width = Math.round(entry.contentRect.width);
+      if (!width) return;
+      const fills = props.fill?.() === true;
+      const height = fills ? Math.round(entry.contentRect.height) : fixedHeight(width);
+      if (!height || width + 'x' + height === drawn) return;
+      drawn = width + 'x' + height;
+      const next = draw(props, width, height);
+      observer.unobserve(chart);
+      chart.replaceWith(next);
+      chart = next;
+      observer.observe(chart);
+    });
   });
   observer.observe(chart);
   return chart;

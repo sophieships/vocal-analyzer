@@ -351,19 +351,11 @@
   .va-gauge[data-phase="live"] .lg-unit {
     color: var(--lg-hue);
   }
-  /* Idle: the placeholder in text.3 at 55 %, no pill; the plot draws empty from 640 px in a window
-     at least 501 px tall, and a phone or a shorter window has none. Armed dims the placeholder further and draws the empty plot. Live shows the number
-     and the pill. The pitch number needs no label, so the
-     pitch name row gives way while live. */
   .va-gauge:not([data-phase="live"]) .lg-number {
     color: var(--text-3);
-    opacity: 0.55;
   }
   .va-gauge:not([data-phase="live"]) .lg-placeholder {
     color: inherit;
-  }
-  .va-gauge[data-phase="armed"] .lg-number {
-    opacity: 0.35;
   }
   .va-gauge:not([data-phase="live"]) :is(.lg-value, .lg-overflow, .va-status-pill),
   .va-gauge[data-phase="live"] .lg-placeholder,

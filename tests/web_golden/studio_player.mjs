@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { JSDOM } from "jsdom";
+import installDialogStub from "./dialog-stub.cjs";
 
 import { bundleModule } from "./module-entry.mjs";
 
@@ -20,6 +21,7 @@ const bundle = (await bundleModule({ contents: [
 function fresh() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>",
     { url: pathToFileURL(STATIC_DIR).href, runScripts: "dangerously", pretendToBeVisual: true });
+  installDialogStub(dom.window);
   const script = dom.window.document.createElement("script");
   script.textContent = bundle;
   dom.window.document.body.appendChild(script);

@@ -1,3 +1,4 @@
+import { APP_CANCELED } from './shared/cancellation';
 import type { TakeWriter } from './application/take-log';
 import { pcm16 } from './application/wav';
 import { resolveLiveSettings } from './worker/live-capture';
@@ -53,10 +54,6 @@ const DEFAULT_METRICS: NonNullable<Contracts['RealtimeConfig']['enabled_metrics'
 function errorMessage(error: unknown): string {
   return microphoneError(error)?.message ?? (error instanceof Error ? error.message : 'Failed to start microphone capture.');
 }
-class CaptureCancelledError extends Error {
-  readonly realtimeCancelled = true;
-  constructor() { super('Realtime capture was canceled.'); }
-}
 
 export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   let take: TakeWriter | undefined;
@@ -102,7 +99,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   }
   function cleanup() {
     generation++; clearTimers(); audioReady = undefined;
-    const reject = rejectStart; rejectStart = undefined; reject?.(new CaptureCancelledError());
+    const reject = rejectStart; rejectStart = undefined; reject?.(APP_CANCELED);
     releaseMicrophone();
     const active = capture; capture = undefined;
     if (state === 'starting' && active?.isOpen()) active.discard();
@@ -213,17 +210,17 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       callbacks.onStatus?.('Requesting microphone…');
       try {
         const acquired = await wait(openMicrophone(options.deviceId).then(acquired => {
-          if (token !== generation) { acquired.getTracks().forEach(track => track.stop()); throw new CaptureCancelledError(); }
+          if (token !== generation) { acquired.getTracks().forEach(track => track.stop()); throw APP_CANCELED; }
           return acquired;
         }));
-        if (token !== generation) { acquired.getTracks().forEach(track => track.stop()); throw new CaptureCancelledError(); }
+        if (token !== generation) { acquired.getTracks().forEach(track => track.stop()); throw APP_CANCELED; }
         stream = acquired;
         timeout = setTimeout(() => rejectStart?.(new Error('Live analysis did not start. Try again.')), 120000);
         stream.getTracks().forEach(track => { track.onended = () => interrupted('Microphone access ended.'); });
         const AudioCtor = audioConstructor()!; context = new AudioCtor(); sampleRate = context.sampleRate;
         if (!context.audioWorklet) throw new Error('This browser does not support AudioWorklet.');
         await wait(context.audioWorklet.addModule(microphoneWorkletUrl));
-        if (token !== generation) throw new CaptureCancelledError();
+        if (token !== generation) throw APP_CANCELED;
         const packetDurationMs = options.packetDurationMs ?? 20;
         packetSeconds = packetDurationMs / 1000;
         const config: Contracts['RealtimeStart'] = { schema_version: 'realtime-config-v1', pitch_floor_hz: 75,
@@ -244,7 +241,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
             else if (event.type === 'stopped' && state === 'idle') callbacks.onStopped?.(event.jobId);
           }, options.finalize && { ...options.finalize, ...(take ? { record_id: take.id } : {}) });
         }));
-        if (token !== generation) throw new CaptureCancelledError();
+        if (token !== generation) throw APP_CANCELED;
         clearTimers();
         timeout = setTimeout(() => rejectStart?.(new Error('The microphone did not deliver audio. Check your audio device and try again.')), 10000);
         const firstAudio = new Promise<void>(resolve => { audioReady = resolve; });
@@ -258,7 +255,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
         };
         source.connect(worklet); worklet.connect(mute).connect(context.destination);
         await wait(Promise.all([context.state === 'suspended' ? context.resume() : Promise.resolve(), firstAudio]));
-        if (token !== generation) throw new CaptureCancelledError();
+        if (token !== generation) throw APP_CANCELED;
         if (context.state !== 'running') throw new Error('Audio capture was interrupted before it started.');
         clearTimers(); rejectStart = undefined; audioReady = undefined;
         state = 'running';
@@ -270,7 +267,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
         visibility();
       } catch (error) {
         if (token === generation) cleanup();
-        if (error instanceof CaptureCancelledError) throw error;
+        if (error === APP_CANCELED) throw error;
         throw microphoneError(error) ?? new Error(errorMessage(error));
       }
     },

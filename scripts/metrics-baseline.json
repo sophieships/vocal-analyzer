@@ -1,13 +1,13 @@
 {
- "commit": "0cc92f8801fb6ce15ff06e6398e777bee690d67c",
+ "commit": "42f1a3f5ae3bb2866e0561578f01b81a58ee6d35",
  "metrics": {
   "python.import_cycles": 0,
   "python.modules_in_cycles": 0,
   "web.import_cycles": 1,
-  "python.clone_tokens": 2297,
+  "python.clone_tokens": 2247,
   "web.clone_tokens": 916,
   "python.vulture_findings": 143,
-  "web.knip_findings": 53,
+  "web.knip_findings": 50,
   "repo.over_cap_files": 36,
   "python.mutation_score": 0.7352,
   "web.mutation_score": 0.4495,
@@ -17,14 +17,14 @@
   "benchmarks.imports_in_cycles": 0,
   "web.modules_in_cycles": 4,
   "web.imports_in_cycles": 5,
-  "web.shipped_token_reads": 75,
+  "web.shipped_token_reads": 0,
   "web.private_analysis_runtime_patches": 0,
-  "web.dialog_roles": 1,
-  "web.listeners_without_signal": 159
+  "web.dialog_roles": 0,
+  "web.listeners_without_signal": 157
  },
  "detail": {
-  "python.clone_percent": 0.7055275023650682,
-  "web.clone_percent": 0.33616405980490743
+  "python.clone_percent": 0.6890630031125898,
+  "web.clone_percent": 0.3311701223810987
  },
  "split_groups": {},
  "split_file_coupling": {},

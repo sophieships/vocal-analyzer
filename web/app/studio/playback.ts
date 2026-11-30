@@ -34,6 +34,7 @@ export interface PlaybackHosts {
 export function createPlayback(hosts: PlaybackHosts) {
   const audio = new AudioController();
   let artifact: AudioArtifact | null = null;
+  let reportDuration = 0;
   const transport = player({
     clock: seconds => clock(seconds) ?? '0:00',
     keyTime: seekTimeFromKey,
@@ -44,6 +45,7 @@ export function createPlayback(hosts: PlaybackHosts) {
     onSeek: seekTo,
     onLoop() { loop.toggle(); },
     ids: true,
+    seekWithoutAudio: true,
   });
   let rows = false;
   const loop = phraseLoop(audio, on => transport.setLoop(on, rows));
@@ -53,8 +55,16 @@ export function createPlayback(hosts: PlaybackHosts) {
   const transcript = new TranscriptRows(hosts.transcript);
   const unit = bindReadingUnit({transcript: hosts.transcript, timeline: hosts.timeline, player: hosts.player, canvas}, timeline);
 
+  const hasAudioTime = () => artifact !== null && audio.duration > 0;
+  const playbackTime = {
+    get currentTime() {
+      if (hasAudioTime()) return audio.currentTime;
+      return reportDuration ? timeline.cursorTime : 0;
+    },
+    get duration() { return hasAudioTime() ? audio.duration : reportDuration; },
+  };
   function syncTime() {
-    transport.setTime(audio.currentTime, audio.duration);
+    transport.setTime(playbackTime.currentTime, playbackTime.duration);
   }
   function setPlaying(playing: boolean) {
     transport.setPlaying(playing);
@@ -71,8 +81,10 @@ export function createPlayback(hosts: PlaybackHosts) {
   }
   /** A seek the person made: the loop moves to the row there and the transcript follows again. */
   function seekTo(time: number) {
-    loop.seeking(time);
-    audio.seek(time);
+    if (hasAudioTime()) {
+      loop.seeking(time);
+      audio.seek(time);
+    }
     timeline.setCursorTime(time);
     transcript.update(time, true);
     syncTime();
@@ -105,7 +117,7 @@ export function createPlayback(hosts: PlaybackHosts) {
     transport.setLoop(loop.range !== null, rows);
   });
   transcript.setFollowBand(() => unit.followBand());
-  bindTransportKeys(hosts.isActive, transport.toggle, audio, seekTo);
+  bindTransportKeys(hosts.isActive, transport.toggle, playbackTime, seekTo);
 
   /**
    * Shows a report's timeline, transcript rows and waveform, and sizes the unit they form. Returns
@@ -113,12 +125,14 @@ export function createPlayback(hosts: PlaybackHosts) {
    */
   function show(result: AnalysisReport) {
     const warnings: string[] = [];
+    reportDuration = 0;
     hosts.player.classList.remove('hidden');
     hosts.timeline.classList.remove('hidden');
     try {
       if (!result.timeline) throw new Error('No timeline data.');
       timeline.setData(result.timeline, result.resonance_f1_f3?.series ?? null, result.ranges ?? {}, result.targets ?? {});
       renderTimelineSection(hosts.timeline, timeline);
+      reportDuration = timeline.duration;
     } catch (err) {
       hosts.timeline.classList.add('hidden');
       warnings.push('Timeline unavailable: ' + errorMessage(err));
@@ -137,6 +151,7 @@ export function createPlayback(hosts: PlaybackHosts) {
   /** Hides the parts when the reading closes. */
   function hide() {
     loop.off();
+    reportDuration = 0;
     hosts.player.classList.add('hidden');
     hosts.timeline.classList.add('hidden');
     transcript.clear();
@@ -144,12 +159,13 @@ export function createPlayback(hosts: PlaybackHosts) {
 
   /** Stops and lets go of the recording's audio; the transport reads "No audio". */
   function detach() {
-    audio.pause();
+    if (artifact) audio.unload();
     loop.off();
     artifact?.release();
     artifact = null;
     transport.setAudio(false);
     transcript.setPlaying(false);
+    syncTime();
   }
   /**
    * Loads the recording's audio in place of the one before, until `signal` aborts. A load that
@@ -170,7 +186,6 @@ export function createPlayback(hosts: PlaybackHosts) {
     }
     if (artifact !== next) return;
     transport.setAudio(true);
-    // The duration is known only now; the transport's total read 0:00 until the first seek.
     syncTime();
   }
   /** Lets go of the audio's URL when the page unloads. */

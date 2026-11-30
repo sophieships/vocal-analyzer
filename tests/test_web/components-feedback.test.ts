@@ -10,12 +10,15 @@ import { confirmSheet } from '../../web/app/components/confirm-sheet';
 import { openExplainSheet } from '../../web/app/components/explain-sheet';
 import { notice, setNoticeProgress } from '../../web/app/components/notice';
 import { offlineNoticeSlot } from '../../web/app/components/offline-notice';
+import { openSheet } from '../../web/app/components/sheet';
 import { undoBar } from '../../web/app/components/undo-bar';
 import { lengthCapAsk } from '../../web/app/length-cap-notice';
 
 // The components touch the document only when called, so the page can come after the imports.
-const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+const requireGolden = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'));
+const { JSDOM } = requireGolden('jsdom');
 const dom = new JSDOM('<body></body>', { url: 'http://localhost/' });
+requireGolden('./dialog-stub.cjs')(dom.window);
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, getComputedStyle: dom.window.getComputedStyle });
 const doc = dom.window.document as Document;
 
@@ -26,9 +29,7 @@ function opener(): HTMLButtonElement {
   node.focus();
   return node;
 }
-const dialog = () => doc.querySelector<HTMLElement>('[role="dialog"]');
-const press = (key: string, shiftKey = false) =>
-  doc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true }));
+const dialog = () => doc.querySelector<HTMLDialogElement>('dialog[open]');
 const buttonsOf = (root: Element) => [...root.querySelectorAll('button')].map(b => b.textContent);
 
 test('a notice is an alert only for an error, and keeps its actions in the given order', () => {
@@ -114,7 +115,6 @@ test('the confirm sheet puts Keep it first and focused, and only its own button 
   const from = opener();
   const answer = confirmSheet({ title: 'Delete 2 stored files?', body: 'They cannot be recovered.', confirmLabel: 'Delete 2 stored files' });
   const sheet = dialog()!;
-  assert.equal(sheet.getAttribute('aria-modal'), 'true');
   assert.equal(sheet.getAttribute('aria-label'), 'Delete 2 stored files?');
   assert.deepEqual(buttonsOf(sheet), ['Keep it', 'Delete 2 stored files']);
   assert.equal(doc.activeElement!.textContent, 'Keep it');
@@ -126,8 +126,11 @@ test('the confirm sheet puts Keep it first and focused, and only its own button 
 
 test('Esc, the scrim and Keep it each close the confirm sheet and keep the data', async () => {
   const ways: Record<string, () => void> = {
-    escape: () => press('Escape'),
-    scrim: () => doc.querySelector<HTMLElement>('.va-scrim')!.click(),
+    escape: () => dialog()!.requestClose(),
+    scrim: () => {
+      dialog()!.dispatchEvent(new dom.window.MouseEvent('pointerdown', { clientX: 8, clientY: 8 }));
+      dialog()!.click();
+    },
     keep: () => doc.activeElement instanceof dom.window.HTMLElement && (doc.activeElement as HTMLElement).click(),
   };
   const answers: Record<string, boolean> = {};
@@ -141,16 +144,14 @@ test('Esc, the scrim and Keep it each close the confirm sheet and keep the data'
   assert.deepEqual(answers, { escape: false, scrim: false, keep: false });
 });
 
-test('Tab and Shift+Tab stay inside an open sheet', () => {
-  opener();
-  void confirmSheet({ title: 'Delete now?', body: 'Gone for good.', confirmLabel: 'Delete now' });
-  press('Tab');
-  assert.equal(doc.activeElement!.textContent, 'Delete now');
-  press('Tab');
-  assert.equal(doc.activeElement!.textContent, 'Keep it', 'Tab from the last control wraps to the first');
-  press('Tab', true);
-  assert.equal(doc.activeElement!.textContent, 'Delete now', 'Shift+Tab from the first wraps to the last');
-  press('Escape');
+test('canceling a sheet calls onClose once and returns focus to its opener', () => {
+  const from = opener();
+  let closed = 0;
+  const sheet = openSheet({ label: 'Delete now?', opener: from, content: [], onClose: () => { closed += 1; } });
+  sheet.panel.requestClose();
+  sheet.close();
+  assert.equal(closed, 1);
+  assert.equal(doc.activeElement, from);
 });
 
 test('the explain sheet keeps its order and lights the catalog tier of each metric', () => {
@@ -169,7 +170,7 @@ test('the explain sheet keeps its order and lights the catalog tier of each metr
       evidence: sheet.querySelector('.va-evidence__label')!.textContent,
       links: buttonsOf(sheet).concat([...sheet.querySelectorAll('a')].map(a => a.getAttribute('aria-label')!)),
     };
-    press('Escape');
+    sheet.close();
     return out;
   };
   const pitch = read('f0');
@@ -213,12 +214,12 @@ test('the explain popover opens under or over the row it explains, never on the 
   const high = explainedRow(1440, 200);
   openExplainSheet(content, high.button, high.row);
   assert.equal(dialog()!.style.getPropertyValue('--sheet-top'), '328px', 'under the row, whose foot is at 320 px');
-  press('Escape');
+  dialog()!.close();
 
   const low = explainedRow(1440, 600);
   openExplainSheet(content, low.button, low.row);
   assert.equal(dialog()!.style.getPropertyValue('--sheet-bottom'), '308px', 'over the row, whose top is 300 px above the foot');
-  press('Escape');
+  dialog()!.close();
 });
 
 test('the bottom sheet scrolls the row it explains above its top edge', () => {
@@ -226,17 +227,17 @@ test('the bottom sheet scrolls the row it explains above its top edge', () => {
   const phone = explainedRow(390, 700);
   const prototype = dom.window.HTMLElement.prototype;
   const offsetHeight = Object.getOwnPropertyDescriptor(prototype, 'offsetHeight')!;
-  Object.defineProperty(prototype, 'offsetHeight', { configurable: true, get() { return this.getAttribute('role') === 'dialog' ? 400 : 0; } });
+  Object.defineProperty(prototype, 'offsetHeight', { configurable: true, get() { return this.localName === 'dialog' ? 400 : 0; } });
   openExplainSheet(content, phone.button, phone.row);
   assert.equal(dialog()!.classList.contains('va-sheet--anchored'), false);
   assert.deepEqual(phone.scrolled, ['408px'], 'the row ends 8 px above the 400 px sheet');
   assert.equal(phone.row.style.scrollMarginBottom, '', 'the scroll margin is removed afterwards');
-  press('Escape');
+  dialog()!.close();
 
   const clear = explainedRow(390, 100);
   openExplainSheet(content, clear.button, clear.row);
   assert.deepEqual(clear.scrolled, [], 'a row already above the sheet stays put');
-  press('Escape');
+  dialog()!.close();
   Object.defineProperty(prototype, 'offsetHeight', offsetHeight);
 });
 
