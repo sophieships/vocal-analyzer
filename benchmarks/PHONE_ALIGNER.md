@@ -81,8 +81,8 @@ or, for a word CMUdict lacks, the reference's phones for that token (counted in 
 
 1. **CTC** (`ctc.py` over `engine/ctc_alignment.py`): `facebook/wav2vec2-lv-60-espeak-cv-ft`
    in ONNX Runtime, Viterbi CTC alignment of the dictionary phones. The model's tokenizer
-   phonemizes with espeak-ng (GPL-3.0); the backend maps CMUdict phones to the model's espeak
-   symbols instead. Blank frames inside a word are split between its neighboring phones;
+   phonemizes with espeak-ng (GPL-3.0-or-later); the backend maps CMUdict phones to the model's
+   espeak symbols instead. Blank frames inside a word are split between its neighboring phones;
    blanks between words stay unassigned. Frame times come from the feature encoder's geometry:
    a 320-sample (20 ms) stride and a 400-sample (25 ms) receptive field, so frame k reads
    samples [320k, 320k + 400) and stands for the 20 ms cell centered on that window,
@@ -121,7 +121,8 @@ tokens; it rejected 50 of 171 on the smoke. `--per-speaker 25` (1,000 utterances
 every speaker 10 reference tokens of each vowel and 36 of 40 speakers 14. EY is the rarest
 vowel.
 
-Not run: MMS forced-alignment weights are CC BY-NC 4.0, which an MIT app cannot ship.
+Not run: the MMS forced-alignment weights (torchaudio `MMS_FA`) are CC BY-NC 4.0, which forbids
+commercial use. The app is MIT and allows commercial use, so it does not ship them.
 `charsiu/en_w2v2_fc_10ms` (10 ms frame classifier) states no license on its model card and was
 trained on LibriSpeech with MFA labels, which would inflate its agreement with this reference.
 

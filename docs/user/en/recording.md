@@ -6,7 +6,7 @@ category: getting-started
 
 # Record a good sample
 
-Your microphone, your room and the file format all change the numbers. Pitch is the most robust: in recorded sentences it held up across devices, while a voice-quality measure (CPP) changed with the microphone and with background noise ([Awan 2025](/docs/sources#awan-2025)). Resonance and voice quality need more care. To see your voice change rather than your setup, record the same way every time.
+Your microphone, your room and the file format all change the numbers. Pitch is the most robust: in recorded sentences, pitch measured by autocorrelation, the method this app uses, agreed closely across devices, while a voice-quality measure (CPP) changed with the microphone and with background noise ([Awan 2025](/docs/sources#awan-2025)). Resonance and voice quality need more care. To see your voice change rather than your setup, record the same way every time.
 
 ## Microphone and distance
 
@@ -20,7 +20,7 @@ When you record in the app, it turns off the browser's echo cancellation, noise 
 
 ## No video-call audio
 
-Don't analyze a recording of a video call. In sustained vowels recorded at the same time on several devices, a Zoom recording gave the same pitch as the others but shifted the formants, while lossless phone recordings did not ([Zhang 2021](/docs/sources#zhang-2021)). If your lesson is held over a video call, record yourself on your own device as well, and analyze that recording.
+Don't analyze a recording of a video call. In sustained vowels recorded at the same time on several devices, all devices gave the same pitch, but a Zoom recording lowered the formants. Lossless phone recordings came closer to a standalone recorder than Zoom did ([Zhang 2021](/docs/sources#zhang-2021)). If your lesson is held over a video call, record yourself on your own device as well, and analyze that recording.
 
 ## Level
 

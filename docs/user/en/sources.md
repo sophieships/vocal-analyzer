@@ -25,7 +25,7 @@ Every source on this page was checked against its full text or its abstract, and
 - <span id="holmberg-2010"></span>Holmberg EB, Oates J, Dacakis G, Grant C (2010). Phonetograms, aerodynamic measurements, self-evaluations, and auditory perceptual ratings of male-to-female transsexual voice. *Journal of Voice* 24(5), 511–522. [doi:10.1016/j.jvoice.2009.02.002](https://doi.org/10.1016/j.jvoice.2009.02.002)
   In 25 trans women, pitch accounted for 41–49% of the variation in listeners' gender ratings, with individual exceptions.
 - <span id="schwarz-2023"></span>Schwarz K, Cielo CA, Spritzer PM, et al. (2023). Speech therapy for transgender women: an updated systematic review and meta-analysis. *Systematic Reviews* 12, 128. [doi:10.1186/s13643-023-02267-5](https://doi.org/10.1186/s13643-023-02267-5)
-  Across 16 studies, the average pitch gain after voice training depended on what was recorded: 27 Hz on a sustained /a/, 39 Hz in reading and 25 Hz in spontaneous speech. The review calls 145–165 Hz the ambiguous pitch range.
+  The review included 16 studies: six of speech therapy and ten of phonosurgery. After speech therapy, the average pitch gain depended on what was recorded: 27 Hz on a sustained /a/, 39 Hz in reading and 25 Hz in spontaneous speech. The review calls 145–165 Hz the ambiguous pitch range.
 
 ## Your own view of your voice
 
@@ -39,8 +39,8 @@ Every source on this page was checked against its full text or its abstract, and
 ## Hormones
 
 - <span id="ziegler-2018"></span>Ziegler A, Henke T, Wiedrick J, Helou LB (2018). Effectiveness of testosterone therapy for masculinizing voice in transgender patients: a meta-analytic review. *International Journal of Transgenderism* 19(1), 25–45. [doi:10.1080/15532739.2017.1411857](https://doi.org/10.1080/15532739.2017.1411857)
-  Across 19 studies, after one year of testosterone 21% of participants had not reached a pitch of 131 Hz or lower, the male norm the review used; 21% reported incomplete voice–gender congruence and 16% incomplete satisfaction.
-- <span id="nygren-2016"></span>Nygren U, Nordenskjöld A, Arver S, Södersten M (2016). Effects on voice fundamental frequency and satisfaction with voice in trans men during testosterone treatment: a longitudinal study. *Journal of Voice* 30(6), 766.e23–766.e34. [doi:10.1016/j.jvoice.2015.10.016](https://doi.org/10.1016/j.jvoice.2015.10.016)
+  The review included 19 articles. In a pooled analysis of 8 of them, an estimated 21% of participants had not reached a pitch of 131 Hz or lower, the male norm the review used, after at least one year of testosterone. Pooled analyses of 4 articles each found that 21% reported incomplete voice–gender congruence and 16% incomplete satisfaction.
+- <span id="nygren-2016"></span>Nygren U, Nordenskjöld A, Arver S, Södersten M (2016). Effects on voice fundamental frequency and satisfaction with voice in trans men during testosterone treatment—a longitudinal study. *Journal of Voice* 30(6), 766.e23–766.e34. [doi:10.1016/j.jvoice.2015.10.016](https://doi.org/10.1016/j.jvoice.2015.10.016)
   Pitch fell significantly at 3, 6 and 12 months of testosterone, to an average of 125 Hz at 12 months, with large differences between people.
 - <span id="leyns-2021"></span>Leyns C, Papeleu T, Tomassen P, T'Sjoen G, D'haeseleer E (2021). Effects of speech therapy for transgender women: a systematic review. *International Journal of Transgender Health* 22(4), 360–380. [doi:10.1080/26895269.2021.1915224](https://doi.org/10.1080/26895269.2021.1915224)
   The review notes that gender-affirming hormone treatment for trans women does not affect the voice.
@@ -52,9 +52,9 @@ Every source on this page was checked against its full text or its abstract, and
 - <span id="awan-2024"></span>Awan SN, Bahr R, Watts S, Boyer M, Budinsky R, Bridge2AI-Voice Consortium, Bensoussan Y (2024). Evidence-based recommendations for tablet recordings from the Bridge2AI-Voice acoustic experiments. *Journal of Voice*, published online September 20, 2024. [doi:10.1016/j.jvoice.2024.08.029](https://doi.org/10.1016/j.jvoice.2024.08.029)
   A headset microphone 2.5–5 cm from the mouth matched a research-grade recording closely, while built-in tablet microphones at 30–45 cm varied more and agreed less well.
 - <span id="awan-2025"></span>Awan SN, Bensoussan Y, Watts S, Boyer M, Budinsky R, Bahr RH (2025). Influence of recording instrumentation on measurements of voice in sentence contexts: use of smartphones and tablets. *Frontiers in Digital Health* 7, 1610772. [doi:10.3389/fdgth.2025.1610772](https://doi.org/10.3389/fdgth.2025.1610772)
-  In recorded sentences, pitch held up across devices, while CPP changed with microphone type and background noise.
+  In recorded sentences, pitch measured by autocorrelation agreed closely across devices, while pitch derived from CPP did not. CPP itself changed with microphone type and background noise.
 - <span id="zhang-2021"></span>Zhang C, Jepson K, Lohfink G, Arvaniti A (2021). Comparing acoustic analyses of speech data collected remotely. *Journal of the Acoustical Society of America* 149(6), 3910–3916. [doi:10.1121/10.0005132](https://doi.org/10.1121/10.0005132)
-  In simultaneous recordings of sustained vowels, all devices gave the same pitch, but a Zoom recording shifted F1–F3 while lossless phone recordings did not.
+  In simultaneous recordings of sustained vowels, all devices tracked pitch accurately. Lossless phone recordings gave formants closer to a standalone recorder than a Zoom recording did, which lowered F1 and F2.
 
 ## Measurement methods
 

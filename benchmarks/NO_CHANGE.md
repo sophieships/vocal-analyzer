@@ -2,8 +2,10 @@
 
 `make bench-no-change` measures how far every displayed metric moves between recordings of a
 voice that did not change (#1376). Each estimator change can report the minimal detectable change
-(MDC95) it leaves beside its accuracy. The harness reports; it gates nothing, and how trends and
-Compare use the numbers is a decision open on #1376.
+(MDC95) it leaves beside its accuracy. The harness reports; it gates nothing. #1376 records the
+change rule: a metric changed when the difference is larger than the same passage varies between
+days for the same voice on the same setup. Trends and Compare do not apply the rule yet; that work
+waits on recordings of one passage on five days.
 
 - **Strata** (`benchmarks/no_change_strata.py`). A stratum is a list of groups; a group is one
   speaker's recordings that should measure the same.
@@ -12,8 +14,9 @@ Compare use the numbers is a decision open on #1376.
     members are repetitions 1 and 2, so the signed difference is take 2 minus take 1. Neutral has
     normal intensity only; strong calm is its own group. 288 files, 144 groups.
   - `different_text_same_session`: one speaker's different sentences. PTDB-TUG (the 400 rows of
-    the expansion study, 20 per speaker, 10 women and 10 men, 48 kHz, ODbL-1.0) and CMU ARCTIC
-    `arctic_a0001`–`a0032` for bdl, clb, jmk, rms and slt (16 kHz).
+    the expansion study, 20 per speaker, 10 women and 10 men, 48 kHz, ODbL-1.0 for the database and
+    DbCL-1.0 for its contents) and CMU ARCTIC `arctic_a0001`–`a0032` for bdl, clb, jmk, rms and slt
+    (16 kHz).
   - `duration_k1`, `duration_k2`, `duration_k4`, `duration_k8`: each speaker's stratum-2
     sentences shuffled with a seeded draw and cut into disjoint runs of k, each run written end to
     end as one WAV. No sentence repeats inside a run or across runs of one k; leftovers are unused.
@@ -68,7 +71,8 @@ end to end, 14 s voiced on average, 60 recordings from 25 speakers.
   157–183 Hz in formant dispersion is within measurement variation.
 - Longer recordings narrow every metric. From 6 s to 48 s the F0 SEM falls from 9.3 to 2.7 Hz
   and the dispersion SEM from 66 to 34 Hz. The 48 s dispersion interval is wide (MDC95 34 to
-  157 Hz from the speaker bootstrap) because two or three recordings per speaker remain at k = 8.
+  157 Hz from the speaker bootstrap) because few recordings per speaker remain at k = 8: two for
+  each PTDB-TUG speaker and four for each CMU ARCTIC speaker.
 - Formant dispersion separates speakers weakly at sentence length: the SD of speaker means is
   1.2 to 1.5 times the SEM, against 4.9 to 5.1 for median F0. At 48 s the ratios are 2.8 and 17.
 - All three corpora are read speech recorded in one session per speaker. Day-to-day and

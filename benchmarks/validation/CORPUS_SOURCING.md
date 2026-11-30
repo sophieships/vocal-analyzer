@@ -10,7 +10,7 @@ of those default lanes until the terms are captured here.
 
 | Corpus | Primary source | SPDX | Commercial | Redistribution | Lane decision |
 | --- | --- | --- | --- | --- | --- |
-| CMU ARCTIC | https://www.festvox.org/cmu_arctic/ and the `COPYING` file in each voice package (http://festvox.org/cmu_arctic/cmu_arctic/cmu_us_slt_arctic/COPYING), committed unchanged as `src/vocal_analyzer/web/static/licenses/cmu-arctic-COPYING.txt` | `LicenseRef-CMU-ARCTIC` | Yes | Yes (notice required) | `public-open` eligible |
+| CMU ARCTIC | https://www.festvox.org/cmu_arctic/ and the `COPYING` file in each voice package. The slt `COPYING` (http://festvox.org/cmu_arctic/cmu_arctic/cmu_us_slt_arctic/COPYING, 2003; the same text as bdl and jmk) is committed unchanged as `src/vocal_analyzer/web/static/licenses/cmu-arctic-COPYING.txt`. The clb and rms `COPYING` files carry 2005 and 2004 notices. | `LicenseRef-CMU-ARCTIC` | Yes | Yes (notice required) | `public-open` eligible |
 | CMU ARCTIC WAVEGG originals (bdl, jmk, slt) | http://festvox.org/cmu_arctic/cmu_arctic/orig/ (HTTP only; HTTPS refused on 2026-11-05 and 2026-11-08); `COPYING` inside each ZIP is the CMU ARCTIC license | `LicenseRef-CMU-ARCTIC` | Yes | Yes (notice required) | **Gold-standard lane eligible.** `benchmarks.validation.arctic_egg_derive` downloads the three digest-pinned ZIPs (about 1.1 GB together) and commits only our own derived 10 ms EGG F0 tracks for the 30 suite rows (`arctic_egg_reference_v1.json`); the rows analyze the 0.95 release WAVs, so a run needs only the 0.95 archives. clb and rms have no originals in the Festvox listing. |
 | RAVDESS | https://zenodo.org/records/1188976 | `CC-BY-NC-SA-4.0` | No (commercial license is separate) | Attribution + share-alike + non-commercial | `public-extended` only |
 | EmoV-DB | https://www.openslr.org/115/, whose license link is https://github.com/numediart/EmoV-DB/blob/master/LICENSE.md | `LicenseRef-EmoV-DB` (custom non-commercial text; no SPDX identifier, and not a Creative Commons license) | No ("Non-commercial Purposes" only; commercial use needs permission from Prof. Sarah Ostadabbas) | Non-commercial only. The text restricts use to "research, teaching, scientific publication and personal experimentation" and states that these "include use of the Dataset to perform benchmarking for purposes of academic or applied research publication"; it does not address redistribution of the audio, so none is committed | `public-extended` only. Read 2026-11-16. |
@@ -82,7 +82,7 @@ of those default lanes until the terms are captured here.
   perception model; SVD remains a future companion for broader severity
   coverage.
   **Stable Vowel Corpus** remains blocked from public/gold defaults because
-  CC-BY-NC-ND forbids commercial and derivative use. **VoiceSauce** remains a
+  CC-BY-NC-ND forbids commercial use and sharing adaptations. **VoiceSauce** remains a
   methodology/cross-tool reference with no MATLAB dependency in the benchmark
   harness. The current comparator path uses the documented offline-export CSV
   workflow in `VOICE_QUALITY_OFFLINE_EXPORT.md`; checked-in openSMILE
@@ -129,6 +129,6 @@ are written to `benchmarks/.artifacts/hillenbrand`.
 - ODbL 1.0 — https://opendatacommons.org/licenses/odbl/1-0/
 - DbCL 1.0 — https://opendatacommons.org/licenses/dbcl/1-0/
 - CC-BY 4.0 — https://creativecommons.org/licenses/by/4.0/
-- PVQD publication — Walden, P. R. (2022). Perceptual Voice Qualities Database (PVQD): Database Characteristics. _Journal of Voice_, 36(6), 875.e15–875.e23. https://doi.org/10.1016/j.jvoice.2020.09.004
+- PVQD publication — Walden, P. R. (2022). Perceptual Voice Qualities Database (PVQD): Database Characteristics. _Journal of Voice_, 36(6), 875.e15–875.e23. https://doi.org/10.1016/j.jvoice.2020.10.001
 - PTDB-TUG publication — Pirker, G., Wohlmayr, M., Petrik, S., & Pernkopf, F. (2011). A Pitch Tracking Corpus with Evaluation on Multipitch Tracking Scenario. _Interspeech 2011_.
 - Hillenbrand publication — Hillenbrand, J., Getty, L. A., Clark, M. J., & Wheeler, K. (1995). Acoustic characteristics of American English vowels. _The Journal of the Acoustical Society of America_, 97(5), 3099–3111.
