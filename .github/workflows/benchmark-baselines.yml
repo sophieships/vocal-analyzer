@@ -52,10 +52,7 @@ env:
 
 jobs:
   legs:
-    runs-on: >-
-      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
-      && 'ubuntu-24.04'
-      || vars.CI_RUNNER }}
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 5
     outputs:
       include: ${{ steps.select.outputs.include }}
@@ -100,10 +97,7 @@ jobs:
 
   baseline:
     needs: legs
-    runs-on: >-
-      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
-      && 'ubuntu-24.04'
-      || vars.CI_RUNNER }}
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 45
 
     strategy:

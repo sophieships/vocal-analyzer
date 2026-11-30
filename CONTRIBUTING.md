@@ -82,11 +82,12 @@ as a regression.
 | `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps` |
 | `public-text.yml` (pull requests, also when the title or body is edited) | `make public-text` for the commits |
 
-Every job for a Dependabot or fork pull request runs on GitHub-hosted `ubuntu-24.04`.
+Every job for a fork pull request runs on GitHub-hosted `ubuntu-24.04`.
 A maintainer approves the first workflow run of each new contributor. Same-repository
-agent pull requests, pushes, merge-train runs of same-repository code, and scheduled jobs
-use the repository's self-hosted runner configuration. Manual dispatches on
-`dependabot/` branches also use `ubuntu-24.04`.
+pull requests, pushes, merge-train runs of same-repository code, and scheduled jobs
+use the repository's self-hosted runner configuration. Dependabot pull requests and
+manual dispatches on `dependabot/` branches run on the self-hosted Linux runners and
+never on the macOS runners.
 
 ### If you changed X, also run Y
 

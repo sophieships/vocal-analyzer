@@ -1,8 +1,7 @@
 name: PVQD Pilot Baseline
 
 # Weekly, plus manual dispatch when PVQD membership or the perception model
-# changes. Schedules and trusted-branch dispatches use CI_RUNNER. Dispatches
-# on Dependabot branches use hosted Ubuntu 24.04 and consume hosted minutes.
+# changes. Schedules and dispatches use CI_RUNNER.
 # A cold run of the 296-file rated cohort can use most of the 120-minute timeout.
 on:
   schedule:
@@ -22,10 +21,7 @@ env:
 
 jobs:
   pvqd-pilot-baseline:
-    runs-on: >-
-      ${{ (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/'))
-      && 'ubuntu-24.04'
-      || vars.CI_RUNNER }}
+    runs-on: ${{ vars.CI_RUNNER }}
     # A cold run of the 296-file rated cohort (~650 MB at roughly 6 files/min,
     # plus normalization and analysis) needs well over 30 minutes; 120 covers
     # it with margin. Warm-cache runs are far faster.
