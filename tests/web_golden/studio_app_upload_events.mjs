@@ -1,10 +1,20 @@
-import assert from "node:assert";
+import assert from 'node:assert';
 
-import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
-import { sessionPayload } from "./studio_app_fixture.mjs";
+import { defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
+import { sessionPayload } from './studio_app_fixture.mjs';
 import {
-  FakeServer, TWO, boot, chooseFile, drain, hidden, libRow, notices, openSessions, operationError, undoBar,
-} from "./studio_app_harness.mjs";
+  FakeServer,
+  TWO,
+  boot,
+  chooseFile,
+  drain,
+  hidden,
+  libRow,
+  notices,
+  openSessions,
+  operationError,
+  undoBar,
+} from './studio_app_harness.mjs';
 
 // An upload sends the saved analysis settings with the file, follows the job's
 // event stream through a transient drop, loads the finished result, reloads
@@ -13,54 +23,87 @@ export async function uploadFollowsJobEvents() {
   const server = new FakeServer(TWO);
   const settings = { pitch_floor: 90, pitch_ceiling: 400 };
   server.handlers.push(async (method, path) => {
-    if (method === "GET" && path === "/api/v1/config") {
+    if (method === 'GET' && path === '/api/v1/config') {
       return jsonResponse({ ...defaultBootBodies().config, analysis_settings: settings });
     }
-    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-    if (method === "GET" && path === "/api/v1/sessions/up1") {
-      return jsonResponse({ ...sessionPayload("up1"), filename: "take.wav", has_audio: true });
+    if (method === 'POST' && path === '/api/v1/jobs') return jsonResponse({ job_id: 'up1' });
+    if (method === 'GET' && path === '/api/v1/sessions/up1') {
+      return jsonResponse({ ...sessionPayload('up1'), filename: 'take.wav', has_audio: true });
     }
-    if (method === "HEAD" && path === "/api/v1/sessions/up1/audio") return new Response(null, { status: 200 });
-    if (method === "POST" && path === "/api/v1/sessions/up1/jobs") return jsonResponse({ job_id: "up2" });
+    if (method === 'HEAD' && path === '/api/v1/sessions/up1/audio')
+      return new Response(null, { status: 200 });
+    if (method === 'POST' && path === '/api/v1/sessions/up1/jobs')
+      return jsonResponse({ job_id: 'up2' });
     return undefined;
   });
-  const { window, doc, sources } = await boot(server, {}, "progress");
-  chooseFile(window, doc.getElementById("file-input"), "take.wav");
+  const { window, doc, sources } = await boot(server, {}, 'progress');
+  chooseFile(window, doc.getElementById('file-input'), 'take.wav');
   await drain();
-  assert.strictEqual(window.location.hash, "#recordings", "an upload opens Recordings");
-  assert.deepStrictEqual(server.bodies("POST", "/api/v1/jobs"),
-    [{ pitch_floor: "90", pitch_ceiling: "400", file: "take.wav" }]);
-  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"]);
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Waiting for the analyzer to start…", []]]);
+  assert.strictEqual(window.location.hash, '#recordings', 'an upload opens Recordings');
+  assert.deepStrictEqual(server.bodies('POST', '/api/v1/jobs'), [
+    { pitch_floor: '90', pitch_ceiling: '400', file: 'take.wav' },
+  ]);
+  assert.deepStrictEqual(
+    sources.map((s) => s.url),
+    ['/api/v1/jobs/up1/events']
+  );
+  assert.deepStrictEqual(notices(doc), [
+    ['progress', 'Analyzing take', 'Waiting for the analyzer to start…', []],
+  ]);
 
   // The engine's phase and message never reach the screen.
-  sources[0].emit("progress", JSON.stringify({
-    phase: "analyzing", fraction: 0.7, message: "Extracting pitch, formants, HNR...", filename: "take.wav",
-  }));
+  sources[0].emit(
+    'progress',
+    JSON.stringify({
+      phase: 'analyzing',
+      fraction: 0.7,
+      message: 'Extracting pitch, formants, HNR...',
+      filename: 'take.wav',
+    })
+  );
   await drain();
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Analyzing the recording…", []]]);
+  assert.deepStrictEqual(notices(doc), [
+    ['progress', 'Analyzing take', 'Analyzing the recording…', []],
+  ]);
 
-  sources[0].emit("error", undefined);
+  sources[0].emit('error', undefined);
   await drain();
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Analyzing the recording…", []]]);
-  assert.strictEqual(sources[0].closed, false, "a transient drop keeps the stream and its step");
+  assert.deepStrictEqual(notices(doc), [
+    ['progress', 'Analyzing take', 'Analyzing the recording…', []],
+  ]);
+  assert.strictEqual(sources[0].closed, false, 'a transient drop keeps the stream and its step');
 
-  sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
+  sources[0].emit('done', JSON.stringify({ job_id: 'up1' }));
   await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/up1"), 1, "the finished recording opens");
-  assert.strictEqual(window.location.hash, "#recordings/up1", "at its own address");
-  assert.deepStrictEqual(notices(doc), [], "the notice goes once the reading opens");
-  assert.strictEqual(doc.getElementById("reading-name").textContent, "take");
+  assert.strictEqual(
+    server.count('GET', '/api/v1/sessions/up1'),
+    1,
+    'the finished recording opens'
+  );
+  assert.strictEqual(window.location.hash, '#recordings/up1', 'at its own address');
+  assert.deepStrictEqual(notices(doc), [], 'the notice goes once the reading opens');
+  assert.strictEqual(doc.getElementById('reading-name').textContent, 'take');
 
-  doc.getElementById("reanalyze-btn").click();
+  doc.getElementById('reanalyze-btn').click();
   await drain();
-  assert.deepStrictEqual(server.bodies("POST", "/api/v1/sessions/up1/jobs"),
-    [{ pitch_floor: "90", pitch_ceiling: "400" }]);
-  assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/up2/events");
-  assert.deepStrictEqual(notices(doc), [["progress", "Re-analyzing take", "Waiting for the analyzer to start…", []]],
-    "a re-analysis is followed above the reading");
-  assert.ok(!hidden(doc.getElementById("main-content")), "the reading stays while it is analyzed again");
-  assert.strictEqual(doc.getElementById("reanalyze-btn").disabled, true, "Re-analyze waits for the running one");
+  assert.deepStrictEqual(server.bodies('POST', '/api/v1/sessions/up1/jobs'), [
+    { pitch_floor: '90', pitch_ceiling: '400' },
+  ]);
+  assert.strictEqual(sources.at(-1).url, '/api/v1/jobs/up2/events');
+  assert.deepStrictEqual(
+    notices(doc),
+    [['progress', 'Re-analyzing take', 'Waiting for the analyzer to start…', []]],
+    'a re-analysis is followed above the reading'
+  );
+  assert.ok(
+    !hidden(doc.getElementById('main-content')),
+    'the reading stays while it is analyzed again'
+  );
+  assert.strictEqual(
+    doc.getElementById('reanalyze-btn').disabled,
+    true,
+    'Re-analyze waits for the running one'
+  );
 }
 
 // A failed analysis reads as a sentence instead of the server's message. Retry is offered for
@@ -68,43 +111,91 @@ export async function uploadFollowsJobEvents() {
 export async function jobFailureStatus() {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path) => {
-    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-    if (method === "POST" && path === "/api/v1/jobs/up1/analyze") return jsonResponse({ job_id: "up1" });
+    if (method === 'POST' && path === '/api/v1/jobs') return jsonResponse({ job_id: 'up1' });
+    if (method === 'POST' && path === '/api/v1/jobs/up1/analyze')
+      return jsonResponse({ job_id: 'up1' });
     return undefined;
   });
   const { window, doc, sources, expireUndo } = await boot(server);
-  const press = (label) => [...doc.querySelectorAll("#studio-notices button")].find((b) => b.textContent === label).click();
-  chooseFile(window, doc.getElementById("file-input"), "take.wav");
+  const press = (label) =>
+    [...doc.querySelectorAll('#studio-notices button')]
+      .find((b) => b.textContent === label)
+      .click();
+  chooseFile(window, doc.getElementById('file-input'), 'take.wav');
   await drain();
-  sources[0].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed: ValueError: bad" }));
+  sources[0].emit(
+    'error',
+    JSON.stringify({ code: 'job_not_complete', message: 'Analysis failed: ValueError: bad' })
+  );
   await drain();
-  assert.deepStrictEqual(notices(doc), [["error", "Couldn't finish take",
-    "The analysis failed. The recording is saved, so you can retry the analysis.", ["Try again", "Delete"]]],
-    "a failed analysis names the take, the reason, Try again and Delete");
-  assert.strictEqual(doc.activeElement.textContent, "Try again", "focus moves to Try again");
+  assert.deepStrictEqual(
+    notices(doc),
+    [
+      [
+        'error',
+        "Couldn't finish take",
+        'The analysis failed. The recording is saved, so you can retry the analysis.',
+        ['Try again', 'Delete'],
+      ],
+    ],
+    'a failed analysis names the take, the reason, Try again and Delete'
+  );
+  assert.strictEqual(doc.activeElement.textContent, 'Try again', 'focus moves to Try again');
 
-  press("Try again");
+  press('Try again');
   await drain();
-  assert.strictEqual(server.count("POST", "/api/v1/jobs/up1/analyze"), 1, "Try again runs the job again");
-  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events", "/api/v1/jobs/up1/events"]);
-  sources[1].emit("progress", JSON.stringify({ phase: "queued", fraction: 0, message: "queued", filename: "take.wav" }));
+  assert.strictEqual(
+    server.count('POST', '/api/v1/jobs/up1/analyze'),
+    1,
+    'Try again runs the job again'
+  );
+  assert.deepStrictEqual(
+    sources.map((s) => s.url),
+    ['/api/v1/jobs/up1/events', '/api/v1/jobs/up1/events']
+  );
+  sources[1].emit(
+    'progress',
+    JSON.stringify({ phase: 'queued', fraction: 0, message: 'queued', filename: 'take.wav' })
+  );
   await drain();
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Waiting for the analyzer to start…", []]],
-    "progress replaces the failure");
+  assert.deepStrictEqual(
+    notices(doc),
+    [['progress', 'Analyzing take', 'Waiting for the analyzer to start…', []]],
+    'progress replaces the failure'
+  );
 
-  sources[1].emit("error", JSON.stringify({ code: "INVALID_AUDIO", message: "Recording is empty and cannot be analyzed." }));
+  sources[1].emit(
+    'error',
+    JSON.stringify({ code: 'INVALID_AUDIO', message: 'Recording is empty and cannot be analyzed.' })
+  );
   await drain();
-  assert.deepStrictEqual(notices(doc), [["error", "Couldn't finish take",
-    "This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.",
-    ["Delete"]]], "a recording that cannot be analyzed offers Delete only");
-  press("Delete");
+  assert.deepStrictEqual(
+    notices(doc),
+    [
+      [
+        'error',
+        "Couldn't finish take",
+        'This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.',
+        ['Delete'],
+      ],
+    ],
+    'a recording that cannot be analyzed offers Delete only'
+  );
+  press('Delete');
   await drain();
-  assert.deepStrictEqual(notices(doc), [], "Delete clears the notice");
-  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted take", "Delete offers Undo");
+  assert.deepStrictEqual(notices(doc), [], 'Delete clears the notice');
+  assert.strictEqual(
+    undoBar(doc).querySelector('.va-undo__text').textContent,
+    'Deleted take',
+    'Delete offers Undo'
+  );
   await expireUndo();
-  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/up1"), 1, "Delete removes the failed take");
+  assert.strictEqual(
+    server.count('DELETE', '/api/v1/sessions/up1'),
+    1,
+    'Delete removes the failed take'
+  );
 }
-
 
 // The upload's notices name the recording the way every surface does: the file name without
 // its audio extension, keeping the dots inside it. A save that fails says so by that name.
@@ -112,62 +203,92 @@ export async function uploadNoticesNameTheRecording() {
   const server = new FakeServer(TWO);
   let saves = 0;
   server.handlers.push(async (method, path) => {
-    if (method !== "POST" || path !== "/api/v1/jobs") return undefined;
+    if (method !== 'POST' || path !== '/api/v1/jobs') return undefined;
     saves += 1;
-    return saves === 1 ? jsonResponse({ job_id: "up1" }) : operationError(500, "DATABASE_ERROR", "Database is locked");
+    return saves === 1
+      ? jsonResponse({ job_id: 'up1' })
+      : operationError(500, 'DATABASE_ERROR', 'Database is locked');
   });
   const { window, doc } = await boot(server);
-  chooseFile(window, doc.getElementById("file-input"), "2026.01.05.demo_reading.flac");
+  chooseFile(window, doc.getElementById('file-input'), '2026.01.05.demo_reading.flac');
   await drain();
-  assert.deepStrictEqual(notices(doc),
-    [["progress", "Analyzing 2026.01.05.demo_reading", "Waiting for the analyzer to start…", []]]);
+  assert.deepStrictEqual(notices(doc), [
+    ['progress', 'Analyzing 2026.01.05.demo_reading', 'Waiting for the analyzer to start…', []],
+  ]);
 
-  chooseFile(window, doc.getElementById("file-input"), "evening take.m4a");
+  chooseFile(window, doc.getElementById('file-input'), 'evening take.m4a');
   await drain();
-  assert.deepStrictEqual(notices(doc).map((n) => n[1]), ["Couldn't save evening take"],
-    "a failed save names the recording without its extension");
+  assert.deepStrictEqual(
+    notices(doc).map((n) => n[1]),
+    ["Couldn't save evening take"],
+    'a failed save names the recording without its extension'
+  );
 }
 
 // An upload that finishes while the person opens a row leaves their row open, whichever answers
 // first, and Re-analyze runs on the row they opened.
 export async function uploadDoneRacesARowPress() {
-  for (const order of ["job answers last", "row answers last"]) {
+  for (const order of ['job answers last', 'row answers last']) {
     const server = new FakeServer(TWO);
     // The answer that comes last waits until the case releases it.
     let release = () => {};
-    const held = new Promise((r) => { release = r; });
-    const last = order === "job answers last" ? "/api/v1/sessions/up1" : "/api/v1/sessions/s1";
+    const held = new Promise((r) => {
+      release = r;
+    });
+    const last = order === 'job answers last' ? '/api/v1/sessions/up1' : '/api/v1/sessions/s1';
     server.handlers.push(async (method, path) => {
-      if (method === "GET" && path === last) await held;
-      if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-      if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true });
-      if (method === "HEAD" && path === "/api/v1/sessions/s1/audio") return new Response(null, { status: 200 });
-      if (method === "POST" && /^\/api\/v1\/sessions\/[^/]+\/jobs$/.test(path)) return jsonResponse({ job_id: "n1" });
+      if (method === 'GET' && path === last) await held;
+      if (method === 'POST' && path === '/api/v1/jobs') return jsonResponse({ job_id: 'up1' });
+      if (method === 'GET' && path === '/api/v1/sessions/s1')
+        return jsonResponse({ ...sessionPayload('s1'), has_audio: true });
+      if (method === 'HEAD' && path === '/api/v1/sessions/s1/audio')
+        return new Response(null, { status: 200 });
+      if (method === 'POST' && /^\/api\/v1\/sessions\/[^/]+\/jobs$/.test(path))
+        return jsonResponse({ job_id: 'n1' });
       return undefined;
     });
     const { window, doc, sources } = await boot(server);
-    chooseFile(window, doc.getElementById("file-input"), "take.wav");
+    chooseFile(window, doc.getElementById('file-input'), 'take.wav');
     await drain();
-    const pressRow = async () => { libRow(doc, "s1").querySelector(".va-row__main").click(); await drain(); };
-    if (order === "job answers last") {
-      sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
+    const pressRow = async () => {
+      libRow(doc, 's1').querySelector('.va-row__main').click();
+      await drain();
+    };
+    if (order === 'job answers last') {
+      sources[0].emit('done', JSON.stringify({ job_id: 'up1' }));
       await drain();
       await pressRow();
       release();
       await drain();
     } else {
       await pressRow();
-      sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
+      sources[0].emit('done', JSON.stringify({ job_id: 'up1' }));
       await drain();
-      assert.notDeepStrictEqual(openSessions(doc), ["take"], `${order}: the upload does not open over the row being opened`);
+      assert.notDeepStrictEqual(
+        openSessions(doc),
+        ['take'],
+        `${order}: the upload does not open over the row being opened`
+      );
       release();
       await drain();
     }
-    assert.deepStrictEqual(openSessions(doc), ["s1"], `${order}: the row the person pressed stays open`);
-    assert.strictEqual(window.location.hash, "#recordings/s1", order);
-    doc.getElementById("reanalyze-btn").click();
+    assert.deepStrictEqual(
+      openSessions(doc),
+      ['s1'],
+      `${order}: the row the person pressed stays open`
+    );
+    assert.strictEqual(window.location.hash, '#recordings/s1', order);
+    doc.getElementById('reanalyze-btn').click();
     await drain();
-    assert.strictEqual(server.count("POST", "/api/v1/sessions/s1/jobs"), 1, `${order}: Re-analyze runs on s1`);
-    assert.strictEqual(server.count("POST", "/api/v1/sessions/up1/jobs"), 0, `${order}: and not on the upload`);
+    assert.strictEqual(
+      server.count('POST', '/api/v1/sessions/s1/jobs'),
+      1,
+      `${order}: Re-analyze runs on s1`
+    );
+    assert.strictEqual(
+      server.count('POST', '/api/v1/sessions/up1/jobs'),
+      0,
+      `${order}: and not on the upload`
+    );
   }
 }

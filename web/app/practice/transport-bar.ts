@@ -13,7 +13,12 @@ import { blindForStageChip, FEEDBACK_CHOICES } from './feedback-fading';
 import { liveResonanceTierChip } from './gauge-defs';
 import { choiceChip, runningHeader } from './practice-controls';
 import { sessionHeader } from './session-header';
-import { enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, updateExerciseInfo } from './session-ladder';
+import {
+  enterGuidedSession,
+  FREE_PRACTICE_COPY,
+  renderSessionPlan,
+  updateExerciseInfo,
+} from './session-ladder';
 import { openSessionSheet } from './session-sheet';
 import type { PracticeSurface } from './surface';
 import { start } from './take-start';
@@ -25,10 +30,15 @@ import { recapPending, takeBusy, takeLive } from './take-machine';
 // The transport's Settings button: the gear and the word, named "Take settings"; on a phone the
 // word sits under the gear's 44 px square (practice-transport.css).
 function settingsButton(surface: PracticeSurface) {
-  const node: HTMLButtonElement = el("button", { class: "va-btn va-btn--secondary va-btn--dense", attrs: { type: "button", "aria-label": "Take settings" },
-    on: { click: () => openTakeSettings(surface, node) }, children: [
-    el("span", { class: "va-transport__gear", children: [icon("settings", 20)] }), el("span", { text: "Settings" }),
-  ] });
+  const node: HTMLButtonElement = el('button', {
+    class: 'va-btn va-btn--secondary va-btn--dense',
+    attrs: { type: 'button', 'aria-label': 'Take settings' },
+    on: { click: () => openTakeSettings(surface, node) },
+    children: [
+      el('span', { class: 'va-transport__gear', children: [icon('settings', 20)] }),
+      el('span', { text: 'Settings' }),
+    ],
+  });
   return node;
 }
 
@@ -37,45 +47,66 @@ export function buildTransportControls(surface: PracticeSurface) {
   // One circle starts and stops a take. When the server acknowledges quickly, the second click
   // of a double click on Start lands on Stop, so Stop ignores a click whose detail (the click
   // count) says it ended a double click.
-  ui.transport = transport({ clock: seconds => clock(seconds) ?? "0:00", settings: settingsButton(surface), onPress: function (e) {
-    if (!takeLive(state)) start(surface);
-    else if (e.detail < 2) stop(surface);
-  } });
+  ui.transport = transport({
+    clock: (seconds) => clock(seconds) ?? '0:00',
+    settings: settingsButton(surface),
+    onPress: function (e) {
+      if (!takeLive(state)) start(surface);
+      else if (e.detail < 2) stop(surface);
+    },
+  });
   ui.transportBtn = ui.transport.button;
   // The take's messages go to the transport's caption; the microphone's name and idle level to its right end.
   ui.status = ui.transport.caption;
-  surface.microphone.watch({ name: () => syncTransportStatus(surface), level: value => {
-    if (!takeBusy(state) && !ui.main.dataset.micProblem) ui.transport.setLevel(value);
-  } });
-  phoneLayout?.addEventListener("change", () => syncTransportStatus(surface));
+  surface.microphone.watch({
+    name: () => syncTransportStatus(surface),
+    level: (value) => {
+      if (!takeBusy(state) && !ui.main.dataset.micProblem) ui.transport.setLevel(value);
+    },
+  });
+  phoneLayout?.addEventListener('change', () => syncTransportStatus(surface));
   syncTransportStatus(surface);
   // While a take runs the exercise is a label (it cannot change mid-take) and feedback is a chip.
-  ui.feedbackChip = choiceChip({ title: "Feedback", options: FEEDBACK_CHOICES, value: "guide", onChange: surface.fading.setFeedbackMode });
+  ui.feedbackChip = choiceChip({
+    title: 'Feedback',
+    options: FEEDBACK_CHOICES,
+    value: 'guide',
+    onChange: surface.fading.setFeedbackMode,
+  });
   ui.runningHeader = runningHeader(ui.feedbackChip);
-  ui.storageNotice = el("p", { class: "va-practice__status", attrs: { role: "status", hidden: "" } });
-  ui.exerciseSelect = el("select", { class: "va-exercise-picker__select", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
-    // The select is disabled from the Start click to the take's end, so a change during a take
-    // can only be programmatic (an extension, autofill): refuse it and resync the control.
-    if (takeBusy(state)) {
-      (e.target as HTMLSelectElement).value = state.exercise;
-      return;
-    }
-    state.exercise = (e.target as HTMLSelectElement).value;
-    // A manual pick that diverges from the active rung drops the ladder to free practice, so a
-    // saved take never records a stage that was not practiced. Mid-recap changes skip the
-    // switch: the pending advance must still land on the practiced rung.
-    if (state.sessionMachine && !recapPending(state)) {
-      const v = state.sessionMachine.view();
-      if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
-        state.sessionMachine.switchToFree();
-        renderSessionPlan(state, ui);
-      }
-    }
-    updateExerciseInfo(surface);
-    // A manually picked carryover exercise forces Blind, and leaving one restores the saved mode.
-    surface.fading.applyFeedbackMode();
-  } },
-    children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
+  ui.storageNotice = el('p', {
+    class: 'va-practice__status',
+    attrs: { role: 'status', hidden: '' },
+  });
+  ui.exerciseSelect = el('select', {
+    class: 'va-exercise-picker__select',
+    attrs: { 'aria-label': 'Exercise' },
+    on: {
+      change: function (e) {
+        // The select is disabled from the Start click to the take's end, so a change during a take
+        // can only be programmatic (an extension, autofill): refuse it and resync the control.
+        if (takeBusy(state)) {
+          (e.target as HTMLSelectElement).value = state.exercise;
+          return;
+        }
+        state.exercise = (e.target as HTMLSelectElement).value;
+        // A manual pick that diverges from the active rung drops the ladder to free practice, so a
+        // saved take never records a stage that was not practiced. Mid-recap changes skip the
+        // switch: the pending advance must still land on the practiced rung.
+        if (state.sessionMachine && !recapPending(state)) {
+          const v = state.sessionMachine.view();
+          if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
+            state.sessionMachine.switchToFree();
+            renderSessionPlan(state, ui);
+          }
+        }
+        updateExerciseInfo(surface);
+        // A manually picked carryover exercise forces Blind, and leaving one restores the saved mode.
+        surface.fading.applyFeedbackMode();
+      },
+    },
+    children: [el('option', { text: 'Free practice', attrs: { value: '' } })],
+  });
 }
 
 // The exercise picker: the exercise's title and caption with a chevron, the native select over
@@ -84,36 +115,78 @@ export function buildTransportControls(surface: PracticeSurface) {
 // phone the Running header carries a second one, so each screen width shows one.
 export function buildSessionControls(surface: PracticeSurface) {
   const { ui } = surface;
-  ui.exerciseTitle = el("h2", { class: "va-exercise-picker__title", text: "Free practice" });
+  ui.exerciseTitle = el('h2', { class: 'va-exercise-picker__title', text: 'Free practice' });
   ui.exerciseTag = liveResonanceTierChip();
   ui.exerciseTag.hidden = true;
-  ui.exerciseCopy = el("p", { class: "va-exercise-picker__caption", text: FREE_PRACTICE_COPY });
-  ui.sessionEntryBtn = button({ label: "", kind: "secondary", dense: true, onPress: function () { enterGuidedSession(surface); } });
+  ui.exerciseCopy = el('p', { class: 'va-exercise-picker__caption', text: FREE_PRACTICE_COPY });
+  ui.sessionEntryBtn = button({
+    label: '',
+    kind: 'secondary',
+    dense: true,
+    onPress: function () {
+      enterGuidedSession(surface);
+    },
+  });
   ui.sessionEntryBtn.hidden = true;
-  ui.stageCaption = el("p", { class: "va-caption", attrs: { hidden: "" } });
-  const open = function (opener: HTMLElement) { openSessionSheet(surface, opener); };
+  ui.stageCaption = el('p', { class: 'va-caption', attrs: { hidden: '' } });
+  const open = function (opener: HTMLElement) {
+    openSessionSheet(surface, opener);
+  };
   ui.sessionHeader = sessionHeader(open);
   ui.runningSessionHeader = sessionHeader(open);
   ui.stageLock = blindForStageChip();
   ui.stageLock.hidden = true;
   // The catalog's session block: the header and, on a stage that forces Blind, its locked chip.
-  ui.sessionBlock = el("div", { class: "va-practice__session", attrs: { "data-block": "session_plan", hidden: "" },
-    children: [ui.sessionHeader.root, ui.stageLock] });
-  ui.exercisePicker = el("div", { class: "va-exercise-picker", children: [
-    el("div", { class: "va-exercise-picker__main", children: [
-      el("div", { class: "va-exercise-picker__text", children: [
-        el("div", { class: "va-exercise-picker__head", children: [ui.exerciseTitle, ui.exerciseTag] }), ui.exerciseCopy,
-      ] }), icon("chevron-down"), ui.exerciseSelect,
-    ] }),
-    ui.stageCaption, ui.sessionEntryBtn,
-  ] });
+  ui.sessionBlock = el('div', {
+    class: 'va-practice__session',
+    attrs: { 'data-block': 'session_plan', hidden: '' },
+    children: [ui.sessionHeader.root, ui.stageLock],
+  });
+  ui.exercisePicker = el('div', {
+    class: 'va-exercise-picker',
+    children: [
+      el('div', {
+        class: 'va-exercise-picker__main',
+        children: [
+          el('div', {
+            class: 'va-exercise-picker__text',
+            children: [
+              el('div', {
+                class: 'va-exercise-picker__head',
+                children: [ui.exerciseTitle, ui.exerciseTag],
+              }),
+              ui.exerciseCopy,
+            ],
+          }),
+          icon('chevron-down'),
+          ui.exerciseSelect,
+        ],
+      }),
+      ui.stageCaption,
+      ui.sessionEntryBtn,
+    ],
+  });
 }
 
 // Previous, Next and Finish step a sequenced take; they sit under the gauge.
 export function buildSequenceControls(surface: PracticeSurface) {
-  const segments = el('div', { class: 'va-practice__sequence', attrs: { 'aria-label': 'Sequence controls' } });
-  for (const [action, label] of [['previous', 'Previous'], ['next', 'Next'], ['finish', 'Finish']] as const) {
-    segments.appendChild(el('button', { class: 'btn-ghost', text: label, attrs: { type: 'button' }, on: { click: () => segmentAction(surface, action) } }));
+  const segments = el('div', {
+    class: 'va-practice__sequence',
+    attrs: { 'aria-label': 'Sequence controls' },
+  });
+  for (const [action, label] of [
+    ['previous', 'Previous'],
+    ['next', 'Next'],
+    ['finish', 'Finish'],
+  ] as const) {
+    segments.appendChild(
+      el('button', {
+        class: 'btn-ghost',
+        text: label,
+        attrs: { type: 'button' },
+        on: { click: () => segmentAction(surface, action) },
+      })
+    );
   }
   segments.hidden = true;
   surface.slots.transportRow.appendChild(segments);

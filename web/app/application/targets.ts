@@ -10,7 +10,10 @@ const profiles = validate('Profiles', catalog.profiles);
  * A profile band with a saved override applied: each bound the override sets replaces the profile's,
  * and an override that leaves low at or above high is ignored.
  */
-export function effectiveBand(base: Band, override?: { low?: number | null; high?: number | null } | null): Band {
+export function effectiveBand(
+  base: Band,
+  override?: { low?: number | null; high?: number | null } | null
+): Band {
   const low = override?.low ?? base.low;
   const high = override?.high ?? base.high;
   return low < high ? { low, high } : { low: base.low, high: base.high };
@@ -23,9 +26,9 @@ export function effectiveBand(base: Band, override?: { low?: number | null; high
  */
 export function resolveTargets(
   config: Pick<Contracts['AppConfig'], 'goal_profile'>,
-  preferences: Pick<Contracts['Preferences'], 'target_overrides'>,
+  preferences: Pick<Contracts['Preferences'], 'target_overrides'>
 ): Contracts['Targets'] {
-  const profile = profiles.profiles.find(item => item.key === config.goal_profile);
+  const profile = profiles.profiles.find((item) => item.key === config.goal_profile);
   if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
   const overrides = preferences.target_overrides ?? {};
   const band = (metric: string): Band | null => {
@@ -33,7 +36,11 @@ export function resolveTargets(
     return base ? effectiveBand(base, overrides[metric]) : null;
   };
   return {
-    targets: { pitch: band('pitch'), resonance: band('resonance'), expressiveness: band('expressiveness') },
+    targets: {
+      pitch: band('pitch'),
+      resonance: band('resonance'),
+      expressiveness: band('expressiveness'),
+    },
     target_directions: { ...profile.target_directions },
     near_margins: { ...catalog.near_margins },
   };
@@ -51,21 +58,34 @@ function canonicalTenth(value: number): string {
 }
 
 export async function effectiveGoalFingerprint(
-  profileKey: string, pitchLow: number | null, pitchHigh: number | null,
-  resonanceLow: number | null, resonanceHigh: number | null,
-  pitchDirection: string | null, resonanceDirection: string | null, ruleVersion: number,
+  profileKey: string,
+  pitchLow: number | null,
+  pitchHigh: number | null,
+  resonanceLow: number | null,
+  resonanceHigh: number | null,
+  pitchDirection: string | null,
+  resonanceDirection: string | null,
+  ruleVersion: number
 ): Promise<string> {
   if (!Number.isInteger(ruleVersion)) throw new Error('rule_version must be an integer.');
-  const values = [profileKey, ...[pitchLow, pitchHigh, resonanceLow, resonanceHigh]
-    .map(value => value === null ? 'null' : canonicalTenth(value)),
-    pitchDirection, resonanceDirection, String(ruleVersion)];
-  return (await sha256Hex(new TextEncoder().encode(values.map(value => value ?? 'null').join('|')))).slice(0, 16);
+  const values = [
+    profileKey,
+    ...[pitchLow, pitchHigh, resonanceLow, resonanceHigh].map((value) =>
+      value === null ? 'null' : canonicalTenth(value)
+    ),
+    pitchDirection,
+    resonanceDirection,
+    String(ruleVersion),
+  ];
+  return (
+    await sha256Hex(new TextEncoder().encode(values.map((value) => value ?? 'null').join('|')))
+  ).slice(0, 16);
 }
 
 /** Orders keys by Unicode code point, as Python's sorted() does; UTF-16 unit order differs above U+FFFF. */
 function compareCodePoints(a: string, b: string): number {
-  const left = Array.from(a, char => char.codePointAt(0)!);
-  const right = Array.from(b, char => char.codePointAt(0)!);
+  const left = Array.from(a, (char) => char.codePointAt(0)!);
+  const right = Array.from(b, (char) => char.codePointAt(0)!);
   for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
     if (left[index] !== right[index]) return left[index] - right[index];
   }
@@ -79,10 +99,14 @@ export function canonicalDefinition(payload: object): string {
       if (!Number.isFinite(value)) throw new Error('Fingerprint numbers must be finite.');
       return String(value);
     }
-    if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
+    if (value === null || typeof value === 'boolean' || typeof value === 'string')
+      return JSON.stringify(value);
     if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-    if (typeof value === 'object') return `{${Object.entries(value).sort(([a], [b]) => compareCodePoints(a, b))
-      .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
+    if (typeof value === 'object')
+      return `{${Object.entries(value)
+        .sort(([a], [b]) => compareCodePoints(a, b))
+        .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`)
+        .join(',')}}`;
     throw new Error('definitionDigest requires JSON values.');
   }
   return canonical(payload);

@@ -9,7 +9,10 @@ test('combined signals keep the first abort reason', () => {
 
   deadline.abort(new DOMException('The deadline expired.', 'TimeoutError'));
   caller.abort();
-  assert.throws(() => combined.signal.throwIfAborted(), { name: 'TimeoutError', message: 'The deadline expired.' });
+  assert.throws(() => combined.signal.throwIfAborted(), {
+    name: 'TimeoutError',
+    message: 'The deadline expired.',
+  });
 
   const alreadyCanceled = combineAbortSignals(caller.signal, deadline.signal);
   assert.throws(() => alreadyCanceled.signal.throwIfAborted(), { name: 'AbortError' });

@@ -1,16 +1,25 @@
-import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import assert from "node:assert";
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert';
 
 import {
-  FakeServer, TWO, boot, deleteRow, drain, libRow, openSessions, setHash, showsError, libraryPage,
-} from "./studio_app_harness.mjs";
+  FakeServer,
+  TWO,
+  boot,
+  deleteRow,
+  drain,
+  libRow,
+  openSessions,
+  setHash,
+  showsError,
+  libraryPage,
+} from './studio_app_harness.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
-const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts"));
+const REPO_ROOT = resolve(HERE, '..', '..');
+const compareLogic = require(resolve(REPO_ROOT, 'web/app/studio/compare-logic.ts'));
 
 // Select mode's Compare, with two rows selected, deep-links to #recordings/<a>/vs/<b>; the route opens
 // the compare view from one fetch per take, and the view carries each take's
@@ -18,49 +27,67 @@ const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts
 export async function compareFromLibraryThenDeleteHalf() {
   const server = new FakeServer(TWO);
   const { window, doc, canvasCalls } = await boot(server);
-  const button = (label) => [...doc.querySelectorAll("#studio-library button")].find((b) => b.textContent === label && !b.closest("[hidden]"));
-  const count = () => doc.querySelector(".va-select-bar__count").textContent;
+  const button = (label) =>
+    [...doc.querySelectorAll('#studio-library button')].find(
+      (b) => b.textContent === label && !b.closest('[hidden]')
+    );
+  const count = () => doc.querySelector('.va-select-bar__count').textContent;
   // Escape leaves Select mode, back on Select.
-  button("Select").click();
-  assert.strictEqual(count(), "0 selected");
-  libRow(doc, "s1").querySelector(".va-row__main").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  assert.ok(doc.querySelector(".va-select-bar").hidden, "Escape leaves Select mode");
-  assert.strictEqual(doc.activeElement, button("Select"), "focus returns to Select");
-  button("Select").click();
-  assert.ok(button("Compare").disabled, "Compare waits for two");
-  libRow(doc, "s1").querySelector(".va-row__main").click();
-  assert.strictEqual(count(), "1 selected");
-  libRow(doc, "s2").querySelector(".va-row__main").click();
+  button('Select').click();
+  assert.strictEqual(count(), '0 selected');
+  libRow(doc, 's1')
+    .querySelector('.va-row__main')
+    .dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.ok(doc.querySelector('.va-select-bar').hidden, 'Escape leaves Select mode');
+  assert.strictEqual(doc.activeElement, button('Select'), 'focus returns to Select');
+  button('Select').click();
+  assert.ok(button('Compare').disabled, 'Compare waits for two');
+  libRow(doc, 's1').querySelector('.va-row__main').click();
+  assert.strictEqual(count(), '1 selected');
+  libRow(doc, 's2').querySelector('.va-row__main').click();
   await drain();
-  assert.strictEqual(count(), "2 selected");
-  assert.strictEqual(window.location.hash, "#recordings", "selecting rows opens nothing");
-  button("Compare").click();
+  assert.strictEqual(count(), '2 selected');
+  assert.strictEqual(window.location.hash, '#recordings', 'selecting rows opens nothing');
+  button('Compare').click();
   await drain();
-  assert.ok(doc.querySelector(".va-select-bar").hidden, "Compare leaves Select mode");
-  const pair = compareLogic.parseCompareArg(window.location.hash.replace(/^#recordings\//, ""));
+  assert.ok(doc.querySelector('.va-select-bar').hidden, 'Compare leaves Select mode');
+  const pair = compareLogic.parseCompareArg(window.location.hash.replace(/^#recordings\//, ''));
   assert.ok(pair, `the Compare button routes to a compare deep link (${window.location.hash})`);
-  assert.deepStrictEqual([pair.aId, pair.bId].sort(), ["s1", "s2"]);
-  assert.ok(doc.getElementById("studio-compare"), "the compare view mounts");
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1, "one fetch per take");
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "one fetch per take");
-  assert.deepStrictEqual(openSessions(doc), [], "no single session is marked open during compare");
+  assert.deepStrictEqual([pair.aId, pair.bId].sort(), ['s1', 's2']);
+  assert.ok(doc.getElementById('studio-compare'), 'the compare view mounts');
+  assert.strictEqual(server.count('GET', '/api/v1/sessions/s1'), 1, 'one fetch per take');
+  assert.strictEqual(server.count('GET', '/api/v1/sessions/s2'), 1, 'one fetch per take');
+  assert.deepStrictEqual(openSessions(doc), [], 'no single session is marked open during compare');
 
   // Both stored reports fall on 1 Jun, so the heading names the takes.
-  assert.strictEqual(doc.querySelector("#studio-compare h1").textContent, "Compare s2 and s1");
-  assert.ok((canvasCalls.lineTo || 0) > 0, "the overlay draws with the view");
+  assert.strictEqual(doc.querySelector('#studio-compare h1').textContent, 'Compare s2 and s1');
+  assert.ok((canvasCalls.lineTo || 0) > 0, 'the overlay draws with the view');
   const textsBefore = 0;
   // Pitch-axis ticks (resonance ticks sit above 1000 Hz here): the axis must
   // reach down to the stored reference ranges (lowest 90 Hz) and up to the
   // stored contour (peak 320 Hz, above every range).
-  const ticks = canvasCalls.texts.slice(textsBefore).map(Number).filter((n) => Number.isFinite(n) && n < 1000);
-  assert.ok(ticks.some((t) => t <= 100), `the pitch axis spans the stored reference ranges: ${ticks}`);
-  assert.ok(ticks.some((t) => t >= 300), `the pitch axis spans the stored contour: ${ticks}`);
+  const ticks = canvasCalls.texts
+    .slice(textsBefore)
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n < 1000);
+  assert.ok(
+    ticks.some((t) => t <= 100),
+    `the pitch axis spans the stored reference ranges: ${ticks}`
+  );
+  assert.ok(
+    ticks.some((t) => t >= 300),
+    `the pitch axis spans the stored contour: ${ticks}`
+  );
 
   deleteRow(doc, pair.aId);
   await drain();
-  assert.strictEqual(doc.getElementById("studio-compare"), null, "deleting a compared take closes compare");
-  assert.strictEqual(window.location.hash, "#recordings", "the dangling compare link is dropped");
-  assert.ok(!showsError(doc), "the surface does not report an error");
+  assert.strictEqual(
+    doc.getElementById('studio-compare'),
+    null,
+    'deleting a compared take closes compare'
+  );
+  assert.strictEqual(window.location.hash, '#recordings', 'the dangling compare link is dropped');
+  assert.ok(!showsError(doc), 'the surface does not report an error');
 }
 
 // Leaving the compare route tears the view down; a plain #recordings/<id> after
@@ -68,22 +95,28 @@ export async function compareFromLibraryThenDeleteHalf() {
 export async function compareRouteAway() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);
-  await setHash(window, compareLogic.compareArg("s2", "s1"));
-  assert.ok(doc.getElementById("studio-compare"), "the compare deep link opens compare");
-  await setHash(window, "progress");
-  assert.strictEqual(doc.getElementById("studio-compare"), null, "leaving the route tears compare down");
-  await setHash(window, "recordings/s2");
-  assert.strictEqual(doc.getElementById("studio-compare"), null);
-  assert.deepStrictEqual(openSessions(doc), ["s2"], "a plain session link opens that session");
+  await setHash(window, compareLogic.compareArg('s2', 's1'));
+  assert.ok(doc.getElementById('studio-compare'), 'the compare deep link opens compare');
+  await setHash(window, 'progress');
+  assert.strictEqual(
+    doc.getElementById('studio-compare'),
+    null,
+    'leaving the route tears compare down'
+  );
+  await setHash(window, 'recordings/s2');
+  assert.strictEqual(doc.getElementById('studio-compare'), null);
+  assert.deepStrictEqual(openSessions(doc), ['s2'], 'a plain session link opens that session');
 
   // Close returns to the library, with focus on its Select.
-  await setHash(window, compareLogic.compareArg("s2", "s1"));
-  [...doc.querySelectorAll("#studio-compare button")].find((b) => b.textContent === "Close").click();
+  await setHash(window, compareLogic.compareArg('s2', 's1'));
+  [...doc.querySelectorAll('#studio-compare button')]
+    .find((b) => b.textContent === 'Close')
+    .click();
   await drain();
-  assert.strictEqual(window.location.hash, "#recordings");
-  assert.strictEqual(doc.getElementById("studio-compare"), null, "Close tears compare down");
-  assert.ok(libraryPage(doc), "Close returns to the library");
-  assert.strictEqual(doc.activeElement.textContent, "Select", "focus returns to Select");
+  assert.strictEqual(window.location.hash, '#recordings');
+  assert.strictEqual(doc.getElementById('studio-compare'), null, 'Close tears compare down');
+  assert.ok(libraryPage(doc), 'Close returns to the library');
+  assert.strictEqual(doc.activeElement.textContent, 'Select', 'focus returns to Select');
 }
 
 // Route changes and session loads share one load generation: only a real
@@ -92,32 +125,40 @@ export async function loadGenerations() {
   // A bare route change with no compare open must not cancel a pending load.
   let server = new FakeServer(TWO);
   let booted = await boot(server);
-  server.hold("s1");
-  await setHash(booted.window, "recordings/s1");
-  await setHash(booted.window, "progress");
-  server.release("s1");
+  server.hold('s1');
+  await setHash(booted.window, 'recordings/s1');
+  await setHash(booted.window, 'progress');
+  server.release('s1');
   await drain();
-  assert.deepStrictEqual(openSessions(booted.doc), ["s1"], "a bare route change keeps the pending load");
+  assert.deepStrictEqual(
+    openSessions(booted.doc),
+    ['s1'],
+    'a bare route change keeps the pending load'
+  );
 
   // A -> B -> A before B resolves: B's late response must not replace A.
   server = new FakeServer(TWO);
   booted = await boot(server);
-  await setHash(booted.window, "recordings/s1");
-  server.hold("s2");
-  await setHash(booted.window, "recordings/s2");
-  await setHash(booted.window, "recordings/s1");
-  server.release("s2");
+  await setHash(booted.window, 'recordings/s1');
+  server.hold('s2');
+  await setHash(booted.window, 'recordings/s2');
+  await setHash(booted.window, 'recordings/s1');
+  server.release('s2');
   await drain();
-  assert.deepStrictEqual(openSessions(booted.doc), ["s1"], "returning to the open session cancels the pending one");
+  assert.deepStrictEqual(
+    openSessions(booted.doc),
+    ['s1'],
+    'returning to the open session cancels the pending one'
+  );
 
   // Opening compare supersedes a pending single-session load.
   server = new FakeServer(TWO);
   booted = await boot(server);
-  server.hold("s1");
-  await setHash(booted.window, "recordings/s1");
-  await setHash(booted.window, compareLogic.compareArg("s2", "s1"));
-  server.release("s1");
+  server.hold('s1');
+  await setHash(booted.window, 'recordings/s1');
+  await setHash(booted.window, compareLogic.compareArg('s2', 's1'));
+  server.release('s1');
   await drain();
-  assert.ok(booted.doc.getElementById("studio-compare"), "compare stays open");
-  assert.deepStrictEqual(openSessions(booted.doc), [], "the superseded session does not load");
+  assert.ok(booted.doc.getElementById('studio-compare'), 'compare stays open');
+  assert.deepStrictEqual(openSessions(booted.doc), [], 'the superseded session does not load');
 }

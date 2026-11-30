@@ -1,4 +1,4 @@
-import type {AnalysisReport} from '../application/contracts';
+import type { AnalysisReport } from '../application/contracts';
 
 // A metric's value in a stored analysis result, or null when the result does not carry it.
 export function metricValue(result: AnalysisReport | null | undefined, key: string) {

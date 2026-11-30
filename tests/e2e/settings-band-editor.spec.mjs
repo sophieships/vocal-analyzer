@@ -15,15 +15,21 @@ async function openSettings(page, size) {
   // says it could not load them.
   await skipWithoutFileSystem(page, process.env.E2E_ORIGIN);
   await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
-  await page.evaluate((size) => { document.documentElement.style.fontSize = `${size / 100 * 16}px`; }, size);
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = `${(size / 100) * 16}px`;
+  }, size);
   // A fresh profile has not chosen a goal yet, so it shows no editors until one is picked.
   await page.getByRole('radio', { name: 'Feminine reference' }).click();
-  await expect(page.locator('.va-settings-profile .va-settings__section-head [role="status"]')).toHaveText('Saved');
+  await expect(
+    page.locator('.va-settings-profile .va-settings__section-head [role="status"]')
+  ).toHaveText('Saved');
   await expect(page.getByRole('slider', { name: 'Pitch band, low edge' })).toBeVisible();
 }
 
 for (const size of [100, 200]) {
-  test(`the band handles are 44 x 44 px and the page stays inside a 390 px phone at ${size}% text`, async ({ page }) => {
+  test(`the band handles are 44 x 44 px and the page stays inside a 390 px phone at ${size}% text`, async ({
+    page,
+  }) => {
     await openSettings(page, size);
     const handles = page.getByRole('slider');
     await expect(handles).toHaveCount(6);
@@ -33,7 +39,9 @@ for (const size of [100, 200]) {
       expect(box.width).toBeGreaterThanOrEqual(43.999);
       expect(box.height).toBeGreaterThanOrEqual(43.999);
     }
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
     expect(overflow).toBe(0);
   });
 
@@ -47,15 +55,24 @@ for (const size of [100, 200]) {
     await page.keyboard.press('Shift+ArrowRight');
     await expect(low).toHaveAttribute('aria-valuenow', '176');
     await expect(editor(page, 'pitch').getByRole('status')).toHaveText('Saved');
-    await expect(editor(page, 'pitch').getByRole('spinbutton', { name: 'Pitch band, low edge' })).toHaveValue('176');
+    await expect(
+      editor(page, 'pitch').getByRole('spinbutton', { name: 'Pitch band, low edge' })
+    ).toHaveValue('176');
     await expect(page.getByRole('slider', { name: 'Pitch band, low edge' })).toBeFocused();
 
     await page.reload();
-    await expect(page.getByRole('slider', { name: 'Pitch band, low edge' })).toHaveAttribute('aria-valuenow', '176');
-    await expect(editor(page, 'pitch').locator('.va-caption')).toHaveText('Custom, from your reference profile.');
+    await expect(page.getByRole('slider', { name: 'Pitch band, low edge' })).toHaveAttribute(
+      'aria-valuenow',
+      '176'
+    );
+    await expect(editor(page, 'pitch').locator('.va-caption')).toHaveText(
+      'Custom, from your reference profile.'
+    );
   });
 
-  test(`dragging a band handle moves that edge to where it is released at ${size}% text`, async ({ page }) => {
+  test(`dragging a band handle moves that edge to where it is released at ${size}% text`, async ({
+    page,
+  }) => {
     await openSettings(page, size);
     const high = page.getByRole('slider', { name: 'Pitch band, high edge' });
     // The mouse acts only inside the viewport, and at 200% text the editor starts below it.
@@ -71,6 +88,8 @@ for (const size of [100, 200]) {
     const now = Number(await high.getAttribute('aria-valuenow'));
     expect(Math.abs(now - 300)).toBeLessThanOrEqual(2);
     await expect(editor(page, 'pitch').getByRole('status')).toHaveText('Saved');
-    await expect(editor(page, 'pitch').getByRole('spinbutton', { name: 'Pitch band, high edge' })).toHaveValue(String(now));
+    await expect(
+      editor(page, 'pitch').getByRole('spinbutton', { name: 'Pitch band, high edge' })
+    ).toHaveValue(String(now));
   });
 }

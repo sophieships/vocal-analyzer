@@ -12,12 +12,15 @@ import { spawnTied } from './tied-process.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
-const freePort = () => new Promise((done, fail) => {
-  const probe = createServer().once('error', fail).listen(0, '127.0.0.1', () => {
-    const { port } = probe.address();
-    probe.close(() => done(port));
+const freePort = () =>
+  new Promise((done, fail) => {
+    const probe = createServer()
+      .once('error', fail)
+      .listen(0, '127.0.0.1', () => {
+        const { port } = probe.address();
+        probe.close(() => done(port));
+      });
   });
-});
 
 async function untilServing(origin, child) {
   const deadline = Date.now() + 90_000;
@@ -25,7 +28,7 @@ async function untilServing(origin, child) {
     if (child.exitCode !== null) throw new Error(`The installed app exited with ${child.exitCode}`);
     const answer = await fetch(`${origin}/api/v1/config`).catch(() => null);
     if (answer?.ok) return;
-    await new Promise(next => setTimeout(next, 250));
+    await new Promise((next) => setTimeout(next, 250));
   }
   throw new Error('The installed app did not start within 90 s');
 }
@@ -45,13 +48,30 @@ export async function startInstalledApp({ dataDir, configDir } = {}) {
   const folders = dataDir ? null : await mkdtemp(resolve(tempRoot(), 'vocal-installed-'));
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
-  const { child: server, stop } = spawnTied('uv', ['run', '--extra', 'web', 'vocal-analyzer', 'serve', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
-    cwd: ROOT,
-    env: { ...process.env,
-      VOCAL_ANALYZER_DATA_DIR: dataDir ?? resolve(folders, 'data'),
-      VOCAL_ANALYZER_CONFIG_DIR: configDir ?? resolve(folders, 'config') },
-    removeAfter: folders,
-  });
+  const { child: server, stop } = spawnTied(
+    'uv',
+    [
+      'run',
+      '--extra',
+      'web',
+      'vocal-analyzer',
+      'serve',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(port),
+      '--no-open',
+    ],
+    {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        VOCAL_ANALYZER_DATA_DIR: dataDir ?? resolve(folders, 'data'),
+        VOCAL_ANALYZER_CONFIG_DIR: configDir ?? resolve(folders, 'config'),
+      },
+      removeAfter: folders,
+    }
+  );
   try {
     await untilServing(origin, server);
   } catch (error) {

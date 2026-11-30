@@ -2,9 +2,9 @@
 // a take, the gauge trace, and a fresh start for the next take. practice_flow.mjs runs them with
 // its own cases; tests/test_web/test_practice_flow_js.py asserts on them.
 
-import { boot, drain, silent, snapshot } from "./practice_flow_fixture.mjs";
+import { boot, drain, silent, snapshot } from './practice_flow_fixture.mjs';
 
-const traceOf = (ctx) => ctx.state.gauges[0].root.querySelector(".lg-trace-line").getAttribute("d");
+const traceOf = (ctx) => ctx.state.gauges[0].root.querySelector('.lg-trace-line').getAttribute('d');
 
 export const TAKE_FIGURES_CASES = {
   async new_take_starts_every_counter_fresh() {
@@ -20,7 +20,7 @@ export const TAKE_FIGURES_CASES = {
     const runningTrace = traceOf(ctx);
     ctx.clock.now += 1000;
     await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
+    ctx.client.cb.onStopped('job-1');
     await drain();
     await ctx.click(ctx.ui.skipRatingBtn);
     await ctx.click(ctx.ui.saveBtn);
@@ -33,7 +33,7 @@ export const TAKE_FIGURES_CASES = {
   // states say what to do instead of a number.
   async time_in_band_shows_only_in_guide() {
     const results = {};
-    for (const mode of ["guide", "glance", "blind"]) {
+    for (const mode of ['guide', 'glance', 'blind']) {
       const ctx = await boot();
       await ctx.click(ctx.ui.feedbackButtons[mode]);
       await ctx.startTake();
@@ -46,11 +46,11 @@ export const TAKE_FIGURES_CASES = {
       const view = snapshot(ctx);
       results[mode] = {
         beforeTheClock,
-        fb: ctx.ui.main.getAttribute("data-fb"),
+        fb: ctx.ui.main.getAttribute('data-fb'),
         time: view.transportTime,
         inBand: view.inBand,
         dwell: ctx.state.inTargetS,
-        chip: ctx.ui.feedbackChip.root.querySelector("button").getAttribute("aria-label"),
+        chip: ctx.ui.feedbackChip.root.querySelector('button').getAttribute('aria-label'),
         listenFor: ctx.ui.listenFor.textContent,
       };
     }
@@ -71,7 +71,7 @@ export const TAKE_FIGURES_CASES = {
     return {
       voicedNumber,
       silentNumber: gauge.hz.textContent,
-      voiced: gauge.view.root.getAttribute("data-voiced"),
+      voiced: gauge.view.root.getAttribute('data-voiced'),
       pill: gauge.pill.textContent,
       time: snapshot(ctx).transportTime,
     };

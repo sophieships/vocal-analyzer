@@ -9,14 +9,22 @@ import { skipWithoutFileSystem } from './seed.mjs';
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
-test.afterAll(async () => { await server?.close(); });
-test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
+test.beforeAll(async () => {
+  server = await site(await assembleRelease({ pyodide: true }));
+});
+test.afterAll(async () => {
+  await server?.close();
+});
+test.beforeEach(async ({ context }) => {
+  await playTone(context, [[200, 1]]);
+});
 
-const transport = page => page.locator('#practice-view .va-transport');
-const pitch = page => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
+const transport = (page) => page.locator('#practice-view .va-transport');
+const pitch = (page) => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
 
-test('a phone held sideways shows the gauge and readout together beside a transport rail', async ({ page }) => {
+test('a phone held sideways shows the gauge and readout together beside a transport rail', async ({
+  page,
+}) => {
   await skipWithoutFileSystem(page, server.url);
   await page.setViewportSize({ width: 844, height: 390 });
   await startPracticeTake(page);
@@ -42,7 +50,9 @@ test('a phone held sideways shows the gauge and readout together beside a transp
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 });
 
-test('in Glance, holding Space peeks at the number and releasing it hides it again', async ({ page }) => {
+test('in Glance, holding Space peeks at the number and releasing it hides it again', async ({
+  page,
+}) => {
   await skipWithoutFileSystem(page, server.url);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(server.url + '#practice');

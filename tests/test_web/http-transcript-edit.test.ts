@@ -11,7 +11,9 @@ function recordingApp(answer: unknown) {
       return Response.json(answer);
     },
     eventSource: () => new EventTarget() as EventSource,
-    webSocket: () => { throw new Error('Unexpected socket'); },
+    webSocket: () => {
+      throw new Error('Unexpected socket');
+    },
     origin: 'http://localhost:8642',
     authKey: () => null,
     authError: () => null,
@@ -27,11 +29,14 @@ const stored = makeEditedTranscript({
 
 test('an edited transcript is PUT to the session as JSON words', async () => {
   const { app, calls } = recordingApp(stored);
-  await app.putSessionTranscript('s1', [{ text: 'Hello', start: 0.5, end: 0.9 }],
-    async () => assert.fail('Unexpected browser runtime check in the installed adapter.'));
+  await app.putSessionTranscript('s1', [{ text: 'Hello', start: 0.5, end: 0.9 }], async () =>
+    assert.fail('Unexpected browser runtime check in the installed adapter.')
+  );
   assert.equal(calls[0].method, 'PUT');
   assert.equal(calls[0].url, '/api/v1/sessions/s1/transcript');
-  assert.deepEqual(JSON.parse(String(calls[0].body)), { words: [{ text: 'Hello', start: 0.5, end: 0.9 }] });
+  assert.deepEqual(JSON.parse(String(calls[0].body)), {
+    words: [{ text: 'Hello', start: 0.5, end: 0.9 }],
+  });
 });
 
 test('a re-analysis with the edited words sends transcript_source=edited; without one it sends none', async () => {

@@ -16,7 +16,10 @@ import { APP_CANCELED } from './cancellation';
  * `enter` runs for `initial` when the machine is created. `subscribe` returns an unsubscribe
  * function and does not call the listener with the current state.
  */
-export interface Effects<E> { signal: AbortSignal; dispatch(this: void, event: E): void }
+export interface Effects<E> {
+  signal: AbortSignal;
+  dispatch(this: void, event: E): void;
+}
 
 export function createMachine<S, E>(options: {
   initial: S;
@@ -26,7 +29,7 @@ export function createMachine<S, E>(options: {
 }) {
   let state = options.initial;
   // The entered scopes, outermost first, each with the controller its effects listen to.
-  let entered: {scope: string; controller: AbortController}[] = [];
+  let entered: { scope: string; controller: AbortController }[] = [];
   const queue: E[] = [];
   let running = false;
   const listeners = new Set<(state: S) => void>();
@@ -34,9 +37,14 @@ export function createMachine<S, E>(options: {
   function begin(from: number) {
     for (const scope of options.scopes(state).slice(from)) {
       const controller = new AbortController();
-      const {signal} = controller;
-      entered.push({scope, controller});
-      options.enter(state, scope, {signal, dispatch: event => { if (!signal.aborted) dispatch(event); }});
+      const { signal } = controller;
+      entered.push({ scope, controller });
+      options.enter(state, scope, {
+        signal,
+        dispatch: (event) => {
+          if (!signal.aborted) dispatch(event);
+        },
+      });
     }
   }
   function dispatch(event: E) {
@@ -65,6 +73,11 @@ export function createMachine<S, E>(options: {
   return {
     get: () => state,
     dispatch,
-    subscribe(listener: (state: S) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    subscribe(listener: (state: S) => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 }

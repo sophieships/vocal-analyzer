@@ -8,14 +8,27 @@ import { provenance, report, session, setup } from './browser-store-fixture';
 async function main(): Promise<void> {
   const target = await setup();
   const { store } = target;
-  await store.createJob({ id: 'browser1', status: 'queued' }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
+  await store.createJob(
+    { id: 'browser1', status: 'queued' },
+    new Blob(['recording'], { type: 'audio/wav' }),
+    provenance
+  );
   const claim = await store.claimJob('browser1', 'tab-a');
   assert.ok(claim);
   // The analysis pipeline stamps every report; the fixture's minimal report leaves it out.
   const result = { ...report, analysis: { ...report.analysis, timestamp: '2026-09-22T00:00:00Z' } };
-  assert.equal(await store.completeJob('browser1', claim.generation, 'tab-a', { ...session('browser1'), result }), true);
+  assert.equal(
+    await store.completeJob('browser1', claim.generation, 'tab-a', {
+      ...session('browser1'),
+      result,
+    }),
+    true
+  );
   writeFileSync(process.argv[2], new Uint8Array(await (await store.exportArchive()).arrayBuffer()));
   store.close();
 }
 
-main().catch(error => { process.stderr.write(String(error?.stack ?? error)); process.exit(1); });
+main().catch((error) => {
+  process.stderr.write(String(error?.stack ?? error));
+  process.exit(1);
+});

@@ -10,17 +10,26 @@ export interface BlobRepository {
 
 export function storageError(error: unknown): never {
   if (error instanceof DOMException && error.name === 'QuotaExceededError') {
-    throw new ApplicationError('STORAGE_QUOTA', 'Storage is full. Export recordings, then delete recordings or downloaded models to free space.');
+    throw new ApplicationError(
+      'STORAGE_QUOTA',
+      'Storage is full. Export recordings, then delete recordings or downloaded models to free space.'
+    );
   }
   if (error instanceof DOMException && error.name === 'SecurityError') {
-    throw new ApplicationError('STORAGE_UNAVAILABLE', 'This browser window does not allow Vocal Analyzer to save files. Private browsing blocks storage in some browsers; open Vocal Analyzer in a normal window.');
+    throw new ApplicationError(
+      'STORAGE_UNAVAILABLE',
+      'This browser window does not allow Vocal Analyzer to save files. Private browsing blocks storage in some browsers; open Vocal Analyzer in a normal window.'
+    );
   }
   throw error;
 }
 
 export async function openOpfsBlobs(name = 'vocal-analyzer'): Promise<BlobRepository> {
   if (!navigator.storage?.getDirectory) {
-    throw new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB and Origin Private File System support.');
+    throw new ApplicationError(
+      'STORAGE_UNAVAILABLE',
+      'This browser needs IndexedDB and Origin Private File System support.'
+    );
   }
   let directory: FileSystemDirectoryHandle;
   try {
@@ -30,12 +39,18 @@ export async function openOpfsBlobs(name = 'vocal-analyzer'): Promise<BlobReposi
     // them before any recording depends on it; the check file stays outside the recordings directory.
     const check = await root.getFileHandle(`${name}.write-check`, { create: true });
     if (typeof check.createWritable !== 'function') {
-      throw new ApplicationError('STORAGE_UNAVAILABLE', 'This browser cannot save recordings because it does not support writing files to its private storage. Use a current version of Chrome, Edge, Firefox or Safari.');
+      throw new ApplicationError(
+        'STORAGE_UNAVAILABLE',
+        'This browser cannot save recordings because it does not support writing files to its private storage. Use a current version of Chrome, Edge, Firefox or Safari.'
+      );
     }
     await (await check.createWritable()).close();
-  } catch (error) { storageError(error); }
+  } catch (error) {
+    storageError(error);
+  }
   function checkId(id: string): void {
-    if (!/^[a-zA-Z0-9_-]{1,160}$/.test(id)) throw new ApplicationError('BLOB_ID_INVALID', 'Invalid storage artifact identity.');
+    if (!/^[a-zA-Z0-9_-]{1,160}$/.test(id))
+      throw new ApplicationError('BLOB_ID_INVALID', 'Invalid storage artifact identity.');
   }
   return {
     async put(id, blob) {
@@ -45,7 +60,9 @@ export async function openOpfsBlobs(name = 'vocal-analyzer'): Promise<BlobReposi
         const writer = await handle.createWritable();
         await writer.write(blob);
         await writer.close();
-      } catch (error) { storageError(error); }
+      } catch (error) {
+        storageError(error);
+      }
     },
     async get(id) {
       checkId(id);
@@ -54,14 +71,17 @@ export async function openOpfsBlobs(name = 'vocal-analyzer'): Promise<BlobReposi
     },
     async remove(id) {
       checkId(id);
-      try { await directory.removeEntry(id); }
-      catch (error) {
+      try {
+        await directory.removeEntry(id);
+      } catch (error) {
         if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
       }
     },
     async keys() {
       const result: string[] = [];
-      const iterable = directory as FileSystemDirectoryHandle & { keys(): AsyncIterableIterator<string> };
+      const iterable = directory as FileSystemDirectoryHandle & {
+        keys(): AsyncIterableIterator<string>;
+      };
       for await (const key of iterable.keys()) result.push(key);
       return result;
     },

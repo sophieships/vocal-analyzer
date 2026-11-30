@@ -3,7 +3,11 @@
 import figma from 'figma';
 
 const instance = figma.selectedInstance;
-const value = instance.getEnum('Status', { In: 'insideValue', Near: 'nearValue', Out: 'outsideValue' });
+const value = instance.getEnum('Status', {
+  In: 'insideValue',
+  Near: 'nearValue',
+  Out: 'outsideValue',
+});
 
 export default {
   id: 'status-pill',

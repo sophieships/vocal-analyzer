@@ -4,23 +4,23 @@
 // supplies its own fetch stub, console handling and extra window stubs through
 // `beforeParse`; everything they share lives here.
 
-import { createHash } from "node:crypto";
-import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
+import { createHash } from 'node:crypto';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 
-import { JSDOM, ResourceLoader } from "jsdom";
+import { JSDOM, ResourceLoader } from 'jsdom';
 
-import { installFetchClasses } from "./boot-fetch.mjs";
-import installDialogStub from "./dialog-stub.cjs";
-import { appHtml, appScript } from "./module-entry.mjs";
+import { installFetchClasses } from './boot-fetch.mjs';
+import installDialogStub from './dialog-stub.cjs';
+import { appHtml, appScript } from './module-entry.mjs';
 
 // An http origin: the routes module rewrites a legacy or empty hash with history.replaceState,
 // which jsdom refuses on a file: URL.
-const INDEX_HTML_URL = "http://localhost/index.html";
+const INDEX_HTML_URL = 'http://localhost/index.html';
 
 // A rejection nobody handles (for example a fetch chain that settles after the
 // harness wrote its output) fails the harness instead of passing silently.
 export function exitOnUnhandledRejection() {
-  process.on("unhandledRejection", (reason) => {
+  process.on('unhandledRejection', (reason) => {
     const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
     process.stderr.write(`unhandled rejection: ${message}\n`);
     process.exit(1);
@@ -35,10 +35,10 @@ class AppShellLoader extends ResourceLoader {
   fetch(url, options) {
     const entry = appScript(url);
     if (entry) return entry;
-    if (url.endsWith(".css")) {
-      return Promise.resolve(Buffer.from(""));
+    if (url.endsWith('.css')) {
+      return Promise.resolve(Buffer.from(''));
     }
-    if (url.startsWith("http://") || url.startsWith("https://")) {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
       return Promise.reject(new Error(`harness blocked unknown resource: ${url}`));
     }
     return super.fetch(url, options);
@@ -53,7 +53,9 @@ export function installClock(window, now) {
       if (args.length === 0) super(now());
       else super(...args);
     }
-    static now() { return now(); }
+    static now() {
+      return now();
+    }
   };
 }
 
@@ -87,17 +89,24 @@ function installShellStubs(window) {
   window.IDBKeyRange = IDBKeyRange;
   window.TextEncoder = TextEncoder;
   window.structuredClone = structuredClone;
-  Object.defineProperty(window.crypto, 'subtle', { value: {
-    async digest(algorithm, data) {
-      return Uint8Array.from(createHash(algorithm).update(data).digest()).buffer;
-    },
-  } });
-  window.HTMLCanvasElement.prototype.getContext = function () {
-    return new Proxy({}, {
-      get(_target, name) {
-        return name === "measureText" ? (text) => ({ width: String(text).length * 5.4 }) : () => undefined;
+  Object.defineProperty(window.crypto, 'subtle', {
+    value: {
+      async digest(algorithm, data) {
+        return Uint8Array.from(createHash(algorithm).update(data).digest()).buffer;
       },
-    });
+    },
+  });
+  window.HTMLCanvasElement.prototype.getContext = function () {
+    return new Proxy(
+      {},
+      {
+        get(_target, name) {
+          return name === 'measureText'
+            ? (text) => ({ width: String(text).length * 5.4 })
+            : () => undefined;
+        },
+      }
+    );
   };
   window.requestAnimationFrame = (cb) => {
     window.queueMicrotask(() => cb(window.performance.now()));
@@ -114,7 +123,7 @@ function installShellStubs(window) {
 export async function bootAppShell({ virtualConsole, beforeParse, url = INDEX_HTML_URL }) {
   const dom = new JSDOM(appHtml(), {
     url,
-    runScripts: "dangerously",
+    runScripts: 'dangerously',
     resources: new AppShellLoader(),
     pretendToBeVisual: true,
     virtualConsole,
@@ -124,8 +133,8 @@ export async function bootAppShell({ virtualConsole, beforeParse, url = INDEX_HT
     },
   });
   await new Promise((resolveLoad) => {
-    if (dom.window.document.readyState === "complete") resolveLoad();
-    else dom.window.addEventListener("load", () => resolveLoad(), { once: true });
+    if (dom.window.document.readyState === 'complete') resolveLoad();
+    else dom.window.addEventListener('load', () => resolveLoad(), { once: true });
   });
   return dom;
 }

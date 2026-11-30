@@ -37,14 +37,18 @@ export interface BandScaleProps {
 const percent = (fraction: number) => Math.round(fraction * 10000) / 100 + '%';
 
 function span(className: string, from: number, to: number) {
-  return el('span', { class: className, style: `left:${percent(Math.min(from, to))};width:${percent(Math.abs(to - from))}` });
+  return el('span', {
+    class: className,
+    style: `left:${percent(Math.min(from, to))};width:${percent(Math.abs(to - from))}`,
+  });
 }
 
 export function bandScale(props: BandScaleProps): HTMLElement {
   const { metric, size, band, value, unit, reading } = props;
   const domain = domainFor(band, { near: reading.near, fallback: props.fallback });
   const at = (v: number) => place(v, domain).fraction;
-  const format = props.format ?? ((v: number) => (unit === 'Hz' ? Math.round(v) : v.toFixed(1)) + ' ' + unit);
+  const format =
+    props.format ?? ((v: number) => (unit === 'Hz' ? Math.round(v) : v.toFixed(1)) + ' ' + unit);
   const overflow = value === null ? null : place(value, domain).overflow;
   const track = el('div', { class: 'bs-track', attrs: { 'aria-hidden': 'true' } });
   track.append(el('span', { class: 'bs-rail' }));
@@ -53,14 +57,31 @@ export function bandScale(props: BandScaleProps): HTMLElement {
     if (value !== null && reading.side === null) lozenge.setAttribute('data-inside', '');
     track.append(lozenge);
     if (size !== 'inline') {
-      track.append(el('span', { class: 'bs-edge bs-edge--low', style: `left:${percent(at(band.low))}`, text: format(band.low) }),
-        el('span', { class: 'bs-edge', style: `left:${percent(at(band.high))}`, text: format(band.high) }));
+      track.append(
+        el('span', {
+          class: 'bs-edge bs-edge--low',
+          style: `left:${percent(at(band.low))}`,
+          text: format(band.low),
+        }),
+        el('span', {
+          class: 'bs-edge',
+          style: `left:${percent(at(band.high))}`,
+          text: format(band.high),
+        })
+      );
     }
   }
-  if (props.older != null) track.append(el('span', { class: 'bs-dot bs-dot--older', style: `left:${percent(at(props.older))}` }));
+  if (props.older != null)
+    track.append(
+      el('span', { class: 'bs-dot bs-dot--older', style: `left:${percent(at(props.older))}` })
+    );
   if (value !== null) {
     if (band && reading.side) {
-      const connector = span('bs-connector', at(value), at(reading.side === 'under' ? band.low : band.high));
+      const connector = span(
+        'bs-connector',
+        at(value),
+        at(reading.side === 'under' ? band.low : band.high)
+      );
       connector.setAttribute('data-status', reading.state === 'out' ? 'out' : 'near');
       track.append(connector);
     }
@@ -70,17 +91,27 @@ export function bandScale(props: BandScaleProps): HTMLElement {
     track.append(dot);
   }
   return el('div', {
-    class: 'va-band-scale', attrs: { 'data-size': size, 'data-metric': metric },
+    class: 'va-band-scale',
+    attrs: { 'data-size': size, 'data-metric': metric },
     children: [
-      el('div', { class: 'bs-head', children: [
-        props.explain ? el('span', { class: 'bs-title', children: [el('span', { class: 'bs-label', text: props.label }), props.explain] })
-          : el('span', { class: 'bs-label', text: props.label }),
-        el('span', { class: 'bs-value', text: value === null ? '—' : format(value) }),
-        // One status per scale: a pill that gives the distance to the band replaces the cue.
-        overflow && reading.state === 'none' ? el('span', { class: 'bs-overflow', text: overflowText(overflow) }) : null,
-        value === null ? null : statusPill(reading),
-        value !== null && props.lowConfidence ? chip({ text: 'Lower confidence' }) : null,
-      ] }),
+      el('div', {
+        class: 'bs-head',
+        children: [
+          props.explain
+            ? el('span', {
+                class: 'bs-title',
+                children: [el('span', { class: 'bs-label', text: props.label }), props.explain],
+              })
+            : el('span', { class: 'bs-label', text: props.label }),
+          el('span', { class: 'bs-value', text: value === null ? '—' : format(value) }),
+          // One status per scale: a pill that gives the distance to the band replaces the cue.
+          overflow && reading.state === 'none'
+            ? el('span', { class: 'bs-overflow', text: overflowText(overflow) })
+            : null,
+          value === null ? null : statusPill(reading),
+          value !== null && props.lowConfidence ? chip({ text: 'Lower confidence' }) : null,
+        ],
+      }),
       track,
     ],
   });

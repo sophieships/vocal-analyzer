@@ -3,10 +3,27 @@
 // other layout tests.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, takeLogged } from './releases.mjs';
-import { defineElementNames, pageProblems, placementProblems, setTextSize, unreachedControls } from './phone-page.mjs';
+import {
+  agreeToRuntimeDownload,
+  assembleRelease,
+  chooseFeminineReference,
+  site,
+  takeLogged,
+} from './releases.mjs';
+import {
+  defineElementNames,
+  pageProblems,
+  placementProblems,
+  setTextSize,
+  unreachedControls,
+} from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
-import { restoreBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
+import {
+  restoreBackup,
+  openSettingsSection,
+  reportBackup,
+  skipWithoutFileSystem,
+} from './seed.mjs';
 
 // A Practice take in the tests below needs a fake microphone.
 test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
@@ -29,14 +46,23 @@ test.describe('phone layout of every route', () => {
   // Opening a saved report runs on the stand-in Pyodide loader of this release's fixture runtime
   // (release-fixture.mjs).
   let server;
-  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
-  test.afterAll(async () => { await server?.close(); });
+  test.beforeAll(async () => {
+    server = await site(await assembleRelease({ pyodide: true }));
+  });
+  test.afterAll(async () => {
+    await server?.close();
+  });
   // A take hears a steady 200 Hz tone, so it records and its recap offers Save.
-  test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
+  test.beforeEach(async ({ context }) => {
+    await playTone(context, [[200, 1]]);
+  });
 
   const HEIGHTS = { 375: 667, 390: 844 };
 
-  const button = (page, name) => [`${name} button`, page.getByRole('button', { name, exact: true })];
+  const button = (page, name) => [
+    `${name} button`,
+    page.getByRole('button', { name, exact: true }),
+  ];
 
   async function openPracticeTake(page) {
     await page.goto(`${server.url}#practice`);
@@ -61,9 +87,11 @@ test.describe('phone layout of every route', () => {
         await page.goto(`${server.url}#progress`);
         await expect(page.locator('#progress-view .va-trend-chart')).toBeVisible();
       },
-      actions: page => [
-        ...['Pitch', 'Resonance', 'Expressiveness', '30 days', '90 days', 'All'].map(name =>
-          [`${name} trend control`, page.locator('#progress-view .va-trend').getByRole('button', { name, exact: true })]),
+      actions: (page) => [
+        ...['Pitch', 'Resonance', 'Expressiveness', '30 days', '90 days', 'All'].map((name) => [
+          `${name} trend control`,
+          page.locator('#progress-view .va-trend').getByRole('button', { name, exact: true }),
+        ]),
         ['trend compare link', page.locator('#progress-view .va-trend__compare')],
       ],
     },
@@ -72,12 +100,17 @@ test.describe('phone layout of every route', () => {
       textSizes: [100, 125, 200],
       async open(page) {
         await page.goto(`${server.url}#recordings`);
-        await expect(page.getByRole('region', { name: 'Recordings' }).getByRole('listitem')).toHaveCount(3);
+        await expect(
+          page.getByRole('region', { name: 'Recordings' }).getByRole('listitem')
+        ).toHaveCount(3);
       },
-      actions: page => [
+      actions: (page) => [
         button(page, 'Add recording'),
         ['Search field', page.getByRole('searchbox', { name: 'Search recordings' })],
-        ...['All', 'Recordings', 'Practice'].map(name => [`${name} filter`, page.locator('#studio-library').getByRole('button', { name, exact: true })]),
+        ...['All', 'Recordings', 'Practice'].map((name) => [
+          `${name} filter`,
+          page.locator('#studio-library').getByRole('button', { name, exact: true }),
+        ]),
         button(page, 'Select'),
         ['take-1 row', page.getByRole('button', { name: /^take-1 / })],
         button(page, 'Delete take-1'),
@@ -94,11 +127,16 @@ test.describe('phone layout of every route', () => {
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
       },
-      actions: page => [
+      actions: (page) => [
         button(page, 'Play'),
         ['seek bar', page.getByRole('slider', { name: 'Seek within recording' })],
         ['speed button', page.locator('#speed-btn')],
-        ['All measurements button', page.locator('.va-reading__actions[data-place="end"]').getByRole('button', { name: 'All measurements' })],
+        [
+          'All measurements button',
+          page
+            .locator('.va-reading__actions[data-place="end"]')
+            .getByRole('button', { name: 'All measurements' }),
+        ],
         ['Edit bands link', page.getByRole('link', { name: 'Edit bands' })],
       ],
     },
@@ -113,11 +151,14 @@ test.describe('phone layout of every route', () => {
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
-        await page.locator('.va-reading__actions[data-place="end"]').getByRole('button', { name: 'All measurements' }).click();
+        await page
+          .locator('.va-reading__actions[data-place="end"]')
+          .getByRole('button', { name: 'All measurements' })
+          .click();
         await expect(page.locator('#studio-measurements .va-measure').first()).toBeVisible();
         await expect(page.locator('#studio-measurements .va-chart').first()).toBeVisible();
       },
-      actions: page => [
+      actions: (page) => [
         ['first Explain control', page.locator('#studio-measurements .va-explain').first()],
       ],
     },
@@ -129,7 +170,7 @@ test.describe('phone layout of every route', () => {
         await chooseFeminineReference(page);
         await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
       },
-      actions: page => [
+      actions: (page) => [
         button(page, 'Start'),
         ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],
         button(page, 'Explain pitch'),
@@ -141,7 +182,7 @@ test.describe('phone layout of every route', () => {
       shell: 'running',
       textSizes: [100, 125, 200],
       open: openPracticeTake,
-      actions: page => [button(page, 'Stop')],
+      actions: (page) => [button(page, 'Stop')],
     },
     {
       name: 'Practice recap',
@@ -155,9 +196,19 @@ test.describe('phone layout of every route', () => {
         await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
       },
       // Each rating is a visually hidden radio; its label is the cell a finger presses.
-      actions: page => [
+      actions: (page) => [
         button(page, 'Play the take'),
-        ...[1, 2, 3, 4, 5].map(n => [`${n} of 5 rating`, page.locator('label', { has: page.getByRole('radio', { name: ['1 of 5, Far from it', '2 of 5', '3 of 5', '4 of 5', '5 of 5, Very close'][n - 1], exact: true }) })]),
+        ...[1, 2, 3, 4, 5].map((n) => [
+          `${n} of 5 rating`,
+          page.locator('label', {
+            has: page.getByRole('radio', {
+              name: ['1 of 5, Far from it', '2 of 5', '3 of 5', '4 of 5', '5 of 5, Very close'][
+                n - 1
+              ],
+              exact: true,
+            }),
+          }),
+        ]),
         button(page, 'Skip to the numbers'),
         button(page, 'Discard'),
         button(page, 'Save and analyze'),
@@ -167,12 +218,20 @@ test.describe('phone layout of every route', () => {
       async problems(page, textSize) {
         const save = page.getByRole('button', { name: 'Save and analyze', exact: true });
         const problems = [];
-        if (await save.evaluate(node => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight)) {
+        if (
+          await save.evaluate(
+            (node) => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight
+          )
+        ) {
           problems.push('the Save and analyze label overflows its button');
         }
-        const discard = await page.getByRole('button', { name: 'Discard', exact: true }).boundingBox();
+        const discard = await page
+          .getByRole('button', { name: 'Discard', exact: true })
+          .boundingBox();
         if (textSize === 200 && (await save.boundingBox()).y < discard.y + discard.height) {
-          problems.push('the recap actions do not wrap: Save and analyze shares a row with Discard');
+          problems.push(
+            'the recap actions do not wrap: Save and analyze shares a row with Discard'
+          );
         }
         return problems;
       },
@@ -188,7 +247,7 @@ test.describe('phone layout of every route', () => {
         await page.getByRole('radio', { name: 'Feminine reference' }).click();
         await expect(page.getByRole('slider', { name: 'Pitch band, low edge' })).toBeVisible();
       },
-      actions: page => [
+      actions: (page) => [
         ['Feminine reference profile', page.getByRole('radio', { name: 'Feminine reference' })],
         ['Pitch band low handle', page.getByRole('slider', { name: 'Pitch band, low edge' })],
         ['Pitch band high field', page.getByRole('spinbutton', { name: 'Pitch band, high edge' })],
@@ -208,10 +267,16 @@ test.describe('phone layout of every route', () => {
             await skipWithoutFileSystem(page, server.url);
             // Playwright's Firefox does not carry the emulated color scheme into this release's
             // cross-origin isolated pages, so the theme is also chosen as the theme toggle does.
-            await page.evaluate(theme => { localStorage.setItem('va-theme', theme); }, colorScheme);
+            await page.evaluate((theme) => {
+              localStorage.setItem('va-theme', theme);
+            }, colorScheme);
             await page.reload();
             // Three takes 19 days apart: enough for the Progress trend and its "Hear Sep 1 against Sep 20" link.
-            await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
+            await restoreBackup(
+              page,
+              server.url,
+              reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z'])
+            );
             await route.open(page);
             await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
             await defineElementNames(page);
@@ -220,15 +285,24 @@ test.describe('phone layout of every route', () => {
               if (textSize !== 100) await setTextSize(page, textSize);
               const at = `${textSize}% text:`;
               await scrollToTop(page, route.shell);
-              for (const problem of await shellControlProblems(page)) problems.push(`${at} ${problem}`);
-              for (const [label, action] of [...shell(page, route.shell, route.backTo), ...route.actions(page)]) {
+              for (const problem of await shellControlProblems(page))
+                problems.push(`${at} ${problem}`);
+              for (const [label, action] of [
+                ...shell(page, route.shell, route.backTo),
+                ...route.actions(page),
+              ]) {
                 if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
-                else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
+                else
+                  for (const problem of await placementProblems(action))
+                    problems.push(`${at} ${label} ${problem}`);
               }
               for (const problem of await pageProblems(page)) problems.push(`${at} ${problem}`);
-              for (const problem of await route.problems?.(page, textSize) ?? []) problems.push(`${at} ${problem}`);
-              for (const problem of await hiddenUnderTabBar(page)) problems.push(`${at} ${problem}`);
-              for (const control of await unreachedControls(page)) problems.push(`${at} Tab never reaches ${control}`);
+              for (const problem of (await route.problems?.(page, textSize)) ?? [])
+                problems.push(`${at} ${problem}`);
+              for (const problem of await hiddenUnderTabBar(page))
+                problems.push(`${at} ${problem}`);
+              for (const control of await unreachedControls(page))
+                problems.push(`${at} Tab never reaches ${control}`);
             }
             expect(problems, `${route.name} at ${width} px, ${colorScheme} theme`).toEqual([]);
           });

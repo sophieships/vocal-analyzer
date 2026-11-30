@@ -4,13 +4,18 @@
 // Writes the normalized serialized DOM of the shell's header, #analyzer-view and the shell's
 // tab bar to stdout.
 
-import { readFileSync } from "node:fs";
+import { readFileSync } from 'node:fs';
 
-import { VirtualConsole } from "jsdom";
+import { VirtualConsole } from 'jsdom';
 
-import { bootAppShell, exitOnUnhandledRejection, holdTimeouts, installClock } from "./app-shell.mjs";
-import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
-import { serialize } from "./serialize.mjs";
+import {
+  bootAppShell,
+  exitOnUnhandledRejection,
+  holdTimeouts,
+  installClock,
+} from './app-shell.mjs';
+import { bootBodyKey, defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
+import { serialize } from './serialize.mjs';
 
 exitOnUnhandledRejection();
 
@@ -21,13 +26,13 @@ function makeFetchStub() {
   // reaches stderr through the VirtualConsole and the pytest wrapper fails.
   const bodies = defaultBootBodies();
   return async (input) => {
-    const url = typeof input === "string" ? input : input.url;
+    const url = typeof input === 'string' ? input : input.url;
     const key = bootBodyKey(url);
     if (key) return jsonResponse(bodies[key]);
     throw new Error(
       `harness fetch stub has no route for ${url}. ` +
-        "If this is an intentional new boot-time call, add a route and a " +
-        "default body in boot-fetch.mjs.",
+        'If this is an intentional new boot-time call, add a route and a ' +
+        'default body in boot-fetch.mjs.'
     );
   };
 }
@@ -52,14 +57,14 @@ async function buildJsdom() {
   //                  fails contract validation)
   // Without these handlers the page can call console.error/warn and
   // the test passes silently.
-  virtualConsole.on("jsdomError", (err) => {
+  virtualConsole.on('jsdomError', (err) => {
     process.stderr.write(`[jsdom] ${err.message}\n`);
   });
-  virtualConsole.on("error", (...args) => {
-    process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
+  virtualConsole.on('error', (...args) => {
+    process.stderr.write(`[console.error] ${args.map(String).join(' ')}\n`);
   });
-  virtualConsole.on("warn", (...args) => {
-    process.stderr.write(`[console.warn] ${args.map(String).join(" ")}\n`);
+  virtualConsole.on('warn', (...args) => {
+    process.stderr.write(`[console.warn] ${args.map(String).join(' ')}\n`);
   });
 
   const dom = await bootAppShell({
@@ -93,15 +98,15 @@ async function buildJsdom() {
 }
 
 async function renderFixture(dom, fixturePath) {
-  const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
+  const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
   const { window } = dom;
 
   const render = window.vaTestModules?.renderResultPayload;
-  if (typeof render !== "function") {
+  if (typeof render !== 'function') {
     throw new Error(
-      "window.vaTestModules.renderResultPayload is not exposed — check " +
-        "that tests/web_golden/app-entry.ts still re-exports it from " +
-        "web/app/studio/app.ts and that the bundle loads cleanly.",
+      'window.vaTestModules.renderResultPayload is not exposed — check ' +
+        'that tests/web_golden/app-entry.ts still re-exports it from ' +
+        'web/app/studio/app.ts and that the bundle loads cleanly.'
     );
   }
 
@@ -124,7 +129,7 @@ async function renderFixture(dom, fixturePath) {
 async function main() {
   const fixturePath = process.argv[2];
   if (!fixturePath) {
-    process.stderr.write("usage: node render.mjs <fixture-json-path>\n");
+    process.stderr.write('usage: node render.mjs <fixture-json-path>\n');
     process.exit(2);
   }
 
@@ -134,12 +139,15 @@ async function main() {
     await renderFixture(dom, fixturePath);
 
     const doc = dom.window.document;
-    const parts = [doc.querySelector("body > header.va-header"), doc.getElementById("analyzer-view"),
-      doc.querySelector("body > nav.va-tabbar")];
+    const parts = [
+      doc.querySelector('body > header.va-header'),
+      doc.getElementById('analyzer-view'),
+      doc.querySelector('body > nav.va-tabbar'),
+    ];
     if (parts.some((part) => !part)) {
-      throw new Error("the header, #analyzer-view or the tab bar is not in the DOM");
+      throw new Error('the header, #analyzer-view or the tab bar is not in the DOM');
     }
-    snapshot = parts.map(serialize).join("");
+    snapshot = parts.map(serialize).join('');
   } finally {
     // Closing the window clears application timers after the snapshot is
     // complete, so Node does not linger for a page's cold-boot fallback.

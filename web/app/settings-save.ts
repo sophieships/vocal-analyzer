@@ -21,7 +21,10 @@ export interface Change<T> {
 // Per status: the newest change, whether it is still in flight, and the value the stores hold. An
 // older change that settles later leaves the control alone, and a failed one puts back the saved
 // value, which changes only on a successful save and on a load.
-interface Latest { pending: boolean; saved: unknown }
+interface Latest {
+  pending: boolean;
+  saved: unknown;
+}
 const latest = new WeakMap<SaveStatus, Latest>();
 
 export function saveChange<T>(status: SaveStatus, change: Change<T>): Promise<void> {
@@ -32,19 +35,26 @@ export function saveChange<T>(status: SaveStatus, change: Change<T>): Promise<vo
   const current = () => latest.get(status)!;
   change.show(change.value);
   status.saving();
-  return change.save().then(() => {
-    current().saved = change.value;
-    if (current() !== entry) return;
-    entry.pending = false;
-    status.saved();
-  }, (error: unknown) => {
-    console.warn('Settings save failed', error);
-    if (current() !== entry) return;
-    entry.pending = false;
-    change.show(entry.saved as T);
-    const refused = authApi.authErrorMessage(error instanceof ApplicationError ? error.status : undefined);
-    status.failed(refused || change.inEffect(entry.saved as T), () => { void saveChange(status, change); });
-  });
+  return change.save().then(
+    () => {
+      current().saved = change.value;
+      if (current() !== entry) return;
+      entry.pending = false;
+      status.saved();
+    },
+    (error: unknown) => {
+      console.warn('Settings save failed', error);
+      if (current() !== entry) return;
+      entry.pending = false;
+      change.show(entry.saved as T);
+      const refused = authApi.authErrorMessage(
+        error instanceof ApplicationError ? error.status : undefined
+      );
+      status.failed(refused || change.inEffect(entry.saved as T), () => {
+        void saveChange(status, change);
+      });
+    }
+  );
 }
 
 /**

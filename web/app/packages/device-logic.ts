@@ -14,7 +14,10 @@ export function formatBytes(bytes: number): string {
   const units = ['KB', 'MB', 'GB', 'TB'];
   let value = bytes / 1000;
   let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) { value /= 1000; unit++; }
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
@@ -30,21 +33,29 @@ export function packageSizes(manifest: PackageManifest): { download: number; unp
   const assets = packageAssets(manifest);
   return {
     download: assets.reduce((sum, asset) => sum + asset.size_bytes, 0),
-    unpacked: assets.reduce((sum, asset) => sum + (asset.uncompressed_size_bytes ?? asset.size_bytes), 0),
+    unpacked: assets.reduce(
+      (sum, asset) => sum + (asset.uncompressed_size_bytes ?? asset.size_bytes),
+      0
+    ),
   };
 }
 
 /** Title for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
 export function packageTitle(id: string, manifest: PackageManifest | null): string {
   if (!manifest) return `Damaged download ${id}`;
-  return 'runtime_id' in manifest ? 'Previous analyzer' : `Model ${manifest.package_id} (version ${manifest.version})`;
+  return 'runtime_id' in manifest
+    ? 'Previous analyzer'
+    : `Model ${manifest.package_id} (version ${manifest.version})`;
 }
 
 /** `unpackedBytes` is null when the runtime is not downloaded, 'damaged' when its files no longer verify. */
 export function runtimeHelp(unpackedBytes: number | null | 'damaged'): string {
-  const about = 'Praat and Python compiled for the browser, released under the GPL. Vocal Analyzer needs it to analyze recordings.';
-  if (unpackedBytes === 'damaged') return `${about} Its downloaded files no longer verify; it downloads again the next time you analyze a recording.`;
-  if (unpackedBytes === null) return `${about} It downloads the first time you analyze a recording.`;
+  const about =
+    'Praat and Python compiled for the browser, released under the GPL. Vocal Analyzer needs it to analyze recordings.';
+  if (unpackedBytes === 'damaged')
+    return `${about} Its downloaded files no longer verify; it downloads again the next time you analyze a recording.`;
+  if (unpackedBytes === null)
+    return `${about} It downloads the first time you analyze a recording.`;
   return `${about} Removing the analyzer frees ${formatBytes(unpackedBytes)}. It downloads again the next time you analyze a recording.`;
 }
 
@@ -53,13 +64,19 @@ export function runtimeHelp(unpackedBytes: number | null | 'damaged'): string {
  * downloads; `unsupported` names what the browser lacks, as BrowserSpeakerInference checks it.
  */
 export function speakerModelHelp(capability: SpeakerCapability, downloadBytes: number): string {
-  const about = 'Adds speaker similarity to each new analysis: how alike your voice sounds across recordings, to a speaker-recognition model.';
+  const about =
+    'Adds speaker similarity to each new analysis: how alike your voice sounds across recordings, to a speaker-recognition model.';
   switch (capability.state) {
-    case 'available': return `${about} Removing it keeps your results and references; analyses go without it until you install it again.`;
-    case 'uninstalled': return `${about} Installing it downloads ${formatBytes(downloadBytes)} once.`;
-    case 'unsupported': return 'This browser cannot run the speaker model: it needs WebAssembly and web workers.';
-    case 'incompatible': return `This version of Vocal Analyzer cannot use the installed model (${capability.reason ?? 'unknown reason'}). Remove it, then install it again.`;
-    case 'failed': return `The installed model could not be used (${capability.reason ?? 'unknown reason'}). Remove it, then install it again.`;
+    case 'available':
+      return `${about} Removing it keeps your results and references; analyses go without it until you install it again.`;
+    case 'uninstalled':
+      return `${about} Installing it downloads ${formatBytes(downloadBytes)} once.`;
+    case 'unsupported':
+      return 'This browser cannot run the speaker model: it needs WebAssembly and web workers.';
+    case 'incompatible':
+      return `This version of Vocal Analyzer cannot use the installed model (${capability.reason ?? 'unknown reason'}). Remove it, then install it again.`;
+    case 'failed':
+      return `The installed model could not be used (${capability.reason ?? 'unknown reason'}). Remove it, then install it again.`;
   }
 }
 
@@ -85,17 +102,22 @@ export function packageInUseText(): string {
 }
 
 export function usageText(usage: StorageUsage): string {
-  if (usage.usage === null) return 'This browser does not report how much storage Vocal Analyzer uses.';
+  if (usage.usage === null)
+    return 'This browser does not report how much storage Vocal Analyzer uses.';
   if (usage.quota === null) return `Using ${formatBytes(usage.usage)}.`;
   return `Using ${formatBytes(usage.usage)} of the ${formatBytes(usage.quota)} this browser allows for this site.`;
 }
 
 export function persistenceText(persistence: StorageUsage['persistence']): string {
   switch (persistence) {
-    case 'persistent': return 'Storage is persistent: the browser will not delete your recordings to free space.';
-    case 'denied': return 'The browser did not grant persistent storage. It can delete your recordings when the device runs low on space, so export a backup regularly.';
-    case 'unavailable': return 'This browser cannot keep storage persistent. Export a backup regularly.';
-    case 'best-effort': return 'Storage is not persistent yet: the browser can delete your recordings when the device runs low on space.';
+    case 'persistent':
+      return 'Storage is persistent: the browser will not delete your recordings to free space.';
+    case 'denied':
+      return 'The browser did not grant persistent storage. It can delete your recordings when the device runs low on space, so export a backup regularly.';
+    case 'unavailable':
+      return 'This browser cannot keep storage persistent. Export a backup regularly.';
+    case 'best-effort':
+      return 'Storage is not persistent yet: the browser can delete your recordings when the device runs low on space.';
   }
 }
 
@@ -120,7 +142,7 @@ const REPLACED_NAMES: Record<string, string | null> = {
 
 /** The names of `names` the sheet and statuses show, in order. */
 function shownNames(names: string[]): string[] {
-  return names.flatMap(name => {
+  return names.flatMap((name) => {
     const shown = REPLACED_NAMES[name];
     return shown === null ? [] : [shown ?? name];
   });
@@ -133,27 +155,54 @@ function listed(parts: string[]): string {
 }
 
 function counted(counts: RestoreCounts): string {
-  const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-  return listed([
-    counts.sessions ? plural(counts.sessions, 'recording', 'recordings') : '',
-    counts.unfinished_analyses ? plural(counts.unfinished_analyses, 'recording whose analysis did not finish', 'recordings whose analysis did not finish') : '',
-    counts.practice_records ? plural(counts.practice_records, 'practice record', 'practice records') : '',
-    counts.speaker_references ? plural(counts.speaker_references, 'speaker reference', 'speaker references') : '',
-  ].filter(Boolean));
+  const plural = (count: number, one: string, many: string) =>
+    `${count} ${count === 1 ? one : many}`;
+  return listed(
+    [
+      counts.sessions ? plural(counts.sessions, 'recording', 'recordings') : '',
+      counts.unfinished_analyses
+        ? plural(
+            counts.unfinished_analyses,
+            'recording whose analysis did not finish',
+            'recordings whose analysis did not finish'
+          )
+        : '',
+      counts.practice_records
+        ? plural(counts.practice_records, 'practice record', 'practice records')
+        : '',
+      counts.speaker_references
+        ? plural(counts.speaker_references, 'speaker reference', 'speaker references')
+        : '',
+    ].filter(Boolean)
+  );
 }
 
 /** The Confirm sheet before a restore (SETTINGS.md, "Confirm sheet, then undo"): what it adds, skips and replaces. */
-export function restoreConfirm(plan: RestoreSummary): { title: string; body: string; confirmLabel: string; cancelLabel: string } {
-  const added = counted(plan.added), skipped = counted(plan.skipped);
+export function restoreConfirm(plan: RestoreSummary): {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  cancelLabel: string;
+} {
+  const added = counted(plan.added),
+    skipped = counted(plan.skipped);
   const replaced = shownNames(plan.replaced);
   const parts = [
     added ? `Adds ${added}.` : 'Adds nothing new.',
     skipped ? `Skips ${skipped} already on this device or deleted here.` : '',
-    replaced.length === 1 ? `Replaces ${replaced[0]} with the backup's.`
-      : replaced.length ? `Replaces these with the backup's: ${listed(replaced)}.` : 'Replaces none of your settings.',
+    replaced.length === 1
+      ? `Replaces ${replaced[0]} with the backup's.`
+      : replaced.length
+        ? `Replaces these with the backup's: ${listed(replaced)}.`
+        : 'Replaces none of your settings.',
     'Undo takes it back right after.',
   ];
-  return { title: 'Restore this backup?', body: parts.filter(Boolean).join(' '), confirmLabel: 'Restore', cancelLabel: 'Cancel' };
+  return {
+    title: 'Restore this backup?',
+    body: parts.filter(Boolean).join(' '),
+    confirmLabel: 'Restore',
+    cancelLabel: 'Cancel',
+  };
 }
 
 /** The status line after a restore. */
@@ -163,21 +212,29 @@ export function restoreSummary(result: RestoreSummary): string {
   return [
     added ? `Restored ${added}.` : 'Restored the backup; it added nothing new.',
     replaced.length ? `Replaced ${listed(replaced)}.` : '',
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** The status line after Undo: what it removed, what it put back and what it kept because it changed after the restore. */
 export function undoSummary(replaced: string[], result: RestoreUndo): string {
-  const removed = counted({ sessions: result.removed.recordings, unfinished_analyses: 0,
-    practice_records: result.removed.practice_records, speaker_references: result.removed.speaker_references });
-  const back = shownNames(replaced.filter(name => !result.kept.includes(name)));
+  const removed = counted({
+    sessions: result.removed.recordings,
+    unfinished_analyses: 0,
+    practice_records: result.removed.practice_records,
+    speaker_references: result.removed.speaker_references,
+  });
+  const back = shownNames(replaced.filter((name) => !result.kept.includes(name)));
   const kept = shownNames(result.kept);
   return [
     'Undid the restore.',
     removed ? `Removed ${removed}.` : '',
     back.length ? `Put back ${listed(back)}.` : '',
     kept.length ? `Kept ${listed(kept)}, changed after the restore.` : '',
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function restoredPreferencesUnreadText(reason: string): string {
@@ -208,7 +265,8 @@ export function runtimeRemoveConfirm(): { title: string; body: string; confirmLa
 
 /** File extension for a stored file, from its leading bytes; `.bin` when the format is not audio. */
 export function storedFileExtension(head: Uint8Array): string {
-  const text = (start: number, length: number) => String.fromCharCode(...head.subarray(start, start + length));
+  const text = (start: number, length: number) =>
+    String.fromCharCode(...head.subarray(start, start + length));
   if (text(0, 4) === 'RIFF' && text(8, 4) === 'WAVE') return '.wav';
   if (text(0, 4) === 'OggS') return '.ogg';
   if (text(0, 4) === 'fLaC') return '.flac';
@@ -220,7 +278,8 @@ export function storedFileExtension(head: Uint8Array): string {
 
 /** Status text for the analysis runtime download; null once it is no longer downloading. */
 export function runtimeDownloadStatus(progress: InstallProgress): string | null {
-  if (progress.state === 'verifying') return `Checking the analyzer download (${formatBytes(progress.totalBytes)})`;
+  if (progress.state === 'verifying')
+    return `Checking the analyzer download (${formatBytes(progress.totalBytes)})`;
   if (progress.state !== 'downloading') return null;
   return `Downloading the analyzer, once: ${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}`;
 }

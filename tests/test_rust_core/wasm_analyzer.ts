@@ -25,7 +25,11 @@
 //   "inner"; then a call on each session with a working clock.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-import { loadVocalCore, type LiveSession, type VocalCore } from '../../web/vocal-core/vocal-core.ts';
+import {
+  loadVocalCore,
+  type LiveSession,
+  type VocalCore,
+} from '../../web/vocal-core/vocal-core.ts';
 
 interface Session {
   config: string;
@@ -117,7 +121,8 @@ function voicedFrame(index: number): Uint8Array {
       continue;
     }
     // Phase of 220 Hz * 2^(0.025 sin(2 pi 0.5 t)), integrated to first order.
-    const phase = 2 * Math.PI * 220 * t + 0.025 * Math.LN2 * 220 * (1 - Math.cos(Math.PI * t)) / 0.5;
+    const phase =
+      2 * Math.PI * 220 * t + (0.025 * Math.LN2 * 220 * (1 - Math.cos(Math.PI * t))) / 0.5;
     let value = 0;
     for (let k = 1; k <= 8; k += 1) {
       value += (0.3 / k) * Math.sin(k * phase);
@@ -151,7 +156,8 @@ function runMemory(core: VocalCore, wasmBytes: number, config: string): unknown 
   const started = performance.now();
   let packets = 0;
   const accept = (pcm: Uint8Array, timestampS: number): number => {
-    const count = (JSON.parse(session.acceptPcmJson(pcm, paddedMeta(timestampS))) as unknown[]).length;
+    const count = (JSON.parse(session.acceptPcmJson(pcm, paddedMeta(timestampS))) as unknown[])
+      .length;
     packets += count;
     return count;
   };
@@ -196,7 +202,9 @@ function runClockErrors(core: VocalCore, config: string): unknown {
   };
   const errors: Record<string, number> = {};
   for (let index = 0; index < 3000; index += 1) {
-    const result = outcome(() => session.acceptPcmJson(silence, JSON.stringify({ timestamp_s: index * 0.02 })));
+    const result = outcome(() =>
+      session.acceptPcmJson(silence, JSON.stringify({ timestamp_s: index * 0.02 }))
+    );
     const key = 'ok' in result ? 'returned' : result.error;
     errors[key] = (errors[key] ?? 0) + 1;
   }
@@ -267,7 +275,9 @@ function runClockIdentity(core: VocalCore, config: string): unknown {
   };
   const outer = outcome(() => sessions[0].acceptPcmJson(silence, '{"timestamp_s": 0}'));
   clock.next = () => 0;
-  const next = sessions.map((entry) => outcome(() => entry.acceptPcmJson(silence, '{"timestamp_s": 0.02}')));
+  const next = sessions.map((entry) =>
+    outcome(() => entry.acceptPcmJson(silence, '{"timestamp_s": 0.02}'))
+  );
   for (const entry of sessions) {
     entry.free();
   }
@@ -280,7 +290,8 @@ if (wasmPath === undefined || inputPath === undefined || outputPath === undefine
 }
 const wasm = readFileSync(wasmPath);
 const input = readFileSync(inputPath, 'utf8');
-const sessions = mode === 'sessions' ? (JSON.parse(input) as { clock: string; sessions: Session[] }) : undefined;
+const sessions =
+  mode === 'sessions' ? (JSON.parse(input) as { clock: string; sessions: Session[] }) : undefined;
 const options = sessions?.clock === 'real' ? {} : { nowMs: () => clock.next() };
 const core = await loadVocalCore(new WebAssembly.Module(wasm), options);
 const runs: Record<string, () => unknown> = {

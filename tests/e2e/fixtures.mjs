@@ -9,7 +9,9 @@ export { expect };
 // Runs in every frame before the page's scripts; a frame without storage (about:blank) has
 // nothing to skip.
 export function skipFirstRun() {
-  try { localStorage.setItem('va-first-run', 'skipped'); } catch {}
+  try {
+    localStorage.setItem('va-first-run', 'skipped');
+  } catch {}
 }
 
 export const test = base.extend({

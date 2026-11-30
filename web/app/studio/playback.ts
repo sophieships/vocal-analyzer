@@ -5,19 +5,19 @@
  * (transport-keys.ts). app.ts shows a report's parts through show(), attaches a recording's audio
  * and detaches it when the reading closes or the audio is missing.
  */
-import {AudioController} from './audio';
-import {player} from '../components/player';
-import {clock} from '../recordings-format';
-import {phraseLoop} from './phrase-loop';
-import {bindReadingUnit} from './reading-unit';
-import {seekTimeFromKey} from './scrub-logic';
-import {bindTransportKeys} from './transport-keys';
-import {TimelineRenderer} from './timeline';
-import {renderTimelineSection} from './timeline-section';
-import {TranscriptRows} from './transcript-rows';
-import type {AudioArtifact} from '../application/operations';
-import type {AnalysisReport} from '../application/contracts';
-import {errorMessage} from '../shared/dom-helpers';
+import { AudioController } from './audio';
+import { player } from '../components/player';
+import { clock } from '../recordings-format';
+import { phraseLoop } from './phrase-loop';
+import { bindReadingUnit } from './reading-unit';
+import { seekTimeFromKey } from './scrub-logic';
+import { bindTransportKeys } from './transport-keys';
+import { TimelineRenderer } from './timeline';
+import { renderTimelineSection } from './timeline-section';
+import { TranscriptRows } from './transcript-rows';
+import type { AudioArtifact } from '../application/operations';
+import type { AnalysisReport } from '../application/contracts';
+import { errorMessage } from '../shared/dom-helpers';
 
 export interface PlaybackHosts {
   /** The Player's place under the timeline: `#studio-player`. */
@@ -36,24 +36,31 @@ export function createPlayback(hosts: PlaybackHosts) {
   let artifact: AudioArtifact | null = null;
   let reportDuration = 0;
   const transport = player({
-    clock: seconds => clock(seconds) ?? '0:00',
+    clock: (seconds) => clock(seconds) ?? '0:00',
     keyTime: seekTimeFromKey,
     onToggle() {
       audio.toggle().catch(failed);
     },
-    onSpeed() { transport.setSpeed(audio.cycleSpeed()); },
+    onSpeed() {
+      transport.setSpeed(audio.cycleSpeed());
+    },
     onSeek: seekTo,
-    onLoop() { loop.toggle(); },
+    onLoop() {
+      loop.toggle();
+    },
     ids: true,
     seekWithoutAudio: true,
   });
   let rows = false;
-  const loop = phraseLoop(audio, on => transport.setLoop(on, rows));
+  const loop = phraseLoop(audio, (on) => transport.setLoop(on, rows));
   hosts.player.appendChild(transport.root);
   const canvas = hosts.timeline.querySelector('canvas')!;
   const timeline = new TimelineRenderer(canvas);
   const transcript = new TranscriptRows(hosts.transcript);
-  const unit = bindReadingUnit({transcript: hosts.transcript, timeline: hosts.timeline, player: hosts.player, canvas}, timeline);
+  const unit = bindReadingUnit(
+    { transcript: hosts.transcript, timeline: hosts.timeline, player: hosts.player, canvas },
+    timeline
+  );
 
   const hasAudioTime = () => artifact !== null && audio.duration > 0;
   const playbackTime = {
@@ -61,7 +68,9 @@ export function createPlayback(hosts: PlaybackHosts) {
       if (hasAudioTime()) return audio.currentTime;
       return reportDuration ? timeline.cursorTime : 0;
     },
-    get duration() { return hasAudioTime() ? audio.duration : reportDuration; },
+    get duration() {
+      return hasAudioTime() ? audio.duration : reportDuration;
+    },
   };
   function syncTime() {
     transport.setTime(playbackTime.currentTime, playbackTime.duration);
@@ -74,7 +83,7 @@ export function createPlayback(hosts: PlaybackHosts) {
   function failed(err: unknown) {
     if (err instanceof DOMException && err.name === 'AbortError') return;
     setPlaying(false);
-    hosts.problem('Couldn\'t play the recording', errorMessage(err));
+    hosts.problem("Couldn't play the recording", errorMessage(err));
   }
   function play() {
     if (!audio.playing) audio.play().catch(failed);
@@ -89,7 +98,7 @@ export function createPlayback(hosts: PlaybackHosts) {
     transcript.update(time, true);
     syncTime();
   }
-  audio.onTimeUpdate(time => {
+  audio.onTimeUpdate((time) => {
     // Past the loop's end it seeks to its start, whose own update draws the new time.
     if (loop.tick(time)) return;
     timeline.setCursorTime(time);
@@ -110,7 +119,7 @@ export function createPlayback(hosts: PlaybackHosts) {
     seekTo(time);
     if (andPlay) play();
   });
-  transcript.onRows(next => {
+  transcript.onRows((next) => {
     timeline.setRows(next);
     rows = next.length > 0;
     loop.setRows(next);
@@ -130,7 +139,12 @@ export function createPlayback(hosts: PlaybackHosts) {
     hosts.timeline.classList.remove('hidden');
     try {
       if (!result.timeline) throw new Error('No timeline data.');
-      timeline.setData(result.timeline, result.resonance_f1_f3?.series ?? null, result.ranges ?? {}, result.targets ?? {});
+      timeline.setData(
+        result.timeline,
+        result.resonance_f1_f3?.series ?? null,
+        result.ranges ?? {},
+        result.targets ?? {}
+      );
       renderTimelineSection(hosts.timeline, timeline);
       reportDuration = timeline.duration;
     } catch (err) {
@@ -177,7 +191,13 @@ export function createPlayback(hosts: PlaybackHosts) {
     transcript.setPlaying(false);
     artifact?.release();
     artifact = next;
-    signal.addEventListener('abort', () => { if (artifact === next) detach(); }, {once: true});
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (artifact === next) detach();
+      },
+      { once: true }
+    );
     try {
       await audio.load(next.url);
     } catch (err) {
@@ -189,7 +209,21 @@ export function createPlayback(hosts: PlaybackHosts) {
     syncTime();
   }
   /** Lets go of the audio's URL when the page unloads. */
-  function release() { artifact?.release(); }
+  function release() {
+    artifact?.release();
+  }
 
-  return {audio, transport, timeline, transcript, show, hide, seekTo, syncTime, attach, detach, release};
+  return {
+    audio,
+    transport,
+    timeline,
+    transcript,
+    show,
+    hide,
+    seekTo,
+    syncTime,
+    attach,
+    detach,
+    release,
+  };
 }

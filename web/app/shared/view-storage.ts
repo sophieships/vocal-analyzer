@@ -13,6 +13,5 @@ export function readViewState(key: string): string | null {
 export function writeViewState(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
-  } catch {
-  }
+  } catch {}
 }

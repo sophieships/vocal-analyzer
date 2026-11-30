@@ -13,11 +13,17 @@ const LOOP_LEAD = 0.1;
 /** Seconds of the loop after the row's last word ends, so its release is heard. */
 const LOOP_TAIL = 0.3;
 
-interface LoopRange { start: number; end: number }
+interface LoopRange {
+  start: number;
+  end: number;
+}
 
 /** The span a loop of `row` plays in a recording `duration` s long. */
 export function loopRange(row: Pick<TranscriptRow, 'start' | 'end'>, duration: number): LoopRange {
-  return { start: Math.max(0, row.start - LOOP_LEAD), end: Math.min(duration, row.end + LOOP_TAIL) };
+  return {
+    start: Math.max(0, row.start - LOOP_LEAD),
+    end: Math.min(duration, row.end + LOOP_TAIL),
+  };
 }
 
 interface LoopAudio {
@@ -43,13 +49,18 @@ export function phraseLoop(audio: LoopAudio, onChange: (on: boolean) => void) {
   }
 
   return {
-    get range(): LoopRange | null { return range; },
+    get range(): LoopRange | null {
+      return range;
+    },
     /** Turns the loop on at the row under the playhead, which moves to its start when outside it, or off. */
     toggle() {
       set(range === null);
-      if (range && (audio.currentTime < range.start || audio.currentTime > range.end)) audio.seek(range.start);
+      if (range && (audio.currentTime < range.start || audio.currentTime > range.end))
+        audio.seek(range.start);
     },
-    off() { set(false); },
+    off() {
+      set(false);
+    },
     /** The rows of the reading; a loop on moves to the row under the playhead, and goes off without rows. */
     setRows(next: readonly TranscriptRow[]) {
       rows = next;

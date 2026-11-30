@@ -8,10 +8,16 @@ const metric = instance.getEnum('Metric', {
   Resonance: { field: 'medianDispersion', index: 1 },
   Expressiveness: null,
 });
-const value = instance.getEnum('Status', { In: 'insideValue', Near: 'nearValue', Out: 'outsideValue' });
-const delta = instance.getBoolean('Show delta') ? figma.code`
+const value = instance.getEnum('Status', {
+  In: 'insideValue',
+  Near: 'nearValue',
+  Out: 'outsideValue',
+});
+const delta = instance.getBoolean('Show delta')
+  ? figma.code`
 // Practice places any available deltas below the scales.
-ui.recapDelta.replaceChildren(...recapDeltas(state, bands.target, where).map(delta));` : '';
+ui.recapDelta.replaceChildren(...recapDeltas(state, bands.target, where).map(delta));`
+  : '';
 
 export default {
   id: 'standing',

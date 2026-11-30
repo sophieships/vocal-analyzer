@@ -9,14 +9,26 @@ const HEIGHT = 40;
 // meaning. `setProgress` marks the bars already played.
 export function waveform(levels: readonly number[], bars = 48) {
   const count = Math.max(1, Math.min(bars, levels.length || bars));
-  const svg = svgEl('svg', { class: 'va-waveform', viewBox: `0 0 ${count * (BAR_W + GAP) - GAP} ${HEIGHT}`,
-    preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const svg = svgEl('svg', {
+    class: 'va-waveform',
+    viewBox: `0 0 ${count * (BAR_W + GAP) - GAP} ${HEIGHT}`,
+    preserveAspectRatio: 'none',
+    'aria-hidden': 'true',
+  });
   const rects: SVGRectElement[] = [];
   for (let i = 0; i < count; i++) {
-    const from = Math.floor((i * levels.length) / count), to = Math.max(from + 1, Math.floor(((i + 1) * levels.length) / count));
+    const from = Math.floor((i * levels.length) / count),
+      to = Math.max(from + 1, Math.floor(((i + 1) * levels.length) / count));
     const peak = Math.max(0, ...levels.slice(from, to));
     const h = Math.max(2, Math.round(peak * HEIGHT));
-    const rect = svgEl('rect', { class: 'va-waveform__bar', x: i * (BAR_W + GAP), y: (HEIGHT - h) / 2, width: BAR_W, height: h, rx: 1.5 });
+    const rect = svgEl('rect', {
+      class: 'va-waveform__bar',
+      x: i * (BAR_W + GAP),
+      y: (HEIGHT - h) / 2,
+      width: BAR_W,
+      height: h,
+      rx: 1.5,
+    });
     rects.push(rect);
     svg.appendChild(rect);
   }

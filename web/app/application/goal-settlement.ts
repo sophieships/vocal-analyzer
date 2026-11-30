@@ -14,25 +14,43 @@ const LEGACY_GOAL_PROFILE = 'feminine_reference';
  * catalog's config for someone who never chose.
  */
 export async function settleUnchosenGoalProfile(
-  store: BrowserStore, unchosen: Contracts['AppConfig'],
+  store: BrowserStore,
+  unchosen: Contracts['AppConfig']
 ): Promise<Partial<Contracts['AppConfig']> | null> {
   const stored = await store.getSetting<Contracts['AppConfig']>('app-config');
   if (stored?.goal_profile_origin != null) return stored;
-  const chosen = stored == null ? false : stored.goal_profile_chosen ?? stored.goal_profile !== LEGACY_GOAL_PROFILE;
-  if (chosen) return {...stored, goal_profile_chosen: true};
-  const legacy = (stored?.goal_profile === LEGACY_GOAL_PROFILE && stored.goal_profile_chosen == null)
-    || (await store.listSessionIds()).length > 0
-    || (await store.listPracticeRecords()).length > 0;
-  const goal = (legacy ? LEGACY_GOAL_PROFILE : unchosen.goal_profile) as NonNullable<AnalysisSettings['goal_profile']>;
-  const origin: Contracts['AppConfig']['goal_profile_origin'] = legacy ? 'legacy_default' : 'tracking_default';
-  const settled = {...structuredClone(unchosen), ...stored, goal_profile: goal, goal_profile_chosen: legacy, goal_profile_origin: origin,
-    analysis_settings: {...(stored?.analysis_settings ?? unchosen.analysis_settings), goal_profile: goal}};
+  const chosen =
+    stored == null
+      ? false
+      : (stored.goal_profile_chosen ?? stored.goal_profile !== LEGACY_GOAL_PROFILE);
+  if (chosen) return { ...stored, goal_profile_chosen: true };
+  const legacy =
+    (stored?.goal_profile === LEGACY_GOAL_PROFILE && stored.goal_profile_chosen == null) ||
+    (await store.listSessionIds()).length > 0 ||
+    (await store.listPracticeRecords()).length > 0;
+  const goal = (legacy ? LEGACY_GOAL_PROFILE : unchosen.goal_profile) as NonNullable<
+    AnalysisSettings['goal_profile']
+  >;
+  const origin: Contracts['AppConfig']['goal_profile_origin'] = legacy
+    ? 'legacy_default'
+    : 'tracking_default';
+  const settled = {
+    ...structuredClone(unchosen),
+    ...stored,
+    goal_profile: goal,
+    goal_profile_chosen: legacy,
+    goal_profile_origin: origin,
+    analysis_settings: {
+      ...(stored?.analysis_settings ?? unchosen.analysis_settings),
+      goal_profile: goal,
+    },
+  };
   // A save that landed after the read above wins; settle again from the row it wrote. Both values
   // are reads of the same row, which keeps its key order, so their JSON matches while it is unchanged.
   let unchanged = false;
-  await store.updateSetting<Partial<Contracts['AppConfig']>>('app-config', current => {
+  await store.updateSetting<Partial<Contracts['AppConfig']>>('app-config', (current) => {
     unchanged = JSON.stringify(current) === JSON.stringify(stored);
-    return unchanged ? settled : current ?? settled;
+    return unchanged ? settled : (current ?? settled);
   });
   return unchanged ? settled : settleUnchosenGoalProfile(store, unchosen);
 }

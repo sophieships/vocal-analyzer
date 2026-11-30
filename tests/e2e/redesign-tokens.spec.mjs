@@ -47,27 +47,75 @@ const SHADOWS = [
   ['--shadow-raise', [0, 0, 0, 0.3, 0, 1, 2, 0], [0, 0, 0, 0.12, 0, 1, 2, 0]],
   ['--shadow-sheet', [0, 0, 0, 0.4, 0, 12, 40, 0], [0, 0, 0, 0.18, 0, 12, 40, 0]],
   ['--shadow-fab', [0, 0, 0, 0.45, 0, 6, 18, 0], [0, 0, 0, 0.28, 0, 6, 18, 0]],
-  ['--shadow-focus', [20, 19, 25, 0, 0, 0, 2, 241, 239, 244, 0, 0, 0, 4], [242, 241, 246, 0, 0, 0, 2, 27, 26, 33, 0, 0, 0, 4]],
+  [
+    '--shadow-focus',
+    [20, 19, 25, 0, 0, 0, 2, 241, 239, 244, 0, 0, 0, 4],
+    [242, 241, 246, 0, 0, 0, 2, 27, 26, 33, 0, 0, 0, 4],
+  ],
 ];
 
 // Lengths, read through `width`.
 const LENGTHS = {
-  '--space-0-5': '2px', '--space-0-75': '3px', '--space-1': '4px', '--space-1-5': '6px', '--space-2': '8px',
-  '--space-2-5': '10px', '--space-3': '12px', '--space-3-5': '14px', '--space-4': '16px', '--space-4-5': '18px',
-  '--space-5': '20px', '--space-5-5': '22px', '--space-6': '24px', '--space-7': '28px', '--space-8': '32px',
-  '--space-9': '36px', '--space-10': '40px', '--space-12': '48px', '--space-14': '56px', '--space-safe-bottom': '34px',
-  '--va-radius-xs': '3px', '--radius-lane': '6px', '--va-radius-sm': '8px', '--radius-segment': '9px',
-  '--radius-control': '12px', '--radius-zone': '12px', '--radius-card': '16px', '--radius-pill': '999px',
-  '--control-h': '44px', '--control-h-dense': '40px', '--target-min': '44px',
-  '--header-h-phone': '56px', '--tabbar-h': '84px', '--sidebar-w': '240px', '--sidebar-w-collapsed': '64px',
-  '--content-max': '1120px', '--gutter': '16px',
-  '--gutter-wide': '80px', '--grid-gap': '24px',
-  '--bs-inline-h': '24px', '--bs-inline-rail': '4px', '--bs-inline-band': '10px', '--bs-inline-dot': '12px',
-  '--bs-inline-ring': '2px', '--bs-standing-h': '48px', '--bs-standing-rail': '6px', '--bs-standing-band': '16px',
-  '--bs-standing-dot': '18px', '--bs-standing-ring': '3px', '--bs-hero-h': '72px',
-  '--bs-hero-rail': '8px', '--bs-hero-band': '26px', '--bs-hero-dot': '30px', '--bs-hero-ring': '3px',
-  '--bs-connector': '2px', '--bs-live-dot': '28px',
-  '--chart-line': '2.5px', '--chart-playhead': '2px', '--underline-offset': '3px', '--underline-thickness': '1.5px',
+  '--space-0-5': '2px',
+  '--space-0-75': '3px',
+  '--space-1': '4px',
+  '--space-1-5': '6px',
+  '--space-2': '8px',
+  '--space-2-5': '10px',
+  '--space-3': '12px',
+  '--space-3-5': '14px',
+  '--space-4': '16px',
+  '--space-4-5': '18px',
+  '--space-5': '20px',
+  '--space-5-5': '22px',
+  '--space-6': '24px',
+  '--space-7': '28px',
+  '--space-8': '32px',
+  '--space-9': '36px',
+  '--space-10': '40px',
+  '--space-12': '48px',
+  '--space-14': '56px',
+  '--space-safe-bottom': '34px',
+  '--va-radius-xs': '3px',
+  '--radius-lane': '6px',
+  '--va-radius-sm': '8px',
+  '--radius-segment': '9px',
+  '--radius-control': '12px',
+  '--radius-zone': '12px',
+  '--radius-card': '16px',
+  '--radius-pill': '999px',
+  '--control-h': '44px',
+  '--control-h-dense': '40px',
+  '--target-min': '44px',
+  '--header-h-phone': '56px',
+  '--tabbar-h': '84px',
+  '--sidebar-w': '240px',
+  '--sidebar-w-collapsed': '64px',
+  '--content-max': '1120px',
+  '--gutter': '16px',
+  '--gutter-wide': '80px',
+  '--grid-gap': '24px',
+  '--bs-inline-h': '24px',
+  '--bs-inline-rail': '4px',
+  '--bs-inline-band': '10px',
+  '--bs-inline-dot': '12px',
+  '--bs-inline-ring': '2px',
+  '--bs-standing-h': '48px',
+  '--bs-standing-rail': '6px',
+  '--bs-standing-band': '16px',
+  '--bs-standing-dot': '18px',
+  '--bs-standing-ring': '3px',
+  '--bs-hero-h': '72px',
+  '--bs-hero-rail': '8px',
+  '--bs-hero-band': '26px',
+  '--bs-hero-dot': '30px',
+  '--bs-hero-ring': '3px',
+  '--bs-connector': '2px',
+  '--bs-live-dot': '28px',
+  '--chart-line': '2.5px',
+  '--chart-playhead': '2px',
+  '--underline-offset': '3px',
+  '--underline-thickness': '1.5px',
 };
 
 // [token, font-size, font-weight, line-height] at a 1280 px viewport.
@@ -83,7 +131,7 @@ const TEXT = [
 ];
 
 function numbers(computed) {
-  return [...computed.matchAll(/-?\d*\.?\d+/g)].map(match => Number(match[0]));
+  return [...computed.matchAll(/-?\d*\.?\d+/g)].map((match) => Number(match[0]));
 }
 
 // A computed color as [r, g, b, alpha]; rgb() has an alpha of 1.
@@ -94,31 +142,39 @@ function rgba(computed) {
 
 function expectNumbersClose(actual, expected, label) {
   expect(actual.length, label).toBe(expected.length);
-  actual.forEach((value, index) => expect(value, `${label} [${index}]`).toBeCloseTo(expected[index], 2));
+  actual.forEach((value, index) =>
+    expect(value, `${label} [${index}]`).toBeCloseTo(expected[index], 2)
+  );
 }
 
 // Computes `property: var(token)` on a probe inside the page's body. The probe's parent sets
 // every inherited property the tests read to a value no token has, so a missing token, which
 // computes as unset and inherits, cannot match an expected value.
 async function computed(page, token, property, extra = {}) {
-  return page.evaluate(({ token, property, extra }) => {
-    const parent = document.createElement('div');
-    parent.style.color = 'rgb(1, 2, 3)';
-    parent.style.font = '7px serif';
-    document.body.append(parent);
-    const probe = document.createElement('div');
-    probe.style.position = 'absolute';
-    for (const [name, value] of Object.entries(extra)) probe.style.setProperty(name, value);
-    probe.style.setProperty(property, `var(${token})`);
-    parent.append(probe);
-    const style = getComputedStyle(probe);
-    const result = {
-      value: style.getPropertyValue(property), fontSize: style.fontSize,
-      fontWeight: style.fontWeight, lineHeight: style.lineHeight, fontFamily: style.fontFamily,
-    };
-    parent.remove();
-    return result;
-  }, { token, property, extra });
+  return page.evaluate(
+    ({ token, property, extra }) => {
+      const parent = document.createElement('div');
+      parent.style.color = 'rgb(1, 2, 3)';
+      parent.style.font = '7px serif';
+      document.body.append(parent);
+      const probe = document.createElement('div');
+      probe.style.position = 'absolute';
+      for (const [name, value] of Object.entries(extra)) probe.style.setProperty(name, value);
+      probe.style.setProperty(property, `var(${token})`);
+      parent.append(probe);
+      const style = getComputedStyle(probe);
+      const result = {
+        value: style.getPropertyValue(property),
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        lineHeight: style.lineHeight,
+        fontFamily: style.fontFamily,
+      };
+      parent.remove();
+      return result;
+    },
+    { token, property, extra }
+  );
 }
 
 // Sets the viewport, then loads the page at that width. Playwright's WebKit leaves the root's
@@ -132,28 +188,57 @@ async function openAt(page, width, theme = 'dark') {
 async function openWithTheme(page, theme) {
   // The page's stylesheets are all it needs, so it runs in every engine, WebKit included.
   await page.goto('/', { waitUntil: 'load' });
-  await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+  await page.evaluate((value) => {
+    document.documentElement.dataset.theme = value;
+  }, theme);
 }
 
-for (const [theme, side] of [['dark', 1], ['light', 2]]) {
-  test(`the ${theme} theme computes every redesign color, shadow and opacity token`, async ({ page }) => {
+for (const [theme, side] of [
+  ['dark', 1],
+  ['light', 2],
+]) {
+  test(`the ${theme} theme computes every redesign color, shadow and opacity token`, async ({
+    page,
+  }) => {
     await openWithTheme(page, theme);
     for (const row of COLORS) {
-      expectNumbersClose(rgba((await computed(page, row[0], 'color')).value), row[side], `${theme} ${row[0]}`);
+      expectNumbersClose(
+        rgba((await computed(page, row[0], 'color')).value),
+        row[side],
+        `${theme} ${row[0]}`
+      );
     }
     for (const row of SHADOWS) {
-      expectNumbersClose(numbers((await computed(page, row[0], 'box-shadow')).value), row[side], `${theme} ${row[0]}`);
+      expectNumbersClose(
+        numbers((await computed(page, row[0], 'box-shadow')).value),
+        row[side],
+        `${theme} ${row[0]}`
+      );
     }
-    expect(Number((await computed(page, '--bs-live-trace-alpha', 'opacity')).value)).toBeCloseTo(theme === 'dark' ? 0.8 : 1, 2);
+    expect(Number((await computed(page, '--bs-live-trace-alpha', 'opacity')).value)).toBeCloseTo(
+      theme === 'dark' ? 0.8 : 1,
+      2
+    );
   });
 }
 
 // The browser's own bar (theme-color) takes the page's background in the theme shown, whether the
 // device's setting or a saved choice decides it.
-for (const [device, saved, background] of [['light', null, 'rgb(242, 241, 246)'], ['dark', null, 'rgb(20, 19, 25)'], ['dark', 'light', 'rgb(242, 241, 246)']]) {
-  test(`on a ${device} device${saved ? ` with ${saved} saved` : ''} the browser bar matches the page background`, async ({ page: emulated, browserName, playwright }) => {
+for (const [device, saved, background] of [
+  ['light', null, 'rgb(242, 241, 246)'],
+  ['dark', null, 'rgb(20, 19, 25)'],
+  ['dark', 'light', 'rgb(242, 241, 246)'],
+]) {
+  test(`on a ${device} device${saved ? ` with ${saved} saved` : ''} the browser bar matches the page background`, async ({
+    page: emulated,
+    browserName,
+    playwright,
+  }) => {
     // Firefox gets a browser of its own that has the device's setting (launchFirefoxWithColorScheme).
-    const browser = browserName === 'firefox' ? await launchFirefoxWithColorScheme(playwright.firefox, device) : null;
+    const browser =
+      browserName === 'firefox'
+        ? await launchFirefoxWithColorScheme(playwright.firefox, device)
+        : null;
     try {
       let page = emulated;
       if (browser) {
@@ -162,7 +247,8 @@ for (const [device, saved, background] of [['light', null, 'rgb(242, 241, 246)']
         page = await context.newPage();
       }
       await page.emulateMedia({ colorScheme: device });
-      if (saved) await page.addInitScript(value => localStorage.setItem('va-theme', value), saved);
+      if (saved)
+        await page.addInitScript((value) => localStorage.setItem('va-theme', value), saved);
       await page.goto('/', { waitUntil: 'load' });
       const [bar, body] = await page.evaluate(() => {
         const probe = document.createElement('div');
@@ -184,20 +270,36 @@ test('layout, chart and motion tokens compute to their values', async ({ page })
   for (const [token, expected] of Object.entries(LENGTHS)) {
     expect((await computed(page, token, 'width')).value, token).toBe(expected);
   }
-  expect(Number((await computed(page, '--chart-older-take-alpha', 'opacity')).value)).toBeCloseTo(0.45, 2);
-  expect(Number((await computed(page, '--bs-live-guide-alpha', 'opacity')).value)).toBeCloseTo(0.35, 2);
+  expect(Number((await computed(page, '--chart-older-take-alpha', 'opacity')).value)).toBeCloseTo(
+    0.45,
+    2
+  );
+  expect(Number((await computed(page, '--bs-live-guide-alpha', 'opacity')).value)).toBeCloseTo(
+    0.35,
+    2
+  );
   expect(numbers((await computed(page, '--chart-dash', 'stroke-dasharray')).value)).toEqual([5, 5]);
   expect((await computed(page, '--dur-fill', 'transition-duration')).value).toBe('0.16s');
   expect((await computed(page, '--dur-sheet', 'transition-duration')).value).toBe('0.22s');
   expect((await computed(page, '--undo-window', 'transition-duration')).value).toBe('8s');
-  expectNumbersClose(numbers((await computed(page, '--ease', 'transition-timing-function')).value), [0.2, 0.7, 0.2, 1], '--ease');
+  expectNumbersClose(
+    numbers((await computed(page, '--ease', 'transition-timing-function')).value),
+    [0.2, 0.7, 0.2, 1],
+    '--ease'
+  );
   const numeric = (await computed(page, '--font-numeric', 'font-variant-numeric')).value;
   expect(numeric.split(' ').sort()).toEqual(['lining-nums', 'tabular-nums']);
-  expect((await computed(page, '--tracking-live', 'letter-spacing', { 'font-size': '100px' })).value).toBe('-2px');
-  expect((await computed(page, '--tracking-display', 'letter-spacing', { 'font-size': '100px' })).value).toBe('-1px');
+  expect(
+    (await computed(page, '--tracking-live', 'letter-spacing', { 'font-size': '100px' })).value
+  ).toBe('-2px');
+  expect(
+    (await computed(page, '--tracking-display', 'letter-spacing', { 'font-size': '100px' })).value
+  ).toBe('-1px');
 });
 
-test('text tokens set the size, weight, line height and Atkinson family, with breakpoints', async ({ page }) => {
+test('text tokens set the size, weight, line height and Atkinson family, with breakpoints', async ({
+  page,
+}) => {
   await openAt(page, 1280);
   for (const [token, size, weight, lineHeight] of TEXT) {
     const style = await computed(page, token, 'font');
@@ -205,8 +307,12 @@ test('text tokens set the size, weight, line height and Atkinson family, with br
     expect(Number.parseFloat(style.lineHeight), token).toBeCloseTo(lineHeight, 1);
     expect(style.fontFamily, token).toContain('Atkinson Hyperlegible Next');
   }
-  const sizes = async () => Promise.all(['--text-live', '--text-hnum', '--text-page']
-    .map(async token => (await computed(page, token, 'font')).fontSize));
+  const sizes = async () =>
+    Promise.all(
+      ['--text-live', '--text-hnum', '--text-page'].map(
+        async (token) => (await computed(page, token, 'font')).fontSize
+      )
+    );
   expect(await sizes()).toEqual(['128px', '44px', '28px']);
   await openAt(page, 1024);
   expect(await sizes()).toEqual(['128px', '44px', '28px']);
@@ -216,7 +322,9 @@ test('text tokens set the size, weight, line height and Atkinson family, with br
   expect(await sizes()).toEqual(['96px', '34px', '24px']);
 });
 
-test('reduced motion zeroes the fill and sheet durations and keeps the undo window', async ({ page }) => {
+test('reduced motion zeroes the fill and sheet durations and keeps the undo window', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openWithTheme(page, 'dark');
   expect((await computed(page, '--dur-fill', 'transition-duration')).value).toBe('0s');
@@ -229,7 +337,7 @@ test('Atkinson Hyperlegible Next is served and no shipped view uses it yet', asy
   await openWithTheme(page, 'dark');
   const fonts = await page.evaluate(async () => {
     const loaded = await document.fonts.load('400 16px "Atkinson Hyperlegible Next"');
-    const family = className => {
+    const family = (className) => {
       const element = document.createElement('div');
       element.className = className;
       document.body.append(element);
@@ -238,7 +346,7 @@ test('Atkinson Hyperlegible Next is served and no shipped view uses it yet', asy
       return value;
     };
     return {
-      loaded: loaded.map(face => face.status),
+      loaded: loaded.map((face) => face.status),
       settings: family('va-settings'),
       outside: getComputedStyle(document.body).fontFamily,
     };

@@ -16,15 +16,29 @@ export function segmented<Value extends string>(props: SegmentedProps<Value>): H
   if (props.options.length < 2 || props.options.length > 4) {
     throw new RangeError('A segmented control has 2 to 4 options, not ' + props.options.length);
   }
-  const buttons = props.options.map(option => el('button', {
-    class: 'va-seg__btn', text: option.label,
-    attrs: { type: 'button', 'aria-pressed': String(option.value === props.value) },
-    on: { click: () => choose(option.value) },
-  }));
+  const buttons = props.options.map((option) =>
+    el('button', {
+      class: 'va-seg__btn',
+      text: option.label,
+      attrs: { type: 'button', 'aria-pressed': String(option.value === props.value) },
+      on: { click: () => choose(option.value) },
+    })
+  );
   function choose(value: Value) {
-    if (buttons[props.options.findIndex(option => option.value === value)].getAttribute('aria-pressed') === 'true') return;
-    props.options.forEach((option, i) => buttons[i].setAttribute('aria-pressed', String(option.value === value)));
+    if (
+      buttons[props.options.findIndex((option) => option.value === value)].getAttribute(
+        'aria-pressed'
+      ) === 'true'
+    )
+      return;
+    props.options.forEach((option, i) =>
+      buttons[i].setAttribute('aria-pressed', String(option.value === value))
+    );
     props.onChange(value);
   }
-  return el('div', { class: 'va-seg', attrs: { role: 'group', 'aria-label': props.label }, children: buttons });
+  return el('div', {
+    class: 'va-seg',
+    attrs: { role: 'group', 'aria-label': props.label },
+    children: buttons,
+  });
 }

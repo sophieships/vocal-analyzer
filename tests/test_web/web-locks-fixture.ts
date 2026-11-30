@@ -12,15 +12,25 @@ export function memoryLocks(): LockManager {
     const current = held.get(name);
     return !!current && (mode === 'exclusive' || current.mode === 'exclusive');
   };
-  const wait = (name: string, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
-    if (signal.aborted) { reject(signal.reason); return; }
-    const queue = waiting.get(name) ?? [];
-    waiting.set(name, queue);
-    const abort = () => { queue.splice(queue.indexOf(grant), 1); reject(signal.reason); };
-    const grant = () => { signal.removeEventListener('abort', abort); resolve(); };
-    queue.push(grant);
-    signal.addEventListener('abort', abort, { once: true });
-  });
+  const wait = (name: string, signal: AbortSignal) =>
+    new Promise<void>((resolve, reject) => {
+      if (signal.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      const queue = waiting.get(name) ?? [];
+      waiting.set(name, queue);
+      const abort = () => {
+        queue.splice(queue.indexOf(grant), 1);
+        reject(signal.reason);
+      };
+      const grant = () => {
+        signal.removeEventListener('abort', abort);
+        resolve();
+      };
+      queue.push(grant);
+      signal.addEventListener('abort', abort, { once: true });
+    });
   return {
     async request(name: string, options: LockOptions, callback: (lock: Lock | null) => unknown) {
       const mode = options.mode ?? 'exclusive';
@@ -30,13 +40,19 @@ export function memoryLocks(): LockManager {
         await wait(name, options.signal);
       }
       held.set(name, { mode, count: (held.get(name)?.count ?? 0) + 1 });
-      try { return await callback({ name, mode }); }
-      finally {
+      try {
+        return await callback({ name, mode });
+      } finally {
         const count = held.get(name)!.count - 1;
         if (count) held.set(name, { mode, count });
-        else { held.delete(name); waiting.get(name)?.shift()?.(); }
+        else {
+          held.delete(name);
+          waiting.get(name)?.shift()?.();
+        }
       }
     },
-    async query() { return { held: [...held].map(([name, { mode }]) => ({ name, mode })), pending: [] }; },
+    async query() {
+      return { held: [...held].map(([name, { mode }]) => ({ name, mode })), pending: [] };
+    },
   } as unknown as LockManager;
 }

@@ -40,12 +40,19 @@ export interface TrendInput {
 
 const DAY_MS = 86400000;
 const RANGES: Array<{ value: TrendRange; label: string }> = [
-  { value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: 'all', label: 'All' },
+  { value: '30', label: '30 days' },
+  { value: '90', label: '90 days' },
+  { value: 'all', label: 'All' },
 ];
 
 /** The value axis: the band's domain, or the values drawn plus a tenth of their spread on each side. */
-export function trendDomain(values: number[], band: { low: number; high: number } | null, near: { low: number; high: number } | null): Domain {
-  const low = Math.min(...values), high = Math.max(...values);
+export function trendDomain(
+  values: number[],
+  band: { low: number; high: number } | null,
+  near: { low: number; high: number } | null
+): Domain {
+  const low = Math.min(...values),
+    high = Math.max(...values);
   const pad = (high - low) / 10 || Math.max(Math.abs(low) / 20, 0.1);
   return domainFor(band, { near, fallback: { min: low - pad, max: high + pad } });
 }
@@ -55,80 +62,141 @@ export function trendSection(input: TrendInput): HTMLElement | null {
   if (!input.sessions.length && !input.practiceRecords.length) return null;
   const similarityPoints = M.similaritySeries(input.similarity);
   const offerSimilarity = similarityPoints.length >= 2;
-  const channel = input.field === SIMILARITY_CHANNEL.key && offerSimilarity ? SIMILARITY_CHANNEL
-    : CHANNEL_DISPLAY[input.field] ?? CHANNEL_DISPLAY.f0;
+  const channel =
+    input.field === SIMILARITY_CHANNEL.key && offerSimilarity
+      ? SIMILARITY_CHANNEL
+      : (CHANNEL_DISPLAY[input.field] ?? CHANNEL_DISPLAY.f0);
   const similarity = channel.key === SIMILARITY_CHANNEL.key;
-  const metric = similarity ? 'similarity' : channel.target as 'pitch' | 'resonance' | 'expressiveness';
+  const metric = similarity
+    ? 'similarity'
+    : (channel.target as 'pitch' | 'resonance' | 'expressiveness');
   const noun = channel.label.toLowerCase();
   const days = input.range === 'all' ? null : Number(input.range);
-  const inRange = <T extends M.TrendPoint>(points: T[]) => days === null ? points : M.filterRecentPoints(points, days, input.now);
+  const inRange = <T extends M.TrendPoint>(points: T[]) =>
+    days === null ? points : M.filterRecentPoints(points, days, input.now);
 
   const everyRecording: Array<TrendPoint & { id: string }> = similarity
-    ? similarityPoints.map(p => ({ t: p.t, v: p.v, id: p.sessionId ?? '' }))
-    : input.sessions.flatMap(s => {
-      const value = s.headlines?.[channel.key];
-      return value == null || !isFinite(value) ? [] : [{ t: s.timestamp, v: value, method: s.method_versions?.[channel.key], id: s.id }];
-    }).sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+    ? similarityPoints.map((p) => ({ t: p.t, v: p.v, id: p.sessionId ?? '' }))
+    : input.sessions
+        .flatMap((s) => {
+          const value = s.headlines?.[channel.key];
+          return value == null || !isFinite(value)
+            ? []
+            : [{ t: s.timestamp, v: value, method: s.method_versions?.[channel.key], id: s.id }];
+        })
+        .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const recordings = inRange(everyRecording);
   const practice = inRange(M.practiceSeries(M.clusterPractice(input.practiceRecords), channel.key));
   const rawBand = similarity ? null : channelBand(channel, input.targets);
   const band = rawBand ? { low: rawBand[0], high: rawBand[1] } : null;
   const cm = channel.key === 'formant_dispersion' && input.resonanceUnit === 'vtl_cm';
-  const format = (v: number) => cm ? (SL.vtlCm(v) ?? 0).toFixed(1) : v.toFixed(channel.digits);
+  const format = (v: number) => (cm ? (SL.vtlCm(v) ?? 0).toFixed(1) : v.toFixed(channel.digits));
   const unit = cm ? 'cm' : channel.unit;
 
-  const header = sectionHeader({ title: 'How your ' + noun + ' has moved', id: 'progress-trend-title', controls: [
-    segmented({ label: 'Metric', value: channel.key, onChange: input.onField, options: Object.values(CHANNEL_DISPLAY)
-      .map(c => ({ value: c.key, label: c.label }))
-      .concat(offerSimilarity ? [{ value: SIMILARITY_CHANNEL.key, label: 'Similarity' }] : []) }),
-    segmented({ label: 'Range', value: input.range, onChange: input.onRange, options: RANGES }),
-  ] });
+  const header = sectionHeader({
+    title: 'How your ' + noun + ' has moved',
+    id: 'progress-trend-title',
+    controls: [
+      segmented({
+        label: 'Metric',
+        value: channel.key,
+        onChange: input.onField,
+        options: Object.values(CHANNEL_DISPLAY)
+          .map((c) => ({ value: c.key, label: c.label }))
+          .concat(offerSimilarity ? [{ value: SIMILARITY_CHANNEL.key, label: 'Similarity' }] : []),
+      }),
+      segmented({ label: 'Range', value: input.range, onChange: input.onRange, options: RANGES }),
+    ],
+  });
 
   const notes: string[] = [];
   let body: Element;
   const drawn: TrendPoint[] = [...recordings, ...practice];
   if (!drawn.length) {
-    body = el('p', { class: 'va-trend__empty va-body', text: days === null
-      ? 'No recordings with a ' + noun + ' reading yet.'
-      : 'Nothing recorded in the last ' + days + ' days.' });
+    body = el('p', {
+      class: 'va-trend__empty va-body',
+      text:
+        days === null
+          ? 'No recordings with a ' + noun + ' reading yet.'
+          : 'Nothing recorded in the last ' + days + ' days.',
+    });
   } else {
-    const times = drawn.map(p => Date.parse(p.t));
-    const near = band ? bandReading(metric, null, band, channel.unit, { marginSt: input.nearMargins[metric] }).near : null;
+    const times = drawn.map((p) => Date.parse(p.t));
+    const near = band
+      ? bandReading(metric, null, band, channel.unit, { marginSt: input.nearMargins[metric] }).near
+      : null;
     body = trendChart({
-      metric, recordings, practice, band, format, dateLabel: F.dateLabel,
-      label: channel.label + ' trend' + (band ? ', against your band ' + format(cm ? band.high : band.low) + '–' + format(cm ? band.low : band.high) + ' ' + unit : ''),
-      domain: similarity ? toDomain(M.similarityDomain(drawn.map(p => p.v))) : trendDomain(drawn.map(p => p.v), band, near),
-      time: days === null ? { from: Math.min(...times), to: Math.max(...times) } : { from: input.now - days * DAY_MS, to: input.now },
+      metric,
+      recordings,
+      practice,
+      band,
+      format,
+      dateLabel: F.dateLabel,
+      label:
+        channel.label +
+        ' trend' +
+        (band
+          ? ', against your band ' +
+            format(cm ? band.high : band.low) +
+            '–' +
+            format(cm ? band.low : band.high) +
+            ' ' +
+            unit
+          : ''),
+      domain: similarity
+        ? toDomain(M.similarityDomain(drawn.map((p) => p.v)))
+        : trendDomain(
+            drawn.map((p) => p.v),
+            band,
+            near
+          ),
+      time:
+        days === null
+          ? { from: Math.min(...times), to: Math.max(...times) }
+          : { from: input.now - days * DAY_MS, to: input.now },
       // From 640 px the chart takes the height the window leaves (PROGRESS.md); a phone keeps 208 px.
       fill: () => phoneLayout?.matches === false,
     });
   }
-  if (everyRecording.length === 1 && !similarity) notes.push('Your trend starts with your next recording.');
+  if (everyRecording.length === 1 && !similarity)
+    notes.push('Your trend starts with your next recording.');
   if (methodBreaks(recordings)) {
-    notes.push(channel.label + ' measurement corrected: recordings on either side of the change were measured '
-      + 'differently, so the line is not joined across it.');
+    notes.push(
+      channel.label +
+        ' measurement corrected: recordings on either side of the change were measured ' +
+        'differently, so the line is not joined across it.'
+    );
   }
-  if (metric !== 'pitch' && M.practiceSeries(M.clusterPractice(input.practiceRecords), 'f0').length) {
+  if (
+    metric !== 'pitch' &&
+    M.practiceSeries(M.clusterPractice(input.practiceRecords), 'f0').length
+  ) {
     notes.push('Practice takes show on the pitch view only.');
   }
   if (similarity) notes.push(similarityNote(input.similarity));
 
   const legend: Array<{ sample: LegendSample; label: string }> = [
-    { sample: 'line', label: 'Recordings' }, { sample: 'dashed', label: 'Practice' },
+    { sample: 'line', label: 'Recordings' },
+    { sample: 'dashed', label: 'Practice' },
   ];
   if (band) legend.push({ sample: 'lane', label: 'Your band' });
-  const pair = M.compareEligible(recordings.filter(p => p.id).map(p => ({ id: p.id, timestamp: p.t })));
+  const pair = M.compareEligible(
+    recordings.filter((p) => p.id).map((p) => ({ id: p.id, timestamp: p.t }))
+  );
   const footer = [
     recordings.length && practice.length ? chartLegend(metric, legend) : null,
     pair ? compareLink(pair.aId, pair.bId, recordings) : null,
-  ].filter(node => node !== null);
-  return el('section', { class: 'va-trend', attrs: { 'data-block': 'progress_chart', 'aria-labelledby': 'progress-trend-title' },
+  ].filter((node) => node !== null);
+  return el('section', {
+    class: 'va-trend',
+    attrs: { 'data-block': 'progress_chart', 'aria-labelledby': 'progress-trend-title' },
     children: [
       header,
       body,
-      ...notes.map(text => el('p', { class: 'va-trend__note va-caption', text })),
+      ...notes.map((text) => el('p', { class: 'va-trend__note va-caption', text })),
       footer.length ? el('div', { class: 'va-trend__footer', children: footer }) : null,
-    ] });
+    ],
+  });
 }
 
 function toDomain(range: { lo: number; hi: number }): Domain {
@@ -138,13 +206,24 @@ function toDomain(range: { lo: number; hi: number }): Domain {
 function similarityNote(trajectory: Contracts['SimilarityTrajectory'] | null) {
   const ref = trajectory?.reference;
   const label = ref?.label ? ' (“' + ref.label + '”)' : '';
-  const reference = ref?.kind === 'speaker_reference' ? 'your saved self-reference' : 'your earliest compatible saved voice';
-  return 'Similarity to ' + reference + label + '. Higher means more alike; it is not a gender score.';
+  const reference =
+    ref?.kind === 'speaker_reference'
+      ? 'your saved self-reference'
+      : 'your earliest compatible saved voice';
+  return (
+    'Similarity to ' + reference + label + '. Higher means more alike; it is not a gender score.'
+  );
 }
 
 // "Hear Sep 1 against Oct 14": the Recordings compare of the first and latest recording in range.
 function compareLink(aId: string, bId: string, recordings: Array<TrendPoint & { id: string }>) {
-  const date = (id: string) => F.dateLabel(recordings.find(p => p.id === id)?.t) ?? '';
-  return el('a', { class: 'va-btn va-btn--quiet va-trend__compare', attrs: { href: '#' + compareArg(aId, bId) },
-    children: [icon('play', 16), el('span', { text: 'Hear ' + date(aId) + ' against ' + date(bId) })] });
+  const date = (id: string) => F.dateLabel(recordings.find((p) => p.id === id)?.t) ?? '';
+  return el('a', {
+    class: 'va-btn va-btn--quiet va-trend__compare',
+    attrs: { href: '#' + compareArg(aId, bId) },
+    children: [
+      icon('play', 16),
+      el('span', { text: 'Hear ' + date(aId) + ' against ' + date(bId) }),
+    ],
+  });
 }

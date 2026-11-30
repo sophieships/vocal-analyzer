@@ -2,22 +2,22 @@
 // studio_app_upload.mjs, studio_app_delete.mjs): a fake server, the booted shell
 // with its undo-bar clock, library and notice readers, and the case runner.
 
-import assert from "node:assert";
+import assert from 'node:assert';
 
-import { VirtualConsole } from "jsdom";
+import { VirtualConsole } from 'jsdom';
 
-import { bootAppShell, holdTimeouts, installClock } from "./app-shell.mjs";
-import { installMediaStubs } from "./media-stubs.mjs";
-import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
-import { sessionPayload, summary } from "./studio_app_fixture.mjs";
+import { bootAppShell, holdTimeouts, installClock } from './app-shell.mjs';
+import { installMediaStubs } from './media-stubs.mjs';
+import { bootBodyKey, defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
+import { sessionPayload, summary } from './studio_app_fixture.mjs';
 
 // A request body as the server would read it: JSON parsed, form fields as
 // strings with files reduced to their names.
 export function requestBody(body) {
   if (body == null) return null;
-  if (typeof body === "string") return JSON.parse(body);
+  if (typeof body === 'string') return JSON.parse(body);
   return Object.fromEntries(
-    [...body.entries()].map(([key, value]) => [key, typeof value === "string" ? value : value.name]),
+    [...body.entries()].map(([key, value]) => [key, typeof value === 'string' ? value : value.name])
   );
 }
 
@@ -39,7 +39,9 @@ export class FakeServer {
   // Hold GET /sessions/{id} until release(id) is called.
   hold(id) {
     let open;
-    const gate = new Promise((r) => { open = r; });
+    const gate = new Promise((r) => {
+      open = r;
+    });
     this.gates[id] = { gate, open };
   }
 
@@ -56,25 +58,29 @@ export class FakeServer {
   }
 
   async fetch(input, init) {
-    const url = typeof input === "string" ? input : input.url;
-    const method = (init && init.method) || "GET";
-    const path = new URL(url, "http://localhost").pathname;
+    const url = typeof input === 'string' ? input : input.url;
+    const method = (init && init.method) || 'GET';
+    const path = new URL(url, 'http://localhost').pathname;
     this.calls.push({ method, path, body: requestBody(init && init.body) });
     for (const handler of this.handlers) {
       const answer = await handler(method, path, init);
       if (answer !== undefined) return answer;
     }
-    if (method === "GET" && path === "/api/v1/sessions") {
+    if (method === 'GET' && path === '/api/v1/sessions') {
       if (this.library instanceof Error) throw this.library;
-      return jsonResponse({ items: this.library.items, errored: this.library.errored || [], next_cursor: null });
+      return jsonResponse({
+        items: this.library.items,
+        errored: this.library.errored || [],
+        next_cursor: null,
+      });
     }
     const one = path.match(/^\/api\/v1\/sessions\/([^/]+)$/);
-    if (one && method === "GET") {
+    if (one && method === 'GET') {
       const id = decodeURIComponent(one[1]);
       if (this.gates[id]) await this.gates[id].gate;
       return jsonResponse(sessionPayload(id));
     }
-    if (one && method === "DELETE") {
+    if (one && method === 'DELETE') {
       const id = decodeURIComponent(one[1]);
       if (!(this.library instanceof Error)) {
         this.library = {
@@ -84,7 +90,7 @@ export class FakeServer {
       }
       return new Response(null, { status: 204 });
     }
-    if (method === "GET") {
+    if (method === 'GET') {
       const key = bootBodyKey(url);
       if (key) return jsonResponse(defaultBootBodies()[key]);
     }
@@ -106,10 +112,17 @@ export async function drain(rounds = 10) {
 // is the time `new Date()` and Date.now() read in the page. `wide` gives the page a
 // 1280 px viewport's media queries (jsdom has none): the sidebar layouts, and the library as the
 // reading's rail from 1024 px. `origin` is the page's origin, http://localhost by default.
-export async function boot(server, storage = {}, hash = "recordings", { now, wide, origin = "http://localhost" } = {}) {
+export async function boot(
+  server,
+  storage = {},
+  hash = 'recordings',
+  { now, wide, origin = 'http://localhost' } = {}
+) {
   const virtualConsole = new VirtualConsole();
-  virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
-  virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));
+  virtualConsole.on('jsdomError', (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
+  virtualConsole.on('error', (...args) =>
+    process.stderr.write(`[console.error] ${args.map(String).join(' ')}\n`)
+  );
   const sources = [];
   const sockets = [];
   const canvasCalls = { texts: [] };
@@ -119,35 +132,44 @@ export async function boot(server, storage = {}, hash = "recordings", { now, wid
   let undoTimers;
   const dom = await bootAppShell({
     // An http origin: jsdom refuses history.replaceState on file: URLs.
-    url: origin + "/index.html#" + hash,
+    url: origin + '/index.html#' + hash,
     virtualConsole,
     beforeParse(window) {
       if (now) installClock(window, () => now);
       if (wide) {
         window.matchMedia = (query) => ({
-          matches: /min-width: (640|1024|1280)px/.test(query), media: query,
-          addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+          matches: /min-width: (640|1024|1280)px/.test(query),
+          media: query,
+          addEventListener() {},
+          removeEventListener() {},
+          addListener() {},
+          removeListener() {},
         });
       }
       window.fetch = (input, init) => server.fetch(input, init);
-      if (storage === "throws") {
-        Object.defineProperty(window, "localStorage", {
-          get() { throw new window.DOMException("storage disabled", "SecurityError"); },
+      if (storage === 'throws') {
+        Object.defineProperty(window, 'localStorage', {
+          get() {
+            throw new window.DOMException('storage disabled', 'SecurityError');
+          },
         });
       } else {
         for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
       }
       // Count every 2D-context call so a case can tell whether a canvas drew.
       window.HTMLCanvasElement.prototype.getContext = function () {
-        return new Proxy({}, {
-          get(_target, name) {
-            return (...args) => {
-              canvasCalls[name] = (canvasCalls[name] || 0) + 1;
-              if (name === "fillText") canvasCalls.texts.push(String(args[0]));
-              if (name === "measureText") return { width: String(args[0]).length * 5.4 };
-            };
-          },
-        });
+        return new Proxy(
+          {},
+          {
+            get(_target, name) {
+              return (...args) => {
+                canvasCalls[name] = (canvasCalls[name] || 0) + 1;
+                if (name === 'fillText') canvasCalls.texts.push(String(args[0]));
+                if (name === 'measureText') return { width: String(args[0]).length * 5.4 };
+              };
+            },
+          }
+        );
       };
       window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
         return { width: 720, height: 252, left: 0, right: 720, top: 0, bottom: 252 };
@@ -156,7 +178,7 @@ export async function boot(server, storage = {}, hash = "recordings", { now, wid
       window.Element.prototype.scrollIntoView = function () {};
       media = installMediaStubs(window);
       window.HTMLMediaElement.prototype.load = function () {
-        window.setTimeout(() => this.dispatchEvent(new window.Event("loadedmetadata")), 0);
+        window.setTimeout(() => this.dispatchEvent(new window.Event('loadedmetadata')), 0);
       };
       undoTimers = holdTimeouts(window, 8000);
       window.WebSocket = class {
@@ -174,25 +196,40 @@ export async function boot(server, storage = {}, hash = "recordings", { now, wid
           this.closed = false;
           sources.push(this);
         }
-        addEventListener(name, fn) { this.listeners[name] = fn; }
-        emit(name, data) { if (!this.closed && this.listeners[name]) this.listeners[name]({ data }); }
-        close() { this.closed = true; }
+        addEventListener(name, fn) {
+          this.listeners[name] = fn;
+        }
+        emit(name, data) {
+          if (!this.closed && this.listeners[name]) this.listeners[name]({ data });
+        }
+        close() {
+          this.closed = true;
+        }
       };
     },
   });
   await drain();
   const expireUndo = async () => {
     const timers = [...undoTimers.values()];
-    assert.ok(timers.length, "an undo timer is running");
+    assert.ok(timers.length, 'an undo timer is running');
     undoTimers.clear();
     timers.forEach((fire) => fire());
     await drain();
   };
-  return { window: dom.window, doc: dom.window.document, sources, sockets, canvasCalls, expireUndo, undoTimers, media };
+  return {
+    window: dom.window,
+    doc: dom.window.document,
+    sources,
+    sockets,
+    canvasCalls,
+    expireUndo,
+    undoTimers,
+    media,
+  };
 }
 
 export function undoBar(doc) {
-  const bar = doc.querySelector(".va-undo");
+  const bar = doc.querySelector('.va-undo');
   return bar && !bar.hidden ? bar : null;
 }
 
@@ -203,9 +240,14 @@ export async function setHash(window, hash) {
 
 // The library's list items in order: each row's id, or "Undo bar" for the bar standing in a row's place.
 export function libraryOrder(doc) {
-  return [...doc.querySelectorAll("#studio-library .va-rows > *")]
-    .filter((node) => !node.matches(".va-undo-slot") || undoBar(doc))
-    .map((node) => node.getAttribute("data-session-id") ?? node.getAttribute("data-errored-id") ?? (node.matches(".va-undo-slot") ? "Undo bar" : "?"));
+  return [...doc.querySelectorAll('#studio-library .va-rows > *')]
+    .filter((node) => !node.matches('.va-undo-slot') || undoBar(doc))
+    .map(
+      (node) =>
+        node.getAttribute('data-session-id') ??
+        node.getAttribute('data-errored-id') ??
+        (node.matches('.va-undo-slot') ? 'Undo bar' : '?')
+    );
 }
 
 export function libRow(doc, id) {
@@ -213,20 +255,26 @@ export function libRow(doc, id) {
 }
 // The delete prompt (Confirm delete) now open, or null.
 export function deletePrompt(doc) {
-  return [...doc.querySelectorAll('dialog[open].va-confirm')].find((d) => /^Delete /.test(d.getAttribute("aria-label"))) ?? null;
+  return (
+    [...doc.querySelectorAll('dialog[open].va-confirm')].find((d) =>
+      /^Delete /.test(d.getAttribute('aria-label'))
+    ) ?? null
+  );
 }
 // Presses the open delete prompt's Delete (or Cancel).
-export function answerDeletePrompt(doc, label = "Delete") {
+export function answerDeletePrompt(doc, label = 'Delete') {
   const prompt = deletePrompt(doc);
-  assert.ok(prompt, "the delete prompt is open");
-  const choice = [...prompt.querySelectorAll(".va-confirm__actions button")].find((b) => b.textContent === label);
+  assert.ok(prompt, 'the delete prompt is open');
+  const choice = [...prompt.querySelectorAll('.va-confirm__actions button')].find(
+    (b) => b.textContent === label
+  );
   assert.ok(choice, `the delete prompt offers ${label}`);
   choice.click();
 }
 // Presses a row's trash, which opens the delete prompt.
 export function pressTrash(doc, row) {
-  const trash = row.querySelector(".va-row__delete");
-  assert.ok(trash, "the row has its trash");
+  const trash = row.querySelector('.va-row__delete');
+  assert.ok(trash, 'the row has its trash');
   trash.click();
 }
 // Deletes a session row: its trash, then the prompt's Delete.
@@ -240,53 +288,57 @@ export function erroredRow(doc, id) {
 // The session the reading page shows: [] on the library page, during compare, or when
 // no reading is loaded. The fixture's filename is `<id>.wav`.
 export function openSessions(doc) {
-  if (doc.getElementById("dashboard").dataset.studioPage !== "report") return [];
-  if (doc.getElementById("studio-compare")) return [];
-  if (doc.getElementById("main-content").classList.contains("hidden")) return [];
-  return [doc.getElementById("reading-name").textContent.replace(/\.wav$/, "")];
+  if (doc.getElementById('dashboard').dataset.studioPage !== 'report') return [];
+  if (doc.getElementById('studio-compare')) return [];
+  if (doc.getElementById('main-content').classList.contains('hidden')) return [];
+  return [doc.getElementById('reading-name').textContent.replace(/\.wav$/, '')];
 }
 export function libraryPage(doc) {
-  return doc.getElementById("dashboard").dataset.studioPage === "library";
+  return doc.getElementById('dashboard').dataset.studioPage === 'library';
 }
 
 export function hidden(element) {
   for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
-    if (node.hidden || node.classList.contains("hidden") || node.style.display === "none") return true;
+    if (node.hidden || node.classList.contains('hidden') || node.style.display === 'none')
+      return true;
   }
   return false;
 }
 
 export function chooseFile(window, input, name) {
-  const file = new window.File(["RIFF"], name, { type: "audio/wav" });
-  Object.defineProperty(input, "files", { value: [file], configurable: true });
-  input.dispatchEvent(new window.Event("change", { bubbles: true }));
+  const file = new window.File(['RIFF'], name, { type: 'audio/wav' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
 }
 
 // The app alert and Recordings stack in display order, each as [kind, title, caption, action labels].
 export function notices(doc) {
-  return [...doc.querySelectorAll("#app-error-notice > *, #studio-notices > *")].map((node) => [
-    [...node.classList].find((c) => c.startsWith("va-notice--"))?.slice("va-notice--".length) ?? node.className,
-    node.querySelector(".va-notice__title")?.textContent ?? null,
-    node.querySelector(".va-notice__caption")?.textContent ?? null,
-    [...node.querySelectorAll("button")].map((b) => b.textContent),
+  return [...doc.querySelectorAll('#app-error-notice > *, #studio-notices > *')].map((node) => [
+    [...node.classList].find((c) => c.startsWith('va-notice--'))?.slice('va-notice--'.length) ??
+      node.className,
+    node.querySelector('.va-notice__title')?.textContent ?? null,
+    node.querySelector('.va-notice__caption')?.textContent ?? null,
+    [...node.querySelectorAll('button')].map((b) => b.textContent),
   ]);
 }
 export function showsError(doc) {
-  return notices(doc).some((n) => n[0] === "error");
+  return notices(doc).some((n) => n[0] === 'error');
 }
 
-export const TWO = { items: [summary("s1", "2026-06-02T10:00:00Z"), summary("s2", "2026-06-01T10:00:00Z")] };
+export const TWO = {
+  items: [summary('s1', '2026-06-02T10:00:00Z'), summary('s2', '2026-06-01T10:00:00Z')],
+};
 
 // Runs the named case from `cases` and prints "OK", or prints the failure and
 // exits non-zero. Each entry script passes its own CASES table.
 export function runCase(cases, name) {
   if (!cases[name]) {
-    process.stderr.write(`usage: node <harness>.mjs <${Object.keys(cases).join("|")}>\n`);
+    process.stderr.write(`usage: node <harness>.mjs <${Object.keys(cases).join('|')}>\n`);
     process.exit(2);
   }
   cases[name]()
     .then(() => {
-      process.stdout.write("OK\n");
+      process.stdout.write('OK\n');
       process.exit(0);
     })
     .catch((err) => {

@@ -25,7 +25,6 @@ import * as T from './transcript-rows-logic';
 /** Rows a phone shows before "Show all N rows", a "No words" row counting as half. */
 const PHONE_ROWS = 6;
 
-
 type Report = Pick<AnalysisReport, 'transcript' | 'timeline' | 'targets'>;
 
 export class TranscriptRows {
@@ -57,28 +56,37 @@ export class TranscriptRows {
       views: () => this._rows,
       result: () => this._result,
       render: () => this._render(),
-      redraw: index => this._redraw(index),
-      seek: time => this._seekFromPress(time, false),
+      redraw: (index) => this._redraw(index),
+      seek: (time) => this._seekFromPress(time, false),
     });
-    host.addEventListener('click', event => {
+    host.addEventListener('click', (event) => {
       const target = event.target as Element;
       const time = target.closest<HTMLElement>('.va-trow__time');
-      if (time) { this._seekFromPress(parseFloat(time.dataset.start ?? ''), true); return; }
+      if (time) {
+        this._seekFromPress(parseFloat(time.dataset.start ?? ''), true);
+        return;
+      }
       if (this.editing.click(event)) return;
       const start = parseFloat(target.closest<HTMLElement>('.va-trow__word')?.dataset.start ?? '');
       if (!isNaN(start)) this._seekFromPress(start, false);
     });
-    host.addEventListener('keydown', event => this._step(event));
+    host.addEventListener('keydown', (event) => this._step(event));
   }
 
   /** Whether the recording is playing: "Follow playback" shows only then. */
-  setPlaying(on: boolean) { this._follow.setPlaying(on); }
+  setPlaying(on: boolean) {
+    this._follow.setPlaying(on);
+  }
 
   /** On a phone, the band of the screen the page keeps the playing line in, or null while the page does not follow (reading-unit.ts). */
-  setFollowBand(band: () => FollowBand | null) { this._follow.setBand(band); }
+  setFollowBand(band: () => FollowBand | null) {
+    this._follow.setBand(band);
+  }
 
   /** Hears the rows each time they render: the report's words, or the person's stored words in their place. */
-  onRows(fn: (rows: T.TranscriptRow[]) => void) { this._onRows = fn; }
+  onRows(fn: (rows: T.TranscriptRow[]) => void) {
+    this._onRows = fn;
+  }
 
   /** Renders a report's rows, or clears the section when it has no words and no wordless stretch. */
   setData(result: Report | null | undefined) {
@@ -94,7 +102,10 @@ export class TranscriptRows {
     const result = this._result;
     const rows = result ? T.transcriptRows(result, this.editing.words(result)) : [];
     this._onRows?.(rows);
-    if (!result || !rows.length) { this.clear(); return; }
+    if (!result || !rows.length) {
+      this.clear();
+      return;
+    }
     const focus = this._focus();
     this._playing = null;
     this._current = null;
@@ -104,12 +115,27 @@ export class TranscriptRows {
     this._rows = rows.map((row, i) => this._rowView(row, i));
     const collapsed = this._shown < rows.length && !this._expanded && !this.editing.touchEditing;
     const previous = this._list;
-    const list = el('ol', { class: 'va-transcript__rows', attrs: { 'aria-label': 'Phrases' }, children: this._rows.map(view => view.node) });
+    const list = el('ol', {
+      class: 'va-transcript__rows',
+      attrs: { 'aria-label': 'Phrases' },
+      children: this._rows.map((view) => view.node),
+    });
     if (collapsed) list.dataset.collapsed = '';
     this._list = list;
-    const showAll = collapsed ? button({ label: 'Show all ' + rows.length + ' rows', kind: 'secondary', onPress: () => this._expand() }) : null;
+    const showAll = collapsed
+      ? button({
+          label: 'Show all ' + rows.length + ' rows',
+          kind: 'secondary',
+          onPress: () => this._expand(),
+        })
+      : null;
     showAll?.classList.add('va-transcript__all');
-    const header = sectionHeader({ title: 'Transcript', id: 'transcript-title', caption: this.editing.caption(rows), controls: this.editing.controls() });
+    const header = sectionHeader({
+      title: 'Transcript',
+      id: 'transcript-title',
+      caption: this.editing.caption(rows),
+      controls: this.editing.controls(),
+    });
     this._host.toggleAttribute('data-editing', this.editing.touchEditing);
     this._host.replaceChildren(header, list, this._follow.pill, ...(showAll ? [showAll] : []));
     this._follow.setList(list);
@@ -124,9 +150,12 @@ export class TranscriptRows {
   _focus(): () => void {
     const active = document.activeElement as HTMLElement | null;
     if (!active || active === document.body || !this._host.contains(active)) return () => {};
-    const row = this._rows.find(view => view.node.contains(active))?.row;
+    const row = this._rows.find((view) => view.node.contains(active))?.row;
     return () => {
-      if (!row) { if (active.isConnected) active.focus({ preventScroll: true }); return; }
+      if (!row) {
+        if (active.isConnected) active.focus({ preventScroll: true });
+        return;
+      }
       const view = this._rowAt((row.start + row.end) / 2);
       view?.node.querySelector<HTMLElement>('.va-trow__time')?.focus({ preventScroll: true });
     };
@@ -134,26 +163,55 @@ export class TranscriptRows {
 
   _rowView(row: T.TranscriptRow, index: number): RowView {
     const range = clockSpan(row.start, row.end);
-    const time = el('button', { class: 'va-trow__time', text: range,
-      attrs: { type: 'button', 'data-start': row.start, 'aria-label': 'Play ' + range } });
+    const time = el('button', {
+      class: 'va-trow__time',
+      text: range,
+      attrs: { type: 'button', 'data-start': row.start, 'aria-label': 'Play ' + range },
+    });
     const pct = row.inBand === null ? null : Math.round(row.inBand * 100);
     const fill = el('span', { class: 'va-trow__fill' });
     if (pct !== null) fill.style.width = pct + '%';
-    const share = el('span', { class: 'va-trow__share', children: pct === null ? [] : [
-      el('span', { class: 'va-trow__pct', text: pct + '% inside' }),
-      el('span', { class: 'va-trow__bar', attrs: { 'aria-hidden': 'true' }, children: [fill] }),
-    ] });
+    const share = el('span', {
+      class: 'va-trow__share',
+      children:
+        pct === null
+          ? []
+          : [
+              el('span', { class: 'va-trow__pct', text: pct + '% inside' }),
+              el('span', {
+                class: 'va-trow__bar',
+                attrs: { 'aria-hidden': 'true' },
+                children: [fill],
+              }),
+            ],
+    });
     const shown = this.editing.shown(row, index);
-    const words = shown.words.map(word => el('span', {
-      class: 'va-trow__word' + (word.outside && !this._plain ? ' is-outside' : '') + (word.changed ? ' is-changed' : '') + (word.unsure ? ' is-unsure' : ''),
-      text: word.text, attrs: { 'data-start': word.start },
-    }));
+    const words = shown.words.map((word) =>
+      el('span', {
+        class:
+          'va-trow__word' +
+          (word.outside && !this._plain ? ' is-outside' : '') +
+          (word.changed ? ' is-changed' : '') +
+          (word.unsure ? ' is-unsure' : ''),
+        text: word.text,
+        attrs: { 'data-start': word.start },
+      })
+    );
     const text = !shown.words.length
       ? el('p', { class: 'va-trow__words va-trow__words--none', text: 'No words' })
-      : el('p', { class: 'va-trow__words', children: words.flatMap((node, i) => (i && !shown.words[i].joins_previous ? [document.createTextNode(' '), node] : [node])) });
+      : el('p', {
+          class: 'va-trow__words',
+          children: words.flatMap((node, i) =>
+            i && !shown.words[i].joins_previous ? [document.createTextNode(' '), node] : [node]
+          ),
+        });
     this.editing.decorate(text);
     // A collapsed phone list hides the rows past the first it shows.
-    const node = el('li', { class: 'va-trow', attrs: { 'data-kind': row.kind, ...(index >= this._shown ? { 'data-beyond': '' } : {}) }, children: [time, share, text] });
+    const node = el('li', {
+      class: 'va-trow',
+      attrs: { 'data-kind': row.kind, ...(index >= this._shown ? { 'data-beyond': '' } : {}) },
+      children: [time, share, text],
+    });
     // Whisper's words, or words typed and not yet saved, are not the row's: playback marks the row alone.
     return { row, node, words: shown.marked ? words : [] };
   }
@@ -162,12 +220,18 @@ export class TranscriptRows {
   _redraw(index: number) {
     const old = this._rows[index];
     if (!old) return;
-    const focused = old.node.contains(document.activeElement) && document.activeElement?.matches('.va-trow__time');
+    const focused =
+      old.node.contains(document.activeElement) &&
+      document.activeElement?.matches('.va-trow__time');
     const view = this._rowView(old.row, index);
     old.node.replaceWith(view.node);
-    if (this._playing === old) { this._playing = null; this._current = null; }
+    if (this._playing === old) {
+      this._playing = null;
+      this._current = null;
+    }
     this._rows[index] = view;
-    if (focused) view.node.querySelector<HTMLElement>('.va-trow__time')?.focus({ preventScroll: true });
+    if (focused)
+      view.node.querySelector<HTMLElement>('.va-trow__time')?.focus({ preventScroll: true });
     if (this._time >= 0) this._mark(this._time, false);
   }
 
@@ -190,7 +254,11 @@ export class TranscriptRows {
   // keeps its place while the seek marks it, and following goes on from the next line.
   _seekFromPress(time: number, play: boolean) {
     this._pressing = true;
-    try { this._seek?.(time, play); } finally { this._pressing = false; }
+    try {
+      this._seek?.(time, play);
+    } finally {
+      this._pressing = false;
+    }
   }
 
   _mark(time: number, follow: boolean) {
@@ -200,7 +268,13 @@ export class TranscriptRows {
       view?.node.classList.add('is-playing');
       this._playing = view;
       // A collapsed phone list opens when playback reaches a hidden row.
-      if (view && follow && this._list?.dataset.collapsed !== undefined && this._rows.indexOf(view) >= this._shown) this._expand();
+      if (
+        view &&
+        follow &&
+        this._list?.dataset.collapsed !== undefined &&
+        this._rows.indexOf(view) >= this._shown
+      )
+        this._expand();
     }
     const index = view ? spokenWord(view.row.words, time) : -1;
     const word = view?.words[index] ?? null;
@@ -209,17 +283,23 @@ export class TranscriptRows {
       word?.classList.add('is-current');
       this._current = word;
     }
-    this._follow.track(view?.node ?? null, word ?? view?.node ?? null, view?.row.start ?? 0, follow);
+    this._follow.track(
+      view?.node ?? null,
+      word ?? view?.node ?? null,
+      view?.row.start ?? 0,
+      follow
+    );
   }
 
   // ↑ and ↓ with focus in the list move to the phrase before or after the focused one, or the playing one.
   _step(event: KeyboardEvent) {
     const down = event.key === 'ArrowDown';
-    if ((!down && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if ((!down && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey)
+      return;
     const target = event.target as HTMLElement;
     if (!this._list?.contains(target) || typing(target)) return;
     event.preventDefault();
-    const from = this._rows.findIndex(view => view.node === target.closest('.va-trow'));
+    const from = this._rows.findIndex((view) => view.node === target.closest('.va-trow'));
     const index = from >= 0 ? from : this._playing ? this._rows.indexOf(this._playing) : -1;
     const next = this._rows[down ? index + 1 : Math.max(0, index - 1)];
     if (!next) return;
@@ -254,5 +334,7 @@ export class TranscriptRows {
   }
 
   /** Hears a seek from the rows: a word's or a row's start, `play` when the row's time was pressed. */
-  onSeek(fn: (time: number, play: boolean) => void) { this._seek = fn; }
+  onSeek(fn: (time: number, play: boolean) => void) {
+    this._seek = fn;
+  }
 }

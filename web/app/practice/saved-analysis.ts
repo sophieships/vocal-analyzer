@@ -45,7 +45,7 @@ let followed: SavedFollow | null = null;
 export function startupStatus(msg: string) {
   const state = followed?.machine.get();
   return state?.kind === 'analyzing' && state.waits
-    ? msg + " The take will start when the running analysis finishes."
+    ? msg + ' The take will start when the running analysis finishes.'
     : msg;
 }
 
@@ -70,13 +70,18 @@ async function refreshSavedAnalysisLists() {
   try {
     await studioLibrary?.refresh();
   } catch (err) {
-    console.warn("Practice saved-analysis Recordings refresh failed", err);
+    console.warn('Practice saved-analysis Recordings refresh failed', err);
   }
 }
 
 // Recordings lists the take from Save, and #recordings/<id> opens its panel until the reading is ready.
 function openRecordings(jobId: string) {
-  return { label: "Open in Recordings", onPress: () => { window.location.hash = "recordings/" + jobId; } };
+  return {
+    label: 'Open in Recordings',
+    onPress: () => {
+      window.location.hash = 'recordings/' + jobId;
+    },
+  };
 }
 
 // A scope's effects. `follow`: the page's upload queue follows the job on the one event stream
@@ -84,12 +89,19 @@ function openRecordings(jobId: string) {
 // `read`: one read of the take's session. `audio`: the card's player plays the recording until
 // the scope ends.
 function effects(host: SavedFollowHost, jobId: string, name: string, player: CardPlayer) {
-  return function enter(_state: SavedState, scope: string, { signal, dispatch }: Effects<SavedEvent>) {
+  return function enter(
+    _state: SavedState,
+    scope: string,
+    { signal, dispatch }: Effects<SavedEvent>
+  ) {
     if (scope === 'read') {
-      application.getSession(jobId).then(session => dispatch({ type: 'read', session, away: host.away() }), (error: unknown) => {
-        console.warn("Practice could not read the saved take's result", error);
-        dispatch({ type: 'unread' });
-      });
+      application.getSession(jobId).then(
+        (session) => dispatch({ type: 'read', session, away: host.away() }),
+        (error: unknown) => {
+          console.warn("Practice could not read the saved take's result", error);
+          dispatch({ type: 'unread' });
+        }
+      );
       return;
     }
     if (scope === 'audio') {
@@ -99,27 +111,35 @@ function effects(host: SavedFollowHost, jobId: string, name: string, player: Car
     // In the browser build one acoustic worker serves both analysis and live capture, and a live
     // take is granted the worker only when the running analysis finishes; the native server runs
     // the two independently.
-    application.getCapabilities().then(caps => dispatch({ type: 'waits', waits: caps.environment === "browser" }), (error: unknown) => {
-      console.warn("Practice could not read the application capabilities", error);
-    });
-    const stop = uploadQueue.subscribe(event => {
-      if (event.type === "changed" || event.id !== jobId) return;
+    application.getCapabilities().then(
+      (caps) => dispatch({ type: 'waits', waits: caps.environment === 'browser' }),
+      (error: unknown) => {
+        console.warn('Practice could not read the application capabilities', error);
+      }
+    );
+    const stop = uploadQueue.subscribe((event) => {
+      if (event.type === 'changed' || event.id !== jobId) return;
       const entry = uploadQueue.jobs.get(jobId);
-      if (event.type === "progress") {
+      if (event.type === 'progress') {
         // After a lost stream the queue asks the job's status before the row says anything.
         if (entry?.checking) dispatch({ type: 'checking' });
-        else if (entry) dispatch({ type: 'progress', phase: entry.phase ?? "analyzing", fraction: entry.fraction ?? 0 });
+        else if (entry)
+          dispatch({
+            type: 'progress',
+            phase: entry.phase ?? 'analyzing',
+            fraction: entry.fraction ?? 0,
+          });
         return;
       }
-      if (event.type === "done") {
+      if (event.type === 'done') {
         void refreshSavedAnalysisLists();
         dispatch({ type: 'done' });
-      } else if (event.type === "failed") {
-        if (entry?.code === "CONNECTION_LOST") dispatch({ type: 'ended', outcome: 'unchecked' });
-        else if (entry?.code === "JOB_GONE") dispatch({ type: 'ended', outcome: 'gone' });
+      } else if (event.type === 'failed') {
+        if (entry?.code === 'CONNECTION_LOST') dispatch({ type: 'ended', outcome: 'unchecked' });
+        else if (entry?.code === 'JOB_GONE') dispatch({ type: 'ended', outcome: 'gone' });
         else {
           // Keep the server's diagnostic rather than dropping it behind the generic notice.
-          console.warn("Practice saved-analysis failed", entry?.code, entry?.message);
+          console.warn('Practice saved-analysis failed', entry?.code, entry?.message);
           dispatch({ type: 'ended', outcome: 'failed' });
         }
       }
@@ -128,7 +148,7 @@ function effects(host: SavedFollowHost, jobId: string, name: string, player: Car
     try {
       uploadQueue.adopt(jobId, name);
     } catch (error) {
-      console.warn("Practice saved-analysis watcher could not attach", error);
+      console.warn('Practice saved-analysis watcher could not attach', error);
       dispatch({ type: 'ended', outcome: 'unchecked' });
     }
   };
@@ -137,7 +157,10 @@ function effects(host: SavedFollowHost, jobId: string, name: string, player: Car
 async function playAudio(jobId: string, player: CardPlayer, signal: AbortSignal) {
   try {
     const artifact = await application.sessionAudio(jobId, signal);
-    if (signal.aborted) { artifact.release(); return; }
+    if (signal.aborted) {
+      artifact.release();
+      return;
+    }
     await player.attach(artifact, signal);
   } catch (error) {
     if (!signal.aborted) console.warn("Practice could not load the saved take's audio", error);
@@ -147,9 +170,19 @@ async function playAudio(jobId: string, player: CardPlayer, signal: AbortSignal)
 // The Save's notice at the top of Practice's content column: one notice for this subject, updated
 // in place while the analysis runs and replaced by its outcome. It never takes focus; a
 // replacement keeps focus on its action. `focus`: the replaced Save's notice had focus.
-function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow['machine'], player: CardPlayer, focus: boolean) {
+function savedNotice(
+  host: SavedFollowHost,
+  jobId: string,
+  machine: SavedFollow['machine'],
+  player: CardPlayer,
+  focus: boolean
+) {
   const { ui } = host;
-  const dismiss = { label: "Dismiss", kind: "quiet" as const, onPress: () => machine.dispatch({ type: 'dismiss' }) };
+  const dismiss = {
+    label: 'Dismiss',
+    kind: 'quiet' as const,
+    onPress: () => machine.dispatch({ type: 'dismiss' }),
+  };
   let node: HTMLElement | null = null;
   // The card's body, filled in place by Retry and by a change of unit.
   let body: HTMLElement | null = null;
@@ -167,14 +200,23 @@ function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow[
     if (hadFocus) next.querySelector<HTMLElement>('.va-notice__actions button')?.focus();
   }
   function progress(fraction: number, caption: string) {
-    if (node?.classList.contains("va-notice--progress")) {
+    if (node?.classList.contains('va-notice--progress')) {
       setNoticeProgress(node, fraction, caption);
       return;
     }
-    put(notice({ kind: "progress", title: "Analyzing your take", caption, fraction, actions: [openRecordings(jobId), dismiss] }));
+    put(
+      notice({
+        kind: 'progress',
+        title: 'Analyzing your take',
+        caption,
+        fraction,
+        actions: [openRecordings(jobId), dismiss],
+      })
+    );
   }
   function content(state: Extract<SavedState, { kind: 'card' | 'unread' }>) {
-    return state.kind === 'card' ? savedResonance(state.session, host.unit())
+    return state.kind === 'card'
+      ? savedResonance(state.session, host.unit())
       : savedResonanceFailed(() => machine.dispatch({ type: 'retry' }));
   }
   // The card replaces the progress notice whole, so it is announced once with its value; Retry
@@ -183,13 +225,21 @@ function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow[
     if (!body) {
       const slot = el('div', { class: 'va-saved-card__resonance', children: [content(state)] });
       const children = state.kind === 'card' ? [slot, player.root] : [slot];
-      put(notice({ kind: "finished", title: "The full reading is ready", body: el('div', { class: 'va-saved-card', children }),
-        actions: [openRecordings(jobId), dismiss] }));
+      put(
+        notice({
+          kind: 'finished',
+          title: 'The full reading is ready',
+          body: el('div', { class: 'va-saved-card', children }),
+          actions: [openRecordings(jobId), dismiss],
+        })
+      );
       body = slot;
       return;
     }
     if (state.kind === 'unread' && state.retrying) {
-      body.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      body.querySelectorAll('button').forEach((b) => {
+        b.disabled = true;
+      });
       return;
     }
     // A card already drawn changes only when Practice is left or shown again; its player follows.
@@ -198,28 +248,59 @@ function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow[
     const next = content(state);
     body.replaceChildren(next);
     if (state.kind === 'card') body.after(player.root);
-    if (hadFocus) (next.querySelector('button') ?? node!.querySelector<HTMLElement>('.va-notice__actions button'))?.focus();
+    if (hadFocus)
+      (
+        next.querySelector('button') ??
+        node!.querySelector<HTMLElement>('.va-notice__actions button')
+      )?.focus();
   }
 
   function render(state: SavedState) {
     switch (state.kind) {
       case 'analyzing':
         if (!state.shown) put(null);
-        else progress(state.fraction, state.checking ? "Checking how the analysis is going…" : jobStepText(state.phase));
+        else
+          progress(
+            state.fraction,
+            state.checking ? 'Checking how the analysis is going…' : jobStepText(state.phase)
+          );
         return;
       // The progress notice stays until the take's result is read.
-      case 'reading': return;
+      case 'reading':
+        return;
       case 'card':
       case 'unread':
         card(state);
         return;
       case 'ended':
-        if (state.outcome === 'failed') put(notice({ kind: "error", title: "The full analysis failed", caption: "Your practice summary is saved.",
-          actions: [openRecordings(jobId), dismiss] }));
-        else if (state.outcome === 'unchecked') put(notice({ kind: "warning", title: "Couldn't check the full analysis",
-          caption: "Your practice summary is saved. Reload to check the analysis in Recordings.", actions: [openRecordings(jobId), dismiss] }));
-        else put(notice({ kind: "warning", title: "The full analysis is no longer available",
-          caption: "Your practice summary is saved.", actions: [dismiss] }));
+        if (state.outcome === 'failed')
+          put(
+            notice({
+              kind: 'error',
+              title: 'The full analysis failed',
+              caption: 'Your practice summary is saved.',
+              actions: [openRecordings(jobId), dismiss],
+            })
+          );
+        else if (state.outcome === 'unchecked')
+          put(
+            notice({
+              kind: 'warning',
+              title: "Couldn't check the full analysis",
+              caption:
+                'Your practice summary is saved. Reload to check the analysis in Recordings.',
+              actions: [openRecordings(jobId), dismiss],
+            })
+          );
+        else
+          put(
+            notice({
+              kind: 'warning',
+              title: 'The full analysis is no longer available',
+              caption: 'Your practice summary is saved.',
+              actions: [dismiss],
+            })
+          );
         return;
       case 'hidden':
         put(null);
@@ -227,7 +308,8 @@ function savedNotice(host: SavedFollowHost, jobId: string, machine: SavedFollow[
   }
   function redraw() {
     const state = machine.get();
-    if (state.kind === 'card' && body) body.replaceChildren(savedResonance(state.session, host.unit()));
+    if (state.kind === 'card' && body)
+      body.replaceChildren(savedResonance(state.session, host.unit()));
   }
   return { render, redraw, focused: () => !!node && node.contains(document.activeElement) };
 }

@@ -23,30 +23,49 @@ export interface TransportFrame {
  * `clock` writes seconds as m:ss; `onPress` gets the click, whose detail counts a double click;
  * `settings` is the control at the right end.
  */
-export function transport(props: { clock(seconds: number): string; onPress(event: MouseEvent): void; settings: HTMLElement }) {
+export function transport(props: {
+  clock(seconds: number): string;
+  onPress(event: MouseEvent): void;
+  settings: HTMLElement;
+}) {
   const title = el('span', { class: 'va-transport__title', text: 'Ready' });
   // The caption is announced: the state's line, or a message the host writes into it.
   const caption = el('p', { class: 'va-transport__caption', attrs: { role: 'status' } });
   const time = el('span', { class: 'va-transport__time', attrs: { hidden: '' } });
   const band = el('span', { class: 'va-transport__band', attrs: { hidden: '' } });
-  const disc = el('span', { class: 'va-transport__disc', attrs: { 'aria-hidden': 'true' }, children: [icon('mic', 24)] });
+  const disc = el('span', {
+    class: 'va-transport__disc',
+    attrs: { 'aria-hidden': 'true' },
+    children: [icon('mic', 24)],
+  });
   const label = el('span', { class: 'va-transport__label', text: 'Start' });
-  const button = el('button', { class: 'va-transport__circle', attrs: { type: 'button' },
-    on: { click: event => props.onPress(event as MouseEvent) }, children: [disc, label] });
+  const button = el('button', {
+    class: 'va-transport__circle',
+    attrs: { type: 'button' },
+    on: { click: (event) => props.onPress(event as MouseEvent) },
+    children: [disc, label],
+  });
   const device = el('span', { class: 'va-transport__device', attrs: { hidden: '' } });
   const word = el('span', { class: 'va-transport__word', attrs: { hidden: '' } });
   const fill = el('span', { class: 'va-transport__fill' });
-  const meter = el('span', { class: 'va-transport__level', attrs: { 'aria-hidden': 'true', hidden: '' }, children: [fill] });
+  const meter = el('span', {
+    class: 'va-transport__level',
+    attrs: { 'aria-hidden': 'true', hidden: '' },
+    children: [fill],
+  });
   props.settings.classList.add('va-transport__settings');
-  const root = el('div', { class: 'va-transport', children: [
-    el('div', { class: 'va-transport__left', children: [title, time, band, caption] }),
-    button,
-    el('div', { class: 'va-transport__right', children: [device, word, meter, props.settings] }),
-  ] });
+  const root = el('div', {
+    class: 'va-transport',
+    children: [
+      el('div', { class: 'va-transport__left', children: [title, time, band, caption] }),
+      button,
+      el('div', { class: 'va-transport__right', children: [device, word, meter, props.settings] }),
+    ],
+  });
   let running = false;
   let idleLabel = 'Start';
   // Try again's circle turns back; Start's is the microphone.
-  const idleIcon = (): 'mic' | 'rotate-ccw' => idleLabel === 'Try again' ? 'rotate-ccw' : 'mic';
+  const idleIcon = (): 'mic' | 'rotate-ccw' => (idleLabel === 'Try again' ? 'rotate-ccw' : 'mic');
   let lead = '';
   // The caption's text as this component last wrote it; anything else there is the host's message.
   let written = '';
@@ -60,7 +79,9 @@ export function transport(props: { clock(seconds: number): string; onPress(event
     if (fill.style.width !== width) fill.style.width = width;
   }
   return {
-    root, button, caption,
+    root,
+    button,
+    caption,
     /** Running shows Stop; otherwise the circle reads its idle label. */
     setRunning(next: boolean) {
       if (next === running) return;

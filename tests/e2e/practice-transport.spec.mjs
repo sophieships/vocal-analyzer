@@ -4,19 +4,32 @@
 // browsers.mjs), so the take stays armed.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, agreeToRuntimeDownload } from './releases.mjs';
+import {
+  assembleRelease,
+  chooseFeminineReference,
+  chooseTakeSetting,
+  openTakeSettings,
+  site,
+  agreeToRuntimeDownload,
+} from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
-test.afterAll(async () => { await server?.close(); });
-test.beforeEach(async ({ context }) => { await playTone(context, [[0, 1]]); });
+test.beforeAll(async () => {
+  server = await site(await assembleRelease({ pyodide: true }));
+});
+test.afterAll(async () => {
+  await server?.close();
+});
+test.beforeEach(async ({ context }) => {
+  await playTone(context, [[0, 1]]);
+});
 
-const transport = page => page.locator('#practice-view .va-transport');
-const title = page => transport(page).locator('.va-transport__title');
-const caption = page => transport(page).locator('.va-transport__caption');
+const transport = (page) => page.locator('#practice-view .va-transport');
+const title = (page) => transport(page).locator('.va-transport__title');
+const caption = (page) => transport(page).locator('.va-transport__caption');
 
 async function openPractice(page) {
   await skipWithoutFileSystem(page, server.url);
@@ -31,7 +44,10 @@ async function startIntoSilence(page) {
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
 }
 
-test('on a desktop the transport reads Ready, Take settings holds the three sections, and a silent take waits', async ({ page, browserName }) => {
+test('on a desktop the transport reads Ready, Take settings holds the three sections, and a silent take waits', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
   await page.setViewportSize({ width: 1280, height: 800 });
   await openPractice(page);
@@ -40,9 +56,14 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
   await expect(transport(page).locator('.va-transport__label')).toHaveText('Start');
 
   const sheet = await openTakeSettings(page);
-  for (const group of ['Feedback', 'Show']) await expect(sheet.getByRole('group', { name: group })).toBeVisible();
+  for (const group of ['Feedback', 'Show'])
+    await expect(sheet.getByRole('group', { name: group })).toBeVisible();
   await expect(sheet.getByRole('combobox', { name: 'Microphone' })).toBeVisible();
-  await expect(sheet.getByText('Guide shows the number, your band and the trace while you speak. You can change this during a take.')).toBeVisible();
+  await expect(
+    sheet.getByText(
+      'Guide shows the number, your band and the trace while you speak. You can change this during a take.'
+    )
+  ).toBeVisible();
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
   await chooseTakeSetting(page, 'Feedback', 'Glance');
@@ -59,8 +80,14 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
   await expect(pitch.locator('.va-band-line__edit')).toBeHidden();
   // Settings stays on a desktop during the take; Show and Microphone wait for it to end.
   const during = await openTakeSettings(page);
-  await expect(during.getByRole('group', { name: 'Feedback' }).getByRole('button', { name: 'Blind', exact: true })).toBeEnabled();
-  await expect(during.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Both', exact: true })).toBeDisabled();
+  await expect(
+    during
+      .getByRole('group', { name: 'Feedback' })
+      .getByRole('button', { name: 'Blind', exact: true })
+  ).toBeEnabled();
+  await expect(
+    during.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Both', exact: true })
+  ).toBeDisabled();
   await expect(during.getByRole('combobox', { name: 'Microphone' })).toBeDisabled();
   await during.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
@@ -70,16 +97,20 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
 // At 1920 x 1080 Idle has the running layout (#1298): the page spans the width inside the 64 px
 // inset, pitch two thirds and resonance one third, both plots drawn empty and level, running to
 // the foot of the window, with the band line at the end of pitch's name row.
-test('at 1920 px Idle draws both plots empty, level and to the foot of the window', async ({ page, browserName }) => {
+test('at 1920 px Idle draws both plots empty, level and to the foot of the window', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openPractice(page);
   await chooseTakeSetting(page, 'Show', 'Both');
-  const gauge = metric => page.locator(`#practice-view .va-gauge[data-metric="${metric}"]`);
+  const gauge = (metric) => page.locator(`#practice-view .va-gauge[data-metric="${metric}"]`);
   await expect(gauge('pitch')).toHaveAttribute('data-phase', 'idle');
   await expect(gauge('pitch').locator('.lg-plot')).toBeVisible();
   await expect(gauge('pitch').locator('.va-status-pill')).toBeHidden();
-  const plots = async () => Promise.all(['pitch', 'resonance'].map(m => gauge(m).locator('.lg-plot').boundingBox()));
+  const plots = async () =>
+    Promise.all(['pitch', 'resonance'].map((m) => gauge(m).locator('.lg-plot').boundingBox()));
   const [pitch, resonance] = await plots();
   const bar = await transport(page).boundingBox();
   expect(pitch.x).toBe(240 + 64);
@@ -91,7 +122,10 @@ test('at 1920 px Idle draws both plots empty, level and to the foot of the windo
   expect(bar.y - (pitch.y + pitch.height)).toBeLessThan(80);
   // The transport ends at the window's foot (the browser build's license links sit under it).
   expect(bar.y + bar.height).toBeCloseTo(1080, 0);
-  const [name, band] = await Promise.all([gauge('pitch').locator('.lg-name').boundingBox(), gauge('pitch').locator('.va-band-line').boundingBox()]);
+  const [name, band] = await Promise.all([
+    gauge('pitch').locator('.lg-name').boundingBox(),
+    gauge('pitch').locator('.va-band-line').boundingBox(),
+  ]);
   expect(band.y).toBeLessThan(name.y + name.height);
   expect(band.x + band.width).toBeCloseTo(pitch.x + pitch.width, 0);
   // Armed, the plots stay level and keep the window's height.
@@ -105,20 +139,29 @@ test('at 1920 px Idle draws both plots empty, level and to the foot of the windo
 
 // Pitch alone spans the page, so its band line follows the name instead of ending the row, and the
 // placeholder keeps the frame's size (#1298).
-test('at 1920 px with pitch alone the band line sits beside the name', async ({ page, browserName }) => {
+test('at 1920 px with pitch alone the band line sits beside the name', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openPractice(page);
   await chooseTakeSetting(page, 'Show', 'Pitch');
   const gauge = page.locator('#practice-view .va-gauge[data-metric="pitch"]');
   await expect(gauge).toHaveAttribute('data-phase', 'idle');
-  const [name, band] = await Promise.all([gauge.locator('.lg-name').boundingBox(), gauge.locator('.va-band-line').boundingBox()]);
+  const [name, band] = await Promise.all([
+    gauge.locator('.lg-name').boundingBox(),
+    gauge.locator('.va-band-line').boundingBox(),
+  ]);
   expect(band.x).toBeGreaterThan(name.x + name.width);
   expect(band.x - (name.x + name.width)).toBeLessThan(64);
   expect(band.y).toBeLessThan(name.y + name.height);
 });
 
-test("at 1920 px Idle draws resonance's placeholder at 48 px with a 16 px unit", async ({ page, browserName }) => {
+test("at 1920 px Idle draws resonance's placeholder at 48 px with a 16 px unit", async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openPractice(page);
@@ -128,7 +171,10 @@ test("at 1920 px Idle draws resonance's placeholder at 48 px with a 16 px unit",
   await expect(resonance.locator('.lg-unit')).toHaveCSS('font-size', '16px');
 });
 
-test('on a phone the transport sits on the first screen with Settings beside Start, and the docked bar says 0:00 while it waits', async ({ page, browserName }) => {
+test('on a phone the transport sits on the first screen with Settings beside Start, and the docked bar says 0:00 while it waits', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
   await page.setViewportSize({ width: 390, height: 844 });
   await openPractice(page);

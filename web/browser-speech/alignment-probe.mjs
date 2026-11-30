@@ -16,10 +16,22 @@ const files = new Map([
   ['/jfk.wav', resolve(here, 'fixtures/jfk.wav')],
 ]);
 const server = createServer(async (req, res) => {
-  res.setHeader('Content-Type', req.url.endsWith('.wasm') ? 'application/wasm' : req.url.endsWith('.mjs') ? 'text/javascript' : 'application/octet-stream');
-  if (req.url === '/') { res.setHeader('Content-Type', 'text/html'); res.end('<title>Alignment candidate probe</title>'); }
-  else if (files.has(req.url)) res.end(await readFile(files.get(req.url)));
-  else { res.statusCode = 404; res.end(); }
+  res.setHeader(
+    'Content-Type',
+    req.url.endsWith('.wasm')
+      ? 'application/wasm'
+      : req.url.endsWith('.mjs')
+        ? 'text/javascript'
+        : 'application/octet-stream'
+  );
+  if (req.url === '/') {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<title>Alignment candidate probe</title>');
+  } else if (files.has(req.url)) res.end(await readFile(files.get(req.url)));
+  else {
+    res.statusCode = 404;
+    res.end();
+  }
 });
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
 const browser = await chromium.launch({ headless: true });
@@ -43,12 +55,24 @@ try {
     const worker = new Worker(url, { type: 'module' });
     try {
       return await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('Alignment exceeded 30 second probe limit')), 30_000);
-        worker.onmessage = ({data}) => { clearTimeout(timeout); data.error ? reject(new Error(data.error)) : resolve(data); };
-        worker.onerror = ({message}) => { clearTimeout(timeout); reject(new Error(message)); };
+        const timeout = setTimeout(
+          () => reject(new Error('Alignment exceeded 30 second probe limit')),
+          30_000
+        );
+        worker.onmessage = ({ data }) => {
+          clearTimeout(timeout);
+          data.error ? reject(new Error(data.error)) : resolve(data);
+        };
+        worker.onerror = ({ message }) => {
+          clearTimeout(timeout);
+          reject(new Error(message));
+        };
         worker.postMessage({ samples, transcript });
       });
-    } finally { worker.terminate(); URL.revokeObjectURL(url); }
+    } finally {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    }
   }, transcript);
   assert.ok(result.phones.length > 30);
   let previousEnd = 0;
@@ -57,4 +81,7 @@ try {
     previousEnd = phone.end;
   }
   console.log(JSON.stringify({ browser: browser.version(), transcript, ...result }, null, 2));
-} finally { await browser.close(); server.close(); }
+} finally {
+  await browser.close();
+  server.close();
+}

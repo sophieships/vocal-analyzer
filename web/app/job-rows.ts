@@ -1,5 +1,5 @@
-import type {ErrorInfo} from './application/contracts';
-import {el} from './shared/dom-helpers';
+import type { ErrorInfo } from './application/contracts';
+import { el } from './shared/dom-helpers';
 
 /*
  * Analysis jobs as rows in the Recordings library (list-rows.ts): the row
@@ -7,7 +7,10 @@ import {el} from './shared/dom-helpers';
  * whether trying it again can succeed.
  */
 
-export interface JobFailure {text: string; retryable: boolean}
+export interface JobFailure {
+  text: string;
+  retryable: boolean;
+}
 
 const SAVED = 'The recording is saved, so you can retry the analysis.';
 const ENGINE_UNAVAILABLE: JobFailure = {
@@ -15,8 +18,8 @@ const ENGINE_UNAVAILABLE: JobFailure = {
   retryable: true,
 };
 const FAILURES: Record<string, JobFailure> = {
-  CANCELLED: {text: 'Analysis canceled. ' + SAVED, retryable: true},
-  INTERRUPTED: {text: 'The analysis was interrupted. ' + SAVED, retryable: true},
+  CANCELLED: { text: 'Analysis canceled. ' + SAVED, retryable: true },
+  INTERRUPTED: { text: 'The analysis was interrupted. ' + SAVED, retryable: true },
   PACKAGE_FAILURE: ENGINE_UNAVAILABLE,
   NETWORK_ERROR: ENGINE_UNAVAILABLE,
   RELEASE_UNAVAILABLE: ENGINE_UNAVAILABLE,
@@ -24,21 +27,36 @@ const FAILURES: Record<string, JobFailure> = {
     text: 'This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.',
     retryable: false,
   },
-  AUDIO_TOO_SHORT: {text: 'This recording is too short to analyze. Record at least one second.', retryable: false},
+  AUDIO_TOO_SHORT: {
+    text: 'This recording is too short to analyze. Record at least one second.',
+    retryable: false,
+  },
   RESOURCE_EXHAUSTED: {
     text: 'This recording needs more memory than the browser allows. Trim it or split it into shorter recordings.',
     retryable: false,
   },
-  UNSUPPORTED_BROWSER: {text: 'This browser cannot run the analyzer. Use a current version of Chrome, Firefox or Safari.', retryable: false},
-  RELEASE_INVALID: {text: 'This page is out of date. Reload it, then retry the analysis.', retryable: false},
-  RECORDING_UNREADABLE: {text: 'The saved recording could not be read, so it cannot be analyzed.', retryable: false},
+  UNSUPPORTED_BROWSER: {
+    text: 'This browser cannot run the analyzer. Use a current version of Chrome, Firefox or Safari.',
+    retryable: false,
+  },
+  RELEASE_INVALID: {
+    text: 'This page is out of date. Reload it, then retry the analysis.',
+    retryable: false,
+  },
+  RECORDING_UNREADABLE: {
+    text: 'The saved recording could not be read, so it cannot be analyzed.',
+    retryable: false,
+  },
   STORAGE_QUOTA: {
     text: 'Storage is full. Export recordings, then delete recordings or downloaded models to free space.',
     retryable: false,
   },
-  CONNECTION_LOST: {text: 'Lost connection to the analyzer. Reload the page to see the result.', retryable: false},
+  CONNECTION_LOST: {
+    text: 'Lost connection to the analyzer. Reload the page to see the result.',
+    retryable: false,
+  },
 };
-const FAILED: JobFailure = {text: 'The analysis failed. ' + SAVED, retryable: true};
+const FAILED: JobFailure = { text: 'The analysis failed. ' + SAVED, retryable: true };
 
 /** The sentence for a failure code, and whether retrying the same recording can succeed. */
 export function jobFailure(error: Pick<ErrorInfo, 'code'> | undefined): JobFailure {
@@ -90,14 +108,17 @@ export function failureReason(job: Pick<FailedJob, 'error'>): string {
  */
 export function canTryAgain(job: Pick<FailedJob, 'code' | 'has_audio'>): boolean {
   if (job.has_audio === false) return false;
-  return !job.code || jobFailure({code: job.code}).retryable;
+  return !job.code || jobFailure({ code: job.code }).retryable;
 }
 
 const NO_AUDIO_HINT = 'The audio is gone, so this can only be deleted.';
 
 /** The reason line and, when the audio is gone, the delete-only hint. */
-export function failureDetails(job: FailedJob, classes: {reason: string; hint: string}): HTMLElement[] {
-  const parts = [el('span', {class: classes.reason, text: failureReason(job)})];
-  if (job.has_audio === false) parts.push(el('span', {class: classes.hint, text: NO_AUDIO_HINT}));
+export function failureDetails(
+  job: FailedJob,
+  classes: { reason: string; hint: string }
+): HTMLElement[] {
+  const parts = [el('span', { class: classes.reason, text: failureReason(job) })];
+  if (job.has_audio === false) parts.push(el('span', { class: classes.hint, text: NO_AUDIO_HINT }));
   return parts;
 }

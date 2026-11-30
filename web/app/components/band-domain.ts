@@ -7,7 +7,10 @@
  */
 import type { Range } from './status-pill';
 
-export interface Domain { min: number; max: number }
+export interface Domain {
+  min: number;
+  max: number;
+}
 export type Overflow = 'under' | 'over' | null;
 export interface DomainRule {
   /** The band's effective near boundary (bandReading), from the near margin the analyzer serves. */
@@ -24,7 +27,10 @@ export function domainFor(band: Range | null | undefined, rule: DomainRule): Dom
   if (!band || !(band.low < band.high)) return rule.fallback;
   const width = band.high - band.low;
   const near = rule.near ?? band;
-  return { min: Math.max(0, Math.min(band.low - width, near.low)), max: Math.max(band.high + width, near.high) };
+  return {
+    min: Math.max(0, Math.min(band.low - width, near.low)),
+    max: Math.max(band.high + width, near.high),
+  };
 }
 
 /** Where `value` sits along `domain`, 0 at min and 1 at max, clamped, with the side it overflowed. */

@@ -1,11 +1,11 @@
-import type {SessionSummary} from '../application/generated';
-import {button} from '../components/button';
-import {confirmSheet} from '../components/confirm-sheet';
-import {selectBar} from '../components/select-bar';
-import type {FailedJob} from '../job-rows';
+import type { SessionSummary } from '../application/generated';
+import { button } from '../components/button';
+import { confirmSheet } from '../components/confirm-sheet';
+import { selectBar } from '../components/select-bar';
+import type { FailedJob } from '../job-rows';
 import * as F from '../recordings-format';
-import {el} from '../shared/dom-helpers';
-import {shell} from '../shell';
+import { el } from '../shared/dom-helpers';
+import { shell } from '../shell';
 import * as L from './studio-library-logic';
 
 /*
@@ -32,11 +32,21 @@ interface SelectHost {
 export function createSelectMode(host: SelectHost) {
   const selected = new Set<string>();
   let on = false;
-  const bar = selectBar({label: 'Selected recordings', onCompare: compare, onDelete: () => void askDelete([...selected], bar.remove)});
-  const cancel = button({label: 'Cancel', kind: 'quiet', dense: true, onPress: () => leave(true)});
-  const head = el('div', {class: 'va-library__head', children: [
-    el('h1', {class: 'va-library__title', text: 'Select recordings'}), cancel,
-  ]});
+  const bar = selectBar({
+    label: 'Selected recordings',
+    onCompare: compare,
+    onDelete: () => void askDelete([...selected], bar.remove),
+  });
+  const cancel = button({
+    label: 'Cancel',
+    kind: 'quiet',
+    dense: true,
+    onPress: () => leave(true),
+  });
+  const head = el('div', {
+    class: 'va-library__head',
+    children: [el('h1', { class: 'va-library__title', text: 'Select recordings' }), cancel],
+  });
   sync();
 
   function sync() {
@@ -86,22 +96,52 @@ export function createSelectMode(host: SelectHost) {
   }
 
   function describe(id: string): L.Deletable {
-    const session = host.sessions().find(s => s.id === id);
-    if (session) return {name: F.displayName(session), pieces: L.captionPieces(session, host.withTime().has(id)), timestamp: session.timestamp, practice: !!host.practice()[id]};
-    const failed = host.errored().find(e => e.id === id);
-    return {name: F.displayName(failed) || 'recording', pieces: [], timestamp: failed?.timestamp, failed: true};
+    const session = host.sessions().find((s) => s.id === id);
+    if (session)
+      return {
+        name: F.displayName(session),
+        pieces: L.captionPieces(session, host.withTime().has(id)),
+        timestamp: session.timestamp,
+        practice: !!host.practice()[id],
+      };
+    const failed = host.errored().find((e) => e.id === id);
+    return {
+      name: F.displayName(failed) || 'recording',
+      pieces: [],
+      timestamp: failed?.timestamp,
+      failed: true,
+    };
   }
 
   /** The delete prompt for `ids`; true when Delete was pressed, after which the delete is reported. */
   async function askDelete(ids: string[], opener: HTMLElement | null) {
     if (!ids.length) return false;
     const prompt = L.deletePrompt(ids.map(describe));
-    const confirmed = await confirmSheet({...prompt, confirmLabel: 'Delete', confirmIcon: 'trash-2', cancelLabel: 'Cancel', dialog: true}, opener);
+    const confirmed = await confirmSheet(
+      {
+        ...prompt,
+        confirmLabel: 'Delete',
+        confirmIcon: 'trash-2',
+        cancelLabel: 'Cancel',
+        dialog: true,
+      },
+      opener
+    );
     if (!confirmed) return false;
     if (on) leave(true);
     host.onDelete(ids);
     return true;
   }
 
-  return {head, bar: bar.root, selected, active: () => on, enter, leave, toggle, prune, askDelete};
+  return {
+    head,
+    bar: bar.root,
+    selected,
+    active: () => on,
+    enter,
+    leave,
+    toggle,
+    prune,
+    askDelete,
+  };
 }

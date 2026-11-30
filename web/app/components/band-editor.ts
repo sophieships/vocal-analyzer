@@ -56,7 +56,12 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
   const handles = { low: handle('low'), high: handle('high') };
   track.append(el('span', { class: 'bs-rail' }));
   if (props.reference) {
-    track.append(el('span', { class: 'va-band-editor__ref', style: `left:${at(props.reference.low)};width:calc(${at(props.reference.high)} - ${at(props.reference.low)})` }));
+    track.append(
+      el('span', {
+        class: 'va-band-editor__ref',
+        style: `left:${at(props.reference.low)};width:calc(${at(props.reference.high)} - ${at(props.reference.low)})`,
+      })
+    );
   }
   track.append(band, connector);
   if (last) track.append(el('span', { class: 'bs-dot', style: `left:${at(last.value)}` }));
@@ -65,11 +70,19 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
   const fields = { low: field('low'), high: field('high') };
 
   function handle(edge: Edge) {
-    const node = el('span', { class: 'va-band-editor__handle', attrs: {
-      role: 'slider', tabindex: '0', 'aria-label': `${props.name} band, ${edge} edge`, 'data-focus': `${props.metric}-${edge}-handle`,
-    } });
+    const node = el('span', {
+      class: 'va-band-editor__handle',
+      attrs: {
+        role: 'slider',
+        tabindex: '0',
+        'aria-label': `${props.name} band, ${edge} edge`,
+        'data-focus': `${props.metric}-${edge}-handle`,
+      },
+    });
     node.addEventListener('keydown', (event) => {
-      const direction = ({ ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 } as Record<string, number>)[event.key];
+      const direction = (
+        { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 } as Record<string, number>
+      )[event.key];
       if (!direction) return;
       event.preventDefault();
       window.clearTimeout(settle);
@@ -87,7 +100,7 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
     node.addEventListener('pointermove', (event) => {
       if (!node.hasPointerCapture(event.pointerId)) return;
       const rect = track.getBoundingClientRect();
-      move(edge, scale.min + (event.clientX - rect.left) / rect.width * (scale.max - scale.min));
+      move(edge, scale.min + ((event.clientX - rect.left) / rect.width) * (scale.max - scale.min));
     });
     node.addEventListener('pointerup', commit);
     node.addEventListener('pointercancel', commit);
@@ -96,9 +109,16 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
 
   function field(edge: Edge) {
     const node = numberField({
-      label: `${props.name} band, ${edge} edge`, unit, value: current[edge], step,
+      label: `${props.name} band, ${edge} edge`,
+      unit,
+      value: current[edge],
+      step,
       validate: (value) => props.validate({ ...current, [edge]: value }),
-      onSave: (value) => { current[edge] = value; paint(); commit(); },
+      onSave: (value) => {
+        current[edge] = value;
+        paint();
+        commit();
+      },
     });
     node.querySelector('input')!.setAttribute('data-focus', `${props.metric}-${edge}-field`);
     return node;
@@ -114,13 +134,20 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
 
   function commit() {
     window.clearTimeout(settle);
-    if (current.low !== props.band.low || current.high !== props.band.high) props.onCommit({ ...current });
+    if (current.low !== props.band.low || current.high !== props.band.high)
+      props.onCommit({ ...current });
   }
 
   function paint() {
     band.style.left = at(current.low);
     band.style.width = `calc(${at(current.high)} - ${at(current.low)})`;
-    const side = !last ? null : last.value < current.low ? 'low' : last.value > current.high ? 'high' : null;
+    const side = !last
+      ? null
+      : last.value < current.low
+        ? 'low'
+        : last.value > current.high
+          ? 'high'
+          : null;
     band.toggleAttribute('data-inside', last !== null && side === null);
     connector.hidden = side === null;
     if (last && side) {
@@ -133,7 +160,10 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
       const node = handles[edge];
       node.style.left = at(current[edge]);
       node.setAttribute('aria-valuemin', String(edge === 'low' ? limits.min : current.low + step));
-      node.setAttribute('aria-valuemax', String(edge === 'high' ? limits.max : current.high - step));
+      node.setAttribute(
+        'aria-valuemax',
+        String(edge === 'high' ? limits.max : current.high - step)
+      );
       node.setAttribute('aria-valuenow', String(current[edge]));
       node.setAttribute('aria-valuetext', text(current[edge]));
       const input = fields[edge].querySelector('input')!;
@@ -142,21 +172,43 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
   }
   paint();
 
-  return el('section', { class: 'va-band-editor', attrs: { 'data-metric': props.metric, 'aria-label': props.name + ' band' }, children: [
-    el('div', { class: 'va-band-editor__head', children: [
-      el('h3', { class: 'va-band-editor__name', children: [
-        el('span', { text: props.name }), el('span', { class: 'va-band-editor__detail', text: props.detail }),
-      ] }),
-      explainControl({ metric: props.name.toLowerCase(), onPress: props.onExplain }),
-      props.status,
-    ] }),
-    el('div', { class: 'va-band-scale', attrs: { 'data-size': 'hero', 'data-metric': props.metric }, children: [track] }),
-    el('div', { class: 'va-band-fields', children: [fields.low, el('span', { class: 'va-band-fields__to', text: 'to' }), fields.high] }),
-    el('p', { class: 'va-caption', text: props.caption }),
-    last ? el('p', { class: 'va-band-editor__last', text: last.sentence }) : null,
-    props.note ? el('p', { class: 'va-band-editor__note', text: props.note }) : null,
-    props.reset ? resetButton(props.metric, props.reset) : null,
-  ] });
+  return el('section', {
+    class: 'va-band-editor',
+    attrs: { 'data-metric': props.metric, 'aria-label': props.name + ' band' },
+    children: [
+      el('div', {
+        class: 'va-band-editor__head',
+        children: [
+          el('h3', {
+            class: 'va-band-editor__name',
+            children: [
+              el('span', { text: props.name }),
+              el('span', { class: 'va-band-editor__detail', text: props.detail }),
+            ],
+          }),
+          explainControl({ metric: props.name.toLowerCase(), onPress: props.onExplain }),
+          props.status,
+        ],
+      }),
+      el('div', {
+        class: 'va-band-scale',
+        attrs: { 'data-size': 'hero', 'data-metric': props.metric },
+        children: [track],
+      }),
+      el('div', {
+        class: 'va-band-fields',
+        children: [
+          fields.low,
+          el('span', { class: 'va-band-fields__to', text: 'to' }),
+          fields.high,
+        ],
+      }),
+      el('p', { class: 'va-caption', text: props.caption }),
+      last ? el('p', { class: 'va-band-editor__last', text: last.sentence }) : null,
+      props.note ? el('p', { class: 'va-band-editor__note', text: props.note }) : null,
+      props.reset ? resetButton(props.metric, props.reset) : null,
+    ],
+  });
 }
 
 function resetButton(metric: string, reset: { label: string; onPress(this: void): void }) {

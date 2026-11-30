@@ -27,21 +27,22 @@ interface Words {
   agreed: boolean;
 }
 
-export type Editing = Words & (
-  | { kind: 'idle' }
-  | { kind: 'rowOpen'; index: number; failed: boolean }
-  // A save in flight; `index` is the row open meanwhile. `again`: a row changed since it started,
-  // so another save follows. `settle`: a re-analysis waits for it.
-  | { kind: 'saving'; index: number | null; round: number; again: boolean; settle: boolean }
-  // The last save failed: the typed words stay for the next save to carry.
-  | { kind: 'saveFailed' }
-  // Every save landed for a re-analysis, which has not started yet.
-  | { kind: 'settling' }
-  // A re-analysis with these words runs.
-  | { kind: 'readOnly' }
-  // The reading closed; `flush` saves the words left unsaved once.
-  | { kind: 'closed'; flush: boolean }
-);
+export type Editing = Words &
+  (
+    | { kind: 'idle' }
+    | { kind: 'rowOpen'; index: number; failed: boolean }
+    // A save in flight; `index` is the row open meanwhile. `again`: a row changed since it started,
+    // so another save follows. `settle`: a re-analysis waits for it.
+    | { kind: 'saving'; index: number | null; round: number; again: boolean; settle: boolean }
+    // The last save failed: the typed words stay for the next save to carry.
+    | { kind: 'saveFailed' }
+    // Every save landed for a re-analysis, which has not started yet.
+    | { kind: 'settling' }
+    // A re-analysis with these words runs.
+    | { kind: 'readOnly' }
+    // The reading closed; `flush` saves the words left unsaved once.
+    | { kind: 'closed'; flush: boolean }
+  );
 
 /**
  * `text` is the row's words as the person left them, null when they read as the row's own words.
@@ -61,7 +62,12 @@ export type EditingEvent =
 
 /** Whether the person may correct the words: a click places the caret and Enter opens a row. */
 export function editable(state: Editing) {
-  return state.kind === 'idle' || state.kind === 'rowOpen' || state.kind === 'saveFailed' || (state.kind === 'saving' && !state.settle);
+  return (
+    state.kind === 'idle' ||
+    state.kind === 'rowOpen' ||
+    state.kind === 'saveFailed' ||
+    (state.kind === 'saving' && !state.settle)
+  );
 }
 
 /** The row open as a text box, or null. */
@@ -75,7 +81,13 @@ function words({ edited, drawn, typed, whisper, touch, agreed }: Editing): Words
 
 // Nothing open, nothing in flight and the last save landed: the rows draw from the stored words.
 function rest(state: Editing, kind: 'idle' | 'settling' = 'idle'): Editing {
-  return { ...words(state), kind, typed: new Map(), drawn: state.edited, touch: kind === 'idle' && state.touch };
+  return {
+    ...words(state),
+    kind,
+    typed: new Map(),
+    drawn: state.edited,
+    touch: kind === 'idle' && state.touch,
+  };
 }
 
 function typedWith(typed: ReadonlyMap<number, string>, index: number, text: string | null) {
@@ -86,8 +98,14 @@ function typedWith(typed: ReadonlyMap<number, string>, index: number, text: stri
 }
 
 // Saves the words with `typed`, keeping row `index` open; a save in flight is followed by another.
-function save(state: Editing, index: number | null, typed: ReadonlyMap<number, string>, settle: boolean): Editing {
-  if (state.kind === 'saving') return { ...state, index, typed, again: true, settle: state.settle || settle };
+function save(
+  state: Editing,
+  index: number | null,
+  typed: ReadonlyMap<number, string>,
+  settle: boolean
+): Editing {
+  if (state.kind === 'saving')
+    return { ...state, index, typed, again: true, settle: state.settle || settle };
   return { ...words(state), typed, kind: 'saving', index, round: 0, again: false, settle };
 }
 
@@ -103,7 +121,13 @@ function step(state: Editing, event: EditingEvent): Editing {
     case 'open-row':
       if (!editable(state) || state.whisper || open !== null) return state;
       if (state.kind === 'saving') return { ...state, index: event.index, agreed: true };
-      return { ...words(state), kind: 'rowOpen', index: event.index, failed: state.kind === 'saveFailed', agreed: true };
+      return {
+        ...words(state),
+        kind: 'rowOpen',
+        index: event.index,
+        failed: state.kind === 'saveFailed',
+        agreed: true,
+      };
     case 'leave-row': {
       if (!editable(state)) return state;
       const { typed, changed } = leaving(state, event.index, event.text);
@@ -118,19 +142,27 @@ function step(state: Editing, event: EditingEvent): Editing {
       const landed = { ...state, edited: event.edited };
       if (state.again) return { ...landed, round: state.round + 1, again: false };
       if (state.settle) return rest(landed, 'settling');
-      return state.index === null ? rest(landed) : { ...words(landed), kind: 'rowOpen', index: state.index, failed: false };
+      return state.index === null
+        ? rest(landed)
+        : { ...words(landed), kind: 'rowOpen', index: state.index, failed: false };
     }
     case 'save-failed':
       if (state.kind !== 'saving') return state;
       if (state.again) return { ...state, round: state.round + 1, again: false };
-      return state.index === null ? { ...words(state), kind: 'saveFailed' } : { ...words(state), kind: 'rowOpen', index: state.index, failed: true };
+      return state.index === null
+        ? { ...words(state), kind: 'saveFailed' }
+        : { ...words(state), kind: 'rowOpen', index: state.index, failed: true };
     case 'settle':
       switch (state.kind) {
-        case 'idle': return rest(state, 'settling');
-        case 'saveFailed': return save(state, null, state.typed, true);
+        case 'idle':
+          return rest(state, 'settling');
+        case 'saveFailed':
+          return save(state, null, state.typed, true);
         case 'rowOpen': {
           const { typed, changed } = leaving(state, state.index, event.text);
-          return changed || state.failed ? save(state, state.index, typed, true) : rest(state, 'settling');
+          return changed || state.failed
+            ? save(state, state.index, typed, true)
+            : rest(state, 'settling');
         }
         case 'saving': {
           if (state.settle) return state;
@@ -140,21 +172,32 @@ function step(state: Editing, event: EditingEvent): Editing {
         }
         case 'closed':
         case 'readOnly':
-        case 'settling': return state;
+        case 'settling':
+          return state;
       }
     case 'rerun-started':
       return state.kind === 'settling' ? { ...words(state), kind: 'readOnly' } : state;
     case 'rerun-ended':
-      return !event.ran && (state.kind === 'settling' || state.kind === 'readOnly') ? rest(state) : state;
+      return !event.ran && (state.kind === 'settling' || state.kind === 'readOnly')
+        ? rest(state)
+        : state;
     case 'toggle-touch':
       if (!editable(state) || open !== null) return state;
-      return state.touch ? { ...state, touch: false } : { ...state, touch: true, whisper: false, agreed: true };
+      return state.touch
+        ? { ...state, touch: false }
+        : { ...state, touch: true, whisper: false, agreed: true };
     case 'swap-words':
-      return state.kind === 'closed' || open !== null ? state : { ...state, whisper: !state.whisper };
+      return state.kind === 'closed' || open !== null
+        ? state
+        : { ...state, whisper: !state.whisper };
     case 'close': {
       if (state.kind === 'closed') return state;
-      const { typed, changed } = open !== null ? leaving(state, open, event.text) : { typed: state.typed, changed: false };
-      const unsaved = state.kind === 'saveFailed' || (state.kind === 'rowOpen' && state.failed) || (state.kind === 'saving' && state.again);
+      const { typed, changed } =
+        open !== null ? leaving(state, open, event.text) : { typed: state.typed, changed: false };
+      const unsaved =
+        state.kind === 'saveFailed' ||
+        (state.kind === 'rowOpen' && state.failed) ||
+        (state.kind === 'saving' && state.again);
       return { ...words(state), typed, kind: 'closed', flush: changed || unsaved };
     }
   }
@@ -163,13 +206,16 @@ function step(state: Editing, event: EditingEvent): Editing {
 /** A save runs while saving; a closing reading's last save runs once. */
 function scopes(state: Editing): string[] {
   switch (state.kind) {
-    case 'saving': return ['save ' + state.round];
-    case 'closed': return state.flush ? ['flush'] : [];
+    case 'saving':
+      return ['save ' + state.round];
+    case 'closed':
+      return state.flush ? ['flush'] : [];
     case 'idle':
     case 'rowOpen':
     case 'saveFailed':
     case 'settling':
-    case 'readOnly': return [];
+    case 'readOnly':
+      return [];
     default: {
       const unhandled: never = state;
       void unhandled;
@@ -183,14 +229,28 @@ function scopes(state: Editing): string[] {
  * transcript with the state's typed rows and resolves to the stored edit, or null when storing
  * failed and was reported.
  */
-export function editingMachine(edited: EditedTranscript | null, commit: (state: Editing) => Promise<EditedTranscript | null>) {
+export function editingMachine(
+  edited: EditedTranscript | null,
+  commit: (state: Editing) => Promise<EditedTranscript | null>
+) {
   return createMachine<Editing, EditingEvent>({
-    initial: { kind: 'idle', edited, drawn: edited, typed: new Map(), whisper: false, touch: false, agreed: false },
+    initial: {
+      kind: 'idle',
+      edited,
+      drawn: edited,
+      typed: new Map(),
+      whisper: false,
+      touch: false,
+      agreed: false,
+    },
     step,
     scopes,
     enter(state, scope, { dispatch }) {
       const stored = commit(state);
-      if (scope !== 'flush') void stored.then(edit => dispatch(edit ? { type: 'saved', edited: edit } : { type: 'save-failed' }));
+      if (scope !== 'flush')
+        void stored.then((edit) =>
+          dispatch(edit ? { type: 'saved', edited: edit } : { type: 'save-failed' })
+        );
     },
   });
 }
@@ -202,8 +262,11 @@ type EditingMachine = ReturnType<typeof editingMachine>;
  * Resolves to the words the re-analysis uses once every save landed, the person's once they
  * differ from Whisper's; null when a save failed and nothing may run.
  */
-export function settle(machine: EditingMachine, text: string | null): Promise<TranscriptSource | null> {
-  return new Promise(resolve => {
+export function settle(
+  machine: EditingMachine,
+  text: string | null
+): Promise<TranscriptSource | null> {
+  return new Promise((resolve) => {
     const check = (state: Editing) => {
       if (state.kind === 'saving' && state.settle) return;
       stop();

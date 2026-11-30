@@ -15,15 +15,23 @@ interface StepperProps {
 // Stepper: one static segment per step, each Done, Current or Upcoming; never a progress fill.
 // The current step carries aria-current="step".
 export function stepper(props: StepperProps): HTMLElement {
-  return el('ol', { class: 'va-stepper', attrs: { 'aria-label': props.label }, children: props.steps.map((step, i) => {
-    const done = props.done ? props.done[i] === true : i < props.current;
-    const state = i === props.current ? 'current' : done ? 'done' : 'upcoming';
-    const item = el('li', { class: 'va-stepper__step', attrs: { 'data-state': state }, children: [
-      el('span', { class: 'va-stepper__segment', attrs: { 'aria-hidden': 'true' } }),
-      el('span', { class: 'va-stepper__label', text: step }),
-      el('span', { class: 'va-visually-hidden', text: ', ' + STATE_WORDS[state] }),
-    ] });
-    if (state === 'current') item.setAttribute('aria-current', 'step');
-    return item;
-  }) });
+  return el('ol', {
+    class: 'va-stepper',
+    attrs: { 'aria-label': props.label },
+    children: props.steps.map((step, i) => {
+      const done = props.done ? props.done[i] === true : i < props.current;
+      const state = i === props.current ? 'current' : done ? 'done' : 'upcoming';
+      const item = el('li', {
+        class: 'va-stepper__step',
+        attrs: { 'data-state': state },
+        children: [
+          el('span', { class: 'va-stepper__segment', attrs: { 'aria-hidden': 'true' } }),
+          el('span', { class: 'va-stepper__label', text: step }),
+          el('span', { class: 'va-visually-hidden', text: ', ' + STATE_WORDS[state] }),
+        ],
+      });
+      if (state === 'current') item.setAttribute('aria-current', 'step');
+      return item;
+    }),
+  });
 }

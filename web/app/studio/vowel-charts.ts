@@ -12,14 +12,14 @@ import type { VowelSegment, VowelClassSummary } from '../application/generated';
  */
 
 // Bars read back-to-front (u · o · a · e · i), mid-central (ə) last when detected.
-const VOWEL_ORDER = ["close-back", "mid-back", "open", "mid-front", "close-front", "mid-central"];
+const VOWEL_ORDER = ['close-back', 'mid-back', 'open', 'mid-front', 'close-front', 'mid-central'];
 const VOWEL_GLYPH: Record<string, string> = {
-  "close-back": "u",
-  "mid-back": "o",
-  open: "a",
-  "mid-front": "e",
-  "close-front": "i",
-  "mid-central": "ə",
+  'close-back': 'u',
+  'mid-back': 'o',
+  open: 'a',
+  'mid-front': 'e',
+  'close-front': 'i',
+  'mid-central': 'ə',
 };
 
 // Display windows (Hz); values clamp to the window edges. Front vowels (high F2) sit on the right
@@ -49,7 +49,10 @@ function orderIndex(vowelClass: string) {
 
 // Vowel space (F1 × F2) -> per-class clusters in 0–1 plot fractions
 // (x: back→front, y: close→open), capped to the most stable segments.
-export function vowelSpaceModel(segments?: VowelSegment[] | null, summaries?: VowelClassSummary[] | null) {
+export function vowelSpaceModel(
+  segments?: VowelSegment[] | null,
+  summaries?: VowelClassSummary[] | null
+) {
   const byClass: Record<string, VowelSegment[]> = {};
   (segments || []).forEach(function (seg) {
     if (!seg || seg.f1 == null || seg.f2 == null || !VOWEL_GLYPH[seg.vowel_class]) return;
@@ -63,9 +66,12 @@ export function vowelSpaceModel(segments?: VowelSegment[] | null, summaries?: Vo
     return orderIndex(a) - orderIndex(b);
   });
   return classes.map(function (cls) {
-    const segs = byClass[cls].slice().sort(function (a, b) {
-      return (b.stability_score || 0) - (a.stability_score || 0);
-    }).slice(0, POINT_CAP);
+    const segs = byClass[cls]
+      .slice()
+      .sort(function (a, b) {
+        return (b.stability_score || 0) - (a.stability_score || 0);
+      })
+      .slice(0, POINT_CAP);
     const summary = medians[cls];
     // Median anchor: the summary's class median when present, else the
     // mean of the plotted points (legacy payloads without summaries).
@@ -77,7 +83,10 @@ export function vowelSpaceModel(segments?: VowelSegment[] | null, summaries?: Vo
     } else {
       let sx = 0;
       let sy = 0;
-      segs.forEach(function (s) { sx += fx(s.f2); sy += fy(s.f1); });
+      segs.forEach(function (s) {
+        sx += fx(s.f2);
+        sy += fy(s.f1);
+      });
       mx = sx / segs.length;
       my = sy / segs.length;
     }
@@ -85,18 +94,23 @@ export function vowelSpaceModel(segments?: VowelSegment[] | null, summaries?: Vo
       vowelClass: cls,
       glyph: VOWEL_GLYPH[cls],
       median: { x: mx, y: my },
-      points: segs.map(function (s) { return { x: fx(s.f2), y: fy(s.f1) }; }),
+      points: segs.map(function (s) {
+        return { x: fx(s.f2), y: fy(s.f1) };
+      }),
     };
   });
 }
 
 // Per-vowel F2 bars -> ordered u·o·a·e·i(·ə) with 0–1 height fractions.
 export function vowelBarsModel(summaries?: VowelClassSummary[] | null) {
-  const rows = (summaries || []).filter(function (s) {
-    return s && s.f2_median != null && VOWEL_GLYPH[s.vowel_class];
-  }).slice().sort(function (a, b) {
-    return orderIndex(a.vowel_class) - orderIndex(b.vowel_class);
-  });
+  const rows = (summaries || [])
+    .filter(function (s) {
+      return s && s.f2_median != null && VOWEL_GLYPH[s.vowel_class];
+    })
+    .slice()
+    .sort(function (a, b) {
+      return orderIndex(a.vowel_class) - orderIndex(b.vowel_class);
+    });
   return rows.map(function (s) {
     return {
       vowelClass: s.vowel_class,
@@ -114,7 +128,9 @@ export function placeLabels(anchors: Array<{ x: number; y: number }>, top: numbe
   const placed: Array<{ x: number; y: number }> = [];
   return anchors.map(function (a) {
     const clash = function (y: number) {
-      return placed.find(function (p) { return Math.abs(p.x - a.x) < line && Math.abs(p.y - y) < line; });
+      return placed.find(function (p) {
+        return Math.abs(p.x - a.x) < line && Math.abs(p.y - y) < line;
+      });
     };
     let y = a.y - 10;
     let hit;
@@ -138,68 +154,185 @@ const PY0 = 12;
 const PY1 = 228;
 
 function chartSvg(label: string) {
-  return svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "va-chart", role: "img", "aria-label": label });
+  return svgEl('svg', {
+    viewBox: '0 0 ' + W + ' ' + H,
+    class: 'va-chart',
+    role: 'img',
+    'aria-label': label,
+  });
 }
 
 // The axes: a tick and its value at each of `xs` and `ys` (px, text), and each axis's name.
-function axes(svg: SVGSVGElement, xs: Array<[number, string]>, ys: Array<[number, string]>, xName: string | null, yName: string) {
+function axes(
+  svg: SVGSVGElement,
+  xs: Array<[number, string]>,
+  ys: Array<[number, string]>,
+  xName: string | null,
+  yName: string
+) {
   ys.forEach(function ([y, text]) {
-    svg.appendChild(svgEl("line", { class: "va-chart__grid", x1: PX0, x2: PX1, y1: y.toFixed(1), y2: y.toFixed(1) }));
-    svg.appendChild(svgEl("text", { class: "va-chart__tick", x: PX0 - 6, y: (y + 4).toFixed(1), "text-anchor": "end" }, text));
+    svg.appendChild(
+      svgEl('line', {
+        class: 'va-chart__grid',
+        x1: PX0,
+        x2: PX1,
+        y1: y.toFixed(1),
+        y2: y.toFixed(1),
+      })
+    );
+    svg.appendChild(
+      svgEl(
+        'text',
+        { class: 'va-chart__tick', x: PX0 - 6, y: (y + 4).toFixed(1), 'text-anchor': 'end' },
+        text
+      )
+    );
   });
   xs.forEach(function ([x, text]) {
-    svg.appendChild(svgEl("text", { class: "va-chart__tick", x: x.toFixed(1), y: PY1 + 20, "text-anchor": "middle" }, text));
+    svg.appendChild(
+      svgEl(
+        'text',
+        { class: 'va-chart__tick', x: x.toFixed(1), y: PY1 + 20, 'text-anchor': 'middle' },
+        text
+      )
+    );
   });
-  svg.appendChild(svgEl("line", { class: "va-chart__axis", x1: PX0, x2: PX1, y1: PY1, y2: PY1 }));
-  if (xName) svg.appendChild(svgEl("text", { class: "va-chart__name", x: (PX0 + PX1) / 2, y: H - 6, "text-anchor": "middle" }, xName));
-  svg.appendChild(svgEl("text", {
-    class: "va-chart__name", x: 14, y: (PY0 + PY1) / 2, "text-anchor": "middle",
-    transform: "rotate(-90 14 " + (PY0 + PY1) / 2 + ")",
-  }, yName));
+  svg.appendChild(svgEl('line', { class: 'va-chart__axis', x1: PX0, x2: PX1, y1: PY1, y2: PY1 }));
+  if (xName)
+    svg.appendChild(
+      svgEl(
+        'text',
+        { class: 'va-chart__name', x: (PX0 + PX1) / 2, y: H - 6, 'text-anchor': 'middle' },
+        xName
+      )
+    );
+  svg.appendChild(
+    svgEl(
+      'text',
+      {
+        class: 'va-chart__name',
+        x: 14,
+        y: (PY0 + PY1) / 2,
+        'text-anchor': 'middle',
+        transform: 'rotate(-90 14 ' + (PY0 + PY1) / 2 + ')',
+      },
+      yName
+    )
+  );
 }
 
 function renderVowelSpace(model: ReturnType<typeof vowelSpaceModel>) {
-  const svg = chartSvg("Vowel space, F1 by F2");
-  const px = function (x: number) { return PX0 + x * (PX1 - PX0); };
-  const py = function (y: number) { return PY0 + y * (PY1 - PY0); };
-  axes(svg,
-    F2_TICKS.map(function (hz) { return [px(fx(hz)), String(hz)] as [number, string]; }),
-    F1_TICKS.map(function (hz) { return [py(fy(hz)), String(hz)] as [number, string]; }),
-    "F2 (Hz)", "F1 (Hz)");
+  const svg = chartSvg('Vowel space, F1 by F2');
+  const px = function (x: number) {
+    return PX0 + x * (PX1 - PX0);
+  };
+  const py = function (y: number) {
+    return PY0 + y * (PY1 - PY0);
+  };
+  axes(
+    svg,
+    F2_TICKS.map(function (hz) {
+      return [px(fx(hz)), String(hz)] as [number, string];
+    }),
+    F1_TICKS.map(function (hz) {
+      return [py(fy(hz)), String(hz)] as [number, string];
+    }),
+    'F2 (Hz)',
+    'F1 (Hz)'
+  );
   model.forEach(function (cluster) {
     cluster.points.forEach(function (p) {
-      svg.appendChild(svgEl("circle", { class: "va-chart__dot", cx: px(p.x).toFixed(1), cy: py(p.y).toFixed(1), r: 4 }));
+      svg.appendChild(
+        svgEl('circle', {
+          class: 'va-chart__dot',
+          cx: px(p.x).toFixed(1),
+          cy: py(p.y).toFixed(1),
+          r: 4,
+        })
+      );
     });
   });
-  const anchors = model.map(function (c) { return { x: px(c.median.x), y: py(c.median.y) }; });
+  const anchors = model.map(function (c) {
+    return { x: px(c.median.x), y: py(c.median.y) };
+  });
   const labels = placeLabels(anchors, PY0 + 12);
   model.forEach(function (cluster, i) {
-    svg.appendChild(svgEl("circle", { class: "va-chart__median", cx: anchors[i].x.toFixed(1), cy: anchors[i].y.toFixed(1), r: 5 }));
-    const label = svgEl("text", { class: "va-chart__label", x: labels[i].x.toFixed(1), y: labels[i].y.toFixed(1), "text-anchor": "middle" }, cluster.glyph);
-    label.appendChild(svgEl("title", {}, cluster.vowelClass));
+    svg.appendChild(
+      svgEl('circle', {
+        class: 'va-chart__median',
+        cx: anchors[i].x.toFixed(1),
+        cy: anchors[i].y.toFixed(1),
+        r: 5,
+      })
+    );
+    const label = svgEl(
+      'text',
+      {
+        class: 'va-chart__label',
+        x: labels[i].x.toFixed(1),
+        y: labels[i].y.toFixed(1),
+        'text-anchor': 'middle',
+      },
+      cluster.glyph
+    );
+    label.appendChild(svgEl('title', {}, cluster.vowelClass));
     svg.appendChild(label);
   });
   return svg;
 }
 
 function renderVowelBars(model: ReturnType<typeof vowelBarsModel>) {
-  const svg = chartSvg("F2 per vowel");
-  const py = function (hz: number) { return PY1 - (hz / BARS_F2_MAX) * (PY1 - PY0 - 16); };
+  const svg = chartSvg('F2 per vowel');
+  const py = function (hz: number) {
+    return PY1 - (hz / BARS_F2_MAX) * (PY1 - PY0 - 16);
+  };
   const gap = 12;
   const bw = (PX1 - PX0 - gap * (model.length + 1)) / model.length;
-  axes(svg, model.map(function (bar, i) { return [PX0 + gap + i * (bw + gap) + bw / 2, bar.glyph] as [number, string]; }),
-    BAR_TICKS.map(function (hz) { return [py(hz), String(hz)] as [number, string]; }), null, "F2 (Hz)");
+  axes(
+    svg,
+    model.map(function (bar, i) {
+      return [PX0 + gap + i * (bw + gap) + bw / 2, bar.glyph] as [number, string];
+    }),
+    BAR_TICKS.map(function (hz) {
+      return [py(hz), String(hz)] as [number, string];
+    }),
+    null,
+    'F2 (Hz)'
+  );
   model.forEach(function (bar, i) {
     const x = PX0 + gap + i * (bw + gap);
     const y = py(bar.frac * BARS_F2_MAX);
-    svg.appendChild(svgEl("rect", { class: "va-chart__bar", x: x.toFixed(1), y: y.toFixed(1), width: bw.toFixed(1), height: (PY1 - y).toFixed(1), rx: 3 }));
-    svg.appendChild(svgEl("text", { class: "va-chart__value", x: (x + bw / 2).toFixed(1), y: (y - 6).toFixed(1), "text-anchor": "middle" }, bar.f2));
+    svg.appendChild(
+      svgEl('rect', {
+        class: 'va-chart__bar',
+        x: x.toFixed(1),
+        y: y.toFixed(1),
+        width: bw.toFixed(1),
+        height: (PY1 - y).toFixed(1),
+        rx: 3,
+      })
+    );
+    svg.appendChild(
+      svgEl(
+        'text',
+        {
+          class: 'va-chart__value',
+          x: (x + bw / 2).toFixed(1),
+          y: (y - 6).toFixed(1),
+          'text-anchor': 'middle',
+        },
+        bar.f2
+      )
+    );
   });
   return svg;
 }
 
 function figure(title: string, svg: SVGSVGElement) {
-  return el('figure', { class: 'va-measures__chart', children: [el('figcaption', { class: 'va-measures__chart-title', text: title }), svg] });
+  return el('figure', {
+    class: 'va-measures__chart',
+    children: [el('figcaption', { class: 'va-measures__chart-title', text: title }), svg],
+  });
 }
 
 /** The vowel charts this report has data for, as figures; none when it has no per-vowel formants. */
@@ -208,7 +341,9 @@ export function charts(result: AnalysisReport | null): HTMLElement[] {
   const spaceModel = vowelSpaceModel(perVowel?.vowel_segments, perVowel?.vowel_summaries);
   const barsModel = vowelBarsModel(perVowel?.vowel_summaries);
   return [
-    spaceModel.length ? figure("Vowel space", renderVowelSpace(spaceModel)) : null,
-    barsModel.length ? figure("F2 per vowel", renderVowelBars(barsModel)) : null,
-  ].filter(function (node): node is HTMLElement { return node !== null; });
+    spaceModel.length ? figure('Vowel space', renderVowelSpace(spaceModel)) : null,
+    barsModel.length ? figure('F2 per vowel', renderVowelBars(barsModel)) : null,
+  ].filter(function (node): node is HTMLElement {
+    return node !== null;
+  });
 }

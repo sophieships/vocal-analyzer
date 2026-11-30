@@ -15,7 +15,13 @@ for (const [route, entry] of [
   ['/adapter.js', '../app/inference/transcription.ts'],
   ['/transcription.worker.ts', '../app/inference/transcription.worker.ts'],
 ]) {
-  const output = await build({ entryPoints: [resolve(here, entry)], bundle: true, write: false, format: 'esm', platform: 'browser' });
+  const output = await build({
+    entryPoints: [resolve(here, entry)],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'browser',
+  });
   bundles.set(route, output.outputFiles[0].contents);
 }
 const files = new Map([
@@ -27,11 +33,23 @@ const files = new Map([
 for (const asset of manifest.assets) files.set(`/${asset.path}`, resolve(runtime, asset.path));
 const server = createServer(async (req, res) => {
   const route = req.url;
-  res.setHeader('Content-Type', route.endsWith('.wasm') ? 'application/wasm' : route.endsWith('.mjs') || bundles.has(route) ? 'text/javascript' : 'application/octet-stream');
-  if (route === '/') { res.setHeader('Content-Type', 'text/html'); res.end('<title>Speech candidate probe</title>'); }
-  else if (bundles.has(route)) res.end(bundles.get(route));
+  res.setHeader(
+    'Content-Type',
+    route.endsWith('.wasm')
+      ? 'application/wasm'
+      : route.endsWith('.mjs') || bundles.has(route)
+        ? 'text/javascript'
+        : 'application/octet-stream'
+  );
+  if (route === '/') {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<title>Speech candidate probe</title>');
+  } else if (bundles.has(route)) res.end(bundles.get(route));
   else if (files.has(route)) res.end(await readFile(files.get(route)));
-  else { res.statusCode = 404; res.end(); }
+  else {
+    res.statusCode = 404;
+    res.end();
+  }
 });
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
 const browser = await chromium.launch({ headless: true });
@@ -45,10 +63,14 @@ try {
     window.samples = decoded.getChannelData(0).slice();
     await audio.close();
     window.releases = 0;
-    const lease = { manifestUrl: new URL('/manifest.json', location.href).href,
+    const lease = {
+      manifestUrl: new URL('/manifest.json', location.href).href,
       manifest: await (await fetch('/manifest.json')).json(),
       readAsset: async (path) => new Uint8Array(await (await fetch(`/${path}`)).arrayBuffer()),
-      release: () => { window.releases += 1; } };
+      release: () => {
+        window.releases += 1;
+      },
+    };
     window.candidate = new BrowserTranscriptionCandidate(lease);
     const start = performance.now();
     await window.candidate.load();
@@ -63,21 +85,30 @@ try {
       runs.push({ milliseconds: performance.now() - start, result });
     }
     let limitRefused = false;
-    try { await window.candidate.transcribe(new Float32Array(30 * 16_000 + 1)); }
-    catch (error) { limitRefused = error instanceof RangeError; }
+    try {
+      await window.candidate.transcribe(new Float32Array(30 * 16_000 + 1));
+    } catch (error) {
+      limitRefused = error instanceof RangeError;
+    }
     const controller = new AbortController();
     const pending = window.candidate.transcribe(window.samples, controller.signal);
     controller.abort();
     let cancelled = false;
-    try { await pending; } catch (error) { cancelled = error.name === 'AbortError'; }
+    try {
+      await pending;
+    } catch (error) {
+      cancelled = error.name === 'AbortError';
+    }
     return { runs, limitRefused, cancelled, releases: window.releases };
   });
   assert.equal(measured.limitRefused, true);
   assert.equal(measured.cancelled, true);
   assert.equal(measured.releases, 1);
   assert.deepEqual(measured.runs[0].result, measured.runs[1].result);
-  assert.equal(measured.runs[0].result.text.toLowerCase().replace(/[^\w\s]/g, ''),
-    reference.text.toLowerCase().replace(/[^\w\s]/g, ''));
+  assert.equal(
+    measured.runs[0].result.text.toLowerCase().replace(/[^\w\s]/g, ''),
+    reference.text.toLowerCase().replace(/[^\w\s]/g, '')
+  );
   console.log(JSON.stringify({ browser: browser.version(), ...prepared, ...measured }, null, 2));
 } finally {
   await browser.close();

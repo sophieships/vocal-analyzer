@@ -16,7 +16,8 @@ export function themeTokens(css, theme) {
   for (const [, selectors, body] of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!selectors.includes(`[data-theme="${theme}"]`)) continue;
     found = true;
-    for (const [, name, value] of body.matchAll(/(--[\w-]+):\s*([^;]+);/g)) tokens[name] = value.trim();
+    for (const [, name, value] of body.matchAll(/(--[\w-]+):\s*([^;]+);/g))
+      tokens[name] = value.trim();
   }
   assert.ok(found, `no [data-theme="${theme}"] block`);
   return tokens;
@@ -39,7 +40,9 @@ export function composite(top, backdrop) {
 }
 
 function luminance([r, g, b]) {
-  const [lr, lg, lb] = [r, g, b].map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const [lr, lg, lb] = [r, g, b]
+    .map((c) => c / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
 }
 

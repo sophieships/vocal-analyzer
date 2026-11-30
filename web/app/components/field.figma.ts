@@ -6,9 +6,11 @@ const instance = figma.selectedInstance;
 const value = Number(instance.getString('Value'));
 const unit = JSON.stringify(instance.getString('Unit'));
 const invalid = instance.getEnum('State', { Default: false, Error: true });
-const change = invalid ? figma.code`
+const change = invalid
+  ? figma.code`
 // A rejected edit shows the message from validate and sets aria-invalid.
-field.querySelector("input").dispatchEvent(new Event("change"));` : '';
+field.querySelector("input").dispatchEvent(new Event("change"));`
+  : '';
 
 export default {
   id: 'field',

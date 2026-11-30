@@ -13,12 +13,38 @@ export const failOnTakeError = (error: unknown) => assert.fail(String(error));
 
 export async function storage(t: TestContext, factory = new IDBFactory()) {
   const blobs = new Map<string, Blob>();
-  const store = await openBrowserStore({indexedDB: factory, channel: null, locks: null,
-    blobs: { async put(id, blob) { blobs.set(id, blob); }, async get(id) { return blobs.get(id)!; },
-      async remove(id) { blobs.delete(id); }, async keys() { return [...blobs.keys()]; } }});
-  const unused = async (): Promise<never> => { throw new Error('unused'); };
-  const app = createBrowserApplication({store, identity: {id: 'test', version: '1'}, exercises: unused, editTranscript: unused,
-    runtime: { analyze: analyzeUntilStopped, presentReport: unused, cancel() {}, dispose() {} }});
-  t.after(() => { app.dispose(); store.close(); });
-  return {store, app, blobs};
+  const store = await openBrowserStore({
+    indexedDB: factory,
+    channel: null,
+    locks: null,
+    blobs: {
+      async put(id, blob) {
+        blobs.set(id, blob);
+      },
+      async get(id) {
+        return blobs.get(id)!;
+      },
+      async remove(id) {
+        blobs.delete(id);
+      },
+      async keys() {
+        return [...blobs.keys()];
+      },
+    },
+  });
+  const unused = async (): Promise<never> => {
+    throw new Error('unused');
+  };
+  const app = createBrowserApplication({
+    store,
+    identity: { id: 'test', version: '1' },
+    exercises: unused,
+    editTranscript: unused,
+    runtime: { analyze: analyzeUntilStopped, presentReport: unused, cancel() {}, dispose() {} },
+  });
+  t.after(() => {
+    app.dispose();
+    store.close();
+  });
+  return { store, app, blobs };
 }

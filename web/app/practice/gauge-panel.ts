@@ -20,10 +20,14 @@ export function rebuildGauges(surface: PracticeSurface) {
   const { state, ui, gaugeDefs } = surface;
   if (!ui.gaugesRow) return;
   state.gauges = state.gaugeFields
-    .filter(function (f) { return gaugeDefs[f]; })
-    .map(function (f) { return makeGauge(gaugeDefs[f], state); });
+    .filter(function (f) {
+      return gaugeDefs[f];
+    })
+    .map(function (f) {
+      return makeGauge(gaugeDefs[f], state);
+    });
   while (ui.gaugesRow.firstChild) ui.gaugesRow.removeChild(ui.gaugesRow.firstChild);
-  ui.gaugesRow.toggleAttribute("data-both", state.gauges.length > 1);
+  ui.gaugesRow.toggleAttribute('data-both', state.gauges.length > 1);
   state.gauges.forEach(function (g) {
     ui.gaugesRow.appendChild(g.root);
     g.updateBand();
@@ -36,9 +40,13 @@ export function rebuildGauges(surface: PracticeSurface) {
 
 // Take settings' Show choice presses the saved gauge choice.
 export function syncGaugePicker(state: PracticeState, ui: PracticeUI) {
-  const choice = GAUGE_CHOICES.find(function (c) { return c.fields.join(",") === state.gaugeFields.join(","); });
+  const choice = GAUGE_CHOICES.find(function (c) {
+    return c.fields.join(',') === state.gaugeFields.join(',');
+  });
   if (!choice || !ui.gaugeChoice) return;
-  GAUGE_CHOICES.forEach(function (c, i) { ui.gaugeChoice.children[i].setAttribute("aria-pressed", String(c === choice)); });
+  GAUGE_CHOICES.forEach(function (c, i) {
+    ui.gaugeChoice.children[i].setAttribute('aria-pressed', String(c === choice));
+  });
 }
 
 // Persist the gauge choice as the ring block's fields in the practice
@@ -46,13 +54,15 @@ export function syncGaugePicker(state: PracticeState, ui: PracticeUI) {
 // notifies subscribers immediately and reverts on failure.
 function setGauges(surface: PracticeSurface, fields: string[]) {
   const { state } = surface;
-  if (fields.join(",") === state.gaugeFields.join(",")) return;
+  if (fields.join(',') === state.gaugeFields.join(',')) return;
   const prefs = P && P.get ? P.get() : null;
   let blocks = practiceLayoutBlocks(prefs);
-  const hasRing = blocks.some(function (b) { return b.type === "ring"; });
-  if (!hasRing) blocks.push({ id: "ring", type: "ring" });
+  const hasRing = blocks.some(function (b) {
+    return b.type === 'ring';
+  });
+  if (!hasRing) blocks.push({ id: 'ring', type: 'ring' });
   blocks = blocks.map(function (b) {
-    return b.type === "ring" ? { id: b.id, type: b.type, fields: fields.slice() } : b;
+    return b.type === 'ring' ? { id: b.id, type: b.type, fields: fields.slice() } : b;
   });
   if (P && P.patch) {
     let optimistic: Preferences | null = null;
@@ -70,7 +80,7 @@ function setGauges(surface: PracticeSurface, fields: string[]) {
       rebuildGauges(surface);
     }
     P.patch({ layout: { practice: blocks } }, optimistic).catch(function (err) {
-      console.warn("Practice gauge choice failed to save", err);
+      console.warn('Practice gauge choice failed to save', err);
       surface.setStatus("Couldn't save the gauge choice.");
     });
     return; // the subscription applies (and on failure reverts) the change
@@ -81,48 +91,73 @@ function setGauges(surface: PracticeSurface, fields: string[]) {
 
 export function buildGaugePanel(surface: PracticeSurface) {
   const { ui } = surface;
-  ui.gaugesRow = el("div", { class: "va-practice__gauges" });
+  ui.gaugesRow = el('div', { class: 'va-practice__gauges' });
   // Feedback fading (Guide shows the gauges, Glance dims them, Blind hides them for an ear-first
   // take; persisted as surface_display.practice.feedback_mode) and the gauge choice (persisted as
   // the ring block's fields in preferences.layout.practice) are chosen in Take settings.
-  buildTakeSettings(surface, fields => setGauges(surface, fields));
+  buildTakeSettings(surface, (fields) => setGauges(surface, fields));
   // Live exercise-contour strip: the target contour (neutral) with the observed trace on the
   // same exercise-time axis, and the running on-contour percentage. Shown only for an exercise
   // that has a contour; driven by packet.exercise. The trace takes the exercise metric's hue.
-  ui.contourLabel = el("span", { class: "va-contour-strip__label", text: "" });
-  ui.contourPct = el("span", { class: "va-contour-strip__value", text: "—" });
-  ui.contourTarget = svgEl("path", { class: "va-contour-strip__target", fill: "none", d: "" });
-  ui.contourTrace = svgEl("path", { class: "va-contour-strip__trace", d: "" });
-  ui.contourDot = svgEl("circle", { class: "va-contour-strip__dot", r: "4", cx: "0", cy: "0", visibility: "hidden" });
-  const contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "va-contour-strip__plot", preserveAspectRatio: "none", "aria-hidden": "true" });
+  ui.contourLabel = el('span', { class: 'va-contour-strip__label', text: '' });
+  ui.contourPct = el('span', { class: 'va-contour-strip__value', text: '—' });
+  ui.contourTarget = svgEl('path', { class: 'va-contour-strip__target', fill: 'none', d: '' });
+  ui.contourTrace = svgEl('path', { class: 'va-contour-strip__trace', d: '' });
+  ui.contourDot = svgEl('circle', {
+    class: 'va-contour-strip__dot',
+    r: '4',
+    cx: '0',
+    cy: '0',
+    visibility: 'hidden',
+  });
+  const contourSvg = svgEl('svg', {
+    viewBox: '0 0 ' + CONTOUR_W + ' ' + CONTOUR_H,
+    class: 'va-contour-strip__plot',
+    preserveAspectRatio: 'none',
+    'aria-hidden': 'true',
+  });
   contourSvg.append(ui.contourTarget, ui.contourTrace, ui.contourDot);
-  ui.contourStrip = el("div", { class: "va-contour-strip", attrs: { "data-block": "exercise_contour", "data-metric": "pitch" }, style: "display:none", children: [
-    el("div", { class: "va-contour-strip__head", children: [ui.contourLabel, ui.contourPct] }),
-    contourSvg,
-  ] });
+  ui.contourStrip = el('div', {
+    class: 'va-contour-strip',
+    attrs: { 'data-block': 'exercise_contour', 'data-metric': 'pitch' },
+    style: 'display:none',
+    children: [
+      el('div', { class: 'va-contour-strip__head', children: [ui.contourLabel, ui.contourPct] }),
+      contourSvg,
+    ],
+  });
   // The gauges live inside a zone CSS can dim (Glance) or hide (Blind); the tallies keep
   // running in every mode.
   const peek = glancePeek(ui.main);
   ui.peekButton = peek.button;
-  ui.gaugeZone = el("div", { class: "gauge-zone", children: [ui.gaugesRow, ui.peekButton, ui.contourStrip] });
+  ui.gaugeZone = el('div', {
+    class: 'gauge-zone',
+    children: [ui.gaugesRow, ui.peekButton, ui.contourStrip],
+  });
   peek.hold(ui.gaugeZone);
   // Blind gives the ear something to attend to in place of the gauge (PRACTICE.md decision 13).
-  ui.listenForLabel = el("p", { class: "va-blind__label", text: "Listen for" });
-  ui.listenFor = el("p", { class: "va-blind__focus", text: LISTEN_FOR });
-  ui.blindCard = el("div", { class: "va-blind", children: [
-    el("p", { class: "va-blind__title", text: "Just you and your ear." }),
-    el("div", { class: "va-blind__card", children: [ui.listenForLabel, ui.listenFor] }),
-  ] });
+  ui.listenForLabel = el('p', { class: 'va-blind__label', text: 'Listen for' });
+  ui.listenFor = el('p', { class: 'va-blind__focus', text: LISTEN_FOR });
+  ui.blindCard = el('div', {
+    class: 'va-blind',
+    children: [
+      el('p', { class: 'va-blind__title', text: 'Just you and your ear.' }),
+      el('div', { class: 'va-blind__card', children: [ui.listenForLabel, ui.listenFor] }),
+    ],
+  });
   // External-focus cue card: the exercise's coaching cue, in outward-facing language. Hidden for
   // free practice (no cue) and in Blind, where the Blind card carries the cue.
-  ui.cueText = el("p");
-  ui.cueCard = el("div", { class: "cue-card", attrs: { "data-block": "cue" }, style: "display:none", children: [
-    el("p", { text: "Focus" }),
-    ui.cueText,
-  ] });
+  ui.cueText = el('p');
+  ui.cueCard = el('div', {
+    class: 'cue-card',
+    attrs: { 'data-block': 'cue' },
+    style: 'display:none',
+    children: [el('p', { text: 'Focus' }), ui.cueText],
+  });
   // The stage's panel holds the live gauges while idle or running; the recap takes its place
   // once a take ends, so the whole decision reads in the space the gauges held.
-  ui.gaugePanel = el("div", { class: "va-practice__panel", children: [
-    ui.gaugeZone, ui.blindCard, ui.cueCard,
-  ] });
+  ui.gaugePanel = el('div', {
+    class: 'va-practice__panel',
+    children: [ui.gaugeZone, ui.blindCard, ui.cueCard],
+  });
 }

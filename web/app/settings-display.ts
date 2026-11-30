@@ -15,9 +15,13 @@ import { theme, type Appearance } from './theme';
 type ResonanceUnit = 'dispersion_hz' | 'vtl_cm';
 type TimelineZoom = 'phrase' | 'full';
 
-const state = { resonanceUnit: 'dispersion_hz' as ResonanceUnit, timelineZoom: 'phrase' as TimelineZoom };
+const state = {
+  resonanceUnit: 'dispersion_hz' as ResonanceUnit,
+  timelineZoom: 'phrase' as TimelineZoom,
+};
 const status: Record<string, SaveStatus> = Object.fromEntries(
-  ['unit', 'zoom', 'appearance'].map(key => [key, saveStatus()]));
+  ['unit', 'zoom', 'appearance'].map((key) => [key, saveStatus()])
+);
 const unitHost = el('div', { attrs: { 'data-focus': 'display-unit' } });
 const zoomHost = el('div', { attrs: { 'data-focus': 'display-zoom' } });
 const appearanceHost = el('div', { attrs: { 'data-focus': 'display-appearance' } });
@@ -34,11 +38,19 @@ export function buildDisplaySection(refresh: () => void): Node[] {
   window.addEventListener('va-theme-change', render);
   render();
   return [
-    el('div', { class: 'va-card va-settings-display', children: [
-      settingRow('Resonance unit', 'The same measurement in two units.', unitHost, status.unit.root),
-      settingRow('Timeline opens at', null, zoomHost, status.zoom.root),
-      settingRow('Appearance', null, appearanceHost, status.appearance.root),
-    ] }),
+    el('div', {
+      class: 'va-card va-settings-display',
+      children: [
+        settingRow(
+          'Resonance unit',
+          'The same measurement in two units.',
+          unitHost,
+          status.unit.root
+        ),
+        settingRow('Timeline opens at', null, zoomHost, status.zoom.root),
+        settingRow('Appearance', null, appearanceHost, status.appearance.root),
+      ],
+    }),
   ];
 }
 
@@ -62,31 +74,71 @@ function render() {
   const active = document.activeElement;
   const box = active?.closest('[data-focus]');
   const key = box?.getAttribute('data-focus');
-  const index = box ? Array.from(box.querySelectorAll('button')).indexOf(active as HTMLButtonElement) : -1;
-  unitHost.replaceChildren(segmented<ResonanceUnit>({ label: 'Resonance unit', value: state.resonanceUnit, onChange: setUnit,
-    options: [{ value: 'dispersion_hz', label: 'Hz' }, { value: 'vtl_cm', label: 'cm' }] }));
-  zoomHost.replaceChildren(segmented<TimelineZoom>({ label: 'Timeline opens at', value: state.timelineZoom, onChange: setZoom,
-    options: [{ value: 'phrase', label: 'Phrase' }, { value: 'full', label: 'Full recording' }] }));
-  appearanceHost.replaceChildren(segmented<Appearance>({ label: 'Appearance', value: theme.appearance(), onChange: setAppearance,
-    options: [{ value: 'system', label: 'System' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] }));
-  if (key && index >= 0) document.querySelector(`[data-focus="${key}"]`)?.querySelectorAll('button')[index]?.focus();
+  const index = box
+    ? Array.from(box.querySelectorAll('button')).indexOf(active as HTMLButtonElement)
+    : -1;
+  unitHost.replaceChildren(
+    segmented<ResonanceUnit>({
+      label: 'Resonance unit',
+      value: state.resonanceUnit,
+      onChange: setUnit,
+      options: [
+        { value: 'dispersion_hz', label: 'Hz' },
+        { value: 'vtl_cm', label: 'cm' },
+      ],
+    })
+  );
+  zoomHost.replaceChildren(
+    segmented<TimelineZoom>({
+      label: 'Timeline opens at',
+      value: state.timelineZoom,
+      onChange: setZoom,
+      options: [
+        { value: 'phrase', label: 'Phrase' },
+        { value: 'full', label: 'Full recording' },
+      ],
+    })
+  );
+  appearanceHost.replaceChildren(
+    segmented<Appearance>({
+      label: 'Appearance',
+      value: theme.appearance(),
+      onChange: setAppearance,
+      options: [
+        { value: 'system', label: 'System' },
+        { value: 'dark', label: 'Dark' },
+        { value: 'light', label: 'Light' },
+      ],
+    })
+  );
+  if (key && index >= 0)
+    document.querySelector(`[data-focus="${key}"]`)?.querySelectorAll('button')[index]?.focus();
 }
 
 function setUnit(unit: ResonanceUnit) {
   void saveChange(status.unit, {
-    value: unit, read: () => state.resonanceUnit,
-    show(value) { state.resonanceUnit = value; changed(); },
+    value: unit,
+    read: () => state.resonanceUnit,
+    show(value) {
+      state.resonanceUnit = value;
+      changed();
+    },
     save: () => patchPreferences({ display: { resonance_unit: unit } }),
-    inEffect: saved => 'Resonance still shows in ' + L.resonanceUnitLabel(saved) + '.',
+    inEffect: (saved) => 'Resonance still shows in ' + L.resonanceUnitLabel(saved) + '.',
   });
 }
 
 function setZoom(zoom: TimelineZoom) {
   void saveChange(status.zoom, {
-    value: zoom, read: () => state.timelineZoom,
-    show(value) { state.timelineZoom = value; render(); },
+    value: zoom,
+    read: () => state.timelineZoom,
+    show(value) {
+      state.timelineZoom = value;
+      render();
+    },
     save: () => patchPreferences({ display: { default_timeline_zoom: zoom } }),
-    inEffect: saved => 'The timeline still opens at ' + (saved === 'full' ? 'the full recording' : 'a phrase') + '.',
+    inEffect: (saved) =>
+      'The timeline still opens at ' + (saved === 'full' ? 'the full recording' : 'a phrase') + '.',
   });
 }
 
@@ -94,10 +146,15 @@ function setZoom(zoom: TimelineZoom) {
 // always agree: each one's change redraws the other through va-theme-change.
 function setAppearance(choice: Appearance) {
   void saveChange(status.appearance, {
-    value: choice, read: () => theme.appearance(),
+    value: choice,
+    read: () => theme.appearance(),
     // The theme store is what the control shows, so drawing it again shows the saved choice.
     show: render,
-    save: () => new Promise<void>(resolve => { theme.setAppearance(choice); resolve(); }),
+    save: () =>
+      new Promise<void>((resolve) => {
+        theme.setAppearance(choice);
+        resolve();
+      }),
     inEffect: () => 'The appearance is unchanged.',
   });
 }

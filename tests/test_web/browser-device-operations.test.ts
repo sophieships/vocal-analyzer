@@ -9,8 +9,21 @@ import type { PackageInstaller } from '../../web/app/packages/installer';
 import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 
 function deviceFor(store: Awaited<ReturnType<typeof openBrowserStore>>) {
-  return createDeviceOperations({ store, packages: {} as PackageInstaller, watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, speaker: {} as BrowserSpeakerInference,
-    release: { runtimeId: 'runtime', runtimeManifestUrl: '/m', runtimeManifestSha256: '0'.repeat(64), runtimeTransferBytes: {}, noticesUrl: '/n', sourcesUrl: '/s' } });
+  return createDeviceOperations({
+    store,
+    packages: {} as PackageInstaller,
+    watchRuntimeDownload: () => () => {},
+    downloadRuntime: async () => {},
+    speaker: {} as BrowserSpeakerInference,
+    release: {
+      runtimeId: 'runtime',
+      runtimeManifestUrl: '/m',
+      runtimeManifestSha256: '0'.repeat(64),
+      runtimeTransferBytes: {},
+      noticesUrl: '/n',
+      sourcesUrl: '/s',
+    },
+  });
 }
 
 test('settings device operations download and delete only files that still have no database entry', async () => {
@@ -39,17 +52,45 @@ test('settings backup restore skips recordings already here, checks before it wr
   await saved(target.store, 'one');
   const device = deviceFor(target.store);
   const backup = await source.store.exportArchive();
-  const counts = { sessions: 1, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 };
+  const counts = {
+    sessions: 1,
+    unfinished_analyses: 0,
+    practice_records: 0,
+    speaker_references: 0,
+  };
   const none = { sessions: 0, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 };
   const checked = await device.restoreBackup(backup, { dryRun: true });
-  assert.deepEqual(checked, { dry_run: true, backup_version: 4, added: counts, skipped: counts, replaced: [] });
-  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id), ['one']);
+  assert.deepEqual(checked, {
+    dry_run: true,
+    backup_version: 4,
+    added: counts,
+    skipped: counts,
+    replaced: [],
+  });
+  assert.deepEqual(
+    (await target.store.listSessionSummaries()).map((row) => row.summary.id),
+    ['one']
+  );
   assert.deepEqual(await device.restoreBackup(backup), { ...checked, dry_run: false });
-  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id).sort(), ['one', 'two']);
-  assert.deepEqual(await device.undoRestore(), { removed: { recordings: 1, practice_records: 0, speaker_references: 0 }, kept: [] });
-  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id), ['one']);
+  assert.deepEqual(
+    (await target.store.listSessionSummaries()).map((row) => row.summary.id).sort(),
+    ['one', 'two']
+  );
+  assert.deepEqual(await device.undoRestore(), {
+    removed: { recordings: 1, practice_records: 0, speaker_references: 0 },
+    kept: [],
+  });
+  assert.deepEqual(
+    (await target.store.listSessionSummaries()).map((row) => row.summary.id),
+    ['one']
+  );
   await assert.rejects(device.undoRestore(), { code: 'RESTORE_UNDO_UNAVAILABLE' });
   const restored = await setup();
-  assert.deepEqual((await deviceFor(restored.store).restoreBackup(await device.exportBackup())).added, { ...none, sessions: 1 });
-  source.store.close(); target.store.close(); restored.store.close();
+  assert.deepEqual(
+    (await deviceFor(restored.store).restoreBackup(await device.exportBackup())).added,
+    { ...none, sessions: 1 }
+  );
+  source.store.close();
+  target.store.close();
+  restored.store.close();
 });

@@ -7,4 +7,13 @@ import { pendingDeletes } from '../../web/app/pending-deletes';
 import { confirmRuntimeDownload } from '../../web/app/runtime-consent';
 import { studioNotices } from '../../web/app/studio/studio-notices';
 
-window.sheetProbe = { application, showAppError, openSheet, confirmSheet, confirmRuntimeDownload, installDevice, studioNotices, pendingDeletes };
+window.sheetProbe = {
+  application,
+  showAppError,
+  openSheet,
+  confirmSheet,
+  confirmRuntimeDownload,
+  installDevice,
+  studioNotices,
+  pendingDeletes,
+};

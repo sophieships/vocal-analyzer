@@ -1,7 +1,12 @@
 import { el } from '../shared/dom-helpers';
 
 /** One step's cents-scored frames. */
-export interface StepScore { medianOffsetCents: number; offsetIqrCents: number; scoredMs: number; percentWithin: number }
+export interface StepScore {
+  medianOffsetCents: number;
+  offsetIqrCents: number;
+  scoredMs: number;
+  percentWithin: number;
+}
 export interface StepResult {
   /** The step's name when the take has more than one step; null for a one-step take. */
   name: string | null;
@@ -22,8 +27,16 @@ function semitones(cents: number) {
 
 function offsetText(medianCents: number) {
   const size = Math.abs(medianCents);
-  if (size <= CENTERED_WORDING_CENTS) return 'Median centered (within ' + CENTERED_WORDING_CENTS + ' cents)';
-  return 'Median ' + Math.round(size) + ' cents ' + (medianCents < 0 ? 'below' : 'above') + ' target, ' + semitones(size);
+  if (size <= CENTERED_WORDING_CENTS)
+    return 'Median centered (within ' + CENTERED_WORDING_CENTS + ' cents)';
+  return (
+    'Median ' +
+    Math.round(size) +
+    ' cents ' +
+    (medianCents < 0 ? 'below' : 'above') +
+    ' target, ' +
+    semitones(size)
+  );
 }
 
 function lines({ score, toleranceCents }: StepResult) {
@@ -33,7 +46,9 @@ function lines({ score, toleranceCents }: StepResult) {
     offsetText(score.medianOffsetCents),
     'Middle half of offsets spans ' + Math.round(score.offsetIqrCents) + ' cents',
     score.percentWithin + '% within ±' + toleranceCents + ' cents of the target',
-    'Scored ' + (tenths < 10 ? tenths.toFixed(1) : Math.round(tenths)) + ' s of clear voicing; silence and uncertain frames are left out',
+    'Scored ' +
+      (tenths < 10 ? tenths.toFixed(1) : Math.round(tenths)) +
+      ' s of clear voicing; silence and uncertain frames are left out',
   ];
 }
 
@@ -45,10 +60,17 @@ export function stepResults() {
   return {
     root,
     show(steps: StepResult[]) {
-      root.replaceChildren(...steps.map(step => el('div', { class: 'va-step-results__step', children: [
-        step.name ? el('h3', { class: 'va-step-results__name', text: step.name }) : null,
-        ...lines(step).map(text => el('p', { class: 'va-step-results__line', text })),
-      ] })));
+      root.replaceChildren(
+        ...steps.map((step) =>
+          el('div', {
+            class: 'va-step-results__step',
+            children: [
+              step.name ? el('h3', { class: 'va-step-results__name', text: step.name }) : null,
+              ...lines(step).map((text) => el('p', { class: 'va-step-results__line', text })),
+            ],
+          })
+        )
+      );
     },
   };
 }

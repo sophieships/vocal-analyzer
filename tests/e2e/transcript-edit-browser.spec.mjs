@@ -11,28 +11,42 @@ import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
 import { SPEECH_REPORT, backupFile, restoreBackup } from './seed.mjs';
 
 // The sessions in the application store (web/app/storage/README.md).
-const storedSessions = page => page.evaluate(async () => {
-  const done = request => new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+const storedSessions = (page) =>
+  page.evaluate(async () => {
+    const done = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const db = await done(indexedDB.open('vocal-analyzer'));
+    try {
+      return await done(db.transaction('sessions').objectStore('sessions').getAll());
+    } finally {
+      db.close();
+    }
   });
-  const db = await done(indexedDB.open('vocal-analyzer'));
-  try {
-    return await done(db.transaction('sessions').objectStore('sessions').getAll());
-  } finally {
-    db.close();
-  }
-});
 
-test('a corrected word stays underlined after a reload, and Re-analyze with your words analyzes it', async ({ page, browserName }) => {
+test('a corrected word stays underlined after a reload, and Re-analyze with your words analyzes it', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium', 'Editing the words works the same in every engine');
   test.setTimeout(120_000);
   const { dir } = await assembleRelease({ pyodide: true, analysis: SPEECH_REPORT });
   const server = await site({ dir });
   try {
-    const take = { id: 'take-1', filename: 'take-1.wav', label: null, timestamp: '2026-10-01T10:00:00.000Z', has_audio: true, result: SPEECH_REPORT };
+    const take = {
+      id: 'take-1',
+      filename: 'take-1.wav',
+      label: null,
+      timestamp: '2026-10-01T10:00:00.000Z',
+      has_audio: true,
+      result: SPEECH_REPORT,
+    };
     await restoreBackup(page, server.url, backupFile([take], { audio: true }));
-    await page.evaluate(() => { location.hash = '#recordings/take-1'; });
+    await page.evaluate(() => {
+      location.hash = '#recordings/take-1';
+    });
     const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
     await agreeToRuntimeDownload(page, row);
 
@@ -43,13 +57,15 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
     await words.press('Escape');
     const changed = page.locator('.va-trow__word.is-changed');
     await expect(changed).toHaveText(['Steele,']);
-    await expect(page.locator('#transcript-card .va-caption')).toHaveText('1 phrase. You edited 1. Click a word to play from it or correct it.');
+    await expect(page.locator('#transcript-card .va-caption')).toHaveText(
+      '1 phrase. You edited 1. Click a word to play from it or correct it.'
+    );
 
     // The edit is stored with the recording: it reads the same after a reload.
     await page.reload();
     await expect(changed).toHaveText(['Steele,']);
     const card = page.locator('#transcript-card');
-    await expect(card.getByRole('button', { name: 'Show Whisper\'s words' })).toBeVisible();
+    await expect(card.getByRole('button', { name: "Show Whisper's words" })).toBeVisible();
 
     const head = page.locator('#reanalyze-btn');
     const rerunButton = card.getByRole('button', { name: 'Re-analyze with your words' });
@@ -57,13 +73,24 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
     await rerunButton.click();
     // The re-analysis replaces take-1 with a new recording analyzed with the edited words, which
     // carries the edit marked as used by its job.
-    await expect.poll(async () => (await storedSessions(page)).map(row => row.session.id)).not.toEqual(['take-1']);
+    await expect
+      .poll(async () => (await storedSessions(page)).map((row) => row.session.id))
+      .not.toEqual(['take-1']);
     const [rerun, ...others] = await storedSessions(page);
     expect(others).toEqual([]);
-    expect(rerun.session.result.transcript.segments.map(word => word.text).join(' ')).toBe('Author of The Danger Trail, Philip Steele, etc.');
-    expect(rerun.session.result.provenance).toMatchObject({ transcript_source: 'edited', edited_word_count: 1, rerun_of: 'take-1' });
-    expect(rerun.editedTranscript.consumed_by).toMatchObject({ method_version: '1', job_id: rerun.session.id });
-    expect(rerun.editedTranscript.words.map(word => word.text)).toContain('Steele,');
+    expect(rerun.session.result.transcript.segments.map((word) => word.text).join(' ')).toBe(
+      'Author of The Danger Trail, Philip Steele, etc.'
+    );
+    expect(rerun.session.result.provenance).toMatchObject({
+      transcript_source: 'edited',
+      edited_word_count: 1,
+      rerun_of: 'take-1',
+    });
+    expect(rerun.editedTranscript.consumed_by).toMatchObject({
+      method_version: '1',
+      job_id: rerun.session.id,
+    });
+    expect(rerun.editedTranscript.words.map((word) => word.text)).toContain('Steele,');
     // The analysis used the saved words, so the header's button goes and the head's Re-analyze is back.
     await expect(head).toBeEnabled();
     await expect(head).toBeVisible();

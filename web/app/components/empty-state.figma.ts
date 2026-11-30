@@ -4,10 +4,13 @@ import figma from 'figma';
 
 const instance = figma.selectedInstance;
 const action = instance.getBoolean('Show action')
-    ? figma.code`
-action: { label: "Add recording", onPress: onUpload },` : '';
-  const note = instance.getBoolean('Show note') ? figma.code`
-note: whereAudioGoes("files"),` : '';
+  ? figma.code`
+action: { label: "Add recording", onPress: onUpload },`
+  : '';
+const note = instance.getBoolean('Show note')
+  ? figma.code`
+note: whereAudioGoes("files"),`
+  : '';
 
 export default {
   id: 'empty-state',

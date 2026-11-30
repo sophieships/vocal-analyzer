@@ -15,7 +15,12 @@ export const WORDS_H = 28;
 const AXIS_H = 22;
 
 /** How the canvas stacks its lanes; `compact` (the phone) names each lane inside its top-left. */
-export interface LaneLayout { pitch: number; resonance: number; gap: number; compact: boolean }
+export interface LaneLayout {
+  pitch: number;
+  resonance: number;
+  gap: number;
+  compact: boolean;
+}
 
 export const DESKTOP_LANES: LaneLayout = { pitch: 150, resonance: 110, gap: 36, compact: false };
 export const PHONE_LANES: LaneLayout = { pitch: 56, resonance: 48, gap: 12, compact: true };
@@ -34,7 +39,14 @@ const ROW_GAP_PX = 4;
 
 /** The canvas's height for a layout; without `words` (a take with no transcript) the words lane and the gap before it are left out. */
 export function canvasHeight(layout: LaneLayout, words = true) {
-  return (layout.compact ? 0 : LABEL_H) + layout.pitch + layout.gap + layout.resonance + (words ? layout.gap + WORDS_H : 0) + AXIS_H;
+  return (
+    (layout.compact ? 0 : LABEL_H) +
+    layout.pitch +
+    layout.gap +
+    layout.resonance +
+    (words ? layout.gap + WORDS_H : 0) +
+    AXIS_H
+  );
 }
 
 /**
@@ -42,7 +54,12 @@ export function canvasHeight(layout: LaneLayout, words = true) {
  * 56 px with the gap before the next and, with `cut`, half of it. `content` is every row at 56 px
  * unless measured; a phrase on two lines makes its row taller.
  */
-export function windowHeight(rows: number, rowCount: number, cut = true, content = rowCount * ROW_PX + (rowCount - 1) * ROW_GAP_PX) {
+export function windowHeight(
+  rows: number,
+  rowCount: number,
+  cut = true,
+  content = rowCount * ROW_PX + (rowCount - 1) * ROW_GAP_PX
+) {
   if (rowCount <= 0) return 0;
   return Math.min(content, (rows + (cut ? 0.5 : 0)) * ROW_PX + rows * ROW_GAP_PX);
 }
@@ -58,22 +75,41 @@ export interface UnitInput {
   rowsHeight?: number;
 }
 /** `cut`: the window shows half of the row after its last when more follow. */
-export interface UnitLayout { rows: number; cut: boolean; lanes: LaneLayout }
+export interface UnitLayout {
+  rows: number;
+  cut: boolean;
+  lanes: LaneLayout;
+}
 
 /** The rows and the lanes that fit the unit into `height`, or the floors when nothing fits. */
 export function unitLayout({ height, chrome, rowCount, rowsHeight }: UnitInput): UnitLayout {
   const full = DESKTOP_LANES.pitch + DESKTOP_LANES.resonance;
-  const room = (rows: number, gap: number, cut = true) => height - chrome - windowHeight(rows, rowCount, cut, rowsHeight)
-    - canvasHeight({ pitch: 0, resonance: 0, gap, compact: false }, rowCount > 0);
+  const room = (rows: number, gap: number, cut = true) =>
+    height -
+    chrome -
+    windowHeight(rows, rowCount, cut, rowsHeight) -
+    canvasHeight({ pitch: 0, resonance: 0, gap, compact: false }, rowCount > 0);
   if (room(ROWS, DESKTOP_LANES.gap) >= full) {
     const scale = Math.min(MAX_SCALE, room(ROWS, DESKTOP_LANES.gap) / full);
-    return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, pitch: Math.floor(DESKTOP_LANES.pitch * scale), resonance: Math.floor(DESKTOP_LANES.resonance * scale) } };
+    return {
+      rows: ROWS,
+      cut: true,
+      lanes: {
+        ...DESKTOP_LANES,
+        pitch: Math.floor(DESKTOP_LANES.pitch * scale),
+        resonance: Math.floor(DESKTOP_LANES.resonance * scale),
+      },
+    };
   }
   // The gaps, two or, with no words lane, one, give up their room before the lanes do.
   const gaps = room(ROWS, 0);
   const gapCount = rowCount > 0 ? 2 : 1;
   if (gaps - full >= gapCount * TIGHT_GAP) {
-    return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, gap: Math.floor((gaps - full) / gapCount) } };
+    return {
+      rows: ROWS,
+      cut: true,
+      lanes: { ...DESKTOP_LANES, gap: Math.floor((gaps - full) / gapCount) },
+    };
   }
   const floors = LANE_FLOORS.pitch + LANE_FLOORS.resonance;
   // Rows beyond the transcript's own count would not shorten the window. Under the floors rows go
@@ -86,6 +122,14 @@ export function unitLayout({ height, chrome, rowCount, rowsHeight }: UnitInput):
     else break;
   }
   const scale = room(rows, TIGHT_GAP, cut) / full;
-  return { rows, cut, lanes: { pitch: Math.max(LANE_FLOORS.pitch, Math.floor(DESKTOP_LANES.pitch * scale)),
-    resonance: Math.max(LANE_FLOORS.resonance, Math.floor(DESKTOP_LANES.resonance * scale)), gap: TIGHT_GAP, compact: false } };
+  return {
+    rows,
+    cut,
+    lanes: {
+      pitch: Math.max(LANE_FLOORS.pitch, Math.floor(DESKTOP_LANES.pitch * scale)),
+      resonance: Math.max(LANE_FLOORS.resonance, Math.floor(DESKTOP_LANES.resonance * scale)),
+      gap: TIGHT_GAP,
+      compact: false,
+    },
+  };
 }

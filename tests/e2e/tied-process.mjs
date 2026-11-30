@@ -21,7 +21,7 @@ if [ -n "$2" ]; then rm -rf "$2"; fi`;
 // and then removes `removeAfter` when one is given.
 export function spawnTied(command, args, { removeAfter, ...options } = {}) {
   const child = spawn(command, args, { ...options, stdio: 'ignore' });
-  const exited = new Promise(done => child.once('exit', done));
+  const exited = new Promise((done) => child.once('exit', done));
   const watchdog = spawn('sh', ['-c', WATCHDOG, 'watchdog', String(child.pid), removeAfter ?? ''], {
     detached: true,
     stdio: ['pipe', 'ignore', 'ignore'],
@@ -29,7 +29,7 @@ export function spawnTied(command, args, { removeAfter, ...options } = {}) {
   watchdog.unref();
   watchdog.stdin.unref();
   // A watchdog that has been killed has nothing left to be told.
-  watchdog.stdin.on('error', error => {
+  watchdog.stdin.on('error', (error) => {
     if (error.code !== 'EPIPE') throw error;
   });
   child.once('exit', () => watchdog.stdin.write('exited\n'));

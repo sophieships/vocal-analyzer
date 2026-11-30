@@ -1,5 +1,5 @@
-import type {AudioArtifact} from '../application/operations';
-import {readingDeclined} from './studio-notices';
+import type { AudioArtifact } from '../application/operations';
+import { readingDeclined } from './studio-notices';
 
 interface ReportStandInHost {
   /** The detail pane, whose top holds the stand-in. */
@@ -7,7 +7,7 @@ interface ReportStandInHost {
   /** Asks before the analysis runtime downloads, placing the download's notice with `place`. */
   runtimeAgreed(place: (notice: HTMLElement) => void, signal: AbortSignal): Promise<boolean>;
   /** The saved recording's audio, for Play and Download on a declined reading. */
-  recording(sessionId: string): Promise<{artifact: AudioArtifact; filename: string} | null>;
+  recording(sessionId: string): Promise<{ artifact: AudioArtifact; filename: string } | null>;
 }
 
 /**
@@ -28,7 +28,7 @@ export function createReportStandIn(host: ReportStandInHost) {
     audio = null;
     if (!node) return;
     host.pane.prepend(node);
-    node.scrollIntoView?.({block: 'nearest', behavior: 'instant'}); // jsdom has none
+    node.scrollIntoView?.({ block: 'nearest', behavior: 'instant' }); // jsdom has none
   }
 
   // Showing a saved report runs the analysis runtime, which refreshes its summary from the
@@ -38,15 +38,25 @@ export function createReportStandIn(host: ReportStandInHost) {
   // (`sessionId`) can still be played and downloaded. False when the user declined or the load
   // that asked was left (`signal`).
   async function runtimeAgreed(signal: AbortSignal, askAgain: () => void, sessionId?: string) {
-    const agreed = await host.runtimeAgreed(node => { if (!signal.aborted) show(node); }, signal);
+    const agreed = await host.runtimeAgreed((node) => {
+      if (!signal.aborted) show(node);
+    }, signal);
     if (signal.aborted) return false;
     if (agreed) return true;
     const recording = sessionId ? await host.recording(sessionId).catch(() => null) : null;
-    if (signal.aborted) { recording?.artifact.release(); return false; }
-    show(readingDeclined(askAgain, recording ? {url: recording.artifact.url, filename: recording.filename} : undefined));
+    if (signal.aborted) {
+      recording?.artifact.release();
+      return false;
+    }
+    show(
+      readingDeclined(
+        askAgain,
+        recording ? { url: recording.artifact.url, filename: recording.filename } : undefined
+      )
+    );
     audio = recording?.artifact ?? null;
     return false;
   }
 
-  return {show, runtimeAgreed};
+  return { show, runtimeAgreed };
 }

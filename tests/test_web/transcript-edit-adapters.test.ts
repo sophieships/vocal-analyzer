@@ -18,20 +18,38 @@ type EditedTranscript = Contracts['EditedTranscript'];
 const edit = makeEditedTranscript();
 const typed = [{ text: 'hello' }, { text: 'there' }];
 
-interface Adapter { app: ApplicationOperations; id: string; finish(jobId: string): Promise<void>; seen: string[]; close(): void }
+interface Adapter {
+  app: ApplicationOperations;
+  id: string;
+  finish(jobId: string): Promise<void>;
+  seen: string[];
+  close(): void;
+}
 
 /** The installed routes: PUT stores the edit, a rerun with edited words completes as job j2 carrying it consumed. */
 function http(): Adapter {
   const seen: string[] = [];
   let stored: EditedTranscript | null = null;
-  const session = (id: string, edited: EditedTranscript | null) => ({ id, filename: 'take.wav', label: null,
-    timestamp: '2026-11-01T09:00:00Z', has_audio: true, result: report, edited_transcript: edited });
+  const session = (id: string, edited: EditedTranscript | null) => ({
+    id,
+    filename: 'take.wav',
+    label: null,
+    timestamp: '2026-11-01T09:00:00Z',
+    has_audio: true,
+    result: report,
+    edited_transcript: edited,
+  });
   const app = createHttpApplication({
     fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
       const method = init?.method ?? 'GET';
       if (method === 'PUT' && path === '/api/v1/sessions/s1/transcript') {
-        seen.push('PUT ' + JSON.stringify(JSON.parse(String(init?.body)).words.map((word: { text: string }) => word.text)));
+        seen.push(
+          'PUT ' +
+            JSON.stringify(
+              JSON.parse(String(init?.body)).words.map((word: { text: string }) => word.text)
+            )
+        );
         stored = edit;
         return Response.json(stored);
       }
@@ -40,12 +58,28 @@ function http(): Adapter {
         return Response.json({ job_id: 'j2', status: 'queued' });
       }
       if (path === '/api/v1/sessions/s1') return Response.json(session('s1', stored));
-      if (path === '/api/v1/sessions/j2') return Response.json(session('j2', stored && { ...stored, consumed_by: { method_version: '1', job_id: 'j2', at: '2026-11-01T10:01:00+00:00' } }));
-      return Response.json({ error: { code: 'not_found', message: path, status: 404 } }, { status: 404 });
+      if (path === '/api/v1/sessions/j2')
+        return Response.json(
+          session(
+            'j2',
+            stored && {
+              ...stored,
+              consumed_by: { method_version: '1', job_id: 'j2', at: '2026-11-01T10:01:00+00:00' },
+            }
+          )
+        );
+      return Response.json(
+        { error: { code: 'not_found', message: path, status: 404 } },
+        { status: 404 }
+      );
     },
     eventSource: () => new EventTarget() as EventSource,
-    webSocket: () => { throw new Error('Unexpected socket'); },
-    origin: 'http://localhost:8642', authKey: () => null, authError: () => null,
+    webSocket: () => {
+      throw new Error('Unexpected socket');
+    },
+    origin: 'http://localhost:8642',
+    authKey: () => null,
+    authError: () => null,
   });
   return { app, id: 's1', seen, finish: async () => {}, close() {} };
 }
@@ -54,25 +88,49 @@ function http(): Adapter {
 async function browser(): Promise<Adapter> {
   const { context } = await setup();
   const seen: string[] = [];
-  context.editTranscript = async input => { seen.push('edit ' + JSON.stringify(input.words.map(word => word.text))); return edit; };
-  const app = createBrowserApplication(context);
-  const { job_id: id } = await app.startAnalysis(new File(['source'], 'take.wav', { type: 'audio/wav' }), {});
-  assert.equal(await terminal(app, id), 'done');
-  context.runtime.analyze = async task => {
-    seen.push('analyze ' + JSON.stringify(task.editedTranscript?.words.map(word => word.text) ?? null));
-    return { ...report, provenance: makeReportProvenance({
-      method_versions: task.editedTranscript ? { transcript_edit: '1' } : {},
-      rerun_of: task.provenance.rerun_of ?? undefined,
-    }) };
+  context.editTranscript = async (input) => {
+    seen.push('edit ' + JSON.stringify(input.words.map((word) => word.text)));
+    return edit;
   };
-  return { app, id, seen, finish: async jobId => { assert.equal(await terminal(app, jobId), 'done'); },
-    close() { app.dispose(); context.store.close(); } };
+  const app = createBrowserApplication(context);
+  const { job_id: id } = await app.startAnalysis(
+    new File(['source'], 'take.wav', { type: 'audio/wav' }),
+    {}
+  );
+  assert.equal(await terminal(app, id), 'done');
+  context.runtime.analyze = async (task) => {
+    seen.push(
+      'analyze ' + JSON.stringify(task.editedTranscript?.words.map((word) => word.text) ?? null)
+    );
+    return {
+      ...report,
+      provenance: makeReportProvenance({
+        method_versions: task.editedTranscript ? { transcript_edit: '1' } : {},
+        rerun_of: task.provenance.rerun_of ?? undefined,
+      }),
+    };
+  };
+  return {
+    app,
+    id,
+    seen,
+    finish: async (jobId) => {
+      assert.equal(await terminal(app, jobId), 'done');
+    },
+    close() {
+      app.dispose();
+      context.store.close();
+    },
+  };
 }
 
 /** The scenario: what each step answered, with the runtime questions the adapter asked. */
 async function edited(adapter: Adapter) {
   const { app, id } = adapter;
-  const saved = await app.putSessionTranscript(id, typed, async () => { adapter.seen.push('runtime asked'); return true; });
+  const saved = await app.putSessionTranscript(id, typed, async () => {
+    adapter.seen.push('runtime asked');
+    return true;
+  });
   const reopened = (await app.getSession(id)).edited_transcript;
   const { job_id: rerun } = await app.rerunSession(id, {}, 'edited');
   await adapter.finish(rerun);
@@ -80,7 +138,10 @@ async function edited(adapter: Adapter) {
   return { rerun, saved, reopened, carried };
 }
 
-for (const [name, open] of [['installed', async () => http()], ['browser', browser]] as const) {
+for (const [name, open] of [
+  ['installed', async () => http()],
+  ['browser', browser],
+] as const) {
   test(`${name}: saved words reopen with the recording and the re-analysis with them carries them consumed`, async () => {
     const adapter = await open();
     const { rerun, saved, reopened, carried } = await edited(adapter);
@@ -103,7 +164,11 @@ test('the installed adapter sends the words and the source and never asks about 
 test('the browser adapter asks about the runtime before it times the words, and analyses the saved ones', async () => {
   const adapter = await browser();
   const { carried } = await edited(adapter);
-  assert.deepEqual(adapter.seen, ['runtime asked', 'edit ["hello","there"]', 'analyze ["hello","there"]']);
+  assert.deepEqual(adapter.seen, [
+    'runtime asked',
+    'edit ["hello","there"]',
+    'analyze ["hello","there"]',
+  ]);
   // The fixture clock reads 1000 ms when the job takes the words.
   assert.equal(carried?.consumed_by?.at, '1970-01-01T00:00:01.000Z');
   adapter.close();

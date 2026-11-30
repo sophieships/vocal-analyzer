@@ -56,45 +56,56 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     fullReloadInFlight = !keepPlan;
     // With saved recordings on a device without the runtime, the list needs the
     // runtime download, so it stays empty until Start's consent downloads it.
-    exercisesLatest = application.getExercises(function () { return host.runtimeUsable(); }).then(function (data): Promise<void> | void {
-      if (request !== exercisesRequest) return exercisesLatest;
-      fullReloadInFlight = false;
-      state.exercisesLoading = false;
-      state.libraryProfile = structuredClone(data.profile);
-      state.exercisesLoaded = true;
-      state.exercisesById = {};
-      while (ui.exerciseSelect.options.length > 1) ui.exerciseSelect.remove(1);
-      (data && data.items ? data.items : []).forEach(function (ex) {
-        state.exercisesById[ex.id] = ex;
-        ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
+    exercisesLatest = application
+      .getExercises(function () {
+        return host.runtimeUsable();
+      })
+      .then(function (data): Promise<void> | void {
+        if (request !== exercisesRequest) return exercisesLatest;
+        fullReloadInFlight = false;
+        state.exercisesLoading = false;
+        state.libraryProfile = structuredClone(data.profile);
+        state.exercisesLoaded = true;
+        state.exercisesById = {};
+        while (ui.exerciseSelect.options.length > 1) ui.exerciseSelect.remove(1);
+        (data && data.items ? data.items : []).forEach(function (ex) {
+          state.exercisesById[ex.id] = ex;
+          ui.exerciseSelect.appendChild(el('option', { text: ex.title, attrs: { value: ex.id } }));
+        });
+        // A reload keeps the picked exercise when the new list has it, and shows its new cue.
+        if (!state.exercisesById[state.exercise]) state.exercise = '';
+        ui.exerciseSelect.value = state.exercise;
+        // A take started while the list loaded: the take keeps its plan and the reload repeats after it.
+        if (held(keepPlan)) {
+          void reloadExercisesAfterTake(keepPlan);
+          return;
+        }
+        host.updateExerciseInfo();
+        if (keepPlan && state.sessionMachine) {
+          registry.call('onLibraryLoaded', data, state);
+          return;
+        }
+        // Build the guided ladder from the server plan (tolerant: a missing or
+        // empty plan leaves the rail collapsed and free practice as-is). A plan
+        // that was PRESENT but normalized away is a server regression — say so,
+        // or a garbage payload is indistinguishable from the feature not existing.
+        const plan = SP ? SP.normalizePlan(data && data.session_plan) : null;
+        if (plan) {
+          state.plan = plan;
+          state.sessionMachine = SP.createSessionMachine(plan);
+          host.applyActiveStage();
+        } else if (data && data.session_plan) {
+          console.warn('Practice session_plan payload was malformed; guided ladder hidden.');
+        }
+        registry.call('onLibraryLoaded', data, state);
+      })
+      .catch(function (err): Promise<void> | void {
+        if (request !== exercisesRequest) return exercisesLatest;
+        fullReloadInFlight = false;
+        state.exercisesLoaded = false;
+        state.exercisesLoading = false;
+        console.warn('Practice exercise list failed; free practice only until it loads.', err);
       });
-      // A reload keeps the picked exercise when the new list has it, and shows its new cue.
-      if (!state.exercisesById[state.exercise]) state.exercise = "";
-      ui.exerciseSelect.value = state.exercise;
-      // A take started while the list loaded: the take keeps its plan and the reload repeats after it.
-      if (held(keepPlan)) { void reloadExercisesAfterTake(keepPlan); return; }
-      host.updateExerciseInfo();
-      if (keepPlan && state.sessionMachine) { registry.call('onLibraryLoaded', data, state); return; }
-      // Build the guided ladder from the server plan (tolerant: a missing or
-      // empty plan leaves the rail collapsed and free practice as-is). A plan
-      // that was PRESENT but normalized away is a server regression — say so,
-      // or a garbage payload is indistinguishable from the feature not existing.
-      const plan = SP ? SP.normalizePlan(data && data.session_plan) : null;
-      if (plan) {
-        state.plan = plan;
-        state.sessionMachine = SP.createSessionMachine(plan);
-        host.applyActiveStage();
-      } else if (data && data.session_plan) {
-        console.warn("Practice session_plan payload was malformed; guided ladder hidden.");
-      }
-      registry.call('onLibraryLoaded', data, state);
-    }).catch(function (err): Promise<void> | void {
-      if (request !== exercisesRequest) return exercisesLatest;
-      fullReloadInFlight = false;
-      state.exercisesLoaded = false;
-      state.exercisesLoading = false;
-      console.warn("Practice exercise list failed; free practice only until it loads.", err);
-    });
     return exercisesLatest;
   }
 
@@ -104,9 +115,12 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
   function reloadExercisesAfterTake(keepPlan?: boolean): Promise<void> {
     if (held(keepPlan)) {
       // A pending full reload (a goal change) outranks an items-only one.
-      state.exercisesKeepPlan = (state.exercisesStale ? state.exercisesKeepPlan : true) && !!keepPlan;
+      state.exercisesKeepPlan =
+        (state.exercisesStale ? state.exercisesKeepPlan : true) && !!keepPlan;
       state.exercisesStale = true;
-      deferredReloaded ??= new Promise<void>(resolve => { deferredReload = resolve; });
+      deferredReloaded ??= new Promise<void>((resolve) => {
+        deferredReload = resolve;
+      });
       return deferredReloaded;
     }
     return loadExercises(true, keepPlan);
@@ -117,7 +131,9 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
   function reloadDeferred() {
     if (!state.exercisesStale || held(state.exercisesKeepPlan)) return;
     state.exercisesStale = false;
-    const settle = deferredReload; deferredReload = null; deferredReloaded = null;
+    const settle = deferredReload;
+    deferredReload = null;
+    deferredReloaded = null;
     void loadExercises(true, state.exercisesKeepPlan).then(settle);
   }
 

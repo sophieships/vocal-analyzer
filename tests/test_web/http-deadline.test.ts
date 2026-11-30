@@ -12,16 +12,19 @@ function mockDeadline(t: TestContext, name = 'TimeoutError') {
   });
 }
 
-const stalledFetch: typeof fetch = (_input, init) => new Promise((_resolve, reject) => {
-  const signal = init?.signal;
-  signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
-});
+const stalledFetch: typeof fetch = (_input, init) =>
+  new Promise((_resolve, reject) => {
+    const signal = init?.signal;
+    signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
 
 test('a request that never receives headers fails with TIMEOUT at the deadline', async (t) => {
   mockDeadline(t);
   const app = createHttpApplication(httpEnvironment(stalledFetch));
   let settled = false;
-  const pending = app.getConfig().finally(() => { settled = true; });
+  const pending = app.getConfig().finally(() => {
+    settled = true;
+  });
   const failure = assert.rejects(pending, { code: 'TIMEOUT' });
 
   t.mock.timers.tick(29_999);
@@ -33,11 +36,20 @@ test('a request that never receives headers fails with TIMEOUT at the deadline',
 
 test('the deadline still applies while reading a response body', async (t) => {
   mockDeadline(t);
-  const app = createHttpApplication(httpEnvironment(async (_input, init) =>
-    new Response(new ReadableStream({ start(controller) {
-      init?.signal?.addEventListener('abort', () => controller.error(new DOMException('Body aborted', 'AbortError')));
-    } })),
-  ));
+  const app = createHttpApplication(
+    httpEnvironment(
+      async (_input, init) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              init?.signal?.addEventListener('abort', () =>
+                controller.error(new DOMException('Body aborted', 'AbortError'))
+              );
+            },
+          })
+        )
+    )
+  );
   const failure = assert.rejects(app.getConfig(), { code: 'TIMEOUT' });
   await new Promise(setImmediate);
   t.mock.timers.tick(30_000);
@@ -55,7 +67,9 @@ test('a deadline with an AbortError reason still reports TIMEOUT', async (t) => 
 test('without AbortSignal.any, a caller abort before the deadline still reports AbortError', async (t) => {
   const any = Object.getOwnPropertyDescriptor(AbortSignal, 'any')!;
   Reflect.deleteProperty(AbortSignal, 'any');
-  t.after(() => { Object.defineProperty(AbortSignal, 'any', any); });
+  t.after(() => {
+    Object.defineProperty(AbortSignal, 'any', any);
+  });
   mockDeadline(t);
   const app = createHttpApplication(httpEnvironment(stalledFetch));
   const caller = new AbortController();
@@ -71,7 +85,9 @@ test('a caller signal that stays active still gets TIMEOUT at the deadline', asy
   const app = createHttpApplication(httpEnvironment(stalledFetch));
   const caller = new AbortController();
   let settled = false;
-  const pending = app.sessionAudio('take', caller.signal).finally(() => { settled = true; });
+  const pending = app.sessionAudio('take', caller.signal).finally(() => {
+    settled = true;
+  });
   const failure = assert.rejects(pending, { code: 'TIMEOUT' });
 
   t.mock.timers.tick(29_999);
@@ -83,11 +99,12 @@ test('a caller signal that stays active still gets TIMEOUT at the deadline', asy
 });
 
 function delayedFetch(payload: unknown): typeof fetch {
-  return (_input, init) => new Promise((resolve, reject) => {
-    const signal = init?.signal;
-    signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
-    setTimeout(() => resolve(Response.json(payload)), 31_000);
-  });
+  return (_input, init) =>
+    new Promise((resolve, reject) => {
+      const signal = init?.signal;
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+      setTimeout(() => resolve(Response.json(payload)), 31_000);
+    });
 }
 
 test('an audio upload can finish after the request deadline', async (t) => {
@@ -100,7 +117,9 @@ test('an audio upload can finish after the request deadline', async (t) => {
 
 test('Progress can read speaker similarity after the request deadline', async (t) => {
   mockDeadline(t);
-  const app = createHttpApplication(httpEnvironment(delayedFetch({ points: [], reference: null, unavailable_session_count: 2 })));
+  const app = createHttpApplication(
+    httpEnvironment(delayedFetch({ points: [], reference: null, unavailable_session_count: 2 }))
+  );
   const loaded = assert.doesNotReject(app.similarityTrajectory());
   t.mock.timers.tick(31_000);
   await loaded;

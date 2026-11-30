@@ -1,31 +1,44 @@
-export interface Stage { exerciseId: string; stageKind: string; title: string; durationS: number | null }
-export interface Plan { planId: string; title: string; rationale: string; stages: Stage[] }
+export interface Stage {
+  exerciseId: string;
+  stageKind: string;
+  title: string;
+  durationS: number | null;
+}
+export interface Plan {
+  planId: string;
+  title: string;
+  rationale: string;
+  stages: Stage[];
+}
 export type FeedbackMode = 'guide' | 'glance' | 'blind';
 type StageStatus = 'done' | 'active' | 'upcoming';
-const STAGE_STATUS: Record<string, StageStatus> = { DONE: "done", ACTIVE: "active", UPCOMING: "upcoming" };
-export const FEEDBACK_MODES: string[] = ["guide", "glance", "blind"];
+const STAGE_STATUS: Record<string, StageStatus> = {
+  DONE: 'done',
+  ACTIVE: 'active',
+  UPCOMING: 'upcoming',
+};
+export const FEEDBACK_MODES: string[] = ['guide', 'glance', 'blind'];
 export function normalizePlan(payload: unknown): Plan | null {
-  if (!payload || typeof payload !== "object") return null;
+  if (!payload || typeof payload !== 'object') return null;
   const p = payload as Record<string, unknown>;
   const rawStages: unknown[] = Array.isArray(p.stages) ? p.stages : [];
   const stages: Stage[] = [];
   rawStages.forEach(function (value) {
-    if (!value || typeof value !== "object") return;
+    if (!value || typeof value !== 'object') return;
     const s = value as Record<string, unknown>;
-    if (!s || typeof s.exercise_id !== "string" || !s.exercise_id) return;
+    if (!s || typeof s.exercise_id !== 'string' || !s.exercise_id) return;
     stages.push({
       exerciseId: s.exercise_id,
-      stageKind: typeof s.stage_kind === "string" && s.stage_kind ? s.stage_kind : "drill",
-      title: typeof s.title === "string" && s.title ? s.title : s.exercise_id,
-      durationS:
-        typeof s.duration_s === "number" && isFinite(s.duration_s) ? s.duration_s : null,
+      stageKind: typeof s.stage_kind === 'string' && s.stage_kind ? s.stage_kind : 'drill',
+      title: typeof s.title === 'string' && s.title ? s.title : s.exercise_id,
+      durationS: typeof s.duration_s === 'number' && isFinite(s.duration_s) ? s.duration_s : null,
     });
   });
   if (!stages.length) return null;
   return {
-    planId: typeof p.plan_id === "string" ? p.plan_id : "",
-    title: typeof p.title === "string" ? p.title : "",
-    rationale: typeof p.rationale === "string" ? p.rationale : "",
+    planId: typeof p.plan_id === 'string' ? p.plan_id : '',
+    title: typeof p.title === 'string' ? p.title : '',
+    rationale: typeof p.rationale === 'string' ? p.rationale : '',
     stages: stages,
   };
 }
@@ -35,13 +48,18 @@ export function stageStatus(index: number, activeIndex: number, doneSet: Record<
   return STAGE_STATUS.UPCOMING;
 }
 export function stageForcesBlind(stageKind?: string | null) {
-  return stageKind === "carryover";
+  return stageKind === 'carryover';
 }
-export function resolveFeedbackMode(savedMode?: string | null, stageKind?: string | null,
-    forced?: 'blind' | 'guide' | null): FeedbackMode {
+export function resolveFeedbackMode(
+  savedMode?: string | null,
+  stageKind?: string | null,
+  forced?: 'blind' | 'guide' | null
+): FeedbackMode {
   if (forced) return forced;
-  if (stageForcesBlind(stageKind)) return "blind";
-  return savedMode === "guide" || savedMode === "glance" || savedMode === "blind" ? savedMode : "guide";
+  if (stageForcesBlind(stageKind)) return 'blind';
+  return savedMode === 'guide' || savedMode === 'glance' || savedMode === 'blind'
+    ? savedMode
+    : 'guide';
 }
 export function createSessionMachine(plan: Plan | null) {
   const stages = (plan && plan.stages) || [];
@@ -59,9 +77,9 @@ export function createSessionMachine(plan: Plan | null) {
 
   function view() {
     return {
-      planId: (plan && plan.planId) || "",
-      title: (plan && plan.title) || "",
-      rationale: (plan && plan.rationale) || "",
+      planId: (plan && plan.planId) || '',
+      title: (plan && plan.title) || '',
+      rationale: (plan && plan.rationale) || '',
       free: free,
       activeIndex: activeIndex,
       complete: stages.length > 0 && doneCount() >= stages.length,

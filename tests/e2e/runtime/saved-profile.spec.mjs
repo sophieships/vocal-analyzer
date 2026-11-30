@@ -5,7 +5,9 @@ import { expect, test } from '../fixtures.mjs';
 import { chooseFeminineReference } from '../releases.mjs';
 import { SPEECH_WAV, analyze, libraryRows, openSettings, reportNotices } from './studio.mjs';
 
-test('a saved report is presented under the current bands after a target override', async ({ page }) => {
+test('a saved report is presented under the current bands after a target override', async ({
+  page,
+}) => {
   await page.goto(process.env.E2E_ORIGIN);
   // Analyzed under the feminine reference profile: resonance band 1175-1300 Hz.
   await chooseFeminineReference(page);
@@ -22,11 +24,18 @@ test('a saved report is presented under the current bands after a target overrid
   await expect(resonance.getByRole('status')).toHaveText('Saved');
   await resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' }).fill('1300');
   await resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' }).press('Tab');
-  await expect(resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' })).toHaveValue('1300');
+  await expect(resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' })).toHaveValue(
+    '1300'
+  );
   await expect(resonance.getByRole('status')).toHaveText('Saved');
 
-  await page.evaluate(() => { location.hash = '#recordings'; });
-  await libraryRows(page).filter({ hasText: 'cmu-slt-a0001' }).getByRole('button', { name: /^cmu-slt-a0001 / }).click();
+  await page.evaluate(() => {
+    location.hash = '#recordings';
+  });
+  await libraryRows(page)
+    .filter({ hasText: 'cmu-slt-a0001' })
+    .getByRole('button', { name: /^cmu-slt-a0001 / })
+    .click();
   await expect(await reportNotices(page)).toHaveCount(0);
   const top = page.locator('#studio-top');
   const line = top.locator('[data-block="report-profile"]');

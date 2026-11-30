@@ -27,14 +27,26 @@ interface NoticeProps {
 
 // The icon names the kind, never the subject. Finished is a check in text 2, never green.
 const KIND_ICONS: Record<NoticeKind, IconName> = {
-  progress: 'loader-circle', warning: 'triangle-alert', error: 'circle-x', offline: 'wifi-off', finished: 'check',
+  progress: 'loader-circle',
+  warning: 'triangle-alert',
+  error: 'circle-x',
+  offline: 'wifi-off',
+  finished: 'check',
 };
 
 const percent = (fraction: number) => Math.max(0, Math.min(100, Math.round(fraction * 100)));
 
 function progressBar(fraction: number, label: string) {
-  const bar = el('div', { class: 'va-notice__bar', attrs: { role: 'progressbar', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '100' },
-    children: [el('i')] });
+  const bar = el('div', {
+    class: 'va-notice__bar',
+    attrs: {
+      role: 'progressbar',
+      'aria-label': label,
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+    },
+    children: [el('i')],
+  });
   setBar(bar, fraction);
   return bar;
 }
@@ -58,21 +70,37 @@ export function setNoticeProgress(node: HTMLElement, fraction: number, caption?:
 // the app and is role=alert; the other kinds are role=status. Events: each action's onPress.
 export function notice(props: NoticeProps): HTMLElement {
   const actions = props.actions || [];
-  if (actions.length > 2) throw new RangeError('A notice has at most two actions, not ' + actions.length);
+  if (actions.length > 2)
+    throw new RangeError('A notice has at most two actions, not ' + actions.length);
   return el('section', {
     class: 'va-notice va-notice--' + props.kind,
     attrs: { role: props.kind === 'error' ? 'alert' : 'status' },
     children: [
       el('span', { class: 'va-notice__icon', children: [icon(KIND_ICONS[props.kind])] }),
-      el('div', { class: 'va-notice__text', children: [
-        el('p', { class: 'va-notice__title', text: props.title }),
-        props.caption ? el('p', { class: 'va-notice__caption', children: inlineNodes(props.caption) }) : null,
-        props.fraction === undefined ? null : progressBar(props.fraction, props.title),
-        props.body ? el('div', { class: 'va-notice__body', children: [props.body] }) : null,
-      ] }),
-      actions.length ? el('div', { class: 'va-notice__actions', children: actions.map(action => button({
-        label: action.label, kind: action.kind || 'secondary', dense: true, onPress: action.onPress,
-      })) }) : null,
+      el('div', {
+        class: 'va-notice__text',
+        children: [
+          el('p', { class: 'va-notice__title', text: props.title }),
+          props.caption
+            ? el('p', { class: 'va-notice__caption', children: inlineNodes(props.caption) })
+            : null,
+          props.fraction === undefined ? null : progressBar(props.fraction, props.title),
+          props.body ? el('div', { class: 'va-notice__body', children: [props.body] }) : null,
+        ],
+      }),
+      actions.length
+        ? el('div', {
+            class: 'va-notice__actions',
+            children: actions.map((action) =>
+              button({
+                label: action.label,
+                kind: action.kind || 'secondary',
+                dense: true,
+                onPress: action.onPress,
+              })
+            ),
+          })
+        : null,
     ],
   });
 }

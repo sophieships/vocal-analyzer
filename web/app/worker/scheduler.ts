@@ -1,12 +1,20 @@
 import { ApplicationError, validateSettings } from '../application/contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
-import { isCurrentEvent, parseWorkerEvent, parseWorkerRequest, WORKER_PROTOCOL_VERSION } from '../application/worker-protocol';
+import {
+  isCurrentEvent,
+  parseWorkerEvent,
+  parseWorkerRequest,
+  WORKER_PROTOCOL_VERSION,
+} from '../application/worker-protocol';
 import type { WorkerRequest } from '../application/worker-protocol';
 import type { AnalysisProvenance } from '../storage/types';
 
 type AnalyzeRequest = Extract<WorkerRequest, { type: 'analyze' }>;
 /** What saving the person's words takes: the recording's stored edit and report, and the words. */
-export type TranscriptEditInput = Pick<Extract<WorkerRequest, { type: 'edit-transcript' }>, 'previous' | 'result' | 'words'>;
+export type TranscriptEditInput = Pick<
+  Extract<WorkerRequest, { type: 'edit-transcript' }>,
+  'previous' | 'result' | 'words'
+>;
 
 export interface WorkerPort {
   postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -39,8 +47,13 @@ export interface AnalysisTask {
   /** The job's input hashes and runtime identity, which the pipeline writes into the report's provenance block. */
   provenance: AnalyzeRequest['provenance'];
 }
-type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & { report: AnalysisReport };
-type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { reports: AnalysisReport[] };
+type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & {
+  report: AnalysisReport;
+};
+type ExercisesTask = Pick<
+  AnalysisTask,
+  'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'
+> & { reports: AnalysisReport[] };
 type EditTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & TranscriptEditInput;
 type Result = AnalysisReport | Contracts['ExerciseLibrary'] | Contracts['EditedTranscript'];
 export interface LiveLease {
@@ -60,7 +73,11 @@ type Pending = {
   reject: (error: unknown) => void;
   detach: () => void;
 };
-type LivePending = { resolve: (lease: LiveLease) => void; reject: (error: unknown) => void; detach: () => void };
+type LivePending = {
+  resolve: (lease: LiveLease) => void;
+  reject: (error: unknown) => void;
+  detach: () => void;
+};
 const cancelled = () => new ApplicationError('CANCELLED', 'Analysis canceled.');
 /**
  * A worker whose WebAssembly memory has grown past this size after an operation is terminated,
@@ -91,52 +108,91 @@ export class BrowserAnalysisRuntime {
 
   constructor(private readonly options: RuntimeOptions) {}
 
-  presentReport(report: AnalysisReport, context: Pick<AnalysisTask, 'config' | 'preferences'>): Promise<AnalysisReport> {
-    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+  presentReport(
+    report: AnalysisReport,
+    context: Pick<AnalysisTask, 'config' | 'preferences'>
+  ): Promise<AnalysisReport> {
+    if (this.closed)
+      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      this.queue.push({ task: { ...context, report, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as AnalysisReport), reject, detach: () => {} });
+      this.queue.push({
+        task: { ...context, report, jobId: id, requestId: id, generation: 0 },
+        resolve: (result) => resolve(result as AnalysisReport),
+        reject,
+        detach: () => {},
+      });
       void this.pump();
     });
   }
 
-  exercises(reports: AnalysisReport[], context: Pick<AnalysisTask, 'config' | 'preferences'>): Promise<Contracts['ExerciseLibrary']> {
-    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+  exercises(
+    reports: AnalysisReport[],
+    context: Pick<AnalysisTask, 'config' | 'preferences'>
+  ): Promise<Contracts['ExerciseLibrary']> {
+    if (this.closed)
+      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      this.queue.push({ task: { ...context, reports, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['ExerciseLibrary']), reject, detach: () => {} });
+      this.queue.push({
+        task: { ...context, reports, jobId: id, requestId: id, generation: 0 },
+        resolve: (result) => resolve(result as Contracts['ExerciseLibrary']),
+        reject,
+        detach: () => {},
+      });
       void this.pump();
     });
   }
 
   /** The edited transcript the Python rule makes of `input.words`; queued behind analyses, after live capture. */
   editTranscript(input: TranscriptEditInput): Promise<Contracts['EditedTranscript']> {
-    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+    if (this.closed)
+      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      this.queue.push({ task: { ...input, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['EditedTranscript']), reject, detach: () => {} });
+      this.queue.push({
+        task: { ...input, jobId: id, requestId: id, generation: 0 },
+        resolve: (result) => resolve(result as Contracts['EditedTranscript']),
+        reject,
+        detach: () => {},
+      });
       void this.pump();
     });
   }
 
   analyze(task: AnalysisTask, progress?: Progress, signal?: AbortSignal): Promise<AnalysisReport> {
-    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+    if (this.closed)
+      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     if (signal?.aborted) return Promise.reject(cancelled());
     validateSettings(task.settings);
-    if (this.active?.task.jobId === task.jobId || this.queue.some(item => item.task.jobId === task.jobId)) {
+    if (
+      this.active?.task.jobId === task.jobId ||
+      this.queue.some((item) => item.task.jobId === task.jobId)
+    ) {
       return Promise.reject(new ApplicationError('JOB_CONFLICT', 'Job is already queued.'));
     }
     return new Promise((resolve, reject) => {
       const abort = () => this.cancel(task.jobId);
       signal?.addEventListener('abort', abort, { once: true });
-      this.queue.push({ task, progress, resolve: result => resolve(result as AnalysisReport), reject, detach: () => signal?.removeEventListener('abort', abort) });
-      progress?.({ phase: 'queued', fraction: 0, message: 'Queued for analysis', filename: task.file.name });
+      this.queue.push({
+        task,
+        progress,
+        resolve: (result) => resolve(result as AnalysisReport),
+        reject,
+        detach: () => signal?.removeEventListener('abort', abort),
+      });
+      progress?.({
+        phase: 'queued',
+        fraction: 0,
+        message: 'Queued for analysis',
+        filename: task.file.name,
+      });
       void this.pump();
     });
   }
 
   cancel(jobId: string): void {
-    const index = this.queue.findIndex(item => item.task.jobId === jobId);
+    const index = this.queue.findIndex((item) => item.task.jobId === jobId);
     if (index !== -1) {
       const [pending] = this.queue.splice(index, 1);
       pending.detach();
@@ -150,7 +206,8 @@ export class BrowserAnalysisRuntime {
   }
 
   reserveLive(signal?: AbortSignal): Promise<LiveLease> {
-    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+    if (this.closed)
+      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     if (signal?.aborted) return Promise.reject(cancelled());
     return new Promise((resolve, reject) => {
       const abort = () => {
@@ -160,7 +217,11 @@ export class BrowserAnalysisRuntime {
         pending.detach();
         reject(cancelled());
       };
-      const pending = { resolve, reject, detach: () => signal?.removeEventListener('abort', abort) };
+      const pending = {
+        resolve,
+        reject,
+        detach: () => signal?.removeEventListener('abort', abort),
+      };
       this.live.push(pending);
       signal?.addEventListener('abort', abort, { once: true });
       void this.pump();
@@ -190,8 +251,14 @@ export class BrowserAnalysisRuntime {
 
   private getWorker(): WorkerPort {
     if (!this.worker) {
-      if (!this.options.createWorker && typeof Worker === 'undefined') throw new ApplicationError('UNSUPPORTED_BROWSER', 'This browser cannot start the analyzer.');
-      this.worker = this.options.createWorker?.() ?? new Worker(new URL('./acoustic.worker.ts', import.meta.url), { type: 'module' });
+      if (!this.options.createWorker && typeof Worker === 'undefined')
+        throw new ApplicationError(
+          'UNSUPPORTED_BROWSER',
+          'This browser cannot start the analyzer.'
+        );
+      this.worker =
+        this.options.createWorker?.() ??
+        new Worker(new URL('./acoustic.worker.ts', import.meta.url), { type: 'module' });
     }
     return this.worker;
   }
@@ -226,17 +293,20 @@ export class BrowserAnalysisRuntime {
       try {
         const worker = this.getWorker();
         let released = false;
-        live.resolve({ worker, release: (reusable = false) => {
-          if (released) return;
-          released = true;
-          this.liveActive = false;
-          // A worker replaced while leased was already terminated.
-          if (this.worker === worker) {
-            if (reusable) this.idle(worker);
-            else this.resetWorker();
-          }
-          void this.pump();
-        } });
+        live.resolve({
+          worker,
+          release: (reusable = false) => {
+            if (released) return;
+            released = true;
+            this.liveActive = false;
+            // A worker replaced while leased was already terminated.
+            if (this.worker === worker) {
+              if (reusable) this.idle(worker);
+              else this.resetWorker();
+            }
+            void this.pump();
+          },
+        });
       } catch (error) {
         this.liveActive = false;
         live.reject(error);
@@ -254,7 +324,10 @@ export class BrowserAnalysisRuntime {
       this.inactivity = setTimeout(() => {
         if (!current()) return;
         this.resetWorker();
-        this.finish(undefined, new ApplicationError('WORKER_TIMEOUT', 'The analyzer stopped responding.'));
+        this.finish(
+          undefined,
+          new ApplicationError('WORKER_TIMEOUT', 'The analyzer stopped responding.')
+        );
       }, WORKER_INACTIVITY_MS);
     };
     restartLimit();
@@ -267,13 +340,25 @@ export class BrowserAnalysisRuntime {
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
           if (event.type === 'progress') pending.progress?.(event.progress);
-          else if (event.type === 'result' || event.type === 'exercises-result' || event.type === 'edit-transcript-result') {
-            const expected = 'reports' in pending.task ? 'exercises-result' : 'words' in pending.task ? 'edit-transcript-result' : 'result';
-            if (event.type !== expected) throw new ApplicationError('CONTRACT_INVALID', 'Worker result does not match the requested operation.');
+          else if (
+            event.type === 'result' ||
+            event.type === 'exercises-result' ||
+            event.type === 'edit-transcript-result'
+          ) {
+            const expected =
+              'reports' in pending.task
+                ? 'exercises-result'
+                : 'words' in pending.task
+                  ? 'edit-transcript-result'
+                  : 'result';
+            if (event.type !== expected)
+              throw new ApplicationError(
+                'CONTRACT_INVALID',
+                'Worker result does not match the requested operation.'
+              );
             if (event.heapBytes > HEAP_RECYCLE_BYTES) this.resetWorker();
             this.finish(event.result);
-          }
-          else if (event.type === 'cancelled') this.finish(undefined, cancelled());
+          } else if (event.type === 'cancelled') this.finish(undefined, cancelled());
           else if (event.type === 'error') {
             if (event.error.code === 'PACKAGE_FAILURE') this.options.onPackageFailure?.();
             this.resetWorker();
@@ -287,31 +372,84 @@ export class BrowserAnalysisRuntime {
       worker.onerror = (event) => {
         if (!current()) return;
         this.resetWorker();
-        this.finish(undefined, new ApplicationError('ENGINE_ERROR', event.message || 'The analyzer crashed.'));
+        this.finish(
+          undefined,
+          new ApplicationError('ENGINE_ERROR', event.message || 'The analyzer crashed.')
+        );
       };
       worker.onmessageerror = () => {
         if (!current()) return;
         this.resetWorker();
-        this.finish(undefined, new ApplicationError('CONTRACT_INVALID', 'Worker response could not be decoded.'));
+        this.finish(
+          undefined,
+          new ApplicationError('CONTRACT_INVALID', 'Worker response could not be decoded.')
+        );
       };
       const bytes = 'file' in pending.task ? await pending.task.file.arrayBuffer() : undefined;
       if (!current()) return;
       const { jobId, requestId, generation } = pending.task;
       const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation } as const;
-      const request: WorkerRequest = 'file' in pending.task ? {
-        ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'analyze', settings: pending.task.settings, filename: pending.task.file.name, provenance: pending.task.provenance,
-        audio: { id: jobId, kind: 'audio', byteLength: bytes!.byteLength, mediaType: pending.task.file.type },
-        ...(pending.task.speakerEmbedding ? { speakerEmbedding: pending.task.speakerEmbedding } : {}),
-        ...(pending.task.referenceEmbedding ? { referenceEmbedding: pending.task.referenceEmbedding } : {}),
-        ...(pending.task.speakerUnavailableReason ? { speakerUnavailableReason: pending.task.speakerUnavailableReason } : {}),
-        ...(pending.task.editedTranscript ? { editedTranscript: pending.task.editedTranscript } : {}),
-      } : 'report' in pending.task
-        ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'present', report: pending.task.report }
-        : 'words' in pending.task
-          ? { ...identity, type: 'edit-transcript', previous: pending.task.previous, result: pending.task.result, words: pending.task.words }
-          : { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'exercises', reports: pending.task.reports };
-      worker.postMessage({ request: parseWorkerRequest(request), bytes,
-        manifestUrl: this.options.manifestUrl, expectedApplicationSha256: this.options.expectedApplicationSha256 }, bytes ? [bytes] : []);
+      const request: WorkerRequest =
+        'file' in pending.task
+          ? {
+              ...identity,
+              config: pending.task.config,
+              preferences: pending.task.preferences,
+              type: 'analyze',
+              settings: pending.task.settings,
+              filename: pending.task.file.name,
+              provenance: pending.task.provenance,
+              audio: {
+                id: jobId,
+                kind: 'audio',
+                byteLength: bytes!.byteLength,
+                mediaType: pending.task.file.type,
+              },
+              ...(pending.task.speakerEmbedding
+                ? { speakerEmbedding: pending.task.speakerEmbedding }
+                : {}),
+              ...(pending.task.referenceEmbedding
+                ? { referenceEmbedding: pending.task.referenceEmbedding }
+                : {}),
+              ...(pending.task.speakerUnavailableReason
+                ? { speakerUnavailableReason: pending.task.speakerUnavailableReason }
+                : {}),
+              ...(pending.task.editedTranscript
+                ? { editedTranscript: pending.task.editedTranscript }
+                : {}),
+            }
+          : 'report' in pending.task
+            ? {
+                ...identity,
+                config: pending.task.config,
+                preferences: pending.task.preferences,
+                type: 'present',
+                report: pending.task.report,
+              }
+            : 'words' in pending.task
+              ? {
+                  ...identity,
+                  type: 'edit-transcript',
+                  previous: pending.task.previous,
+                  result: pending.task.result,
+                  words: pending.task.words,
+                }
+              : {
+                  ...identity,
+                  config: pending.task.config,
+                  preferences: pending.task.preferences,
+                  type: 'exercises',
+                  reports: pending.task.reports,
+                };
+      worker.postMessage(
+        {
+          request: parseWorkerRequest(request),
+          bytes,
+          manifestUrl: this.options.manifestUrl,
+          expectedApplicationSha256: this.options.expectedApplicationSha256,
+        },
+        bytes ? [bytes] : []
+      );
     } catch (error) {
       if (!current()) return;
       this.resetWorker();

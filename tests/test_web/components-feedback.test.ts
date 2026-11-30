@@ -19,7 +19,11 @@ const requireGolden = createRequire(resolve(import.meta.dirname, '../web_golden/
 const { JSDOM } = requireGolden('jsdom');
 const dom = new JSDOM('<body></body>', { url: 'http://localhost/' });
 requireGolden('./dialog-stub.cjs')(dom.window);
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, getComputedStyle: dom.window.getComputedStyle });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  getComputedStyle: dom.window.getComputedStyle,
+});
 const doc = dom.window.document as Document;
 
 function opener(): HTMLButtonElement {
@@ -30,30 +34,51 @@ function opener(): HTMLButtonElement {
   return node;
 }
 const dialog = () => doc.querySelector<HTMLDialogElement>('dialog[open]');
-const buttonsOf = (root: Element) => [...root.querySelectorAll('button')].map(b => b.textContent);
+const buttonsOf = (root: Element) => [...root.querySelectorAll('button')].map((b) => b.textContent);
 
 test('a notice is an alert only for an error, and keeps its actions in the given order', () => {
-  const roles = (['progress', 'warning', 'error', 'offline', 'finished'] as const)
-    .map(kind => notice({ kind, title: kind }).getAttribute('role'));
+  const roles = (['progress', 'warning', 'error', 'offline', 'finished'] as const).map((kind) =>
+    notice({ kind, title: kind }).getAttribute('role')
+  );
   assert.deepEqual(roles, ['status', 'status', 'alert', 'status', 'status']);
 
   const pressed: string[] = [];
-  const node = notice({ kind: 'warning', title: 'Check the take', caption: 'It was cut short.', actions: [
-    { label: 'Save and analyze', onPress: () => pressed.push('save') },
-    { label: 'Discard', kind: 'quiet', onPress: () => pressed.push('discard') },
-  ] });
+  const node = notice({
+    kind: 'warning',
+    title: 'Check the take',
+    caption: 'It was cut short.',
+    actions: [
+      { label: 'Save and analyze', onPress: () => pressed.push('save') },
+      { label: 'Discard', kind: 'quiet', onPress: () => pressed.push('discard') },
+    ],
+  });
   assert.equal(node.querySelector('.va-notice__title')!.textContent, 'Check the take');
   assert.equal(node.querySelector('.va-notice__caption')!.textContent, 'It was cut short.');
   assert.deepEqual(buttonsOf(node), ['Save and analyze', 'Discard']);
   node.querySelectorAll('button')[1].click();
   assert.deepEqual(pressed, ['discard']);
-  assert.throws(() => notice({ kind: 'error', title: 'x', actions: [
-    { label: 'a', onPress() {} }, { label: 'b', onPress() {} }, { label: 'c', onPress() {} },
-  ] }), RangeError);
+  assert.throws(
+    () =>
+      notice({
+        kind: 'error',
+        title: 'x',
+        actions: [
+          { label: 'a', onPress() {} },
+          { label: 'b', onPress() {} },
+          { label: 'c', onPress() {} },
+        ],
+      }),
+    RangeError
+  );
 });
 
 test('a progress notice carries a bar that moves in place with its caption', () => {
-  const node = notice({ kind: 'progress', title: 'Analyzing your take', caption: 'Waiting', fraction: 0.354 });
+  const node = notice({
+    kind: 'progress',
+    title: 'Analyzing your take',
+    caption: 'Waiting',
+    fraction: 0.354,
+  });
   const bar = node.querySelector('[role="progressbar"]')!;
   assert.equal(bar.getAttribute('aria-label'), 'Analyzing your take');
   assert.equal(bar.getAttribute('aria-valuenow'), '35');
@@ -62,21 +87,35 @@ test('a progress notice carries a bar that moves in place with its caption', () 
   assert.equal(bar.getAttribute('aria-valuenow'), '100');
   assert.equal((bar.firstElementChild as HTMLElement).style.width, '100%');
   assert.equal(node.querySelector('.va-notice__caption')!.textContent, 'Analyzing, step 3 of 4');
-  assert.equal(notice({ kind: 'finished', title: 'Done' }).querySelector('[role="progressbar"]'), null);
+  assert.equal(
+    notice({ kind: 'finished', title: 'Done' }).querySelector('[role="progressbar"]'),
+    null
+  );
 });
 
-test('a progress update with the same caption leaves the live region\'s text alone', async () => {
-  const node = notice({ kind: 'progress', title: 'Analyzing your take', caption: 'Transcribing, step 2 of 4', fraction: 0.35 });
+test("a progress update with the same caption leaves the live region's text alone", async () => {
+  const node = notice({
+    kind: 'progress',
+    title: 'Analyzing your take',
+    caption: 'Transcribing, step 2 of 4',
+    fraction: 0.35,
+  });
   doc.body.replaceChildren(node);
   const changes: MutationRecord[] = [];
-  const observer = new dom.window.MutationObserver((records: MutationRecord[]) => changes.push(...records));
-  observer.observe(node.querySelector('.va-notice__caption')!, { childList: true, characterData: true, subtree: true });
+  const observer = new dom.window.MutationObserver((records: MutationRecord[]) =>
+    changes.push(...records)
+  );
+  observer.observe(node.querySelector('.va-notice__caption')!, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
   setNoticeProgress(node, 0.5, 'Transcribing, step 2 of 4');
-  await new Promise(r => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
   assert.equal(changes.length, 0);
   assert.equal(node.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow'), '50');
   setNoticeProgress(node, 0.7, 'Analyzing, step 3 of 4');
-  await new Promise(r => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
   observer.disconnect();
   assert.equal(changes.length, 1);
   assert.equal(node.querySelector('.va-notice__caption')!.textContent, 'Analyzing, step 3 of 4');
@@ -92,12 +131,19 @@ test('the offline notice opens once when the connection drops, and Got it, the c
   assert.equal(shown(), null, 'online, nothing shows');
   online = false;
   slot.sync();
-  assert.equal(header.nextElementSibling!.contains(shown()), true, 'it sits right after the header');
+  assert.equal(
+    header.nextElementSibling!.contains(shown()),
+    true,
+    'it sits right after the header'
+  );
   assert.equal(shown()!.getAttribute('role'), 'status');
-  assert.deepEqual([...shown()!.querySelectorAll('li')].map(li => li.textContent), [
-    'Still works: Practice, analyzing, Recordings, Progress, Settings and backups.',
-    'Waits for a connection: updates and Read more links.',
-  ]);
+  assert.deepEqual(
+    [...shown()!.querySelectorAll('li')].map((li) => li.textContent),
+    [
+      'Still works: Practice, analyzing, Recordings, Progress, Settings and backups.',
+      'Waits for a connection: updates and Read more links.',
+    ]
+  );
   shown()!.querySelector('button')!.click();
   assert.equal(shown(), null, 'Got it closes it');
   slot.sync();
@@ -113,7 +159,11 @@ test('the offline notice opens once when the connection drops, and Got it, the c
 
 test('the confirm sheet puts Keep it first and focused, and only its own button confirms', async () => {
   const from = opener();
-  const answer = confirmSheet({ title: 'Delete 2 stored files?', body: 'They cannot be recovered.', confirmLabel: 'Delete 2 stored files' });
+  const answer = confirmSheet({
+    title: 'Delete 2 stored files?',
+    body: 'They cannot be recovered.',
+    confirmLabel: 'Delete 2 stored files',
+  });
   const sheet = dialog()!;
   assert.equal(sheet.getAttribute('aria-label'), 'Delete 2 stored files?');
   assert.deepEqual(buttonsOf(sheet), ['Keep it', 'Delete 2 stored files']);
@@ -131,12 +181,18 @@ test('Esc, the scrim and Keep it each close the confirm sheet and keep the data'
       dialog()!.dispatchEvent(new dom.window.MouseEvent('pointerdown', { clientX: 8, clientY: 8 }));
       dialog()!.click();
     },
-    keep: () => doc.activeElement instanceof dom.window.HTMLElement && (doc.activeElement as HTMLElement).click(),
+    keep: () =>
+      doc.activeElement instanceof dom.window.HTMLElement &&
+      (doc.activeElement as HTMLElement).click(),
   };
   const answers: Record<string, boolean> = {};
   for (const [way, close] of Object.entries(ways)) {
     opener();
-    const answer = confirmSheet({ title: 'Discard this take?', body: 'It is deleted for good.', confirmLabel: 'Discard the take' });
+    const answer = confirmSheet({
+      title: 'Discard this take?',
+      body: 'It is deleted for good.',
+      confirmLabel: 'Discard the take',
+    });
     close();
     answers[way] = await answer;
     assert.equal(dialog(), null, way + ' removes the sheet');
@@ -147,7 +203,14 @@ test('Esc, the scrim and Keep it each close the confirm sheet and keep the data'
 test('canceling a sheet calls onClose once and returns focus to its opener', () => {
   const from = opener();
   let closed = 0;
-  const sheet = openSheet({ label: 'Delete now?', opener: from, content: [], onClose: () => { closed += 1; } });
+  const sheet = openSheet({
+    label: 'Delete now?',
+    opener: from,
+    content: [],
+    onClose: () => {
+      closed += 1;
+    },
+  });
   sheet.panel.requestClose();
   sheet.close();
   assert.equal(closed, 1);
@@ -156,35 +219,60 @@ test('canceling a sheet calls onClose once and returns focus to its opener', () 
 
 test('the explain sheet keeps its order and lights the catalog tier of each metric', () => {
   const read = (key: string) => {
-    openExplainSheet({
-      key, name: key === 'f0' ? 'Median pitch' : 'CPPS', hue: key === 'f0' ? 'pitch' : undefined,
-      explanation: 'What it measures.', notIs: key === 'f0' ? 'A gender score.' : undefined, evidence,
-      conditions: key === 'f0' ? ['Background noise'] : [], readMore: key === 'f0' ? '/docs/pitch' : null,
-      setting: key === 'f0' ? { label: 'Pitch settings', onPress() {} } : undefined,
-    }, opener());
+    openExplainSheet(
+      {
+        key,
+        name: key === 'f0' ? 'Median pitch' : 'CPPS',
+        hue: key === 'f0' ? 'pitch' : undefined,
+        explanation: 'What it measures.',
+        notIs: key === 'f0' ? 'A gender score.' : undefined,
+        evidence,
+        conditions: key === 'f0' ? ['Background noise'] : [],
+        readMore: key === 'f0' ? '/docs/pitch' : null,
+        setting: key === 'f0' ? { label: 'Pitch settings', onPress() {} } : undefined,
+      },
+      opener()
+    );
     const sheet = dialog()!;
     const out = {
-      order: [...sheet.children].map(child => child.className || child.tagName.toLowerCase()),
-      lit: [...sheet.querySelectorAll('[data-lit]')].map(step => (step as HTMLElement).dataset.tier),
+      order: [...sheet.children].map((child) => child.className || child.tagName.toLowerCase()),
+      lit: [...sheet.querySelectorAll('[data-lit]')].map(
+        (step) => (step as HTMLElement).dataset.tier
+      ),
       steps: sheet.querySelectorAll('.va-evidence__step').length,
       evidence: sheet.querySelector('.va-evidence__label')!.textContent,
-      links: buttonsOf(sheet).concat([...sheet.querySelectorAll('a')].map(a => a.getAttribute('aria-label')!)),
+      links: buttonsOf(sheet).concat(
+        [...sheet.querySelectorAll('a')].map((a) => a.getAttribute('aria-label')!)
+      ),
     };
     sheet.close();
     return out;
   };
   const pitch = read('f0');
   assert.deepEqual(pitch.order, [
-    'va-sheet__handle', 'va-sheet__title', 'va-sheet__body', 'va-explain-sheet__section',
-    'va-evidence', 'va-explain-sheet__section', 'va-explain-sheet__links',
+    'va-sheet__handle',
+    'va-sheet__title',
+    'va-sheet__body',
+    'va-explain-sheet__section',
+    'va-evidence',
+    'va-explain-sheet__section',
+    'va-explain-sheet__links',
   ]);
   assert.deepEqual(pitch.lit, ['externally anchored']);
   assert.equal(pitch.steps, 5);
   assert.equal(pitch.evidence, 'Evidence: Externally anchored');
-  assert.deepEqual(pitch.links, ['Pitch settings', 'Read more about Median pitch in the user guide (opens in a new tab)']);
+  assert.deepEqual(pitch.links, [
+    'Pitch settings',
+    'Read more about Median pitch in the user guide (opens in a new tab)',
+  ]);
 
   const cpps = read('cpps_db');
-  assert.deepEqual(cpps.order, ['va-sheet__handle', 'va-sheet__title', 'va-sheet__body', 'va-evidence']);
+  assert.deepEqual(cpps.order, [
+    'va-sheet__handle',
+    'va-sheet__title',
+    'va-sheet__body',
+    'va-evidence',
+  ]);
   assert.deepEqual(cpps.lit, ['continuity-tested']);
   assert.equal(cpps.evidence, 'Evidence: Continuity-tested');
 });
@@ -192,10 +280,14 @@ test('the explain sheet keeps its order and lights the catalog tier of each metr
 // A metric row (label with its Explain control, then the value under it) laid out at `top` px in a
 // window of `width` x 900 px; jsdom has no layout, so the boxes and the media query are stubbed.
 function explainedRow(width: number, top: number) {
-  const win = dom.window as unknown as { innerWidth: number; innerHeight: number; matchMedia(query: string): { matches: boolean } };
+  const win = dom.window as unknown as {
+    innerWidth: number;
+    innerHeight: number;
+    matchMedia(query: string): { matches: boolean };
+  };
   win.innerWidth = width;
   win.innerHeight = 900;
-  win.matchMedia = query => ({ matches: query === '(min-width: 640px)' && width >= 640 });
+  win.matchMedia = (query) => ({ matches: query === '(min-width: 640px)' && width >= 640 });
   const box = (left: number, y: number, w: number, h: number) => () =>
     ({ left, right: left + w, top: y, bottom: y + h, width: w, height: h, x: left, y }) as DOMRect;
   const row = doc.createElement('div');
@@ -205,29 +297,54 @@ function explainedRow(width: number, top: number) {
   row.getBoundingClientRect = box(440, top, 900, 120);
   button.getBoundingClientRect = box(500, top, 28, 28);
   const scrolled: string[] = [];
-  row.scrollIntoView = () => { scrolled.push(row.style.scrollMarginBottom); };
+  row.scrollIntoView = () => {
+    scrolled.push(row.style.scrollMarginBottom);
+  };
   return { row, button, scrolled };
 }
 
 test('the explain popover opens under or over the row it explains, never on the row', () => {
-  const content = { key: 'pitch_expressiveness', name: 'Expressiveness', explanation: 'What it measures.', evidence };
+  const content = {
+    key: 'pitch_expressiveness',
+    name: 'Expressiveness',
+    explanation: 'What it measures.',
+    evidence,
+  };
   const high = explainedRow(1440, 200);
   openExplainSheet(content, high.button, high.row);
-  assert.equal(dialog()!.style.getPropertyValue('--sheet-top'), '328px', 'under the row, whose foot is at 320 px');
+  assert.equal(
+    dialog()!.style.getPropertyValue('--sheet-top'),
+    '328px',
+    'under the row, whose foot is at 320 px'
+  );
   dialog()!.close();
 
   const low = explainedRow(1440, 600);
   openExplainSheet(content, low.button, low.row);
-  assert.equal(dialog()!.style.getPropertyValue('--sheet-bottom'), '308px', 'over the row, whose top is 300 px above the foot');
+  assert.equal(
+    dialog()!.style.getPropertyValue('--sheet-bottom'),
+    '308px',
+    'over the row, whose top is 300 px above the foot'
+  );
   dialog()!.close();
 });
 
 test('the bottom sheet scrolls the row it explains above its top edge', () => {
-  const content = { key: 'pitch_expressiveness', name: 'Expressiveness', explanation: 'What it measures.', evidence };
+  const content = {
+    key: 'pitch_expressiveness',
+    name: 'Expressiveness',
+    explanation: 'What it measures.',
+    evidence,
+  };
   const phone = explainedRow(390, 700);
   const prototype = dom.window.HTMLElement.prototype;
   const offsetHeight = Object.getOwnPropertyDescriptor(prototype, 'offsetHeight')!;
-  Object.defineProperty(prototype, 'offsetHeight', { configurable: true, get() { return this.localName === 'dialog' ? 400 : 0; } });
+  Object.defineProperty(prototype, 'offsetHeight', {
+    configurable: true,
+    get() {
+      return this.localName === 'dialog' ? 400 : 0;
+    },
+  });
   openExplainSheet(content, phone.button, phone.row);
   assert.equal(dialog()!.classList.contains('va-sheet--anchored'), false);
   assert.deepEqual(phone.scrolled, ['408px'], 'the row ends 8 px above the 400 px sheet');
@@ -244,7 +361,12 @@ test('the bottom sheet scrolls the row it explains above its top edge', () => {
 test('the undo bar names what went, and reports when it is held', () => {
   const holds: boolean[] = [];
   let undone = 0;
-  const bar = undoBar({ onUndo: () => { undone += 1; }, onHold: held => holds.push(held) });
+  const bar = undoBar({
+    onUndo: () => {
+      undone += 1;
+    },
+    onHold: (held) => holds.push(held),
+  });
   doc.body.replaceChildren(bar.root);
   assert.equal(bar.root.hidden, true);
   bar.show('Deleted 4 takes from today');
@@ -265,10 +387,13 @@ test('the undo bar names what went, and reports when it is held', () => {
 test('the length-cap notice offers to continue first, then Cancel, and leaves on either', async () => {
   const host = doc.createElement('div');
   doc.body.replaceChildren(host);
-  const ask = lengthCapAsk(node => host.append(node));
+  const ask = lengthCapAsk((node) => host.append(node));
   const first = ask('This recording is 5 min 30 s long.', 300);
   const shown = host.querySelector('.va-notice--warning')!;
-  assert.equal(shown.querySelector('.va-notice__title')!.textContent, 'This recording is 5 min 30 s long.');
+  assert.equal(
+    shown.querySelector('.va-notice__title')!.textContent,
+    'This recording is 5 min 30 s long.'
+  );
   assert.deepEqual(buttonsOf(shown), ['Analyze the first 5 minutes', 'Cancel']);
   assert.equal(doc.activeElement!.textContent, 'Analyze the first 5 minutes');
   shown.querySelectorAll('button')[0].click();
@@ -277,7 +402,10 @@ test('the length-cap notice offers to continue first, then Cancel, and leaves on
 
   // The offer names the limit the refusal reported.
   const second = ask('This recording is 3 min long.', 90);
-  assert.deepEqual(buttonsOf(host.querySelector('.va-notice--warning')!), ['Analyze the first 1 min 30 s', 'Cancel']);
+  assert.deepEqual(buttonsOf(host.querySelector('.va-notice--warning')!), [
+    'Analyze the first 1 min 30 s',
+    'Cancel',
+  ]);
   host.querySelectorAll('button')[1].click();
   assert.equal(await second, false);
   assert.equal(host.childElementCount, 0);

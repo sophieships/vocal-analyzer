@@ -26,10 +26,21 @@ export function summaryRow(props: SummaryRowProps): SummaryRow {
   const bodyId = titleId + '-body';
   const title = el('span', { class: 'va-section', text: props.title, attrs: { id: titleId } });
   const line = el('span', { class: 'va-caption va-summary__line' });
-  const toggle = el('button', { class: 'va-summary__toggle', attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': bodyId } });
+  const toggle = el('button', {
+    class: 'va-summary__toggle',
+    attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': bodyId },
+  });
   const heading = el('h2', { class: 'va-summary__head' });
-  const body = el('div', { class: 'va-summary__body', attrs: { id: bodyId }, children: props.content });
-  const root = el('section', { class: 'va-summary', attrs: { id: props.id, 'aria-labelledby': titleId }, children: [heading, body] });
+  const body = el('div', {
+    class: 'va-summary__body',
+    attrs: { id: bodyId },
+    children: props.content,
+  });
+  const root = el('section', {
+    class: 'va-summary',
+    attrs: { id: props.id, 'aria-labelledby': titleId },
+    children: [heading, body],
+  });
   let collapsible = false;
   function show(open: boolean) {
     toggle.setAttribute('aria-expanded', String(open));
@@ -39,7 +50,10 @@ export function summaryRow(props: SummaryRowProps): SummaryRow {
   function setCollapsible(next: boolean) {
     collapsible = next;
     if (next) {
-      toggle.replaceChildren(el('span', { class: 'va-summary__text', children: [title, line] }), icon('chevron-down'));
+      toggle.replaceChildren(
+        el('span', { class: 'va-summary__text', children: [title, line] }),
+        icon('chevron-down')
+      );
       heading.replaceChildren(toggle);
     } else {
       heading.replaceChildren(title);
@@ -47,18 +61,36 @@ export function summaryRow(props: SummaryRowProps): SummaryRow {
     show(false);
   }
   setCollapsible(false);
-  return { root, setSummary: (text) => { line.textContent = text; }, setCollapsible };
+  return {
+    root,
+    setSummary: (text) => {
+      line.textContent = text;
+    },
+    setCollapsible,
+  };
 }
 
 // A row that leads somewhere else (Help, Benchmarks): the same row, with a chevron pointing on.
-export function summaryLink(props: { title: string; summary: string; href: string; newTab?: boolean }): HTMLAnchorElement {
+export function summaryLink(props: {
+  title: string;
+  summary: string;
+  href: string;
+  newTab?: boolean;
+}): HTMLAnchorElement {
   const attrs: Record<string, string> = { href: props.href };
   if (props.newTab) Object.assign(attrs, { target: '_blank', rel: 'noopener' });
-  return el('a', { class: 'va-summary__toggle va-summary__toggle--link', attrs, children: [
-    el('span', { class: 'va-summary__text', children: [
-      el('span', { class: 'va-section', text: props.title }),
-      el('span', { class: 'va-caption va-summary__line', text: props.summary }),
-    ] }),
-    icon('chevron-right'),
-  ] });
+  return el('a', {
+    class: 'va-summary__toggle va-summary__toggle--link',
+    attrs,
+    children: [
+      el('span', {
+        class: 'va-summary__text',
+        children: [
+          el('span', { class: 'va-section', text: props.title }),
+          el('span', { class: 'va-caption va-summary__line', text: props.summary }),
+        ],
+      }),
+      icon('chevron-right'),
+    ],
+  });
 }

@@ -17,7 +17,11 @@ type EditedTranscript = Contracts['EditedTranscript'];
 
 /** The route's 422 for a re-analysis with edited words of a recording that has none. */
 export const noEditedTranscript = () =>
-  new ApplicationError('validation_failed', 'This recording has no edited transcript to analyze with.', 422);
+  new ApplicationError(
+    'validation_failed',
+    'This recording has no edited transcript to analyze with.',
+    422
+  );
 
 /**
  * Stores the edited transcript the runtime's `edit` makes of session `id`'s stored edit, report and
@@ -25,12 +29,23 @@ export const noEditedTranscript = () =>
  * `CANCELLED`.
  */
 export async function saveTranscriptEdit(
-  store: BrowserStore, edit: (input: TranscriptEditInput) => Promise<EditedTranscript>,
-  id: string, words: TypedWord[], runtimeUsable: () => Promise<boolean>,
+  store: BrowserStore,
+  edit: (input: TranscriptEditInput) => Promise<EditedTranscript>,
+  id: string,
+  words: TypedWord[],
+  runtimeUsable: () => Promise<boolean>
 ): Promise<EditedTranscript> {
-  const {session, editedTranscript} = await store.getSessionRecord(id);
-  if (!await runtimeUsable()) throw new ApplicationError('CANCELLED', 'Saving your words needs the analyzer, which is not downloaded.');
-  const edited = await edit({previous: editedTranscript ?? null, result: session.result ?? null, words});
+  const { session, editedTranscript } = await store.getSessionRecord(id);
+  if (!(await runtimeUsable()))
+    throw new ApplicationError(
+      'CANCELLED',
+      'Saving your words needs the analyzer, which is not downloaded.'
+    );
+  const edited = await edit({
+    previous: editedTranscript ?? null,
+    result: session.result ?? null,
+    words,
+  });
   await store.putEditedTranscript(id, edited);
   return edited;
 }
@@ -39,7 +54,11 @@ export async function saveTranscriptEdit(
  * The edited transcript a claimed job analyses: none unless its input names `transcript_source`
  * "edited", then the one the session it re-runs holds now; the route's 422 when that has none.
  */
-export async function editToAnalyze(store: BrowserStore, job: Contracts['Job'], rerunOf: string | null | undefined): Promise<EditedTranscript | undefined> {
+export async function editToAnalyze(
+  store: BrowserStore,
+  job: Contracts['Job'],
+  rerunOf: string | null | undefined
+): Promise<EditedTranscript | undefined> {
   if (job.input?.transcript_source !== 'edited') return undefined;
   const source = rerunOf ? await store.read<StoredSession>('sessions', rerunOf) : undefined;
   if (!source?.editedTranscript) throw noEditedTranscript();
@@ -53,6 +72,10 @@ export async function editToAnalyze(store: BrowserStore, job: Contracts['Job'], 
  */
 export function editConsumer(jobId: string, report: AnalysisReport, at: string): EditConsumer {
   const version = report.provenance?.method_versions.transcript_edit;
-  if (!version) throw new ApplicationError('CONTRACT_INVALID', 'An analysis with edited words must name its transcript_edit method version.');
-  return {method_version: version, job_id: jobId, at};
+  if (!version)
+    throw new ApplicationError(
+      'CONTRACT_INVALID',
+      'An analysis with edited words must name its transcript_edit method version.'
+    );
+  return { method_version: version, job_id: jobId, at };
 }

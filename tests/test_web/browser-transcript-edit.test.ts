@@ -16,21 +16,27 @@ type EditedTranscript = Contracts['EditedTranscript'];
 const first = makeEditedTranscript();
 const second = makeEditedTranscript({
   edited_at: '2026-11-01T10:05:00+00:00',
-  words: [{ text: 'hello', start: 0, end: 0.5, changed: false }, { text: 'friend', start: 0.6, end: 1, changed: true }],
+  words: [
+    { text: 'hello', start: 0, end: 0.5, changed: false },
+    { text: 'friend', start: 0.6, end: 1, changed: true },
+  ],
 });
 
 /** A browser application with one analyzed recording; `answers` are the runtime's edits, in order. */
 async function editing(answers: EditedTranscript[]) {
   const fixture = await setup();
   const inputs: TranscriptEditInput[] = [];
-  fixture.context.editTranscript = async input => {
+  fixture.context.editTranscript = async (input) => {
     inputs.push(structuredClone(input));
     const answer = answers.shift();
     assert.ok(answer);
     return answer;
   };
   const app = createBrowserApplication(fixture.context);
-  const { job_id: id } = await app.startAnalysis(new File(['source'], 'take.wav', { type: 'audio/wav' }), {});
+  const { job_id: id } = await app.startAnalysis(
+    new File(['source'], 'take.wav', { type: 'audio/wav' }),
+    {}
+  );
   assert.equal(await terminal(app, id), 'done');
   return { ...fixture, app, id, inputs };
 }
@@ -38,26 +44,32 @@ async function editing(answers: EditedTranscript[]) {
 /** The fixture runtime answering as the worker does for an analysis with edited words. */
 function analysingWords(context: Awaited<ReturnType<typeof setup>>['context']): AnalysisTask[] {
   const tasks: AnalysisTask[] = [];
-  context.runtime.analyze = async task => {
+  context.runtime.analyze = async (task) => {
     tasks.push(task);
-    return { ...report, provenance: makeReportProvenance({
-      method_versions: task.editedTranscript ? { transcript_edit: '1' } : {},
-      rerun_of: task.provenance.rerun_of ?? undefined,
-    }) };
+    return {
+      ...report,
+      provenance: makeReportProvenance({
+        method_versions: task.editedTranscript ? { transcript_edit: '1' } : {},
+        rerun_of: task.provenance.rerun_of ?? undefined,
+      }),
+    };
   };
   return tasks;
 }
 
-test('a save hands the runtime the session\'s report and words, and stores what it makes of them', async () => {
+test("a save hands the runtime the session's report and words, and stores what it makes of them", async () => {
   const { app, id, inputs, context } = await editing([first]);
   const words = [{ text: 'hello' }, { text: 'there', start: 0.6, end: 1 }];
 
   const stored = await app.putSessionTranscript(id, words, agree);
 
-  assert.deepEqual(inputs, [{ previous: null, result: (await context.store.getSession(id)).result, words }]);
+  assert.deepEqual(inputs, [
+    { previous: null, result: (await context.store.getSession(id)).result, words },
+  ]);
   assert.deepEqual((await context.store.getSessionRecord(id)).editedTranscript, stored);
   assert.deepEqual((await app.getSession(id)).edited_transcript, stored);
-  app.dispose(); context.store.close();
+  app.dispose();
+  context.store.close();
 });
 
 test('a later save hands the runtime the stored edit, whose Whisper words the rule keeps', async () => {
@@ -67,32 +79,51 @@ test('a later save hands the runtime the stored edit, whose Whisper words the ru
   await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'friend' }], agree);
 
   assert.deepEqual(inputs[1].previous, first);
-  assert.equal((await context.store.getSessionRecord(id)).editedTranscript?.edited_at, '2026-11-01T10:05:00+00:00');
-  app.dispose(); context.store.close();
+  assert.equal(
+    (await context.store.getSessionRecord(id)).editedTranscript?.edited_at,
+    '2026-11-01T10:05:00+00:00'
+  );
+  app.dispose();
+  context.store.close();
 });
 
 test('a save that may not use the runtime stores nothing and rejects as cancelled', async () => {
   const { app, id, inputs, context } = await editing([first]);
 
-  await assert.rejects(app.putSessionTranscript(id, [{ text: 'hello' }], async () => false), { code: 'CANCELLED' });
+  await assert.rejects(
+    app.putSessionTranscript(id, [{ text: 'hello' }], async () => false),
+    { code: 'CANCELLED' }
+  );
 
   assert.equal(inputs.length, 0);
   assert.equal((await context.store.getSessionRecord(id)).editedTranscript, undefined);
-  app.dispose(); context.store.close();
+  app.dispose();
+  context.store.close();
 });
 
-test('a refused save keeps the stored edit and rejects with the runtime\'s error', async () => {
+test("a refused save keeps the stored edit and rejects with the runtime's error", async () => {
   const { app, id, context } = await editing([first]);
   await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
-  context.editTranscript = async () => { throw Object.assign(new Error('each word must be non-empty text without spaces'), { code: 'validation_failed' }); };
+  context.editTranscript = async () => {
+    throw Object.assign(new Error('each word must be non-empty text without spaces'), {
+      code: 'validation_failed',
+    });
+  };
 
-  await assert.rejects(app.putSessionTranscript(id, [{ text: 'two words' }], agree), /without spaces/);
+  await assert.rejects(
+    app.putSessionTranscript(id, [{ text: 'two words' }], agree),
+    /without spaces/
+  );
 
-  assert.equal((await context.store.getSessionRecord(id)).editedTranscript?.edited_at, '2026-11-01T10:00:00+00:00');
-  app.dispose(); context.store.close();
+  assert.equal(
+    (await context.store.getSessionRecord(id)).editedTranscript?.edited_at,
+    '2026-11-01T10:00:00+00:00'
+  );
+  app.dispose();
+  context.store.close();
 });
 
-test('a re-analysis with the person\'s words analyses the stored edit and names itself in the carried edit', async () => {
+test("a re-analysis with the person's words analyses the stored edit and names itself in the carried edit", async () => {
   const { app, id, context } = await editing([first]);
   await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
   const tasks = analysingWords(context);
@@ -100,12 +131,20 @@ test('a re-analysis with the person\'s words analyses the stored edit and names 
   const { job_id: rerun } = await app.rerunSession(id, {}, 'edited');
 
   assert.equal(await terminal(app, rerun), 'done');
-  assert.deepEqual(tasks.map(task => task.editedTranscript?.words.map(word => word.text)), [['hello', 'there']]);
+  assert.deepEqual(
+    tasks.map((task) => task.editedTranscript?.words.map((word) => word.text)),
+    [['hello', 'there']]
+  );
   assert.equal((await app.getJob(rerun)).input?.transcript_source, 'edited');
   // The fixture clock reads 1000 ms when the analysis takes the words.
-  assert.deepEqual((await app.getSession(rerun)).edited_transcript?.consumed_by, { method_version: '1', job_id: rerun, at: '1970-01-01T00:00:01.000Z' });
+  assert.deepEqual((await app.getSession(rerun)).edited_transcript?.consumed_by, {
+    method_version: '1',
+    job_id: rerun,
+    at: '1970-01-01T00:00:01.000Z',
+  });
   await assert.rejects(app.getSession(id), { code: 'NOT_FOUND' });
-  app.dispose(); context.store.close();
+  app.dispose();
+  context.store.close();
 });
 
 test('an edit saved while the re-analysis runs is carried as it is, newer than the time the analysis took the words', async () => {
@@ -113,7 +152,7 @@ test('an edit saved while the re-analysis runs is carried as it is, newer than t
   await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
   const tasks = analysingWords(context);
   const analyze = context.runtime.analyze;
-  context.runtime.analyze = async task => {
+  context.runtime.analyze = async (task) => {
     await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'friend' }], agree);
     return analyze(task);
   };
@@ -121,20 +160,43 @@ test('an edit saved while the re-analysis runs is carried as it is, newer than t
   const { job_id: rerun } = await app.rerunSession(id, {}, 'edited');
 
   assert.equal(await terminal(app, rerun), 'done');
-  assert.deepEqual(tasks.map(task => task.editedTranscript?.words.map(word => word.text)), [['hello', 'there']]);
+  assert.deepEqual(
+    tasks.map((task) => task.editedTranscript?.words.map((word) => word.text)),
+    [['hello', 'there']]
+  );
   const carried = (await app.getSession(rerun)).edited_transcript;
-  assert.deepEqual(carried?.words.map(word => word.text), ['hello', 'friend']);
+  assert.deepEqual(
+    carried?.words.map((word) => word.text),
+    ['hello', 'friend']
+  );
   assert.equal(carried?.edited_at, '2026-11-01T10:05:00+00:00');
   assert.equal(carried?.consumed_by?.at, '1970-01-01T00:00:01.000Z');
-  app.dispose(); context.store.close();
+  app.dispose();
+  context.store.close();
 });
 
 for (const [ending, stop] of [
-  ['fails', async (context: Awaited<ReturnType<typeof setup>>['context']) => { context.runtime.analyze = async () => { throw new Error('The analysis stopped.'); }; }],
-  ['is cancelled', async (context: Awaited<ReturnType<typeof setup>>['context']) => {
-    context.runtime.analyze = (_task, _progress, signal) => new Promise((_resolve, reject) =>
-      signal!.addEventListener('abort', () => reject(new ApplicationError('CANCELLED', 'Cancelled')), { once: true }));
-  }],
+  [
+    'fails',
+    async (context: Awaited<ReturnType<typeof setup>>['context']) => {
+      context.runtime.analyze = async () => {
+        throw new Error('The analysis stopped.');
+      };
+    },
+  ],
+  [
+    'is cancelled',
+    async (context: Awaited<ReturnType<typeof setup>>['context']) => {
+      context.runtime.analyze = (_task, _progress, signal) =>
+        new Promise((_resolve, reject) =>
+          signal!.addEventListener(
+            'abort',
+            () => reject(new ApplicationError('CANCELLED', 'Cancelled')),
+            { once: true }
+          )
+        );
+    },
+  ],
 ] as const) {
   test(`a re-analysis with the person's words that ${ending} leaves the recording and its edit as they were`, async () => {
     const { app, id, context } = await editing([first]);
@@ -149,11 +211,12 @@ for (const [ending, stop] of [
     assert.deepEqual((await app.getSession(id)).edited_transcript, saved);
     assert.equal(saved.consumed_by, null);
     await assert.rejects(app.getSession(rerun), { code: 'NOT_FOUND' });
-    app.dispose(); context.store.close();
+    app.dispose();
+    context.store.close();
   });
 }
 
-test('a re-analysis with Whisper\'s words carries the edit unconsumed', async () => {
+test("a re-analysis with Whisper's words carries the edit unconsumed", async () => {
   const { app, id, context } = await editing([first]);
   await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
   const tasks = analysingWords(context);
@@ -164,24 +227,43 @@ test('a re-analysis with Whisper\'s words carries the edit unconsumed', async ()
   assert.equal(tasks[0].editedTranscript, undefined);
   assert.equal((await app.getJob(rerun)).input?.transcript_source, 'whisper');
   assert.equal((await app.getSession(rerun)).edited_transcript?.consumed_by, null);
-  app.dispose(); context.store.close();
+  app.dispose();
+  context.store.close();
 });
 
 test('a re-analysis with edited words of a recording without an edit fails as the route does', async () => {
   const { app, id, context } = await editing([]);
 
-  await assert.rejects(app.rerunSession(id, {}, 'edited'),
-    { code: 'validation_failed', status: 422, message: 'This recording has no edited transcript to analyze with.' });
+  await assert.rejects(app.rerunSession(id, {}, 'edited'), {
+    code: 'validation_failed',
+    status: 422,
+    message: 'This recording has no edited transcript to analyze with.',
+  });
 
   assert.equal((await app.listSessions()).items.length, 1);
-  app.dispose(); context.store.close();
+  app.dispose();
+  context.store.close();
 });
 
 test('an analysis with edited words whose source session is gone by the time it runs fails as the route does', async () => {
   const { context } = await setup();
-  const job: Contracts['Job'] = { id: 'rerun', status: 'queued', input: { settings: {}, transcript_source: 'edited' } };
+  const job: Contracts['Job'] = {
+    id: 'rerun',
+    status: 'queued',
+    input: { settings: {}, transcript_source: 'edited' },
+  };
 
-  await assert.rejects(editToAnalyze(context.store, job, 'deleted-source'), { code: 'validation_failed', status: 422 });
-  assert.equal(await editToAnalyze(context.store, { ...job, input: { settings: {}, transcript_source: 'whisper' } }, 'deleted-source'), undefined);
+  await assert.rejects(editToAnalyze(context.store, job, 'deleted-source'), {
+    code: 'validation_failed',
+    status: 422,
+  });
+  assert.equal(
+    await editToAnalyze(
+      context.store,
+      { ...job, input: { settings: {}, transcript_source: 'whisper' } },
+      'deleted-source'
+    ),
+    undefined
+  );
   context.store.close();
 });

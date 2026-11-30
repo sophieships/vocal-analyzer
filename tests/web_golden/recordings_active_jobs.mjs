@@ -1,32 +1,63 @@
 import assert from 'node:assert/strict';
-import {exitOnUnhandledRejection} from './app-shell.mjs';
-import {jsonResponse} from './boot-fetch.mjs';
-import {summary} from './studio_app_fixture.mjs';
-import {boot, drain, FakeServer, libraryOrder, openSessions, operationError, runCase, TWO} from './studio_app_harness.mjs';
+import { exitOnUnhandledRejection } from './app-shell.mjs';
+import { jsonResponse } from './boot-fetch.mjs';
+import { summary } from './studio_app_fixture.mjs';
+import {
+  boot,
+  drain,
+  FakeServer,
+  libraryOrder,
+  openSessions,
+  operationError,
+  runCase,
+  TWO,
+} from './studio_app_harness.mjs';
 
 exitOnUnhandledRejection();
 
 async function activeAtBoot(direct) {
-  const server = new FakeServer({items: []});
+  const server = new FakeServer({ items: [] });
   let release;
-  const listed = new Promise(resolve => {release = resolve;});
+  const listed = new Promise((resolve) => {
+    release = resolve;
+  });
   let active = true;
   server.handlers.push(async (method, path) => {
     if (method !== 'GET' || path !== '/api/v1/jobs') return undefined;
     await listed;
-    return jsonResponse({items: active ? [{
-      id: 'pending-take', name: 'Free practice', phase: 'transcribing', fraction: 0.35, session_id: 'pending-take',
-    }] : []});
+    return jsonResponse({
+      items: active
+        ? [
+            {
+              id: 'pending-take',
+              name: 'Free practice',
+              phase: 'transcribing',
+              fraction: 0.35,
+              session_id: 'pending-take',
+            },
+          ]
+        : [],
+    });
   });
-  const {window, doc, sources} = await boot(server, {}, direct ? 'recordings/pending-take' : 'recordings');
+  const { window, doc, sources } = await boot(
+    server,
+    {},
+    direct ? 'recordings/pending-take' : 'recordings'
+  );
   assert.equal(server.count('GET', '/api/v1/sessions/pending-take'), 0);
   release();
   await drain();
   assert.equal(sources.length, 1);
   assert.equal(sources[0].url, '/api/v1/jobs/pending-take/events');
-  sources[0].emit('snapshot', JSON.stringify({
-    phase: 'transcribing', fraction: 0.35, message: 'Transcribing with Whisper...', filename: 'realtime-session.wav',
-  }));
+  sources[0].emit(
+    'snapshot',
+    JSON.stringify({
+      phase: 'transcribing',
+      fraction: 0.35,
+      message: 'Transcribing with Whisper...',
+      filename: 'realtime-session.wav',
+    })
+  );
   await drain();
   const row = doc.querySelector('#studio-library [data-job-id="pending-take"]');
   assert.equal(row.querySelector('.va-row__name').textContent, 'Free practice');
@@ -58,14 +89,16 @@ async function activeAtBoot(direct) {
 async function unlisted() {
   const server = new FakeServer(TWO);
   let release;
-  const listed = new Promise(resolve => {release = resolve;});
+  const listed = new Promise((resolve) => {
+    release = resolve;
+  });
   server.handlers.push(async (method, path) => {
     if (method !== 'GET') return undefined;
     if (path === '/api/v1/jobs') return operationError(503, 'SERVICE_UNAVAILABLE', 'Busy');
     if (path === '/api/v1/sessions') await listed;
     return undefined;
   });
-  const {window, doc} = await boot(server, {}, 'recordings/s1');
+  const { window, doc } = await boot(server, {}, 'recordings/s1');
   assert.equal(server.count('GET', '/api/v1/sessions/s1'), 1);
   assert.equal(doc.getElementById('reading-name').textContent, 's1');
   release();
@@ -75,4 +108,7 @@ async function unlisted() {
   window.close();
 }
 
-runCase({list: () => activeAtBoot(false), panel: () => activeAtBoot(true), unlisted}, process.argv[2]);
+runCase(
+  { list: () => activeAtBoot(false), panel: () => activeAtBoot(true), unlisted },
+  process.argv[2]
+);

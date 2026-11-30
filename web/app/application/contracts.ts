@@ -17,7 +17,7 @@ export class ApplicationError extends Error {
     public readonly code: string,
     message: string,
     public readonly status?: number,
-    public readonly details?: Record<string, unknown> | null,
+    public readonly details?: Record<string, unknown> | null
   ) {
     super(message);
   }
@@ -41,7 +41,7 @@ export function validateSettings(value: unknown): AnalysisSettings {
   ) {
     throw new ApplicationError(
       'CONTRACT_INVALID',
-      'pitch_ceiling must be greater than pitch_floor',
+      'pitch_ceiling must be greater than pitch_floor'
     );
   }
   return settings;

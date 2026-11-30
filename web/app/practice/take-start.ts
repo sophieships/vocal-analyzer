@@ -26,10 +26,29 @@ import { effectiveStageKind, setupExerciseContour } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure, createTakeContext, segmentMachine } from './take-context';
 import { finishSession, giveHeldJob } from './take-finish';
-import { createTakeMachine, TAKE_CANCELLED, takeBusy, type LiveTake, type TakeEvent, type TakeInterruption, type TakeState } from './take-machine';
-import { clearSessionPanel, confirmPracticeDownload, deleteHeldJob, resetTransport, showGauges, syncTransport } from './transport';
+import {
+  createTakeMachine,
+  TAKE_CANCELLED,
+  takeBusy,
+  type LiveTake,
+  type TakeEvent,
+  type TakeInterruption,
+  type TakeState,
+} from './take-machine';
+import {
+  clearSessionPanel,
+  confirmPracticeDownload,
+  deleteHeldJob,
+  resetTransport,
+  showGauges,
+  syncTransport,
+} from './transport';
 
-const PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
+const PRACTICE_METRICS: NonNullable<Contracts['RealtimeConfig']['enabled_metrics']> = [
+  'levels',
+  'pitch',
+  'resonance',
+];
 
 // One take: its machine and client, the take writer its startup opens, and its recap once shown.
 interface Take extends LiveTake {
@@ -46,13 +65,31 @@ export async function freezeTake(surface: PracticeSurface) {
   state.takeDefinition = exercise;
   state.takeResonanceTarget = structuredClone(state.resonanceTarget);
   state.takeTargetLoadFailed = state.targetLoadFailed;
-  const selected = segmentMachine(exercise, { savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind(state)), cursors: state.segmentCursors }, state.sequenceId);
+  const selected = segmentMachine(
+    exercise,
+    {
+      savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind(state)),
+      cursors: state.segmentCursors,
+    },
+    state.sequenceId
+  );
   run.takeSegmentMachine = selected.machine;
   run.takeExposure = selected.exposure;
   selected.exposure.startTake();
   if (run.sequenceControls) run.sequenceControls.hidden = !selected.machine;
-  const context = await createTakeContext(exercise, structuredClone(state.libraryProfile), structuredClone({ ...state.targets, targets: { ...state.targets.targets, pitch: state.target, resonance: state.resonanceTarget } }),
-    state.goalProfile ?? null, savedFeedbackMode(P.get()), selected.machine, selected.sequence?.id ?? null, registry.takeContext(state));
+  const context = await createTakeContext(
+    exercise,
+    structuredClone(state.libraryProfile),
+    structuredClone({
+      ...state.targets,
+      targets: { ...state.targets.targets, pitch: state.target, resonance: state.resonanceTarget },
+    }),
+    state.goalProfile ?? null,
+    savedFeedbackMode(P.get()),
+    selected.machine,
+    selected.sequence?.id ?? null,
+    registry.takeContext(state)
+  );
   if (generation !== run.takeGeneration) return;
   copyExposure(context, selected.exposure);
   state.take = context;
@@ -73,36 +110,58 @@ let waitingForDownload = false;
 let presses = 0;
 export function start(surface: PracticeSurface) {
   const { state, ui } = surface;
-  if (waitingForDownload || takeBusy(state) || !realtimeClient || registry.transportLocked(state)) return;
+  if (waitingForDownload || takeBusy(state) || !realtimeClient || registry.transportLocked(state))
+    return;
   const press = ++presses;
   dismissSavedNotice();
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  runtimeUsableWithoutAsking().then(function (usable) {
-    if (usable) return true;
-    // A Start pressed while this one waits adds nothing; this one goes on after the download.
-    if (waitingForDownload) return false;
-    waitingForDownload = true;
-    return confirmPracticeDownload(ui).then(function (agreed) {
-      if (!agreed) return false;
-      if (window.location.hash === "#practice" && !takeBusy(state) && !registry.transportLocked(state)) return true;
-      void surface.library.loadExercises();
-      return false;
-    }).finally(function () { waitingForDownload = false; });
-  }, function (err) {
-    surface.setStatus("The analyzer could not be checked: " + errorMessage(err));
-    return false;
-  }).then(function (go) {
-    if (!go || press !== presses) return;
-    return surface.microphone.ready(opener).then(function (allowed) {
-      if (allowed && press === presses) startTake(surface);
-    }, function (err) {
+  runtimeUsableWithoutAsking()
+    .then(
+      function (usable) {
+        if (usable) return true;
+        // A Start pressed while this one waits adds nothing; this one goes on after the download.
+        if (waitingForDownload) return false;
+        waitingForDownload = true;
+        return confirmPracticeDownload(ui)
+          .then(function (agreed) {
+            if (!agreed) return false;
+            if (
+              window.location.hash === '#practice' &&
+              !takeBusy(state) &&
+              !registry.transportLocked(state)
+            )
+              return true;
+            void surface.library.loadExercises();
+            return false;
+          })
+          .finally(function () {
+            waitingForDownload = false;
+          });
+      },
+      function (err) {
+        surface.setStatus('The analyzer could not be checked: ' + errorMessage(err));
+        return false;
+      }
+    )
+    .then(function (go) {
+      if (!go || press !== presses) return;
+      return surface.microphone
+        .ready(opener)
+        .then(
+          function (allowed) {
+            if (allowed && press === presses) startTake(surface);
+          },
+          function (err) {
+            surface.setStatus(errorMessage(err));
+          }
+        )
+        .finally(function () {
+          void surface.library.loadExercises();
+        });
+    })
+    .catch(function (err) {
       surface.setStatus(errorMessage(err));
-    }).finally(function () {
-      void surface.library.loadExercises();
     });
-  }).catch(function (err) {
-    surface.setStatus(errorMessage(err));
-  });
 }
 
 // The busy check also covers the startup window (microphone prompt and handshake), so a second
@@ -121,8 +180,9 @@ function createTake(surface: PracticeSurface, initial: TakeState): Take {
   take.client = realtimeClient.create(takeCallbacks(surface, take));
   take.machine = createTakeMachine(initial, (s, effects) => enter(surface, take, s, effects));
   let previous = initial.kind;
-  take.machine.subscribe(s => {
-    const was = previous; previous = s.kind;
+  take.machine.subscribe((s) => {
+    const was = previous;
+    previous = s.kind;
     // Leaving during startup stops the client; its terminal ends the startup as cancelled.
     if (s.kind === 'starting' && s.leaving) take.client.stop();
     // A save that finished after the recap opened gives the recap its held job.
@@ -135,19 +195,34 @@ function createTake(surface: PracticeSurface, initial: TakeState): Take {
 }
 
 /** Puts a take Stopped at `stoppedAtMs` into its recap, as its save would; resolves once it shows. */
-export function seedRecap(surface: PracticeSurface, end: { stoppedAtMs?: number | null; heldJobId?: string | null; interruption?: TakeInterruption }) {
+export function seedRecap(
+  surface: PracticeSurface,
+  end: { stoppedAtMs?: number | null; heldJobId?: string | null; interruption?: TakeInterruption }
+) {
   const take = createTake(surface, { kind: 'stopping', stoppedAtMs: end.stoppedAtMs ?? null });
   surface.state.liveTake = take;
-  take.machine.dispatch({ type: 'stopped', jobId: end.heldJobId ?? null, interruption: end.interruption });
+  take.machine.dispatch({
+    type: 'stopped',
+    jobId: end.heldJobId ?? null,
+    interruption: end.interruption,
+  });
   return take.shown!;
 }
 
 /** Marks a take running without its startup, for packets a test feeds to handlePacket. */
 export function seedRunning(surface: PracticeSurface) {
-  surface.state.liveTake = { client: realtimeClient.create({}), machine: createTakeMachine({ kind: 'running', heard: true }, () => {}) };
+  surface.state.liveTake = {
+    client: realtimeClient.create({}),
+    machine: createTakeMachine({ kind: 'running', heard: true }, () => {}),
+  };
 }
 
-function enter(surface: PracticeSurface, take: Take, s: TakeState, { signal, dispatch }: Effects<TakeEvent>) {
+function enter(
+  surface: PracticeSurface,
+  take: Take,
+  s: TakeState,
+  { signal, dispatch }: Effects<TakeEvent>
+) {
   const { state, ui } = surface;
   switch (s.kind) {
     case 'idle':
@@ -156,9 +231,12 @@ function enter(surface: PracticeSurface, take: Take, s: TakeState, { signal, dis
       void arm(surface, take, { signal, dispatch });
       return;
     case 'running':
-      state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; void surface.microphone.refresh();
+      state.startMs = Date.now();
+      syncTransport(surface);
+      ui.exerciseSelect.disabled = true;
+      void surface.microphone.refresh();
       // The gauges wait for a voice: the empty plot with its edges, no number yet.
-      state.gauges.forEach(g => g.renderIdle(true));
+      state.gauges.forEach((g) => g.renderIdle(true));
       return;
     case 'stopping':
       // Stop finalizes the WAV into a held job (finalize: hold declared at start): Save submits its
@@ -171,7 +249,8 @@ function enter(surface: PracticeSurface, take: Take, s: TakeState, { signal, dis
     case 'recap':
       // After Stop, the audio of a take whose save failed is offered beside the status message.
       take.shown = finishSession(surface, s).then(() => {
-        if (s.recording && !s.interruption) ui.status.append(" ", recordingDownloadButton(s.recording, "btn-ghost"));
+        if (s.recording && !s.interruption)
+          ui.status.append(' ', recordingDownloadButton(s.recording, 'btn-ghost'));
       });
       return;
     case 'closed':
@@ -192,14 +271,17 @@ function endStartup(surface: PracticeSurface, take: Take, s: Ended) {
   if (s.heldJobId) deleteHeldJob(s.heldJobId);
   if (take.writer) {
     const abandoned = take.writer;
-    void abandoned.remove().catch(async error => {
-      await abandoned.close();
-      throw error;
-    }).catch(error => surface.setStatus(errorMessage(error)));
+    void abandoned
+      .remove()
+      .catch(async (error) => {
+        await abandoned.close();
+        throw error;
+      })
+      .catch((error) => surface.setStatus(errorMessage(error)));
     if (run.takeWriter === take.writer) run.takeWriter = null;
   }
   resetTransport(surface, s.message!);
-  if (s.recording) ui.status.append(" ", recordingDownloadButton(s.recording, "btn-ghost"));
+  if (s.recording) ui.status.append(' ', recordingDownloadButton(s.recording, 'btn-ghost'));
 }
 
 // The client reports; the take's machine decides. A take that dropped mid-way keeps what it
@@ -207,12 +289,17 @@ function endStartup(surface: PracticeSurface, take: Take, s: Ended) {
 function takeCallbacks(surface: PracticeSurface, take: Take): RealtimeCallbacks {
   const dispatch = (event: TakeEvent) => take.machine.dispatch(event);
   return {
-    onPacket: packet => { dispatch({ type: 'packet' }); handlePacket(surface, packet); },
+    onPacket: (packet) => {
+      dispatch({ type: 'packet' });
+      handlePacket(surface, packet);
+    },
     onStarted: () => dispatch({ type: 'started', heard: take.client.captureClock.now() > 0 }),
-    onInterrupted: interruption => dispatch({ type: 'interrupted', interruption }),
-    onStopped: (jobId, interruption) => dispatch({ type: 'stopped', jobId: jobId || null, interruption }),
+    onInterrupted: (interruption) => dispatch({ type: 'interrupted', interruption }),
+    onStopped: (jobId, interruption) =>
+      dispatch({ type: 'stopped', jobId: jobId || null, interruption }),
     onDiscarded: () => dispatch({ type: 'stopped', jobId: null }),
-    onError: (message, recording) => dispatch({ type: 'failed', message: message || "Connection lost.", recording }),
+    onError: (message, recording) =>
+      dispatch({ type: 'failed', message: message || 'Connection lost.', recording }),
     // The client's status hints describe the Studio preview panel; once the take runs Practice
     // owns its label, so only startup hints pass through.
     onStatus: function (msg) {
@@ -225,12 +312,15 @@ function takeCallbacks(surface: PracticeSurface, take: Take): RealtimeCallbacks 
 // at the next step.
 async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: Effects<TakeEvent>) {
   const { state, ui, run } = surface;
-  const leaving = () => { const s = take.machine.get(); return s.kind === 'starting' && s.leaving; };
+  const leaving = () => {
+    const s = take.machine.get();
+    return s.kind === 'starting' && s.leaving;
+  };
   closeInterruption();
   syncTransport(surface);
   // On a phone Start sits at the end of the page; the take runs with the gauge on the first
   // screen (#678), so the page goes back to the top.
-  if (window.matchMedia?.("(max-width: 639px)").matches) window.scrollTo({ top: 0 });
+  if (window.matchMedia?.('(max-width: 639px)').matches) window.scrollTo({ top: 0 });
   // Lock the exercise pick with the button: a pick landing inside the startup would relabel a
   // take the server armed for the old exercise.
   ui.exerciseSelect.disabled = true;
@@ -241,41 +331,75 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
   const freezing = freezeTake(surface);
   try {
     await freezing;
-    if (leaving()) { dispatch(CANCEL); return; }
+    if (leaving()) {
+      dispatch(CANCEL);
+      return;
+    }
     const log = await practiceTakeLog();
-    if (takeLogInMemory()) { ui.storageNotice.textContent = SITE_STORAGE_BLOCKED; ui.storageNotice.hidden = false; }
-    take.writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
-      settings: { exercise: state.takeDefinition }, label: exerciseName(state.takeDefinition?.title) }, error => take.client.interrupt(error));
-    if (leaving()) { dispatch(CANCEL); return; }
+    if (takeLogInMemory()) {
+      ui.storageNotice.textContent = SITE_STORAGE_BLOCKED;
+      ui.storageNotice.hidden = false;
+    }
+    take.writer = await log.open(
+      state.take!,
+      {
+        sampleRate: 48000,
+        maxSamples: Number.MAX_SAFE_INTEGER,
+        settings: { exercise: state.takeDefinition },
+        label: exerciseName(state.takeDefinition?.title),
+      },
+      (error) => take.client.interrupt(error)
+    );
+    if (leaving()) {
+      dispatch(CANCEL);
+      return;
+    }
     run.takeWriter = take.writer;
     setupExerciseContour(state, ui);
     registry.call('onTakeStart', state.take, state);
     showGauges(surface);
     const config = await app.getRealtimeConfig();
     if (!config) return;
-    if (leaving()) { dispatch(CANCEL); return; }
+    if (leaving()) {
+      dispatch(CANCEL);
+      return;
+    }
     // The server wants the full exercise definition object (RealtimeConfig rejects a bare id
     // string), so resolve the selected id through the library map.
-    const exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
+    const exercise = state.take
+      ? state.takeDefinition
+      : (state.exercisesById[state.exercise] ?? null);
     if (exercise) config.exercise = exercise;
     // Practice reads frame pitch, levels, resonance and the exercise score from each packet
     // (handlePacket); the rolling, sibilant and quality estimates are not computed for a take.
     config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running analysis; the label
     // pre-names the eventual session after the exercise.
-    const finalize = { mode: "hold" as const, label: exerciseName(exercise?.title) };
-    surface.setStatus(startupStatus("Requesting microphone…"));
-    await take.client.start({ config: config, finalize: finalize, take: run.takeWriter, deviceId: surface.microphone.deviceId() });
+    const finalize = { mode: 'hold' as const, label: exerciseName(exercise?.title) };
+    surface.setStatus(startupStatus('Requesting microphone…'));
+    await take.client.start({
+      config: config,
+      finalize: finalize,
+      take: run.takeWriter,
+      deviceId: surface.microphone.deviceId(),
+    });
   } catch (err) {
     if (signal.aborted) return;
-    if (leaving()) { dispatch(CANCEL); return; }
+    if (leaving()) {
+      dispatch(CANCEL);
+      return;
+    }
     if (err instanceof MicrophoneError) {
-      dispatch({ type: 'failed', message: "Ready" });
+      dispatch({ type: 'failed', message: 'Ready' });
       surface.microphone.showProblem(err.problem);
       return;
     }
     const staleDefinition = state.takeDefinition?.schema_version as string;
-    if (staleDefinition === 'exercise-definition-v1') void surface.library.loadExercises(true, true);
-    dispatch({ type: 'failed', message: (err as Error | undefined)?.message || "Could not start the microphone." });
+    if (staleDefinition === 'exercise-definition-v1')
+      void surface.library.loadExercises(true, true);
+    dispatch({
+      type: 'failed',
+      message: (err as Error | undefined)?.message || 'Could not start the microphone.',
+    });
   }
 }

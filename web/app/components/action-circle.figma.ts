@@ -4,7 +4,11 @@ import figma from 'figma';
 
 const instance = figma.selectedInstance;
 const action = instance.getEnum('Action', {
-  Practice: 'practice', Stop: 'stop', Start: 'start', 'Try again': 'retry', Play: 'play',
+  Practice: 'practice',
+  Stop: 'stop',
+  Start: 'start',
+  'Try again': 'retry',
+  Play: 'play',
 });
 const transportButton = figma.code`const controls = transport({ clock, onPress, settings });`;
 const examples = {

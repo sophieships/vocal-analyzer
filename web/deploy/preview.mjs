@@ -13,15 +13,24 @@ import { parseArgs } from 'node:util';
 import { localPath } from './release.mjs';
 
 const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.md': 'text/markdown; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.wasm': 'application/wasm',
+  '.md': 'text/markdown; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 // Pages reads these files as configuration and never serves them.
 const CONFIGURATION = new Set(['/_headers', '/_redirects', '/_routes.json', '/_worker.js']);
 
 function ruleRegExp(rule) {
-  const escape = text => text.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const escape = (text) => text.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
   let pattern = rule.split('*').map(escape).join('(?<splat>.*)');
   pattern = pattern.replace(/(?<=^https:\\\/\\\/[^/]*?):([A-Za-z]\w*)(?=\\)/g, '(?<$1>[^/.]+)');
   pattern = pattern.replace(/:([A-Za-z]\w*)/g, '(?<$1>[^/]+)');
@@ -35,7 +44,13 @@ export function parseHeaderRules(text) {
     if (!line.trim() || line.trim().startsWith('#')) continue;
     if (!/^\s/.test(line)) {
       const rule = line.trim();
-      if (!rules.has(rule)) rules.set(rule, { crossHost: rule.startsWith('https://'), regExp: ruleRegExp(rule), set: [], unset: [] });
+      if (!rules.has(rule))
+        rules.set(rule, {
+          crossHost: rule.startsWith('https://'),
+          regExp: ruleRegExp(rule),
+          set: [],
+          unset: [],
+        });
       current = rules.get(rule);
       continue;
     }
@@ -54,11 +69,15 @@ export function parseHeaderRules(text) {
 export function applyHeaderRules(rules, url, headers) {
   const assigned = new Set();
   for (const rule of rules) {
-    if (!rule.regExp.test(rule.crossHost ? `https://${url.hostname}${url.pathname}` : url.pathname)) continue;
+    if (!rule.regExp.test(rule.crossHost ? `https://${url.hostname}${url.pathname}` : url.pathname))
+      continue;
     for (const name of rule.unset) headers.delete(name);
     for (const [name, value] of rule.set) {
       if (assigned.has(name.toLowerCase())) headers.append(name, value);
-      else { headers.set(name, value); assigned.add(name.toLowerCase()); }
+      else {
+        headers.set(name, value);
+        assigned.add(name.toLowerCase());
+      }
     }
   }
 }
@@ -87,33 +106,40 @@ export async function startPreview({ dir, host = '127.0.0.1', port = 0, onReques
     } catch {
       return false; // localPath rejects a path outside the release; such a request names no asset.
     }
-    const info = await stat(file).catch(error => {
+    const info = await stat(file).catch((error) => {
       if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
       throw error;
     });
     return info?.isFile() ?? false;
   }
-  const serve = path => ({ status: 200, path });
-  const redirect = path => ({ status: 308, location: path.split('/').map(encodeURIComponent).join('/') });
+  const serve = (path) => ({ status: 200, path });
+  const redirect = (path) => ({
+    status: 308,
+    location: path.split('/').map(encodeURIComponent).join('/'),
+  });
   async function notFound(pathname) {
-    for (let directory = pathname; directory;) {
+    for (let directory = pathname; directory; ) {
       directory = directory.slice(0, directory.lastIndexOf('/'));
-      if (await exists(`${directory}/404.html`)) return { status: 404, path: `${directory}/404.html` };
+      if (await exists(`${directory}/404.html`))
+        return { status: 404, path: `${directory}/404.html` };
     }
-    return await exists('/index.html') ? serve('/index.html') : { status: 404 };
+    return (await exists('/index.html')) ? serve('/index.html') : { status: 404 };
   }
   async function route(pathname) {
     if (pathname.endsWith('/')) {
       if (await exists(`${pathname}index.html`)) return serve(`${pathname}index.html`);
       if (pathname.endsWith('/index/')) return redirect(`/${pathname.slice(1, -'index/'.length)}`);
-      if (await exists(pathname.replace(/\/$/, '.html'))) return redirect(`/${pathname.slice(1, -1)}`);
+      if (await exists(pathname.replace(/\/$/, '.html')))
+        return redirect(`/${pathname.slice(1, -1)}`);
       return notFound(pathname);
     }
     if (await exists(pathname)) {
       if (!pathname.endsWith('.html')) return serve(pathname);
       const extensionless = pathname.slice(0, -'.html'.length);
       if (extensionless.endsWith('/index')) return redirect(extensionless.replace(/\/index$/, '/'));
-      return await exists(extensionless) || extensionless === '/' ? serve(pathname) : redirect(extensionless);
+      return (await exists(extensionless)) || extensionless === '/'
+        ? serve(pathname)
+        : redirect(extensionless);
     }
     if (pathname.endsWith('/index')) return redirect(`/${pathname.slice(1, -'index'.length)}`);
     if (await exists(`${pathname}.html`)) return serve(`${pathname}.html`);
@@ -128,29 +154,51 @@ export async function startPreview({ dir, host = '127.0.0.1', port = 0, onReques
       return;
     }
     const result = await route(decodedPath(url.pathname));
-    onRequest?.({ method: request.method, path: url.pathname, query: url.search, status: result.status, file: result.path, location: result.location });
+    onRequest?.({
+      method: request.method,
+      path: url.pathname,
+      query: url.search,
+      status: result.status,
+      file: result.path,
+      location: result.location,
+    });
     const headers = new Headers();
     if (result.location) headers.set('Location', result.location + url.search);
-    if (result.path) headers.set('Content-Type', TYPES[extname(result.path)] ?? 'application/octet-stream');
+    if (result.path)
+      headers.set('Content-Type', TYPES[extname(result.path)] ?? 'application/octet-stream');
     applyHeaderRules(rules, url, headers);
     const policy = headers.get('Content-Security-Policy');
-    if (cspReportUri && policy) headers.set('Content-Security-Policy', `${policy}; report-uri ${cspReportUri}`);
+    if (cspReportUri && policy)
+      headers.set('Content-Security-Policy', `${policy}; report-uri ${cspReportUri}`);
     if (result.status === 404) {
       headers.delete('Cache-Control');
       headers.append('Cache-Control', 'no-store');
     }
     response.writeHead(result.status, Object.fromEntries(headers));
-    if (!result.path || request.method === 'HEAD') { response.end(); return; }
+    if (!result.path || request.method === 'HEAD') {
+      response.end();
+      return;
+    }
     createReadStream(localPath(root, result.path.slice(1))).pipe(response);
   });
-  await new Promise(ready => server.listen(port, host, ready));
+  await new Promise((ready) => server.listen(port, host, ready));
   const { port: listening } = server.address();
-  return { url: `http://${host}:${listening}`, close: () => new Promise(done => { server.close(done); server.closeAllConnections(); }) };
+  return {
+    url: `http://${host}:${listening}`,
+    close: () =>
+      new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      }),
+  };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { values } = parseArgs({ options: { dir: { type: 'string' }, port: { type: 'string', default: '8788' } } });
-  if (!values.dir) throw new Error('Usage: node web/deploy/preview.mjs --dir RELEASE_DIRECTORY [--port PORT]');
+  const { values } = parseArgs({
+    options: { dir: { type: 'string' }, port: { type: 'string', default: '8788' } },
+  });
+  if (!values.dir)
+    throw new Error('Usage: node web/deploy/preview.mjs --dir RELEASE_DIRECTORY [--port PORT]');
   const preview = await startPreview({ dir: values.dir, port: Number(values.port) });
   console.log(`Serving ${resolve(values.dir)} at ${preview.url}`);
 }

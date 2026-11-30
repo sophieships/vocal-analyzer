@@ -10,27 +10,146 @@ import { composite, contrast, parseColor, readTokensCss, themeTokens } from './t
 // A layer is a token name; a stack lists layers bottom first, so
 // ['--surface-0', '--gauge-bed'] is the gauge bed laid on the page.
 const GRAPHICS = [
-  { name: 'Practice contour target path', fg: ['--text-1'], opacity: 0.18, bg: ['--surface-0'], dark: 1.66, light: 1.45, todo: 'The composited target path is below 3:1 (#1731)' },
-  { name: 'Practice pitch contour trace and its dot', fg: ['--metric-pitch-ink'], bg: ['--surface-0'], dark: 9.92, light: 5.25 },
-  { name: 'Practice resonance contour trace and its dot', fg: ['--metric-resonance-ink'], bg: ['--surface-0'], dark: 10.60, light: 5.91 },
-  { name: 'Band-scale pitch dot against its ring', fg: ['--metric-pitch-ink'], bg: ['--surface-1'], dark: 9.07, light: 5.90 },
-  { name: 'Band-scale resonance dot against its ring', fg: ['--metric-resonance-ink'], bg: ['--surface-1'], dark: 9.69, light: 6.64 },
-  { name: 'Band-scale connector on its rail, near', fg: ['--status-near-ink'], bg: ['--surface-2'], dark: 7.00, light: 4.75 },
-  { name: 'Band-scale connector on its rail, out', fg: ['--status-out-ink'], bg: ['--surface-2'], dark: 6.69, light: 5.18 },
+  {
+    name: 'Practice contour target path',
+    fg: ['--text-1'],
+    opacity: 0.18,
+    bg: ['--surface-0'],
+    dark: 1.66,
+    light: 1.45,
+    todo: 'The composited target path is below 3:1 (#1731)',
+  },
+  {
+    name: 'Practice pitch contour trace and its dot',
+    fg: ['--metric-pitch-ink'],
+    bg: ['--surface-0'],
+    dark: 9.92,
+    light: 5.25,
+  },
+  {
+    name: 'Practice resonance contour trace and its dot',
+    fg: ['--metric-resonance-ink'],
+    bg: ['--surface-0'],
+    dark: 10.6,
+    light: 5.91,
+  },
+  {
+    name: 'Band-scale pitch dot against its ring',
+    fg: ['--metric-pitch-ink'],
+    bg: ['--surface-1'],
+    dark: 9.07,
+    light: 5.9,
+  },
+  {
+    name: 'Band-scale resonance dot against its ring',
+    fg: ['--metric-resonance-ink'],
+    bg: ['--surface-1'],
+    dark: 9.69,
+    light: 6.64,
+  },
+  {
+    name: 'Band-scale connector on its rail, near',
+    fg: ['--status-near-ink'],
+    bg: ['--surface-2'],
+    dark: 7.0,
+    light: 4.75,
+  },
+  {
+    name: 'Band-scale connector on its rail, out',
+    fg: ['--status-out-ink'],
+    bg: ['--surface-2'],
+    dark: 6.69,
+    light: 5.18,
+  },
   // Redesign live gauge: the pitch trace inside the zone and on the bed, and the zone's inset edge.
-  { name: 'Live pitch trace on the inside zone', fg: ['--metric-pitch-line'], opacity: '--bs-live-trace-alpha', bg: ['--status-in-fill'], dark: 4.00, light: 3.11 },
-  { name: 'Live pitch trace on the gauge bed', fg: ['--metric-pitch-line'], opacity: '--bs-live-trace-alpha', bg: ['--surface-0', '--gauge-bed'], dark: 6.70, light: 4.30 },
-  { name: 'Live zone edge on the gauge bed', fg: ['--gauge-zone-edge'], bg: ['--surface-0', '--gauge-bed'], dark: 10.36, light: 6.47 },
-  { name: 'Live zone edge on the inside zone', fg: ['--gauge-zone-edge'], bg: ['--status-in-fill'], dark: 5.50, light: 4.67 },
+  {
+    name: 'Live pitch trace on the inside zone',
+    fg: ['--metric-pitch-line'],
+    opacity: '--bs-live-trace-alpha',
+    bg: ['--status-in-fill'],
+    dark: 4.0,
+    light: 3.11,
+  },
+  {
+    name: 'Live pitch trace on the gauge bed',
+    fg: ['--metric-pitch-line'],
+    opacity: '--bs-live-trace-alpha',
+    bg: ['--surface-0', '--gauge-bed'],
+    dark: 6.7,
+    light: 4.3,
+  },
+  {
+    name: 'Live zone edge on the gauge bed',
+    fg: ['--gauge-zone-edge'],
+    bg: ['--surface-0', '--gauge-bed'],
+    dark: 10.36,
+    light: 6.47,
+  },
+  {
+    name: 'Live zone edge on the inside zone',
+    fg: ['--gauge-zone-edge'],
+    bg: ['--status-in-fill'],
+    dark: 5.5,
+    light: 4.67,
+  },
   // Live gauge (Practice): the marker dot, the band edge to reach and the personal reference.
-  { name: 'Live pitch marker on the gauge bed', fg: ['--metric-pitch-ink'], bg: ['--surface-0', '--gauge-bed'], dark: 9.92, light: 5.90 },
-  { name: 'Live pitch marker on the inside zone', fg: ['--metric-pitch-ink'], bg: ['--status-in-fill'], dark: 5.27, light: 4.26 },
-  { name: 'Live pitch marker on the zone outside it', fg: ['--metric-pitch-ink'], bg: ['--surface-2'], dark: 7.94, light: 4.77 },
-  { name: 'Live resonance marker on the gauge bed', fg: ['--metric-resonance-ink'], bg: ['--surface-0', '--gauge-bed'], dark: 10.60, light: 6.64 },
-  { name: 'Live resonance trace on the gauge bed', fg: ['--metric-resonance-line'], opacity: '--bs-live-trace-alpha', bg: ['--surface-0', '--gauge-bed'], dark: 7.12, light: 3.91 },
-  { name: 'Live band edge to reach, near', fg: ['--status-near-ink'], bg: ['--surface-0', '--gauge-bed'], dark: 8.76, light: 5.87 },
-  { name: 'Live band edge to reach, out', fg: ['--status-out-ink'], bg: ['--surface-0', '--gauge-bed'], dark: 8.37, light: 6.40 },
-  { name: 'Personal reference line on the gauge bed', fg: ['--text-2'], bg: ['--surface-0', '--gauge-bed'], dark: 8.76, light: 7.42 },
+  {
+    name: 'Live pitch marker on the gauge bed',
+    fg: ['--metric-pitch-ink'],
+    bg: ['--surface-0', '--gauge-bed'],
+    dark: 9.92,
+    light: 5.9,
+  },
+  {
+    name: 'Live pitch marker on the inside zone',
+    fg: ['--metric-pitch-ink'],
+    bg: ['--status-in-fill'],
+    dark: 5.27,
+    light: 4.26,
+  },
+  {
+    name: 'Live pitch marker on the zone outside it',
+    fg: ['--metric-pitch-ink'],
+    bg: ['--surface-2'],
+    dark: 7.94,
+    light: 4.77,
+  },
+  {
+    name: 'Live resonance marker on the gauge bed',
+    fg: ['--metric-resonance-ink'],
+    bg: ['--surface-0', '--gauge-bed'],
+    dark: 10.6,
+    light: 6.64,
+  },
+  {
+    name: 'Live resonance trace on the gauge bed',
+    fg: ['--metric-resonance-line'],
+    opacity: '--bs-live-trace-alpha',
+    bg: ['--surface-0', '--gauge-bed'],
+    dark: 7.12,
+    light: 3.91,
+  },
+  {
+    name: 'Live band edge to reach, near',
+    fg: ['--status-near-ink'],
+    bg: ['--surface-0', '--gauge-bed'],
+    dark: 8.76,
+    light: 5.87,
+  },
+  {
+    name: 'Live band edge to reach, out',
+    fg: ['--status-out-ink'],
+    bg: ['--surface-0', '--gauge-bed'],
+    dark: 8.37,
+    light: 6.4,
+  },
+  {
+    name: 'Personal reference line on the gauge bed',
+    fg: ['--text-2'],
+    bg: ['--surface-0', '--gauge-bed'],
+    dark: 8.76,
+    light: 7.42,
+  },
 ];
 
 // A token's value, following var(--name) references within the theme.
@@ -49,7 +168,10 @@ function flatten(tokens, stack) {
 
 function painted(tokens, graphic) {
   const [r, g, b, a] = flatten(tokens, graphic.fg);
-  const opacity = typeof graphic.opacity === 'string' ? Number(resolve(tokens, graphic.opacity)) : graphic.opacity;
+  const opacity =
+    typeof graphic.opacity === 'string'
+      ? Number(resolve(tokens, graphic.opacity))
+      : graphic.opacity;
   return [r, g, b, a * (opacity ?? 1)];
 }
 

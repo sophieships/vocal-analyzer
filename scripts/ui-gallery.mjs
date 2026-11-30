@@ -18,15 +18,18 @@ import { buildInstalledFrontend, startInstalledApp } from '../tests/e2e/installe
 import { STATES, Skip } from './ui-gallery-states.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const WIDTHS = [{ width: 390, height: 844 }, { width: 1280, height: 800 }, { width: 1920, height: 1080 }];
+const WIDTHS = [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+];
 const SCHEMES = ['dark', 'light'];
 let stopping = false;
-
 
 // The page's full width from just above `element` to just below it, in page coordinates. A clip
 // of the full-page picture keeps the fixed header at the top of the page, off the section.
 async function bandAround(page, element) {
-  const box = await element.evaluate(node => {
+  const box = await element.evaluate((node) => {
     const rect = node.getBoundingClientRect();
     return { top: rect.top + window.scrollY, height: rect.height };
   });
@@ -40,29 +43,51 @@ async function scrollThrough(page) {
     const step = window.innerHeight;
     for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
       window.scrollTo(0, y);
-      await new Promise(next => requestAnimationFrame(() => setTimeout(next, 50)));
+      await new Promise((next) => requestAnimationFrame(() => setTimeout(next, 50)));
     }
     window.scrollTo(0, 0);
   });
   await page.waitForTimeout(300);
 }
 
-const inside = (child, parent) => { const path = relative(parent, child); return !path.startsWith('..') && !isAbsolute(path); };
+const inside = (child, parent) => {
+  const path = relative(parent, child);
+  return !path.startsWith('..') && !isAbsolute(path);
+};
 
 // Chromium's fake microphone plays its file from the start, in a loop. A recording that opens with
 // silence would give the running take nothing to show, so the microphone gets a 16-bit WAV copy
 // that starts at the first sound above -40 dBFS.
 function voiceFrom(mic, wav) {
-  const trim = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', mic, '-af', 'silenceremove=start_periods=1:start_threshold=-40dB',
-    '-ac', '1', '-c:a', 'pcm_s16le', wav], { encoding: 'utf8' });
+  const trim = spawnSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-y',
+      '-i',
+      mic,
+      '-af',
+      'silenceremove=start_periods=1:start_threshold=-40dB',
+      '-ac',
+      '1',
+      '-c:a',
+      'pcm_s16le',
+      wav,
+    ],
+    { encoding: 'utf8' }
+  );
   if (trim.error) throw new Error(`ffmpeg is needed to prepare MIC: ${trim.error.message}`);
   if (trim.status !== 0) throw new Error(`ffmpeg could not read MIC ${mic}:\n${trim.stderr}`);
   return wav;
 }
 
 function options() {
-  const { values } = parseArgs({ options: { data: { type: 'string' }, out: { type: 'string' }, mic: { type: 'string' } } });
-  if (!values.data || !values.out) throw new Error('Usage: make ui-gallery DATA=<data dir> OUT=<dir> [MIC=<wav>]');
+  const { values } = parseArgs({
+    options: { data: { type: 'string' }, out: { type: 'string' }, mic: { type: 'string' } },
+  });
+  if (!values.data || !values.out)
+    throw new Error('Usage: make ui-gallery DATA=<data dir> OUT=<dir> [MIC=<wav>]');
   const data = resolve(values.data);
   const out = resolve(values.out);
   const mic = values.mic ? resolve(values.mic) : null;
@@ -81,20 +106,32 @@ async function writable(dir) {
   }
 }
 
-const escape = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function contactSheet({ shots, meta }) {
-  const surfaces = [...new Set(STATES.map(state => state.surface))];
+  const surfaces = [...new Set(STATES.map((state) => state.surface))];
   const cell = (state, scheme, width) => {
     const shot = shots.get(`${state.name}|${scheme}|${width}`);
     const label = `${width} px`;
-    if (shot?.file) return `<figure><a href="${escape(shot.file)}"><img loading="lazy" src="${escape(shot.file)}" alt="${escape(`${state.title}, ${scheme}, ${label}`)}"></a><figcaption>${label}</figcaption></figure>`;
+    if (shot?.file)
+      return `<figure><a href="${escape(shot.file)}"><img loading="lazy" src="${escape(shot.file)}" alt="${escape(`${state.title}, ${scheme}, ${label}`)}"></a><figcaption>${label}</figcaption></figure>`;
     return `<figure class="missing"><div>${escape(shot?.skip ? `Skipped: ${shot.skip}` : `Failed: ${shot?.error ?? 'not run'}`)}</div><figcaption>${label}</figcaption></figure>`;
   };
-  const sections = surfaces.map(surface => `<section><h2>${escape(surface)}</h2>${STATES.filter(state => state.surface === surface).map(state => `
-    <article id="${escape(state.name)}"><h3>${escape(state.title)}</h3>${SCHEMES.map(scheme => `
-      <div class="row ${scheme}"><span class="scheme">${scheme}</span>${WIDTHS.map(({ width }) => cell(state, scheme, width)).join('')}</div>`).join('')}
-    </article>`).join('')}</section>`).join('');
+  const sections = surfaces
+    .map(
+      (surface) =>
+        `<section><h2>${escape(surface)}</h2>${STATES.filter((state) => state.surface === surface)
+          .map(
+            (state) => `
+    <article id="${escape(state.name)}"><h3>${escape(state.title)}</h3>${SCHEMES.map(
+      (scheme) => `
+      <div class="row ${scheme}"><span class="scheme">${scheme}</span>${WIDTHS.map(({ width }) => cell(state, scheme, width)).join('')}</div>`
+    ).join('')}
+    </article>`
+          )
+          .join('')}</section>`
+    )
+    .join('');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UI gallery</title>
@@ -115,7 +152,7 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 4px; }
 </style></head><body>
 <h1>UI gallery</h1>
 <p class="meta">${escape(meta)}</p>
-<nav>${surfaces.map(surface => `<a href="#${escape(STATES.find(state => state.surface === surface).name)}">${escape(surface)}</a>`).join('')}</nav>
+<nav>${surfaces.map((surface) => `<a href="#${escape(STATES.find((state) => state.surface === surface).name)}">${escape(surface)}</a>`).join('')}</nav>
 ${sections}
 </body></html>
 `;
@@ -123,7 +160,12 @@ ${sections}
 
 async function shoot(browser, origin, mic, out, scheme, size, shots, log) {
   // A phone-width context is a touch screen, as a phone is.
-  const context = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce', hasTouch: size.width < 600 });
+  const context = await browser.newContext({
+    viewport: size,
+    colorScheme: scheme,
+    reducedMotion: 'reduce',
+    hasTouch: size.width < 600,
+  });
   const page = await context.newPage();
   // Chromium ends the page's touch emulation at a full-page capture (pointer: coarse stops matching
   // and maxTouchPoints reads 0), so a touch screen turns it back on after each one.
@@ -136,13 +178,22 @@ async function shoot(browser, origin, mic, out, scheme, size, shots, log) {
       try {
         // A scene returns the element to shoot a band around, 'viewport' for the screen as it is, or nothing.
         const element = await state.run(page, { origin, mic });
-        if (element === 'viewport' || (!element && state.viewport)) await page.screenshot({ path: resolve(out, file) });
-        else if (element) await page.screenshot({ path: resolve(out, file), fullPage: true, clip: await bandAround(page, element) });
+        if (element === 'viewport' || (!element && state.viewport))
+          await page.screenshot({ path: resolve(out, file) });
+        else if (element)
+          await page.screenshot({
+            path: resolve(out, file),
+            fullPage: true,
+            clip: await bandAround(page, element),
+          });
         else {
           await scrollThrough(page);
           await page.screenshot({ path: resolve(out, file), fullPage: true });
         }
-        await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+        await touch?.send('Emulation.setTouchEmulationEnabled', {
+          enabled: true,
+          maxTouchPoints: 1,
+        });
         shots.set(key, { file });
         log(`shot ${file}`);
       } catch (error) {
@@ -151,7 +202,9 @@ async function shoot(browser, origin, mic, out, scheme, size, shots, log) {
           log(`skipped ${state.name} at ${size.width} px ${scheme}: ${error.message}`);
         } else {
           shots.set(key, { error: error.message.split('\n')[0] });
-          log(`FAILED ${state.name} at ${size.width} px ${scheme}: ${error.message.split('\n')[0]}`);
+          log(
+            `FAILED ${state.name} at ${size.width} px ${scheme}: ${error.message.split('\n')[0]}`
+          );
         }
       }
     }
@@ -166,7 +219,8 @@ async function main() {
   if (mic) await stat(mic);
   await mkdir(out, { recursive: true });
   const started = Date.now();
-  const log = line => console.log(`[${((Date.now() - started) / 1000).toFixed(0).padStart(4)} s] ${line}`);
+  const log = (line) =>
+    console.log(`[${((Date.now() - started) / 1000).toFixed(0).padStart(4)} s] ${line}`);
 
   const copy = await mkdtemp(resolve(tmpdir(), 'vocal-ui-gallery-'));
   let app = null;
@@ -176,7 +230,10 @@ async function main() {
     await app?.close();
     await rm(copy, { recursive: true, force: true });
   };
-  const interrupted = () => { stopping = true; cleanup().finally(() => process.exit(130)); };
+  const interrupted = () => {
+    stopping = true;
+    cleanup().finally(() => process.exit(130));
+  };
   process.once('SIGINT', interrupted);
   process.once('SIGTERM', interrupted);
 
@@ -193,22 +250,30 @@ async function main() {
     buildInstalledFrontend();
     app = await startInstalledApp({ dataDir: dataCopy, configDir: dataCopy });
     log(`serving ${app.origin}`);
-    browser = await chromium.launch({ args: voice ? fakeMicrophoneArgs(voice) : MUTED.chromium.args });
+    browser = await chromium.launch({
+      args: voice ? fakeMicrophoneArgs(voice) : MUTED.chromium.args,
+    });
     for (const size of WIDTHS) {
-      for (const scheme of SCHEMES) await shoot(browser, app.origin, mic, out, scheme, size, shots, log);
+      for (const scheme of SCHEMES)
+        await shoot(browser, app.origin, mic, out, scheme, size, shots, log);
     }
   } finally {
     await cleanup();
     log('server stopped, copy removed');
   }
 
-  const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
+  const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  }).stdout.trim();
   const seconds = ((Date.now() - started) / 1000).toFixed(0);
   const meta = `Commit ${commit}, data ${data}${mic ? `, microphone ${mic}` : ''}, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, ${seconds} s.`;
   await writeFile(resolve(out, 'index.html'), contactSheet({ shots, meta }));
-  const failed = [...shots.values()].filter(shot => shot.error).length;
-  const skipped = [...shots.values()].filter(shot => shot.skip).length;
-  log(`${shots.size - failed - skipped} shots, ${skipped} skipped, ${failed} failed; contact sheet ${resolve(out, 'index.html')}`);
+  const failed = [...shots.values()].filter((shot) => shot.error).length;
+  const skipped = [...shots.values()].filter((shot) => shot.skip).length;
+  log(
+    `${shots.size - failed - skipped} shots, ${skipped} skipped, ${failed} failed; contact sheet ${resolve(out, 'index.html')}`
+  );
   if (failed) process.exitCode = 1;
 }
 

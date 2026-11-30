@@ -5,9 +5,12 @@ import { build } from 'esbuild';
 import { ApplicationError } from '../../web/app/application/contracts';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { BrowserSpeakerInference, type SpeakerDependencies } from '../../web/app/inference/speaker';
-import { asPipelineEmbedding, compatibleSpeakerEmbedding, normalizeSpeakerEmbedding } from '../../web/app/inference/speaker-identity';
+import {
+  asPipelineEmbedding,
+  compatibleSpeakerEmbedding,
+  normalizeSpeakerEmbedding,
+} from '../../web/app/inference/speaker-identity';
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
-
 
 function setup(stall = false) {
   const order: string[] = [];
@@ -15,21 +18,50 @@ function setup(stall = false) {
     assert.equal(message.kind, 'speaker-features');
     worker.reply({ kind: 'speaker-features', frames: 1, features: new Float32Array(80) });
   });
-  const onnx = new FakeWorker(worker => { if (!stall) worker.reply({ type: 'complete', embedding }); });
+  const onnx = new FakeWorker((worker) => {
+    if (!stall) worker.reply({ type: 'complete', embedding });
+  });
   const runtime: SpeakerDependencies['runtime'] = {
-    async reserveLive() { order.push('reserve'); return { worker: acoustic, release() { order.push('release-runtime'); } }; },
+    async reserveLive() {
+      order.push('reserve');
+      return {
+        worker: acoustic,
+        release() {
+          order.push('release-runtime');
+        },
+      };
+    },
   };
   const packages: SpeakerDependencies['packages'] = {
-    async status() { return { manifest }; },
-    async acquire() { return {
-      manifest: manifest as any, async readAsset() { assert.equal(acoustic.terminated, true); order.push('asset'); return new Uint8Array([1]); },
-      release() { order.push('release-package'); },
-    }; },
-    async remove() { assert.ok(order.includes('release-package')); order.push('removed'); },
+    async status() {
+      return { manifest };
+    },
+    async acquire() {
+      return {
+        manifest: manifest as any,
+        async readAsset() {
+          assert.equal(acoustic.terminated, true);
+          order.push('asset');
+          return new Uint8Array([1]);
+        },
+        release() {
+          order.push('release-package');
+        },
+      };
+    },
+    async remove() {
+      assert.ok(order.includes('release-package'));
+      order.push('removed');
+    },
   };
   const inference = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json', runtime, packages,
-    createWorker() { order.push('onnx'); return onnx; },
+    manifestUrl: 'https://test.invalid/runtime/manifest.json',
+    runtime,
+    packages,
+    createWorker() {
+      order.push('onnx');
+      return onnx;
+    },
   });
   return { inference, order, acoustic, onnx, runtime, packages };
 }
@@ -40,30 +72,55 @@ test('artifact and preprocessing identities gate the shared inference boundary',
   for (const changed of [
     { ...embedding, artifact_sha256: 'a'.repeat(64) },
     { ...embedding, preprocessing_id: 'b'.repeat(64) },
-    { embedding: embedding.embedding, model_name: embedding.model_name, model_version: embedding.model_version },
+    {
+      embedding: embedding.embedding,
+      model_name: embedding.model_name,
+      model_version: embedding.model_version,
+    },
     { ...embedding, embedding: [NaN] },
-  ]) assert.throws(() => asPipelineEmbedding(changed), /incompatible/);
+  ])
+    assert.throws(() => asPipelineEmbedding(changed), /incompatible/);
 });
 
 test('inference frees acoustic heap before model allocation and releases both leases', async () => {
   const { inference, order, onnx } = setup();
   assert.deepEqual(await inference.infer(new File(['audio'], 'test.wav')), embedding);
   assert.equal(onnx.terminated, true);
-  assert.deepEqual(order, ['reserve', 'asset', 'asset', 'asset', 'onnx', 'release-runtime', 'release-package']);
+  assert.deepEqual(order, [
+    'reserve',
+    'asset',
+    'asset',
+    'asset',
+    'onnx',
+    'release-runtime',
+    'release-package',
+  ]);
 });
 
 test('a failed speaker session release revokes the module URL and replies once with failure', async () => {
-  const bundle = await build({ entryPoints: ['web/app/inference/speaker.worker.ts'], bundle: true,
-    write: false, format: 'iife', external: ['onnxruntime-web/wasm'] });
+  const bundle = await build({
+    entryPoints: ['web/app/inference/speaker.worker.ts'],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    external: ['onnxruntime-web/wasm'],
+  });
   const ort = {
     env: { wasm: {} },
     Tensor: class {},
     InferenceSession: {
       async create() {
         return {
-          inputNames: ['input'], outputNames: ['output'],
-          async run() { return { output: { type: 'float32', dims: [1, 256], data: new Float32Array(256).fill(1) } }; },
-          async release() { throw new Error('Could not release the speaker session.'); },
+          inputNames: ['input'],
+          outputNames: ['output'],
+          async run() {
+            return {
+              output: { type: 'float32', dims: [1, 256], data: new Float32Array(256).fill(1) },
+            };
+          },
+          async release() {
+            throw new Error('Could not release the speaker session.');
+          },
         };
       },
     },
@@ -72,28 +129,46 @@ test('a failed speaker session release revokes the module URL and replies once w
   const revoked: string[] = [];
   const scope = {
     onmessage: (_event: { data: unknown }) => {},
-    postMessage: (message: unknown) => { replies.push(structuredClone(message)); },
+    postMessage: (message: unknown) => {
+      replies.push(structuredClone(message));
+    },
   };
   runInNewContext(bundle.outputFiles[0].text, {
-    self: scope, Blob, Error, require: () => ort,
-    URL: { createObjectURL: () => 'blob:test/speaker-module', revokeObjectURL: (url: string) => revoked.push(url) },
+    self: scope,
+    Blob,
+    Error,
+    require: () => ort,
+    URL: {
+      createObjectURL: () => 'blob:test/speaker-module',
+      revokeObjectURL: (url: string) => revoked.push(url),
+    },
   });
-  scope.onmessage({ data: {
-    model: new Uint8Array([1]), wasm: new Uint8Array([2]), module: new Uint8Array([3]),
-    frames: 1, features: new Float32Array(80),
-  } });
-  await new Promise<void>(resolve => setImmediate(resolve));
+  scope.onmessage({
+    data: {
+      model: new Uint8Array([1]),
+      wasm: new Uint8Array([2]),
+      module: new Uint8Array([3]),
+      frames: 1,
+      features: new Float32Array(80),
+    },
+  });
+  await new Promise<void>((resolve) => setImmediate(resolve));
 
-  assert.deepEqual(replies, [{ type: 'failed', message: 'Could not release the speaker session.' }]);
+  assert.deepEqual(replies, [
+    { type: 'failed', message: 'Could not release the speaker session.' },
+  ]);
   assert.deepEqual(revoked, ['blob:test/speaker-module']);
 });
 
 test('removing an active model cancels inference before releasing package storage', async () => {
   const { inference, order, onnx } = setup(true);
   const pending = inference.infer(new File(['audio'], 'test.wav'));
-  const rejected = assert.rejects(pending, error => error instanceof DOMException && error.name === 'AbortError');
+  const rejected = assert.rejects(
+    pending,
+    (error) => error instanceof DOMException && error.name === 'AbortError'
+  );
   // Let the asynchronous lease and asset reads reach the inference worker.
-  while (!order.includes('onnx')) await new Promise(resolve => setImmediate(resolve));
+  while (!order.includes('onnx')) await new Promise((resolve) => setImmediate(resolve));
   await inference.remove();
   await rejected;
   assert.equal(onnx.terminated, true);
@@ -103,20 +178,37 @@ test('removing an active model cancels inference before releasing package storag
 test('reference and session cohorts survive reload while imported legacy records are excluded', async () => {
   const data = new Map<string, unknown>();
   const store = {
-    async getSetting<T>(key: string) { return data.get(key) as T | undefined; },
-    async updateSetting<T>(key: string, updater: (value: T | undefined) => T) { data.set(key, structuredClone(updater(data.get(key) as T | undefined))); },
+    async getSetting<T>(key: string) {
+      return data.get(key) as T | undefined;
+    },
+    async updateSetting<T>(key: string, updater: (value: T | undefined) => T) {
+      data.set(key, structuredClone(updater(data.get(key) as T | undefined)));
+    },
   };
   const inference = {
-    async infer() { return embedding; },
-    async compare(_reference: unknown, embeddings: unknown[]) { return embeddings.map(() => 1); },
+    async infer() {
+      return embedding;
+    },
+    async compare(_reference: unknown, embeddings: unknown[]) {
+      return embeddings.map(() => 1);
+    },
   } as unknown as BrowserSpeakerInference;
   const first = new BrowserSpeakerHistory(store, inference);
   await first.enroll(new File(['fixture'], 'test.wav'), 'Target');
-  await first.saveSession({ session_id: 'new', label: 'new', timestamp: '2026-09-22', speaker: embedding });
+  await first.saveSession({
+    session_id: 'new',
+    label: 'new',
+    timestamp: '2026-09-22',
+    speaker: embedding,
+  });
   const exported = structuredClone([...data]);
   data.clear();
   for (const [key, value] of exported) data.set(key, value);
-  (data.get('speaker-embeddings') as unknown[]).push({ session_id: 'old', timestamp: '2026-09-21', speaker: { ...embedding, artifact_sha256: 'a'.repeat(64) } });
+  (data.get('speaker-embeddings') as unknown[]).push({
+    session_id: 'old',
+    timestamp: '2026-09-21',
+    speaker: { ...embedding, artifact_sha256: 'a'.repeat(64) },
+  });
   const reloaded = new BrowserSpeakerHistory(store, inference);
   assert.deepEqual(await reloaded.reference('target'), embedding);
   const trajectory = await reloaded.trajectory(['old', 'new', 'missing']);
@@ -134,10 +226,19 @@ test('speaker capabilities distinguish absent, incompatible, failed, available, 
   let failed = false;
   const inference = new BrowserSpeakerInference({
     manifestUrl: 'https://test.invalid/runtime/manifest.json',
-    runtime: { reserveLive: async () => { throw new Error('Capability probe must not create workers'); } },
+    runtime: {
+      reserveLive: async () => {
+        throw new Error('Capability probe must not create workers');
+      },
+    },
     packages: {
-      async status() { if (failed) throw new Error('Storage unavailable'); return installed; },
-      async acquire() { throw new Error('Capability probe must not acquire model bytes'); },
+      async status() {
+        if (failed) throw new Error('Storage unavailable');
+        return installed;
+      },
+      async acquire() {
+        throw new Error('Capability probe must not acquire model bytes');
+      },
       async remove() {},
     },
   });
@@ -162,60 +263,96 @@ test('cancellation during the scheduler reservation surfaces AbortError', async 
   let released = false;
   const inference = new BrowserSpeakerInference({
     manifestUrl: 'https://test.invalid/runtime/manifest.json',
-    runtime: { async reserveLive() { controller.abort(); throw new Error('Analysis canceled.'); } },
+    runtime: {
+      async reserveLive() {
+        controller.abort();
+        throw new Error('Analysis canceled.');
+      },
+    },
     packages: {
-      async status() { return { manifest }; },
-      async acquire() { return { manifest: manifest as any, readAsset: async () => new Uint8Array(), release() { released = true; } }; },
+      async status() {
+        return { manifest };
+      },
+      async acquire() {
+        return {
+          manifest: manifest as any,
+          readAsset: async () => new Uint8Array(),
+          release() {
+            released = true;
+          },
+        };
+      },
       async remove() {},
     },
   });
-  await assert.rejects(inference.infer(new File(['audio'], 'test.wav'), controller.signal),
-    error => error instanceof DOMException && error.name === 'AbortError');
+  await assert.rejects(
+    inference.infer(new File(['audio'], 'test.wav'), controller.signal),
+    (error) => error instanceof DOMException && error.name === 'AbortError'
+  );
   assert.equal(released, true);
 });
 
 test('embeddings that are not 256-dimensional are rejected where they enter', () => {
-  assert.throws(() => normalizeSpeakerEmbedding(Array.from({ length: 255 }, () => 1)), { code: 'EMBEDDING_UNUSABLE' });
+  assert.throws(() => normalizeSpeakerEmbedding(Array.from({ length: 255 }, () => 1)), {
+    code: 'EMBEDDING_UNUSABLE',
+  });
   const short = { ...embedding, embedding: Array.from({ length: 255 }, () => Math.sqrt(1 / 255)) };
   assert.equal(compatibleSpeakerEmbedding(short), false);
   assert.throws(() => asPipelineEmbedding(short), { code: 'EMBEDDING_MODEL_MISMATCH' });
 });
 
-test('a failure of one inference leaves the model available for the next', () => withWorkerGlobal(async () => {
-  for (const failure of [
-    new ApplicationError('JOB_CONFLICT', 'Live capture already owns the worker.'),
-    new ApplicationError('SPEAKER_INFERENCE_FAILED', 'Audio is too short.'),
-  ]) {
-    const { inference, runtime } = setup();
-    const reserveLive = runtime.reserveLive;
-    runtime.reserveLive = async () => { runtime.reserveLive = reserveLive; throw failure; };
-    await assert.rejects(inference.infer(new File(['audio'], 'test.wav')), { code: failure.code });
+test('a failure of one inference leaves the model available for the next', () =>
+  withWorkerGlobal(async () => {
+    for (const failure of [
+      new ApplicationError('JOB_CONFLICT', 'Live capture already owns the worker.'),
+      new ApplicationError('SPEAKER_INFERENCE_FAILED', 'Audio is too short.'),
+    ]) {
+      const { inference, runtime } = setup();
+      const reserveLive = runtime.reserveLive;
+      runtime.reserveLive = async () => {
+        runtime.reserveLive = reserveLive;
+        throw failure;
+      };
+      await assert.rejects(inference.infer(new File(['audio'], 'test.wav')), {
+        code: failure.code,
+      });
+      assert.equal((await inference.capability()).state, 'available');
+      assert.deepEqual(await inference.infer(new File(['audio'], 'test.wav')), embedding);
+    }
+  }));
+
+test('a missing or corrupt installed model marks speaker inference failed', () =>
+  withWorkerGlobal(async () => {
+    const missing = setup();
+    missing.packages.acquire = async (id) => {
+      throw new Error(`Package is not installed: ${id}`);
+    };
+    const corrupt = setup();
+    const acquire = corrupt.packages.acquire;
+    corrupt.packages.acquire = async (id) => ({
+      ...(await acquire(id)),
+      readAsset: async (path) => {
+        throw new Error(`Package integrity check failed: ${path}`);
+      },
+    });
+    for (const { inference } of [missing, corrupt]) {
+      await assert.rejects(inference.infer(new File(['audio'], 'test.wav')));
+      assert.equal((await inference.capability()).state, 'failed');
+    }
+  }));
+
+test('inference without an installed model says to install it and leaves the model installable', () =>
+  withWorkerGlobal(async () => {
+    const { inference, packages, order } = setup();
+    const status = packages.status;
+    packages.status = async () => null;
+    await assert.rejects(inference.infer(new File(['audio'], 'test.wav')), {
+      code: 'MODEL_NOT_INSTALLED',
+      message:
+        'The speaker similarity model is not installed. Install it in Settings, under Analyzer.',
+    });
+    assert.deepEqual(order, []);
+    assert.equal((await inference.capability()).state, 'uninstalled');
+    packages.status = status;
     assert.equal((await inference.capability()).state, 'available');
-    assert.deepEqual(await inference.infer(new File(['audio'], 'test.wav')), embedding);
-  }
-}));
-
-test('a missing or corrupt installed model marks speaker inference failed', () => withWorkerGlobal(async () => {
-  const missing = setup();
-  missing.packages.acquire = async id => { throw new Error(`Package is not installed: ${id}`); };
-  const corrupt = setup();
-  const acquire = corrupt.packages.acquire;
-  corrupt.packages.acquire = async id => ({ ...await acquire(id), readAsset: async path => { throw new Error(`Package integrity check failed: ${path}`); } });
-  for (const { inference } of [missing, corrupt]) {
-    await assert.rejects(inference.infer(new File(['audio'], 'test.wav')));
-    assert.equal((await inference.capability()).state, 'failed');
-  }
-}));
-
-test('inference without an installed model says to install it and leaves the model installable', () => withWorkerGlobal(async () => {
-  const { inference, packages, order } = setup();
-  const status = packages.status;
-  packages.status = async () => null;
-  await assert.rejects(inference.infer(new File(['audio'], 'test.wav')), {
-    code: 'MODEL_NOT_INSTALLED', message: 'The speaker similarity model is not installed. Install it in Settings, under Analyzer.',
-  });
-  assert.deepEqual(order, []);
-  assert.equal((await inference.capability()).state, 'uninstalled');
-  packages.status = status;
-  assert.equal((await inference.capability()).state, 'available');
-}));
+  }));

@@ -3,10 +3,10 @@
 // practice_flow.mjs runs them with its own cases; tests/test_web/test_practice_targets_js.py
 // asserts on them.
 
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory } from 'fake-indexeddb';
 
-import { bandLine, boot, drain, text } from "./practice_flow_fixture.mjs";
-import { goalServer, goalView, saveGoalInSettings } from "./practice_goal_fixture.mjs";
+import { bandLine, boot, drain, text } from './practice_flow_fixture.mjs';
+import { goalServer, goalView, saveGoalInSettings } from './practice_goal_fixture.mjs';
 
 export const GOAL_CASES = {
   // Settings saves a goal while Practice is hidden; showing Practice again in
@@ -15,8 +15,8 @@ export const GOAL_CASES = {
     const server = goalServer();
     const ctx = await boot({ ops: server.ops });
     const before = await goalView(ctx);
-    await saveGoalInSettings(ctx, "Masculine reference");
-    await ctx.navigate("practice");
+    await saveGoalInSettings(ctx, 'Masculine reference');
+    await ctx.navigate('practice');
     return { before, after: await goalView(ctx), requests: server.requests() };
   },
 
@@ -27,22 +27,27 @@ export const GOAL_CASES = {
   async a_goal_saved_in_settings_waits_for_the_take() {
     const server = goalServer();
     const ctx = await boot({ ops: server.ops });
-    await ctx.pick("resonance-target");
+    await ctx.pick('resonance-target');
     await ctx.startTake();
     await ctx.sing([200, 200, 200, 200]);
-    await saveGoalInSettings(ctx, "Masculine reference");
-    await ctx.navigate("practice");
+    await saveGoalInSettings(ctx, 'Masculine reference');
+    await ctx.navigate('practice');
     const finishing = {
       cue: text(ctx.ui.cueText),
       exercise: ctx.ui.exerciseSelect.value,
       requests: server.requests(),
     };
-    ctx.client.cb.onStopped("job-1");
+    ctx.client.cb.onStopped('job-1');
     await drain();
     const ended = { cue: text(ctx.ui.cueText), requests: server.requests() };
     const recapExercise = ctx.state.lastSummary.exerciseTitle;
     await ctx.discard();
-    return { finishing, ended, recapExercise, discarded: { cue: text(ctx.ui.cueText), requests: server.requests() } };
+    return {
+      finishing,
+      ended,
+      recapExercise,
+      discarded: { cue: text(ctx.ui.cueText), requests: server.requests() },
+    };
   },
 
   // The browser build on a device without the analysis runtime: every runtime
@@ -54,31 +59,57 @@ export const GOAL_CASES = {
       application: async (M, window) => {
         const absent = (name) => async () => {
           runtimeCalls.push(name);
-          throw new M.ApplicationError("RUNTIME_NOT_DOWNLOADED", "The analysis runtime is not downloaded.");
+          throw new M.ApplicationError(
+            'RUNTIME_NOT_DOWNLOADED',
+            'The analysis runtime is not downloaded.'
+          );
         };
         const store = await M.openBrowserStore({
-          indexedDB: new IDBFactory(), channel: null, locks: null,
+          indexedDB: new IDBFactory(),
+          channel: null,
+          locks: null,
           blobs: {
-            async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
-            async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
+            async put(id, blob) {
+              files.set(id, blob);
+            },
+            async get(id) {
+              return files.get(id);
+            },
+            async remove(id) {
+              files.delete(id);
+            },
+            async keys() {
+              return [...files.keys()];
+            },
           },
         });
         // The feminine reference, chosen in first run. The store accepts only plain objects of the
         // page's realm, and the harness's structuredClone (Node's) returns objects of Node's realm.
         const nodeClone = window.structuredClone;
         window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
-        await store.putSetting("app-config", window.JSON.parse('{"goal_profile": "feminine_reference", "goal_profile_chosen": true}'));
+        await store.putSetting(
+          'app-config',
+          window.JSON.parse('{"goal_profile": "feminine_reference", "goal_profile_chosen": true}')
+        );
         window.structuredClone = nodeClone;
         return M.createBrowserApplication({
           store,
-          identity: { id: "absent-runtime", version: "1" },
-          runtime: { analyze: absent("analyze"), presentReport: absent("presentReport"), cancel() {}, dispose() {} },
-          exercises: absent("exercises"),
+          identity: { id: 'absent-runtime', version: '1' },
+          runtime: {
+            analyze: absent('analyze'),
+            presentReport: absent('presentReport'),
+            cancel() {},
+            dispose() {},
+          },
+          exercises: absent('exercises'),
         });
       },
     });
     await drain();
-    const practice = { targetText: text(bandLine(ctx.ui, "value")), exercises: ctx.ui.exerciseSelect.options.length - 1 };
+    const practice = {
+      targetText: text(bandLine(ctx.ui, 'value')),
+      exercises: ctx.ui.exerciseSelect.options.length - 1,
+    };
     return { practice, runtimeCalls };
   },
 };

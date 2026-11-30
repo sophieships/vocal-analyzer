@@ -25,23 +25,40 @@ async function launch(browserType, browserName, headless, profile, origin, { lim
   // A persistent context does not take the project's launch options, so the browser is muted here.
   // The profile keeps the preferences of its last launch, so lifting the limit sets the default, -1.
   const muted = MUTED[browserName];
-  const options = browserName === 'firefox'
-    ? { ...muted, firefoxUserPrefs: { ...muted.firefoxUserPrefs, 'dom.quotaManager.temporaryStorage.fixedLimit': limited ? FIREFOX_LIMIT_KIB : -1 } }
-    : muted;
+  const options =
+    browserName === 'firefox'
+      ? {
+          ...muted,
+          firefoxUserPrefs: {
+            ...muted.firefoxUserPrefs,
+            'dom.quotaManager.temporaryStorage.fixedLimit': limited ? FIREFOX_LIMIT_KIB : -1,
+          },
+        }
+      : muted;
   // The page scrolls smoothly unless motion is reduced, and the Settings section rises in on entry,
   // so the Install button moves while Playwright scrolls to it and clicks.
-  const context = await browserType.launchPersistentContext(profile, { ...options, headless, reducedMotion: 'reduce' });
+  const context = await browserType.launchPersistentContext(profile, {
+    ...options,
+    headless,
+    reducedMotion: 'reduce',
+  });
   await context.addInitScript(skipFirstRun);
-  const page = context.pages()[0] ?? await context.newPage();
+  const page = context.pages()[0] ?? (await context.newPage());
   if (limited && browserName === 'chromium') {
     const session = await context.newCDPSession(page);
-    await session.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: CHROMIUM_QUOTA_BYTES });
+    await session.send('Storage.overrideQuotaForOrigin', {
+      origin,
+      quotaSize: CHROMIUM_QUOTA_BYTES,
+    });
     // Chromium's static storage estimate can mask the DevTools quota even while writes enforce it.
-    await context.addInitScript(({ origin, quota }) => {
-      if (location.origin !== origin) return;
-      const estimate = navigator.storage.estimate.bind(navigator.storage);
-      navigator.storage.estimate = async () => ({ ...await estimate(), quota });
-    }, { origin, quota: CHROMIUM_QUOTA_BYTES });
+    await context.addInitScript(
+      ({ origin, quota }) => {
+        if (location.origin !== origin) return;
+        const estimate = navigator.storage.estimate.bind(navigator.storage);
+        navigator.storage.estimate = async () => ({ ...(await estimate()), quota });
+      },
+      { origin, quota: CHROMIUM_QUOTA_BYTES }
+    );
   }
   return { context, page };
 }
@@ -53,13 +70,21 @@ async function launch(browserType, browserName, headless, profile, origin, { lim
 async function install(runtime) {
   const status = runtime.getByRole('status');
   await expect(async () => {
-    if (await status.textContent() === 'Ready to install') await runtime.getByRole('button', { name: 'Install' }).click({ timeout: 5_000 });
+    if ((await status.textContent()) === 'Ready to install')
+      await runtime.getByRole('button', { name: 'Install' }).click({ timeout: 5_000 });
     await expect(status).not.toHaveText('Ready to install', { timeout: 1_000 });
   }).toPass(SLOW);
 }
 
-test('an install that exceeds the storage quota fails without downloading, keeps the saved recording, and succeeds once the quota allows it', async ({ playwright, browserName, headless }) => {
-  test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+test('an install that exceeds the storage quota fails without downloading, keeps the saved recording, and succeeds once the quota allows it', async ({
+  playwright,
+  browserName,
+  headless,
+}) => {
+  test.skip(
+    browserName === 'webkit',
+    'Playwright WebKit cannot open the application store and package cache together'
+  );
   test.setTimeout(90_000);
   const browserType = playwright[browserName];
   const { release, dir } = await assembleRelease({ assetBytes: ASSET_BYTES });
@@ -68,11 +93,14 @@ test('an install that exceeds the storage quota fails without downloading, keeps
   const profile = test.info().outputPath('profile');
   const runtimeBase = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
   const packageDownloads = [];
-  let { context, page } = await launch(browserType, browserName, headless, profile, origin, { limited: true });
+  let { context, page } = await launch(browserType, browserName, headless, profile, origin, {
+    limited: true,
+  });
   try {
-    context.on('request', request => {
+    context.on('request', (request) => {
       const { pathname } = new URL(request.url());
-      if (pathname.startsWith(runtimeBase) && pathname !== release.runtimeManifestUrl) packageDownloads.push(pathname);
+      if (pathname.startsWith(runtimeBase) && pathname !== release.runtimeManifestUrl)
+        packageDownloads.push(pathname);
     });
     await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z']));
     // Settings redraws its package controls after the import summary appears; an Install click
@@ -82,7 +110,10 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     const status = runtime.getByRole('status');
     await expect(status).toHaveText('Ready to install', SLOW);
     await install(runtime);
-    await expect(status).toHaveText('This browser has no room for the download. Free some space, then press Retry.', SLOW);
+    await expect(status).toHaveText(
+      'This browser has no room for the download. Free some space, then press Retry.',
+      SLOW
+    );
     await expect(runtime.getByRole('button', { name: 'Retry' })).toBeVisible();
     expect(packageDownloads).toEqual([]);
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
@@ -91,19 +122,25 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     await openSettings(page);
     await expect(status).toHaveText('Ready to install', SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
-    await page.evaluate(() => { location.hash = '#recordings'; });
+    await page.evaluate(() => {
+      location.hash = '#recordings';
+    });
     await expect(libraryRows(page)).toHaveCount(1);
     await expect(libraryRows(page)).toContainText('take-1');
 
     await context.close();
-    ({ context, page } = await launch(browserType, browserName, headless, profile, origin, { limited: false }));
+    ({ context, page } = await launch(browserType, browserName, headless, profile, origin, {
+      limited: false,
+    }));
     await page.goto(`${server.url}#settings`);
     const lifted = runtimePackage(page);
     await expect(lifted.getByRole('status')).toHaveText('Ready to install', SLOW);
     await install(lifted);
     await expect(lifted.getByRole('status')).toHaveText(/^Installed\. /, SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toHaveLength(1);
-    await page.evaluate(() => { location.hash = '#recordings'; });
+    await page.evaluate(() => {
+      location.hash = '#recordings';
+    });
     await expect(libraryRows(page)).toHaveCount(1);
   } finally {
     await context.close();

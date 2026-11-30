@@ -6,11 +6,24 @@ import { request, transaction } from '../../web/app/storage/database';
 
 test('preferences saved with Home and Studio layouts read and save without them', async () => {
   const { store } = await setup();
-  const value = { schema_version: 2, layout: { home: [{ id: 'hero', type: 'hero' }], studio: [{ id: 'bay', type: 'patch_bay', fields: ['f0'] }], practice: [{ id: 'ring', type: 'ring', fields: ['f0'] }] } };
-  await transaction(store.database, ['preferences'], 'readwrite', async tx => request(tx.objectStore('preferences').put({ revision: 4, value }, 'current')));
-  assert.deepEqual((await store.getPreferences()).value.layout, { practice: [{ id: 'ring', type: 'ring', fields: ['f0'] }] });
+  const value = {
+    schema_version: 2,
+    layout: {
+      home: [{ id: 'hero', type: 'hero' }],
+      studio: [{ id: 'bay', type: 'patch_bay', fields: ['f0'] }],
+      practice: [{ id: 'ring', type: 'ring', fields: ['f0'] }],
+    },
+  };
+  await transaction(store.database, ['preferences'], 'readwrite', async (tx) =>
+    request(tx.objectStore('preferences').put({ revision: 4, value }, 'current'))
+  );
+  assert.deepEqual((await store.getPreferences()).value.layout, {
+    practice: [{ id: 'ring', type: 'ring', fields: ['f0'] }],
+  });
   const patched = await store.patchPreferences({ display: { resonance_unit: 'vtl_cm' } }, 4);
-  assert.deepEqual(patched.value.layout, { practice: [{ id: 'ring', type: 'ring', fields: ['f0'] }] });
+  assert.deepEqual(patched.value.layout, {
+    practice: [{ id: 'ring', type: 'ring', fields: ['f0'] }],
+  });
   store.close();
 });
 
@@ -18,10 +31,17 @@ test('a backup whose preferences carry Home and Studio layouts imports its other
   const source = await setup();
   await saved(source.store);
   const archive = await rewriteArchive(await source.store.exportArchive(), (manifest: any) => {
-    manifest.preferences.layout = { home: [{ id: 'hero', type: 'hero' }], studio: [{ id: 'transcript', type: 'transcript' }], practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }] };
+    manifest.preferences.layout = {
+      home: [{ id: 'hero', type: 'hero' }],
+      studio: [{ id: 'transcript', type: 'transcript' }],
+      practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }],
+    };
   });
   const target = await setup();
   assert.deepEqual(await restoredRecordings(target.store, archive), { added: 1, skipped: 0 });
-  assert.deepEqual((await target.store.getPreferences()).value.layout, { practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }] });
-  source.store.close(); target.store.close();
+  assert.deepEqual((await target.store.getPreferences()).value.layout, {
+    practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }],
+  });
+  source.store.close();
+  target.store.close();
 });

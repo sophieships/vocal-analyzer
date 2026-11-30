@@ -16,9 +16,9 @@ export function createTakeFigures(host: { state: PracticeState; ui: PracticeUI }
   function idleGauges() {
     state.gauges.forEach(function (g) {
       g.renderIdle(false);
-      g._lastReadout = "";
+      g._lastReadout = '';
       g._lastReadoutMs = 0;
-      if (g.live) g.live.textContent = "";
+      if (g.live) g.live.textContent = '';
     });
   }
 
@@ -26,7 +26,7 @@ export function createTakeFigures(host: { state: PracticeState; ui: PracticeUI }
   function hold() {
     held = true;
     idleGauges();
-    setText(ui.contourPct, "");
+    setText(ui.contourPct, '');
   }
 
   // The rating or Skip shows the take's figures beside the recap again.
@@ -36,5 +36,13 @@ export function createTakeFigures(host: { state: PracticeState; ui: PracticeUI }
     renderExerciseContour(state.contour, ui);
   }
 
-  return { held: () => held, release() { held = false; }, idleGauges, hold, show };
+  return {
+    held: () => held,
+    release() {
+      held = false;
+    },
+    idleGauges,
+    hold,
+    show,
+  };
 }

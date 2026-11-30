@@ -3,14 +3,23 @@ import test from 'node:test';
 import { loopRange, phraseLoop } from '../../web/app/studio/phrase-loop';
 import type { TranscriptRow } from '../../web/app/studio/transcript-rows-logic';
 
-const row = (start: number, end: number) => ({ kind: 'phrase', start, end, words: [], inBand: null }) as unknown as TranscriptRow;
+const row = (start: number, end: number) =>
+  ({ kind: 'phrase', start, end, words: [], inBand: null }) as unknown as TranscriptRow;
 // Rows 2–5 s, 8–12 s and 20–24 s of a 30 s take.
 const ROWS = [row(2, 5), row(8, 12), row(20, 24)];
 
 function setup(time = 0) {
-  const audio = { currentTime: time, duration: 30, seeks: [] as number[], seek(t: number) { this.seeks.push(t); this.currentTime = t; } };
+  const audio = {
+    currentTime: time,
+    duration: 30,
+    seeks: [] as number[],
+    seek(t: number) {
+      this.seeks.push(t);
+      this.currentTime = t;
+    },
+  };
   const changes: boolean[] = [];
-  const loop = phraseLoop(audio, on => changes.push(on));
+  const loop = phraseLoop(audio, (on) => changes.push(on));
   loop.setRows(ROWS);
   return { audio, changes, loop };
 }

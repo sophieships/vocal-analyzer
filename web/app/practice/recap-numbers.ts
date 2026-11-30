@@ -26,47 +26,105 @@ function exerciseCell(recap: Recap, exercise: Exercise) {
   const unit = exercise.tolerance_unit === 'cents' ? 'cents' : 'Hz';
   return {
     where: path ? 'on the contour' : 'on the target',
-    cell: statCell({ label: path ? 'On the contour' : 'On the target',
+    cell: statCell({
+      label: path ? 'On the contour' : 'On the target',
       value: recap.exerciseAdherence == null ? '—' : percent(recap.exerciseAdherence),
-      caption: recap.exerciseAdherence == null ? recap.exerciseReason ?? 'not scored'
-        : 'within ' + exercise.tolerance + ' ' + unit + ' of the ' + (path ? 'path' : 'target') }),
+      caption:
+        recap.exerciseAdherence == null
+          ? (recap.exerciseReason ?? 'not scored')
+          : 'within ' + exercise.tolerance + ' ' + unit + ' of the ' + (path ? 'path' : 'target'),
+    }),
   };
 }
 
 /** Under the Standing: the band the take was read against and where it came from (#954), or why there is none. */
-function standingCaption(state: PracticeState, exercise: Exercise | null, band: L.Band | null, loadFailed: boolean) {
+function standingCaption(
+  state: PracticeState,
+  exercise: Exercise | null,
+  band: L.Band | null,
+  loadFailed: boolean
+) {
   if (band) {
     const range = bandText(band);
     if (!exercise) return 'The median of the take, measured against your band, ' + range + '.';
     const anchor = state.take?.target.anchor_hz;
-    const from = exercise.metric === 'pitch_hz' && anchor != null && STEPPING_KINDS.includes(exercise.kind)
-      ? '. ' + anchorSource(state.take!.target.anchor_source, anchor) : '';
+    const from =
+      exercise.metric === 'pitch_hz' && anchor != null && STEPPING_KINDS.includes(exercise.kind)
+        ? '. ' + anchorSource(state.take!.target.anchor_source, anchor)
+        : '';
     return "This exercise's target, about " + range + from;
   }
-  if (exercise && exercise.scoring_enabled === false) return 'This exercise is not scored, so the numbers above stand on their own.';
-  return loadFailed ? "Your band couldn't be loaded, so this take wasn't scored against it."
-    : "You have no pitch band, so there is no time in your band.";
+  if (exercise && exercise.scoring_enabled === false)
+    return 'This exercise is not scored, so the numbers above stand on their own.';
+  return loadFailed
+    ? "Your band couldn't be loaded, so this take wasn't scored against it."
+    : 'You have no pitch band, so there is no time in your band.';
 }
 
-export function recapNumbers(ui: PracticeUI, state: PracticeState, recap: Recap, takeExercise: Exercise | null,
-  loadFailed: boolean, durationS: number, bands: { target: L.Band | null; resonanceTarget: L.Band | null }) {
+export function recapNumbers(
+  ui: PracticeUI,
+  state: PracticeState,
+  recap: Recap,
+  takeExercise: Exercise | null,
+  loadFailed: boolean,
+  durationS: number,
+  bands: { target: L.Band | null; resonanceTarget: L.Band | null }
+) {
   const summary = recap.summary;
-  const resonanceBand = takeExercise?.metric === 'formant_dispersion_hz' ? bands.resonanceTarget : null;
+  const resonanceBand =
+    takeExercise?.metric === 'formant_dispersion_hz' ? bands.resonanceTarget : null;
   const voiced = clock(state.voicedS) ?? '0:00';
   const { takeTrace, audioS } = state;
   return function render() {
-    const cells = [summary.percentInTarget != null
-      ? statCell({ label: 'Time in your band', value: percent(summary.percentInTarget), caption: 'of ' + voiced + ' voiced time' })
-      : statCell({ label: 'Voiced time', value: voiced, caption: 'of ' + (clock(durationS) ?? '0:00') })];
-    const exercise = takeExercise && (recap.exerciseAdherence != null || recap.exerciseReason) ? exerciseCell(recap, takeExercise) : null;
+    const cells = [
+      summary.percentInTarget != null
+        ? statCell({
+            label: 'Time in your band',
+            value: percent(summary.percentInTarget),
+            caption: 'of ' + voiced + ' voiced time',
+          })
+        : statCell({
+            label: 'Voiced time',
+            value: voiced,
+            caption: 'of ' + (clock(durationS) ?? '0:00'),
+          }),
+    ];
+    const exercise =
+      takeExercise && (recap.exerciseAdherence != null || recap.exerciseReason)
+        ? exerciseCell(recap, takeExercise)
+        : null;
     if (exercise) cells.push(exercise.cell);
     // Live resonance has no band outside a resonance exercise; the saved analysis measures it (#662).
-    if (!resonanceBand) cells.push(statCell({ label: 'Resonance', metric: 'resonance', placeholder: true,
-      value: PLACEHOLDER + ' ' + SL.resonanceUnitLabel(state.resonanceUnit), caption: 'Measured when you save and analyze.' }));
-    ui.recapDelta.replaceChildren(...recapDeltas(state, bands.target, exercise?.where ?? 'on the contour').map(delta));
-    const caption = standingCaption(state, takeExercise, takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target, loadFailed);
-    ui.recapScales.replaceChildren(...recapScales({ ...summary, pitchBand: bands.target, margins: state.targets.near_margins,
-      resonanceBand, resonanceUnit: state.resonanceUnit }), ui.recapDelta, el('p', { class: 'va-caption', text: caption }));
+    if (!resonanceBand)
+      cells.push(
+        statCell({
+          label: 'Resonance',
+          metric: 'resonance',
+          placeholder: true,
+          value: PLACEHOLDER + ' ' + SL.resonanceUnitLabel(state.resonanceUnit),
+          caption: 'Measured when you save and analyze.',
+        })
+      );
+    ui.recapDelta.replaceChildren(
+      ...recapDeltas(state, bands.target, exercise?.where ?? 'on the contour').map(delta)
+    );
+    const caption = standingCaption(
+      state,
+      takeExercise,
+      takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target,
+      loadFailed
+    );
+    ui.recapScales.replaceChildren(
+      ...recapScales({
+        ...summary,
+        pitchBand: bands.target,
+        margins: state.targets.near_margins,
+        resonanceBand,
+        resonanceUnit: state.resonanceUnit,
+      }),
+      ui.recapDelta,
+      el('p', { class: 'va-caption', text: caption })
+    );
     ui.summaryStats.replaceChildren(...cells);
     const lane = recapLane(takeTrace, bands.target, audioS, ui.numbersBlock.clientWidth || 640);
     ui.recapLane.replaceChildren(...(lane ? [lane] : []));

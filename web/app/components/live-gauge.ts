@@ -49,7 +49,10 @@ export interface LiveFrame {
   atMs?: number;
 }
 export interface LiveGauge {
-  root: HTMLElement; value: HTMLElement; pill: HTMLElement; plot: HTMLElement;
+  root: HTMLElement;
+  value: HTMLElement;
+  pill: HTMLElement;
+  plot: HTMLElement;
   domain(): Domain;
   setScale(scale: LiveScale): void;
   render(frame: LiveFrame): void;
@@ -87,11 +90,16 @@ function stateHold(holdMs: number) {
   let since = 0;
   return {
     next(state: BandReading['state'], atMs: number) {
-      if (state !== pending) { pending = state; since = atMs; }
+      if (state !== pending) {
+        pending = state;
+        since = atMs;
+      }
       if (state !== shown && atMs - since >= holdMs) shown = state;
       return shown;
     },
-    reset() { shown = pending = 'none'; },
+    reset() {
+      shown = pending = 'none';
+    },
   };
 }
 
@@ -101,8 +109,13 @@ function stateHold(holdMs: number) {
  * the lines under the readout, each with a `data-when` listing the phases it shows in.
  */
 export function liveGauge(props: {
-  metric: 'pitch' | 'resonance'; name: string; numeral: (value: number) => string; unit: () => string;
-  tag?: HTMLElement | null; explain?: HTMLElement | null; notes?: HTMLElement[];
+  metric: 'pitch' | 'resonance';
+  name: string;
+  numeral: (value: number) => string;
+  unit: () => string;
+  tag?: HTMLElement | null;
+  explain?: HTMLElement | null;
+  notes?: HTMLElement[];
 }): LiveGauge {
   const format = (v: number) => props.numeral(v) + ' ' + props.unit();
   let domain: Domain = { min: 0, max: 1 };
@@ -112,7 +125,8 @@ export function liveGauge(props: {
   const hold = stateHold(150);
   let shown: BandReading = { state: 'none', side: null, text: '', near: null };
   const top = (value: number) => percent(1 - place(value, domain).fraction);
-  const span = (range: Range) => percent(place(range.high, domain).fraction - place(range.low, domain).fraction);
+  const span = (range: Range) =>
+    percent(place(range.high, domain).fraction - place(range.low, domain).fraction);
   const zone = el('div', { class: 'lg-zone' });
   const edges = [el('span', { class: 'lg-edge' }), el('span', { class: 'lg-edge' })];
   const target = el('div', { class: 'lg-target', attrs: { hidden: '' } });
@@ -121,57 +135,113 @@ export function liveGauge(props: {
   // The number on show and when it last changed (the readout's rate).
   let number: number | null = null;
   let numberAtMs = 0;
-  const trace = svgEl('path', { class: 'lg-trace-line', d: '', 'vector-effect': 'non-scaling-stroke' });
+  const trace = svgEl('path', {
+    class: 'lg-trace-line',
+    d: '',
+    'vector-effect': 'non-scaling-stroke',
+  });
   const ribbonArea = svgEl('path', { class: 'lg-ribbon', d: '' });
-  const ribbonCenter = svgEl('path', { class: 'lg-ribbon-center', d: '', 'vector-effect': 'non-scaling-stroke' });
-  const traceBox = svgEl('svg', { class: 'lg-trace', viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
+  const ribbonCenter = svgEl('path', {
+    class: 'lg-ribbon-center',
+    d: '',
+    'vector-effect': 'non-scaling-stroke',
+  });
+  const traceBox = svgEl('svg', {
+    class: 'lg-trace',
+    viewBox: '0 0 100 100',
+    preserveAspectRatio: 'none',
+  });
   traceBox.append(ribbonArea, ribbonCenter, trace);
   const guide = el('div', { class: 'lg-guide', attrs: { hidden: '' } });
   const marker = el('div', { class: 'lg-marker', attrs: { hidden: '' } });
   const center = el('div', { class: 'lg-center', attrs: { hidden: '' } });
-  const plot = el('div', { class: 'lg-plot', attrs: { 'aria-hidden': 'true' }, children: [
-    zone, ...edges, target, spread, reference.spread, reference.line,
-    traceBox,
-    guide, center, marker, reference.label,
-  ] });
+  const plot = el('div', {
+    class: 'lg-plot',
+    attrs: { 'aria-hidden': 'true' },
+    children: [
+      zone,
+      ...edges,
+      target,
+      spread,
+      reference.spread,
+      reference.line,
+      traceBox,
+      guide,
+      center,
+      marker,
+      reference.label,
+    ],
+  });
   const value = el('span', { class: 'lg-value' });
   const unitLabel = el('span', { class: 'lg-unit', text: props.unit() });
   const overflow = el('span', { class: 'lg-overflow', attrs: { hidden: '' } });
   const pill = statusPill({ state: 'none', side: null, text: '', near: null });
-  const root = el('div', { class: 'va-gauge', attrs: { 'data-metric': props.metric, 'data-status': 'none', 'data-phase': 'idle' }, children: [
-    el('p', { class: 'lg-name', children: [
-      el('span', { class: 'lg-name__label', text: props.name }), props.tag ?? null, props.explain ?? null,
-    ] }),
-    el('div', { class: 'va-gauge__readout', children: [
-      el('span', { class: 'lg-number', children: [
-        el('span', { class: 'lg-placeholder', text: PLACEHOLDER, attrs: { 'aria-hidden': 'true' } }), value, unitLabel, overflow,
-      ] }),
-      pill,
-    ] }),
-    ...(props.notes ?? []),
-    plot,
-  ] });
+  const root = el('div', {
+    class: 'va-gauge',
+    attrs: { 'data-metric': props.metric, 'data-status': 'none', 'data-phase': 'idle' },
+    children: [
+      el('p', {
+        class: 'lg-name',
+        children: [
+          el('span', { class: 'lg-name__label', text: props.name }),
+          props.tag ?? null,
+          props.explain ?? null,
+        ],
+      }),
+      el('div', {
+        class: 'va-gauge__readout',
+        children: [
+          el('span', {
+            class: 'lg-number',
+            children: [
+              el('span', {
+                class: 'lg-placeholder',
+                text: PLACEHOLDER,
+                attrs: { 'aria-hidden': 'true' },
+              }),
+              value,
+              unitLabel,
+              overflow,
+            ],
+          }),
+          pill,
+        ],
+      }),
+      ...(props.notes ?? []),
+      plot,
+    ],
+  });
 
   function drawBand() {
-    const band = scale?.contour ? null : scale?.band ?? null;
+    const band = scale?.contour ? null : (scale?.band ?? null);
     show(zone, !!band);
     edges.forEach((edge, i) => {
       const at = band ? (i ? band.low : band.high) : null;
       show(edge, at !== null);
-      if (at !== null) { setTop(edge, top(at)); setText(edge, props.numeral(at)); }
+      if (at !== null) {
+        setTop(edge, top(at));
+        setText(edge, props.numeral(at));
+      }
     });
     if (band) setTop(zone, top(band.high), span(band));
   }
 
   return {
-    root, value, pill, plot,
+    root,
+    value,
+    pill,
+    plot,
     domain: () => domain,
     nowX: () => now,
     setScale(next) {
       scale = next;
       now = next.contour ? 62 : 86;
       root.style.setProperty('--lg-now', now + '%');
-      domain = domainFor(next.band, { near: next.near, contour: next.contour, fallback: next.fallback });
+      domain = domainFor(next.band, {
+        near: next.near,
+        contour: next.contour,
+        fallback: next.fallback,
+      });
       setText(unitLabel, props.unit());
       drawBand();
       drawReference(reference, mark, domain, format);
@@ -186,14 +256,20 @@ export function liveGauge(props: {
       const settled = hold.next(frame.reading.state, atMs) === frame.reading.state;
       const turned = settled && frame.reading.state !== shown.state;
       const due = number === null || atMs - numberAtMs >= NUMBER_MIN_MS;
-      const far = number === null || (frame.value !== null && Math.abs(frame.value - number) >= NUMBER_MIN_MOVE);
-      const moved = frame.value !== null && frame.value !== number && due
-        && (turned || (far && (settled || shown.state === 'none')));
+      const far =
+        number === null ||
+        (frame.value !== null && Math.abs(frame.value - number) >= NUMBER_MIN_MOVE);
+      const moved =
+        frame.value !== null &&
+        frame.value !== number &&
+        due &&
+        (turned || (far && (settled || shown.state === 'none')));
       if (moved) {
         number = frame.value;
         numberAtMs = atMs;
       }
-      if (settled && (moved || frame.value === number || frame.value === null)) shown = frame.reading;
+      if (settled && (moved || frame.value === number || frame.value === null))
+        shown = frame.reading;
       const reading = shown;
       const inside = reading.state === 'in' && !!scale?.band && !scale.contour;
       setAttr(root, 'data-status', reading.state);
@@ -207,13 +283,22 @@ export function liveGauge(props: {
       show(overflow, !!over);
       setText(overflow, overflowText(over));
       setStatusPill(pill, reading);
-      const edge = scale?.band && !scale.contour && reading.side ? (reading.side === 'under' ? scale.band.low : scale.band.high) : null;
+      const edge =
+        scale?.band && !scale.contour && reading.side
+          ? reading.side === 'under'
+            ? scale.band.low
+            : scale.band.high
+          : null;
       show(target, edge !== null);
-      if (edge !== null) { setTop(target, top(edge)); setAttr(target, 'data-status', reading.state === 'out' ? 'out' : 'near'); }
+      if (edge !== null) {
+        setTop(target, top(edge));
+        setAttr(target, 'data-status', reading.state === 'out' ? 'out' : 'near');
+      }
       const ribbon = frame.ribbon ?? null;
       setAttr(ribbonArea, 'd', ribbon?.area ?? '');
       setAttr(ribbonCenter, 'd', ribbon?.center ?? '');
-      if (!!ribbon?.inside !== ribbonArea.hasAttribute('data-inside')) ribbonArea.toggleAttribute('data-inside', !!ribbon?.inside);
+      if (!!ribbon?.inside !== ribbonArea.hasAttribute('data-inside'))
+        ribbonArea.toggleAttribute('data-inside', !!ribbon?.inside);
       const spreadRange = frame.spread ?? null;
       show(spread, !!spreadRange);
       if (spreadRange) setTop(spread, top(spreadRange.high), span(spreadRange));

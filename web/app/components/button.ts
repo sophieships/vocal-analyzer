@@ -18,7 +18,9 @@ interface ButtonProps {
 export function button(props: ButtonProps): HTMLButtonElement {
   const node = el('button', {
     class: 'va-btn va-btn--' + props.kind + (props.dense ? ' va-btn--dense' : ''),
-    text: props.label, attrs: { type: 'button' }, on: { click: () => props.onPress?.() },
+    text: props.label,
+    attrs: { type: 'button' },
+    on: { click: () => props.onPress?.() },
   });
   node.disabled = props.disabled === true;
   return node;
@@ -31,7 +33,11 @@ export function setButtonKind(node: HTMLButtonElement, kind: ButtonKind) {
 }
 
 // Button, kind Icon: a 44 px square with an icon and an aria-label. A link when it navigates.
-export function iconButton(name: IconName, label: string, href?: string): HTMLButtonElement | HTMLAnchorElement {
+export function iconButton(
+  name: IconName,
+  label: string,
+  href?: string
+): HTMLButtonElement | HTMLAnchorElement {
   const attrs: Record<string, string> = { 'aria-label': label };
   if (href) attrs.href = href;
   else attrs.type = 'button';

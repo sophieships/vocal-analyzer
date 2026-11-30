@@ -8,14 +8,16 @@ import test from 'node:test';
 import { vtlCm } from '../../web/app/settings-logic';
 
 const rows: Array<{ dispersion_hz: number; vtl_cm: number }> = JSON.parse(
-  readFileSync(new URL('../fixtures/web/vtl-parity.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../fixtures/web/vtl-parity.json', import.meta.url), 'utf8')
 );
 
 test('vtlCm equals the Python conversion for every fixture row', () => {
   assert.ok(rows.length > 200, `fixture has ${rows.length} rows`);
   const mismatches = rows
     .filter((row) => vtlCm(row.dispersion_hz) !== row.vtl_cm)
-    .map((row) => `${row.dispersion_hz} Hz: browser ${vtlCm(row.dispersion_hz)}, Python ${row.vtl_cm}`);
+    .map(
+      (row) => `${row.dispersion_hz} Hz: browser ${vtlCm(row.dispersion_hz)}, Python ${row.vtl_cm}`
+    );
   assert.deepEqual(mismatches, []);
 });
 
