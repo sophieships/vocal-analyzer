@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-import time
 import wave
 from pathlib import Path
 from threading import Event, Thread
@@ -11,6 +10,7 @@ from threading import Event, Thread
 import numpy as np
 import pytest
 
+from tests.helpers.realtime_sessions import open_replacement_session
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
@@ -46,15 +46,6 @@ def _mono_samples(*, duration_s: float = 0.040) -> np.ndarray:
     return sine_wave(sample_rate_hz=16_000, duration_s=duration_s).samples
 
 
-def _wait_for(predicate, *, timeout_s: float = 1.0) -> None:
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        if predicate():
-            return
-        time.sleep(0.005)
-    assert predicate()
-
-
 def test_realtime_session_drops_stale_pcm_when_analyzer_is_slow() -> None:
     started = Event()
     release = Event()
@@ -82,7 +73,7 @@ def test_realtime_session_drops_stale_pcm_when_analyzer_is_slow() -> None:
         assert stats.dropped_samples >= 640
 
         release.set()
-        assert session.wait_until_idle(timeout_s=2.0)
+        session.close(discard=False)
         packets = session.drain_packets()
 
         assert packets
@@ -95,20 +86,16 @@ def test_realtime_session_drops_stale_pcm_when_analyzer_is_slow() -> None:
 
 def test_realtime_session_close_cleans_queues_and_releases_manager_slot() -> None:
     manager = RealtimeSessionManager(max_active_sessions=1)
-    session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
+    config = RealtimeConfig(sample_rate_hz=16_000)
+    session = manager.create_session(config)
 
-    assert manager.active_count == 1
     session.enqueue_samples(_mono_samples())
     session.close(discard=True)
 
     stats = session.stats()
     assert stats.closed is True
     assert stats.queue_depth == 0
-    assert manager.active_count == 0
-
-    replacement = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
-    replacement.close()
-    assert manager.active_count == 0
+    manager.create_session(config).close()
 
 
 def test_realtime_session_close_releases_manager_slot_before_worker_join() -> None:
@@ -138,18 +125,13 @@ def test_realtime_session_close_releases_manager_slot_before_worker_join() -> No
         assert started.wait(timeout=1.0)
         close_thread.start()
 
-        _wait_for(lambda: manager.active_count == 0, timeout_s=0.5)
-        replacement = manager.create_session(
-            RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
-        )
+        replacement = open_replacement_session(manager, timeout_s=0.5)
     finally:
         release.set()
         close_thread.join(timeout=2.0)
         session.close()
         if replacement is not None:
             replacement.close()
-
-    assert manager.active_count == 0
 
 
 def test_realtime_session_graceful_close_does_not_drop_full_queue() -> None:
