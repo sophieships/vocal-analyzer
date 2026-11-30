@@ -53,8 +53,9 @@ needs fixing.
 
 - Commit messages, pull request and issue titles and bodies, comments and files are
   public. They carry no local file paths, links into the maintainer's private notes,
-  Claude or Codex session links or IDs, host or machine names, or values measured from
-  the maintainer's own recordings. Evidence that needs those details stays outside the
+  local session IDs or transcript paths, host or machine names, or values measured from
+  the maintainer's own recordings. The `Claude-Session:` trailer that Claude Code on the
+  web adds may stay. Evidence that needs those details stays outside the
   repository; describe the result in words or reproduce it with a public fixture.
 - `repo-gates public-text` enforces this, except for recorded values, which no pattern
   can recognize. The pre-commit hook checks the staged lines, the `commit-msg` hook the
