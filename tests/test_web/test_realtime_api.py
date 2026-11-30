@@ -20,6 +20,7 @@ from vocal_analyzer.realtime.models import (
 )
 from vocal_analyzer.web import realtime_api, realtime_connection, realtime_streaming
 from vocal_analyzer.web.app import create_app
+from vocal_analyzer.web.realtime_sessions import RealtimeSessionManager
 
 
 def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
@@ -243,7 +244,9 @@ def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
     assert sent[0]["packets"] == [{"index": 0}, {"index": 1}, {"index": 2}]
 
 
-def test_disconnect_during_started_ack_releases_the_session_slot(tmp_path: Path) -> None:
+def test_disconnect_during_started_ack_releases_the_session_slot(
+    tmp_path: Path, monkeypatch
+) -> None:
     """A client that vanishes during the ``started`` acknowledgment must not
     leak the manager slot, worker thread, or recorder tempfile (H4).
 
@@ -256,8 +259,8 @@ def test_disconnect_during_started_ack_releases_the_session_slot(tmp_path: Path)
     """
     from vocal_analyzer.realtime.recorder import PcmRecorder
 
-    manager = realtime_api.realtime_session_manager
-    assert manager.active_count == 0
+    manager = RealtimeSessionManager(max_active_sessions=1)
+    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
 
     created_recorders: list[PcmRecorder] = []
     original_recorder = realtime_api.PcmRecorder
@@ -298,8 +301,7 @@ def test_disconnect_during_started_ack_releases_the_session_slot(tmp_path: Path)
     # Caller is told to close, and is handed no connection to tear down again.
     assert should_close is True
     assert connection is None
-    # The slot the create_session() call took is released again.
-    assert manager.active_count == 0
+    manager.create_session(RealtimeConfig(sample_rate_hz=16_000)).close()
     # The recorder's temp .pcm file was discarded, not leaked.
     assert created_recorders
     assert not list(tmp_path.iterdir())

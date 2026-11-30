@@ -227,10 +227,14 @@ REPO_GATES := uvx --from git+https://github.com/sophieships/repo-gates@$(REPO_GA
 BASE_REF ?= origin/main
 
 .PHONY: gates
-gates: metrics-ratchet ## Metrics ratchet, guard, file-size cap and PR size against BASE_REF
+gates: metrics-ratchet public-text ## Metrics ratchet, guard, file-size cap, public text and PR size against BASE_REF
 	$(REPO_GATES) guard --base $(BASE_REF)
 	$(REPO_GATES) file-size --range $(BASE_REF) HEAD
 	$(REPO_GATES) size --base $(BASE_REF)
+
+.PHONY: public-text
+public-text: ## Fail when a commit since BASE_REF (lines, message, author) names a private detail
+	$(REPO_GATES) public-text --range $(BASE_REF)..HEAD
 
 METRICS_BASELINE := $(shell sed -n 's/^baseline *= *"\(.*\)".*/\1/p' .repo-gates.toml)
 # The source files the metric tools can read from disk under the measured paths in

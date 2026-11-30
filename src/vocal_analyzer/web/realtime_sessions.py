@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import logging
 import queue
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -76,7 +75,7 @@ class RealtimeSession:
     single analysis worker thread (``_worker_loop``).
 
     One rule governs all shared mutable counters (``_dropped_packets``,
-    ``_dropped_samples``, ``_in_flight``, ``_received_samples``,
+    ``_dropped_samples``, ``_received_samples``,
     ``_analysis_latency_ms``, ``_error``, ``_closed``): **every read and
     write happens while ``self._lock`` is held.** Every acquisition goes
     through ``_guarded_lock`` (a context manager that records the owning
@@ -129,7 +128,6 @@ class RealtimeSession:
         self._lock_owner_ident: int | None = None
         self._closed = False
         self._close_notified = False
-        self._in_flight = 0
         self._received_samples = 0
         self._dropped_packets = 0
         self._dropped_samples = 0
@@ -185,16 +183,6 @@ class RealtimeSession:
                 break
         return packets
 
-    def wait_until_idle(self, *, timeout_s: float = 2.0) -> bool:
-        """Wait until queued work and in-flight analysis have drained."""
-        deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            with self._guarded_lock():
-                if self._input_queue.empty() and self._in_flight == 0:
-                    return True
-            time.sleep(0.005)
-        return False
-
     def close(self, *, discard: bool = True, timeout_s: float = 2.0) -> None:
         """Stop the worker and release queue memory.
 
@@ -230,8 +218,6 @@ class RealtimeSession:
             if item is None:
                 self._input_queue.task_done()
                 return
-            with self._guarded_lock():
-                self._in_flight += 1
             try:
                 packets = self._analyzer.accept_samples(
                     item.samples,
@@ -250,8 +236,6 @@ class RealtimeSession:
                     self._error = exc
                 return
             finally:
-                with self._guarded_lock():
-                    self._in_flight = max(0, self._in_flight - 1)
                 self._input_queue.task_done()
 
     def _packet_with_status(self, packet: RealtimePacket) -> RealtimePacket:
@@ -418,11 +402,6 @@ class RealtimeSessionManager:
         self._session_factory = session_factory
         self._lock = Lock()
         self._active_sessions = 0
-
-    @property
-    def active_count(self) -> int:
-        with self._lock:
-            return self._active_sessions
 
     def create_session(self, config: RealtimeConfig, **kwargs: object) -> RealtimeSession:
         with self._lock:

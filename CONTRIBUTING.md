@@ -41,7 +41,8 @@ reports which optional capabilities are installed.
 
 The pre-commit hook rebuilds the user guide when its sources change, checks the OpenAPI
 artifact when API sources change, runs Ruff when Python, workflow, `pyproject.toml` or
-`Makefile` files change, and applies the file-size cap to staged files. Ruff checks lint and
+`Makefile` files change, and applies the file-size cap and the public-text check to staged
+files; the `commit-msg` hook applies the public-text check to the message. Ruff checks lint and
 formatting; `make format` formats `src/`, `tests/` and `benchmarks/`. Biome formats JavaScript
 and TypeScript: `make web-format` applies it and `make web-format-check` checks it. A branch
 started before a formatting commit (listed in `.git-blame-ignore-revs`) catches up with
@@ -54,7 +55,7 @@ pointed at a temporary directory; pytest isolates itself.
 ## Checks before a pull request
 
 ```text
-make static  gates (guard, file-size cap, PR size against BASE_REF), Ruff, mypy, import-contract
+make static  gates (guard, file-size cap, public text, PR size against BASE_REF), Ruff, mypy, import-contract
              fitness, contract check and tsc. The pre-push hook runs it.
 make verify  check-hooks, make static, a collection of the suite with CI's dependency set, and
              the test files changed since BASE_REF. Run it before a push.
@@ -79,6 +80,7 @@ as a regression.
 | `pvqd-pilot-baseline.yml` (weekly, manual) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
 | `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps` |
+| `public-text.yml` (pull requests, also when the title or body is edited) | `make public-text` for the commits |
 
 Every job for a Dependabot or fork pull request runs on GitHub-hosted `ubuntu-24.04`.
 A maintainer approves the first workflow run of each new contributor. Same-repository
@@ -210,13 +212,17 @@ User-facing wording rules are in `docs/user/STYLE.md`.
   change users see, which user-guide page and *What's new* entry you updated. The
   template asks for these.
 - User-facing wording describes; it never diagnoses or prescribes.
+- Contributions are accepted under this repository's MIT license.
 
 ## Public text
 
 Commit messages, pull requests, issues and committed files are public, so they carry no
 local paths, host names, private links, session identifiers or measurements from anyone's
 own recordings. Evidence that needs those stays on your machine; describe the result in
-words or with a public fixture.
+words or with a public fixture. `repo-gates public-text` checks staged lines and commit
+messages in the hooks, the branch's commits in `make public-text`, and a pull request's
+commits, title and body in the `Public text` workflow. Locally it also checks your own
+private terms when the private-terms file the repo-gates README describes exists.
 
 Report security problems privately, as [SECURITY.md](SECURITY.md) describes, and follow
 the [code of conduct](CODE_OF_CONDUCT.md).

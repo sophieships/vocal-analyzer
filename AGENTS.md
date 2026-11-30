@@ -49,6 +49,26 @@ needs fixing.
   `CI success` passes; never squash or rebase.
 - Commits are conventional (`type(scope): subject`) and atomic, one logical change each.
 
+## Public text
+
+- Commit messages, pull request and issue titles and bodies, comments and files are
+  public. They carry no local file paths, links into the maintainer's private notes,
+  local session IDs or transcript paths, host or machine names, or values measured from
+  the maintainer's own recordings. The `Claude-Session:` trailer that Claude Code on the
+  web adds may stay. Evidence that needs those details stays outside the
+  repository; describe the result in words or reproduce it with a public fixture.
+- `repo-gates public-text` enforces this, except for recorded values, which no pattern
+  can recognize. The pre-commit hook checks the staged lines, the `commit-msg` hook the
+  message, `make public-text` (part of `make gates` and the pre-push hook) the commits
+  since `BASE_REF`, and the `Public text` workflow a pull request's commits, title and
+  body, again after each edit. Check a pull request or issue body before posting it with
+  `uvx --from git+https://github.com/sophieships/repo-gates@<sha> repo-gates public-text --file body.md`,
+  where `<sha>` is `version` in `.repo-gates.toml`.
+- The hooks and `make public-text` also check the private-terms file repo-gates reads
+  (`REPO_GATES_PRIVATE_TERMS`, or its default path) when it exists. A placeholder that a
+  pattern fails, such as an invented host in a test, goes under `[public_text] allow` in
+  `.repo-gates.toml`, which needs `ratchet-loosen`. Never allow a real detail; replace it.
+
 ## CI
 
 - Every job for a Dependabot or fork pull request uses GitHub-hosted Ubuntu 24.04.
@@ -65,9 +85,8 @@ needs fixing.
   GitHub reruns use the original workflow revision.
 - A pull request tests Python 3.11 and Chromium. The nightly run of `main` on Linux adds
   coverage, Python 3.12 through 3.14, Firefox and WebKit, and reports a failure in the open
-  issue "Nightly CI failed on main". Its 3.11 leg also installs the private `anchors` group
-  with a read-only deploy key from the `klattwerk-nightly` environment, which admits only
-  `main`; no pull request job can read that key.
+  issue "Nightly CI failed on main". Its 3.11 leg also installs the `anchors` group
+  (klattwerk at a pinned commit) for the klattwerk reference tests.
 - A CPU-heavy step starts through `scripts/ci_heavy.sh`, which waits for a heavy-job slot
   on a runner host that has `ci-slot` and runs the command at once anywhere else.
 - Each CI job has a time budget in seconds in `.repo-gates.toml`
