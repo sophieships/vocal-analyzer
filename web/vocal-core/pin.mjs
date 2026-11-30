@@ -17,7 +17,11 @@ function pinSource(bytes) {
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return `// Written by \`make rust-wasm-pin\` (web/vocal-core/pin.mjs); \`make rust-wasm-check\` rebuilds the
 // module from rust/ and fails unless the committed module and this pin match the build.
-export const VOCAL_CORE_MODULE = { path: 'vocal_core_wasm.wasm', sha256: '${sha256}', size_bytes: ${bytes.length} };
+export const VOCAL_CORE_MODULE = {
+  path: 'vocal_core_wasm.wasm',
+  sha256: '${sha256}',
+  size_bytes: ${bytes.length},
+};
 `;
 }
 
