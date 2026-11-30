@@ -83,8 +83,7 @@ test('Space starts and Esc stops a take, except on a focused control or inside a
   };
   const page = doc.createElement('div');
   const control = doc.createElement('button');
-  const dialog = doc.createElement('div');
-  dialog.setAttribute('role', 'dialog');
+  const dialog = doc.createElement('dialog');
   const inDialog = doc.createElement('p');
   dialog.append(inDialog);
   doc.body.append(page, control, dialog);
@@ -95,8 +94,11 @@ test('Space starts and Esc stops a take, except on a focused control or inside a
   calls.length = 0;
   assert.equal(press(control, ' '), false, 'Space keeps pressing the focused button');
   press(page, ' ', true);
+  dialog.open = true;
   press(inDialog, 'Escape');
   press(inDialog, ' ');
+  press(page, 'Escape');
+  dialog.open = false;
   active = false;
   press(page, ' ');
   press(page, 'Escape');

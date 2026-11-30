@@ -28,7 +28,7 @@ import { el } from './shared/dom-helpers';
 import { runtimeUsableWithoutAsking } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { phoneLayout } from './phone-layout';
-import { parseRoute } from './studio/routes';
+import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { createGaugeDefs } from './practice/gauge-defs';
 import { advanceStage, applyActiveStage, effectiveStageKind, railLocked, updateExerciseInfo } from './practice/session-ladder';
 
@@ -177,7 +177,7 @@ const gaugeRedrawWarning = "Couldn't update your practice gauges.";
 function showLoader(on: boolean) {
   if (on && !ui.loader) {
     ui.loader = pageOutline("Loading your practice targets", [{ height: 52 }, { height: 300, columns: 2 }]);
-    ui.loader.classList.add("max-w-[1180px]", "mx-auto", "px-6");
+    ui.loader.classList.add("va-practice__outline");
     view.appendChild(ui.loader);
   }
   // Reveal with "flex", not "": the outline's column layout relies on
@@ -203,6 +203,7 @@ function activate() {
     void loadProfileName().then(function (goalChanged) { if (!goalChanged) void reloadExercisesAfterTake(true); });
     void loadPracticeRecords(state);
     renderGoalBand(state, ui);
+    focusRenderedRoute('practice');
     return;
   }
   // First visit: hold the loader until prefs (which gauges to show, applied by
@@ -225,7 +226,10 @@ function activate() {
       console.warn("Practice could not draw the initial gauges.", error);
       setStatus(gaugeRedrawWarning);
     } finally {
-      if (isActive()) showLoader(false);
+      if (isActive()) {
+        showLoader(false);
+        focusRenderedRoute('practice');
+      }
     }
   }
   const prefs = P.load();

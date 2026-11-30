@@ -1,11 +1,13 @@
-// The hash routes: each route name and the id of the view it shows. The app opens on Practice.
-export const ROUTES: Record<string, string> = {
-  practice: 'practice-view',
-  recordings: 'analyzer-view',
-  progress: 'progress-view',
-  settings: 'settings-view',
-  benchmarks: 'benchmark-view',
+import { hasOpenSheet } from '../components/sheet';
+
+export const ROUTES = {
+  practice: { viewId: 'practice-view', label: 'Practice' },
+  recordings: { viewId: 'analyzer-view', label: 'Recordings', readingTitle: 'Analysis', comparisonTitle: 'Compare' },
+  progress: { viewId: 'progress-view', label: 'Progress' },
+  settings: { viewId: 'settings-view', label: 'Settings' },
+  benchmarks: { viewId: 'benchmark-view', label: 'Benchmarks' },
 };
+export type Route = keyof typeof ROUTES;
 const DEFAULT_ROUTE = 'practice';
 // Old links and bookmarks still open: #analyze and #studio (with their argument) are Recordings,
 // and #home, whose page is gone, is Practice. A URL with no hash is Practice too, so the address
@@ -32,12 +34,33 @@ function redirectLegacyRoute(): void {
 redirectLegacyRoute();
 window.addEventListener('hashchange', redirectLegacyRoute);
 
-export function parseRoute() {
+export function parseRoute(): { route: Route; arg: string | null } {
   const raw = currentRoute(window.location.hash || '').replace(/^#/, '');
   const slash = raw.indexOf('/');
   const name = slash === -1 ? raw : raw.slice(0, slash);
   const arg = slash === -1 ? null : raw.slice(slash + 1);
   return Object.prototype.hasOwnProperty.call(ROUTES, name)
-    ? { route: name, arg: arg || null }
+    ? { route: name as Route, arg: arg || null }
     : { route: DEFAULT_ROUTE, arg: null };
+}
+
+let pendingFocus: ReturnType<typeof parseRoute> | undefined;
+
+export function requestRouteFocus(destination?: ReturnType<typeof parseRoute>) {
+  pendingFocus = destination;
+}
+
+export function focusRenderedRoute(route: Route, arg: string | null = null, scope?: HTMLElement) {
+  if (pendingFocus?.route !== route || pendingFocus.arg !== arg) return;
+  const current = parseRoute();
+  if (current.route !== route || current.arg !== arg) return;
+  pendingFocus = undefined;
+  if (hasOpenSheet()) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && active.isConnected && !active.closest('[hidden], .hidden')) return;
+  const view = scope ?? document.getElementById(ROUTES[route].viewId);
+  const heading = [...view?.querySelectorAll<HTMLElement>('h1') ?? []].find(node => node.getClientRects().length > 0);
+  const target = heading ?? view;
+  target?.setAttribute('tabindex', '-1');
+  target?.focus();
 }

@@ -20,7 +20,7 @@ const LOAD_TIMEOUT_MS = 10000;
 
 // Boots Practice with a recorded media element: every Audio the page makes, the plays and pauses
 // it asks for, the source each play was asked of, each session audio it gets with the number of times it was released, and the
-// metadata timers it sets (held, never run unless a case runs one). `getArtifact(artifact)`, when
+// metadata timers it sets (held, never run unless a case runs one). `getArtifact(artifact, signal)`, when
 // given, answers each session audio request.
 async function bootWithAudio({ hasAudio = true, getSession, getArtifact } = {}) {
   const media = { elements: [], artifacts: [], stubs: null, timers: null, playedUrls: [] };
@@ -54,10 +54,10 @@ async function bootWithAudio({ hasAudio = true, getSession, getArtifact } = {}) 
       getSession: getSession ?? ((id) => Promise.resolve({
         id, filename: null, label: null, timestamp: "2026-01-15T12:00:00Z", has_audio: hasAudio, result: null,
       })),
-      sessionAudio: (id) => {
+      sessionAudio: (id, signal) => {
         const artifact = { url: `blob:audio-${id}-${media.artifacts.length + 1}`, releases: 0, release() { this.releases += 1; } };
         media.artifacts.push(artifact);
-        return getArtifact ? getArtifact(artifact) : Promise.resolve(artifact);
+        return getArtifact ? getArtifact(artifact, signal) : Promise.resolve(artifact);
       },
     },
   });
@@ -283,13 +283,16 @@ const CASES = {
   // released once and never played; the newer one is the card's.
   async late_artifact() {
     const pending = [];
-    const { ctx, media } = await bootWithAudio({ getArtifact(artifact) {
+    const canceled = [];
+    const { ctx, media } = await bootWithAudio({ getArtifact(artifact, signal) {
       const gate = deferred();
       pending.push(() => gate.resolve(artifact));
+      signal?.addEventListener("abort", () => canceled.push(artifact.url), { once: true });
       return gate.promise;
     } });
     await saveAndFinish(ctx);
     await ctx.navigate("recordings");
+    const canceledOnLeave = [...canceled];
     await ctx.navigate("practice");
     pending[1]();
     await drain();
@@ -301,7 +304,7 @@ const CASES = {
     const played = [...media.playedUrls];
     await ctx.click(button(ctx.ui, "Dismiss"));
     await drain();
-    return { requested: pending.length, shown, played, dismissed: holding(media) };
+    return { requested: pending.length, canceledOnLeave, shown, played, dismissed: holding(media) };
   },
 
   // A session read, first or by Retry, that answers after the card left the page asks for no audio.

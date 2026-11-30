@@ -3,6 +3,7 @@
  * wipe between takes, the switch between the gauges and the recap, and the take's segment controls.
  */
 import { application } from '../application/bootstrap';
+import { placeSheetNotice } from '../components/sheet';
 import { prefs as P } from '../prefs';
 import { confirmRuntimeDownload } from '../runtime-consent';
 import { errorMessage } from '../shared/dom-helpers';
@@ -131,7 +132,10 @@ export function clearSessionPanel(surface: PracticeSurface) {
 // Practice's question before it downloads the analysis runtime; the download's
 // notice sits with the take's notices.
 export function confirmPracticeDownload(ui: PracticeUI) {
-  return confirmRuntimeDownload(function (notice) { ui.noticeSlot.prepend(notice); });
+  return confirmRuntimeDownload(function (notice) {
+    ui.noticeSlot.prepend(notice);
+    placeSheetNotice(notice);
+  });
 }
 
 export function persistExposure(surface: PracticeSurface) {

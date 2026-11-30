@@ -1,3 +1,4 @@
+import { APP_CANCELED } from './cancellation';
 /**
  * The runtime for an explicit lifecycle (ADR 0011, rules 1–3).
  *
@@ -49,7 +50,7 @@ export function createMachine<S, E>(options: {
         const scopes = options.scopes(next);
         let kept = 0;
         while (kept < entered.length && entered[kept].scope === scopes[kept]) kept += 1;
-        for (const left of entered.slice(kept).reverse()) left.controller.abort();
+        for (const left of entered.slice(kept).reverse()) left.controller.abort(APP_CANCELED);
         entered = entered.slice(0, kept);
         state = next;
         begin(kept);

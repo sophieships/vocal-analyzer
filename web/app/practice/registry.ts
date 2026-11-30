@@ -87,7 +87,7 @@ function stop(module: PracticeModule, hook: Hook, error: unknown) {
   if (stopped.has(module.id)) return;
   stopped.add(module.id);
   console.error(`Practice module ${module.id} stopped: its ${hook} hook threw.`, error);
-  stopLines?.prepend(el('p', { class: 'text-sm pt-4', attrs: { role: 'alert' },
+  stopLines?.prepend(el('p', { class: 'va-practice__stop-message', attrs: { role: 'alert' },
     text: `${module.feature} stopped working. Your take still saves without it.` }));
   // After the caller's synchronous step, so a stop inside `savePayload` reaches a host holding the new payload.
   queueMicrotask(reportStop);

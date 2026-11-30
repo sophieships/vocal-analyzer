@@ -129,3 +129,34 @@ test('a saved report on a device without the runtime opens only after the user a
     await server.close();
   }
 });
+
+test('delayed reading consent cannot interrupt Settings after navigation', async ({ context, page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The delayed consent regression runs in Chromium');
+  const server = await site(assembled);
+  const manifest = new URL(assembled.release.runtimeManifestUrl, server.url).href;
+  const requested = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  await context.route(manifest, async route => {
+    requested.resolve();
+    await resume.promise;
+    await route.continue();
+  });
+  try {
+    await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z']));
+    await page.goto(server.url + '#recordings/take-1');
+    await requested.promise;
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Resonance unit' })).toBeVisible();
+    const response = page.waitForResponse(manifest);
+    resume.resolve();
+    await (await response).finished();
+    const sheet = page.getByRole('dialog', { name: 'Download the analyzer once?' });
+    await expect(sheet.waitFor({ state: 'attached', timeout: 1000 })).rejects.toThrow('Timeout');
+    await expect(page.locator('#settings-view')).not.toHaveAttribute('inert', '');
+    await page.goBack();
+    await expect(sheet).toBeVisible();
+  } finally {
+    resume.resolve();
+    await server.close();
+  }
+});

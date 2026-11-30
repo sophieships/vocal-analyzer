@@ -33,7 +33,7 @@ needs fixing.
   `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` pointed at a temp directory.
   Tests never write to a personal instance (`docs/deploy/personal-server.md`); they run
   their own server and data directory.
-- `make web-build` compiles the CSS bundle from `web/ui-src/`; it is a build output and never committed.
+- `make web-build` produces the Vite bundle, including the stylesheets from `web/ui-src/`. The build output is ignored.
 - A benchmark suite runs for several minutes; start it in the background and resume on
   its completion notification. A new worktree has no corpora: run `make bench-cache-link`
   in it first, so the suite reads the ones the machine already holds in
@@ -76,6 +76,12 @@ needs fixing.
   the open issue "CI over budget". Fix the job that got slower. Raising a budget needs
   `ratchet-loosen`; `repo-gates ci-audit --workflow ci.yml --update` lowers budgets to
   1.25 times the current medians and needs no label.
+- `[ci_budget.slot_wait_p95]` caps each workflow's 95th-percentile wait for a runner,
+  and the CI time audit reports a workflow over it the same way.
+- A metric being driven to its target has a `due` date and a `pace_start` in
+  `.repo-gates.toml`. The weekly `Weekly metrics report` workflow updates the open issue
+  of that name with each dated metric's status (done, on pace, behind, overdue).
+  Changing or removing `due` or `pace_start` needs `ratchet-loosen`.
 - To check a change to a workflow that PR CI does not run, an agent starts that workflow
   by hand on its own PR branch, at most twice per change. Never on `main`, never a
   workflow that publishes, deploys or writes stored data, and never with an input that

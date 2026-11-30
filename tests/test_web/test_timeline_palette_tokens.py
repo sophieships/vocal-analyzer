@@ -24,7 +24,7 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
     tokens_css = (Path("src/vocal_analyzer/web/static") / "tokens.css").read_text()
 
     refresh = palette[palette.index("function refreshPalette") :]
-    names = set(re.findall(r'"(--[a-z0-9-]+)"', refresh))
+    names = set(re.findall(r'["\'](--[a-z0-9-]+)["\']', refresh))
     assert names, "refreshPalette no longer names any tokens — update this test"
 
     # Every block opened by the light selector LINE (the header comment also

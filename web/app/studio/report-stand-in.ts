@@ -5,7 +5,7 @@ interface ReportStandInHost {
   /** The detail pane, whose top holds the stand-in. */
   pane: HTMLElement;
   /** Asks before the analysis runtime downloads, placing the download's notice with `place`. */
-  runtimeAgreed(place: (notice: HTMLElement) => void): Promise<boolean>;
+  runtimeAgreed(place: (notice: HTMLElement) => void, signal: AbortSignal): Promise<boolean>;
   /** The saved recording's audio, for Play and Download on a declined reading. */
   recording(sessionId: string): Promise<{artifact: AudioArtifact; filename: string} | null>;
 }
@@ -38,7 +38,7 @@ export function createReportStandIn(host: ReportStandInHost) {
   // (`sessionId`) can still be played and downloaded. False when the user declined or the load
   // that asked was left (`signal`).
   async function runtimeAgreed(signal: AbortSignal, askAgain: () => void, sessionId?: string) {
-    const agreed = await host.runtimeAgreed(node => { if (!signal.aborted) show(node); });
+    const agreed = await host.runtimeAgreed(node => { if (!signal.aborted) show(node); }, signal);
     if (signal.aborted) return false;
     if (agreed) return true;
     const recording = sessionId ? await host.recording(sessionId).catch(() => null) : null;

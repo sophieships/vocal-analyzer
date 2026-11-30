@@ -75,11 +75,17 @@ def test_within_speaker_spread_is_the_pooled_log_sd_across_sentences() -> None:
 
 def test_markdown_carries_one_line_per_summary_row() -> None:
     static = summarize_static([_static_row(510.0, 1050.0)])
+    # Dispersion in proportion to 17.5 cm / length: slope 1. A flat dispersion has slope 0 only
+    # to rounding, which can come out as a tiny negative and print as -0.00.
     spoken = summarize_speakers(
-        [_sentence_row(length, 1000.0, s) for length in (17.5, 14.0, 12.5) for s in (0, 1)]
+        [
+            _sentence_row(length, 1000.0 * 17.5 / length, s)
+            for length in (17.5, 14.0, 12.5)
+            for s in (0, 1)
+        ]
     )
 
     table = render_markdown(static, spoken)
 
     assert "| modal | 90-160 | 1 | 0 | 2.0 (2.0) |" in table
-    assert "| breathy | 220 | 3 | 6 | 0.00 | 0.0 | +1.00 |" in table
+    assert "| breathy | 220 | 3 | 6 | 1.00 | 0.0 | +1.00 |" in table

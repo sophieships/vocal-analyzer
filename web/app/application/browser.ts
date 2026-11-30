@@ -1,9 +1,10 @@
+import { APP_CANCELED } from '../shared/cancellation';
 import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import { catalogDefaults } from './catalog-defaults';
-import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
-import { analysisTask, inputHashes, jobProvenance } from './job-provenance';
+import type { AnalysisReport, AnalysisSettings, Contracts } from './contracts';
+import { inputHashes, jobProvenance } from './job-provenance';
 import type { AnalysisSource } from './job-provenance';
 import { createRequestCache } from './request-cache';
 import { settleUnchosenGoalProfile } from './goal-settlement';
@@ -15,20 +16,15 @@ import { browserPracticeRecords } from '../adapters/browser-practice-records';
 import type { ApplicationOperations, JobEvent, LiveCapture, TranscriptSource } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import { sha256 } from '../storage/blobs';
-import type { BrowserStore } from '../storage/store';
 import type { AnalysisProvenance } from '../storage/types';
 import type { BrowserAnalysisRuntime, AnalysisTask, TranscriptEditInput } from '../worker/scheduler';
-import { editConsumer, editToAnalyze, noEditedTranscript, saveTranscriptEdit } from './browser-transcript';
+import { noEditedTranscript, saveTranscriptEdit } from './browser-transcript';
+import { createBrowserAnalysis, failure, type BrowserAnalysisContext } from '../adapters/browser-analysis';
 
-export interface BrowserContext {
-  store: BrowserStore;
+export interface BrowserContext extends BrowserAnalysisContext {
   runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'presentReport' | 'cancel' | 'dispose'>;
-  identity: AnalysisProvenance['runtime'];
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
-  beforeAnalysis?: (task: AnalysisTask, signal: AbortSignal) => Promise<AnalysisTask>;
-  /** Saves the session's speaker vector; resolves to the failure the completed job records, or null. */
-  saveSpeakerVector?: (session: Contracts['Session'], task: AnalysisTask) => Promise<ErrorInfo | null>;
   /** Asks the browser to keep stored recordings when the device runs low on space. */
   requestPersistence?: () => Promise<unknown>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
@@ -44,9 +40,6 @@ export interface BrowserApplication extends ApplicationOperations {
 }
 const defaults = catalogDefaults;
 const unavailable = (feature: string) => new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`);
-const failure = (error: unknown): ErrorInfo => error instanceof ApplicationError
-  ? { code: error.code, message: error.message, details: error.details }
-  : { code: 'ANALYSIS_FAILED', message: error instanceof Error ? error.message : String(error) };
 
 /** Durable original recordings precede claims; worker generations fence every completion. */
 export function createBrowserApplication(context: BrowserContext | Promise<BrowserContext>): BrowserApplication {
@@ -55,9 +48,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   let current: BrowserContext | undefined;
   let revision: number | undefined;
   let closed = false;
-  const active = new Map<string, AbortController>();
   const listeners = new Map<string, Set<(event: JobEvent) => void>>();
-  const progress = new Map<string, Contracts['JobProgress']>();
   // Holds the exercise library until the saved sessions, goal or targets change, in this tab or another one.
   const exercises = createRequestCache();
   const emit = (id: string, event: JobEvent) => { for (const callback of listeners.get(id) ?? []) callback(event); };
@@ -73,6 +64,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       else emit(id, { type: 'progress', progress: progress.get(id) ?? { phase: job.status, fraction: 0, message: job.progress ?? job.status, filename: job.filename ?? null } });
     } catch (error) { emit(id, { type: 'error', error: failure(error) }); }
   }
+  const { run, active, progress } = createBrowserAnalysis(owner, contextForUse, () => closed, publish, emit);
   let unsubscribe: (() => void) | undefined;
   // Operations reject with the same context error; this reports failures of the startup work itself.
   ready.then(async ({store}) => {
@@ -86,50 +78,6 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     for (const job of await store.listJobs()) if (job.status === 'queued') void run(job.id);
   }).catch(error => console.error('The browser application could not start its saved analysis queue.', error));
 
-  async function run(id: string): Promise<void> {
-    if (active.has(id) || closed) return;
-    const controller = new AbortController();
-    active.set(id, controller);
-    let heartbeat: ReturnType<typeof setInterval> | undefined;
-    let claim: Awaited<ReturnType<BrowserStore['claimJob']>> = null;
-    let ctx: BrowserContext | undefined;
-    try {
-      ctx = await contextForUse();
-      claim = await ctx.store.claimJob(id, owner);
-      if (!claim) return;
-      const generation = claim.generation;
-      const {store, runtime} = ctx;
-      heartbeat = setInterval(() => {
-        void store.renewClaim(id, generation, owner).then(owned => {
-          if (!owned) controller.abort();
-        }, () => controller.abort());
-      }, 20_000);
-      let task = analysisTask(id, claim, ctx.identity);
-      const edited = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
-      const takenAt = new Date(store.now()).toISOString();
-      if (edited) task.editedTranscript = edited;
-      if (ctx.beforeAnalysis) task = await ctx.beforeAnalysis(task, controller.signal);
-      const result = validate('AnalysisReport', await runtime.analyze(task, update => { progress.set(id, update); emit(id, {type: 'progress', progress: update}); }, controller.signal));
-      const session: Contracts['Session'] = {
-        id, filename: claim.job.filename ?? null, label: claim.job.label ?? null,
-        timestamp: claim.job.timestamp ?? claim.job.created_at ?? new Date().toISOString(),
-        has_audio: true, result,
-      };
-      const speakerVectorError = await ctx.saveSpeakerVector?.(session, task) ?? null;
-      const consumer = edited ? editConsumer(id, result, takenAt) : undefined;
-      if (!await store.completeJob(id, generation, owner, session, task.modelProvenance, speakerVectorError, consumer)) await publish(id);
-    } catch (error) {
-      if (ctx && claim) {
-        try { if (!await ctx.store.failJob(id, claim.generation, owner, failure(error))) await publish(id); }
-        catch (saveError) { emit(id, { type: 'error', error: failure(saveError) }); }
-      } else emit(id, { type: 'error', error: failure(error) });
-    } finally {
-      clearInterval(heartbeat);
-      await claim?.release();
-      active.delete(id);
-      progress.delete(id);
-    }
-  }
   async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null, recordId?: string, source: AnalysisSource = {}, transcriptSource?: TranscriptSource) {
     validateSettings(settings);
     if (recordId !== undefined) validate('RecordId', recordId);
@@ -212,8 +160,13 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       const {session, editedTranscript} = await ctx.store.getSessionRecord(id);
       return {...session, edited_transcript: editedTranscript ?? null, result: session.result && await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
     },
-    async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
-    async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },
+    async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(APP_CANCELED); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
+    async sessionAudio(id, signal) {
+      signal?.throwIfAborted();
+      const blob = await (await contextForUse()).store.sessionAudio(id);
+      signal?.throwIfAborted();
+      return audioArtifact(blob);
+    },
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
     startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
     finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
@@ -253,7 +206,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       void publish(id);
       return {close() {callbacks.delete(callback); if (!callbacks.size) listeners.delete(id);}};
     },
-    async cancelJob(id) {const ctx = await contextForUse(); await ctx.store.cancelJob(id); active.get(id)?.abort(); ctx.runtime.cancel(id);},
+    async cancelJob(id) {const ctx = await contextForUse(); await ctx.store.cancelJob(id); active.get(id)?.abort(APP_CANCELED); ctx.runtime.cancel(id);},
     startLive(config, callback, finalize, settings): LiveCapture {
       if (!current) throw new ApplicationError('APPLICATION_LOADING', 'The browser application is still loading.');
       if (!current.live) throw unavailable('Live analysis');
@@ -281,7 +234,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     getBenchmarkPerformance: () => Promise.reject(unavailable('Native benchmark performance')),
     getBenchmarkTolerances: () => Promise.reject(unavailable('Native benchmark tolerances')),
     compareBenchmarks: () => Promise.reject(unavailable('Native benchmark comparison')),
-    dispose() {closed = true; unsubscribe?.(); for (const controller of active.values()) controller.abort(); current?.runtime.dispose(); current?.dispose?.(); listeners.clear();},
+    dispose() {closed = true; unsubscribe?.(); for (const controller of active.values()) controller.abort(APP_CANCELED); current?.runtime.dispose(); current?.dispose?.(); listeners.clear();},
   };
   return operations;
 }

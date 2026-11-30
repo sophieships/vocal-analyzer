@@ -243,7 +243,9 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
     getCapabilities: async () => {
       capabilityReads++;
       if (scenario.slow_capabilities_ms) await new Promise((resolve) => setTimeout(resolve, scenario.slow_capabilities_ms));
-      if (scenario.fail_first_capabilities && capabilityReads === 1) throw new Error('capabilities failed');
+      if (scenario.fail_first_capabilities && capabilityReads === 1) {
+        throw new window.fixture.ApplicationError('NETWORK_ERROR', 'Capabilities request failed');
+      }
       return {environment: scenario.environment || 'http'};
     },
     getPreferences: async () => {

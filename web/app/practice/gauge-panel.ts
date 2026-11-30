@@ -104,7 +104,7 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // running in every mode.
   const peek = glancePeek(ui.main);
   ui.peekButton = peek.button;
-  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.peekButton, ui.contourStrip] });
+  ui.gaugeZone = el("div", { class: "gauge-zone", children: [ui.gaugesRow, ui.peekButton, ui.contourStrip] });
   peek.hold(ui.gaugeZone);
   // Blind gives the ear something to attend to in place of the gauge (PRACTICE.md decision 13).
   ui.listenForLabel = el("p", { class: "va-blind__label", text: "Listen for" });
@@ -115,9 +115,9 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ] });
   // External-focus cue card: the exercise's coaching cue, in outward-facing language. Hidden for
   // free practice (no cue) and in Blind, where the Blind card carries the cue.
-  ui.cueText = el("p", { class: "text-sm leading-relaxed", style: "color:var(--chalk)", text: "" });
-  ui.cueCard = el("div", { class: "cue-card rounded-xl px-5 py-4 w-full", attrs: { "data-block": "cue" }, style: "display:none;border:1px solid var(--line);background:color-mix(in srgb, var(--amber-fill) 4%, transparent)", children: [
-    el("p", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider mb-1.5", text: "Focus" }),
+  ui.cueText = el("p");
+  ui.cueCard = el("div", { class: "cue-card", attrs: { "data-block": "cue" }, style: "display:none", children: [
+    el("p", { text: "Focus" }),
     ui.cueText,
   ] });
   // The stage's panel holds the live gauges while idle or running; the recap takes its place

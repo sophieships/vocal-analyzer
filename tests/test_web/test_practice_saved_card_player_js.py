@@ -51,7 +51,7 @@ def test_the_card_plays_the_saved_recording(players) -> None:
     assert case["loaded"] == LOADED
     assert case["playing"] == {**LOADED, "play": "Pause"}
     assert case["plays"] == 1
-    assert case["reads"] == [["job-7"]]
+    assert [args[0] for args in case["reads"]] == ["job-7"]
     assert case["holding"] == _holding((FIRST, 0))
 
 
@@ -106,7 +106,7 @@ def test_retry_brings_the_player_with_the_resonance(players) -> None:
     case = players["player_after_retry"]
     assert case["failed"] is None
     assert case["filled"] == LOADED
-    assert case["reads"] == [["job-7"]]
+    assert [args[0] for args in case["reads"]] == ["job-7"]
 
 
 @pytest.mark.parametrize("wait", ["analyzer_check", "download_question", "microphone_prompt"])
@@ -123,6 +123,7 @@ def test_start_stops_playback_at_the_press_while_it_waits(players, wait: str) ->
 def test_an_artifact_that_arrives_late_is_released_once_and_never_played(players) -> None:
     case = players["late_artifact"]
     assert case["requested"] == 2
+    assert case["canceledOnLeave"] == ["blob:audio-job-7-1"]
     assert case["shown"] == {
         **_holding((FIRST, 1), ("blob:audio-job-7-2", 0)),
         "player": LOADED,

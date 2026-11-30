@@ -66,6 +66,7 @@ htmlcov/
 # Analysis data
 *.json
 !pyproject.toml
+!biome.json
 # Web DOM-test fixtures are committed JSON scenarios, not analysis output.
 !tests/fixtures/web/**/*.json
 # Redacted job blobs that pin the storage readers (scripts/redact_sidecars.py).
@@ -113,7 +114,7 @@ benchmarks/perf/fixtures/*.aiff
 # Mismatch artifact written by the DOM golden harness on failure
 tests/fixtures/web/*_actual.html
 
-# Front-end dependencies and generated Vite and Tailwind output are ignored;
+# Front-end dependencies and generated Vite output are ignored;
 # these rules override the broad ignores above.
 node_modules/
 !package.json

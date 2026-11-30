@@ -6,8 +6,8 @@ import type {AudioController} from './audio';
 export function bindTransportKeys(isActive: () => boolean, toggle: () => void,
   audio: Pick<AudioController, 'currentTime' | 'duration'>, seek: (time: number) => void) {
   document.addEventListener('keydown', (e) => {
-    if (e.target instanceof Element && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-    if (!isActive()) return;
+    if (e.defaultPrevented || !isActive()) return;
+    if (e.target instanceof Element && e.target.closest('input, select, textarea, dialog')) return;
 
     if (e.code === 'Space') {
       e.preventDefault();

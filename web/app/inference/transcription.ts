@@ -1,3 +1,4 @@
+import { APP_CANCELED } from '../shared/cancellation';
 import {
   TranscriptionFailure, validateSpeechSamples, type Transcript, type TranscriptionRequest, type TranscriptionResponse,
 } from './transcription-contract';
@@ -49,7 +50,7 @@ export class BrowserTranscriptionCandidate {
     this.ready = false;
     this.worker?.terminate();
     this.worker = undefined;
-    this.pending?.reject(new DOMException('Transcription canceled.', 'AbortError'));
+    this.pending?.reject(APP_CANCELED);
     this.pending = undefined;
     this.lease.release();
   }

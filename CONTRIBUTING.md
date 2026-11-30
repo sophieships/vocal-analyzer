@@ -42,7 +42,9 @@ reports which optional capabilities are installed.
 The pre-commit hook rebuilds the user guide when its sources change, checks the OpenAPI
 artifact when API sources change, runs Ruff when Python, workflow, `pyproject.toml` or
 `Makefile` files change, and applies the file-size cap to staged files. Ruff checks lint and
-formatting; `make format` formats `src/`, `tests/` and `benchmarks/`.
+formatting; `make format` formats `src/`, `tests/` and `benchmarks/`. A branch started before a
+formatting commit (listed in `.git-blame-ignore-revs`) catches up with `scripts/reformat-branch`,
+which merges main and formats the branch's own changes the same way.
 
 Any process other than pytest that must not touch your own recordings (a script, an
 ad-hoc server, an agent) needs `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR`
@@ -91,7 +93,7 @@ use the repository's self-hosted runner configuration. Manual dispatches on
 | CLI command or renderer | Matching `tests/test_cli/*` |
 | Web API or DTOs | Matching `tests/test_web/*`; `make openapi` and commit `docs/api/openapi.json` |
 | Web UI (`web/app/`, `index.html`) | Follow `.claude/skills/web-dom-tests/SKILL.md`; look at it in `make dev-serve` |
-| CSS (`web/ui-src/`) | `make web-build`, or `make css-watch` beside `make web-dev` |
+| CSS (`web/ui-src/`) | `make web-build`, or `make web-dev` for live updates |
 | User guide | `make docs` and `uv run pytest tests/test_web/test_docs_content.py` |
 | Benchmarks, tolerances or baselines | Targeted `tests/test_benchmarks/*` and [BENCHMARKS.md](BENCHMARKS.md); a full suite takes minutes, so run it in the background |
 | Makefile, hooks or scripts | `make help`, `bash -n .githooks/pre-commit`, `shellcheck scripts/*.sh` |
@@ -144,9 +146,8 @@ need no record.
 
 The UI is strict TypeScript in `web/app/`, built by Vite (`vite.config.ts`) from the page
 shell `src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`,
-which FastAPI serves. Studio code is in `web/app/studio/`. Tailwind sources are in
-`web/ui-src/`; `npm run build` compiles them to `src/vocal_analyzer/web/static/dist/app.css`
-(ignored by git) before Vite runs.
+which FastAPI serves. Studio code is in `web/app/studio/`. Vite bundles the component
+stylesheets from `web/ui-src/input.css` into the build directory.
 
 - `make dev-serve` builds the UI and starts the server on port 8642.
 - `make web-dev` runs Vite alongside it and proxies `/api` and `/docs` to port 8642

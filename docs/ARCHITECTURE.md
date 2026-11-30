@@ -296,12 +296,11 @@ keys.
 never echoes the credential subprotocol, and origin checks alone are not authentication.
 Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and a sandbox CSP.
 
-**UI.** Strict TypeScript in `web/app/`, built by Vite from
+**UI.** Vite bundles strict TypeScript in `web/app/` and CSS in `web/ui-src/` from
 `src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`. Four
 hash routes (`#practice`, `#recordings`, `#progress`, `#settings`) plus a developer
 benchmark view. `*-logic.ts` and `*-math.ts` hold pure logic tested without a DOM;
 rendering uses `createElement` and `textContent`, never raw-HTML setters.
-Tailwind v4 styling is compiled by `make web-build`.
 
 The UI calls one `ApplicationOperations` interface (`web/app/application/`), chosen at build
 time by `VITE_APPLICATION_MODE`:

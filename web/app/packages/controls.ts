@@ -1,3 +1,4 @@
+import { APP_CANCELED } from '../shared/cancellation';
 import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
 import { PackageInUseError, PackageUnsupportedError, WorkerControlError } from './errors';
 import { errorMessage } from '../shared/dom-helpers';
@@ -27,18 +28,17 @@ export interface PackageControlsOptions {
 export function createPackageControls(options: PackageControlsOptions): { element: HTMLElement; ready: Promise<void> } {
   const installer = options.installer ?? new PackageInstaller();
   const section = document.createElement('section');
-  section.className = 'mt-6 mb-6';
-  const heading = Object.assign(document.createElement('h2'), { textContent: options.title, className: 'text-lg font-700' });
-  const status = Object.assign(document.createElement('p'), { className: 'text-sm text-fog mt-2' });
+  section.className = 'va-package-controls';
+  const heading = Object.assign(document.createElement('h2'), { textContent: options.title });
+  const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const progress = document.createElement('progress');
-  progress.className = 'w-full mt-2';
   progress.setAttribute('aria-label', `${options.title} download`);
   progress.hidden = true;
-  const actions = Object.assign(document.createElement('div'), { className: 'flex gap-2 mt-3' });
-  const install = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Install', className: 'btn-ghost rounded-xl px-4 h-10 text-sm' });
-  const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
-  const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
+  const actions = Object.assign(document.createElement('div'), { className: 'va-package-controls__actions' });
+  const install = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Install', className: 'btn-ghost' });
+  const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel', className: 'btn-ghost', hidden: true });
+  const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove', className: 'btn-ghost', hidden: true });
   actions.append(install, cancel, remove);
   if (options.heading === false) section.append(status, progress, actions);
   else section.append(heading, status, progress, actions);
@@ -105,7 +105,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
       }
     })();
   });
-  cancel.addEventListener('click', () => controller?.abort());
+  cancel.addEventListener('click', () => controller?.abort(APP_CANCELED));
   remove.addEventListener('click', () => {
     remove.disabled = true;
     const removePackage = options.remove ?? (() => installer.remove(options.id).then(() => true));

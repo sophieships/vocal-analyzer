@@ -2,7 +2,7 @@
 // restore, files without a database entry) and Analyzer (the downloaded packages).
 import { device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
-import type { RestoreSummary } from './storage/restore';
+import type { RestoreSummary } from './storage/restore-plan';
 import * as DL from './packages/device-logic';
 import { button } from './components/button';
 import { confirmSheet } from './components/confirm-sheet';
