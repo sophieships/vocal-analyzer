@@ -49,7 +49,7 @@ FEMININE = {"goal_profile": "feminine_reference"}
 
 
 @pytest.fixture(scope="module")
-def runs() -> dict[str, Any]:
+def runs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     message = None
     if shutil.which("node") is None:
         message = "node is required for the first-run DOM tests"
@@ -57,8 +57,18 @@ def runs() -> dict[str, Any]:
         message = "tests/web_golden/node_modules is missing — run 'make web-golden-install'"
     if message is not None:
         skip_or_fail(message, flag="VOCAL_REQUIRE_GOLDEN")
+    out_path = tmp_path_factory.mktemp("first_run") / "runs.json"
     proc = subprocess.run(
-        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(HARNESS), *SCENARIOS],
+        [
+            "node",
+            "--import",
+            "tsx",
+            "--import",
+            str(WORKER_URL_HOOKS),
+            str(HARNESS),
+            str(out_path),
+            *SCENARIOS,
+        ],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
@@ -66,7 +76,7 @@ def runs() -> dict[str, Any]:
         check=False,
     )
     assert proc.returncode == 0, f"first_run harness failed:\n{proc.stdout}\n{proc.stderr}"
-    out: dict[str, Any] = json.loads(proc.stdout)
+    out: dict[str, Any] = json.loads(out_path.read_text(encoding="utf-8"))
     for name, run in out.items():
         assert run["errors"] == [], f"the page reported an error in {name}: {run['errors']}"
     return out

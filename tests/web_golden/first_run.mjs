@@ -6,7 +6,7 @@
 //
 // Usage: node first_run.mjs <scenario> [<scenario> ...]
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 import { VirtualConsole } from 'jsdom';
 
@@ -269,10 +269,13 @@ const SCENARIOS = {
   },
 };
 
+// The result goes to a file, not stdout: process.exit() drops whatever a full pipe has
+// not yet taken, and page or worker output could land inside the JSON.
+const [outPath, ...names] = process.argv.slice(2);
 const out = {};
-for (const name of process.argv.slice(2)) {
+for (const name of names) {
   if (!SCENARIOS[name]) throw new Error(`no first-run scenario named ${name}`);
   out[name] = await run(SCENARIOS[name]);
 }
-process.stdout.write(JSON.stringify(out));
+writeFileSync(outPath, JSON.stringify(out));
 process.exit(0);
