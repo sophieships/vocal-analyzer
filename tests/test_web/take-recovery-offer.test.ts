@@ -6,16 +6,27 @@ import { IDBFactory } from 'fake-indexeddb';
 import '../web_golden/worker-url.mjs';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import { recordingFile } from '../../web/app/application/wav';
+import type { DeviceOperations } from '../../web/app/application/device';
 import type { PackageInstaller } from '../../web/app/packages/installer';
 import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import type { TakeRecovery } from '../../web/app/application/take-recovery';
 import { context, storage } from './take-context-fixture';
 
-const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
-  'jsdom'
-);
+const requireGolden = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'));
+const { JSDOM } = requireGolden('jsdom');
 const { window } = new JSDOM('<body><header></header></body>', { url: 'https://app.test/' });
-Object.assign(globalThis, { window, document: window.document, indexedDB: new IDBFactory() });
+requireGolden('./dialog-stub.cjs')(window);
+Object.assign(globalThis, {
+  window,
+  document: window.document,
+  HTMLElement: window.HTMLElement,
+  indexedDB: new IDBFactory(),
+});
+
+async function until(condition: () => boolean, what: string) {
+  for (let i = 0; i < 200 && !condition(); i += 1) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(condition(), what);
+}
 
 test('an interrupted Practice take whose log never got its job id and an interrupted recording give exactly two offers', async (t) => {
   const { installApplication, installDevice } = await import('../../web/app/application/bootstrap');
@@ -102,7 +113,10 @@ test('a take whose record was deleted is offered for Download and Discard only',
 
 test('a Save refused because the record was deleted leaves Download and Discard', async () => {
   const { ApplicationError } = await import('../../web/app/application/contracts');
+  const { installDevice } = await import('../../web/app/application/bootstrap');
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
+  // The analyzer is downloaded, so Save asks nothing.
+  installDevice({ runtimeDownloadSize: async () => 0 } as unknown as DeviceOperations);
   const region = renderTakeRecovery([
     {
       description: 'A live take was recorded but not saved.',
@@ -124,6 +138,72 @@ test('a Save refused because the record was deleted leaves Download and Discard'
     [...region.querySelectorAll('button')].map((button) => button.textContent),
     ['Download', 'Discard']
   );
+});
+
+// Saving analyzes the take, so on a device without the analyzer Save and analyze asks first
+// (SYSTEM-STATES.md "Take recovery").
+test('Save and analyze asks for the analyzer: Not now saves nothing, agreeing saves once it is downloaded', async () => {
+  const { installDevice } = await import('../../web/app/application/bootstrap');
+  const { renderTakeRecovery } = await import('../../web/app/take-recovery');
+  let installed = false;
+  const downloads: (() => void)[] = [];
+  installDevice({
+    runtimeDownloadSize: async () => (installed ? 0 : 16_000_000),
+    runtimeInstalled: async () => installed,
+    earlierRuntimeStored: async () => false,
+    watchRuntimeDownload: () => () => {},
+    downloadRuntime: () =>
+      new Promise<void>((done) => {
+        downloads.push(() => {
+          installed = true;
+          done();
+        });
+      }),
+  } as unknown as DeviceOperations);
+  let saves = 0;
+  const region = renderTakeRecovery([
+    {
+      description: 'A live take was recorded but not saved.',
+      save: async () => {
+        saves += 1;
+      },
+      download: async () => {
+        throw new Error('unused');
+      },
+      discard: async () => {},
+    },
+  ])!;
+  document.body.replaceChildren(region);
+  const save = () =>
+    [...region.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Save and analyze'
+    )!;
+  const sheet = () => document.querySelector('.va-consent');
+  const consent = (label: string) =>
+    [...sheet()!.querySelectorAll('button')].find((button) => button.textContent === label)!;
+
+  save().focus();
+  save().click();
+  await until(() => sheet() !== null, 'Save asks first');
+  assert.equal(
+    sheet()!.querySelector('.va-sheet__title')!.textContent,
+    'Download the analyzer to this browser?'
+  );
+  consent('Not now').click();
+  await until(() => !save().disabled, 'Not now gives the row back');
+  assert.deepEqual(
+    { sheet: sheet() !== null, saves, focused: document.activeElement === save() },
+    { sheet: false, saves: 0, focused: true }
+  );
+
+  save().click();
+  await until(() => sheet() !== null, 'the next Save asks again');
+  consent('Download and continue').click();
+  await until(() => downloads.length === 1, 'agreeing starts the download');
+  assert.deepEqual({ saves, saveDisabled: save().disabled }, { saves: 0, saveDisabled: true });
+  downloads[0]();
+  await until(() => /The take was saved/.test(region.textContent!), 'the row confirms the save');
+  assert.equal(saves, 1);
 });
 
 test('a take started at 00:29 local time reads "12:29 am", as the recording rows write the time', async () => {
