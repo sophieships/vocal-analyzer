@@ -49,7 +49,9 @@ package cache, and keep the recording; started again on the same profile without
 browser installs the package. Chromium's quota is set through the DevTools protocol
 (`Storage.overrideQuotaForOrigin`). The limited Chromium page reports that quota alongside its
 actual storage usage because Chromium can mask the override in its storage estimate. Firefox's quota
-comes from the `dom.quotaManager.temporaryStorage.fixedLimit` preference. WebKit is skipped for the reason below.
+comes from the `dom.quotaManager.temporaryStorage.fixedLimit` preference, written to the profile's
+`user.js` before launch: Playwright applies `firefoxUserPrefs` after Firefox starts, too late for
+a limit Firefox fixes at startup. WebKit is skipped for the reason below.
 
 `service-worker-lifecycle.spec.mjs` assembles further releases from the same build
 (`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages

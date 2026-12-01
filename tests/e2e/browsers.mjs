@@ -111,7 +111,11 @@ export function toneMicrophone() {
     }
     voice.start();
     // A context made before the page's first user gesture stays suspended, and its stream silent.
-    void context.resume();
+    // The page can stop the track, which closes the context, before the resume settles. The resume
+    // then rejects, and left unhandled, the rejection puts the page's error notice above the view.
+    context.resume().catch((error) => {
+      if (context.state !== 'closed') throw error;
+    });
     const [track] = capture.stream.getAudioTracks();
     const stop = track.stop.bind(track);
     // The page can stop the track more than once; the context closes once.
