@@ -4,8 +4,8 @@
 - Suite: gold-standard
 - Lane: gold-standard
 - Corridor ceiling search: off
-- Git SHA: e5b23b3f7171e9c9e3952052c6153dc2b4c39dbe
-- Branch: detached-e5b23b3f
+- Git SHA: 0552a49e8b7269d01a83d640973bb3c0dfdddc9c
+- Branch: detached-0552a49e
 - Dirty worktree: False
 - Machine: <machine>
 - Python: 3.14.2

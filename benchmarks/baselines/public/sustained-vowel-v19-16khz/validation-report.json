@@ -110,7 +110,7 @@
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
   ],
   "pitch_reference_aggregate": {},
-  "run_dir": "benchmarks/.artifacts/runs/third-sustained-vowel/20261024T215631Z-01c94c52",
+  "run_dir": "benchmarks/.artifacts/runs/third-sustained-vowel/20261024T215631Z-69821b19",
   "run_metadata": {
     "artifact_dir": "<artifact-dir>",
     "baseline_version": "v1",
@@ -124,8 +124,8 @@
     "git": {
       "branch": "bench/1030-16khz-rebless",
       "dirty": false,
-      "sha": "01c94c5228da251926a7b74fcf8a6ed5afebe082",
-      "short_sha": "01c94c52"
+      "sha": "69821b198151d2a440cc6c73008ca7bf9b6b0d0f",
+      "short_sha": "69821b19"
     },
     "subset": "all",
     "suite": "sustained-vowel",

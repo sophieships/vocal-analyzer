@@ -1,9 +1,9 @@
 # Validation Report
 
 - Suite: munson-dolquist
-- Run directory: `benchmarks/.artifacts/runs/20261108T195306Z-34e2bf94c`
+- Run directory: `benchmarks/.artifacts/runs/20261108T195306Z-ad1786b45`
 - Timestamp: 2026-11-08T19:53:06.557506+00:00
-- Git SHA: 34e2bf94c4401786208c1c7dbbd689430537f827
+- Git SHA: ad1786b45311e1095887c079959276082314b806
 - License lane: public-open
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

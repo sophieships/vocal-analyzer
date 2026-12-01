@@ -1,6 +1,6 @@
 {
   "baseline_name": "gold-standard-v0.6-harmonic-sibilant-methods",
-  "run_dir": "benchmarks/.artifacts/runs/20260919T220212Z-e5b23b3f",
+  "run_dir": "benchmarks/.artifacts/runs/20260919T220212Z-0552a49e",
   "total_files": 49,
   "failures": [],
   "warnings": [

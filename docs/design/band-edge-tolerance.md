@@ -42,9 +42,9 @@ included; they are already transformed audio.
 **Configuration.** Every analysis uses the default `AnalysisConfig()`, which is what the
 app analyses with: preprocessing on and the formant ceiling search on. The pinned
 benchmark configuration then turned both off. The first run used the ceiling
-search on `main` at commit `d941a0de` (re-run on `35d955a6` with identical results),
+search on `main` at commit `a7800192` (re-run on `e4256c4e` with identical results),
 before the formant corridor fix. After that fix merged the suite was run again on
-`main` at `643469dc`; every figure below was reproduced exactly, so the tables hold for
+`main` at `d26daaa0`; every figure below was reproduced exactly, so the tables hold for
 both versions of the search.
 
 **Environment.** macOS 27.0 on arm64, Python 3.14.2, Praat 6.1.38 through parselmouth

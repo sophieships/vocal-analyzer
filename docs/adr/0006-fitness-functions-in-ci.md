@@ -5,7 +5,7 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 ## Context
 
 No structural check exists on main: no import-linter, no dependency-cruiser, `.repo-gates.toml` holds only
-`version`. The metrics ratchet (branch `ship-998`, commit `793073be`) adds a `[metrics]` section with a baseline JSON
+`version`. The metrics ratchet (branch `ship-998`, commit `f3c09449`) adds a `[metrics]` section with a baseline JSON
 (`scripts/metrics-baseline.json`: import cycles by package, clone tokens, vulture and knip findings,
 over-cap files, mutation scores) and a ratchet that fails a PR whose number rises. The contracts written for
 this design fail today at 12 direct Python imports plus one indirect chain, and 11 TypeScript edges (ADR
@@ -28,7 +28,7 @@ Two kinds of gate, both run by repo-gates on every PR:
    the ignore entries). A PR may lower a number and must then re-bless the baseline in the same PR; it
    may not raise one without the maintainer-only override label the metrics ratchet defines for loosening. 
    `2026-10-23-architecture-design/fitness/metrics-baseline.json` in the design folder is the proposed file, with `recorded_scope` saying
-   which numbers were measured at `3218a0d9` by this design and which carry over from the metrics ratchet's `793073be`
+   which numbers were measured at `3218a0d9` by this design and which carry over from the metrics ratchet's `f3c09449`
    run (25 minutes older than `3218a0d9`, same day).
 
 repo-gates needs two tool adapters (`import-linter` and `dependency-cruiser` with a count of violations);
@@ -51,7 +51,7 @@ copied into the repo unchanged from `2026-10-23-architecture-design/fitness/`.
 ## Sensitivity and tradeoff points
 
 Sensitivity: the ratchet is only as honest as `recorded_scope`; a count measured on a different tree is
-not comparable (the metrics ratchet's clone and mutation numbers are from `793073be`, 25 minutes older than main, same day). Tradeoff:
+not comparable (the metrics ratchet's clone and mutation numbers are from `f3c09449`, 25 minutes older than main, same day). Tradeoff:
 CI time on the fleet runner; import-linter ran in 0.12 s and dependency-cruiser in 0.63 s wall on this
 machine (1 run each, not timed on the runner); mutation scores are not run per PR (the metrics ratchet keeps them as a
 blessed number).
@@ -72,7 +72,7 @@ The metrics ratchet merges in its current shape; if its JSON shape changes, the 
 Within 60 days of the contracts landing, no PR raises either `import_contract_violations` counter, and
 the number of distinct commits whose subject starts with `fix` and that touch any file under
 `src/vocal_analyzer/storage/` or `web/app/storage/` (including files moved there by ADR 0002) in the 90
-days after the last ADR 0002 move is below 55, the same count for the 90 days before `42e03a66` (lane 05
+days after the last ADR 0002 move is below 55, the same count for the 90 days before `16d30336` (lane 05
 `2026-10-22-architecture-recovery/05-history/all_history.jsonl`; 57 with merges). If the count is not lower, layering was not the cause of those
 fixes; the total commit count on the same paths is reported beside it.
 
@@ -85,4 +85,4 @@ PR a month for reasons unrelated to structure.
 
 `2026-10-23-architecture-design/fitness/.importlinter`, `2026-10-23-architecture-design/fitness/.dependency-cruiser.cjs`, `2026-10-23-architecture-design/fitness/*-main-3218a0d9.txt`,
 `2026-10-23-architecture-design/fitness/metrics-baseline.json`; `scripts/metrics-baseline.json` and
-`.repo-gates.toml` at `793073be`; lane 05 CSV (`2026-10-22-architecture-recovery/05-history/bugfix_hotspots_90d.csv`).
+`.repo-gates.toml` at `f3c09449`; lane 05 CSV (`2026-10-22-architecture-recovery/05-history/bugfix_hotspots_90d.csv`).

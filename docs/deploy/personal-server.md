@@ -96,7 +96,7 @@ already deployed.
 ## Reading deploys.log
 
 ```text
-2026-11-07T18:02:11Z 5ccf82a2b... -> 72f2a32ac... ok
+2026-11-07T18:02:11Z 1692d76d1... -> cd3b66400... ok
 ```
 
 Each line has the UTC time, the commit that was live, the commit asked for, and the

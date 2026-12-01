@@ -1,6 +1,6 @@
 {
   "recorded_date": "2026-09-22",
-  "application_source_revision": "fb675a5d975896a1eb0882a28e6aa211d226d48d",
+  "application_source_revision": "d2544b06ec37e02c74f0d27202e25980d0620aff",
   "browser": {
     "version": "153.0.8010.53",
     "platform": "darwin",
@@ -104,7 +104,7 @@
       "path": "application.zip",
       "sha256": "a25ee2d4011040806e090d390263f341ae86f6266ef5b0b6babc45d3c8ee8966",
       "size_bytes": 176939,
-      "source_revision": "fb675a5d975896a1eb0882a28e6aa211d226d48d"
+      "source_revision": "d2544b06ec37e02c74f0d27202e25980d0620aff"
     },
     "source": {
       "path": "corresponding-source.tar.gz",

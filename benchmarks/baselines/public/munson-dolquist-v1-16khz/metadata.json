@@ -11,8 +11,8 @@
   "git": {
     "branch": "validation/1371-munson-dolquist",
     "dirty": false,
-    "sha": "34e2bf94c4401786208c1c7dbbd689430537f827",
-    "short_sha": "34e2bf94c"
+    "sha": "ad1786b45311e1095887c079959276082314b806",
+    "short_sha": "ad1786b45"
   },
   "subset": "all",
   "suite": "munson-dolquist",

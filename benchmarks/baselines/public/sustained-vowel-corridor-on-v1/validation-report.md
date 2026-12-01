@@ -3,7 +3,7 @@
 - Suite: sustained-vowel
 - Run directory: `benchmarks/baselines/public/sustained-vowel-corridor-on-v1`
 - Timestamp: 2026-09-24T09:30:51.295856+00:00
-- Git SHA: 4b0a67e227621d5d512418c6c919bb3361af415e
+- Git SHA: 3c5b11dcb89a171a1be7d0710748b407701a51bd
 - License lane: public-open
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

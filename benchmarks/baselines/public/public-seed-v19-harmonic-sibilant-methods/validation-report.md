@@ -3,7 +3,7 @@
 - Suite: public-seed
 - Run directory: `benchmarks/baselines/public/public-seed-v19-harmonic-sibilant-methods`
 - Timestamp: 2026-09-19T22:05:58.637823+00:00
-- Git SHA: 8ffe81fe363f77ed73ab0d885d1cf3f358a6c782
+- Git SHA: 55cd56c79ce232a093f61b69cbb2b4dc53380188
 - License lane: public-extended
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

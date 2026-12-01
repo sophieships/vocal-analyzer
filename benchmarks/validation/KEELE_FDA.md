@@ -41,7 +41,7 @@ set from this study.
 
 The aggregates came from two cache-only runs on November 20, 2026, with
 Parselmouth 0.4.7 and the shipped pitch estimator at analyzer
-revision `2b7e9548`. The KEELE results are from the first run. The FDA rows
+revision `a797b7b5`. The KEELE results are from the first run. The FDA rows
 are from a rerun after FDA scoring moved to the analyzer's frame times; the
 pitch estimator did not change between the runs. The adapter verified both
 archive SHA-256 hashes before reading. This report contains aggregate

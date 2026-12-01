@@ -99,7 +99,7 @@ n = 400, 1009, 1280, 2018, 2205, 4096 and 4999, the Rust transform's largest err
 1.3% of E_rust * ||y||_2 (n = 1024 rfft); the largest normwise error is 2.5u (n = 1009).
 
 E_rust is below the radix-2 and Bluestein bound this module derived before (at
-b75ce298d) at every length from 1 to 23040, rfft and irfft (largest ratio 0.74, at
+7b9fe6d1d) at every length from 1 to 23040, rfft and irfft (largest ratio 0.74, at
 n = 2). At the live lengths it is 4.2u to 18.6u per log2(n) (44.6u at n = 1024, 187.7u at
 1102), against 11.3u per log2(n) for powers of two and 61.5u to 63.5u per log2 M for
 Bluestein before.

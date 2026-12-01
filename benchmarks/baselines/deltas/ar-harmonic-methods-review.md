@@ -24,9 +24,9 @@ response, rather than that illustrative number, define the reference.
 ## Per-suite extraction review
 
 Runs were made on the initial uncommitted harmonic implementation (metadata
-records dirty `ec2eb5c5`), before method-version persistence/model gating was
+records dirty `7ef0a179`), before method-version persistence/model gating was
 added. Their acoustic implementation was subsequently committed as
-`75327d34`; they must not be represented as clean-commit final-engine runs.
+`202ce22f`; they must not be represented as clean-commit final-engine runs.
 Comparisons below use the clean-provenance baselines, not the older baseline
 versions recorded by the initial run metadata. Deltas are new minus baseline,
 in dB; min/median/max describe paired finite values. Every H1–A3 delta reported
@@ -40,8 +40,8 @@ fixed to the 16 kHz canonical rate.
 | gold-standard / v0.5-clean-provenance | 49/49 | −13.40 / +2.79 / +15.20 | −44.81 / −14.47 / −0.39 | null in all 49 |
 | public-seed / v18-clean-provenance | 73/73 (69 baseline IDs) | +0.75 / +3.69 / +11.14 | −27.58 / −17.81 / −10.40 | null in all 69 paired rows |
 
-Run identifiers: `20260919T182111Z-ec2eb5c5` (sustained-vowel) and
-`20260919T182132Z-ec2eb5c5` (gold-standard). Both have empty failures.json.
+Run identifiers: `20260919T182111Z-7ef0a179` (sustained-vowel) and
+`20260919T182132Z-7ef0a179` (gold-standard). Both have empty failures.json.
 Raw H1–H2 and CPPS are exactly unchanged on every paired row in both suites.
 The large H1–A3 shifts are consistent with the signed correction above and
 are not baseline noise. No baseline was blessed.
@@ -52,8 +52,8 @@ feeds a production summary; its own-F0/local-formant contract is tested
 separately. Existing normalized baselines cannot establish population validity
 for either the corrected measurements or the retired residual.
 
-The public-seed run `20260919T194152Z-fb8cb8f0` completed on clean commit
-`fb8cb8f0` with zero failures after one upstream HTTP 500 retry. Of 69 paired
+The public-seed run `20260919T194152Z-be46a117` completed on clean commit
+`be46a117` with zero failures after one upstream HTTP 500 retry. Of 69 paired
 rows, 68 have finite harmonic measurements; the silent control remains null.
 Raw H1–H2 and CPPS are exactly unchanged on all 68 finite pairs. Four controls
 (mu-law, mild/heavy room, stereo offset) have no rows in the older pinned
@@ -73,9 +73,9 @@ partial-corpus results cannot authorize a replacement production artifact.
 ## Full PVQD evaluation
 
 The full rated cohort completed: **296/296, zero failures**, run
-`20260919T192611Z-10a5fb45`. The run started with uncommitted method-version and
-model-gating work (subsequently committed as `343b5c32`); metadata records that
-dirty state. The harmonic extraction itself is unchanged from `75327d34`.
+`20260919T192611Z-ab8209c7`. The run started with uncommitted method-version and
+model-gating work (subsequently committed as `6991c954`); metadata records that
+dirty state. The harmonic extraction itself is unchanged from `202ce22f`.
 Corrected H1–H2 deltas are −19.99 / +3.625 / +12.08 dB and H1–A3 deltas are
 −43.68 / −24.105 / −5.84 dB (min/median/max). Raw H1–H2 and CPPS are exactly
 unchanged on all 296 pairs; the residual is absent on every new row.

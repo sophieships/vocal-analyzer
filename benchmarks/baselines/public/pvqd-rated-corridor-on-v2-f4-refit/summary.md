@@ -4,7 +4,7 @@
 - Suite: pvqd-pilot
 - Lane: gold-standard
 - Corridor ceiling search: on
-- Git SHA: 406466671fa99bf05085f6475505e1bf90d06b10
+- Git SHA: b5d31cc2309d285a3bb4ccfdecd88e05afb22234
 - Branch: codex/burn-ceiling-b-four-formant-retry
 - Dirty worktree: False
 - Machine: <machine>

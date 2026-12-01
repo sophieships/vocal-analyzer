@@ -1,9 +1,9 @@
 # Validation Report
 
 - Suite: sustained-vowel
-- Run directory: `benchmarks/.artifacts/runs/third-sustained-vowel-on/20261024T215631Z-01c94c52`
+- Run directory: `benchmarks/.artifacts/runs/third-sustained-vowel-on/20261024T215631Z-69821b19`
 - Timestamp: 2026-10-24T21:56:31.284244+00:00
-- Git SHA: 01c94c5228da251926a7b74fcf8a6ed5afebe082
+- Git SHA: 69821b198151d2a440cc6c73008ca7bf9b6b0d0f
 - License lane: public-open
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

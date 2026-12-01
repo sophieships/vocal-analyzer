@@ -154,7 +154,7 @@ fn a_low_ceiling_leaves_too_few_candidates() {
 
 #[test]
 fn each_candidate_carries_its_fitted_bandwidth_unrounded() {
-    // The deleted Python reference (`_frame_candidates` at a5b5d25eb) on the same 480
+    // The deleted Python reference (`_frame_candidates` at caefa5842) on the same 480
     // samples, read back bit for bit from `vowel(480)`. The native fit agrees to 3e-8 Hz
     // on the narrow poles and 2e-5 Hz on the broad ones; a 1e-7 relative bound holds both
     // and is under a tenth of each bandwidth's distance to its nearest 0.1 Hz.

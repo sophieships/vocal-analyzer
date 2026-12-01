@@ -4,7 +4,7 @@
 - Suite: sustained-vowel
 - Lane: public-open
 - Corridor ceiling search: on
-- Git SHA: 4b0a67e227621d5d512418c6c919bb3361af415e
+- Git SHA: 3c5b11dcb89a171a1be7d0710748b407701a51bd
 - Branch: bench/bless-corridor-on
 - Dirty worktree: False
 - Machine: <machine>

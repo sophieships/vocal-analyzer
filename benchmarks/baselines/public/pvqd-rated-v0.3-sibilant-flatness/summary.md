@@ -4,7 +4,7 @@
 - Suite: pvqd-pilot
 - Lane: gold-standard
 - Corridor ceiling search: off
-- Git SHA: 64c7c0c1ffcb71c03a5c39298f2644602fca2723
+- Git SHA: aafb4ef04151b9602da9a0a8e66289977d63aa8d
 - Branch: chore/879-pvqd-rebless
 - Dirty worktree: False
 - Machine: <machine>

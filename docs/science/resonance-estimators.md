@@ -101,7 +101,7 @@ wide and rejected, so F3 reads 3106 Hz (`test_shipped_filter_rejects_the_narrow_
 `estimate_live_resonance`. It is not the live path, has no estimator ID and is
 never stamped on a record. Its cap was chosen on one klattwerk sweep, so that
 sweep is tuning data; the checks below are separate inputs, through the public
-API, at commit `1c54f4937` plus this change
+API, at commit `4367f9290` plus this change
 (`compare_filters.json` in the maintainer's local 2026-11-05 resonance handoff folder):
 
 | Check | Shipped | Narrow |

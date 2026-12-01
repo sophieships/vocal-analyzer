@@ -3,7 +3,7 @@
 - Suite: gold-standard
 - Run directory: `benchmarks/baselines/public/gold-standard-v0.7-voicing-boundary`
 - Timestamp: 2026-09-22T22:16:46.354943+00:00
-- Git SHA: 54567f1c0fb2f2916161cc4dbb0b269f908d1e41
+- Git SHA: d2eaf152d49061baafe00fa88ccb96e8cb9a5ee7
 - License lane: gold-standard
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

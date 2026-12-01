@@ -146,7 +146,7 @@ remained 44 of 81. Raw evidence, in the local evidence folder
 - PVQD: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R7/20261028T064703Z-6675fa5d/results.json`.
 - Speech S1 and controls: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/full/raw.json`.
 - Speech S4: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-corridor/20261028T063513Z-6675fa5d/results.json`, `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-gold/20261028T063524Z-6675fa5d/results.json`, and `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-public/20261028T063550Z-6675fa5d/results.json`.
-- Anchors: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R1/20261028T063347Z-6675fa5d/results.json` and `2026-10-27-codex-pilot-anchors/phase-0/R1/20261028T045422Z-bd21615c/results.json`.
+- Anchors: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R1/20261028T063347Z-6675fa5d/results.json` and `2026-10-27-codex-pilot-anchors/phase-0/R1/20261028T045422Z-d66b3b3c/results.json`.
 - Holdout renders: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R4/raw.json` and `2026-10-27-codex-pilot-anchors/phase-0/R4/renders.json`.
 
 Transcript words carry Whisper's `probability` (0..1, to the thousandth) from 2 Nov 2026.

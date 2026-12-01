@@ -6,7 +6,7 @@
 
 ## 16 kHz analysis rate
 
-`public-seed-v22-sibilant-flatness` was analysed from 44.1 kHz 16-bit normalized WAVs with preprocessing off. `public-seed-v23-16khz` comes from a fresh `--subset all` run at `01c94c52` on this Mac (macOS arm64) with the corpus normalized to 16 kHz 32-bit PCM by production's `preprocess_audio` and analysed with preprocessing on, as production does (decision 3 of the 2026-10-24 architecture design). No analyzer code changed; every delta below comes from the input rate and the normalization.
+`public-seed-v22-sibilant-flatness` was analysed from 44.1 kHz 16-bit normalized WAVs with preprocessing off. `public-seed-v23-16khz` comes from a fresh `--subset all` run at `69821b19` on this Mac (macOS arm64) with the corpus normalized to 16 kHz 32-bit PCM by production's `preprocess_audio` and analysed with preprocessing on, as production does (decision 3 of the 2026-10-24 architecture design). No analyzer code changed; every delta below comes from the input rate and the normalization.
 
 Entries in common: 73. Values compared per family (one value per entry and metric), the largest absolute shift, and the values outside the comparison tolerance:
 

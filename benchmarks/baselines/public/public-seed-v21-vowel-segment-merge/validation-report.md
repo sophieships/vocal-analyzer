@@ -1,9 +1,9 @@
 # Validation Report
 
 - Suite: public-seed
-- Run directory: `benchmarks/.artifacts/runs/20261011T075505Z-340b0631`
+- Run directory: `benchmarks/.artifacts/runs/20261011T075505Z-3a584a6e`
 - Timestamp: 2026-10-11T07:55:05.787910+00:00
-- Git SHA: 340b06317f9553226200406785d715fe307e324a
+- Git SHA: 3a584a6ecf25900d87d9d9ea794dc6df05e3945b
 - License lane: public-extended
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

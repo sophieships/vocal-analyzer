@@ -133,7 +133,7 @@ trained on LibriSpeech with MFA labels, which would inflate its agreement with t
 ## Result with the engine backend (16 Nov 2026, one run)
 
 `make bench-phone-aligner PHONE_ALIGNER_ARGS="--per-speaker 25 --workers 4 --candidates ctc"`
-at `49256a948`, the engine's `ctc_wav2vec2` backend with the geometry's frame times: the same
+at `a06f42567`, the engine's `ctc_wav2vec2` backend with the geometry's frame times: the same
 1,000 utterances and 29,884 vowels as the run below.
 
 | Row | Transcript | Vowels | Onset within 20 / 50 ms | Onset median | Offset within 20 / 50 ms | Missed |
@@ -173,7 +173,7 @@ at `49256a948`, the engine's `ctc_wav2vec2` backend with the geometry's frame ti
 
 ## Result (15 Nov 2026, one run, the benchmark's own CTC copy)
 
-`make bench-phone-aligner PHONE_ALIGNER_ARGS="--per-speaker 25 --workers 4"` at `8f30dd943`:
+`make bench-phone-aligner PHONE_ALIGNER_ARGS="--per-speaker 25 --workers 4"` at `bc842faf6`:
 1,000 test-clean utterances, 40 speakers, 7,917 s, 29,884 vowels. Agreement is with MFA's
 automatic alignments, which are another aligner's output and no hand labels. The floor row
 splits each of MFA's own word intervals into equal shares per phone, so it starts from word

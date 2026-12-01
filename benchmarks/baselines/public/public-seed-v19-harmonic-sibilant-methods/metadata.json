@@ -11,8 +11,8 @@
   "git": {
     "branch": "chore/ar-bless-baselines",
     "dirty": false,
-    "sha": "8ffe81fe363f77ed73ab0d885d1cf3f358a6c782",
-    "short_sha": "8ffe81fe"
+    "sha": "55cd56c79ce232a093f61b69cbb2b4dc53380188",
+    "short_sha": "55cd56c7"
   },
   "subset": "all",
   "suite": "public-seed",

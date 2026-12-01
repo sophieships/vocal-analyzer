@@ -3,7 +3,7 @@
 - Suite: gold-standard
 - Run directory: `benchmarks/baselines/public/gold-standard-v0.6-harmonic-sibilant-methods`
 - Timestamp: 2026-09-19T22:02:12.437694+00:00
-- Git SHA: e5b23b3f7171e9c9e3952052c6153dc2b4c39dbe
+- Git SHA: 0552a49e8b7269d01a83d640973bb3c0dfdddc9c
 - License lane: gold-standard
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

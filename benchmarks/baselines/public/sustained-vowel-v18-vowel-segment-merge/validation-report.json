@@ -110,7 +110,7 @@
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
   ],
   "pitch_reference_aggregate": {},
-  "run_dir": "benchmarks/.artifacts/runs/20261011T075637Z-b785f766",
+  "run_dir": "benchmarks/.artifacts/runs/20261011T075637Z-fd646d54",
   "run_metadata": {
     "artifact_dir": "<artifact-dir>",
     "baseline_version": "v1",
@@ -124,8 +124,8 @@
     "git": {
       "branch": "fix/709-vowel-segment-merge",
       "dirty": false,
-      "sha": "b785f766f489e911d2365bfdbdccefc466bba7d8",
-      "short_sha": "b785f766"
+      "sha": "fd646d5435f93ae0b92fd5925569366829fd9eff",
+      "short_sha": "fd646d54"
     },
     "subset": "all",
     "suite": "sustained-vowel",

@@ -4,7 +4,7 @@
 - Suite: public-seed
 - Lane: public-extended
 - Corridor ceiling search: off
-- Git SHA: 8ffe81fe363f77ed73ab0d885d1cf3f358a6c782
+- Git SHA: 55cd56c79ce232a093f61b69cbb2b4dc53380188
 - Branch: chore/ar-bless-baselines
 - Dirty worktree: False
 - Machine: <machine>

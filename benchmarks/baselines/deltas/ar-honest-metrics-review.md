@@ -1,7 +1,7 @@
 # Honest metric policy review
 
 This is a policy replay of the registry-pinned normalized result payloads at
-`ec2eb5c5`, not a fresh acoustic benchmark run or a baseline blessing. Each
+`7ef0a179`, not a fresh acoustic benchmark run or a baseline blessing. Each
 stored result was deserialized and passed through the new PVQD eligibility
 policy; the preferred ladder was independently evaluated against its retained
 raw/corrected fields. No committed baseline was modified.

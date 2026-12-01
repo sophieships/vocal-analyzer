@@ -1,9 +1,9 @@
 # Validation Report
 
 - Suite: pvqd-pilot
-- Run directory: `benchmarks/.artifacts/runs/20261011T212343Z-eae5a3bd`
+- Run directory: `benchmarks/.artifacts/runs/20261011T212343Z-3724b9a5`
 - Timestamp: 2026-10-11T21:23:43.291789+00:00
-- Git SHA: eae5a3bd3db1278f4fa6a690945a47a124b37ca8
+- Git SHA: 3724b9a5d79b488bee682a1c9fab39843ea5f8c1
 - License lane: gold-standard
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

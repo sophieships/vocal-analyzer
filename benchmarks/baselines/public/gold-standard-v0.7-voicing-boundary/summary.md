@@ -4,7 +4,7 @@
 - Suite: gold-standard
 - Lane: gold-standard
 - Corridor ceiling search: off
-- Git SHA: 54567f1c0fb2f2916161cc4dbb0b269f908d1e41
+- Git SHA: d2eaf152d49061baafe00fa88ccb96e8cb9a5ee7
 - Branch: fix/voicing-exact-boundary
 - Dirty worktree: False
 - Machine: <machine>

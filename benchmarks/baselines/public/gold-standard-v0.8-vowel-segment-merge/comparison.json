@@ -2,7 +2,7 @@
   "baseline_name": "gold-standard-v0.8-vowel-segment-merge",
   "failures": [],
   "passed": true,
-  "run_dir": "benchmarks/.artifacts/runs/20261011T075653Z-b785f766",
+  "run_dir": "benchmarks/.artifacts/runs/20261011T075653Z-fd646d54",
   "summary": {
     "failure_count": 0,
     "warning_count": 2

@@ -52,7 +52,7 @@ waits on recordings of one passage on five days.
 
 ## First result
 
-One run at 60bf23bea (macOS arm64, parselmouth 0.4.7, 848 source recordings, none failed).
+One run at a157e5400 (macOS arm64, parselmouth 0.4.7, 848 source recordings, none failed).
 Each cell is SEM / MDC95 in the metric's unit. The 48 s column is `duration_k8`: eight sentences
 end to end, 14 s voiced on average, 60 recordings from 25 speakers.
 

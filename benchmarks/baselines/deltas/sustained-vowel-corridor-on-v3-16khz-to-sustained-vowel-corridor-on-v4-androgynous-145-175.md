@@ -6,7 +6,7 @@
 
 ## Androgynous pitch bin 145–175 Hz
 
-The change merged in `c73c7fb0e` widened the androgynous classification bin from 155–165 Hz to 145–175 Hz (`MetricRanges.classify` in `src/vocal_analyzer/models/ranges.py`). `sustained-vowel-corridor-on-v4-androgynous-145-175` comes from a fresh `--subset all` run (corridor on) at `a0e3bb1fc` on this Mac (macOS arm64). Every metric value equals `sustained-vowel-corridor-on-v3-16khz`'s. The four flips below are the vowels whose mean pitch sits between 145 and 155 Hz (145.4–146.1 Hz). `spaa-male-a`, at 144.5 Hz, stays masculine.
+The change merged in `090c7dd5f` widened the androgynous classification bin from 155–165 Hz to 145–175 Hz (`MetricRanges.classify` in `src/vocal_analyzer/models/ranges.py`). `sustained-vowel-corridor-on-v4-androgynous-145-175` comes from a fresh `--subset all` run (corridor on) at `55069f6d0` on this Mac (macOS arm64). Every metric value equals `sustained-vowel-corridor-on-v3-16khz`'s. The four flips below are the vowels whose mean pitch sits between 145 and 155 Hz (145.4–146.1 Hz). `spaa-male-a`, at 144.5 Hz, stays masculine.
 
 ## Metric shifts
 

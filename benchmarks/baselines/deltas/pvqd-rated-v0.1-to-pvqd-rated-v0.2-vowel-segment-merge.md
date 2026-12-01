@@ -7,9 +7,9 @@
 ## Attribution
 
 `pvqd-rated-v0.1` was blessed on 2026-06-02 at `283c04f` on macOS 26.3.1. This bundle
-comes from `eae5a3bd` (main, 2026-10-11) on macOS 27.0.1 arm64 with the same corpus
-manifest, Python 3.14.2, parselmouth 0.4.7 and numpy 2.4.4. A second run at `3562c154`
-gave identical results; the one engine change between the two commits (`9ec7e6092`, clipping
+comes from `3724b9a5` (main, 2026-10-11) on macOS 27.0.1 arm64 with the same corpus
+manifest, Python 3.14.2, parselmouth 0.4.7 and numpy 2.4.4. A second run at `e251efd2`
+gave identical results; the one engine change between the two commits (`594f34163`, clipping
 on both rails) moves nothing in this suite.
 
 Pitch, HNR, intensity, CPPS, jitter, shimmer, raw H1-H2 and whole-recording F1-F4 are
@@ -19,17 +19,17 @@ unchanged on all 296 entries, and no classification flips.
 
 Every comparison failure against `pvqd-rated-v0.1` (1759) is on a field whose analysis
 method version changed since that bless, and the old baseline carries method version 1
-for all of them. Merge `808885a65` brought in the architecture-review fixes whose baselines
-were blessed for the other suites in `1a91ae556`; the change that altered each method is
+for all of them. Merge `a001041f2` brought in the architecture-review fixes whose baselines
+were blessed for the other suites in `855d77114`; the change that altered each method is
 named in brackets.
 
 | Field | Version | Changed by | Entries moved |
 |---|---|---|---|
-| `formants.per_vowel.aggregate.f1_median`–`f3_median` | 1 → 4 | `808885a65` (resonance estimators, v2), `e2faacc1a` (voicing boundary, v3), `877f256a3` (vowel-segment merge, v4) | F1 291, F2 294, F3 293 of 296 |
-| `formants.per_vowel.evidence.*` | 1 → 3 | `808885a65`, `e2faacc1a` | not stored in bundles |
-| `sibilants.center_of_gravity_hz`, `spread_hz`, `skewness`, `kurtosis` | 1 → 3 | `808885a65` (sibilant moments, v2), `e2faacc1a` (voicing boundary, v3) | 248 changed, 35 newly measured, 1 (`pvqd-pt104-enss`) no longer measured |
-| `voice_quality.h1_a3_db`, `corrected_h1_h2_db` | 1 → 2 | `808885a65` (Iseli correction) | 296 |
-| `voice_quality.residual_h1_db` | 1 → 2 | `808885a65` (residual refit retired) | removed on all 296; `preferred_metric` moves from `residual_h1` to `h1_a3` |
+| `formants.per_vowel.aggregate.f1_median`–`f3_median` | 1 → 4 | `a001041f2` (resonance estimators, v2), `4ce434b78` (voicing boundary, v3), `fa32c7703` (vowel-segment merge, v4) | F1 291, F2 294, F3 293 of 296 |
+| `formants.per_vowel.evidence.*` | 1 → 3 | `a001041f2`, `4ce434b78` | not stored in bundles |
+| `sibilants.center_of_gravity_hz`, `spread_hz`, `skewness`, `kurtosis` | 1 → 3 | `a001041f2` (sibilant moments, v2), `4ce434b78` (voicing boundary, v3) | 248 changed, 35 newly measured, 1 (`pvqd-pt104-enss`) no longer measured |
+| `voice_quality.h1_a3_db`, `corrected_h1_h2_db` | 1 → 2 | `a001041f2` (Iseli correction) | 296 |
+| `voice_quality.residual_h1_db` | 1 → 2 | `a001041f2` (residual refit retired) | removed on all 296; `preferred_metric` moves from `residual_h1` to `h1_a3` |
 
 - Per-vowel aggregate: 15 entries in `pvqd-rated-v0.1` had a physically impossible
   aggregate (negative, or F1 > 1500, F2 > 4000, F3 > 5500 Hz), for example
@@ -38,8 +38,8 @@ named in brackets.
   None remain in this bundle; those entries account for the kilohertz-scale maxima in
   the table below. Across the other 281 entries the median absolute change is 11.6 Hz
   (F1), 38.6 Hz (F2) and 11.1 Hz (F3), with maxima of 627.9, 1833.9 and 551.7 Hz. 29
-  entries change F3 between null and a value. This run does not separate the `808885a65`,
-  `e2faacc1a` and `877f256a3` shares of each change; the version stamps record that all three
+  entries change F3 between null and a value. This run does not separate the `a001041f2`,
+  `4ce434b78` and `fa32c7703` shares of each change; the version stamps record that all three
   changed the method.
 - Sibilants: `segment_count` and `total_duration_s` are not versioned but come from the
   same detector, and move with it. `insight_count` changes on exactly the 36 entries
@@ -62,14 +62,14 @@ named in brackets.
 
 These fields are not compared by `compare against-baseline`.
 
-- `measurement_warnings`: 116 rewordings from 19eda61d, for example "High F0 can
+- `measurement_warnings`: 116 rewordings from dec902d4, for example "High F0 can
   reduce Burg formant accuracy" becomes "High pitch makes formant tracking less
   accurate", and "SNR ≈" becomes "signal-to-noise ratio about".
 - `summary`: changes on all 296 entries, from the voice-quality description following
-  the H1*-A3* metric, wording in 6e205bcd and 19eda61d, and the
+  the H1*-A3* metric, wording in 7c0876d9 and dec902d4, and the
   per-vowel segment counts and sibilant sentences that follow the measurements above.
 - `analysis_method_version` is now a per-field map; `formants.per_vowel.formant_ceiling_hz`
-  is a new stored field (2376ead5).
+  is a new stored field (7bb37ca0).
 - `audio_info.recording_date` is the local normalized file's date.
 
 ## Metric shifts

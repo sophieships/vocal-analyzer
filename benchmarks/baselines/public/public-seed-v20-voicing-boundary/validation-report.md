@@ -3,7 +3,7 @@
 - Suite: public-seed
 - Run directory: `benchmarks/baselines/public/public-seed-v20-voicing-boundary`
 - Timestamp: 2026-09-22T22:17:15.085228+00:00
-- Git SHA: 54567f1c0fb2f2916161cc4dbb0b269f908d1e41
+- Git SHA: d2eaf152d49061baafe00fa88ccb96e8cb9a5ee7
 - License lane: public-extended
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

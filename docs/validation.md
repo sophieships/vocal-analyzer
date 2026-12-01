@@ -305,7 +305,7 @@ MDC95 = 1.96 · √2 · SEM is the difference two recordings of an unchanged voi
 the time. A pair whose true change is MDC95 exceeds it only half the time, and exceeding it
 80 % of the time takes a true change of 1.43 × MDC95.
 The per-metric table is in
-[benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at 60bf23bea,
+[benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at a157e5400,
 MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant dispersion; for
 48 s of sentences it is 7.6 Hz and 94 Hz. Recordings made on different days or devices vary
 more, and that stratum is not measured yet.

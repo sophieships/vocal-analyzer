@@ -1297,7 +1297,7 @@
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
   ],
   "pitch_reference_aggregate": {},
-  "run_dir": "benchmarks/.artifacts/runs/20261011T212343Z-eae5a3bd",
+  "run_dir": "benchmarks/.artifacts/runs/20261011T212343Z-3724b9a5",
   "run_metadata": {
     "artifact_dir": "<artifact-dir>",
     "baseline_version": "pvqd-rated-v0.1",
@@ -1311,8 +1311,8 @@
     "git": {
       "branch": "chore/218-pvqd-rebless",
       "dirty": false,
-      "sha": "eae5a3bd3db1278f4fa6a690945a47a124b37ca8",
-      "short_sha": "eae5a3bd"
+      "sha": "3724b9a5d79b488bee682a1c9fab39843ea5f8c1",
+      "short_sha": "3724b9a5"
     },
     "subset": "all",
     "suite": "pvqd-pilot",

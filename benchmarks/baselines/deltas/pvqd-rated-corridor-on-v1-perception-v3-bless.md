@@ -15,12 +15,12 @@ get a PVQD perception rating, so this bundle is the one that carries the
 - 275 files get a rating (271 externally validated, 4 experimental through the reduced-order
   retry) and 21 get none. Under `pvqd-perception-v2` the same audio gives the same counts and
   the same 21 unrated files.
-- Every acoustic value is identical to the corridor-on run at `a0e3bb1fc` that trained the
+- Every acoustic value is identical to the corridor-on run at `55069f6d0` that trained the
   model; only the predictions differ.
 
 ## Predictions, `pvqd-perception-v2` → `pvqd-perception-v3`
 
-Same 275 rated files, v2 predictions from the corridor-on run at `a0e3bb1fc`. Δ is v3 − v2.
+Same 275 rated files, v2 predictions from the corridor-on run at `55069f6d0`. Δ is v3 − v2.
 The model is fitted on these files, so these are in-sample differences, not agreement.
 
 | Rating | Count | Mean Δ | Median Δ | Max \|Δ\| | \|Δ\| > 5 | v2 at 100 | v3 at 100 |
@@ -30,7 +30,7 @@ The model is fitted on these files, so these are in-sample differences, not agre
 | `breathiness` | 275 | +0.32 | +0.41 | 9.75 | 14 | 0 | 0 |
 | `strain` | 275 | +0.09 | +0.18 | 9.42 | 21 | 0 | 0 |
 
-Comparing the `a0e3bb1fc` run with v2 predictions against this bundle fails on 126 rating
+Comparing the `55069f6d0` run with v2 predictions against this bundle fails on 126 rating
 values, so the comparison catches a model change.
 
 ## Corridor on against corridor off

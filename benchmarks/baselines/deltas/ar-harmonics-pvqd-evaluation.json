@@ -13,8 +13,8 @@
     "git": {
       "branch": "codex/ar-harmonics",
       "dirty": true,
-      "sha": "10a5fb45c55579dbee680f1dc55430cb59eb4a00",
-      "short_sha": "10a5fb45"
+      "sha": "ab8209c7b4bea73319c21f4bfb7fc083b694b519",
+      "short_sha": "ab8209c7"
     },
     "subset": "all",
     "suite": "pvqd-pilot",
@@ -656,7 +656,7 @@
   },
   "input_sha256": {
     "benchmarks/baselines/public/pvqd-rated-v0.1/results.json": "3f89133b75e5b89934f1538a11dcbd464987cc4d2a9d640a85c4137c38acbd29",
-    "benchmarks/.artifacts/runs/20260919T192611Z-10a5fb45/results.json": "35c4186b045b631cff23b91ca4bd810bd5900db717211d9a774d23229845810e",
+    "benchmarks/.artifacts/runs/20260919T192611Z-ab8209c7/results.json": "35c4186b045b631cff23b91ca4bd810bd5900db717211d9a774d23229845810e",
     "benchmarks/.cache/pvqd/v4/Ratings_both_scales.xlsx": "74d42027200f2d383d497e7e44639b3059ec97fd67f8f03f1be4eee0d68aa596",
     "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json": "3abc9ed1480c1287ef1a3b05e7ca6de98aa93b86567589694c43e09b3eeed689"
   },

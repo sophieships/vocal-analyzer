@@ -1,5 +1,5 @@
 {
- "commit": "3ea37e1a8ec69488ebd9d65eab81ca5cad7b8c23",
+ "commit": "72f3309fa7053f12db175b39a4f6404006d3ad89",
  "metrics": {
   "python.import_cycles": 0,
   "python.modules_in_cycles": 0,
@@ -32,7 +32,7 @@
   "web_legacy_lifecycles": 54
  },
  "recorded_scope": {
-  "python.mutation_score": "mutmut 3.8.0 at 42e03a66, Phase 0 lane 20, one run per package: src/vocal_analyzer/{engine,models,summaries,realtime} against tests/test_engine, tests/test_models, tests/test_summaries, tests/test_realtime and tests/test_pipeline.py with -m 'not performance' and two tests deselected; (killed+timeout)/(total-no_tests) = 12678/17245",
-  "web.mutation_score": "Stryker 10.0.0 with tap-runner 10.0.0 at 42e03a66, Phase 0 lane 20, one run: web/app/application/*.ts (not *.d.ts), web/app/practice-logic.ts and web/app/practice-reminder.ts against tests/test_web/*.test.{ts,mjs}; web/app/practice.ts is left out because its node tests reach it only through the built bundle; (killed+timeout)/(killed+timeout+survived+no_coverage) = 1389/3090"
+  "python.mutation_score": "mutmut 3.8.0 at 16d30336, Phase 0 lane 20, one run per package: src/vocal_analyzer/{engine,models,summaries,realtime} against tests/test_engine, tests/test_models, tests/test_summaries, tests/test_realtime and tests/test_pipeline.py with -m 'not performance' and two tests deselected; (killed+timeout)/(total-no_tests) = 12678/17245",
+  "web.mutation_score": "Stryker 10.0.0 with tap-runner 10.0.0 at 16d30336, Phase 0 lane 20, one run: web/app/application/*.ts (not *.d.ts), web/app/practice-logic.ts and web/app/practice-reminder.ts against tests/test_web/*.test.{ts,mjs}; web/app/practice.ts is left out because its node tests reach it only through the built bundle; (killed+timeout)/(killed+timeout+survived+no_coverage) = 1389/3090"
  }
 }

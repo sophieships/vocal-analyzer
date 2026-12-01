@@ -58,7 +58,7 @@ make bench-resonance-scale-heldout HELDOUT_ARGS="--workers 6" NO_CHANGE_ARGS="--
 ## Result
 
 One run of `make bench-resonance-scale-heldout` on 16 Nov 2026 with the packaged templates of
-b85a4eb77 (the file `make bench-resonance-scale-train` writes) and the second-minimum rule
+1c1231049 (the file `make bench-resonance-scale-train` writes) and the second-minimum rule
 below, macOS arm64. At 2 utterances 26 of 480 runs have no estimate (21 have too few voiced
 frames and the rule withholds 5), so 454 enter the scale's row; at 4 utterances the rule
 withholds 2 of 240, and at 8 none of 120. The intervals are the harness's 95 % speaker
@@ -86,7 +86,7 @@ and 96 % at those lengths. These are two-sided normal approximations for a chang
 
 ## Limits measured on 15 Nov 2026
 
-One run each with one-off scripts on the templates of b85a4eb77. Changes are in 100 × natural
+One run each with one-off scripts on the templates of 1c1231049. Changes are in 100 × natural
 log.
 
 **Sound variety.** `template_variety` is the effective number of templates the frames use.

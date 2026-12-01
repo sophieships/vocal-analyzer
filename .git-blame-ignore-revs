@@ -5,9 +5,9 @@
 
 # ruff format over src/, tests/ and benchmarks/
 # reformat: uvx -q ruff@0.15.11 format -q src tests benchmarks
-bbf2f8384d237fe21b2a77fa56d7621428522833
+dc1c01820dc862d7a6b5e4ec5a5cea78e080532b
 
 # Biome format over the JavaScript and TypeScript files biome.json includes
 # Biome 2.3.11 settles some files only on a second pass, so the command runs twice.
 # reformat: npx -y -q @biomejs/biome@2.3.11 format --write . && npx -y -q @biomejs/biome@2.3.11 format --write .
-9bcab605cb5c319763dd59119a37a55a83083ee1
+f8b02bcbf3f96441f743c70db3ce09629353790f

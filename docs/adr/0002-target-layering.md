@@ -5,12 +5,12 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 ## Context
 
 Lane 01 measured 4 Python import cycles (18 modules), 2 TypeScript cycles (6 modules) and 13
-wrong-direction Python imports at `42e03a66`; every one still exists on `dd29a89b` (`2026-10-23-architecture-design/c4.md` §4–5). No
+wrong-direction Python imports at `16d30336`; every one still exists on `e16baa81` (`2026-10-23-architecture-design/c4.md` §4–5). No
 layering is declared anywhere in the repo: `docs/ARCHITECTURE.md` §3 lists packages without a direction.
-The contracts in `2026-10-23-architecture-design/fitness/` (landing in merge `a4281a580` as `.importlinter` and `web/.dependency-cruiser.cjs`)
+The contracts in `2026-10-23-architecture-design/fitness/` (landing in merge `a3b65753e` as `.importlinter` and `web/.dependency-cruiser.cjs`)
 encode the layering below and fail on main at 12 direct Python imports plus one indirect chain, and at
 11 TypeScript edges (`2026-10-23-architecture-design/fitness/import-linter-main-3218a0d9.txt`, `2026-10-23-architecture-design/fitness/depcruise-main-3218a0d9.txt`;
-re-run on `dd29a89b` in crosscheck round 2 with the same violations, 0.82 s and 0.68 s wall, 1 run each).
+re-run on `e16baa81` in crosscheck round 2 with the same violations, 0.82 s and 0.68 s wall, 1 run each).
 The metrics ratchet counts the cycles by strongly connected group: `python.import_cycles` 3,
 `benchmarks.import_cycles` 1, `web.import_cycles` 2 (madge, which also counts type-only cycles).
 
@@ -34,7 +34,7 @@ import-linter `forbidden` contracts count indirect chains, so the edge `engine.a
 engine.native_inference` (`analyzer.py:844`) is reported once more under the benchmarks contract, as a
 chain from whichever harness module the run lists first (`benchmarks.run`, `sensitivity`, `perf.measure`
 and `f1_bias_survey` have each appeared; six harness modules import the analyzer). The contract
-`engine-core-below-native-adapter` in merge `a4281a580` names that edge today and is deleted by the move that
+`engine-core-below-native-adapter` in merge `a3b65753e` names that edge today and is deleted by the move that
 takes `native_inference` out of the engine, where the `layers` contract then covers it.
 
 TypeScript (`web/app`), bottom to top: `application/` kernel (contracts, generated types, validators,
@@ -140,7 +140,7 @@ from the repo root. The wheel ships the artifact reader (ADR 0009).
 ## Falsifiable prediction
 
 After the moves land, `make fitness` passes with both known-violation lists empty, and the contract files
-differ from those of merge `a4281a580` only by: the deleted known-violation entries, the three new services modules on the
+differ from those of merge `a3b65753e` only by: the deleted known-violation entries, the three new services modules on the
 services row, the deleted `engine-core-below-native-adapter` contract, and the benchmark import
 boundary described in ADR 0009. The metrics ratchet reads `python.import_cycles` 0,
 `benchmarks.import_cycles` 0 and madge's `web.import_cycles` 0 (from 3, 1, 2): round 2's grimp

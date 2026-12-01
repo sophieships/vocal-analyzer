@@ -1,6 +1,6 @@
 # 0005. Python owns every acoustic rule; TypeScript receives generated constants and parity fixtures
 
-Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie (`2026-10-22-architecture-recovery/ordering.md` §3 item 1). Points 1–2 implemented by merge `63e8cc391`. Scenarios: S4, S6, S1.
+Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie (`2026-10-22-architecture-recovery/ordering.md` §3 item 1). Points 1–2 implemented by merge `e0e49c416`. Scenarios: S4, S6, S1.
 
 ## Context
 
@@ -94,12 +94,12 @@ The catalog pipeline accepts a constants section; until then the generator write
 ## Falsifiable prediction
 
 `tests/test_web/vtl-parity.test.ts` passes (202/202) on every PR; the hand-run reference set reports
-10,040/10,040 against the validation semantics for each ADR 0005 PR (`63e8cc391`: 10,040/10,040); the Studio
+10,040/10,040 against the validation semantics for each ADR 0005 PR (`e0e49c416`: 10,040/10,040); the Studio
 timeline test renders a contour with a 600 Hz stretch in cm and asserts the converted frames (29.17 cm
 at 600 Hz, 17.5 cm at 1000 Hz) and the lane bounds, because a capped `vtlCm` throws nothing: `laneBounds`
-(`timeline-math.ts:244`) turns a null into 0 and the lane stretches toward 0 cm (the test from `63e8cc391` fails
+(`timeline-math.ts:244`) turns a null into 0 and the lane stretches toward 0 cm (the test from `e0e49c416` fails
 at three assertions with a capped variant); and no new hand-maintained Python↔TypeScript constant pair
-is added (count by grepping `web/app` for the numeric literals of `models/acoustics.py`; after `63e8cc391`
+is added (count by grepping `web/app` for the numeric literals of `models/acoustics.py`; after `e0e49c416`
 the count is one, `VTL_SPEED_OF_SOUND_CM_S` = 35000 in `settings-logic.ts`, which the generator PR
 replaces).
 
@@ -112,4 +112,4 @@ A rule needing NumPy on the UI thread, the installed app dropping its own UI, or
 `2026-10-23-architecture-design/spikes/vtl/bench-main-baseline.json`, `bench-gen.json`, `bench-parity.json`, `bench-uncapped.json`,
 `diff-*.numstat`, `diff-*.patch`; `settings-logic.ts:61–69`; `studio/timeline.ts:325, 430`;
 `engine/formants.py:95–113`; `models/results.py:97, 230, 246–256, 577`; `2026-10-23-architecture-design/crosscheck/README.md` A4,
-U-X6, U-C7 and round 2 findings R2-10, R2-11; merge `63e8cc391`.
+U-X6, U-C7 and round 2 findings R2-10, R2-11; merge `e0e49c416`.

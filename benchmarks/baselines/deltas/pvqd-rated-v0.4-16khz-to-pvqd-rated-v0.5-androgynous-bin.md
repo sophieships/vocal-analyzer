@@ -5,14 +5,14 @@
 `pvqd-rated-v0.5-androgynous-bin` comes from a fresh `--subset all` corridor-off run at
 `b170731d7` on macOS arm64, clean worktree. Every measured value is identical to
 `pvqd-rated-v0.4-16khz` (table below). The 36 pitch classification flips are the
-androgynous reference range change merged in `011675ef9` (merge `c73c7fb0e`,
+androgynous reference range change merged in `69bd71e1a` (merge `090c7dd5f`,
 30 Oct 2026): the bin moved from 155–165 Hz to 145–175 Hz. Each flipped entry has a pitch
 median between 145.8 and 174.4 Hz and outside 155–165 Hz, and no other entry flipped.
 
 Not blessed here: the weekly Linux run reports `pvqd-la5003-enss` `pitch.range` 223.0 Hz
 against 211.8 Hz (allowed 10.59) and a `formant_dispersion` flip from feminine to androgynous,
-on 25 Oct (`eb0215093`, run 40191007421) and 1 Nov (`f5c8045cb`, run 41312713829). macOS gives
-211.8 Hz and the blessed dispersion class at the bless commit and at `a0e3bb1fc`, so it is a
+on 25 Oct (`0329fbfcf`, run 40191007421) and 1 Nov (`f96f033d2`, run 41312713829). macOS gives
+211.8 Hz and the blessed dispersion class at the bless commit and at `55069f6d0`, so it is a
 macOS/Linux difference that started with the 16 kHz bundle; re-blessing on this Mac does not
 change it.
 

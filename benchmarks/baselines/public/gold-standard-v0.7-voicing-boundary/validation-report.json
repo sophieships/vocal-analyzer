@@ -525,8 +525,8 @@
     "git": {
       "branch": "fix/voicing-exact-boundary",
       "dirty": false,
-      "sha": "54567f1c0fb2f2916161cc4dbb0b269f908d1e41",
-      "short_sha": "54567f1c"
+      "sha": "d2eaf152d49061baafe00fa88ccb96e8cb9a5ee7",
+      "short_sha": "d2eaf152"
     },
     "subset": "all",
     "suite": "gold-standard",

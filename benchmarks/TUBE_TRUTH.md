@@ -45,7 +45,7 @@ source-tract interaction beyond the fixed glottal opening, and plane waves only,
 holds below about 5 kHz. Errors measured here are a lower bound on errors on recorded
 speech: every difficulty in the corpus exists in real voices, and real voices add more.
 
-## Result at `35859be3a` (one deterministic run, macOS arm64, parselmouth 0.4.7)
+## Result at `fa5f8bca6` (one deterministic run, macOS arm64, parselmouth 0.4.7)
 
 Static vowels, error against the tract's true resonances. Formant cells are median
 absolute error in percent (95th percentile); dispersion is median signed error in percent

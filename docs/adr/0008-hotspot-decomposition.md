@@ -4,13 +4,13 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 
 ## Context
 
-Lane 05 (90 days to `42e03a66`): `practice.ts` 21 fix commits, `storage/store.ts` 18, `storage/jobs.py` 16,
+Lane 05 (90 days to `16d30336`): `practice.ts` 21 fix commits, `storage/store.ts` 18, `storage/jobs.py` 16,
 `home.ts` 13, `analyzer.py` 12, `analysis_runtime.py` 12. Lane 08 lists 10 functions over the cap in the five files this ADR decomposes: `build_metric_displays`
 622 lines (`summaries/metric_registry.py:500–1121`); `analyze_workspace` 237 and `_build_metric_evidence`
 in `analyzer.py`; `build` 376, `finishSession`, `startTake`, `makeGauge`, `watchSavedAnalysis` in
 `practice.ts`; `drawTrendChart`, `renderRecordings` in `home.ts`; none in `jobs.py`. Together the five
 files had 68 fix commits (66 distinct) in lane 05's 90 days. Lane 20: mutation score 0.7352 Python / 0.4495 web; survivors cluster in
-these functions. Two chains are in flight on `practice.ts`: cents scoring (merged in `3218a0d90`) and
+these functions. Two chains are in flight on `practice.ts`: cents scoring (merged in `b54e39637`) and
 practice storage (a chain of four PRs toward one record store and one take log).
 
 ## Decision
@@ -80,4 +80,4 @@ table cannot express.
 ## Evidence
 
 Lane 05 `2026-10-22-architecture-recovery/05-history/bugfix_hotspots_90d.csv`; lane 08 `2026-10-22-architecture-recovery/08-over-cap/large-functions.csv`; lane 20 `2026-10-22-architecture-recovery/20-mutation/baseline.json`;
-`summaries/metric_registry.py:500–1121`; `engine/analyzer.py`; merge `3218a0d90`; `2026-10-23-architecture-design/crosscheck/README.md` A6, A9.
+`summaries/metric_registry.py:500–1121`; `engine/analyzer.py`; merge `b54e39637`; `2026-10-23-architecture-design/crosscheck/README.md` A6, A9.

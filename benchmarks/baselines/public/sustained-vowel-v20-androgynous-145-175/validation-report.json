@@ -109,7 +109,7 @@
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
   ],
   "pitch_reference_aggregate": {},
-  "run_dir": "benchmarks/.artifacts/runs/20261105T072732Z-a0e3bb1fc",
+  "run_dir": "benchmarks/.artifacts/runs/20261105T072732Z-55069f6d0",
   "run_metadata": {
     "artifact_dir": "<artifact-dir>",
     "baseline_version": "v1",
@@ -123,8 +123,8 @@
     "git": {
       "branch": "bench/1330-rebless-sustained-vowel",
       "dirty": false,
-      "sha": "a0e3bb1fc4a1e55dae97e98b5d914389a50c73f4",
-      "short_sha": "a0e3bb1fc"
+      "sha": "55069f6d0a9dd3fe1c6fafc487401c93d4c9c2ef",
+      "short_sha": "55069f6d0"
     },
     "subset": "all",
     "suite": "sustained-vowel",

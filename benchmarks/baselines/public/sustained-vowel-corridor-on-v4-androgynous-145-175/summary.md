@@ -4,7 +4,7 @@
 - Suite: sustained-vowel
 - Lane: public-open
 - Corridor ceiling search: on
-- Git SHA: a0e3bb1fc4a1e55dae97e98b5d914389a50c73f4
+- Git SHA: 55069f6d0a9dd3fe1c6fafc487401c93d4c9c2ef
 - Branch: bench/1330-rebless-sustained-vowel
 - Dirty worktree: False
 - Machine: <machine>

@@ -1,9 +1,9 @@
 # Validation Report
 
 - Suite: sustained-vowel
-- Run directory: `benchmarks/.artifacts/runs/20261105T072805Z-a0e3bb1fc`
+- Run directory: `benchmarks/.artifacts/runs/20261105T072805Z-55069f6d0`
 - Timestamp: 2026-11-05T07:28:05.556918+00:00
-- Git SHA: a0e3bb1fc4a1e55dae97e98b5d914389a50c73f4
+- Git SHA: 55069f6d0a9dd3fe1c6fafc487401c93d4c9c2ef
 - License lane: public-open
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.

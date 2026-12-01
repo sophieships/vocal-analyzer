@@ -4,7 +4,7 @@
 - Suite: sustained-vowel
 - Lane: public-open
 - Corridor ceiling search: on
-- Git SHA: b785f766f489e911d2365bfdbdccefc466bba7d8
+- Git SHA: fd646d5435f93ae0b92fd5925569366829fd9eff
 - Branch: fix/709-vowel-segment-merge
 - Dirty worktree: False
 - Machine: <machine>

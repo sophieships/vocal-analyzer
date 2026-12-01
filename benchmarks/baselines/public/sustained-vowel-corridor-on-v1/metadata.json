@@ -11,8 +11,8 @@
   "git": {
     "branch": "bench/bless-corridor-on",
     "dirty": false,
-    "sha": "4b0a67e227621d5d512418c6c919bb3361af415e",
-    "short_sha": "4b0a67e2"
+    "sha": "3c5b11dcb89a171a1be7d0710748b407701a51bd",
+    "short_sha": "3c5b11dc"
   },
   "subset": "all",
   "suite": "sustained-vowel",

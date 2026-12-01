@@ -4,7 +4,7 @@ Status: accepted, 2026-11-08. Deciders: Sophie. Scenarios: S3, S12, S6, S11, S5.
 
 ## Context
 
-A survey of main at `5ccf82a2b` on 6 Nov 2026 found 77 implicit state machines in the web client and the
+A survey of main at `1692d76d1` on 6 Nov 2026 found 77 implicit state machines in the web client and the
 Python server. The survey's lanes rated 80 entries (three machines appear in two lanes): 5 high,
 21 medium, 2 low-to-medium and 52 low. It ranked 28 hazards in them.
 Most hazards take one of five shapes:

@@ -9,7 +9,7 @@ the generated delta at the end compares against the corridor-off baseline
 search on these ten recordings.
 
 The leg could not be blessed before the corridor ceiling search fix (merge
-`4b0a67e2`). On `main` before that change, the search picked a 6500 Hz ceiling for `spaa-male-u` at which
+`3c5b11dc`). On `main` before that change, the search picked a 6500 Hz ceiling for `spaa-male-u` at which
 the tracker lost F2 and reported 2641 Hz, and the run failed the
 harness invariant that male and female /e/ keep a higher F2 than /u/. The fix
 added a plausibility floor and an identity-continuity cost to the search, and
@@ -22,13 +22,13 @@ method mismatch on formant rows.
 ## Run
 
 - Command: `uv run python -m benchmarks.run --suite sustained-vowel --subset all --corridor on`
-- Commit: `4b0a67e2` (merge of the fix), clean worktree, macOS arm64, Python 3.14.2, Parselmouth 0.4.7.
+- Commit: `3c5b11dc` (merge of the fix), clean worktree, macOS arm64, Python 3.14.2, Parselmouth 0.4.7.
 - Self-comparison against the new baseline: 10 files, 0 failures, 0 warnings.
   The `/e/` above `/u/` F2 invariant is part of that comparison and passes.
 
 ## Sustained vowels, corridor on, before and after the fix
 
-Before: `main` at `35d955a6`, from the corridor validation campaign. After: this
+Before: `main` at `e4256c4e`, from the corridor validation campaign. After: this
 bundle. Nine of the ten entries are identical apart from timestamps.
 
 | Entry | Ceiling before | F1 / F2 / F3 before (Hz) | Ceiling after | F1 / F2 / F3 after (Hz) |
@@ -64,7 +64,7 @@ comes from a 20.2 Hz dispersion change at the category boundary.
 ## KlattGrid synthetic anchors, gold-standard corridor on
 
 Command: `uv run python -m benchmarks.run --suite gold-standard --subset all --corridor on`
-at `4b0a67e2`. The targets are exact at synthesis time; tolerances are the
+at `3c5b11dc`. The targets are exact at synthesis time; tolerances are the
 gold-standard manifest's (F1 120 Hz or 8 %, F2 180 Hz or 8 %, F3 220 Hz or 8 %).
 
 | Anchor | Ceiling | F1 / F2 / F3 measured (Hz) | Target (Hz) | Signed error F1 / F2 / F3 (Hz) | Within tolerance |
@@ -83,13 +83,13 @@ gold-standard manifest's (F1 120 Hz or 8 %, F2 180 Hz or 8 %, F3 220 Hz or 8 %).
 | `female_like-high_f0-i` | 5000 | 297.3 / 2290.6 / 3069.9 | 300 / 2300 / 3100 | -2.7 / -9.4 / -30.1 | yes |
 
 Summed |F1| + |F2| + |F3| error: 594.9 Hz, the same as on `main` before the fix
-and within the 595 Hz limit set by the engine-accuracy fixes (`be5fbddc4`). No anchor is outside tolerance.
+and within the 595 Hz limit set by the engine-accuracy fixes (`28dd64ae9`). No anchor is outside tolerance.
 
 ## Ceiling-selection survey (66 WAVs)
 
-`uv run python -m benchmarks.corridor_survey run` at `4b0a67e2`, compared with
+`uv run python -m benchmarks.corridor_survey run` at `3c5b11dc`, compared with
 `benchmarks.corridor_survey compare` against the campaign's "before" survey on
-`main` at `59e4504c` (before the fix). The survey covers the corpus `be5fbddc4` used:
+`main` at `61a2edfd` (before the fix). The survey covers the corpus `28dd64ae9` used:
 gold-standard, the public-seed robustness subset and sustained-vowel.
 
 - The chosen ceiling changed on 2 of 66 entries.
@@ -105,7 +105,7 @@ signed error for them.
 
 ## Corridor-off legs
 
-Run at `4b0a67e2` against the existing corridor-off baselines, which are not
+Run at `3c5b11dc` against the existing corridor-off baselines, which are not
 re-blessed here:
 
 | Command | Baseline | Failures | Warnings |

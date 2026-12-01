@@ -11,8 +11,8 @@
   "git": {
     "branch": "fix/709-vowel-segment-merge",
     "dirty": false,
-    "sha": "340b06317f9553226200406785d715fe307e324a",
-    "short_sha": "340b0631"
+    "sha": "3a584a6ecf25900d87d9d9ea794dc6df05e3945b",
+    "short_sha": "3a584a6e"
   },
   "subset": "all",
   "suite": "public-seed",
