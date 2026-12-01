@@ -53,7 +53,7 @@ jobs:
       ui: ${{ steps.filter.outputs.ui }}
       draft: ${{ steps.draft.outputs.draft }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       # The event's copy of the draft flag is as old as the event: a push followed at once
@@ -86,7 +86,7 @@ jobs:
       pull-requests: read
       issues: read
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: sophieships/repo-gates@670719907ec645dd742f1191d52a3857cf5faa2a
@@ -104,7 +104,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.5"
@@ -132,7 +132,7 @@ jobs:
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.5"
@@ -166,7 +166,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up CI test dependencies
         uses: ./.github/actions/ci-test-setup
@@ -291,7 +291,7 @@ jobs:
       # Pull requests test Chromium; the nightly and manual runs test all three engines.
       E2E_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium' || 'chromium firefox webkit' }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The Mac runners share a user account with a real installation.
       - name: Isolate application data
         run: |
@@ -345,7 +345,7 @@ jobs:
       COMPOSE_FILE: compose.yml:compose.ci.yml
       VOCAL_ANALYZER_REVISION: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/ci_heavy.sh docker compose up -d --build
       - run: python3 scripts/check_packaged_docs.py "http://$(docker compose port vocal-analyzer 8642)"
       - if: failure()
@@ -369,7 +369,7 @@ jobs:
     # Covers the wait for a host slot (scripts/ci_heavy.sh).
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.5"
@@ -402,7 +402,7 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
         if: github.event_name == 'schedule'
         continue-on-error: true
