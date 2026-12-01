@@ -87,10 +87,11 @@ as a regression.
 
 Every job for a fork pull request runs on GitHub-hosted `ubuntu-24.04`.
 A maintainer approves the first workflow run of each new contributor. Same-repository
-pull requests, pushes, merge-train runs of same-repository code, and scheduled jobs
-use the repository's self-hosted runner configuration. Dependabot pull requests and
-manual dispatches on `dependabot/` branches run on the self-hosted Linux runners and
-never on the macOS runners.
+pull requests, manual runs and scheduled jobs use the runners that the repository
+variables name: `CI_RUNNER` for Linux x86_64, `CI_RUNNER_LIGHT` for sub-minute jobs and
+`CI_RUNNER_MAC` for `lint-and-test` and `browser-e2e` on same-repository pull requests.
+The last two fall back to `CI_RUNNER` when unset or when `CI_RUNNER` is `ubuntu-latest`. Dependabot pull requests and manual
+dispatches on `dependabot/` branches use the Linux runners, never `CI_RUNNER_MAC`.
 
 ### If you changed X, also run Y
 
