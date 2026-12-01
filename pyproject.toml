@@ -39,7 +39,7 @@ web = [
     "python-multipart>=0.0.9",
 ]
 # Keep equal to onnxruntime-web in package.json, which the browser speaker package runs.
-neural = ["onnxruntime==1.24.3"]
+neural = ["onnxruntime==1.32.0"]
 validation-comparators = [
     "librosa>=0.10",
     "opensmile>=2.6.0",
@@ -162,11 +162,11 @@ dev = [
     "ruff>=0.15.8",
     "uvicorn>=0.34.0",
     "mypy>=2.1.0",
-    "grimp==3.17",
-    "import-linter==2.15",
+    "grimp==3.20",
+    "import-linter==2.17",
     "vulture==2.16",
-    "schemathesis==4.32.7",
-    "hypothesis==6.138.15",
+    "schemathesis==4.34.1",
+    "hypothesis==6.170.17",
     # Benchmark signal helpers (EGG F0, sensitivity, klattwerk reference) import it; the
     # product never does, and it was only present through the optional extras.
     "scipy>=1.13",
