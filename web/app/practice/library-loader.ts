@@ -13,7 +13,7 @@ import { takeBusy } from './take-machine';
 export interface LibraryLoaderHost {
   state: PracticeState;
   ui: PracticeUI;
-  /** True when the list may use the analysis runtime. Never asks: Start asks (take-start.ts). */
+  /** True when the list may use the analysis runtime. Never asks: Save asks (recap-decision.ts). */
   runtimeUsable(): Promise<boolean>;
   updateExerciseInfo(): void;
   applyActiveStage(): void;
@@ -55,7 +55,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     if (fullReloadInFlight) keepPlan = false;
     fullReloadInFlight = !keepPlan;
     // With saved recordings on a device without the runtime, the list needs the
-    // runtime download, so it stays empty until Start's consent downloads it.
+    // runtime download, so it stays empty until Save's consent downloads it.
     exercisesLatest = application
       .getExercises(function () {
         return host.runtimeUsable();

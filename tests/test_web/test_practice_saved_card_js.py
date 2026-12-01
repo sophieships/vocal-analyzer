@@ -125,27 +125,31 @@ def test_start_removes_the_card_and_a_running_take_gets_none(cards) -> None:
     assert case["readAfterStart"] is None
 
 
-def test_pressing_start_removes_the_card_and_preflight_adds_none(cards) -> None:
-    """Start is held at the browser's analyzer check: the card or progress notice leaves at the
-    press, and a done (no read) or a read resolving meanwhile puts no card up."""
+def test_pressing_start_removes_the_card_and_the_microphone_prompt_adds_none(cards) -> None:
+    """Start is held at the browser's microphone prompt: the card or progress notice leaves at the
+    press for the prompt's notice, and a done (no read) or a read resolving meanwhile puts no card
+    up."""
     case = cards["start_preflight"]
     assert case["card"]["before"] == READY
     assert case["done"]["before"] == ANALYZING
     assert case["read"]["before"] == ANALYZING
     for timing in ("card", "done", "read"):
-        assert case[timing]["afterPress"]["card"] is None
-        assert case[timing]["duringCheck"] is None
+        assert case[timing]["afterPress"] == {
+            "take": "closed",
+            "notice": "progress | Waiting for your browser",
+        }
+        assert case[timing]["duringPrompt"] == "progress | Waiting for your browser"
     assert case["done"]["reads"] == 0
 
 
-def test_a_start_replaced_by_a_newer_one_starts_no_take_when_its_check_answers(cards) -> None:
-    """A Start still waiting on the analyzer check while a newer Start runs and saves a take starts
-    no second take; the newer Save's card shows when its analysis is done."""
+def test_a_start_replaced_by_a_newer_one_while_the_prompt_is_open_starts_one_take(cards) -> None:
+    """Start pressed twice while the browser's microphone prompt is open starts no take until the
+    person allows the microphone, then one take, the newer press's, with the saved take's card
+    gone."""
     case = cards["superseded_start"]
-    assert case["afterCheck"] == {"take": "closed", "newClients": 0, "card": ANALYZING}
-    assert case["afterDone"]["take"] == "closed"
-    assert case["afterDone"]["card"]["summary"] == READY
-    assert case["afterDone"]["card"]["resonance"]["value"] == "1180 Hz"
+    assert case["before"] == READY
+    assert case["waiting"] == {"take": "closed", "newClients": 0}
+    assert case["allowed"] == {"take": "starting", "newClients": 1, "card": None}
 
 
 def test_dismiss_before_done_reads_nothing(cards) -> None:

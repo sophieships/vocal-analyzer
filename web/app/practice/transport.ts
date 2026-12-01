@@ -138,8 +138,8 @@ export function clearSessionPanel(surface: PracticeSurface) {
   registry.call('onReset', state);
 }
 
-// Practice's question before it downloads the analysis runtime; the download's
-// notice sits with the take's notices.
+// Practice's question before Save downloads the analyzer; the download's notice sits with the
+// take's notices.
 export function confirmPracticeDownload(ui: PracticeUI) {
   return confirmRuntimeDownload(function (notice) {
     ui.noticeSlot.prepend(notice);

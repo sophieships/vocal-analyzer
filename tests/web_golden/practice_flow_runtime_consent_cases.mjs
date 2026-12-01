@@ -1,11 +1,12 @@
 // Analyzer download consent cases for practice_flow.mjs: Start on a device without the runtime
-// opens the consent sheet, the download's notice, the take that follows a finished download, a
-// stopped download, the question shared with
-// Recordings, and saved recordings that need the runtime for the exercise list. practice_flow.mjs runs
-// them with its own cases; tests/test_web/test_practice_runtime_consent_js.py asserts on them.
+// begins the take without asking, and Save asks before the take's analysis: the consent sheet,
+// the download's notice, the save that follows a finished download, a stopped download, the
+// question shared with Recordings, and saved recordings that need the runtime for the exercise
+// list. practice_flow.mjs runs them with its own cases;
+// tests/test_web/test_practice_runtime_consent_js.py asserts on them.
 
 import { IDBFactory } from 'fake-indexeddb';
-import { GUIDED_EXERCISES, SAVED_REPORT, boot, drain } from './practice_flow_fixture.mjs';
+import { GUIDED_EXERCISES, SAVED_REPORT, boot, drain, text } from './practice_flow_fixture.mjs';
 import {
   absentRuntime,
   consentButton,
@@ -14,78 +15,102 @@ import {
   readConsent,
 } from './runtime_consent_fixture.mjs';
 
+// What the take's save has done so far: the practice records created and the analyses submitted.
+function saved(ctx) {
+  return {
+    records: ctx.callsOf('createPracticeRecord').length,
+    analyses: ctx.callsOf('submitHeldJob').length,
+  };
+}
+
+// The recap's two decisions, and whether the recap still shows.
+function recap(ctx) {
+  return {
+    recap: !ctx.ui.recapPanel.hidden,
+    saveDisabled: ctx.ui.saveBtn.disabled,
+    discardDisabled: ctx.ui.discardBtn.disabled,
+  };
+}
+
 export const RUNTIME_CONSENT_CASES = {
-  // A device without the runtime: Start opens the consent sheet before a take can begin.
-  // After "Download and continue" the download's notice follows it, and once the download
-  // finishes the same Start begins the take.
-  async runtime_download_disclosure() {
+  // A device without the runtime: Start begins the take without reading the download size, and
+  // nothing downloads.
+  async start_needs_no_analyzer() {
+    const ctx = await boot();
+    const runtime = absentRuntime();
+    ctx.M.installDevice(runtime.device);
+    await ctx.click(ctx.ui.transportBtn);
+    return {
+      sheet: readConsent(ctx.window.document) !== null,
+      clients: ctx.clients.length,
+      checks: runtime.sizes.length,
+      downloads: runtime.downloads.length,
+    };
+  },
+
+  // Save on a device without the runtime opens the consent sheet before anything is saved. Not
+  // now leaves the recap as it was. After "Download and continue" the download's notice follows
+  // it, and once the download finishes the take is saved and analyzed.
+  async save_asks_before_the_first_analysis() {
     const ctx = await boot();
     const doc = ctx.window.document;
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
     const slot = ctx.ui.noticeSlot;
-    await ctx.click(ctx.ui.transportBtn);
-    const asked = { ...readConsent(doc), clients: ctx.clients.length };
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
+    const asked = { ...readConsent(doc), ...saved(ctx) };
     await ctx.click(consentButton(doc, 'Not now'));
     const declined = {
       sheet: readConsent(doc) !== null,
-      clients: ctx.clients.length,
-      startDisabled: ctx.ui.transportBtn.disabled,
+      ...saved(ctx),
+      ...recap(ctx),
+      saveFocused: doc.activeElement === ctx.ui.saveBtn,
     };
-    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(ctx.ui.saveBtn);
     await ctx.click(consentButton(doc, 'Download and continue'));
     const downloading = {
       notices: downloadNotices(slot),
-      clients: ctx.clients.length,
+      ...saved(ctx),
+      ...recap(ctx),
       downloads: runtime.downloads.length,
     };
     runtime.progress({ state: 'downloading', receivedBytes: 11_200_000, totalBytes: 22_400_000 });
     const halfway = downloadNotices(slot);
-    await ctx.click(ctx.ui.transportBtn); // a Start while it downloads
-    const startDuring = {
-      sheet: readConsent(doc) !== null,
-      clients: ctx.clients.length,
-      downloads: runtime.downloads.length,
-    };
     runtime.downloads[0].finish();
     await drain();
     const finished = {
       notices: downloadNotices(slot),
       sheet: readConsent(doc) !== null,
-      clients: ctx.clients.length,
+      ...saved(ctx),
+      status: text(ctx.ui.status),
     };
-    return {
-      asked,
-      declined,
-      downloading,
-      halfway,
-      startDuring,
-      finished,
-      checks: runtime.sizes.length,
-    };
+    return { asked, declined, downloading, halfway, finished, checks: runtime.sizes.length };
   },
 
-  // A download that stops and then succeeds on Try again still goes on to the take.
-  async runtime_download_retried_then_starts() {
+  // A download that stops and then succeeds on Try again still saves the take.
+  async runtime_download_retried_then_saves() {
     const ctx = await boot();
     const doc = ctx.window.document;
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
-    await ctx.click(ctx.ui.transportBtn);
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
     await ctx.click(consentButton(doc, 'Download and continue'));
     runtime.downloads[0].fail(new Error('network'));
     await drain();
-    const stopped = { clients: ctx.clients.length };
+    const stopped = saved(ctx);
     await ctx.click(downloadButton(ctx.ui.noticeSlot, 'Try again'));
     runtime.downloads[1].finish();
     await drain();
     return {
       stopped,
-      finished: { notices: downloadNotices(ctx.ui.noticeSlot), clients: ctx.clients.length },
+      finished: { notices: downloadNotices(ctx.ui.noticeSlot), ...saved(ctx) },
     };
   },
 
-  async runtime_size_read_rejects_then_start_can_retry() {
+  // A size read that fails says so under Save, which asks on the next press.
+  async runtime_size_read_rejects_then_save_can_retry() {
     const ctx = await boot();
     const runtime = absentRuntime();
     const readSize = runtime.device.runtimeDownloadSize;
@@ -98,35 +123,43 @@ export const RUNTIME_CONSENT_CASES = {
       return readSize();
     };
     ctx.M.installDevice(runtime.device);
-    await ctx.click(ctx.ui.transportBtn);
-    const failed = { status: ctx.ui.status.textContent, clients: ctx.clients.length };
-    await ctx.click(ctx.ui.transportBtn);
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
+    const failed = {
+      saveError: text(ctx.ui.saveError),
+      saveFocused: ctx.window.document.activeElement === ctx.ui.saveBtn,
+      ...saved(ctx),
+      ...recap(ctx),
+    };
+    await ctx.click(ctx.ui.saveBtn);
     return { failed, asked: readConsent(ctx.window.document)?.title };
   },
 
-  // Leaving Practice while the download runs: the take does not start on another page.
+  // Leaving Practice while the download runs: the take the person agreed to save is saved anyway.
   async runtime_download_finishes_after_leaving_practice() {
     const ctx = await boot();
     const doc = ctx.window.document;
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
-    await ctx.click(ctx.ui.transportBtn);
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
     await ctx.click(consentButton(doc, 'Download and continue'));
     await ctx.navigate('settings');
     runtime.downloads[0].finish();
     await drain();
-    return { clients: ctx.clients.length };
+    return saved(ctx);
   },
 
   // A download that stops says where, with Try again, which resumes it, and Not now, after
-  // which the next Start asks again.
+  // which the recap is as it was and the next Save asks again.
   async runtime_download_fails() {
     const ctx = await boot();
     const doc = ctx.window.document;
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
     const slot = ctx.ui.noticeSlot;
-    await ctx.click(ctx.ui.transportBtn);
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
     await ctx.click(consentButton(doc, 'Download and continue'));
     runtime.progress({ state: 'downloading', receivedBytes: 8_000_000, totalBytes: 22_400_000 });
     runtime.progress({
@@ -143,19 +176,15 @@ export const RUNTIME_CONSENT_CASES = {
     runtime.downloads[1].fail(new Error('network'));
     await drain();
     await ctx.click(downloadButton(slot, 'Not now'));
-    const gaveUp = { notices: downloadNotices(slot), clients: ctx.clients.length };
-    await ctx.click(ctx.ui.transportBtn);
-    return {
-      stopped,
-      retried,
-      gaveUp,
-      askedAgain: readConsent(doc) !== null,
-      clients: ctx.clients.length,
-    };
+    const gaveUp = { notices: downloadNotices(slot), ...saved(ctx), ...recap(ctx) };
+    await ctx.click(ctx.ui.saveBtn);
+    return { stopped, retried, gaveUp, askedAgain: readConsent(doc) !== null, ...saved(ctx) };
   },
 
-  // A question open in Practice is the one Recordings' upload waits on: one sheet, and agreeing
-  // starts the upload once the download finishes, while Practice stays Ready.
+  // Leaving Practice while Save's question is open answers it Not now, as leaving a page closes
+  // every sheet, and the take stays unsaved in the recap. A download Save started is the one
+  // Recordings' upload waits on: no second sheet, the download's notice moves to Recordings, and
+  // once it finishes the upload starts and the take is saved.
   async runtime_download_asked_on_two_pages() {
     const ctx = await boot({
       ops: { startAnalysis: () => Promise.resolve({ job_id: 'job-upload' }) },
@@ -164,98 +193,99 @@ export const RUNTIME_CONSENT_CASES = {
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
     const sheets = () => doc.querySelectorAll('.va-consent').length;
-    await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(ctx.ui.transportBtn); // a second Start while Practice asks
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
+    await ctx.click(ctx.ui.saveBtn); // a second Save while Practice asks
     const practiceSheets = sheets();
+    await ctx.navigate('recordings');
+    await ctx.navigate('practice');
+    const left = { sheets: sheets(), ...saved(ctx), ...recap(ctx) };
+    await ctx.click(ctx.ui.saveBtn);
+    await ctx.click(consentButton(doc, 'Download and continue'));
     await ctx.navigate('recordings');
     const input = doc.getElementById('file-input');
     const file = new ctx.window.File(['RIFF'], 'take.wav', { type: 'audio/wav' });
     Object.defineProperty(input, 'files', { value: [file] });
     input.dispatchEvent(new ctx.window.Event('change'));
     await drain();
-    const beforeAgree = { sheets: sheets(), uploads: ctx.callsOf('startAnalysis').length };
-    await ctx.click(consentButton(doc, 'Download and continue'));
     const recordings = doc.getElementById('analyzer-view');
-    const downloading = {
+    const uploading = {
+      sheets: sheets(),
       notices: downloadNotices(recordings).length,
       uploads: ctx.callsOf('startAnalysis').length,
+      ...saved(ctx),
     };
     runtime.downloads[0].finish();
     await drain();
     return {
       practiceSheets,
-      beforeAgree,
-      downloading,
+      left,
+      uploading,
       after: {
-        sheets: sheets(),
         notices: downloadNotices(doc).length,
         uploads: ctx.callsOf('startAnalysis').length,
-        clients: ctx.clients.length,
+        ...saved(ctx),
+        downloads: runtime.downloads.length,
       },
     };
   },
 
-  // Removing the runtime in Settings takes the agreement with it: after a take on the downloaded
-  // runtime, the next Start asks again.
-  async runtime_removed_asks_again_at_start() {
+  // Removing the runtime in Settings takes the agreement with it: after a take saved on the
+  // downloaded runtime, the next take's Save asks again.
+  async runtime_removed_asks_again_at_save() {
     const ctx = await boot();
     const doc = ctx.window.document;
     const runtime = absentRuntime();
     ctx.M.installDevice(runtime.device);
-    await ctx.click(ctx.ui.transportBtn);
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
     await ctx.click(consentButton(doc, 'Download and continue'));
     runtime.downloads[0].finish();
     await drain();
-    // The Start that asked begins the take once the download finishes.
-    ctx.client.cb.onStarted({});
-    await drain();
-    await ctx.sing([200, 200, 200]);
-    ctx.clock.now += 5000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped('job-1');
-    await drain();
-    const firstTake = { sheet: readConsent(doc) !== null, clients: ctx.clients.length };
-    await ctx.discard();
+    const firstTake = saved(ctx);
     runtime.remove();
-    await ctx.click(ctx.ui.transportBtn);
-    const afterRemove = { sheet: readConsent(doc) !== null, clients: ctx.clients.length };
+    await ctx.takeToRecap({ jobId: 'job-2' });
+    await ctx.click(ctx.ui.saveBtn);
+    const afterRemove = { sheet: readConsent(doc) !== null, ...saved(ctx) };
     if (afterRemove.sheet) await ctx.click(consentButton(doc, 'Not now'));
     return { firstTake, afterRemove, downloads: runtime.downloads.length };
   },
 
-  // A device that stores an earlier release's runtime: Start downloads this release's runtime
-  // behind the download's notice without the sheet, and the take begins once it finishes.
+  // A device that stores an earlier release's runtime: Save downloads this release's runtime
+  // behind the download's notice without the sheet, and the take is saved once it finishes.
   async earlier_runtime_updates_without_asking() {
     const ctx = await boot();
     const doc = ctx.window.document;
     const runtime = absentRuntime(320_000, { earlier: true });
     ctx.M.installDevice(runtime.device);
     const slot = ctx.ui.noticeSlot;
-    await ctx.click(ctx.ui.transportBtn);
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
     const updating = {
       sheet: readConsent(doc) !== null,
       notices: downloadNotices(slot),
-      clients: ctx.clients.length,
+      ...saved(ctx),
       downloads: runtime.downloads.length,
     };
     runtime.downloads[0].finish();
     await drain();
-    return { updating, finished: { notices: downloadNotices(slot), clients: ctx.clients.length } };
+    return { updating, finished: { notices: downloadNotices(slot), ...saved(ctx) } };
   },
 
-  // An installed runtime needs no download, so Start begins the take at once.
-  async installed_runtime_starts_without_asking() {
+  // An installed runtime needs no download, so Save saves the take at once.
+  async installed_runtime_saves_without_asking() {
     const ctx = await boot();
     ctx.M.installDevice({ runtimeDownloadSize: async () => 0, runtimeInstalled: async () => true });
-    await ctx.click(ctx.ui.transportBtn);
-    return { sheet: readConsent(ctx.window.document) !== null, clients: ctx.clients.length };
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
+    return { sheet: readConsent(ctx.window.document) !== null, ...saved(ctx) };
   },
 
-  // Saved recordings on a device without the analysis runtime, as a backup
-  // import leaves them: opening Practice does not ask and leaves free practice,
-  // Start asks, "Not now" changes nothing, and agreeing at Start builds the list
-  // once the download finishes and begins the take.
-  async saved_recordings_ask_before_practice_downloads_the_runtime() {
+  // Saved recordings on a device without the analysis runtime, as a backup import leaves them:
+  // opening Practice does not ask and leaves free practice, Start begins the take without asking,
+  // Save asks, "Not now" changes nothing, and agreeing at Save builds the list once the download
+  // finishes and saves the take.
+  async saved_recordings_wait_for_the_download_save_asks_for() {
     const libraries = [];
     const runtime = absentRuntime();
     const ctx = await boot({
@@ -331,26 +361,35 @@ export const RUNTIME_CONSENT_CASES = {
       exercises: exercises(),
     };
     await ctx.click(ctx.ui.transportBtn);
-    const startAsked = {
+    const started = {
       sheets: doc.querySelectorAll('.va-consent').length,
       clients: ctx.clients.length,
     };
+    ctx.client.cb.onStarted({});
+    await drain();
+    await ctx.sing([200, 200, 200]);
+    ctx.clock.now += 5000;
+    await ctx.click(ctx.ui.transportBtn);
+    ctx.client.cb.onStopped('job-1');
+    await drain();
+    await ctx.click(ctx.ui.saveBtn);
+    const saveAsked = { sheets: doc.querySelectorAll('.va-consent').length, ...saved(ctx) };
     await ctx.click(consentButton(doc, 'Not now'));
     const declined = {
       sheet: readConsent(doc) !== null,
       libraries: [...libraries],
       exercises: exercises(),
-      clients: ctx.clients.length,
+      ...saved(ctx),
     };
-    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(ctx.ui.saveBtn);
     await ctx.click(consentButton(doc, 'Download and continue'));
     runtime.downloads[0].finish();
     await drain();
     const agreed = {
       libraries: [...libraries],
       exercises: exercises(),
-      clients: ctx.clients.length,
+      ...saved(ctx),
     };
-    return { opened, startAsked, declined, agreed };
+    return { opened, started, saveAsked, declined, agreed };
   },
 };

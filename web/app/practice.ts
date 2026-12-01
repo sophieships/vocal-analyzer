@@ -22,6 +22,7 @@ import { freezeTake, seedRecap, seedRunning, start } from './practice/take-start
 import { takeBusy, takeState, type TakeInterruption } from './practice/take-machine';
 import {
   clearSessionPanel,
+  confirmPracticeDownload,
   persistExposure,
   segmentAction,
   setStartLabel,
@@ -152,6 +153,14 @@ const decision = createRecapDecision({
     void loadPracticeRecords(state);
   },
   watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name),
+  // An exercise list built from saved recordings waits for the analyzer, so it loads once the
+  // download Save asked for has brought it.
+  analyzerAgreed: async () => {
+    if (await runtimeUsableWithoutAsking()) return true;
+    const agreed = await confirmPracticeDownload(ui);
+    if (agreed) void library.loadExercises();
+    return agreed;
+  },
 });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({

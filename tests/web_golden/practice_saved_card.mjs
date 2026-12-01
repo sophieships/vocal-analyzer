@@ -5,6 +5,7 @@
 
 import { exitOnUnhandledRejection } from './app-shell.mjs';
 import { boot, closeWindow, deferred, drain, runCases, text } from './practice_flow_fixture.mjs';
+import { installMicrophone } from './practice_microphone_fixture.mjs';
 import { savedNotice } from './saved-notice.mjs';
 
 exitOnUnhandledRejection();
@@ -214,12 +215,13 @@ const CASES = {
     return { before, afterStart, duringTake, readAfterStart: card(late.ui) };
   },
 
-  // From the press of Start: the card leaves at once, and while the browser's analyzer check is
-  // pending a done or a read that resolves adds nothing.
+  // From the press of Start: the card leaves at once for the microphone prompt's notice, and while
+  // the prompt is open a done or a read that resolves adds nothing.
   async start_preflight() {
+    // The kind and title of the notice in the card's place.
+    const heading = (ui) => card(ui)?.summary.split(' | ', 2).join(' | ') ?? null;
     const results = {};
     for (const timing of ['card', 'done', 'read']) {
-      const check = deferred();
       const read = deferred();
       const ctx = await boot({ environment: 'browser', ops: { getSession: () => read.promise } });
       await save(ctx, 'job-7', timing !== 'done');
@@ -228,9 +230,10 @@ const CASES = {
         await drain();
       }
       const before = card(ctx.ui)?.summary ?? null;
-      ctx.M.installDevice({ runtimeInstalled: () => check.promise });
+      const mic = { permission: 'prompt', devices: [], hold: deferred() };
+      installMicrophone(ctx.window, mic);
       await ctx.click(ctx.ui.transportBtn);
-      const afterPress = { take: ctx.hooks.take().kind, card: card(ctx.ui) };
+      const afterPress = { take: ctx.hooks.take().kind, notice: heading(ctx.ui) };
       if (timing === 'done') {
         watcherFor(ctx, 'job-7').onEvent({ type: 'done' });
         await drain();
@@ -242,43 +245,43 @@ const CASES = {
       results[timing] = {
         before,
         afterPress,
-        duringCheck: card(ctx.ui),
+        duringPrompt: heading(ctx.ui),
         reads: ctx.callsOf('getSession').length,
       };
-      check.resolve(true);
+      mic.refuse = 'NotAllowedError';
+      mic.hold.resolve();
       await drain();
       closeWindow(ctx.window);
     }
     return results;
   },
 
-  // A Start still waiting on the analyzer check while a newer Start runs a take and saves it
-  // starts nothing when the check answers, and the newer Save's card shows when its analysis is done.
+  // A Start still waiting on the microphone prompt when Start is pressed again is replaced by the
+  // newer press: allowing the microphone starts one take, and the saved take's card stays gone.
   async superseded_start() {
-    const check = deferred();
     const ctx = await boot({
       environment: 'browser',
-      ops: { getSession: () => Promise.resolve(session('job-new', summary(1180, 42.4))) },
+      ops: { getSession: () => Promise.resolve(session('job-7', summary(1180, 42.4))) },
     });
-    let probes = 0;
-    ctx.M.installDevice({
-      runtimeInstalled: () => (++probes === 1 ? check.promise : Promise.resolve(true)),
-    });
-    await ctx.click(ctx.ui.transportBtn);
-    await save(ctx, 'job-new', false);
+    await save(ctx, 'job-7');
+    const before = card(ctx.ui)?.summary ?? null;
     const clients = ctx.clients.length;
-    check.resolve(true);
+    const mic = { permission: 'prompt', devices: [], hold: deferred() };
+    installMicrophone(ctx.window, mic);
+    await ctx.click(ctx.ui.transportBtn);
     await drain();
-    const afterCheck = {
+    await ctx.click(ctx.ui.transportBtn);
+    await drain();
+    const waiting = { take: ctx.hooks.take().kind, newClients: ctx.clients.length - clients };
+    mic.hold.resolve();
+    await drain();
+    const allowed = {
       take: ctx.hooks.take().kind,
       newClients: ctx.clients.length - clients,
-      card: card(ctx.ui)?.summary ?? null,
+      card: card(ctx.ui),
     };
-    watcherFor(ctx, 'job-new').onEvent({ type: 'done' });
-    await drain();
-    const afterDone = { take: ctx.hooks.take().kind, card: card(ctx.ui) };
     closeWindow(ctx.window);
-    return { afterCheck, afterDone };
+    return { before, waiting, allowed };
   },
 
   // Dismiss before done: Practice reads nothing for the take.

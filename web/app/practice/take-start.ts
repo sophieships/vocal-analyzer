@@ -1,7 +1,6 @@
 /*
- * The start of a take: Start's download question, the frozen take context and its bands, the
- * realtime client's callbacks for one startup, and the take writer the startup opens before
- * capture begins.
+ * The start of a take: the frozen take context and its bands, the realtime client's callbacks for
+ * one startup, and the take writer the startup opens before capture begins.
  */
 import type { Contracts } from '../application/contracts';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from '../practice-take-log';
@@ -9,7 +8,6 @@ import { prefs as P } from '../prefs';
 import { MicrophoneError } from '../microphone-access';
 import { realtimeClient, type RealtimeCallbacks } from '../realtime-client';
 import { exerciseName } from '../recordings-format';
-import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import * as SP from '../session-plan-logic';
 import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
@@ -37,7 +35,6 @@ import {
 } from './take-machine';
 import {
   clearSessionPanel,
-  confirmPracticeDownload,
   deleteHeldJob,
   resetTransport,
   showGauges,
@@ -98,66 +95,23 @@ export async function freezeTake(surface: PracticeSurface) {
   renderGoalBand(state, ui);
 }
 
-// The first take on a device downloads the analyzer, so Start asks first. Once the
-// download finishes the same Start goes on, while Practice is still on screen (SYSTEM-STATES.md
-// §4); Not now or a download given up leaves Practice Ready. The download also builds an
-// exercise list that needs the runtime. Then the microphone: the first use explains it before
-// the browser asks. The press of Start takes the saved take's notice off the page for good, so no
-// result of its analysis shows during these questions or the take. A newer press replaces one
-// still waiting on the check or the microphone, so a take run and saved meanwhile is not followed
-// by a second take nobody asked for, with the newer Save's notice still up.
-let waitingForDownload = false;
+// Start goes straight to the microphone: the live gauges run on the live core the page ships
+// with, so a take needs no analyzer download, and Save asks for it (recap-decision.ts). The first
+// use of the microphone explains it before the browser asks. The press of Start takes the saved
+// take's notice off the page for good, so no result of its analysis shows during that question or
+// the take. A newer press replaces one still waiting on the microphone, so a take run and saved
+// meanwhile is not followed by a second take nobody asked for, with the newer Save's notice still up.
 let presses = 0;
 export function start(surface: PracticeSurface) {
-  const { state, ui } = surface;
-  if (waitingForDownload || takeBusy(state) || !realtimeClient || registry.transportLocked(state))
-    return;
+  const { state } = surface;
+  if (takeBusy(state) || !realtimeClient || registry.transportLocked(state)) return;
   const press = ++presses;
   dismissSavedNotice();
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  runtimeUsableWithoutAsking()
-    .then(
-      function (usable) {
-        if (usable) return true;
-        // A Start pressed while this one waits adds nothing; this one goes on after the download.
-        if (waitingForDownload) return false;
-        waitingForDownload = true;
-        return confirmPracticeDownload(ui)
-          .then(function (agreed) {
-            if (!agreed) return false;
-            if (
-              window.location.hash === '#practice' &&
-              !takeBusy(state) &&
-              !registry.transportLocked(state)
-            )
-              return true;
-            void surface.library.loadExercises();
-            return false;
-          })
-          .finally(function () {
-            waitingForDownload = false;
-          });
-      },
-      function (err) {
-        surface.setStatus('The analyzer could not be checked: ' + errorMessage(err));
-        return false;
-      }
-    )
-    .then(function (go) {
-      if (!go || press !== presses) return;
-      return surface.microphone
-        .ready(opener)
-        .then(
-          function (allowed) {
-            if (allowed && press === presses) startTake(surface);
-          },
-          function (err) {
-            surface.setStatus(errorMessage(err));
-          }
-        )
-        .finally(function () {
-          void surface.library.loadExercises();
-        });
+  surface.microphone
+    .ready(opener)
+    .then(function (allowed) {
+      if (allowed && press === presses) startTake(surface);
     })
     .catch(function (err) {
       surface.setStatus(errorMessage(err));
