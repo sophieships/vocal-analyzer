@@ -26,7 +26,7 @@ def test_editable_checkout_reports_its_git_head():
 
     assert installed_runtime.runtime_descriptor() == {
         "kind": "installed",
-        "package_version": "0.2.0",
+        "package_version": "0.3.0",
         "revision": head,
         "revision_source": "git",
     }

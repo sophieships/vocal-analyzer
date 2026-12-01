@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 (2026-12-01)
 
 Everything since the `v0.2.0` release. The headline is a
 full front-end redesign into four hash-routed surfaces, a coached practice
