@@ -54,14 +54,17 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     const request = ++exercisesRequest;
     if (fullReloadInFlight) keepPlan = false;
     fullReloadInFlight = !keepPlan;
-    // With saved recordings on a device without the runtime, the list needs the
-    // runtime download, so it stays empty until Save's consent downloads it.
+    // With saved recordings on a device without the runtime, the list needs the runtime
+    // download: until Save or the picker's button downloads it, the picker offers the download.
+    let needsAnalyzer = false;
     exercisesLatest = application
-      .getExercises(function () {
-        return host.runtimeUsable();
+      .getExercises(async function () {
+        needsAnalyzer = !(await host.runtimeUsable());
+        return !needsAnalyzer;
       })
       .then(function (data): Promise<void> | void {
         if (request !== exercisesRequest) return exercisesLatest;
+        offerAnalyzer(false);
         fullReloadInFlight = false;
         state.exercisesLoading = false;
         state.libraryProfile = structuredClone(data.profile);
@@ -104,9 +107,16 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
         fullReloadInFlight = false;
         state.exercisesLoaded = false;
         state.exercisesLoading = false;
-        console.warn('Practice exercise list failed; free practice only until it loads.', err);
+        // A list already shown stays, so only a page that never had one offers the download.
+        if (needsAnalyzer) offerAnalyzer(state.libraryProfile === null);
+        else console.warn('Practice exercise list failed; free practice only until it loads.', err);
       });
     return exercisesLatest;
+  }
+
+  function offerAnalyzer(shown: boolean) {
+    ui.analyzerCaption.hidden = !shown;
+    ui.analyzerBtn.hidden = !shown;
   }
 
   // A goal changed in Settings needs the new list, but swapping it under a take

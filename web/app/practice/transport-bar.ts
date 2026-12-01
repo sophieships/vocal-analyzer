@@ -8,7 +8,7 @@ import { icon } from '../components/icons';
 import { transport } from '../components/transport';
 import { phoneLayout } from '../phone-layout';
 import { clock } from '../recordings-format';
-import { el } from '../shared/dom-helpers';
+import { el, errorMessage } from '../shared/dom-helpers';
 import { blindForStageChip, FEEDBACK_CHOICES } from './feedback-fading';
 import { liveResonanceTierChip } from './gauge-defs';
 import { choiceChip, runningHeader } from './practice-controls';
@@ -22,7 +22,7 @@ import {
 import { openSessionSheet } from './session-sheet';
 import type { PracticeSurface } from './surface';
 import { start } from './take-start';
-import { segmentAction, stop } from './transport';
+import { confirmPracticeDownload, segmentAction, stop } from './transport';
 import { syncTransportStatus } from './transport-status';
 import { openTakeSettings } from './take-settings';
 import { recapPending, takeBusy, takeLive } from './take-machine';
@@ -128,6 +128,20 @@ export function buildSessionControls(surface: PracticeSurface) {
     },
   });
   ui.sessionEntryBtn.hidden = true;
+  ui.analyzerCaption = el('p', {
+    class: 'va-caption',
+    text: ANALYZER_FOR_EXERCISES,
+    attrs: { hidden: '' },
+  });
+  ui.analyzerBtn = button({
+    label: 'Download the analyzer',
+    kind: 'secondary',
+    dense: true,
+    onPress: function () {
+      void downloadForExercises(surface);
+    },
+  });
+  ui.analyzerBtn.hidden = true;
   ui.stageCaption = el('p', { class: 'va-caption', attrs: { hidden: '' } });
   const open = function (opener: HTMLElement) {
     openSessionSheet(surface, opener);
@@ -164,8 +178,37 @@ export function buildSessionControls(surface: PracticeSurface) {
       }),
       ui.stageCaption,
       ui.sessionEntryBtn,
+      ui.analyzerCaption,
+      ui.analyzerBtn,
     ],
   });
+}
+
+const ANALYZER_FOR_EXERCISES =
+  "Exercises and today's session come from your recordings and need the analyzer.";
+
+// The button under the picker while the exercise list waits for the analyzer. It asks like Save;
+// once the download ends the list loads and today's session entry takes the button's place and
+// its focus. Not now leaves the button focused, and a failed size read says why in its caption.
+async function downloadForExercises(surface: PracticeSurface) {
+  const { ui } = surface;
+  ui.analyzerCaption.textContent = ANALYZER_FOR_EXERCISES;
+  let agreed: boolean;
+  try {
+    agreed = await confirmPracticeDownload(ui);
+  } catch (error) {
+    ui.analyzerCaption.textContent = "Couldn't check the analyzer: " + errorMessage(error);
+    ui.analyzerBtn.focus();
+    return;
+  }
+  if (!agreed) {
+    ui.analyzerBtn.focus();
+    return;
+  }
+  const focused = document.activeElement;
+  await surface.library.reloadExercisesAfterTake();
+  const unmoved = document.activeElement === focused || document.activeElement === document.body;
+  if (ui.analyzerBtn.hidden && !ui.sessionEntryBtn.hidden && unmoved) ui.sessionEntryBtn.focus();
 }
 
 // Previous, Next and Finish step a sequenced take; they sit under the gauge.

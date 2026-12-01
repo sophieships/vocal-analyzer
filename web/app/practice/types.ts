@@ -203,6 +203,9 @@ export interface PracticeUI {
   gaugePanel: HTMLDivElement;
   /** Free practice's entry to today's session. */
   sessionEntryBtn: HTMLButtonElement;
+  /** Shown in its place while the exercise list waits for the analyzer: why, and the button that asks. */
+  analyzerCaption: HTMLParagraphElement;
+  analyzerBtn: HTMLButtonElement;
   /** The guided session's block above the picker: the session header and the locked chip. */
   sessionBlock: HTMLDivElement;
   sessionHeader: ReturnType<typeof sessionHeader>;

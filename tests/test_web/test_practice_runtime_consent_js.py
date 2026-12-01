@@ -7,8 +7,8 @@ the download's notice follows it and the take is saved once the download
 finishes. A stopped download says where with Try again, a question open in
 Practice is the one Recordings waits on, Save asks again after Settings removed
 the runtime, and saved recordings that need the runtime for the exercise list
-wait for the download Save asks for. The take lifecycle is in
-``test_practice_flow_js.py``.
+wait for the download that Save or the picker's Download the analyzer asks for.
+The take lifecycle is in ``test_practice_flow_js.py``.
 """
 
 from __future__ import annotations
@@ -18,6 +18,10 @@ import pytest
 pytestmark = pytest.mark.xdist_group(name="practice_flow")
 
 DOWNLOADING = ["progress", "Downloading the analyzer", "0 of 22 MB", []]
+OFFER = [
+    "Exercises and today's session come from your recordings and need the analyzer.",
+    "Download the analyzer",
+]
 
 
 def test_start_begins_the_take_without_the_analyzer(flow) -> None:
@@ -213,12 +217,13 @@ def test_save_with_the_runtime_installed_does_not_ask(flow) -> None:
 
 def test_saved_recordings_without_the_runtime_wait_for_the_download_save_asks_for(flow) -> None:
     """With recordings on the device (a backup restore) and no runtime, opening
-    Practice asks nothing and offers free practice only, and Start begins the
-    take without asking. Save asks; "Not now" builds nothing and saves nothing;
-    agreeing builds the list from the saved recording once the download
-    finishes and saves the take."""
+    Practice asks nothing: it offers free practice and, under the picker, the
+    download. Start begins the take without asking. Save asks; "Not now" builds
+    nothing and saves nothing; agreeing builds the list from the saved
+    recording once the download finishes, which takes the offer away, and
+    saves the take."""
     case = flow["saved_recordings_wait_for_the_download_save_asks_for"]
-    assert case["opened"] == {"sheet": False, "libraries": [], "exercises": 0}
+    assert case["opened"] == {"sheet": False, "libraries": [], "exercises": 0, "offer": OFFER}
     assert case["started"] == {"sheets": 0, "clients": 1}
     assert case["saveAsked"] == {"sheets": 1, "records": 0, "analyses": 0}
     assert case["declined"] == {
@@ -228,4 +233,39 @@ def test_saved_recordings_without_the_runtime_wait_for_the_download_save_asks_fo
         "records": 0,
         "analyses": 0,
     }
-    assert case["agreed"] == {"libraries": [1], "exercises": 5, "records": 1, "analyses": 1}
+    assert case["agreed"] == {
+        "libraries": [1],
+        "exercises": 5,
+        "offer": None,
+        "records": 1,
+        "analyses": 1,
+    }
+
+
+def test_the_picker_offers_the_download_the_exercise_list_waits_for(flow) -> None:
+    """The picker's Download the analyzer asks with the consent sheet. A failed
+    size read puts the reason in the offer's caption and keeps the button
+    focused; Not now keeps the offer with its button focused and builds
+    nothing. After the download the list loads from the saved recording, the
+    offer goes, and today's session entry takes its place and the focus."""
+    case = flow["picker_offers_the_analyzer_download"]
+    assert case["offered"] == OFFER
+    assert case["failed"] == {
+        "sheet": False,
+        "offer": [
+            "Couldn't check the analyzer: Download size unavailable",
+            "Download the analyzer",
+        ],
+        "focused": True,
+    }
+    assert case["asked"] == {"title": "Download the analyzer to this browser?", "offer": OFFER}
+    assert case["declined"] == {"sheet": False, "offer": OFFER, "focused": True, "libraries": []}
+    assert case["downloading"] == {"notices": 1, "libraries": []}
+    assert case["agreed"] == {
+        "offer": None,
+        "libraries": [1],
+        "exercises": 5,
+        "entry": "Today's session is ready: Higher pitch",
+        "focused": True,
+        "downloads": 1,
+    }
