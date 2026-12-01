@@ -210,7 +210,7 @@ def test_a_record_lists_the_newest_analysis_made_for_its_id(client, tmp_path, mo
 
 def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monkeypatch):
     """A retried Save (lost POST response) re-sends the same client-minted
-    record_id; the second POST must no-op, leaving exactly one row (#341)."""
+    record_id; the second POST must no-op, leaving exactly one row."""
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
         lambda: tmp_path / "practice.db",

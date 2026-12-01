@@ -1,4 +1,4 @@
-// jsdom cases for the Recordings reading as one state machine (#1401): which recording is open,
+// jsdom cases for the Recordings reading as one state machine: which recording is open,
 // its audio, the re-analysis it follows and the address that names it, as the person switches
 // rows, goes Back, opens Compare, re-analyzes and deletes, driven through the booted shell.
 //

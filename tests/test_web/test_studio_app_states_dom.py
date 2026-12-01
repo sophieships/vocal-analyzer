@@ -1,5 +1,5 @@
-"""What the Studio shows while it works and when something fails (#1082): a followed upload, a
-failed job, the open reading's states and the URL a re-analysis leaves (#1267), driven through
+"""What the Studio shows while it works and when something fails: a followed upload, a
+failed job, the open reading's states and the URL a re-analysis leaves, driven through
 the booted shell by ``tests/web_golden/studio_app_states.mjs``. The analyzer download question
 is in ``test_studio_runtime_consent_dom.py``."""
 

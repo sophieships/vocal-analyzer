@@ -33,9 +33,9 @@ def is_formant_within_ceiling(value: float, ceiling_hz: float) -> bool:
     resolves formant candidates up to that ceiling, so a value above the
     ceiling is physically impossible; values at or below it are accepted (the
     inclusive boundary is deliberate). At least one Linux CI Praat build has
-    emitted out-of-band frequencies — issue #421, where a per-vowel median
+    emitted out-of-band frequencies — in one case a per-vowel median
     came back as 14050.9 Hz under a corridor ceiling of at most 6.5 kHz (root
-    cause still under investigation there). Treat such readings like a NaN so
+    cause still unknown). Treat such readings like a NaN so
     spurious out-of-band samples cannot dominate a formant median.
 
     ``math.isfinite`` also rejects ``inf``/``-inf`` (stricter than a bare
@@ -47,7 +47,7 @@ def is_formant_within_ceiling(value: float, ceiling_hz: float) -> bool:
 def is_out_of_band_formant(value: float, ceiling_hz: float) -> bool:
     """True if a reading is a real frequency above the ceiling (impossible).
 
-    Distinguishes the #421 out-of-band case from an ordinary undefined (NaN)
+    Distinguishes the out-of-band case from an ordinary undefined (NaN)
     reading so callers can count and warn on only the anomalous drops — an
     undefined formant is routine, an above-ceiling one signals a defective
     engine build.
@@ -65,8 +65,8 @@ class PreparedFormantAnalysis:
     # ``max_formant`` or the pitch heuristic leaves it False.
     ceiling_search_ran: bool = False
     reduced_order_search_ran: bool = False
-    # The four-formant refit at the same ceiling whose F4 replaces ``formant``'s F4
-    # (#1351); None when the search adopted no refit.
+    # The four-formant refit at the same ceiling whose F4 replaces ``formant``'s F4;
+    # None when the search adopted no refit.
     f4_formant: parselmouth.Formant | None = None
 
     def __post_init__(self) -> None:
@@ -134,19 +134,19 @@ def _select_formant_analysis_corridor(
     identity-continuity cost (``formant_scoring.FORMANT_IDENTITY_WEIGHT``) against the
     consensus of the plausible coarse candidates' track medians, plus a
     bandwidth cost (``formant_scoring.FORMANT_BANDWIDTH_WEIGHT``) for an F1-F3 slot filled by a
-    broad surplus pole (#749). If the original order's coarse winner has an
+    broad surplus pole. If the original order's coarse winner has an
     F1-F3 bandwidth above the existing limit, the search also evaluates one
     fewer pole pair. Each order refines against its own coarse consensus and
     retains all its candidates. Final identity costs use each candidate's own
     order's plausible coarse consensus. Candidates that fail
-    ``formant_scoring._is_plausible_track`` are excluded from ranking (#476, #421). If no
+    ``formant_scoring._is_plausible_track`` are excluded from ranking. If no
     scored candidate is plausible, the search ranks all of them by roughness
     alone and logs a warning rather than failing. Candidates are ranked by
     ``(cost, grid index, descending model order)``, so an exact tie resolves to
     the lower ceiling and then the original order. A plausible five-formant
     winner that ``formant_scoring._has_broad_f4`` flags is refit with four formants
     at that ceiling. When ``formant_scoring._adopt_f4_refit`` accepts the refit, it
-    supplies F4 and the winner supplies everything else (#1351).
+    supplies F4 and the winner supplies everything else.
     """
     scored: dict[tuple[int, int], formant_scoring._CorridorCandidate | None] = {}
     consensus_by_order: dict[int, formant_scoring.FormantMedians | None] = {}

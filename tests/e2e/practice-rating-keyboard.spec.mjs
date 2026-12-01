@@ -1,4 +1,4 @@
-// The Practice recap's Rating by keyboard alone (#949, #1084): the arrow keys move the choice
+// The Practice recap's Rating by keyboard alone: the arrow keys move the choice
 // through all five ratings with a visible focus ring and show no number; Enter, or Tab out of the
 // group, rates the take, and Skip to the numbers is reached with Tab and pressed with Enter.
 // Before either, no number from the take is in the page or the accessibility tree. The chosen
@@ -64,7 +64,7 @@ async function accessibleNames(page) {
 }
 
 // The take's percentages and Hz values: the text of the recap, which holds none of them from Stop
-// until the rating or Skip (#953). Text under aria-hidden, such as a band-scale's edge numbers, is
+// until the rating or Skip. Text under aria-hidden, such as a band-scale's edge numbers, is
 // never read, so it is left out: the band's edges are known before the take and the target line
 // already says them.
 async function takeValues(page) {
@@ -131,8 +131,8 @@ for (const theme of ['light', 'dark'])
     await expect(numbers(page)).toHaveCount(0);
   });
 
-// Forced colors drop the fill and the inset ring, so the choice needs a system-color cue there
-// (#1012): a Highlight border, which leaves the outline to the focus ring.
+// Forced colors drop the fill and the inset ring, so the choice needs a system-color cue there:
+// a Highlight border, which leaves the outline to the focus ring.
 test('in forced colors the chosen rating has its own border and keeps the focus ring', async ({
   page,
 }) => {
@@ -180,7 +180,7 @@ test('arrow keys move the rating through all five with a visible focus ring, sho
 });
 
 // The scale's end words are drawn under the options, outside the radios, so the end radios carry
-// them in their names: a screen reader moving through the radios hears which end is which (#975).
+// them in their names: a screen reader moving through the radios hears which end is which.
 test('the first and last ratings are named with the ends of the scale', async ({ page }) => {
   const group = await stopATake(page);
   const radios = group.getByRole('radio');

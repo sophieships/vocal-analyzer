@@ -253,7 +253,7 @@ def test_reference_missing_required_parts(client, body):
 @pytest.mark.xfail(
     strict=True,
     raises=PinnedDefectError,
-    reason="contract-conformance accepts-invalid: practice numeric coercion; #1208",
+    reason="contract-conformance accepts-invalid: practice numeric coercion",
 )
 def test_pin_practice_scalar_types(client, field, value):
     check_case(
@@ -284,7 +284,7 @@ def test_practice_required_fields(client, body):
 @pytest.mark.xfail(
     strict=True,
     raises=PinnedDefectError,
-    reason="contract-conformance server-error: 256-byte upload filename returns500; #1209",
+    reason="contract-conformance server-error: 256-byte upload filename returns500",
 )
 def test_pin_reference_overlong_upload_filename(client):
     check_case(

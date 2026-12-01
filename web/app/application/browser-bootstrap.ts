@@ -293,7 +293,7 @@ export async function openBrowserContext(
           incompatible: capability.state === 'incompatible',
           unsupported: capability.state === 'unsupported',
           failed: capability.state === 'failed',
-          // No control names an enrolled reference for an analysis or Progress yet (#633, #1253), so
+          // No control names an enrolled reference for an analysis or Progress yet, so
           // Settings hides enrollment; stored references stay in the profile.
           references: false,
         },

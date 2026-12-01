@@ -1,4 +1,4 @@
-"""Behavioral DOM test for the Studio's notices and reading states (#1082).
+"""Behavioral DOM test for the Studio's notices and reading states.
 
 Drives ``web/app/studio/studio-notices.ts`` through ``tests/web_golden/studio_status.mjs``: the
 followed job and its phases, Cancel, the analyzer download, each failure code with Try again and

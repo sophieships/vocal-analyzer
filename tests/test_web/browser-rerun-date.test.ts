@@ -1,4 +1,4 @@
-// A re-analysis keeps the date of the take it re-ran (#1334), in the browser version.
+// A re-analysis keeps the date of the take it re-ran, in the browser version.
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { setup, terminal } from './browser-application-fixture';

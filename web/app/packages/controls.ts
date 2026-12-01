@@ -74,7 +74,7 @@ export function createPackageControls(options: PackageControlsOptions): {
         : `Downloaded ${formatBytes(value.receivedBytes)} of ${formatBytes(value.totalBytes)}`;
   };
   // A status read can finish after a later one that began after an install or removal; only the
-  // latest read may write, or the controls keep showing the state from before the change (#653).
+  // latest read may write, or the controls keep showing the state from before the change.
   let latestRefresh = 0;
   const refresh = async () => {
     const call = ++latestRefresh;

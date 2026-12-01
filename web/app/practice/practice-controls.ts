@@ -1,5 +1,5 @@
 /*
- * Practice's controls around the gauge (PRACTICE.md decisions 7 and 13; #1084 items 1 and 3): the
+ * Practice's controls around the gauge (PRACTICE.md decisions 7 and 13): the
  * Metric chip that chooses the live gauges and the Running header, where the exercise is a label (it cannot change mid-take) and the feedback chip is the
  * one control. A chip opens a sheet with one Segmented choice; choosing closes the sheet.
  */

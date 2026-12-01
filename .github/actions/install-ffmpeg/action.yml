@@ -5,7 +5,7 @@ runs:
   using: composite
   steps:
     # apt-get, because cache-apt-pkgs-action saved an empty cache on a pull request's first
-    # run and restored no ffmpeg binary on every later run (#1695).
+    # run and restored no ffmpeg binary on every later run.
     - name: Install ffmpeg
       if: runner.environment == 'github-hosted'
       shell: bash

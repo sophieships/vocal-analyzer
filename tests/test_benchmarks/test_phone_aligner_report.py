@@ -80,7 +80,7 @@ REPORT = {
 def test_the_report_has_one_row_per_candidate_transcript_and_group() -> None:
     lines = render(REPORT).splitlines()
 
-    assert lines[0] == "# Phone aligner measurement (#1236)"
+    assert lines[0] == "# Phone aligner measurement"
     assert lines[2] == (
         "40 LibriSpeech test-clean utterances, 4 speakers, 300.5 s; 7 word tokens outside "
         "CMUdict took the reference alignment's pronunciation."

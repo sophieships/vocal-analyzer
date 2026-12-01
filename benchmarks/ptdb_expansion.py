@@ -1,4 +1,4 @@
-"""PTDB-TUG expansion study across all 20 speakers, with EGG screening (#1367).
+"""PTDB-TUG expansion study across all 20 speakers, with EGG screening.
 
 Scores the analyzer pitch track on the committed row selection
 (``benchmarks.validation.ptdb_tug_rows``) with the gold-standard REF frame metrics

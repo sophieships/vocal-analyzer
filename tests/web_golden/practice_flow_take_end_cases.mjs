@@ -1,4 +1,4 @@
-// The end of a take as one outcome (#1414): a save that finishes after the finalization limit or
+// The end of a take as one outcome: a save that finishes after the finalization limit or
 // after a reported failure still reaches the open recap, and a Start in a hidden tab cancels the
 // startup. The first two run the real realtime client (practice_live_client.mjs).
 // tests/test_web/test_practice_take_end_js.py asserts on them.

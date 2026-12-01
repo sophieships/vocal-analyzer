@@ -140,7 +140,7 @@ function summaryTitle(doc) {
 }
 
 // Dropping several files on Studio while a reading is open uploads them as rows
-// and leaves the reading open at its own address (#1405, hazard 14).
+// and leaves the reading open at its own address.
 async function uploadKeepsOpenReading() {
   const server = new FakeServer(TWO);
   numberedJobs(server);
@@ -159,7 +159,7 @@ async function uploadKeepsOpenReading() {
 }
 
 // Two files with the same name and size are two uploads: two rows while they
-// upload and after the server answers, and a summary counting both (#1405, hazard 16).
+// upload and after the server answers, and a summary counting both.
 async function sameNameFilesKeepTheirOwnRows() {
   const server = new FakeServer(TWO);
   const answers = [];
@@ -202,7 +202,7 @@ async function sameNameFilesKeepTheirOwnRows() {
   assert.strictEqual(summaryTitle(doc), '2 of 2 analyzed.');
 }
 
-// Files added while a batch runs join it: one summary counts all of them (#1405, hazard 17).
+// Files added while a batch runs join it: one summary counts all of them.
 async function secondBatchJoinsRunningOne() {
   const server = new FakeServer(TWO);
   numberedJobs(server);
@@ -229,7 +229,7 @@ async function secondBatchJoinsRunningOne() {
 }
 
 // One file's upload whose event stream runs out of reconnects while the analyzer finishes:
-// the page asks the job's status once and opens the finished recording (#1406).
+// the page asks the job's status once and opens the finished recording.
 async function lostStreamOpensFinishedUpload() {
   const server = new FakeServer(TWO);
   let answer = () => {};
@@ -271,7 +271,7 @@ function rowNames(doc) {
   );
 }
 
-// A re-analysis of s1 keeps s1's one row in the library: its job draws no row of its own (#1406).
+// A re-analysis of s1 keeps s1's one row in the library: its job draws no row of its own.
 async function reanalysisDrawsNoSecondRow() {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path) => {

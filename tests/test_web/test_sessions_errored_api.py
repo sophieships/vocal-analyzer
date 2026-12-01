@@ -13,7 +13,7 @@ from vocal_analyzer.web import analysis_runtime
 
 def test_sessions_endpoint_surfaces_errored_jobs_separately(client):
     """Errored analyses ride in an additive `errored` array — never mixed into
-    `items` — carrying the failure message and audio availability (#348)."""
+    `items` — carrying the failure message and audio availability."""
     _seed_job(
         "done-1",
         status="done",

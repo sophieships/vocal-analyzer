@@ -36,7 +36,7 @@ def _extract_class_source(source: str, class_name: str) -> str:
 def test_audio_load_error_preserves_format_specific_message_across_teardown() -> None:
     """Real media errors must not be mis-labeled as timeouts after teardown.
 
-    Regression for PR #89 second-review Important #1: the onError handler
+    Regression: the onError handler
     calls removeAttribute('src') + load() to detach the in-flight request
     before rejecting. But per HTML spec, load() resets the media element's
     error state to null, so reading this._audio.error AFTER teardown
@@ -143,7 +143,7 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
     assert "format is not supported" in result["message"], (
         f"Expected format-specific error message but got: {result['message']!r}. "
         "This indicates _formatMediaError() was called AFTER teardown reset "
-        "the error state — the regression from PR #89 second review."
+        "the error state."
     )
     assert "unsupported codec" in result["message"], (
         "Expected the MediaError.message detail to be preserved in the rejection."

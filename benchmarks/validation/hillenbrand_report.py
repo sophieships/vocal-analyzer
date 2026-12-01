@@ -130,7 +130,7 @@ def _f4_and_ceiling_tables(results: list[TokenResult]) -> list[str]:
     cohorts = {"all": results, **{g: [row for row in results if row.group == g] for g in GROUPS}}
     cohorts = {group: rows for group, rows in cohorts.items() if rows}
     lines = [
-        "## Saved F4 and broad-pole diagnostic (#1357)",
+        "## Saved F4 and broad-pole diagnostic",
         "",
         "| Cohort | Tokens | F4 labels | Compared | Median signed error (Hz) |"
         " Median abs. error (Hz) | B4 >600 Hz | F4-F3 <=400 Hz | F4 low | F5 matches |"
@@ -204,11 +204,11 @@ missing / within tolerance (%). Estimate missing uses labeled tokens as the deno
 Error and tolerance rates use pairs with both measurements present. The descriptive limit is
 the larger of 80/120/150 Hz or 3% for F1/F2/F3, and the larger of 180 Hz or 4% for F4.
 
-For #1357, the median candidate screen uses whole-recording medians. The judge-window check
-requires B4 of at least 900 Hz, low F4, F5 within the F4 tolerance and F3 within its own
-tolerance at the same voiced time. A window is evaluable when it has both reference labels
-and at least one voiced time with all four track values. The ceiling comparison computes MAE
-on matched tokens and missing rates over all F4 labels. `tokens.csv` carries token diagnostics.
+For the broad-pole diagnostic, the median candidate screen uses whole-recording medians. The
+judge-window check requires B4 of at least 900 Hz, low F4, F5 within the F4 tolerance and F3 within
+its own tolerance at the same voiced time. A window is evaluable when it has both reference labels
+and at least one voiced time with all four track values. The ceiling comparison computes MAE on
+matched tokens and missing rates over all F4 labels. `tokens.csv` carries token diagnostics.
 """
     return "\n".join([introduction, *_error_tables(results), *_f4_and_ceiling_tables(results), ""])
 

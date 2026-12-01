@@ -1,4 +1,4 @@
-// The client's half of one outcome per take (#1414): it reports how the take ended and leaves the
+// The client's half of one outcome per take: it reports how the take ended and leaves the
 // finalization limit to Practice, so a save that finishes late still reports its held job.
 import assert from 'node:assert/strict';
 import test from 'node:test';

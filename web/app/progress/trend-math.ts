@@ -175,7 +175,7 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
 // per cluster (a practice session), plotting the session's median pitch on
 // the pitch (f0) channel. Pitch is the only channel with a practice
 // equivalent: live resonance comes from a different estimator than the
-// analyzed series and is not yet comparable to it or its band (#561), so
+// analyzed series and is not yet comparable to it or its band, so
 // every other field yields no series (the chart shows the analyzed line).
 // Clusters without a median pitch are dropped rather than plotted as zero,
 // and the points come out oldest -> newest to match the analyzed series.

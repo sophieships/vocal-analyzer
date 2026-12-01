@@ -319,7 +319,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
   closeInterruption();
   syncTransport(surface);
   // On a phone Start sits at the end of the page; the take runs with the gauge on the first
-  // screen (#678), so the page goes back to the top.
+  // screen, so the page goes back to the top.
   if (window.matchMedia?.('(max-width: 639px)').matches) window.scrollTo({ top: 0 });
   // Lock the exercise pick with the button: a pick landing inside the startup would relabel a
   // take the server armed for the old exercise.

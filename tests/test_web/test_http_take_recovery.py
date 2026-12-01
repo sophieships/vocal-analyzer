@@ -1,4 +1,4 @@
-"""A recovered Practice take saved through the HTTP operations against the FastAPI app (#948).
+"""A recovered Practice take saved through the HTTP operations against the FastAPI app.
 
 The TypeScript recovery and HTTP adapter run under tsx and reach the app through a local
 HTTP server that hands each request to the ``client`` fixture's TestClient, so the app runs

@@ -1,4 +1,4 @@
-"""Behavioral DOM test for the Studio library's failed rows (#348).
+"""Behavioral DOM test for the Studio library's failed rows.
 
 An analysis that errors server-side used to be invisible: the page's inflight map is
 page-session-only and the done-list excludes it. studio-library.ts renders

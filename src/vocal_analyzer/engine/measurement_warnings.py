@@ -63,7 +63,7 @@ def build_measurement_warnings(
     # message ranks measurements by how much a noisy recording is likely
     # to bias each one — pitch most robust, whole-recording formants and
     # the resonance proxy cautionary, voice quality and HNR the most
-    # biased. Per #74 this is informational only, never gates any metric.
+    # biased. It is informational only and never gates any metric.
     if estimated_snr_db is not None and estimated_snr_db < SNR_WARNING_THRESHOLD_DB:
         warnings.append(
             f"{opening['low_snr']} (signal-to-noise ratio about {estimated_snr_db:.0f} dB). "

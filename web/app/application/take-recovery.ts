@@ -120,7 +120,7 @@ export function createTakeRecovery(
       // The record's analysis is the newest one made for its id.
       if (practice.session_id === jobId)
         return (await submitPracticeAnalysis(application!, jobId)).linked ? practice : null;
-      // The held analysis carries no record id (held before #961), so a new upload, which does, is the record's.
+      // The held analysis carries no record id (held before analyses recorded their practice record), so a new upload, which does, is the record's.
       if (!practice.session_id) return null;
       // The record has another analysis of this take, so the held one is not needed.
       await deleteAnalysis(jobId);

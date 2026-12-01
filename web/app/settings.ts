@@ -388,7 +388,7 @@ async function load(call: number) {
     });
     const deviceLoaded = state.environment === 'browser' ? loadDevice() : undefined;
     // The browser build reports speaker_similarity.references false until a control names an
-    // enrolled reference for an analysis or Progress (#633, #1253); the installed app omits it.
+    // enrolled reference for an analysis or Progress; the installed app omits it.
     showReferences(cfg.capabilities?.speaker_similarity?.references !== false);
     state.supportedWhisperModels =
       Array.isArray(cfg.supported_models) && cfg.supported_models.length

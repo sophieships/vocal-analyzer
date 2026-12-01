@@ -140,7 +140,7 @@ def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
     """A retried Save (same client-minted record_id) must not duplicate the row.
 
     The store no-ops on the second append and returns the already-stored record,
-    so one row survives — the server-side source of truth for #341 idempotency.
+    so one row survives — the server-side source of truth for idempotent record writes.
     """
     path = tmp_path / "practice.db"
     first, _ = append_practice_record(

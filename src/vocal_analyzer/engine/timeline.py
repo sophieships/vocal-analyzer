@@ -190,9 +190,9 @@ def _extract_formant_tracks(
 ) -> list[tuple[float, float | None, float | None, float | None]]:
     """Extract (time, f1, f2, f3) tuples from formant analysis.
 
-    ``voiced_times`` is required (see issue #83). Pass ``np.array([])`` to
-    indicate "no voiced frames in this recording" — every track row will
-    be gated to None.
+    ``voiced_times`` is required: ``None`` would silently disable voicing gating. Pass
+    ``np.array([])`` to indicate "no voiced frames in this recording" — every track row will be
+    gated to None.
     """
     validate_voiced_times(voiced_times)
     tracks: list[tuple[float, float | None, float | None, float | None]] = []

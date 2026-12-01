@@ -232,7 +232,7 @@ def test_live_tolerance_covers_frame_spread_on_klattwerk_vowels():
 
 
 def test_live_dispersion_moves_with_pitch_when_formants_are_fixed():
-    """Diagnostic for the live snapshot reference (#925): the shipped filter does not give the
+    """Diagnostic for the live snapshot reference: the shipped filter does not give the
     same bias at another pitch, so Practice asks for the same vowel at a similar pitch. The
     values pin the shipped filter's known behavior; they are not the desired reading, which
     is 982.5 Hz at every pitch (the narrow filter's test below)."""
@@ -335,7 +335,7 @@ def test_narrow_filter_follows_a_formant_shift_the_shipped_filter_reverses():
 
 
 def test_narrow_filter_holds_dispersion_across_pitch_when_formants_are_fixed():
-    """The #925 case under the experimental narrow filter: the configured spacing is 982.5 Hz
+    """The same case under the experimental narrow filter: the configured spacing is 982.5 Hz
     at every pitch, and the reading stays within 30 Hz of it from 110 to 215 Hz, where the
     shipped filter swings 293 Hz (its test above). 30 Hz is under the 46 Hz configured step of
     the Case A pair and a tenth of that swing; it is a diagnostic bound, not a calibration."""

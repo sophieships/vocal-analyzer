@@ -134,7 +134,7 @@ class TranscriptResult:
 
     The one transcript shape every transcription backend produces: the installed app's
     faster-whisper and mlx, and the browser's whisper.cpp candidate, which no build enables
-    until #1255 admits it. ``model_name``, ``backend_name`` and ``method_version`` (the
+    until it is qualified. ``model_name``, ``backend_name`` and ``method_version`` (the
     backend's entry in ``TRANSCRIPTION_METHOD_VERSIONS``) identify how the words were made;
     ``language`` is the Whisper language code they were decoded in. ``backend_name`` is None
     for the person's edited words; ``language`` and ``method_version`` are None for those and

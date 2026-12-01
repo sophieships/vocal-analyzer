@@ -1,7 +1,7 @@
 import { transcription_method_versions as methodVersions } from '../application/catalog.json';
 import { validate, type Contracts } from '../application/contracts';
 
-/** The pinned whisper.cpp candidate. No build enables it until #1255 admits it (`state`). */
+/** The pinned whisper.cpp candidate. No build enables it until it is qualified (`state`). */
 export const TRANSCRIPTION_CANDIDATE = {
   backend: 'whisper.cpp',
   runtimeRevision: 'a8d002cfd879315632a579e73f0148d06959de36',

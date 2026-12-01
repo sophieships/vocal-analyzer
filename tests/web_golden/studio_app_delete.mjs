@@ -1,8 +1,8 @@
-// jsdom cases for deleting from the Recordings page (LIBRARY.md; #347, #906), driven
+// jsdom cases for deleting from the Recordings page (LIBRARY.md), driven
 // through the booted shell: a row's trash asks with the delete prompt and then deletes at once
 // (the open session, an errored row, the only recording, a refused delete), while the Delete
 // recording of an entry Studio cannot show still acts behind the undo bar (Undo, pagehide). A
-// Practice take's delete takes its practice record and its unsaved take with it (#1275).
+// Practice take's delete takes its practice record and its unsaved take with it.
 //
 // Usage: node studio_app_delete.mjs <case>   (prints "OK" on success)
 
@@ -66,7 +66,7 @@ function deleteFromStandIn(doc) {
 
 // Deleting the open session from its row asks first; Delete closes the reading, drops the
 // row and sends DELETE at once, and the row stays gone even when the reconciling refresh
-// fails (#347, #906). No undo bar: the prompt said it can't be undone.
+// fails. No undo bar: the prompt said it can't be undone.
 async function deleteOpenSession() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);

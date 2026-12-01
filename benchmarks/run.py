@@ -64,7 +64,7 @@ logger = logging.getLogger(__name__)
 # so the baselines validate the rate production analyses at; normalize.py writes the
 # corpus at that rate and preprocessing then passes it through. Decision 3 of the
 # 2026-10-24 architecture design moved the benchmarks from 44.1 kHz with preprocessing
-# off to this configuration (#1030). The ceiling search stays off, unlike production.
+# off to this configuration. The ceiling search stays off, unlike production.
 BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(optimize_formant_ceiling=False)
 # The corridor-on leg overrides exactly one field, so a corridor-on/corridor-off
 # *config* delta is attributable to the corridor alone.

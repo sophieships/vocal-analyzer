@@ -1,4 +1,4 @@
-"""Vocadito solo-singing excerpts with musician-corrected F0 (#1378)."""
+"""Vocadito solo-singing excerpts with musician-corrected F0."""
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.validation import vocadito

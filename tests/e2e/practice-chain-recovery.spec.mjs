@@ -1,6 +1,6 @@
 // A vowel-chain take recovered after a reload saves the vowel, chain and step it started on, even
-// when the chain selection changed before Save (#925), and the saved take it was pinned against when
-// the pin matched that task (#1132). Chromium or Firefox supplies a fake microphone.
+// when the chain selection changed before Save, and the saved take it was pinned against when
+// the pin matched that task. Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import {

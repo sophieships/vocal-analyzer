@@ -55,7 +55,7 @@ export async function jobRows(jobs: ReadStore<StoredJob | null>): Promise<Stored
   return (await request(jobs.getAll())).filter((row) => row !== null);
 }
 /**
- * Version 6 indexes each analysis by the practice record it was made for (#961): a job by its input's
+ * Version 6 indexes each analysis by the practice record it was made for: a job by its input's
  * `record_id`, a session by `recordId`. This pass fills those fields: a session takes its job's record
  * id, and an analysis an older practice record names by `session_id` takes that record's id when it
  * has none.

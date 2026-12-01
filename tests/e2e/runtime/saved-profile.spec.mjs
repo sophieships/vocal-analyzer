@@ -1,4 +1,4 @@
-// #1035 case (a), the browser half of ADR 0010: a saved report is presented under the current
+// The browser half of ADR 0010: a saved report is presented under the current
 // bands after a target override changes. The installed half is
 // tests/test_web/test_saved_report_profile_api.py.
 import { expect, test } from '../fixtures.mjs';

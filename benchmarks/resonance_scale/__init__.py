@@ -1,1 +1,1 @@
-"""The template set behind the resonance scale factor (#1477) and the speech it is trained on."""
+"""The template set behind the resonance scale factor and the speech it is trained on."""

@@ -1,5 +1,5 @@
 /*
- * The pitch gauge's band line (PRACTICE.md, Idle; #1084 item 1): "Your band 165–255 Hz" with
+ * The pitch gauge's band line (PRACTICE.md, Idle): "Your band 165–255 Hz" with
  * Edit (Settings) at rest; while a take waits for a voice it shows without Edit. A custom band
  * says so. The bands themselves never derive from a single reading.
  */

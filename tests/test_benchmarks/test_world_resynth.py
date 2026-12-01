@@ -1,4 +1,4 @@
-"""Tests for the WORLD imposed-F0 generator and its pitch scoring (#1378)."""
+"""Tests for the WORLD imposed-F0 generator and its pitch scoring."""
 
 from __future__ import annotations
 

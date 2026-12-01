@@ -135,7 +135,7 @@ target = 0
 due = 2026-12-06
 pace_start = { date = 2026-11-29, value = 75 }
 
-# Native dialogs supply their own semantics (#1711).
+# Native dialogs supply their own semantics.
 [metrics.metric."web.dialog_roles"]
 tool = "pattern"
 paths = ["web/app", "src/vocal_analyzer/web/static"]
@@ -151,7 +151,7 @@ target = 0
 due = 2026-12-13
 pace_start = { date = 2026-11-29, value = 1 }
 
-# Options passed through a variable count until the signal property is inlined (#1711).
+# Options passed through a variable count until the signal property is inlined.
 [metrics.metric."web.listeners_without_signal"]
 tool = "pattern"
 paths = ["web/app"]
@@ -176,7 +176,7 @@ target = 0
 due = 2027-01-15
 pace_start = { date = 2026-11-29, value = 159 }
 
-# Count object and string patch targets, assignments, and patches through resource aliases (#1655).
+# Count object and string patch targets, assignments, and patches through resource aliases.
 [metrics.metric."web.private_analysis_runtime_patches"]
 tool = "pattern"
 paths = ["tests", "benchmarks"]

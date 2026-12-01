@@ -172,7 +172,7 @@ async function readingWithoutAnalysis() {
 }
 
 // Re-analyze saves a new recording, n1, in s1's place. When it finishes, the URL names n1 in
-// place of s1 without a new history entry, n1's row is the open one, and a reload opens n1 (#1267).
+// place of s1 without a new history entry, n1's row is the open one, and a reload opens n1.
 async function rerunUrlFollowsTheNewRecording() {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path) => {

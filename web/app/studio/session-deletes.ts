@@ -7,7 +7,7 @@ import { errorMessage } from '../shared/dom-helpers';
  * sends the delete at once. A failed analysis's notice and an Empty state's Delete recording act
  * at once behind the 8 s Undo bar (pending-deletes.ts). Every delete closes the reading or the
  * comparison that shows the recording.
- * A Practice take goes with its practice record and the record's take-log rows (#1275).
+ * A Practice take goes with its practice record and the record's take-log rows.
  */
 
 interface DeleteHost {

@@ -111,7 +111,7 @@ def test_coerce_feature_value_keeps_explicit_missing_as_nan() -> None:
 
 
 def test_feature_vector_from_dict_rejects_boolean_value() -> None:
-    # Issue #284 names from_dict specifically: a boolean anywhere in the
+    # For from_dict specifically, a boolean anywhere in the
     # serialized values must be rejected end-to-end, not coerced to 0.0/1.0.
     payload = {
         "schema_version": FEATURE_SCHEMA_VERSION,

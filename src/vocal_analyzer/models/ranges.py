@@ -83,7 +83,7 @@ class MetricRanges:
                 measurement" placeholder is a different UX from a real
                 classification, and we can't make that policy decision
                 inside this function. This raise is the explicit
-                contract closing #53.
+                contract.
         """
         if value is None:
             raise TypeError(
@@ -138,8 +138,8 @@ PITCH_RANGES = MetricRanges(
 # perceptual validation than speaking F0, so treat this overlay as a
 # trend-tracking reference rather than a definitive perceptual result.
 #
-# Boundaries follow the 2026 scientific audit (§10) — "Option B" from
-# issue #75: round numbers centered on the audit's stated overlap
+# Boundaries follow the 2026 scientific audit (§10) — "Option B":
+# round numbers centered on the audit's stated overlap
 # region (~1050-1170 Hz), with the feminine onset at 1175 Hz aligning
 # with the audit's stated female central tendency of 1120-1210 Hz.
 # Per the audit:
@@ -150,7 +150,7 @@ PITCH_RANGES = MetricRanges(
 #   tendency ~1120-1210 Hz
 # - ~15% formant-frequency sex difference (Pisanski & Rendall 2011)
 #
-# The displayed floor stays at 990 Hz from V2 Phase 2; issue #75
+# The displayed floor stays at 990 Hz from V2 Phase 2; Option B
 # widened the androgynous overlap zone from 1050-1150 to 1100-1175 to
 # match the audit's overlap range.
 FORMANT_DISPERSION_RANGES = MetricRanges(

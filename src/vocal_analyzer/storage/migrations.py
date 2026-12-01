@@ -101,7 +101,7 @@ def _migration_1(conn: sqlite3.Connection) -> None:
 
 
 def _migration_2(conn: sqlite3.Connection) -> None:
-    """Index each analysis by the practice record it was made for (#961).
+    """Index each analysis by the practice record it was made for.
 
     The column is filled from ``input.record_id`` in ``jobs/<id>/job.json``; a
     blob that cannot be read leaves its row NULL until ``migrate --rebuild-index``.
@@ -136,7 +136,7 @@ def _migration_3(conn: sqlite3.Connection) -> None:
 
 
 def _migration_4(conn: sqlite3.Connection) -> None:
-    """Index each re-run by the session it re-analyzed (#1396).
+    """Index each re-run by the session it re-analyzed.
 
     The column is filled from ``input.rerun_of`` in ``jobs/<id>/job.json``; a blob
     that cannot be read leaves its row NULL until ``migrate --rebuild-index``.

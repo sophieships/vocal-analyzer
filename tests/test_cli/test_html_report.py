@@ -503,7 +503,7 @@ def test_html_contains_vowel_table_when_data_present():
     assert "close-front (ee, ih)" in html
 
 
-# ── show_classification hidden (GitHub #309) ────────────────────────────
+# ── show_classification hidden ────────────────────────────
 
 
 def test_html_hides_band_labels_when_classification_off() -> None:

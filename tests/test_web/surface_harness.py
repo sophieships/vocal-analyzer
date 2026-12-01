@@ -61,7 +61,7 @@ def render_all() -> dict[str, str]:
         raise AssertionError(f"no scenario fixtures found under {SCENARIO_DIR}")
     # --no-sparkplug: under CPU contention Node 24's V8 sometimes segfaults
     # (rc -11) in a major GC started from a Sparkplug baseline-code prologue
-    # (ClearStaleLeftTrimmedPointerVisitor, #736). Without the baseline tier
+    # (ClearStaleLeftTrimmedPointerVisitor). Without the baseline tier
     # that code path is never taken.
     argv = ["node", "--no-sparkplug", str(HARNESS_ENTRYPOINT)]
     try:

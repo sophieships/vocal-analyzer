@@ -2,7 +2,7 @@
 
 With Settings' resonance unit at cm the timeline converts every dispersion
 contour frame, the lane extent and its edge labels through settings-logic.ts
-`vtlCm`. The lane draws no resonance band (#520), in either unit. Instantiates
+`vtlCm`. The lane draws no resonance band, in either unit. Instantiates
 TimelineRenderer with canvas/window stubs (no jsdom: the lane is canvas drawing)
 and reads back the recorded draw calls. Skips without node.
 """
@@ -64,7 +64,7 @@ function laneEdges(tr) {
 }
 
 // A flip to cm repaints the loaded take with the lane's edge values in cm and the
-// contour at 17500 / 1000 Hz = 17.5 cm (#757); a resonance band among the targets
+// contour at 17500 / 1000 Hz = 17.5 cm; a resonance band among the targets
 // draws nothing on this lane. The renderer's preferences subscription is captured by
 // constructing it while the store's subscribe is replaced.
 let prefsCb = null;

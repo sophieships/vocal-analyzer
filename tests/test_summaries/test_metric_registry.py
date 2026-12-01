@@ -720,7 +720,7 @@ def test_explicit_goal_profile_param_overrides_result_profile():
     assert classes["formant_dispersion"] == ""
 
 
-# ── Coherence tile (#101) ────────────────────────────────────────────────────
+# ── Coherence tile ────────────────────────────────────────────────────
 
 
 def test_coherence_tile_omitted_when_result_has_no_record() -> None:

@@ -425,7 +425,7 @@ def test_frame_periodicity_is_zero_when_the_frame_cannot_hold_one_period() -> No
 def test_short_low_pitch_frames_select_period_peak(frequency_hz, phase, shape):
     """A 30 ms frame holds enough periods at these pitches for the period peak
     to clear the confidence floor, so the only thing that could reject them is
-    a boundary flank outranking that peak (#530). At 75-80 Hz the same window
+    a boundary flank outranking that peak. At 75-80 Hz the same window
     holds under 2.5 periods and the tapered correlation at that lag falls below
     the confidence floor on its own, which stays an honest rejection."""
     t = np.arange(480) / 16_000

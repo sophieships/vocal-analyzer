@@ -58,11 +58,11 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     # benchmark into a stability regression. Evidence stays in the stored
     # JSON for inspection; it just doesn't feed the CI compare.
     result.pop("metric_evidence", None)
-    # Same treatment for F0 / spectral-tilt coherence (#101): a descriptive
+    # Same treatment for F0 / spectral-tilt coherence: a descriptive
     # correlation cue whose score moves with small voice-quality variations
     # across runs. Stays in the stored JSON for inspection.
     result.pop("f0_tilt_coherence", None)
-    # Speaker similarity (#104) is explicitly capped at moderate confidence
+    # Speaker similarity is explicitly capped at moderate confidence
     # and carries the descriptive_cue reason token. It is a per-user cue
     # against a user-enrolled reference; different developer machines may
     # have different (or no) enrollments, so keeping it in the exact-row

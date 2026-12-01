@@ -2,7 +2,7 @@
 
 For every stratum in ``benchmarks.no_change_strata`` and every displayed metric, the run
 reports the standard error of measurement (SEM), the minimal detectable change (MDC95),
-paired differences and the between-speaker spread (#1376; statistics in
+paired differences and the between-speaker spread (statistics in
 ``benchmarks.no_change_stats``). Files are analyzed with the app's default
 ``AnalysisConfig``, not the pinned benchmark configuration. Per-file results are cached by
 audio hash and analysis method key, so a rerun or a resumed crash analyses only new files.

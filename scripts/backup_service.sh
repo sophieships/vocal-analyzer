@@ -7,7 +7,7 @@
 # Usage:  make service-backup
 #         scripts/backup_service.sh [DEST]
 #
-# No heredocs: see install_service.sh (#981).
+# No heredocs: see install_service.sh.
 set -euo pipefail
 
 PORT="${VOCAL_PORT:-8642}"

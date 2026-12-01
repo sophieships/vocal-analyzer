@@ -1,4 +1,4 @@
-// Studio on phones is two pages (#677, #1082): the library at #recordings, and the report of
+// Studio on phones is two pages: the library at #recordings, and the report of
 // #recordings/<session-id>. Opening a saved report runs the runtime's report presentation, so these
 // tests use a release whose fixture runtime has the stand-in Pyodide loader
 // (release-fixture.mjs), and seed the library by importing a backup in Settings. The library's

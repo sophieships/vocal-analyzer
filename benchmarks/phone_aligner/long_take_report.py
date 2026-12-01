@@ -128,7 +128,7 @@ def _pct(value: float | None) -> str:
 
 
 def render(report: dict[str, Any]) -> str:
-    lines = ["# CTC chunked model calls on long takes (#1530)", ""]
+    lines = ["# CTC chunked model calls on long takes", ""]
     lines += [
         "| Take | Vowels | Onset median / p90 / within 20 ms "
         "| Offset median / p90 / within 20 ms | Missing | No overlap |",

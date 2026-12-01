@@ -53,7 +53,7 @@ SUITE_NAMES: tuple[Suite, ...] = (
 # production default, but the benchmark runner pins it off so baselines stay
 # stable across corridor-code changes (the search itself is deterministic; it
 # just re-selects whenever the scoring changes). That left the ceiling search
-# with zero benchmark coverage (issue #452), so a run now also carries a corridor
+# with zero benchmark coverage, so a run now also carries a corridor
 # mode and each mode blesses its own baseline. "off" keeps the historical
 # continuity baselines; "on" is an additive second leg that exercises the search
 # under the pinned benchmark config -- not the full production configuration.

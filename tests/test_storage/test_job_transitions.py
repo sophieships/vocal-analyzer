@@ -1,4 +1,4 @@
-"""Every job status change goes through ``JobStore.advance`` along an edge in ``EDGES`` (#1399)."""
+"""Every job status change goes through ``JobStore.advance`` along an edge in ``EDGES``."""
 
 from __future__ import annotations
 

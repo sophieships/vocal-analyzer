@@ -1,11 +1,11 @@
-// The phone fold checks for layout.spec.mjs (#1085): how a reading is opened for them, and what of
+// The phone fold checks for layout.spec.mjs: how a reading is opened for them, and what of
 // the first screen ends under the bar it must clear.
 import { agreeToRuntimeDownload, chooseFeminineReference, expect } from './releases.mjs';
 import { restoreBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
 const HERO_SCALES = '.va-reading .va-band-scale[data-size="hero"]';
 
-// Three recordings of `result` (SPEECH_REPORT unless given) on the demo profile (#900 item 9: the
+// Three recordings of `result` (SPEECH_REPORT unless given) on the demo profile (the
 // Feminine reference, 165-255 Hz, 1175-1300 Hz and 3.0-6.0 ST), and take-3's reading open in
 // `viewport` at the site at `url`.
 export async function openFoldReading(page, url, viewport, result = undefined) {

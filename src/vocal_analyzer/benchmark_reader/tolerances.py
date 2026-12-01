@@ -72,7 +72,7 @@ METRIC_TOLERANCES: dict[str, MetricTolerance] = {
 # Baseline metrics skipped for one entry, keyed by entry_id. Other metrics of
 # the entry, and this metric on every other entry, are still compared.
 #
-# pvqd-pt085-enss pitch.mean (issue 421 in the pre-release tracker):
+# pvqd-pt085-enss pitch.mean:
 # one borderline first-pass frame is voiced on macOS and unvoiced on Linux, so
 # the adaptive pitch floor rounds to 72.1 vs 72.0 Hz. The floor sets the
 # second pass's frame grid, and on this recording's two pitch clusters

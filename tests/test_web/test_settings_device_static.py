@@ -155,7 +155,7 @@ def test_browser_settings_undoes_a_restore_from_the_undo_bar(
 def test_browser_settings_restores_a_backup_chosen_before_storage_opens(
     settings_device: dict[str, dict],
 ) -> None:
-    """A backup chosen while storage is still opening is checked once it opens (#642)."""
+    """A backup chosen while storage is still opening is checked once it opens."""
     rendered = settings_device["browser_device_opens_late"]["device"]
     assert rendered["beforeOpen"] == {"status": "Checking old-phone.vab…", "imported": []}
     assert rendered["afterOpen"]["imported"] == ["old-phone.vab"]

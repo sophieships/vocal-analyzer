@@ -5,7 +5,7 @@
 // bar expires, at once when the page is hidden or unloaded or the route
 // changes, or when a second delete takes the bar. Undo cancels it and restores
 // the row. Nothing reaches storage until commit, so the server's and the
-// browser store's delete invariants are untouched (#906). A backup restore
+// browser store's delete invariants are untouched. A backup restore
 // (settings-device.ts) is the one change written before its bar shows: its
 // commit does nothing, and Undo calls the restore's undo.
 //

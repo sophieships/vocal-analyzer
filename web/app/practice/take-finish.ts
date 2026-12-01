@@ -155,7 +155,7 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap, heldJobId: strin
   run.recapAudioArtifact?.release();
   run.recapAudioArtifact = null;
   ui.recapPlayer.setTake(recap.duration, state.levels);
-  // Take recovery offers held takes that no recap holds (#805). Saving or discarding moves the
+  // Take recovery offers held takes that no recap holds. Saving or discarding moves the
   // take out of held, so the lock is released only when the next recap replaces this one.
   void run.recapLock?.then((release) => release?.());
   run.recapLock =

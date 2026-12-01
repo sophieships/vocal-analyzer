@@ -83,7 +83,7 @@ def test_delete_fails_and_keeps_the_job_when_the_intent_marker_cannot_be_written
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str
 ) -> None:
     """A delete that cannot leave its marker could strand rowless audio no
-    sweep may reclaim, so it aborts before the row commit (#1005)."""
+    sweep may reclaim, so it aborts before the row commit."""
     store = JobStore(tmp_path)
     store.create(Job.new(id="saved1", input={}).with_updates(status="error"))
     job_dir = tmp_path / "jobs" / "saved1"

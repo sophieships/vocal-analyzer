@@ -1,5 +1,5 @@
 // Essential graphics (traces, markers and boundary edges) reach 3:1 against
-// the background they are drawn on, after alpha compositing (#934). Each
+// the background they are drawn on, after alpha compositing. Each
 // expected ratio was worked out by hand from the hex values, independently
 // of this file's helpers.
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ const GRAPHICS = [
     bg: ['--surface-0'],
     dark: 1.66,
     light: 1.45,
-    todo: 'The composited target path is below 3:1 (#1731)',
+    todo: 'The composited target path is below 3:1',
   },
   {
     name: 'Practice pitch contour trace and its dot',

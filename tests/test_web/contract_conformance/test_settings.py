@@ -141,7 +141,7 @@ def test_preferences_boundaries(client, body):
 @pytest.mark.xfail(
     strict=True,
     raises=PinnedDefectError,
-    reason="contract-conformance accepts-invalid: DTO scalar coercion; #1208",
+    reason="contract-conformance accepts-invalid: DTO scalar coercion",
 )
 def test_pin_scalar_coercion(client, method, body):
     operation = next(op for op in OPS if op.method == method)

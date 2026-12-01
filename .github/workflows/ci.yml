@@ -183,7 +183,7 @@ jobs:
 
       # The suite is the job's longest step, so it runs beside the checks below, which
       # read the tree and the build it starts from. Branch coverage added 54% to the PR
-      # test step (measured in #500), so pull requests run the plain suite and the
+      # test step, so pull requests run the plain suite and the
       # scheduled/manual 3.11 leg measures coverage, enforces fail_under and uploads the
       # report. Both steps select the same tests and keep VOCAL_REQUIRE_GOLDEN=1 so a
       # broken node/jsdom setup fails instead of silently skipping.

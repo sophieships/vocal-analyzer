@@ -100,7 +100,7 @@ def compare_runs(
 
     A token is better when its candidate absolute error is more than ``margin_hz`` below the
     baseline's, worse when more than ``margin_hz`` above. ``lost`` and ``gained`` count labeled
-    tokens whose estimate went missing or appeared. The #1357 broad-pole candidates are the
+    tokens whose estimate went missing or appeared. The broad-pole candidates are the
     baseline run's flagged tokens, so both runs are scored on the same tokens.
     """
     if candidate.keys() != baseline.keys():

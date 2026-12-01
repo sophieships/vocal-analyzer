@@ -135,7 +135,7 @@ test('a short transcript gives its spare height to the lanes', () => {
   });
 });
 
-// A "No words" row is 32 px (#1287 item 3); the window keeps its 448 px, so shorter rows let more show.
+// A "No words" row is 32 px; the window keeps its 448 px, so shorter rows let more show.
 test('with "No words" rows the window keeps the height of seven rows and half the eighth', () => {
   // Three "No words" rows then 57 rows with words: 3 x 32 + 57 x 56 + 59 x 4 = 3524 px of rows.
   const rowsHeight = 3 * 32 + 57 * 56 + 59 * 4;

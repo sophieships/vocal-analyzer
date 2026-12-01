@@ -1,4 +1,4 @@
-// The live take's races (#1410): the end of a take the finalization limit could cut in two, and a
+// The live take's races: the end of a take the finalization limit could cut in two, and a
 // tab hidden before the take finished starting.
 import assert from 'node:assert/strict';
 import test from 'node:test';

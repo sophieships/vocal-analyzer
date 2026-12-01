@@ -1,4 +1,4 @@
-// jsdom cases for the reading's Player following its audio element (#1404): a pause the page did
+// jsdom cases for the reading's Player following its audio element: a pause the page did
 // not make (media keys, a device change) shows Play, a press while play() is pending pauses, and
 // a play() that a pause interrupted shows no notice.
 //

@@ -430,7 +430,7 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Per #74: when the SNR estimator returns a value below the
+    """When the SNR estimator returns a value below the
     Bridge2AI 30 dB threshold, the analyzer surfaces a noisy-recording
     warning that ranks measurement robustness explicitly — pitch most
     robust, whole-recording formant / resonance estimates cautionary,

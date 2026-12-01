@@ -1,5 +1,5 @@
-// The real realtime client inside the Practice harness, for a case whose race lives in the client
-// (#1410): practice_flow_fixture.mjs swaps the client for a fake, so a case boots with
+// The real realtime client inside the Practice harness, for a case whose race lives in the client:
+// practice_flow_fixture.mjs swaps the client for a fake, so a case boots with
 // `liveBoot(live)` instead, and drives the browser's capture the way the worklet and the live
 // analysis would. `live.timers` keeps every pending timer of 30 s or more, unfired; `live.emit(event)`
 // delivers a live analysis event; `live.pcm(frames)` posts the worklet's next packet. Practice

@@ -1,4 +1,4 @@
-// Practice when the microphone permission is revoked during a take (#582 row 6). The take runs
+// Practice when the microphone permission is revoked during a take. The take runs
 // on a fake microphone, so WebKit skips it.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';

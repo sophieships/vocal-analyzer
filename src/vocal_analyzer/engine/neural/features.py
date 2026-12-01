@@ -12,7 +12,7 @@ then power spectrum, 80 triangular mel filters between 20 Hz and
 Kaldi applies DC removal and pre-emphasis **inside each frame** (not
 once over the whole signal) and windows with Povey rather than Hamming;
 matching that order keeps the fbank on the training distribution the
-ONNX checkpoint expects (issue #431).
+ONNX checkpoint expects.
 
 This module is import-safe without ``onnxruntime``; it returns a
 plain numpy array that the embedding helper feeds into an ONNX
@@ -145,7 +145,7 @@ def compute_fbank_features(
     #   3. multiply by the Povey window (``hann**0.85``, zero at the edges).
     # Doing DC removal and pre-emphasis inside each frame — rather than once
     # over the whole signal — is what keeps the features on the checkpoint's
-    # training distribution (issue #431).
+    # training distribution.
     frames -= frames.mean(axis=1, keepdims=True)
     preemphasized = np.empty_like(frames)
     preemphasized[:, 0] = frames[:, 0] * (1.0 - _PRE_EMPHASIS)

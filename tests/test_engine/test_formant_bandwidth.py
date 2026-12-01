@@ -467,7 +467,7 @@ def test_corridor_ranks_original_order_against_its_own_coarse_consensus(
 
 
 def test_corridor_rejects_a_smoother_track_with_a_surplus_pole(monkeypatch: pytest.MonkeyPatch):
-    """#749: a ceiling too low for five resonances loses despite smoother tracks.
+    """A ceiling too low for five resonances loses despite smoother tracks.
 
     4500 Hz is the smoothest plausible ceiling, but its F2 slot holds a 945 Hz
     wide surplus pole and F2 reads 1797 Hz against a 2713 Hz target. 5750 and

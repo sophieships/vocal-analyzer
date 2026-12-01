@@ -1,6 +1,6 @@
 import { el } from '../shared/dom-helpers';
 
-// The catalog's five tiers, strongest evidence first (Sophie, 2026-10-24 on #899).
+// The catalog's five tiers, strongest evidence first.
 const TIER_ORDER = [
   'externally anchored',
   'externally validated perception',

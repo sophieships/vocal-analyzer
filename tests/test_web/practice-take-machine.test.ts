@@ -1,4 +1,4 @@
-// One outcome per take (#1414): generated sequences of client reports, clicks and the save's limit
+// One outcome per take: generated sequences of client reports, clicks and the save's limit
 // against the take machine.
 import assert from 'node:assert/strict';
 import test from 'node:test';

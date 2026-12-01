@@ -79,7 +79,7 @@ function get(): Theme {
 }
 
 /** The header toggle switches between dark and light; a switch to the device's own theme follows
- * the system again, so two presses from System end on System (Sophie, #1300). */
+ * the system again, so two presses from System end on System. */
 function toggle() {
   const next: Theme = get() === 'dark' ? 'light' : 'dark';
   return next === deviceTheme() ? setAppearance('system') : set(next);

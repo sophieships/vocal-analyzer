@@ -1,4 +1,4 @@
-// Voice data stays in the browser (#582 rows 7 and 11). Every request made while a recording is
+// Voice data stays in the browser. Every request made while a recording is
 // uploaded, a Practice take is recorded, a backup is exported and the page is reloaded is recorded
 // twice: by the browser (page, workers and, in Chromium, the service worker) and by the server
 // that serves the release. Each must be a GET to the release's own origin without a body or a

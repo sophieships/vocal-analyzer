@@ -1,7 +1,7 @@
 /*
  * The recap's Standings: the take's median pitch as a band-scale against the band the take was
  * scored on, and its live resonance only in an enabled resonance exercise, against that exercise's
- * band; it is never placed against the profile's resonance band (#662).
+ * band; it is never placed against the profile's resonance band.
  */
 import { bandReading } from '../band-status';
 import { bandScale } from '../components/band-scale';

@@ -257,7 +257,7 @@ def test_load_audio_caps_an_mp3_in_the_browser_runtime(monkeypatch, tmp_path: Pa
     [
         # Praat raises on macOS and divides by zero (SIGFPE) on x86 Linux.
         pytest.param(_ID3V2_TAG + bytes(500), id="no-frames"),
-        # Praat segfaults (#837).
+        # Praat segfaults.
         pytest.param(_ID3V2_TAG + _MP3_MONO_FRAME * 2, id="id3-then-two-frames"),
     ],
 )

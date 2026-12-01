@@ -1,4 +1,4 @@
-// First run's four steps (SETTINGS.md "First run", #1083 items 2–5): each gives its heading and
+// First run's four steps (SETTINGS.md "First run"): each gives its heading and
 // its content, and first-run.ts draws the top bar, the step progress and the footer around them.
 import type { Contracts } from './application/contracts';
 import { SAMPLE_ROUTE } from './adapters/sample-recording';

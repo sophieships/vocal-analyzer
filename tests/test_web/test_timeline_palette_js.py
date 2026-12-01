@@ -1,4 +1,4 @@
-"""jsdom coverage for timeline-palette.ts' design-token color resolution (#352).
+"""jsdom coverage for timeline-palette.ts' design-token color resolution.
 
 The pure hex/parse helpers are node-tested in test_timeline_palette_helpers_js.py; the
 getComputedStyle runtime path only runs in a real DOM, so it is exercised

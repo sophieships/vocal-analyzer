@@ -3,8 +3,8 @@
  * correction 6 of 30 Oct 2026): from 640 px the transcript window, the timeline and its transport
  * fill one window height. The window shows ROWS transcript rows; when the unit is taller than the
  * window the gaps between the lanes narrow to TIGHT_GAP, then the lanes shrink to their floors, then
- * rows go down to MIN_ROWS, then the half row, the cue that the list scrolls (Sophie, #1287 item 4,
- * 3 Nov 2026). Room left over grows the lanes up to MAX_SCALE. A
+ * rows go down to MIN_ROWS, then the half row, the cue that the list scrolls.
+ * Room left over grows the lanes up to MAX_SCALE. A
  * scaled lane is rounded down, so the unit never runs past the window. A phone docks a compact
  * timeline instead, or shows one in the page when the take has no transcript.
  */

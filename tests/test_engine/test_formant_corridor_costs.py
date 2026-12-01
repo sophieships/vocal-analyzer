@@ -35,7 +35,7 @@ def test_identity_cost_outweighs_roughness_for_a_plausible_lost_f2_track(
 
     6500 Hz reports F2 2300 Hz with F3 3100 Hz: ordered and spaced like a real
     vowel, so the floor keeps it, but its F2 disagrees with every other ceiling.
-    Its roughness advantage (2.91 against 8.38) is the one from #476.
+    Its roughness advantage (2.91 against 8.38) is the one from the ``spaa-male-u`` table.
     """
     table = dict(_SPAA_MALE_U_TABLE)
     table[6250] = (7.73, (481.0, 2300.0, 3100.0))
@@ -94,8 +94,8 @@ def test_high_voice_tracks_stay_plausible(
     assert selection.plausible > 0
 
 
-def test_corridor_prefers_honest_nan_sibling_over_421_out_of_band_track():
-    """A whole track above the ceiling (#421) loses to a sibling with a NaN frame."""
+def test_corridor_prefers_honest_nan_sibling_over_out_of_band_track():
+    """A whole track above the ceiling loses to a sibling with a NaN frame."""
 
     class _Sound:
         def to_formant_burg(self, **kwargs):
@@ -192,7 +192,7 @@ def test_steady_vowel_keeps_the_smoothest_ceiling(monkeypatch: pytest.MonkeyPatc
     """Ceiling-dependent formant shifts do not outvote roughness.
 
     A steady synthetic /a/ is nearly equally smooth at every ceiling, and its
-    F1 estimate rises from 800 Hz to 1000 Hz as the ceiling rises (the #487
+    F1 estimate rises from 800 Hz to 1000 Hz as the ceiling rises (the
     KlattGrid anchors). The formants keep their identity, so the smoothest
     ceiling at the low end of the grid still wins instead of the grid middle.
     """
@@ -220,8 +220,8 @@ def test_floor_and_identity_keep_the_burg_evaluation_budget(monkeypatch: pytest.
     assert selection.evaluated == len(sound.requested_ceilings)
 
 
-def test_corridor_rejects_the_476_lost_f2_winner(monkeypatch: pytest.MonkeyPatch):
-    """The #476 table's smoothest ceilings lost F2; the search must not pick them."""
+def test_corridor_rejects_the_spaa_male_u_lost_f2_winner(monkeypatch: pytest.MonkeyPatch):
+    """The ``spaa-male-u`` table's smoothest ceilings lost F2; the search must not pick them."""
     selection, _ = _search_scored_table(monkeypatch, _SPAA_MALE_U_TABLE)
 
     assert selection is not None

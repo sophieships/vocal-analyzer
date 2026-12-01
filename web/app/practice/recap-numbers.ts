@@ -1,8 +1,7 @@
 /*
  * The recap's numbers (S12; PRACTICE-SCREENS.md §Recap): the pitch Standing with its comparison and
  * the band it was read against, the stat cells, and Pitch through the take. They are worked out at
- * Stop and built only when the rating or Skip reveals them; until then none of them is in the page
- * (#932).
+ * Stop and built only when the rating or Skip reveals them; until then none of them is in the page.
  */
 import { delta } from '../components/delta';
 import { PLACEHOLDER } from '../components/live-gauge';
@@ -37,7 +36,7 @@ function exerciseCell(recap: Recap, exercise: Exercise) {
   };
 }
 
-/** Under the Standing: the band the take was read against and where it came from (#954), or why there is none. */
+/** Under the Standing: the band the take was read against and where it came from, or why there is none. */
 function standingCaption(
   state: PracticeState,
   exercise: Exercise | null,
@@ -94,7 +93,7 @@ export function recapNumbers(
         ? exerciseCell(recap, takeExercise)
         : null;
     if (exercise) cells.push(exercise.cell);
-    // Live resonance has no band outside a resonance exercise; the saved analysis measures it (#662).
+    // Live resonance has no band outside a resonance exercise; the saved analysis measures it.
     if (!resonanceBand)
       cells.push(
         statCell({

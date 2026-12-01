@@ -3,7 +3,7 @@ import { downloadBlob, el } from './shared/dom-helpers';
 import { practiceReminderIcs, type ReminderFrequency } from './practice-reminder';
 import { settingRow } from './settings-row';
 
-// Practice reminder, in Layout and setup: an opt-in recurring calendar event (#403). The
+// Practice reminder, in Layout and setup: an opt-in recurring calendar event. The
 // calendar app keeps and fires it, so nothing is stored here.
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

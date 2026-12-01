@@ -1,4 +1,4 @@
-"""Today's session and the resonance cues read no saved resonance (D4, #1351).
+"""Today's session and the resonance cues read no saved resonance (D4).
 
 The saved whole-recording formant dispersion feeds neither the drill choice nor the cues of a
 centered goal, and Resonance target prescribes no value derived from it.

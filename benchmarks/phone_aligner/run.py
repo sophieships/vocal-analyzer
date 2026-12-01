@@ -1,4 +1,4 @@
-"""Measure phone-level aligner candidates on held-out LibriSpeech test-clean utterances (#1236).
+"""Measure phone-level aligner candidates on held-out LibriSpeech test-clean utterances.
 
 ``uv run --extra transcribe --extra neural python -m benchmarks.phone_aligner.run`` downloads the
 corpus and models into the benchmark cache, aligns every selected utterance and its three edited
@@ -269,7 +269,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--long-takes",
         action="store_true",
-        help="CTC chunked model calls on long takes against per-utterance alignment (#1530)",
+        help="CTC chunked model calls on long takes against per-utterance alignment",
     )
     parser.add_argument("--align-only", choices=sorted(CANDIDATES), help=argparse.SUPPRESS)
     return parser.parse_args(argv)

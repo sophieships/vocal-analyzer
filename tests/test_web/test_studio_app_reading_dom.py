@@ -1,4 +1,4 @@
-"""The Recordings reading as one state machine (#1401): the open recording, its audio, the
+"""The Recordings reading as one state machine: the open recording, its audio, the
 re-analysis it follows and its address agree as the person switches rows, goes Back, compares,
 re-analyzes, deletes and uploads, driven through the booted shell by
 ``tests/web_golden/studio_app_reading.mjs``."""

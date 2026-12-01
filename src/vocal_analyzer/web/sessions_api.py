@@ -140,7 +140,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             # Errored analyses ride alongside the done sessions as an additive
             # sibling array — never mixed into ``items`` — so the client can
             # surface them in a separate "needs attention" group without
-            # polluting the saved-session ordering (#348). They carry no
+            # polluting the saved-session ordering. They carry no
             # headlines (there is no result), just enough to render a quiet row
             # with the failure reason plus retry/delete affordances.
             "errored": _errored_items(cursor, limit),
@@ -207,7 +207,7 @@ async def get_similarity_trajectory(
 
 @sessions_router.get("/sessions/{session_id}", responses={404: {"model": ApiErrorEnvelope}})
 async def get_session(session_id: str) -> JSONResponse:
-    # Intentionally untyped in #398: result is the dynamic analysis blob.
+    # Intentionally untyped: result is the dynamic analysis blob.
     """Return one completed analyze job through the session view."""
     # Reads and JSON-parses the full result blob and re-derives live metrics, so
     # the blocking work runs off the event loop (same rationale as list_sessions).

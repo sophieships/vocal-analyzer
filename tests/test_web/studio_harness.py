@@ -94,7 +94,7 @@ function renderReports(window, reports, probe) {
   return out;
 }
 
-// The #900 item 9 demo profile (pitch 165-255 Hz, resonance 1175-1300 Hz, expressiveness
+// The demo profile (pitch 165-255 Hz, resonance 1175-1300 Hz, expressiveness
 // 3.0-6.0 ST) and a take inside, near and outside it: pitch 200 Hz is inside, resonance
 // 1315 Hz is 15 Hz over (within the 1-semitone near margin), expressiveness 2.0 ST is 1 ST
 // under (beyond its 0.5 ST margin).

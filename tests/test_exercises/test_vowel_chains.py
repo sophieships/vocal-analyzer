@@ -1,4 +1,4 @@
-"""Vowel chains on Resonance target: sequences of the segment model (#925)."""
+"""Vowel chains on Resonance target: sequences of the segment model."""
 
 import pytest
 

@@ -37,7 +37,7 @@ _DRILL_STAGE_S: Final[float] = 180.0
 _CARRYOVER_STAGE_S: Final[float] = 120.0
 
 # Exercises defined below that the picker and the guided ladder leave out until they can do
-# what they say: "phrase-read" asks for a line to read and supplies none (#923).
+# what they say: "phrase-read" asks for a line to read and supplies none.
 _NOT_OFFERED: Final[frozenset[str]] = frozenset({"phrase-read"})
 
 
@@ -98,7 +98,7 @@ def build_exercise_library(
     pitch_direction = _pitch_direction(
         goal, profile.pitch_anchor_hz, has_history=profile.history_count > 0
     )
-    # The saved whole-recording resonance is not reliable enough to coach from (#1351), so
+    # The saved whole-recording resonance is not reliable enough to coach from, so
     # resonance cues follow only a goal with a fixed direction; a centered goal reads neutral.
     resonance_direction = _goal_direction(goal, RESONANCE_METRIC)
     anchor = profile.pitch_anchor_hz

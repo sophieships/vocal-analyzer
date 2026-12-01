@@ -1,4 +1,4 @@
-"""Tests for the neural pitch benchmark harness (#1279)."""
+"""Tests for the neural pitch benchmark harness."""
 
 from __future__ import annotations
 

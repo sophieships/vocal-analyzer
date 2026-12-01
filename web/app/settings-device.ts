@@ -336,7 +336,7 @@ function deleteUnindexed() {
 }
 
 // A package list read before an install or removal can finish after the render that follows the
-// change; only the latest render may draw, or Settings shows the state from before it (#653).
+// change; only the latest render may draw, or Settings shows the state from before it.
 let latestPackagesRender = 0;
 
 function renderPackages() {

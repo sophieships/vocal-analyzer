@@ -424,7 +424,7 @@ function applyRoute(destination: ReturnType<typeof parseRoute>) {
     if (view) view.classList.toggle('hidden', name !== route);
   });
   if (route === 'recordings') {
-    // #recordings is the library and never shows a reading on its own (#900).
+    // #recordings is the library and never shows a reading on its own.
     const previous = reading.get();
     dispatch(
       pair ? { type: 'route', id: pair.aId, vs: pair.bId } : { type: 'route', id: arg, vs: null }

@@ -1,4 +1,4 @@
-// jsdom harness for the Studio library's failed rows (#348, SYSTEM-STATES.md §2). It loads
+// jsdom harness for the Studio library's failed rows (SYSTEM-STATES.md §2). It loads
 // web/app/studio/studio-library.ts through tsx against a controllable session
 // list, then drives, in order:
 //   1. render: an errored job renders in its week as a failed row with the
@@ -192,7 +192,7 @@ async function main() {
 
   // Phase 3 — delete: the trash asks first, and the prompt's Delete routes through app.ts's
   // shared onDelete; removeLocal prunes the errored row (a failing reconcile refresh must not
-  // resurrect it — #347).
+  // resurrect it).
   pressDelete('e2');
   await drain();
   assert.deepStrictEqual(deleted, [['e2']], 'Delete reports the job id');

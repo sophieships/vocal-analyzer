@@ -1,4 +1,4 @@
-"""PTDB-TUG row selection across all 20 speakers, for the expansion study (#1367).
+"""PTDB-TUG row selection across all 20 speakers, for the expansion study.
 
 Every speaker contributes ``ROWS_PER_SPEAKER`` prompts: the common sentences ``sa1``
 and ``sa2``, the speaker's gold-standard rows, and the rest spread evenly over the

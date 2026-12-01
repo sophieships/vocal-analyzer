@@ -1,4 +1,4 @@
-"""Evaluate the SwiftF0 neural pitch tracker beside the shipped Praat pitch track (#1279).
+"""Evaluate the SwiftF0 neural pitch tracker beside the shipped Praat pitch track.
 
 Two references, both scored with the PTDB-TUG REF frame metrics
 (``benchmarks.validation.pitch_frame_metrics.pitch_reference_metrics``):

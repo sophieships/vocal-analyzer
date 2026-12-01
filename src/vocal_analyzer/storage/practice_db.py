@@ -1,4 +1,4 @@
-"""``practice.db``: the installed app's practice records and their tombstones (ADR 0003, #958).
+"""``practice.db``: the installed app's practice records and their tombstones (ADR 0003).
 
 A record is one row keyed by its ``record_id``: the JSON entry the app wrote and
 the timestamp the list orders by. A tombstone is the id of a deleted record; a

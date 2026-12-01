@@ -101,7 +101,7 @@ def test_detect_candidate_frames_rejects_low_band_dominant_mix() -> None:
 @pytest.mark.parametrize("sigma", [0.015, 0.03, 0.06])
 def test_detect_candidate_frames_rejects_white_noise_at_16khz(sigma: float) -> None:
     # At 16 kHz white noise puts half its power in the 4-8 kHz band, so the
-    # high-band ratio alone admits about half of its frames (#565).
+    # high-band ratio alone admits about half of its frames.
     rng = np.random.default_rng(565)
     samples = rng.normal(0.0, sigma, size=16_000)
 

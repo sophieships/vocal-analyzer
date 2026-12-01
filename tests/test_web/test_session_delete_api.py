@@ -94,7 +94,7 @@ def test_delete_session_accepts_a_held_take(client):
 
 def test_delete_session_accepts_an_errored_job(client):
     """An errored analysis is deletable so its directory (and any audio) can be
-    reclaimed — before #342 an errored job had no delete path and leaked forever."""
+    reclaimed — an errored job once had no delete path and leaked forever."""
     _seed_job("err-1", status="error", error="Analysis failed: boom")
     audio = Path(analysis_runtime._get_job_store().get("err-1").audio_path)
     assert audio.exists()
@@ -122,7 +122,7 @@ def test_delete_session_fails_and_retains_the_take_when_the_intent_marker_cannot
     monkeypatch,
 ):
     """Without its marker a delete could strand audio no sweep reclaims, so
-    the endpoint fails with the job, its audio and its row in place (#1005)."""
+    the endpoint fails with the job, its audio and its row in place."""
     _seed_job("held-1", status="held")
     job_dir = analysis_runtime._get_job_store().jobs_dir / "held-1"
     real_touch = Path.touch
@@ -175,7 +175,7 @@ def test_discard_keeps_a_take_that_a_save_or_retry_queued_first(
 ):
     """A Save (held) or retry (error) that queues the job between Discard's
     read and its delete wins: the queued job, its audio and its restore
-    eligibility all survive, and Discard answers 409 (#1393)."""
+    eligibility all survive, and Discard answers 409."""
     _seed_job(job_id, status=status, error="boom" if status == "error" else None)
     store = analysis_runtime._get_job_store()
     audio = Path(store.get(job_id).audio_path)

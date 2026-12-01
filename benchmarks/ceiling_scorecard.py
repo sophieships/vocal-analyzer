@@ -1,6 +1,6 @@
 """Score the saved formant ceiling: window stability, synthetic F4 truth and acceptance rows.
 
-A change to ceiling selection (#1191) is judged on four kinds of evidence:
+A change to ceiling selection is judged on four kinds of evidence:
 
 - ``synthetic``: 24 sketch renders whose configured F1-F4 are known, so F4 error is exact.
 - ``librispeech``: 16 LibriSpeech test-clean utterances pinned by SHA-256, cut into windows.
@@ -63,7 +63,7 @@ LIBRISPEECH_CLIPS = {
     "2830-3979-0000": "b21719bb12120d2ec798c65e4b251c3dca7a002d2c5fda59859524b171fa9d5c",
 }
 # Female /a/ F4 measured independently of the analyzer on the middle 40% of the recording:
-# autocorrelation LPC at 12 settings gave 4,131 Hz, a cepstral envelope 4,132 Hz (#1191).
+# autocorrelation LPC at 12 settings gave 4,131 Hz, a cepstral envelope 4,132 Hz.
 FEMALE_A_ENTRY = "spaa-female-a"
 FEMALE_A_F4_HZ = 4131.0
 F4_TOLERANCE = METRIC_TOLERANCES["formants.f4_median"]

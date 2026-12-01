@@ -6,7 +6,7 @@ import { expect, skipFirstRun, test } from './fixtures.mjs';
 // reduced-motion test asks for reduce itself.
 test.use({ baseURL: process.env.E2E_ORIGIN, contextOptions: { reducedMotion: 'no-preference' } });
 
-// [token, dark RGBA, light RGBA], from the hex and alpha values in #1078.
+// [token, dark RGBA, light RGBA], from the redesign's hex and alpha values.
 const COLORS = [
   ['--surface-0', [20, 19, 25, 1], [242, 241, 246, 1]],
   ['--surface-1', [29, 28, 36, 1], [255, 255, 255, 1]],

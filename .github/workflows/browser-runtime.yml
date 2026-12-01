@@ -63,7 +63,7 @@ jobs:
       CMAKE_BUILD_PARALLEL_LEVEL: '4'
       # Manual runs, which the Pages release consumes, run the parity matrix in Chromium
       # and WebKit. Pull requests run Chromium only to save runner time. Firefox is out
-      # until #1543: Playwright's Firefox analyses at about seven times real time.
+      # because Playwright's Firefox analyses at about seven times real time.
       PARITY_BROWSERS: ${{ github.event_name == 'workflow_dispatch' && 'chromium webkit' || 'chromium' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
