@@ -1,6 +1,7 @@
 # vocal-analyzer
 
 [![CI](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml?query=branch%3Amain)
+[![Release](https://img.shields.io/github/v/release/sophieships/vocal-analyzer)](https://github.com/sophieships/vocal-analyzer/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/sophieships/vocal-analyzer)](LICENSE)
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fsophieships%2Fvocal-analyzer%2Fmain%2Fpyproject.toml)](pyproject.toml)
 
