@@ -71,15 +71,17 @@ needs fixing.
 
 ## CI
 
-- Every job for a Dependabot or fork pull request uses GitHub-hosted Ubuntu 24.04.
-  Manual dispatches on `dependabot/` branches also use `ubuntu-24.04`. A maintainer
+- Every job for a fork pull request uses GitHub-hosted Ubuntu 24.04. A maintainer
   approves the first workflow run of a new contributor.
-- Same-repository agent pull requests, pushes, merge-train runs of same-repository code,
+- Same-repository pull requests, pushes, merge-train runs of same-repository code,
   and schedules use the repository runner variables. `CI_RUNNER` selects the Linux x86_64
   runners, `CI_RUNNER_LIGHT` selects the sub-minute runners, and `CI_RUNNER_MAC` selects
   the arm64 macOS runners for `lint-and-test` and `browser-e2e` on same-repository PRs.
   The optional variables fall back to `CI_RUNNER` when unset or when `CI_RUNNER` is `ubuntu-latest`.
-- Keep unmerged Dependabot and fork commits out of self-hosted merge-train batches and
+- Dependabot pull requests and manual dispatches on `dependabot/` branches use the
+  self-hosted Linux runners (`CI_RUNNER` and `CI_RUNNER_LIGHT`), never `CI_RUNNER_MAC`:
+  the Linux runners run as an isolated unprivileged account, and the macOS runners do not.
+- Keep unmerged fork commits out of self-hosted merge-train batches and
   out of refs dispatched to self-hosted runners. To retry a run created before this
   rule, update the pull request to include the rule and start a new pull-request run.
   GitHub reruns use the original workflow revision.

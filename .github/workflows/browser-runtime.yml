@@ -19,10 +19,8 @@ env:
 jobs:
   changes:
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     permissions:
@@ -56,10 +54,8 @@ jobs:
     # ready starts the probe, so the parity matrix still runs before any merge.
     if: needs.changes.outputs.runtime == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     timeout-minutes: 90
@@ -137,7 +133,11 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/native-oracle/bin/python" -r "$RUNNER_TEMP/native-requirements.txt"
           npm install --prefix "$RUNNER_TEMP/browser-probe" playwright@1.58.2
           read -ra browsers <<< "$PARITY_BROWSERS"
-          "$RUNNER_TEMP/browser-probe/node_modules/.bin/playwright" install --with-deps "${browsers[@]}"
+          # The self-hosted runners have the browsers' system libraries, and their account has
+          # no sudo for --with-deps to install them with.
+          deps=()
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then deps=(--with-deps); fi
+          "$RUNNER_TEMP/browser-probe/node_modules/.bin/playwright" install "${deps[@]}" "${browsers[@]}"
       - name: Run the native oracle
         env:
           PYTHONPATH: src:.:web/browser-runtime

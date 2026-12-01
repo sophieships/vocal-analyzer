@@ -40,10 +40,8 @@ env:
 jobs:
   transcription-smoke:
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     timeout-minutes: 15

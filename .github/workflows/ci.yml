@@ -28,19 +28,18 @@ env:
   # CI runs builds and tests explicitly and skips npm install lifecycle scripts.
   NPM_CONFIG_IGNORE_SCRIPTS: "true"
 
-# Dependabot and fork PRs use GitHub-hosted Ubuntu 24.04 for every job. Manual
-# runs from Dependabot branches do too. Other runs use CI_RUNNER for Linux x86_64,
-# CI_RUNNER_LIGHT for sub-minute jobs, and CI_RUNNER_MAC for same-repository
-# PRs' lint-and-test and browser-e2e. The optional variables fall back to
-# CI_RUNNER when unset or when CI_RUNNER is ubuntu-latest.
+# Fork PRs use GitHub-hosted Ubuntu 24.04 for every job. Other runs use CI_RUNNER
+# for Linux x86_64, CI_RUNNER_LIGHT for sub-minute jobs, and CI_RUNNER_MAC for
+# same-repository PRs' lint-and-test and browser-e2e. Dependabot PRs and manual
+# runs from Dependabot branches use the Linux runners and never CI_RUNNER_MAC.
+# The optional variables fall back to CI_RUNNER when unset or when CI_RUNNER is
+# ubuntu-latest.
 
 jobs:
   changes:
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     permissions:
@@ -77,10 +76,8 @@ jobs:
     name: repo-gates
     if: github.event_name == 'pull_request'
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
@@ -99,10 +96,8 @@ jobs:
   metrics:
     name: Metrics ratchet
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 10
@@ -131,10 +126,8 @@ jobs:
 
   docs-and-shell:
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5
@@ -154,12 +147,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.full == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
-      || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
+      || github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+      && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the self-hosted runners.
     timeout-minutes: 60
     env:
@@ -288,12 +280,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
-      || github.event_name == 'pull_request' && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
+      || github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+      && vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_MAC || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh) on the self-hosted runners.
     timeout-minutes: 60
     env:
@@ -315,7 +306,11 @@ jobs:
           node-version: "24"
       - run: npm ci
       - name: Install Playwright browsers
-        run: node_modules/.bin/playwright install --with-deps $E2E_BROWSERS
+        env:
+          # The self-hosted runners have the browsers' system libraries, and their account has
+          # no sudo for --with-deps to install them with.
+          PLAYWRIGHT_INSTALL_ARGS: ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }}
+        run: node_modules/.bin/playwright install $PLAYWRIGHT_INSTALL_ARGS $E2E_BROWSERS
       # uv builds the Rust binding, a dependency of the package, from rust/.
       - name: Install the pinned Rust toolchain
         run: scripts/ci_rust_toolchain.sh
@@ -326,10 +321,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.artifacts == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh).
@@ -359,10 +352,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER }}
     # Covers the wait for a host slot (scripts/ci_heavy.sh).
@@ -392,10 +383,8 @@ jobs:
     needs: [repo-gates, changes, metrics, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts, rust]
     if: always()
     runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-      && (github.event.pull_request.user.login == 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository))
-      || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/dependabot/')))
+      ${{ (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository)
       && 'ubuntu-24.04'
       || vars.CI_RUNNER != 'ubuntu-latest' && vars.CI_RUNNER_LIGHT || vars.CI_RUNNER }}
     timeout-minutes: 5

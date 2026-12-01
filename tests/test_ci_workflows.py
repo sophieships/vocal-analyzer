@@ -39,24 +39,66 @@ def _evaluate(expressions: list[str], **context: object) -> list:
     return json.loads(result.stdout)
 
 
+RUNNER_VARS = {"CI_RUNNER": "fleet", "CI_RUNNER_LIGHT": "fleet-light", "CI_RUNNER_MAC": "fleet-mac"}
+
+
+def _pull_request(login: str, head_repo: str) -> dict:
+    return {
+        "event_name": "pull_request",
+        "ref": "refs/pull/1/merge",
+        "event": {
+            "pull_request": {"user": {"login": login}, "head": {"repo": {"full_name": head_repo}}}
+        },
+        "repository": "upstream/project",
+    }
+
+
+def _ci_runners(github: dict) -> list:
+    return _evaluate(
+        [
+            _job("ci.yml", "lint-and-test")["runs-on"],
+            _job("ci.yml", "browser-e2e")["runs-on"],
+            _job("ci.yml", "changes")["runs-on"],
+            _job("ci.yml", "packaged-artifacts")["runs-on"],
+        ],
+        github=github,
+        vars=RUNNER_VARS,
+    )
+
+
+def test_dependabot_pull_requests_use_the_linux_runners_never_the_mac() -> None:
+    github = _pull_request("dependabot[bot]", "upstream/project")
+    assert _ci_runners(github) == ["fleet", "fleet", "fleet-light", "fleet"]
+
+
+def test_dependabot_branch_dispatches_use_the_linux_runners() -> None:
+    github = {
+        "event_name": "workflow_dispatch",
+        "ref": "refs/heads/dependabot/npm_and_yarn/example-1.2.3",
+        "event": {},
+        "repository": "upstream/project",
+    }
+    assert _ci_runners(github) == ["fleet", "fleet", "fleet-light", "fleet"]
+
+
+def test_fork_pull_requests_use_hosted_runners() -> None:
+    github = _pull_request("contributor", "contributor/project")
+    assert _ci_runners(github) == ["ubuntu-24.04"] * 4
+
+
+def test_same_repository_pull_requests_use_the_mac_for_lint_and_browser_tests() -> None:
+    github = _pull_request("contributor", "upstream/project")
+    assert _ci_runners(github) == ["fleet-mac", "fleet-mac", "fleet-light", "fleet"]
+
+
 def test_hosted_browser_jobs_can_download_chromium() -> None:
-    repo = "upstream/project"
     labels = _evaluate(
         [
             _job("ci.yml", "browser-e2e")["runs-on"],
             _job("browser-runtime.yml", "build-and-probe")["runs-on"],
         ],
-        github={
-            "event_name": "pull_request",
-            "event": {
-                "pull_request": {
-                    "user": {"login": "dependabot[bot]"},
-                    "head": {"repo": {"full_name": repo}},
-                }
-            },
-            "repository": repo,
-        },
-        vars={"CI_RUNNER": "ci-linux", "CI_RUNNER_MAC": "ci-mac"},
+        github=_pull_request("contributor", "contributor/project"),
+        vars=RUNNER_VARS,
     )
     for label in set(labels):
         release = "26.04" if label == "ubuntu-latest" else label.removeprefix("ubuntu-")
