@@ -1,4 +1,4 @@
-"""Lightweight practice records (decision #10, amended).
+"""Lightweight practice records.
 
 A practice record is NOT a full analysis session: it captures only a tiny
 summary — timestamp, exercise, duration, % of time in the target band, median

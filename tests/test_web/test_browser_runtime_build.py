@@ -118,7 +118,7 @@ def record_for(work: Path) -> dict:
 
 
 def runner_work(root: Path, runner: str) -> Path:
-    return root / f"home/sophie/actions-runner/{runner}/_work/_temp/wasm-build"
+    return root / f"home/runner/actions-runner/{runner}/_work/_temp/wasm-build"
 
 
 def test_build_record_is_the_same_for_any_work_directory(tmp_path: Path) -> None:

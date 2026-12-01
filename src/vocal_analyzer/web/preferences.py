@@ -49,7 +49,7 @@ TimelineZoom = Literal["phrase", "full"]
 RESONANCE_UNITS: tuple[ResonanceUnit, ...] = get_args(ResonanceUnit)
 TIMELINE_ZOOMS: tuple[TimelineZoom, ...] = get_args(TimelineZoom)
 DEFAULT_RESONANCE_UNIT: ResonanceUnit = "dispersion_hz"
-# decision #11: Phrase is the default; Full is a toggle
+# Phrase is the default; Full is a toggle
 DEFAULT_TIMELINE_ZOOM: TimelineZoom = "phrase"
 
 # Self-controlled feedback fading on the Practice surface: "guide" shows the
