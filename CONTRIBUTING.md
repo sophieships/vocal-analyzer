@@ -4,9 +4,9 @@ This file is the one setup and verification path for people and agents. Rules fo
 agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENTS.md`).
 `make help` lists every Makefile target.
 
-Issue and pull request numbers below the first issue of this repository (`#123` in code,
-comments and docs) refer to a private tracker that preceded publication; they do not
-link to anything here.
+Issue and pull request numbers in code, comments and docs written before publication
+(`#123`), and `old PR 123` or `old issue 123` in commit messages, refer to the private
+tracker that preceded publication, not to this repository's issues and pull requests.
 
 ## Prerequisites
 
