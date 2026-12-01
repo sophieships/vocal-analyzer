@@ -10,7 +10,7 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
-- In the browser version, Practice works before the analyzer is downloaded: **Start** begins the take at once, and **Save and analyze** asks to download the analyzer first, as the unsaved-take notice's **Save and analyze** does ([Practice](/docs/practice)).
+- In the browser version, Practice works before the analyzer is downloaded: **Start** begins the take at once, and **Save and analyze** asks to download the analyzer first, as the unsaved-take notice's **Save and analyze** does. Where the exercises from your recordings wait for the analyzer, **Download the analyzer** under the exercise picker says so and asks ([Practice](/docs/practice)).
 
 ## November 2026
 
