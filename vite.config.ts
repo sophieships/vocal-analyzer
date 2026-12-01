@@ -43,15 +43,19 @@ cpSync(
 if (process.env.VITE_APPLICATION_MODE !== 'browser') {
   const redoc = resolve(import.meta.dirname, 'node_modules/redoc');
   const docsAssets = resolve(publicDir, 'api-docs');
-  const bundle = readFileSync(resolve(redoc, 'bundles/redoc.standalone.js'), 'utf8');
-  const remoteLogo = 'https://cdn.redoc.ly/redoc/logo-mini.svg';
-  if (!bundle.includes(remoteLogo)) throw new Error('The ReDoc bundle changed its logo URL');
+  let bundle = readFileSync(resolve(redoc, 'bundles/redoc.standalone.js'), 'utf8');
   mkdirSync(docsAssets);
-  writeFileSync(
-    resolve(docsAssets, 'redoc.standalone.js'),
-    bundle.replace(remoteLogo, '../api-docs/logo-mini.svg')
-  );
-  cpSync(resolve(source, 'redoc-logo.svg'), resolve(docsAssets, 'logo-mini.svg'));
+  // The collapsed sidebar shows the small logo and the expanded one the full logo.
+  for (const [logo, copy] of [
+    ['logo-mini.svg', 'redoc-logo.svg'],
+    ['logo-mini-full.svg', 'redoc-logo-full.svg'],
+  ]) {
+    const remote = `https://cdn.redoc.ly/redoc/${logo}`;
+    if (!bundle.includes(remote)) throw new Error(`The ReDoc bundle no longer loads ${remote}`);
+    bundle = bundle.replaceAll(remote, `../api-docs/${logo}`);
+    cpSync(resolve(source, copy), resolve(docsAssets, logo));
+  }
+  writeFileSync(resolve(docsAssets, 'redoc.standalone.js'), bundle);
   cpSync(resolve(redoc, 'LICENSE'), resolve(docsAssets, 'LICENSE.txt'));
 }
 
