@@ -38,7 +38,11 @@ the analyzer or the browser clearing its storage means downloading it again.
 - **Live feedback in Rust.** The estimators behind live practice are a Rust crate
   (`rust/crates/vocal-core`) built as a Python binding for the server and as WebAssembly
   for the browser, so both give the same numbers
-  ([ADR 0012](docs/adr/0012-rust-estimator-core.md)).
+  ([ADR 0012](docs/adr/0012-rust-estimator-core.md)). In headless Chromium on a Mac, the
+  browser's live worker analyzed a 20 ms frame in a median of 0.58–1.06 ms over 8 takes of
+  30 s, and the core held 3.1 MB throughout. The Pyodide path it replaced took 1.1–1.2 ms a
+  frame for Practice's metrics, where the Rust core took 0.38–0.39 ms, and its runtime held
+  189–194 MB ([measurements](docs/deploy/live-worker-measurement.md#results)).
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the packages, the data flow and the
 invariants that changes must keep.
