@@ -76,3 +76,54 @@ A run that misses one of these means the core does not keep up on that phone. Th
 the capture queue, so it reports no drops itself; the 80 ms bound is what that queue would
 absorb. `latency_ms` minus `compute_ms` is the time spent passing messages between the page
 and the worker.
+
+## Results
+
+### Mac, Chromium, 2026-12-01
+
+Commit cf698b85, a 12-core arm64 Mac, Node 24.22.1 and Playwright's headless Chromium
+159.0.8154.6, cross-origin isolated. Two invocations of
+`node scripts/live-worker-bench.mjs --runs 5 --seconds 30`, so 10 takes of 30 s at
+`--pace realtime`, 1,500 feeds each. The core ran its default metrics: levels, pitch,
+rolling pitch, sibilants and quality. The 1-minute load average was 9.49 before and 3.64
+after the first invocation, and 3.08 before and 10.63 after the second.
+
+The ranges are across the 8 takes after each invocation's first:
+
+| Per take | Median (ms) | p95 (ms) | Max (ms) |
+|---|---|---|---|
+| `compute_ms` | 0.575–1.06 | 0.64–3.015 | 0.94–3.775 |
+| `latency_ms` | 0.655–1.185 | 0.77–3.235 | 1.25–20.95 |
+
+- Seven of those takes had a `compute_ms` median of 0.575–0.615 ms and one had 1.06 ms.
+  The two first takes had medians of 0.975 and 1.02 ms.
+- `start_ms` was 29.19 and 18.63 ms for the two first takes. Those include fetching,
+  verifying and compiling the module. The later takes took 0.13–2.02 ms.
+- `memory_bytes` was 3,080,192 B after every one of the 10 takes. `live_allocations` was
+  52 allocations of 928,814 B after every take.
+- `performance.measureUserAgentSpecificMemory()` was not available in headless Chromium.
+  It raised a `SecurityError` although the page was cross-origin isolated, so the
+  results have no browser-wide memory figure.
+
+Every take after the first met all three bounds above.
+
+### Against the Pyodide path, 2026-11-15
+
+The script measures only the WebAssembly path. Before the live worker moved to the Rust
+core, the two paths were timed in one Node 24.22.1 process at commit 51c5d71e5, on the
+same Mac. The old path was the base commit's `BrowserRealtimeSession` in Pyodide 0.29.5
+(Python 3.13.2, NumPy 2.2.5, Parselmouth 0.4.7). Each configuration ran 5 × 30 s, at a
+load average of 8.2–13.8. The ranges are across those 5 runs. The harness timed the
+handler's feed steps in Node, not a worker in a browser, so compare the two paths within
+this table and not with the browser times above.
+
+| Metrics | Pyodide per feed, median (ms) | WebAssembly per feed, median (ms) |
+|---|---|---|
+| Practice's: levels, pitch, resonance | 1.105–1.166 | 0.384–0.394 |
+| The default five | 1.824–1.887 | 1.563–1.569 |
+| Studio's six | 2.314–2.496 | 1.683–1.708 |
+
+The Pyodide runtime's WebAssembly heap was 189,333,504–193,658,880 B. The core's linear
+memory was 2,359,296–4,194,304 B. Loading Pyodide, NumPy and Parselmouth and importing
+the session took 1.6–1.7 s with the files cached, and 16.3 s on the first, cold run. The
+WebAssembly worker loads one 397,469 B module.
