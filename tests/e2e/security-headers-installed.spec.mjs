@@ -118,11 +118,12 @@ test('ReDoc searches the API and loads its logo from the installed app', async (
   page,
   browserName,
 }) => {
-  test.skip(browserName !== 'chromium', 'One browser covers the ReDoc search worker and logo');
+  test.skip(browserName !== 'chromium', 'One browser covers the ReDoc search and logo');
   const violations = policyViolations(page);
   await page.goto(`${app.origin}/api/redoc`);
-  const search = page.getByRole('search');
-  await search.getByRole('textbox', { name: 'Search' }).fill('health');
+  await page.getByTestId('search-trigger').click();
+  const search = page.getByTestId('search-dialog');
+  await search.getByPlaceholder('Search docs...').fill('health');
   await expect.soft(search.getByText('Health', { exact: true })).toBeVisible();
   const logo = page.getByRole('img', { name: 'redocly logo' });
   await expect.soft(logo).toHaveJSProperty('complete', true);

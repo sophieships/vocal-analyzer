@@ -3,21 +3,18 @@
 The guide's Markdown renders offline via ``scripts/build_docs.py`` (wired
 into ``make docs``). The guide routes serve the packaged HTML from
 ``web/docs/en/``, so ``mistune`` is only needed in the ``docs`` dependency
-group. FastAPI renders the API docs.
+group. FastAPI renders Swagger UI; this module renders the ReDoc page.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+from html import escape
 from importlib.resources import files
 
 from fastapi import APIRouter, Request
-from fastapi.openapi.docs import (
-    get_redoc_html,
-    get_swagger_ui_html,
-    get_swagger_ui_oauth2_redirect_html,
-)
+from fastapi.openapi.docs import get_swagger_ui_html, get_swagger_ui_oauth2_redirect_html
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 logger = logging.getLogger(__name__)
@@ -34,7 +31,7 @@ _SWAGGER_CSP = (
     _DOCS_CSP_BASE + "; script-src 'unsafe-inline' https://cdn.jsdelivr.net; "
     "style-src 'unsafe-inline' https://cdn.jsdelivr.net"
 )
-_REDOC_CSP = _DOCS_CSP_BASE + "; script-src 'self'; style-src 'unsafe-inline'; worker-src blob:"
+_REDOC_CSP = _DOCS_CSP_BASE + "; script-src 'self'; style-src 'unsafe-inline'; font-src data:"
 _OAUTH_REDIRECT_PATH = "/api/docs/oauth2-redirect"
 
 _PLACEHOLDER_HTML = (
@@ -129,16 +126,23 @@ async def swagger(request: Request) -> HTMLResponse:
 
 
 async def redoc(request: Request) -> HTMLResponse:
-    root = request.scope.get("root_path", "").rstrip("/")
-    response = get_redoc_html(
-        openapi_url=root + request.app.openapi_url,
-        title=f"{request.app.title} - ReDoc",
-        redoc_js_url=f"{root}/api-docs/redoc.standalone.js",
-        redoc_favicon_url=f"{root}/favicon.svg",
-        with_google_fonts=False,
+    root = escape(request.scope.get("root_path", "").rstrip("/"))
+    # The ReDoc bundle is an ES module that starts itself on the <redoc> element and reads its
+    # options from the element's attributes. Without disable-telemetry it reports usage to Redocly.
+    page = (
+        "<!DOCTYPE html>\n"
+        '<html lang="en"><head><meta charset="utf-8">'
+        f"<title>{escape(request.app.title)} - ReDoc</title>"
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<link rel="icon" href="{root}/favicon.svg">'
+        "<style>body { margin: 0; padding: 0; }</style></head><body>"
+        "<noscript>ReDoc needs JavaScript to show the API documentation.</noscript>"
+        f'<redoc spec-url="{root}{escape(request.app.openapi_url)}" disable-telemetry="true">'
+        "</redoc>"
+        f'<script type="module" src="{root}/api-docs/redoc.standalone.js"></script>'
+        "</body></html>\n"
     )
-    response.headers["Content-Security-Policy"] = _REDOC_CSP
-    return response
+    return HTMLResponse(page, headers={"Content-Security-Policy": _REDOC_CSP})
 
 
 async def swagger_oauth_redirect(_request: Request) -> HTMLResponse:
