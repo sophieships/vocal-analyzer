@@ -1,7 +1,6 @@
 """Build the pinned headless acoustic runtime and its static distribution."""
 
 import argparse
-import gzip
 import hashlib
 import importlib.metadata
 import json
@@ -15,6 +14,7 @@ import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from application_package import application_bundle, application_sources, archive_sources
 from archives import download, extract, fetch, sha256, vendored_package, verify
 
 HERE = Path(__file__).resolve().parent
@@ -258,73 +258,6 @@ def store_compiled(work, cache, key):
     (cache / "compiled-record.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
-def archive_sources(paths, destination):
-    with (
-        destination.open("wb") as output,
-        gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=EPOCH) as compressed,
-        tarfile.open(fileobj=compressed, mode="w") as archive,
-    ):
-        for path, name in sorted(paths, key=lambda pair: pair[1]):
-            info = archive.gettarinfo(str(path), name)
-            info.mtime = EPOCH
-            info.uid = info.gid = 0
-            info.uname = info.gname = ""
-            info.mode = 0o644
-            with path.open("rb") as file:
-                archive.addfile(info, file)
-
-
-def application_bundle(destination, annotated_types):
-    # Shared scientific report import closure. Optional model weights live elsewhere.
-    # ``annotated_types`` is that package's directory; the exercise contracts carry
-    # their bounds as its metadata.
-    package = ROOT / "src/vocal_analyzer"
-    paths = [package / "__init__.py", package / "pipeline.py"]
-    for name in (
-        "engine",
-        "models",
-        "summaries",
-        "perception",
-        "visualizations",
-        "exercises",
-        "realtime",
-    ):
-        paths.extend((package / name).rglob("*.py"))
-        paths.extend((package / name).rglob("*.json"))
-    native_adapters = {
-        "native_inference.py",
-        "_whisper_faster.py",
-        "_whisper_mlx.py",
-        "transcription.py",
-    }
-    paths = [
-        path
-        for path in paths
-        if not (path.parent == package / "engine" and path.name in native_adapters)
-    ]
-    import platformdirs
-
-    external = Path(platformdirs.__file__).parent
-    entries = [
-        (path, path.relative_to(package.parent).as_posix()) for path in paths if path.is_file()
-    ]
-    entries.extend(
-        (path, path.relative_to(external.parent).as_posix()) for path in external.rglob("*.py")
-    )
-    entries.extend(
-        (path, f"annotated_types/{path.name}")
-        for path in annotated_types.glob("*.py")
-        if path.name != "test_cases.py"
-    )
-    entries.append((HERE / "browser_entry.py", "browser_entry.py"))
-    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path, name in sorted(entries, key=lambda pair: pair[1]):
-            info = zipfile.ZipInfo(name, (2025, 5, 29, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            archive.writestr(info, path.read_bytes())
-
-
 def is_license(name):
     path = PurePosixPath(name)
     return path.suffix.lower() not in CODE_SUFFIXES and LICENSE_NAME.search(path.name) is not None
@@ -450,13 +383,8 @@ def package(work, wheel, output):
         for p in HERE.rglob("*")
         if p.is_file() and "__pycache__" not in p.parts
     )
-    sources.extend(
-        (p, "application/" + p.relative_to(ROOT).as_posix())
-        for p in (ROOT / "src/vocal_analyzer").rglob("*")
-        if p.is_file() and p.suffix in {".py", ".json"}
-    )
-    sources.append((ROOT / "pyproject.toml", "application/pyproject.toml"))
-    archive_sources(sources, output / "corresponding-source.tar.gz")
+    sources.extend(application_sources())
+    archive_sources(sources, output / "corresponding-source.tar.gz", EPOCH)
     shutil.copyfile(HERE / "NOTICES.md", output / "NOTICES.md")
     shutil.copyfile(HERE / "runtime.lock.json", output / "runtime.lock.json")
     shutil.copyfile(work / "build-record.json", output / "build-record.json")

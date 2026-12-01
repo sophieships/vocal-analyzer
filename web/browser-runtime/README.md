@@ -78,7 +78,8 @@ disabled. The source archive includes the exact patch and binding replacement.
 The Node command-line launchers, TypeScript declarations and `pyodide.js` in the Pyodide
 core release are not copied; the source archive keeps the complete Pyodide source.
 `application.zip` contains the scientific-report modules, platformdirs and
-annotated-types. Optional
+annotated-types, with the repository's `DATA-NOTICES.md` for the dataset-derived JSON
+files among those modules; the source archive carries it as `application/DATA-NOTICES.md`. Optional
 inference dependencies and model weights require their separate installers.
 `corresponding-source.tar.gz`, `LICENSES/` and `NOTICES.md` accompany redistribution.
 `LICENSES/` holds the license files from every source archive, the Emscripten

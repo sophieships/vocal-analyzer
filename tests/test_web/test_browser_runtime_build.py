@@ -295,6 +295,50 @@ def test_application_bundle_carries_the_entry_and_annotated_types(tmp_path: Path
     assert "annotated_types/test_cases.py" not in names
 
 
+# Phrases from the attribution each dataset license asks for, as DATA-NOTICES.md words them.
+PVQD_ATTRIBUTION = (
+    "Contains data adapted from the Perceptual Voice Qualities Database (PVQD), "
+    "Patrick R. Walden, Mendeley Data V4, doi:10.17632/9dz247gnyb.4"
+)
+LIBRISPEECH_ATTRIBUTION = (
+    "Contains data derived from the LibriSpeech ASR corpus (Panayotov, Chen, Povey "
+    "and Khudanpur, openslr.org/12)"
+)
+
+
+def attributions(text: str) -> list[str]:
+    words = " ".join(text.split())
+    return [phrase for phrase in (PVQD_ATTRIBUTION, LIBRISPEECH_ATTRIBUTION) if phrase in words]
+
+
+def test_application_bundle_carries_the_data_notice_beside_the_derived_artifacts(
+    tmp_path: Path,
+) -> None:
+    build = load_build()
+
+    build.application_bundle(tmp_path / "application.zip", Path(annotated_types.__file__).parent)
+
+    with zipfile.ZipFile(tmp_path / "application.zip") as archive:
+        names = set(archive.namelist())
+        notice = archive.read("DATA-NOTICES.md").decode()
+    assert {
+        "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json",
+        "vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json",
+    } <= names
+    assert attributions(notice) == [PVQD_ATTRIBUTION, LIBRISPEECH_ATTRIBUTION]
+
+
+def test_corresponding_source_archive_carries_the_data_notice(tmp_path: Path) -> None:
+    build = load_build()
+    build.archive_sources(build.application_sources(), tmp_path / "source.tar.gz", build.EPOCH)
+
+    with tarfile.open(tmp_path / "source.tar.gz") as archive:
+        notice = archive.extractfile("application/DATA-NOTICES.md").read().decode()
+        names = set(archive.getnames())
+    assert "application/src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" in names
+    assert attributions(notice) == [PVQD_ATTRIBUTION, LIBRISPEECH_ATTRIBUTION]
+
+
 def test_every_bundled_source_file_selects_the_runtime_check(tmp_path: Path) -> None:
     build = load_build()
 

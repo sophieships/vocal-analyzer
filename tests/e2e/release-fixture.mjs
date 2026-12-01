@@ -14,6 +14,7 @@ export const ROOT = resolve(import.meta.dirname, '../..');
 export const NOTICES = 'Fixture runtime notices';
 export const LICENSE = 'Fixture license text';
 export const APP_LICENSE = 'Fixture web application license';
+export const DATA_NOTICES = 'Fixture data notices';
 
 async function write(path, contents) {
   await mkdir(resolve(path, '..'), { recursive: true });
@@ -314,15 +315,36 @@ export async function writeDocsFixture(docs) {
 }
 
 // A hand-written stand-in for a Vite build, for tests of assembly alone.
-export async function writeAppFixture(app, { applicationMode = 'browser' } = {}) {
+export async function writeAppFixture(
+  app,
+  { applicationMode = 'browser', dataNotices = true } = {}
+) {
   await write(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
   await write(resolve(app, 'assets/pyodide-worker/acoustic.worker.js'), 'postMessage("ready");');
   await write(resolve(app, 'assets/speaker-worker/speaker.worker.js'), 'postMessage("ready");');
   await write(resolve(app, 'licenses/fixture-LICENSE.txt'), APP_LICENSE);
+  if (dataNotices) await write(resolve(app, 'licenses/DATA-NOTICES.md'), DATA_NOTICES);
   await write(
     resolve(app, 'shell-manifest.json'),
     JSON.stringify({ version: 'build-version', applicationMode, files: ['/index.html'] })
   );
+}
+
+// The stand-in app, runtime and docs in one directory, and the output path beside them.
+export async function writeReleaseFixtures(
+  directory,
+  { applicationMode, dataNotices, ...runtimeOptions } = {}
+) {
+  const paths = {
+    app: resolve(directory, 'app'),
+    runtime: resolve(directory, 'runtime'),
+    docs: resolve(directory, 'docs'),
+    output: resolve(directory, 'release'),
+  };
+  await writeAppFixture(paths.app, { applicationMode, dataNotices });
+  await writeRuntimeFixture(paths.runtime, runtimeOptions);
+  await writeDocsFixture(paths.docs);
+  return paths;
 }
 
 // The real help pages, built as the Pages release builds them.

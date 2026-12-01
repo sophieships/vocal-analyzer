@@ -5,6 +5,9 @@ description = "Descriptive acoustic voice-analysis CLI for pitch, resonance, and
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
+# The wheel carries the derived JSON artifacts listed in DATA-NOTICES.md, so it carries
+# their attribution in its .dist-info/licenses too.
+license-files = ["LICENSE", "DATA-NOTICES.md"]
 classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",

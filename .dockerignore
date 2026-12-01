@@ -72,10 +72,12 @@ compose.ci.yml
 docker-compose.yml
 .dockerignore
 
-# Markdown (runtime doesn't need it). README.md is the exception —
-# hatchling reads it during wheel build to populate package metadata.
+# Markdown (runtime doesn't need it). README.md is an exception —
+# hatchling reads it during wheel build to populate package metadata —
+# and so is DATA-NOTICES.md, which the frontend build and the wheel ship.
 *.md
 !README.md
+!DATA-NOTICES.md
 
 # Inputs for the wheel documentation build hook.
 !scripts/

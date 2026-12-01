@@ -1,7 +1,8 @@
 # Web application third-party licenses
 
 These license texts ship with the web application because it bundles the
-components below.
+components below. The build adds the repository's `DATA-NOTICES.md` beside them
+(`vite.config.ts`), since the sample recording is a modified CMU ARCTIC recording.
 
 | File | Component | Used as | Source of the text |
 | --- | --- | --- | --- |
