@@ -89,7 +89,7 @@ any file in `web/ui-src/`. The error names `make web-build`.
 ## Where the UI differs from the prototypes
 
 The HTML prototypes in `prototypes/` are the design reference, not a spec to
-copy verbatim. PRs #349, #353 and #354 (June 2026) matched the shipped surfaces to
+copy verbatim. Changes in June 2026 matched the shipped surfaces to
 them, except for these deliberate differences:
 
 - **Studio master–detail library** stays (user decision): the prototype's

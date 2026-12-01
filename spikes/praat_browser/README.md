@@ -33,7 +33,7 @@ vowel regions, charts, settings and method provenance.
   the whole suite in 434 s, WebKit in 325 s and 446 s (workflow run 43851077330, one
   run, runner load average 7–11); `run.cjs` waits up to 30 minutes for one engine.
   Playwright's Firefox analyzed the 60 s fixture in 424 s in that run, about seven
-  times its length, and is out of the release gate until #1543;
+  times its length, and is out of the release gate until that speed is fixed;
 - a 0.25 s recording and silence, which the entry point must reject with
   `INVALID_AUDIO`;
 - speech with fixed pitch range, the formant ceiling search off, a 5000 Hz formant
@@ -66,7 +66,7 @@ exactly. The basis is the Chromium artifact of workflow run 38124711724 (commit
 `f76628fe`, x86_64 native oracle): on all 20 completed fixtures every track's largest
 timestamp and value difference was 0. 1e-9 admits last-bit floating-point differences
 and nothing larger. The arm64
-discrepancy described below (#595, #616) is not part of this basis: the gate fails any
+discrepancy described below is not part of this basis: the gate fails any
 run whose native oracle is not the declared x86_64 reference, whatever its track
 differences.
 
@@ -81,10 +81,10 @@ workflow (`.github/workflows/browser-runtime.yml`).
 The native oracle for that run was arm64 macOS. A numerical
 investigation reproduced native arm64 FMA versus WASM
 separate multiply/add frame times. Native x86_64 matches the WASM build exactly
-on the parity fixtures (pre-release issue #595). Last-bit time differences move selected
+on the parity fixtures. Last-bit time differences move selected
 analysis windows by one sample. All substantive raw formant differences and
 power-cepstrogram column differences match the predicted window shifts. The
-investigation used an earlier owned build with the same engine versions. Broader scientific validation belongs to #581.
+investigation used an earlier owned build with the same engine versions. Broader scientific validation belongs to the native/browser parity and supported-device release gate.
 
 The recorded wheel is 7,121,823 bytes; the Python bundle is 176,939 bytes. Every
 runtime asset fits the Pages per-file limit. Corresponding source is 67,335,057

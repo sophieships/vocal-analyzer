@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Everything since the `v0.2.0` release (PRs ~#257–#427). The headline is a
+Everything since the `v0.2.0` release. The headline is a
 full front-end redesign into four hash-routed surfaces, a coached practice
 loop, live microphone feedback, and an installable PWA, on top of a steady
 stream of realtime-performance, correctness, and CI hardening work. The
@@ -10,16 +10,16 @@ front-end was then converted to Vite and strict TypeScript, and the same UI
 now also builds as a static browser product that analyzes on the user's
 device. Grouped by theme rather than one line per PR.
 
-### Installed server and doctor (#1486, #1487)
+### Installed server and doctor
 
 - `vocal-analyzer serve` answers only requests addressed to a loopback name,
   the `--host` address (except `0.0.0.0`) or a name allowed with
   `VOCAL_ALLOWED_HOSTS` or `--allow-host <name>`, and warns when `--host` is
-  reachable from other devices and no access key is set (#1487).
+  reachable from other devices and no access key is set.
 - `vocal-analyzer doctor` says whether the transcription model size chosen in
-  Settings is downloaded and what a missing ffmpeg disables (#1486).
+  Settings is downloaded and what a missing ffmpeg disables.
 
-### CLI and HTML report text (#1549)
+### CLI and HTML report text
 
 - The summary says "resonance" for formant dispersion, states each value once
   without "descriptive" hedges, says once that pitch and resonance can change
@@ -33,18 +33,18 @@ device. Grouped by theme rather than one line per PR.
 - Speaker similarity is explained with the glossary's sentence, and the profile
   descriptions are shorter.
 
-### CLI and JSON report (#1321, #1425, #1474, #1491)
+### CLI and JSON report
 
 - The JSON report from `vocal-analyzer analyze` adds `resonance_scale`: how
   far the recording's whole spectral envelope sits above or below that of a
   set of reference speakers (`scale`, 1.0 = their average), with its 95%
   interval. It needs at least 3 seconds of voiced running speech; a sustained
-  vowel has no estimate. The app still shows formant dispersion (#1491).
+  vowel has no estimate. The app still shows formant dispersion.
 - The JSON report adds `sibilants.wide_band`: sibilant moments measured
   between 1 and 11 kHz at the recording's own sample rate, for recordings at
-  22.05 kHz or more. The app's sibilant numbers stay at 1–8 kHz (#1474).
+  22.05 kHz or more. The app's sibilant numbers stay at 1–8 kHz.
 - The JSON report's `provenance.analysis_settings` records the
-  `--max-formant` ceiling and whether `--no-preprocess` was used (#1321).
+  `--max-formant` ceiling and whether `--no-preprocess` was used.
 - `analysis.formants` adds `ceiling_search_ran`, `reduced_order_search_ran` and
   `f4_refit_adopted`: whether the formant-ceiling search chose the ceiling,
   whether its surplus-pole retry ran and whether F4 came from its four-formant
@@ -54,13 +54,13 @@ device. Grouped by theme rather than one line per PR.
 - With the ceiling search on, a broad pole in the F4 slot of the five-formant
   fit is replaced by F4 from a four-formant fit at the same ceiling when that
   fit keeps F1–F3 and gives a narrower F4 above F3, which changes F4, formant
-  dispersion and vocal-tract length on those recordings (#1351). A result
+  dispersion and vocal-tract length on those recordings. A result
   without whole-recording formants records `f4_refit_adopted` as false.
 - `vocal-analyzer migrate --rebuild-index` refuses to run while a server uses
   the same data folder, and a server does not start during a rebuild. A
   rebuild run again after one stopped partway puts the original index back
   first and keeps the record of deleted recordings, so a later backup restore
-  does not bring them back (#1425).
+  does not bring them back.
 
 ### Vite/TypeScript front-end and browser product
 
@@ -81,23 +81,23 @@ device. Grouped by theme rather than one line per PR.
   requests persistent storage (also requested when a recording is saved),
   lists downloaded packages with their size, removal and source links, and
   offers files left without a database entry for download or deletion. The
-  header shows the analysis runtime download with its size (#591). The
+  header shows the analysis runtime download with its size. The
   runtime downloads when something needs it: an analysis, live capture,
   Practice, opening a saved report, or Install in Settings. Loading a page,
   Home and the Studio library do not download it, so after Remove package it
-  stays removed until then (#643).
+  stays removed until then.
 - Replace the classic app-shell service worker with a package service worker
   that installs hash-verified runtime packages and the app shell for offline
   use, and assemble immutable Cloudflare Pages releases with source and
   license delivery (`docs/deploy/browser-pages-release.md`).
 - Browser/native parity is not yet a passing gate: native arm64 macOS differs
-  from x86_64 and the WASM build on a voicing boundary (#595, #596).
+  from x86_64 and the WASM build on a voicing boundary.
 - The first browser release does not include speaker similarity: no speaker
   model ships with it, and a take analyzed with a speaker reference says so
-  in Studio under "Not measured" (#630). Shipping the speaker model is
-  tracked in #633.
+  in Studio under "Not measured". Making the speaker model
+  installable in the browser is still to do.
 
-### Four-surface UI redesign (#302–#325, #340, #344, #349–#357, #405)
+### Four-surface UI redesign
 
 - Replace the single Analyzer/Benchmarks dashboard with a single-page app
   across four hash-routed surfaces — **Home**
@@ -119,7 +119,7 @@ device. Grouped by theme rather than one line per PR.
   against a served catalog. Several rounds of visual-parity and load-flash
   polish followed the initial port.
 
-### Guided practice loop (#316, #326, #357, #393, #394)
+### Guided practice loop
 
 - Turn Practice from a live-measurement panel into a **coached session
   loop**: a warmup → drill → phrase → carryover session ladder with a
@@ -137,7 +137,7 @@ device. Grouped by theme rather than one line per PR.
 - Cluster practice takes into per-day, per-exercise **sessions** on Home
   with deltas and honest trend copy, plus a practiced-days consistency row.
 
-### Live microphone preview (#257–#277)
+### Live microphone preview
 
 - Stream microphone audio over a same-origin WebSocket to a local streaming
   analyzer and show low-latency pitch, level, and experimental resonance
@@ -147,38 +147,38 @@ device. Grouped by theme rather than one line per PR.
   accumulation, browser transport, and cap-triggered finalization, with
   review-driven hardening passes.
 - Remove Studio's live microphone panel, which no control could open;
-  Practice is the live-recording surface (#651, #755).
+  Practice is the live-recording surface.
 
-### A/B compare & phrase consistency (#404)
+### A/B compare & phrase consistency
 
 - Add A/B comparison in Studio (deep-linked via `#analyze/<a>/vs/<b>`) and a
   phrase-consistency read across takes.
 
-### Realtime & render performance (#388, #389, #425, #427)
+### Realtime & render performance
 
 - Coarse-to-fine Burg corridor ceiling search in the offline formant engine.
 - Batch realtime packets per drain and denormalize session headlines.
-- Coalesce render-hot paths (#425, M8/M9/M10): patch just the in-flight Home
+- Coalesce render-hot paths (M8/M9/M10): patch just the in-flight Home
   row on progress frames instead of rebuilding the surface, rAF-coalesce
   batched practice packets, and throttle timeline resize rebuilds.
-- Realtime correctness/perf wave (#427): fix a disconnect-ack session-slot /
+- Realtime correctness/perf wave: fix a disconnect-ack session-slot /
   worker / tempfile leak, move recorder disk writes off the live-feedback
   path via an ordered background writer, and decimate the live-resonance
   stream to 16 kHz once at ingest (correct formant physics; ~26x throughput).
 
-### Installable PWA & personal server (#380, #381, #382, #425)
+### Installable PWA & personal server
 
 - Vendor Chart.js to drop the CDN dependency; add a PWA manifest and install
   icons.
 - Add a personal-server story: a launchd service and tailnet HTTPS exposure
   (`docs/deploy/remote-access.md`).
-- Ship a minimal, robust app-shell **service worker** (#425): navigations and
+- Ship a minimal, robust app-shell **service worker**: navigations and
   static assets are network-first with a versioned offline cache; `/api/*`,
   the WS upgrade, and cross-origin requests always bypass; an offline cold
   launch renders an app card instead of a browser error page. (Replaced by
   the package service worker; see the browser product section.)
 
-### Gender-coding display model & preferences (#383, #321, #419)
+### Gender-coding display model & preferences
 
 - Make gender coding a **display-only** choice resolved client-side
   (`gender-prefs.ts`): a per-surface `surface_display` override falls back to
@@ -188,9 +188,9 @@ device. Grouped by theme rather than one line per PR.
 - Add the Settings surface: editable targets, the gender-coding toggle, and
   display preferences; make preference updates resilient to partial failures.
 
-### Correctness & robustness fixes (#367, #369, #370, #373, #374, #378, #408, #416, #420, #422, #423, #424)
+### Correctness & robustness fixes
 
-- Fix the #421 Class-A out-of-band formant bug: discard formant readings
+- Fix the Class-A out-of-band formant bug: discard formant readings
   above the Burg ceiling.
 - Crash-safe atomic writes for `config.toml` and `preferences.json`; local
   JSON persistence hardened against partial writes and corrupt blobs; a
@@ -201,7 +201,7 @@ device. Grouped by theme rather than one line per PR.
   swallowing them; CLI compare and migrate paths report clean errors and
   recover backups on failure.
 
-### CI, benchmarks & engine hygiene (#386, #387, #395, #406, #407, #409–#414, #418, #426, #376, #379)
+### CI, benchmarks & engine hygiene
 
 - Cut test + CI wall time ~4–6x and CLI cold start ~2x; gate the whisper
   backend selector on server capabilities.
@@ -212,7 +212,7 @@ device. Grouped by theme rather than one line per PR.
   cohesive modules, typed response models) and decompose the
   `voice_quality.py` / metric-evidence monolith.
 - Retrain the PVQD perception model on the current voice-quality and formant
-  methods with the formant ceiling search on (`pvqd-perception-v2`, #560):
+  methods with the formant ceiling search on (`pvqd-perception-v2`):
   held-out macro MAE 11.181 against v1's 11.515 on the same split. The
   artifact declares the method versions it was trained on, and analyses
   measured with other versions are refused.
@@ -220,7 +220,7 @@ device. Grouped by theme rather than one line per PR.
 ### Scope
 
 - Remove the exploratory listening-test, PROM, and perceived-gender modeling
-  work (#278–#300, reverted by #303): those research instruments belong in a
+  work: those research instruments belong in a
   separate app so the core stays focused on understanding your own voice.
 
 ## v0.2.0 and earlier

@@ -2,8 +2,7 @@
 
 Status: accepted, 2026-11-15 (proposed 2026-11-14; point 3 revised on acceptance). Deciders: Sophie
 (proposal 4 approved 2026-11-14,
-`2026-11-14-sota-investigation/proposals.md` §4). Tracker #1468: stage 1 #1469,
-stage 2 #1470, stage 3 #1471, contract #1472. Scenarios: S4, S9, S1, S11, S6, S5.
+`2026-11-14-sota-investigation/proposals.md` §4). Scenarios: S4, S9, S1, S11, S6, S5.
 
 ## Context
 
@@ -43,7 +42,7 @@ the question this ADR answers is where the rules live and what judges a port.
    switches both hosts, the live estimators' rules live in `rust/crates/vocal-core`, and both hosts
    call them: the server through the binding, the browser's live worker through the WebAssembly
    module, so Python no longer runs per packet in the browser. Until then the Python modules are the
-   reference the port is judged against; the contract ticket #1472 commits their outputs on the
+   reference the port is judged against; a final contract step commits their outputs on the
    replay set as fixtures and then deletes them. Saved analysis keeps ADR 0005 point 4 unchanged:
    the engine runs in Python, in the browser inside the Pyodide worker. ADR 0005 points 1–3 (one
    conversion function, generated constants, the parity fixture) are unchanged.
@@ -53,14 +52,14 @@ the question this ADR answers is where the rules live and what judges a port.
    plain Rust on every target. The core carries its own FFT and polynomial-root solver instead of
    platform libraries. Native and WebAssembly builds are bit-identical. A test judges that on the
    replay set (`tests/test_rust_core/test_wasm_bit_identity.py`): for the decimator from stage 1,
-   and for every packet field once #1470 ports the analyzer and its WebAssembly entry point. Until
+   and for every packet field once stage 2 ports the analyzer and its WebAssembly entry point. Until
    then the estimators ported in between have no WebAssembly test, and a Clippy rule
    (`rust/clippy.toml`) refuses the standard library's math methods, which call the platform's
    library, everywhere in the workspace. Multithreading stays out because it would change
    summation orders. SIMD stays out for other reasons. Stage 3 wrote NEON (aarch64) and SSE2
    (x86_64) butterflies that kept every bit. Without the NEON ones a native packet on an M2 Max
    takes 1.21 times the CPU time, 1.29 ms against 1.06 ms median per 20 ms packet (6 paired
-   runs, #1471); the SSE2 ones were not timed. That gain is on the host with the most headroom,
+   runs); the SSE2 ones were not timed. That gain is on the host with the most headroom,
    and the WebAssembly build the browser runs has no such path. They were the only `unsafe` code
    in the core, and they added one code path per architecture, each tested only on machines of
    that architecture. `vocal-core` forbids `unsafe` code; it remains in the two binding crates.
@@ -70,7 +69,7 @@ the question this ADR answers is where the rules live and what judges a port.
    module compares every output field of every packet, Rust against the Python reference, with a
    tolerance per field stated and justified in the test. Decisions on a strict threshold (pole
    verdicts, voicing, confidence labels) agree exactly except at documented ties, and the PR reports
-   the tie count. After #1472 the reference is the committed fixture of the Python reference's packets
+   the tie count. After the contract step the reference is the committed fixture of the Python reference's packets
    (`tests/fixtures/rust_core/`), and the Python live estimators are gone. The comparison and the
    bit-identity test run in CI job "Rust core" for every PR that touches the core, its hosts, the
    fixtures, a Python module the tests import or the files that configure the job
@@ -110,7 +109,7 @@ the question this ADR answers is where the rules live and what judges a port.
 
 S1 +: estimator IDs and stored-number continuity are guarded by the tolerances in point 4. S4 +: one
 implementation, bit-identical in both hosts. S5 −: a second language and toolchain to navigate. S6 −:
-during stages 2–3 each live rule exists twice (closed by #1472), and the live sibilant decisions keep a
+during stages 2–3 each live rule exists twice (closed by the contract step), and the live sibilant decisions keep a
 lasting copy (Risks). S9 +: the target of stage 3, judged by its measurements. S11 +: the core runs
 under `cargo test` with no server, browser or data directory.
 
@@ -134,8 +133,7 @@ Risk: the live sibilant detector uses the frame decisions of `engine/sibilants.p
 analysis also uses. Porting the live path copies them into Rust
 (`rust/crates/vocal-core/src/sibilant_frames.rs`) while the engine keeps the Python for saved
 analysis: a lasting duplicate, held to the Python on every frame of the replay streams
-(`tests/test_rust_core/test_sibilant_frames_parity.py`), until saved analysis moves to the core. This needs Sophie's decision
-on #1470.
+(`tests/test_rust_core/test_sibilant_frames_parity.py`), until saved analysis moves to the core. This needs Sophie's decision.
 Risk: the maintainer reviews through numbers more than Rust code. Mitigation: every port PR leads with its
 comparison table: fields, tolerances, differing counts, ties.
 Non-risk: module size. The stage 1 module is 37,128 bytes, 14,484 gzipped (measured once, release
@@ -153,7 +151,7 @@ On every PR that selects job "Rust core", native and WebAssembly output agree bi
 replay stream (stage 1: 40 of 40), and every ported field stays within its stated tolerance. Stage 1
 measured 200 of 916,160 decimated samples differing from the Python reference, all within the bound,
 the largest by 6.8e-18 beyond one float32 step. After stage 3 the browser's per-packet compute time
-falls below the Pyodide path's, measured with run count and spread in #1471, and no estimator ID or
+falls below the Pyodide path's, measured with run count and spread in stage 3, and no estimator ID or
 method version changes.
 
 ## Revisit trigger

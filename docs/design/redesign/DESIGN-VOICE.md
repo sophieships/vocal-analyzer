@@ -4,7 +4,7 @@ Part of the Session 0 design system; [Design system](DESIGN.md) is the index.
 
 ## 7. Voice and copy
 
-**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21 on #953, which adds it to Glossary); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
+**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21; Glossary defines it); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
 
 **Headline patterns.** Past tense for a recording, present for live; second person; "under / over", never "below / above target". A headline names every metric that has a band and drops none. When the metrics' statuses differ, it says so: "Pitch and weight inside your band; resonance 46 Hz under." This rule governs the examples below and the rewrites further down.
 
@@ -23,7 +23,7 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 **Sample profile.** Every example, canvas and Figma frame uses one sample profile, the feminine reference: pitch 165–255 Hz, resonance 1175–1300 Hz, expressiveness 3.0–6.0 ST. No other demo band is used for the same profile.
 
-**One name per thing** (16 Nov 2026, #1549). Every string uses these names and no other for the same thing.
+**One name per thing** (16 Nov 2026). Every string uses these names and no other for the same thing.
 
 | Name | What it is | Not |
 |---|---|---|
@@ -48,7 +48,7 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 4. *PVQD caption.* Before: "PVQD perception · severity 23 / 100 · CAPE-V VAS (predicted) · not a gender score · typical held-out error (MAE) on PVQD: 9.1". After — label "Voice quality, estimated", value **severity 23 / 100**, and no caption (Recordings reading revision 2). Its explain sheet says: "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. It is not about gender, and it is not a diagnosis. Typically off by about 9 points.", the last sentence from this take's typical error. Evidence: externally validated perception.
 5. *Settings resonance help.* Before: "The canonical, vowel-independent resonance metric (Reby & McComb 2003). Vocal-tract length (cm) is the same measurement; pick the unit under Display. ≈ 13.5–14.9 cm vocal tract". After — "Resonance": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. You can show it in centimeters of vocal tract instead, under Display — it is the same measurement." Hint: "1175–1300 Hz is about 13.5–14.9 cm."
 
-**Where audio goes** (#1335, 4 Nov 2026). One sentence per build and page host, for the voice (Practice's "Waiting for your browser" notice, first run's Privacy fact, the runtime download consent's Privacy fact) and for added files (the Recordings empty state's note). Loopback includes the standard local host name and its subdomains, the IPv4 loopback range and the IPv6 loopback address. A page reached through port forwarding reads as loopback; the page cannot tell.
+**Where audio goes** (4 Nov 2026). One sentence per build and page host, for the voice (Practice's "Waiting for your browser" notice, first run's Privacy fact, the runtime download consent's Privacy fact) and for added files (the Recordings empty state's note). Loopback includes the standard local host name and its subdomains, the IPv4 loopback range and the IPv6 loopback address. A page reached through port forwarding reads as loopback; the page cannot tell.
 
 | Case | Voice | Files |
 |---|---|---|
@@ -88,4 +88,4 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 ## 9. Status
 
-The design sessions are finished. Each surface's file in this folder is its spec, and the build runs surface by surface: #1081 Home, #1082 Studio, #1083 Settings and first run, #1084 Practice and #1085 the phone folds, tracked in #899. Where a session note in §8 or in a surface file's critique section disagrees with a decision above it, the decision wins. The 29 Oct 2026 UI overhaul (the maintainer's decisions, recorded per surface) removed Home, renamed Studio to Recordings, added Progress, and replaced the header and the tab bar's center circle with a sidebar and four plain tabs (App shell §6); it ships surface by surface in the same way.
+The design sessions are finished. Each surface's file in this folder is its spec, and the build runs surface by surface: Home, Studio, Settings and first run, Practice, and the phone folds. Where a session note in §8 or in a surface file's critique section disagrees with a decision above it, the decision wins. The 29 Oct 2026 UI overhaul (the maintainer's decisions, recorded per surface) removed Home, renamed Studio to Recordings, added Progress, and replaced the header and the tab bar's center circle with a sidebar and four plain tabs (App shell §6); it ships surface by surface in the same way.

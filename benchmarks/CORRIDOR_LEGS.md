@@ -2,8 +2,7 @@
 
 Every suite runs with `AnalysisConfig(optimize_formant_ceiling=False)` by default, so baselines
 stay stable when the ceiling-search scoring changes. Preprocessing stays on as in production, so
-every suite is analyzed at 16 kHz (#1030). The production analyze path enables the search, so `--corridor on` runs a suite with it enabled to cover that code
-(issue #452):
+every suite is analyzed at 16 kHz. The production analyze path enables the search, so `--corridor on` runs a suite with it enabled to cover that code:
 
 ```bash
 uv run python -m benchmarks.run --suite sustained-vowel --corridor on
@@ -34,7 +33,7 @@ make bench-compare SUITE=sustained-vowel CORRIDOR=on   # or: make bench-corridor
   were really corridor-on and must not be used as corridor-off comparison targets.
 
 A corridor-on leg shows which formant values moved, not which ceiling was chosen.
-`benchmarks/corridor_survey.py` records that per WAV over the 66-file corpus of PR #448
+`benchmarks/corridor_survey.py` records that per WAV over a 66-file corpus
 (gold-standard, the public-seed robustness subset and sustained-vowel): heuristic and corridor
 ceilings, whole-recording F1–F3 at each, the search's cost fields, and the signed error against
 the KlattGrid targets. Run it on two checkouts and compare them for a pull request; it is not a

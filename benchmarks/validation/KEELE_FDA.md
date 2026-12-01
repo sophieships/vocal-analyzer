@@ -1,6 +1,6 @@
 # KEELE and FDA pitch validation
 
-Issue #1368. The study scored 10 KEELE passages and 100 FDA utterances. Across
+The study scored 10 KEELE passages and 100 FDA utterances. Across
 the three high KEELE passages, the analyzer made 0 octave errors in 1,312
 mutually voiced frames in the supplied 250–300 Hz band and returned no estimate
 on 51 other frames in the band.

@@ -6,7 +6,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
 - A plausible five-formant ceiling-search winner with a median F4 bandwidth above 900 Hz
   and a median F5 bandwidth of at most 600 Hz, whose F4 sits within 850 Hz of F3
   or has a median bandwidth of at least 1,100 Hz, is refit with four formants at
-  the same ceiling (#1351). The analyzer takes only F4 from the refit, and only
+  the same ceiling. The analyzer takes only F4 from the refit, and only
   when the refit keeps F1-F3 within the identity limit, puts F4 above F3 and narrows
   F4; F1-F3,
   per-vowel formants, voice quality and the timeline stay on the five-formant
@@ -15,7 +15,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   recording's F4 came from the refit is recorded as `formants.f4_refit_adopted`.
   On the Hillenbrand /hVd/ vowels (one full run of `make bench-hillenbrand`) the
   refit was adopted on 52 of 1,668 tokens, including 27 of the 29 tokens the
-  #1357 diagnostic marks as a broad pole in the F4 slot. Their median absolute
+  saved-F4 diagnostic marks as a broad pole in the F4 slot. Their median absolute
   F4 error fell from 637.2 Hz to 73.4 Hz. Saved F4 mean absolute error fell from
   162.1 Hz to 150.7 Hz (children 167.0 Hz to 157.2 Hz) and F4 within tolerance
   rose from 77.9% to 79.5%. F1-F3 are unchanged on every token. On the 1,388
@@ -25,7 +25,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   other 10 have no F4 label. The two separator limits were chosen on this corpus, so these figures
   are in-sample. On synthetic klattwerk renders with a configured F4, median absolute F4 error
   fell from 850 Hz to 38 Hz on 24 S1 renders (F4 changed on 18) and from 388 Hz to 31 Hz on
-  36 H1 renders (F4 changed on 25); the #1351 diagnosis came from the S1 renders, so they
+  36 H1 renders (F4 changed on 25); the diagnosis of the low saved F4 came from the S1 renders, so they
   are not held out either. The held-out check is the tube-model corpus
   (`make bench-tube-truth`, another synthesizer, used for neither the diagnosis nor the
   limits; one run before and one after on macOS arm64). There the refit changed F4 on 5 of
@@ -40,18 +40,18 @@ The evidence tiers themselves are in [validation.md](validation.md).
   the refit gets the experimental tier, because no rated recording was measured that way.
 - On the SpAA-LAB sustained female /e/, the adopted four-formant refit changed
   the saved F4 from 3,382 Hz to 3,947 Hz, dispersion from 890.6 Hz to 1,060.1 Hz
-  and VTL from 19.65 cm to 16.51 cm; F3 stays at 2,868 Hz (#1351). An
+  and VTL from 19.65 cm to 16.51 cm; F3 stays at 2,868 Hz. An
   independent cepstral envelope placed F4 at 3,866 Hz and autocorrelation LPC
   placed it at 3,912 Hz, so the earlier estimate fell in the trough between F3
   and F4. The corridor-on sustained-vowel baseline is re-blessed for this row;
   the other nine SpAA vowels move by at most one rounding step.
 - Corrected H1-H2 and H1-A3 use the DC-normalized conjugate-pole response of Iseli,
   Shue & Alwan (2007), Eq. 1 (DOI 10.1121/1.2697522), at the 16 kHz preprocessing
-  rate (#526). Tests check it against an independent polynomial transfer function
+  rate. Tests check it against an independent polynomial transfer function
   at 16, 22.05, 44.1 and 48 kHz; that validates the correction arithmetic, not the
   formant estimates it uses.
 - The PVQD perception model was retrained on method-2 features as
-  `pvqd-perception-v2` (#560). The feature vector (`perception-feature-vector-v2`)
+  `pvqd-perception-v2`. The feature vector (`perception-feature-vector-v2`)
   drops residual H1*, which is no longer measured. Training features come from
   the `pvqd-pilot` suite with the formant ceiling search on, as analyses run by
   default; v1 was trained with it off. The artifact's `method_versions` lists
@@ -64,20 +64,20 @@ The evidence tiers themselves are in [validation.md](validation.md).
   to 0.521. Per-target MAE: severity 13.634 to 13.673, roughness 9.157 to
   8.711, breathiness 12.074 to 11.941, strain 11.194 to 10.401. The 30 dB SNR
   refusal threshold is unchanged.
-- The reduced-order formant retry (#878, #1120) stamps other method versions on
+- The reduced-order formant retry stamps other method versions on
   all 10 pinned measurements: 3 for corrected H1-H2, H1-A3, dispersion and VTL,
   6 for per-vowel aggregate F1-F3 and 4 for the per-vowel evidence counts and
   stability. The `pvqd-perception-v2` artifact (schema
-  `pvqd-voice-quality-artifact-v2`, #1128) lists those versions in
+  `pvqd-voice-quality-artifact-v2`) lists those versions in
   `experimental_method_versions`. A result whose stamps differ from
   `method_versions` only by those versions gets a prediction with evidence
   status `experimental`; any other difference is refused with
   `incompatible_model`. Coefficients and `model_version` are unchanged.
   The model's features are identical in value on every real recording
-  measured, because the retry ran on none of them: 0 of the 505 pilot analyses
-  in #1119 (350 S1 analyses, 132 S4 fixtures, 23 degraded speech controls) and
-  0 of the 296 rated PVQD files in #1129 phase 0 (275 predictions, 21
-  `low_signal_quality` refusals). The per-fit trigger parked in #1127 runs the
+  measured, because the retry ran on none of them: 0 of the 505 analyses
+  of the first ceiling pilot (350 S1 analyses, 132 S4 fixtures, 23 degraded speech controls)
+  and 0 of the 296 rated PVQD files in phase 0 of the second pilot (275 predictions, 21
+  `low_signal_quality` refusals). The parked per-fit trigger runs the
   retry on 1 of the 23 controls and changes none of its acoustic values. Those
   measurements used the earlier retry rule, which ran only when every plausible
   original-order coarse fit had an F2 or F3 median bandwidth above 600 Hz, the
@@ -87,7 +87,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   value changes only when the fit with one fewer pole pair wins the ranking,
   which removes that pole. The label is experimental because no recording measured with the
   retry has a human rating.
-- `pvqd-perception-v3` (#1053) is trained on the 16 kHz features production
+- `pvqd-perception-v3` is trained on the 16 kHz features production
   computes; v2 was trained on 44.1 kHz features. The feature vector
   (`perception-feature-vector-v3`) enters two counts as rates per second of
   recording: `whole_voiced_frames_per_second` and
@@ -115,23 +115,23 @@ The evidence tiers themselves are in [validation.md](validation.md).
   versions and refuses every other; its report lists the retry recordings from
   `reduced_order_search_ran`, and a prediction for a recording whose formant result
   records the retry stays experimental. Stored reports keep their earlier stamps.
-- The formant-ceiling search fix (#484) changed method versions for corridor-on
+- The formant-ceiling search fix changed method versions for corridor-on
   formants (`docs/design/measurement-methods.md`). Its baseline is
   `sustained-vowel-corridor-on-v1`; the evidence for that bless is in
   `benchmarks/baselines/deltas/sustained-vowel-corridor-on-v1-bless.md`.
 - The clipping fraction checks the lower rail of a recording whose samples are all
-  positive, and the upper rail of one whose samples are all negative (#1587). Before,
+  positive, and the upper rail of one whose samples are all negative. Before,
   each rail was clamped to zero and a rail at zero was skipped, so a recording clipped
   on one rail under a DC offset that kept every sample on one side of zero read 0: a
   200 Hz cosine at 48 kHz, 0.4 + 0.275 cos floored at 0.25, read 0 and reads 0.3125. A
   rail at exactly zero is still skipped, so a non-negative recording whose minimum is
   a run of digital silence reads as before. Only recordings with no sample on one side
-  of zero can change. Like the #1522 change below, the fraction has no method version;
+  of zero can change. Like the high-rate crest change below, the fraction has no method version;
   it sets the clipping warning and the `clipped` evidence flag. No corpus was rerun for
   this change.
 - The clipping fraction (`engine/quality.py:estimate_clipping_fraction`) counts a
   run of samples at the rail only when it lasts at least 40 microseconds and at
-  least 2 samples (#1522): 2 samples up to 50 kHz, 4 at 88.2 and 96 kHz, 8 at 176.4
+  least 2 samples: 2 samples up to 50 kHz, 4 at 88.2 and 96 kHz, 8 at 176.4
   and 192 kHz. Before, 2 samples counted at every rate, so the crest of a clean
   low-pitched sine at 96 or 192 kHz read as clipping. The rail tolerance is
   unchanged. The fraction is not serialized and has no method version, but it sets
@@ -145,7 +145,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
     are all 16-bit, low-pitched (55 or 82 Hz) or quiet (peak 0.01), with a crest
     that stays on one code for at least 4 or 8 samples. Sines whose crest falls
     midway between two samples fell from 16 to 0 of 16, and sines with vibrato
-    from 6 to 0 of 16. The clean 110 Hz sine at 192 kHz reported in #1522, one
+    from 6 to 0 of 16. The clean 110 Hz sine at 192 kHz that showed the fault, one
     of the signals the 40 microseconds were chosen on, read 0.002812 and reads 0.
   - Clean speech warns on 0 of 864 rows under either rule. Clipped speech warns
     on all 2,592 rows stored as float, 24-bit or 16-bit, and on all 864 rows

@@ -3,7 +3,7 @@
 The research-local suite scored 1,668 isolated /hVd/ tokens (925.75 s) from 139
 speakers. The cohort includes 45 men, 48 women and 46 children. Each table is
 from one complete run of `make bench-hillenbrand` on 22 Nov 2026 on Linux
-x86-64 with Python 3.11.16 and Parselmouth 0.4.7. Before the F4 refit (#1351), a run
+x86-64 with Python 3.11.16 and Parselmouth 0.4.7. Before the F4 refit, a run
 on macOS arm64 gave values that matched or differed by up to 0.9 Hz and diagnostic
 counts that differed by one or two tokens.
 The corpus provides human-edited LPC formant references. [1995 vowel study](https://doi.org/10.1121/1.411872)
@@ -16,7 +16,7 @@ The corpus provides human-edited LPC formant references. [1995 vowel study](http
   243 unmeasurable F4 values. The saved estimator missed 8 labeled values.
 - Without the F4 refit, the whole-recording median screen flagged 29 broad-pole
   candidates, and for 23 of them at least one voiced sample met all four
-  conditions in the judge window (#1357). The refit took F4 from a four-formant
+  conditions in the judge window. The refit took F4 from a four-formant
   fit on 52 tokens, 27 of those candidates among them, and the screen now flags 3.
   Across the full corpus, 60 of 760 evaluable tokens have a matching sample in
   the judge window, against 89 without the refit.
@@ -64,7 +64,7 @@ missing / within tolerance in %. Bias is the mean of estimate minus label. Estim
 missing uses labeled tokens as the denominator. Error and tolerance rates use
 paired measurements. The tolerance is the larger of 80 Hz or 3% for F1, 120 Hz or
 3% for F2, 150 Hz or 3% for F3, and 180 Hz or 4% for F4. These are the comparison
-limits requested in #1364 and the default F4 limit. The gold-standard manifest
+limits set for this study and the default F4 limit. The gold-standard manifest
 also defines its own suite overrides. The study labeled peaks in LPC spectra
 using interactive editing. The study reports a mean absolute difference of
 21.1 ms between judge marks. The pinned timing table yields 20.21 ms. On the
@@ -131,7 +131,7 @@ See the [judge-window table](HILLENBRAND_ALIGNED.md) and the
 | Cohort and F0 | children, 220-260 Hz | 307 | -21.6 / 40.8 / 60.3 / 0.0% / 0.0% / 85.0% | +24.6 / 138.4 / 214.9 / 0.7% / 0.0% / 54.8% | -1.0 / 117.8 / 226.9 / 3.3% / 0.0% / 80.5% | +31.7 / 161.2 / 311.6 / 14.7% / 0.8% / 79.6% |
 | Cohort and F0 | children, >260 Hz | 94 | -8.9 / 33.5 / 58.1 / 0.0% / 0.0% / 90.4% | +37.9 / 145.7 / 207.2 / 3.2% / 0.0% / 60.4% | -2.3 / 93.9 / 197.3 / 0.0% / 0.0% / 88.3% | +19.9 / 154.8 / 294.2 / 11.7% / 1.2% / 79.3% |
 
-## Saved F4 and broad-pole diagnostic (#1357)
+## Saved F4 and broad-pole diagnostic
 
 | Cohort | Tokens | F4 labels | Compared | Median signed error (Hz) | Median abs. error (Hz) | B4 >600 Hz | F4-F3 <=400 Hz | F4 low | F5 matches | Median candidates | Window evaluable | Window matches | Candidates with window match |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

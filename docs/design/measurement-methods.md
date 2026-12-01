@@ -30,7 +30,7 @@ formant mode the flat `formants.f1_median`–`f3_median` aliases hold the per-vo
 aggregate and carry its stamp.
 
 Corridor-off per-vowel aggregates `formants.per_vowel.aggregate.f1_median`–`f3_median`
-are version `"4"` (#709). Merging a vowel segment nested inside another one subtracted
+are version `"4"`. Merging a vowel segment nested inside another one subtracted
 more than the nested segment's length from the merged duration, which could go negative,
 and the stability-times-duration weighted mean then left the range of the segment values.
 Merged durations are now the length of the union of the merged intervals, and the
@@ -39,16 +39,16 @@ F1–F3 are stamped `"2"` hold the pre-#709 per-vowel medians.
 
 Corridor-off, the per-vowel evidence fields `formants.per_vowel.evidence.segment_count`,
 `vowel_class_count` and `mean_stability` are version `"3"`: they are computed through
-the voicing gate, whose tie decision changed (#595). The sibilant spectral moments
+the voicing gate, whose tie decision changed. The sibilant spectral moments
 `center_of_gravity_hz`, `spread_hz`, `skewness` and `kurtosis` are version `"4"`: a
 candidate frame must also have a 1–8 kHz spectral flatness of at most 0.45, so
-broadband noise no longer counts as frication (#565). They were version `"3"` after
-the same voicing-gate change (#595) and version `"2"` from fixed 1–8 kHz moments on
-canonical 16 kHz resampling (#532). Corridor-off, the harmonic voice-quality fields
+broadband noise no longer counts as frication. They were version `"3"` after
+the same voicing-gate change and version `"2"` from fixed 1–8 kHz moments on
+canonical 16 kHz resampling. Corridor-off, the harmonic voice-quality fields
 `corrected_h1_h2_db` and `h1_a3_db` are version `"2"`: the resonator response correction
 changed.
 
-From 14 Nov 2026 a sibilant result also carries `sibilants.wide_band` (#1467): the same
+From 14 Nov 2026 a sibilant result also carries `sibilants.wide_band`: the same
 four moments of the same accepted frames, measured again from the recording at its own
 sample rate over 1–11 kHz (`band_low_hz`, `band_high_hz`) and aggregated as the 1–8 kHz
 moments are. Detection still runs on the 16 kHz sound, so the frames and every 1–8 kHz
@@ -58,7 +58,7 @@ is present only when the source rate is at least 22,050 Hz. Its four moments are
 keys above do not apply to them. The field is additive: older results have no block and
 read as before, so the job storage `schema_version` is unchanged.
 
-From 15 Nov 2026 an analysis also carries `resonance_scale` (#1477), a second resonance
+From 15 Nov 2026 an analysis also carries `resonance_scale`, a second resonance
 estimate beside formant dispersion, which stays the canonical resonance field. Its six fields
 are version `"2"` under exact paths (`resonance_scale.scale` and so on);
 [resonance-scale.md](resonance-scale.md) describes the estimator, the reasons it is withheld
@@ -68,7 +68,7 @@ unchanged.
 ## Corridor ceiling search
 
 The corridor search ranks Burg fits over a grid of ceilings and selects one. The
-surplus-pole retry (#878, #1129) also evaluates one fewer pole pair when the original
+surplus-pole retry also evaluates one fewer pole pair when the original
 order's coarse winner has any F1–F3 median bandwidth above 600 Hz. The default original
 order is five pole pairs; the additional order is four. A broad fitted resonance can
 occupy an F1–F3 slot between the source's resonances, displacing their indices on
@@ -115,9 +115,9 @@ with the search before 22 Nov 2026 compares as a different method with one analy
 after it. Stored reports keep their stamps; Re-analyze measures a recording again
 with the current methods.
 
-Before the plausibility floor and identity-continuity cost (#484), search analyses
+Before the plausibility floor and identity-continuity cost, search analyses
 carried the corridor-off stamps. F1–F3 skipped `"2"` because it marked per-vowel
-medians substituted for unavailable whole-recording formants before #709.
+medians substituted for unavailable whole-recording formants before the vowel-segment merge fix.
 
 The segment gate, stability weights, class assignment and merging all depend
 on the selected formant tracks, so the per-vowel changes include their coverage
@@ -132,12 +132,12 @@ longer than 10 s is computed in chunks under the same version
 The packaged PVQD perception model pins the methods of the search. A recording
 whose formant result records that the retry ran gets experimental CAPE-V
 predictions (severity, roughness, breathiness and strain), because only 5 rated
-recordings took the retry (#1128, `docs/validation.md`). Training lists those
+recordings took the retry (`docs/validation.md`). Training lists those
 recordings in `reduced_order_retry_file_ids`. A recording whose F4 came from the
 four-formant refit gets experimental predictions too: none of the 296 rated
 recordings adopted it, and training lists any that do in `f4_refit_file_ids`.
 
-The phase-1 C measurements for #1129 found the retry on 5 of 296
+The phase-1 C measurements found the retry on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.
 Anchor stamps increased from 44 to 55 of 96; prior holdout-render stamps
 remained 44 of 81. Raw evidence, in the local evidence folder
@@ -165,7 +165,7 @@ From 4 Nov 2026 a transcript also names how its words were made: `model_name`,
 `TRANSCRIPTION_METHOD_VERSIONS`, `engine/method_versions.py`) and `language`, the
 Whisper language code it was decoded in. Every backend writes this one shape
 (`models/transcription.TranscriptResult`): faster-whisper and mlx in the installed app,
-and the browser's whisper.cpp candidate, which no build enables until #1255 admits it
+and the browser's whisper.cpp candidate, which no build enables until its word timing and resources are qualified
 (`web/app/inference/transcription-contract.ts` reads its method version from the
 generated catalog). A backend's words must be recording-relative intervals, finite,
 `0 <= start <= end` and in start order (`check_word_intervals`); a backend that returns
@@ -185,7 +185,7 @@ before version 2.
 ## Four-formant F4 refit
 
 A five-formant Burg fit sometimes puts a broad pole in the F4 slot and reports
-the real F4 as F5 (#1351). When the corridor search's winner has five formants
+the real F4 as F5. When the corridor search's winner has five formants
 and is plausible, the search checks it for that pattern over the voiced frames
 where each formant is in band:
 

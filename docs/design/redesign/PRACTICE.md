@@ -21,7 +21,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
 7. **Start and Stop share a place**: the circle in Practice's transport. At Idle the transport sits in the page under the gauge and the circle reads Start; from Start until the recap resolves the transport is docked, in the tab bar's place on phones and at the foot of the window from 640 px, and the circle is the 72 px Stop while running. (Until 29 Oct 2026 the phone's Start was the tab bar's center circle; the circle is gone, App shell §6.) Space starts and Esc stops. While a take runs, Space never starts or stops it: held, it is the peek key in Glance, and it does nothing in Guide and Blind. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
 8. **Time in band while running is a growing duration** ("0:58 inside your band"), never a percentage. It shows in Guide only. In Glance and Blind the transport says "Recording" in that slot. The share in band waits for the recap.
 9. **Landscape phone.** The gauge takes the full height on the left, the readout sits in a top strip, and the transport is a vertical rail on the right with Stop at mid-height. The window is 12 s, and the header is hidden while running.
-10. **Live resonance.** It has no band (#662), no status color, and never counts toward time in band. It draws as a rolling median with a soft straw spread ribbon, taken only from frames the voicing gate accepts and spanning the take's last 3 s of voiced time; while the voice is silent the trace has a gap, as the pitch trace does, and the number keeps the median where the voice left it, fading when the pitch number does. It says once: "Live resonance is a rougher estimate, so it has no band." In Both on a wide screen (900 px and up), pitch takes two thirds of the width and resonance one third.
+10. **Live resonance.** It has no band, no status color, and never counts toward time in band. It draws as a rolling median with a soft straw spread ribbon, taken only from frames the voicing gate accepts and spanning the take's last 3 s of voiced time; while the voice is silent the trace has a gap, as the pitch trace does, and the number keeps the median where the voice left it, fading when the pitch number does. It says once: "Live resonance is a rougher estimate, so it has no band." In Both on a wide screen (900 px and up), pitch takes two thirds of the width and resonance one third.
 11. **Recap order: listen, rate, numbers.**
     - Play is the only filled control until the person rates; Save is secondary until the numbers appear.
     - Before rating, nothing names or previews the numbers: "Rate it by ear before you see the numbers." The quiet "Skip to the numbers" link is 13 px, in text.2.
@@ -116,45 +116,45 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 
 ## Open for implementation
 
-- The near margin on the live gauge is served by the analyzer per metric (#905), never a client constant. The prototype uses 12 Hz as a stand-in.
-- Resolved, then superseded: the tab bar's center circle read Practice elsewhere and Start on Practice (System states §5, shipped in #1079); since 29 Oct 2026 the tab bar has four plain links and Start is in Practice's transport at every width (decision 7).
-- Shipped with Idle and Running (#1084, part 1), where the canvas left room:
+- The near margin on the live gauge is served by the analyzer per metric, never a client constant. The prototype uses 12 Hz as a stand-in.
+- Resolved, then superseded: the tab bar's center circle read Practice elsewhere and Start on Practice (System states §5, shipped with the redesigned app shell); since 29 Oct 2026 the tab bar has four plain links and Start is in Practice's transport at every width (decision 7).
+- Shipped with Idle and Running, where the canvas left room:
   - The target line states the pitch band, so it shows while the Metric chip includes pitch; Resonance alone hides it.
   - The phone transport stays docked from Start until the recap resolves.
   - The Mic picker names the microphone once the browser shares device names, after the first take's permission.
-- Shipped with the microphone and interruptions (#1084, part 2):
+- Shipped with the microphone and interruptions:
   - While the browser has not decided, Start opens the browser's own prompt at once, with the "Waiting for your browser" notice (System states §4); a site that may already use the microphone starts at once.
   - With permission, the Mic picker lists the inputs when there are two or more, and remembers the choice in this browser. The input level under it runs only at Idle, while Practice is the page on screen; a take, its finish and its decision release it.
   - Denied and No microphone put the recovery page in the gauge's place; the circle reads Try again and starts the take once the browser allows it. The denied steps follow this browser, with Steps for another browser to pick Chrome or Edge, Firefox or Safari.
   - A take that ends without Stop keeps its audio: the notice (a Warning for a hidden tab, an Error otherwise) has Review the take and Discard, and the gauge stays dimmed behind it. Review the take opens the recap. On phones the action bar holds the same two buttons in the tab bar's place, and the notice's own buttons are hidden.
   - A take with no voiced frame is discarded and ends in the Warning "No voice was heard in this take", with Back to exercises (quiet); the circle reads Try again. A take that ends without Stop before any voice ends the same way.
   - The take's player in the recovery notice waits for the recap work (P3); the notice keeps Download.
-  - One take ends once (#1414): Stop waits up to 120 s for the save, then the recap opens with "Final analysis did not finish. Check Recordings before recording again." A save that finishes while that recap is open, or after a failure the status line reported, gives the recap its player and "Not saved yet." A take whose startup reaches a hidden tab, or whose page is left, ends as "Practice take canceled." with no recap.
-- Shipped with the recap (#1084, part 3), rebuilt on the frames on 31 Oct 2026 (PR 4b): Practice screens §Recap.
-- Shipped with the running extras (#1084, part 4):
+  - One take ends once: Stop waits up to 120 s for the save, then the recap opens with "Final analysis did not finish. Check Recordings before recording again." A save that finishes while that recap is open, or after a failure the status line reported, gives the recap its player and "Not saved yet." A take whose startup reaches a hidden tab, or whose page is left, ends as "Practice take canceled." with no recap.
+- Shipped with the recap, rebuilt on the frames on 31 Oct 2026 (PR 4b): Practice screens §Recap.
+- Shipped with the running extras:
   - The number's rate (decision 3) is set in the live gauge for both metrics. The feed still smooths pitch over 150 ms, so the number of a moving voice changes about three times a second.
   - Peek: a "Hold to peek" button (eye icon, 44 px tall) sits under the dimmed gauge while a take runs in Glance. Pressing and holding the button or the gauge peeks until the press ends; hovering peeks only with a mouse, because a touch leaves hover set after the finger lifts. Holding Space peeks, including on the focused peek button; Space on any other focused control keeps its own meaning.
   - Landscape (decision 9) applies to a landscape screen at most 500 px tall while a take runs. The readout strip's number is 48 px, the plot fills the height the strip and foot leave, and the transport rail is 104 px wide. The Feedback and Metric controls, the aside and Glance's caption are hidden; the peek button stays. Both gauges keep two thirds and one third.
-- Shipped with the target provenance (#954):
+- Shipped with the target provenance:
   - For a pitch exercise the aside names your band ("Your band", the take's frozen band during a take and its recap, "No band" on tracking only) above "This exercise's target" and its anchor. The aside starts at the stage's top on desktop and is as tall as its content.
-- Shipped with the target decision (#932):
+- Shipped with the target decision:
   - A Constant pitch or Chant take with a saved or recording-derived anchor shows the TargetDecision above the action bar from Stop. Before the rating it reads "Saving can move the next take's target." with Keep today's target (Secondary, Dense) for every outcome; kept, it reads "The next take keeps today's target." Save then writes no step.
   - With the numbers, StepResults give each step's median offset, the spread of the middle half, the share within tolerance and the scored voicing, and the TargetDecision names the next take's target: steps up or down when you save, stays (with the reason), kept, or not moved after a goal or anchor change during the take.
   - With the default 180 Hz anchor nothing shows before the rating; after it, the decision offers the measured pitch as the starting target, or Keep the default 180 Hz, which reads "Next take: target stays at 180 Hz (you kept the default)."
   - A press that replaces the pressed button moves focus to the decision's line.
-- Shipped with the exercise content in the redesigned frame (#1084, item 8):
+- Shipped with the exercise content in the redesigned frame:
   - Resonance target's vowel chains sit in the aside: Vowel is a Select, because six vowels are more than a Segmented holds; Chain is a Segmented; Less complex and More complex are Secondary Dense buttons. The step's text sits above the gauges.
   - The contour strip under the gauges draws the target in a neutral and the trace in the exercise metric's hue, and reads "on contour N%" while the take runs.
   - The resonance snapshot's Snapshot, Pin matching take, Pin another take (exploration) and Clear are Secondary Dense buttons.
   - In the aside's target block, Use my recordings and Retry are Quiet buttons.
-- Shipped with the guided session header (#1084, item 8):
+- Shipped with the guided session header:
   - The session header sits above the exercise picker: the Stepper, then a title and a caption. Between takes they read "Today's session" and "1 of 3 done", and "All 3 stages done" with no stage current once every stage is done. While a take runs they read "1 of 3: Warmup, straw hum" and "Warmup, 0:48 of 2:00", the take's clock from its first voiced frame against the stage's length.
-  - Since 14 Nov 2026 the plan is warmup, drill and carryover. "Phrase, read a line" is left out of the plan and the exercise picker until it supplies lines to read (#923); saved takes keep its name.
+  - Since 14 Nov 2026 the plan is warmup, drill and carryover. "Phrase, read a line" is left out of the plan and the exercise picker until it supplies lines to read; saved takes keep its name.
   - On a phone the header moves into the Running header while a take runs, in place of the exercise label and the Feedback chip. On a desktop it stays in the page; the canvas's desktop Running header waits for a header slot on desktop.
   - The whole header is one button that opens the session sheet: the plan's title, "Today's session, 3 stages, about 7 minutes", the stages (each with its kind and length; a done stage has a neutral check and reads "Saved", the current one reads "Now"), Feedback and "Switch to free practice". Choosing a stage makes it the active one; the sheet's stages replace the old previous and next arrows.
-  - The sheet's Feedback is the one mode Practice remembers for every exercise (#1084); a carryover stage shows the locked "Blind for this stage" chip in its place and under the header.
+  - The sheet's Feedback is the one mode Practice remembers for every exercise; a carryover stage shows the locked "Blind for this stage" chip in its place and under the header.
   - While a take runs or its recap waits for Save or Discard, the sheet's stages and "Switch to free practice" are disabled, and the sheet says they open again once the take is saved or discarded.
-  - A goal chosen in Settings while a take runs or its recap waits keeps the header and the picker on the take's plan and exercise. Its own plan replaces today's once the take is saved or discarded, and starts in free practice with the entry button (#1412).
+  - A goal chosen in Settings while a take runs or its recap waits keeps the header and the picker on the take's plan and exercise. Its own plan replaces today's once the take is saved or discarded, and starts in free practice with the entry button.
   - Only Save advances; Discard keeps the stage. The session-complete screen that lists each stage as saved or discarded is not built yet.
   - In free practice the entry is a Secondary Dense button under the picker: "Today's session is ready: Higher pitch", then "Today's session: Higher pitch, 1 of 3 done" once a stage is saved.
   - The Stepper's segments follow the library's Stepper on every surface, first run included: done in ink, current in text.3, upcoming in surface.2.

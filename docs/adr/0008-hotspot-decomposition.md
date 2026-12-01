@@ -10,8 +10,8 @@ Lane 05 (90 days to `42e03a66`): `practice.ts` 21 fix commits, `storage/store.ts
 in `analyzer.py`; `build` 376, `finishSession`, `startTake`, `makeGauge`, `watchSavedAnalysis` in
 `practice.ts`; `drawTrendChart`, `renderRecordings` in `home.ts`; none in `jobs.py`. Together the five
 files had 68 fix commits (66 distinct) in lane 05's 90 days. Lane 20: mutation score 0.7352 Python / 0.4495 web; survivors cluster in
-these functions. Two chains are in flight on `practice.ts`: cents scoring (#995 merged as PR #1023) and
-practice storage (tracker #958: #948 → #959 → #960 → #961).
+these functions. Two chains are in flight on `practice.ts`: cents scoring (merged in `3218a0d90`) and
+practice storage (a chain of four PRs toward one record store and one take log).
 
 ## Decision
 
@@ -25,11 +25,11 @@ Order, one PR each under the size block, each judged by a gate that already exis
    round trip.
 3. `engine/analyzer.py`: `analyze_workspace` becomes a sequence of named stage functions with one settings
    resolution at the top and the provenance stamp (ADR 0004) at the end. Gate: parity run + benchmarks.
-4. `web/app/practice.ts` and `home.ts`, only after #958's last PR merges: `practice.ts build` splits along
+4. `web/app/practice.ts` and `home.ts`, only after the practice storage chain's last PR merges: `practice.ts build` splits along
    the existing `practice/` modules (recap, take-context, gauges); `home.ts` loses the `studio/app.ts` cycle
    (ADR 0002). Gate: DOM goldens (`web-dom-tests`) and the Playwright e2e run.
 
-`storage/store.ts` is not split; its fix rate falls under ADR 0003's owner rule and the #958 move of
+`storage/store.ts` is not split; its fix rate falls under ADR 0003's owner rule and the practice storage chain's move of
 practice records out of it. Step 1 is also the lever for lane 09's Q10 (which files a new metric
 touches): the table plus the existing `metric-change` skill make the answer a list.
 
@@ -49,7 +49,7 @@ touches): the table plus the existing `metric-change` skill make the answer a li
 ## Sensitivity and tradeoff points
 
 Sensitivity: step 1's table must reproduce the current descriptor strings byte for byte, or the goldens
-and the parity gate both fail for a non-metric reason. Tradeoff: step 4 waits on #958; in the meantime
+and the parity gate both fail for a non-metric reason. Tradeoff: step 4 waits on the practice storage chain; in the meantime
 `practice.ts` keeps its fix rate.
 
 ## Risks and non-risks
@@ -61,7 +61,7 @@ protocol handling and lane 05 shows 4 fixes on `realtime_api.py` against 12–21
 
 ## Assumptions
 
-#958's chain finishes before the fourth step; the DOM-golden harness covers practice and home.
+The practice storage chain finishes before the fourth step; the DOM-golden harness covers practice and home.
 
 ## Falsifiable prediction
 
@@ -80,4 +80,4 @@ table cannot express.
 ## Evidence
 
 Lane 05 `2026-10-22-architecture-recovery/05-history/bugfix_hotspots_90d.csv`; lane 08 `2026-10-22-architecture-recovery/08-over-cap/large-functions.csv`; lane 20 `2026-10-22-architecture-recovery/20-mutation/baseline.json`;
-`summaries/metric_registry.py:500–1121`; `engine/analyzer.py`; tracker #958; PR #1023; `2026-10-23-architecture-design/crosscheck/README.md` A6, A9.
+`summaries/metric_registry.py:500–1121`; `engine/analyzer.py`; merge `3218a0d90`; `2026-10-23-architecture-design/crosscheck/README.md` A6, A9.

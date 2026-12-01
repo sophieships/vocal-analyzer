@@ -1,6 +1,6 @@
 # Resonance scale templates and held-out repeatability
 
-The resonance scale factor (#1477, `engine/resonance_scale.py`) fits a recording's harmonic
+The resonance scale factor (`engine/resonance_scale.py`) fits a recording's harmonic
 levels against envelope templates trained on many speakers. This page covers the command that
 trains the packaged set, `src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json`,
 and the command that measures how far the scale moves between recordings of one held-out speaker.
@@ -71,7 +71,7 @@ bootstrap.
 | 8 | 31.6 s | 0.95 % (0.74 to 1.13) | 2.6 % | 3.78 % | 10.5 % |
 
 Without the rule the scale's SEM was 2.30 %, 1.40 % and 0.95 % (one run, 15 Nov 2026). That
-run on the file the #1477 prototype trained gave 2.29 %, 1.39 % and 0.94 %. Between
+run on the file the first prototype trained gave 2.29 %, 1.39 % and 0.94 %. Between
 the two files a recording's scale moves by 0.03 % in the median and 0.15 % at the 95th
 percentile (819 single utterances); 3 utterances with about 4 s of voiced speech move by more
 than 1 %, the largest by 5.2 %, each inside its own reported interval.
@@ -104,7 +104,7 @@ between the highest value that read wrong and the lowest that read right. Betwee
 
 **A close second minimum.** The engine also gives no estimate when the summed cost curve
 has a local minimum at least 8 bins from the arg-min whose cost is less than 0.3 of the curve's
-depth above the best (`competing_scale_minimum`, #1526); the definitions are in
+depth above the best (`competing_scale_minimum`); the definitions are in
 [docs/design/resonance-scale.md](../docs/design/resonance-scale.md) and the
 measurement behind the threshold in [RESONANCE_SCALE_CHECKS.md](RESONANCE_SCALE_CHECKS.md).
 On the synthetic tube voices of `benchmarks/tube/corpus.py` (5 tract lengths, 4 F0s, modal

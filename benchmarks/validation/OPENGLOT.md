@@ -94,7 +94,7 @@ periodicity and spectral changes through each tract and sample-rate path.
   the 8 kHz input. It runs independently on pressure and source. The
   rate comparison counts clips with both measurements.
 
-## Results for #189 rows 1 and 3
+## Results for H1-family and CPPS references
 
 One cache-only run of `make bench-openglot` measured 779 pressure clips with
 the `openglot-source-v3` method; 432 of them, from I and II, are scored
@@ -141,6 +141,6 @@ on the same clips. They establish no external CPPS accuracy threshold.
 
 `tables.md` expands these results by F0, phonation or adduction, and
 signal role. Its IV table gives natural-vowel results by cohort,
-phonation and pitch register. The remaining #189 scope includes
+phonation and pitch register. The voice-quality validation still to do includes
 H1*–A3* against the known tract, connected speech and a numerical
 reference for CPPS independent of the analyzer's implementation.

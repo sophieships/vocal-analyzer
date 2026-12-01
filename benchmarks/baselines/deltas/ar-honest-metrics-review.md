@@ -1,4 +1,4 @@
-# Honest metric policy review (#509, #510, #514)
+# Honest metric policy review
 
 This is a policy replay of the registry-pinned normalized result payloads at
 `ec2eb5c5`, not a fresh acoustic benchmark run or a baseline blessing. Each

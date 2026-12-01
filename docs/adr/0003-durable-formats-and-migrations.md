@@ -25,12 +25,12 @@ The policy in `2026-10-23-architecture-design/data-model.md` §4, points 1–8, 
    module outside `storage/` calls `atomic_write_text`, `locked_file` or opens a file under the data
    directory for writing. That test fails today at `web/practice_records.py:108, 309`,
    `web/preferences.py:470`, `cli/config.py:311`, `cli/migrate_cmd.py:163, 186` and `web/uploads.py:63`;
-   each is a planned move (practice records to the #958 store, preferences and config writers into
+   each is a planned move (practice records to the practice record store, preferences and config writers into
    `storage/`, uploads into the job store's staging path, `migrate` into `storage/legacy_history.py`).
 3. Blob `schema_version` stays `"2"` for additive changes. The next breaking change writes `3` (integer) and
    the reader accepts `"2"` and `3`. The writer's identity goes into the provenance block (ADR 0004) so the
    shape is recoverable without a bump.
-4. Practice records move to a store with its own version (tracker #958's `practice.db` on the installed side;
+4. Practice records move to a store with its own version (the planned `practice.db` on the installed side;
    the `settings` store keys plus `practice_tombstones` on the browser side are already versioned by the
    IndexedDB number).
 5. Real-data fixtures gate every reader: the 31 snapshot sidecars (4 key sets), the 12 json-only rows,
@@ -41,7 +41,7 @@ The policy in `2026-10-23-architecture-design/data-model.md` §4, points 1–8, 
    value under `transcript`, `label` and `filename` with a placeholder of the same length and keeps every
    key and number; the digests the tests pin are of the redacted files. The `.vab` substitutes contain
    fixture audio only and may be committed as they are; a real backup from the maintainer is never committed.
-   Amended 2026-11-17 (#1565): the committed sidecars for the four older key sets and the json-only rows
+   Amended 2026-11-17: the committed sidecars for the four older key sets and the json-only rows
    are now written by the app versions that stored each shape, run on the public CMU ARCTIC and JFK
    clips (`tests/fixtures/storage/sidecars/README.md`): 11 jobs, 9 with a result, whose digests the
    pytest pins. Redacted numbers from the maintainer's recordings are no longer committed. The public
@@ -50,7 +50,7 @@ The policy in `2026-10-23-architecture-design/data-model.md` §4, points 1–8, 
    transcript.
 6. `history.json` stays readable through `migrate` only (the import step) and is otherwise dead to the
    product; `JobStore.settle_legacy_history` is the one other reader: it drops deleted sessions' rows and
-   retires the file once every row has a live job (#1195).
+   retires the file once every row has a live job.
 
 ## Alternatives considered
 
@@ -78,9 +78,9 @@ message.
 
 Risk: the first migration runs on the maintainer's live database. Mitigation: the migration is tested on the
 snapshot copy first (verification plan §4) and `migrate` can rebuild the index from blobs.
-Risk: #1006 (OS-crash durability) is a separate decision; this ADR assumes process-death scope until Sophie
+Risk: OS-crash durability is a separate decision; this ADR assumes process-death scope until Sophie
 decides.
-Non-risk: performance. 43 rows; the APFS fsync numbers in #1006 bound the per-write cost.
+Non-risk: performance. 43 rows; the APFS fsync numbers measured for that decision bound the per-write cost.
 
 ## Assumptions
 

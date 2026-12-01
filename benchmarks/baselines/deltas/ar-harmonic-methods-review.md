@@ -1,4 +1,4 @@
-# Harmonic method revision review (#526–528)
+# Harmonic method revision review
 
 ## Independent mathematical check
 
@@ -18,7 +18,7 @@ fixture at 16 kHz, current median F/B estimates give corrections of +0.881 and
 −5.393 and +23.994 dB at A3=3020.8 Hz (F1/F2/F3 respectively). The resulting
 corrected H1–H2 is 8.38 dB and H1–A3 is 21.06 dB. The large negative
 lower-formant terms explain why the H1–A3 change need not have the positive
-sign illustrated in issue #526. The paper's formula and independent filter
+sign of the example that prompted this revision. The paper's formula and independent filter
 response, rather than that illustrative number, define the reference.
 
 ## Per-suite extraction review

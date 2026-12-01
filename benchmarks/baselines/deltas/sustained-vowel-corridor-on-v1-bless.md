@@ -1,17 +1,17 @@
 # Baseline bless: `sustained-vowel-corridor-on-v1` (`sustained-vowel:corridor-on`)
 
-This is the first baseline for the corridor-on leg of the sustained-vowel suite
-(#452, #487). The leg runs the suite with `optimize_formant_ceiling` on, which
+This is the first baseline for the corridor-on leg of the sustained-vowel suite.
+The leg runs the suite with `optimize_formant_ceiling` on, which
 is the production default; the corridor-off legs keep the pinned ceiling and
 remain the continuity baselines. No earlier corridor-on baseline exists, so
 the generated delta at the end compares against the corridor-off baseline
 `sustained-vowel-v17-voicing-boundary` and shows the effect of the ceiling
 search on these ten recordings.
 
-The leg could not be blessed before #484 (merged as #693). On `main` before
-that change, the search picked a 6500 Hz ceiling for `spaa-male-u` at which
-the tracker lost F2 and reported 2641 Hz (#476), and the run failed the
-harness invariant that male and female /e/ keep a higher F2 than /u/. #484
+The leg could not be blessed before the corridor ceiling search fix (merge
+`4b0a67e2`). On `main` before that change, the search picked a 6500 Hz ceiling for `spaa-male-u` at which
+the tracker lost F2 and reported 2641 Hz, and the run failed the
+harness invariant that male and female /e/ keep a higher F2 than /u/. The fix
 added a plausibility floor and an identity-continuity cost to the search, and
 stamps corridor-on formants with new method versions:
 `formants.formant_dispersion_hz` and `formants.vtl_cm` `"2"`,
@@ -22,13 +22,13 @@ method mismatch on formant rows.
 ## Run
 
 - Command: `uv run python -m benchmarks.run --suite sustained-vowel --subset all --corridor on`
-- Commit: `4b0a67e2` (merge of #693), clean worktree, macOS arm64, Python 3.14.2, Parselmouth 0.4.7.
+- Commit: `4b0a67e2` (merge of the fix), clean worktree, macOS arm64, Python 3.14.2, Parselmouth 0.4.7.
 - Self-comparison against the new baseline: 10 files, 0 failures, 0 warnings.
   The `/e/` above `/u/` F2 invariant is part of that comparison and passes.
 
-## Sustained vowels, corridor on, before and after #484
+## Sustained vowels, corridor on, before and after the fix
 
-Before: `main` at `35d955a6`, from the #487b campaign on PR #693. After: this
+Before: `main` at `35d955a6`, from the corridor validation campaign. After: this
 bundle. Nine of the ten entries are identical apart from timestamps.
 
 | Entry | Ceiling before | F1 / F2 / F3 before (Hz) | Ceiling after | F1 / F2 / F3 after (Hz) |
@@ -57,7 +57,7 @@ Male /e/ F2 (1756.9 Hz) is above male /u/ F2 (800.0 Hz), and female /e/ F2
 
 The largest dispersion move is `spaa-female-a` (+159.8 Hz), where the search
 picks 6500 Hz and F4 moves from 3655.5 to 4181.8 Hz; F1 to F3 move by less
-than 18 Hz. That entry is identical before and after #484. The one
+than 18 Hz. That entry is identical before and after the fix. The one
 classification flip, `spaa-female-i` formant dispersion feminine → androgynous,
 comes from a 20.2 Hz dispersion change at the category boundary.
 
@@ -82,14 +82,14 @@ gold-standard manifest's (F1 120 Hz or 8 %, F2 180 Hz or 8 %, F3 220 Hz or 8 %).
 | `female_like-high_f0-a` | 4500 | 767.0 / 1228.6 / 2278.8 | 800 / 1200 / 2300 | -33.0 / +28.6 / -21.2 | yes |
 | `female_like-high_f0-i` | 5000 | 297.3 / 2290.6 / 3069.9 | 300 / 2300 / 3100 | -2.7 / -9.4 / -30.1 | yes |
 
-Summed |F1| + |F2| + |F3| error: 594.9 Hz, the same as on `main` before #484
-and within the 595 Hz limit set by #448. No anchor is outside tolerance.
+Summed |F1| + |F2| + |F3| error: 594.9 Hz, the same as on `main` before the fix
+and within the 595 Hz limit set by the engine-accuracy fixes (`be5fbddc4`). No anchor is outside tolerance.
 
 ## Ceiling-selection survey (66 WAVs)
 
 `uv run python -m benchmarks.corridor_survey run` at `4b0a67e2`, compared with
-`benchmarks.corridor_survey compare` against the #487b "before" survey on
-`main` at `59e4504c` (before #484). The survey covers the corpus PR #448 used:
+`benchmarks.corridor_survey compare` against the campaign's "before" survey on
+`main` at `59e4504c` (before the fix). The survey covers the corpus `be5fbddc4` used:
 gold-standard, the public-seed robustness subset and sustained-vowel.
 
 - The chosen ceiling changed on 2 of 66 entries.
@@ -116,7 +116,7 @@ re-blessed here:
 
 The two gold-standard warnings are `voice_quality.shimmer_local_percent` on
 `synthetic-vq-breathy-a` and `synthetic-vq-rough-a`, which do not depend on
-formants; the #487b campaign recorded the same two warnings.
+formants; the corridor validation campaign recorded the same two warnings.
 
 ## Generated delta against the corridor-off baseline
 

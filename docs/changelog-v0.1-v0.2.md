@@ -82,7 +82,7 @@ The releases before the current [changelog](../CHANGELOG.md).
   index blocks in `pyproject.toml` are gone with it. The default
   Docker image is ~1.02 GB on macOS arm64 (down from ~1.62 GB under
   the old backend) with equivalent transcript quality and ~1.4x-2.7x
-  faster runtime (see #127, #128).
+  faster runtime.
 - **Breaking**: The `transcribe` extra now installs faster-whisper. The
   prior `transcribe-faster` / `transcribe-openai` extra pair is
   collapsed into this single extra.
@@ -93,7 +93,7 @@ The releases before the current [changelog](../CHANGELOG.md).
   (`web,transcribe,neural`) by default.
 
 ### WeSpeaker speaker-similarity integration
-- New optional speaker-similarity metric (#104) compares the current
+- New optional speaker-similarity metric compares the current
   recording against a user-enrolled reference using cosine similarity
   over L2-normalized WeSpeaker VoxCeleb ResNet34 LM speaker embeddings.
 - Descriptive tracking cue only: not speaker verification, not a
@@ -137,7 +137,7 @@ The releases before the current [changelog](../CHANGELOG.md).
 
 ### Optional ONNX Runtime inference tier
 - New `vocal_analyzer.engine.neural` package provides the tier-3
-  infrastructure for optional neural models (#103): a runtime
+  infrastructure for optional neural models: a runtime
   availability guard (`is_available`, `OnnxRuntimeNotAvailableError`),
   platformdirs-backed cache path helpers (`default_model_cache_dir`,
   `resolve_model_path`), an immutable `NeuralModelManifest` with
@@ -159,7 +159,7 @@ The releases before the current [changelog](../CHANGELOG.md).
 ### Heuristic sibilant analysis
 - New `vocal_analyzer.engine.sibilants.extract_sibilant_moments`
   computes dependency-free, energy-heuristic /s/-like fricative
-  measures (#102): center of gravity, spread, skewness, kurtosis,
+  measures: center of gravity, spread, skewness, kurtosis,
   segment count, total duration, and method.
 - `AnalysisConfig.sibilant_method` defaults to `energy`; `off`
   disables extraction. The CLI exposes `--sibilant-method energy|off`,
@@ -185,7 +185,7 @@ The releases before the current [changelog](../CHANGELOG.md).
 ### LTAS-derived voice-quality measures
 - New `extract_ltas_measures` helper in `vocal_analyzer.engine.voice_quality`
   computes one Praat LTAS (100 Hz bandwidth) per recording and derives
-  three descriptive scalars (#106):
+  three descriptive scalars:
   - `alpha_ratio_db`: mean energy 1-5 kHz minus mean energy 50 Hz-1 kHz
     (Frokjaer-Jensen & Prytz 1976; Nordenberg & Sundberg 2004)
   - `hammarberg_index_db`: max level 0-2 kHz minus max level 2-5 kHz
@@ -210,8 +210,8 @@ The releases before the current [changelog](../CHANGELOG.md).
 - New `F0TiltCoherence` record on `AnalysisResult.f0_tilt_coherence`
   with score (0.0-1.0) and classification
   (`matched` / `neutral` / `divergent`). Captures the descriptive
-  percentile-position correlation cue from Buckley, Abur & Stepp 2023
-  (#101). The field is `None` when voice quality is missing or both
+  percentile-position correlation cue from Buckley, Abur & Stepp 2023.
+ The field is `None` when voice quality is missing or both
   H1-H2 fields are unavailable.
 - New `compute_f0_tilt_coherence` helper in
   `vocal_analyzer.engine.coherence`; populated by `analyze_sound`.
@@ -236,7 +236,7 @@ The releases before the current [changelog](../CHANGELOG.md).
 - New `VoiceGoalProfile` type and four built-in profiles
   (`feminine_reference`, `masculine_reference`, `androgynous_reference`,
   `custom_tracking_only`) replace the implicit "feminine reference is
-  the only profile" assumption (#100). Acoustic extraction is
+  the only profile" assumption. Acoustic extraction is
   unchanged; the profile only affects which reference band the
   renderer overlays and which band is the user's target.
 - `AnalysisConfig.goal_profile` selects the active profile per
@@ -336,4 +336,4 @@ The releases before the current [changelog](../CHANGELOG.md).
   sibilant /s/ CoG, ONNX Runtime inference, WeSpeaker speaker
   embeddings, ABI, LTAS measures, composite continuous femininity /
   masculinity scoring, and benchmark analysis-mode split are all filed
-  as follow-up GitHub issues (#100–#108).
+  as follow-up GitHub issues.

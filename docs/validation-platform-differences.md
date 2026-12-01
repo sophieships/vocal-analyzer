@@ -5,9 +5,9 @@ Part of the validation boundary in [validation.md](validation.md).
 Native arm64 macOS and x86_64 (Linux, Docker, Rosetta) builds of the same
 versions (Python 3.13.11, NumPy 2.2.5, Parselmouth 0.4.7) agree on which values
 are missing for all 17 browser-parity fixtures, but give slightly different
-values on 9 of them (measured in #616). The likely cause is fused multiply-add
+values on 9 of them. The likely cause is fused multiply-add
 contraction in Praat's LPC and cepstrum code in the arm64 wheel, the same
-per-platform divergence tracked in #421. The project accepts these differences
+per-platform divergence that made the PVQD rated baseline fail on Linux. The project accepts these differences
 rather than building its own Parselmouth wheel, so the native Mac CLI and server
 can show numbers that differ from Linux, Docker and the browser by up to:
 

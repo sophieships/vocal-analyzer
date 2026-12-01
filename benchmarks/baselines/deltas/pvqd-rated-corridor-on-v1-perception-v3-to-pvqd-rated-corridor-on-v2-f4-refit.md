@@ -6,7 +6,7 @@
 
 ## Method versions, diagnostics and ratings
 
-`pvqd-rated-corridor-on-v2-f4-refit` comes from one `--subset all` run (corridor on) at `406466671`, clean worktree, macOS arm64 (854 s wall clock). Every entry carries the method versions of ADR 0013, which the analysis settings alone choose and which include the four-formant F4 refit (#1351), and the three search diagnostics. The refit is adopted on none of the 296 recordings (`formants.f4_refit_adopted`), and the surplus-pole retry ran on 5 (`formants.reduced_order_search_ran`), the same 5 as before.
+`pvqd-rated-corridor-on-v2-f4-refit` comes from one `--subset all` run (corridor on) at `406466671`, clean worktree, macOS arm64 (854 s wall clock). Every entry carries the method versions of ADR 0013, which the analysis settings alone choose and which include the four-formant F4 refit, and the three search diagnostics. The refit is adopted on none of the 296 recordings (`formants.f4_refit_adopted`), and the surplus-pole retry ran on 5 (`formants.reduced_order_search_ran`), the same 5 as before.
 
 The ratings come from the PVQD model retrained on those versions. The same 275 files are rated (271 externally validated, 4 experimental through the retry) and the same 21 are not. Δ is v2 − v1:
 

@@ -52,7 +52,7 @@ frames) checks whether a dominant H2 still supports the lower candidate. If it d
 estimate is shown but stays `pitch_ambiguous` until the conflict clears; the old octave is never
 held past the time budget. This is conflict detection, not a lower-octave preference: genuine
 high-pitch stretches release to their free reading, and smooth glides follow the continuity rules.
-The tuning evidence (#460) is a private replay corpus labeled by wide fixed-range Praat AC∩CC
+The tuning evidence is a private replay corpus labeled by wide fixed-range Praat AC∩CC
 agreement; it is diagnostic, not a public benchmark or a general accuracy claim.
 
 ## Transport And Runtime Boundaries

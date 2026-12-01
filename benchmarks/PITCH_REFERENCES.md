@@ -10,7 +10,7 @@ whole-recording metrics. No frame-metric thresholds are set, so `benchmarks.run`
 `make bench-neural-pitch NEURAL_PITCH_ARGS="--world --vocadito --no-ptdb"` scores SwiftF0 and the
 hybrid beside the shipped path on the same rows ([NEURAL_PITCH.md](NEURAL_PITCH.md)).
 
-## `world-resynth` (#1378)
+## `world-resynth`
 
 56 rows: 7 source recordings × 8 contours, generated on demand by
 `benchmarks.validation.world_resynth` (`generated://vocal-analyzer/world-resynth-v1`).
@@ -33,7 +33,7 @@ hybrid beside the shipped path on the same rows ([NEURAL_PITCH.md](NEURAL_PITCH.
 - Generation needs `pyworld-prebuilt` from the benchmark-only `pitch-bench` group:
   `uv run --group pitch-bench python -m benchmarks.download --suite world-resynth`.
 
-## `vocadito` (#1378)
+## `vocadito`
 
 40 unaccompanied singing excerpts from 29 singers (Bittner et al. 2021, Zenodo 5578807,
 CC-BY-4.0, one 58 MB ZIP pinned by SHA-256). The reference is the musician-corrected pYIN F0 CSV

@@ -2,7 +2,7 @@
 
 `make bench-ptdb-expansion` scores the analyzer pitch track on 400 PTDB-TUG rows, 20 prompts from
 each of the 20 speakers (10 women, 10 men), and screens the laryngograph-derived REF track against
-a second F0 estimate from the raw EGG (#1367). It is a study, not a suite: it gates nothing, and
+a second F0 estimate from the raw EGG. It is a study, not a suite: it gates nothing, and
 the 24-row `gold-standard` anchor and its thresholds are unchanged.
 
 - **Rows** (`benchmarks/validation/ptdb_tug_rows.py`): `sa1`, `sa2`, the speaker's gold-standard

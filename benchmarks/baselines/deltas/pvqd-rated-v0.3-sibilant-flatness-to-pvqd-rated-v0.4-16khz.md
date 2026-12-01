@@ -4,7 +4,7 @@
 - Entries only in `pvqd-rated-v0.3-sibilant-flatness`: 0
 - Entries only in `pvqd-rated-v0.4-16khz`: 0
 
-## 16 kHz analysis rate (#1030)
+## 16 kHz analysis rate
 
 `pvqd-rated-v0.3-sibilant-flatness` was analysed from 44.1 kHz 16-bit normalized WAVs with preprocessing off. `pvqd-rated-v0.4-16khz` comes from a fresh `--subset all` run at `01c94c52` on this Mac (macOS arm64) with the corpus normalized to 16 kHz 32-bit PCM by production's `preprocess_audio` and analysed with preprocessing on, as production does (decision 3 of the 2026-10-24 architecture design). No analyzer code changed; every delta below comes from the input rate and the normalization.
 
@@ -157,7 +157,7 @@ Causes:
 6. Sibilant frame selection: sibilant moments come from a few frames chosen by voicing and the 1-8 kHz flatness gate, both of which move with the input chain; the moments of the selected frames shift.
 7. Quiet frames: the arithmetic dB mean weights silent frames, whose noise floor was mostly above 8 kHz. On `pvqd-sj5021-enss` the 10th-percentile frame falls from 9.7 to -14.8 dB while the median and 90th-percentile frames move by under 1 dB.
 
-### Classification flips, intensity and #421
+### Classification flips, intensity and the platform exemption
 
 The three `formant_dispersion` flips sit on the androgynous/feminine boundary near
 1175 Hz and move by at most 2.3 Hz (allowed 40 Hz): `pvqd-la5003-enss` 1174.5 to 1176.8,
@@ -165,9 +165,9 @@ The three `formant_dispersion` flips sit on the androgynous/feminine boundary ne
 
 Intensity falls on 295 of 296 entries; 88 fall by more than the 3 dB tolerance.
 
-`pvqd-pt085-enss` `pitch.mean` is exempt from comparison (`BASELINE_METRIC_EXEMPTIONS`,
-#421). It reads 261.6 Hz in this macOS bundle, the value the exemption's comment gives for
-both macOS and Linux with production preprocessing. The Linux comparison of this bundle runs
+`pvqd-pt085-enss` `pitch.mean` is exempt from comparison (`BASELINE_METRIC_EXEMPTIONS`)
+because its pitch differed between macOS and Linux. It reads 261.6 Hz in this macOS bundle,
+the value the exemption's comment gives for both macOS and Linux with production preprocessing. The Linux comparison of this bundle runs
 in Benchmark Smoke and the weekly PVQD workflow; until it has passed, the exemption stays.
 
 The PVQD perception model `pvqd-perception-v2` was fitted on features from the 44.1 kHz

@@ -40,7 +40,7 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
 - `ptdb_expansion.py`: 400-row PTDB-TUG pitch study with EGG screening and speaker-bootstrap
   thresholds ([benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md)).
 - `corridor_survey.py`: per-WAV formant-ceiling selection survey (see [benchmarks/CORRIDOR_LEGS.md](benchmarks/CORRIDOR_LEGS.md)).
-- `ceiling_scorecard.py`: the scorecard a change to formant-ceiling selection (#1191) is judged
+- `ceiling_scorecard.py`: the scorecard a change to formant-ceiling selection is judged
   by (`make bench-ceiling-scorecard`, which needs the `anchors` group). It measures each
   recording through the saved analysis in windows (the full recording, the first 60 s and
   90 s, the middle third, the last 90 s and both halves; a fixed-length window only when the
@@ -53,7 +53,7 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
   `make bench-hillenbrand` outputs (`--hillenbrand-candidate`, `--hillenbrand-baseline`), it
   compares them per token with `benchmarks/validation/hillenbrand_compare.py`: F1-F4 MAE over
   each run's tokens and over the tokens both runs measured, tokens better or worse by more
-  than `--margin-hz` (default 20 Hz), for all tokens, children and the #1357 broad-pole
+  than `--margin-hz` (default 20 Hz), for all tokens, children and the broad-pole
   candidates. `--sections` picks a subset.
 - `perf/`: speed and memory harness. `validation/`: external acoustic anchors and comparators
   (PTDB-TUG, SpAA-LAB, synthetic formants, PVQD, openSMILE exports). `perception/`: PVQD CAPE-V

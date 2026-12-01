@@ -10,7 +10,7 @@
 comes from a fresh 296-file run at `64c7c0c1` (main, 2026-10-14), macOS 27.0.1 arm64,
 Python 3.11.14, numpy 2.4.4, parselmouth 0.4.7, corridor off.
 
-The only engine change that moves this suite is #853 (#565): sibilant candidate frames
+The only engine change that moves this suite is `baa86364a`: sibilant candidate frames
 must now have a 1-8 kHz spectral flatness of at most 0.45, and the sibilant moments
 (`center_of_gravity_hz`, `spread_hz`, `skewness`, `kurtosis`) moved from method version 3
 to 4. Against the old bundle the run fails 9 checks, all on those moments, and 283
@@ -23,10 +23,10 @@ entries carry the method-version warning.
   the gate splits segments); 1503 segments become 1491. `total_duration_s` changes on 67.
 - Apart from `recording_date`, every other stored field is identical on all 296 entries: pitch, whole-recording and
   per-vowel formants, HNR, intensity, CPPS, jitter, shimmer, H1-H2 and H1*-A3*. No
-  classification flips. #871 (formant ceiling ranking), merged between the two blesses,
+  classification flips. `64c7c0c1f` (formant ceiling ranking), merged between the two blesses,
   moves nothing in this suite.
 - The nine failing values are the same on macOS and on the Linux fleet runner
-  (run 38545577115, #879), for example `pvqd-la1001-enss` kurtosis 9.858 on both.
+  (run 38545577115), for example `pvqd-la1001-enss` kurtosis 9.858 on both.
 - `pvqd_perception_artifacts` records the current runtime artifact hash
   (`9d6b3440...`). The hash in the previous bundle (`3abc9ed1...`) predates 7b2d2ab3,
   which added the declared method versions to the artifact; the model version is

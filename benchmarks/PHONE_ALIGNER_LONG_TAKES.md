@@ -1,4 +1,4 @@
-# Phone aligner: long takes in chunked model calls (#1530)
+# Phone aligner: long takes in chunked model calls
 
 A mode of the phone aligner benchmark (`benchmarks/PHONE_ALIGNER.md`), in
 `benchmarks/phone_aligner/long_takes.py`.

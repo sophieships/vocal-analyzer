@@ -1,4 +1,4 @@
-# Sibilant fixed-band replay — issue #532
+# Sibilant fixed-band replay
 
 Compared the `ec2eb5c5` detector with fixed 1–8 kHz moments and canonical
 16 kHz Praat resampling on 2026-09-19. These are **sibilant-only numerical

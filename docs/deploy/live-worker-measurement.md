@@ -47,8 +47,9 @@ so the phone opens it over HTTPS on the tailnet.
 2. Publish it on the tailnet:
    `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=8443 http://127.0.0.1:8765`.
    It prints the `https://<mac>.<tailnet>.ts.net:8443/` URL.
-3. For memory, plug the phone in, start the tunnel and the sysmontap recorder as the #679
-   method comment describes (`xctrace` fails on iOS 26.6.2), and note the time.
+3. For memory, plug the phone in by cable, start the USB developer tunnel
+   (`pymobiledevice3 remote tunneld`, as root) and a recorder of its sysmontap stream that
+   writes one sample a second (`xctrace` fails on iOS 26.6.2), and note the time.
 4. On the phone, in Safari, open the URL, keep the screen on and the phone on the desk, and
    tap Run. A run of 30 s takes about 30 s; the page shows the result after each run and
    the whole JSON at the end. Take a screenshot of it.
@@ -71,7 +72,7 @@ every run after the first:
 - `compute_ms.max` is under 80 ms;
 - `memory_bytes` is the same in every run (the core's memory does not grow take after take).
 
-A run that misses one of these is a finding for #1471. The script posts its frames without
+A run that misses one of these means the core does not keep up on that phone. The script posts its frames without
 the capture queue, so it reports no drops itself; the 80 ms bound is what that queue would
 absorb. `latency_ms` minus `compute_ms` is the time spent passing messages between the page
 and the worker.
