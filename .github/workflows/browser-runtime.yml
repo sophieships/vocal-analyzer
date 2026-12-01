@@ -131,7 +131,10 @@ jobs:
           uv venv --python 3.13.2 "$RUNNER_TEMP/native-oracle"
           python -c 'import json; d=json.load(open("web/browser-runtime/runtime.lock.json"))["versions"]; print("numpy=="+d["numpy"]); print("praat-parselmouth=="+d["parselmouth"]); print("platformdirs=="+d["platformdirs"]); print("annotated-types=="+d["annotated_types"])' > "$RUNNER_TEMP/native-requirements.txt"
           uv pip install --python "$RUNNER_TEMP/native-oracle/bin/python" -r "$RUNNER_TEMP/native-requirements.txt"
-          npm install --prefix "$RUNNER_TEMP/browser-probe" playwright@1.58.2
+          # The version package-lock.json pins, so the probe's browsers are the ones the
+          # e2e tests use and support the hosted runners' Ubuntu.
+          playwright=$(node -p 'require("./package-lock.json").packages["node_modules/playwright"].version')
+          npm install --prefix "$RUNNER_TEMP/browser-probe" "playwright@$playwright"
           read -ra browsers <<< "$PARITY_BROWSERS"
           # The self-hosted runners have the browsers' system libraries, and their account has
           # no sudo for --with-deps to install them with.
