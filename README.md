@@ -1,6 +1,8 @@
 # vocal-analyzer
 
-[![CI](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml)
+[![CI](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: MIT](https://img.shields.io/github/license/sophieships/vocal-analyzer)](LICENSE)
+[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fsophieships%2Fvocal-analyzer%2Fmain%2Fpyproject.toml)](pyproject.toml)
 
 Vocal Analyzer is a web app for people training their voice toward a feminine,
 masculine or androgynous goal. It measures pitch, resonance and voice quality in a
@@ -9,15 +11,17 @@ them over time and during live practice.
 
 ## Try it
 
-Open <https://app.vocal-analyzer.com>. The browser version needs no account and no
-installation, and it analyzes recordings on your device: recordings, results and settings
-stay in the browser's storage and are not uploaded. Before the first analysis it asks to
-download the analyzer; while the analyzer stays installed, analysis also works offline. A
-new release downloads its update, and removing the analyzer or the browser clearing its
-storage means downloading it again.
-
 To see a result without recording anything, open the sample recording at
-<https://app.vocal-analyzer.com/#recordings/sample>.
+<https://app.vocal-analyzer.com/#recordings/sample>:
+
+![The sample recording in the browser version: pitch 184 Hz and resonance 1205 Hz inside the bands of the feminine reference, expressiveness 2.3 ST under its band, and the transcript below](docs/images/sample-recording.png)
+
+To record or upload your own voice, open <https://app.vocal-analyzer.com>. The browser
+version needs no account and no installation, and it analyzes recordings on your device:
+recordings, results and settings stay in the browser's storage and are not uploaded.
+Before the first analysis it asks to download the analyzer; while the analyzer stays
+installed, analysis also works offline. A new release downloads its update, and removing
+the analyzer or the browser clearing its storage means downloading it again.
 
 ## How it is built
 
@@ -57,6 +61,16 @@ invariants that changes must keep.
   with known resonances ([benchmarks/TUBE_TRUTH.md](benchmarks/TUBE_TRUTH.md)) check the
   extraction against exact values.
 
+Results of four of these checks, one run each; each source gives the method, the
+breakdowns and the intervals:
+
+| Check | Data | Result | Source |
+| --- | --- | --- | --- |
+| Pitch against laryngograph-derived reference tracks | PTDB-TUG: 400 read sentences from 10 women and 10 men | 2.6 % of the frames both tracks call voiced are more than 20 % off; on the other frames the mean absolute error is 3.4 Hz. 14 % of the reference's voiced frames are unvoiced in the analyzer's track. | [benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md) |
+| Octave errors against tracks derived from the electroglottograph | Saarbrücken Voice Database: 919 high and gliding vowels from 233 speakers | 0.31 % of high-vowel frames (95 % interval 0.04–0.67 %) and 0.63 % of glide frames | [benchmarks/validation/SVD_EGG.md](benchmarks/validation/SVD_EGG.md) |
+| Voice-quality readout against listener ratings | PVQD: 296 recordings with published CAPE-V ratings; 60 held out from training | Mean absolute error on the 0–100 CAPE-V scale: 13.1 for severity (95 % interval 10.7–15.9), 11.1 averaged over severity, roughness, breathiness and strain | [pvqd_voice_quality_v3_report.json](benchmarks/perception/pvqd_voice_quality_v3_report.json) |
+| Repeatability of a voice that did not change | 848 recordings of read speech (RAVDESS, PTDB-TUG, CMU ARCTIC) | Two recordings of one sentence each differ in median pitch by more than about 26 Hz 5 % of the time; two 48 s recordings, by more than 7.6 Hz | [benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md) |
+
 [docs/validation.md](docs/validation.md) lists each metric's evidence tier and what each
 check does and does not show; [docs/validation-method-changes.md](docs/validation-method-changes.md)
 records method changes that moved stored numbers.
@@ -64,6 +78,33 @@ records method changes that moved stored numbers.
 The measurements are acoustic correlates of how a voice is perceived. They do not
 predict how listeners will hear the speaker's gender, and they are not a clinical
 assessment.
+
+## Tests and CI
+
+`ci.yml` runs on each pull request marked ready and every night on `main`. A pull
+request that changes code runs Ruff, mypy, `tsc` and the pytest suite on Python 3.11,
+plus the node tests, the Playwright end-to-end tests in Chromium and the Rust job when its
+changed paths call for them. The nightly run adds Python 3.12 to 3.14, Firefox, WebKit and
+coverage.
+
+- **Coverage.** The nightly run measures line and branch coverage of `src/vocal_analyzer`
+  and fails below 93 % (`fail_under` in `pyproject.toml`). A manual run of `main` on
+  2026-12-01 measured 94.5 %, with 5,720 pytest tests passing.
+- **Mutation testing.** One run per package, recorded with its tool, commit and scope in
+  [`scripts/metrics-baseline.json`](scripts/metrics-baseline.json): mutmut killed 12,678
+  of the 17,245 mutants that tests reach in the Python engine, models, summaries and
+  realtime packages (73.5 %), and Stryker killed 1,389 of 3,090 mutants in the web
+  application layer (45.0 %). The target for both is 80 %.
+- **Rust live core.** On 50 replay streams (4,192 packets), every field of every packet
+  the Rust analyzer produces matches the Python reference to rounding, except one packet
+  where the reference sits on a rounding tie
+  ([`test_analyzer_parity.py`](tests/test_rust_core/test_analyzer_parity.py)). The native
+  and WebAssembly builds produce byte-identical output on the same streams
+  ([`test_wasm_bit_identity.py`](tests/test_rust_core/test_wasm_bit_identity.py)).
+- **Ratchets.** CI fails a pull request that moves a tracked metric away from its target
+  (import cycles, duplicated code, unused code, files over the 20,000-byte cap) or grows
+  past the pull-request size limit; [`.repo-gates.toml`](.repo-gates.toml) lists the
+  metrics and limits.
 
 ## Run it from source
 
