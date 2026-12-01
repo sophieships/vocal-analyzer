@@ -82,8 +82,9 @@ carries `"held": true`. `label` names the saved session; it is trimmed and cut t
 any `mode` other than `"hold"`, keeps the default: analysis is queued on stop.
 
 `record_id` names the practice take the audio belongs to and is stored as the
-job's `input.record_id`. It must be a lowercase UUID, the id the take got at
-Start; anything else closes the session with `validation_failed`. The job id is derived from it, so
+job's `input.record_id`. When present and not null it must be a lowercase UUID, which the
+client takes from the id the take got at Start; a malformed id closes the session with
+`validation_failed`, and `null` counts as omitted. The job id is derived from it, so
 finalizing the same take again, for example after the client lost the first
 `stopped` frame, returns the job already written instead of creating a second one.
 Without `record_id`, every finalization creates a new job.
@@ -93,15 +94,16 @@ take whose recording the client kept and uploads later. `mode` is `analyze` (the
 default) or `hold`, which creates a held job. `label` is trimmed and cut to 120
 characters. `record_id` (a lowercase UUID; anything else answers 422) makes the
 upload idempotent in the same way: uploading the same take again returns the existing job and does not queue a
-second analysis.
+second analysis while that job's audio is intact; when its audio is missing, the upload
+restores it into the same job and may queue it again.
 
 The client decides what happens to a held job. `POST /api/v1/jobs/{job_id}/analyze`
 queues its analysis (Save); `DELETE /api/v1/sessions/{job_id}` deletes it and its
 audio (Discard). Held jobs do not appear in the session list. A held job left
 without a decision is deleted with its audio by the first watchdog sweep after 30
-minutes. The sweep runs when a job or session API route is called, at most once
-every 30 seconds, so with no API traffic the held WAV stays on disk until the next
-request. Every held job is deleted when the server restarts
+minutes. The sweep runs when the job list, a job's status, events or audio, a job's
+analyze route or the session list is called, at most once every 30 seconds, so
+without those requests the held WAV stays on disk until one of them runs a sweep. Every held job is deleted when the server restarts
 ([job lifecycle](../design/job-lifecycle.md)).
 
 ### Binary PCM
@@ -168,8 +170,9 @@ them as v1 payloads.
 When a Pitch stair, Pitch glide or Intonation arc definition places its highest
 and lowest targets so close that one constant pitch falls inside both tolerance
 windows (the exercise library's `separation_policy` is `unscored-narrow-span`),
-each voiced exercise score carries the observed value with `error: null`,
-`within_target: false` and `reason: "steps too close to score"`. Phrase — read
+each voiced exercise score with a usable pitch carries the observed value with
+`error: null`, `within_target: false` and `reason: "steps too close to score"`; an
+ambiguous or missing pitch keeps its own reason. Phrase — read
 a line (`separation_policy` `band-only`) sends that shape in place of every verdict
 with `reason: "scored on the target band"`; its take is scored on the band from
 the lowest target minus the tolerance to the highest target plus the tolerance.
@@ -217,13 +220,14 @@ the lowest target minus the tolerance to the highest target plus the tolerance.
 }
 ```
 
-`rolling`, `sibilants`, `quality`, and `resonance` are `null` when disabled or
-unavailable. Preview packets are transient and are not saved as analysis
+`rolling`, `sibilants`, `quality`, and `resonance` are `null` when disabled. An
+enabled one is always an object; while it has no estimate its confidence is
+`unavailable` with a reason such as `warming_up` or `insufficient_signal`. Preview packets are transient and are not saved as analysis
 history.
 
 `frame.reasons` includes `pitch_ambiguous` while the F0 continuity prior and the
-frame's strongest period disagree on a *voiced* frame (silence is only ever
-`insufficient_signal`). The contextual period may hold the gauge for at most
+frame's strongest period disagree on a *voiced* frame (a silent frame is never
+ambiguous; with pitch enabled it carries `live_preview` and `insufficient_signal`). The contextual period may hold the gauge for at most
 100 ms; if lower spectral evidence persists after that, the free value is
 displayed but remains ambiguous until the conflict clears — at the latest after
 its 1 s budget, or immediately once the reading stops being octave-related to

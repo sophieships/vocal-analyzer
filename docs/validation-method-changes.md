@@ -3,7 +3,7 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
-- A five-formant ceiling-search winner with a median F4 bandwidth above 900 Hz
+- A plausible five-formant ceiling-search winner with a median F4 bandwidth above 900 Hz
   and a median F5 bandwidth of at most 600 Hz, whose F4 sits within 850 Hz of F3
   or has a median bandwidth of at least 1,100 Hz, is refit with four formants at
   the same ceiling (#1351). The analyzer takes only F4 from the refit, and only
@@ -78,12 +78,14 @@ The evidence tiers themselves are in [validation.md](validation.md).
   in #1119 (350 S1 analyses, 132 S4 fixtures, 23 degraded speech controls) and
   0 of the 296 rated PVQD files in #1129 phase 0 (275 predictions, 21
   `low_signal_quality` refusals). The per-fit trigger parked in #1127 runs the
-  retry on 1 of the 23 controls and changes none of its acoustic values. The
-  retry runs only when every plausible original-order fit has an F2 or F3
-  median bandwidth above 600 Hz, the sign of a broad surplus pole in that slot,
-  and a value changes only when the fit with one fewer pole pair wins the
-  ranking, which removes that pole; it ran on 44 of 96 synthetic klattwerk
-  anchors. The label is experimental because no recording measured with the
+  retry on 1 of the 23 controls and changes none of its acoustic values. Those
+  measurements used the earlier retry rule, which ran only when every plausible
+  original-order coarse fit had an F2 or F3 median bandwidth above 600 Hz, the
+  sign of a broad surplus pole in that slot; it ran on 44 of 96 synthetic
+  klattwerk anchors. The current rule runs the retry when the original order's
+  coarse winner has an F1, F2 or F3 median bandwidth above 600 Hz. Either way a
+  value changes only when the fit with one fewer pole pair wins the ranking,
+  which removes that pole. The label is experimental because no recording measured with the
   retry has a human rating.
 - `pvqd-perception-v3` (#1053) is trained on the 16 kHz features production
   computes; v2 was trained on 44.1 kHz features. The feature vector

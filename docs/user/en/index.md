@@ -17,11 +17,11 @@ Vocal Analyzer measures recordings of your voice. It reports your pitch, your re
 
 ## Browser version or installed app?
 
-Vocal Analyzer comes in two versions with the same Practice, Recordings and measurements.
+Vocal Analyzer comes in two versions with the same Practice, Recordings and acoustic measurements; the installed app adds the optional transcript and the measurements that need it.
 
 | | Browser version | Installed app |
 |---|---|---|
-| Setting up | Open the web page. Your first analysis asks to download the analyzer once and shows its size. | Install it on a computer, run its local server and open the page it serves. |
+| Setting up | Open the web page. Your first analysis asks to download the analyzer and shows its size; a new release downloads its update. | Install it on a computer, run its local server and open the page it serves. |
 | Where analysis runs | In your browser. Recordings are not uploaded. | On the computer that runs the server. A phone can use it over a private network. |
 | Where recordings are kept | In this browser, for this web address only | In a data folder on that computer |
 | Longest recording analyzed | 5 minutes | No length limit; uploads up to 500 MB |
@@ -39,7 +39,7 @@ Most people should start with the browser version. The installed app is for peop
 The browser version can be added to your home screen and opens in its own window, without the browser's address bar.
 
 - **iPhone and iPad (Safari):** open the app's page, tap **Share**, then **Add to Home Screen**.
-- **Android (Chrome):** open the app's page, open the menu (⋮), then choose **Add to Home screen** or **Install app**.
+- **Android (Chrome):** open the app's page, open the menu (⋮), then choose the install option (**Add to Home screen**, **Install app** or **Install and create shortcut**, depending on the Chrome version) and follow Chrome's prompts.
 
 Your recordings are stored on the phone, not synced between devices. Use **Export backup** before you change phones or browsers; see [Keep your data](/docs/your-data#move-to-a-new-phone-or-browser).
 

@@ -61,11 +61,10 @@ logger = logging.getLogger(__name__)
 
 @references_router.get("/speaker-references", response_model=ReferenceList)
 async def get_speaker_references() -> ReferenceList:
-    """List enrolled speaker references for the analyze form.
+    """List enrolled speaker references; an alias of ``GET /references``.
 
-    The web UI reads this to populate the optional reference selector.
-    Reference enrollment is handled separately from the analyze upload
-    flow. An empty list means the selector stays hidden in the UI.
+    The bundled UI reads ``GET /references`` for its Settings list. No
+    references answers ``{"references": []}``.
     """
     return await list_references()
 

@@ -16,7 +16,7 @@ A headset microphone 2.5–5 cm from the mouth gave results close to a research-
 
 Record in a quiet room with the fan, the television and any music switched off, and avoid rooms that echo, such as bathrooms. A voice-measurement study rated a signal-to-noise ratio above 42 dB as recommended, above 30 dB as acceptable and below 30 dB as unacceptable ([Deliyski 2005](/docs/sources#deliyski-2005)). Vocal Analyzer uses the same 30 dB line: below it, the reading shows **Recording appears noisy** in its **Recording quality** note.
 
-When you record in the app, it turns off the browser's echo cancellation, noise suppression and automatic gain, so room noise reaches the analysis unchanged.
+When you record in the app, it asks the browser to turn off echo cancellation, noise suppression and automatic gain, so the browser doesn't clean up room noise before the analysis. Some phones and headsets process the sound in their own hardware anyway.
 
 ## No video-call audio
 
@@ -24,7 +24,7 @@ Don't analyze a recording of a video call. In sustained vowels recorded at the s
 
 ## Level
 
-Keep your loudest moments below the top of the input meter. When samples are cut off at the maximum level, the recording is clipped and the reading shows **Recording appears clipped**. Practice shows your input level while you speak, and its recap says when the microphone clipped; then move the microphone further away or lower the input gain.
+Keep your loudest moments below the top of the input meter. When samples are cut off at the maximum level, the recording is clipped; when enough of it is clipped in runs, not just a few single peaks, the reading shows **Recording appears clipped**. Practice shows your input level while you speak, and its recap says when the microphone clipped; then move the microphone further away or lower the input gain.
 
 ## A standard passage
 
@@ -44,8 +44,8 @@ It was written for Vocal Analyzer and is published under the project's MIT licen
 
 ## Accepted files
 
-- **Formats:** WAV, MP3, AIFF, FLAC and M4A (`.wav`, `.mp3`, `.aif`, `.aiff`, `.flac`, `.m4a`); phone voice-memo apps usually save `.m4a`. The browser version converts `.m4a` and `.flac` files to WAV and keeps the WAV copy. The installed app reads `.m4a` only when [ffmpeg](https://ffmpeg.org) is installed. MP3 and M4A are lossy compression; use WAV, AIFF or FLAC when you can.
+- **Formats:** WAV, MP3, AIFF, FLAC and M4A (`.wav`, `.mp3`, `.aif`, `.aiff`, `.flac`, `.m4a`); phone voice-memo apps usually save `.m4a`. The browser version converts `.m4a` and `.flac` files to WAV and keeps the WAV copy. The installed app reads `.m4a` only when [ffmpeg](https://ffmpeg.org) is installed. MP3 is lossy compression, and so is most M4A (a phone can also save lossless M4A); use WAV, AIFF or FLAC when you can.
 - **Length:** at least 1 second. The browser version analyzes up to 5 minutes and offers to keep the first 5 minutes of a longer file. The installed app accepts uploads up to 500 MB.
-- **Sample rate:** 16 kHz or higher; 44.1 kHz and 48 kHz, the usual settings, are fine. Below 16 kHz, the reading shows **Sample rate is below 16 kHz**, and resonance, **Voice quality H1\*** and the sibilant numbers are not measured, because they need the higher frequencies. Pitch, HNR, CPPS, jitter, shimmer and the spectral numbers are still measured.
+- **Sample rate:** 16 kHz or higher; 44.1 kHz and 48 kHz, the usual settings, are fine. Below 16 kHz, the reading shows **Sample rate is below 16 kHz**, and resonance, **Voice quality H1\*** and the sibilant numbers are not measured, because they need the higher frequencies. Pitch, HNR, CPPS, jitter, shimmer and the spectral slope are still measured; the alpha ratio and the Hammarberg index need a sample rate of at least 10 kHz.
 
 Upload a file with **Add recording** in **Recordings**, or record in the app: in [Practice](/docs/practice), press **Start**, read, press **Stop**, then choose **Save and analyze**. Next: [Your first result](/docs/first-result).

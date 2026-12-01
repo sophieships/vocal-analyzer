@@ -32,7 +32,7 @@ When an app update changes how a number is measured, the line is not joined acro
 
 In **Recordings**, press **Select**, choose two recordings and press **Compare**. Pick two readings of the same passage for a fair comparison. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
 
-- **Hear Oct 9** and **Hear Oct 15** switch the player between the recordings at the same point in each, so you can play the same moment twice.
+- **Hear Oct 9** and **Hear Oct 15** switch the player between the recordings at the same fraction of each one's length, so for two readings of the same passage you hear about the same moment twice.
 - **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.
 - **What moved** shows pitch, resonance and expressiveness on a scale with your band: the solid dot is the newer recording, the pale dot the older one, and a line such as **20 Hz toward your band since Oct 9** says how far the newer recording moved.
 

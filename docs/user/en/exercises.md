@@ -37,7 +37,7 @@ For a pitch exercise, the recap's numbers add four lines:
 | **85% within ±115 cents of the target** | The share of scored moments within the exercise's tolerance. |
 | **Scored 7.4 s of clear voicing; silence and uncertain frames are left out** | How much sound the lines above rest on. |
 
-A centered median on its own is not a good take: a voice that sat a semitone and a half below the target for half the take and as far above it for the other half has a centered median and 0% within the tolerance.
+A centered median on its own is not a good take: in **Constant pitch** (±115 cents), a voice that sat a semitone and a half below the target for half the take and as far above it for the other half has a centered median and 0% within the tolerance.
 
 ## How the target steps
 
@@ -53,7 +53,7 @@ A step never takes the target outside 60–700 Hz, farther from your band than t
 
 The step is saved only when you choose **Save and analyze**. When your band or anchor changes while a take runs, that take saves no step.
 
-The 50-cent step and the 75-cent window are chosen progression parameters; no study sets them. They aim for a step big enough to notice and small enough to hold, and a window that treats a median closer to the target than to the next step as centered.
+The 50-cent step and the 75-cent window are chosen progression parameters; no study sets them. They aim for a step big enough to notice and small enough to hold, and a window in which a median up to 75 cents above or below the target counts as centered.
 
 ### Your first take
 

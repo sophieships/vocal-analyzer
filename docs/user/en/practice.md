@@ -14,7 +14,7 @@ Choose **Free practice** or an exercise ([The exercises](/docs/practice-exercise
 
 **Settings** beside **Start** opens **Take settings**: **Feedback** (below), **Show** to choose the pitch gauge, the resonance gauge or both in free practice, and **Microphone** to choose which microphone this browser uses.
 
-Practice measures against your band from [Set your goal](/docs/goal); with **Tracking only** it shows no band. In the browser version, **Start** first asks to download the analyzer once and shows its size. [Where your voice goes](/docs/privacy) says where each version keeps your voice.
+Free practice shows your band from [Set your goal](/docs/goal); with **Tracking only** it shows no band. A scored exercise measures against its own target line, with any profile. In the browser version, **Start** first asks to download the analyzer once and shows its size. [Where your voice goes](/docs/privacy) says where each version keeps your voice.
 
 ## Today's session
 

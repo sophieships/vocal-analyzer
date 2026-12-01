@@ -18,7 +18,7 @@ The pitch bands have the most evidence behind them, and the published studies st
 
 A systematic review and meta-analysis of 38 studies found that speaking pitch (F0) accounted for 41.6% of the variance in listeners' judgments of speaker gender. Resonance, intonation, loudness and articulation were also associated with those judgments, but the studies did not allow their share to be measured, and the authors found a significant risk of bias in the research ([Leung 2018](/docs/sources#leung-2018)). In 25 trans women, pitch accounted for 41–49% of the variation in listeners' gender ratings, with individual exceptions ([Holmberg 2010](/docs/sources#holmberg-2010)).
 
-So pitch is the only cue with a measured share, and it is less than half. There is no reliable ranking of the other cues and no percentage for them. Two voices with the same median pitch can be heard differently, and a number moving toward a band doesn't tell you how much a listener's judgment will change.
+So pitch is the only cue with a share pooled across studies, and it is less than half. There is no reliable ranking of the other cues and no percentage for them. Two voices with the same median pitch can be heard differently, and a number moving toward a band doesn't tell you how much a listener's judgment will change.
 
 ## How you hear your own voice
 

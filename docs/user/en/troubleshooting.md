@@ -34,7 +34,7 @@ A notice at the top of **Recordings** says what went wrong, with **Try again** w
 | **Lost connection to the analyzer. Reload the page to see the result.** (installed app) | Check that the server is still running, then reload. The analysis may have finished in the meantime. |
 | **The saved recording could not be read, so it cannot be analyzed.** | The stored copy is damaged. Upload the original file again if you have it. |
 | **This reading opens with the analyzer** | You chose **Not now** when asked to download the analyzer. **Play** and **Download** still work for the recording. To see the reading, press **Download and open**, then **Download and continue**. |
-| **The download stopped at …** (browser version) | Check the connection, then press **Try again**: the download continues from where it stopped. |
+| **The download stopped at …** (browser version) | Check the connection, then press **Try again**: the download continues from where it stopped, or starts over if a new release came out meanwhile or the browser cleared the partial download. |
 | **The analysis failed. The recording is saved, so you can retry the analysis.** | Press **Try again**. If it fails again, see [If you report a bug](#if-you-report-a-bug). |
 
 In the installed app, an analysis that makes no progress for 30 minutes is stopped. The library row then reads **Analysis stalled after 30 minutes with no progress. Try a shorter recording or a smaller whisper model, then re-run.** Long recordings with transcription on a slow computer are the usual cause; choose a smaller Whisper model in Settings and retry.
@@ -57,7 +57,7 @@ Each line under **Recording quality** names a problem with the recording, and [R
 
 ## A number is missing
 
-- **Listed under Not measured.** The row gives the reason. A better recording doesn't bring these back; see [Not measured](/docs/first-result#not-measured).
+- **Listed under Not measured.** The row gives the reason; see [Not measured](/docs/first-result#not-measured). "speaker model not installed" goes away once you install the model and "model trained on other measurement methods" once you re-analyze; a clearer recording can bring back a rating refused for **low signal quality** or **insufficient features**.
 - **No resonance, Voice quality H1* or sibilant cells.** The sample rate is below 16 kHz, and the **Recording quality** note says so.
 - **No sibilant cells at a normal sample rate.** No /s/ or /z/ sounds were found, or **Sibilant analysis** is **Off** in Settings → **Analysis defaults**.
 - **No vowel charts.** **Formant mode** is **Whole recording**, or the analysis did not find enough different vowels. Read a longer passage with varied words.

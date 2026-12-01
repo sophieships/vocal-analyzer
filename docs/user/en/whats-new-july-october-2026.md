@@ -10,8 +10,6 @@ Changes from July to October 2026 that affect what you see or what you can compa
 
 ## October 2026
 
-- Practice's recap is a card that starts with **Play**. The rating stays on screen once you pick it, with your last three ratings under the question, and the numbers open under it: **Pitch** with how far its median moved toward or away from your band since your last comparable take, **Time in your band** with the voiced time under it, **Resonance**, which waits for the saved analysis, and **Pitch through the take**, your pitch across the whole take over your band. **Listen back first**, **Change**, the **Voiced time** cell and the comparison of time in your band with your recent takes are gone. **Discard** and **Save and analyze** sit in the bar at the bottom of the window, which names the take and says **Not saved yet.**; on a phone they take the place of the tabs ([Practice](/docs/practice#the-recap)).
-- The app has four pages: **Practice**, **Recordings**, **Progress** and **Settings**. On a computer or tablet they are a sidebar at the left, which shows only its icons on narrower windows and while a take is in progress; on a phone they are the four tabs at the bottom, and the raised center button is gone. **Home** is gone: its trend is the **Progress** page, and your recordings and practice takes are listed in **Recordings**, which was called Studio. The app opens on **Practice**, and old links to Home and Studio open the new pages.
 - Practice's exercise list and **Today's session** name exercises with a comma, as Recordings does: **Warmup, straw hum**, **Phrase, read a line** and **Carryover, say it like you'd say it**.
 - Deleting a session also removes its row from `history.json`, the session list that versions before the library kept in the data folder. Once every row left in that file belongs to a session in the library, the app renames it to `history.json.retired`, when it starts or after a delete.
 - Studio, Home and Practice no longer draw the masculine, androgynous and feminine reference ranges, and the **Gender coding** switch is gone from Settings and from first-time setup, with the **On each page** switches and **How it reads on Home**. The line under your bands reads **Bands from your reference profile.** Your bands and measurements are unchanged, and the reference bands are listed in [Pitch](/docs/pitch#reference-bands) and [Resonance](/docs/resonance#reference-bands).
@@ -56,7 +54,8 @@ Changes from July to October 2026 that affect what you see or what you can compa
 - The user guide is rewritten around the questions people ask, with every cited study checked and listed on [Sources](/docs/sources).
 - Studio shows a **Recording quality** note under the key numbers when a recording is noisy, clipped or below 16 kHz, or when a high pitch makes resonance approximate.
 - **PVQD perception** is listed under **Not measured** with its reason, instead of disappearing.
-- The sibilant detector no longer counts background hiss as /s/, so noisy recordings report fewer sibilants. **Re-analyze** an older take to compare its sibilant numbers with a new one.
+- **PVQD perception** is computed again for new recordings, by a model retrained on the current voice-quality measurements.
+- The sibilant detector counts less background hiss as /s/, so noisy recordings report fewer sibilants. **Re-analyze** an older take to compare its sibilant numbers with a new one.
 
 ## September 2026
 
@@ -72,7 +71,6 @@ Changes from July to October 2026 that affect what you see or what you can compa
 - On phones, Studio's library and report are separate pages, and Practice shows the gauge first with one Start/Stop button.
 - Practice no longer draws a target band on live resonance, because the live estimate reads higher than the saved analysis.
 - Practice's **Save and analyze** shows whether the saved take's analysis is still running.
-- **PVQD perception** is computed again for new recordings, by a model retrained on the current voice-quality measurements.
 
 ## July 2026
 

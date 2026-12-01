@@ -337,8 +337,9 @@ class _StagedFileResponse(StreamingResponse):
     responses={200: {"content": {BACKUP_MEDIA_TYPE: {}}}, 409: {"model": ApiErrorEnvelope}},
 )
 async def export_backup() -> StreamingResponse:
-    """Download every saved session, unfinished analysis, preference and setting as one
-    ``.vab`` file that the installed app and the browser version both restore. Answers 409
+    """Download the saved sessions, the unfinished analyses whose audio is still present,
+    the preferences and the settings a restore can apply as one ``.vab`` file that the
+    installed app and the browser version both restore. Answers 409
     ``backup_busy`` while another export or restore runs."""
     acquire_backup_lock()
     try:
@@ -403,7 +404,9 @@ async def restore_backup(
 ) -> dict[str, Any]:
     """Restore a ``.vab`` backup from either build. It adds the sessions, unfinished
     analyses, practice records and speaker references this app does not have, skips the
-    ones it has, and replaces preferences and the goal, show_classification and analysis settings.
+    ones it has, the ones deleted here and speaker references saved without a model
+    identity, and replaces the preference sections the backup holds and the goal,
+    show_classification and analysis settings.
     ``dry_run`` reports the same without changing anything. A backup from a newer version
     is refused with 422 ``archive_version_unsupported``, an invalid one with 422
     ``archive_invalid``; either way nothing changes."""

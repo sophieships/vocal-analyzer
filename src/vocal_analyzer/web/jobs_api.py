@@ -135,11 +135,11 @@ async def upload_audio(
 ) -> Response:
     """Accept an audio file upload + optional analysis settings.
 
-    Settings come from the dashboard sidebar form as multipart fields
-    (via ``_analysis_settings_form``) and flow into ``AnalysisConfig``
-    overrides. Omitted fields keep their dataclass defaults so legacy
-    clients (and the existing test fixtures) continue to work without
-    sending any settings.
+    Settings come as multipart fields (via ``_analysis_settings_form``); the
+    bundled UI sends the resolved settings from ``GET /config``. They flow
+    into ``AnalysisConfig`` overrides. An omitted acoustic setting uses the
+    engine default; an omitted goal profile, Whisper model or backend uses
+    the saved one.
     """
     if not file.filename:
         raise RaisedApiError(
@@ -440,8 +440,10 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     """Submit analysis for a held realtime take or retry an errored analysis.
 
     The realtime stop (for a held take) or the prior failed run (for an errored
-    job) already finalized the WAV and stored the analysis settings, so this is
-    a pure go-signal: flip the job to queued and hand it to the executor.
+    job) already finalized the WAV and stored the analysis settings. This
+    checks the audio is present, rebuilds the analysis plan from the stored
+    settings (an edited-transcript rerun reads the current edit again) and
+    queues a new attempt.
     Discard/remove is the existing ``DELETE /sessions/{id}``.
     """
     job_maintenance.expire_jobs()  # a stale hold should read as deleted here, not flip later

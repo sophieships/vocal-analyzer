@@ -47,7 +47,9 @@ one 30 s window, first by utterance id per speaker. An utterance is left out whe
 tier differs from the LibriSpeech transcript: 199 of the 2,620 do, mostly because MFA wrote
 `<unk>` for a word outside its dictionary (no reference phones), and in a few because the shared
 TextGrid parser reads the word "silence" as a pause. Each candidate aligns the clean transcript
-and three edits at one hashed word position: a wrong word, a missing word and an extra word.
+and four variants at one hashed word position: a wrong word, a missing word, an extra word and the
+clean text with that word's pronunciation left out. A transcript of fewer than four words gets
+only the clean text.
 
 - **Boundaries**: vowel onset and offset against the reference, share within 10 / 20 / 25 / 50 ms
   and the median absolute difference; *missed* (paired intervals that do not overlap) and *merged*
@@ -83,7 +85,8 @@ or, for a word CMUdict lacks, the reference's phones for that token (counted in 
    in ONNX Runtime, Viterbi CTC alignment of the dictionary phones. The model's tokenizer
    phonemizes with espeak-ng (GPL-3.0-or-later); the backend maps CMUdict phones to the model's
    espeak symbols instead. Blank frames inside a word are split between its neighboring phones;
-   blanks between words stay unassigned. Frame times come from the feature encoder's geometry:
+   blanks between words stay unassigned, except that a word without a pronunciation takes in
+   the blanks on both sides of it. Frame times come from the feature encoder's geometry:
    a 320-sample (20 ms) stride and a 400-sample (25 ms) receptive field, so frame k reads
    samples [320k, 320k + 400) and stands for the 20 ms cell centered on that window,
    [20k + 2.5, 20k + 22.5) ms. A recording of N samples gives (N - 400) // 320 + 1 frames,
@@ -101,8 +104,8 @@ or, for a word CMUdict lacks, the reference's phones for that token (counted in 
      along time (width 7) and averaged over the heads.
    - DTW over the result assigns each token a 20 ms encoder frame.
    - A word starts at the frame of its first token and ends at the frame of the next word's first
-     token, so words never leave gaps. Leading silence and pauses become part of the word that
-     follows them.
+     token, so words never leave gaps. Leading silence becomes part of the first word, and a pause
+     between words is split at the DTW boundary between them.
    - Audio up to 29.5 s is one window; it is log-mel'd unpadded and the mel is zero-padded to
      30 s, as faster-whisper does when it transcribes.
    - The text is tokenized with the merge the pinned `tokenizer.json` lacks restored (see the
@@ -246,10 +249,12 @@ recorded tables were recomputed first and every cell matched):
 
 `contract.py` is the harness form. The production form, built in #1529:
 
-- `AlignmentRequest` gains `pronunciations: tuple[tuple[str, ...], ...]`, one per transcript word,
-  chosen by a shared lexicon step, so every backend labels vowels from the same text.
-- `PhoneSegment` gains `word_index: int` and `confidence: float | None`, and `AlignedVowelSegment`
-  gains `stress: int | None`, `word_index` and `confidence`; `vowel_class` comes from the
+- `AlignmentRequest` gains an optional `pronunciations: tuple[tuple[str, ...], ...] | None`, one
+  per transcript word, chosen by a shared lexicon step, so both benchmark candidates label vowels
+  from the same text. The CTC backend requires it; the installed report's transcript fallback
+  uses word timestamps without it.
+- `PhoneSegment` gains `word_index: int | None` and `confidence: float | None`, and
+  `AlignedVowelSegment` gains `stress: int | None`, `word_index: int | None` and `confidence`; `vowel_class` comes from the
   dictionary vowel, never from measured formants.
 - `AlignmentBackendName` gains one name per backend (`ctc_wav2vec2`), with the model revision
   in `AlignmentResult.metadata` and a method version per backend (`ALIGNMENT_METHOD_VERSIONS`).

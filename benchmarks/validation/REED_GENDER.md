@@ -51,7 +51,8 @@ affective perception data are unused.
   the task. The matched windows
   keep only the 4 s anchors themselves; they favor stretches whose high-band
   energy matched, which may leave out quiet and phrase-final speech. Coverage
-  is the selection's scored duration divided by the primary task duration.
+  is the selection's duration, masked reference frames included, divided by the
+  primary task duration and capped at 100%.
   Exclude pitch tasks with fewer than 2% reference-voiced frames in the span.
   Pool V/UV agreement over unmasked frames, missing estimates over
   reference-voiced frames, and octave and gross errors over mutually voiced

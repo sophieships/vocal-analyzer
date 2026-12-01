@@ -28,7 +28,7 @@ The strongest level between 0 and 2 kHz minus the strongest level between 2 and 
 
 How fast the level falls from 100 Hz to 5 kHz, in dB per octave. More negative values mean the high frequencies are weaker.
 
-The sibilant cells describe the hiss of /s/-like sounds. The app looks for unvoiced stretches with most of their energy between 4 and 8 kHz and a spectrum less flat than background hiss, keeps those that last at least 40 ms and whose center of gravity is 4.5 kHz or higher, which leaves out "sh", and then measures each stretch between 1 and 8 kHz. Each cell is the median over the stretches found.
+The sibilant cells describe the hiss of /s/-like sounds. The app looks for unvoiced stretches with most of their energy between 4 and 8 kHz and a spectrum less flat than background hiss, keeps those that last at least 40 ms and whose center of gravity is 4.5 kHz or higher, which leaves out most "sh", and then measures each stretch between 1 and 8 kHz. Each cell is the median over the stretches found.
 
 ### Sibilant CoG
 
@@ -49,6 +49,6 @@ How peaked the hiss's spectrum is. Higher usually means a sharper peak, though e
 ## When it's unreliable
 
 - **Microphone, room and compression.** All seven numbers depend on the high frequencies, which differ between microphones and are removed first by lossy compression. Compare recordings made with the same setup; see [Record a good sample](/docs/recording).
-- **Sample rate below 16 kHz.** No sibilant numbers are measured; the spectral numbers still are.
+- **Sample rate below 16 kHz.** No sibilant numbers are measured. The spectral slope still is; the alpha ratio and the Hammarberg index need a sample rate of at least 10 kHz.
 - **Other hiss.** The sibilant detector finds hissy sounds by their energy, so breath noise, clicks and some consonants can be counted, and few sibilants in a recording give less stable values. Under Settings → **Analysis defaults**, **Sibilant analysis** set to **Off** skips it, which suits noisy or compressed recordings.
 - The installed app with transcription can also measure only inside words that contain /s/ or /z/ (**Word-gated**), which avoids most of these false finds.

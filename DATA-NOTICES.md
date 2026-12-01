@@ -4,7 +4,10 @@ The code in this repository is MIT-licensed (see [LICENSE](LICENSE)). Some commi
 contain or are computed from third-party speech datasets. This file lists, for each dataset,
 what the repository ships that comes from it, the dataset's license, and the attribution
 that license asks for. Benchmark audio is downloaded at run time and is not committed; the
-CMU ARCTIC recording below is the only third-party corpus audio in the repository.
+CMU ARCTIC recordings below (one utterance and the three joined in the web app's sample) are
+the only third-party corpus audio in the repository. The one other third-party recording, a
+speech fixture copied from whisper.cpp, is described in
+[`web/browser-speech/README.md`](web/browser-speech/README.md).
 
 "Ships in the wheel" means the file is in the Python package built from `pyproject.toml`.
 The browser release also carries those two `src/` JSON files, in its `application.zip`.

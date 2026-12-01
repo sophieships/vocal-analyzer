@@ -24,7 +24,8 @@ tracker that preceded publication, not to this repository's issues and pull requ
   `bench-robustness`, `bench-corridor`)
 - Playwright browsers, for the end-to-end tests: `make web-e2e-install`
 - shellcheck, if you change `scripts/*.sh` (CI runs it)
-- Docker with Compose, only for `make up` and the packaged-docs check
+- Docker with Compose, only for the Compose targets (`make up`, `make logs`, `make down` and the
+  others beside them in the Makefile) and the packaged-docs check
 
 ## Set up
 
@@ -56,13 +57,16 @@ pointed at a temporary directory; pytest isolates itself.
 
 ```text
 make static  gates (guard, file-size cap, public text, PR size against BASE_REF), Ruff, mypy, import-contract
-             fitness, contract check and tsc. The pre-push hook runs it.
+             fitness, contract check, and tsc unless every changed path is science-only. The
+             pre-push hook runs it.
 make verify  check-hooks, make static, a collection of the suite with CI's dependency set, and
              the test files changed since BASE_REF. Run it before a push.
-make ci      Ruff, mypy, tsc, Vite build, node tests, contract check, CSS bundle check, baseline
-             audit, OpenAPI check, and pytest in parallel without the performance tests.
-GitHub CI    runs the suite once per ready pull-request head, with shellcheck, Playwright e2e
-             (make web-e2e) and a Docker packaged-docs check. `CI success` is the gate.
+make ci      Ruff, mypy, import-contract fitness, tsc, the CSS and Vite build, node tests, contract
+             check, baseline audit, OpenAPI check, and pytest in parallel without the performance
+             tests.
+GitHub CI    runs shellcheck on every pull request; on a ready pull-request head it runs the
+             suite, Playwright e2e (make web-e2e) and the Docker packaged-docs check when the
+             changed paths call for each. `CI success` is the gate.
 ```
 
 Run `make verify` before every push, and the tests that cover your change with
@@ -73,11 +77,11 @@ as a regression.
 
 | Workflow | Local equivalent |
 | --- | --- |
-| `ci.yml` | `make ci`, plus `make web-e2e`; `make test-coverage` for the scheduled 3.11 leg |
+| `ci.yml` | `make ci` (the `lint-and-test` job), plus `make web-e2e` (`browser-e2e`); `make test-coverage` for the scheduled 3.11 leg. The gates, docs, shell, packaging and Rust jobs have no single local target |
 | `benchmark-smoke.yml` (pull requests, skipped on drafts) | `make bench-smoke` |
 | `transcription-smoke.yml` | `make transcription-smoke` |
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
-| `pvqd-pilot-baseline.yml` (weekly, manual) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
+| `pvqd-pilot-baseline.yml` (weekly, manual) | `make bench-compare SUITE=pvqd-pilot`; the workflow also checks that an injected pitch change fails the comparison |
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
 | `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps` |
 | `public-text.yml` (pull requests, also when the title or body is edited) | `make public-text` for the commits |
@@ -102,7 +106,7 @@ never on the macOS runners.
 | Benchmarks, tolerances or baselines | Targeted `tests/test_benchmarks/*` and [BENCHMARKS.md](BENCHMARKS.md); a full suite takes minutes, so run it in the background |
 | Makefile, hooks or scripts | `make help`, `bash -n .githooks/pre-commit`, `shellcheck scripts/*.sh` |
 
-Branch coverage runs on the Python 3.11 leg of the weekly and manual `ci.yml` runs of main;
+Branch coverage runs on the Python 3.11 leg of the nightly and manual `ci.yml` runs;
 pull requests skip it. Run `make test-coverage` locally when a change adds or removes
 branches. It and the scheduled leg share `fail_under` in `pyproject.toml`, which applies
 to `src/vocal_analyzer`; both also print the coverage of `benchmarks/`, which has no
@@ -207,7 +211,7 @@ User-facing wording rules are in `docs/user/STYLE.md`.
 - Commits are conventional (`type(scope): subject`, for example
   `fix(engine): skip unvoiced frames in CPPS`) and atomic, one logical change each.
 - Open pull requests as drafts and mark one ready only when it should merge; marking it
-  ready starts the full test jobs. Pull requests merge with a merge commit, never squash
+  ready starts the test jobs its changed paths call for. Pull requests merge with a merge commit, never squash
   or rebase.
 - The pull request body says what changed and why, which checks you ran, and, for a
   change users see, which user-guide page and *What's new* entry you updated. The

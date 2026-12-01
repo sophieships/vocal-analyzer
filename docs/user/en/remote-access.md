@@ -50,7 +50,7 @@ On the phone, with Tailscale connected, open that address in Safari and choose S
 
 ## Require an access key for changes
 
-Once the server has a known address, a web page you visit on any device could send it requests that upload, change or delete data, even though it can't read the replies. An access key stops this. It is off by default and turns on when the `VOCAL_WEB_SECRET` environment variable is set:
+The server refuses changes sent by a web page from another site, with or without a key. Once the server has a known address, though, any program or device that can reach it, such as another machine on your Tailscale network, could send it requests that upload, change or delete data. An access key stops this. It is off by default and turns on when the `VOCAL_WEB_SECRET` environment variable is set:
 
 ```bash
 export VOCAL_WEB_SECRET="$(openssl rand -base64 24)"

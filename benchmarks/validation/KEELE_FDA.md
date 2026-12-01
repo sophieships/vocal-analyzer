@@ -83,7 +83,7 @@ Benchmark command above. One cache-only benchmark run.
 
 ## Raw EGG adjudication
 
-Every 10 ms frame in either 250–300 Hz selection was screened. The raw 20 kHz EGG was band-passed at 20–1,500 Hz. The benchmark compared the median cycle spacing from derivative peaks within a 32 ms window with Praat autocorrelation sampled at the same center. A raw EGG F0 requires both positive readings within 50 cents. Supplied high F0 gets EGG support when the agreed reading is within 20% of the supplied F0. The separate raw EGG band uses the agreed EGG frequency for band selection and scoring.
+Every 10 ms frame in either 250–300 Hz selection was screened. The raw 20 kHz EGG was band-passed at 20–1,500 Hz. The benchmark compared the median cycle F0 (the median of the reciprocal cycle periods) from derivative peaks within a 32 ms window with Praat autocorrelation sampled at the same center. A raw EGG F0 requires both positive readings within 50 cents. Supplied high F0 gets EGG support when the agreed reading is within 20% of the supplied F0. The separate raw EGG band uses the agreed EGG frequency for band selection and scoring.
 
 Benchmark command above. One cache-only benchmark run.
 

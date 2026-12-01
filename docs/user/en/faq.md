@@ -34,7 +34,7 @@ Estrogen has not been associated with measurable voice changes ([Coleman 2022](/
 
 ### Is my audio uploaded anywhere?
 
-No. Your recordings, transcripts and results stay on your device, or on the computer that runs the installed app; see [Where your voice goes](/docs/privacy).
+In the browser version, no: your recordings, transcripts and results stay in this browser. In the installed app, the page sends each recording to the computer that runs the server, which can be another machine you set up, and keeps it there. See [Where your voice goes](/docs/privacy).
 
 ### Does the app know my gender?
 

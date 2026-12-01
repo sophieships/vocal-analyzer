@@ -67,9 +67,10 @@ async def get_targets() -> JSONResponse:
 async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONResponse:
     """List saved analysis sessions as a view over completed analyze jobs.
 
-    The listing reads and full-parses ~2 JSON files per session for up to 200
-    sessions, so the blocking work runs in a worker thread to keep the event
-    loop free for concurrent realtime WebSocket/SSE traffic.
+    The listing reads up to 200 session headlines from the job index, opening a
+    result file only for a row whose indexed headline is missing. The blocking
+    work runs in a worker thread to keep the event loop free for concurrent
+    realtime WebSocket/SSE traffic.
     """
     return await asyncio.to_thread(_list_sessions_sync, limit, cursor)
 
