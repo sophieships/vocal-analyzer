@@ -68,7 +68,11 @@ async function runtimeDownloadAsksFirst() {
 
   doc.getElementById('reanalyze-btn').click();
   await drain();
-  assert.strictEqual(readConsent(doc).title, 'Download the analyzer once?', 'a re-run asks first');
+  assert.strictEqual(
+    readConsent(doc).title,
+    'Download the analyzer to this browser?',
+    'a re-run asks first'
+  );
   await answer('Not now');
   assert.strictEqual(
     server.count('POST', '/api/v1/sessions/s1/jobs'),
@@ -161,7 +165,7 @@ async function reportAsksBeforeRuntimeDownload() {
   assert.ok(pane.contains(declined()), 'the pane says the report is not open');
   assert.strictEqual(
     declined().querySelector('.va-notice__caption').textContent,
-    'The analyzer downloads once, then stays in this browser.'
+    'The analyzer downloads into this browser and stays there for later visits.'
   );
   assert.deepStrictEqual(
     [...declined().querySelectorAll('button')].map((b) => b.textContent),
@@ -304,7 +308,7 @@ async function wordsAskBeforeRuntimeDownload() {
   await drain();
   assert.strictEqual(
     readConsent(doc).title,
-    'Download the analyzer once?',
+    'Download the analyzer to this browser?',
     'a click on the words asks for the download first'
   );
   consentButton(doc, 'Not now').click();
@@ -367,7 +371,11 @@ async function reanalyzeDeclinedLeavesWordsEditable() {
   assert.strictEqual(rowWords().getAttribute('tabindex'), '0', 'the words take the caret');
   doc.getElementById('reanalyze-btn').click();
   await drain();
-  assert.strictEqual(readConsent(doc).title, 'Download the analyzer once?', 'a re-run asks first');
+  assert.strictEqual(
+    readConsent(doc).title,
+    'Download the analyzer to this browser?',
+    'a re-run asks first'
+  );
   consentButton(doc, 'Not now').click();
   await drain();
   assert.strictEqual(
@@ -418,7 +426,7 @@ async function asksAgainAfterRuntimeRemoved() {
   await drain();
   assert.strictEqual(
     readConsent(doc)?.title,
-    'Download the analyzer once?',
+    'Download the analyzer to this browser?',
     'after a removal the upload asks again'
   );
   assert.strictEqual(server.count('POST', '/api/v1/jobs'), 2, 'the upload waits for the answer');

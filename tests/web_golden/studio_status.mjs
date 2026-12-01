@@ -118,12 +118,7 @@ async function followedJob() {
     totalBytes: 25_000_000,
   });
   assert.deepStrictEqual(read(slot), [
-    [
-      'progress',
-      'Analyzing take.wav',
-      'Downloading the analyzer, once: 5.0 MB of 25 MB',
-      ['Cancel'],
-    ],
+    ['progress', 'Analyzing take.wav', 'Downloading the analyzer: 5.0 MB of 25 MB', ['Cancel']],
   ]);
   download({
     state: 'installed',
@@ -371,7 +366,7 @@ async function loadingAndDeclined() {
     [
       'warning',
       'This reading opens with the analyzer',
-      'The analyzer downloads once, then stays in this browser.',
+      'The analyzer downloads into this browser and stays there for later visits.',
       ['Download and open'],
     ],
   ]);

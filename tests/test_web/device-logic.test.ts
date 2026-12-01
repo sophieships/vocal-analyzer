@@ -61,7 +61,7 @@ test('the status shows the runtime download and clears only its own text', () =>
   );
   const progress = { id: 'runtime-1', totalBytes: 25_000_000 };
   listener({ ...progress, state: 'downloading', receivedBytes: 5_000_000 });
-  assert.equal(status.textContent, 'Downloading the analyzer, once: 5.0 MB of 25 MB');
+  assert.equal(status.textContent, 'Downloading the analyzer: 5.0 MB of 25 MB');
   listener({ ...progress, state: 'verifying', receivedBytes: 25_000_000 });
   assert.match(status.textContent!, /Checking.*25 MB/);
   listener({ ...progress, state: 'installed', receivedBytes: 25_000_000 });

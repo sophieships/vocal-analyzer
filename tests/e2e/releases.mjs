@@ -180,7 +180,7 @@ export const takeLogged = (page, seconds = 2) =>
 // `started` shows once the action went ahead without asking. True when it agreed.
 export async function agreeToRuntimeDownload(page, started, pressAgree = (agree) => agree.click()) {
   const agree = page
-    .getByRole('dialog', { name: 'Download the analyzer once?' })
+    .getByRole('dialog', { name: 'Download the analyzer to this browser?' })
     .getByRole('button', { name: 'Download and continue' });
   await expect(agree.or(started).filter({ visible: true }).first()).toBeVisible();
   if (!(await agree.isVisible())) return false;

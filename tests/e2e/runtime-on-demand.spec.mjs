@@ -75,7 +75,7 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     // Start opens the consent sheet with the bytes release.json says the host sends for the
     // manifest's files, and requests only the manifest.
-    const sheet = page.getByRole('dialog', { name: 'Download the analyzer once?' });
+    const sheet = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
     const manifest = JSON.parse(await readFile(join(dir, release.runtimeManifestUrl), 'utf8'));
     const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce(
       (sum, asset) => sum + release.runtimeTransferBytes[asset.path],
@@ -142,7 +142,7 @@ test('a saved report on a device without the runtime opens only after the user a
         .getByRole('region', { name: 'Recordings' })
         .getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
     await row('take-1').click();
-    const notice = page.getByRole('dialog', { name: 'Download the analyzer once?' });
+    const notice = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
     await expect(notice.getByRole('button', { name: 'Download and continue' })).toBeFocused();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
 
@@ -152,7 +152,7 @@ test('a saved report on a device without the runtime opens only after the user a
       .locator('#dashboard-main .va-notice')
       .filter({ hasText: 'This reading opens with the analyzer' });
     await expect(declined).toContainText(
-      'The analyzer downloads once, then stays in this browser.'
+      'The analyzer downloads into this browser and stays there for later visits.'
     );
     await expect(declined.getByRole('button', { name: 'Download and open' })).toBeFocused();
     await expect(notice).toHaveCount(0);
@@ -206,7 +206,7 @@ test('delayed reading consent cannot interrupt Settings after navigation', async
     const response = page.waitForResponse(manifest);
     resume.resolve();
     await (await response).finished();
-    const sheet = page.getByRole('dialog', { name: 'Download the analyzer once?' });
+    const sheet = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
     await expect(sheet.waitFor({ state: 'attached', timeout: 1000 })).rejects.toThrow('Timeout');
     await expect(page.locator('#settings-view')).not.toHaveAttribute('inert', '');
     await page.goBack();

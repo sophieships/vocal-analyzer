@@ -336,7 +336,7 @@ export function readingDeclined(
   const node = notice({
     kind: 'warning',
     title: 'This reading opens with the analyzer',
-    caption: 'The analyzer downloads once, then stays in this browser.',
+    caption: 'The analyzer downloads into this browser and stays there for later visits.',
     actions: [{ label: 'Download and open', onPress: askAgain }],
     body: recording ? recordingControls(recording) : null,
   });

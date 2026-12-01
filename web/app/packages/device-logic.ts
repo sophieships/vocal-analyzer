@@ -281,5 +281,5 @@ export function runtimeDownloadStatus(progress: InstallProgress): string | null 
   if (progress.state === 'verifying')
     return `Checking the analyzer download (${formatBytes(progress.totalBytes)})`;
   if (progress.state !== 'downloading') return null;
-  return `Downloading the analyzer, once: ${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}`;
+  return `Downloading the analyzer: ${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}`;
 }

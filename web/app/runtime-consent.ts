@@ -100,9 +100,10 @@ async function ask(
 // The same question on every surface: a bottom sheet on phones, a centered dialog from 640 px.
 // Resolves true for Download and continue.
 function consentSheet(bytes: number, opener: HTMLElement | null): Promise<boolean> {
-  const title = 'Download the analyzer once?';
-  // The consent shows only in the browser build, so it lists that build's facts.
-  const [privacy, kept] = browserPrivacyFacts().facts;
+  // "To this browser" keeps it apart from installing Vocal Analyzer on the computer.
+  const title = 'Download the analyzer to this browser?';
+  // The consent shows only in the browser build, so its Privacy fact is that build's.
+  const [privacy] = browserPrivacyFacts().facts;
   return new Promise((resolve) => {
     let yes = false;
     const agree = button({
@@ -124,10 +125,16 @@ function consentSheet(bytes: number, opener: HTMLElement | null): Promise<boolea
         el('h2', { class: 'va-sheet__title', text: title }),
         factList(
           [
-            { label: 'Size', text: formatBytes(bytes) + ', once' },
-            kept,
+            {
+              label: 'Size',
+              text: formatBytes(bytes) + '; updates download only the parts that change',
+            },
+            {
+              label: 'Kept',
+              text: "In this browser, for later visits and offline use, until this site's data is cleared",
+            },
             privacy,
-            { label: 'For', text: 'Measuring pitch, resonance and expressiveness' },
+            { label: 'For', text: 'Analyzing the takes you save and the files you add' },
           ],
           'va-card va-consent__facts'
         ),
