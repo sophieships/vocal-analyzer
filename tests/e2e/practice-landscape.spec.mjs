@@ -61,7 +61,7 @@ test('in Glance, holding Space peeks at the number and releasing it hides it aga
   const stop = transport(page).getByRole('button', { name: 'Stop', exact: true });
   await expect(stop).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hold to peek', exact: true })).toBeVisible();
-  // The runtime's consent sheet left the mouse over the gauge; away from it, hover does not peek.
+  // Hovering the gauge peeks, so the mouse moves away from it first.
   await page.mouse.move(1, 1);
   const readout = pitch(page).locator('.lg-value');
   await expect(readout).toBeHidden();

@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT } from '../release-fixture.mjs';
-import { agreeToRuntimeDownload, startPracticeTake } from '../releases.mjs';
+import { agreeToRuntimeDownload, startPracticeTake, stopAndSaveTake } from '../releases.mjs';
 
 // CMU Arctic SLT utterance a0001, and the same recording as stereo 44.1 kHz MP3 (spikes/fixtures/README.md).
 export const SPEECH_WAV = resolve(ROOT, 'spikes/fixtures/cmu-slt-a0001.wav');
@@ -113,10 +113,10 @@ export async function expectPlayback(page) {
 }
 
 // Records a Practice take of three seconds from the fake microphone, saves it and waits until its
-// full analysis is ready. Needs a browser with a fake microphone.
+// full analysis is ready. On a device without the runtime, Save downloads it once the test agrees.
+// Needs a browser with a fake microphone.
 export async function savePracticeTake(page) {
   await startPracticeTake(page);
-  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   // A take shorter than one second of audio is not kept; wait for three seconds of it. The hidden
   // Studio view can show a matching duration of an analyzed recording, so only shown text counts.
   await expect(
@@ -125,12 +125,7 @@ export async function savePracticeTake(page) {
       .filter({ visible: true })
       .first()
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Stop' }).click();
-  await expect(page.locator('[data-block="summary"]')).toBeVisible();
-  await page
-    .locator('.va-transport__actions')
-    .getByRole('button', { name: 'Save and analyze' })
-    .click();
+  await stopAndSaveTake(page);
   await expect(page.getByText('The full reading is ready')).toBeVisible();
 }
 

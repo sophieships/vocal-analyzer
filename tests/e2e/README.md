@@ -29,18 +29,18 @@ ONNX model with the speaker model's input and output shapes, so the real speaker
 under the release's policy. Its model is not the pinned one, so the application reports the
 installed package as incompatible.
 
-`offline-practice.spec.mjs` installs such a runtime, closes the server, reloads the page and
-runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device
+`offline-practice.spec.mjs` saves a Practice take, which installs such a runtime, closes the
+server, reloads the page and runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device
 through launch options; WebKit is skipped for the reason below.
 
-`take-recovery.spec.mjs` starts a Practice take with the same runtime, crashes the page's
+`take-recovery.spec.mjs` starts a Practice take on the same release, crashes the page's
 renderer through the DevTools protocol, and checks that the next page offers the take and
 removes it once it is downloaded and removed. It runs only in Chromium, which has that protocol.
 
 `runtime-on-demand.spec.mjs` opens Practice in a new profile and checks that no runtime
-file is requested, that Start shows the download with the size from the runtime manifest while
-only the manifest has been requested, that the runtime downloads once the user agrees, and that
-the take then runs the live analyzer without requesting a runtime file.
+file is requested while Practice opens and a live take runs, that the recap's Save and analyze
+shows the download with the size from the runtime manifest while only the manifest has been
+requested, and that the runtime downloads and the take saves once the user agrees.
 
 `package-quota.spec.mjs` installs a 24 MiB fixture runtime from Settings in a profile whose
 storage quota cannot hold it, after importing a saved recording. The install must fail with
@@ -55,8 +55,8 @@ a limit Firefox fixes at startup. WebKit is skipped for the reason below.
 
 `service-worker-lifecycle.spec.mjs` assembles further releases from the same build
 (`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages
-deployment replaces a site. Starting a Practice take installs the release's fixture runtime
-through the application once the test agrees to the download (`startPracticeTake`).
+deployment replaces a site. Saving a Practice take installs the release's fixture runtime
+through the application once the test agrees to the download (`stopAndSaveTake`).
 Playwright's WebKit cannot run those tests: its ephemeral contexts have no origin private
 file system for the application's store, and its persistent contexts drop the page's Cache
 Storage writes. The hard reload test runs only

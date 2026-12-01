@@ -1,7 +1,8 @@
 // Updates, reloads and package storage through the real service worker and package installer.
 // Each test serves its own releases on its own port, so it has a separate origin and worker.
-// Starting a Practice take installs the release's runtime package and leases it; the take runs the
-// application's WebAssembly analyzer, which reads nothing from the package.
+// Saving a Practice take installs the release's runtime package, once the test agrees to the
+// download, and leases it for the take's analysis. A live take runs the application's WebAssembly
+// analyzer, which needs no package.
 import { test } from './fixtures.mjs';
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -17,6 +18,8 @@ import {
   shellCaches,
   site,
   startPracticeTake,
+  stopAndSaveTake,
+  takeLogged,
   update,
 } from './releases.mjs';
 
@@ -51,6 +54,7 @@ test('a hard reload bypasses the worker, and the page is controlled again and lo
     ).toBe(0);
     await controlled(page);
     await startPracticeTake(page);
+    await stopAndSaveTake(page);
     await expect
       .poll(() => installedManifestSha256(page, release.release.runtimeId))
       .toBe(release.release.runtimeManifestSha256);
@@ -59,7 +63,7 @@ test('a hard reload bypasses the worker, and the page is controlled again and lo
   }
 });
 
-test('the runtime lease ends with each operation, and a damaged runtime is installed again', async ({
+test('a live take holds no runtime lease, the lease ends with each analysis, and a damaged runtime is installed again', async ({
   page,
   browserName,
 }) => {
@@ -69,11 +73,14 @@ test('the runtime lease ends with each operation, and a damaged runtime is insta
   const server = await site(release);
   try {
     await openInstalledApplication(page, server.url);
+    // A running take neither installs the runtime nor leases it.
     await startPracticeTake(page);
+    await takeLogged(page);
+    expect(await installedManifestSha256(page, runtimeId)).toBeNull();
+    expect(await packageUnused(page, runtimeId)).toBe(true);
+    // Saving the take installs the runtime for its analysis, whose lease ends with it.
+    await stopAndSaveTake(page);
     await expect.poll(() => installedManifestSha256(page, runtimeId)).toBe(runtimeManifestSha256);
-    // The take holds the lease while it runs.
-    await expect.poll(() => packageUnused(page, runtimeId)).toBe(false);
-    await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect.poll(() => packageUnused(page, runtimeId)).toBe(true);
     const asset = `/runtime-packages/${runtimeId}/application.zip`;
     const assetSha256 = () =>
@@ -93,7 +100,9 @@ test('the runtime lease ends with each operation, and a damaged runtime is insta
     expect(await assetSha256()).not.toBe(verified);
     await page.reload({ waitUntil: 'commit' });
     await controlled(page);
+    // The next saved take's analysis leases the runtime, which installs the damaged file again.
     await startPracticeTake(page);
+    await stopAndSaveTake(page);
     await expect.poll(assetSha256).toBe(verified);
   } finally {
     await server.close();
@@ -129,11 +138,13 @@ test('after the update to release N+1, the runtime of release N is removed', asy
   try {
     await openInstalledApplication(page, server.url);
     await startPracticeTake(page);
+    await stopAndSaveTake(page);
     await expect
       .poll(() => installedManifestSha256(page, 'runtime-n'))
       .toBe(first.release.runtimeManifestSha256);
     const next = await update(context, page, server, second);
     await startPracticeTake(next);
+    await stopAndSaveTake(next);
     await expect
       .poll(() => installedManifestSha256(next, 'runtime-n1'))
       .toBe(second.release.runtimeManifestSha256);
@@ -158,11 +169,13 @@ test('release N+1 replaces a runtime that kept the identity of release N with ot
   try {
     await openInstalledApplication(page, server.url);
     await startPracticeTake(page);
+    await stopAndSaveTake(page);
     await expect
       .poll(() => installedManifestSha256(page, first.release.runtimeId))
       .toBe(first.release.runtimeManifestSha256);
     const next = await update(context, page, server, second);
     await startPracticeTake(next);
+    await stopAndSaveTake(next);
     await expect
       .poll(() => installedManifestSha256(next, second.release.runtimeId))
       .toBe(second.release.runtimeManifestSha256);
@@ -186,6 +199,7 @@ test('a page of release N installs its runtime after release N+1 replaces the de
     await openInstalledApplication(page, server.url);
     await server.deploy(second);
     await startPracticeTake(page);
+    await stopAndSaveTake(page);
     await expect
       .poll(() => installedManifestSha256(page, 'runtime-n'))
       .toBe(first.release.runtimeManifestSha256);

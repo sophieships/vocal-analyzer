@@ -1,4 +1,5 @@
-// A Practice take from a fake microphone, analyzed live and in full by the real acoustic runtime.
+// A Practice take from a fake microphone, analyzed live by the application's WebAssembly core and
+// in full, once saved, by the real acoustic runtime.
 import { expect, test } from '../fixtures.mjs';
 import { fakeMicrophone } from '../browsers.mjs';
 import { SPEECH_WAV, practiceLogRow, savePracticeTake } from './studio.mjs';

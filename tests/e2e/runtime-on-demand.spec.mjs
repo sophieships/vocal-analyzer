@@ -1,13 +1,12 @@
-// A new device downloads the analysis runtime only for an action that needs it: Practice
-// show their targets and exercises from the release's catalog, and starting a take or opening a
-// saved report downloads it once the user agrees to the download. The take itself reads no
-// runtime file: the live analyzer is the application's WebAssembly module, which hears a steady
-// 200 Hz tone (playTone in browsers.mjs).
+// A new device downloads the analysis runtime only for an action that needs it, once the user
+// agrees: saving a Practice take or opening a saved report. Practice shows its targets and exercises
+// from the release's catalog, and a live take reads no runtime file: its analyzer is the
+// application's WebAssembly module, which hears a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, site } from './releases.mjs';
+import { assembleRelease, site, takeLogged } from './releases.mjs';
 import { restoreBackup, reportBackup } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -38,7 +37,7 @@ test.beforeAll(async ({ browserName }) => {
     assembled = await assembleRelease({ pyodide: true, assetBytes: 1000 });
 });
 
-test('opening Practice requests no runtime file, and Start downloads the runtime only after the user agrees', async ({
+test('opening Practice and a live take request no runtime file, and Save downloads the runtime only after the user agrees', async ({
   context,
   page,
   browserName,
@@ -72,9 +71,23 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
       .poll(() => page.getByRole('combobox', { name: 'Exercise' }).locator('option').count())
       .toBeGreaterThan(1);
     expect(runtimeRequests.list()).toEqual([]);
+    // Start begins the take at once, and its analyzer hears the tone without a runtime file.
     await page.getByRole('button', { name: 'Start', exact: true }).click();
-    // Start opens the consent sheet with the bytes release.json says the host sends for the
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    await expect(
+      page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value')
+    ).toHaveText('200');
+    // A take shorter than one second of audio is not kept.
+    await takeLogged(page);
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
+    expect(runtimeRequests.list()).toEqual([]);
+    // Save opens the consent sheet with the bytes release.json says the host sends for the
     // manifest's files, and requests only the manifest.
+    await page
+      .locator('.va-transport__actions')
+      .getByRole('button', { name: 'Save and analyze', exact: true })
+      .click();
     const sheet = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
     const manifest = JSON.parse(await readFile(join(dir, release.runtimeManifestUrl), 'utf8'));
     const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce(
@@ -85,31 +98,25 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     expect(size).toBeGreaterThan(1000);
     expect(size).toBeLessThan(10_000);
     await expect(sheet.locator('dl > div').first()).toHaveText(
-      `Size${(size / 1000).toFixed(1)} KB, once`
+      `Size${(size / 1000).toFixed(1)} KB; updates download only the parts that change`
     );
     await expect(sheet).toContainText(
       'Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.'
     );
-    await expect(sheet).toContainText('Measuring pitch, resonance and expressiveness');
+    await expect(sheet).toContainText('Analyzing the takes you save and the files you add');
     await expect(sheet.getByRole('button', { name: 'Download and continue' })).toBeFocused();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
     await sheet.getByRole('button', { name: 'Download and continue' }).click();
     await expect(sheet).toHaveCount(0);
-    // After the download the Start that asked begins the take.
+    // After the download the Save that asked saves the take.
     await expect(
-      page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })
-    ).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+      page.locator('#practice-view .va-transport').getByText('Saved to your practice log.', {
+        exact: true,
+      })
+    ).toBeVisible();
     expect(
       runtimeRequests.list().filter((path) => path !== release.runtimeManifestUrl)
     ).not.toEqual([]);
-    const downloaded = runtimeRequests.count();
-    await expect(sheet).toHaveCount(0);
-    // The take's analyzer hears the tone without reading a runtime file.
-    await expect(
-      page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value')
-    ).toHaveText('200');
-    expect(runtimeRequests.count()).toBe(downloaded);
   } finally {
     await server.close();
   }
