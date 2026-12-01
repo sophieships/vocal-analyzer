@@ -8,6 +8,10 @@ CMU ARCTIC recording below is the only third-party corpus audio in the repositor
 
 "Ships in the wheel" means the file is in the Python package built from `pyproject.toml`.
 The browser release also carries those two `src/` JSON files, in its `application.zip`.
+This file travels with them and with the sample recording: in the wheel's
+`.dist-info/licenses/`, in `application.zip` and the corresponding-source archive, and in
+the web app build as `licenses/DATA-NOTICES.md`, which the browser release's "Source and
+licenses" page links.
 
 ## CMU ARCTIC
 

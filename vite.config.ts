@@ -33,6 +33,12 @@ for (const name of [
 ]) {
   cpSync(resolve(source, name), resolve(publicDir, name), { recursive: true });
 }
+// The sample recording is a modified CMU ARCTIC recording, so the data notices that mark the
+// change travel with it. The release's Sources page requires and links this copy.
+cpSync(
+  resolve(import.meta.dirname, 'DATA-NOTICES.md'),
+  resolve(publicDir, 'licenses/DATA-NOTICES.md')
+);
 
 if (process.env.VITE_APPLICATION_MODE !== 'browser') {
   const redoc = resolve(import.meta.dirname, 'node_modules/redoc');
@@ -124,6 +130,7 @@ function shellManifest(): Plugin {
 // startup in a source checkout and refuses to serve a bundle built from
 // different sources (vocal_analyzer.web.frontend_bundle).
 const bundleInputs = [
+  'DATA-NOTICES.md',
   'package-lock.json',
   'vite.config.ts',
   'web/app',
@@ -196,7 +203,7 @@ export default defineConfig({
       output: {
         // Workers that load Pyodide, and the ONNX Runtime speaker worker, go to their own
         // directories. The release serves each directory with a Content-Security-Policy that
-        // allows what its worker evaluates (web/deploy/assemble.mjs).
+        // allows what its worker evaluates (web/deploy/headers.mjs).
         entryFileNames: (chunk) =>
           chunk.name === 'service-worker'
             ? 'package-service-worker.js'

@@ -133,6 +133,8 @@ single-file path is not published. The acoustic installer downloads the core run
 wheel, and application package. Source downloads are initiated from the source page.
 In browser mode each page's end links `/sources.html` and the runtime `NOTICES.md`
 from `release.json`, so both are reachable before and during the runtime download.
+`/sources.html` also links `/licenses/DATA-NOTICES.md`, the dataset notices that the app
+build copies from the repository root; assembly refuses an app build without it.
 Preserve all parts, licenses, notices, manifest, and build materials for every
 publicly distributed runtime release.
 

@@ -17,11 +17,10 @@ import { startPreview } from '../../web/deploy/preview.mjs';
 import {
   APP_LICENSE,
   assemble,
+  DATA_NOTICES,
   LICENSE,
   NOTICES,
-  writeAppFixture,
-  writeDocsFixture,
-  writeRuntimeFixture,
+  writeReleaseFixtures,
   writeSpeakerPackageFixture,
 } from '../e2e/release-fixture.mjs';
 
@@ -31,19 +30,6 @@ function command(script, args) {
   return spawnSync(process.execPath, [resolve(root, 'web/deploy', script), ...args], {
     encoding: 'utf8',
   });
-}
-
-async function fixtures(directory, { applicationMode, ...runtimeOptions } = {}) {
-  const paths = {
-    app: resolve(directory, 'app'),
-    runtime: resolve(directory, 'runtime'),
-    docs: resolve(directory, 'docs'),
-    output: resolve(directory, 'release'),
-  };
-  await writeAppFixture(paths.app, { applicationMode });
-  await writeRuntimeFixture(paths.runtime, runtimeOptions);
-  await writeDocsFixture(paths.docs);
-  return paths;
 }
 
 test('Pages limits reject oversized assets and unsafe paths', () => {
@@ -60,7 +46,9 @@ test('release.json gives the bytes the host sends for each runtime file: WebAsse
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
   try {
     // 1,000 repeated bytes: Brotli sends the WebAssembly in 11 bytes; Pages sends wheels and zips unchanged.
-    const { app, runtime, docs, output } = await fixtures(directory, { assetBytes: 1000 });
+    const { app, runtime, docs, output } = await writeReleaseFixtures(directory, {
+      assetBytes: 1000,
+    });
     const assembled = command('assemble.mjs', [
       '--app-dir',
       app,
@@ -85,10 +73,33 @@ test('release.json gives the bytes the host sends for each runtime file: WebAsse
   }
 });
 
+test('assembly refuses an app build without the data notices the Sources page links', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  try {
+    const { app, runtime, docs, output } = await writeReleaseFixtures(directory, {
+      dataNotices: false,
+    });
+    const assembled = command('assemble.mjs', [
+      '--app-dir',
+      app,
+      '--runtime-dir',
+      runtime,
+      '--docs-dir',
+      docs,
+      '--output',
+      output,
+    ]);
+    assert.notEqual(assembled.status, 0);
+    assert.match(assembled.stderr, /App build has no licenses\/DATA-NOTICES\.md/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('static assembly verifies runtime and reconstructs source parts without changing its manifest', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
   try {
-    const { app, runtime, docs, output } = await fixtures(directory, {
+    const { app, runtime, docs, output } = await writeReleaseFixtures(directory, {
       sourceBytes: MAX_FILE_BYTES + 1,
     });
     const args = [
@@ -124,6 +135,7 @@ test('static assembly verifies runtime and reconstructs source parts without cha
       [release.noticesUrl, NOTICES],
       [`${runtimeBase}/LICENSES/fixture/COPYING`, LICENSE],
       ['/licenses/fixture-LICENSE.txt', APP_LICENSE],
+      ['/licenses/DATA-NOTICES.md', DATA_NOTICES],
     ]) {
       assert.ok(sources.includes(`href="${href}"`), `sources.html links ${href}`);
       assert.equal(await readFile(resolve(output, href.slice(1)), 'utf8'), content);
@@ -146,10 +158,13 @@ test('static assembly verifies runtime and reconstructs source parts without cha
 test('a release keeps the previous release runtime, its source parts and its revocations', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
   try {
-    const first = await fixtures(resolve(directory, 'first'));
+    const first = await writeReleaseFixtures(resolve(directory, 'first'));
     assert.equal(assemble(first).status, 0);
     const second = {
-      ...(await fixtures(resolve(directory, 'second'), { runtimeId: 'next-runtime', fill: 7 })),
+      ...(await writeReleaseFixtures(resolve(directory, 'second'), {
+        runtimeId: 'next-runtime',
+        fill: 7,
+      })),
       previous: first.output,
     };
     const assembled = assemble(second);
@@ -183,19 +198,23 @@ test('a release keeps the previous release runtime, its source parts and its rev
     }
     const revoked = 'a'.repeat(64);
     const third = {
-      ...(await fixtures(resolve(directory, 'third'))),
+      ...(await writeReleaseFixtures(resolve(directory, 'third'))),
       previous: second.output,
       revoke: [revoked],
     };
     assert.equal(assemble(third).status, 0);
-    const fourth = { ...(await fixtures(resolve(directory, 'fourth'))), previous: third.output };
+    const fourth = {
+      ...(await writeReleaseFixtures(resolve(directory, 'fourth'))),
+      previous: third.output,
+    };
     assert.equal(assemble(fourth).status, 0);
     assert.deepEqual(
       JSON.parse(await readFile(resolve(fourth.output, 'revoked-releases.json'))).shellVersions,
       [revoked]
     );
     assert.match(
-      assemble({ ...(await fixtures(resolve(directory, 'fifth'))), revoke: ['latest'] }).stderr,
+      assemble({ ...(await writeReleaseFixtures(resolve(directory, 'fifth'))), revoke: ['latest'] })
+        .stderr,
       /Invalid revoked shell version/
     );
     await writeFile(
@@ -215,7 +234,7 @@ test('the next release carries forward the runtime and revocations of a copy sav
   let preview;
   try {
     const revoked = 'b'.repeat(64);
-    const live = { ...(await fixtures(resolve(directory, 'live'))), revoke: [revoked] };
+    const live = { ...(await writeReleaseFixtures(resolve(directory, 'live'))), revoke: [revoked] };
     assert.equal(assemble(live).status, 0);
     preview = await startPreview({ dir: live.output });
     const saved = resolve(directory, 'saved');
@@ -238,7 +257,10 @@ test('the next release carries forward the runtime and revocations of a copy sav
       /EEXIST/
     );
     const next = {
-      ...(await fixtures(resolve(directory, 'next'), { runtimeId: 'next-runtime', fill: 7 })),
+      ...(await writeReleaseFixtures(resolve(directory, 'next'), {
+        runtimeId: 'next-runtime',
+        fill: 7,
+      })),
       previous: saved,
     };
     const assembled = assemble(next);
@@ -293,7 +315,7 @@ test('a live deployment without transfer sizes is saved as the previous release,
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
   let preview;
   try {
-    const live = await fixtures(resolve(directory, 'live'));
+    const live = await writeReleaseFixtures(resolve(directory, 'live'));
     assert.equal(assemble(live).status, 0);
     await withoutTransferSizes(live.output);
     const refused = command('check.mjs', ['--dir', live.output]);
@@ -317,7 +339,10 @@ test('a live deployment without transfer sizes is saved as the previous release,
       saved,
     ]);
     const next = {
-      ...(await fixtures(resolve(directory, 'next'), { runtimeId: 'next-runtime', fill: 7 })),
+      ...(await writeReleaseFixtures(resolve(directory, 'next'), {
+        runtimeId: 'next-runtime',
+        fill: 7,
+      })),
       previous: saved,
     };
     const assembled = assemble(next);
@@ -339,7 +364,7 @@ test('assembly rejects an application that was not built for the browser', async
   for (const applicationMode of ['http', null]) {
     const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
     try {
-      const paths = await fixtures(directory, { applicationMode });
+      const paths = await writeReleaseFixtures(directory, { applicationMode });
       const rejected = assemble(paths);
       assert.notEqual(rejected.status, 0, String(applicationMode));
       assert.match(rejected.stderr, /VITE_APPLICATION_MODE=browser/);
@@ -351,7 +376,7 @@ test('assembly rejects an application that was not built for the browser', async
 
 test('a Pages preview of the release serves notices and sources, and 404 for unknown paths', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
-  const paths = await fixtures(directory);
+  const paths = await writeReleaseFixtures(directory);
   let preview;
   try {
     const assembled = assemble(paths);
@@ -393,7 +418,7 @@ test('a release publishes the speaker package under its manifest hash and names 
   let preview;
   try {
     const paths = {
-      ...(await fixtures(resolve(directory, 'first'))),
+      ...(await writeReleaseFixtures(resolve(directory, 'first'))),
       speaker: resolve(directory, 'speaker'),
     };
     await writeSpeakerPackageFixture(paths.speaker);
@@ -441,7 +466,7 @@ test('a release publishes the speaker package under its manifest hash and names 
 
     // The next release replaces the package; tabs of this one still install it from there.
     const next = {
-      ...(await fixtures(resolve(directory, 'next'))),
+      ...(await writeReleaseFixtures(resolve(directory, 'next'))),
       speaker: resolve(directory, 'next-speaker'),
       previous: paths.output,
     };
@@ -476,7 +501,7 @@ test('a release publishes the speaker package under its manifest hash and names 
 test('assembly rejects an application without a speaker worker', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
   try {
-    const paths = await fixtures(directory);
+    const paths = await writeReleaseFixtures(directory);
     await rm(resolve(paths.app, 'assets/speaker-worker'), { recursive: true });
     const rejected = assemble(paths);
     assert.notEqual(rejected.status, 0);
