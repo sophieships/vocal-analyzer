@@ -39,11 +39,13 @@ set from this study.
 
 ## Measurement provenance
 
-The aggregates came from one cache-only run on November 20, 2026, with
+The aggregates came from two cache-only runs on November 20, 2026, with
 Parselmouth 0.4.7 and the shipped pitch estimator at analyzer
-revision `2b7e9548`. The adapter verified both archive SHA-256 hashes before
-reading. This report contains aggregate measurements. Corpus audio and source
-label tables stay in the local cache.
+revision `2b7e9548`. The KEELE results are from the first run. The FDA rows
+are from a rerun after FDA scoring moved to the analyzer's frame times; the
+pitch estimator did not change between the runs. The adapter verified both
+archive SHA-256 hashes before reading. This report contains aggregate
+measurements. Corpus audio and source label tables stay in the local cache.
 
 | Archive | Size (bytes) | SHA-256 |
 | --- | ---: | --- |
@@ -143,7 +145,7 @@ Benchmark command above. One cache-only benchmark run.
 
 The tables pool frames over the available speakers. KEELE numbers use the primary uncertainty mask. FDA has no published uncertainty state in its .fx tracks.
 
-Benchmark command above. One cache-only benchmark run.
+Benchmark command above. KEELE rows from the first run, FDA rows from the rerun.
 
 | Corpus group | Recordings / speakers (counts) | Scored (frames) | Reference voiced (frames) | Analyzer voiced (frames) | Mutual voiced (frames) | V/UV agreement (%) | Voiced precision (%) | Voiced recall (%) | Missing (%) | False voiced (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -154,7 +156,7 @@ Benchmark command above. One cache-only benchmark run.
 | FDA female | 50 / 1 | 18,352 | 6,547 | 6,429 | 6,163 | 96.46 | 95.86 | 94.13 | 5.87 | 2.25 |
 | FDA male | 50 / 1 | 14,307 | 5,800 | 5,634 | 5,336 | 94.67 | 94.71 | 92.00 | 8.00 | 3.50 |
 
-Benchmark command above. One cache-only benchmark run.
+Benchmark command above. KEELE rows from the first run, FDA rows from the rerun.
 
 | Corpus group | Gross pitch error (%) | Octave errors (% and frames) | Fine bias (Hz) | Fine absolute bias (Hz) | Fine MAE (Hz) | Fine RMSE (Hz) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -28,7 +28,7 @@ Settings → **Analysis defaults** → **Transcription** chooses the model size 
 
 ## First use downloads the model
 
-The first analysis with a given model size downloads it from Hugging Face: about 75 MB for `tiny`, 140 MB for `base`, 460 MB for `small` and 1.5 GB for `medium`. Later analyses load the downloaded copy without contacting the internet, so transcription works offline once the model is downloaded. `vocal-analyzer doctor` says whether the model size chosen in Settings is downloaded. The download sends none of your audio: transcription runs on the computer that runs Vocal Analyzer, the same one that measures your voice.
+The first analysis with a given model size downloads it from Hugging Face. With faster-whisper the download is about 78 MB for `tiny`, 148 MB for `base`, 486 MB for `small` and 1.53 GB for `medium`; the MLX copies are 4 to 6 MB smaller. Later analyses load the downloaded copy without contacting the internet, so transcription works offline once the model is downloaded. `vocal-analyzer doctor` says whether the model size chosen in Settings is downloaded. The download sends none of your audio: transcription runs on the computer that runs Vocal Analyzer, the same one that measures your voice.
 
 Models are kept in the Hugging Face cache: `$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`. In Docker this is `/cache/huggingface/hub` in the `vocal-cache` volume, so the download happens once per volume.
 

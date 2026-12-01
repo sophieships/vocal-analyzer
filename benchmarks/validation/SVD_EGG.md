@@ -6,11 +6,11 @@ blessed and the rows carry no `expected_values`.
 
 ## Rows
 
-Manifest `svd-egg-v2` holds 919 rows from 268 healthy sessions: /a/, /i/ and /u/ at high
-pitch (`*_h`) and as low-high-low glides (`*_lhl`). Each speaker contributes one session (the
-lowest session id). Sessions are grouped by sex and age band (under-18, 18-29, 30-44, 45-59,
-60-plus), ordered by `sha256("svd-egg-v1:<session>")` within each cell, and capped at 50 per
-cell.
+Manifest `svd-egg-v2` holds 919 rows from 233 normal-labeled sessions: /a/, /i/ and /u/ at high
+pitch (`*_h`) and as low-high-low glides (`*_lhl`). The session list `svd_sessions_v2.csv` has 268
+candidate sessions. Each speaker contributes one session (the lowest session id). Sessions are
+grouped by sex and age band (under-18, 18-29, 30-44, 45-59, 60-plus), ordered by
+`sha256("svd-egg-v1:<session>")` within each cell, and capped at 50 per cell.
 
 Each session then keeps only the tasks the analyzer can score. A task is dropped when its
 speech is shorter than the analyzer's minimum (`MIN_DURATION_SECONDS`, 1.0 s), read from the
