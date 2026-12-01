@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml?query=branch%3Amain)
 [![Release](https://img.shields.io/github/v/release/sophieships/vocal-analyzer)](https://github.com/sophieships/vocal-analyzer/releases/latest)
+[![Coverage](https://codecov.io/gh/sophieships/vocal-analyzer/graph/badge.svg?branch=main)](https://app.codecov.io/gh/sophieships/vocal-analyzer)
 [![License: MIT](https://img.shields.io/github/license/sophieships/vocal-analyzer)](LICENSE)
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fsophieships%2Fvocal-analyzer%2Fmain%2Fpyproject.toml)](pyproject.toml)
 
@@ -92,9 +93,9 @@ plus the node tests, the Playwright end-to-end tests in Chromium and the Rust jo
 changed paths call for them. The nightly run adds Python 3.12 to 3.14, Firefox, WebKit and
 coverage.
 
-- **Coverage.** The nightly run measures line and branch coverage of `src/vocal_analyzer`
-  and fails below 93 % (`fail_under` in `pyproject.toml`). A manual run of `main` on
-  2026-12-01 measured 94.5 %, with 5,720 pytest tests passing.
+- **Coverage.** The nightly run measures line and branch coverage of `src/vocal_analyzer`,
+  fails below 93 % (`fail_under` in `pyproject.toml`) and uploads the report to
+  [Codecov](https://app.codecov.io/gh/sophieships/vocal-analyzer).
 - **Mutation testing.** One run per package, recorded with its tool, commit and scope in
   [`scripts/metrics-baseline.json`](scripts/metrics-baseline.json): mutmut killed 12,678
   of the 17,245 mutants that tests reach in the Python engine, models, summaries and
