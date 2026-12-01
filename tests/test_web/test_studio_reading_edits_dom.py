@@ -1,4 +1,4 @@
-"""Correcting the reading's words while the reading opens, closes and re-analyzes (#1402), driven
+"""Correcting the reading's words while the reading opens, closes and re-analyzes, driven
 through the booted shell by ``tests/web_golden/studio_reading_edits.mjs``. The rows on their own
 are in ``test_studio_transcript_edit_dom.py``."""
 

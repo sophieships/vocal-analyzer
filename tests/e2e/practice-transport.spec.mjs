@@ -94,7 +94,7 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
   await expect(transport(page)).not.toHaveAttribute('data-running');
 });
 
-// At 1920 x 1080 Idle has the running layout (#1298): the page spans the width inside the 64 px
+// At 1920 x 1080 Idle has the running layout: the page spans the width inside the 64 px
 // inset, pitch two thirds and resonance one third, both plots drawn empty and level, running to
 // the foot of the window, with the band line at the end of pitch's name row.
 test('at 1920 px Idle draws both plots empty, level and to the foot of the window', async ({
@@ -138,7 +138,7 @@ test('at 1920 px Idle draws both plots empty, level and to the foot of the windo
 });
 
 // Pitch alone spans the page, so its band line follows the name instead of ending the row, and the
-// placeholder keeps the frame's size (#1298).
+// placeholder keeps the frame's size.
 test('at 1920 px with pitch alone the band line sits beside the name', async ({
   page,
   browserName,

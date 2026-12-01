@@ -1,5 +1,5 @@
 """Behavioral DOM test for the Studio library's optimistic-delete
-reconciliation (#347).
+reconciliation.
 
 A confirmed delete removes the row by re-fetching the list; if that refresh
 fails transiently, the deleted row used to linger with only a console.warn.

@@ -52,15 +52,15 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
     ),
     ("config.py", "save_config", "atomic_write_text"): (
         1,
-        "config.py (was cli/config.py until #1044): the config writer moves into storage/",
+        "config.py (was cli/config.py): the config writer moves into storage/",
     ),
     ("config.py", "save_config", "mkdir"): (
         1,
-        "config.py (was cli/config.py until #1044): the config writer moves into storage/",
+        "config.py (was cli/config.py): the config writer moves into storage/",
     ),
     ("config.py", "persist_config_update", "locked_file"): (
         1,
-        "config.py (was cli/config.py until #1044): the config writer moves into storage/",
+        "config.py (was cli/config.py): the config writer moves into storage/",
     ),
     ("goal_settlement.py", "settle_unchosen_goal_profile", "locked_file"): (
         1,

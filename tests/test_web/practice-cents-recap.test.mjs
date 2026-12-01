@@ -93,7 +93,7 @@ test('a split take saves median 0 and spread 100 in the record and in the take l
   assert.deepEqual(row, saved);
 });
 
-// The production replay (#950): 198 frames at −294.4777 cents and 198 at +303.5011, about ±300.
+// The production replay: 198 frames at −294.4777 cents and 198 at +303.5011, about ±300.
 // Median: indexes 197 and 198 of 396 straddle the two runs, (−294.4777 + 303.5011) / 2 = 4.5117.
 // Spread: 0.25 · 395 = 98.75 lies inside the low run and 0.75 · 395 = 296.25 inside the high run,
 // so 303.5011 − (−294.4777) = 597.9788. Scored time: 396 · 0.02 s = 7.92 s.

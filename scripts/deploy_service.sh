@@ -10,7 +10,7 @@
 # Exit codes: 0 deployed or already deployed, 1 nothing changed or rolled back,
 # 2 rollback failed (the snapshot and moved-aside paths are printed).
 #
-# No heredocs: see install_service.sh (#981). Everything runs inside main(),
+# No heredocs: see install_service.sh. Everything runs inside main(),
 # which bash parses whole before running, because this file may sit in the
 # slot that the deploy checks out a new commit into.
 set -euo pipefail

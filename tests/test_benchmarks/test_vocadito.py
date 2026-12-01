@@ -1,4 +1,4 @@
-"""Tests for the Vocadito corrected-F0 adapter (#1378)."""
+"""Tests for the Vocadito corrected-F0 adapter."""
 
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
 # The "# reformat:" line above each commit is the command that produced it, run from the
 # repository root; scripts/reformat-branch replays it to bring an open branch across.
 
-# ruff format over src/, tests/ and benchmarks/ (#1661)
+# ruff format over src/, tests/ and benchmarks/
 # reformat: uvx -q ruff@0.15.11 format -q src tests benchmarks
 bbf2f8384d237fe21b2a77fa56d7621428522833
 

@@ -166,7 +166,7 @@ assert.strictEqual(JSON.stringify(tr2.sampled), framesAt12, 'the same span rebui
 
 // The resonance lane paints: its contour rides the dispersion range's scale and,
 // without a resonance band, the lane writes no numbers, because the reference
-// bands set the scale only and never judge this estimator (#520). Render into a
+// bands set the scale only and never judge this estimator. Render into a
 // recording context and read back what landed in the lane.
 const drawn = [];
 const recordingCtx = new Proxy({}, {
@@ -221,7 +221,7 @@ assert.strictEqual(
   'the resonance lane shades no band'
 );
 // A resonance band among the targets changes nothing on the resonance lane: its contour is
-// the F1 to F3 spacing, which the whole-recording band does not describe (#520), so the lane
+// the F1 to F3 spacing, which the whole-recording band does not describe, so the lane
 // shades no strip and keeps naming its highest and lowest value, as Compare does.
 drawn.length = 0;
 trDisp.targets = { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1300 } };

@@ -202,7 +202,7 @@ export function transcriptRows(
 
 /**
  * True when more than two thirds of the rows' words with a verdict sat mostly outside the band:
- * then no word is bold, since the few plain words would read as the marked ones (Sophie, #1287 item 1).
+ * then no word is bold, since the few plain words would read as the marked ones.
  */
 export function mostlyOutside(rows: TranscriptRow[]) {
   const judged = rows.flatMap((row) => row.words).filter((word) => word.outside !== null);
@@ -211,7 +211,7 @@ export function mostlyOutside(rows: TranscriptRow[]) {
 
 /**
  * How many of `rows`, from the first, a count of `most` holds, a "No words" row counting as half
- * a row (Sophie, #1287 item 3).
+ * a row.
  */
 export function rowsWithin(rows: TranscriptRow[], most: number) {
   let count = 0;

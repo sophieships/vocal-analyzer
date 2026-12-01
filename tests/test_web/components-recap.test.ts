@@ -1,4 +1,4 @@
-// Render tests for the recap's StepResults and TargetDecision components (#932): the step lines a
+// Render tests for the recap's StepResults and TargetDecision components: the step lines a
 // cents score reads as, and the next take's target with Keep, the starting target's two choices
 // and where focus goes after each.
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-// Where Practice's targets come from, named under the stage (#954, X04/F18): the goal band, this
+// Where Practice's targets come from, named under the stage (X04/F18): the goal band, this
 // exercise's target and the anchor it was set from, side by side, in idle, recording and the recap,
 // with a profile goal, a custom goal and tracking only. The served goal band, the exercise list's
 // target and tolerance are the fixture's; the "about" range is worked out by hand from them, and

@@ -1,4 +1,4 @@
-// The ear goes first (U1-03, #949): from Stop until the take is rated or the rating is skipped,
+// The ear goes first (U1-03): from Stop until the take is rated or the rating is skipped,
 // nothing on the Practice screen holds a pitch, resonance or percentage number from the take. The
 // holders are emptied, not blurred, so neither sight nor assistive technology reaches them; the
 // rating or Skip shows the recap's numbers.

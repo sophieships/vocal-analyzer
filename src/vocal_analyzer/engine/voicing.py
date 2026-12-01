@@ -12,7 +12,7 @@ DEFAULT_VOICING_TOLERANCE_S = 0.02
 # frame times come from Praat grids (``x1 + i * dx``), and whether that sum is
 # fused (FMA on native arm64) or rounded twice (x86_64, WASM) changes its last
 # bit, so an exact tie compares as 0.019999999999999574 on one platform and
-# 0.020000000000000018 on another (#595). Widening the comparison by 1 ns moves
+# 0.020000000000000018 on another. Widening the comparison by 1 ns moves
 # the decision point off every such tie: the rounding error of a timestamp
 # below one hour is under 1e-12 s, 1000 times smaller, and one audio sample at
 # 192 kHz (5.2 us) is 5000 times larger, so no frame that is a sample or more
@@ -29,8 +29,7 @@ def validate_voiced_times(voiced_times: np.ndarray) -> None:
 
     Raises:
         TypeError: if ``voiced_times`` is ``None``. Passing ``None``
-            would silently disable voicing gating; see issue #83 for
-            the rehydration landmine context.
+            would silently disable voicing gating.
         ValueError: if ``voiced_times`` is not a 1-D array, contains
             NaN/inf, or is not sorted ascending. ``np.searchsorted``
             produces wrong indices on unsorted input, nonsense on

@@ -1,4 +1,4 @@
-// A long vowel-chain step on a 390 x 844 phone (#925): at 100, 125 and 200% text, in light and
+// A long vowel-chain step on a 390 x 844 phone: at 100, 125 and 200% text, in light and
 // dark, idle and during a take, the step's text and a compact live resonance value are on screen
 // together, nothing clips or overlaps, focus shows, and the step is one live region. At 200% the
 // gauge falls below the fold under the practice bar and a long step, so the compact value is the

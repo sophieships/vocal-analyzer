@@ -1,5 +1,5 @@
 /*
- * The Studio library's scroll position across a reading (#900, #1082). Opening a row or Compare
+ * The Studio library's scroll position across a reading. Opening a row or Compare
  * remembers where the library was; the reading starts at the top; Back puts the library where
  * the reader left it. The library can still be shorter at that moment (rows rendering under load,
  * a slow phone), which clamps the scroll short, so the position is applied again each time the

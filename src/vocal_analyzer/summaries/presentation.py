@@ -36,7 +36,7 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
 # resampled, keyed like the report's targets. A value within this distance of
 # a target band edge is at the edge of the band. Derived and explained in
 # docs/design/band-edge-tolerance.md. Resonance is held out until the formant
-# ceiling search is stable across codecs (#726).
+# ceiling search is stable across codecs.
 BAND_EDGE_TOLERANCES: dict[str, float] = {
     PITCH_METRIC: 2.0,
     EXPRESSIVENESS_METRIC: 0.2,

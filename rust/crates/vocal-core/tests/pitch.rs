@@ -179,7 +179,7 @@ fn the_lower_octave_band_half_width_is_one_and_a_half_bins_computed_as_rate_over
     // At 10,624 Hz and 850 samples, bins 7 and 10 sit 18.748235... Hz from 106.24 Hz,
     // level with 1.5 bins. 1.5 * (rate / n) is 18.748235294117645 and keeps them out;
     // (1.5 * rate) / n is 18.74823529411765 and takes them in. The samples are the
-    // float32 window of the reference test deleted in #1539, bit for bit, and the
+    // float32 window of the deleted reference test, bit for bit, and the
     // deleted Python reference returned False on them.
     let rate = 10_624.0;
     let window: Vec<f64> = (0..850)

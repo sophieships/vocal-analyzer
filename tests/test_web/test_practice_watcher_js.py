@@ -11,7 +11,7 @@ Because the assertions are on the rendered notice (not a string grep of the
 source), a logic inversion regresses the suite: swapping the ready and
 failed notices flips the ``ready`` and ``failed`` cases below.
 
-Covered (the #408 follow-up gaps):
+Covered:
     - the direct SSE terminal path (the common case): a live `done`/`error`
       frame drives the notice through the watcher's upload-queue subscription.
     - exhaustion -> probe outcomes: ready (done) / failed (error) /

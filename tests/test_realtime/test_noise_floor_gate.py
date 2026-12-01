@@ -1,4 +1,4 @@
-"""The adaptive voicing gate learns the room from unvoiced packets only (#1398).
+"""The adaptive voicing gate learns the room from unvoiced packets only.
 
 Each case runs through both entry points of the core's analyzer: the server's
 ``CoreStreamingAnalyzer`` and the browser worker's ``accept_pcm_json``, which takes
@@ -77,9 +77,9 @@ def test_quiet_note_held_past_the_floor_window_stays_voiced(
 ) -> None:
     """A -40 dBFS note held 15 s after a -70 dBFS room must not become its own room.
 
-    Before #1398 every packet fed the floor history, so 10 s into the note the
-    history held only the note, the gate rose to 10 dB above it, and the note
-    read unvoiced from about 11 s on.
+    Before the gate learned only from unvoiced packets, every packet fed the floor history, so 10 s
+    into the note the history held only the note, the gate rose to 10 dB above it, and the note read
+    unvoiced from about 11 s on.
     """
     packets = feed(np.concatenate([_room(1.0), _quiet_note(15.0)]))
 

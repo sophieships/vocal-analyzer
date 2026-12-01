@@ -1,4 +1,4 @@
-// The Practice live gauge (#933) on a 390 x 844 phone, in light and dark, at 100 and 200% text:
+// The Practice live gauge on a 390 x 844 phone, in light and dark, at 100 and 200% text:
 // the step text and the gauge's readout share the screen without clipping or overlap, Glance dims
 // the gauge to 30% until it is hovered, and Blind swaps it for the Blind card while the step text
 // stays on screen. The microphone is silent (playTone in browsers.mjs), so the readout shows its

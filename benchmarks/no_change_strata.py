@@ -1,4 +1,4 @@
-"""Groups of recordings of an unchanged voice, by stratum, for the no-change harness (#1376).
+"""Groups of recordings of an unchanged voice, by stratum, for the no-change harness.
 
 A stratum is a list of groups; a group is one speaker's recordings that should measure the
 same. ``same_text_same_session`` pairs the two RAVDESS repetitions of one sentence;

@@ -395,7 +395,7 @@ def test_measure_aligned_vowel_segments_rejects_short_or_unvoiced_segments() -> 
 def test_measure_aligned_vowel_segments_drops_out_of_band_f3() -> None:
     """An F3 above the Burg ceiling is impossible and is discarded, not averaged.
 
-    Mirrors the #421 Linux CI defect where an out-of-band formant reading
+    Mirrors the Linux CI defect where an out-of-band formant reading
     leaked into a per-vowel median. With the ceiling guard the spurious F3
     is dropped (f3 becomes None); without a ceiling the same reading survives.
     """

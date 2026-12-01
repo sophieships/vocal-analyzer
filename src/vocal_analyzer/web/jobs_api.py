@@ -243,7 +243,7 @@ async def list_jobs(status: Literal["active"] = "active") -> ActiveJobList:
 
 @jobs_router.get("/jobs/{job_id}", responses={404: {"model": ApiErrorEnvelope}})
 async def get_job(job_id: str) -> JSONResponse:
-    # Intentionally untyped in #398: completed jobs carry the dynamic analysis
+    # Intentionally untyped: completed jobs carry the dynamic analysis
     # result blob under "result", so a static response DTO would be false.
     """Return one durable job resource."""
     job_maintenance.expire_jobs()
@@ -282,7 +282,7 @@ def _get_job_response(job_id: str) -> JSONResponse:
         # (metrics, evidence_status, and summary as computed when the job ran).
         # Unlike GET /sessions/{id}, in-flight job views are NOT rebuilt through
         # the live profile — they show the just-produced result of THIS run, so
-        # a later preference change must not retro-edit it here (#346). Saved
+        # a later preference change must not retro-edit it here. Saved
         # sessions get the read-time refresh (results_view._result_with_live_metrics).
         payload["result"] = job.result
     return JSONResponse(payload)
@@ -393,7 +393,7 @@ async def get_audio(job_id: str) -> Response:
 
 
 # Statuses this endpoint may submit for analysis: a held realtime take (the
-# Save decision) or an errored analysis the user asks to retry (#348). Both
+# Save decision) or an errored analysis the user asks to retry. Both
 # have a finalized WAV and stored settings and no worker touching the job, so
 # the flip to ``queued`` is safe. Everything else (queued/analyzing/done) is
 # already past this gate.

@@ -409,7 +409,7 @@ def create_app(
         # Off the event loop like the periodic path: both sweeps do storage
         # scans and rmtrees, and a sync on_startup handler runs inline on the
         # loop. Reconcile runs first so any jobs it just flipped to ``error``
-        # are freshly stamped and safe from the retention pass (#342); only
+        # are freshly stamped and safe from the retention pass; only
         # genuinely old errors go. A restore the process stopped in the middle of is
         # rolled back first, before its recordings can settle the goal or be reconciled.
         await asyncio.to_thread(settle_restore_journal, analysis_runtime._get_job_store())

@@ -1,1 +1,1 @@
-"""Phone-level forced-aligner measurement for the per-vowel reading (#1236), PHONE_ALIGNER.md."""
+"""Phone-level forced-aligner measurement for the per-vowel reading, PHONE_ALIGNER.md."""

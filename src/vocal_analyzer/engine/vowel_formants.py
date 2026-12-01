@@ -139,9 +139,9 @@ def extract_segment_formants(
         # otherwise users see a per-word table that silently elides
         # transcribed words with no explanation, and debuggers can't
         # tell whether the gating logic, the pitch floor, or Whisper
-        # itself is the cause. See issue #84 for the full reasoning.
+        # itself is the cause.
         # Do NOT change this back to a silent `continue` — the
-        # placeholder is the contract. Note that since #421 an all-voiced
+        # placeholder is the contract. Note that an all-voiced
         # segment can also reach num_frames == 0 when every reading is
         # out-of-band (a defective engine build); this function emits the
         # aggregate warning below in that case, so consult the logs to tell
@@ -159,11 +159,11 @@ def extract_segment_formants(
     if out_of_band:
         # One aggregate line, not per-sample. This path runs standalone in the
         # transcribe CLI and per-vowel-only web mode, where the whole-recording
-        # sentinel does not, so it carries its own out-of-band signal (#421).
+        # sentinel does not, so it carries its own out-of-band signal.
         logger.warning(
             "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling "
             "in per-word extraction; a nonzero count can indicate a defective Praat/BLAS "
-            "build (see issue #421).",
+            "build.",
             out_of_band,
             plausibility_ceiling,
         )

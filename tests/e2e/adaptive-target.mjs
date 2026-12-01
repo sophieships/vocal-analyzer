@@ -1,4 +1,4 @@
-// The golden run of cents scoring and the adaptive pitch target (#955), shared by the installed app
+// The golden run of cents scoring and the adaptive pitch target, shared by the installed app
 // (adaptive-target-installed.spec.mjs) and the browser release with the real acoustic runtime
 // (runtime/adaptive-target.spec.mjs). Every control is reached with Tab and pressed with a key.
 // The microphone is a synthetic voice (toneMicrophone in browsers.mjs) whose pitch each take sets,

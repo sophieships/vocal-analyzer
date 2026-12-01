@@ -49,7 +49,7 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // samples outweigh the aging ones (~1.5 s of voicing) and fully settles over
   // the window. minSamples holds the readout behind a "stabilizing" state. The
   // gauge draws no target band and gives no verdict: the live estimator is not
-  // yet comparable to the offline target band (#561, #662).
+  // yet comparable to the offline target band.
   const dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
   // Voicing-onset gate shared by every packet consumer (trace, tallies,
   // displays, summary samples): the first voiced frame after silence is junk

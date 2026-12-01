@@ -5,12 +5,12 @@ import { analyzableFile } from './upload-formats';
 /**
  * The longest recording the browser analyzes, in decoded seconds. Analysis memory grows with the
  * audio's duration, not its file size, and the saved analysis in Pyodide is what this limits:
- * live analysis runs as WebAssembly with flat memory (#1520). On an iPhone 13 Pro (6 GB) the
+ * live analysis runs as WebAssembly with flat memory. On an iPhone 13 Pro (6 GB) the
  * saved analysis peaked at 1,666 MB for 120 s and 2,714 MB for 300 s, measured before CPPS was
- * computed in chunks (#581). Chunked CPPS (#737) cut the whole-analysis peak in headless Chromium
+ * computed in chunks. Chunked CPPS cut the whole-analysis peak in headless Chromium
  * from 1,181 to 777 MB at 120 s and from 2,492 to 1,048 MB at 300 s, so a 300 s analysis on the
  * iPhone is estimated near 1.2 GB, below the 1.7 GB that the earlier 120 s limit accepted on
- * 4 GB iPhones. #1525 holds the iPhone measurement. Live takes stop at this length (the
+ * 4 GB iPhones. Live takes stop at this length (the
  * browser's `liveMaxSeconds`), so every take can be analyzed whole, and longer uploads are
  * refused.
  */

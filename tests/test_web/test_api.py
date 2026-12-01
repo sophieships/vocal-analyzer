@@ -997,12 +997,12 @@ def test_upload_marks_transcription_exception_without_failing_job(client):
 def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog):
     """Missing voiced_times sidecar must surface a distinct error, not a generic Whisper failure.
 
-    The rehydration landmine (issue #83) should NEVER happen during live
+    The rehydration landmine should NEVER happen during live
     analysis — it is a forward-looking guard against a future caller that
     rehydrates an AnalysisResult from disk and reaches the transcription
     path. If it does fire, it must be distinguishable from a Whisper crash
     so the operator can diagnose the analyzer bug rather than chasing a
-    red herring in the transcription pipeline. See PR #85 review, Critical #1.
+    red herring in the transcription pipeline.
 
     Since the transcribe-before-analyze refactor, the guard fires in
     Phase B (segment-formants attachment) rather than wrapping the
@@ -1076,7 +1076,6 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
     The ImportError catch in web/api.py whitelists known optional
     transcription dependencies (faster_whisper, ctranslate2, onnxruntime).
     A failure from one of these should surface the uv-sync install hint.
-    See PR #89 second-review Important #2.
     """
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
@@ -1128,7 +1127,7 @@ def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client)
 def test_upload_classifies_first_party_importerror_as_error(client):
     """ImportError on a non-whitelisted module must NOT be mis-labeled as 'install me'.
 
-    Regression for PR #89 second-review Important #2: the original catch
+    Regression: the original catch
     swallowed ANY ImportError as "optional dependency missing, run uv sync".
     If a refactor broke a first-party import (e.g. WordSegment or
     extract_segment_formants), the user would see an "install me"
@@ -1375,7 +1374,7 @@ _DAY_SECONDS = 24 * 60 * 60
 
 def test_retention_sweep_prunes_errored_jobs_past_the_window(client, caplog):
     """An errored job older than the retention window is deleted with its audio,
-    and the destructive delete is logged (#342)."""
+    and the destructive delete is logged."""
     seeded_at = 1_000_000.0
     _seed_job("err-old", status="error", error="boom", last_heartbeat=seeded_at)
     audio = Path(analysis_runtime._get_job_store().get("err-old").audio_path)
@@ -1537,7 +1536,7 @@ def test_get_job_summary_is_the_at_analysis_time_payload(client):
     """The raw job view serves the AT-ANALYSIS-TIME payload verbatim — an
     in-flight run shows the result THIS run produced, not a retro-edited one.
     Unlike GET /sessions/{id}, a later preference change must NOT rewrite the
-    job's summary (the intentional split noted in _get_job_response, #346)."""
+    job's summary (the intentional split noted in _get_job_response)."""
     job_id = _upload_with_analysis(client)
 
     def job_summary():
@@ -1642,7 +1641,7 @@ def test_get_session_wraps_value_error_from_store(client, analysis_store, monkey
 
 
 def test_recordings_play_after_the_data_folder_is_copied_to_a_new_path(client, tmp_path):
-    """A data folder copied to another path keeps every session's recording (#774)."""
+    """A data folder copied to another path keeps every session's recording."""
     _upload_with_analysis(client)
     # Rows written by older versions hold the absolute path under the old folder.
     _seed_job("legacy-session", status="done", filename="old.wav", result={})
@@ -2151,7 +2150,7 @@ def test_analyze_held_job_404s_when_audio_is_gone(client, analysis_executor):
 
 def test_analyze_retries_an_errored_job(client, analysis_executor):
     """POST /jobs/{id}/analyze retries an errored analysis: the job flips from
-    error back to queued (error cleared) and lands on the executor once (#348)."""
+    error back to queued (error cleared) and lands on the executor once."""
     submitted = []
     analysis_executor.run = lambda fn, *args, **kwargs: submitted.append(args[0])
     _seed_job("retry-1", status="error", error="Analysis failed: boom")

@@ -1,4 +1,4 @@
-"""Resonance as a speaker scale factor, measured beside formant dispersion (#1477)."""
+"""Resonance as a speaker scale factor, measured beside formant dispersion."""
 
 from __future__ import annotations
 

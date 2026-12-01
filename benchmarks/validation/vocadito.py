@@ -1,4 +1,4 @@
-"""Vocadito solo-singing rows scored against the musician-corrected F0 tracks (#1378).
+"""Vocadito solo-singing rows scored against the musician-corrected F0 tracks.
 
 Vocadito (Bittner et al. 2021, Zenodo 5578807, CC-BY-4.0) holds 40 unaccompanied excerpts from
 29 singers at 44.1 kHz. One musician corrected pYIN output per track; the F0 CSVs carry their own

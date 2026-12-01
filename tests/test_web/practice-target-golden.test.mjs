@@ -1,4 +1,4 @@
-// The golden scenario of cents scoring and the adaptive pitch target on the Practice surface (#955),
+// The golden scenario of cents scoring and the adaptive pitch target on the Practice surface,
 // with DOM goldens of the recap and the target block under the stage at each decision. The same loop runs in a real
 // browser against the installed app (tests/e2e/adaptive-target-installed.spec.mjs) and the browser
 // release (tests/e2e/runtime/adaptive-target.spec.mjs); here the frames are exact, so the numbers

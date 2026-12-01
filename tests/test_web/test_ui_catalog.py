@@ -51,6 +51,6 @@ def test_practice_render_blocks_are_in_catalog() -> None:
         for block in re.findall(r'["\']data-block["\']:\s*["\'](\w+)["\']', source.read_text())
     }
     assert rendered, "expected the Practice sources to tag their sections with data-block"
-    # The vowel-chain step prompt is tagged but is not a layout block yet (#1719).
+    # The vowel-chain step prompt is tagged but is not a layout block yet.
     missing = rendered - _catalog_block_types("practice") - {"chain_prompt"}
     assert not missing, f"practice blocks missing from catalog: {sorted(missing)}"

@@ -1,4 +1,4 @@
-// Keep today's target on the Practice recap (#932, D1 save-only stepping): before the rating or
+// Keep today's target on the Practice recap (D1 save-only stepping): before the rating or
 // Skip it reads the same whatever the take earned, and kept, the take's Save writes no step. After
 // the reveal the line names the next take's actual target, and focus follows each choice.
 import assert from 'node:assert/strict';

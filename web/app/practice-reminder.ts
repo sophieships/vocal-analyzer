@@ -1,4 +1,4 @@
-// Practice reminders as a downloadable calendar event (issue #403). The user's
+// Practice reminders as a downloadable calendar event. The user's
 // calendar app holds and fires the reminder, so neither build needs a push
 // server, notification permission or a service-worker change.
 

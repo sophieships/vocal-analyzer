@@ -1,4 +1,4 @@
-"""Hybrid pitch: shipped Praat voicing and pitch, with SwiftF0 choosing each frame's octave (#1279).
+"""Hybrid pitch: shipped Praat voicing and pitch, with SwiftF0 choosing each frame's octave.
 
 The hybrid keeps the baseline's voicing exactly: a baseline-unvoiced frame stays unvoiced and a
 baseline-voiced frame stays voiced. On a voiced frame the value is ``baseline * 2**k`` with k in

@@ -1,4 +1,4 @@
-"""Survey the corridor ceiling search over the 66-WAV corpus that PR #448 used.
+"""Survey the corridor ceiling search over the 66-WAV corpus of an earlier ceiling probe.
 
 The benchmark legs report formant metrics, not which ceiling the corridor
 search chose or how that choice moved each formant. This survey records, for
@@ -9,15 +9,15 @@ error against the known formant targets of the KlattGrid synthetic anchors.
 branch) into the ceiling-selection change table. The survey is evidence for a
 pull request, not a gate: nothing here passes or fails.
 
-Corpus provenance: #448 ran an uncommitted probe over every WAV under
+Corpus provenance: an earlier change ran an uncommitted probe over every WAV under
 ``benchmarks/.cache/normalized/`` after downloading the gold-standard suite,
 the public-seed robustness subset and the sustained-vowel suite (49 + 7 + 10 =
 66 files). ``SURVEY_CORPUS`` names those three manifests. The SPAA vowels
-appear twice, once per suite, as they did in #448.
+appear twice, once per suite, as they did in that probe.
 
 The pitch and voicing analysis uses the pinned benchmark configuration
 (``BENCHMARK_ANALYSIS_CONFIG``), the same one the corridor-on leg uses, so the
-survey's corridor ceilings match that leg. #448's probe used plain
+survey's corridor ceilings match that leg. That probe used plain
 ``extract_pitch`` defaults, so its per-file ceilings are not directly
 comparable with this survey's.
 """

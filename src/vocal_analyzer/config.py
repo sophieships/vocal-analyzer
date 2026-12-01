@@ -87,7 +87,7 @@ class UserConfig:
     # payloads carry the classification data whatever this says.
     show_classification: bool = True
     # Days an errored analysis job survives before the web retention sweep
-    # deletes it and its audio (#342). 0 disables the sweep entirely; negative
+    # deletes it and its audio. 0 disables the sweep entirely; negative
     # values are rejected. A destructive default, so it only ever touches jobs
     # in the ``error`` status — never held/queued/done.
     errored_job_retention_days: int = DEFAULT_ERRORED_JOB_RETENTION_DAYS

@@ -22,7 +22,7 @@ _KNOWN = {
 
 
 def _source_tilt_db(f0: float) -> float:
-    """klattwerk TL for a render at this F0 (#750).
+    """klattwerk TL for a render at this F0.
 
     Fitting tilt to the measured LTAS slope of 84 benchmark recordings (sustained-vowel,
     ptdb_tug, public-seed) gave 0 dB for all 44 with median F0 below 150 Hz and a

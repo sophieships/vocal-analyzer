@@ -315,7 +315,7 @@ def test_browser_report_lists_speaker_similarity_as_not_measured(
 ) -> None:
     """A browser report without a speaker model lists similarity under Not measured.
 
-    The browser build ships no speaker model (#630, #633), so a take analyzed
+    The browser build ships no speaker model, so a take analyzed
     with a speaker reference comes back ``model_not_installed``. Other
     unavailable reasons (here the native ``model_not_downloaded``) add no
     speaker-similarity line.
@@ -333,7 +333,7 @@ def test_browser_report_lists_speaker_similarity_as_not_measured(
 @pytest.mark.requires_node
 @pytest.mark.live_python
 def test_browser_report_loads_without_a_transcription_warning(tmp_path: Path, sine_200hz) -> None:
-    """The browser version has no transcription, so its reports must not warn about it (#641)."""
+    """The browser version has no transcription, so its reports must not warn about it."""
     report = json.loads(
         _browser_report(tmp_path, sine_200hz, "model_not_installed").read_text(encoding="utf-8")
     )

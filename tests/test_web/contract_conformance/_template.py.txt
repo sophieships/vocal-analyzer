@@ -57,7 +57,7 @@ def test_missing_identifier(client, operation, ids, data):
 
 @pytest.mark.xfail(
     strict=True, raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: missing job returns 404; #1200",
+    reason="contract-conformance undeclared-status: missing job returns 404",
 )
 def test_pin_missing_job(client):
     case = OPS[0].Case(path_parameters={"job_id": "00000000-0000-0000-0000-000000000000"})

@@ -15,7 +15,7 @@ FEATURE_SCHEMA_VERSION: Final = "perception-feature-vector-v3"
 
 # Counts enter as rates per second of recording. PVQD recordings last 4-71 s
 # and app takes several minutes, so a raw count puts a long take far outside
-# the training range and a linear model extrapolates to the 0-100 limits (#1053).
+# the training range and a linear model extrapolates to the 0-100 limits.
 FEATURE_NAMES: Final[tuple[str, ...]] = (
     "pitch_mean_hz",
     "pitch_median_hz",

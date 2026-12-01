@@ -217,7 +217,7 @@ def collect_whole_recording_formants(
     if out_of_band:
         logger.warning(
             "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling; "
-            "a nonzero count can indicate a defective Praat/BLAS build (see issue #421).",
+            "a nonzero count can indicate a defective Praat/BLAS build.",
             out_of_band,
             ceiling_hz,
         )

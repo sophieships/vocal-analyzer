@@ -52,7 +52,7 @@ HIGH_BAND_HIGH_HZ: Final[float] = 8_000.0
 # FFT grid and detector are comparable even with --no-preprocess.
 MOMENT_BAND_LOW_HZ: Final[float] = 1_000.0
 MOMENT_BAND_HIGH_HZ: Final[float] = 8_000.0
-# Wide-band moments (#1467). The 16 kHz analysis rate stops the moments at 8 kHz,
+# Wide-band moments. The 16 kHz analysis rate stops the moments at 8 kHz,
 # inside the range a fronted /s/ moves into (/s/ energy reaches about 10 kHz), so the
 # accepted frames are measured again over 1-11 kHz from the recording at its own rate.
 # 11 kHz needs a rate of at least 22.05 kHz (Nyquist 11.025 kHz).
@@ -68,7 +68,7 @@ WIDE_BAND_MIN_SAMPLE_RATE_HZ: Final[int] = 22_050
 MIN_HIGH_BAND_RATIO: Final[float] = 0.5
 # Maximum spectral flatness (geometric over arithmetic mean of power) in the
 # 1-8 kHz moment band. The high-band ratio alone admits broadband noise: at
-# 16 kHz white noise puts half its 0-8 kHz power in 4-8 kHz (#565). A
+# 16 kHz white noise puts half its 0-8 kHz power in 4-8 kHz. A
 # white-noise frame on this grid measures 0.56 (SD 0.036; 0.1% of frames fall
 # below 0.45), while /s/ frication, weak below 4 kHz, measures lower: 99.5% of
 # the frames in sibilant segments of the 50 clean public-seed recordings are

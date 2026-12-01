@@ -96,7 +96,7 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "too_few_voiced_frames",
         }
     ),
-    # The flatness gate rejects the added noise itself (#565), but at this level
+    # The flatness gate rejects the added noise itself, but at this level
     # the noise masks the utterance's one /s/ and makes a weak stretch near 0.8 s
     # pass as a single sibilant segment instead.
     "control-noise-heavy-cmu-rms-a0010": frozenset(

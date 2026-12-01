@@ -227,7 +227,7 @@ def test_extract_segment_formants_warns_on_out_of_band(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """This path runs standalone (transcribe CLI, per-vowel-only mode) where the
-    whole-recording sentinel does not, so it must warn on its own drops (#421)."""
+    whole-recording sentinel does not, so it must warn on its own drops."""
 
     class _FakeFormant:
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
@@ -267,7 +267,7 @@ def test_extract_segment_formants_warns_on_out_of_band(
 
 
 def test_extract_segment_formants_emits_placeholder_for_fully_unvoiced_segments() -> None:
-    """Per #84: when every sample in a transcript segment is gated out
+    """When every sample in a transcript segment is gated out
     by voicing, emit a placeholder VowelFormant with all-None medians
     and num_frames=0, instead of silently dropping the segment.
 
@@ -311,7 +311,7 @@ def test_extract_segment_formants_emits_placeholder_for_fully_unvoiced_segments(
 
 
 def test_extract_segment_formants_raises_on_none_voiced_times() -> None:
-    """Rehydration landmine guard from issue #83.
+    """Rehydration landmine guard.
 
     AnalysisResult.voiced_times is intentionally not serialized, so a
     rehydrated result has voiced_times=None. Forwarding that None to

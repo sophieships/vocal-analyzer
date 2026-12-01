@@ -131,7 +131,7 @@ def test_retried_rerun_of_a_session_saved_without_a_hash_keeps_the_null_hash(
     store = analysis_runtime._get_job_store()
     saved = store.get(original)
     assert saved is not None and saved.result is not None
-    # A session saved before reports carried a provenance block (#1033).
+    # A session saved before reports carried a provenance block.
     store.update(original, result={k: v for k, v in saved.result.items() if k != "provenance"})
     rerun = _fail_rerun(client, analysis_executor, original)
 

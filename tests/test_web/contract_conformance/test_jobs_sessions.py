@@ -214,7 +214,7 @@ def test_real_session_response(real_session, path):
 @pytest.mark.xfail(
     strict=True,
     raises=PinnedDefectError,
-    reason="contract-conformance server-error: malformed pagination cursor returns500; #1202",
+    reason="contract-conformance server-error: malformed pagination cursor returns500",
 )
 def test_pin_invalid_cursor(client, world):
     case = _op("GET", "/api/v1/sessions").Case(query={"cursor": "0"})

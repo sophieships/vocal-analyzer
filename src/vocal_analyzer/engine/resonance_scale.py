@@ -1,4 +1,4 @@
-"""Resonance as a speaker scale factor from harmonic envelopes (#1477).
+"""Resonance as a speaker scale factor from harmonic envelopes.
 
 Evidence per voiced frame: the levels in dB at the harmonics k*F0 between 150 and
 5,500 Hz, the only frequencies where a voiced frame shows its envelope. Model: envelope
@@ -68,7 +68,7 @@ MIN_TEMPLATE_VARIETY = 6.5
 # minimum 8 bins or more away is close enough to take the arg-min's place. On 40 held-out
 # speakers it withheld 1 of 236 readings of a known formant change, a wrong one; on 23
 # recordings of one speaker it withheld 7 of 14 wrong readings and 7 of 61 good ones
-# (benchmarks/RESONANCE_SCALE_CHECKS.md, #1526). Provisional: 0.1 to 0.4 gave the same
+# (benchmarks/RESONANCE_SCALE_CHECKS.md). Provisional: 0.1 to 0.4 gave the same
 # result on the held-out speakers.
 MIN_MARGIN = 0.3
 MAX_FRAMES = 6000

@@ -28,7 +28,7 @@ import {
 // A Practice take in the tests below needs a fake microphone.
 test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 
-// Every route at phone widths (#680): Progress, the Recordings library, a reading, Practice idle,
+// Every route at phone widths: Progress, the Recordings library, a reading, Practice idle,
 // running and at its recap, and Settings, at 375 and 390 px in both themes, at 100, 125 and 200%
 // text size. In each state:
 // - the page does not scroll sideways;
@@ -214,7 +214,7 @@ test.describe('phone layout of every route', () => {
         button(page, 'Save and analyze'),
       ],
       // Save grows with its label, and at 200% text, where Discard and Save cannot share a row,
-      // the row wraps (#968).
+      // the row wraps.
       async problems(page, textSize) {
         const save = page.getByRole('button', { name: 'Save and analyze', exact: true });
         const problems = [];

@@ -1,7 +1,7 @@
 """Coverage for the Server-Sent Events job stream (``/jobs/{id}/events``).
 
 The streamed ``_iter_events`` generator inside ``web.api.job_events`` was
-the largest single untested branch in the web layer (issue #206). These
+the largest single untested branch in the web layer. These
 tests drive every exit of that generator through ``TestClient`` without
 waiting on the real 15 s keepalive timeout: snapshot fast-paths (done /
 error), the live-event loop (progress → done, live error), the

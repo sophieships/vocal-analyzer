@@ -103,7 +103,7 @@ def render_vowel_space_svg(
 
     # Reference centers. Cluster circles render behind the data; the class
     # labels render on TOP of the dots (after them) with a dark halo so they
-    # stay legible where vowel clusters overlap the scatter (issue #304).
+    # stay legible where vowel clusters overlap the scatter.
     ref_marks: list[str] = []
     ref_labels: list[str] = []
     for vc_name, vc_data in VOWEL_CLASSES.items():

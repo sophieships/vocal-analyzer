@@ -1,4 +1,4 @@
-"""A re-analysis keeps the date of the take it re-ran (#1334)."""
+"""A re-analysis keeps the date of the take it re-ran."""
 
 from __future__ import annotations
 

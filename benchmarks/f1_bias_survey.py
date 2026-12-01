@@ -1,4 +1,4 @@
-"""Survey which Burg setting explains the positive F1 bias on klattwerk sketches (#750).
+"""Survey which Burg setting explains the positive F1 bias on klattwerk sketches.
 
 Default ``analyze_file`` overestimates F1 by more than the 80 Hz bound on three
 klattwerk sketches inside the anchor safe domain (165/1150/i, 165/1150/u and
@@ -18,7 +18,7 @@ sketches use an untilted source while real voices fall off with frequency.
 
 ``--pre-emphasis-trial HZ`` instead runs one registry benchmark leg with every
 Burg analysis at that pre-emphasis frequency and writes its shift against the
-leg's blessed baseline. The survey is evidence for #750, not a gate, and it
+leg's blessed baseline. The survey is evidence, not a gate, and it
 changes no analyzer default.
 """
 
@@ -577,7 +577,7 @@ def render_survey_markdown(survey: Mapping[str, Any]) -> str:
     git = survey["git"]
     return "\n".join(
         [
-            "# F1 bias survey (#750)",
+            "# F1 bias survey",
             "",
             f"- Commit: `{git['sha']}` ({git['branch']}, dirty: {git['dirty']})",
             f"- Generated: {survey['generated_at']}",

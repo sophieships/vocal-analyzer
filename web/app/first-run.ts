@@ -1,4 +1,4 @@
-// First run (SETTINGS.md "First run", #1083 items 1–5): four full-screen steps with no header or
+// First run (SETTINGS.md "First run"): four full-screen steps with no header or
 // tab bar. It opens when the app starts with no goal profile chosen, unless this browser skipped
 // setup or the goal notice already asks someone on the old feminine default (goal-notice.ts), and again
 // from Settings' "Run first-time setup again"; the sample's link opens the sample instead. The

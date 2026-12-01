@@ -268,7 +268,7 @@ def test_summary_profile_override_drives_classification_language() -> None:
     """generate_summary's optional ``profile`` overrides the classification the
     prose is built from (the web read path passes the live resolved profile so
     a saved session's summary reflects the same bands its metrics were rebuilt
-    through — #346). The stored goal_profile is ignored when a profile is
+    through). The stored goal_profile is ignored when a profile is
     passed."""
     from vocal_analyzer.models.profiles import get_profile
 

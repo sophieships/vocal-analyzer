@@ -109,7 +109,7 @@ CORRUPT_ARTIFACTS = [
 @pytest.mark.xfail(
     strict=True,
     raises=PinnedDefectError,
-    reason="contract-conformance server-error: corrupt run JSON deliberately returns 500; #1203",
+    reason="contract-conformance server-error: corrupt run JSON deliberately returns 500",
 )
 def test_pin_corrupt_artifact(client, benchmark_tree, suffix, artifact):
     operation = next(op for op in OPS if op.path == PREFIX + suffix)

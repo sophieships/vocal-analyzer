@@ -5,14 +5,14 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "spread_hz": "4",
     "skewness": "4",
     "kurtosis": "4",
-    # Exact paths, so the leaf keys above do not apply to the wide-band moments (#1467).
+    # Exact paths, so the leaf keys above do not apply to the wide-band moments.
     "sibilants.wide_band.center_of_gravity_hz": "1",
     "sibilants.wide_band.spread_hz": "1",
     "sibilants.wide_band.skewness": "1",
     "sibilants.wide_band.kurtosis": "1",
     "corrected_h1_h2_db": "2",
     "h1_a3_db": "2",
-    # Exact paths: leaf names such as "scale" are too generic to version on their own (#1477).
+    # Exact paths: leaf names such as "scale" are too generic to version on their own.
     **{
         f"resonance_scale.{field}": "2"
         for field in (
@@ -33,7 +33,7 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
 }
 
 # Every measurement read from the fit the corridor ceiling search selects, including its
-# surplus-pole retry (#878, #1129) and its four-formant F4 refit (#1351), under the setting
+# surplus-pole retry and its four-formant F4 refit, under the setting
 # that runs the search (ADR 0013). Each number is one no build wrote for that field before;
 # F4, dispersion and VTL were 3, 4 and 4 before the refit existed.
 _CEILING_SEARCH_METHOD_VERSIONS: dict[str, str] = {
@@ -92,7 +92,7 @@ CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_CEILING_SEARCH_METHOD_VERSIO
 
 # How the person's edited words are timed (models/edited_transcript.py): unchanged words keep
 # Whisper's timing and changed runs share the replaced span by character count. Forced
-# alignment (#1236) will be method 2. A report analyzed with edited words records it in its
+# alignment will be method 2. A report analyzed with edited words records it in its
 # provenance under "transcript_edit", and the edited transcript in its consumed_by.
 TRANSCRIPT_EDIT_METHOD_VERSION: str = "1"
 
@@ -111,7 +111,7 @@ ALIGNMENT_METHOD_VERSIONS: dict[str, str] = {
 # ``TranscriptResult.backend_name``; a transcript records its backend's entry as its
 # ``method_version``. faster-whisper and mlx: the library's word timestamps, with hallucinated
 # segments and non-words dropped (engine/transcript_cleanup.py). whisper.cpp, the browser
-# candidate that no build enables until #1255 admits it: token timestamps split into words
+# candidate that no build enables until it is qualified: token timestamps split into words
 # at word boundaries (web/app/inference/transcription-contract.ts reads its entry from the
 # generated catalog).
 TRANSCRIPTION_METHOD_VERSIONS: dict[str, str] = {

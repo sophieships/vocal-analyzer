@@ -60,7 +60,7 @@ test('takes without a sequence compare by their exposure intervals; older record
     comparableContexts(guideOnly, free([whole(0, 4, 'guide'), whole(4, 6, 'blind')])),
     false
   );
-  // A record saved before #956 has no intervals and compares by its saved mode: with another such record,
+  // A record saved before records carried intervals has none and compares by its saved mode: with another such record,
   // and with a take that stayed in that one mode; never with a take that changed mode.
   assert.equal(comparableContexts(free([]), free([])), true);
   assert.equal(comparableContexts(free([]), free([], 'blind')), false);

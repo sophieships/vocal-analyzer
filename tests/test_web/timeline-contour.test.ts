@@ -5,8 +5,7 @@ import { drawContour } from '../../web/app/studio/timeline-draw';
 import { laneDomain } from '../../web/app/studio/timeline-view';
 
 /*
- * A contour that runs beyond its lane's axis (RECORDINGS-COMPONENTS.md, Timeline; Sophie, #1289
- * item 19): the stretch held at the lane's edge is a dashed line, 4 px dashes 4 px apart, and the
+ * A contour that runs beyond its lane's axis (RECORDINGS-COMPONENTS.md, Timeline): the stretch held at the lane's edge is a dashed line, 4 px dashes 4 px apart, and the
  * rest of the contour stays solid. The context records each call with the dash pattern current.
  */
 

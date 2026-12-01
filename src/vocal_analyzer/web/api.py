@@ -95,7 +95,7 @@ async def auth_check() -> JSONResponse:
     return JSONResponse({"ok": True})
 
 
-# Intentionally untyped response maps in #398: docs-links and evidence-status
+# Intentionally untyped response maps: docs-links and evidence-status
 # have dynamic keys and would require RootModel plus nested DTOs
 # that duplicate their builders. Preferences are also intentionally untyped:
 # their serializers conditionally omit None and empty values, which a plain

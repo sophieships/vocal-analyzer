@@ -33,7 +33,7 @@ export interface Hover {
 /**
  * Canvas timeline (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): the pitch lane with the
  * person's band as a strip with its edge values, the resonance lane with none (its contour is the
- * F1–F3 spacing, which the whole-recording resonance band does not describe, #520), 2 px contours
+ * F1–F3 spacing, which the whole-recording resonance band does not describe), 2 px contours
  * smoothed once at load (timeline-math), the words lane for a take with transcript rows (words at a readable zoom, one block per phrase at a wide
  * one), the time axis and the playhead line. At Phrase the view fits the row being played and
  * turns to the next row as playback reaches it; otherwise it is a span of seconds kept around the

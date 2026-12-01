@@ -1,4 +1,4 @@
-"""An analysis publishes its steps in the order it runs them (#1394).
+"""An analysis publishes its steps in the order it runs them.
 
 The worker loads audio, transcribes, then analyzes. Its progress events must name those
 steps in that order, so the progress fraction never moves backwards. Sessions come from

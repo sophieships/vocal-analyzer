@@ -49,26 +49,26 @@ def test_dispersion_position_uses_updated_low_floor():
 
 
 def test_dispersion_classification_below_floor_is_masculine():
-    """Anything below 1100 Hz classifies masculine after the #75 recenter."""
+    """Anything below 1100 Hz classifies masculine after the Option B recenter."""
     assert FORMANT_DISPERSION_RANGES.classify(990.0) == "masculine"
     assert FORMANT_DISPERSION_RANGES.classify(950.0) == "masculine"
     assert FORMANT_DISPERSION_RANGES.classify(1050.0) == "masculine"
 
 
 def test_dispersion_classification_boundary_masculine_androgynous():
-    """Per #75 the masculine→androgynous boundary moved from 1050 to 1100 Hz."""
+    """Under Option B the masculine→androgynous boundary moved from 1050 to 1100 Hz."""
     assert FORMANT_DISPERSION_RANGES.classify(1100.0) == "androgynous"
     assert FORMANT_DISPERSION_RANGES.classify(1099.9) == "masculine"
 
 
 def test_dispersion_classification_boundary_androgynous_feminine():
-    """Per #75 the androgynous→feminine boundary moved from 1150 to 1175 Hz."""
+    """Under Option B the androgynous→feminine boundary moved from 1150 to 1175 Hz."""
     assert FORMANT_DISPERSION_RANGES.classify(1175.0) == "feminine"
     assert FORMANT_DISPERSION_RANGES.classify(1174.9) == "androgynous"
 
 
 def test_classify_rejects_none_with_explicit_typeerror():
-    """Per #53: classify() now raises a TypeError with a clear message
+    """classify() raises a TypeError with a clear message
     when called with None, instead of letting the comparison operator
     surface a bare 'unsupported operand type' error. Callers must
     decide upstream what to render for missing data."""

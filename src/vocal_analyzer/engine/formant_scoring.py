@@ -15,13 +15,13 @@ import parselmouth
 # ((2.0)**2); equivalently, a transient spike to ~2.4x the median (a spike to
 # k*median costs ~2*(k-1)**2 for the jump up plus the jump back down, and
 # 2*(k-1)**2 = 4 at k ~ 2.4). One undefined frame is "worth" that much
-# roughness. This keeps the pre-#432 semantics — NaNs trade off against
+# roughness. This keeps the raw-Hz semantics — NaNs trade off against
 # roughness instead of dominating selection lexicographically (the old 1e6
 # raw-Hz penalty equalled a 1000 Hz jump, comparable to real track roughness;
-# 1e6 in normalized units would not be) — and it preserves the #421 guarantee:
+# 1e6 in normalized units would not be) — and it preserves the out-of-band guarantee:
 # a ceiling that emits a spurious finite spike beyond ~2.4x the median accrues
 # MORE cost than a ceiling that honestly leaves the same frame undefined
-# (a #421-scale 14 kHz spike against a ~2.8 kHz median costs ~32 vs 4).
+# (a 14 kHz out-of-band spike against a ~2.8 kHz median costs ~32 vs 4).
 FORMANT_TRACK_NAN_PENALTY = 4.0
 
 # Plausibility floor for a corridor candidate's F1-F3 track medians (Hz). A
@@ -31,8 +31,8 @@ FORMANT_TRACK_NAN_PENALTY = 4.0
 # sopranos stay inside them. Do not narrow them to adult-typical ranges; that
 # would bias the search against high voices. Ordering (F1 < F2 < F3) and the
 # minimum spacings are what reject a tracker that lost F2 and locked onto the
-# next resonance (#476: F2 2640 Hz with F3 - F2 ~ 228 Hz), and the
-# at-most-ceiling check rejects a whole-track out-of-band median (#421).
+# next resonance (for example F2 2640 Hz with F3 - F2 ~ 228 Hz), and the
+# at-most-ceiling check rejects a whole-track out-of-band median.
 PLAUSIBLE_F1_RANGE_HZ = (150.0, 1200.0)
 PLAUSIBLE_F2_RANGE_HZ = (400.0, 4500.0)
 PLAUSIBLE_F3_RANGE_HZ = (1400.0, 5500.0)
@@ -50,30 +50,30 @@ PLAUSIBLE_MIN_F3_F2_SPACING_HZ = 300.0
 # (KlattGrid /a/ F1 ~800 Hz at 4500-4750 Hz, 930-1020 Hz at 5500 Hz). On such
 # vowels every ceiling's roughness is near zero, so an identity cost without a
 # tolerance decided the search alone and pulled it to the middle of the grid;
-# the #487 campaign measured that as KlattGrid summed |error| 595 -> 1600 Hz.
-# A different resonance in the slot is a much larger ratio: #476's lost F2 sits
+# the KlattGrid anchors measured that as summed |error| 595 -> 1600 Hz.
+# A different resonance in the slot is a much larger ratio: the lost F2 of ``spaa-male-u`` sits
 # at 2640 Hz against a ~830 Hz consensus, a ratio of about 3.2.
 FORMANT_IDENTITY_TOLERANCE_RATIO = 1.25
 # Weight of the identity cost, in the same dimensionless units as the
-# roughness term. In the #476 table (``spaa-male-u``) the plausibility floor
+# roughness term. In the ``spaa-male-u`` ceiling table the plausibility floor
 # already rejects the lost-F2 winners (F3 - F2 ~ 220-230 Hz); the weight covers
 # a lost-F2 candidate that still passes the spacing checks. On that table's
 # numbers the F2 term alone costs (ln(2640 / 830) - ln(1.25)) ** 2 ~ 0.87 per
 # unit weight, and it must overcome a roughness advantage of
 # 7.73 - 2.91 = 4.82 over 6250 Hz and 8.38 - 2.91 = 5.47 over 5250 Hz, so any
 # weight above ~6.3 flips that choice. 12 leaves a margin of about 1.9.
-# Provisional: the #487 campaign confirms it against the KlattGrid anchors.
+# Provisional until a run against the KlattGrid anchors confirms it.
 FORMANT_IDENTITY_WEIGHT = 12.0
 # Bandwidth cost. Burg fits ``max_number_of_formants`` pole pairs below the
 # ceiling. When the ceiling is too low to hold that many resonances, the
 # surplus pole lands between two real formants as a broad, weak peak and takes
-# an F1-F3 slot, pushing the real formant up a slot (#749). The candidate's
+# an F1-F3 slot, pushing the real formant up a slot. The candidate's
 # cost is ``FORMANT_BANDWIDTH_WEIGHT * sum_k excess_k ** 2`` over F1-F3, where
 # ``excess_k = max(0, ln(bandwidth_k / FORMANT_BANDWIDTH_LIMIT_HZ))`` and
 # ``bandwidth_k`` is the median Burg bandwidth over the frames where formant k
 # is defined.
 #
-# On the three #749 klattwerk sketches (F0 110 Hz, dispersion 1050-1150 Hz)
+# On three klattwerk sketches (F0 110 Hz, dispersion 1050-1150 Hz)
 # the low ceilings that misread F2 or F3 had a median bandwidth of 945-1537 Hz
 # in the misread slot. They were smoother than the correct ceilings by
 # 0.001-0.01 roughness units and had zero identity cost, so neither of the
@@ -134,14 +134,14 @@ def _score_formant_track(
     largest-absolute-magnitude formant) dominate the sum, and because a lower
     Burg ceiling compresses every formant toward lower absolute frequencies it
     systematically accrues a smaller raw-Hz cost — biasing the corridor search
-    toward lower ceilings regardless of true track smoothness (issue #432). This
+    toward lower ceilings regardless of true track smoothness. This
     matches the per-formant normalization in the Escudero et al. corridor
     method that ``_select_formant_analysis_corridor`` implements. Median (rather
     than per-frame log-Hz) normalization uses one robust scale per track, so a
     single outlier frame cannot rescale its neighbors' contributions.
 
     Ceiling selection deliberately does not reuse ``is_formant_within_ceiling``:
-    an out-of-band reading (the #421 case) inflates the *relative* roughness
+    an out-of-band reading inflates the *relative* roughness
     cost past the NaN penalty — a 14 kHz spike against a ~2.8 kHz median costs
     ~32 in normalized units, versus ``FORMANT_TRACK_NAN_PENALTY`` (4.0, a spike
     to ~2.4x the median) for honestly leaving the frame undefined — so a
@@ -238,7 +238,7 @@ class _CorridorCandidate:
     plausible: bool
 
 
-# Same-ceiling F4 refit (#1351). A five-formant Burg fit can put a broad pole in the
+# Same-ceiling F4 refit. A five-formant Burg fit can put a broad pole in the
 # fourth slot and the fourth resonance in the fifth, so the saved F4 falls between the
 # real F3 and F4. When the winning fit has five formants and shows that pattern, the
 # search refits four formants at the same ceiling and takes only F4 from the refit: the

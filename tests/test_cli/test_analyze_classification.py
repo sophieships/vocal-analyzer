@@ -1,5 +1,5 @@
 """Whether analyze's Markdown report carries band labels, following the saved
-show_classification setting (GitHub #309)."""
+show_classification setting."""
 
 from __future__ import annotations
 

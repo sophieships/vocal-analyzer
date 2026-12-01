@@ -1,5 +1,5 @@
 # Weekly version updates for the web toolchain, the locked Python tree and the
-# workflow actions (#1639). A version is proposed only once it has been out for
+# workflow actions. A version is proposed only once it has been out for
 # seven days; security updates ignore the cooldown and are not grouped.
 version: 2
 updates:

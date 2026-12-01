@@ -232,7 +232,8 @@ def test_presentation_resolves_leaf_and_dotted_method_versions(sine_200hz):
 def test_report_carries_band_edge_tolerances_for_pitch_and_expressiveness(sine_200hz):
     report = pipeline.run_analysis_pipeline(sine_200hz, **_inputs(AnalysisConfig())).report
     tolerances = report["band_edge_tolerances"]
-    # Keyed like the targets they widen; resonance is held until #726.
+    # Keyed like the targets they widen; resonance is held out until the ceiling search is
+    # stable across codecs.
     assert set(tolerances) == {"pitch", "expressiveness"}
     assert set(tolerances) <= set(report["targets"])
     assert all(value > 0 for value in tolerances.values())
@@ -240,7 +241,7 @@ def test_report_carries_band_edge_tolerances_for_pitch_and_expressiveness(sine_2
 
 def test_report_carries_a_near_margin_for_every_target(sine_200hz):
     report = pipeline.run_analysis_pipeline(sine_200hz, **_inputs(AnalysisConfig())).report
-    # Semitones beyond each band edge that still read "near" (#905).
+    # Semitones beyond each band edge that still read "near".
     assert report["near_margins"] == {"pitch": 1.0, "resonance": 0.5, "expressiveness": 0.5}
     assert set(report["near_margins"]) == set(report["targets"])
 

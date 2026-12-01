@@ -1,4 +1,4 @@
-// Text fits its box on every route at a phone and two desktop widths (#1182), which depends on the
+// Text fits its box on every route at a phone and two desktop widths, which depends on the
 // compiled stylesheet that jsdom cannot apply. In each state:
 // - no word breaks across lines when it fits on one line of its column;
 // - no segmented option wraps its label when the label fits on one line of its column;

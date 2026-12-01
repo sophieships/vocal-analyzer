@@ -9,7 +9,7 @@ name: Benchmark Baselines (weekly)
 # workflow runs it (plus sustained-vowel and the public-seed robustness
 # subset) against the blessed baselines in benchmarks/baselines/registry.json.
 #
-# Corridor legs (issue #486): a leg with `corridor: on` runs its suite with the
+# Corridor legs: a leg with `corridor: on` runs its suite with the
 # formant-ceiling search enabled and compares against the `<suite>:corridor-on`
 # registry key (benchmarks/CORRIDOR_LEGS.md). The `legs` job drops a
 # corridor-on leg whose key is not in the registry yet and records a notice, so
@@ -22,13 +22,13 @@ name: Benchmark Baselines (weekly)
 # path does ~48 per-file GETs from the TU Graz PTDB-TUG server plus a Zenodo
 # zip — hence the split restore/save cache below (see the cache comment).
 #
-# Baseline status (issue #390): #390 tracks re-blessing the gold-standard
-# baseline for the perturbation metrics. As of this workflow landing, the
+# Baseline status: the gold-standard baseline for the perturbation metrics
+# awaits a re-bless. As of this workflow landing, the
 # gold-standard comparison passes locally, so the schedule is ACTIVE
 # (warnings are non-fatal; only comparator failures gate). If a scheduled run
-# goes red purely because of #390's pending re-bless, downgrade this to
+# goes red purely because of that pending re-bless, downgrade this to
 # workflow_dispatch-only (comment out the `schedule:` block) rather than
-# re-blessing here — that continuity decision belongs to #390.
+# re-blessing here — that continuity decision belongs with the re-bless.
 #
 # NOTE: a scheduled trigger cannot be exercised from a fork/PR. After merge,
 # trigger a `workflow_dispatch` run on main to confirm each matrix leg is
@@ -74,7 +74,7 @@ jobs:
     steps:
       # The sparse checkout gets its own path: on a self-hosted runner the
       # workspace root is reused, and a sparse checkout there would leave
-      # later jobs with only registry.json (#710).
+      # later jobs with only registry.json.
       - name: Check out the baseline registry
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:

@@ -1,4 +1,4 @@
-"""Checks of the resonance scale on held-out speech with known changes (#1521).
+"""Checks of the resonance scale on held-out speech with known changes.
 
 Material: each held-out speaker's first run of 8 utterances (``heldout.py``). A condition
 names one recording made from a run: ``original``, a WORLD resynthesis (``formant:<ratio>``,

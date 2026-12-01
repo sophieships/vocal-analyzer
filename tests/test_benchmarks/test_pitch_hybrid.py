@@ -1,4 +1,4 @@
-"""Tests for the hybrid pitch rule: Praat voicing, SwiftF0 octave (#1279)."""
+"""Tests for the hybrid pitch rule: Praat voicing, SwiftF0 octave."""
 
 from __future__ import annotations
 

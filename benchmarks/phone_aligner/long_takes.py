@@ -1,4 +1,4 @@
-"""Long takes for the CTC backend's chunked model calls (#1530), the ``--long-takes`` mode.
+"""Long takes for the CTC backend's chunked model calls, the ``--long-takes`` mode.
 
 Usable test-clean utterances (29.5 s or less, MFA word tier equal to the transcript) are joined
 end to end in id order into takes. Each utterance is padded with zeros to a whole number of

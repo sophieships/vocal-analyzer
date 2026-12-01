@@ -8,7 +8,7 @@ from pathlib import Path
 
 # Must run before anything imports ``vocal_analyzer``: DEFAULT_DATA_ROOT is
 # resolved once at import, and tests that build the app without patching the
-# job store would otherwise write into the owner's real sessions (#567).
+# job store would otherwise write into the owner's real sessions.
 # xdist workers inherit the controller's environment, so the whole run shares
 # one directory and only the process that created it removes it.
 _ISOLATION_ENV_VARS = ("VOCAL_ANALYZER_DATA_DIR", "VOCAL_ANALYZER_CONFIG_DIR")

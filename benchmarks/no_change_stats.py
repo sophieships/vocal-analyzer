@@ -3,7 +3,7 @@
 A group holds recordings that should measure the same (one actor repeating one sentence,
 or one speaker reading several sentences). The pooled within-group variance is the
 one-way ANOVA mean square within; its square root is the standard error of measurement
-(SEM), and the minimal detectable change at 95 % is ``1.96 * sqrt(2) * SEM`` (#1376).
+(SEM), and the minimal detectable change at 95 % is ``1.96 * sqrt(2) * SEM``.
 """
 
 from __future__ import annotations

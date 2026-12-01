@@ -71,7 +71,7 @@ def _outcomes(ties: list[Any], index: int, kind: str) -> list[dict[str, Any]]:
 
 
 def test_the_slope_mutation_fails_and_the_tie_s_alternative_passes() -> None:
-    """The reproduction from #1472: a slope of 999.0 under a slope rounding tie."""
+    """The reproduction: a slope of 999.0 under a slope rounding tie."""
     reference = {
         "exercise": None,
         "quality": {

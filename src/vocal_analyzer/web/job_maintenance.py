@@ -224,7 +224,7 @@ def finish_rerun_replacements(store: JobStore) -> None:
 
 
 def date_reruns_by_their_takes() -> None:
-    """Give each re-run saved before #1334 the date of the take it re-ran.
+    """Give each re-run saved by an older version the date of the take it re-ran.
 
     Those re-runs kept the day they were made, and the take they replaced is deleted, so its
     date survives only on the practice record the re-run inherited: a re-run whose record is
@@ -282,7 +282,7 @@ def prune_errored_jobs(
 
     Errored analyses — failed runs, watchdog-flipped stalls, reconcile-flipped
     restarts — are terminal and otherwise keep their directories (including any
-    audio) forever (#342). This sweep reclaims them once they are older than
+    audio) forever. This sweep reclaims them once they are older than
     ``retention_days`` (from ``config.errored_job_retention_days``; 0 disables
     the sweep). It is wired on startup like :func:`reconcile_abandoned_jobs`.
 

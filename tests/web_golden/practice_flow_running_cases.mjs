@@ -1,6 +1,6 @@
-// Running-view cases for practice_flow.mjs (#1084 P4): the rate the live number changes at and peek
+// Running-view cases for practice_flow.mjs: the rate the live number changes at and peek
 // in Glance by Space and by a press and hold; and the end of a take the finalization limit could
-// cut in two (#1410), through the real realtime client.
+// cut in two, through the real realtime client.
 // tests/test_web/test_practice_running_js.py asserts on them.
 
 import { boot, deferred, drain, text, voiced } from './practice_flow_fixture.mjs';

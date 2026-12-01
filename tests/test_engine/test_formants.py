@@ -61,7 +61,7 @@ def test_whole_recording_warns_on_out_of_band(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Dropping an impossible reading is logged once per extraction, so a
-    systematically broken engine build stays visible (issue #421)."""
+    systematically broken engine build stays visible."""
     voiced_info = VoicedFrameInfo(
         voiced_times=np.arange(0.0, 0.1, 0.005),
         voiced_mask=np.array([True] * 20),

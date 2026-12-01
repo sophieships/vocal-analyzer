@@ -1,4 +1,4 @@
-"""A take's end is one outcome (#1414), driven through jsdom.
+"""A take's end is one outcome, driven through jsdom.
 
 ``tests/web_golden/practice_flow_take_end_cases.mjs`` boots the real Practice surface. Two cases
 run the real realtime client (``practice_live_client.mjs``): a save that finishes after the

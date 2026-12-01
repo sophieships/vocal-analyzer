@@ -1,4 +1,4 @@
-// Practice on phones (#678): the live gauge is on the first screen while idle and while a take
+// Practice on phones: the live gauge is on the first screen while idle and while a take
 // runs, one button starts and stops the take, and the exercise picker folds away while it runs.
 // The running take hears a microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';

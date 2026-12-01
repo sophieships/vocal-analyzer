@@ -1,4 +1,4 @@
-"""WORLD-imposed F0 contours on natural envelopes from free-license suite recordings (#1378)."""
+"""WORLD-imposed F0 contours on natural envelopes from free-license suite recordings."""
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.validation import world_resynth

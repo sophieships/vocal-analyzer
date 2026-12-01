@@ -225,8 +225,8 @@ def predict_pvqd_voice_quality(
         _refuse(result, "low_signal_quality")
         return None
     # Imputing a feature from the PVQD training means makes the prediction
-    # experimental. So do the surplus-pole retry, which only 5 rated recordings took
-    # (#1128), the four-formant F4 refit, which none took (#1351), and a result that
+    # experimental. So do the surplus-pole retry, which only 5 rated recordings took,
+    # the four-formant F4 refit, which none took, and a result that
     # does not say whether it took them.
     formants = result.formants
     validated = (

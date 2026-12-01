@@ -80,7 +80,7 @@ test('on a phone Discard and Save sit at the foot of the viewport and the take l
 
 // At 1920 x 1080 the recap keeps the sidebar expanded (DESIGN-SHELL.md decision 6, collapsed from
 // Start until Stop), spans the page 64 px inside its margins, 16 px from the window's top and the
-// transport once rated, and Pitch through the take's plot takes the card's remaining height (#1298).
+// transport once rated, and Pitch through the take's plot takes the card's remaining height.
 test('at 1920 px the recap keeps the sidebar, spans the page and its plot takes the card height', async ({
   page,
 }) => {

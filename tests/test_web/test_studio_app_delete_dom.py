@@ -1,5 +1,5 @@
-"""Deleting from the Studio library behind the undo bar (#347, #906) and a Practice
-take with its record (#1275), driven through the booted shell by
+"""Deleting from the Studio library behind the undo bar and a Practice
+take with its record, driven through the booted shell by
 ``tests/web_golden/studio_app_delete.mjs``."""
 
 from __future__ import annotations

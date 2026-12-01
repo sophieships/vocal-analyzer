@@ -2,7 +2,7 @@ import { forgetLibraryScroll, showLibrary, showReading } from './library-scroll'
 import { studioLibrary } from './studio-library';
 
 /**
- * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>. Below
+ * Studio is two pages: the library at #studio and the reading at #studio/<id>. Below
  * 1024 px input.css hides the one not shown; from 1024 px the library stays as the reading's rail
  * (studio-reading.css). Returning to the library restores its scroll position from before the row
  * was opened (library-scroll.ts) and focuses `sessionId`'s row.

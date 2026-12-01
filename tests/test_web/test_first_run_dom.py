@@ -1,4 +1,4 @@
-"""Behavioral jsdom tests for first run (SETTINGS.md "First run", #1083 items 1-5).
+"""Behavioral jsdom tests for first run (SETTINGS.md "First run").
 
 ``tests/web_golden/first_run.mjs`` boots the real app shell against a fake installed server
 whose config has no goal profile chosen, drives each scenario's presses and reports what first

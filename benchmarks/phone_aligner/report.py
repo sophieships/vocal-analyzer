@@ -36,7 +36,7 @@ def _num(value: Any) -> str:
 
 def render(report: dict[str, Any]) -> str:
     lines = [
-        "# Phone aligner measurement (#1236)",
+        "# Phone aligner measurement",
         "",
         f"{report['utterances']} LibriSpeech test-clean utterances, {report['speakers']} speakers, "
         f"{report['audio_s']} s; {report['reference_pronunciations']} word tokens outside CMUdict "

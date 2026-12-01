@@ -28,7 +28,7 @@ def test_score_formant_track_penalizes_nan_values():
 
 
 def test_score_formant_track_normalizes_out_the_per_formant_magnitude_bias():
-    """Per-formant normalization removes the raw-Hz lower-ceiling bias (#432).
+    """Per-formant normalization removes the raw-Hz lower-ceiling bias.
 
     Two candidate analyses are compared frame-for-frame:
 
@@ -87,10 +87,10 @@ def test_score_formant_track_normalizes_out_the_per_formant_magnitude_bias():
 
 
 def test_score_formant_track_prefers_honest_nan_over_spurious_spike():
-    """A #421-shaped spurious finite spike must lose to an honest NaN frame.
+    """A spurious finite out-of-band spike must lose to an honest NaN frame.
 
     Candidate ``SPIKY`` has zero NaNs but fabricates one out-of-band F3
-    reading (14050.9 Hz — the observed #421 value — against a ~2.8 kHz
+    reading (14050.9 Hz — the observed out-of-band value — against a ~2.8 kHz
     track); candidate ``HONEST`` reports NaN for that same frame and is
     otherwise identical. With the NaN penalty rebalanced into the normalized
     regime (4.0 ~ a transient spike to ~2.4x the median), the spike's ~32-unit

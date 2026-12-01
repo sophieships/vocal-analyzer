@@ -22,7 +22,7 @@ it, or at the start of the first word when it opens the recording. Words the dif
 their hints for timing. When every word has a hint (the reading sends its row's span on each),
 the diff pairs a word only with a Whisper word in that row's reach, from the middle of the gap
 before the row to the middle of the gap after it, so a phrase said several times keeps each
-saying's times. Forced alignment (#1236) will replace this rule.
+saying's times. Forced alignment will replace this rule.
 
 A save (``apply_transcript_edit``) times the person's words against the Whisper words of the
 recording's stored edit, or else of its report (the client never sends them), and keeps the

@@ -11,7 +11,7 @@ The v1 storage layout intentionally treats enrollments as flat named
 blobs (no profile binding, no metadata beyond the embedding and a
 creation timestamp). Profile-aware references are a future concern.
 
-No default references ship with the project, per issue #104. A
+No default references ship with the project. A
 reference is always user-recorded, so the analyzer surfaces cosine
 similarity as a *descriptive tracking cue* — not a judgment of the
 voice against any population baseline.

@@ -1,5 +1,5 @@
 /*
- * Practice's microphone (SYSTEM-STATES.md §4 "Microphone"; #1084 item 2): Take settings'
+ * Practice's microphone (SYSTEM-STATES.md §4 "Microphone"): Take settings'
  * Microphone field, which names the microphone and chooses it once the browser shares device
  * names, with the input level under it while Practice is idle (the transport shows the same name and
  * level); the notice while the browser's own prompt is open; and the recovery page in place of the

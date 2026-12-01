@@ -1,5 +1,5 @@
-// jsdom harness for the Studio library's optimistic-delete reconciliation
-// (#347). It loads web/app/studio/studio-library.ts through tsx, backed by the
+// jsdom harness for the Studio library's optimistic-delete reconciliation.
+// It loads web/app/studio/studio-library.ts through tsx, backed by the
 // real HTTP application (whose read cache coalesces concurrent GETs, the layer
 // the reconciliation must not trust blindly) over a controllable fetch, then
 // drives the removeLocal → refresh sequence and asserts:
@@ -109,7 +109,7 @@ async function main() {
 
   // Phase 3: the reconciling refresh FAILS. The row must stay gone — a
   // transient failure keeps the (already-pruned) cache, it must not resurrect
-  // the deleted row. This is the exact #347 regression.
+  // the deleted row. This is the regression this phase guards.
   fetchImpl = async () => {
     throw new Error('network down');
   };

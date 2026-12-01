@@ -15,7 +15,7 @@ import { openFoldReading, readingFoldProblems, thirdScaleRevealProblems } from '
 import { restoreBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 // The phone fold is set on a 390 x 844 iPhone 13 Pro (STUDIO.md, "Fold target"). Each
-// case is the CSS viewport #1085 measured in the iOS 26.1 Simulator, the same in all 3 loads. In
+// case is the CSS viewport measured in the iOS 26.1 Simulator, the same in all 3 loads. In
 // the installed app the tab bar adds the 34 px home-indicator inset to its 84 px, which Playwright
 // cannot apply, so that viewport is the measured innerHeight less 34 px. Page zoom at 125 % applies
 // in the installed app as in Safari and divides the CSS viewport by 1.25 (390 / 1.25 = 312 px wide);
@@ -207,7 +207,7 @@ test('at phone width the Progress trend chart labels are at least 11 px', async 
 });
 
 // On desktop the page is one window tall and the chart takes the height the title, the controls and
-// the legend leave (PROGRESS.md, #1298): at 1920 x 1080 the frame's chart is 801 px.
+// the legend leave (PROGRESS.md): at 1920 x 1080 the frame's chart is 801 px.
 test('at desktop width the Progress chart takes the height the window leaves', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -272,8 +272,8 @@ test('at phone width the Progress Metric control keeps its four segments on one 
 });
 
 // At desktop width free practice is one column: the exercise's target block sits under the stage
-// from its left edge at the 45 rem reading measure (720 px; the stage is wider at 1280, #1298), and
-// names the goal band apart from this exercise's target (#954, X04).
+// from its left edge at the 45 rem reading measure (720 px; the stage is wider at 1280), and
+// names the goal band apart from this exercise's target (X04).
 test('at desktop width Practice is one column and names your band under the stage beside the exercise target', async ({
   page,
 }) => {
@@ -319,7 +319,7 @@ test('on an 844 px phone Start sits at the end of the first screen, above the ta
 });
 
 // The "Today's session" entry button carries the plan's title. At phone width with 200% text it
-// wraps inside the viewport; at desktop width it stays one line inside the exercise picker (#971).
+// wraps inside the viewport; at desktop width it stays one line inside the exercise picker.
 test("the Today's session entry wraps at phone width and 200% text and stays one line on a desktop", async ({
   page,
 }) => {
@@ -381,7 +381,7 @@ test('Tab draws a visible outline on the Practice exercise picker in forced colo
   await expect(face).toHaveCSS('outline-width', '2px');
 });
 
-// The phone fold (#1085): at the top of a reading, what must show above the player docked on the
+// The phone fold: at the top of a reading, what must show above the player docked on the
 // tab bar. The release's fixture runtime presents a saved report unchanged. Each fit below that
 // overruns is marked failing with its overrun, measured in Chromium, until the layout fits. The
 // 29 Oct 2026 frames put the recording's name, date and length on the page under a Back-only

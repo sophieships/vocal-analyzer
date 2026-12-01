@@ -92,7 +92,7 @@ def test_blessed_report_stays_inside_production_gates() -> None:
 
 
 def test_blessed_report_carries_correction_failure_provenance() -> None:
-    # #280: the shipped validation report must state how voice-quality
+    # The shipped validation report must state how voice-quality
     # correction-failed samples were handled. The blessed v3 run had zero
     # correction failures, but the provenance block must be present and explicit
     # so a re-bless that introduces failures cannot do so silently.

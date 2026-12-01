@@ -1,5 +1,5 @@
-"""Uploading files in Studio (#908) and the upload queue that follows every job
-(#1406), driven through the booted shell by ``tests/web_golden/studio_app_upload.mjs``."""
+"""Uploading files in Studio and the upload queue that follows every job,
+driven through the booted shell by ``tests/web_golden/studio_app_upload.mjs``."""
 
 from __future__ import annotations
 

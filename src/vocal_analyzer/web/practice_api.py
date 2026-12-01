@@ -95,7 +95,7 @@ async def create_practice_record(
     """Persist a lightweight practice-session summary (server stamps the time).
 
     Kept separate from analysis sessions so it stays out of the continuity
-    baseline / benchmarks (decision #10). A ``record_id`` already stored
+    baseline / benchmarks. A ``record_id`` already stored
     answers 200 with the stored row when the body matches it and 409
     ``practice_record_conflict`` when it does not. A ``record_id`` that was
     deleted answers 409 ``practice_record_deleted`` and writes nothing.

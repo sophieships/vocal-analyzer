@@ -1,4 +1,4 @@
-"""Environment overrides for the durable data and config roots (#567)."""
+"""Environment overrides for the durable data and config roots."""
 
 from pathlib import Path
 

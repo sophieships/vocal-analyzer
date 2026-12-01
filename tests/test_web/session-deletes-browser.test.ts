@@ -1,4 +1,4 @@
-// The Recordings list's delete over the browser build's store (#1275): a Practice take's analysis
+// The Recordings list's delete over the browser build's store: a Practice take's analysis
 // goes with its practice record, which leaves a tombstone; a recording Practice did not save
 // loses only itself. The installed build's requests are in tests/web_golden/studio_app_delete.mjs.
 import assert from 'node:assert/strict';

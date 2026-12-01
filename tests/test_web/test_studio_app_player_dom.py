@@ -1,4 +1,4 @@
-"""The reading's Player following its audio element's own play and pause (#1404), driven
+"""The reading's Player following its audio element's own play and pause, driven
 through the booted shell by ``tests/web_golden/studio_app_player.mjs``."""
 
 from __future__ import annotations
