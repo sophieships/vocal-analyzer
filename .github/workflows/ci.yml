@@ -196,7 +196,7 @@ jobs:
           VOCAL_REQUIRE_COMPARATORS: "1"
         run: >
           scripts/ci_heavy.sh uv run pytest
-          -m "not regression and not performance"
+          -m "not performance"
           -n 4
           --dist loadgroup
           --cov
@@ -215,7 +215,7 @@ jobs:
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
           scripts/ci_heavy.sh uv run pytest
-          -m "not regression and not performance${{ needs.changes.outputs.ui == 'false' && ' and not frontend' || '' }}"
+          -m "not performance${{ needs.changes.outputs.ui == 'false' && ' and not frontend' || '' }}"
           -n ${{ runner.os == 'macOS' && 'auto' || '4' }}
           --maxprocesses 8
           --dist loadgroup
