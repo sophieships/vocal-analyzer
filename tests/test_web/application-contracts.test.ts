@@ -203,72 +203,70 @@ test('SSE tolerates keepalives, bounds reconnects and validates terminal identit
   assert.deepEqual(events, ['progress', 'reconnecting', 'error']);
   assert.equal(source.closed, true);
 });
-test(
-  'HTTP adapter consumes actual FastAPI Studio payloads',
-  { skip: !process.env.VA_HTTP_FIXTURE },
-  async () => {
-    const fixture = JSON.parse(readFileSync(process.env.VA_HTTP_FIXTURE!, 'utf8')) as {
-      jobId: string;
-      responses: Record<string, string>;
-      liveMessages: unknown[];
-    };
-    const calls: string[] = [];
-    const app = createHttpApplication(
-      httpEnvironment(async (input, init) => {
-        const path = String(input);
-        calls.push(path);
-        if (init?.method === 'HEAD') return new Response(null);
-        if (path === '/api/v1/jobs' && init?.method === 'POST') {
-          const form = init.body as FormData;
-          assert.equal(form.get('model'), 'small');
-          assert.ok(form.get('file') instanceof File);
-          return Response.json({ job_id: fixture.jobId });
-        }
-        assert.ok(path in fixture.responses, path);
-        return new Response(fixture.responses[path]);
-      })
-    );
-    const config = await app.getConfig();
-    assert.ok(config.analysis_settings);
-    await app.getProfiles();
-    await app.getPreferences();
-    const accepted = await app.startAnalysis(new File(['RIFF'], 'voice.wav'), { model: 'small' });
-    assert.equal(accepted.job_id, fixture.jobId);
-    const job = await app.getJob(accepted.job_id);
-    assert.equal(job.status, 'done');
-    const session = await app.getSession(fixture.jobId);
-    assert.ok(session.result);
-    assert.ok(session.result.analysis.pitch.mean > 0);
-    assert.ok((await app.listSessions()).items.some((item) => item.id === fixture.jobId));
-    assert.equal(
-      (await app.sessionAudio(fixture.jobId)).url,
-      `/api/v1/sessions/${fixture.jobId}/audio`
-    );
-    const frames = fixture.responses[`/api/v1/jobs/${fixture.jobId}/events`]
-      .split('\n\n')
-      .filter(Boolean);
-    const progress = frames.find((frame) => frame.startsWith('event: snapshot'))!;
-    validate('JobProgress', JSON.parse(progress.split('data: ')[1]));
-    assert.ok(calls.length >= 8);
-    const socket = {
-      readyState: 1,
-      onopen: null,
-      onmessage: null,
-      onclose: null,
-      onerror: null,
-      send() {},
-      close(this: { readyState: number }) {
-        this.readyState = 3;
-      },
-    } as unknown as WebSocket;
-    const live = createHttpApplication({ ...httpEnvironment(), webSocket: () => socket });
-    const events: string[] = [];
-    live.startLive({}, (event) => events.push(event.type));
-    for (const frame of fixture.liveMessages)
-      socket.onmessage!(new MessageEvent('message', { data: JSON.stringify(frame) }));
-    assert.deepEqual(events, ['started', 'discarded']);
-  }
-);
+test('HTTP adapter consumes actual FastAPI Studio payloads', {
+  skip: !process.env.VA_HTTP_FIXTURE,
+}, async () => {
+  const fixture = JSON.parse(readFileSync(process.env.VA_HTTP_FIXTURE!, 'utf8')) as {
+    jobId: string;
+    responses: Record<string, string>;
+    liveMessages: unknown[];
+  };
+  const calls: string[] = [];
+  const app = createHttpApplication(
+    httpEnvironment(async (input, init) => {
+      const path = String(input);
+      calls.push(path);
+      if (init?.method === 'HEAD') return new Response(null);
+      if (path === '/api/v1/jobs' && init?.method === 'POST') {
+        const form = init.body as FormData;
+        assert.equal(form.get('model'), 'small');
+        assert.ok(form.get('file') instanceof File);
+        return Response.json({ job_id: fixture.jobId });
+      }
+      assert.ok(path in fixture.responses, path);
+      return new Response(fixture.responses[path]);
+    })
+  );
+  const config = await app.getConfig();
+  assert.ok(config.analysis_settings);
+  await app.getProfiles();
+  await app.getPreferences();
+  const accepted = await app.startAnalysis(new File(['RIFF'], 'voice.wav'), { model: 'small' });
+  assert.equal(accepted.job_id, fixture.jobId);
+  const job = await app.getJob(accepted.job_id);
+  assert.equal(job.status, 'done');
+  const session = await app.getSession(fixture.jobId);
+  assert.ok(session.result);
+  assert.ok(session.result.analysis.pitch.mean > 0);
+  assert.ok((await app.listSessions()).items.some((item) => item.id === fixture.jobId));
+  assert.equal(
+    (await app.sessionAudio(fixture.jobId)).url,
+    `/api/v1/sessions/${fixture.jobId}/audio`
+  );
+  const frames = fixture.responses[`/api/v1/jobs/${fixture.jobId}/events`]
+    .split('\n\n')
+    .filter(Boolean);
+  const progress = frames.find((frame) => frame.startsWith('event: snapshot'))!;
+  validate('JobProgress', JSON.parse(progress.split('data: ')[1]));
+  assert.ok(calls.length >= 8);
+  const socket = {
+    readyState: 1,
+    onopen: null,
+    onmessage: null,
+    onclose: null,
+    onerror: null,
+    send() {},
+    close(this: { readyState: number }) {
+      this.readyState = 3;
+    },
+  } as unknown as WebSocket;
+  const live = createHttpApplication({ ...httpEnvironment(), webSocket: () => socket });
+  const events: string[] = [];
+  live.startLive({}, (event) => events.push(event.type));
+  for (const frame of fixture.liveMessages)
+    socket.onmessage!(new MessageEvent('message', { data: JSON.stringify(frame) }));
+  assert.deepEqual(events, ['started', 'discarded']);
+});
 
 test('live operations preserve authenticated handshake, controls and invalid-message errors', () => {
   const sent: (string | ArrayBuffer)[] = [];
