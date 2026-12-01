@@ -9,7 +9,9 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
 
 ## Evidence tiers
 
-Metric-key tables are checked against `summaries/evidence_tiers.py` in CI.
+The metric-key tables list the tiers recorded in `summaries/evidence_tiers.py`; CI checks that
+registry against the generated benchmark reports, and keeping these tables in step with it is a
+manual step.
 Evidence reflects the documented corpus scope, never tolerance membership.
 
 ### Externally anchored
@@ -46,16 +48,18 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 - Pitch has an instrumental anchor on the CMU ARCTIC bdl, jmk and slt
   speakers: the 0.95 release recordings are scored against an F0 track derived
   from the electroglottograph channel of the 32 kHz originals, with frames
-  masked where the two EGG estimates disagree. bdl and slt are the speakers
-  of the public-seed continuity rows, so those recordings now have a
-  reference without changing their audio.
+  masked where the two EGG estimates disagree. The eight public-seed
+  continuity rows from bdl and slt are among the scored utterances, so those
+  recordings now have a reference without changing their audio; the
+  public-seed rows from clb and rms have none.
 - Pitch on high and gliding voices has an EGG anchor in the Saarbrücken Voice
   Database (`svd-egg`, exploratory, no baseline): 919 /a i u/ rows at high
-  pitch and as low-high-low glides from 233 healthy speakers balanced by sex
-  and age band, scored against an F0 track derived from the paired EGG
-  channel. One run on 8 Nov 2026: octave errors on 0.31% of high-vowel frames
-  (95% interval 0.04 to 0.67%; women 0.14%, men 0.47%) and 0.63% of glide
-  frames. Details in `benchmarks/validation/SVD_EGG.md`.
+  pitch and as low-high-low glides from 233 healthy speakers sampled by sex
+  and age band (at most 50 per cell, so the cells differ in size), scored
+  against an F0 track derived from the paired EGG channel. One run on 8 Nov
+  2026: octave errors on 0.31% of the high-vowel frames both tracks voiced
+  (95% interval 0.04 to 0.67%; women 0.14%, men 0.47%) and 0.63% of those
+  glide frames. Details in `benchmarks/validation/SVD_EGG.md`.
 - The [Hillenbrand 1995 report](../benchmarks/validation/HILLENBRAND.md) is a
   research-local natural-speech formant comparison. It compares saved F1–F4
   medians with human-edited steady-state references on 1,668 /hVd/ tokens from
@@ -206,9 +210,12 @@ differentiated glottal flow (#189).
 
 | Metric key | Evidence tier |
 | --- | --- |
+| `resonance_f1_f3` | experimental |
 | `speaker_similarity` | experimental |
 
-- Speaker similarity is a user-enrolled tracking cue, not speaker verification.
+- Speaker similarity is a tracking cue, not speaker verification: Progress compares
+  each recording with the earliest compatible saved recording, and installed analysis
+  can compare with a reference the user enrolls.
   It is surfaced as experimental because it depends on an optional neural
   embedding model and a user-provided reference, not on the acoustic benchmark
   lanes that anchor pitch and formants.
@@ -274,13 +281,13 @@ HNR, H1-H2 and corrected voice-quality measures, CPPS, jitter, shimmer, LTAS
 measures and whole-recording plus per-vowel formant summaries. Per-vowel features
 never replace whole-recording fields. Missing acoustic fields are `NaN` and imputed
 from training-set means; a feature column missing from the whole training split is
-rejected, and rows without a human label are dropped.
+rejected, and so is a training table with any row missing its human ratings.
 
 Every split that estimates generalization is grouped by speaker (or the closest
-identifier), so no speaker is in both training and held-out rows. Reports name the
-grouping key, random seed, targets and rating scale, speaker and recording counts,
-R2 and MAE with bootstrap confidence intervals, and any pre-registered bless
-thresholds. A model reaches the externally validated perception tier only when it is
+identifier), so no speaker is in both training and held-out rows. Reports give the
+target names, the corpus and held-out file counts, the cross-validation groups, R2 and
+MAE with bootstrap confidence intervals, and the bless thresholds; the PVQD training
+code groups by PVQD file ID and uses random seed 0 by default. A model reaches the externally validated perception tier only when it is
 pinned to a registry baseline trained and scored on an external human-rated corpus,
 with clean provenance and a fresh-run compare gate.
 
@@ -291,8 +298,9 @@ Method changes that move stored numbers or an evidence tier are listed in
 
 ## No-change repeatability
 
-`make bench-no-change` measures how far each displayed metric moves between recordings of a
-voice that did not change. The standard error of measurement (SEM) is the within-speaker SD;
+`make bench-no-change` measures how far the metrics listed in `benchmarks/no_change.py` move
+between recordings of a voice that did not change. The standard error of measurement (SEM) is
+the pooled within-group SD, where a group is one speaker's recordings in one stratum;
 MDC95 = 1.96 · √2 · SEM is the difference two recordings of an unchanged voice exceed 5 % of
 the time. A pair whose true change is MDC95 exceeds it only half the time, and exceeding it
 80 % of the time takes a true change of 1.43 × MDC95.
@@ -332,7 +340,7 @@ center-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
 (`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
 (`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
 plausibility bands and identity-continuity weight and tolerance
-(`engine/formant_analysis.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
+(`engine/formant_scoring.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
 `FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction and minimum
 clipping run (`engine/quality.py`: `CLIPPING_WARNING_FRACTION`, `_MIN_CLIP_RUN_US`).
 

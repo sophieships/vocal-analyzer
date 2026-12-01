@@ -16,9 +16,9 @@ Speaker similarity needs the speaker model. In the browser version, install it o
 
 ## What you see
 
-The reading doesn't show a speaker-similarity cell.
+An ordinary reading has no speaker-similarity cell. A recording analyzed against an enrolled reference (below) shows its value under **All measurements**.
 
-On **Progress**, once two or more recordings have been analyzed with the speaker model, the trend's **Metric** control offers **Similarity**. It plots voice similarity for each recording, compared with your earliest saved recording that used the same version of the model. The first point is always 1.00, because it is compared with itself. The caption under the chart ends **Higher means more alike; it is not a gender score.**
+On **Progress**, once two or more recordings have been analyzed with the speaker model, the trend's **Metric** control offers **Similarity**. It plots voice similarity for each recording, compared with your earliest saved recording that used the same version of the model. The earliest recording's own point is 1.00, because it is compared with itself; a **Range** that starts after it leaves that point out. The caption under the chart ends **Higher means more alike; it is not a gender score.**
 
 In the installed app you can also compare one analysis with a recording you choose. Enroll that recording under Settings → **Analysis defaults** → **Speaker references**: type a name, press **Choose audio file** and pick the recording, whose name then shows beside the button, and press **Enroll**. Enrolling needs the speaker model. Name the reference when you analyze from the command line. The browser version has no **Speaker references** in Settings, because it has no control yet that names a reference for an analysis or for **Progress**. References already enrolled in this browser stay stored and go into backups. A reference keeps only the model's description of the voice, not the recording.
 

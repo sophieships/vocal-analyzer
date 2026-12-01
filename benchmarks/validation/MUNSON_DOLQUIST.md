@@ -21,8 +21,8 @@ raised-formants column has the highest mean F0 (142.6 Hz against 130.8 Hz unmodi
 138.1 Hz raised F0). On the same speaker's sentence, B's F0 over Y's is 1.00 in the workbook
 (median of 11 pairs) and 0.999 in our pitch median (12 pairs), and B's over Z's is 1.10 in
 both (11 pairs), while B's formant dispersion is 1.05 times Y's. The report's perturbation
-contrasts therefore compare conditions that differ in one factor: A over X, Z over X, Y over A
-(F0) and B over Y (formants, with F0 raised in both).
+contrasts therefore compare conditions that differ in one factor: A over X, Y over X and Y over A
+(F0), and Z over X and B over Y (formants; F0 is raised in both B and Y).
 
 Three values are committed: the workbook's SHA256, one SHA256 over the OSF listing's
 (name, sha256, size) for the 242 WAVs, and one SHA256 over the joined stimulus rows. On first

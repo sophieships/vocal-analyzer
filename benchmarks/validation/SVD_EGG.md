@@ -68,8 +68,8 @@ One run on 8 Nov 2026 (`20261108T204231Z-dd5b301cd`, clean tree, Mac): 919 of 91
 no failures, 104 s wall. The analyzer's octave errors are rare on both high vowels and glides.
 Gross errors are almost all octave errors.
 
-- High vowels: octave-error rate 0.31% of 64,052 frames (95% interval 0.04 to 0.67%), 0.14%
-  for women and 0.47% for men. The largest cell is men aged 18-29 at 1.33% (0.00 to 3.23%,
+- High vowels: octave-error rate 0.31% (95% interval 0.04 to 0.67%), 0.14% for women and 0.47%
+  for men, over the frames both tracks call voiced among 64,052 scored frames. The largest cell is men aged 18-29 at 1.33% (0.00 to 3.23%,
   95 rows from 40 sessions). Seven of the ten sex and age cells have no octave error.
 - Glides: octave-error rate 0.63% (0.18 to 1.20%) over 417 rows, highest on /i/ at 1.02%.
 - V/UV agreement on unmasked frames is at least 99.78% in every class and sex. The reference

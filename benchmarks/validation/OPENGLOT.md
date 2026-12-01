@@ -53,9 +53,9 @@ second channel swings by tens of decibels of flow-domain H1–H2 as F0 changes
 (see the results below), which a glottal source cannot do, so III stays out
 of the agreement table and the pooled rows.
 
-H1*–A3* is not scored. The Iseli correction removes F1 to F3 and leaves the
-boost from F4 and higher formants, so corrected H1*–A3* and the source's
-H1–A3 differ by that residual even when the harmonics are read correctly.
+H1*–A3* is not scored. The Iseli correction removes F1 and F2 from H1 and F1 to F3 from A3,
+and leaves the boost from the other formants, so corrected H1*–A3* and the
+source's H1–A3 differ by that residual even when the harmonics are read correctly.
 In repository I the benchmark's Burg call (4 kHz ceiling, five formants)
 also labels F2 as F3 on the 100 Hz clips, so A3 is read near F2. Scoring
 H1*–A3* needs the known vocal tract to remove the residual.

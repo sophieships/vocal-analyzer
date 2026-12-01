@@ -48,12 +48,13 @@ results and speaker enrollments as sensitive.
   `POST /api/v1/jobs/{job_id}/analyze` stamps the same provenance. Uploads accept `.wav`, `.mp3`,
   `.aif`, `.aiff`, `.flac` and `.m4a` (any case); `.m4a` needs ffmpeg. Other suffixes return
   `422 validation_failed`. Uploads, including
-  speaker references, are capped at 500 MB and return `413 upload_too_large` above that.
+  speaker references, are capped at 500 MiB (524,288,000 bytes) and return `413 upload_too_large`
+  above that.
 - `GET /api/v1/sessions` and `GET /api/v1/sessions/{session_id}` list and read completed sessions;
   `DELETE /api/v1/sessions/{session_id}` removes the job record and its artifacts.
 - `GET /api/v1/jobs/{job_id}/audio` and `GET /api/v1/sessions/{session_id}/audio` take their content
-  type from the suffix allowlist. Completed analyses and finalized live takes play inline; pending
-  or errored jobs and other suffixes are served as `application/octet-stream` attachments. Both
+  type from the suffix allowlist. Completed analyses (`done`) and held live takes play inline; jobs
+  in any other status and other suffixes are served as `application/octet-stream` attachments. Both
   send `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff` and support byte
   ranges.
 - `POST /api/v1/references` enrolls a speaker reference and stores its embedding and provenance,
@@ -62,10 +63,12 @@ results and speaker enrollments as sensitive.
   `422 validation_failed`; a failed model run returns `503 neural_unavailable`. When the WeSpeaker
   model is available, completed sessions also store a private embedding sidecar.
   `GET /api/v1/sessions/similarity-trajectory?reference=earliest` (or an enrolled name) returns
-  cosine scores against that reference within the newest usable model cohort, skipping and counting
-  sessions whose sidecars are absent, malformed or from another model. Raw embeddings are never
-  returned.
-- Completed sessions are never deleted automatically. Errored analyses are deleted with their audio
+  cosine scores against that reference among sessions embedded by the current speaker model; a
+  reference enrolled with another model returns `409 embedding_model_mismatch`. A missing sidecar
+  is recomputed first, and sessions whose sidecars are still absent, or are malformed or from
+  another model, are skipped and counted. Raw embeddings are never returned.
+- Completed sessions are never deleted by the retention or watchdog sweeps; a completed rerun
+  replaces the session it re-analyzed. Errored analyses are deleted with their audio
   once they have been errored for `errored_job_retention_days` (default 14; `0` disables it); the
   server checks at startup and every 24 hours. An analysis with no progress for 30 minutes, or one
   still running when the server restarts, becomes errored. An unsaved held Practice take is deleted
@@ -80,16 +83,19 @@ catalog and boundary text before any analysis exists. What each tier claims is i
 
 `GET /api/v1/config` includes `analysis_settings`, the resolved submission fields (engine defaults
 plus saved profile, `pitch_floor`, `pitch_ceiling`, `formant_mode`, `sibilant_method` and the Whisper
-model/backend). `PUT /api/v1/config` accepts those four analysis defaults; a pitch range outside the
-engine bounds or with the ceiling not above the floor returns `422 config_validation`, and
-`formant_mode` is `whole` or `both`, never `per_vowel` alone. A jobs request that omits a field uses
-the engine default, not the saved one. Results record the `analysis_settings` they ran with; older
+model/backend). `PUT /api/v1/config` accepts those four analysis defaults; a pitch value outside the
+engine bounds returns `422 validation_failed`, a ceiling not above the floor returns
+`422 config_validation`, and
+`formant_mode` is `whole` or `both`, never `per_vowel` alone. A jobs request that omits a pitch bound, the
+formant mode or the sibilant method uses the engine default, not the saved one; an omitted goal
+profile, Whisper model or backend uses the saved one. Results record the `analysis_settings` they ran with; older
 results may lack them.
 
 ## Practice records
 
-- `POST /api/v1/practice-records` creates a record. Its `record_id` is required and must be the
-  lowercase UUID the take got at Start; a missing or different id answers 422. Records the
+- `POST /api/v1/practice-records` creates a record. Its `record_id` is required and must be a
+  lowercase UUID, which clients take from the id the take got at Start; a missing or malformed
+  id answers 422 (the server does not check it against Start). Records the
   installed app stored earlier under 12 hex characters still list and delete. A `record_id`
   already stored returns 200 with
   the stored row when the body carries the same take and `409 practice_record_conflict` when it
@@ -103,11 +109,12 @@ results may lack them.
   `migrate --rebuild-index` keeps it. A record copied from `practice_records.json` with a
   `session_id` gives that analysis the record's id when the analysis has none.
 - Practice records and the ids of deleted records live in `practice.db` in the data directory. The
-  first request after the server starts copies the records and deleted ids from the files older
-  versions wrote, `practice_records.json` and `practice_deleted_ids.json`, and never writes those
-  files. While either file cannot be read, `GET`, `POST /api/v1/practice-records` and
-  `DELETE /api/v1/practice-records/{record_id}` return `503 practice_history_unreadable` with the
-  file name, copy nothing, and copy it on the next request after the file is restored.
+  first time a server process opens it, at startup, it copies the records and deleted ids from the
+  files older versions wrote, `practice_records.json` and `practice_deleted_ids.json`, and never
+  writes those files. While either file cannot be read, the server does not start and logs the
+  file name; a file that becomes unreadable after startup makes `GET`,
+  `POST /api/v1/practice-records` and `DELETE /api/v1/practice-records/{record_id}` return
+  `503 practice_history_unreadable` with the file name and copy nothing until it is restored.
 
 ## Preferences
 

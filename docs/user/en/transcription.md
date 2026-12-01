@@ -11,7 +11,7 @@ The installed app can transcribe a recording with Whisper, a speech-recognition 
 
 ## What it adds
 
-When transcription is installed, the server transcribes every analysis before measuring it. The result then has:
+When transcription is installed, the server transcribes each analysis before measuring it; a re-analysis with [your corrected words](/docs/first-result#correct-the-words) uses those words instead. The result then has:
 
 - a **Transcript** in the reading, one row per phrase with its share inside your pitch band, and words on the **Timeline**;
 - the **Word-gated** option for sibilant analysis (Settings → **Analysis defaults**), which measures only inside words whose spelling suggests an /s/ or /z/.
@@ -30,7 +30,7 @@ Settings → **Analysis defaults** → **Transcription** chooses the model size 
 
 The first analysis with a given model size downloads it from Hugging Face: about 75 MB for `tiny`, 140 MB for `base`, 460 MB for `small` and 1.5 GB for `medium`. Later analyses load the downloaded copy without contacting the internet, so transcription works offline once the model is downloaded. `vocal-analyzer doctor` says whether the model size chosen in Settings is downloaded. The download sends none of your audio: transcription runs on the computer that runs Vocal Analyzer, the same one that measures your voice.
 
-Models are kept in the Hugging Face cache: `$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`. In Docker this is `/cache/huggingface/hub` in the `vocal-cache` volume, so the download happens once per volume.
+Models are kept in the Hugging Face cache: `$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `$XDG_CACHE_HOME/huggingface/hub`, else `~/.cache/huggingface/hub`. In Docker this is `/cache/huggingface/hub` in the `vocal-cache` volume, so the download happens once per volume.
 
 To download ahead of time, for example before going offline, run `uv run vocal-analyzer warm-whisper --model small`, or `make warm-whisper MODEL=small` for Docker.
 

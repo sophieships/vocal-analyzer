@@ -21,8 +21,9 @@ group, which the target installs.
   measures it: preprocessed, an adaptive pitch track, `measure_resonance_scale` on that track,
   and `estimate_snr_db` on the track's voiced frames (the SNR the analysis saves). Changes are
   100 × the natural log of the scale after over the scale before. A recording with at least
-  300 usable frames also keeps its cost curve: the mean over frames of the engine's
-  `frame_costs` at each of the 49 shifts, whose arg-min the scale is. It is kept when the
+  300 usable frames also keeps its cost curve: the sum over frames of the engine's
+  `frame_costs` at each of the 49 shifts, whose minimum, refined with a parabola, gives the
+  scale. It is kept when the
   scale is withheld too. When the engine withholds the scale for a competing minimum
   (`competing_scale_minimum`), the record also keeps `unruled`: the engine's fit of the same
   frames with that rule off (`fit_resonance_scale(..., min_margin=0.0)`).
@@ -75,8 +76,8 @@ The checks:
    fewest errors. The engine does not use it.
 6. **Narrow content.** All usable frames of the run (no frame cap) are read once; each frame's
    best template at the full fit is taken from `frame_costs`. For m = 1, 2, 4, 8, 16 and 32, 12
-   times per speaker, m of the templates in use are drawn and the fit is restricted to the frames
-   assigned to them. A draw is kept when the engine would give that restricted fit an estimate
+   times per speaker, m of the templates in use (all of them when fewer than m are in use) are drawn
+   and the fit is restricted to the frames assigned to them. A draw is kept when the engine would give that restricted fit an estimate
    (300 frames or more, minimum inside the shift range, variety at least 6.5, margin at least
    0.3). Each kept draw is
    compared with two controls of the same frame count: m runs of consecutive usable voiced frames
@@ -303,7 +304,8 @@ Reading:
   of 0.004, and competitor distances of 6, 8 and 12 bins give the same table), so a threshold
   in that range is shown to cost nothing on them and is not calibrated by them. The statistic
   sees strict minima only: it keeps a curve whose second-best region is a shoulder, and one
-  very high cost elsewhere on the curve lowers every margin.
+  very high cost elsewhere on the curve lowers the margin of every curve that has a competing
+  minimum (a curve without one keeps a margin of 1.0).
 - With the envelope fixed, a pitch change moves the scale by at most 1.5 % when the imposed
   median F0 is 150 to 438 Hz, the highest tested, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
   source moves it by at most 1.5 %.

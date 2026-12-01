@@ -3,8 +3,10 @@
 The benchmark harness is local-first. It downloads benchmark corpora, normalizes the inputs,
 generates deterministic edge controls for the public seed suite, runs the analyzer in batch, and
 writes structured artifacts plus an append-only history log. What each suite's results do and do
-not show is in [docs/validation.md](docs/validation.md); the current blessed baseline for each
-suite is in `benchmarks/baselines/registry.json`, which is the authority for baseline names.
+not show is in [docs/validation.md](docs/validation.md); the current blessed baseline of each
+suite that has one is in `benchmarks/baselines/registry.json`, which is the authority for
+baseline names. Exploratory suites such as `svd-egg` and `vctk-continuity` have no registry
+baseline.
 
 Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
 [Corridor Legs](#corridor-legs) · [Compare and bless](#compare-and-bless) ·
@@ -16,15 +18,16 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
 
 ## Layout
 
-- `benchmarks/manifest_*.py`: one corpus definition per suite; `benchmarks/suites.py` holds the
-  suite registry, lane classification, subset filtering and baseline roots.
+- `benchmarks/manifest_*.py`: the corpus definitions (`vctk-continuity` builds its manifest in
+  `benchmarks/validation/vctk.py`); `benchmarks/suites.py` holds the suite names, subset
+  filtering and baseline roots, and `benchmarks/models.py` classifies each suite's license lane.
 - `download.py`, `normalize.py` (mono, downsampled to the 16 kHz analysis rate), `controls.py`, `run.py`: the pipeline stages.
 - `compare.py` (stability, bless, compare), `validation_report.py`,
   `history.py`, `baseline_audit.py` (`make bench-audit`), `baseline_delta.py`.
 - `repeatability.py`: headline-metric spread across re-encodes of the public corpus, the evidence
   for [the band-edge tolerance](docs/design/band-edge-tolerance.md) (`make bench-repeatability`).
-- `no_change.py`: SEM and MDC95 per displayed metric from recordings of unchanged voices, by
-  stratum ([benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md), `make bench-no-change`).
+- `no_change.py`: SEM and MDC95 for the metrics listed in its `METRICS`, from recordings of
+  unchanged voices, by stratum ([benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md), `make bench-no-change`).
 - `neural_pitch.py`: SwiftF0 pitch candidate ([benchmarks/NEURAL_PITCH.md](benchmarks/NEURAL_PITCH.md)).
 - `resonance_scale/`: trains the resonance scale templates and builds their held-out
   no-change strata ([benchmarks/RESONANCE_SCALE.md](benchmarks/RESONANCE_SCALE.md),
@@ -58,8 +61,9 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
 
 Local working data lives under `benchmarks/.cache/{downloads,corpus,normalized}/`,
 `benchmarks/.artifacts/runs/<timestamp>-<shortsha>/` and
-`benchmarks/.artifacts/history/history.jsonl`. Installed wheels write it under the platform user
-data directory; `VOCAL_ANALYZER_ARTIFACTS_DIR` overrides the output root, and
+`benchmarks/.artifacts/history/history.jsonl`. Installed wheels keep downloads, corpora and
+normalized audio under the platform user cache directory and run artifacts and history under the
+platform user data directory; `VOCAL_ANALYZER_ARTIFACTS_DIR` overrides the output root, and
 `VOCAL_ANALYZER_RUNS_DIR` and `VOCAL_ANALYZER_HISTORY_DIR` override single directories.
 
 Public baselines are committed under `benchmarks/baselines/public/<baseline-name>/`; private
@@ -72,9 +76,9 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
 - `public-open`: CMU ARCTIC and Thorsten rows whose archive metadata permits commercial use and
   redistribution.
 - `sustained-vowel`: 10 sustained-vowel anchors for formant checks.
-- `gold-standard`: rows with manifest-level expected values: PTDB-TUG pitch, CMU ARCTIC EGG pitch,
-  SpAA-LAB formants,
-  synthetic KlattGrid formants and synthetic voice-quality seeded-noise checks (see
+- `gold-standard`: rows with manifest-level expected values (PTDB-TUG pitch, CMU ARCTIC EGG pitch,
+  SpAA-LAB formants and synthetic KlattGrid formants) and synthetic voice-quality seeded-noise
+  rows checked by relations between their results instead of expected values (see
   [benchmarks/GOLD_STANDARD.md](benchmarks/GOLD_STANDARD.md)).
 - `klattwerk-anchors`: 96 exact-target synthetic cascade vowels from klattwerk 0.2.1 (MIT), pinned
   by Git commit in the dev-only `anchors` group, which `make sync` leaves out; with read access to
@@ -119,7 +123,7 @@ uv run python -m benchmarks.normalize --suite <suite>
 uv run python -m benchmarks.controls                                    # public-seed edge controls
 uv run python -m benchmarks.run --suite <suite> [--subset smoke|robustness]
 uv run python -m benchmarks.history --limit 10
-VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression             # opt-in pytest wrappers
+make bench-compare SUITE=<suite>                                        # full run and registry compare
 ```
 
 ## Corridor Legs
@@ -174,7 +178,7 @@ manual. Name the baseline `<suite>-v<N+1>-<change>` (for example
 `sustained-vowel-v20-<change>`), never an earlier name such as `public-seed-v1`.
 
 1. Commit every change, including control warning expectations in
-   `benchmarks/controls.py` (they are evaluated at compare time), and run the suite with
+   `benchmarks/control_warnings.py` (they are evaluated at compare time), and run the suite with
    `--subset all` from that clean commit.
 2. Compare the run with the current baseline and review it by metric family. Pitch,
    whole-recording formants, HNR, CPPS and raw H1-H2 should not move unless the change
@@ -182,9 +186,9 @@ manual. Name the baseline `<suite>-v<N+1>-<change>` (for example
 3. `uv run python -m benchmarks.compare bless <run> <new-name> --suite <suite>`.
    A corridor-on run gets its own name; `bless` refuses to overwrite the other leg.
 4. `uv run python -m benchmarks.compare against-baseline <run> <new-name> --suite <suite>`.
-   This rewrites the run's `comparison.json` as a passing comparison against the new
-   name; `make bench-audit` rejects a bundle whose comparison failed, and the first
-   bless copied the failing comparison against the old baseline.
+   This rewrites the run's `comparison.json` as a comparison against the new name; check
+   that it passed. `make bench-audit` rejects a bundle whose comparison failed, and the
+   first bless copied whatever comparison the run held, the one against the old baseline.
 5. `uv run python -m benchmarks.validation_report <run>`, then bless again with
    `--force` so the bundle carries the passing comparison and both validation reports.
 6. Point the suite's key in `benchmarks/baselines/registry.json` at the new name.
@@ -215,14 +219,15 @@ State in the pull request:
 
 ## Local Heavy Runs vs. Hosted Smoke
 
-`VOCAL_ANALYZER_RUN_REGRESSION=1` is only for local heavy runs: it enables the pytest wrappers
-that run full suites and may download corpora. Hosted CI does not set it. PR CI runs the
+Full-suite runs are local: the `benchmarks.run` commands and the `make bench-*` targets, which
+may download corpora. A ready PR that changes the engine or the benchmarks runs the
 `public-seed` smoke subset against its registry baseline. The weekly
 `.github/workflows/benchmark-baselines.yml` runs `gold-standard`, `sustained-vowel` (corridor off
 and on) and the `public-seed` robustness subset. The network-dependent PVQD fresh-run comparison
 runs weekly and on manual dispatch of the `PVQD Pilot Baseline` workflow; it skips `pitch.mean`
-for `pvqd-pt085-enss`, which differs between macOS and Linux (`BASELINE_METRIC_EXEMPTIONS` in
-`src/vocal_analyzer/benchmark_reader/tolerances.py`). Local runs remain the primary gate.
+for `pvqd-pt085-enss`, which differed between macOS and Linux before production preprocessing
+(`BASELINE_METRIC_EXEMPTIONS` in `src/vocal_analyzer/benchmark_reader/tolerances.py`). Run the
+affected full suites locally when reviewing a benchmark change; the merge gate is `CI success`.
 
 ## Artifacts and baseline policy
 
@@ -238,10 +243,11 @@ counts and artifact directory.
   audio are never committed.
 - Review comparison output before changing tolerances or baselines, and rebless in a dedicated
   commit.
-- `METRIC_TOLERANCES` in `src/vocal_analyzer/benchmark_reader/tolerances.py` is the one tolerance table; baseline
-  comparison, validation reports and the browser parity gate (`spikes/praat_browser/compare.py`)
-  all read it. A metric's allowed delta is the larger of its absolute term and its relative term
-  times the baseline value. `voice_quality.alpha_ratio_db` and `voice_quality.hammarberg_index_db`
+- `METRIC_TOLERANCES` in `src/vocal_analyzer/benchmark_reader/tolerances.py` is the shared tolerance
+  table. The browser parity gate (`spikes/praat_browser/compare.py`) reads it as it is; baseline
+  comparison and validation reports lay the suite overrides from `suite_metric_tolerances` over it.
+  A metric's allowed delta is the larger of its absolute term and its relative term times the
+  absolute baseline value. `voice_quality.alpha_ratio_db` and `voice_quality.hammarberg_index_db`
   use 1.0 dB and 0.1, as H1-H2 and H1-A3 do; `voice_quality.spectral_slope_db_per_oct` uses
   2.0 dB/oct and 0.1, as CPPS uses 2.0 dB and 0.1.
 - Gold-standard comparisons check `metadata.expected_values` and emit `gold_standard_deviation`

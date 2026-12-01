@@ -29,7 +29,7 @@ Under the profile, **Pitch**, **Resonance** and **Expressiveness** each have a b
 
 Resonance bands are entered in the unit Display uses, Hz or cm. **Tracking only** has no bands to edit.
 
-Each change saves as you make it.
+Choosing a profile saves at once. A band edit saves when you finish it, and a reset saves when its **Undo reset** bar closes.
 
 ## Your older recordings
 

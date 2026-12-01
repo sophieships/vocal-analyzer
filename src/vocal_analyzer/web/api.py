@@ -68,11 +68,11 @@ async def health(request: Request) -> dict[str, str | bool]:
 async def auth_status(request: Request) -> JSONResponse:
     """Report whether this server requires the shared-secret access key.
 
-    The bundled UI reads this on boot to decide whether to prompt for (and
-    attach) the key on write requests. It deliberately reveals only *whether*
-    a key is required, never the key itself — the client supplies the secret
-    it was configured with. On a default localhost server this returns
-    ``{"required": false}`` and the UI attaches nothing.
+    Settings reads this when it loads to show whether the server requires a
+    key. It reveals only *whether* a key is required, never the key itself.
+    The bundled UI attaches a key the user saved to every write request
+    whether or not this says one is required. By default this returns
+    ``{"required": false}``.
     """
     secret = getattr(request.app.state, "shared_secret", None)
     return JSONResponse({"required": secret is not None})
@@ -88,8 +88,9 @@ async def auth_check() -> JSONResponse:
     means it does not. A dedicated no-op is used instead of an "idempotent"
     write like ``PATCH /preferences {}`` because that still takes the
     preferences file lock and rewrites the file; this route has zero side
-    effects by construction. With no secret configured it returns 200 for
-    anything, which is the honest answer ("this server accepts your writes").
+    effects by construction. With no secret configured, a request that reaches
+    this route returns 200; the host allowlist and the same-origin check still
+    apply and can refuse it first.
     """
     return JSONResponse({"ok": True})
 
@@ -103,9 +104,9 @@ async def auth_check() -> JSONResponse:
 async def get_docs_links() -> JSONResponse:
     """Return the metric-key → absolute ``/docs/...`` URL map.
 
-    The frontend fetches this on dashboard boot so every metric tile
-    can render a "Learn more →" link pointing at the right reference
-    page. The map is small (~30 entries), static per server boot, and
+    The installed app fetches this when it starts; a metric explanation
+    shows its "Read more" link when the map has that metric's key. The map
+    is small (~30 entries), static per server boot, and
     safe to cache client-side for a session.
     """
     return JSONResponse({key: docs_href(key) for key in METRIC_DOCS})
@@ -211,9 +212,9 @@ def config_view_response(config: UserConfig) -> AppConfigView:
 async def get_config() -> AppConfigView:
     """Return the user's persisted preferences and the list of legal values.
 
-    The dashboard reads this on first paint to seed the model selector with
-    both the user's saved default and the full set of supported sizes, so
-    the dropdown stays in sync with whatever the CLI just wrote.
+    Settings reads this when it loads to show the saved Whisper model and
+    fill the model selector with the supported sizes, so it matches whatever
+    the CLI last wrote.
     """
     return config_view_response(load_config())
 

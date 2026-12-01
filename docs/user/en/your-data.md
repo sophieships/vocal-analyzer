@@ -19,18 +19,18 @@ Because the data belongs to one browser and one web address, it doesn't appear i
 The browser can delete your data:
 
 - when you clear the site's data, or the browsing history and cookies that include it;
-- when a private or incognito window closes. Some browsers don't let the app store anything in a private window; it then says **This browser window does not allow Vocal Analyzer to save files.**;
+- when you close the last private or incognito window. Some browsers don't let the app store anything in a private window; it then says **This browser window does not allow Vocal Analyzer to save files.**;
 - when the device runs low on space and the storage is not persistent.
 
 The app asks the browser to keep its storage persistent each time you save a recording. Settings → **Storage and backup** shows how much space the app uses and whether storage is persistent, with **Keep storage persistent** to ask again. Even persistent storage is deleted when you clear the site's data.
 
-A backup file is the only copy of your data outside this browser.
+A backup file is the only copy of your results and settings outside this browser.
 
 ## Back up
 
 Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was canceled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analyzer, which the app downloads again when it needs it, or the speaker model, which you install again in Settings.
 
-Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice ([Backups](/docs/privacy#backups)). The backup is the only way to save data out of the browser version; there is no download for a single recording.
+Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice ([Backups](/docs/privacy#backups)). The backup is the only way to save your recordings with their results and settings out of the browser version. A recording's audio alone can be downloaded only from a few notices, such as the one for a take kept after the app closed before you saved it.
 
 ## Move to a new phone or browser
 

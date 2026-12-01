@@ -1,7 +1,7 @@
 # No-change repeatability
 
-`make bench-no-change` measures how far every displayed metric moves between recordings of a
-voice that did not change (#1376). Each estimator change can report the minimal detectable change
+`make bench-no-change` measures how far the metrics listed in `METRICS` in
+`benchmarks/no_change.py` move between recordings of a voice that did not change (#1376). Each estimator change can report the minimal detectable change
 (MDC95) it leaves beside its accuracy. The harness reports; it gates nothing. #1376 records the
 change rule: a metric changed when the difference is larger than the same passage varies between
 days for the same voice on the same setup. Trends and Compare do not apply the rule yet; that work
@@ -18,8 +18,8 @@ waits on recordings of one passage on five days.
     DbCL-1.0 for its contents) and CMU ARCTIC `arctic_a0001`–`a0032` for bdl, clb, jmk, rms and slt
     (16 kHz).
   - `duration_k1`, `duration_k2`, `duration_k4`, `duration_k8`: each speaker's stratum-2
-    sentences shuffled with a seeded draw and cut into disjoint runs of k, each run written end to
-    end as one WAV. No sentence repeats inside a run or across runs of one k; leftovers are unused.
+    sentences shuffled with a seeded draw and cut into disjoint runs of k, each run of two or more
+    written end to end as one WAV (k = 1 uses the original recording). No sentence repeats inside a run or across runs of one k; leftovers are unused.
     The tables give the mean recording and voiced duration per k.
   - More strata (recording months, devices, someone's own takes) come in through
     `--groups-json`: `{"strata": [{"name", "ordered", "groups": [{"group_id", "speaker_id",
@@ -31,9 +31,10 @@ waits on recordings of one passage on five days.
   semitones (`f0_st`, 12 · log2 Hz). Speaker similarity is left out because it needs an enrolled
   reference.
 - **Cache**: `benchmarks/.cache/no_change/analysis/<audio sha256>-<method key>.json` holds each
-  file's numeric fields; the method key hashes the default `AnalysisConfig` and the method
-  versions the analysis can stamp. A rerun or a run resumed after a crash analyses only new
-  files. An engine change that leaves the method versions alone needs the cache removed.
+  file's numeric fields; the method key hashes the default `AnalysisConfig`, the method
+  versions the analysis can stamp and the contents of the packaged model artifacts. A rerun or a run resumed after a crash analyses only new
+  files. An engine change that leaves the configuration, method versions and packaged artifacts
+  alone needs the cache removed.
   Concatenations live in `benchmarks/.cache/no_change/concat/`.
 - **Statistics** (`benchmarks/no_change_stats.py`, per metric and stratum): groups, speakers and
   recordings used, and values dropped as missing; a group left with one value contributes
@@ -76,5 +77,6 @@ end to end, 14 s voiced on average, 60 recordings from 25 speakers.
 - Formant dispersion separates speakers weakly at sentence length: the SD of speaker means is
   1.2 to 1.5 times the SEM, against 4.9 to 5.1 for median F0. At 48 s the ratios are 2.8 and 17.
 - All three corpora are read speech recorded in one session per speaker. Day-to-day and
-  device-to-device variation adds to these numbers and needs a `--groups-json` stratum from
-  recordings made on different days.
+  device-to-device variation adds to these numbers; measuring it needs a `--groups-json` stratum
+  of recordings made on different days, or of recordings made on different devices under the
+  same conditions.

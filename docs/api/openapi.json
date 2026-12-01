@@ -3429,7 +3429,7 @@
   "paths": {
     "/api/v1/auth": {
       "get": {
-        "description": "Report whether this server requires the shared-secret access key.\n\nThe bundled UI reads this on boot to decide whether to prompt for (and\nattach) the key on write requests. It deliberately reveals only *whether*\na key is required, never the key itself \u2014 the client supplies the secret\nit was configured with. On a default localhost server this returns\n``{\"required\": false}`` and the UI attaches nothing.",
+        "description": "Report whether this server requires the shared-secret access key.\n\nSettings reads this when it loads to show whether the server requires a\nkey. It reveals only *whether* a key is required, never the key itself.\nThe bundled UI attaches a key the user saved to every write request\nwhether or not this says one is required. By default this returns\n``{\"required\": false}``.",
         "operationId": "auth_status_api_v1_auth_get",
         "responses": {
           "200": {
@@ -3456,7 +3456,7 @@
     },
     "/api/v1/auth/check": {
       "post": {
-        "description": "Authenticated no-op for verifying a stored access key.\n\nA POST under ``/api/``, so the shared-secret middleware guards it exactly\nlike a real write: the Settings surface fires one request here after the\nuser pastes a key and reads the status \u2014 200 means the key works, 401/403\nmeans it does not. A dedicated no-op is used instead of an \"idempotent\"\nwrite like ``PATCH /preferences {}`` because that still takes the\npreferences file lock and rewrites the file; this route has zero side\neffects by construction. With no secret configured it returns 200 for\nanything, which is the honest answer (\"this server accepts your writes\").",
+        "description": "Authenticated no-op for verifying a stored access key.\n\nA POST under ``/api/``, so the shared-secret middleware guards it exactly\nlike a real write: the Settings surface fires one request here after the\nuser pastes a key and reads the status \u2014 200 means the key works, 401/403\nmeans it does not. A dedicated no-op is used instead of an \"idempotent\"\nwrite like ``PATCH /preferences {}`` because that still takes the\npreferences file lock and rewrites the file; this route has zero side\neffects by construction. With no secret configured, a request that reaches\nthis route returns 200; the host allowlist and the same-origin check still\napply and can refuse it first.",
         "operationId": "auth_check_api_v1_auth_check_post",
         "responses": {
           "200": {
@@ -3503,7 +3503,7 @@
     },
     "/api/v1/backup": {
       "get": {
-        "description": "Download every saved session, unfinished analysis, preference and setting as one\n``.vab`` file that the installed app and the browser version both restore. Answers 409\n``backup_busy`` while another export or restore runs.",
+        "description": "Download the saved sessions, the unfinished analyses whose audio is still present,\nthe preferences and the settings a restore can apply as one ``.vab`` file that the\ninstalled app and the browser version both restore. Answers 409\n``backup_busy`` while another export or restore runs.",
         "operationId": "export_backup_api_v1_backup_get",
         "responses": {
           "200": {
@@ -3538,7 +3538,7 @@
     },
     "/api/v1/backup/restore": {
       "post": {
-        "description": "Restore a ``.vab`` backup from either build. It adds the sessions, unfinished\nanalyses, practice records and speaker references this app does not have, skips the\nones it has, and replaces preferences and the goal, show_classification and analysis settings.\n``dry_run`` reports the same without changing anything. A backup from a newer version\nis refused with 422 ``archive_version_unsupported``, an invalid one with 422\n``archive_invalid``; either way nothing changes.",
+        "description": "Restore a ``.vab`` backup from either build. It adds the sessions, unfinished\nanalyses, practice records and speaker references this app does not have, skips the\nones it has, the ones deleted here and speaker references saved without a model\nidentity, and replaces the preference sections the backup holds and the goal,\nshow_classification and analysis settings.\n``dry_run`` reports the same without changing anything. A backup from a newer version\nis refused with 422 ``archive_version_unsupported``, an invalid one with 422\n``archive_invalid``; either way nothing changes.",
         "operationId": "restore_backup_api_v1_backup_restore_post",
         "parameters": [
           {
@@ -4272,7 +4272,7 @@
     },
     "/api/v1/config": {
       "get": {
-        "description": "Return the user's persisted preferences and the list of legal values.\n\nThe dashboard reads this on first paint to seed the model selector with\nboth the user's saved default and the full set of supported sizes, so\nthe dropdown stays in sync with whatever the CLI just wrote.",
+        "description": "Return the user's persisted preferences and the list of legal values.\n\nSettings reads this when it loads to show the saved Whisper model and\nfill the model selector with the supported sizes, so it matches whatever\nthe CLI last wrote.",
         "operationId": "get_config_api_v1_config_get",
         "responses": {
           "200": {
@@ -4378,7 +4378,7 @@
     },
     "/api/v1/docs-links": {
       "get": {
-        "description": "Return the metric-key \u2192 absolute ``/docs/...`` URL map.\n\nThe frontend fetches this on dashboard boot so every metric tile\ncan render a \"Learn more \u2192\" link pointing at the right reference\npage. The map is small (~30 entries), static per server boot, and\nsafe to cache client-side for a session.",
+        "description": "Return the metric-key \u2192 absolute ``/docs/...`` URL map.\n\nThe installed app fetches this when it starts; a metric explanation\nshows its \"Read more\" link when the map has that metric's key. The map\nis small (~30 entries), static per server boot, and\nsafe to cache client-side for a session.",
         "operationId": "get_docs_links_api_v1_docs_links_get",
         "responses": {
           "200": {
@@ -4550,7 +4550,7 @@
         "summary": "List Jobs"
       },
       "post": {
-        "description": "Accept an audio file upload + optional analysis settings.\n\nSettings come from the dashboard sidebar form as multipart fields\n(via ``_analysis_settings_form``) and flow into ``AnalysisConfig``\noverrides. Omitted fields keep their dataclass defaults so legacy\nclients (and the existing test fixtures) continue to work without\nsending any settings.",
+        "description": "Accept an audio file upload + optional analysis settings.\n\nSettings come as multipart fields (via ``_analysis_settings_form``); the\nbundled UI sends the resolved settings from ``GET /config``. They flow\ninto ``AnalysisConfig`` overrides. An omitted acoustic setting uses the\nengine default; an omitted goal profile, Whisper model or backend uses\nthe saved one.",
         "operationId": "upload_audio_api_v1_jobs_post",
         "requestBody": {
           "content": {
@@ -4685,7 +4685,7 @@
     },
     "/api/v1/jobs/{job_id}/analyze": {
       "post": {
-        "description": "Submit analysis for a held realtime take or retry an errored analysis.\n\nThe realtime stop (for a held take) or the prior failed run (for an errored\njob) already finalized the WAV and stored the analysis settings, so this is\na pure go-signal: flip the job to queued and hand it to the executor.\nDiscard/remove is the existing ``DELETE /sessions/{id}``.",
+        "description": "Submit analysis for a held realtime take or retry an errored analysis.\n\nThe realtime stop (for a held take) or the prior failed run (for an errored\njob) already finalized the WAV and stored the analysis settings. This\nchecks the audio is present, rebuilds the analysis plan from the stored\nsettings (an edited-transcript rerun reads the current edit again) and\nqueues a new attempt.\nDiscard/remove is the existing ``DELETE /sessions/{id}``.",
         "operationId": "analyze_held_job_api_v1_jobs__job_id__analyze_post",
         "parameters": [
           {
@@ -5527,7 +5527,7 @@
     },
     "/api/v1/sessions": {
       "get": {
-        "description": "List saved analysis sessions as a view over completed analyze jobs.\n\nThe listing reads and full-parses ~2 JSON files per session for up to 200\nsessions, so the blocking work runs in a worker thread to keep the event\nloop free for concurrent realtime WebSocket/SSE traffic.",
+        "description": "List saved analysis sessions as a view over completed analyze jobs.\n\nThe listing reads up to 200 session headlines from the job index, opening a\nresult file only for a row whose indexed headline is missing. The blocking\nwork runs in a worker thread to keep the event loop free for concurrent\nrealtime WebSocket/SSE traffic.",
         "operationId": "list_sessions_api_v1_sessions_get",
         "parameters": [
           {
@@ -6159,7 +6159,7 @@
     },
     "/api/v1/speaker-references": {
       "get": {
-        "description": "List enrolled speaker references for the analyze form.\n\nThe web UI reads this to populate the optional reference selector.\nReference enrollment is handled separately from the analyze upload\nflow. An empty list means the selector stays hidden in the UI.",
+        "description": "List enrolled speaker references; an alias of ``GET /references``.\n\nThe bundled UI reads ``GET /references`` for its Settings list. No\nreferences answers ``{\"references\": []}``.",
         "operationId": "get_speaker_references_api_v1_speaker_references_get",
         "responses": {
           "200": {

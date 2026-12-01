@@ -30,7 +30,9 @@ measurements onto research-derived reference bands and the user's own targets, a
 renders the result in a web UI of four pages and a CLI. The same
 Python engine runs in two places: in a local FastAPI server (the installed app, also used
 by the CLI) and, compiled with Pyodide, in a Web Worker in the browser (the browser
-version, a static site). Either way, recordings and results stay on the user's device.
+version, a static site). The browser version keeps recordings and results in the browser
+on the user's device; the installed app keeps them on the computer that runs its server,
+which the user can also open from another device.
 
 The repository has three parts: `src/vocal_analyzer/` (the Python product), `web/` (the
 TypeScript UI, browser worker, storage and release tooling) and `benchmarks/` (a
@@ -48,7 +50,7 @@ flowchart LR
     Worker --> Engine
     Web --> Realtime[Realtime live-preview engine]
     Worker --> Realtime
-    Realtime -->|Stop: WAV becomes a normal job| Engine
+    Realtime -->|Stop: WAV becomes a job, analyzed now or on Save| Engine
     Engine --> Praat[Parselmouth / Praat]
     Engine --> Result[AnalysisResult]
     Result --> Registry[Metric display registry and summary]
@@ -56,11 +58,12 @@ flowchart LR
     Bench[benchmarks/] --> Engine
 ```
 
-In the installed app the browser talks only to the local FastAPI server over same-origin
+In the installed app the browser talks only to the app's own FastAPI server over same-origin
 HTTP, Server-Sent Events (job progress) and a WebSocket (live preview). In the browser
 version the static site serves code and the runtime package; analysis and storage run
-on the device. In the installed app, Whisper models and the WeSpeaker ONNX model are
-optional, user-installed and loaded on demand.
+on the device. In the installed app, Whisper and WeSpeaker are optional and loaded on
+demand: Whisper downloads a model's weights on first use when they are not cached, and
+WeSpeaker needs its ONNX model installed beforehand.
 
 Questions to ask of any change:
 
@@ -80,7 +83,8 @@ Questions to ask of any change:
 | **Persistence** | Installed: SQLite job index plus JSON and audio sidecars under the OS user data directory, `config.toml` and `preferences.json`. Browser: IndexedDB and OPFS |
 | **Regression** | Checkout-only `benchmarks/`; the wheel ships the artifact reader and public baselines |
 
-The CLI and server run anywhere Python runs, with SQLite embedded; the browser version needs
+The CLI and server need Python 3.11 or later with builds of NumPy, Parselmouth and the native
+Rust binding for the platform, and use Python's embedded SQLite; the browser version needs
 WebAssembly, workers, IndexedDB and OPFS. Non-goals: multi-tenant storage, cloud sync, a
 hosted streaming service, clinical certification and an interactive performance SLA
 (`benchmarks/perf/` tracks timing and memory).
@@ -91,14 +95,17 @@ hosted streaming service, clinical certification and an interactive performance 
 
 The CLI, the FastAPI app and the browser worker are entrypoints over one shared library
 core (`engine`, `pipeline`, `realtime`, `models`, `summaries`). None of them owns analysis
-semantics, so a recording produces the same `AnalysisResult` on every path. The CLI renders
+semantics, so a recording analyzed with the same settings gets the same acoustic
+measurements on every path; the inputs an adapter can supply (transcription, alignment,
+speaker inference) and per-run fields such as the timestamp can differ, and the browser
+release gate compares the two within declared tolerances. The CLI renders
 through Rich, JSON, Markdown and HTML writers and reads the same `JobStore` as the server;
-the server's routers are listed in §8 and its stores are `JobStore`, `config.toml` and
+the server's routers are listed in [the web application design](design/web-application.md) and its stores are `JobStore`, `config.toml` and
 `preferences.json`.
 
-A stopped live session does not persist its preview packets: it writes a WAV and submits
-a normal analysis job, so history, comparison and benchmarks stay anchored on the batch
-`AnalysisResult`. The benchmark router is read-only and never drives analysis.
+A stopped live session does not persist its preview packets: it writes a WAV and creates
+a normal analysis job, or a held job whose analysis starts when the user chooses Save, so
+history, comparison and benchmarks stay anchored on the batch `AnalysisResult`. The benchmark router is read-only and never drives analysis.
 
 ---
 
@@ -112,13 +119,13 @@ a normal analysis job, so history, comparison and benchmarks stay anchored on th
 | `vocal_analyzer.pipeline` | `run_analysis_pipeline`: one complete report (analysis, timeline, alignment, metric presentation, charts) from explicit adapter inputs, shared by the server and the browser worker |
 | `vocal_analyzer.realtime` | Live-preview packet models, PCM transport, the take recorder, and `core_analyzer.py`, the server's adapter to the Rust core |
 | `vocal_analyzer.models` | Dataclasses: `AnalysisResult` (mutable, like `AudioInfo`) and its parts, `ranges`, `profiles`, timeline and transcription payloads |
-| `vocal_analyzer.summaries` | `metric_registry.build_metric_displays`, the one profile-aware display contract every surface renders; each family has one canonical default field (`docs/design/presentation-policy.md`). `interpreter.generate_summary` writes the plain-English summary |
+| `vocal_analyzer.summaries` | `metric_registry.build_metric_displays`, the one profile-aware display contract every report surface renders (CLI history and the benchmark view read result fields directly); each family has one canonical default field (`docs/design/presentation-policy.md`). `interpreter.generate_summary` writes the plain-English summary |
 | `vocal_analyzer.exercises` | Guided practice exercises: definitions, an adaptive library seeded from the user's history, target profiles, scoring |
 | `vocal_analyzer.perception` | The PVQD CAPE-V voice-quality model. Runtime prediction uses committed JSON coefficients and NumPy; the `[perception]` extra is for training only |
 | `vocal_analyzer.visualizations` | Vowel-space SVG builders for the HTML report and the web UI |
 | `vocal_analyzer.storage` | `JobStore` (SQLite index plus `jobs/<id>/job.json`, `result.json`, audio); `enrollments` for speaker references; `paths` honors `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` |
 | `vocal_analyzer.web` | FastAPI app factory, routers, DTOs, error envelope, SSE job events, preferences, UI catalog and practice-record stores, user-guide router, static mount |
-| `web/app/` | The TypeScript UI, the `ApplicationOperations` interface and its two implementations, the browser worker, storage and package installer (§8) |
+| `web/app/` | The TypeScript UI, the `ApplicationOperations` interface and its two implementations, the browser worker, storage and package installer ([web application](design/web-application.md)) |
 | `web/browser-runtime/`, `web/deploy/` | The pinned Pyodide/Parselmouth WASM build and the Pages release assembly |
 
 `benchmarks/` is a sibling of `src/` that imports `vocal_analyzer`
@@ -131,7 +138,8 @@ Optional extras: `web`, `transcribe` (faster-whisper; mlx-whisper on macOS arm64
 
 ## 4. Browser version
 
-Decided in September 2026 (epic #569) and live as an unlisted preview since 2026-09-23.
+Decided in September 2026 (epic #569) and first served on 2026-09-23. It now has separate
+production and preview deployments ([docs/deploy/browser-site.md](deploy/browser-site.md)).
 
 - **Run the Python engine in the browser, not a rewrite.** Pyodide runs the existing
   `vocal_analyzer` package in a Web Worker, with an owned, reproducible WebAssembly build
@@ -148,7 +156,8 @@ Decided in September 2026 (epic #569) and live as an unlisted preview since 2026
   run analysis, because browsers may terminate it.
 - **One acoustic worker.** Live preview takes priority; batch analysis waits until capture
   stops. A second Pyodide instance would duplicate interpreter memory.
-- **Limits accepted:** device RAM and storage bound recording length; closing the tab can
+- **Limits accepted:** analysis and live capture stop at 5 minutes, and device RAM and storage
+  can set a lower bound; closing the tab can
   interrupt work; the shipped code and models are public; native-only features
   (transcription, forced alignment, the CLI) stay in the installed app.
 
@@ -161,20 +170,17 @@ then `analyze_workspace` runs the extractors in order.
 
 ```mermaid
 sequenceDiagram
-    participant C as analyze_cmd / pipeline
-    participant AF as analyze_file
-    participant A as analyze_sound
+    participant C as native_inference.analyze_file / pipeline
     participant PW as prepare_analysis_workspace
     participant AW as analyze_workspace
 
-    C->>AF: Path, AnalysisConfig
-    AF->>A: load_audio → Sound, config
-    A->>PW: validate + clipping + pitch frame track + SNR + prepare formants
-    PW-->>A: AnalysisWorkspace (Parselmouth objects stay here)
-    A->>AW: workspace, config
-    Note over AW: formants → voice quality (+ CPPS, LTAS, jitter/shimmer)<br/>→ sibilants → speaker similarity → HNR → intensity<br/>→ warnings → F0–tilt coherence → metric_evidence<br/>→ optional PVQD CAPE-V perception
-    AW-->>A: AnalysisResult
-    A-->>C: AnalysisResult
+    C->>PW: Sound (the CLI loads it with load_audio), AnalysisConfig
+    Note over PW: validate + clipping + pitch frame track + SNR + prepare formants
+    PW-->>C: AnalysisWorkspace (Parselmouth objects stay here)
+    Note over C: resolve speaker similarity (native ONNX, or supplied by the browser)
+    C->>AW: workspace, config, speaker outcome
+    Note over AW: formants → voice quality (+ CPPS, LTAS, jitter/shimmer)<br/>→ sibilants → HNR → intensity → warnings<br/>→ F0–tilt coherence → metric_evidence → extraction-failure warnings<br/>→ resonance scale → optional PVQD CAPE-V perception
+    AW-->>C: AnalysisResult
 ```
 
 Most extractors are best-effort: speaker similarity, PVQD perception and the optional
@@ -208,21 +214,22 @@ erDiagram
     AnalysisResult ||--|| PitchResult : has
     AnalysisResult ||--|| FormantResult : has
     AnalysisResult ||--|| HarmonicityResult : has
-    AnalysisResult ||--|| IntensityResult : has
-    AnalysisResult o|o| VoiceQualityResult : optional
-    AnalysisResult o|o| SibilantResult : optional
-    AnalysisResult o|o| VoiceQualityPerceptionResult : optional
-    AnalysisResult o|o| SpeakerSimilarityResult : optional
-    AnalysisResult o|o| F0TiltCoherence : optional
+    AnalysisResult ||--o| IntensityResult : has
+    AnalysisResult ||--o| VoiceQualityResult : optional
+    AnalysisResult ||--o| SibilantResult : optional
+    AnalysisResult ||--o| VoiceQualityPerceptionResult : optional
+    AnalysisResult ||--o| SpeakerSimilarityResult : optional
+    AnalysisResult ||--o| F0TiltCoherence : optional
     AnalysisResult ||--o{ MetricEvidence : "metric_evidence map"
-    FormantResult o|o| WholeRecordingFormantAnalysis : optional
-    FormantResult o|o| PerVowelFormantAnalysis : optional
-    PerVowelFormantAnalysis ||--|{ VowelSegment : contains
-    PerVowelFormantAnalysis ||--|{ VowelClassSummary : contains
+    FormantResult ||--o| WholeRecordingFormantAnalysis : optional
+    FormantResult ||--o| PerVowelFormantAnalysis : optional
+    PerVowelFormantAnalysis ||--o{ VowelSegment : contains
+    PerVowelFormantAnalysis ||--o{ VowelClassSummary : contains
 ```
 
-`audio_info`, `pitch`, `formants`, `harmonicity` and `intensity` are always present
-(`intensity.mean_db` can be `None`); the other parts are `None` when their extractor was
+`audio_info`, `pitch`, `formants` and `harmonicity` are always present; a new analysis
+also always has `intensity` (`intensity.mean_db` can be `None`), and an older stored result
+can lack it. The other parts are `None` when their extractor was
 off, not applicable or failed. `metric_evidence` maps each metric key to a confidence and
 reason codes that every renderer reads. `AnalysisResult.to_dict()` gives the JSON payload;
 `FormantResult.from_dict` still reads legacy flat formant keys.
@@ -231,7 +238,8 @@ reason codes that every renderer reads. `AnalysisResult.to_dict()` gives the JSO
 
 ## 7. API contract guarantees
 
-These apply to every `/api/*` route. The route reference is [api/README.md](api/README.md)
+These apply to every `/api/*` HTTP route; the realtime WebSocket has its own frames and
+close codes ([api/realtime.md](api/realtime.md)). The route reference is [api/README.md](api/README.md)
 and the committed `api/openapi.json`.
 
 **Stored-blob schema version.** Every `jobs/<id>/job.json` and `result.json` carries
@@ -244,9 +252,10 @@ legacy `history.json` and `sessions/<id>/web_result.json`.
 definitions separately from the blob schema
 ([measurement-methods.md](design/measurement-methods.md)); history, comparison and
 benchmarks refuse unqualified deltas across a method change. Each job submission reserves
-an attempt number that workers must match when they write progress, results, terminal
-state or embeddings. Writes take SQLite's `BEGIN IMMEDIATE` reservation and go to disk
-through `atomic_write_text`. See [the job lifecycle](design/job-lifecycle.md).
+an attempt number that workers must match when they write progress, results or terminal
+state. Those writes take SQLite's `BEGIN IMMEDIATE` reservation and go to disk through
+`atomic_write_text`. The optional speaker-embedding sidecar is a separate write that checks
+the attempt first, so a retry that starts between the check and the write can race it. See [the job lifecycle](design/job-lifecycle.md).
 
 **Error envelope.** Errors under `/api/` go through `web/errors.py:api_error_response`
 (shape in [api/README.md](api/README.md#errors)); `code` comes from the `CODE_*` constants
@@ -263,58 +272,9 @@ settings and field rules for `POST /api/v1/jobs` and `POST /api/v1/sessions/{id}
 
 ## 8. Web application
 
-`web/app.py:create_app` registers the validation handler and routers before mounting
-the static UI, so the user guide handles `/docs` and `/docs/`.
-Swagger UI: `/api/docs`; ReDoc: `/api/redoc`; schema: `/api/openapi.json`.
-
-| Router | Prefix | Role |
-|--------|--------|------|
-| `web/api.py:router` | `/api/v1` | Config, preferences, exercises, profiles, `evidence-status`, `docs-links`, `health` |
-| `web/jobs_api.py:jobs_router` | `/api/v1` | Upload, status, SSE progress, audio, held jobs; worker in `web/analysis_runtime.py` |
-| `web/practice_api.py:practice_router` | `/api/v1` | Practice records |
-| `web/sessions_api.py:sessions_router` | `/api/v1` | Saved sessions: list, detail, audio, rerun, delete |
-| `web/references_api.py:references_router` | `/api/v1` | Speaker references |
-| `web/transcript_api.py:transcript_router` | `/api/v1` | Edit saved-session transcript words |
-| `web/backup_api.py:backup_router` | `/api/v1` | Backup export, restore and undo |
-| `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | Read-only benchmark dashboard data; guards run ids against path traversal |
-| `web/realtime_api.py:realtime_router` | `/api/v1` | Live-preview WebSocket (§9) |
-| `web/docs_router.py:docs_router` | none | Pre-rendered user guide from `src/vocal_analyzer/web/docs/en` |
-
-`RevalidatingStaticFiles` serves `/`: hashed assets immutable for a year, other files `no-cache`.
-Each analysis sends three browser payloads: `AnalysisResult`, timeline and
-transcript.
-
-**Stores.** Scalar settings (`goal_profile`, `show_classification`, Whisper) live in
-`config.toml`; structured preferences (`target_overrides`, per-surface `layout`, `display`)
-live in `preferences.json` behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py`
-validates layouts and feeds `catalog.json`. `web/practice_records.py` caps stored practice
-records. `web/docs_registry.py` maps metric keys to user-guide pages; tests reject missing
-keys.
-
-**Request security.** `web/security.py` gates HTTP mutations and the WebSocket handshake on
-`VOCAL_WEB_SECRET` when set ([api/README.md](api/README.md#access-key)); the server
-never echoes the credential subprotocol, and origin checks alone are not authentication.
-Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and a sandbox CSP.
-
-**UI.** Vite bundles strict TypeScript in `web/app/` and CSS in `web/ui-src/` from
-`src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`. Four
-hash routes (`#practice`, `#recordings`, `#progress`, `#settings`) plus a developer
-benchmark view. `*-logic.ts` and `*-math.ts` hold pure logic tested without a DOM;
-rendering uses `createElement` and `textContent`, never raw-HTML setters.
-
-The UI calls one `ApplicationOperations` interface (`web/app/application/`), chosen at build
-time by `VITE_APPLICATION_MODE`:
-
-- `http` (default): the FastAPI routers above.
-- `browser`: analysis in a Web Worker (`web/app/worker/`) on Pyodide with the pinned
-  Parselmouth build; sessions, recordings and preferences in IndexedDB and OPFS
-  (`web/app/storage/`); a service worker serves the hash-verified runtime package offline
-  (`web/app/packages/`). Speaker similarity in `web/app/inference/` is wired through
-  `web/app/application/browser-bootstrap.ts` and the acoustic worker. Neither app nor
-  release installs the speaker package it needs, so the browser reports
-  `model_not_installed`. Transcription there is unconnected; the browser reports no
-  transcription backend. Releases are assembled by `web/deploy/` ([the Pages release
-  guide](deploy/browser-pages-release.md)).
+[design/web-application.md](design/web-application.md) covers the FastAPI app and its routers,
+the stores, request security, the TypeScript UI and its two `ApplicationOperations`
+implementations.
 
 ---
 
@@ -342,7 +302,8 @@ Installed app: `web/realtime_api.py` serves the WebSocket and `web/realtime_sess
 runs each `RealtimeSession` on a worker thread behind bounded queues that drop and count
 under backpressure; `RealtimeSessionManager` caps active sessions (default 2), and a
 session ends after 30 s idle or 10 min. On **Stop** the server submits a normal job and
-returns its `job_id`; **Discard** removes the take. See
+returns its `job_id`, with `held` set when the analysis waits for the user's Save;
+**Discard** removes the unsaved take. See
 [realtime-feedback.md](design/realtime-feedback.md) and [api/realtime.md](api/realtime.md).
 
 ---
@@ -351,12 +312,12 @@ returns its `job_id`; **Discard** removes the take. See
 
 | Invariant | Why it matters |
 |-----------|----------------|
-| `analyze_sound()` is the computation boundary; `analyze_file()` only loads files | The engine stays testable without I/O, and every entrypoint shares one analysis |
+| `prepare_analysis_workspace()` and `analyze_workspace()` are the computation boundary; `analyze_sound()` chains them and `analyze_file()` adds loading | The engine stays testable without I/O, and every entrypoint shares one analysis |
 | Whole-recording formants are the baseline; per-vowel formants are additive | History, flat payload fields and benchmarks stay comparable |
 | Benchmark comparisons drop raw `vowel_segments` and `vowel_summaries` | Stability checks look at aggregates, not noisy segment detail |
-| CLI, server and browser worker share one engine and produce the same `AnalysisResult` | Results never fork by entrypoint |
+| CLI, server and browser worker share one batch engine; the browser release gate compares their measurements within declared tolerances | Acoustic measurements never fork by entrypoint; the inputs an adapter supplies (transcript, alignment, speaker inference) can still change the report |
 | Realtime preview packets are never persisted as `AnalysisResult` | Live values are transient; a stopped take goes through the normal job path |
-| `build_metric_displays` is the one metric-display contract | Label, family, category and profile behavior change in one place |
+| `build_metric_displays` is the one metric-display contract for reports | A report metric's label, family, category and profile behavior change in one place; live preview, CLI history and the benchmark view have their own presentation |
 | Scalars in `config.toml`, structured preferences in `preferences.json` | CLI defaults and web layout state stay separate; layouts are catalog-validated |
 | Product data is local only | No account, sync or hosted storage |
 | The wheel ships the reader and public baseline data | The installed dashboard reads public baselines and local runs |
@@ -371,7 +332,7 @@ returns its `job_id`; **Discard** removes the take. See
 | Formant method | `engine/formants.py`, `engine/vowel_segments.py`, `models/results.py`, benchmarks | Whole-recording stays the baseline; bump the method version |
 | Metric interpretation | `models/ranges.py`, `summaries/interpreter.py`, `cli/display.py` | Benchmarks classify with the same ranges |
 | Session or history behavior | `storage/jobs.py`, `cli/history_cmd.py`, web API tests, `web/app/storage/` | CLI history, compare and the web UI read the same jobs |
-| Metric display | `summaries/metric_registry.py`, `web/docs_registry.py`, surface tests | One registry feeds every surface; a new metric needs a guide entry |
+| Metric display | `summaries/metric_registry.py`, `web/docs_registry.py`, surface tests | One registry feeds every report surface; a new report metric needs a guide entry |
 | New metric | `engine/`, `models/results.py`, `ranges`, `metric_registry.py`, `interpreter`, `web/docs_registry.py`, benchmarks | Follow `.claude/skills/metric-change/SKILL.md` |
 | Web API or DTO | `web/*_api.py`, `web/analysis_runtime.py`, `web/dto/*`, `web/errors.py`, `docs/api/openapi.json` (`make openapi`) | The OpenAPI artifact is checked in CI; the browser implementation of `ApplicationOperations` must match |
 | Realtime preview | `realtime/*`, `web/realtime_*.py`, `web/app/worker/live-*.ts`, `docs/api/realtime.md` | Packets stay separate from `AnalysisResult` on both transports |
