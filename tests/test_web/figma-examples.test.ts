@@ -51,12 +51,16 @@ function render(path: string, properties: Record<string, string | boolean | null
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   });
   const exports: { default?: { example: { language: string; text: string } } } = {};
-  runInNewContext(outputText, { exports, require: () => ({ default: figma }) });
+  runInNewContext(outputText, { exports, require: () => ({ __esModule: true, default: figma }) });
   return exports.default!.example;
 }
 
+// Each snippet runs in its own context, so the `const` names of repeated snippets never collide.
+// TypeScript starts every script with "use strict", which would otherwise be the completion value
+// of a snippet that holds only a comment.
 function execute<T>(source: string, scope: Record<string, unknown>) {
-  return runInNewContext(ts.transpile(source), scope) as T;
+  const script = ts.transpile(source).replace(/^"use strict";\n/, '');
+  return runInNewContext(script, { ...scope }) as T;
 }
 
 test('the Standing example uses the recap label and display unit for Resonance', () => {
