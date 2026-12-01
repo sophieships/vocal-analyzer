@@ -53,10 +53,6 @@ if (process.env.VITE_APPLICATION_MODE !== 'browser') {
   );
   cpSync(resolve(source, 'redoc-logo.svg'), resolve(docsAssets, 'logo-mini.svg'));
   cpSync(resolve(redoc, 'LICENSE'), resolve(docsAssets, 'LICENSE.txt'));
-  cpSync(
-    resolve(redoc, 'bundles/redoc.standalone.js.LICENSE.txt'),
-    resolve(docsAssets, 'redoc.standalone.js.LICENSE.txt')
-  );
 }
 
 buildSync({
