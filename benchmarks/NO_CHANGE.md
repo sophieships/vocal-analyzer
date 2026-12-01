@@ -45,8 +45,9 @@ waits on recordings of one passage on five days.
 - **Output**: `benchmarks/.artifacts/no-change.json` (git and environment metadata, corpus
   provenance, per-stratum statistics, analysis failures) and `no-change.md` beside it.
   `--corpus`, `--speaker`, `--duration-k`, `--workers` and `--seed` narrow or change a run.
-- **Downloads**: RAVDESS 215 MB, CMU ARCTIC about 90 MB per speaker, PTDB-TUG about 1.5 MB per
-  row (the expansion study measured 553 MB for 400 rows), under `benchmarks/.cache/`.
+- **Downloads**: RAVDESS about 208.5 MB (the audio-only speech ZIP), CMU ARCTIC about 92 to
+  130 MB per speaker archive, PTDB-TUG about 1.4 MB per row (the expansion study measured 553 MB
+  for 400 rows), under `benchmarks/.cache/`.
 
 ## First result
 

@@ -5,8 +5,11 @@ DOI 10.1044/2025_JSLHR-24-00756; OSF project n3twm, CC-BY-4.0). The 20 speakers,
 trans or nonbinary, gave explicit public-sharing consent. Each speaker's sentences come in five
 conditions. The paper (Method, "Acoustic Manipulation of the Stimuli") describes five stimulus
 types made with Darwin's (2005) Praat script: original, F0 raised or lowered by 10 %, and
-formants raised or lowered by 10 %. The workbook's suffix legend is blank; grouping its rows by
-suffix reproduces the per-condition means of the paper's Table 1, which gives this mapping:
+formants raised or lowered by 10 %. The workbook's suffix legend is blank. Grouping its rows by
+suffix reproduces the /s/ centroid means of the paper's Table 1 for all five conditions and its
+mean aVTL to within 0.1 cm. The F0 means match Table 1 for X, A and B; for Y and Z the workbook
+gives 136.7 and 127.9 Hz where Table 1 prints 138.1 and 127.2 Hz. These patterns give this
+mapping:
 
 | Suffix | Condition | Label |
 | --- | --- | --- |

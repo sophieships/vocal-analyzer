@@ -8,7 +8,7 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 - **Rows** (`benchmarks/validation/ptdb_tug_rows.py`): `sa1`, `sa2`, the speaker's gold-standard
   rows, and prompts spread evenly over the rest of the speaker's live REF listing. The two TSVs pin
   each REF file's SHA-256 and size. Each row downloads its MIC WAV, REF `.f0` and LAR EGG WAV
-  through the gold-standard PTDB-TUG adapter, about 1.5 MB per row (553 MB raw and 193 MB
+  through the gold-standard PTDB-TUG adapter, about 1.4 MB per row (553 MB raw and 193 MB
   normalized for 400 rows, measured). Rebuild the TSVs with
   `uv run python -m benchmarks.validation.ptdb_tug_rows` after changing the rule.
 - **Scoring**: the same 16 kHz normalized audio, analyzer track, center-trim alignment and frame

@@ -15,9 +15,11 @@ workbook nor openpyxl. Each WAV is then checked against its listed SHA256 on dow
 The workbook's suffix legend is blank. The paper (Method, "Acoustic Manipulation of the
 Stimuli") describes five stimulus types made with Darwin's (2005) Praat script, each with
 F0 or the average formants raised or lowered by 10%. Grouping the workbook rows by
-suffix reproduces Table 1's per-condition means (F0 130.8 / 118.8 / 138.1 / 127.2 /
-142.6 Hz and aVTL 16.9 / 17.0 / 17.1 / 17.8 / 15.7 cm for X, A, Y, Z and B), which maps
-X, A, Y and Z to original, F0 lowered, F0 raised and formants lowered. Table 1's
+suffix reproduces Table 1's /s/ centroid means for X, A, Y, Z and B, its aVTL means
+(16.9 / 17.0 / 17.1 / 17.8 / 15.7 cm) to within 0.1 cm, and its F0 means for X, A and B
+(130.8 / 118.8 / 142.6 Hz); Y and Z give 136.7 and 127.9 Hz where Table 1 prints 138.1 and
+127.2 Hz. These patterns map X, A, Y and Z to original, F0 lowered, F0 raised and formants
+lowered. Table 1's
 "raised formants" column (suffix B) also has the highest mean F0. On the same speaker's
 sentence the workbook's F0 for B is 1.10 times Z's and 1.00 times Y's (median of 11 pairs
 each), and our pitch median gives 1.10 and 0.999. B therefore carries F0 raised 10% as

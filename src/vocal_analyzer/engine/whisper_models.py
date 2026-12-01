@@ -18,12 +18,12 @@ _MLX_MODEL_REPOS: Final[dict[str, str]] = {
     "medium": "mlx-community/whisper-medium-mlx",
 }
 
-# Rounded download size of each model, measured from cached snapshots: tiny to small
-# for both backends, medium for MLX only.
+# Rounded faster-whisper download of each model (config, weights and tokenizer), from
+# the Hugging Face file listings; the MLX copies are 4 to 6 MB smaller.
 WHISPER_DOWNLOAD_SIZES: Final[dict[str, str]] = {
-    "tiny": "75 MB",
-    "base": "140 MB",
-    "small": "460 MB",
+    "tiny": "78 MB",
+    "base": "148 MB",
+    "small": "486 MB",
     "medium": "1.5 GB",
 }
 

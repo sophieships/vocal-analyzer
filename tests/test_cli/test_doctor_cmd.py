@@ -82,7 +82,7 @@ def test_doctor_names_the_download_a_missing_whisper_model_causes(hf_cache) -> N
     output = _flat(result.output)
     assert "transcription — faster-whisper model 'small' missing" in output
     assert "uv run vocal-analyzer warm-whisper --model small" in output
-    assert "downloads about 460 MB from Hugging Face" in output
+    assert "downloads about 486 MB from Hugging Face" in output
 
 
 def test_doctor_says_what_a_missing_ffmpeg_disables(monkeypatch) -> None:
