@@ -311,6 +311,16 @@ jobs:
           # no sudo for --with-deps to install them with.
           PLAYWRIGHT_INSTALL_ARGS: ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }}
         run: node_modules/.bin/playwright install $PLAYWRIGHT_INSTALL_ARGS $E2E_BROWSERS
+      # Firefox plays and captures audio through a PulseAudio server; without one its
+      # Practice takes never start. The self-hosted runners' account runs a server and the
+      # hosted images have none, so hosted jobs start one whose only sink discards the audio.
+      - name: Start a sound server for Firefox
+        if: runner.environment == 'github-hosted' && contains(env.E2E_BROWSERS, 'firefox')
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl info
       # uv builds the Rust binding, a dependency of the package, from rust/.
       - name: Install the pinned Rust toolchain
         run: scripts/ci_rust_toolchain.sh
