@@ -79,7 +79,11 @@ def _shared_instances(request: Any, fixturedefs: Iterable[Any]) -> set[str]:
     """
     found: set[str] = set()
     for fixturedef in fixturedefs:
-        chain = request._arg2fixturedefs[fixturedef.argname]
+        # The collected chains miss a fixture first named in request.getfixturevalue(); pytest
+        # looks that one up for the test item, as here.
+        chain = request._arg2fixturedefs.get(fixturedef.argname) or (
+            request._fixturemanager.getfixturedefs(fixturedef.argname, request._pyfuncitem)
+        )
         position = chain.index(fixturedef)
         while position >= 0:
             fixturedef = chain[position]
