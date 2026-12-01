@@ -8,6 +8,7 @@ import {
   analyze,
   libraryRows,
   openSettings,
+  removeRuntime,
   repeatedSpeech,
   runtimePackage,
   upload,
@@ -29,7 +30,7 @@ test('a tab cannot remove the runtime while another tab analyzes with it, and bo
   // Twenty seconds of speech keep the analysis, and its hold on the runtime, running while the other tab acts.
   await upload(analyzing, repeatedSpeech(6));
   await expect.poll(() => packageUnused(other, runtimeId)).toBe(false);
-  await runtime.getByRole('button', { name: 'Remove', exact: true }).click();
+  await removeRuntime(other);
   await expect(runtime.getByRole('status')).toHaveText(
     /^It is in use by an analysis or a download in this tab or another Vocal Analyzer tab\./
   );

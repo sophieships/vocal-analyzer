@@ -8,6 +8,7 @@ import {
   expectSpeechMedian,
   libraryRows,
   openSettings,
+  removeRuntime,
   runtimePackage,
 } from './studio.mjs';
 
@@ -32,7 +33,7 @@ test('the analyzer installs from Settings, analyzes, and removing it frees its s
   expectSpeechMedian(await analyze(page, SPEECH_WAV));
   await openSettings(page);
   const installed = await usage(page);
-  await runtime.getByRole('button', { name: 'Remove', exact: true }).click();
+  await removeRuntime(page);
   await expect(status).toHaveText('Ready to install');
   expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
   if (browserName === 'chromium') {
@@ -55,7 +56,7 @@ test('after Remove, reloading and browsing the library does not download the run
   expectSpeechMedian(await analyze(page, SPEECH_WAV));
   await openSettings(page);
   const runtime = runtimePackage(page);
-  await runtime.getByRole('button', { name: 'Remove', exact: true }).click();
+  await removeRuntime(page);
   await expect(runtime.getByRole('status')).toHaveText('Ready to install');
   const release = await page.evaluate(async () => (await fetch('/release.json')).json());
   const runtimeFiles = new URL('.', new URL(release.runtimeManifestUrl, process.env.E2E_ORIGIN))

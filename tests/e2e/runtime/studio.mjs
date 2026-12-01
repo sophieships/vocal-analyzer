@@ -97,6 +97,15 @@ export const openSettings = (page) =>
 // The Settings controls of the release's analysis runtime package, the first package row.
 export const runtimePackage = (page) => page.locator('[data-package]').first();
 
+// Presses the runtime package's Remove and confirms the sheet that asks before removing it.
+export async function removeRuntime(page) {
+  await runtimePackage(page).getByRole('button', { name: 'Remove', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Remove the analyzer?' })
+    .getByRole('button', { name: 'Remove the analyzer', exact: true })
+    .click();
+}
+
 // Plays the open recording and waits until its playback position has advanced past one second.
 export async function expectPlayback(page) {
   const player = page.getByRole('region', { name: 'Player' });
