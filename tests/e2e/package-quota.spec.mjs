@@ -6,6 +6,8 @@
 // again on the same profile. Chromium's quota is lowered through the DevTools protocol, which
 // lasts until the browser closes. The limited page uses that quota in its storage estimate.
 // Firefox's quota comes from its temporary storage limit, a preference that applies from launch.
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { MUTED } from './browsers.mjs';
 import { assembleRelease, applicationCaches, site } from './releases.mjs';
@@ -23,18 +25,18 @@ const SLOW = { timeout: 20_000 };
 
 async function launch(browserType, browserName, headless, profile, origin, { limited }) {
   // A persistent context does not take the project's launch options, so the browser is muted here.
-  // The profile keeps the preferences of its last launch, so lifting the limit sets the default, -1.
-  const muted = MUTED[browserName];
-  const options =
-    browserName === 'firefox'
-      ? {
-          ...muted,
-          firefoxUserPrefs: {
-            ...muted.firefoxUserPrefs,
-            'dom.quotaManager.temporaryStorage.fixedLimit': limited ? FIREFOX_LIMIT_KIB : -1,
-          },
-        }
-      : muted;
+  // Playwright sets `firefoxUserPrefs` after Firefox starts, and Firefox fixes its temporary storage
+  // limit while it starts, so the limit goes into the profile's user.js, which Firefox reads at
+  // startup. The profile keeps the preferences of its last launch, so lifting the limit writes the
+  // default, -1.
+  if (browserName === 'firefox') {
+    await mkdir(profile, { recursive: true });
+    await writeFile(
+      join(profile, 'user.js'),
+      `user_pref("dom.quotaManager.temporaryStorage.fixedLimit", ${limited ? FIREFOX_LIMIT_KIB : -1});\n`
+    );
+  }
+  const options = MUTED[browserName];
   // The page scrolls smoothly unless motion is reduced, and the Settings section rises in on entry,
   // so the Install button moves while Playwright scrolls to it and clicks.
   const context = await browserType.launchPersistentContext(profile, {
