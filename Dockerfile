@@ -5,7 +5,7 @@ FROM node:24-bookworm-slim AS frontend
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
-COPY vite.config.ts tsconfig.json ./
+COPY vite.config.ts tsconfig.json DATA-NOTICES.md ./
 COPY web ./web
 COPY src/vocal_analyzer/web/static ./src/vocal_analyzer/web/static
 RUN npm run typecheck && npm run build
@@ -71,7 +71,7 @@ ARG EXTRAS=web
 
 WORKDIR /build
 
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE DATA-NOTICES.md ./
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     EXTRA_FLAGS=$(printf -- '--extra %s ' $(echo "$EXTRAS" | tr ',' ' ')) \
