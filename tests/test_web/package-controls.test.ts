@@ -127,7 +127,7 @@ test('removal waits only for the analysis or live recording that holds the packa
   await until(() => /in use/.test(status.textContent!), 'the in-use message');
   assert.match(
     status.textContent!,
-    /in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab/
+    /in use by an analysis or a download in this tab or another Vocal Analyzer tab/
   );
   assert.ok(await installer.status(id), 'the package stays installed while it is in use');
   assert.equal(changes, 0);

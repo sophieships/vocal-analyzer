@@ -204,9 +204,9 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "It downloads again the next time you analyze a recording."
     )
     assert "frees 26 MB" in initial["modelHelp"]
-    # Removal while an analysis or live recording holds the runtime says what is using it.
+    # Removal while an analysis holds the runtime says what is using it.
     assert device["inUseStatus"] == (
-        "It is in use by an analysis, a live recording or a download in this tab "
+        "It is in use by an analysis or a download in this tab "
         "or another Vocal Analyzer tab. Remove it after that finishes."
     )
     assert device["afterRemoval"]["runtimeHelp"].endswith(

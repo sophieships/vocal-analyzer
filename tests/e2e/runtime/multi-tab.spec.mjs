@@ -31,7 +31,7 @@ test('a tab cannot remove the runtime while another tab analyzes with it, and bo
   await expect.poll(() => packageUnused(other, runtimeId)).toBe(false);
   await runtime.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(runtime.getByRole('status')).toHaveText(
-    /^It is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab\./
+    /^It is in use by an analysis or a download in this tab or another Vocal Analyzer tab\./
   );
   // The other tab shows Studio while the analysis runs, and lists the session when it is saved.
   await other.evaluate(() => {

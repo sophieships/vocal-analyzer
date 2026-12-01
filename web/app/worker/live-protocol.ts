@@ -8,8 +8,6 @@ export type LiveRequest =
       version: typeof LIVE_PROTOCOL;
       id: string;
       type: 'start';
-      manifestUrl: string;
-      expectedApplicationSha256?: string;
       config: Contracts['RealtimeConfig'];
     }
   | {
@@ -60,13 +58,6 @@ function envelope(value: unknown): Record<string, unknown> {
 export function parseLiveRequest(value: unknown): LiveRequest {
   const data = envelope(value);
   if (data.type === 'start') {
-    if (
-      typeof data.manifestUrl !== 'string' ||
-      !data.manifestUrl ||
-      (data.expectedApplicationSha256 !== undefined &&
-        typeof data.expectedApplicationSha256 !== 'string')
-    )
-      throw invalid();
     validate('RealtimeConfig', data.config);
   } else if (data.type === 'feed') {
     if (

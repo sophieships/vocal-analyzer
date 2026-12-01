@@ -94,11 +94,11 @@ export function damagedPackageText(): string {
 }
 
 /**
- * Why a package cannot be removed now. Each analysis, live recording and download holds the
- * package only while it runs, in this tab or another tab of this site.
+ * Why a package cannot be removed now. Each analysis and download holds the package only while
+ * it runs, in this tab or another tab of this site.
  */
 export function packageInUseText(): string {
-  return 'It is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab. Remove it after that finishes.';
+  return 'It is in use by an analysis or a download in this tab or another Vocal Analyzer tab. Remove it after that finishes.';
 }
 
 export function usageText(usage: StorageUsage): string {
