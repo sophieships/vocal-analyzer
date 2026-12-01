@@ -91,4 +91,4 @@ proportion too. The report does not list F4, and why dispersion moves less than 
 not yet established.
 
 The registry baseline is `munson-dolquist-v1-16khz`, blessed on the Mac. It gates each row's
-whole-recording readings against the blessed values; no CI job runs the suite (#1463).
+whole-recording readings against the blessed values; no CI job runs the suite.

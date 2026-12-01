@@ -138,7 +138,7 @@ Optional extras: `web`, `transcribe` (faster-whisper; mlx-whisper on macOS arm64
 
 ## 4. Browser version
 
-Decided in September 2026 (epic #569) and first served on 2026-09-23. It now has separate
+Decided in September 2026 and first served on 2026-09-23. It now has separate
 production and preview deployments ([docs/deploy/browser-site.md](deploy/browser-site.md)).
 
 - **Run the Python engine in the browser, not a rewrite.** Pyodide runs the existing

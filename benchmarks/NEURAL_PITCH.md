@@ -1,7 +1,7 @@
 # Neural pitch candidate
 
 `make bench-neural-pitch` scores SwiftF0 0.3.0 (MIT; Nieradzik 2025, arXiv:2508.18440) beside the
-shipped adaptive Praat AC track (#1279). It is a benchmark only and changes no shipped analysis.
+shipped adaptive Praat AC track. It is a benchmark only and changes no shipped analysis.
 The candidate comes from the benchmark-only `pitch-bench` dependency group, which the target
 installs on top of the `neural` extra; `uv.lock` pins the wheel by hash and the harness refuses a
 `model.onnx` whose SHA-256 differs from the one in `benchmarks/neural_pitch.py`.

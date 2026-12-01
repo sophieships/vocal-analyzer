@@ -2,8 +2,7 @@
 
 Studio, Home and Practice say where a value sits against its target band in one of four
 states: inside the band, at the edge of it, near it, or outside it. This page states the
-rule for "near", the margin per metric and where the numbers come from. Issue #905 holds
-the decision.
+rule for "near", the margin per metric and where the numbers come from.
 
 ## The rule
 
@@ -27,7 +26,7 @@ otherwise.
 | Metric | Margin | Tolerance | Floor |
 |---|---|---|---|
 | Pitch (median F0) | 1.0 ST | 2 Hz | 4 Hz |
-| Resonance (formant dispersion) | 0.5 ST | held (#726) | none until a tolerance is published |
+| Resonance (formant dispersion) | 0.5 ST | held | none until a tolerance is published |
 | Expressiveness (F0 SD) | 0.5 ST, added | 0.2 ST | 0.4 ST |
 
 The margins are `NEAR_MARGINS_ST` in `src/vocal_analyzer/summaries/presentation.py`.
@@ -77,8 +76,7 @@ outside; a custom 150–160 Hz band reads 142 Hz near and 141 Hz outside, 169 Hz
 - **Expressiveness.** No source reports a JND for F0 SD. 0.5 ST is above the 0.4 ST
   floor and near the top of the within-session spread; it is the least supported value.
 
-The margins are judgment on that evidence. The full write-up is in the research note
-for #905.
+The margins are judgment on that evidence.
 
 ## Wording
 
@@ -100,11 +98,11 @@ reading and band, and the caption states the side and distance in cm. Length run
 opposite to dispersion (cm = 17500 / Hz), so a reading over the Hz band is under the cm
 band.
 
-## Resonance before #726
+## Resonance before a published tolerance
 
 Resonance has its margin now and no tolerance, so no floor and no "at the edge" state. A
 value just across a resonance edge reads near rather than outside, so the codec flips
-recorded in #674 move a value between inside and near. When #726 publishes a tolerance,
+between WAV and MP3 move a value between inside and near. When resonance gets a tolerance,
 the `2t` floor applies; if that tolerance comes out above about 17 Hz (half of the
 roughly 34 Hz margin), revisit the margin.
 

@@ -1,13 +1,13 @@
 # 0011. Lifecycles are explicit state machines
 
-Status: accepted, 2026-11-08. Deciders: Sophie (#1385, #1390). Scenarios: S3, S12, S6, S11, S5.
+Status: accepted, 2026-11-08. Deciders: Sophie. Scenarios: S3, S12, S6, S11, S5.
 
 ## Context
 
 A survey of main at `5ccf82a2b` on 6 Nov 2026 found 77 implicit state machines in the web client and the
 Python server. The survey's lanes rated 80 entries (three machines appear in two lanes): 5 high,
-21 medium, 2 low-to-medium and 52 low. It ranked 28 hazards in them
-(tracker #1385). Most hazards take one of five shapes:
+21 medium, 2 low-to-medium and 52 low. It ranked 28 hazards in them.
+Most hazards take one of five shapes:
 
 - a lifecycle held in several copies: a job is followed by the upload queue (`web/app/upload-queue.ts:203`)
   and separately by the Recordings reading (`web/app/studio/app.ts:314`);
@@ -66,7 +66,7 @@ A lifecycle is written as an explicit state machine under these rules.
    - A re-run job records the source it replaces, and boot finishes the replacement for a finished re-run
      whose source is still there.
    - An index rebuild that was stopped partway puts every `jobs.db*.bak` back and then runs to completion
-     (Sophie, 7 Nov 2026, #1395). It never overwrites a `.bak`, and it refuses to start while a server holds
+     (Sophie, 7 Nov 2026). It never overwrites a `.bak`, and it refuses to start while a server holds
      the data root's lock or while a `.bak` cannot be put back.
 8. **Tests drive generated event sequences and check invariants after each step.** Python uses
    Hypothesis's `RuleBasedStateMachine` (Hypothesis 6.138, `pyproject.toml:161`), which can drive the real
@@ -76,10 +76,10 @@ A lifecycle is written as an explicit state machine under these rules.
    job is deleted while the worker it was handed to is current.
 
 Rules 1–3 are carried on the client by one small runtime, `createMachine({initial, step, scopes, enter})` in
-`web/app/shared/machine.ts` (#1391). `scopes(state)` names a state's effect scopes, outermost first, so an
+`web/app/shared/machine.ts`. `scopes(state)` names a state's effect scopes, outermost first, so an
 inner state's effects (a re-analysis) can end while the outer ones (the recording's audio) keep running. The
-reading controller (#1401) replaced the first version's `same(a, b)` with it and updated the access-key
-check and the take machine (#1414) in the same PR, as the first version allowed (Sophie, 7 Nov 2026).
+reading controller replaced the first version's `same(a, b)` with it and updated the access-key
+check and the take machine in the same PR, as the first version allowed (Sophie, 7 Nov 2026).
 Rules 5–7 are conventions; rule 8 is how all of them are tested.
 
 ESLint requires browser factories named `create…Machine` to call the shared `createMachine`
@@ -97,7 +97,7 @@ commit.
 - `createSessionMachine` and `createSegmentMachine` already follow rules 1 and 2; they move to the helper
   when next changed.
 - The rules cover lifecycles inside one runtime. Job transition rules shared between the installed server
-  and the browser adapter stay with #1259. The ADR sits under the architecture tracker #1027.
+  and the browser adapter stay out of scope until duplicate transition rules are measured.
 
 Reasons:
 
@@ -116,7 +116,7 @@ Reasons:
   no machine uses. A helper of about 40 lines carries rules 1–3.
 - Keep fixing each hazard locally. Rejected: the same five shapes recur across 77 machines, and each local
   fix brings its own fence or flag, as the seven variables in `studio/app.ts` show.
-- Rule 7 as first written: refuse to rebuild the index while a `.bak` exists. Rejected on #1395: a refusal
+- Rule 7 as first written: refuse to rebuild the index while a `.bak` exists. Rejected: a refusal
   leaves the person with no command that finishes the rebuild, and putting the `.bak` back restores what the
   refusal protects before the rebuild completes.
 
@@ -131,7 +131,7 @@ stopped by a crash is finished or undone at boot. S6 gains from rule 5: one job 
 one status writer on the server, so a change to job handling touches one place per side. S11 gains because
 `step` is pure and testable without I/O. S5 gains because a machine's states and events are named in one
 type that a reader can find. S4 is unchanged: the ADR changes one runtime at a time and leaves shared
-transition rules to #1259.
+transition rules out of scope.
 
 ## Sensitivity and tradeoff points
 
@@ -146,7 +146,7 @@ change.
 Risk: migrations run one machine at a time, so old and new styles coexist for a long period. Mitigation:
 the point fixes filed before the migrations keep their regression tests, and each migration keeps those
 tests passing.
-Risk: the helper's API changes under #1401 after other callers exist. Mitigation: the helper stays small,
+Risk: the helper's API changes under the reading-controller migration after other callers exist. Mitigation: the helper stays small,
 and the PR that changes it updates its callers.
 Non-risk: stored data. Rule 6 changes how status is written; the `JobStatus` values
 (`src/vocal_analyzer/storage/job_rows.py:19`) and the job blob `SCHEMA_VERSION` stay.
@@ -154,25 +154,25 @@ Non-risk: the offline browser build. The helper adds no runtime dependency; fast
 
 ## Assumptions
 
-The lifecycles in scope need no nested or parallel states, apart from the live take, which #1414 models.
+The lifecycles in scope need no nested or parallel states, apart from the live take, which the Practice take machine models.
 Every async API the machines call accepts an `AbortSignal` or can be wrapped so its result is dropped after
 the abort.
 
 ## Falsifiable prediction
 
-After #1401, `web/app/studio/app.ts` holds none of the seven variables, no code under `web/app/studio/`
+After the reading-controller migration, `web/app/studio/app.ts` holds none of the seven variables, no code under `web/app/studio/`
 reads `data-studio-page` or a `hidden` class to decide behavior, and the generated-sequence test
 `tests/test_web/reading-machine.test.ts` finds no sequence that breaks "the recording on screen, the URL id
-and the Re-analyze target are the same id". After #1399, no code outside `JobStore.advance` writes a job's
+and the Re-analyze target are the same id". After the job-status migration, no code outside `JobStore.advance` writes a job's
 status, and a Hypothesis `RuleBasedStateMachine` over the real `JobStore` finds no sequence that reaches an
-edge the table does not list. Every regression test the point fixes under #1385 added still passes after
+edge the table does not list. Every regression test the point fixes added still passes after
 each migration. A migrated machine that breaks its invariant under generated sequences, or a point fix's
 regression test that fails after a migration, falsifies the claim that the rules remove those hazards.
 
 ## Revisit trigger
 
 A lifecycle that needs nested or parallel states beyond the live take, which would make XState or a
-hierarchical helper worth its cost; or #1259 deciding that job transitions are shared between the two
+hierarchical helper worth its cost; or a measurement of duplicate transition rules deciding that job transitions are shared between the two
 runtimes, which would move rule 6's edge table to a place both adapters read.
 
 ## Evidence
@@ -184,5 +184,4 @@ runtimes, which would move rule 6's edge table to a place both adapters read.
 `src/vocal_analyzer/storage/jobs.py:159–164`; `src/vocal_analyzer/storage/job_storage.py:180–190, 237, 316`;
 `src/vocal_analyzer/storage/delete_intent.py:1–14`;
 `src/vocal_analyzer/cli/migrate_cmd.py:55–66`; `pyproject.toml:161`; survey and design rules 1–8 in
-`2026-11-06-implicit-state-machines/README.md` and `recommendation.md`;
-tracker #1385 (decisions 6 and 8); #1391; #1395; #1401.
+`2026-11-06-implicit-state-machines/README.md` and `recommendation.md`.

@@ -1,7 +1,7 @@
 # Band-edge tolerance
 
 A headline value that sits close to a band edge can fall on either side of it when the
-same recording is saved in another format. Issue #674 records one case: a recording
+same recording is saved in another format. In one case a recording
 scored 1167 Hz formant dispersion as WAV and 1188 Hz as MP3, and Studio's advice changed
 because the feminine band starts at 1175 Hz. This page measures how far each headline
 metric moves when nothing about the voice changes, and derives one tolerance per metric
@@ -36,14 +36,14 @@ The headline metrics are the canonical default fields
 (`benchmarks/manifest_public.py`), 11 speakers: CMU Arctic (16 utterances from bdl,
 clb, rms and slt), RAVDESS (16 from actors 01 and 02 across emotions and intensities),
 EmoV-DB (12 from bea, jenie, josh and sam) and Thorsten Voice (6). The reference file is
-the suite's normalized mono WAV, then at 44.1 kHz (16 kHz since #1030). The derived controls of that suite are not
+the suite's normalized mono WAV, then at 44.1 kHz (now 16 kHz). The derived controls of that suite are not
 included; they are already transformed audio.
 
 **Configuration.** Every analysis uses the default `AnalysisConfig()`, which is what the
 app analyses with: preprocessing on and the formant ceiling search on. The pinned
 benchmark configuration then turned both off. The first run used the ceiling
 search on `main` at commit `d941a0de` (re-run on `35d955a6` with identical results),
-before the formant corridor fix (#484). After #484 merged the suite was run again on
+before the formant corridor fix. After that fix merged the suite was run again on
 `main` at `643469dc`; every figure below was reproduced exactly, so the tables hold for
 both versions of the search.
 
@@ -121,7 +121,7 @@ produced a value; no pair was unavailable.
   different ceiling, and the dispersion moves by tens of hertz. The largest case,
   `cmu-slt-a0050`, reads 1195.1 Hz as WAV and 993.3 Hz as 128 kbps MP3; with the search
   off the three read 1191.5–1195.1 Hz.
-- The corpus reproduces the case in #674. `cmu-slt-a0001` reads 1166.5 Hz as WAV and
+- The corpus reproduces the case above. `cmu-slt-a0001` reads 1166.5 Hz as WAV and
   1185.8 Hz (64 kbps) or 1204.6 Hz (128 kbps) as MP3, on both sides of the 1175 Hz edge.
   With the ceiling search off the WAV reads 1202.9 Hz and both MP3s about 1204 Hz, so
   the flip there comes from the ceiling the search selected for the WAV.
@@ -156,7 +156,7 @@ is never less than twice the tolerance.
 
 ### Why dispersion is held
 
-The dispersion tolerance measured after #484 is still 51 Hz, the same as before it. That
+The dispersion tolerance measured after the formant corridor fix is still 51 Hz, the same as before it. That
 is more than half the 75 Hz width of the androgynous band (1100–1175 Hz), so with it
 every androgynous dispersion value would read "at the edge", and the wording would say
 nothing about where the value sits. The size of the figure comes from the ceiling search
@@ -166,15 +166,14 @@ above is not changed to get a smaller number: dropping both MP3 variants would s
 leave 39.78 Hz (`resample-22k`), and would hide what a user who uploads an MP3 sees.
 
 So dispersion gets no published tolerance until the ceiling search selects the same
-ceiling across codecs (pre-release issue #726),
-and its advice keeps the in, above and below wording. When #726 is fixed, re-run
-`make bench-repeatability`, update this page and publish the new figure. The decision is
-decision 7 on #657.
+ceiling across codecs,
+and its advice keeps the in, above and below wording. When it does, re-run
+`make bench-repeatability`, update this page and publish the new figure.
 
 ## Limits
 
 - Practice does not use these tolerances yet. Its live resonance gauge no longer compares
-  against the offline band (#662); Practice takes the same figures once it shows a band
+  against the offline band; Practice takes the same figures once it shows a band
   comparable to the offline one again.
 - Home's suggested focus still compares the latest median F0 with the band edges
   directly, and session listings do not carry the tolerances, so for a median within
@@ -183,4 +182,4 @@ decision 7 on #657.
   decodes with the browser's own decoder, which was not measured.
 - The corpus is read and acted speech from 11 speakers. It contains no voice-training
   recordings, and none from phone microphones.
-- One run on one machine. The other platform's figures may differ slightly (#421).
+- One run on one machine. The other platform's figures may differ slightly.

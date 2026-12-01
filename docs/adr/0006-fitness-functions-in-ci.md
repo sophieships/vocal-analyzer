@@ -5,7 +5,7 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 ## Context
 
 No structural check exists on main: no import-linter, no dependency-cruiser, `.repo-gates.toml` holds only
-`version`. #998 (branch `ship-998`, commit `793073be`) adds a `[metrics]` section with a baseline JSON
+`version`. The metrics ratchet (branch `ship-998`, commit `793073be`) adds a `[metrics]` section with a baseline JSON
 (`scripts/metrics-baseline.json`: import cycles by package, clone tokens, vulture and knip findings,
 over-cap files, mutation scores) and a ratchet that fails a PR whose number rises. The contracts written for
 this design fail today at 12 direct Python imports plus one indirect chain, and 11 TypeScript edges (ADR
@@ -23,12 +23,12 @@ Two kinds of gate, both run by repo-gates on every PR:
    tools fail when an entry stops matching, so each ADR 0002 move PR must delete its entries, and a PR
    cannot swap one violation for another of the same count (what a count-only ratchet allows). CI runs
    both through repo-gates on every PR.
-2. Ratchet (`scripts/metrics-baseline.json` in #998's shape, extended by two counters:
+2. Ratchet (`scripts/metrics-baseline.json` in the metrics ratchet's shape, extended by two counters:
    `python.import_contract_violations` and `web.import_contract_violations`, 13 and 11 today, counting
    the ignore entries). A PR may lower a number and must then re-bless the baseline in the same PR; it
-   may not raise one without the maintainer-only override label #998 defines for loosening. 
+   may not raise one without the maintainer-only override label the metrics ratchet defines for loosening. 
    `2026-10-23-architecture-design/fitness/metrics-baseline.json` in the design folder is the proposed file, with `recorded_scope` saying
-   which numbers were measured at `3218a0d9` by this design and which carry over from #998's `793073be`
+   which numbers were measured at `3218a0d9` by this design and which carry over from the metrics ratchet's `793073be`
    run (25 minutes older than `3218a0d9`, same day).
 
 repo-gates needs two tool adapters (`import-linter` and `dependency-cruiser` with a count of violations);
@@ -40,7 +40,7 @@ copied into the repo unchanged from `2026-10-23-architecture-design/fitness/`.
 - Contracts committed only with the last move, counts ratcheted meanwhile (the first version of this
   ADR). Rejected: a stale ignore entry cannot survive in import-linter 2.15, which removes the reason to
   wait, and a count-only ratchet lets a PR trade one violation for another.
-- A single "no cycles" metric (what #998 has). Rejected as the only gate: cycles are 3 of the 24 findings.
+- A single "no cycles" metric (what the metrics ratchet has). Rejected as the only gate: cycles are 3 of the 24 findings.
 
 ## Scenario scoring
 
@@ -51,9 +51,9 @@ copied into the repo unchanged from `2026-10-23-architecture-design/fitness/`.
 ## Sensitivity and tradeoff points
 
 Sensitivity: the ratchet is only as honest as `recorded_scope`; a count measured on a different tree is
-not comparable (#998's clone and mutation numbers are from `793073be`, 25 minutes older than main, same day). Tradeoff:
+not comparable (the metrics ratchet's clone and mutation numbers are from `793073be`, 25 minutes older than main, same day). Tradeoff:
 CI time on the fleet runner; import-linter ran in 0.12 s and dependency-cruiser in 0.63 s wall on this
-machine (1 run each, not timed on the runner); mutation scores are not run per PR (#998 keeps them as a
+machine (1 run each, not timed on the runner); mutation scores are not run per PR (the metrics ratchet keeps them as a
 blessed number).
 
 ## Risks and non-risks
@@ -65,7 +65,7 @@ stays in the ratchet and ADR 0002 moves the `BrowserStore` type so both read 0.
 
 ## Assumptions
 
-#998 merges in its current shape; if its JSON shape changes, the two new counters move with it.
+The metrics ratchet merges in its current shape; if its JSON shape changes, the two new counters move with it.
 
 ## Falsifiable prediction
 

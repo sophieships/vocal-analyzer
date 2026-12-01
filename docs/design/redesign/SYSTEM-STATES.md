@@ -93,7 +93,7 @@ Revised 29 Oct 2026 with the UI overhaul (App shell §6 is the shell's spec; thi
 - *Does every error say what happened and what to do, without apologizing?* No apologies anywhere, but two errors failed:
   - "Couldn't analyze… it may be shorter than a second, or in a format…" guessed and offered a Retry that couldn't help. It's now a row-level failure naming the reported condition, with an action that can work.
   - The stacking example's error said only "The file is still in your library". It's now an access-key error that points to the fix.
-- *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the Confirm sheet (#1084). **Reset to the standard gauges** has undo. The other confirms are removing the analyzer and restoring a backup.
+- *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the Confirm sheet. **Reset to the standard gauges** has undo. The other confirms are removing the analyzer and restoring a backup.
 - *Does the phone shell keep Practice one tap away from everywhere?* From every page, yes. The deliberate exceptions are listed in §5. The circle's Start behavior joined Practice's decision to the shell; since 29 Oct 2026 the circle is gone and Start is Practice's own (§5).
 
 ## 8. Open items

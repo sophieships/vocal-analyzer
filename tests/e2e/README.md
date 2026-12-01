@@ -78,8 +78,8 @@ layout tests and the Progress chart test seed saved sessions by importing a back
 report is `tests/fixtures/web/speech_report.json`, the analysis of
 `spikes/fixtures/cmu-slt-a0001.wav` without its waveform samples.
 
-The phone fold tests in `layout.spec.mjs` (#1085) open a reading in the
-CSS viewports #1085 measured on a 390 x 844 iPhone in the iOS Simulator, as the installed app
+The phone fold tests in `layout.spec.mjs` open a reading in the
+CSS viewports measured on a 390 x 844 iPhone in the iOS Simulator, as the installed app
 and as a Safari tab, at 100% and at 125% page zoom, which divides the viewport by 1.25 (the
 constants at the top of the spec). They compare `getBoundingClientRect()` edges of the content
 and of the tab bar or the docked player (`phone-fold.mjs`). A case that overruns on the current
@@ -98,7 +98,7 @@ controls are checked at 100% only. Playwright's
 Firefox does not apply the emulated color scheme to the release's cross-origin isolated pages,
 so the tests choose the theme as the theme toggle stores it.
 
-`text-fit.spec.mjs` (#1182) opens Progress, the Recordings library, a reading, Practice and Settings
+`text-fit.spec.mjs` opens Progress, the Recordings library, a reading, Practice and Settings
 at 390, 1280 and 1920 px in the dark theme, after importing three recordings whose newest has a
 90-letter Georgian word in its transcript, which the transcript rows show. On each page no
 word may break across lines when it fits on one line of its column, no segmented option may wrap
@@ -152,7 +152,7 @@ checks run in files served by the release.
 
 `installed-app.mjs` starts the installed app from the checkout (`uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders) on the bundle that `global-setup.mjs` builds once per run (`npm run build`); a build in each worker would empty the bundle's folder under another worker's server. The server is tied to the test process (`tied-process.mjs`): when that process dies, even by SIGKILL, a watchdog stops the server and removes its temporary folders. `installed-backup-round-trip.spec.mjs` uses it, exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
 
-`adaptive-target.mjs` is the golden run of cents scoring and the adaptive pitch target (#955):
+`adaptive-target.mjs` is the golden run of cents scoring and the adaptive pitch target:
 the first-use offer, a step proposed and discarded, the step saved with its context and the next
 take scored against it, a hold, the step context through a backup's export and import, Keep today's
 target with the recap's comparisons, and a Pitch stair whose steps are too close to score. Every

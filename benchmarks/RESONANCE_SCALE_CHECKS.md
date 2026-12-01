@@ -1,8 +1,8 @@
 # Resonance scale checks with known changes
 
-These checks measure the resonance scale (#1477, `engine/resonance_scale.py`) on held-out
-speech whose formants, pitch, source, noise, channel or content are changed by a known amount
-(#1521). The templates and the held-out groups they use are described in
+These checks measure the resonance scale (`engine/resonance_scale.py`) on held-out
+speech whose formants, pitch, source, noise, channel or content are changed by a known amount.
+The templates and the held-out groups they use are described in
 [RESONANCE_SCALE.md](RESONANCE_SCALE.md).
 
 ## Running
@@ -89,9 +89,9 @@ The checks:
 ### Competing minima of the cost curve
 
 The scale is the arg-min of one summed cost curve over 49 shifts, and on some recordings that
-curve has a second minimum of nearly equal cost some 20 bins away (#1526). The formant check
-reports how often that happens and what a rule withholding such a reading would remove. Since
-#1526 the engine withholds a scale whose curve has a margin under 0.3
+curve has a second minimum of nearly equal cost some 20 bins away. The formant check
+reports how often that happens and what a rule withholding such a reading would remove. The
+engine withholds a scale whose curve has a margin under 0.3
 (`competing_scale_minimum`). The local minima, the competitor, the depth and the margin are
 defined in [docs/design/resonance-scale.md](../docs/design/resonance-scale.md)
 (`engine/resonance_scale_curve.py`); the competitor's scale is kept per condition in

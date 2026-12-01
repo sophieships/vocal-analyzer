@@ -1,4 +1,4 @@
-# Browser speech candidate gates (#584, #585)
+# Browser speech candidate gates
 
 These runnable research harnesses leave browser transcription and phoneme
 alignment unavailable in the product. The first real-browser measurements prove

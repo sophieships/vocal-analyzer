@@ -1,8 +1,9 @@
-# Phone aligner measurement (#1236)
+# Phone aligner measurement
 
 `benchmarks/phone_aligner/` measures phone-level forced aligners for the installed app's
-per-vowel reading after a take, on supplied text and on an edited transcript. It is part of #585's
-gate (accuracy, resources, redistribution, method identity). Since #1529 the CTC candidate is the
+per-vowel reading after a take, on supplied text and on an edited transcript. It is part of the
+gate that decides whether a phoneme-alignment path ships (accuracy, resources, redistribution,
+method identity). The CTC candidate is the
 engine's own backend (`src/vocal_analyzer/engine/ctc_alignment.py`, alignment backend
 `ctc_wav2vec2`) and its pronunciations come from the engine's lexicon step
 (`src/vocal_analyzer/engine/pronunciation.py`); the harness downloads their pinned files and
@@ -237,7 +238,7 @@ recorded tables were recomputed first and every cell matched):
 - **The CTC percentages depend on how frames map to time.** The harness spreads the
   recording's duration over the emission count. The same paths with fixed 20 ms cells from 0
   give 76.7 % of onsets within 20 ms, 62.0 % of offsets and 2.0 % missed; from 2.5 ms, 70.3 %,
-  56.6 % and 0.9 %. #1529 takes the origin from the model's geometry (2.5 ms) and reports the
+  56.6 % and 0.9 %. The engine's backend takes the origin from the model's geometry (2.5 ms) and reports the
   0 ms origin beside it.
 - **The spread order holds on shared tokens.** On the stressed vowels of 60 ms or more that
   every row measured (6,777 tokens, 371 groups) the joint spread is 8.70 for MFA, 9.11 for CTC,
@@ -247,7 +248,7 @@ recorded tables were recomputed first and every cell matched):
 
 ## Phone-interval contract
 
-`contract.py` is the harness form. The production form, built in #1529:
+`contract.py` is the harness form. The production form:
 
 - `AlignmentRequest` gains an optional `pronunciations: tuple[tuple[str, ...], ...] | None`, one
   per transcript word, chosen by a shared lexicon step, so both benchmark candidates label vowels

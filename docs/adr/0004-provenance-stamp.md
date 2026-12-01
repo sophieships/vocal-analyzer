@@ -45,7 +45,7 @@ output carry a top-level `provenance` object beside `analysis`:
   before reports carried one copies that report's own `analysis_method_version` map, so a key the
   engine left at method 1 is absent; there, as in the engine field, a missing key means method 1.
   When that report's `analysis_method_version` is one string for all fields, the block gives every
-  field path the analysis holds that version (#1627).
+  field path the analysis holds that version.
 - `analysis_settings`: the same dict the shells build today.
 - `input_sha256`: sha256 of the **bytes the user gave the app, before any conversion or trim**.
   Installed: computed in `submit_analysis_job_from_audio` from the file on disk when the job row is
@@ -60,10 +60,10 @@ output carry a top-level `provenance` object beside `analysis`:
   source session is deleted and the rerun's session takes over its label and practice-record link; a
   failed or cancelled rerun leaves the source as it was. `rerun_of` stays as provenance and may name a
   session that no longer exists. Installed: the replacement runs after the rerun's `done` write, so
-  `jobs.db` indexes `rerun_of` (migration 4, #1396) and the boot sweep `finish_rerun_replacements`
+  `jobs.db` indexes `rerun_of` (migration 4) and the boot sweep `finish_rerun_replacements`
   finishes the replacement for every done rerun whose source is still saved, after a crash between
   the two writes or a failed replacement. Each replacement step is skipped when already done.
-  Extended 2026-11-08 (#1397): a recording keeps one session after its reruns, the newest rerun
+  Extended 2026-11-08: a recording keeps one session after its reruns, the newest rerun
   request's, whatever order the reruns finish in. When rerun R of source S finishes: (1) a done rerun
   of S requested after R exists, so R is discarded; (2) S is saved, so R replaces it; (3) S is gone
   and done reruns of S requested before R exist, so R replaces them, taking the newest one's
@@ -79,7 +79,7 @@ output carry a top-level `provenance` object beside `analysis`:
   second run finishes a cut-short replacement and never discards the winner; the browser rule runs
   in `replaceRerunSource` inside `completeJob`'s transaction. Accepted limit, installed only: a
   discard runs after the `done` write, so a crash between the two leaves R listed.
-  Amended 2026-11-04 (#1334): a rerun keeps its take's date. The installed rerun job is created with
+  Amended 2026-11-04: a rerun keeps its take's date. The installed rerun job is created with
   the source job's `created_at`, and the browser rerun job with the source session's `timestamp`,
   so a rerun of a rerun keeps the first take's date. The analysis time stays in the job's
   `updated_at` (installed) and `created_at` (browser). Installed reruns made before this keep their

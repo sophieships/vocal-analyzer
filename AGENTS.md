@@ -57,6 +57,9 @@ needs fixing.
   the maintainer's own recordings. The `Claude-Session:` trailer that Claude Code on the
   web adds may stay. Evidence that needs those details stays outside the
   repository; describe the result in words or reproduce it with a public fixture.
+- Code comments, docstrings, user-visible strings and docs say the reason where the code
+  or text is and cite no issue or pull request numbers; those numbers belong in commit
+  messages and pull request bodies.
 - `repo-gates public-text` enforces this, except for recorded values, which no pattern
   can recognize. The pre-commit hook checks the staged lines, the `commit-msg` hook the
   message, `make public-text` (part of `make gates` and the pre-push hook) the commits

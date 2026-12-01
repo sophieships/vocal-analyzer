@@ -1,10 +1,10 @@
 # 0010. A saved report is presented under the current goal profile and bands, like every other surface
 
-Status: accepted, 2026-10-28. Deciders: Sophie (#904). Scenarios: S4, S2, S1. Supersedes ADR 0007 point 4 only.
+Status: accepted, 2026-10-28. Deciders: Sophie. Scenarios: S4, S2, S1. Supersedes ADR 0007 point 4 only.
 
 ## Context
 
-ADR 0007 point 4 (#1007, PR #1115) showed a saved Studio reading under the resolved profile snapshot stored
+ADR 0007 point 4 showed a saved Studio reading under the resolved profile snapshot stored
 in its `provenance.profile` (ADR 0004), with a line saying when the current bands differ and a
 "Re-present with current profile" control. The other surfaces that draw a band present it under the
 current goal profile and band overrides: Home's standings and rows and the trend read `present_targets`
@@ -102,5 +102,5 @@ report "as scored at the time"); then that view reads `provenance.profile` expli
 
 `web/results_view.py:47–56`; `web/browser-runtime/browser_entry.py:59`; `summaries/presentation.py:121`;
 `web/sessions_api.py:46, 117`; `web/api.py:156`; `web/app/studio/app.ts:893`; `pipeline.py:330, 354` (the snapshot writer, unchanged);
-`web/app/studio/report-profile.ts:7`; `docs/design/redesign/STUDIO.md` (Reading item 2); issue #904
-(scope comment, 2026-10-28); ADR 0004; ADR 0007 point 4.
+`web/app/studio/report-profile.ts:7`; `docs/design/redesign/STUDIO.md` (Reading item 2); the maintainer's
+scope decision (2026-10-28); ADR 0004; ADR 0007 point 4.

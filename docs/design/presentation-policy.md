@@ -28,9 +28,9 @@ every other surface, in both runtimes; the profile snapshot stored with it
 
 At 152 Hz with a feminine-reference personal target of 150–220 Hz, target_state
 is `in` while reference classification remains `masculine`.
-#517's example contradicted its own requirement that target overrides never change
+The original proposal's example contradicted its own requirement that target overrides never change
 reference classification; this design follows the requirement, and was agreed in
-#517 before it was implemented.
+the proposal before it was implemented.
 
 ## Canonical default metric per family
 

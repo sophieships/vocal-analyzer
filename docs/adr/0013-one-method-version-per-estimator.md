@@ -16,7 +16,7 @@ settings a recording whose coarse corridor winner had a wide F1–F3 bandwidth s
 `"3"`, and one without stamped `"2"`, although the same code with the same settings measured both. The
 learner saw "Method changed" between them and a re-analysis could not remove it. The PVQD training
 (`benchmarks/perception/pvqd_voice_quality.py`) had to accept two stamp sets and recover the retry rows
-from the stamps, and the packaged model listed the retry stamps as `experimental_method_versions` (#1128).
+from the stamps, and the packaged model listed the retry stamps as `experimental_method_versions`.
 
 Classification of each flag from the code:
 
@@ -43,7 +43,7 @@ needs its own stamp for Compare and the trend to notice it. ADR 0004's own predi
    ceiling, segment and class-summary fields `"3"`, per-vowel evidence `"5"`, corrected H1–H2 and H1–A3
    `"4"`, F0/tilt coherence `"3"`. Without the search, the stamps are those of the corridor-off estimator,
    unchanged. A change to the search estimator raises the numbers of the fields it can change, for
-   every recording: the four-formant F4 refit (#1351) raised F4 from `"3"` to `"4"` and dispersion and
+   every recording: the four-formant F4 refit raised F4 from `"3"` to `"4"` and dispersion and
    VTL from `"4"` to `"5"`. In per-vowel mode the flat F1–F3 aliases carry the per-vowel aggregate's stamp (`"8"` with
    the search, `"4"` without), whether or not the recording yields per-vowel formants. The timeline's
    formant tracks and the transcript-segment formants read the same fit and have no field-level
@@ -66,7 +66,7 @@ needs its own stamp for Compare and the trend to notice it. ADR 0004's own predi
    `docs/user/en/faq.md:19`).
 5. The PVQD perception model keeps an experimental rating for a recording that took the surplus-pole
    retry, now read from the diagnostic (`perception/pvqd_voice_quality.py:227–236`), because only 5
-   rated recordings took it (#1128). A recording whose F4 came from the four-formant refit is rated
+   rated recordings took it. A recording whose F4 came from the four-formant refit is rated
    experimental for the same reason: none of the 296 rated recordings adopted it, and training
    lists any that do in `f4_refit_file_ids`. A result that does
    not record either diagnostic is rated experimental too. Training requires one stamp set across rows and lists the retry
@@ -154,4 +154,4 @@ settings and no branch outcome.
 `web/app/studio/compare.ts:35`; `web/app/studio/compare-logic.ts:18–19`;
 `web/app/progress/trend.ts:70`; `cli/display.py:446–449`; `web/sessions_api.py:285`;
 `web/app/application/browser.ts:221`; `docs/user/en/faq.md:19`; ADR 0003 point 3; ADR 0004
-(`docs/adr/0004-provenance-stamp.md:39–46, 184–185`); issues #878, #1128, #1129.
+(`docs/adr/0004-provenance-stamp.md:39–46, 184–185`).

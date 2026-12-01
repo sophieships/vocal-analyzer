@@ -90,7 +90,7 @@ pole whose frequency or bandwidth is not finite gets its own rejected verdict,
 `live_lpc_f1_f3_v1` keeps its name and its stored values keep their meaning.
 `inspect_frame_formants` lists every pole of a frame with its verdict.
 
-The shipped floor is the mechanism behind the pitch dependence #925 documents:
+The shipped floor is the mechanism behind the pitch dependence of the formant readings:
 on a 30 ms Hamming frame, LPC fits a real formant 40–80 Hz wide at some pitches,
 the floor drops it, and the next accepted pole takes its slot. On the within-take
 grid's pattern (350, 900, 2200, 3200) Hz at 180 Hz the pole at 2189 Hz is 58 Hz
@@ -150,7 +150,7 @@ fixtures are synthetic, so recorded speech may spread further.
 The built-in resonance exercise still has `scoring_enabled=false` and returns
 `uncalibrated_estimator`: its target anchor comes from offline whole-recording
 dispersion, which differed from the live estimate by up to 543.7 Hz on the
-same synthetic vowels when #553 measured it.
+same synthetic vowels in the architecture review's measurement.
 
 ## Voicing and sample-rate bounds
 

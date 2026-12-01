@@ -1,8 +1,8 @@
 # No-change repeatability
 
 `make bench-no-change` measures how far the metrics listed in `METRICS` in
-`benchmarks/no_change.py` move between recordings of a voice that did not change (#1376). Each estimator change can report the minimal detectable change
-(MDC95) it leaves beside its accuracy. The harness reports; it gates nothing. #1376 records the
+`benchmarks/no_change.py` move between recordings of a voice that did not change. Each estimator change can report the minimal detectable change
+(MDC95) it leaves beside its accuracy. The harness reports; it gates nothing. The project's
 change rule: a metric changed when the difference is larger than the same passage varies between
 days for the same voice on the same setup. Trends and Compare do not apply the rule yet; that work
 waits on recordings of one passage on five days.

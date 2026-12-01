@@ -31,7 +31,7 @@ The redesign ships surface by surface. For a redesigned surface the spec leads a
 
 ## Naming convention
 
-Redesigned components use `va-` BEM names (#899 decision 6):
+Redesigned components use `va-` BEM names (redesign decision 6):
 
 - `va-<surface>` is a surface root: `.va-progress`, `.va-studio` (the Recordings page keeps its code name), `.va-practice`, `.va-settings`.
 - `va-<component>` is a component: `.va-row`, `.va-band-scale`, `.va-header`.

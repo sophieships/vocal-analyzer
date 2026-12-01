@@ -184,7 +184,7 @@ the Praat version or any of these settings is a method change (see below).
 #### OPENGLOT
 
 [OPENGLOT](../benchmarks/validation/OPENGLOT.md) compares H1-H2 with
-differentiated glottal flow (#189).
+differentiated glottal flow.
 
 ### Descriptive only
 
@@ -308,7 +308,7 @@ The per-metric table is in
 [benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at 60bf23bea,
 MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant dispersion; for
 48 s of sentences it is 7.6 Hz and 94 Hz. Recordings made on different days or devices vary
-more, and that stratum is not measured yet (#1376).
+more, and that stratum is not measured yet.
 
 ## Known limits
 

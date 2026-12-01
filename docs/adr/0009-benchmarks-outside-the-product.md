@@ -1,6 +1,6 @@
 # 0009. The benchmark harness stays outside the installed product
 
-Status: accepted, 2026-10-24. Packaging decision updated in #1656.
+Status: accepted, 2026-10-24. Packaging decision updated when the wheel stopped shipping `benchmarks`.
 Scenarios: S11, S5, S1.
 
 ## Context

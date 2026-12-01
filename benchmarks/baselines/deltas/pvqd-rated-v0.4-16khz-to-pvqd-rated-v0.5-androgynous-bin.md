@@ -1,11 +1,11 @@
 # Baseline delta: `pvqd-rated-v0.4-16khz` → `pvqd-rated-v0.5-androgynous-bin`
 
-## Androgynous pitch bin 145–175 Hz (#1221)
+## Androgynous pitch bin 145–175 Hz
 
 `pvqd-rated-v0.5-androgynous-bin` comes from a fresh `--subset all` corridor-off run at
 `b170731d7` on macOS arm64, clean worktree. Every measured value is identical to
 `pvqd-rated-v0.4-16khz` (table below). The 36 pitch classification flips are the
-androgynous reference range change merged in #1221 (`011675ef9`, merge `c73c7fb0e`,
+androgynous reference range change merged in `011675ef9` (merge `c73c7fb0e`,
 30 Oct 2026): the bin moved from 155–165 Hz to 145–175 Hz. Each flipped entry has a pitch
 median between 145.8 and 174.4 Hz and outside 155–165 Hz, and no other entry flipped.
 

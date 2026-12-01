@@ -1,6 +1,6 @@
 # Baseline bless: `pvqd-rated-corridor-on-v1-perception-v3` (`pvqd-pilot:corridor-on`)
 
-This is the first baseline for the corridor-on leg of the PVQD suite (#1053). The leg runs
+This is the first baseline for the corridor-on leg of the PVQD suite. The leg runs
 the suite with `optimize_formant_ceiling` on, as production analyses do. Only those analyses
 get a PVQD perception rating, so this bundle is the one that carries the
 `pvqd-perception-v3` predictions; the corridor-off leg stays the continuity baseline.

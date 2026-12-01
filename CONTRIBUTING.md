@@ -4,9 +4,8 @@ This file is the one setup and verification path for people and agents. Rules fo
 agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENTS.md`).
 `make help` lists every Makefile target.
 
-Issue and pull request numbers in code, comments and docs written before publication
-(`#123`), and `old PR 123` or `old issue 123` in commit messages, refer to the private
-tracker that preceded publication, not to this repository's issues and pull requests.
+`old PR 123` and `old issue 123` in commit messages refer to the private tracker that
+preceded publication.
 
 ## Prerequisites
 
@@ -217,6 +216,9 @@ User-facing wording rules are in `docs/user/STYLE.md`.
   change users see, which user-guide page and *What's new* entry you updated. The
   template asks for these.
 - User-facing wording describes; it never diagnoses or prescribes.
+- Code comments, docstrings, user-visible strings and docs say the reason where the code
+  or text is and cite no issue or pull request numbers; those numbers belong in commit
+  messages and pull request bodies.
 - Contributions are accepted under this repository's MIT license.
 
 ## Public text

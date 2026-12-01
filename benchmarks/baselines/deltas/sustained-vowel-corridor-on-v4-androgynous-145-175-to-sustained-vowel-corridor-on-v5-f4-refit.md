@@ -4,7 +4,7 @@
 - Entries only in `sustained-vowel-corridor-on-v4-androgynous-145-175`: 0
 - Entries only in `sustained-vowel-corridor-on-v5-f4-refit`: 0
 
-## Four-formant F4 refit (#1351)
+## Four-formant F4 refit
 
 When the ceiling search's five-formant winner shows a broad F4 next to a narrow F5, the search fits four formants at the same ceiling and takes only F4 from that fit when the fit keeps F1–F3 within the identity limit, puts F4 above the winner's F3 and narrows F4. `sustained-vowel-corridor-on-v5-f4-refit` comes from a fresh `--subset all` run (corridor on) at `406466671` on macOS arm64, the platform of v4. The refit is adopted only on `spaa-female-e` (`formants.f4_refit_adopted`): F4 moves from 3382.3 Hz to 3947.1 Hz, dispersion from 890.6 Hz to 1060.1 Hz and VTL from 19.65 cm to 16.51 cm. Its F1–F3 are unchanged, and no measurement moves on the other nine entries. An independent cepstral envelope places this vowel's F4 at 3,866 Hz and autocorrelation LPC at 3,912 Hz.
 
