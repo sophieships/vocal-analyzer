@@ -13,7 +13,7 @@ This page follows the reading in **Recordings** from top to bottom and says what
 - **Upload:** press **Add recording** in **Recordings**, or drop a file onto the page.
 - **Record:** in [Practice](/docs/practice), press **Start**, speak, press **Stop**, then choose **Save and analyze**.
 
-In the browser version, your first analysis asks **Download the analyzer once?**, with its size. Press **Download and continue**; the analysis starts when the download ends, and later analyses work without a network. Keep the tab open while the analysis runs.
+In the browser version, your first analysis asks **Download the analyzer to this browser?**, with its size. Press **Download and continue**; the analysis starts when the download ends, and later analyses work without a network. Keep the tab open while the analysis runs.
 
 A short recording takes a few seconds. When it finishes, the reading opens. If the download or the analysis fails, [Troubleshooting](/docs/troubleshooting#an-analysis-fails-or-a-reading-wont-open) explains the message.
 
@@ -64,7 +64,7 @@ A word the transcription was unsure of has a wavy underline: those are the words
 
 Each row is saved when you leave it; nothing is analyzed again until you ask. While your words differ from the ones the analysis used, **Re-analyze with your words** shows at the top of the transcript: it analyzes the recording again with them, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. While it shows, it takes the place of **Re-analyze** at the top of the reading, which returns once an analysis has used your words.
 
-In the browser version the analyzer, which the reading already needed, also times your words. If it was removed from the browser after the reading opened, the first click on the words asks **Download the analyzer once?**, and **Not now** leaves the words as they were.
+In the browser version the analyzer, which the reading already needed, also times your words. If it was removed from the browser after the reading opened, the first click on the words asks **Download the analyzer to this browser?**, and **Not now** leaves the words as they were.
 
 ## All measurements
 

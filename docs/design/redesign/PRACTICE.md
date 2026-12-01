@@ -48,7 +48,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 | No voice | Try again |
 | Microphone lost | Review the take |
 | Server refused | Open Settings (in the notice); Start is disabled until fixed |
-| Download consent | Download and continue (the take starts once the download finishes, System states §4) |
+| Download consent | Download and continue (asked by Save; the take is saved once the download finishes, System states §4) |
 | Between stages | Start stage N circle |
 | Session complete | Free practice circle; See it in Recordings is secondary |
 
@@ -87,6 +87,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Listen and rate
   - Numbers shown
   - Discard, asking first
+  - Save, asking for the analyzer download (browser build)
   - Saved, with the take's notice (Analyzing your take, then The full reading is ready)
   - No voiced audio
 - **Interruptions:**
@@ -94,7 +95,6 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Microphone disconnected
   - Server refused (installed build)
   - Live analysis stopped (installed build)
-  - Analyzer download consent (browser build)
 - **Desktop:**
   - Idle
   - Denied

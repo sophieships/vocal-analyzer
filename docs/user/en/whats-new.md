@@ -8,6 +8,10 @@ category: reference
 
 Changes a learner would notice, newest first: something new you can do, a number that now reads differently, something removed or a limit that moved. Each entry is one or two sentences. Fixes, layout changes and wording changes have no entry, and changes to the command line and the JSON report are in the changelog.
 
+## December 2026
+
+- In the browser version, Practice works before the analyzer is downloaded: **Start** begins the take at once, and **Save and analyze** asks to download the analyzer first, as the unsaved-take notice's **Save and analyze** does ([Practice](/docs/practice)).
+
 ## November 2026
 
 - After **Save and analyze**, when the take's analysis finishes, Practice's notice shows the take's **Resonance (F1–F3)** in the unit you chose in Settings, with how much of your voice it was measured over, and a player for the saved recording. Its **Open** button is now **Open in Recordings** ([The recap](/docs/practice#the-recap)).

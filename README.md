@@ -17,11 +17,13 @@ To see a result without recording anything, open the sample recording at
 ![The sample recording in the browser version: pitch 184 Hz and resonance 1205 Hz inside the bands of the feminine reference, expressiveness 2.3 ST under its band, and the transcript below](docs/images/sample-recording.png)
 
 To record or upload your own voice, open <https://app.vocal-analyzer.com>. The browser
-version needs no account and no installation, and it analyzes recordings on your device:
-recordings, results and settings stay in the browser's storage and are not uploaded.
-Before the first analysis it asks to download the analyzer; while the analyzer stays
-installed, analysis also works offline. A new release downloads its update, and removing
-the analyzer or the browser clearing its storage means downloading it again.
+version needs no account and installs nothing on your computer, and it analyzes recordings
+on your device: recordings, results and settings stay in the browser's storage and are not
+uploaded. Live practice works right away. Before the first analysis, including saving a
+practice take, it asks to download the analyzer into the browser and shows its size; while
+the analyzer is there, analysis also works offline. A new release downloads only the parts
+of the analyzer that changed, and removing the analyzer in Settings or clearing the site's
+data means downloading it again.
 
 ## How it is built
 

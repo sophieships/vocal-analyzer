@@ -22,7 +22,7 @@ Recordings, results, settings, your goal and practice records are kept in this b
 
 ### What it downloads
 
-- **The analyzer**, once. Your first analysis or practice asks **Download the analyzer once?** and shows its size. Until you press **Download and continue**, the app fetches only the analyzer's manifest, the short file that gives that size. After an update of the app, it downloads the parts of the analyzer that changed by itself when you open it, without asking again.
+- **The analyzer**, into this browser. Your first analysis, or the first take you save in Practice, asks **Download the analyzer to this browser?** and shows its size. Until you press **Download and continue**, the app fetches only the analyzer's manifest, the short file that gives that size. The analyzer stays until you remove it in Settings or clear this site's data; after that, the next analysis asks again. After an update of the app, it downloads the parts of the analyzer that changed by itself when you open it, without asking again.
 - **The speaker model**, about 39 MB, only if you install it under Settings → **Analyzer** → **Speaker similarity model**.
 
 Both come from the same site as the page.
