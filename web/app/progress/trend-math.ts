@@ -2,6 +2,7 @@ import { contextKey } from '../practice/take-context';
 import { exerciseName } from '../recordings-format';
 import type { Contracts } from '../application/contracts';
 import type { SessionSummary } from '../application/generated';
+import { readingPair } from '../studio/reading-pair';
 export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> &
   Partial<Contracts['PracticeRecord']>;
 export type Range = readonly [number, number];
@@ -193,30 +194,30 @@ export function practiceSeries(clusters: PracticeCluster[], field: string) {
     });
 }
 
-// Eligibility for the trend's compare link ("Hear Sep 1 against Oct 14"): A/B compare only earns a
-// trend button once there are two analyzed sessions far enough apart that the
-// change is likely audible. Returns { aId, bId } — the EARLIEST and LATEST
-// analyzed session (so the button opens the widest arc) — when at least two
-// sessions exist and span ≥ COMPARE_ELIGIBLE_DAYS; null otherwise (the button
-// stays hidden). Sessions with an unparseable timestamp are ignored. Pure.
+// The trend's compare link uses the widest compatible pair at least two weeks apart.
 const COMPARE_ELIGIBLE_DAYS = 14;
-export function compareEligible(sessions: Array<Pick<SessionSummary, 'id' | 'timestamp'>>) {
-  const pts = (sessions || [])
-    .filter(function (s) {
-      return s && s.id != null;
-    })
-    .map(function (s) {
-      return { id: s.id, at: Date.parse(s.timestamp) };
-    })
-    .filter(function (p) {
-      return !isNaN(p.at);
-    });
-  if (pts.length < 2) return null;
-  pts.sort(function (a, b) {
-    return a.at - b.at;
-  });
-  const earliest = pts[0];
-  const latest = pts[pts.length - 1];
-  if ((latest.at - earliest.at) / 86400000 < COMPARE_ELIGIBLE_DAYS) return null;
-  return { aId: earliest.id, bId: latest.id };
+export function compareEligible(
+  sessions: Array<Pick<SessionSummary, 'id' | 'timestamp' | 'record_id'>>,
+  practice: PracticeRecord[] = []
+) {
+  const compatible = readingPair(practice);
+  const points = sessions
+    .filter((session) => session?.id != null)
+    .map((session) => ({ ...session, at: Date.parse(session.timestamp) }))
+    .filter((point) => !Number.isNaN(point.at))
+    .sort((a, b) => a.at - b.at);
+  let best: { aId: string; bId: string } | null = null;
+  let widest = COMPARE_ELIGIBLE_DAYS * 86400000 - 1;
+  for (const first of points) {
+    for (let i = points.length - 1; i >= 0; i--) {
+      const second = points[i];
+      const span = second.at - first.at;
+      if (span <= widest) break;
+      if (!compatible(first, second)) continue;
+      best = { aId: first.id, bId: second.id };
+      widest = span;
+      break;
+    }
+  }
+  return best;
 }

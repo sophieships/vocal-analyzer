@@ -28,7 +28,7 @@ from vocal_analyzer.summaries.tooltips import TOOLTIPS
 from vocal_analyzer.web.api import config_view_response, get_profiles
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
-from vocal_analyzer.web.preferences import Preferences
+from vocal_analyzer.web.preferences import READING_PASSAGE_MAX_LENGTH, Preferences
 from vocal_analyzer.web.realtime_sessions import DEFAULT_MAX_SESSION_DURATION_S
 from vocal_analyzer.web.ui_catalog import build_ui_catalog
 
@@ -55,6 +55,7 @@ def browser_catalog() -> dict:
         "catalog": build_ui_catalog(),
         "profiles": asyncio.run(get_profiles()).model_dump(mode="json"),
         "preferences": Preferences().to_dict(),
+        "reading_passage_max_length": READING_PASSAGE_MAX_LENGTH,
         # What the installed app's HTTP adapter reports from getCapabilities: its analysis has
         # no length limit and a live session stops after DEFAULT_MAX_SESSION_DURATION_S.
         "installed_limits": {

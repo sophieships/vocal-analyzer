@@ -2,7 +2,7 @@ import { validate, type Contracts } from '../application/contracts';
 import { definitionDigest, effectiveGoalFingerprint } from '../application/targets';
 import type { SegmentSequenceView } from '../application/generated';
 import type { SegmentOptions } from './segments-logic';
-import { createSegmentMachine } from './segments-logic';
+import { createSegmentMachine, CUSTOM_PASSAGE_ID, STANDARD_PASSAGE_ID } from './segments-logic';
 import { chainFields } from './chain-position';
 import type { ModuleTakeFields } from './registry';
 
@@ -89,6 +89,11 @@ export async function createTakeContext(
     },
     supplied: {
       sequence_id: sequenceId,
+      ...(sequenceId === STANDARD_PASSAGE_ID && { passage_id: sequenceId }),
+      ...(sequenceId === CUSTOM_PASSAGE_ID &&
+        exercise?.kind === 'phrase_read' && {
+          passage_id: `custom-${await definitionDigest(exercise.sequences![0].segments.map((row) => row.text ?? ''))}`,
+        }),
       start_segment_id: machine?.current().id ?? null,
       text_ids: machine?.textIds() ?? null,
       ...chainFields(exercise, sequenceId, machine?.current().id ?? null),

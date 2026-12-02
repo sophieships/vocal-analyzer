@@ -12,6 +12,7 @@ from vocal_analyzer.web.preferences import (
     DEFAULT_RESONANCE_UNIT,
     DEFAULT_TIMELINE_ZOOM,
     FeedbackMode,
+    ReadingPassage,
     ResonanceUnit,
     TimelineZoom,
 )
@@ -54,3 +55,4 @@ class PreferencesPatch(BaseDTO):
     layout: dict[str, tuple[LayoutBlockDTO, ...]] | None = None
     display: DisplayPrefsDTO | None = None
     surface_display: dict[str, SurfaceDisplayDTO | None] | None = None
+    reading_passage: ReadingPassage | None = None

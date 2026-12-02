@@ -69,6 +69,39 @@ test('a take saves exactly the two sentences it displayed, in order of first app
     'I bought some bread, a bag of green apples and a small pot of honey.\n' +
       'The air was cool and fresh, and boats were tied up near the shore.'
   );
+  assert.equal(c.creates[0].context.supplied.passage_id, 'standard-passage');
+});
+
+test('custom sentences stay with the take when settings change during capture', async (t) => {
+  const c = await openExercise(t, 'phrase-read');
+  const document = c.window.document;
+  const passage = document.querySelector('.va-reading-passage');
+  const line = passage.querySelector('[aria-live]');
+  const [, next] = passage.querySelectorAll('button');
+  const text = 'The bus is here. Is this our stop? Let’s go!';
+  const update = async (text) => {
+    c.bodies.preferences.reading_passage = { mode: 'custom', text };
+    await c.M.prefs.reload();
+    await c.activate();
+  };
+  await update(' \t\n');
+  assert.equal(line.textContent, 'On Saturday morning I walked to the market by the river.');
+  await update(text);
+  assert.match(passage.textContent, /Line 1 of 3/);
+  assert.equal(line.textContent, 'The bus is here.');
+  await c.start();
+  await c.click(next);
+  assert.equal(line.textContent, 'Is this our stop?');
+  await update('A different passage.');
+  await c.click(next);
+  assert.equal(line.textContent, 'Let’s go!');
+  packetAt(c, 1);
+  c.clock.capture = 3;
+  await c.stop('held');
+  await c.click(c.hooks.ui.saveBtn);
+  assert.equal(c.creates[0].phrase_text, 'The bus is here.\nIs this our stop?\nLet’s go!');
+  assert.equal(c.creates[0].context.supplied.passage_id, 'custom-1c8da3d098163095');
+  assert.equal(line.textContent, 'A different passage.');
 });
 
 test('Pitch stair exposes syllables and levels in contour order and changes phrase at the loop', async (t) => {

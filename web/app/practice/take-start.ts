@@ -5,6 +5,7 @@
 import type { Contracts } from '../application/contracts';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from '../practice-take-log';
 import { prefs as P } from '../prefs';
+import { selectedExercise } from './reading-passage';
 import { MicrophoneError } from '../microphone-access';
 import { realtimeClient, type RealtimeCallbacks } from '../realtime-client';
 import { exerciseName } from '../recordings-format';
@@ -59,7 +60,7 @@ const CANCEL: TakeEvent = { type: 'failed', message: TAKE_CANCELLED };
 export async function freezeTake(surface: PracticeSurface) {
   const { state, ui, run } = surface;
   const generation = ++run.takeGeneration;
-  const exercise = structuredClone(state.exercisesById[state.exercise] ?? null);
+  const exercise = structuredClone(selectedExercise(state, P.get()?.reading_passage));
   state.takeDefinition = exercise;
   state.takeResonanceTarget = structuredClone(state.resonanceTarget);
   state.takeTargetLoadFailed = state.targetLoadFailed;

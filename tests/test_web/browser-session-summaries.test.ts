@@ -32,6 +32,7 @@ const listedSummary = (id: string, timestamp: string, f0: number) => ({
   timestamp,
   has_audio: true,
   has_analysis: true,
+  record_id: null,
   duration_seconds: 1,
   headlines: { f0, formant_dispersion: 1100 },
   method_versions: { f0: 'praat-1' },
@@ -157,7 +158,13 @@ test('a version-two row that cannot be summarized does not block the upgrade and
     summaries.map((row) => row.summary),
     [
       listedSummary('good', '2026-09-21T00:00:00Z', 210),
-      { id: 'broken', filename: 'broken.wav', label: 'Warm-up', timestamp: '2026-09-20T00:00:00Z' },
+      {
+        id: 'broken',
+        filename: 'broken.wav',
+        label: 'Warm-up',
+        timestamp: '2026-09-20T00:00:00Z',
+        record_id: null,
+      },
     ]
   );
   assert.equal(summaries[0].analysis!.pitch.median, 200);
@@ -210,7 +217,7 @@ for (const version of [1, 2]) {
       (await store.listSessionSummaries()).map((row) => row.summary),
       [
         listedSummary('good', '2026-09-21T00:00:00Z', 210),
-        { id: 'empty', filename: null, label: null, timestamp: '' },
+        { id: 'empty', filename: null, label: null, timestamp: '', record_id: null },
       ]
     );
     await assert.rejects(store.exportArchive(['empty']), { code: 'NOT_FOUND' });
@@ -333,7 +340,7 @@ test('summaries computed for other headline keys are rebuilt when listed', async
 test('completion and import write session summaries and deletion removes them', async () => {
   const { store } = await setup();
   await store.createJob(
-    { id: 'one', status: 'queued' },
+    { id: 'one', status: 'queued', input: { record_id: '80ae8cc1-efab-46c9-bd1e-65c926404ed0' } },
     new Blob(['recording'], { type: 'audio/wav' }),
     provenance
   );
@@ -347,13 +354,23 @@ test('completion and import write session summaries and deletion removes them', 
   );
   assert.deepEqual(
     (await store.listSessionSummaries()).map((row) => row.summary),
-    [listedSummary('one', '2026-09-22T00:00:00Z', 190)]
+    [
+      {
+        ...listedSummary('one', '2026-09-22T00:00:00Z', 190),
+        record_id: '80ae8cc1-efab-46c9-bd1e-65c926404ed0',
+      },
+    ]
   );
   const target = await setup();
   await restoreArchive(target.store, await store.exportArchive());
   assert.deepEqual(
     (await target.store.listSessionSummaries()).map((row) => row.summary),
-    [listedSummary('one', '2026-09-22T00:00:00Z', 190)]
+    [
+      {
+        ...listedSummary('one', '2026-09-22T00:00:00Z', 190),
+        record_id: '80ae8cc1-efab-46c9-bd1e-65c926404ed0',
+      },
+    ]
   );
   await store.deleteSession('one');
   assert.deepEqual(await store.listSessionSummaries(), []);
@@ -404,6 +421,7 @@ test('an entry saved without an analysis lists by its identity with has_analysis
           timestamp: '2026-04-10T00:00:00Z',
           has_audio: true,
           has_analysis: false,
+          record_id: null,
         },
         null,
       ],

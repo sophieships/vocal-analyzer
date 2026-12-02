@@ -324,7 +324,11 @@ def build_schema() -> dict:
         "has_audio": boolean,
     }
     definitions["Session"] = obj(
-        {**session_fields, "edited_transcript": nullable({"$ref": "#/$defs/EditedTranscript"})},
+        {
+            **session_fields,
+            "edited_transcript": nullable({"$ref": "#/$defs/EditedTranscript"}),
+            "record_id": nullable(string),
+        },
         list(session_fields),
     )
     definitions["SessionSummary"] = obj(
@@ -342,6 +346,7 @@ def build_schema() -> dict:
             "method_versions": {"$ref": "#/$defs/HeadlineMethodVersions"},
             "has_audio": boolean,
             "has_analysis": boolean,
+            "record_id": nullable(string),
         },
         ["id", "timestamp"],
     )

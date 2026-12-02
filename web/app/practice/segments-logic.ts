@@ -6,6 +6,9 @@ import type {
 import { accumulateExerciseScore, type Score } from '../practice-logic';
 import * as SP from '../session-plan-logic';
 
+export const STANDARD_PASSAGE_ID = 'standard-passage';
+export const CUSTOM_PASSAGE_ID = 'custom-passage';
+
 export interface CaptureFrame {
   timestamp_s: number;
   duration_s: number;

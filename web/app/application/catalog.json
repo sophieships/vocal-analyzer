@@ -5527,6 +5527,10 @@
       "resonance_unit": "dispersion_hz"
     },
     "layout": {},
+    "reading_passage": {
+      "mode": "standard",
+      "text": ""
+    },
     "schema_version": 2,
     "surface_display": {},
     "target_overrides": {}
@@ -5644,6 +5648,7 @@
       }
     ]
   },
+  "reading_passage_max_length": 500,
   "schema_version": 1,
   "session_headline_keys": [
     "f0",

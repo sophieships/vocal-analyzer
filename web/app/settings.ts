@@ -31,9 +31,11 @@ import { saveStatus, type SaveStatus } from './components/save-status';
 import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { layoutResetSummary } from './settings-layout-reset';
 import { buildSettingsShell } from './settings-shell';
+import { buildReadingPassage } from './settings-reading-passage';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls extends ReturnType<typeof buildSettingsShell> {
+  readingPassage: ReturnType<typeof buildReadingPassage>;
   whisperModelSelect: HTMLSelectElement;
   whisperBackendSelect: HTMLSelectElement;
   backendWarning: HTMLParagraphElement;
@@ -215,6 +217,7 @@ function build() {
   );
   ui.formantModeSelect = formantMode.control;
   ui.sibilantMethodSelect = sibilant.control;
+  ui.readingPassage = buildReadingPassage(refreshSummaries);
 
   Object.assign(
     ui,
@@ -250,6 +253,7 @@ function build() {
           sibilant.root,
           status.sibilant.root
         ),
+        ui.readingPassage.root,
         transcription.root,
       ],
       refreshSummaries,
@@ -270,8 +274,9 @@ function refreshSummaries() {
     sibilant_method: optionLabel(SIBILANT_METHODS)(state.analysis.sibilant_method),
   };
   rows.display.setSummary(S.displaySummary(display.resonanceUnit));
+  const analysis = S.analysisSummary(state.analysis, analysisDefaults({}), (key) => labels[key]);
   rows.analysis.setSummary(
-    S.analysisSummary(state.analysis, analysisDefaults({}), (key) => labels[key])
+    ui.readingPassage.isCustom() ? `${analysis} Reading passage Custom.` : analysis
   );
   rows.storage.setSummary(S.storageSummary(shown.usage, shown.unindexed));
   rows.runtime.setSummary(S.runtimeSummary(shown.runtime, online));
@@ -422,6 +427,7 @@ async function load(call: number) {
     }
     state.capabilities = cfg.capabilities || null;
     loadDisplay(pr);
+    ui.readingPassage.load(pr.reading_passage);
     populateOptions(ui.whisperModelSelect, state.supportedWhisperModels);
     // Word-gated needs transcription: the browser build has none, and an installed app
     // may lack every Whisper backend. A saved Word-gated default stays selectable.

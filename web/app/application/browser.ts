@@ -293,9 +293,10 @@ export function createBrowserApplication(
     },
     async getSession(id) {
       const ctx = await contextForUse();
-      const { session, editedTranscript } = await ctx.store.getSessionRecord(id);
+      const { session, editedTranscript, recordId } = await ctx.store.getSessionRecord(id);
       return {
         ...session,
+        record_id: recordId ?? null,
         edited_transcript: editedTranscript ?? null,
         result:
           session.result &&

@@ -414,6 +414,7 @@ class JobStore(JobStorage):
             duration_seconds=headline_values[len(SESSION_HEADLINE_KEYS)],
             analysis_method_version=json.loads(row["analysis_method_version"] or '"1"'),
             has_analysis=has_analysis,
+            record_id=row["record_id"],
         )
 
     def list_session_headlines(
@@ -441,7 +442,7 @@ class JobStore(JobStorage):
             self._connect()
             .execute(
                 f"""
-            SELECT id, created_at, label, filename, audio_path,
+            SELECT id, created_at, label, filename, audio_path, record_id,
                    headline_f0, headline_formant_dispersion,
                    headline_pitch_expressiveness, duration_seconds, analysis_method_version
             FROM jobs

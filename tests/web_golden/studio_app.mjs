@@ -34,6 +34,7 @@ import {
 
 import {
   compareFromLibraryThenDeleteHalf,
+  compareReadingPassages,
   compareRouteAway,
   loadGenerations,
 } from './studio_app_compare.mjs';
@@ -345,6 +346,7 @@ const CASES = {
   'library-reloads-on-return': libraryReloadsOnReturn,
   'select-and-close': selectAndClose,
   'compare-from-library-then-delete-half': compareFromLibraryThenDeleteHalf,
+  'compare-reading-passages': compareReadingPassages,
   'compare-route-away': compareRouteAway,
   'load-generations': loadGenerations,
   routes: routes,

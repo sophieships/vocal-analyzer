@@ -1428,7 +1428,7 @@
           "phrase_text": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 1000,
                 "type": "string"
               },
               {
@@ -1836,7 +1836,7 @@
           "phrase_text": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 1000,
                 "type": "string"
               },
               {
@@ -1996,6 +1996,16 @@
             ],
             "title": "Layout"
           },
+          "reading_passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "surface_display": {
             "anyOf": [
               {
@@ -2125,6 +2135,30 @@
           "default_profile"
         ],
         "title": "ProfilesView",
+        "type": "object"
+      },
+      "ReadingPassage": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "standard",
+              "custom"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "text"
+        ],
+        "title": "ReadingPassage",
         "type": "object"
       },
       "ReferenceList": {
@@ -3009,6 +3043,18 @@
               }
             ],
             "title": "Chain Vowel"
+          },
+          "passage_id": {
+            "anyOf": [
+              {
+                "pattern": "^(standard-passage|custom-[0-9a-f]{16})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
           },
           "sequence_id": {
             "anyOf": [

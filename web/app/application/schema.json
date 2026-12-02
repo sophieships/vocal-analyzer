@@ -3164,7 +3164,7 @@
         "phrase_text": {
           "anyOf": [
             {
-              "maxLength": 500,
+              "maxLength": 1000,
               "type": "string"
             },
             {
@@ -3611,7 +3611,7 @@
         "phrase_text": {
           "anyOf": [
             {
-              "maxLength": 500,
+              "maxLength": 1000,
               "type": "string"
             },
             {
@@ -4034,7 +4034,7 @@
         "phrase_text": {
           "anyOf": [
             {
-              "maxLength": 500,
+              "maxLength": 1000,
               "type": "string"
             },
             {
@@ -4187,6 +4187,13 @@
           "title": "Layout",
           "type": "object"
         },
+        "reading_passage": {
+          "$ref": "#/$defs/ReadingPassage",
+          "default": {
+            "mode": "standard",
+            "text": ""
+          }
+        },
         "schema_version": {
           "const": 2
         },
@@ -4250,6 +4257,17 @@
           ],
           "default": null,
           "title": "Layout"
+        },
+        "reading_passage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReadingPassage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "surface_display": {
           "anyOf": [
@@ -4382,6 +4400,30 @@
         "default_profile"
       ],
       "title": "ProfilesView",
+      "type": "object"
+    },
+    "ReadingPassage": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "standard",
+            "custom"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 500,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "text"
+      ],
+      "title": "ReadingPassage",
       "type": "object"
     },
     "RealtimeConfig": {
@@ -6251,6 +6293,16 @@
             }
           ]
         },
+        "record_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "result": {
           "anyOf": [
             {
@@ -6521,6 +6573,16 @@
         },
         "method_versions": {
           "$ref": "#/$defs/HeadlineMethodVersions"
+        },
+        "record_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "timestamp": {
           "type": "string"
@@ -7227,6 +7289,19 @@
             }
           ],
           "title": "Chain Vowel"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "pattern": "^(standard-passage|custom-[0-9a-f]{16})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
         },
         "sequence_id": {
           "anyOf": [

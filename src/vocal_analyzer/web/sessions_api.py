@@ -128,6 +128,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 ),
                 "has_audio": store.resolve_audio_path(session.id, session.audio_path) is not None,
                 "has_analysis": session.has_analysis,
+                "record_id": session.record_id,
             }
         )
     # Current target bands and near margins (resolved profile) so Progress's
@@ -227,6 +228,7 @@ def _get_session_sync(session_id: str) -> JSONResponse:
             "filename": job.filename,
             "result": results_view._result_with_live_metrics(job.result, job.id),
             "has_audio": _job_has_audio(job),
+            "record_id": job.input.get("record_id"),
             "edited_transcript": None if edited is None else edited.to_dict(),
         }
     )

@@ -3,6 +3,7 @@ import type { AudioArtifact } from '../application/operations';
 import { errorMessage } from '../shared/dom-helpers';
 import { compare } from './compare';
 import { recordingOf } from './reading';
+import { readingPair } from './reading-pair';
 import type { createReportStandIn } from './report-stand-in';
 import { analyzed, sessionModel } from './session-model';
 import { readingSkeleton, type studioNotices } from './studio-notices';
@@ -46,8 +47,13 @@ export function compareFlow(host: CompareFlowHost) {
 
     let a;
     let b;
+    let samePassage = true;
     try {
       [a, b] = await Promise.all([application.getSession(aId), application.getSession(bId)]);
+      if (a.record_id && b.record_id) {
+        const { items } = await application.listPracticeRecords();
+        samePassage = readingPair(items)(a, b);
+      }
     } catch (err) {
       if (signal.aborted) return;
       events.failed();
@@ -55,6 +61,14 @@ export function compareFlow(host: CompareFlowHost) {
       return;
     }
     if (signal.aborted) return;
+    if (!samePassage) {
+      host.close();
+      notices.problem(
+        'Reading passages differ',
+        'Select two takes that used the same reading passage.'
+      );
+      return;
+    }
     if (!analyzed(a) || !analyzed(b)) {
       events.failed();
       notices.olderComparison(recordingOf(analyzed(a) ? b : a).name);

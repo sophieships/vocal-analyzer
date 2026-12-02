@@ -231,3 +231,4 @@ class SessionHeadline:
     analysis_method_version: str | dict[str, str] = "1"
     # False for an entry saved without an analysis (its result is null).
     has_analysis: bool = True
+    record_id: str | None = None

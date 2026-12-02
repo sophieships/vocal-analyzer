@@ -295,6 +295,42 @@ def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monk
         assert row["context"]["supplied"]["text_ids"] is None
 
 
+def test_saved_reading_passage_survives_a_settings_change(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.db"
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path", lambda: tmp_path / "preferences.json"
+    )
+    context = json.loads(Path("tests/fixtures/web/take_context_free.json").read_text())
+    context["exercise"] = {
+        "id": "phrase-read",
+        "schema_version": "exercise-definition-v2",
+        "definition_digest": "7caab0f03d1a5f96",
+    }
+    context["supplied"]["passage_id"] = "custom-b65694afc7bbabc2"
+    response = client.post(
+        "/api/v1/practice-records",
+        json={
+            "record_id": context["record_id"],
+            "duration_seconds": 5,
+            "context": context,
+            "phrase_text": "Spring is here.",
+        },
+    )
+    assert response.status_code == 201
+    assert (
+        client.patch(
+            "/api/v1/preferences",
+            json={"reading_passage": {"mode": "custom", "text": "It is summer."}},
+        ).status_code
+        == 200
+    )
+    saved = client.get("/api/v1/practice-records").json()["items"][0]
+    assert saved["context"]["supplied"]["passage_id"] == "custom-b65694afc7bbabc2"
+    assert saved["phrase_text"] == "Spring is here."
+
+
 def test_practice_record_without_an_id_is_refused_even_with_a_context(
     client, tmp_path, monkeypatch
 ):

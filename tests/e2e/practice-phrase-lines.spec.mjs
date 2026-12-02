@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, site, takeLogged } from './releases.mjs';
+import { startInstalledApp } from './installed-app.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -20,6 +21,99 @@ async function enlargeText(page, size, theme) {
     },
     { size, theme }
   );
+}
+
+for (const build of ['browser', 'installed']) {
+  test(`${build} shows and saves a three-sentence custom passage`, async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+    test.setTimeout(90_000);
+    await playTone(context, [[200, 1]]);
+    const app = build === 'installed' ? await startInstalledApp() : null;
+    try {
+      const origin = app?.origin ?? server.url;
+      await page.goto(`${origin}#settings`);
+      await page.getByRole('button', { name: /^Analysis defaults/ }).click();
+      const choice = page.getByLabel('Reading passage', { exact: true });
+      const editor = page.getByLabel('Custom passage text');
+      const setting = choice.locator('xpath=ancestor::div[contains(@class,"va-setting--stacked")]');
+      const saved = setting.getByRole('status');
+      await choice.selectOption('custom');
+      await expect(saved).toHaveText('Saved');
+      await editor.fill('The bus is here. Is this our stop? Let’s go!');
+      await editor.press('Tab');
+      await expect(saved).toHaveText('Saved');
+      await choice.selectOption('standard');
+      await expect(saved).toHaveText('Saved');
+      await page.reload();
+      await page.getByRole('button', { name: /^Analysis defaults/ }).click();
+      await expect(choice).toHaveValue('standard');
+      await choice.selectOption('custom');
+      await expect(editor).toHaveValue('The bus is here. Is this our stop? Let’s go!');
+      await expect(saved).toHaveText('Saved');
+
+      await page.evaluate(() => {
+        location.hash = 'practice';
+      });
+      await page.getByLabel('Exercise', { exact: true }).selectOption('phrase-read');
+      const passage = page.getByRole('region', { name: 'Custom passage' });
+      const next = passage.getByRole('button', { name: 'Next', exact: true });
+      await expect(passage.getByText('Line 1 of 3')).toBeVisible();
+      await expect(passage.getByText('The bus is here.')).toBeVisible();
+      const stop = page.getByRole('button', { name: 'Stop', exact: true });
+      await page.getByRole('button', { name: 'Start', exact: true }).click();
+      await takeLogged(page);
+      await expect(passage.getByText('Line 1 of 3')).toBeVisible();
+      await next.click();
+      await expect(passage.getByText('Line 2 of 3')).toBeVisible();
+      await expect(passage.getByText('Is this our stop?')).toBeVisible();
+      await next.click();
+      await expect(passage.getByText('Line 3 of 3')).toBeVisible();
+      await expect(passage.getByText('Let’s go!')).toBeVisible();
+      await stop.click();
+      await page.getByRole('button', { name: 'Save and analyze', exact: true }).click();
+      // Saving analyzes the take, so the browser build without the analyzer asks first.
+      await agreeToRuntimeDownload(
+        page,
+        page
+          .locator('#practice-view')
+          .getByRole('button', { name: 'Open in Recordings', exact: true })
+      );
+
+      await expect
+        .poll(async () => {
+          if (app) {
+            const response = await page.request.get(`${origin}/api/v1/practice-records`);
+            return (await response.json()).items[0];
+          }
+          return page.evaluate(async () => {
+            const done = (request) =>
+              new Promise((resolve, reject) => {
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+              });
+            const db = await done(indexedDB.open('vocal-analyzer'));
+            try {
+              const settings = db.transaction('settings').objectStore('settings');
+              return (await done(settings.getAll())).find(
+                (row) => row?.exercise_id === 'phrase-read'
+              );
+            } finally {
+              db.close();
+            }
+          });
+        })
+        .toMatchObject({
+          phrase_text: 'The bus is here.\nIs this our stop?\nLet’s go!',
+          context: { supplied: { passage_id: expect.stringMatching(/^custom-[0-9a-f]{16}$/) } },
+        });
+    } finally {
+      await app?.close();
+    }
+  });
 }
 
 test('a 13-second reading in Blind keeps the line at 390 px and 200% text with keyboard controls', async ({

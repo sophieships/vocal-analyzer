@@ -297,6 +297,7 @@ export class BrowserStore implements StoreMembers {
         const rerun = await replaceRerunSource(tx, row, this.now());
         ({ deleted } = rerun);
         if (rerun.discarded) return true;
+        const fields = carriedFields(row.job.input?.record_id, rerun.heir, consumer);
         await request(
           tx.objectStore('sessions').add(
             {
@@ -304,12 +305,14 @@ export class BrowserStore implements StoreMembers {
               audioId: row.audioId,
               audioType: row.audioType,
               models: row.provenance.models,
-              ...carriedFields(row.job.input?.record_id, rerun.heir, consumer),
+              ...fields,
             } satisfies StoredSession,
             session.id
           )
         );
-        await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
+        await request(
+          tx.objectStore('session_summaries').put(summaryOf(session, fields.recordId), session.id)
+        );
         row.job = {
           ...row.job,
           status: 'done',

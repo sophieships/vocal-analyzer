@@ -10,6 +10,7 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- Choose your own **Reading passage** under **Settings → Analysis defaults**. **Phrase, read a line** shows it one sentence at a time, and Compare pairs reading takes that used the same passage. [Read a passage](/docs/practice#read-a-passage).
 - In the browser version, Practice works before the analyzer is downloaded: **Start** begins the take at once, and **Save and analyze** asks to download the analyzer first, as the unsaved-take notice's **Save and analyze** does. Where the exercises from your recordings wait for the analyzer, **Download the analyzer** under the exercise picker says so and asks ([Practice](/docs/practice)).
 - **Phrase, read a line** in Practice now gives you the standard passage one sentence at a time. **Pitch stair** shows a syllable to say on each step ([The exercises](/docs/practice-exercises)).
 - **Compare** calls pitch and resonance changes below the measurement noise threshold **steady**. Expressiveness shows its measured value without a direction label ([Track progress](/docs/progress#compare)).

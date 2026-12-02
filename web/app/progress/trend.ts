@@ -1,7 +1,7 @@
 /*
  * The trend (PROGRESS.md): "How your pitch has moved", with a Metric and a Range control, the
  * chart, its legend when both series are drawn, and a link that opens the Recordings
- * compare of the first and latest recording in range. Values stay canonical (Hz or ST, from the
+ * compare of the widest compatible pair in range. Values stay canonical (Hz or ST, from the
  * whole-recording headlines); resonance numbers follow the resonance-unit preference. The value
  * axis is the band-scale's (band-domain.ts); without a band it spans the values drawn.
  */
@@ -180,8 +180,12 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     { sample: 'dashed', label: 'Practice' },
   ];
   if (band) legend.push({ sample: 'lane', label: 'Your band' });
+  const recordIds = new Map(input.sessions.map((s) => [s.id, s.record_id]));
   const pair = M.compareEligible(
-    recordings.filter((p) => p.id).map((p) => ({ id: p.id, timestamp: p.t }))
+    recordings
+      .filter((p) => p.id)
+      .map((p) => ({ id: p.id, timestamp: p.t, record_id: recordIds.get(p.id) })),
+    input.practiceRecords
   );
   const footer = [
     recordings.length && practice.length ? chartLegend(metric, legend) : null,
@@ -215,7 +219,7 @@ function similarityNote(trajectory: Contracts['SimilarityTrajectory'] | null) {
   );
 }
 
-// "Hear Sep 1 against Oct 14": the Recordings compare of the first and latest recording in range.
+// "Hear Sep 1 against Oct 14": the Recordings comparison of the pair in range.
 function compareLink(aId: string, bId: string, recordings: Array<TrendPoint & { id: string }>) {
   const date = (id: string) => F.dateLabel(recordings.find((p) => p.id === id)?.t) ?? '';
   return el('a', {
