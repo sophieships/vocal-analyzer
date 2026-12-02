@@ -24,6 +24,52 @@ OFFER = [
 ]
 
 
+@pytest.mark.parametrize("opener", ["save", "picker"])
+def test_delayed_practice_consent_cannot_interrupt_settings(flow, opener) -> None:
+    assert flow["leaving_practice_abandons_pending_consent"][opener] == {
+        "away": {"sheet": None, "focusKept": True, "downloads": 0, "records": 0, "analyses": 0},
+        "askedAgain": "Download the analyzer to this browser?",
+    }
+
+
+def test_a_full_browser_gets_storage_advice_without_saving_the_take(flow) -> None:
+    case = flow["full_storage_explains_how_to_retry"]
+    assert (case["records"], case["analyses"]) == (0, 0)
+    [(kind, title, caption, actions)] = case["notices"]
+    assert kind == "error"
+    assert title == "The download stopped at 0 of 22 MB"
+    assert "Free some space" in caption
+    assert actions == ["Try again", "Not now"]
+
+
+def test_exercise_load_failure_retries_the_list_without_downloading_again(flow) -> None:
+    assert flow["installed_analyzer_with_failed_exercises_can_retry"] == {
+        "failed": {
+            "status": "Couldn't load exercises.",
+            "downloadOffered": False,
+            "retryOffered": True,
+        },
+        "attempts": 2,
+        "downloads": 1,
+        "sheet": False,
+        "session": "Today's session is ready: Higher pitch",
+    }
+
+
+def test_finishing_the_picker_download_keeps_focus_on_start(flow) -> None:
+    assert flow["picker_completion_keeps_focus_elsewhere"] == {
+        "focusKept": True,
+        "session": "Today's session is ready: Higher pitch",
+    }
+
+
+def test_the_picker_announces_a_failed_download_size_read(flow) -> None:
+    assert (
+        flow["picker_offers_the_analyzer_download"]["announcement"]
+        == "Couldn't check the analyzer: Download size unavailable"
+    )
+
+
 def test_start_begins_the_take_without_the_analyzer(flow) -> None:
     """The live gauges need no analyzer: Start begins the take without reading
     the download size or downloading anything."""

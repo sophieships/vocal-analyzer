@@ -190,7 +190,7 @@ test('Save and analyze asks for the analyzer: Not now saves nothing, agreeing sa
     'Download the analyzer to this browser?'
   );
   consent('Not now').click();
-  await until(() => !save().disabled, 'Not now gives the row back');
+  await until(() => save().getAttribute('aria-disabled') !== 'true', 'Not now gives the row back');
   assert.deepEqual(
     { sheet: sheet() !== null, saves, focused: document.activeElement === save() },
     { sheet: false, saves: 0, focused: true }
@@ -200,7 +200,10 @@ test('Save and analyze asks for the analyzer: Not now saves nothing, agreeing sa
   await until(() => sheet() !== null, 'the next Save asks again');
   consent('Download and continue').click();
   await until(() => downloads.length === 1, 'agreeing starts the download');
-  assert.deepEqual({ saves, saveDisabled: save().disabled }, { saves: 0, saveDisabled: true });
+  assert.equal(saves, 0);
+  save().click();
+  assert.equal(sheet(), null);
+  assert.equal(downloads.length, 1);
   downloads[0]();
   await until(() => /The take was saved/.test(region.textContent!), 'the row confirms the save');
   assert.equal(saves, 1);

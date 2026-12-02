@@ -21,10 +21,9 @@ independent.
 
 Acquire a `PackageLease` for each operation that reads the package (an analysis, a
 practice projection, a speaker inference) and release it when the operation ends; a worker
-keeps the runtime it has already loaded. A live capture reads no package (its analyzer is
-the WebAssembly module of the application shell), but it still holds a lease from start to
-release, because the bootstrap reserves the acoustic worker through the runtime lease and
-the take ends in an analysis on that worker. Shared Web Locks
+keeps the runtime it has already loaded. Live capture runs on the WebAssembly module
+in the application shell. Saving a take starts a separate analysis that acquires the
+package lease. Shared Web Locks
 allow reads across tabs and prevent removal while an operation uses the version.
 When the application first uses its release's runtime, `removeUnusedRuntimes` removes
 every other runtime that no lease or running download holds, including failed downloads. Install a newer package alongside the previous
@@ -33,8 +32,8 @@ lease after termination. Reload closes workers and cancels their unfinished work
 previously saved sessions survive.
 
 `createPackageControls` provides Install, progress, Cancel, Retry and Remove
-controls; without a manifest URL it offers only Remove. Remove is refused while an analysis, live recording or download in any
-tab holds the package. It reports compressed download and unpacked file sizes. These file sizes
+controls; without a manifest URL it offers only Remove. Remove is refused while an operation
+or download in any tab holds the package. It reports compressed download and unpacked file sizes. These file sizes
 describe package storage; runtime linear memory and inference working memory are
 measured separately. Optional models whose assets exceed the deployment file cap
 declare physical `assets` and logical `files` with ordered `parts`.

@@ -1,7 +1,12 @@
 import { APP_CANCELED } from '../shared/cancellation';
 import { setControlLocked } from '../shared/control-lock';
 import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
-import { PackageInUseError, PackageUnsupportedError, WorkerControlError } from './errors';
+import {
+  isPackageQuotaExceeded,
+  PackageInUseError,
+  PackageUnsupportedError,
+  WorkerControlError,
+} from './errors';
 import { errorMessage } from '../shared/dom-helpers';
 import { damagedPackageText, formatBytes, packageInUseText, packageSizes } from './device-logic';
 import { registerPackageWorker } from './register';
@@ -162,7 +167,7 @@ export function createPackageControls(options: PackageControlsOptions): {
 
 /** What a failed install says on the row: what happened, and what the person can do about it. */
 function installFailedText(error: unknown): string {
-  if (error instanceof DOMException && error.name === 'QuotaExceededError')
+  if (isPackageQuotaExceeded(error))
     return 'This browser has no room for the download. Free some space, then press Retry.';
   if (error instanceof PackageUnsupportedError)
     return 'This browser cannot install this download. Use a current version of Chrome, Firefox or Safari.';

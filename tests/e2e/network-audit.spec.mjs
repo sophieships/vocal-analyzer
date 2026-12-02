@@ -8,13 +8,7 @@
 import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { fakeMicrophone } from './browsers.mjs';
-import {
-  agreeToRuntimeDownload,
-  assembleRelease,
-  site,
-  startPracticeTake,
-  takeLogged,
-} from './releases.mjs';
+import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
 import { silentWav } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -60,10 +54,15 @@ test('upload, a Practice take, backup export and reload request only static file
     // Upload: the fixture runtime has no Pyodide, so the analysis fails and the recording is
     // kept as a "Couldn't finish" row.
     await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'audit-upload.wav' });
-    await agreeToRuntimeDownload(
-      page,
-      page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error')
-    );
+    const consent = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
+    await expect(consent).toBeVisible();
+    const manifest = assembled.release.runtimeManifestUrl;
+    const runtimeBase = manifest.replace(/manifest\.json$/, '');
+    const beforeConsent = served
+      .map(({ path }) => path)
+      .filter((path) => path.startsWith(runtimeBase) || path.startsWith('/runtime-packages/'));
+    expect([...new Set(beforeConsent)]).toEqual([manifest]);
+    await consent.getByRole('button', { name: 'Download and continue' }).click();
     const library = page.getByRole('region', { name: 'Recordings' });
     await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
 

@@ -41,11 +41,12 @@ export interface RecapDecisionHost {
   loadPracticeRecords(): void;
   /** Follows the saved take's analysis; `name` is the take's name in Recordings. */
   watchSavedAnalysis(jobId: string, name: string): void;
+  consentSignal(): AbortSignal;
   /**
    * Resolves true once the analyzer is there for the take's analysis: at once when it is
    * installed, else after the download question and the download. False for Not now.
    */
-  analyzerAgreed(this: void): Promise<boolean>;
+  analyzerAgreed(this: void, signal: AbortSignal): Promise<boolean>;
 }
 
 export function createRecapDecision(host: RecapDecisionHost) {
@@ -182,13 +183,14 @@ export function createRecapDecision(host: RecapDecisionHost) {
   }
 
   // Save analyzes the take, so on a device without the analyzer it asks first (SYSTEM-STATES.md
-  // §4). The question takes Save as its opener before the lock disables it. Not now, or a download
+  // §4). The question takes Save as its opener before the lock. Not now, or a download
   // given up, leaves the recap as it was, with Save focused.
   function saveSummary() {
     if (deciding || !state.lastSummary) return;
     const s = state.lastSummary;
     ui.saveError.style.display = 'none';
-    const agreed = host.analyzerAgreed();
+    const signal = host.consentSignal();
+    const agreed = host.analyzerAgreed(signal);
     lockRecapDecision(true);
     void agreed.then(
       function (yes) {
@@ -197,10 +199,11 @@ export function createRecapDecision(host: RecapDecisionHost) {
           return;
         }
         lockRecapDecision(false);
-        ui.saveBtn.focus();
+        if (!signal.aborted) ui.saveBtn.focus();
       },
       function (error: unknown) {
         lockRecapDecision(false);
+        if (signal.aborted) return;
         ui.saveBtn.focus();
         ui.saveError = showAlert(
           ui.saveError,

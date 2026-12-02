@@ -37,6 +37,7 @@ import {
   warnLogs,
 } from './practice_flow_fixture.mjs';
 import { EXERCISE_CASES } from './practice_flow_exercise_cases.mjs';
+import { EXERCISE_CONSENT_CASES } from './practice_flow_exercise_consent_cases.mjs';
 import { GAUGE_CASES } from './practice_flow_gauge_cases.mjs';
 import { GOAL_CASES } from './practice_flow_goal_cases.mjs';
 import { RUNNING_CASES } from './practice_flow_running_cases.mjs';
@@ -51,6 +52,7 @@ exitOnUnhandledRejection();
 
 const CASES = {
   ...EXERCISE_CASES,
+  ...EXERCISE_CONSENT_CASES,
   ...GAUGE_CASES,
   ...GOAL_CASES,
   ...RUNNING_CASES,

@@ -25,3 +25,7 @@ export class WorkerControlError extends Error {
     this.name = 'WorkerControlError';
   }
 }
+
+export function isPackageQuotaExceeded(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'QuotaExceededError';
+}

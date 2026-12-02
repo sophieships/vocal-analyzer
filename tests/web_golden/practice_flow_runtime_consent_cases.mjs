@@ -5,8 +5,8 @@
 // list, which the picker offers to download. practice_flow.mjs runs them with its own cases;
 // tests/test_web/test_practice_runtime_consent_js.py asserts on them.
 
-import { IDBFactory } from 'fake-indexeddb';
-import { GUIDED_EXERCISES, SAVED_REPORT, boot, drain, text } from './practice_flow_fixture.mjs';
+import { boot, drain, saved, text } from './practice_flow_fixture.mjs';
+import { bootWithSavedRecording } from './practice_flow_exercise_consent_cases.mjs';
 import {
   absentRuntime,
   consentButton,
@@ -15,101 +15,66 @@ import {
   readConsent,
 } from './runtime_consent_fixture.mjs';
 
-// What the take's save has done so far: the practice records created and the analyses submitted.
-function saved(ctx) {
-  return {
-    records: ctx.callsOf('createPracticeRecord').length,
-    analyses: ctx.callsOf('submitHeldJob').length,
-  };
-}
-
 // The recap's two decisions, and whether the recap still shows.
 function recap(ctx) {
   return {
     recap: !ctx.ui.recapPanel.hidden,
-    saveDisabled: ctx.ui.saveBtn.disabled,
-    discardDisabled: ctx.ui.discardBtn.disabled,
+    saveDisabled: ctx.ui.saveBtn.getAttribute('aria-disabled') === 'true',
+    discardDisabled: ctx.ui.discardBtn.getAttribute('aria-disabled') === 'true',
   };
 }
 
-// A device whose store holds one saved recording and has no runtime. Each exercise list built
-// from the recordings pushes the number of reports it read to `libraries`.
-function bootWithSavedRecording(runtime, libraries) {
-  return boot({
-    application: async (M, window) => {
-      const files = new Map();
-      const store = await M.openBrowserStore({
-        indexedDB: new IDBFactory(),
-        channel: null,
-        locks: null,
-        blobs: {
-          async put(id, blob) {
-            files.set(id, blob);
-          },
-          async get(id) {
-            return files.get(id);
-          },
-          async remove(id) {
-            files.delete(id);
-          },
-          async keys() {
-            return [...files.keys()];
-          },
-        },
-      });
-      // The store accepts only plain objects of the page's realm, and the
-      // harness's structuredClone (Node's) returns objects of Node's realm.
-      const nodeClone = window.structuredClone;
-      window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
-      const provenance = {
-        settings: {},
-        config: { goal_profile: 'feminine' },
-        profile: { key: 'feminine' },
-        runtime: { id: 'praat', version: '1' },
-        models: [],
-      };
-      await store.createJob(
-        { id: 'one', status: 'queued' },
-        new window.Blob(['recording'], { type: 'audio/wav' }),
-        provenance
-      );
-      const claim = await store.claimJob('one', 'tab');
-      await store.completeJob('one', claim.generation, 'tab', {
-        id: 'one',
-        filename: 'voice.wav',
-        label: null,
-        timestamp: '2026-09-22T00:00:00Z',
-        has_audio: true,
-        result: SAVED_REPORT,
-      });
-      await store.putSetting('app-config', window.JSON.parse('{"goal_profile_chosen": true}'));
-      window.structuredClone = nodeClone;
-      M.installDevice(runtime.device);
-      const unused = async () => {
-        throw new Error('no analysis in this case');
-      };
-      return M.createBrowserApplication({
-        store,
-        identity: { id: 'absent-runtime', version: '1' },
-        runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
-        exercises: async (reports) => {
-          libraries.push(reports.length);
-          return GUIDED_EXERCISES;
-        },
-      });
-    },
-  });
-}
-
-// The picker's offer while the exercise list waits for the analyzer: its caption and button, or
-// null while it is hidden.
-function offer(ctx) {
-  return ctx.ui.analyzerBtn.hidden
-    ? null
-    : [text(ctx.ui.analyzerCaption), text(ctx.ui.analyzerBtn)];
+async function leaveWhileCheckingSize(fromPicker) {
+  const runtime = absentRuntime();
+  const ctx = fromPicker ? await bootWithSavedRecording(runtime, []) : await boot();
+  const doc = ctx.window.document;
+  const size = Promise.withResolvers();
+  const readSize = runtime.device.runtimeDownloadSize;
+  runtime.device.runtimeDownloadSize = () => size.promise;
+  ctx.M.installDevice(runtime.device);
+  if (!fromPicker) await ctx.takeToRecap();
+  const opener = fromPicker ? ctx.ui.analyzerBtn : ctx.ui.saveBtn;
+  opener.focus();
+  await ctx.click(opener);
+  await ctx.navigate('settings');
+  const settings = doc.querySelector('#settings-view button');
+  settings.focus();
+  size.resolve(22_400_000);
+  await drain();
+  const away = {
+    sheet: readConsent(doc)?.title ?? null,
+    focusKept: doc.activeElement === settings,
+    downloads: runtime.downloads.length,
+    ...saved(ctx),
+  };
+  runtime.device.runtimeDownloadSize = readSize;
+  await ctx.navigate('practice');
+  await ctx.click(opener);
+  const askedAgain = readConsent(doc)?.title ?? null;
+  if (askedAgain) await ctx.click(consentButton(doc, 'Not now'));
+  return { away, askedAgain };
 }
 
 export const RUNTIME_CONSENT_CASES = {
+  async leaving_practice_abandons_pending_consent() {
+    return {
+      save: await leaveWhileCheckingSize(false),
+      picker: await leaveWhileCheckingSize(true),
+    };
+  },
+
+  async full_storage_explains_how_to_retry() {
+    const ctx = await boot();
+    const runtime = absentRuntime();
+    ctx.M.installDevice(runtime.device);
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
+    await ctx.click(consentButton(ctx.window.document, 'Download and continue'));
+    runtime.downloads[0].fail(new ctx.window.DOMException('Storage is full', 'QuotaExceededError'));
+    await drain();
+    return { notices: downloadNotices(ctx.ui.noticeSlot), ...saved(ctx) };
+  },
+
   // A device without the runtime: Start begins the take without reading the download size, and
   // nothing downloads.
   async start_needs_no_analyzer() {
@@ -356,112 +321,5 @@ export const RUNTIME_CONSENT_CASES = {
     await ctx.takeToRecap();
     await ctx.click(ctx.ui.saveBtn);
     return { sheet: readConsent(ctx.window.document) !== null, ...saved(ctx) };
-  },
-
-  // Saved recordings on a device without the analysis runtime, as a backup import leaves them:
-  // opening Practice does not ask and leaves free practice, Start begins the take without asking,
-  // Save asks, "Not now" changes nothing, and agreeing at Save builds the list once the download
-  // finishes and saves the take.
-  async saved_recordings_wait_for_the_download_save_asks_for() {
-    const libraries = [];
-    const runtime = absentRuntime();
-    const ctx = await bootWithSavedRecording(runtime, libraries);
-    await drain();
-    const doc = ctx.window.document;
-    const exercises = () => ctx.ui.exerciseSelect.options.length - 1;
-    const opened = {
-      sheet: readConsent(doc) !== null,
-      libraries: [...libraries],
-      exercises: exercises(),
-      offer: offer(ctx),
-    };
-    await ctx.click(ctx.ui.transportBtn);
-    const started = {
-      sheets: doc.querySelectorAll('.va-consent').length,
-      clients: ctx.clients.length,
-    };
-    ctx.client.cb.onStarted({});
-    await drain();
-    await ctx.sing([200, 200, 200]);
-    ctx.clock.now += 5000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped('job-1');
-    await drain();
-    await ctx.click(ctx.ui.saveBtn);
-    const saveAsked = { sheets: doc.querySelectorAll('.va-consent').length, ...saved(ctx) };
-    await ctx.click(consentButton(doc, 'Not now'));
-    const declined = {
-      sheet: readConsent(doc) !== null,
-      libraries: [...libraries],
-      exercises: exercises(),
-      ...saved(ctx),
-    };
-    await ctx.click(ctx.ui.saveBtn);
-    await ctx.click(consentButton(doc, 'Download and continue'));
-    runtime.downloads[0].finish();
-    await drain();
-    const agreed = {
-      libraries: [...libraries],
-      exercises: exercises(),
-      offer: offer(ctx),
-      ...saved(ctx),
-    };
-    return { opened, started, saveAsked, declined, agreed };
-  },
-
-  // The same device without a take: the picker's button asks for the download. A failed size read
-  // says why in the caption; Not now keeps the offer with its button focused; after the download
-  // the list loads and today's session entry takes the button's place and focus.
-  async picker_offers_the_analyzer_download() {
-    const libraries = [];
-    const runtime = absentRuntime();
-    const ctx = await bootWithSavedRecording(runtime, libraries);
-    await drain();
-    const readSize = runtime.device.runtimeDownloadSize;
-    let first = true;
-    runtime.device.runtimeDownloadSize = async () => {
-      if (first) {
-        first = false;
-        throw new ctx.window.Error('Download size unavailable');
-      }
-      return readSize();
-    };
-    const doc = ctx.window.document;
-    const focused = (button) => doc.activeElement === button;
-    const offered = offer(ctx);
-    await ctx.click(ctx.ui.analyzerBtn);
-    await drain();
-    const failed = {
-      sheet: readConsent(doc) !== null,
-      offer: offer(ctx),
-      focused: focused(ctx.ui.analyzerBtn),
-    };
-    await ctx.click(ctx.ui.analyzerBtn);
-    await drain();
-    const asked = { title: readConsent(doc)?.title ?? null, offer: offer(ctx) };
-    await ctx.click(consentButton(doc, 'Not now'));
-    await drain();
-    const declined = {
-      sheet: readConsent(doc) !== null,
-      offer: offer(ctx),
-      focused: focused(ctx.ui.analyzerBtn),
-      libraries: [...libraries],
-    };
-    await ctx.click(ctx.ui.analyzerBtn);
-    await drain();
-    await ctx.click(consentButton(doc, 'Download and continue'));
-    await drain();
-    const downloading = { notices: downloadNotices(doc).length, libraries: [...libraries] };
-    runtime.downloads[0].finish();
-    await drain();
-    const agreed = {
-      offer: offer(ctx),
-      libraries: [...libraries],
-      exercises: ctx.ui.exerciseSelect.options.length - 1,
-      entry: ctx.ui.sessionEntryBtn.hidden ? null : text(ctx.ui.sessionEntryBtn),
-      focused: focused(ctx.ui.sessionEntryBtn),
-      downloads: runtime.downloads.length,
-    };
-    return { offered, failed, asked, declined, downloading, agreed };
   },
 };

@@ -100,7 +100,7 @@ async function until(condition: () => boolean | Promise<boolean>, what: string) 
   }
 }
 
-test('removal waits only for the analysis or live recording that holds the package, not for a reload', async (t) => {
+test('removal succeeds after the package lease is released', async (t) => {
   const document = page(t);
   const { installer, id } = await installedPackage(t);
   const { createPackageControls } = await import('../../web/app/packages/controls');
@@ -121,7 +121,6 @@ test('removal waits only for the analysis or live recording that holds the packa
   await until(() => !remove.hidden, 'the installed package to show its Remove button');
   const status = controls.querySelector('p[role=status]')!;
 
-  // An analysis or a live recording holds a lease on the runtime package while it runs.
   const lease = await installer.acquire(id);
   remove.click();
   await until(() => /in use/.test(status.textContent!), 'the in-use message');
@@ -133,7 +132,10 @@ test('removal waits only for the analysis or live recording that holds the packa
   assert.equal(changes, 0);
 
   lease.release();
-  await until(() => !remove.disabled, 'the Remove button to be enabled again');
+  await until(
+    () => remove.getAttribute('aria-disabled') !== 'true',
+    'Remove to be available again'
+  );
   remove.click();
   await until(async () => (await installer.status(id)) === null, 'the package to be removed');
   await until(

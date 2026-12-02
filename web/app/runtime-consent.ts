@@ -7,6 +7,7 @@ import { notice } from './components/notice';
 import { focusBeforeNoticeRemoval, openSheet } from './components/sheet';
 import type { InstallProgress } from './packages/installer';
 import { formatByteRange, formatBytes } from './packages/device-logic';
+import { isPackageQuotaExceeded } from './packages/errors';
 import { el } from './shared/dom-helpers';
 
 // The runtime size, read once for the questions on screen.
@@ -192,7 +193,9 @@ function download(
             kind: 'error',
             title:
               'The download stopped at ' + formatByteRange(last.receivedBytes, last.totalBytes),
-            caption: 'Check the connection, then try again.',
+            caption: isPackageQuotaExceeded(error)
+              ? 'This browser has no room for the download. Free some space, then press Retry.'
+              : 'Check the connection, then try again.',
             actions: [
               { label: 'Try again', onPress: attempt },
               {

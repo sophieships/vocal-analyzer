@@ -542,3 +542,11 @@ export function confirmButton(window, label) {
   if (!button) throw new Error(`no "${label}" in an open Confirm sheet`);
   return button;
 }
+
+// What the take's save has done so far: the practice records created and the analyses submitted.
+export function saved(ctx) {
+  return {
+    records: ctx.callsOf('createPracticeRecord').length,
+    analyses: ctx.callsOf('submitHeldJob').length,
+  };
+}

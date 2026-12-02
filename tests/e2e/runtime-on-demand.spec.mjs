@@ -97,9 +97,9 @@ test('opening Practice and a live take request no runtime file, and Save downloa
     // The sheet rounds the size as Settings does.
     expect(size).toBeGreaterThan(1000);
     expect(size).toBeLessThan(10_000);
-    await expect(sheet.locator('dl > div').first()).toHaveText(
-      `Size${(size / 1000).toFixed(1)} KB; updates download only the parts that change`
-    );
+    const sizeText = `${(size / 1000).toFixed(1)} KB; updates download only the parts that change`;
+    await expect(sheet.getByRole('term').filter({ hasText: /^Size$/ })).toBeVisible();
+    await expect(sheet.getByRole('definition').filter({ hasText: sizeText })).toBeVisible();
     await expect(sheet).toContainText(
       'Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.'
     );

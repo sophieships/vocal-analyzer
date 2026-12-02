@@ -55,5 +55,6 @@ export interface PracticeSurface {
   decision: ReturnType<typeof createRecapDecision>;
   /** Take settings' Microphone field, the microphone explainer and the recovery page; filled by build. */
   microphone: ReturnType<typeof createMicrophone>;
+  consentSignal(): AbortSignal;
   setStatus(msg: string): void;
 }
