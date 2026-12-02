@@ -340,13 +340,16 @@ const CASES = {
       },
     });
     const options = () => Array.from(ctx.ui.exerciseSelect.options).map((o) => o.value);
+    const error = () => (ctx.ui.analyzerCaption.hidden ? null : text(ctx.ui.analyzerCaption));
     const afterFailure = options();
+    const firstError = error();
     await ctx.navigate('progress');
     await ctx.navigate('practice');
     const afterRetry = options();
+    const retryError = error();
     await ctx.navigate('progress');
     await ctx.navigate('practice');
-    return { afterFailure, afterRetry, attempts: attempt, warnings: warnLogs(ctx) };
+    return { afterFailure, firstError, afterRetry, retryError, attempts: attempt };
   },
 
   async rail_describes_the_selected_exercise() {

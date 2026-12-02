@@ -223,6 +223,7 @@ def test_a_manually_picked_carryover_exercise_practices_and_records_blind(flow) 
 def test_a_failed_exercise_list_retries_on_the_next_visit(flow) -> None:
     case = flow["exercise_list_failure_retries_on_revisit"]
     assert case["afterFailure"] == [""]
+    assert case["firstError"] == "Couldn't load exercises."
     assert case["afterRetry"] == [
         "",
         "sovte-warmup",
@@ -231,8 +232,8 @@ def test_a_failed_exercise_list_retries_on_the_next_visit(flow) -> None:
         "phrase-read",
         "carryover-prompt",
     ]
+    assert case["retryError"] is None
     assert case["attempts"] == 3, "each of the three visits fetches the list once"
-    assert any("free practice only until it loads" in w for w in case["warnings"])
 
 
 def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> None:
