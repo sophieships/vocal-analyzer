@@ -55,5 +55,9 @@ export function drawReference(
     nodes.spread.style.height =
       Math.round((place(high, domain).fraction - place(low, domain).fraction) * 10000) / 100 + '%';
   }
-  setText(nodes.label, [format(mark.value), mark.source, mark.task, mark.estimator].join(' · '));
+  const audio = mark.variant === 'unavailable' ? ' and its audio is unavailable' : '';
+  setText(
+    nodes.label,
+    `The ${mark.source} (${mark.task}) reads ${format(mark.value)} with ${mark.estimator}${audio}.`
+  );
 }

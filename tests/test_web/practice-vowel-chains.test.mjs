@@ -196,24 +196,28 @@ test('Pin reads the newest take of the current vowel and step from the live esti
   assert.equal(ref().line, false);
   assert.equal(control('Snapshot').disabled, true);
   await c.click(control('Pin matching take'));
-  assert.match(caption(), /^Live snapshot reference · saved take from .+ · ee, step 1 · 1100 Hz$/);
+  assert.match(
+    caption(),
+    /^The live snapshot reference is 1100 Hz from a saved take on .+ \(ee, step 1\)\.$/
+  );
   assert.deepEqual(ref(), {
     line: true,
     variant: 'saved',
     spread: false,
-    label: `1100 Hz · saved take · ee, step 1 · read by ${catalog.live_resonance_estimator}`,
+    label: 'The saved take (ee, step 1) reads 1100 Hz with live_lpc_f1_f3_v1.',
   });
   await c.click(control('Pin another take (exploration)'));
-  assert.match(
+  assert.equal(
     caption(),
-    /^Exploration, not your current task · saved take · oo, step 1 · 900 Hz$/
+    'This exploration uses 900 Hz from a saved take for another task (oo, step 1).'
   );
   // The oo take was kept without its audio: the mark says so and draws apart from a playable one.
   assert.deepEqual(ref(), {
     line: true,
     variant: 'unavailable',
     spread: false,
-    label: `900 Hz · exploration, audio unavailable · oo, step 1 · read by ${catalog.live_resonance_estimator}`,
+    label:
+      'The exploration (oo, step 1) reads 900 Hz with live_lpc_f1_f3_v1 and its audio is unavailable.',
   });
   await closeTakeSettings(c.window, c.click);
   await c.click(button('More complex'));
@@ -281,7 +285,10 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   await sing([1160, 1200, 1180, 1170, 1190, 1180]);
   await openTakeSettings(c.window, c.click);
   await c.click(control('Snapshot'));
-  assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
+  assert.equal(
+    caption(),
+    'The live snapshot reference (ee, step 1) is 1180 Hz at a pitch near 180 Hz.'
+  );
   assert.equal(doc.querySelector('.lg-ref-spread').hidden, false);
   // The step row repeats the gauge's value for a phone, hidden from assistive technology.
   const live = doc.querySelector('[data-block="chain_prompt"] .va-chain-prompt__live');
@@ -292,12 +299,18 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   await c.discard();
   await pick('oo');
   await openTakeSettings(c.window, c.click);
-  assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
+  assert.equal(
+    caption(),
+    'The live snapshot reference (ee, step 1) is 1180 Hz at a pitch near 180 Hz.'
+  );
   await closeTakeSettings(c.window, c.click);
   await c.start();
   await sing([900, 920, 910, 905, 915, 910]);
   await openTakeSettings(c.window, c.click);
   await c.click(control('Snapshot'));
-  assert.equal(caption(), 'Live snapshot reference · oo, step 1 · pitch near 180 Hz · 910 Hz');
+  assert.equal(
+    caption(),
+    'The live snapshot reference (oo, step 1) is 910 Hz at a pitch near 180 Hz.'
+  );
   assert.equal(doc.querySelectorAll('.va-snapshot__caption').length, 1);
 });
