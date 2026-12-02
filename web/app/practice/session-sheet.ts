@@ -1,8 +1,7 @@
 /*
  * The session sheet (PRACTICE.md decision 12): the session header opens it. It lists the stages,
  * done ones with a neutral check and "Saved", the current one with "Now"; choosing a stage makes
- * it the active one. Under the list are the feedback mode and "Switch to free practice". The
- * stages and the switch wait while a take runs or its recap waits for Save or Discard.
+ * it the active one between takes. Switching to free practice during a take stops it for review.
  */
 import { button } from '../components/button';
 import { icon } from '../components/icons';
@@ -16,6 +15,8 @@ import {
   switchToFreePractice,
 } from './session-ladder';
 import type { PracticeSurface } from './surface';
+import { takeKind } from './take-machine';
+import { stop } from './transport';
 
 function minutesText(seconds: number) {
   const minutes = Math.round(seconds / 60);
@@ -24,9 +25,9 @@ function minutesText(seconds: number) {
 
 export function openSessionSheet(surface: PracticeSurface, opener: HTMLElement) {
   const { state } = surface;
-  if (!state.sessionMachine) return;
-  const v = state.sessionMachine.view();
-  const locked = railLocked(state);
+  const v = state.sessionMachine?.view();
+  if (!v || v.free) return;
+  const take = state.liveTake?.machine;
   const title = v.title || "Today's session";
   const total = v.stages.reduce((sum, stage) => sum + (stage.durationS ?? 0), 0);
   const stages = v.stages.map((stage, i) => {
@@ -63,15 +64,37 @@ export function openSessionSheet(surface: PracticeSurface, opener: HTMLElement) 
         }),
       ],
     });
-    row.disabled = locked;
     const item = el('li', { children: [row] });
     if (current) item.setAttribute('aria-current', 'step');
-    return item;
+    return { row, item };
   });
+  const free = button({
+    label: 'Switch to free practice',
+    kind: 'secondary',
+    onPress: () => {
+      sheet.close();
+      if (takeKind(state) === 'running') stop(surface, true);
+      else switchToFreePractice(surface);
+    },
+  });
+  const note = el('p', { class: 'va-caption' });
+  function syncControls() {
+    const locked = railLocked(state);
+    const running = takeKind(state) === 'running';
+    for (const { row } of stages) row.disabled = locked;
+    free.disabled = locked && !running;
+    note.hidden = !locked;
+    note.textContent = running
+      ? 'Switching stops this take so you can review it.'
+      : 'Save or discard this take before choosing a stage or switching to free practice.';
+  }
+  syncControls();
+  const unsubscribe = take?.subscribe(syncControls);
   const sheet = openSheet({
     label: title,
     opener,
     className: 'va-session-sheet',
+    onClose: unsubscribe,
     content: [
       el('h2', { class: 'va-sheet__title', text: title }),
       el('p', {
@@ -85,27 +108,14 @@ export function openSessionSheet(surface: PracticeSurface, opener: HTMLElement) 
       el('ol', {
         class: 'va-session-sheet__stages',
         attrs: { 'aria-label': 'Stages' },
-        children: stages,
+        children: stages.map(({ item }) => item),
       }),
       el('p', {
         class: 'va-caption',
         text: 'Feedback comes from Take settings, the same for every stage. A carryover stage is always Blind.',
       }),
-      button({
-        label: 'Switch to free practice',
-        kind: 'secondary',
-        disabled: locked,
-        onPress: () => {
-          sheet.close();
-          switchToFreePractice(surface);
-        },
-      }),
-      locked
-        ? el('p', {
-            class: 'va-caption',
-            text: 'The stages and free practice open again once this take is saved or discarded.',
-          })
-        : null,
+      free,
+      note,
     ],
   });
 }

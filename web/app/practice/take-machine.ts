@@ -19,13 +19,19 @@ export type TakeState =
   // `heard`: audio arrived, so a failure keeps the take instead of cancelling it.
   | { kind: 'running'; heard: boolean }
   // `stoppedAtMs` is the Stop click; null when the take ended without Stop.
-  | { kind: 'stopping'; stoppedAtMs: number | null; interruption?: Interruption }
+  | {
+      kind: 'stopping';
+      stoppedAtMs: number | null;
+      interruption?: Interruption;
+      switchToFreePractice?: true;
+    }
   // `message` replaces the recap's "Not saved yet."; `recording` is the unsaved audio after Stop.
   | {
       kind: 'recap';
       stoppedAtMs: number | null;
       heldJobId: string | null;
       interruption?: TakeInterruption;
+      switchToFreePractice?: true;
       message: string;
       recording?: File;
     }
@@ -38,7 +44,7 @@ export type TakeEvent =
   | { type: 'start' }
   | { type: 'started'; heard: boolean }
   | { type: 'packet' }
-  | { type: 'stop'; atMs: number }
+  | { type: 'stop'; atMs: number; switchToFreePractice?: true }
   | { type: 'leave'; atMs: number }
   | { type: 'hidden' }
   | { type: 'interrupted'; interruption: Interruption }
@@ -54,7 +60,7 @@ const FINALIZE_TIMED_OUT =
 const FINALIZE_LIMIT_MS = 120000;
 
 function recap(
-  s: { stoppedAtMs: number | null; interruption?: Interruption },
+  s: Extract<TakeState, { kind: 'stopping' }>,
   rest: {
     heldJobId?: string | null;
     message?: string;
@@ -68,6 +74,7 @@ function recap(
     heldJobId: null,
     message: '',
     interruption: s.interruption,
+    ...(s.switchToFreePractice ? { switchToFreePractice: true } : {}),
     ...rest,
   };
 }
@@ -93,7 +100,13 @@ function step(s: TakeState, e: TakeEvent): TakeState {
       return s;
     case 'running':
       if (e.type === 'packet') return s.heard ? s : { kind: 'running', heard: true };
-      if (e.type === 'stop' || e.type === 'leave') return { kind: 'stopping', stoppedAtMs: e.atMs };
+      if (e.type === 'stop')
+        return {
+          kind: 'stopping',
+          stoppedAtMs: e.atMs,
+          ...(e.switchToFreePractice ? { switchToFreePractice: true } : {}),
+        };
+      if (e.type === 'leave') return { kind: 'stopping', stoppedAtMs: e.atMs };
       if (e.type === 'interrupted')
         return { kind: 'stopping', stoppedAtMs: null, interruption: e.interruption };
       if (e.type === 'failed' && !s.heard)

@@ -168,8 +168,12 @@ export function segmentAction(surface: PracticeSurface, action: 'next' | 'previo
 
 // Stop is single-shot: only a running take stops (take-machine.ts), and the session length freezes
 // at the click, not after the server round trip, so the recap does not inflate by the teardown.
-export function stop(surface: PracticeSurface) {
-  surface.state.liveTake?.machine.dispatch({ type: 'stop', atMs: Date.now() });
+export function stop(surface: PracticeSurface, switchToFreePractice?: true) {
+  surface.state.liveTake?.machine.dispatch({
+    type: 'stop',
+    atMs: Date.now(),
+    switchToFreePractice,
+  });
 }
 
 export function resetTransport(surface: PracticeSurface, msg: string) {

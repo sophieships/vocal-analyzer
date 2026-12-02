@@ -16,7 +16,7 @@ import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../application/take-recovery';
 import { createRecapRating } from './recap-rating';
 import { registry } from './registry';
-import { heldJobId } from './take-machine';
+import { heldJobId, takeState } from './take-machine';
 import { contextFields } from '../application/take-records';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -33,7 +33,7 @@ export interface RecapDecisionHost {
   showGauges(): void;
   /** Shows the take's figures beside the recap, which Stop emptied. */
   showTakeNumbers(): void;
-  advanceStage(): void;
+  resolveStage(outcome: 'saved' | 'discarded', switchToFree: boolean): void;
   /** Runs the exercise reload the recap held (library-loader.ts), such as a goal change's new plan. */
   reloadDeferred(): void;
   loadPracticeRecords(): void;
@@ -100,6 +100,17 @@ export function createRecapDecision(host: RecapDecisionHost) {
     }
   }
 
+  function closeRecap(outcome: 'saved' | 'discarded') {
+    const take = takeState(state);
+    state.lastSummary = null;
+    state.liveTake?.machine.dispatch({ type: 'decided', outcome });
+    if (outcome === 'discarded') host.showTakeNumbers();
+    host.clearSessionPanel();
+    host.showGauges();
+    host.resolveStage(outcome, take.kind === 'recap' && take.switchToFreePractice === true);
+    host.reloadDeferred();
+  }
+
   // Discard keeps the active rung: the user discards a take to do it again. A take that was never
   // saved has no undo, so Discard asks first through the Confirm sheet, unless `confirm` is false
   // (a take with no voice keeps nothing worth asking about). A failure to discard reports under the
@@ -158,12 +169,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     }
     registry.call('onDiscard', state.take, state);
     setStatus('Stopped.');
-    state.lastSummary = null;
-    state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'discarded' });
-    host.showTakeNumbers();
-    host.clearSessionPanel();
-    host.showGauges();
-    host.reloadDeferred();
+    closeRecap('discarded');
     return 'discarded';
   }
 
@@ -215,12 +221,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         // Hand the bay back to the gauges, ready for the next take; the saved take's notice
         // follows its analysis at the top of the column.
         host.watchSavedAnalysis(job_id, exerciseName(saved.exercise));
-        state.lastSummary = null;
-        state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'saved' });
-        host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
-        host.showGauges();
-        host.advanceStage(); // move the ladder to the next rung after a saved take
-        host.reloadDeferred(); // a goal changed while the recap waited: its plan replaces this one now
+        closeRecap('saved');
         host.loadPracticeRecords(); // keep the recap delta fresh for the next take
       })
       .catch(async function (err: unknown) {
