@@ -1,0 +1,12 @@
+{
+  "baseline_name": "world-resynth-v2-percentile-range",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/world-resynth-off/20261202T214842Z-9e853c44",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 56,
+  "warnings": []
+}

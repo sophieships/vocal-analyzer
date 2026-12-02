@@ -1,11 +1,11 @@
 {
-  "gold-standard": "gold-standard-v0.10-arctic-egg",
-  "munson-dolquist": "munson-dolquist-v1-16khz",
-  "public-seed": "public-seed-v23-16khz",
-  "pvqd-pilot": "pvqd-rated-v0.5-androgynous-bin",
-  "pvqd-pilot:corridor-on": "pvqd-rated-corridor-on-v2-f4-refit",
-  "sustained-vowel": "sustained-vowel-v20-androgynous-145-175",
-  "sustained-vowel:corridor-on": "sustained-vowel-corridor-on-v5-f4-refit",
-  "vocadito": "vocadito-v1-corrected-f0",
-  "world-resynth": "world-resynth-v1-imposed-f0"
+  "gold-standard": "gold-standard-v0.11-percentile-range",
+  "munson-dolquist": "munson-dolquist-v2-percentile-range",
+  "public-seed": "public-seed-v24-percentile-range",
+  "pvqd-pilot": "pvqd-pilot-v0.6-percentile-range",
+  "pvqd-pilot:corridor-on": "pvqd-pilot-corridor-on-v3-percentile-range",
+  "sustained-vowel": "sustained-vowel-v21-percentile-range",
+  "sustained-vowel:corridor-on": "sustained-vowel-corridor-on-v6-percentile-range",
+  "vocadito": "vocadito-v2-percentile-range",
+  "world-resynth": "world-resynth-v2-percentile-range"
 }

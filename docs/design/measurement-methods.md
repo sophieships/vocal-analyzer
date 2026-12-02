@@ -20,6 +20,10 @@ units, serialization shape, or implementation refactors preserving the estimator
 Document the scientific change and version bump in the same PR. Never relabel old
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
 
+`pitch.range` is version `"2"`. It subtracts the 5th percentile of the voiced F0
+frames from the 95th, using NumPy's linear interpolation and rounding the span to
+0.1 Hz. Version 1 subtracted the lowest voiced frame from the highest.
+
 Stamps depend on the code and the analysis settings, never on the branch one recording
 takes through the code (ADR 0013). Two settings choose formant stamps. With the corridor
 formant-ceiling search (`optimize_formant_ceiling`, the default, with no fixed

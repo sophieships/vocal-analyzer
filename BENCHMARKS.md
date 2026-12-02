@@ -267,6 +267,9 @@ a metadata format, use `<report>-<run>.metadata.json` with `command`, `git.sha`,
   findings. `pvqd-pilot` adds a 5-point tolerance on each PVQD perception rating
   (`voice_quality_perception.*`). Only analyses with the formant ceiling search get a
   rating, so the `pvqd-pilot:corridor-on` leg is the one that compares them.
+- `pitch.range` method 2 measures the gap between the 5th and 95th percentiles
+  of voiced pitch. `pitch.min` and `pitch.max` are the lowest and highest voiced
+  frames. Archived method 1 baselines use the gap between those two frames.
 - Registry-pinned bundles also carry `validation-report.json` and `validation-report.md`.
   `make bench-audit` checks that each registry key's bundle exists, matches its suite and corridor
   mode, has clean git provenance and non-empty results, records a passing comparison and uses

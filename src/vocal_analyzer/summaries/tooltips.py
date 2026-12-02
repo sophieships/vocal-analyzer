@@ -27,9 +27,10 @@ TOOLTIPS: Final[dict[str, str]] = {
         "change it in Settings."
     ),
     "pitch_range": (
-        "The lowest and highest pitch found in the recording. One creaky or squeaky moment "
-        "can set either end, so Distribution is the steadier view."
+        "The gap in Hz between the 5th and 95th percentiles of voiced pitch, "
+        "covering the middle 90% of detected pitch values."
     ),
+    "pitch_range_v1": "The gap in Hz between the lowest and highest voiced pitches.",
     "f0_distribution": (
         "The 5th percentile, median and 95th percentile of your pitch, with the spread of the "
         "middle half. Steadier than the lowest and highest values."
