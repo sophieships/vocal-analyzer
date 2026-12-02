@@ -26,7 +26,7 @@ export async function finishSession(
   surface: PracticeSurface,
   end: Extract<TakeState, { kind: 'recap' }>
 ) {
-  const { state, run } = surface;
+  const { state, run, ui } = surface;
   run.endingFeedback =
     SP.resolveFeedbackMode(
       state.feedbackMode,
@@ -134,7 +134,11 @@ export async function finishSession(
   armRecapPlayer(surface, recap, end.heldJobId);
   fillRecap(surface, recap, takeExercise || null, durationS, stageKind);
   if (end.interruption) showInterruption(surface, end.interruption);
-  else showRecap(surface);
+  else {
+    const transportFocused = document.activeElement === ui.transportBtn;
+    showRecap(surface);
+    if (transportFocused) ui.saveBtn.focus();
+  }
 }
 
 // The save finished after the recap opened: the recap's player and the take log get its held job,

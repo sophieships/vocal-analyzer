@@ -124,10 +124,10 @@
       margin-top: 0;
     }
   }
-  .va-transport__circle:disabled {
+  .va-transport__circle[aria-disabled="true"] {
     cursor: default;
   }
-  .va-transport__circle:disabled .va-transport__disc {
+  .va-transport__circle[aria-disabled="true"] .va-transport__disc {
     background: var(--surface-2);
     color: var(--text-3);
     box-shadow: none;

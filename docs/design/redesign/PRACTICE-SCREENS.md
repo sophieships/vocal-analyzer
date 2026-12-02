@@ -34,6 +34,7 @@ The screens of Practice as the 29 Oct 2026 frames draw them, moved out of Practi
 - On a phone held upright with both gauges on, the whole running screen fits above the transport: the pitch plot is 24 % of the window's height (6 to 14 rem) and the resonance plot 10 % (3.5 to 6 rem). With one gauge the plot keeps its height, 40 % of the window (14 to 26 rem). From 640 px the plots fill the window as at Idle (above).
 - Blind: "Just you and your ear." and the "Listen for" card, centered in the stage (560 px at most).
 - The transport's left slot is the elapsed time over "0:40 inside your band" (Guide; decision 8), the circle Stop, the right slot "Recording" with the level; from 640 px the Settings button stays. Finishing keeps the time and reads "Finishing…".
+- The circle keeps keyboard focus while it reports itself as unavailable during startup and finishing. When the recap replaces a focused circle, focus moves to Save and analyze.
 - An error Practice reports (a refused server, a failed save) replaces the transport's caption until the next state change.
 
 ## Recap

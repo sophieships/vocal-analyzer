@@ -39,12 +39,10 @@ export function showGauges(surface: PracticeSurface) {
   renderSessionPlan(state, ui); // re-render the rail with the current lock state
 }
 
-// The transport circle reads Stop while a take runs and Start otherwise. It is disabled while a
-// take starts up (Start clicked, no server ack yet), while Stop finishes, and while a recap
-// pends: the recap holds one decision (Save or Discard), and a Start mid-decision would abandon
-// the unsaved take and strand its held job. On phones the transport takes the tab bar's place
-// from Start until the recap resolves; the sidebar collapses from Start until Stop; the Running
-// header shows on #practice while a take runs.
+// The transport circle reads Stop while a take runs and Start otherwise. It stays focusable
+// while unavailable so a keyboard press keeps its place through startup and Stop. On phones the
+// transport takes the tab bar's place from Start until the recap resolves. The sidebar collapses
+// from Start until Stop, and the Running header shows on #practice while a take runs.
 export function syncTransport(surface: PracticeSurface) {
   const { state, ui } = surface;
   const btn = ui.transportBtn;
@@ -52,9 +50,13 @@ export function syncTransport(surface: PracticeSurface) {
     running = takeLive(state),
     deciding = recapPending(state);
   ui.transport.setRunning(running);
-  btn.disabled =
-    ['starting', 'stopping', 'recap'].includes(kind) ||
-    (!running && (savedAnalysisPending() || registry.transportLocked(state)));
+  btn.setAttribute(
+    'aria-disabled',
+    String(
+      ['starting', 'stopping', 'recap'].includes(kind) ||
+        (!running && (savedAnalysisPending() || registry.transportLocked(state)))
+    )
+  );
   btn.title = deciding ? 'Save or discard the finished take first' : '';
   const live = running || kind === 'starting';
   if (live) ui.main.setAttribute('data-take', 'live');

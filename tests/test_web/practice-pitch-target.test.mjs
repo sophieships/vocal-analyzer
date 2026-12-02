@@ -56,7 +56,7 @@ test('a qualifying take proposes the next target and saves it only with the take
   assert.equal(c.creates[0].error_unit, 'cents');
   assert.equal(c.creates[0].median_offset, 0);
   assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
-  assert.equal(c.hooks.ui.transportBtn.disabled, false);
+  assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'false');
 });
 
 test('Discard and Keep write nothing; Keep moves focus to the line that replaced it', async (t) => {
@@ -85,10 +85,10 @@ test('Start waits for the saved target to load, and Retry loads it', async (t) =
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.equal(c.patches.length, 1);
-  assert.equal(c.hooks.ui.transportBtn.disabled, true);
+  assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
   assert.match(extras(c), /The new target hasn't loaded yet, so Start waits for it\./);
   await c.click(button(c, 'Retry'));
-  assert.equal(c.hooks.ui.transportBtn.disabled, false);
+  assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'false');
   await c.start();
   assert.equal(c.hooks.state.take.target.anchor_hz, 185.3);
 });
@@ -101,7 +101,7 @@ test('a failed write keeps the confirmed target and offers a retry', async (t) =
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.match(extras(c), /Couldn't save the next take's target; it stays at 180 Hz\./);
-  assert.equal(c.hooks.ui.transportBtn.disabled, false);
+  assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'false');
   c.library = library(185.3, 'saved');
   await c.click(button(c, 'Retry'));
   assert.equal(c.patches.length, 2);

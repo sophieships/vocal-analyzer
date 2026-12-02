@@ -186,13 +186,12 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   assert.equal(events.at(-1), 'phone');
   locked = true;
   hooks.syncTransport();
-  assert.equal(hooks.ui.transportBtn.disabled, true);
-  hooks.ui.transportBtn.disabled = false;
+  assert.equal(hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
   await c.click(hooks.ui.transportBtn);
   assert.equal(c.clients.length, 0);
   locked = false;
   hooks.syncTransport();
-  assert.equal(hooks.ui.transportBtn.disabled, false);
+  assert.equal(hooks.ui.transportBtn.getAttribute('aria-disabled'), 'false');
 
   async function fullTake(id) {
     events.length = 0;
@@ -404,14 +403,15 @@ test('startup and too-short failures reset modules once and unlock Start after c
       events.push('reset');
     },
     onTransportSync() {
-      events.push(c.hooks.ui.transportBtn.disabled ? 'disabled' : 'enabled');
+      const disabled = c.hooks.ui.transportBtn.getAttribute('aria-disabled') === 'true';
+      events.push(disabled ? 'disabled' : 'enabled');
     },
   });
   await c.activate();
   for (const started of [false, true]) {
     await c.click(c.hooks.ui.transportBtn);
     const client = c.clients.at(-1);
-    assert.equal(c.hooks.ui.transportBtn.disabled, true);
+    assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
     if (started) client.cb.onStarted({});
     events.length = 0;
     client.cb.onError(started ? 'Take too short' : 'Microphone error');

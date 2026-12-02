@@ -410,12 +410,13 @@ export function recapNumbers(ui) {
 // What the transport and recap show right now.
 export function snapshot(ctx) {
   const { ui } = ctx;
+  const transportEnabled = ui.transportBtn.getAttribute('aria-disabled') !== 'true';
   return {
     status: text(ui.status),
     // Start and Stop are one button: each counts as disabled unless the
     // button currently reads it and is enabled.
-    startDisabled: !(text(ui.transportBtn) === 'Start' && !ui.transportBtn.disabled),
-    stopDisabled: !(text(ui.transportBtn) === 'Stop' && !ui.transportBtn.disabled),
+    startDisabled: !(text(ui.transportBtn) === 'Start' && transportEnabled),
+    stopDisabled: !(text(ui.transportBtn) === 'Stop' && transportEnabled),
     selectDisabled: ui.exerciseSelect.disabled,
     // The transport: its state's title until the voice starts, then its time and, in Guide, the
     // time inside the band. A hidden part reads null.

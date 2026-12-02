@@ -160,7 +160,7 @@ for (const terminal of ['automatic-stop', 'error'])
     const display = c.hooks.ui.main.getAttribute('data-fb'),
       kind = c.hooks.take().kind,
       shown = c.hooks.ui.main.hasAttribute('data-recap');
-    assert.equal(c.hooks.ui.transportBtn.disabled, true);
+    assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
     pending.resolve();
     await drain();
     assert.equal(display, 'blind');
