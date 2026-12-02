@@ -54,12 +54,12 @@ uv run --extra perception python -m benchmarks.validation.munson_dolquist_report
 The suite rows are continuity coverage for gender-diverse connected speech. The offline report
 holds everything that compares against the workbook or the listeners:
 
-- comparator: our pitch, VTL, H1-H2 and /s/ moments against the workbook's `f0`, `sentVTL`,
+- comparator: our pitch, apparent tract length, H1-H2 and /s/ moments against the workbook's `f0`, `sentVTL`,
   `H1-H2`, `m1` and `m2`, computed by another lab with Praat-based tools on the same files.
-  Their F0 is a vowel-midpoint average and their aVTL an acoustic estimate, so this is the
-  comparator tier, like the openSMILE export;
+  The workbook's F0 is a vowel-midpoint average and its aVTL comes from a separate acoustic
+  method. These are cross-method comparisons, like the openSMILE export;
 - perturbation: per-token ratios between two conditions of one speaker's sentence that differ
-  in F0 alone or in the formants alone, for pitch, formant dispersion, F1–F3 and VTL;
+  in F0 alone or in the formants alone, for pitch, formant dispersion, F1–F3 and apparent tract length;
 - /s/ band: sibilant moments at 16 kHz using 1–8 kHz, compared with moments at 44.1 kHz
   using 1–11 kHz, 1 kHz to Nyquist, and 0 Hz to Nyquist. These comparisons reuse the
   accepted frames and change both the sample rate and the frequency window;
@@ -79,7 +79,7 @@ and Y over A (12 pairs) move our pitch median by 0.8995 and 1.2215 against nomin
 
 **Run** — `benchmarks.run` and `benchmarks.validation.munson_dolquist_report` (Munson–Dolquist) on 2026-11-20 at recorded revision `2b7e9548` with uncommitted changes.
 
-| Contrast | Nominal ratio | Formant dispersion | F1 | F2 | F3 | VTL | Workbook aVTL |
+| Contrast | Nominal ratio | Formant dispersion | F1 | F2 | F3 | Apparent tract length | Workbook aVTL |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Formants lowered (Z over X) | 0.9 | 0.9526 | 0.9186 | 0.9258 | 0.9363 | 1.05 | 1.0356 |
 | Formants raised, F0 raised in both (B over Y) | 1.1 | 1.0514 | 1.1266 | 1.0911 | 1.0748 | 0.9513 | 0.9084 |

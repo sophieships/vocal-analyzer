@@ -92,7 +92,7 @@ function roundLikePython2(x: number) {
   return Number(x.toFixed(2));
 }
 
-// Vocal-tract length (cm) implied by a formant-dispersion value:
+// Apparent tract length (cm) implied by a formant-dispersion value:
 // VTL_SPEED_OF_SOUND_CM_S / (2 * dispersion_hz) rounded to 2 decimals, the same conversion and
 // rounding as models/acoustics.py vtl_cm_from_dispersion, so the browser and
 // the engine agree to the digit (tests/fixtures/web/vtl-parity.json). No cap:
@@ -109,7 +109,7 @@ export function vtlCmValues(values: Array<number | null>) {
   return values.map((v) => (v == null ? null : vtlCm(v)));
 }
 
-// The formant dispersion (Hz) a vocal-tract length (cm) implies, unrounded: the inverse of
+// The formant dispersion (Hz) an apparent tract length implies, unrounded: the inverse of
 // vtlCm, for a band edited in centimeters. NaN when the input is not a positive number.
 export function dispersionHz(lengthCm: number) {
   return isNum(lengthCm) && lengthCm > 0 ? VTL_SPEED_OF_SOUND_CM_S / (2 * lengthCm) : Number.NaN;

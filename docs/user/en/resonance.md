@@ -8,7 +8,7 @@ category: explanation
 
 ## In brief
 
-- Resonance is measured from the formants, the frequencies your vocal tract amplifies. The **Resonance** family's main number is **Formant dispersion**: how far apart the formants are, in Hz. Higher dispersion means a shorter apparent vocal tract and a brighter sound.
+- Resonance is measured from the formants, the frequencies your vocal tract amplifies. The **Resonance** family's main number is **Formant dispersion**: how far apart the formants are, in Hz. Higher dispersion corresponds to a brighter sound and a shorter apparent tract length.
 - It moves with the length and shape of your vocal tract, for example larynx height, tongue position and lip rounding, and with which vowels you say.
 - Its bands rest on weaker evidence than the pitch bands, and it gets less reliable as your pitch rises. Use it to follow a trend over several recordings.
 
@@ -24,9 +24,9 @@ The spacing between neighboring formants, estimated by fitting a straight line t
 
 The resonance lane of the **Timeline** and of **Compare** shows **Resonance (F1–F3)**: half the distance from F1 to F3 at each moment, drawn where all three formants were found in order. It leaves out F4, so it can differ from the **Resonance** number above, which fits a line through F1 to F4 over the whole recording. When **Resonance unit** is **cm**, it is shown in cm like the other resonance values.
 
-### Vocal tract length
+### Apparent tract length
 
-The same number converted to centimeters: the speed of sound divided by twice the dispersion. It always moves opposite to dispersion and adds no new information; a shorter length is the same as a higher dispersion. **Resonance unit** in Settings shows resonance this way across the app; see [Set your goal](/docs/goal#resonance-in-hz-or-cm). Values above 25 cm are discarded together with the dispersion, because a human vocal tract is not that long.
+The speed of sound divided by twice the formant spacing gives the length of an idealized tube with that spacing. Higher dispersion gives a shorter apparent tract length. When **Resonance unit** is **cm**, the app converts the whole-recording reading and its band edges by the same rule. See [Set your goal](/docs/goal#resonance-in-hz-or-cm). In a whole-recording reading, an apparent tract length above 25 cm signals unreliable tracking and the app omits both values.
 
 ### Formant medians
 

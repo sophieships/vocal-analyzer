@@ -92,9 +92,7 @@ _METRIC_FAMILIES: Final[dict[str, MetricFamily]] = {
     "pitch_range": MetricFamily.PITCH,
     "pitch_dynamism_quotient": MetricFamily.PITCH,
     "percentage_voiced": MetricFamily.PITCH,
-    # Resonance (formant_dispersion is the canonical default — see
-    # docs/design/presentation-policy.md; VTL is the same information in cm;
-    # F1-F4 are inputs).
+    # Resonance defaults to formant dispersion. Apparent tract length shows it in cm.
     "formant_dispersion": MetricFamily.RESONANCE,
     "vtl_cm": MetricFamily.RESONANCE,
     "f1_median": MetricFamily.RESONANCE,
@@ -563,7 +561,7 @@ def build_metric_displays(
         displays.append(
             MetricDisplay(
                 key="vtl_cm",
-                label="Vocal Tract Length",
+                label=metric_short_label("vtl_cm"),
                 category=MetricCategory.SECONDARY,
                 value=whole.vtl_cm,
                 unit="cm",

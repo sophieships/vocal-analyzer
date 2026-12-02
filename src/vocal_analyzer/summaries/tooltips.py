@@ -19,8 +19,7 @@ TOOLTIPS: Final[dict[str, str]] = {
     ),
     "formant_dispersion": (
         "How bright or dark your voice sounds, as one number for a whole recording. Higher "
-        "is brighter. You can show it in centimeters of vocal tract instead, under Display; "
-        "it is the same measurement."
+        "is brighter. In Display, choose cm to show it as apparent tract length."
     ),
     "pitch_expressiveness": (
         "How much your pitch moves while you speak, in semitones. Every reference profile starts "
@@ -51,8 +50,8 @@ TOOLTIPS: Final[dict[str, str]] = {
         "unvoiced sounds lower it."
     ),
     "vtl_cm": (
-        "Formant dispersion converted to a length in centimeters: the speed of sound divided "
-        "by twice the dispersion. Shorter is brighter."
+        "The length in centimeters of an idealized tube with the same formant spacing. "
+        "It is the speed of sound divided by twice the dispersion. Shorter is brighter."
     ),
     "hnr_db": (
         "Harmonics-to-noise ratio: how much of the voiced sound is regular vibration. Higher "

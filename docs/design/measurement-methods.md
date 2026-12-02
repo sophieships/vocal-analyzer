@@ -84,7 +84,7 @@ ceiling, then the original order. The winning Burg object supplies every
 downstream formant measurement, except the whole-recording F4 where the
 [four-formant refit](#four-formant-f4-refit) is adopted. Whole-recording dispersion remains the fitted
 slope over the available F1–F4 medians, with at least three usable formants, and
-VTL remains its existing unit conversion. With fewer than two voiced frames, or
+Apparent tract length remains its existing unit conversion. With fewer than two voiced frames, or
 when no candidate succeeds, the pitch heuristic chooses the ceiling.
 
 Whether the retry ran, whether the search chose the ceiling and whether F4 came
@@ -101,7 +101,7 @@ they never change a stamp (ADR 0013). The formant result records them as
 | Whole-recording F4, including its flat alias | 4 | 1; 2 when the retry ran; 3 before the F4 refit |
 | Whole-recording selected ceiling, including its flat alias | 3 | 1; 2 when the retry ran |
 | Flat `formants.formant_dispersion_hz` and `formants.vtl_cm` aliases of the whole-recording values | 5 | 2; 3 when the retry ran; 4 before the F4 refit |
-| Whole-recording dispersion and VTL under `formants.whole_recording` | 5 | 1; 3 when the retry ran; 4 before the F4 refit |
+| Whole-recording dispersion and apparent tract length under `formants.whole_recording` | 5 | 1; 3 when the retry ran; 4 before the F4 refit |
 | Per-vowel aggregate F1–F3 | 8 | 4; 6 when the retry ran |
 | Per-vowel selected ceiling | 3 | 1; 2 when the retry ran |
 | Per-vowel segment counts, vowel-class counts and mean stability | 5 | 3; 4 when the retry ran |
@@ -206,7 +206,7 @@ H1–H2 and H1–A3; `PreparedFormantAnalysis.f4_formant` holds the refit and
 vowels ([validation-method-changes.md](../validation-method-changes.md)).
 
 The refit is part of the search estimator, so it raised the search's F4 version
-to 4 and its dispersion and VTL versions to 5 for every recording
+to 4 and its dispersion and apparent tract length versions to 5 for every recording
 ([Corridor ceiling search](#corridor-ceiling-search)). A rejected or untried
 refit leaves the values as the search without it would. The formant result
 records an adopted refit as `formants.f4_refit_adopted`.

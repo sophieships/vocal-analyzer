@@ -15,7 +15,7 @@ OUTPUT = Path(__file__).resolve().parent.parent / "web/app/application/acoustics
 
 # Each constant a web/app module uses, with the line that documents it there.
 CONSTANTS: tuple[tuple[str, str], ...] = (
-    ("VTL_SPEED_OF_SOUND_CM_S", "Speed of sound in cm/s in the vocal-tract-length conversion."),
+    ("VTL_SPEED_OF_SOUND_CM_S", "Speed of sound in cm/s in the apparent tract length conversion."),
 )
 
 

@@ -397,7 +397,7 @@ def test_report_joins_failures_to_their_cells_and_does_not_turn_nulls_into_zero(
     report = vctk_report.render(rows)
     assert "| Welsh | F | 1 | 1 | 1/1 (100.0%) | 1/1 (100.0%) | - |" in report
     assert "Descriptive only (<5 speakers)" in report
-    assert "| Vocal tract length | cm | F | sentence | 0 | 0 |" in report
+    assert "| Apparent tract length | cm | F | sentence | 0 | 0 |" in report
 
 
 @pytest.mark.parametrize("corridor", ["off", None])

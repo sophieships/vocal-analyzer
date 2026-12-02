@@ -65,7 +65,7 @@ export const FALLBACK_SHORT_LABEL: Record<string, string> = {
   pitch_dynamism_quotient: 'Relative pitch variation',
   percentage_voiced: '% Voiced',
   formant_dispersion: 'Formant dispersion',
-  vtl_cm: 'Vocal tract length',
+  vtl_cm: 'Apparent tract length',
   f1_median: 'F1 median',
   f2_median: 'F2 median',
   f3_median: 'F3 median',
@@ -92,6 +92,7 @@ export const FALLBACK_SHORT_LABEL: Record<string, string> = {
 };
 
 export function shortLabelOf(m: Metric) {
+  if (m.key === 'vtl_cm') return FALLBACK_SHORT_LABEL.vtl_cm;
   return m.short_label || FALLBACK_SHORT_LABEL[m.key] || m.label || m.key;
 }
 

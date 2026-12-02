@@ -56,8 +56,8 @@ Each measurement below shows the same text as its **?** button on the reading's 
 
 ### Formant dispersion
 {{ tooltip_formant_dispersion }} See [Resonance](/docs/resonance#formant-dispersion).
-### Vocal tract length
-{{ tooltip_vtl_cm }} See [Resonance](/docs/resonance#vocal-tract-length).
+### Apparent tract length
+{{ tooltip_vtl_cm }} See [Resonance](/docs/resonance#apparent-tract-length).
 ### F1–F4 median
 **F1 median**: {{ tooltip_f1_median }} **F2 median**: {{ tooltip_f2_median }} **F3 median**: {{ tooltip_f3_median }} **F4 median**: {{ tooltip_f4_median }} See [Resonance](/docs/resonance#formant-medians).
 ### Formant search limit

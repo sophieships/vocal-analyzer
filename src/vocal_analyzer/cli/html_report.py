@@ -786,18 +786,16 @@ def _html_detailed(result: AnalysisResult) -> str:
     if result.formants.whole_recording is not None:
         wr = result.formants.whole_recording
         parts.append("<h3>Whole-Recording Formants</h3>\n<dl>\n")
-        parts.append(f"<dt>F1 median</dt><dd>{wr.f1_median:.1f} Hz</dd>\n")
-        parts.append(f"<dt>F2 median</dt><dd>{wr.f2_median:.1f} Hz</dd>\n")
-        parts.append(f"<dt>F3 median</dt><dd>{wr.f3_median:.1f} Hz</dd>\n")
         parts.append(
+            f"<dt>F1 median</dt><dd>{wr.f1_median:.1f} Hz</dd>\n"
+            f"<dt>F2 median</dt><dd>{wr.f2_median:.1f} Hz</dd>\n"
+            f"<dt>F3 median</dt><dd>{wr.f3_median:.1f} Hz</dd>\n"
             f"<dt>Formant dispersion</dt><dd>{format_optional_hz(wr.formant_dispersion_hz)}</dd>\n"
-        )
-        parts.append(
-            "<dt>Estimated VTL</dt><dd>"
+            "<dt>Apparent tract length</dt><dd>"
             f"{f'{wr.vtl_cm:.2f} cm' if wr.vtl_cm is not None else 'unavailable'}</dd>\n"
+            f"<dt>Voiced frames</dt><dd>{wr.num_voiced_frames}</dd>\n"
+            "</dl>\n"
         )
-        parts.append(f"<dt>Voiced frames</dt><dd>{wr.num_voiced_frames}</dd>\n")
-        parts.append("</dl>\n")
 
     if result.formants.per_vowel is not None:
         agg = result.formants.per_vowel.aggregate

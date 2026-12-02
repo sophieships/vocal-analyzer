@@ -39,12 +39,12 @@ does not encode the selected fixed ceiling.
    reads both from `AnalysisConfig` (`engine/analyzer.py:247, 385–388`).
 2. With the search, every versioned measurement read from the selected fit stamps one number no
    build on `main` wrote for that field (`engine/method_versions.py:37–74`): whole-recording and flat F1–F3 `"7"`, F4 `"4"`,
-   the selected ceiling `"3"`, dispersion and VTL `"5"`, per-vowel aggregate F1–F3 `"8"`, per-vowel
+   the selected ceiling `"3"`, dispersion and apparent tract length `"5"`, per-vowel aggregate F1–F3 `"8"`, per-vowel
    ceiling, segment and class-summary fields `"3"`, per-vowel evidence `"5"`, corrected H1–H2 and H1–A3
    `"4"`, F0/tilt coherence `"3"`. Without the search, the stamps are those of the corridor-off estimator,
    unchanged. A change to the search estimator raises the numbers of the fields it can change, for
    every recording: the four-formant F4 refit raised F4 from `"3"` to `"4"` and dispersion and
-   VTL from `"4"` to `"5"`. In per-vowel mode the flat F1–F3 aliases carry the per-vowel aggregate's stamp (`"8"` with
+   apparent tract length from `"4"` to `"5"`. In per-vowel mode the flat F1–F3 aliases carry the per-vowel aggregate's stamp (`"8"` with
    the search, `"4"` without), whether or not the recording yields per-vowel formants. The timeline's
    formant tracks and the transcript-segment formants read the same fit and have no field-level
    version, as before; no comparison reads them.
@@ -56,7 +56,7 @@ does not encode the selected fixed ceiling.
    `dump_application_contracts.py` and `contracts:generate` (ADR 0005, ADR 0007).
 4. Stored reports keep their stamps. What the learner sees: a recording analyzed before the release and
    one analyzed after it are marked as measured by different methods wherever the stamp differs. With
-   the default settings that covers formant dispersion, F1–F4, VTL, per-vowel formants, corrected
+   the default settings that covers formant dispersion, F1–F4, apparent tract length, per-vowel formants, corrected
    H1–H2, H1–A3 and coherence. The app's Compare and trend read three headlines, pitch, resonance
    and expressiveness (`web/app/studio/compare.ts:35`), so there the change shows on resonance:
    Compare shows "Method changed" and the trend breaks its line between adjacent recordings

@@ -33,7 +33,7 @@ _RAW: Final[dict[str, str]] = {
     "percentage_voiced": "pitch#voiced",
     # ── Resonance / formants ──────────────────────────────────────
     "formant_dispersion": "resonance#formant-dispersion",
-    "vtl_cm": "resonance#vocal-tract-length",
+    "vtl_cm": "resonance#apparent-tract-length",
     "f1_median": "resonance#formant-medians",
     "f2_median": "resonance#formant-medians",
     "f3_median": "resonance#formant-medians",
