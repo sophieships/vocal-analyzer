@@ -10,6 +10,8 @@
 
 Entries in common: 49. Values compared per family (one value per entry and metric), the largest absolute shift, and the values outside the comparison tolerance:
 
+**Runs** — Baseline comparison from `benchmarks.run` (`gold-standard`), 2026-10-11 at `fd646d543` → 2026-10-24 at `69821b198`.
+
 | Family | Values | Max \|Δ\| | At | Outside tolerance |
 |---|---|---|---|---|
 | Pitch | 392 | 10.10 | `ptdb-tug-f03-si831` `pitch.range` | 1 |
@@ -27,6 +29,8 @@ Entries in common: 49. Values compared per family (one value per entry and metri
 Harmonic metrics (raw and corrected H1-H2, H1*-A3*): 128 of 147 values (87.1%) move by less than 1.0 dB. Mean shift: `raw_h1_h2_db` +0.07 dB (median +0.02), `corrected_h1_h2_db` +0.07 dB (median +0.05), `h1_a3_db` -0.20 dB (median +0.07); local jitter -0.001 points.
 
 ### Values outside tolerance
+
+**Runs** — Baseline comparison from `benchmarks.run` (`gold-standard`), 2026-10-11 at `fd646d543` → 2026-10-24 at `69821b198`.
 
 | Entry | Metric | Before | After | Δ | Allowed | Cause |
 |---|---|---|---|---|---|---|
@@ -70,6 +74,8 @@ Causes:
 5. Sibilant frame selection: sibilant moments come from a few frames chosen by voicing and the 1-8 kHz flatness gate, both of which move with the input chain; the moments of the selected frames shift.
 
 ## Metric shifts
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`gold-standard`), 2026-10-11 at `fd646d543` → 2026-10-24 at `69821b198`.
 
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|

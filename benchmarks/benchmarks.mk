@@ -33,6 +33,12 @@ bench-munson-dolquist-report: ## Report workbook comparisons, perturbations and 
 bench-palette-vowels: ## Compare the local Palette run's vowel nuclei with TextGrid intervals (RUN_DIR=...)
 	@uv run python -m benchmarks.validation.palette_vowels "$(RUN_DIR)"
 
+.PHONY: bench-l2-arctic-sibilants
+bench-l2-arctic-sibilants: ## Report corrected sibilant diagnostics (L2_ARCTIC_DIR=... L2_ARCTIC_OUT=...)
+	@test -n "$(L2_ARCTIC_DIR)" -a -n "$(L2_ARCTIC_OUT)" || { \
+		echo "Set L2_ARCTIC_DIR and L2_ARCTIC_OUT." >&2; exit 1; }
+	uv run python -m benchmarks.validation.l2_arctic_sibilants "$(L2_ARCTIC_DIR)" "$(L2_ARCTIC_OUT)"
+
 .PHONY: bench-compare
 bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed CORRIDOR=off)
 	@command -v jq >/dev/null 2>&1 || { echo "bench-compare requires jq"; exit 1; }

@@ -22,6 +22,8 @@ only the selected WAV members into memory. It writes `tables.md` and a versioned
 `rows.json` under `benchmarks/.artifacts/openglot/`. Use
 `OPENGLOT_ARGS="--output /path/to/results"` to set the output directory.
 
+**Run unknown** — `make bench-openglot` (OPENGLOT I–IV corpus inventory). Numbers last changed on 2026-11-20 in `efc209b6`.
+
 | Repository | Pressure clips | Native rate | Channel roles and analysis scope |
 | --- | ---: | ---: | --- |
 | I | 336 | 8 kHz | Channel 1 is synthetic pressure and channel 2 is modeled glottal flow. Six vowels, four phonation types and 14 F0 settings from 100 to 360 Hz. |
@@ -102,6 +104,8 @@ against their source. The harmonic table uses the bench analysis rate
 (8 kHz for I, 16 kHz for II–IV). Mean absolute errors compare pressure
 readings with the differentiated source. The transfer column compares the
 analyzer's correction with the transfer measured from the pair.
+
+**Run unknown** — `make bench-openglot` (OPENGLOT I–IV, `openglot-source-v3`). Numbers last changed on 2026-11-20 in `08a930cc`.
 
 | Repository | Matched pairs | Raw H1–H2 MAE (dB) | Corrected H1–H2 MAE (dB) | Transfer MAE (dB) |
 | --- | ---: | ---: | ---: | ---: |

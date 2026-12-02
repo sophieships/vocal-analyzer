@@ -185,7 +185,7 @@ export default defineConfig({
     ...(process.env.VITE_APPLICATION_MODE === 'browser' ? [] : [sourceFingerprint()]),
   ],
   resolve: {
-    // ONNX Runtime's default build embeds its WebAssembly loader and makes Vite emit the 12 MB
+    // ONNX Runtime's default build embeds its WebAssembly loader and makes Vite emit the
     // runtime WebAssembly into the shell. The speaker worker instead receives both files from the
     // installed speaker package (web/app/inference/speaker.worker.ts).
     conditions: ['onnxruntime-web-use-extern-wasm', ...defaultClientConditions],

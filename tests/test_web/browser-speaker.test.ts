@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
@@ -10,6 +14,7 @@ import {
   compatibleSpeakerEmbedding,
   normalizeSpeakerEmbedding,
 } from '../../web/app/inference/speaker-identity';
+import { parseModelManifest, verifyAsset } from '../../web/app/packages/manifest';
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
 function setup(stall = false) {
@@ -80,6 +85,50 @@ test('artifact and preprocessing identities gate the shared inference boundary',
     { ...embedding, embedding: [NaN] },
   ])
     assert.throws(() => asPipelineEmbedding(changed), /incompatible/);
+});
+
+test('the browser accepts the ONNX Runtime shipped by the speaker package builder', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'speaker-package-'));
+  try {
+    const model = join(directory, 'voxceleb_resnet34_LM.onnx');
+    const output = join(directory, 'package');
+    await writeFile(model, 'fixture model');
+    execFileSync(
+      'python3',
+      [
+        '-c',
+        `import runpy, sys
+from unittest.mock import patch
+sys.argv = sys.argv[1:]
+with patch("vocal_analyzer.engine.neural.manifest.verify_sha256"):
+    runpy.run_path(sys.argv[0], run_name="__main__")`,
+        'web/app/inference/speaker-package.py',
+        model,
+        output,
+      ],
+      { env: { ...process.env, PYTHONPATH: 'src' } }
+    );
+    const built = parseModelManifest(
+      JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8'))
+    );
+    // The model download is outside this test. Substitute its pinned hash for the stand-in's.
+    built.assets.find((asset) => asset.path === 'voxceleb_resnet34_LM.onnx')!.sha256 =
+      '7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068';
+    for (const path of ['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs']) {
+      const asset = built.assets.find((asset) => asset.path === path);
+      assert.ok(asset, `Missing shipped runtime asset: ${path}`);
+      await verifyAsset(await readFile(join(output, path)), asset);
+    }
+    const { inference, packages } = setup();
+    packages.status = async (id) =>
+      id === `${built.package_id}@${built.version}` ? { manifest: built } : null;
+    await withWorkerGlobal(async () => {
+      assert.deepEqual(await inference.capability(), { state: 'available' });
+    });
+    assert.equal(built.versions['onnxruntime-web'], '1.31.1');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('inference frees acoustic heap before model allocation and releases both leases', async () => {

@@ -43,6 +43,8 @@ make bench-phone-aligner PHONE_ALIGNER_ARGS="--long-takes --threads 2"
 average was between 5 and 31 during the runs. The accuracy takes came out at 70.06 s (10
 utterances of speaker 1089) and 309.68 s (25 utterances of speaker 1188).
 
+**Run** — `benchmarks.phone_aligner.run --long-takes` (LibriSpeech test-clean) on 2026-11-15 (run commit unknown). Numbers last changed in `3d5bbe4d` on 2026-11-16 when the overlap count was corrected.
+
 | Take | Vowels | Onset median / p90 / within 20 ms | Offset median / p90 / within 20 ms | Missing | No overlap |
 | --- | ---: | --- | --- | ---: | ---: |
 | 70 s, all | 245 | 0 / 10 ms / 99.2 % | 0 / 10 ms / 99.6 % | 0 | 1 |
@@ -59,6 +61,8 @@ places; they follow from a call that reads 30 s of context against one that read
 utterance.
 
 Resources, one process per row (one run each, measured on the shared machine):
+
+**Run** — `benchmarks.phone_aligner.run --long-takes` (LibriSpeech test-clean) on 2026-11-15 (run commit unknown). Numbers last changed in `361d424b` on 2026-11-15.
 
 | Take | Run | Model calls | Wall | Model | Trellis | Peak RSS |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -78,6 +82,8 @@ with the take and the checkpointed trellis runs its forward pass twice; at 1,801
 
 Margin, share of pairs whose most likely token differs from the reference call's (10 calls
 over the 70 s take, 57 over the 310 s take, every 250 frames):
+
+**Run** — `benchmarks.phone_aligner.run --long-takes` (LibriSpeech test-clean) on 2026-11-15 (run commit unknown). Numbers last changed in `361d424b` on 2026-11-15.
 
 | Frames from the call's inner edge | 70 s pairs | 70 s differ | 310 s pairs | 310 s differ |
 | --- | ---: | ---: | ---: | ---: |

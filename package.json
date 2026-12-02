@@ -16,13 +16,13 @@
     "storage:test": "tsx --test tests/test_web/browser-storage.test.ts"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@biomejs/biome": "2.6.8",
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.9",
     "@eslint-community/eslint-utils": "4.10.1",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
     "@fontsource/archivo": "^5.3.0",
     "@playwright/test": "1.65.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.3",
     "chart.js": "^4.6.2",
     "dependency-cruiser": "18.9.0",
     "esbuild": "^0.28.2",
