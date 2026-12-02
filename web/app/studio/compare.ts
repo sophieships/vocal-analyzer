@@ -338,9 +338,9 @@ function overlaySection(model: CompareModel) {
   };
 }
 
-// One headline metric: its label, the inline band-scale with the older take's dot, then the Delta
-// since the older take, or "Method changed" when the two takes were measured differently.
-function movedRow(model: CompareModel, key: string) {
+// The headline value and both dots, plus a pitch or resonance delta when both methods match.
+// When methods differ, show "Method changed" and omit the older dot.
+function movedRow(model: CompareModel, key: string, durationSeconds: number) {
   const channel = CHANNEL_DISPLAY[key];
   const newer = C.headlineValue(model.b, key);
   const older = C.headlineValue(model.a, key);
@@ -354,7 +354,10 @@ function movedRow(model: CompareModel, key: string) {
     resonanceUnit()
   );
   const changed = C.methodChanged(model.a, model.b, key);
-  const words = changed ? null : HL.deltaWords(read, dateOf(model, 'a'));
+  const words =
+    changed || older == null || newer == null
+      ? null
+      : HL.deltaWords(read, Math.abs(newer - older), durationSeconds, dateOf(model, 'a'));
   return el('div', {
     class: 'va-compare__row',
     attrs: { 'data-metric': read.metric },
@@ -397,7 +400,8 @@ function movedRow(model: CompareModel, key: string) {
 }
 
 function movedSection(model: CompareModel) {
-  const rows = KEYS.map((key) => movedRow(model, key)).filter(
+  const duration = Math.min(C.recordingDuration(model.a), C.recordingDuration(model.b));
+  const rows = KEYS.map((key) => movedRow(model, key, duration)).filter(
     (row): row is HTMLDivElement => row !== null
   );
   const legend = chartLegend('neutral', [

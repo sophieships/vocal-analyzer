@@ -310,6 +310,11 @@ MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant di
 48 s of sentences it is 7.6 Hz and 94 Hz. Recordings made on different days or devices vary
 more, and that stratum is not measured yet.
 
+Compare uses the 3.7 s same-sentence and 48 s MDC95 values as interim floors for pitch
+and formant dispersion. It interpolates by the shorter recording's length, within that
+range, and labels differences below the floor **steady**. Expressiveness shows the
+measurement without a direction label.
+
 ## Known limits
 
 Vocal Analyzer does not claim:

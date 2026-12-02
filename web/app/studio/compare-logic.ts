@@ -31,16 +31,18 @@ export function headlineValue(session: ComparableSession | null | undefined, key
   return v == null || isNaN(v) ? null : Number(v);
 }
 
+export function recordingDuration(side: CompareSide) {
+  return Number(side.timeline?.duration || side.durationSeconds || 0);
+}
+
 // Prepare the width-independent contours once per take. Smoothing (the two
 // moving-median passes over the full recording) is separated from sampling
 // so theme and resize repaints skip it.
 export function prepareOverlay(session: CompareSide | null | undefined) {
-  const side = session;
-  if (!side) return null;
-  const data = side.timeline;
-  const duration = Number(data?.duration || side.durationSeconds || 0);
+  if (!session) return null;
+  const duration = recordingDuration(session);
   if (!(duration > 0)) return null;
-  const contours = M.smoothContours(data || {}, side.resonance || null);
+  const contours = M.smoothContours(session.timeline || {}, session.resonance || null);
   return { duration: duration, pitch: contours.pitch, dispersion: contours.dispersion };
 }
 
