@@ -97,10 +97,8 @@ needs fixing.
   1.25 times the current medians and needs no label.
 - `[ci_budget.slot_wait_p95]` caps each workflow's 95th-percentile wait for a runner,
   and the CI time audit reports a workflow over it the same way.
-- A metric being driven to its target has a `due` date and a `pace_start` in
-  `.repo-gates.toml`. The weekly `Weekly metrics report` workflow updates the open issue
-  of that name with each dated metric's status (done, on pace, behind, overdue).
-  Changing or removing `due` or `pace_start` needs `ratchet-loosen`.
+- Code-health metrics in `.repo-gates.toml` carry no dates. The ratchet checks
+  measured values against their recorded limits, and targets record the desired values.
 - To check a change to a workflow that PR CI does not run, an agent starts that workflow
   by hand on its own PR branch, at most twice per change. Never on `main`, never a
   workflow that publishes, deploys or writes stored data, and never with an input that
