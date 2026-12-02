@@ -3,6 +3,7 @@
 Status: accepted, 2026-11-15 (proposed 2026-11-14; point 3 revised on acceptance). Deciders: Sophie
 (proposal 4 approved 2026-11-14,
 `2026-11-14-sota-investigation/proposals.md` §4). Scenarios: S4, S9, S1, S11, S6, S5.
+The exercise-list amendment below is proposed.
 
 ## Context
 
@@ -83,6 +84,51 @@ the question this ADR answers is where the rules live and what judges a port.
    release under a manifest hash, following the browser runtime's pinned, lockfile-driven pattern,
    so `make web-build` needs no Rust toolchain; the Docker image and the personal server build the
    binding and need the toolchain from then on.
+
+### Exercise list amendment
+
+The browser serves a generated starter list. With saved readings or a saved pitch anchor, it
+calls `web/browser-runtime/browser_entry.py` through the analyzer. A browser without that
+download can leave the exercise picker empty even though it already has the pitch data.
+
+Move the exercise list and its goal-profile rules to `rust/crates/vocal-core`. Move the
+built-in goal profiles and band overrides from `src/vocal_analyzer/models/profiles.py`.
+Move the history and saved-anchor rules from `src/vocal_analyzer/exercises/targets.py`.
+Move exercise selection, targets, cues, and the guided plan from
+`src/vocal_analyzer/exercises/library.py` and `src/vocal_analyzer/exercises/vowel_chains.py`.
+Both apps will build the same list from the recent pitch summaries, the chosen goal profile,
+the band overrides, and the saved pitch anchor. Reuse the definition and sequence support in
+`rust/crates/vocal-core/src/exercise_config.rs`. Keep the `ExerciseLibrary` response contract.
+
+The installed app calls the PyO3 binding in `rust/crates/vocal-core-py` from
+`src/vocal_analyzer/web/api.py`. The browser adapter in `web/app/application/browser.ts`
+calls `rust/crates/vocal-core-wasm` through `web/vocal-core/vocal-core.ts`. Ship the list
+with the pinned core so Practice can show it on a fresh browser or with saved readings,
+whether or not the analyzer is installed. The hosts read history and preferences and keep
+their history limits, caching, and reload behavior. Rust receives the pitch median, minimum,
+and maximum for each eligible reading. Neither binding reads saved reports or the filesystem.
+
+Python keeps acoustic analysis, classification ranges, saved-report reading and presentation,
+and transcript editing. The browser still runs those Python operations in Pyodide. Use
+Rust-generated base profile data where Python needs the built-in profiles. The browser analyzer
+receives the resolved profile and uses the browser binding for shared target-state checks. The
+installed Python callers use the PyO3 binding for the same rules. Opening a saved reading and
+editing a transcript are outside this amendment.
+
+Move one rule set per pull request. Before deleting its Python implementation, run the
+existing Python rule, the new PyO3 binding, and the actual WebAssembly binding on the same
+public inputs. Cover all goal profiles, empty and saved history, older readings, saved pitch
+anchors, partial and invalid band overrides, and centered goals at the band edges. Compare
+profile values, exercise IDs and order, target points, cues, and the guided plan. Require exact
+agreement for discrete results and rounded values. Document and justify any tolerance for
+unrounded numbers. Save the Python reference outputs before deleting the Python rule in the
+same pull request. Run the comparisons in Rust core CI when the rules, bindings, callers, or
+fixtures change. Keep a browser test that opens Practice with the analyzer unavailable and
+shows the expected list and plan from saved history.
+
+Stop for maintainer review if a rule cannot match the reference, if the list needs the analyzer,
+or if deleting the old rule would require moving saved-report or transcript logic. The
+maintainer reviews this amendment before any code moves.
 
 ## Alternatives considered
 
@@ -166,3 +212,7 @@ A module whose tolerance cannot hold without changing an estimator; saved analys
 `src/vocal_analyzer/web/realtime_sessions.py:33, 105`; `web/app/worker/live-worker.ts:34–36`;
 `rust/crates/vocal-core/src/sibilant_frames.rs`; `tests/test_rust_core/`; `scripts/ci_rust_toolchain.sh`; ADR 0005 point 4; ADR 0007
 Decision point 3.
+
+Exercise list: `src/vocal_analyzer/web/api.py:121`, `src/vocal_analyzer/exercises/library.py:353`,
+`web/app/application/browser.ts:247`, `web/browser-runtime/browser_entry.py:145`,
+and `tests/test_web/test_target_resolver.py:89`.
