@@ -12,6 +12,7 @@ import { savedFeedbackMode } from './feedback-fading';
 import { renderGoalBand } from './goal-bands';
 import { updateBands } from './live-gauges';
 import { registry } from './registry';
+import { savedAnalysisPending } from './saved-analysis';
 import { renderSessionHeader, renderSessionPlan } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
@@ -53,7 +54,7 @@ export function syncTransport(surface: PracticeSurface) {
   ui.transport.setRunning(running);
   btn.disabled =
     ['starting', 'stopping', 'recap'].includes(kind) ||
-    (!running && registry.transportLocked(state));
+    (!running && (savedAnalysisPending() || registry.transportLocked(state)));
   btn.title = deciding ? 'Save or discard the finished take first' : '';
   const live = running || kind === 'starting';
   if (live) ui.main.setAttribute('data-take', 'live');
@@ -140,11 +141,11 @@ export function clearSessionPanel(surface: PracticeSurface) {
 
 // Practice's question before it downloads the analysis runtime; the download's
 // notice sits with the take's notices.
-export function confirmPracticeDownload(ui: PracticeUI) {
+export function confirmPracticeDownload(ui: PracticeUI, signal?: AbortSignal) {
   return confirmRuntimeDownload(function (notice) {
     ui.noticeSlot.prepend(notice);
     placeSheetNotice(notice);
-  });
+  }, signal);
 }
 
 export function persistExposure(surface: PracticeSurface) {

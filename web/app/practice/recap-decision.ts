@@ -212,8 +212,6 @@ export function createRecapDecision(host: RecapDecisionHost) {
         if (!saved) throw new Error('The practice record was not saved.');
         registry.call('onSaved', saved, state);
         setStatus('Saved to your practice log.');
-        // Hand the bay back to the gauges, ready for the next take; the saved take's notice
-        // follows its analysis at the top of the column.
         host.watchSavedAnalysis(job_id, exerciseName(saved.exercise));
         state.lastSummary = null;
         state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'saved' });
