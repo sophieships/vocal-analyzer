@@ -1,10 +1,13 @@
-"""License collection and notice coverage for the browser acoustic runtime build."""
+"""Source preparation, corresponding source and licenses for the browser runtime."""
 
+import hashlib
 import importlib.util
 import io
+import json
 import shutil
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -16,10 +19,10 @@ build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
 
 
-def write_archive(path: Path, root: str, files: dict[str, str]) -> Path:
+def write_archive(path: Path, root: str, files: dict[str, str | bytes]) -> Path:
     with tarfile.open(path, "w:gz") as archive:
-        for name, text in files.items():
-            data = text.encode()
+        for name, content in files.items():
+            data = content.encode() if isinstance(content, str) else content
             info = tarfile.TarInfo(f"{root}/{name}")
             info.size = len(data)
             archive.addfile(info, io.BytesIO(data))
@@ -141,3 +144,103 @@ def test_committed_license_files_listed_in_the_lock_exist() -> None:
     }
     assert listed
     assert listed <= committed
+
+
+@pytest.fixture
+def praat_downloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    downloads = tmp_path / "downloads"
+    downloads.mkdir()
+    # Both patches run against excerpts of the upstream files.
+    archives = {
+        "parselmouth": {
+            "praat/CMakeLists.txt": "\n" * 53
+            + (
+                "\n# Trying to convert the flags from the Praat makefiles...\n"
+                "if (UNIX)\n"
+                "\tset(PRAAT_FLAGS ${PRAAT_FLAGS} -pthread)\n"
+                "\tset(PRAAT_FLAGS_PRIVATE ${PRAAT_FLAGS_PRIVATE} -Wno-trigraphs)\n"
+                '\tif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")\n'
+                "\t\tset(PRAAT_FLAGS_PRIVATE ${PRAAT_FLAGS_PRIVATE} "
+                "-Wno-logical-op-parentheses -Wno-shift-op-parentheses) "
+                "# Clang complains a lot about '-Wlogical-op-parentheses' and "
+                "'-Wshift-op-parentheses' warnings, but GCC doesn't know this option\n"
+            ),
+            "praat/melder/melder_real.h": "\n" * 20
+            + (
+                "/*\n\tThe following is checked in praat.h.\n*/\n"
+                'using longdouble = long double;   // typically 80 bits ("extended") '
+                "precision, but stored in 96 or 128 bits; on some platforms only 64 bits\n"
+                "\n//static const double undefined = (0.0/0.0);   // NaN\n"
+                "static const double undefined = NAN;\n"
+            ),
+            "pybind11/LICENSE": "original\n",
+        },
+        "pybind11": {"LICENSE": "replacement\n"},
+    }
+    sources = {"numpy": build.LOCK["sources"]["numpy"]}
+    for name, files in archives.items():
+        archive = write_archive(downloads / f"{name}.tar", name, files)
+        sources[name] = {
+            "url": archive.with_suffix(".missing").as_uri(),
+            "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        }
+    monkeypatch.setitem(build.LOCK, "sources", sources)
+    return downloads
+
+
+@pytest.mark.usefixtures("praat_downloads")
+def test_prepare_applies_the_praat_precision_patch(tmp_path: Path) -> None:
+    source = build.prepare(tmp_path)
+
+    assert "using longdouble = double;" in (source / "praat/melder/melder_real.h").read_text()
+
+
+def test_prepare_rejects_unpinned_parselmouth_source(tmp_path: Path, praat_downloads: Path) -> None:
+    archive = praat_downloads / "parselmouth.tar"
+    archive.write_bytes(archive.read_bytes() + b"different release")
+
+    with pytest.raises(ValueError, match=r"SHA-256 mismatch: .*parselmouth\.tar"):
+        build.prepare(tmp_path)
+
+
+def test_corresponding_source_replays_the_praat_precision_patch(
+    tmp_path: Path, praat_downloads: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w"):
+        pass
+    empty_zip = zip_buffer.getvalue()
+    pyodide_files: dict[str, str | bytes] = dict.fromkeys(build.PYODIDE_FILES, "")
+    pyodide_files["python_stdlib.zip"] = empty_zip
+    pyodide_files["pyodide-lock.json"] = json.dumps(
+        {"packages": {"numpy": build.LOCK["sources"]["numpy"]}}
+    )
+    write_archive(praat_downloads / "pyodide_core.tar", "pyodide", pyodide_files)
+    write_archive(
+        praat_downloads / "annotated_types_source.tar", "sdist", {"annotated_types/__init__.py": ""}
+    )
+    wheel = tmp_path / f"test-{build.LOCK['abi']}.whl"
+    with zipfile.ZipFile(wheel, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("parselmouth.so", "test wheel")
+    (tmp_path / "build-record.json").write_text(
+        json.dumps({"wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest()})
+    )
+    monkeypatch.setattr(build, "fetch", lambda spec, path: path.write_bytes(empty_zip))
+    monkeypatch.setattr(build, "collect_licenses", lambda *args: None)
+    monkeypatch.setattr(build, "verify_notices", lambda _: None)
+
+    distribution = tmp_path / "distribution"
+    build.package(tmp_path, wheel, distribution)
+
+    replay = tmp_path / "replay"
+    with tarfile.open(distribution / "corresponding-source.tar.gz") as archive:
+        archive.extractall(replay, filter="data")
+    (replay / "upstream").rename(replay / "downloads")
+    monkeypatch.setattr(build, "HERE", replay / "recipe")
+    lock = json.loads((replay / "recipe/runtime.lock.json").read_text())
+    lock["sources"] = build.LOCK["sources"]
+    monkeypatch.setattr(build, "LOCK", lock)
+
+    source = build.prepare(replay)
+
+    assert "using longdouble = double;" in (source / "praat/melder/melder_real.h").read_text()
