@@ -10,6 +10,8 @@ The change merged in `090c7dd5f` widened the androgynous classification bin from
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`sustained-vowel`), 2026-10-24 at `69821b198` → 2026-11-05 at `55069f6d0`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 10 | +0.00 | +0.00 | 0.00 |
@@ -43,6 +45,8 @@ The change merged in `090c7dd5f` widened the androgynous classification bin from
 | `voice_quality.spectral_slope_db_per_oct` | 10 | +0.00 | +0.00 | 0.00 |
 
 ## Classification flips
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`sustained-vowel`), 2026-10-24 at `69821b198` → 2026-11-05 at `55069f6d0`.
 
 | entry_id | metric | from | to |
 |---|---|---|---|

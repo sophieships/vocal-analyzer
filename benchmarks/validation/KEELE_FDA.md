@@ -47,6 +47,8 @@ pitch estimator did not change between the runs. The adapter verified both
 archive SHA-256 hashes before reading. This report contains aggregate
 measurements. Corpus audio and source label tables stay in the local cache.
 
+**Run** — `make bench-keele-fda` (KEELE and FDA archive checks) on 2026-11-20 at `a797b7b5` (analyzer revision).
+
 | Archive | Size (bytes) | SHA-256 |
 | --- | ---: | --- |
 | KEELE.zip | 22,782,212 | `0c0292cf7838cf837bc6515fdbcdced0f725a47d7281e0280afdd87dab9e88c8` |
@@ -75,6 +77,8 @@ The 250–300 Hz band includes 250 Hz and excludes 300 Hz. Positive labels over 
 
 Benchmark command above. One cache-only benchmark run.
 
+**Run** — `make bench-keele-fda` (KEELE first scoring pass) on 2026-11-20 at `a797b7b5` (analyzer revision).
+
 | Passage | Mean F0 (Hz) | Whole-passage octave errors (% and frames) | Supplied band (frames) | Supplied-band octave errors (% and frames) | Band with no estimate (frames) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | f2nw0000 | 226.41 | 1.17% (21/1,790) | 470 | 0.00% (0/452) | 18 |
@@ -87,6 +91,8 @@ Every 10 ms frame in either 250–300 Hz selection was screened. The raw 20 kHz 
 
 Benchmark command above. One cache-only benchmark run.
 
+**Run** — `make bench-keele-fda` (KEELE first scoring pass) on 2026-11-20 at `a797b7b5` (analyzer revision).
+
 | Passage | Supplied high intervals (count) | Supplied high with EGG support (frames) | EGG ambiguous (frames) | Both readers unvoiced (frames) | Raw EGG high intervals (count) | Raw EGG high (frames) | Reference half / double candidates (frames) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | f2nw0000 | 63 | 420 | 50 | 0 | 53 | 402 | 0 / 0 |
@@ -94,6 +100,8 @@ Benchmark command above. One cache-only benchmark run.
 | f5nw0000 | 66 | 426 | 6 | 0 | 60 | 424 | 0 / 0 |
 
 Benchmark command above. One cache-only benchmark run.
+
+**Run** — `make bench-keele-fda` (KEELE first scoring pass) on 2026-11-20 at `a797b7b5` (analyzer revision).
 
 | Passage | EGG-supported supplied-band octave errors (% and frames) | Supported band with no estimate (frames) | Raw EGG-band octave errors (% and frames) | Raw EGG band with no estimate (frames) |
 | --- | ---: | ---: | ---: | ---: |
@@ -108,6 +116,8 @@ The raw EGG band also included 31 frames with supplied unvoiced labels and 10 wi
 KEELE's original −1 flag means periodic speech without an EGG reference. Its mirror converted the flag to −20,000 by taking the reciprocal of −1 sample at 20 kHz. The adapter restores −1. Other negative values carry an EGG F0 where speech periodicity is unclear. Both states are masked in the primary comparison. [Original paper](https://doi.org/10.21437/Eurospeech.1995-191).
 
 Benchmark command above. One cache-only benchmark run.
+
+**Run** — `make bench-keele-fda` (KEELE first scoring pass) on 2026-11-20 at `a797b7b5` (analyzer revision).
 
 | Group | Mask policy | Scored frames (count) | V/UV agreement (%) | Voiced precision (%) | Voiced recall (%) | False voiced (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -125,6 +135,8 @@ Benchmark command above. One cache-only benchmark run.
 | f5nw0000 | Uncertain as unvoiced | 3,867 | 97.05 | 97.91 | 95.91 | 1.89 |
 
 Benchmark command above. One cache-only benchmark run.
+
+**Run** — `make bench-keele-fda` (KEELE first scoring pass) on 2026-11-20 at `a797b7b5` (analyzer revision).
 
 | Group | Uncertain state | Uncertain frames (count) | Analyzer-voiced frames (count) |
 | --- | ---: | ---: | ---: |
@@ -147,6 +159,8 @@ The tables pool frames over the available speakers. KEELE numbers use the primar
 
 Benchmark command above. KEELE rows from the first run, FDA rows from the rerun.
 
+**Run** — `make bench-keele-fda` (KEELE first pass and FDA scoring rerun) on 2026-11-20 at `a797b7b5` (shared analyzer revision).
+
 | Corpus group | Recordings / speakers (counts) | Scored (frames) | Reference voiced (frames) | Analyzer voiced (frames) | Mutual voiced (frames) | V/UV agreement (%) | Voiced precision (%) | Voiced recall (%) | Missing (%) | False voiced (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | KEELE all | 10 / 10 | 32,491 | 16,960 | 15,399 | 15,190 | 93.91 | 98.64 | 89.56 | 10.44 | 1.35 |
@@ -157,6 +171,8 @@ Benchmark command above. KEELE rows from the first run, FDA rows from the rerun.
 | FDA male | 50 / 1 | 14,307 | 5,800 | 5,634 | 5,336 | 94.67 | 94.71 | 92.00 | 8.00 | 3.50 |
 
 Benchmark command above. KEELE rows from the first run, FDA rows from the rerun.
+
+**Run** — `make bench-keele-fda` (KEELE first pass and FDA scoring rerun) on 2026-11-20 at `a797b7b5` (shared analyzer revision).
 
 | Corpus group | Gross pitch error (%) | Octave errors (% and frames) | Fine bias (Hz) | Fine absolute bias (Hz) | Fine MAE (Hz) | Fine RMSE (Hz) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

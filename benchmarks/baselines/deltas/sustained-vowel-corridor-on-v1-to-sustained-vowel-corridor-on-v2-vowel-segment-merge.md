@@ -6,6 +6,8 @@
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`sustained-vowel`, corridor on), 2026-09-24 at `3c5b11dcb` → 2026-10-11 at `fd646d543`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 10 | +0.00 | +0.00 | 0.00 |

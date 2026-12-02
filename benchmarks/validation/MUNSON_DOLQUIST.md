@@ -77,6 +77,8 @@ Linux x86-64 run of the suite and the offline report. The F0 contrasts A over X 
 and Y over A (12 pairs) move our pitch median by 0.8995 and 1.2215 against nominal 0.9 and
 1.2222, and leave our formant readings within 0.8 %.
 
+**Run** — `benchmarks.run` and `benchmarks.validation.munson_dolquist_report` (Munson–Dolquist) on 2026-11-20 at recorded revision `2b7e9548` with uncommitted changes.
+
 | Contrast | Nominal ratio | Formant dispersion | F1 | F2 | F3 | VTL | Workbook aVTL |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Formants lowered (Z over X) | 0.9 | 0.9526 | 0.9186 | 0.9258 | 0.9363 | 1.05 | 1.0356 |
