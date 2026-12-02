@@ -56,12 +56,14 @@ One run at a157e5400 (macOS arm64, parselmouth 0.4.7, 848 source recordings, non
 Each cell is SEM / MDC95 in the metric's unit. The 48 s column is `duration_k8`: eight sentences
 end to end, 14 s voiced on average, 60 recordings from 25 speakers.
 
+**Run** — `make bench-no-change` (RAVDESS, PTDB-TUG and CMU ARCTIC) at `a157e5400` (run date unknown). Numbers last changed on 2026-11-15 in `48eb1cf3`.
+
 | Metric | Same text, 3.7 s (RAVDESS) | Different text, 6.2 s | Different text, 48 s |
 |---|---|---|---|
 | Median F0 (Hz) | 9.58 / 26.6 | 9.27 / 25.7 | 2.73 / 7.56 |
 | Median F0 (semitones) | 1.10 / 3.04 | 1.11 / 3.06 | 0.32 / 0.88 |
 | Formant dispersion (Hz) | 56.7 / 157 | 66.1 / 183 | 33.9 / 94 |
-| Vocal-tract length (cm) | 0.85 / 2.35 | 1.12 / 3.12 | 0.65 / 1.80 |
+| Apparent tract length (cm) | 0.85 / 2.35 | 1.12 / 3.12 | 0.65 / 1.80 |
 | HNR (dB) | 1.05 / 2.91 | 1.63 / 4.51 | 0.57 / 1.57 |
 | CPPS (dB) | 0.28 / 0.77 | 0.56 / 1.54 | 0.21 / 0.57 |
 | H1*-A3* (dB) | 3.84 / 10.6 | 4.46 / 12.3 | 1.79 / 4.97 |

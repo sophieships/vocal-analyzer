@@ -1,4 +1,5 @@
 import * as C from './compare-logic';
+import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
 import { AudioController } from './audio';
 import { seekTimeFromKey } from './scrub-logic';
@@ -213,7 +214,7 @@ function clear() {
 /** Disables "Re-analyze … the same way" while that re-analysis runs. */
 function setBusy(busy: boolean) {
   for (const node of host?.querySelectorAll<HTMLButtonElement>('.va-compare__method button') ?? [])
-    node.disabled = busy;
+    setControlLocked(node, busy);
 }
 
 /** The take's date, or its name when both takes fall on one day. */
@@ -338,9 +339,9 @@ function overlaySection(model: CompareModel) {
   };
 }
 
-// One headline metric: its label, the inline band-scale with the older take's dot, then the Delta
-// since the older take, or "Method changed" when the two takes were measured differently.
-function movedRow(model: CompareModel, key: string) {
+// The headline value and both dots, plus a pitch or resonance delta when both methods match.
+// When methods differ, show "Method changed" and omit the older dot.
+function movedRow(model: CompareModel, key: string, durationSeconds: number) {
   const channel = CHANNEL_DISPLAY[key];
   const newer = C.headlineValue(model.b, key);
   const older = C.headlineValue(model.a, key);
@@ -354,7 +355,10 @@ function movedRow(model: CompareModel, key: string) {
     resonanceUnit()
   );
   const changed = C.methodChanged(model.a, model.b, key);
-  const words = changed ? null : HL.deltaWords(read, dateOf(model, 'a'));
+  const words =
+    changed || older == null || newer == null
+      ? null
+      : HL.deltaWords(read, Math.abs(newer - older), durationSeconds, dateOf(model, 'a'));
   return el('div', {
     class: 'va-compare__row',
     attrs: { 'data-metric': read.metric },
@@ -379,7 +383,7 @@ function movedRow(model: CompareModel, key: string) {
               chip({ text: 'Method changed' }),
               el('p', {
                 class: 'va-caption',
-                text: 'The two recordings were measured with different versions of the analysis.',
+                text: 'The two recordings were measured with different analysis versions or settings.',
               }),
               button({
                 label: 'Re-analyze ' + dateOf(model, 'a') + ' the same way',
@@ -397,7 +401,8 @@ function movedRow(model: CompareModel, key: string) {
 }
 
 function movedSection(model: CompareModel) {
-  const rows = KEYS.map((key) => movedRow(model, key)).filter(
+  const duration = Math.min(C.recordingDuration(model.a), C.recordingDuration(model.b));
+  const rows = KEYS.map((key) => movedRow(model, key, duration)).filter(
     (row): row is HTMLDivElement => row !== null
   );
   const legend = chartLegend('neutral', [

@@ -5,7 +5,13 @@
 // by the jsdom flow cases (tests/web_golden/practice_flow_take_figures_cases.mjs).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, site, startPracticeTake } from './releases.mjs';
+import {
+  assembleRelease,
+  chooseFeminineReference,
+  site,
+  startPracticeTake,
+  takeLogged,
+} from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -24,6 +30,30 @@ test.beforeEach(async ({ context }) => {
 const transport = (page) => page.locator('#practice-view .va-transport');
 const pitch = (page) => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
 const fontSize = (locator) => locator.evaluate((node) => getComputedStyle(node).fontSize);
+
+test('keyboard Start keeps focus, Space on Stop does not stop the take, and Enter hands focus to the recap', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  await skipWithoutFileSystem(page, server.url);
+  await page.goto(`${server.url}#practice`);
+  await chooseFeminineReference(page);
+  const start = transport(page).getByRole('button', { name: 'Start', exact: true });
+  const stop = transport(page).getByRole('button', { name: 'Stop', exact: true });
+  await expect(start).toBeEnabled();
+  await start.focus();
+  await page.keyboard.press('Enter');
+  await expect(stop).toBeEnabled();
+  await expect(stop).toBeFocused();
+
+  await takeLogged(page);
+  await page.keyboard.press('Space');
+  await expect(stop).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
+  await expect(transport(page).getByRole('button', { name: 'Save and analyze' })).toBeFocused();
+});
 
 test('on a desktop the transport records with the input level, the readout is 128 px, and Esc stops', async ({
   page,

@@ -69,7 +69,7 @@ If **Median F0** is about half or double what you expect, the pitch tracker lock
 
 ## Numbers jump between recordings
 
-Some variation between recordings is normal. Large jumps usually come from a change in microphone, distance, room or kind of speech; see [Compare like with like](/docs/progress#compare-like-with-like). **Method changed** in **Compare** means an update changed how that number is measured; see the [FAQ](/docs/faq#why-did-a-number-change-after-an-update).
+Some variation between recordings is normal. Large jumps usually come from a change in microphone, distance, room or kind of speech; see [Compare like with like](/docs/progress#compare-like-with-like). **Method changed** in **Compare** marks a difference in measurement versions or, for resonance, formant settings. See the [FAQ](/docs/faq#why-did-a-number-change-after-an-update).
 
 ## Microphone messages
 

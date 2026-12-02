@@ -1,6 +1,8 @@
 # vocal-analyzer
 
 [![CI](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml?query=branch%3Amain)
+[![Release](https://img.shields.io/github/v/release/sophieships/vocal-analyzer)](https://github.com/sophieships/vocal-analyzer/releases/latest)
+[![Coverage](https://codecov.io/gh/sophieships/vocal-analyzer/graph/badge.svg?branch=main)](https://app.codecov.io/gh/sophieships/vocal-analyzer)
 [![License: MIT](https://img.shields.io/github/license/sophieships/vocal-analyzer)](LICENSE)
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fsophieships%2Fvocal-analyzer%2Fmain%2Fpyproject.toml)](pyproject.toml)
 
@@ -40,7 +42,11 @@ data means downloading it again.
 - **Live feedback in Rust.** The estimators behind live practice are a Rust crate
   (`rust/crates/vocal-core`) built as a Python binding for the server and as WebAssembly
   for the browser, so both give the same numbers
-  ([ADR 0012](docs/adr/0012-rust-estimator-core.md)).
+  ([ADR 0012](docs/adr/0012-rust-estimator-core.md)). In headless Chromium on a Mac, the
+  browser's live worker analyzed a 20 ms frame in a median of 0.58–1.06 ms over 8 takes of
+  30 s, and the core held 3.1 MB throughout. The Pyodide path it replaced took 1.1–1.2 ms a
+  frame for Practice's metrics, where the Rust core took 0.38–0.39 ms, and its runtime held
+  189–194 MB ([measurements](docs/deploy/live-worker-measurement.md#results)).
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the packages, the data flow and the
 invariants that changes must keep.
@@ -66,6 +72,8 @@ invariants that changes must keep.
 Results of four of these checks, one run each; each source gives the method, the
 breakdowns and the intervals:
 
+**Runs** — `benchmarks.ptdb_expansion` (PTDB-TUG, 2026-11-08, `0cc52a52c`), `benchmarks.validation.svd_report` (Saarbrücken Voice Database, 2026-11-08, `dd5b301cd`), `benchmarks.perception.pvqd_voice_quality` (PVQD input run 2026-11-23 UTC at `cbba2dcfe`) and `make bench-no-change` (RAVDESS, PTDB-TUG and CMU ARCTIC, run date unknown, `a157e5400`). Summary numbers last changed on 2026-12-01 in `ee22905e`.
+
 | Check | Data | Result | Source |
 | --- | --- | --- | --- |
 | Pitch against laryngograph-derived reference tracks | PTDB-TUG: 400 read sentences from 10 women and 10 men | 2.6 % of the frames both tracks call voiced are more than 20 % off; on the other frames the mean absolute error is 3.4 Hz. 14 % of the reference's voiced frames are unvoiced in the analyzer's track. | [benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md) |
@@ -89,9 +97,9 @@ plus the node tests, the Playwright end-to-end tests in Chromium and the Rust jo
 changed paths call for them. The nightly run adds Python 3.12 to 3.14, Firefox, WebKit and
 coverage.
 
-- **Coverage.** The nightly run measures line and branch coverage of `src/vocal_analyzer`
-  and fails below 93 % (`fail_under` in `pyproject.toml`). A manual run of `main` on
-  2026-12-01 measured 94.5 %, with 5,720 pytest tests passing.
+- **Coverage.** The nightly run measures line and branch coverage of `src/vocal_analyzer`,
+  fails below 93 % (`fail_under` in `pyproject.toml`) and uploads the report to
+  [Codecov](https://app.codecov.io/gh/sophieships/vocal-analyzer).
 - **Mutation testing.** One run per package, recorded with its tool, commit and scope in
   [`scripts/metrics-baseline.json`](scripts/metrics-baseline.json): mutmut killed 12,678
   of the 17,245 mutants that tests reach in the Python engine, models, summaries and

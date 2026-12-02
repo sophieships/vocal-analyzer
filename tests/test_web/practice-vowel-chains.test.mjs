@@ -94,7 +94,7 @@ test('Start freezes oo, chain 2, step 4 into the take; the controls lock and Sav
   );
   assert.deepEqual(
     [...doc.querySelectorAll('.va-vowel-chains button')]
-      .filter((node) => !node.disabled)
+      .filter((node) => !node.disabled && node.getAttribute('aria-disabled') !== 'true')
       .map((node) => node.textContent),
     []
   );
@@ -194,7 +194,7 @@ test('Pin reads the newest take of the current vowel and step from the live esti
     spread: !doc.querySelector('.lg-ref-spread').hidden,
   });
   assert.equal(ref().line, false);
-  assert.equal(control('Snapshot').disabled, true);
+  assert.equal(control('Snapshot').getAttribute('aria-disabled'), 'true');
   await c.click(control('Pin matching take'));
   assert.match(caption(), /^Live snapshot reference · saved take from .+ · ee, step 1 · 1100 Hz$/);
   assert.deepEqual(ref(), {
@@ -218,12 +218,16 @@ test('Pin reads the newest take of the current vowel and step from the live esti
   await closeTakeSettings(c.window, c.click);
   await c.click(button('More complex'));
   await openTakeSettings(c.window, c.click);
-  assert.equal(control('Pin matching take').disabled, true);
+  assert.equal(control('Pin matching take').getAttribute('aria-disabled'), 'true');
   assert.equal(
     doc.querySelector('.va-snapshot__reason').textContent,
     'Pin needs a saved take of ee, step 2.'
   );
-  await c.click(control('Clear'));
+  const clear = control('Clear');
+  clear.focus();
+  await c.click(clear);
+  assert.equal(doc.activeElement, clear);
+  assert.equal(clear.getAttribute('aria-disabled'), 'true');
   assert.equal(caption(), '');
   assert.equal(ref().line, false);
 });

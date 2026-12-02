@@ -39,6 +39,7 @@ export interface StudioReport extends Omit<AnalysisReport, 'metrics' | 'targets'
 }
 export interface CompareSide extends Omit<SessionSummary, 'timestamp'> {
   timestamp?: string;
+  analysisSettings?: AnalysisReport['analysis_settings'];
   metrics?: Metric[];
   timeline?: TimelineData | null;
   resonance?: F1F3Resonance['series'] | null;

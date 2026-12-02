@@ -88,7 +88,6 @@ const CASES = {
     const idle = snapshot(ctx);
     await ctx.click(ctx.ui.transportBtn);
     const starting = snapshot(ctx);
-    ctx.ui.transportBtn.disabled = false; // a second click that reaches start()
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStatus('Requesting microphone permission…');
     await drain();

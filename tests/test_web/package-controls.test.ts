@@ -251,7 +251,7 @@ test('a failed install says the download failed in plain words and offers Retry'
     'The download failed. Check your connection and free space, then press Retry.'
   );
   assert.equal(install.hidden, false);
-  assert.equal(install.disabled, false);
+  assert.notEqual(install.getAttribute('aria-disabled'), 'true');
   assert.equal(logged.length, 1, 'the original error goes to the console for a developer');
   assert.equal((logged[0]![1] as Error).message, 'Package manifest download failed (404)');
 });

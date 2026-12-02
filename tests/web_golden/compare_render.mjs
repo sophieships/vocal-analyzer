@@ -325,7 +325,7 @@ const before = paints();
 window.dispatchEvent(new window.Event('va-theme-change'));
 assert.ok(paints() > before, 'a theme change repaints the canvas');
 
-// What moved: per metric the newer value, both dots, and the Delta since the older take.
+// What moved: the newer values, both dots, and deltas for pitch and resonance.
 const rows = [...section.querySelectorAll('.va-compare__row')];
 assert.deepStrictEqual(
   rows.map((r) => [
@@ -333,13 +333,12 @@ assert.deepStrictEqual(
     r.querySelector('.bs-value').textContent,
     r.querySelectorAll('.bs-dot').length,
     r.querySelectorAll('.bs-dot--older').length,
-    r.querySelector('.va-delta').className.replace('va-delta va-delta--', ''),
-    r.querySelector('.va-delta').textContent,
+    r.querySelector('.va-delta')?.textContent ?? null,
   ]),
   [
-    ['Pitch', '160 Hz', 2, 1, 'toward', '20 Hz toward your band since Jun 24'],
-    ['Resonance', '1090 Hz', 2, 1, 'away', '10 Hz further from your band since Jun 24'],
-    ['Expressiveness', '3.5 ST', 2, 1, 'inside', 'moved inside since Jun 24'],
+    ['Pitch', '160 Hz', 2, 1, '20 Hz toward your band since Jun 24'],
+    ['Resonance', '1090 Hz', 2, 1, 'steady since Jun 24'],
+    ['Expressiveness', '3.5 ST', 2, 1, null],
   ]
 );
 assert.strictEqual(legend('What moved'), 'Jul 4Jun 24');
@@ -356,7 +355,7 @@ assert.strictEqual(changed.querySelector('.va-delta'), null, 'no delta across me
 assert.strictEqual(changed.querySelector('.bs-dot--older'), null, 'no older dot across methods');
 assert.strictEqual(
   changed.querySelector('.va-compare__method p').textContent,
-  'The two recordings were measured with different versions of the analysis.'
+  'The two recordings were measured with different analysis versions or settings.'
 );
 assert.match(changed.textContent, /^Pitch.*Method changed/);
 [...changed.querySelectorAll('button')]
@@ -373,9 +372,13 @@ const same = () =>
     / the same way$/.test(b.textContent)
   );
 Compare.setBusy(true);
-assert.strictEqual(same().disabled, true, 'busy disables Re-analyze … the same way');
+assert.strictEqual(
+  same().getAttribute('aria-disabled'),
+  'true',
+  'busy disables Re-analyze … the same way'
+);
 Compare.setBusy(false);
-assert.strictEqual(same().disabled, false);
+assert.notEqual(same().getAttribute('aria-disabled'), 'true');
 Compare.clear();
 assert.strictEqual(doc.getElementById('studio-compare'), null, 'clear() removes the section');
 
@@ -400,6 +403,12 @@ const firstY = (color) => {
 assert.ok(
   firstY('#e5c062') > firstY('rgba(229,192,98,0.45)'),
   'in cm the newer take (15.22 cm) draws below the older (15.91 cm)'
+);
+Compare.render({ ...model, b: { ...model.b, durationSeconds: 3.7, timeline: null } });
+assert.strictEqual(
+  doc.querySelector('#studio-compare [data-metric="pitch"] .va-delta').textContent,
+  'steady since Jun 24',
+  'a short recording paired with a longer one uses the short recording floor'
 );
 prefs.get = originalPrefsGet;
 Compare.clear();

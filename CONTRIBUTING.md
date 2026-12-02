@@ -102,16 +102,17 @@ dispatches on `dependabot/` branches use the Linux runners, never `CI_RUNNER_MAC
 | Web API or DTOs | Matching `tests/test_web/*`; `make openapi` and commit `docs/api/openapi.json` |
 | Web UI (`web/app/`, `index.html`) | Follow `.claude/skills/web-dom-tests/SKILL.md`; look at it in `make dev-serve` |
 | CSS (`web/ui-src/`) | `make web-build`, or `make web-dev` for live updates |
-| User guide | `make docs` and `uv run pytest tests/test_web/test_docs_content.py` |
+| User guide | `make docs` and `uv run pytest tests/test_docs_content.py` |
 | Benchmarks, tolerances or baselines | Targeted `tests/test_benchmarks/*` and [BENCHMARKS.md](BENCHMARKS.md); a full suite takes minutes, so run it in the background |
 | Makefile, hooks or scripts | `make help`, `bash -n .githooks/pre-commit`, `shellcheck scripts/*.sh` |
 
 Branch coverage runs on the Python 3.11 leg of the nightly and manual `ci.yml` runs;
-pull requests skip it. Run `make test-coverage` locally when a change adds or removes
-branches. It and the scheduled leg share `fail_under` in `pyproject.toml`, which applies
-to `src/vocal_analyzer`; both also print the coverage of `benchmarks/`, which has no
-floor. When coverage of `src/vocal_analyzer` rises by a whole point, raise the floor in
-the same pull request; never lower it to admit untested code.
+pull requests skip it. The `codecov` job then uploads the report to Codecov with GitHub's
+OIDC token, so the repository stores no Codecov secret. Run `make test-coverage` locally
+when a change adds or removes branches. It and the scheduled leg share `fail_under` in
+`pyproject.toml`, which applies to `src/vocal_analyzer`; both also print the coverage of
+`benchmarks/`, which has no floor. When coverage of `src/vocal_analyzer` rises by a whole
+point, raise the floor in the same pull request; never lower it to admit untested code.
 
 ## Size limits
 

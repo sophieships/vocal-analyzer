@@ -10,6 +10,7 @@ import type { PracticeRecordCreate2 } from '../application/generated';
 import { authErrorMessage } from '../shared/auth-fetch';
 import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
+import { setControlLocked } from '../shared/control-lock';
 import { errorMessage } from '../shared/dom-helpers';
 import { exerciseName } from '../recordings-format';
 import type { TakeWriter } from '../application/take-log';
@@ -17,7 +18,7 @@ import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../application/take-recovery';
 import { createRecapRating } from './recap-rating';
 import { registry } from './registry';
-import { heldJobId } from './take-machine';
+import { heldJobId, takeState } from './take-machine';
 import { contextFields } from '../application/take-records';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -34,7 +35,7 @@ export interface RecapDecisionHost {
   showGauges(): void;
   /** Shows the take's figures beside the recap, which Stop emptied. */
   showTakeNumbers(): void;
-  advanceStage(): void;
+  resolveStage(outcome: 'saved' | 'discarded', switchToFree: boolean): void;
   /** Runs the exercise reload the recap held (library-loader.ts), such as a goal change's new plan. */
   reloadDeferred(): void;
   loadPracticeRecords(): void;
@@ -82,14 +83,15 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // A fresh recap: no rating, Save Secondary, and `render` to build the numbers on reveal.
   function resetRatingGate(render: () => void) {
     saveClosed = false;
+    lockRecapDecision(false);
     setButtonKind(ui.saveBtn, 'secondary');
     rating.reset(render);
   }
 
   function lockRecapDecision(locked: boolean) {
     deciding = locked;
-    ui.discardBtn.disabled = locked;
-    ui.saveBtn.disabled = locked || saveClosed;
+    setControlLocked(ui.discardBtn, locked);
+    setControlLocked(ui.saveBtn, locked || saveClosed);
   }
 
   // A 409 means the store holds a different body under this take's record id. When the record
@@ -104,6 +106,17 @@ export function createRecapDecision(host: RecapDecisionHost) {
       console.warn('Practice records could not be listed after a 409', error);
       return false;
     }
+  }
+
+  function closeRecap(outcome: 'saved' | 'discarded') {
+    const take = takeState(state);
+    state.lastSummary = null;
+    state.liveTake?.machine.dispatch({ type: 'decided', outcome });
+    if (outcome === 'discarded') host.showTakeNumbers();
+    host.clearSessionPanel();
+    host.showGauges();
+    host.resolveStage(outcome, take.kind === 'recap' && take.switchToFreePractice === true);
+    host.reloadDeferred();
   }
 
   // Discard keeps the active rung: the user discards a take to do it again. A take that was never
@@ -164,12 +177,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     }
     registry.call('onDiscard', state.take, state);
     setStatus('Stopped.');
-    state.lastSummary = null;
-    state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'discarded' });
-    host.showTakeNumbers();
-    host.clearSessionPanel();
-    host.showGauges();
-    host.reloadDeferred();
+    closeRecap('discarded');
     return 'discarded';
   }
 
@@ -243,15 +251,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
         if (!saved) throw new Error('The practice record was not saved.');
         registry.call('onSaved', saved, state);
         setStatus('Saved to your practice log.');
-        // Hand the bay back to the gauges, ready for the next take; the saved take's notice
-        // follows its analysis at the top of the column.
         host.watchSavedAnalysis(job_id, exerciseName(saved.exercise));
-        state.lastSummary = null;
-        state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'saved' });
-        host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
-        host.showGauges();
-        host.advanceStage(); // move the ladder to the next rung after a saved take
-        host.reloadDeferred(); // a goal changed while the recap waited: its plan replaces this one now
+        closeRecap('saved');
         host.loadPracticeRecords(); // keep the recap delta fresh for the next take
       })
       .catch(async function (err: unknown) {

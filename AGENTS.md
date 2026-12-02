@@ -97,10 +97,8 @@ needs fixing.
   1.25 times the current medians and needs no label.
 - `[ci_budget.slot_wait_p95]` caps each workflow's 95th-percentile wait for a runner,
   and the CI time audit reports a workflow over it the same way.
-- A metric being driven to its target has a `due` date and a `pace_start` in
-  `.repo-gates.toml`. The weekly `Weekly metrics report` workflow updates the open issue
-  of that name with each dated metric's status (done, on pace, behind, overdue).
-  Changing or removing `due` or `pace_start` needs `ratchet-loosen`.
+- Code-health metrics in `.repo-gates.toml` carry no dates. The ratchet checks
+  measured values against their recorded limits, and targets record the desired values.
 - To check a change to a workflow that PR CI does not run, an agent starts that workflow
   by hand on its own PR branch, at most twice per change. Never on `main`, never a
   workflow that publishes, deploys or writes stored data, and never with an input that
@@ -126,7 +124,7 @@ needs fixing.
   never replace them.
 - Each metric family has one canonical default field (`docs/design/presentation-policy.md`).
   Resonance's is whole-recording formant dispersion in Hz (D4), shown by the headline,
-  history, benchmarks and Compare's headline row; vocal-tract length in cm is a display
+  history, benchmarks and Compare's headline row; apparent tract length in cm is a display
   unit, never a 0–100 score. F1–F3 spacing, (F3 − F1) / 2, is a second user-facing number
   named "Resonance (F1–F3)" on every surface that shows it (the live gauge, the timeline,
   Compare's lane and the saved-take card), follows the resonance unit setting and is never

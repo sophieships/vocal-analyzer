@@ -40,8 +40,8 @@ test('Discard asks first; Keep it keeps the take, and Discard the take locks eve
   c.hooks.ui.saveBtn.click();
   c.hooks.ui.discardBtn.click();
   await drain();
-  assert.equal(c.hooks.ui.saveBtn.disabled, true);
-  assert.equal(c.hooks.ui.discardBtn.disabled, true);
+  assert.equal(c.hooks.ui.saveBtn.getAttribute('aria-disabled'), 'true');
+  assert.equal(c.hooks.ui.discardBtn.getAttribute('aria-disabled'), 'true');
   assert.equal(c.window.document.querySelector('.va-confirm'), null);
   assert.equal(c.creates.length, 0);
   assert.equal(deletes, 1);
@@ -114,7 +114,7 @@ test('Stop opens the recap after ten seconds of hung context storage and Save ca
   await drain();
   assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), true);
   assert.match(c.hooks.ui.status.textContent, /10 seconds/);
-  assert.equal(c.hooks.ui.saveBtn.disabled, false);
+  assert.notEqual(c.hooks.ui.saveBtn.getAttribute('aria-disabled'), 'true');
   hang = false;
   assert.equal((await storedTake(c.window, writer.id)).sampleCount, 48000);
   await c.click(c.hooks.ui.saveBtn);
@@ -160,7 +160,7 @@ for (const terminal of ['automatic-stop', 'error'])
     const display = c.hooks.ui.main.getAttribute('data-fb'),
       kind = c.hooks.take().kind,
       shown = c.hooks.ui.main.hasAttribute('data-recap');
-    assert.equal(c.hooks.ui.transportBtn.disabled, true);
+    assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
     pending.resolve();
     await drain();
     assert.equal(display, 'blind');
@@ -195,7 +195,7 @@ test('each take log write that fails in Save after the rating is announced and f
     c.window.document.activeElement.blur();
     await c.click(c.hooks.ui.saveBtn);
     assert.equal(c.hooks.ui.saveError.style.display, '', `attempt ${attempt}`);
-    assert.equal(c.hooks.ui.saveBtn.disabled, false, `attempt ${attempt}`);
+    assert.notEqual(c.hooks.ui.saveBtn.getAttribute('aria-disabled'), 'true', `attempt ${attempt}`);
     assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn, `attempt ${attempt}`);
   }
   assert.deepEqual(alerts(), [
@@ -225,8 +225,8 @@ test('a 409 for a take already in the practice log says so, and Discard keeps it
   c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(c.hooks.ui.saveError.textContent, 'This take is already in your practice log.');
-  assert.equal(c.hooks.ui.saveBtn.disabled, true);
-  assert.equal(c.hooks.ui.discardBtn.disabled, false);
+  assert.equal(c.hooks.ui.saveBtn.getAttribute('aria-disabled'), 'true');
+  assert.notEqual(c.hooks.ui.discardBtn.getAttribute('aria-disabled'), 'true');
   // Save stays disabled, so focus moves to Discard, the one action left.
   assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);
   await c.discard();
@@ -257,8 +257,8 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
     c.hooks.ui.saveError.textContent,
     "This take's record was deleted, so it can't be saved again."
   );
-  assert.equal(c.hooks.ui.saveBtn.disabled, true);
-  assert.equal(c.hooks.ui.discardBtn.disabled, false);
+  assert.equal(c.hooks.ui.saveBtn.getAttribute('aria-disabled'), 'true');
+  assert.notEqual(c.hooks.ui.discardBtn.getAttribute('aria-disabled'), 'true');
   assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);
   assert.deepEqual(c.deletes, ['held-1']);
   assert.equal((await storedTake(c.window, id)).deleted, true);

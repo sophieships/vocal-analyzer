@@ -18,7 +18,7 @@ Each measurement below shows the same text as its **?** button on the reading's 
 - **[Guide, Glance and Blind](/docs/practice#guide-glance-and-blind)**: Practice's feedback modes, which show the gauges, dim them or hide them so you practice by ear.
 - **[Hz](/docs/pitch)**: hertz, cycles per second, the unit for pitch, formants and formant dispersion.
 - **[LTAS](/docs/spectral#what-you-see)**: the long-term average spectrum, the spectrum of the whole recording averaged together, pauses included.
-- **[Method changed](/docs/progress#compare)**: shown in a comparison when the two recordings were measured with different versions of a method, so their difference is not meaningful.
+- **[Method changed](/docs/progress#compare)**: shown in Compare when a measurement's version differs or when resonance was measured with different formant settings.
 - **[Not measured](/docs/first-result#not-measured)**: the measurements a recording couldn't give, with the reasons.
 - **[On the contour, On the target](/docs/practice-exercises)**: in the recap, the share of time your live pitch stayed close to a scored exercise's target line.
 - **[Profile](/docs/goal#choose-a-profile)**: the setting that picks your bands, one of the three reference profiles or **Tracking only**.
@@ -56,8 +56,8 @@ Each measurement below shows the same text as its **?** button on the reading's 
 
 ### Formant dispersion
 {{ tooltip_formant_dispersion }} See [Resonance](/docs/resonance#formant-dispersion).
-### Vocal tract length
-{{ tooltip_vtl_cm }} See [Resonance](/docs/resonance#vocal-tract-length).
+### Apparent tract length
+{{ tooltip_vtl_cm }} See [Resonance](/docs/resonance#apparent-tract-length).
 ### F1–F4 median
 **F1 median**: {{ tooltip_f1_median }} **F2 median**: {{ tooltip_f2_median }} **F3 median**: {{ tooltip_f3_median }} **F4 median**: {{ tooltip_f4_median }} See [Resonance](/docs/resonance#formant-medians).
 ### Formant search limit

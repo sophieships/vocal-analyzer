@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 
-import { JSDOM, ResourceLoader } from 'jsdom';
+import { JSDOM, requestInterceptor } from 'jsdom';
 
 import { installFetchClasses } from './boot-fetch.mjs';
 import installDialogStub from './dialog-stub.cjs';
@@ -25,24 +25,6 @@ export function exitOnUnhandledRejection() {
     process.stderr.write(`unhandled rejection: ${message}\n`);
     process.exit(1);
   });
-}
-
-// Serves the bundled app entry and theme script. jsdom has no layout, so stylesheets
-// get empty bodies.
-// Any other http(s) URL is refused, so a new external dependency fails the
-// harness; other file: URLs load normally.
-class AppShellLoader extends ResourceLoader {
-  fetch(url, options) {
-    const entry = appScript(url);
-    if (entry) return entry;
-    if (url.endsWith('.css')) {
-      return Promise.resolve(Buffer.from(''));
-    }
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return Promise.reject(new Error(`harness blocked unknown resource: ${url}`));
-    }
-    return super.fetch(url, options);
-  }
 }
 
 // Replace window.Date so `new Date()` and Date.now() read `now()`.
@@ -121,10 +103,31 @@ function installShellStubs(window) {
 // script in index.html has run. `beforeParse(window)` runs after the shared
 // stubs and may replace any of them. `url` defaults to index.html on a local http origin.
 export async function bootAppShell({ virtualConsole, beforeParse, url = INDEX_HTML_URL }) {
+  let blockedResource;
   const dom = new JSDOM(appHtml(), {
     url,
     runScripts: 'dangerously',
-    resources: new AppShellLoader(),
+    resources: {
+      interceptors: [
+        requestInterceptor(async ({ url }) => {
+          const entry = appScript(url);
+          if (entry) {
+            return new Response(await entry, {
+              headers: { 'Content-Type': 'application/javascript' },
+            });
+          }
+          // jsdom has no layout, so stylesheets get empty bodies.
+          if (url.endsWith('.css')) {
+            return new Response('', { headers: { 'Content-Type': 'text/css' } });
+          }
+          if (url.startsWith('http://') || url.startsWith('https://')) {
+            const error = new Error(`harness blocked unknown resource: ${url}`);
+            blockedResource ??= error;
+            throw error;
+          }
+        }),
+      ],
+    },
     pretendToBeVisual: true,
     virtualConsole,
     beforeParse(window) {
@@ -136,5 +139,10 @@ export async function bootAppShell({ virtualConsole, beforeParse, url = INDEX_HT
     if (dom.window.document.readyState === 'complete') resolveLoad();
     else dom.window.addEventListener('load', () => resolveLoad(), { once: true });
   });
+  // jsdom reports failed resource loads through the virtual console and still fires load.
+  if (blockedResource) {
+    dom.window.close();
+    throw blockedResource;
+  }
   return dom;
 }

@@ -49,15 +49,16 @@ async function retryThenFailAgain() {
   });
   const { doc, sources } = await boot(server);
 
-  erroredRow(doc, 'e1').querySelector('.va-row__retry').click();
+  const retry = erroredRow(doc, 'e1').querySelector('.va-row__retry');
+  retry.focus();
+  retry.click();
   await drain();
-  assert.ok(
-    erroredRow(doc, 'e1').querySelector('.va-row__retry').disabled,
-    'Retry disables while in flight'
-  );
-  assert.ok(
-    erroredRow(doc, 'e1').querySelector('.va-row__end').disabled,
-    '⋯ disables while in flight'
+  assert.equal(doc.activeElement, retry);
+  assert.equal(retry.getAttribute('aria-disabled'), 'true', 'Retry disables while in flight');
+  assert.equal(
+    erroredRow(doc, 'e1').querySelector('.va-row__end').getAttribute('aria-disabled'),
+    'true',
+    'Delete disables while Retry is in flight'
   );
   erroredRow(doc, 'e1')
     .querySelector('.va-row__retry')
@@ -172,8 +173,9 @@ async function retryFailures() {
     erroredRow(doc, 'e1').querySelector('.va-row__retry').click();
     await drain();
     assert.ok(erroredRow(doc, 'e1'), 'a refused retry keeps the row');
-    assert.ok(
-      !erroredRow(doc, 'e1').querySelector('.va-row__retry').disabled,
+    assert.notEqual(
+      erroredRow(doc, 'e1').querySelector('.va-row__retry').getAttribute('aria-disabled'),
+      'true',
       "the row's controls re-enable"
     );
     assert.deepStrictEqual(

@@ -15,8 +15,8 @@ import {
 
 // Opens the session sheet from the session header: each stage row as [marker, name, caption,
 // state], the rows themselves, and Switch to free practice.
-async function openSessionSheet(ctx) {
-  await ctx.click(ctx.ui.sessionHeader.open);
+async function openSessionSheet(ctx, opener = ctx.ui.sessionHeader.open) {
+  await ctx.click(opener);
   const sheet = ctx.window.document.querySelector('.va-session-sheet');
   const rows = [...sheet.querySelectorAll('.va-session-sheet__stage')];
   return {
@@ -56,7 +56,9 @@ export const SESSION_CASES = {
     let sheet = await openSessionSheet(ctx);
     const opened = {
       name: sheet.sheet.getAttribute('aria-label'),
-      paragraphs: [...sheet.sheet.querySelectorAll('h2, p')].map((node) => node.textContent),
+      paragraphs: [...sheet.sheet.querySelectorAll('h2, p:not([hidden])')].map(
+        (node) => node.textContent
+      ),
       rows: sheet.text,
       current: sheet.rows.map((row) => row.parentElement.getAttribute('aria-current')),
       disabled: sheet.rows.map((row) => row.disabled).concat(sheet.free.disabled),
@@ -178,6 +180,53 @@ export const SESSION_CASES = {
       completeHeader,
       completeRows,
       completeEntry: text(ctx.ui.sessionEntryBtn),
+    };
+  },
+
+  async guided_take_switch_to_free() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    const { ui } = ctx;
+    const freePractice = () => ({
+      exercise: text(ui.exerciseTitle),
+      progress: text(ui.sessionEntryBtn),
+      ready: shown(ui.exerciseSelect) && ui.transportBtn.getAttribute('aria-disabled') !== 'true',
+      recap: shown(ui.recapPanel),
+    });
+    await ctx.click(ui.sessionEntryBtn);
+    const outcomes = {};
+    for (const outcome of ['saved', 'discarded']) {
+      await ctx.startTake();
+      await ctx.sing([180, 180, 180, 180, 180]);
+      ctx.clock.now += 8_000;
+      const opener = outcome === 'saved' ? ui.runningSessionHeader.open : ui.sessionHeader.open;
+      const { free, sheet } = await openSessionSheet(ctx, opener);
+      await ctx.click(free);
+      const stoppingSheet = await openSessionSheet(ctx);
+      const stopping = {
+        closedSheet: !sheet.isConnected,
+        stops: ctx.client.stops,
+        canSwitch: !stoppingSheet.free.disabled,
+      };
+      stoppingSheet.sheet.dispatchEvent(new ctx.window.Event('cancel', { cancelable: true }));
+      ctx.clock.now += 5_000;
+      ctx.client.cb.onStopped(outcome === 'saved' ? 'job-1' : 'job-2');
+      await drain();
+      const recap = {
+        visible: shown(ui.recapPanel),
+        focused: ctx.window.document.activeElement === ui.recapPanel,
+        exercise: text(ui.summaryHeadline),
+        next: text(ui.saveHint),
+      };
+      if (outcome === 'saved') await ctx.click(ui.saveBtn);
+      else await ctx.discard();
+      outcomes[outcome] = { stopping, recap, free: freePractice() };
+      await ctx.click(ui.sessionEntryBtn);
+    }
+    return {
+      ...outcomes,
+      record: lastRecord(ctx),
+      deleted: ctx.callsOf('deleteSession'),
+      resumed: text(ui.exerciseTitle),
     };
   },
 };

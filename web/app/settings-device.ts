@@ -7,6 +7,7 @@ import * as DL from './packages/device-logic';
 import { button } from './components/button';
 import { confirmSheet } from './components/confirm-sheet';
 import { pendingDeletes } from './pending-deletes';
+import { setControlLocked } from './shared/control-lock';
 import { downloadBlob, el, errorMessage } from './shared/dom-helpers';
 import { createPackageControls } from './packages/controls';
 import { PackageDamagedError } from './packages/installer';
@@ -198,14 +199,14 @@ function refreshUsage() {
 
 function requestPersistence() {
   if (!deviceOps) return;
-  deviceUi.persistBtn.disabled = true;
+  setControlLocked(deviceUi.persistBtn, true);
   deviceOps
     .usage(true)
     .then(showUsage, function (err) {
       deviceUi.persistence.textContent = errorMessage(err);
     })
     .finally(function () {
-      deviceUi.persistBtn.disabled = false;
+      setControlLocked(deviceUi.persistBtn, false);
     });
 }
 

@@ -6,6 +6,8 @@
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`gold-standard`), 2026-10-24 at `69821b198` → 2026-11-08 at `ed77a4bb3`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 49 | +0.00 | +0.00 | 0.00 |
@@ -43,6 +45,8 @@
 | `voice_quality.spectral_slope_db_per_oct` | 49 | +0.00 | +0.00 | 0.00 |
 
 ## Classification flips
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`gold-standard`), 2026-10-24 at `69821b198` → 2026-11-08 at `ed77a4bb3`.
 
 | entry_id | metric | from | to |
 |---|---|---|---|

@@ -136,6 +136,8 @@ trained on LibriSpeech with MFA labels, which would inflate its agreement with t
 at `a06f42567`, the engine's `ctc_wav2vec2` backend with the geometry's frame times: the same
 1,000 utterances and 29,884 vowels as the run below.
 
+**Run** — `make bench-phone-aligner` (LibriSpeech test-clean, engine CTC) on 2026-11-16 at `a06f42567`.
+
 | Row | Transcript | Vowels | Onset within 20 / 50 ms | Onset median | Offset within 20 / 50 ms | Missed |
 | --- | --- | ---: | --- | ---: | --- | ---: |
 | floor | clean | 29,884 | 57.7 % / 84.0 % | 16.0 ms | 55.8 % / 82.5 % | 4.3 % |
@@ -145,6 +147,8 @@ at `a06f42567`, the engine's `ctc_wav2vec2` backend with the geometry's frame ti
 | ctc | next to a deleted word | 2,718 | 66.3 % / 87.0 % | 12.5 ms | 51.9 % / 77.8 % | 5.6 % |
 | ctc | next to an inserted word | 2,747 | 56.9 % / 76.3 % | 17.5 ms | 42.9 % / 67.3 % | 23.1 % |
 | ctc | next to a word outside the dictionary | 2,718 | 68.3 % / 89.8 % | 12.5 ms | 53.9 % / 80.3 % | 3.4 % |
+
+**Run** — `make bench-phone-aligner` (LibriSpeech test-clean, engine CTC) on 2026-11-16 at `a06f42567`.
 
 | Row | All vowels, F1 / F2 / joint | Stressed, 60 ms or more, F1 / F2 / joint |
 | --- | --- | --- |
@@ -179,6 +183,8 @@ automatic alignments, which are another aligner's output and no hand labels. The
 splits each of MFA's own word intervals into equal shares per phone, so it starts from word
 boundaries the app would not have.
 
+**Run** — `make bench-phone-aligner` (LibriSpeech test-clean, benchmark CTC) on 2026-11-15 at `bc842faf6`.
+
 | Row | Transcript | Vowels | Onset within 20 / 50 ms | Onset median | Offset within 20 / 50 ms | Missed |
 | --- | --- | ---: | --- | ---: | --- | ---: |
 | floor | clean | 29,884 | 57.7 % / 84.0 % | 16.0 ms | 55.8 % / 82.5 % | 4.3 % |
@@ -191,12 +197,16 @@ boundaries the app would not have.
 Spread of F1 and F2 within one speaker and vowel, measured at each row's own intervals (SD
 in percent; 486 groups, 385 for stressed vowels of 60 ms or more):
 
+**Run** — `make bench-phone-aligner` (LibriSpeech test-clean, benchmark CTC) on 2026-11-15 at `bc842faf6`.
+
 | Row | All vowels, F1 / F2 / joint | Stressed, 60 ms or more, F1 / F2 / joint |
 | --- | --- | --- |
 | MFA | 14.31 / 14.41 / 10.25 | 13.05 / 12.53 / 9.42 |
 | ctc | 16.40 / 16.37 / 11.42 | 13.69 / 13.39 / 9.83 |
 | floor | 18.22 / 17.15 / 12.50 | 17.04 / 15.67 / 11.75 |
 | whisper | 25.82 / 22.31 / 16.75 | 25.26 / 22.14 / 17.29 |
+
+**Run** — `make bench-phone-aligner` (LibriSpeech test-clean, benchmark CTC) on 2026-11-15 at `bc842faf6`.
 
 | Candidate | Model on disk | Peak RSS | Failed alignments |
 | --- | ---: | ---: | --- |

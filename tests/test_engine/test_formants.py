@@ -384,7 +384,7 @@ def test_implausible_vtl_discards_the_dispersion_with_it(
 
     assert dispersion is None
     assert vtl_cm is None
-    assert "Discarding implausible VTL" in caplog.text
+    assert "Discarding implausible apparent tract length" in caplog.text
 
 
 def test_whole_recording_formants_survive_implausible_dispersion(monkeypatch) -> None:

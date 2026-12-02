@@ -42,6 +42,11 @@
     outline: 2px solid var(--focus, var(--accent-ink));
     outline-offset: 2px;
   }
+  .va-practice:not([data-saved-analysis]) .va-practice__saved-analysis,
+  .va-practice[data-saved-analysis] .va-practice__panel > :is(.gauge-zone, .va-blind, .cue-card),
+  .va-practice[data-saved-analysis] .va-mic-recovery {
+    display: none;
+  }
   /* The saved take's card (PRACTICE-RESONANCE.md): Resonance (F1–F3) in resonance ink and label
      type, the value 32 px tabular in text.1 (the dashes faint, as the Stat cell's placeholder),
      or the read failure with Retry. */
@@ -64,7 +69,7 @@
 
   /* — The recovery page takes the gauge's place while the microphone is blocked or missing — */
   .va-practice:not([data-mic-problem]) .va-mic-recovery,
-  .va-practice[data-mic-problem] .va-practice__panel {
+  .va-practice[data-mic-problem]:not([data-saved-analysis]) .va-practice__panel {
     display: none;
   }
   .va-mic-recovery {

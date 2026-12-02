@@ -229,15 +229,20 @@ export function switchToFreePractice(surface: PracticeSurface) {
   surface.fading.applyFeedbackMode(); // leaving a carryover rung restores the saved mode
 }
 
-// Advance the ladder after a take is saved (plan progress is per-visit;
-// nothing is persisted server-side). Moves to the next rung.
-export function advanceStage(surface: PracticeSurface) {
+export function resolveStage(
+  surface: PracticeSurface,
+  outcome: 'saved' | 'discarded',
+  switchToFree: boolean
+) {
   const { state } = surface;
   if (!state.sessionMachine) return;
   const v = state.sessionMachine.view();
   if (v.free || !v.activeStage) return;
-  state.sessionMachine.advance();
-  applyActiveStage(surface);
+  if (outcome === 'saved') state.sessionMachine.advance();
+  if (switchToFree) {
+    switchToFreePractice(surface);
+    surface.ui.exerciseSelect.focus();
+  } else if (outcome === 'saved') applyActiveStage(surface);
 }
 
 // ── live exercise contour ────────────────────────────────────────────────

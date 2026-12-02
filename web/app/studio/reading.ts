@@ -18,8 +18,9 @@ import { CHANNEL_DISPLAY, channelRead } from '../metric-channels';
 import * as HL from '../metric-words';
 import * as SL from '../settings-logic';
 import { METRICS } from '../settings-metrics';
+import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
-import { evidence } from '../application/catalog.json';
+import { evidence, tooltips } from '../application/catalog.json';
 import { isSample } from '../adapters/sample-recording';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
@@ -101,18 +102,19 @@ export function metricExplain(
   conditions: string[] = []
 ) {
   if (!metric.tooltip) return null;
-  // A banded metric is named and colored as its row is ("Expressiveness", in its own hue) and
-  // explained in this version's words, as Settings explains it; a saved report keeps the words
-  // of the version that analyzed it.
+  const apparentLength = metric.key === 'vtl_cm';
   const banded = METRICS.find((entry) => entry.catalogKey === metric.key);
+  const name = banded?.name ?? (apparentLength ? L.shortLabelOf(metric) : metric.label);
+  const explanation =
+    banded?.explanation ?? (apparentLength ? tooltips.vtl_cm : L.explanationOf(metric));
   return explainControl({
-    metric: banded?.key ?? metric.label,
+    metric: banded?.key ?? name,
     onPress: (opener) =>
       openExplainSheet(
         {
           key: metric.key,
-          name: banded?.name ?? metric.label,
-          explanation: banded?.explanation ?? L.explanationOf(metric),
+          name,
+          explanation,
           evidence,
           conditions,
           hue: banded?.key ?? HUES[L.familyOf(metric)],
@@ -260,9 +262,9 @@ function actions(inHead: boolean) {
       label: 'Re-analyze',
       kind: 'secondary',
       dense: inHead,
-      disabled: !reanalyzeEnabled,
       onPress: () => handlers?.reanalyze(),
     });
+    setControlLocked(reanalyze, !reanalyzeEnabled);
     reanalyze.prepend(icon('rotate-ccw', 20));
     if (inHead) reanalyze.id = 'reanalyze-btn';
     reanalyze.hidden = reanalyzeHidden;
@@ -278,7 +280,7 @@ function actions(inHead: boolean) {
 /** Enables or disables Re-analyze wherever the reading shows it. */
 export function setReanalyze(enabled: boolean) {
   reanalyzeEnabled = enabled;
-  for (const node of reanalyzeButtons) node.disabled = !enabled;
+  for (const node of reanalyzeButtons) setControlLocked(node, !enabled);
 }
 /** Hides Re-analyze wherever the reading shows it while the Transcript header offers its own. */
 export function hideReanalyze(hidden: boolean) {

@@ -136,11 +136,9 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.5"
-      # uv builds the Rust binding, a dependency of the package, from rust/.
-      - name: Install the pinned Rust toolchain
-        run: scripts/ci_rust_toolchain.sh
-      - run: uv sync --dev --group docs --python 3.11
-      - run: uv run pytest -q tests/test_web/test_docs_content.py
+      # The docs tests render Markdown and check links without loading the analyzer.
+      - run: uv sync --dev --group docs --python 3.11 --no-install-package vocal-analyzer-core
+      - run: uv run --no-sync pytest -q tests/test_docs_content.py
       - run: shellcheck scripts/*.sh
 
   lint-and-test:
@@ -268,13 +266,22 @@ jobs:
         if: github.event_name != 'pull_request' && matrix.python-version == '3.12'
         run: scripts/ci_heavy.sh make test-perf
 
-      # Tokenless Codecov uploads work only for public repositories.
-      - name: Upload coverage to Codecov
-        if: always() && github.event_name != 'pull_request' && matrix.python-version == '3.11' && !github.event.repository.private
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - name: Keep the coverage report for the codecov job
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && matrix.python-version == '3.11' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          files: coverage.xml
-          fail_ci_if_error: false
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: error
+          retention-days: 1
+
+  codecov:
+    needs: lint-and-test
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.lint-and-test.result != 'skipped' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/codecov-upload.yml
 
   browser-e2e:
     needs: changes
@@ -390,7 +397,7 @@ jobs:
     # jobs, so it reports under another name and leaves the required check unreported:
     # no draft run can satisfy the ruleset for a head that is later marked ready.
     name: ${{ needs.changes.outputs.draft == 'true' && 'Draft checks' || 'CI success' }}
-    needs: [repo-gates, changes, metrics, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts, rust]
+    needs: [repo-gates, changes, metrics, docs-and-shell, lint-and-test, codecov, browser-e2e, packaged-artifacts, rust]
     if: always()
     runs-on: >-
       ${{ (github.event_name == 'pull_request'

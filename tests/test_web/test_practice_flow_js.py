@@ -338,9 +338,9 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
 
 def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) -> None:
     """While a take runs, the session header names the stage and the take's time against the
-    stage's length, in the page and in the Running header; the sheet's stages and Switch to free
-    practice wait while a take runs or a recap decision pends (a pick mid-recap does not move the
-    rung either); a saved take records its stage and plan and advances to Pitch glide; Discard
+    stage's length, in the page and in the Running header. The sheet's stages wait during a
+    take and its recap, and the switch is available during capture. A pick mid-recap keeps the
+    stage. A saved take records its stage and plan and advances to Pitch glide. Discard
     never completes the rung, and only Save advances; the last rung announces completion and
     every stage reads Saved."""
     case = flow["guided_ladder_take_lifecycle"]
@@ -351,13 +351,14 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     }
     assert running["slot"] is True
     assert running["slotLine"] == ["1 of 3: Warmup, straw hum", "Warmup, 0:48 of 2:00"]
-    note = "The stages and free practice open again once this take is saved or discarded."
-    assert (running["rows"], running["free"], running["note"]) == (True, True, note)
+    assert running["rows"] is True
+    assert running["free"] is False
+    assert running["note"] == "Switching stops this take so you can review it."
     assert running["labelAfterLockedClick"] == "Warmup, straw hum"
     assert case["recapLocked"] == {
         "rows": True,
         "free": True,
-        "note": note,
+        "note": "Save or discard this take before choosing a stage or switching to free practice.",
         "saveHintShown": True,
         "header": ["Today's session", "0 of 3 done"],
     }
@@ -385,3 +386,34 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert [row[0] for row in case["completeRows"]] == ["", "", ""]
     assert [row[3] for row in case["completeRows"]] == ["Saved", "Saved", "Saved"]
     assert case["completeEntry"] == "Today's session: Higher pitch, all 3 done"
+
+
+def test_switching_during_a_guided_take_opens_its_recap_then_returns_to_free_practice(flow) -> None:
+    case = flow["guided_take_switch_to_free"]
+    for outcome, title in (("saved", "Warmup, straw hum"), ("discarded", "Pitch glide")):
+        result = case[outcome]
+        assert result["stopping"] == {
+            "closedSheet": True,
+            "stops": 1,
+            "canSwitch": False,
+        }
+        assert result["recap"] == {
+            "visible": True,
+            "focused": True,
+            "exercise": f"{title} take, 0:08",
+            "next": "Save or discard this take to return to free practice.",
+        }
+        assert result["free"] == {
+            "exercise": "Free practice",
+            "progress": "Today's session: Higher pitch, 1 of 3 done",
+            "ready": True,
+            "recap": False,
+        }
+    record = case["record"]
+    assert (record["exercise_id"], record["stage_kind"], record["plan_id"]) == (
+        "sovte-warmup",
+        "warmup",
+        "guided-lift",
+    )
+    assert case["deleted"] == [["job-2"]]
+    assert case["resumed"] == "Pitch glide"

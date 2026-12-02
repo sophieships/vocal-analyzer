@@ -63,7 +63,7 @@
     position: absolute;
     inset: calc((var(--control-h-dense) - var(--target-min)) / 2) 0;
   }
-  .va-btn:disabled {
+  .va-btn:is(:disabled, [aria-disabled="true"]) {
     opacity: 0.45;
     cursor: not-allowed;
   }

@@ -55,10 +55,10 @@ import { phoneLayout } from './phone-layout';
 import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { createGaugeDefs } from './practice/gauge-defs';
 import {
-  advanceStage,
   applyActiveStage,
   effectiveStageKind,
   railLocked,
+  resolveStage,
   updateExerciseInfo,
 } from './practice/session-ladder';
 
@@ -134,7 +134,13 @@ const run: TakeRun = {
   recapAudioArtifact: null,
   recapLock: null,
 };
-const savedFollow = { ui, unit: () => state.resonanceUnit, away: () => !isActive() };
+const savedFollow = {
+  ui,
+  unit: () => state.resonanceUnit,
+  away: () => !isActive(),
+  syncTransport: () => syncTransport(surface),
+  runtimeAgreed: (signal: AbortSignal) => confirmPracticeDownload(ui, signal),
+};
 const decision = createRecapDecision({
   state,
   ui,
@@ -147,7 +153,7 @@ const decision = createRecapDecision({
   clearSessionPanel: () => clearSessionPanel(surface),
   showGauges: () => showGauges(surface),
   showTakeNumbers: () => figures.show(),
-  advanceStage: () => advanceStage(surface),
+  resolveStage: (outcome, switchToFree) => resolveStage(surface, outcome, switchToFree),
   reloadDeferred: () => library.reloadDeferred(),
   loadPracticeRecords: () => {
     void loadPracticeRecords(state);

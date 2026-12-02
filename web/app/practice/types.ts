@@ -173,6 +173,7 @@ export interface PracticeUI {
   feedbackLock: HTMLElement;
   /** The top of the content column, where the take's interruption notices go. */
   noticeSlot: HTMLDivElement;
+  savedAnalysisSlot: HTMLDivElement;
   exercisePicker: HTMLDivElement;
   /** The sequence controls under the gauge. */
   takeRow: HTMLDivElement;

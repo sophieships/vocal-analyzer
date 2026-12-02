@@ -22,6 +22,8 @@ Practice opens in free practice; **Today's session** starts a session of three s
 
 Saving a take moves you to the next stage; discarding it keeps you on the same stage so you can do it again. Press the bar above the exercise to go to another stage or to **Switch to free practice**. The session's progress lasts only while the page is open.
 
+During a take, **Switch to free practice** stops the take and opens its recap. Save or discard it to return to free practice. If you save it, the stage counts toward your session.
+
 ## Guide, Glance and Blind
 
 **Feedback** in **Take settings** sets how much you see while you speak, and Practice remembers your choice:

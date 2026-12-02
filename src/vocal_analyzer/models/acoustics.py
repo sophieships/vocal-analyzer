@@ -15,7 +15,7 @@ HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
 
 
 def vtl_cm_from_dispersion(dispersion_hz: float) -> float:
-    """Return the vocal-tract length in cm implied by a formant dispersion.
+    """Return the apparent tract length in cm implied by formant dispersion.
 
     VTL = c / (2 * dispersion), rounded to two decimals with Python's round.
     No credibility cap: the engine applies MAX_CREDIBLE_VTL_CM when it decides

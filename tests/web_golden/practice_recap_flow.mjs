@@ -151,11 +151,16 @@ const CASES = {
     await ctx.click(ctx.ui.transportBtn);
     const finishing = snapshot(ctx);
     ctx.clock.now += 10_000; // the stop round trip
-    ctx.ui.transportBtn.disabled = false; // a second click that reaches stop()
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped('job-1');
     await drain();
-    return { finishing, stops: ctx.client.stops, ...beforeRating(ctx) };
+    await ctx.click(ctx.ui.transportBtn);
+    return {
+      finishing,
+      stops: ctx.client.stops,
+      clients: ctx.clients.length,
+      ...beforeRating(ctx),
+    };
   },
 
   // A rated take: three earlier comparable takes rated 3, 3 and 4, the newest at a 280 Hz median
@@ -439,7 +444,13 @@ const CASES = {
     });
     // The store's IndexedDB requests settle over more turns than one drain.
     const settled = async () => {
-      for (let i = 0; i < 40 && shown(ctx.ui.recapPanel) && ctx.ui.saveBtn.disabled; i += 1)
+      for (
+        let i = 0;
+        i < 40 &&
+        shown(ctx.ui.recapPanel) &&
+        ctx.ui.saveBtn.getAttribute('aria-disabled') === 'true';
+        i += 1
+      )
         await drain();
     };
     await ctx.takeToRecap({ jobId: heldJobId });

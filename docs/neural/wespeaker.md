@@ -113,7 +113,7 @@ embeddings. The anchor session scores exactly `1.0` against itself.
 
 The browser build can run the same model as an optional installed package.
 `BrowserSpeakerInference` (`web/app/inference/speaker.ts`) runs the ONNX file
-in a dedicated ONNX Runtime Web 1.24.3 worker with the CPU/WASM provider and
+in a dedicated ONNX Runtime Web worker with the CPU/WASM provider and
 one thread, after the acoustic worker computes the shared features. The
 browser release publishes the package under `/models/<manifest-sha256>/` and
 names it in `release.json` as `speakerPackage`
@@ -134,16 +134,18 @@ parts for static hosting; logical-file metadata keeps the original size and
 SHA-256, and `readPackageFile` reconstructs and verifies the bytes. Release
 assembly publishes the directory (`--speaker-package-dir`); its `manifest.json`
 URL is what `PackageInstaller.install` takes. The
-package holds 26,530,309 bytes of model weights, 12,361,745 bytes of WASM and
-24,274 bytes of runtime module code, plus the model attribution
+package holds 26,530,309 bytes of model weights, the WASM and runtime module,
+plus the model attribution
 (`WESPEAKER-MODEL-NOTICE.txt`), the CC BY 4.0 license text the
 VoxCeleb-trained model follows, and the ONNX Runtime license and third-party
 notices from `web/app/inference/speaker-licenses/`. The installer verifies
 each asset and publishes the version atomically; the service worker serves
 installed packages offline.
 
-The inference service validates the exact model, WASM, module and
-preprocessing identities. Capability states are `uninstalled`,
+The builder and the browser validate the runtime version and file hashes against
+`web/app/inference/speaker-runtime.json`. Update that pin with the npm dependency
+and the native `neural` extra in `pyproject.toml`. The inference service also
+validates the model and preprocessing identities. Capability states are `uninstalled`,
 `incompatible`, `unsupported`, `failed` and `available`. No model is fetched
 during ordinary acoustic analysis.
 

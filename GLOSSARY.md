@@ -36,6 +36,9 @@ _Avoid_: recent median
 A pinned resonance value from the current live estimator with its vowel, chain step and pitch context; neutral, unscored.
 _Avoid_: goal, target
 
+**Apparent tract length**:
+The resonance display in centimeters, calculated as the speed of sound divided by twice the formant spacing. It describes an idealized tube with that spacing. A band shown in centimeters uses the same conversion as the reading.
+
 **Supplied text**:
 The sentence, line, passage or chain step shown to the learner, with a content ID from its corpus (practice corpus or assessment stimulus).
 _Avoid_: prompt, phrase (except `phrase_text`, kept for compatibility)

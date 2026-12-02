@@ -7,6 +7,7 @@
 import type { PracticeRecordCreate2 } from '../application/generated';
 import { button } from '../components/button';
 import { rating } from '../components/rating';
+import { setControlLocked } from '../shared/control-lock';
 import { el, errorMessage } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
 import { earHistory } from './recap-comparison';
@@ -58,12 +59,12 @@ export function createRecapRating(host: RecapRatingHost) {
 
   // Write the rating to the take log row first, so a Save, its retry and recovery after a reload
   // all send it; then reveal the numbers under the Rating the first time. A failed write keeps the
-  // numbers out and gives the rating back for another try. Disabling the radios for the write
-  // drops their focus, so a rating hands it back to the chosen value; Skip hands it to the numbers.
+  // numbers out and gives the rating back for another try. Skip hands focus to the numbers.
   function choose(value: number | null, focus = true): Promise<void> {
     if (writing) return writing;
     ratingError.hidden = true;
-    ratingControl.setDisabled(true);
+    ratingControl.setLocked(true);
+    setControlLocked(skip, true);
     const writer = host.writer();
     writing = (
       writer && state.take
@@ -76,7 +77,6 @@ export function createRecapRating(host: RecapRatingHost) {
       .then(
         () => {
           state.selfRating = value;
-          ratingControl.setDisabled(false);
           ratingControl.setCaption(value === null ? '' : (earHistory(state) ?? ''));
           if (!shown) {
             shown = true;
@@ -89,7 +89,6 @@ export function createRecapRating(host: RecapRatingHost) {
           if (focus) (value === null ? ui.numbersBlock : ratingControl).focus();
         },
         (error) => {
-          ratingControl.setDisabled(false);
           ratingControl.set(state.selfRating);
           showError(error);
           throw error;
@@ -97,6 +96,8 @@ export function createRecapRating(host: RecapRatingHost) {
       )
       .finally(() => {
         writing = null;
+        ratingControl.setLocked(false);
+        setControlLocked(skip, false);
       });
     return writing;
   }
@@ -108,7 +109,6 @@ export function createRecapRating(host: RecapRatingHost) {
       render = draw;
       state.selfRating = null;
       ratingControl.set(null);
-      ratingControl.setDisabled(false);
       ratingControl.setCaption('');
       ratingError.hidden = true;
       ui.ratingBlock.replaceChildren(ratingControl.root, gate, skip, ratingError);
