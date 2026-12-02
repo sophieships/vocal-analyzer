@@ -197,6 +197,7 @@ const SCENARIOS = {
       vtl_cm: '/docs/resonance#apparent-tract-length',
       jitter_local: '/docs/voice-quality#perturbation-measures',
     });
+    load('studio/measurements.ts').openMeasurements();
     const page = window.document.getElementById('studio-measurements');
     return [...page.querySelectorAll('button.va-explain')].map((info) => {
       const row = info.closest('.va-measure');
