@@ -441,8 +441,8 @@ export function snapshot(ctx) {
       .map(text),
     takeQualityNote:
       shown(ui.takeQualityNote) && !ui.takeQualityNote.hidden ? text(ui.takeQualityNote) : null,
-    saveDisabled: ui.saveBtn.disabled,
-    discardDisabled: ui.discardBtn.disabled,
+    saveDisabled: ui.saveBtn.getAttribute('aria-disabled') === 'true',
+    discardDisabled: ui.discardBtn.getAttribute('aria-disabled') === 'true',
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
     savedNotice: savedNotice(ui)?.summary ?? null,
     targetText: text(bandLine(ui, 'value')),

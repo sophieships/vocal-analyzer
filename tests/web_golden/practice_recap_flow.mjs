@@ -444,7 +444,13 @@ const CASES = {
     });
     // The store's IndexedDB requests settle over more turns than one drain.
     const settled = async () => {
-      for (let i = 0; i < 40 && shown(ctx.ui.recapPanel) && ctx.ui.saveBtn.disabled; i += 1)
+      for (
+        let i = 0;
+        i < 40 &&
+        shown(ctx.ui.recapPanel) &&
+        ctx.ui.saveBtn.getAttribute('aria-disabled') === 'true';
+        i += 1
+      )
         await drain();
     };
     await ctx.takeToRecap({ jobId: heldJobId });

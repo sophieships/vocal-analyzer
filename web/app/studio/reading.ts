@@ -18,6 +18,7 @@ import { CHANNEL_DISPLAY, channelRead } from '../metric-channels';
 import * as HL from '../metric-words';
 import * as SL from '../settings-logic';
 import { METRICS } from '../settings-metrics';
+import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
 import { evidence, tooltips } from '../application/catalog.json';
 import { isSample } from '../adapters/sample-recording';
@@ -261,9 +262,9 @@ function actions(inHead: boolean) {
       label: 'Re-analyze',
       kind: 'secondary',
       dense: inHead,
-      disabled: !reanalyzeEnabled,
       onPress: () => handlers?.reanalyze(),
     });
+    setControlLocked(reanalyze, !reanalyzeEnabled);
     reanalyze.prepend(icon('rotate-ccw', 20));
     if (inHead) reanalyze.id = 'reanalyze-btn';
     reanalyze.hidden = reanalyzeHidden;
@@ -279,7 +280,7 @@ function actions(inHead: boolean) {
 /** Enables or disables Re-analyze wherever the reading shows it. */
 export function setReanalyze(enabled: boolean) {
   reanalyzeEnabled = enabled;
-  for (const node of reanalyzeButtons) node.disabled = !enabled;
+  for (const node of reanalyzeButtons) setControlLocked(node, !enabled);
 }
 /** Hides Re-analyze wherever the reading shows it while the Transcript header offers its own. */
 export function hideReanalyze(hidden: boolean) {

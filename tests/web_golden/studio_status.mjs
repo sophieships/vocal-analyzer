@@ -140,7 +140,11 @@ async function followedJob() {
   press(slot, 'Cancel');
   notices.setCancelBusy(true);
   assert.deepStrictEqual(calls, ['cancel']);
-  assert.ok(slot.querySelector('button').disabled, 'Cancel is busy while it is sent');
+  assert.strictEqual(
+    slot.querySelector('button').getAttribute('aria-disabled'),
+    'true',
+    'Cancel is busy while it is sent'
+  );
   notices.done();
   assert.deepStrictEqual(read(slot), [], 'nothing shows once the job ends');
 

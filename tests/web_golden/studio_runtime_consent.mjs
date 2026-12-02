@@ -376,9 +376,9 @@ async function reanalyzeDeclinedLeavesWordsEditable() {
     'a declined re-run starts no job'
   );
   assert.strictEqual(rowWords().getAttribute('tabindex'), '0', 'the words are editable again');
-  assert.strictEqual(
-    doc.getElementById('reanalyze-btn').disabled,
-    false,
+  assert.notEqual(
+    doc.getElementById('reanalyze-btn').getAttribute('aria-disabled'),
+    'true',
     'Re-analyze can be pressed again'
   );
 }

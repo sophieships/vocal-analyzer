@@ -8,6 +8,7 @@ import { skeleton } from '../components/skeleton';
 import { failedState, jobFailure, stateLabel, TRY_AGAIN } from '../job-rows';
 import { showRuntimeDownload } from '../runtime-download';
 import { button } from '../components/button';
+import { setControlLocked } from '../shared/control-lock';
 import { el, errorMessage, triggerDownload } from '../shared/dom-helpers';
 
 /**
@@ -167,7 +168,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
       showCaption();
     },
     setCancelBusy(busy: boolean) {
-      if (job?.cancel) job.cancel.disabled = busy;
+      if (job?.cancel) setControlLocked(job.cancel, busy);
     },
     /** The followed job finished, or the page stopped following it; with `node`, only while that job's notice shows. */
     done(node?: HTMLElement) {

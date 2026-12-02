@@ -372,9 +372,13 @@ const same = () =>
     / the same way$/.test(b.textContent)
   );
 Compare.setBusy(true);
-assert.strictEqual(same().disabled, true, 'busy disables Re-analyze … the same way');
+assert.strictEqual(
+  same().getAttribute('aria-disabled'),
+  'true',
+  'busy disables Re-analyze … the same way'
+);
 Compare.setBusy(false);
-assert.strictEqual(same().disabled, false);
+assert.notEqual(same().getAttribute('aria-disabled'), 'true');
 Compare.clear();
 assert.strictEqual(doc.getElementById('studio-compare'), null, 'clear() removes the section');
 

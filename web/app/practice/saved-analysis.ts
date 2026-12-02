@@ -10,6 +10,7 @@ import { applicationMode } from '../application/mode';
 import { notice, setNoticeProgress } from '../components/notice';
 import { focusBeforeNoticeRemoval, placeSheetNotice } from '../components/sheet';
 import { jobFailure, TRY_AGAIN } from '../job-rows';
+import { setControlLocked } from '../shared/control-lock';
 import { el, errorMessage } from '../shared/dom-helpers';
 import type { Effects } from '../shared/machine';
 import { jobStepText } from '../studio/studio-notices';
@@ -255,7 +256,7 @@ function savedNotice(
     }
     if (state.kind === 'unread' && state.retrying) {
       body.querySelectorAll('button').forEach((b) => {
-        b.disabled = true;
+        setControlLocked(b, true);
       });
       return;
     }

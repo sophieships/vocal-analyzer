@@ -3,6 +3,7 @@
 // the rating, and the rating stays checked once the numbers show (PRACTICE-SCREENS.md §Recap).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
+import { startInstalledApp } from './installed-app.mjs';
 import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem, SPEECH_REPORT } from './seed.mjs';
 
@@ -46,6 +47,46 @@ async function recordAndStop(page) {
   await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(recap(page)).toBeVisible();
 }
+
+test('keyboard Save and analyze keeps focus while the save request is pending', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  const app = await startInstalledApp();
+  const response = Promise.withResolvers();
+  try {
+    await page.route('**/api/v1/practice-records', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await response.promise;
+      await route.fulfill({ status: 503 });
+    });
+    await page.goto(`${app.origin}#practice`);
+    await startPracticeTake(page);
+    await takeLogged(page);
+    await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
+    const save = transport(page).getByRole('button', { name: 'Save and analyze' });
+    await save.focus();
+    const request = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/practice-records')
+    );
+    await page.keyboard.press('Enter');
+    await request;
+    await expect(save).toBeDisabled();
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    expect(await save.evaluate((button) => document.activeElement === button)).toBe(true);
+
+    response.resolve();
+    await expect(recap(page).getByRole('alert')).toContainText("Couldn't save");
+    await expect(save).toBeEnabled();
+    await expect(save).toBeFocused();
+  } finally {
+    response.resolve();
+    await app.close();
+  }
+});
 
 for (const width of [390, 1280]) {
   test(`the saved analysis takes the gauge area through completion at ${width}px`, async ({

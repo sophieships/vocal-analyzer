@@ -13,6 +13,7 @@ import { live_resonance_estimator } from '../application/catalog.json';
 import { button } from '../components/button';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
+import { setControlLocked } from '../shared/control-lock';
 import { el, setText } from '../shared/dom-helpers';
 import { currentChain } from './chain-position';
 import {
@@ -127,7 +128,7 @@ function sync() {
       [clearBtn, reference.source === 'none'],
     ] as const
   ).forEach(([node, off]) => {
-    if (node.disabled !== off) node.disabled = off;
+    setControlLocked(node, off);
   });
   setText(reasonText, reason);
 }

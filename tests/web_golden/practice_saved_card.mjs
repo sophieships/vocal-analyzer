@@ -171,13 +171,16 @@ const CASES = {
     retry.focus();
     retry.click();
     await drain();
-    const retryDisabled = retry.disabled;
+    const retryDisabled = retry.getAttribute('aria-disabled') === 'true';
+    const retryFocused = ctx.window.document.activeElement === retry;
+    retry.click();
     second.resolve(session('job-7', summary(1183.4, 141.2)));
     await drain();
     const focused = ctx.window.document.activeElement;
     return {
       failed,
       retryDisabled,
+      retryFocused,
       filled: card(ctx.ui),
       sameNode: savedNotice(ctx.ui).node === node,
       focusedAction: node.querySelector('.va-notice__actions').contains(focused)

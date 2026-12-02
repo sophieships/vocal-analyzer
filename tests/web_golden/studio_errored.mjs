@@ -220,19 +220,25 @@ async function main() {
   await drain(1);
   const busyRetry = erroredRow('b1').querySelector('.va-row__retry');
   const busyMore = erroredRow('b1').querySelector('.va-row__end');
-  assert.ok(
-    busyRetry.hasAttribute('disabled'),
+  assert.strictEqual(
+    busyRetry.getAttribute('aria-disabled'),
+    'true',
     'Try again disables while the request is in flight'
   );
-  assert.ok(busyMore.hasAttribute('disabled'), 'the trash disables while the request is in flight');
+  assert.strictEqual(
+    busyMore.getAttribute('aria-disabled'),
+    'true',
+    'the trash disables while the request is in flight'
+  );
   const retriesBefore = retried.length;
   busyRetry.dispatchEvent(new window.Event('click'));
   await drain(1);
   assert.strictEqual(retried.length, retriesBefore, "a busy row's Retry click is ignored");
   Lib.setErroredBusy('b1', false);
   await drain(1);
-  assert.ok(
-    !erroredRow('b1').querySelector('.va-row__retry').hasAttribute('disabled'),
+  assert.notEqual(
+    erroredRow('b1').querySelector('.va-row__retry').getAttribute('aria-disabled'),
+    'true',
     'clearing the busy flag re-enables the controls'
   );
 

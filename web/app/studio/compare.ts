@@ -1,4 +1,5 @@
 import * as C from './compare-logic';
+import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
 import { AudioController } from './audio';
 import { seekTimeFromKey } from './scrub-logic';
@@ -213,7 +214,7 @@ function clear() {
 /** Disables "Re-analyze … the same way" while that re-analysis runs. */
 function setBusy(busy: boolean) {
   for (const node of host?.querySelectorAll<HTMLButtonElement>('.va-compare__method button') ?? [])
-    node.disabled = busy;
+    setControlLocked(node, busy);
 }
 
 /** The take's date, or its name when both takes fall on one day. */
