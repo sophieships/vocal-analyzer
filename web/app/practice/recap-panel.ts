@@ -43,11 +43,9 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
   });
   [ui.discardBtn, ui.saveBtn] = Array.from(ui.summaryActions.querySelectorAll('button'));
   ui.transport.setActions(ui.summaryActions);
-  // Saving a take in a guided session also advances the ladder; say so.
   ui.saveHint = el('p', {
     class: 'va-caption',
     style: 'display:none',
-    text: 'Saving moves you to the next stage.',
   });
   // Save and Discard failures report here, at the end of the recap. An alert, so it is announced.
   ui.saveError = el('p', {
