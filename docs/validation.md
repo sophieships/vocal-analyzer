@@ -131,6 +131,9 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
   derived controls are compared against blessed benchmark baselines.
+- Apparent tract length represents an idealized tube with the measured formant
+  spacing. Whole-recording comparisons use the same dispersion-to-centimeter
+  conversion on both sides. The continuity checks cover that acoustic estimate.
 - Recording-stressor controls carry expected warning reason contracts, so
   validation reports flag missing or unexpected low-SNR, clipping,
   low-sample-rate, and high-F0 risk cues.

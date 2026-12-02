@@ -1,8 +1,9 @@
 # Resonance estimator contracts and calibration
 
 Whole-recording dispersion is the Praat/Burg OLS slope over at least three
-usable F1–F4 medians, with a VTL plausibility guard. History, comparisons,
-reference bands, and benchmarks use it.
+usable F1–F4 medians, with a plausibility guard on apparent tract length.
+History, comparisons, reference bands, and benchmarks use whole-recording
+dispersion.
 `has_formant_dispersion` is explicitly a whole-recording-only evidence signal;
 per-vowel-only analysis supplies descriptive formants, not that dispersion.
 

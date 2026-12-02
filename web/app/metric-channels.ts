@@ -94,7 +94,7 @@ function channelDisplay(
 
 // The tile caption's band status. The state comes from the raw reading and
 // band, because near margins are semitones of Hz; the side and distance come
-// from the values the tile shows, because vocal-tract length in cm runs
+// from the values the tile shows, because apparent tract length in cm runs
 // opposite to Hz (a reading over the Hz band is under the cm band). null when
 // there is no reading or no band to measure against.
 function channelStatus(

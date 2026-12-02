@@ -4,7 +4,7 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 
 ## Context
 
-`2026-10-23-architecture-design/convergence.md`: the vocal-tract-length rule exists three times. `engine/formants.py:95–113`
+The apparent tract length rule exists three times. `engine/formants.py:95–113`
 (`_dispersion_and_vtl`: `round(35000 / (2·d), 2)`, then discarded above `MAX_CREDIBLE_VTL_CM` 25 cm) is
 what the engine stores. `models/results.py:97` (`_expected_vtl_cm`, the same formula without the cap) is a
 validation check: `WholeRecordingFormantAnalysis.__post_init__` (`results.py:230`) rejects a stored

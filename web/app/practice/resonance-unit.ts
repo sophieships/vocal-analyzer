@@ -2,10 +2,8 @@ import * as L from '../practice-logic';
 import * as SL from '../settings-logic';
 import type { GaugeDefinition } from './types';
 
-// Resonance reads out in formant dispersion Hz, the canonical metric, or in vocal tract
-// length cm, a derived display unit (never a 0–100 score) chosen in Settings. Only the
-// presentation changes; the gauge axis stays in Hz. The spoken live-region readout shares
-// these so it cannot drift from the visible numeral and unit.
+// Resonance reads out in Hz or as apparent tract length in cm. The gauge axis stays in Hz.
+// The spoken live-region readout uses the visible numeral and unit.
 function isResCm(def: GaugeDefinition, unit: string) {
   return def.key === 'formant_dispersion' && unit === 'vtl_cm';
 }

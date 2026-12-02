@@ -145,10 +145,12 @@ const SCENARIOS = {
         metric('formant_dispersion', 'Formant dispersion', 1200, 'Hz'),
       ],
       ranges: {},
-      targets: {},
+      targets: {resonance: {low: 1000, high: 1100}},
     });
     const top = window.document.getElementById('studio-top');
     const initial = top.textContent;
+    const edges = [...top.querySelectorAll('.va-band-scale[data-metric="resonance"] .bs-edge')]
+      .map((edge) => edge.textContent);
 
     prefState.unit = 'dispersion_hz';
     firePrefs();
@@ -159,7 +161,7 @@ const SCENARIOS = {
     top.firstElementChild.setAttribute('data-guard-marker', 'kept');
     firePrefs();
     const markerSurvived = !!top.querySelector('[data-guard-marker="kept"]');
-    return { initial, afterFlip, markerSurvived };
+    return { initial, edges, afterFlip, markerSurvived };
   },
 
   // Renders a take whose metrics all carry an explanation, hands Studio the user
@@ -175,6 +177,10 @@ const SCENARIOS = {
       metrics: [
         explained('f0', 'Median pitch', 'Pitch'),
         explained('pitch_range', 'Pitch range', 'Pitch'),
+        {
+          ...explained('vtl_cm', 'Vocal Tract Length', 'Resonance'),
+          short_label: 'Vocal tract length', value: 17.5, unit: 'cm', formatted_value: '17.50 cm',
+        },
         explained('jitter_local', 'Local jitter', 'Weight & quality'),
         explained('shimmer_local', 'Local shimmer', 'Weight & quality'),
         {
@@ -188,6 +194,7 @@ const SCENARIOS = {
     });
     studio.setDocsLinks({
       f0: '/docs/pitch#median-f0',
+      vtl_cm: '/docs/resonance#apparent-tract-length',
       jitter_local: '/docs/voice-quality#perturbation-measures',
     });
     const page = window.document.getElementById('studio-measurements');

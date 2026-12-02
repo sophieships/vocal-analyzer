@@ -268,17 +268,16 @@ def render_analysis(
         )
         console.print()
 
-    if result.formants.whole_recording is not None:
+    if (whole := result.formants.whole_recording) is not None:
         console.print("[bold]Whole-Recording Resonance[/bold]")
-        dispersion = result.formants.whole_recording.formant_dispersion_hz
-        vtl_cm = result.formants.whole_recording.vtl_cm
+        length = f"{whole.vtl_cm:.2f} cm" if whole.vtl_cm is not None else "unavailable"
         console.print(
-            f"  F1 {result.formants.whole_recording.f1_median:.1f} Hz"
-            f" | F2 {result.formants.whole_recording.f2_median:.1f} Hz"
-            f" | F3 {result.formants.whole_recording.f3_median:.1f} Hz"
-            f" | Dispersion {format_optional_hz(dispersion)}"
-            f" | VTL {f'{vtl_cm:.2f} cm' if vtl_cm is not None else 'unavailable'}"
-            f" | {result.formants.whole_recording.num_voiced_frames} voiced frames"
+            f"  F1 {whole.f1_median:.1f} Hz"
+            f" | F2 {whole.f2_median:.1f} Hz"
+            f" | F3 {whole.f3_median:.1f} Hz"
+            f" | Dispersion {format_optional_hz(whole.formant_dispersion_hz)}"
+            f" | Apparent tract length {length}"
+            f" | {whole.num_voiced_frames} voiced frames"
         )
     console.print()
 
@@ -488,7 +487,7 @@ def render_comparison(
             _method_changed("voice_quality.raw_h1_h2_db"),
         ),
         (
-            "Estimated VTL",
+            "Apparent tract length",
             a.formants.vtl_cm,
             b.formants.vtl_cm,
             "cm",
@@ -724,25 +723,17 @@ def render_markdown(
         "",
     ]
 
-    if result.formants.whole_recording is not None:
+    if (whole := result.formants.whole_recording) is not None:
+        length = f"{whole.vtl_cm:.2f} cm" if whole.vtl_cm is not None else "unavailable"
         lines += [
             "",
             "### Whole-Recording Formants",
-            f"- **F1 median:** {result.formants.whole_recording.f1_median:.1f} Hz",
-            f"- **F2 median:** {result.formants.whole_recording.f2_median:.1f} Hz",
-            f"- **F3 median:** {result.formants.whole_recording.f3_median:.1f} Hz",
-            (
-                "- **Formant dispersion:** "
-                f"{result.formants.whole_recording.formant_dispersion_hz:.1f} Hz"
-                if result.formants.whole_recording.formant_dispersion_hz is not None
-                else "- **Formant dispersion:** unavailable"
-            ),
-            (
-                f"- **Estimated VTL:** {result.formants.whole_recording.vtl_cm:.2f} cm"
-                if result.formants.whole_recording.vtl_cm is not None
-                else "- **Estimated VTL:** unavailable"
-            ),
-            f"- **Voiced frames:** {result.formants.whole_recording.num_voiced_frames}",
+            f"- **F1 median:** {whole.f1_median:.1f} Hz",
+            f"- **F2 median:** {whole.f2_median:.1f} Hz",
+            f"- **F3 median:** {whole.f3_median:.1f} Hz",
+            f"- **Formant dispersion:** {format_optional_hz(whole.formant_dispersion_hz)}",
+            f"- **Apparent tract length:** {length}",
+            f"- **Voiced frames:** {whole.num_voiced_frames}",
         ]
 
     if result.formants.per_vowel is not None:

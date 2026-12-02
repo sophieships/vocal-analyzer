@@ -1,8 +1,8 @@
-"""Formant frequency extraction (F1-F4), dispersion, and VTL estimation.
+"""Formant frequency extraction (F1-F4), dispersion, and apparent tract length.
 
 Provides whole-recording median formants and per-vowel-segment formant
 analysis. Whole-recording formant dispersion follows the Reby & McComb
-(2003) regression method, and vocal tract length is derived from that
+(2003) regression method, and apparent tract length is derived from that
 dispersion using the Fitch (1997) formula.
 
 Notes:
@@ -95,11 +95,11 @@ def _compute_formant_dispersion_hz(
 def _dispersion_and_vtl(
     formant_dispersion_hz: float | None,
 ) -> tuple[float | None, float | None]:
-    """Pair a dispersion estimate with its implied vocal tract length.
+    """Pair a dispersion estimate with its apparent tract length.
 
     The two are one measurement in different units, and the result model
     enforces that they are present together or both omitted. An implausible
-    VTL means the dispersion estimate itself is not credible (typically
+    apparent tract length means the dispersion estimate is unreliable (typically
     clustered formant medians from noisy material), so both are discarded
     rather than letting a half-populated pair crash the analysis.
     """
@@ -108,7 +108,7 @@ def _dispersion_and_vtl(
     vtl_cm = vtl_cm_from_dispersion(formant_dispersion_hz)
     if vtl_cm > MAX_CREDIBLE_VTL_CM:
         logger.warning(
-            "Discarding implausible VTL %.2f cm (and its dispersion %.3f Hz).",
+            "Discarding implausible apparent tract length %.2f cm (dispersion %.3f Hz).",
             vtl_cm,
             formant_dispersion_hz,
         )

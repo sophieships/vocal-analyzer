@@ -187,9 +187,10 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
     """
     out = studio_runs["resonance"]
 
-    # vtl_cm: 1200 Hz -> 17500/1200 = 14.6 cm (the derived display unit).
-    assert "14.6" in out["initial"], "resonance headline did not render in cm under vtl_cm"
-    assert "cm" in out["initial"]
+    # 17500 / 1200 = 14.6 cm. The 1000 and 1100 Hz edges convert to 17.5 and 15.9 cm.
+    assert "14.6 cm" in out["initial"]
+    assert "1.3 cm under your band" in out["initial"]
+    assert out["edges"] == ["17.5 cm", "15.9 cm"]
 
     # The live flip re-rendered the headline back to the source-of-truth Hz.
     assert "1200" in out["afterFlip"], "unit flip did not re-render the headline in Hz"
@@ -235,6 +236,20 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
     no_page = cells["Explain Pitch range"]
     assert no_page["text"] == "Pitch range explained."
     assert no_page["links"] == []
+
+
+def test_saved_length_uses_the_current_label_and_explanation(studio_runs: dict) -> None:
+    length = next(
+        cell
+        for cell in studio_runs["readMore"]
+        if cell["explain"] == "Explain Apparent tract length"
+    )
+    assert length["cell"] == ["Apparent tract length", "17.50 cm", "Derived from dispersion"]
+    assert length["title"] == "Apparent tract length"
+    assert "idealized tube with the same formant spacing" in length["text"]
+    assert length["links"] == [
+        {"text": "Read more", "href": "/docs/resonance#apparent-tract-length", "target": "_blank"}
+    ]
 
 
 def test_rating_cell_shows_its_value_and_its_sheet_says_what_it_is(studio_runs: dict) -> None:

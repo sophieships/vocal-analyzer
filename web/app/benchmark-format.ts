@@ -17,7 +17,7 @@ const METRIC_LABELS: Record<string, string> = {
   'formants.f4_median': 'F4 Median (Hz)',
   'formants.formant_ceiling_hz': 'Formant Ceiling (Hz)',
   'formants.formant_dispersion_hz': 'Formant Dispersion (Hz)',
-  'formants.vtl_cm': 'Vocal Tract Length (cm)',
+  'formants.vtl_cm': 'Apparent tract length (cm)',
   'formants.per_vowel.aggregate.f1_median': 'Per-Vowel F1 Median (Hz)',
   'formants.per_vowel.aggregate.f2_median': 'Per-Vowel F2 Median (Hz)',
   'formants.per_vowel.aggregate.f3_median': 'Per-Vowel F3 Median (Hz)',

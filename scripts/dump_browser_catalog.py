@@ -63,9 +63,9 @@ def browser_catalog() -> dict:
             "live_max_seconds": DEFAULT_MAX_SESSION_DURATION_S,
         },
         "session_headline_keys": list(SESSION_HEADLINE_KEYS),
-        # The band metrics' and the live F1-F3 estimate's explanations, for the explain sheets
-        # that have no result to read.
-        "tooltips": {key: TOOLTIPS[key] for key in (*SESSION_HEADLINE_KEYS, "resonance_f1_f3")},
+        "tooltips": {
+            key: TOOLTIPS[key] for key in (*SESSION_HEADLINE_KEYS, "resonance_f1_f3", "vtl_cm")
+        },
         "live_resonance_estimator": LIVE_RESONANCE_ESTIMATOR,
         "transcription_method_versions": dict(TRANSCRIPTION_METHOD_VERSIONS),
         "near_margins": dict(NEAR_MARGINS_ST),
