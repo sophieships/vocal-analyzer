@@ -110,7 +110,8 @@ test('opening Practice and a live take request no runtime file, and Save downloa
     await expect(sheet).toHaveCount(0);
     // After the download the Save that asked saves the take.
     await expect(
-      page.locator('#practice-view .va-transport').getByText('Saved to your practice log.', {
+      page.locator('#practice-view').getByRole('button', {
+        name: 'Open in Recordings',
         exact: true,
       })
     ).toBeVisible();

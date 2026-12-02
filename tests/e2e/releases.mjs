@@ -123,8 +123,8 @@ export async function stopAndSaveTake(page) {
     .getByRole('button', { name: 'Save and analyze', exact: true })
     .click();
   const saved = page
-    .locator('#practice-view .va-transport')
-    .getByText('Saved to your practice log.', { exact: true });
+    .locator('#practice-view')
+    .getByRole('button', { name: 'Open in Recordings', exact: true });
   await agreeToRuntimeDownload(page, saved);
   await expect(saved).toBeVisible();
 }
