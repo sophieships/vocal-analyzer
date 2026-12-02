@@ -6,7 +6,6 @@
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
 import {
-  agreeToRuntimeDownload,
   assembleRelease,
   chooseFeminineReference,
   site,
@@ -45,7 +44,6 @@ test('keyboard Start keeps focus, Space on Stop does not stop the take, and Ente
   await expect(start).toBeEnabled();
   await start.focus();
   await page.keyboard.press('Enter');
-  await agreeToRuntimeDownload(page, stop, (agree) => agree.press('Enter'));
   await expect(stop).toBeEnabled();
   await expect(stop).toBeFocused();
 
@@ -151,13 +149,8 @@ test('Space pressed on the page, with no control focused, starts a take and Esc 
     });
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   };
-  // On a device without the analyzer, Space asks first like Start; after the download the take
-  // that Space asked for starts.
   await focusOnPage();
   await page.keyboard.press(' ');
-  expect(
-    await agreeToRuntimeDownload(page, transport(page).getByText('Recording', { exact: true }))
-  ).toBe(true);
   await expect(transport(page).getByText('Recording', { exact: true })).toBeVisible();
   await expect(transport(page)).toHaveAttribute('data-running');
   // A take stopped before Practice hears its voice ends as No voice was heard, with no recap.

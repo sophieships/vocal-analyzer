@@ -1,6 +1,11 @@
 import { packageCache } from './cache';
 import { holdLock } from '../shared/web-locks';
-import { PackageInUseError, PackageNotInstalledError, PackageUnsupportedError } from './errors';
+import {
+  isPackageQuotaExceeded,
+  PackageInUseError,
+  PackageNotInstalledError,
+  PackageUnsupportedError,
+} from './errors';
 import { sha256Hex } from '../application/sha256';
 import { browserPackageEnvironment, type PackageEnvironment } from './environment';
 import {
@@ -386,7 +391,7 @@ export class PackageInstaller {
           // A failed download keeps the verified assets for a retry; a cancel or a full storage
           // quota gives the space back.
           const cancelled = options.signal?.aborted ?? false;
-          if (cancelled || (error instanceof DOMException && error.name === 'QuotaExceededError'))
+          if (cancelled || isPackageQuotaExceeded(error))
             await this.environment.caches.delete(name);
           this.changed(id);
           publish(cancelled ? 'cancelled' : 'failed', { error: String(error) });

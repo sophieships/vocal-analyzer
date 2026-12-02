@@ -14,6 +14,7 @@ import { setControlLocked } from './shared/control-lock';
 import { el, errorMessage, triggerDownload } from './shared/dom-helpers';
 import { button } from './components/button';
 import { notice } from './components/notice';
+import { confirmRuntimeDownload } from './runtime-consent';
 import { pendingDeletes } from './pending-deletes';
 import { clock, dateLabel, timeLabel } from './recordings-format';
 
@@ -121,7 +122,17 @@ function takeRow(take: RecoverableTake, changed: () => void): HTMLElement {
           {
             label: 'Save and analyze',
             onPress() {
+              // Saving analyzes the take, so a device without the analyzer asks first. The question
+              // opens before `act` disables the buttons, so this button is its opener and gets focus
+              // back after Not now; the download's notice stands above the take's.
+              const opener = document.activeElement;
+              const agreed = confirmRuntimeDownload((node) => row.before(node));
+              let declined = false;
               void act(async () => {
+                if (!(await agreed)) {
+                  declined = true;
+                  return null;
+                }
                 await save();
                 row.replaceWith(
                   notice({
@@ -132,6 +143,8 @@ function takeRow(take: RecoverableTake, changed: () => void): HTMLElement {
                   })
                 );
                 return null;
+              }).then(() => {
+                if (declined && opener instanceof HTMLElement && opener.isConnected) opener.focus();
               });
             },
           },

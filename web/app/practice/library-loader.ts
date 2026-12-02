@@ -4,16 +4,20 @@
  * for the take to end; one that rebuilds the plan also waits for the take's recap decision.
  */
 import { application } from '../application/bootstrap';
+import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
 import * as SP from '../session-plan-logic';
 import { registry } from './registry';
 import type { PracticeState, PracticeUI } from './types';
 import { takeBusy } from './take-machine';
 
+export const ANALYZER_FOR_EXERCISES =
+  "Exercises and today's session come from your recordings and need the analyzer.";
+
 export interface LibraryLoaderHost {
   state: PracticeState;
   ui: PracticeUI;
-  /** True when the list may use the analysis runtime. Never asks: Start asks (take-start.ts). */
+  /** True when the list may use the analysis runtime. Never asks: Save asks (recap-decision.ts). */
   runtimeUsable(): Promise<boolean>;
   updateExerciseInfo(): void;
   applyActiveStage(): void;
@@ -51,17 +55,21 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     // the surface into free-practice-only for the rest of the page's life.
     if (!reload && (state.exercisesLoaded || state.exercisesLoading)) return exercisesLatest;
     state.exercisesLoading = true;
+    setControlLocked(ui.exerciseRetryBtn, true);
     const request = ++exercisesRequest;
     if (fullReloadInFlight) keepPlan = false;
     fullReloadInFlight = !keepPlan;
-    // With saved recordings on a device without the runtime, the list needs the
-    // runtime download, so it stays empty until Start's consent downloads it.
+    // With saved recordings on a device without the runtime, the list needs the runtime
+    // download: until Save or the picker's button downloads it, the picker offers the download.
+    let needsAnalyzer = false;
     exercisesLatest = application
-      .getExercises(function () {
-        return host.runtimeUsable();
+      .getExercises(async function () {
+        needsAnalyzer = !(await host.runtimeUsable());
+        return !needsAnalyzer;
       })
       .then(function (data): Promise<void> | void {
         if (request !== exercisesRequest) return exercisesLatest;
+        setControlLocked(ui.exerciseRetryBtn, false);
         fullReloadInFlight = false;
         state.exercisesLoading = false;
         state.libraryProfile = structuredClone(data.profile);
@@ -77,26 +85,23 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
         ui.exerciseSelect.value = state.exercise;
         // A take started while the list loaded: the take keeps its plan and the reload repeats after it.
         if (held(keepPlan)) {
+          showExerciseProblem(null);
           void reloadExercisesAfterTake(keepPlan);
           return;
         }
         host.updateExerciseInfo();
-        if (keepPlan && state.sessionMachine) {
-          registry.call('onLibraryLoaded', data, state);
-          return;
+        if (!keepPlan || !state.sessionMachine) {
+          // A present plan that normalizes away indicates a malformed response.
+          const plan = SP.normalizePlan(data && data.session_plan);
+          if (plan) {
+            state.plan = plan;
+            state.sessionMachine = SP.createSessionMachine(plan);
+            host.applyActiveStage();
+          } else if (data && data.session_plan) {
+            console.warn('Practice session_plan payload was malformed; guided ladder hidden.');
+          }
         }
-        // Build the guided ladder from the server plan (tolerant: a missing or
-        // empty plan leaves the rail collapsed and free practice as-is). A plan
-        // that was PRESENT but normalized away is a server regression — say so,
-        // or a garbage payload is indistinguishable from the feature not existing.
-        const plan = SP ? SP.normalizePlan(data && data.session_plan) : null;
-        if (plan) {
-          state.plan = plan;
-          state.sessionMachine = SP.createSessionMachine(plan);
-          host.applyActiveStage();
-        } else if (data && data.session_plan) {
-          console.warn('Practice session_plan payload was malformed; guided ladder hidden.');
-        }
+        showExerciseProblem(null);
         registry.call('onLibraryLoaded', data, state);
       })
       .catch(function (err): Promise<void> | void {
@@ -104,9 +109,38 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
         fullReloadInFlight = false;
         state.exercisesLoaded = false;
         state.exercisesLoading = false;
-        console.warn('Practice exercise list failed; free practice only until it loads.', err);
+        setControlLocked(ui.exerciseRetryBtn, false);
+        // A list already shown stays, so only a page that never had one offers the download.
+        if (needsAnalyzer) {
+          showExerciseProblem(state.libraryProfile === null ? 'needs-analyzer' : null);
+        } else {
+          console.warn('Practice exercise list failed to load.', err);
+          showExerciseProblem('load-failed');
+        }
       });
     return exercisesLatest;
+  }
+
+  function showExerciseProblem(problem: 'needs-analyzer' | 'load-failed' | null) {
+    const { analyzerBtn, analyzerCaption, exerciseRetryBtn, sessionEntryBtn, exerciseSelect } = ui;
+    const focused = document.activeElement;
+    analyzerCaption.hidden = problem === null;
+    analyzerCaption.textContent =
+      problem === 'needs-analyzer'
+        ? ANALYZER_FOR_EXERCISES
+        : problem === 'load-failed'
+          ? "Couldn't load exercises."
+          : '';
+    analyzerBtn.hidden = problem !== 'needs-analyzer';
+    exerciseRetryBtn.hidden = problem !== 'load-failed';
+    if (
+      (focused === analyzerBtn && analyzerBtn.hidden) ||
+      (focused === exerciseRetryBtn && exerciseRetryBtn.hidden)
+    ) {
+      [analyzerBtn, exerciseRetryBtn, sessionEntryBtn, exerciseSelect]
+        .find((control) => !control.hidden && !control.disabled)
+        ?.focus();
+    }
   }
 
   // A goal changed in Settings needs the new list, but swapping it under a take

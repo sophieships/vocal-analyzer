@@ -1,7 +1,8 @@
 /*
  * The recap's one decision about a finished take, after the ear-first gate (recap-rating.ts):
- * Save or Discard. Save creates the practice record from the take log, then submits the held
- * analysis; Discard, after the Confirm sheet, deletes both.
+ * Save or Discard. Save asks for the analyzer where it is not downloaded, creates the practice
+ * record from the take log, then submits the held analysis; Discard, after the Confirm sheet,
+ * deletes both.
  */
 import { application } from '../application/bootstrap';
 import { ApplicationError } from '../application/contracts';
@@ -10,6 +11,7 @@ import { authErrorMessage } from '../shared/auth-fetch';
 import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
 import { setControlLocked } from '../shared/control-lock';
+import { analyzerCheckError } from '../runtime-consent';
 import { errorMessage } from '../shared/dom-helpers';
 import { exerciseName } from '../recordings-format';
 import type { TakeWriter } from '../application/take-log';
@@ -40,6 +42,12 @@ export interface RecapDecisionHost {
   loadPracticeRecords(): void;
   /** Follows the saved take's analysis; `name` is the take's name in Recordings. */
   watchSavedAnalysis(jobId: string, name: string): void;
+  consentSignal(): AbortSignal;
+  /**
+   * Resolves true once the analyzer is there for the take's analysis: at once when it is
+   * installed, else after the download question and the download. False for Not now.
+   */
+  analyzerAgreed(this: void, signal: AbortSignal): Promise<boolean>;
 }
 
 export function createRecapDecision(host: RecapDecisionHost) {
@@ -175,11 +183,35 @@ export function createRecapDecision(host: RecapDecisionHost) {
     return 'discarded';
   }
 
+  // Save analyzes the take, so on a device without the analyzer it asks first (SYSTEM-STATES.md
+  // §4). The question takes Save as its opener before the lock. Not now, or a download
+  // given up, leaves the recap as it was, with Save focused.
   function saveSummary() {
     if (deciding || !state.lastSummary) return;
     const s = state.lastSummary;
-    lockRecapDecision(true);
     ui.saveError.style.display = 'none';
+    const signal = host.consentSignal();
+    const agreed = host.analyzerAgreed(signal);
+    lockRecapDecision(true);
+    void agreed.then(
+      function (yes) {
+        if (yes) {
+          persist(s);
+          return;
+        }
+        lockRecapDecision(false);
+        if (!signal.aborted) ui.saveBtn.focus();
+      },
+      function (error: unknown) {
+        lockRecapDecision(false);
+        if (signal.aborted) return;
+        ui.saveBtn.focus();
+        ui.saveError = showAlert(ui.saveError, analyzerCheckError(error));
+      }
+    );
+  }
+
+  function persist(s: NonNullable<PracticeState['lastSummary']>) {
     // A failed rating write reports beside the rating, as it does from Show results; any other
     // failure reports under Save. Either gives focus back to Save once Save is enabled again, or
     // to Discard when the failure leaves Save disabled.

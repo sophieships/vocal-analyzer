@@ -29,7 +29,6 @@ test('droppable bounded previews retain complete original recording at source ra
   const events: LiveEvent[] = [];
   let saved: File | undefined;
   const runtime = createBrowserLiveRuntime({
-    manifestUrl: 'https://example.test/manifest.json',
     runtime: { reserveLive: async () => ({ worker, release() {} }) },
     finalize: async (file) => {
       saved = file;
@@ -66,7 +65,6 @@ test('an interruption before one second of audio keeps nothing and aborts the re
   let signal: AbortSignal | undefined;
   let finalized = false;
   const runtime = createBrowserLiveRuntime({
-    manifestUrl: '/manifest.json',
     runtime: {
       reserveLive: async (input) => {
         signal = input;
@@ -326,7 +324,6 @@ function practice() {
   });
   const analyses: Promise<unknown>[] = [];
   const live = createBrowserLiveRuntime({
-    manifestUrl: '/manifest.json',
     runtime: scheduler,
     finalize: async (file) => {
       const jobId = crypto.randomUUID();

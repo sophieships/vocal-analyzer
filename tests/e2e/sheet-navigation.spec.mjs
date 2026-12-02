@@ -38,7 +38,9 @@ test('navigation closes stacked sheets once, cancels decisions and focuses the l
       window.openerFocuses += 1;
     });
   });
-  await expect(page.getByRole('dialog', { name: 'Download the analyzer once?' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Download the analyzer to this browser?' })
+  ).toBeVisible();
   await expect(page.locator('dialog[open]')).toHaveCount(4);
   await page.goBack();
   await expect(page).toHaveURL(/#recordings$/);

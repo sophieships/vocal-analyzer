@@ -97,8 +97,9 @@ export async function chooseFeminineReference(page) {
   }, from);
 }
 
-// Starting a Practice take is the first action that needs the runtime: it installs the release's
-// runtime package and leases it for the take. Needs a browser with a fake microphone.
+// Starts a Practice take with Feminine reference chosen and waits until it runs. The take needs no
+// runtime: its live analyzer is the application's WebAssembly core. Needs a browser with a fake
+// microphone.
 export async function startPracticeTake(page) {
   await chooseFeminineReference(page);
   await page.evaluate(() => {
@@ -107,12 +108,25 @@ export async function startPracticeTake(page) {
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  await agreeToRuntimeDownload(
-    page,
-    page
-      .getByRole('button', { name: 'Start', exact: true, disabled: true })
-      .or(page.getByRole('button', { name: 'Stop', exact: true }))
-  );
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+}
+
+// Once the take log holds two seconds (a take shorter than one second of audio is not kept), stops
+// the running Practice take and presses the recap's Save and analyze. Saving analyzes the take, so
+// on a device without the runtime Save first asks for the download; this agrees, and the take
+// saves once the download has finished.
+export async function stopAndSaveTake(page) {
+  await takeLogged(page);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page
+    .locator('.va-transport__actions')
+    .getByRole('button', { name: 'Save and analyze', exact: true })
+    .click();
+  const saved = page
+    .locator('#practice-view')
+    .getByRole('button', { name: 'Open in Recordings', exact: true });
+  await agreeToRuntimeDownload(page, saved);
+  await expect(saved).toBeVisible();
 }
 
 // Chooses `label` through one of Practice's choice chips, named `title` (the running header's
@@ -180,7 +194,7 @@ export const takeLogged = (page, seconds = 2) =>
 // `started` shows once the action went ahead without asking. True when it agreed.
 export async function agreeToRuntimeDownload(page, started, pressAgree = (agree) => agree.click()) {
   const agree = page
-    .getByRole('dialog', { name: 'Download the analyzer once?' })
+    .getByRole('dialog', { name: 'Download the analyzer to this browser?' })
     .getByRole('button', { name: 'Download and continue' });
   await expect(agree.or(started).filter({ visible: true }).first()).toBeVisible();
   if (!(await agree.isVisible())) return false;

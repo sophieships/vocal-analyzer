@@ -31,9 +31,8 @@ idle worker to the scheduler for the next operation; `release()` terminates it. 
 resumes queued work. Callers must release a lease in `finally`.
 
 A live session runs in the WebAssembly core (`rust/crates/vocal-core-wasm`, loaded through
-`web/vocal-core/vocal-core.ts`), not in Pyodide: a live start loads no Python runtime, and
-the `start` request's `manifestUrl` and `expectedApplicationSha256` go unused by the live
-handler. The worker loads the core once (`live-core.ts`) and reuses it for every take; each
+`web/vocal-core/vocal-core.ts`), not in Pyodide: a live start loads no Python runtime, so
+a take runs on a device that has not downloaded the analyzer. The worker loads the core once (`live-core.ts`) and reuses it for every take; each
 take is one session, created from the request's configuration, whose normalized
 configuration the worker echoes in `started` and whose `acceptPcmJson` answers each feed.
 A configuration or frame the core rejects answers `ENGINE_ERROR` with the Python
