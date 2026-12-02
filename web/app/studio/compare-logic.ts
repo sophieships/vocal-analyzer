@@ -1,7 +1,8 @@
-import type { SessionSummary } from '../application/generated';
 import type { Band, CompareSide, CompareModel } from './types';
 import * as M from './timeline-math';
-type ComparableSession = Pick<SessionSummary, 'method_versions' | 'headlines'>;
+
+type ComparableSession = Pick<CompareSide, 'method_versions' | 'headlines' | 'analysisSettings'>;
+const FORMANT_SETTINGS = ['max_formant_hz', 'optimize_formant_ceiling', 'formant_mode'] as const;
 /*
  * Pure logic for Studio's Compare: whether a headline's method changed between the
  * two takes, the headline values, the overlay preparation and the compare deep-link
@@ -12,15 +13,22 @@ type ComparableSession = Pick<SessionSummary, 'method_versions' | 'headlines'>;
  * Hz — never a 0-100 score), and expressiveness (ST).
  */
 
-// True when the two sessions measured a headline metric with different
-// method versions (resolved per headline by the server), so their values
-// are not directly comparable.
+// Compare the saved headline versions and any formant settings known for both readings.
 export function methodChanged(
   a: ComparableSession | null | undefined,
   b: ComparableSession | null | undefined,
   key: string
 ) {
-  return a?.method_versions?.[key] !== b?.method_versions?.[key];
+  if (a?.method_versions?.[key] !== b?.method_versions?.[key]) return true;
+  if (key !== 'formant_dispersion') return false;
+  return FORMANT_SETTINGS.some((setting) => {
+    const older = a?.analysisSettings?.[setting];
+    const newer = b?.analysisSettings?.[setting];
+    // A null ceiling records automatic selection. Other null settings are unspecified.
+    return setting === 'max_formant_hz'
+      ? older !== undefined && newer !== undefined && older !== newer
+      : older != null && newer != null && older !== newer;
+  });
 }
 
 // A session's headline scalar for one metric, or null when absent/NaN.
