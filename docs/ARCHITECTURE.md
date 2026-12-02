@@ -154,8 +154,8 @@ production and preview deployments ([docs/deploy/browser-site.md](deploy/browser
 - **Offline after one install.** The runtime is a hash-verified package installed with
   the user's consent and served offline by a service worker. The service worker does not
   run analysis, because browsers may terminate it.
-- **One acoustic worker.** Live preview takes priority; batch analysis waits until capture
-  stops. A second Pyodide instance would duplicate interpreter memory.
+- **One acoustic worker** avoids duplicating interpreter memory. Live capture waits for active
+  analysis and takes priority over queued analysis.
 - **Limits accepted:** analysis and live capture stop at 5 minutes, and device RAM and storage
   can set a lower bound; closing the tab can
   interrupt work; the shipped code and models are public; native-only features
