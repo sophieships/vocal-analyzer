@@ -1,6 +1,7 @@
 (async () => {
   try {
     const started = performance.now();
+    const { env } = await import('./ort.wasm.min.mjs');
     const base = new URL('runtime/pyodide/', self.location.href).href;
     const { loadPyodide } = await import(`${base}pyodide.mjs`);
     const py = await loadPyodide({ indexURL: base });
@@ -56,7 +57,7 @@
       status: 'complete',
       result: {
         fixtures: results,
-        onnxruntime: '1.24.3',
+        onnxruntime: env.versions.web,
         elapsed_ms: performance.now() - started,
         provider: 'wasm',
         threads: 1,
