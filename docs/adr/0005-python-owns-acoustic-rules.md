@@ -51,6 +51,9 @@ are rounding.
 4. Engine computations (pitch, formants, voice quality, per-vowel, presentation of a saved result) run
    in the Pyodide worker only. The UI thread never loads Pyodide.
 
+   [ADR 0012](0012-rust-estimator-core.md) supersedes this point for the live path. Its proposed
+   amendment covers the exercise list and its goal-profile rules.
+
 First PR: the `vtlCm` fix (uncapped, Python rounding) with the fixture and the `models/acoustics.py`
 consolidation. Second PR: the generator, routed through the catalog when a second constant set needs it.
 
