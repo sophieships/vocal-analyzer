@@ -127,6 +127,8 @@ node_modules/
 !web/app/application/schema.json
 
 !web/app/application/catalog.json
+# The browser bundle and speaker package builder share this runtime pin.
+!web/app/inference/speaker-runtime.json
 
 .contract-conformance/
 !tests/test_web/contract_conformance/pending.json

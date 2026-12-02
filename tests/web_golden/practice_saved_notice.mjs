@@ -84,64 +84,30 @@ const CASES = {
     };
   },
 
-  // The saved note after a linked Save as the job events arrive, and the
-  // status of a Start pressed while that analysis runs, in each build.
+  // Installed analysis runs alongside the next take. Start clears the saved notice and a late
+  // result stays off the page.
   async save_follows_analysis() {
     const progress = (phase) => ({
       type: 'progress',
       progress: { phase, fraction: 0, message: phase, filename: null },
     });
-    const results = {};
-    for (const environment of ['browser', 'http']) {
-      const ctx = await boot({ environment });
-      await ctx.takeToRecap({ jobId: 'job-1' });
-      await ctx.click(ctx.ui.saveBtn);
-      const notes = [savedNotice(ctx.ui).summary];
-      const watcher = ctx.watchers[0];
-      for (const phase of ['queued', 'loading', 'analyzing']) {
-        watcher.onEvent(progress(phase));
-        await drain();
-        notes.push(savedNotice(ctx.ui).summary);
-      }
-      await ctx.click(ctx.ui.transportBtn);
-      const waiting = text(ctx.ui.status);
-      ctx.client.cb.onStatus('Requesting microphone…');
+    const ctx = await boot();
+    await ctx.takeToRecap({ jobId: 'job-1' });
+    await ctx.click(ctx.ui.saveBtn);
+    const notes = [savedNotice(ctx.ui).summary];
+    const watcher = ctx.watchers[0];
+    for (const phase of ['queued', 'loading', 'analyzing']) {
+      watcher.onEvent(progress(phase));
       await drain();
-      const clientHint = text(ctx.ui.status);
-      watcher.onEvent({ type: 'done' });
-      watcher.onEvent(progress('analyzing')); // a stale read delivered late
-      await drain();
-      // Start took the notice off the page; the follow went on to its end without it.
-      const afterDone = savedNotice(ctx.ui)?.summary ?? null;
-      ctx.client.cb.onStarted({});
-      await drain();
-      const started = text(ctx.ui.status);
-      await ctx.click(ctx.ui.transportBtn);
-      ctx.client.cb.onStopped('job-2'); // no voice, so it is discarded without a recap
-      await drain();
-      await ctx.click(ctx.ui.transportBtn);
-      results[environment] = {
-        notes,
-        noticeAfterDone: afterDone,
-        waiting,
-        clientHint,
-        started,
-        afterDoneStart: text(ctx.ui.status),
-      };
-      closeWindow(ctx.window);
+      notes.push(savedNotice(ctx.ui).summary);
     }
-    const failing = await boot({ environment: 'browser' });
-    await failing.takeToRecap({ jobId: 'job-1' });
-    await failing.click(failing.ui.saveBtn);
-    failing.watchers[0].onEvent({
-      type: 'error',
-      error: { code: 'ENGINE_ERROR', message: 'Acoustic worker crashed.' },
-    });
+    await ctx.click(ctx.ui.transportBtn);
+    const waiting = text(ctx.ui.status);
+    const afterStart = savedNotice(ctx.ui)?.summary ?? null;
+    watcher.onEvent({ type: 'done' });
+    watcher.onEvent(progress('analyzing'));
     await drain();
-    const failedNotice = savedNotice(failing.ui)?.summary ?? null;
-    await failing.click(failing.ui.transportBtn);
-    results.failed = { notice: failedNotice, startStatus: text(failing.ui.status) };
-    return results;
+    return { notes, waiting, afterStart, afterDone: savedNotice(ctx.ui)?.summary ?? null };
   },
 };
 

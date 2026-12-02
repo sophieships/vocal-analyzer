@@ -47,6 +47,10 @@ output carry a top-level `provenance` object beside `analysis`:
   When that report's `analysis_method_version` is one string for all fields, the block gives every
   field path the analysis holds that version.
 - `analysis_settings`: the same dict the shells build today.
+  Amended 2026-12-02: Compare reads the stored formant settings beside the headline method
+  versions. It reads `provenance.analysis_settings`, or the report's top-level `analysis_settings`
+  when the report predates the block. A difference in a formant setting recorded in both readings
+  has the same effect on the resonance headline as a method version change (ADR 0013).
 - `input_sha256`: sha256 of the **bytes the user gave the app, before any conversion or trim**.
   Installed: computed in `submit_analysis_job_from_audio` from the file on disk when the job row is
   created, which covers uploads, live takes (the recorder's WAV is the input) and held submits; a rerun

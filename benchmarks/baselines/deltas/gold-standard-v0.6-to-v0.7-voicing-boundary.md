@@ -6,6 +6,8 @@
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`gold-standard`), 2026-09-19 at `0552a49e8` → 2026-09-22 at `d2eaf152d`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 49 | +0.00 | +0.00 | 0.00 |

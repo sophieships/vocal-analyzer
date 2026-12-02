@@ -229,6 +229,11 @@ for `pvqd-pt085-enss`, which differed between macOS and Linux before production 
 (`BASELINE_METRIC_EXEMPTIONS` in `src/vocal_analyzer/benchmark_reader/tolerances.py`). Run the
 affected full suites locally when reviewing a benchmark change; the merge gate is `CI success`.
 
+Keep hosted weekly corpus caches below 9 GB in total and each corpus at or below 3 GB.
+The weekly jobs save caches on `main`, share a cache key between corridor modes, and regenerate
+normalized audio on hosted runners. Run additional corpus studies on a maintainer machine.
+In a new worktree, run `make bench-cache-link` before the study command to reuse downloaded sources.
+
 ## Artifacts and baseline policy
 
 Every run writes `metadata.json`, `results.json`, `failures.json`, `comparison.json`
@@ -238,6 +243,14 @@ full aggregate analysis payload; benchmark classifications track only `pitch` an
 `voice_quality`, legacy `spectral_tilt`) is descriptive continuity data. The history log appends
 one JSON line per run: timestamp, git revision, branch, dirty state, environment, pass/warn/fail
 counts and artifact directory.
+
+When publishing a rerun, label each table with the script, corpus, run date and source commit,
+and link to a small JSON run manifest committed beside it. Reuse the script's run metadata
+format when available, remove private paths and host identifiers, and fill in any missing
+fields in the same file so it records the exact command, source commit, UTC timestamp, version
+and SHA-256 of each corpus, and machine class (OS and CPU architecture). For scripts without
+a metadata format, use `<report>-<run>.metadata.json` with `command`, `git.sha`, `timestamp`,
+`corpora` (`name`, `version`, `sha256`) and `environment.platform`.
 
 - Raw downloads, normalized audio, derived controls, local history, private manifests and private
   audio are never committed.

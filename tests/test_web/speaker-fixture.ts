@@ -10,6 +10,7 @@ import {
   SPEAKER_MODEL_FILE,
   SPEAKER_PACKAGE_ID,
   SPEAKER_RUNTIME_HASHES,
+  SPEAKER_RUNTIME_VERSION,
 } from '../../web/app/inference/speaker-identity';
 
 export const embedding = normalizeSpeakerEmbedding(
@@ -19,7 +20,10 @@ export const embedding = normalizeSpeakerEmbedding(
 export const manifest = {
   package_id: 'wespeaker_voxceleb_resnet34',
   version: SPEAKER_PACKAGE_ID.split('@')[1],
-  versions: { preprocessing: SPEAKER_IDENTITY.preprocessing_id, 'onnxruntime-web': '1.24.3' },
+  versions: {
+    preprocessing: SPEAKER_IDENTITY.preprocessing_id,
+    'onnxruntime-web': SPEAKER_RUNTIME_VERSION,
+  },
   assets: [
     { path: SPEAKER_MODEL_FILE, sha256: SPEAKER_IDENTITY.artifact_sha256 },
     ...Object.entries(SPEAKER_RUNTIME_HASHES).map(([path, sha256]) => ({ path, sha256 })),

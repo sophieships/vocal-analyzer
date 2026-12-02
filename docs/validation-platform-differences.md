@@ -11,6 +11,8 @@ per-platform divergence that made the PVQD rated baseline fail on Linux. The pro
 rather than building its own Parselmouth wheel, so the native Mac CLI and server
 can show numbers that differ from Linux, Docker and the browser by up to:
 
+**Run unknown** — Native macOS arm64 versus x86_64 comparison (browser-parity fixtures). Numbers last changed on 2026-10-13 in `335da504`.
+
 | Output | Largest arm64 vs x86_64 difference |
 |---|---|
 | Serialized formant tracks | 15.6 Hz (CMU speech); 12.9 Hz with a fixed ceiling; 1.4 Hz at 48 kHz without preprocessing; 0.7 Hz on the noisy vowel |

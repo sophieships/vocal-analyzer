@@ -31,6 +31,8 @@ method mismatch on formant rows.
 Before: `main` at `e4256c4e`, from the corridor validation campaign. After: this
 bundle. Nine of the ten entries are identical apart from timestamps.
 
+**Runs** — `benchmarks.run` (sustained-vowel, corridor on), at `e4256c4e` (date unknown) → 2026-09-24 at `3c5b11dc`. Numbers last changed on 2026-09-24 in `e252f7a2`.
+
 | Entry | Ceiling before | F1 / F2 / F3 before (Hz) | Ceiling after | F1 / F2 / F3 after (Hz) |
 |---|---:|---|---:|---|
 | `spaa-male-u` | 6500 | 484.3 / 2641.2 / 2869.2 | 5250 | 376.2 / 800.0 / 2604.1 |
@@ -41,6 +43,8 @@ Male /e/ F2 (1756.9 Hz) is above male /u/ F2 (800.0 Hz), and female /e/ F2
 1000 Hz.
 
 ## Corridor off against corridor on in this bundle
+
+**Runs** — Baseline comparison from `benchmarks.run` (`sustained-vowel`), 2026-09-22 at `d2eaf152d` (corridor off) → 2026-09-24 at `3c5b11dcb` (corridor on).
 
 | Entry | Corridor-off ceiling | Corridor-off F1 / F2 / F3 (Hz) | Corridor-on ceiling | Corridor-on F1 / F2 / F3 (Hz) | Dispersion off → on (Hz) |
 |---|---:|---|---:|---|---|
@@ -66,6 +70,8 @@ comes from a 20.2 Hz dispersion change at the category boundary.
 Command: `uv run python -m benchmarks.run --suite gold-standard --subset all --corridor on`
 at `3c5b11dc`. The targets are exact at synthesis time; tolerances are the
 gold-standard manifest's (F1 120 Hz or 8 %, F2 180 Hz or 8 %, F3 220 Hz or 8 %).
+
+**Run** — `benchmarks.run` (gold-standard, corridor on) at `3c5b11dc` (run date unknown). Numbers last changed on 2026-09-24 in `e252f7a2`.
 
 | Anchor | Ceiling | F1 / F2 / F3 measured (Hz) | Target (Hz) | Signed error F1 / F2 / F3 (Hz) | Within tolerance |
 |---|---:|---|---|---|---|
@@ -95,6 +101,8 @@ gold-standard, the public-seed robustness subset and sustained-vowel.
 - The chosen ceiling changed on 2 of 66 entries.
 - KlattGrid synthetic anchors, summed |F1| + |F2| + |F3| error: 594.9 Hz before, 594.9 Hz after.
 
+**Runs** — `benchmarks.corridor_survey` (gold-standard, public-seed robustness and sustained-vowel) at `61a2edfd` → `3c5b11dc` (run dates unknown). Numbers last changed on 2026-09-24 in `e252f7a2`.
+
 | Suite | Entry | Ceiling | F1 / F2 / F3 before (Hz) | F1 / F2 / F3 after (Hz) |
 |---|---|---|---|---|
 | gold-standard | `gold-standard-spaa-male-u` | 6500 → 5250 | 484.3 / 2641.2 / 2869.2 | 376.2 / 800.0 / 2604.1 |
@@ -107,6 +115,8 @@ signed error for them.
 
 Run at `3c5b11dc` against the existing corridor-off baselines, which are not
 re-blessed here:
+
+**Runs** — `make bench-gold`, `make bench-robustness` and `make bench-compare SUITE=sustained-vowel` (corridor off) at `3c5b11dc` (run dates unknown). Numbers last changed on 2026-09-24 in `e252f7a2`.
 
 | Command | Baseline | Failures | Warnings |
 |---|---|---:|---:|
@@ -127,6 +137,8 @@ formants; the corridor validation campaign recorded the same two warnings.
 - Entries only in `sustained-vowel-corridor-on-v1`: 0
 
 ### Metric shifts
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`sustained-vowel`), 2026-09-22 at `d2eaf152d` (corridor off) → 2026-09-24 at `3c5b11dcb` (corridor on).
 
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
@@ -158,6 +170,8 @@ formants; the corridor validation campaign recorded the same two warnings.
 | `voice_quality.shimmer_local_percent` | 10 | +0.00 | +0.00 | 0.00 |
 
 ### Classification flips
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`sustained-vowel`), 2026-09-22 at `d2eaf152d` (corridor off) → 2026-09-24 at `3c5b11dcb` (corridor on).
 
 | entry_id | metric | from | to |
 |---|---|---|---|

@@ -22,6 +22,7 @@ import { freezeTake, seedRecap, seedRunning, start } from './practice/take-start
 import { takeBusy, takeState, type TakeInterruption } from './practice/take-machine';
 import {
   clearSessionPanel,
+  confirmPracticeDownload,
   persistExposure,
   segmentAction,
   setStartLabel,
@@ -133,7 +134,13 @@ const run: TakeRun = {
   recapAudioArtifact: null,
   recapLock: null,
 };
-const savedFollow = { ui, unit: () => state.resonanceUnit, away: () => !isActive() };
+const savedFollow = {
+  ui,
+  unit: () => state.resonanceUnit,
+  away: () => !isActive(),
+  syncTransport: () => syncTransport(surface),
+  runtimeAgreed: (signal: AbortSignal) => confirmPracticeDownload(ui, signal),
+};
 const decision = createRecapDecision({
   state,
   ui,

@@ -52,11 +52,6 @@ test.describe('phone layout of every route', () => {
   test.afterAll(async () => {
     await server?.close();
   });
-  // A take hears a steady 200 Hz tone, so it records and its recap offers Save.
-  test.beforeEach(async ({ context }) => {
-    await playTone(context, [[200, 1]]);
-  });
-
   const HEIGHTS = { 375: 667, 390: 844 };
 
   const button = (page, name) => [
@@ -178,10 +173,24 @@ test.describe('phone layout of every route', () => {
       ],
     },
     {
+      name: 'Practice waiting for voice',
+      shell: 'running',
+      textSizes: [100, 125, 200],
+      microphoneHz: 0,
+      async open(page) {
+        await openPracticeTake(page);
+        await expect(page.getByText('Ready when you are', { exact: true })).toBeVisible();
+      },
+      actions: (page) => [button(page, 'Stop'), button(page, 'Explain pitch')],
+    },
+    {
       name: 'Practice running',
       shell: 'running',
       textSizes: [100, 125, 200],
-      open: openPracticeTake,
+      async open(page) {
+        await openPracticeTake(page);
+        await expect(page.locator('.va-gauge[data-metric="pitch"] .lg-value')).toBeVisible();
+      },
       actions: (page) => [button(page, 'Stop')],
     },
     {
@@ -263,7 +272,12 @@ test.describe('phone layout of every route', () => {
         test.describe(() => {
           test.use({ colorScheme, viewport: { width, height: HEIGHTS[width] } });
 
-          test(`${route.name} at ${width} px in the ${colorScheme} theme`, async ({ page }) => {
+          test(`${route.name} at ${width} px in the ${colorScheme} theme`, async ({
+            context,
+            page,
+          }) => {
+            // Hold the microphone at silence or a steady pitch throughout the layout and Tab checks.
+            await playTone(context, [[route.microphoneHz ?? 200, 1]]);
             await skipWithoutFileSystem(page, server.url);
             // Playwright's Firefox does not carry the emulated color scheme into this release's
             // cross-origin isolated pages, so the theme is also chosen as the theme toggle does.

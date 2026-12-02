@@ -18,7 +18,7 @@ Each measurement below shows the same text as its **?** button on the reading's 
 - **[Guide, Glance and Blind](/docs/practice#guide-glance-and-blind)**: Practice's feedback modes, which show the gauges, dim them or hide them so you practice by ear.
 - **[Hz](/docs/pitch)**: hertz, cycles per second, the unit for pitch, formants and formant dispersion.
 - **[LTAS](/docs/spectral#what-you-see)**: the long-term average spectrum, the spectrum of the whole recording averaged together, pauses included.
-- **[Method changed](/docs/progress#compare)**: shown in a comparison when the two recordings were measured with different versions of a method, so their difference is not meaningful.
+- **[Method changed](/docs/progress#compare)**: shown in Compare when a measurement's version differs or when resonance was measured with different formant settings.
 - **[Not measured](/docs/first-result#not-measured)**: the measurements a recording couldn't give, with the reasons.
 - **[On the contour, On the target](/docs/practice-exercises)**: in the recap, the share of time your live pitch stayed close to a scored exercise's target line.
 - **[Profile](/docs/goal#choose-a-profile)**: the setting that picks your bands, one of the three reference profiles or **Tracking only**.

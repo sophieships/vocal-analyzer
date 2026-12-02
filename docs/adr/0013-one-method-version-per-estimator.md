@@ -4,10 +4,10 @@ Status: accepted, 2026-11-22. Deciders: the maintainer. Scenarios: S1, S2, S4, S
 
 ## Context
 
-A measurement's method version is the number Compare and the Progress trend read to decide whether two
-recordings can be compared: Compare shows "Method changed" when the strings differ
-(`web/app/studio/compare-logic.ts:18–19`) and the trend breaks its line on the same test
-(`web/app/progress/trend.ts:70`). Neither reads the settings in the provenance block (ADR 0004).
+A measurement's method version was the only input Compare and the Progress trend read to decide whether
+two recordings could be compared. Compare showed "Method changed" when the strings differed
+(`web/app/studio/compare-logic.ts:18–19`) and the trend broke its line on the same test
+(`web/app/progress/trend.ts:70`).
 
 Until this ADR, `analysis_method_versions` took three flags that the analysis computed from the recording:
 `ceiling_search_ran`, `reduced_order_search_ran` and `per_vowel_only`. Two analyses of different recordings
@@ -27,9 +27,9 @@ Classification of each flag from the code:
 | `reduced_order_search_ran` | the coarse winner of the original order has an F1–F3 bandwidth above `FORMANT_BANDWIDTH_LIMIT_HZ` | `engine/formant_analysis.py:236–240, 308` | data branch | Diagnostic `formants.reduced_order_search_ran` |
 | `per_vowel_only` | whole-recording formants absent and per-vowel present; `extract_formants` builds the whole-recording result in every mode except `per_vowel`, and that result is never None | `engine/formants.py:149–162, 233–239` | setting (`formant_mode`), which changes the quantity the flat `formants.f1_median`–`f3_median` aliases hold | Keeps a distinct flat-alias stamp, now derived from `formant_mode == "per_vowel"` (`engine/analyzer.py:387`). `formant_mode` is also in `analysis_settings` (`pipeline.py:408`) |
 
-ADR 0004 records the settings, but no comparison reads them, so a setting that changes what is computed
-needs its own stamp for Compare and the trend to notice it. ADR 0004's own prediction already expects
-"the ceiling-search values match the settings used" (`docs/adr/0004-provenance-stamp.md:184–185`).
+ADR 0004 records the settings used to produce each reading. A fixed formant ceiling can change
+whole-recording resonance under one method version, since the stamp identifies the estimator and
+does not encode the selected fixed ceiling.
 
 ## Decision
 
@@ -64,6 +64,13 @@ needs its own stamp for Compare and the trend to notice it. ADR 0004's own predi
    command-line comparison marks every changed field (`cli/display.py:446–449`). Re-analyze brings
    an old recording to the new stamps (`web/sessions_api.py:285`, `web/app/application/browser.ts:221`,
    `docs/user/en/faq.md:19`).
+
+   Amended 2026-12-02: Compare checks `max_formant_hz`, `optimize_formant_ceiling` and
+   `formant_mode` in the stored settings (ADR 0004) for the resonance headline. When both readings
+   record a setting and its values differ, Compare shows "Method changed" and offers Re-analyze in
+   place of the delta and older dot. A null ceiling means the analyzer chose it. A missing setting
+   leaves the method-version comparison in effect. Aligned vowel intervals feed the per-vowel
+   measurements, while Compare's resonance headline uses whole-recording dispersion.
 5. The PVQD perception model keeps an experimental rating for a recording that took the surplus-pole
    retry, now read from the diagnostic (`perception/pvqd_voice_quality.py:227–236`), because only 5
    rated recordings took it. A recording whose F4 came from the four-formant refit is rated
@@ -98,8 +105,8 @@ needs its own stamp for Compare and the trend to notice it. ADR 0004's own predi
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | + | + | 0 | + | + | + | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-S1 gains because, from the release on, "Method changed" appears exactly when the estimator differs, and
-stored values and stamps are untouched; the cost is one break at the release for the fields in point 4.
+S1 gains because Compare detects version changes and differences in stored formant settings while
+preserving stored values and stamps. The version changes in point 4 add one break at the release.
 S2 gains because the branch is now readable on the result instead of being inferred from a number. S4
 gains because a branch decided by a floating-point comparison can differ between runtimes on the same
 input; the stamp no longer can. S5 and S6 gain from one rule and one map: a method change edits one
@@ -126,8 +133,8 @@ mismatch, as it does for every method change.
 
 ## Assumptions
 
-Compare and the trend remain the only readers that decide comparability, and both read stamps only. The
-search with its retry and fallback is deterministic for a given input and settings.
+The Progress trend and command-line comparison still use method versions. The search with its retry
+and fallback is deterministic for a given input and settings.
 
 ## Falsifiable prediction
 
@@ -138,6 +145,9 @@ forced to every combination under one config give identical stamp maps
 (`tests/test_engine/test_analyzer_method_versions.py:17`). If the retrain refuses mixed versions, a data
 branch still changes a stamp. Result, 22 Nov 2026: the retrain on 296 recordings succeeded and lists
 those five.
+
+Two readings with the same resonance method version and different stored fixed ceilings show
+"Method changed" on the resonance row in Compare. Pitch remains comparable when its version matches.
 
 ## Revisit trigger
 

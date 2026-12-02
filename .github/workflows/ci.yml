@@ -136,11 +136,9 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.5"
-      # uv builds the Rust binding, a dependency of the package, from rust/.
-      - name: Install the pinned Rust toolchain
-        run: scripts/ci_rust_toolchain.sh
-      - run: uv sync --dev --group docs --python 3.11
-      - run: uv run pytest -q tests/test_web/test_docs_content.py
+      # The docs tests render Markdown and check links without loading the analyzer.
+      - run: uv sync --dev --group docs --python 3.11 --no-install-package vocal-analyzer-core
+      - run: uv run --no-sync pytest -q tests/test_docs_content.py
       - run: shellcheck scripts/*.sh
 
   lint-and-test:
