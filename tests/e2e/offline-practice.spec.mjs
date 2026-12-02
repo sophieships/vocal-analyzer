@@ -10,6 +10,7 @@ import {
   openInstalledApplication,
   site,
   startPracticeTake,
+  stopAndSaveTake,
   takeLogged,
 } from './releases.mjs';
 
@@ -34,10 +35,11 @@ test('after the runtime is installed, Practice live capture starts with the netw
   const server = await site({ dir });
   try {
     await openInstalledApplication(page, server.url);
-    // The first take installs the runtime package. It records past one second whatever the
-    // runner's load, so it is always kept and then discarded.
+    // Saving the first take installs the runtime package. It records past one second whatever the
+    // runner's load, so it is always kept. Saving it removes it from the take log, from which the
+    // second take's length is read.
     await startPracticeTake(page);
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    await stopAndSaveTake(page);
     await expect
       .poll(() =>
         page.evaluate(
@@ -47,13 +49,6 @@ test('after the runtime is installed, Practice live capture starts with the netw
         )
       )
       .toBe(true);
-    await takeLogged(page);
-    await page.getByRole('button', { name: 'Stop' }).click();
-    await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
-    await page.getByRole('button', { name: 'Discard', exact: true }).click();
-    await page.getByRole('button', { name: 'Discard the take', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
-    // The second take's length is read from the take log, so the first take's log must be gone.
     await expect.poll(() => loggedTakeSeconds(page)).toBe(0);
     await server.close();
     // The release's runtime on the network is unreachable: neither the closed server nor the HTTP

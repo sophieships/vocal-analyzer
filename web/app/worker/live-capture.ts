@@ -56,8 +56,6 @@ export function resolveLiveSettings(
 
 export interface BrowserLiveOptions {
   runtime: Pick<BrowserAnalysisRuntime, 'reserveLive'>;
-  manifestUrl: string;
-  expectedApplicationSha256?: string;
   finalize(
     file: File,
     settings: AnalysisSettings,
@@ -365,8 +363,6 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
             id,
             type: 'start',
             config,
-            manifestUrl: options.manifestUrl,
-            expectedApplicationSha256: options.expectedApplicationSha256,
           });
         })
         .catch(fail);

@@ -48,7 +48,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 | No voice | Try again |
 | Microphone lost | Review the take |
 | Server refused | Open Settings (in the notice); Start is disabled until fixed |
-| Download consent | Download and continue (the take starts once the download finishes, System states §4) |
+| Download consent | Download and continue (asked by Save; the take is saved once the download finishes, System states §4) |
 | Between stages | Start stage N circle |
 | Session complete | Free practice circle; See it in Recordings is secondary |
 
@@ -87,6 +87,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Listen and rate
   - Numbers shown
   - Discard, asking first
+  - Save, asking for the analyzer download (browser build)
   - Saved, with the take's notice (Analyzing your take, then The full reading is ready)
   - No voiced audio
 - **Interruptions:**
@@ -94,7 +95,6 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Microphone disconnected
   - Server refused (installed build)
   - Live analysis stopped (installed build)
-  - Analyzer download consent (browser build)
 - **Desktop:**
   - Idle
   - Denied
@@ -116,48 +116,4 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 
 ## Open for implementation
 
-- The near margin on the live gauge is served by the analyzer per metric, never a client constant. The prototype uses 12 Hz as a stand-in.
-- Resolved, then superseded: the tab bar's center circle read Practice elsewhere and Start on Practice (System states §5, shipped with the redesigned app shell); since 29 Oct 2026 the tab bar has four plain links and Start is in Practice's transport at every width (decision 7).
-- Shipped with Idle and Running, where the canvas left room:
-  - The target line states the pitch band, so it shows while the Metric chip includes pitch; Resonance alone hides it.
-  - The phone transport stays docked from Start until the recap resolves.
-  - The Mic picker names the microphone once the browser shares device names, after the first take's permission.
-- Shipped with the microphone and interruptions:
-  - While the browser has not decided, Start opens the browser's own prompt at once, with the "Waiting for your browser" notice (System states §4); a site that may already use the microphone starts at once.
-  - With permission, the Mic picker lists the inputs when there are two or more, and remembers the choice in this browser. The input level under it runs only at Idle, while Practice is the page on screen; a take, its finish and its decision release it.
-  - Denied and No microphone put the recovery page in the gauge's place; the circle reads Try again and starts the take once the browser allows it. The denied steps follow this browser, with Steps for another browser to pick Chrome or Edge, Firefox or Safari.
-  - A take that ends without Stop keeps its audio: the notice (a Warning for a hidden tab, an Error otherwise) has Review the take and Discard, and the gauge stays dimmed behind it. Review the take opens the recap. On phones the action bar holds the same two buttons in the tab bar's place, and the notice's own buttons are hidden.
-  - A take with no voiced frame is discarded and ends in the Warning "No voice was heard in this take", with Back to exercises (quiet); the circle reads Try again. A take that ends without Stop before any voice ends the same way.
-  - The take's player in the recovery notice waits for the recap work (P3); the notice keeps Download.
-  - One take ends once: Stop waits up to 120 s for the save, then the recap opens with "Final analysis did not finish. Check Recordings before recording again." A save that finishes while that recap is open, or after a failure the status line reported, gives the recap its player and "Not saved yet." A take whose startup reaches a hidden tab, or whose page is left, ends as "Practice take canceled." with no recap.
-- Shipped with the recap, rebuilt on the frames on 31 Oct 2026 (PR 4b): Practice screens §Recap.
-- Shipped with the running extras:
-  - The number's rate (decision 3) is set in the live gauge for both metrics. The feed still smooths pitch over 150 ms, so the number of a moving voice changes about three times a second.
-  - Peek: a "Hold to peek" button (eye icon, 44 px tall) sits under the dimmed gauge while a take runs in Glance. Pressing and holding the button or the gauge peeks until the press ends; hovering peeks only with a mouse, because a touch leaves hover set after the finger lifts. Holding Space peeks, including on the focused peek button; Space on any other focused control keeps its own meaning.
-  - Landscape (decision 9) applies to a landscape screen at most 500 px tall while a take runs. The readout strip's number is 48 px, the plot fills the height the strip and foot leave, and the transport rail is 104 px wide. The Feedback and Metric controls, the aside and Glance's caption are hidden; the peek button stays. Both gauges keep two thirds and one third.
-- Shipped with the target provenance:
-  - For a pitch exercise the aside names your band ("Your band", the take's frozen band during a take and its recap, "No band" on tracking only) above "This exercise's target" and its anchor. The aside starts at the stage's top on desktop and is as tall as its content.
-- Shipped with the target decision:
-  - A Constant pitch or Chant take with a saved or recording-derived anchor shows the TargetDecision above the action bar from Stop. Before the rating it reads "Saving can move the next take's target." with Keep today's target (Secondary, Dense) for every outcome; kept, it reads "The next take keeps today's target." Save then writes no step.
-  - With the numbers, StepResults give each step's median offset, the spread of the middle half, the share within tolerance and the scored voicing, and the TargetDecision names the next take's target: steps up or down when you save, stays (with the reason), kept, or not moved after a goal or anchor change during the take.
-  - With the default 180 Hz anchor nothing shows before the rating; after it, the decision offers the measured pitch as the starting target, or Keep the default 180 Hz, which reads "Next take: target stays at 180 Hz (you kept the default)."
-  - A press that replaces the pressed button moves focus to the decision's line.
-- Shipped with the exercise content in the redesigned frame:
-  - Resonance target's vowel chains sit in the aside: Vowel is a Select, because six vowels are more than a Segmented holds; Chain is a Segmented; Less complex and More complex are Secondary Dense buttons. The step's text sits above the gauges.
-  - The contour strip under the gauges draws the target in a neutral and the trace in the exercise metric's hue, and reads "on contour N%" while the take runs.
-  - The resonance snapshot's Snapshot, Pin matching take, Pin another take (exploration) and Clear are Secondary Dense buttons.
-  - In the aside's target block, Use my recordings and Retry are Quiet buttons.
-- Shipped with the guided session header:
-  - The session header sits above the exercise picker: the Stepper, then a title and a caption. Between takes they read "Today's session" and "1 of 3 done", and "All 3 stages done" with no stage current once every stage is done. While a take runs they read "1 of 3: Warmup, straw hum" and "Warmup, 0:48 of 2:00", the take's clock from its first voiced frame against the stage's length.
-  - The plan is warmup, drill and carryover. The exercise picker offers "Phrase, read a line" in free practice.
-  - "Phrase, read a line" shows one sentence from the selected Reading passage above the gauges or in place of the Blind card. Previous and Next wrap through the passage before and during a take. A saved take stores the passage identity frozen at Start and the sentences in the order they first appeared during capture.
-  - Pitch stair shows its syllables above the contour in time order, staggered by pitch level. Each syllable includes its level in the accessible text. The phrase changes with each contour loop.
-  - On a phone the header moves into the Running header while a take runs, in place of the exercise label and the Feedback chip. On a desktop it stays in the page; the canvas's desktop Running header waits for a header slot on desktop.
-  - The whole header is one button that opens the session sheet: the plan's title, "Today's session, 3 stages, about 7 minutes", the stages (each with its kind and length; a done stage has a neutral check and reads "Saved", the current one reads "Now"), Feedback and "Switch to free practice". Choosing a stage makes it the active one; the sheet's stages replace the old previous and next arrows.
-  - The sheet's Feedback is the one mode Practice remembers for every exercise; a carryover stage shows the locked "Blind for this stage" chip in its place and under the header.
-  - The sheet's stage buttons wait until the take is saved or discarded. While a take runs, "Switch to free practice" stops capture and opens the take's recap. Saving credits the stage, and either decision returns to free practice. While a take finishes or its recap is open, the switch is disabled.
-  - A goal chosen in Settings while a take runs or its recap waits keeps the header and the picker on the take's plan and exercise. Its own plan replaces today's once the take is saved or discarded, and starts in free practice with the entry button.
-  - Only Save advances; Discard keeps the stage. The session-complete screen that lists each stage as saved or discarded is not built yet.
-  - In free practice the entry is a Secondary Dense button under the picker: "Today's session is ready: Higher pitch", then "Today's session: Higher pitch, 1 of 3 done" once a stage is saved.
-  - The Stepper's segments follow the library's Stepper on every surface, first run included: done in ink, current in text.3, upcoming in surface.2.
-- Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
+What shipped with each slice, and what is still open, is in [Practice implementation](PRACTICE-IMPLEMENTATION.md).

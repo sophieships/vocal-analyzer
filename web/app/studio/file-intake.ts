@@ -3,7 +3,7 @@ import { application } from '../application/bootstrap';
 import { startAnalysisWithinCap } from '../application/audio-length';
 import { lengthCapAsk } from '../length-cap-notice';
 import { hasOpenSheet, onSheetOpen } from '../components/sheet';
-import { confirmRuntimeDownload } from '../runtime-consent';
+import { confirmRuntimeDownload, RuntimeDownloadSizeError } from '../runtime-consent';
 import { uploadQueue } from '../upload-queue';
 import type { FailedJob } from '../job-rows';
 import { displayName } from '../recordings-format';
@@ -84,7 +84,9 @@ export function studioIntake(host: IntakeHost) {
     try {
       return await confirmRuntimeDownload(place, signal, waitForPrompt);
     } catch (err) {
-      if (!signal?.aborted) notices.problem("Couldn't check the analyzer", errorMessage(err));
+      if (signal?.aborted) return false;
+      if (err instanceof RuntimeDownloadSizeError) notices.problem(err.message, '');
+      else notices.problem("Couldn't check the analyzer", errorMessage(err));
       return false;
     }
   }

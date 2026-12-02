@@ -21,7 +21,7 @@ Vocal Analyzer comes in two versions with the same Practice, Recordings and acou
 
 | | Browser version | Installed app |
 |---|---|---|
-| Setting up | Open the web page. Your first analysis asks to download the analyzer and shows its size; a new release downloads its update. | Install it on a computer, run its local server and open the page it serves. |
+| Setting up | Open the web page. Practice works at once; your first analysis asks to download the analyzer into the browser and shows its size, and a new release downloads only the parts that changed. | Install it on a computer, run its local server and open the page it serves. |
 | Where analysis runs | In your browser. Recordings are not uploaded. | On the computer that runs the server. A phone can use it over a private network. |
 | Where recordings are kept | In this browser, for this web address only | In a data folder on that computer |
 | Longest recording analyzed | 5 minutes | No length limit; uploads up to 500 MB |

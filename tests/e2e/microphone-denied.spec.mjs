@@ -3,7 +3,7 @@
 // (release-fixture.mjs). WebKit skips: Playwright's WebKit has no fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { deniedMicrophone } from './browsers.mjs';
-import { assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
+import { assembleRelease, loggedTakeSeconds, site } from './releases.mjs';
 
 test.use({ launchOptions: deniedMicrophone() });
 
@@ -20,8 +20,10 @@ test('Start shows the steps to allow it, records nothing and offers Try again', 
   browserName,
 }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
-  await page.goto(server.url);
-  await startPracticeTake(page);
+  await page.goto(`${server.url}#practice`);
+  const start = page.getByRole('button', { name: 'Start', exact: true });
+  await expect(start).toBeEnabled();
+  await start.click();
   const blocked = page
     .getByRole('status')
     .filter({ hasText: 'Your browser blocked the microphone' });

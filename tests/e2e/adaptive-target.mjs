@@ -11,8 +11,7 @@
 // - `seedHistory(page, file)`: saves the recordings of a backup file as the learner's history.
 // - `exportAndImport(page)`: exports a backup after the step and imports it where the step
 //   context can be read back; returns the preferences read there.
-// - `startTake(page, press)`: presses Start once the take can begin, agreeing to any download the
-//   take needs first.
+// - `startTake(page, press)`: presses Start once the take can begin.
 import { createHash } from 'node:crypto';
 import { test } from '@playwright/test';
 import { expect } from './releases.mjs';

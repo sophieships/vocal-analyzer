@@ -113,7 +113,6 @@ async function startChainTake(page, pin) {
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toBeDisabled();
   await takeLogged(page);
@@ -131,7 +130,10 @@ async function changeSelectionAndSave(page) {
   await expect(page.getByText('ee, chain 1, step 2 of 5', { exact: true })).toBeVisible();
   const offer = page.getByRole('region', { name: 'Unsaved recordings' });
   await offer.getByRole('button', { name: 'Save and analyze' }).click();
-  await expect(offer).toContainText('The take was saved');
+  // Saving analyzes the take, so on this device without the analyzer it asks first.
+  const saved = offer.getByText('The take was saved', { exact: true });
+  expect(await agreeToRuntimeDownload(page, saved)).toBe(true);
+  await expect(saved).toBeVisible();
 }
 
 test('a reload during capture recovers one record with the chain it started on', async ({

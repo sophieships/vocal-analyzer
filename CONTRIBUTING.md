@@ -130,6 +130,9 @@ at the commit `.repo-gates.toml` pins:
 - **Architecture metrics.** `make metrics-ratchet` fails when a metric in
   `scripts/metrics-baseline.json` (import cycles, duplicated code, unused code, files over
   the cap, mutation scores) gets worse.
+- **Practice migration.** `make check-exercise-migration` rejects new callers of the Python
+  rules moving to Rust. Delete the corresponding allowlist rows and lower the metric when
+  you move callers.
 
 A pull request that loosens one of these limits says what it loosens and why, and a
 maintainer labels it `ratchet-loosen` after reading the diff.

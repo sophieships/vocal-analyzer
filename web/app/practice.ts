@@ -123,6 +123,8 @@ const state: PracticeState = {
 };
 // DOM handles created in build()
 const ui = {} as PracticeUI;
+let consentRoute = new AbortController();
+const consentSignal = () => consentRoute.signal;
 const run: TakeRun = {
   takeWriter: null,
   takePractice: {},
@@ -159,6 +161,15 @@ const decision = createRecapDecision({
     void loadPracticeRecords(state);
   },
   watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name),
+  consentSignal,
+  // An exercise list built from saved recordings waits for the analyzer, so it loads once the
+  // download Save asked for has brought it.
+  analyzerAgreed: async (signal) => {
+    if (await runtimeUsableWithoutAsking()) return true;
+    const agreed = await confirmPracticeDownload(ui, signal);
+    if (agreed) void library.loadExercises();
+    return agreed;
+  },
 });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({
@@ -206,6 +217,7 @@ const surface: PracticeSurface = {
   fading,
   library,
   decision,
+  consentSignal,
   setStatus,
 };
 
@@ -370,6 +382,8 @@ window.addEventListener('hashchange', function () {
     activate();
     return;
   }
+  consentRoute.abort();
+  consentRoute = new AbortController();
   // Navigating away mid-take used to leave the microphone hot with no
   // visible transport anywhere (the sticky bar lives inside this view).
   // Stop the take instead: the server finalizes the audio into a held job

@@ -120,7 +120,8 @@ export async function openBrowserContext(
   showReleaseLinks(releaseLinks, release);
   const packages = new PackageInstaller();
   let engine: BrowserAnalysisRuntime | undefined;
-  // The runtime the acoustic worker loaded; live capture and speaker jobs load the same one.
+  // The runtime the acoustic worker loads for analyses and speaker jobs, set by the first lease of
+  // the installed analyzer. Live takes run on the live core the page ships with and need none.
   let engineIdentity: { manifestUrl: string; expectedApplicationSha256: string } | undefined;
   let registered: Promise<unknown> | undefined;
   let pruned = false;
@@ -159,9 +160,29 @@ export async function openBrowserContext(
     }
     return lease;
   }
-  // The runtime package lease is held for one operation (or one live capture), so the package
-  // can be removed or replaced while the application is idle. The acoustic worker keeps the
-  // runtime it has already loaded and verified.
+  const runtimeIdentity = () => {
+    if (!engineIdentity)
+      throw new ApplicationError('RUNTIME_UNAVAILABLE', 'The analyzer is not loaded.');
+    return engineIdentity;
+  };
+  // One acoustic worker runs live takes, analyses and speaker jobs, one at a time. It reads the
+  // runtime identity only when it posts an analysis, which a lease of the analyzer precedes.
+  function acousticEngine(): BrowserAnalysisRuntime {
+    if (disposed) throw closed();
+    engine ??= new BrowserAnalysisRuntime({
+      get manifestUrl() {
+        return runtimeIdentity().manifestUrl;
+      },
+      get expectedApplicationSha256() {
+        return runtimeIdentity().expectedApplicationSha256;
+      },
+      onPackageFailure: runtimeRejected,
+    });
+    return engine;
+  }
+  // The runtime package lease is held for one analysis or speaker job, so the package can be
+  // removed or replaced while the application is idle or a live take runs. The acoustic worker
+  // keeps the runtime it has already loaded and verified.
   async function leaseRuntime(): Promise<{ lease: PackageLease; engine: BrowserAnalysisRuntime }> {
     if (disposed) throw closed();
     registered ??= registerPackageWorker().catch((error) => {
@@ -173,24 +194,18 @@ export async function openBrowserContext(
     try {
       if (!('application' in lease.manifest))
         throw new ApplicationError('RELEASE_INVALID', 'The selected download is not the analyzer.');
-      if (disposed) throw closed();
-      if (!engine) {
-        engineIdentity = {
-          manifestUrl: lease.manifestUrl,
-          expectedApplicationSha256: lease.manifest.application.sha256,
-        };
-        engine = new BrowserAnalysisRuntime({
-          ...engineIdentity,
-          onPackageFailure: runtimeRejected,
-        });
-      }
+      engineIdentity ??= {
+        manifestUrl: lease.manifestUrl,
+        expectedApplicationSha256: lease.manifest.application.sha256,
+      };
+      const runtime = acousticEngine();
       if (!pruned) {
         pruned = true;
         void packages
           .removeUnusedRuntimes(release.runtimeId)
           .catch((error) => console.warn('Removing old analyzers failed:', error));
       }
-      return { lease, engine };
+      return { lease, engine: runtime };
     } catch (error) {
       lease.release();
       throw error;
@@ -206,7 +221,8 @@ export async function openBrowserContext(
       lease.release();
     }
   }
-  async function reserveLive(signal?: AbortSignal): Promise<LiveLease> {
+  // Speaker jobs run Python in the acoustic worker, so their lease holds the analyzer.
+  async function reserveWithRuntime(signal?: AbortSignal): Promise<LiveLease> {
     const { lease, engine: runtime } = await leaseRuntime();
     try {
       const live = await runtime.reserveLive(signal);
@@ -222,15 +238,9 @@ export async function openBrowserContext(
       throw error;
     }
   }
-  // Read only after reserveLive resolves, which creates the engine.
-  const runtimeIdentity = () => {
-    if (!engineIdentity)
-      throw new ApplicationError('RUNTIME_UNAVAILABLE', 'The analyzer is not loaded.');
-    return engineIdentity;
-  };
   const speaker = new BrowserSpeakerInference({
     packages,
-    runtime: { reserveLive },
+    runtime: { reserveLive: reserveWithRuntime },
     get manifestUrl() {
       return runtimeIdentity().manifestUrl;
     },
@@ -269,14 +279,9 @@ export async function openBrowserContext(
         engine?.dispose();
       },
     },
+    // A live take needs no analyzer: Practice runs before the download, and Save asks for it.
     live: createBrowserLiveRuntime({
-      runtime: { reserveLive },
-      get manifestUrl() {
-        return runtimeIdentity().manifestUrl;
-      },
-      get expectedApplicationSha256() {
-        return runtimeIdentity().expectedApplicationSha256;
-      },
+      runtime: { reserveLive: async (signal) => acousticEngine().reserveLive(signal) },
       finalize,
       takes,
     }),

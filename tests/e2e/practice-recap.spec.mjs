@@ -4,7 +4,13 @@
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
 import { startInstalledApp } from './installed-app.mjs';
-import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
+import {
+  agreeToRuntimeDownload,
+  assembleRelease,
+  site,
+  startPracticeTake,
+  takeLogged,
+} from './releases.mjs';
 import { skipWithoutFileSystem, SPEECH_REPORT } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -108,6 +114,7 @@ for (const width of [390, 1280]) {
     const start = transport(page).getByRole('button', { name: 'Start', exact: true });
     const gaugeArea = page.locator('#practice-view .va-practice__panel');
     const analyzing = gaugeArea.getByRole('status').filter({ hasText: 'Analyzing your take' });
+    await agreeToRuntimeDownload(page, analyzing);
     await expect(analyzing).toBeVisible();
     await expect(pitch(page)).toBeHidden();
     await expect(start).toBeDisabled();

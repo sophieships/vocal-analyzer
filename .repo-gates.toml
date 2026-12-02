@@ -125,6 +125,14 @@ tool = "knip"
 cwd = "web"
 target = 0
 
+# The migration check requires one allowlist row per live site and rejects stale rows.
+[metrics.metric."practice.python_migration_sites"]
+tool = "pattern"
+paths = ["scripts/exercise_migration_sites.txt", "scripts/exercise_migration_test_sites.txt"]
+pattern = '''^[^\n\t]+\t'''
+count = "matches"
+target = 0
+
 [metrics.metric."web.shipped_token_reads"]
 tool = "pattern"
 paths = ["web/app", "web/ui-src", "src/vocal_analyzer/web/static"]

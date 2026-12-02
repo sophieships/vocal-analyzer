@@ -7,7 +7,8 @@ import { notice } from './components/notice';
 import { focusBeforeNoticeRemoval, openSheet } from './components/sheet';
 import type { InstallProgress } from './packages/installer';
 import { formatByteRange, formatBytes } from './packages/device-logic';
-import { el } from './shared/dom-helpers';
+import { isPackageQuotaExceeded } from './packages/errors';
+import { el, errorMessage } from './shared/dom-helpers';
 
 // The runtime size, read once for the questions on screen.
 let size: Promise<number> | null = null;
@@ -19,6 +20,18 @@ interface Pending {
   place: (notice: HTMLElement) => void;
 }
 let pending: Pending | null = null;
+
+export class RuntimeDownloadSizeError extends Error {
+  constructor(cause: unknown) {
+    super("Couldn't get the analyzer's download size. Try again.", { cause });
+  }
+}
+
+export function analyzerCheckError(error: unknown): string {
+  return error instanceof RuntimeDownloadSizeError
+    ? error.message
+    : "Couldn't check the analyzer: " + errorMessage(error);
+}
 
 /**
  * True when an action may use the analysis runtime without asking and without a download: the
@@ -50,9 +63,14 @@ export async function confirmRuntimeDownload(
   if (pending) return joined(pending, place);
   const operations = await device();
   if (signal?.aborted) return false;
-  size ??= operations.runtimeDownloadSize().finally(() => {
-    size = null;
-  });
+  size ??= operations
+    .runtimeDownloadSize()
+    .catch((error: unknown) => {
+      throw new RuntimeDownloadSizeError(error);
+    })
+    .finally(() => {
+      size = null;
+    });
   const bytes = await size;
   if (signal?.aborted) return false;
   if (bytes === 0) return true;
@@ -100,9 +118,10 @@ async function ask(
 // The same question on every surface: a bottom sheet on phones, a centered dialog from 640 px.
 // Resolves true for Download and continue.
 function consentSheet(bytes: number, opener: HTMLElement | null): Promise<boolean> {
-  const title = 'Download the analyzer once?';
-  // The consent shows only in the browser build, so it lists that build's facts.
-  const [privacy, kept] = browserPrivacyFacts().facts;
+  // "To this browser" keeps it apart from installing Vocal Analyzer on the computer.
+  const title = 'Download the analyzer to this browser?';
+  // The consent shows only in the browser build, so its Privacy fact is that build's.
+  const [privacy] = browserPrivacyFacts().facts;
   return new Promise((resolve) => {
     let yes = false;
     const agree = button({
@@ -124,10 +143,16 @@ function consentSheet(bytes: number, opener: HTMLElement | null): Promise<boolea
         el('h2', { class: 'va-sheet__title', text: title }),
         factList(
           [
-            { label: 'Size', text: formatBytes(bytes) + ', once' },
-            kept,
+            {
+              label: 'Size',
+              text: formatBytes(bytes) + '; updates download only the parts that change',
+            },
+            {
+              label: 'Kept',
+              text: "In this browser, for later visits and offline use, until this site's data is cleared",
+            },
             privacy,
-            { label: 'For', text: 'Measuring pitch, resonance and expressiveness' },
+            { label: 'For', text: 'Analyzing the takes you save and the files you add' },
           ],
           'va-card va-consent__facts'
         ),
@@ -185,7 +210,9 @@ function download(
             kind: 'error',
             title:
               'The download stopped at ' + formatByteRange(last.receivedBytes, last.totalBytes),
-            caption: 'Check the connection, then try again.',
+            caption: isPackageQuotaExceeded(error)
+              ? 'This browser has no room for the analyzer. Free some space, then try again.'
+              : 'Check the connection, then try again.',
             actions: [
               { label: 'Try again', onPress: attempt },
               {

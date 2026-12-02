@@ -83,7 +83,7 @@ export function privacyFacts(): PrivacyFacts {
   return factsFor(place());
 }
 
-/** The browser build's Privacy and Kept facts, which the analyzer download consent lists. */
+/** The browser build's Privacy and Kept facts; the analyzer download consent lists its Privacy fact. */
 export function browserPrivacyFacts(): PrivacyFacts {
   return factsFor('this browser');
 }
