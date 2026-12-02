@@ -2,6 +2,10 @@
 
 Compare is part of the Recordings reading. These decisions date to 4 Nov 2026.
 
+When the two recordings use different pitch-range methods, What moved shows
+a Method changed note explaining the percentile span and offers to re-analyze
+the recording measured with the older method.
+
 - Person picks both recordings (`#recordings/<older>/vs/<newer>`). The Figma App file has no Compare frame; this section is the spec.
 - Header: "Compare Oct 9 and Oct 15" (the recordings' names when both fall on one day), which takes the focus, and a Quiet Close from 640 px; on a phone the header's Back reads Library. Leaving Compare returns to the library with focus on Select (and, from 1024 px, the latest recording open in the rail).
 - Shared transport: the Player, and a segmented "Hear Oct 9 / Hear Oct 15" that keeps the relative position and keeps playing only if the recording was playing. The newer recording is chosen on open. On a phone the Player docks as the strip.

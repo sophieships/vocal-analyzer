@@ -114,12 +114,12 @@ def test_a_wide_profile_keeps_the_intonation_arc_scored() -> None:
 
 @pytest.mark.parametrize(
     ("timestamp_s", "target_hz"),
-    [(0.0, 120.0), (1.25, 150.0), (2.5, 180.0), (3.75, 225.0), (5.0, 270.0), (7.5, 180.0)],
+    [(1.0, 100.0), (1.85, 140.0), (3.5, 180.0), (5.0, 260.0), (7.5, 180.0), (9.9, 100.0)],
 )
 def test_wide_stair_scores_each_plateau_and_transition(
     timestamp_s: float, target_hz: float
 ) -> None:
-    stair = _library(120.0, 180.0, 270.0)["pitch-stair"]
+    stair = _library(100.0, 180.0, 260.0)["pitch-stair"]
 
     on_target = score_exercise_frame(stair, timestamp_s=timestamp_s, voiced=True, f0_hz=target_hz)
 

@@ -25,6 +25,7 @@ export interface PracticeHost {
   /** Reloads the exercise list; `keepPlan` keeps today's ladder. Resolves once the newest list is in place. */
   reloadExercises(keepPlan?: boolean): Promise<void>;
   applyFeedbackMode(): void;
+  moveSegment(action: 'previous' | 'next'): void;
 }
 export interface PracticeModule {
   id: string;
@@ -39,6 +40,7 @@ export interface PracticeModule {
   onRecordsLoaded?(records: PracticeState['practiceRecords'], state: PracticeState): void;
   /** Fires on a user change and on every library load, with the same exercise when it did not change. */
   onExerciseChange?(def: Exercise | null, state: PracticeState): void;
+  onSegmentChange?(state: PracticeState): void;
   onContourSetup?(
     def: Exercise | null,
     range: { min: number; max: number },
@@ -46,6 +48,7 @@ export interface PracticeModule {
     state: PracticeState
   ): void;
   onGaugeBuilt?(gauge: Gauge, def: GaugeDefinition, state: PracticeState): void;
+  hidesSequenceControls?(state: PracticeState): boolean;
   transportLocked?(state: PracticeState): boolean;
   /** Before the take context is made, so its fields are frozen with it and the take log stores them. */
   takeContext?(state: PracticeState): ModuleTakeFields;
@@ -161,6 +164,8 @@ export const registry = {
       .reduce<ModuleTakeFields>((fields, next) => Object.assign(fields, next), {}),
   transportLocked: (state: PracticeState) =>
     modules.some((module) => isolated(module, 'transportLocked', [state])),
+  hidesSequenceControls: (state: PracticeState) =>
+    modules.some((module) => isolated(module, 'hidesSequenceControls', [state])),
   /**
    * The host's save fields plus each module's others. Of two modules returning the same field the first
    * registered wins; the collision is logged.

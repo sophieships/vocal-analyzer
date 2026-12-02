@@ -20,6 +20,7 @@ from enum import StrEnum
 from typing import Final
 
 from vocal_analyzer.engine.constants import RECORDING_QUALITY_WARNING_OPENINGS
+from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
@@ -485,11 +486,6 @@ def build_metric_displays(
             )
         )
 
-    # F0 distribution summary (p5 / median / p95 + IQR). Added ahead of
-    # pitch_range so the more stable distribution view is the primary
-    # spread cue when it's available; raw pitch_range is kept as a
-    # secondary detail and moved to DETAIL when the percentile fields
-    # are present.
     has_percentile_stats = result.pitch.p5_hz is not None and result.pitch.p95_hz is not None
     if has_percentile_stats:
         iqr_part = f" (IQR {result.pitch.iqr_hz:.0f} Hz)" if result.pitch.iqr_hz is not None else ""
@@ -520,15 +516,16 @@ def build_metric_displays(
             )
         )
 
+    legacy_range = method_version(result.analysis_method_version, "pitch.range") == "1"
     displays.append(
         MetricDisplay(
             key="pitch_range",
-            label="Pitch Range",
+            label="Pitch Range (Min-Max)" if legacy_range else "Pitch Range (P5-P95)",
             category=(MetricCategory.DETAIL if has_percentile_stats else MetricCategory.SECONDARY),
             value=result.pitch.range,
             unit="Hz",
-            formatted_value=f"{result.pitch.min:.0f}-{result.pitch.max:.0f} Hz",
-            tooltip=TOOLTIPS["pitch_range"],
+            formatted_value=f"{result.pitch.range:.1f} Hz",
+            tooltip=TOOLTIPS["pitch_range_v1" if legacy_range else "pitch_range"],
         )
     )
 

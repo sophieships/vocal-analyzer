@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1-world-imposed-f0",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "fix/pitch-range-percentile",
+    "dirty": false,
+    "sha": "9e853c44fdb57e1721b513137bb44dc210bde526",
+    "short_sha": "9e853c44"
+  },
+  "subset": "all",
+  "suite": "world-resynth",
+  "timestamp": "2026-12-02T21:48:42.436481+00:00"
+}

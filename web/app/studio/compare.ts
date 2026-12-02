@@ -377,25 +377,30 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number) {
           read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
       }),
       changed
-        ? el('div', {
-            class: 'va-compare__method',
-            children: [
-              chip({ text: 'Method changed' }),
-              el('p', {
-                class: 'va-caption',
-                text: 'The two recordings were measured with different analysis versions or settings.',
-              }),
-              button({
-                label: 'Re-analyze ' + dateOf(model, 'a') + ' the same way',
-                kind: 'secondary',
-                dense: true,
-                onPress: () => model.onReanalyze?.(model.a.id),
-              }),
-            ],
-          })
+        ? methodNote(
+            model,
+            'a',
+            'The two recordings were measured with different analysis versions or settings.'
+          )
         : words
           ? delta(words)
           : null,
+    ],
+  });
+}
+
+function methodNote(model: CompareModel, take: TakeKey, text: string) {
+  return el('div', {
+    class: 'va-compare__method',
+    children: [
+      chip({ text: 'Method changed' }),
+      el('p', { class: 'va-caption', text }),
+      button({
+        label: 'Re-analyze ' + dateOf(model, take) + ' the same way',
+        kind: 'secondary',
+        dense: true,
+        onPress: () => model.onReanalyze?.(model[take].id),
+      }),
     ],
   });
 }
@@ -422,6 +427,13 @@ function movedSection(model: CompareModel) {
               text: 'These recordings share no measurement to compare.',
             }),
           ]),
+      C.methodChanged(model.a, model.b, 'pitch_range')
+        ? methodNote(
+            model,
+            model.a.method_versions?.pitch_range === '1' ? 'a' : 'b',
+            'Pitch range now measures the gap between the 5th and 95th percentiles of voiced pitch. The earlier method used the lowest and highest frames.'
+          )
+        : null,
     ],
   });
 }

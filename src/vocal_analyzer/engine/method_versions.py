@@ -1,6 +1,7 @@
 """Measurement definitions, independent of the serialized storage schema."""
 
 ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
+    "pitch.range": "2",
     "center_of_gravity_hz": "4",
     "spread_hz": "4",
     "skewness": "4",

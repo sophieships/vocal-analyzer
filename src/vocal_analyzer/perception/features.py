@@ -177,7 +177,8 @@ def export_feature_vector(result: AnalysisResult) -> FeatureVector:
         result.pitch.min,
         result.pitch.max,
         result.pitch.std_dev,
-        result.pitch.range,
+        # The published model was trained on the span between the pitch extrema.
+        round(result.pitch.max - result.pitch.min, 1),
         result.pitch.percentage_voiced,
         result.pitch.std_dev_semitones,
         result.pitch.p5_hz,

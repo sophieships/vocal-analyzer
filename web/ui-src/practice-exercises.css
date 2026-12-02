@@ -70,6 +70,61 @@
     }
   }
 
+  .va-reading-passage:not([hidden]) {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-4);
+    border: 1px solid var(--va-line);
+    border-radius: 14px;
+    background: var(--surface-1);
+  }
+  .va-reading-passage h3 {
+    font: var(--text-label);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .va-reading-passage .va-caption {
+    font-size: 0.875rem;
+  }
+  .va-reading-passage__line {
+    font: var(--text-section);
+    font-size: 1.125rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .va-reading-passage__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .va-practice[data-fb="blind"] .va-practice__panel:has(.va-reading-passage:not([hidden])) .va-blind {
+    display: none;
+  }
+
+  /* Each syllable stays in its time slot. Stagger the levels without overlaying the plot. */
+  .va-stair-syllables:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: end;
+    list-style: none;
+    text-align: center;
+    font: var(--text-label);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .va-stair-syllables [data-level="high"] {
+    grid-row: 1;
+  }
+  .va-stair-syllables [data-level="mid"] {
+    grid-row: 2;
+  }
+  .va-stair-syllables [data-level="low"] {
+    grid-row: 3;
+  }
+
   /* The resonance snapshot under the resonance gauge: neutral, with no verdict color. */
   .va-snapshot {
     display: grid;
