@@ -58,9 +58,12 @@ shasum -a 256 web/browser-runtime/build-requirements.txt
 The script verifies downloaded source hashes before extracting them, uses a pinned
 Emsdk revision, applies Pyodide's SDK patches, and builds a single-threaded WASM
 side module. Praat's existing headless definitions preserve command registration.
-The small CMake patch excludes Unix pthread flags under Emscripten. Arithmetic
-remains double precision, with fast-math disabled and floating-point contraction
-disabled. The source archive includes the exact patch and binding replacement.
+The small CMake patch excludes Unix pthread flags under Emscripten. A second patch
+defines Praat's `longdouble` accumulator type as `double`: on wasm32 `long double` is
+a 128-bit type computed in software, and on Apple silicon, where the benchmark
+baselines are blessed, it is already 64-bit. Arithmetic is double precision, with
+fast-math disabled and floating-point contraction disabled. The source archive
+includes the exact patches and binding replacement.
 
 ## Distribution contract
 
