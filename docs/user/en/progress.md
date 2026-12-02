@@ -36,7 +36,7 @@ In **Recordings**, press **Select**, choose two recordings and press **Compare**
 - **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.
 - **What moved** shows pitch, resonance and expressiveness on a scale with your band: the solid dot is the newer recording, the pale dot the older one, and a line such as **20 Hz toward your band since Oct 9** says how far the newer recording moved.
 
-A metric that reads **Method changed** was measured with different versions of the analysis in the two recordings, so their difference is not meaningful. **Re-analyze Oct 9 the same way** measures the older recording again with the current version, and Compare opens again with the new result.
+**Method changed** appears when the readings use different versions of a measurement. It also appears for resonance when the readings record different formant settings, such as different fixed formant ceilings. **Re-analyze Oct 9 the same way** measures the older recording again with the current version and settings, and Compare opens again with the new reading.
 
 ## Hear the difference
 

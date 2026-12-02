@@ -356,7 +356,7 @@ assert.strictEqual(changed.querySelector('.va-delta'), null, 'no delta across me
 assert.strictEqual(changed.querySelector('.bs-dot--older'), null, 'no older dot across methods');
 assert.strictEqual(
   changed.querySelector('.va-compare__method p').textContent,
-  'The two recordings were measured with different versions of the analysis.'
+  'The two recordings were measured with different analysis versions or settings.'
 );
 assert.match(changed.textContent, /^Pitch.*Method changed/);
 [...changed.querySelectorAll('button')]

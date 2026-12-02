@@ -16,7 +16,7 @@ At a regular interval, for example once a week, with the same passage and setup 
 
 ### Why did a number change after an update?
 
-An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved result records which version of each method measured it. When two recordings were measured with different versions, **Compare** shows **Method changed** instead of a difference, and the **Progress** trend breaks the line ([The Progress trend](/docs/progress#the-progress-trend)). To compare an older recording with a new one, press **Re-analyze Oct 9 the same way** in Compare (with the older recording's date), or open the older recording and press **Re-analyze**. [What's new](/docs/whats-new) lists the changes.
+An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved reading records which version of each method measured it. When two recordings were measured with different versions, **Compare** shows **Method changed** instead of a difference, and the **Progress** trend breaks the line ([The Progress trend](/docs/progress#the-progress-trend)). Compare also shows **Method changed** for resonance when the readings record different formant settings. Press **Re-analyze Oct 9 the same way** in Compare (with the older recording's date), or open the older recording and press **Re-analyze**, to measure it again with the current version and settings. [What's new](/docs/whats-new) lists changes to measurement methods.
 
 ### Why do other tools give different numbers?
 

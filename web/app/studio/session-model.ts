@@ -23,6 +23,7 @@ export function sessionModel(
     title: recFormat.displayName(payload) || 'Recording',
     dateLabel: recFormat.dateLabel(payload && payload.timestamp),
     method_versions: result.method_versions,
+    analysisSettings: result.provenance?.analysis_settings ?? result.analysis_settings,
     durationSeconds: metricValue(result, 'duration_seconds'),
     headlines: sessionHeadlines(result),
     metrics: result.metrics || [],

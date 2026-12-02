@@ -34,6 +34,31 @@ assert.strictEqual(C.methodChanged(oldMethod, newMethod, 'f0'), false);
 assert.strictEqual(C.methodChanged(oldMethod, newMethod, 'formant_dispersion'), true);
 assert.strictEqual(C.methodChanged(newMethod, newMethod, 'formant_dispersion'), false);
 
+const automatic = {
+  ...newMethod,
+  analysisSettings: {max_formant_hz: null, optimize_formant_ceiling: false, formant_mode: 'both'},
+};
+for (const setting of [
+  {max_formant_hz: 4800},
+  {optimize_formant_ceiling: true},
+  {formant_mode: 'whole'},
+]) {
+  const stored = {...automatic, analysisSettings: {...automatic.analysisSettings, ...setting}};
+  assert.strictEqual(C.methodChanged(automatic, stored, 'formant_dispersion'), true);
+  assert.strictEqual(C.methodChanged(automatic, stored, 'f0'), false);
+}
+const fixed = {...automatic, analysisSettings: {max_formant_hz: 4800}};
+const otherFixed = {...automatic, analysisSettings: {max_formant_hz: 5000}};
+assert.strictEqual(C.methodChanged(fixed, otherFixed, 'formant_dispersion'), true);
+const sameFormants = {...automatic, analysisSettings: {
+  ...automatic.analysisSettings, alignment_backend: 'mfa', goal_profile: 'feminine_reference',
+}};
+assert.strictEqual(C.methodChanged(automatic, sameFormants, 'formant_dispersion'), false);
+assert.strictEqual(C.methodChanged(fixed, newMethod, 'formant_dispersion'), false);
+assert.strictEqual(C.methodChanged(automatic, {
+  ...newMethod, analysisSettings: {optimize_formant_ceiling: null},
+}, 'formant_dispersion'), false);
+
 
 // ── parseCompareArg / compareArg: the deep-link grammar ──────────────────────
 assert.deepStrictEqual(C.parseCompareArg('sess-a/vs/sess-b'), { aId: 'sess-a', bId: 'sess-b' });

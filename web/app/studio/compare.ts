@@ -379,7 +379,7 @@ function movedRow(model: CompareModel, key: string) {
               chip({ text: 'Method changed' }),
               el('p', {
                 class: 'va-caption',
-                text: 'The two recordings were measured with different versions of the analysis.',
+                text: 'The two recordings were measured with different analysis versions or settings.',
               }),
               button({
                 label: 'Re-analyze ' + dateOf(model, 'a') + ' the same way',
