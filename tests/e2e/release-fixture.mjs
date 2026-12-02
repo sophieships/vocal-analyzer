@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { appendFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import speakerRuntime from '../../web/app/inference/speaker-runtime.json' with { type: 'json' };
 import { inventory, isDeploymentPath, localPath, readJson } from '../../web/deploy/release.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '../..');
@@ -272,7 +273,7 @@ export function speakerModelFixture() {
 // speaker worker loads, so the worker runs; otherwise each file is a few stand-in bytes.
 export async function writeSpeakerPackageFixture(
   directory,
-  { runnable = false, version = 'LM-7bb2f06e9df1-114537c08f23-ort1.24.3' } = {}
+  { runnable = false, version = `LM-7bb2f06e9df1-114537c08f23-ort${speakerRuntime.version}` } = {}
 ) {
   const ort = (name) => readFile(resolve(ROOT, 'node_modules/onnxruntime-web/dist', name));
   const contents = {
@@ -297,7 +298,7 @@ export async function writeSpeakerPackageFixture(
     kind: 'model',
     package_id: 'wespeaker_voxceleb_resnet34',
     version,
-    versions: { model: 'LM', 'onnxruntime-web': '1.24.3' },
+    versions: { model: 'LM', 'onnxruntime-web': speakerRuntime.version },
     assets,
     required_capabilities: ['webassembly', 'worker', 'crypto-subtle'],
   };
