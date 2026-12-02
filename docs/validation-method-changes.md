@@ -11,7 +11,10 @@ The evidence tiers themselves are in [validation.md](validation.md).
   223.0 Hz on Linux x86_64. The percentile spans are 107.1 and 107.6 Hz,
   respectively, a 0.47% difference relative to macOS and within the 5%
   tolerance. Formant dispersion is 1176.8 and 1173.9 Hz, respectively.
-  Compare flags saved readings made with different range methods.
+  Compare flags saved readings made with different range methods. The shipped
+  PVQD model's range feature still spans the pitch extrema. It now derives the
+  span from the saved endpoints, which can shift the feature by one 0.1 Hz
+  rounding step.
 
 - A plausible five-formant ceiling-search winner with a median F4 bandwidth above 900 Hz
   and a median F5 bandwidth of at most 600 Hz, whose F4 sits within 850 Hz of F3
