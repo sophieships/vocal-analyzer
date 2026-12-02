@@ -10,6 +10,7 @@ import { listRow, rowDelete, rowProgress, rowText } from './components/list-row'
 import { CHANNEL_DISPLAY } from './metric-channels';
 import * as J from './job-rows';
 import * as F from './recordings-format';
+import { setControlLocked } from './shared/control-lock';
 import { el } from './shared/dom-helpers';
 import * as L from './studio/studio-library-logic';
 import { uploadQueue, type UploadEntry } from './upload-queue';
@@ -226,6 +227,12 @@ export function patchJobRow(host: HTMLElement, jobId: string, ctx: RowContext) {
   return true;
 }
 
+export function setFailedRowLocked(row: HTMLElement, busy: boolean) {
+  for (const button of row.querySelectorAll('button')) {
+    setControlLocked(button, busy);
+  }
+}
+
 /**
  * A failed analysis in its row: Couldn't finish with the reason and Try again while it can help,
  * or Not analyzed with Analyze, and the trash; a file that never reached the server has no job to
@@ -234,7 +241,6 @@ export function patchJobRow(host: HTMLElement, jobId: string, ctx: RowContext) {
 export function failedRow(job: J.FailedJob, ctx: RowContext, dismiss?: () => void) {
   const name = F.displayName(job);
   const state = J.failedState(job);
-  const busy = !!ctx.busy[job.id];
   const cancelled = state === 'cancelled';
   const caption: Node[] = cancelled
     ? [document.createTextNode(J.stateLabel(state))]
@@ -248,10 +254,7 @@ export function failedRow(job: J.FailedJob, ctx: RowContext, dismiss?: () => voi
           label: cancelled ? 'Analyze' : J.TRY_AGAIN,
           kind: cancelled ? 'quiet' : 'secondary',
           dense: true,
-          disabled: busy,
-          onPress: () => {
-            if (!ctx.busy[job.id]) ctx.onRetry?.(job.id);
-          },
+          onPress: () => ctx.onRetry?.(job.id),
         })
       : null;
   retry?.setAttribute('aria-label', (cancelled ? 'Analyze ' : J.TRY_AGAIN + ' ') + name);
@@ -259,16 +262,17 @@ export function failedRow(job: J.FailedJob, ctx: RowContext, dismiss?: () => voi
   const end = dismiss
     ? button({ label: 'Dismiss', kind: 'quiet', dense: true, onPress: dismiss })
     : trash(name, (opener) => {
-        if (!ctx.busy[job.id]) ctx.onDelete(job.id, { errored: true, opener });
+        ctx.onDelete(job.id, { errored: true, opener });
       });
   if (dismiss) end.setAttribute('aria-label', 'Dismiss ' + name);
   end.classList.add('va-row__end');
-  if (busy) end.setAttribute('disabled', '');
-  return listRow(state, { 'data-errored-id': job.id }, [
+  const row = listRow(state, { 'data-errored-id': job.id }, [
     el('div', { class: 'va-row__main', children: rowText(name, caption) }),
     ctx.selecting ? null : retry,
     ctx.selecting ? null : end,
   ]);
+  setFailedRowLocked(row, !!ctx.busy[job.id]);
+  return row;
 }
 
 /** The page's failed uploads and analyses that the loaded errored list does not carry yet. */

@@ -9,6 +9,7 @@ import type { PracticeRecordCreate2 } from '../application/generated';
 import { authErrorMessage } from '../shared/auth-fetch';
 import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
+import { setControlLocked } from '../shared/control-lock';
 import { errorMessage } from '../shared/dom-helpers';
 import { exerciseName } from '../recordings-format';
 import type { TakeWriter } from '../application/take-log';
@@ -76,14 +77,15 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // A fresh recap: no rating, Save Secondary, and `render` to build the numbers on reveal.
   function resetRatingGate(render: () => void) {
     saveClosed = false;
+    lockRecapDecision(false);
     setButtonKind(ui.saveBtn, 'secondary');
     rating.reset(render);
   }
 
   function lockRecapDecision(locked: boolean) {
     deciding = locked;
-    ui.discardBtn.disabled = locked;
-    ui.saveBtn.disabled = locked || saveClosed;
+    setControlLocked(ui.discardBtn, locked);
+    setControlLocked(ui.saveBtn, locked || saveClosed);
   }
 
   // A 409 means the store holds a different body under this take's record id. When the record

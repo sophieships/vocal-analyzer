@@ -108,6 +108,7 @@ def test_a_failed_read_offers_retry_which_fills_the_card_in_place(cards) -> None
         "failed": {"text": "Couldn't load the take's resonance.", "buttons": ["Retry"]},
     }
     assert case["retryDisabled"] is True
+    assert case["retryFocused"] is True
     assert case["filled"]["resonance"] == _resonance(
         "1180 Hz", "The middle value over 2:21 of your voice.", False
     )

@@ -282,7 +282,7 @@ for (const terminal of ['reject', 'stopped', 'discarded', 'digest'])
     await drain();
     if (id) assert.equal(await storedTake(c.window, id), undefined);
     assert.equal(c.hooks.take().kind, 'closed');
-    assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'false');
+    assert.notEqual(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
     assert.equal(c.hooks.ui.transportBtn.textContent, 'Start');
   });
 

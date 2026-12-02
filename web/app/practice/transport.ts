@@ -6,6 +6,7 @@ import { application } from '../application/bootstrap';
 import { placeSheetNotice } from '../components/sheet';
 import { prefs as P } from '../prefs';
 import { confirmRuntimeDownload } from '../runtime-consent';
+import { setControlLocked } from '../shared/control-lock';
 import { errorMessage } from '../shared/dom-helpers';
 import { shell } from '../shell';
 import { savedFeedbackMode } from './feedback-fading';
@@ -50,12 +51,10 @@ export function syncTransport(surface: PracticeSurface) {
     running = takeLive(state),
     deciding = recapPending(state);
   ui.transport.setRunning(running);
-  btn.setAttribute(
-    'aria-disabled',
-    String(
-      ['starting', 'stopping', 'recap'].includes(kind) ||
-        (!running && (savedAnalysisPending() || registry.transportLocked(state)))
-    )
+  setControlLocked(
+    btn,
+    ['starting', 'stopping', 'recap'].includes(kind) ||
+      (!running && (savedAnalysisPending() || registry.transportLocked(state)))
   );
   btn.title = deciding ? 'Save or discard the finished take first' : '';
   const live = running || kind === 'starting';

@@ -10,6 +10,7 @@ import { button } from '../components/button';
 import { segmented } from '../components/segmented';
 import { select } from '../components/select';
 import { prefs as P } from '../prefs';
+import { setControlLocked } from '../shared/control-lock';
 import { el, setAttr, setText } from '../shared/dom-helpers';
 import { chainSequences, currentChain, isChainId } from './chain-position';
 import { registerPracticeModule, type PracticeHost } from './registry';
@@ -183,8 +184,8 @@ function render() {
     node.disabled = off;
   });
   chains.hidden = !chainButtons.length;
-  less.disabled = off || position.step <= 1;
-  more.disabled = off || position.step >= sequence.segments.length;
+  setControlLocked(less, off || position.step <= 1);
+  setControlLocked(more, off || position.step >= sequence.segments.length);
   const segment = sequence.segments[position.step - 1];
   const words = [
     sequence.title +

@@ -189,7 +189,7 @@ export const SESSION_CASES = {
     const freePractice = () => ({
       exercise: text(ui.exerciseTitle),
       progress: text(ui.sessionEntryBtn),
-      ready: shown(ui.exerciseSelect) && !ui.transportBtn.disabled,
+      ready: shown(ui.exerciseSelect) && ui.transportBtn.getAttribute('aria-disabled') !== 'true',
       recap: shown(ui.recapPanel),
     });
     await ctx.click(ui.sessionEntryBtn);

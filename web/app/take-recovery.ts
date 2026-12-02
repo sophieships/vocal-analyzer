@@ -10,6 +10,7 @@ import { practiceTakeLog } from './practice-take-log';
 import { ApplicationError } from './application/contracts';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from './application/take-recovery';
 import type { InterruptedTake, TakeRecovery } from './application/take-recovery';
+import { setControlLocked } from './shared/control-lock';
 import { el, errorMessage, triggerDownload } from './shared/dom-helpers';
 import { button } from './components/button';
 import { notice } from './components/notice';
@@ -80,9 +81,7 @@ function takeRow(take: RecoverableTake, changed: () => void): HTMLElement {
   let downloaded = false;
   async function act(operation: () => Promise<string | null>) {
     const buttons = [...row.querySelectorAll('button')];
-    buttons.forEach((button) => {
-      button.disabled = true;
-    });
+    buttons.forEach((button) => setControlLocked(button, true));
     status.textContent = '';
     try {
       const message = await operation();
@@ -95,9 +94,7 @@ function takeRow(take: RecoverableTake, changed: () => void): HTMLElement {
         buttons.find((button) => button.textContent === 'Save and analyze')?.remove();
       }
     } finally {
-      buttons.forEach((button) => {
-        button.disabled = false;
-      });
+      buttons.forEach((button) => setControlLocked(button, false));
     }
   }
   const save = take.save;

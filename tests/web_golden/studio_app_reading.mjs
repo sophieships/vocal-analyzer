@@ -350,16 +350,28 @@ async function reanalyzeWaitsForAudio() {
   const { window, doc } = await boot(server, {}, 'recordings/s1');
   await drain();
   assert.deepStrictEqual(openSessions(doc), ['s1']);
-  assert.strictEqual(reanalyze(doc).disabled, true, 'disabled while the audio loads');
+  assert.strictEqual(
+    reanalyze(doc).getAttribute('aria-disabled'),
+    'true',
+    'disabled while the audio loads'
+  );
   held.open();
   await drain();
-  assert.strictEqual(reanalyze(doc).disabled, false, 'enabled once the audio attaches');
+  assert.notEqual(
+    reanalyze(doc).getAttribute('aria-disabled'),
+    'true',
+    'enabled once the audio attaches'
+  );
 
   answer = 500;
   await setHash(window, 'recordings/s2');
   await setHash(window, 'recordings/s1');
   assert.deepStrictEqual(openSessions(doc), ['s1']);
-  assert.strictEqual(reanalyze(doc).disabled, true, 'disabled when the audio fails');
+  assert.strictEqual(
+    reanalyze(doc).getAttribute('aria-disabled'),
+    'true',
+    'disabled when the audio fails'
+  );
 }
 
 // Hazard f: deleting s1 from the rail while it is re-analyzed closes its reading, and the

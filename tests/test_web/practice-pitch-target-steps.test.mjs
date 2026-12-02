@@ -109,6 +109,6 @@ test('Start stays locked while the step is being written', async (t) => {
   write.resolve();
   await drain();
   assert.equal(c.patches.length, 1);
-  assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'false');
+  assert.notEqual(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
   assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
 });

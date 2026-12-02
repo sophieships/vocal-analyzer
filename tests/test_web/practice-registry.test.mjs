@@ -191,7 +191,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   assert.equal(c.clients.length, 0);
   locked = false;
   hooks.syncTransport();
-  assert.equal(hooks.ui.transportBtn.getAttribute('aria-disabled'), 'false');
+  assert.notEqual(hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
 
   async function fullTake(id) {
     events.length = 0;
@@ -264,7 +264,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   c.saves.failNext = true;
   await c.click(hooks.ui.saveBtn);
   assert.deepEqual(events, []);
-  assert.equal(hooks.ui.saveBtn.disabled, false);
+  assert.notEqual(hooks.ui.saveBtn.getAttribute('aria-disabled'), 'true');
   assert.match(c.errors[0], /Practice save failed.*retry save/);
   assert.equal(slots.recapNumbers.textContent, 'probe numbers: 3 packets');
   await c.click(hooks.ui.saveBtn);

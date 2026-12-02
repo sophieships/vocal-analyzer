@@ -223,8 +223,6 @@ function fillRecap(
   });
   ui.takeQualityNote.textContent = quality.reason || '';
   ui.takeQualityNote.hidden = !quality.reason;
-  ui.saveBtn.disabled = false;
-  ui.discardBtn.disabled = false;
   ui.saveError.style.display = 'none';
   for (const nodes of registry.collect('recapNodes', recap, state.take)) {
     surface.slots.recapHeadline.append(...(nodes?.headline || []));

@@ -18,7 +18,7 @@ import * as F from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { uploadQueue } from '../upload-queue';
 import { batchNotice, showErrored } from '../list-notices';
-import { patchJobRow, type RowContext } from '../list-rows';
+import { patchJobRow, setFailedRowLocked, type RowContext } from '../list-rows';
 import { hasLibraryRows, librarySections, noMatchingRecordings } from './library-sections';
 import { adoptActiveJobs, listAll, practiceIds } from './library-data';
 import { libraryUndoSlot } from './library-undo-slot';
@@ -436,7 +436,8 @@ function removeErrored(jobId: string) {
 function setErroredBusy(jobId: string, busy: boolean) {
   if (busy) state.busy[jobId] = true;
   else delete state.busy[jobId];
-  render();
+  const row = rowOf(jobId);
+  if (row?.hasAttribute('data-errored-id')) setFailedRowLocked(row, busy);
 }
 
 function rows() {

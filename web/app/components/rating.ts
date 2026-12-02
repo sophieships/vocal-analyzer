@@ -1,3 +1,4 @@
+import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
 import { uniqueId } from './ids';
 
@@ -22,6 +23,7 @@ export function rating(props: RatingProps) {
   const radios: HTMLInputElement[] = [];
   let browsing = false,
     pending = false;
+  let locked = false;
   const commit = (value: number) => {
     pending = false;
     props.onRate(value);
@@ -74,7 +76,12 @@ export function rating(props: RatingProps) {
     ],
   });
   root.addEventListener('keydown', (event) => {
-    if (event.key.startsWith('Arrow')) browsing = true;
+    const arrow = event.key.startsWith('Arrow');
+    if (locked) {
+      if (arrow || event.key === 'Enter' || event.key === ' ') event.preventDefault();
+      return;
+    }
+    if (arrow) browsing = true;
     else if ((event.key === 'Enter' || (event.key === ' ' && pending)) && checked()) {
       event.preventDefault();
       commit(Number(checked()!.value));
@@ -84,7 +91,7 @@ export function rating(props: RatingProps) {
     browsing = false;
   });
   root.addEventListener('focusout', (event) => {
-    if (pending && checked() && !root.contains(event.relatedTarget as Node | null))
+    if (!locked && pending && checked() && !root.contains(event.relatedTarget as Node | null))
       commit(Number(checked()!.value));
   });
   return {
@@ -97,10 +104,9 @@ export function rating(props: RatingProps) {
         radio.checked = Number(radio.value) === value;
       });
     },
-    setDisabled(disabled: boolean) {
-      radios.forEach((radio) => {
-        radio.disabled = disabled;
-      });
+    setLocked(value: boolean) {
+      locked = value;
+      radios.forEach((radio) => setControlLocked(radio, value));
     },
     setCaption(text: string) {
       caption.textContent = text;

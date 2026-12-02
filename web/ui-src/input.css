@@ -38,11 +38,11 @@
       border-color 0.2s,
       background 0.2s;
   }
-  .btn-ghost:hover:not(:disabled) {
+  .btn-ghost:hover:not(:disabled, [aria-disabled="true"]) {
     border-color: var(--text-3);
     background: color-mix(in srgb, var(--text-1) 4%, transparent);
   }
-  .btn-ghost:disabled {
+  .btn-ghost:is(:disabled, [aria-disabled="true"]) {
     opacity: 0.45;
     cursor: not-allowed;
   }
