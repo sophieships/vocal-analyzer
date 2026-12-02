@@ -58,6 +58,8 @@ Each difference is the median of the accepted live packet spacings minus the
 median of the saved timeline spacings for the same phrase. The table gives the
 median difference across the three replays of each input.
 
+**Run unknown** — Chromium fake-microphone replay (CMU ARCTIC PCM and mSBC). Numbers last changed on 2026-11-20 in `0a7166f1`.
+
 | Source phrase | Uncompressed | After mSBC |
 |---|---:|---:|
 | `arctic_a0001` | −229 Hz | −226 Hz |
@@ -104,6 +106,8 @@ sweep is tuning data; the checks below are separate inputs, through the public
 API, at commit `4367f9290` plus this change
 (`compare_filters.json` in the maintainer's local 2026-11-05 resonance handoff folder):
 
+**Run** — `compare_filters.py` (synthetic harmonic and klattwerk vowels) on 2026-11-05 at `4367f9290` with uncommitted filter changes.
+
 | Check | Shipped | Narrow |
 |---|---:|---:|
 | Harmonic fixtures, 50 conditions (two patterns × F0 80–210 Hz × scale 0.9–1.1, 2 s, median of readings ending 0.5–2.0 s): median \|error\| against configured (F3−F1)/2 | 100.0 Hz | 25.5 Hz |
@@ -132,6 +136,8 @@ dispersion moves from the take's median. `LIVE_RESONANCE_TOLERANCE_HZ` in
 `exercises/library.py` is the 90th percentile of |packet dispersion − take
 median| over 20 ms packets from the shipped `StreamingAnalyzer` path, rounded
 up to the next 10 Hz:
+
+**Run unknown** — `tests/test_realtime/test_resonance.py` (synthetic harmonic and klattwerk vowels). Numbers last changed on 2026-10-11 in `ba3e44bd`.
 
 | Fixtures | Takes | 90th-percentile deviation |
 |---|---:|---:|

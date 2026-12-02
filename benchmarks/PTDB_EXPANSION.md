@@ -58,6 +58,8 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 
 ### Unscreened frames
 
+**Run** — `benchmarks.ptdb_expansion` (PTDB-TUG) on 2026-11-08 at recorded revision `0cc52a52c`. Published in `6a922c5e`.
+
 | metric | pooled |
 |---|---|
 | frame_count | 291181 |
@@ -74,6 +76,8 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 | fine_pitch_mae_hz | 3.354 |
 | fine_pitch_rmse_hz | 5.145 |
 
+**Run** — `benchmarks.ptdb_expansion` (PTDB-TUG) on 2026-11-08 at recorded revision `0cc52a52c`. Published in `6a922c5e`.
+
 | REF F0 band (Hz) | frames | speakers | missing_rate | gross_pitch_error_rate | octave_error_rate | fine_pitch_mae_hz | fine_pitch_bias_hz |
 |---|---|---|---|---|---|---|---|
 | <180 | 43663 | 20 | 0.1844 | 0.04035 | 0.03198 | 2.815 | -0.5027 |
@@ -81,6 +85,8 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 | 220-250 | 4824 | 11 | 0.06323 | 0.004204 | 0.002434 | 4.78 | -1.001 |
 | 250-300 | 1550 | 9 | 0.08516 | 0.0141 | 0.009168 | 7.092 | -0.9487 |
 | >=300 | 228 | 6 | 0.09211 | 0.009662 | 0.009662 | 7.81 | -1.16 |
+
+**Run** — `benchmarks.ptdb_expansion` (PTDB-TUG) on 2026-11-08 at recorded revision `0cc52a52c`. Published in `6a922c5e`.
 
 | threshold | current | rows passing | derived | 95 % interval | held out odd to even | even to odd |
 |---|---|---|---|---|---|---|
@@ -94,6 +100,8 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 | false_voiced_rate (max) | 0.15 | 99.2% | 0.0942 | 0.0759 to 0.1145 | 91.5% | 96.5% |
 
 ### Screened frames
+
+**Run** — `benchmarks.ptdb_expansion` (PTDB-TUG) on 2026-11-08 at recorded revision `0cc52a52c`. Published in `6a922c5e`.
 
 | metric | pooled |
 |---|---|
@@ -111,6 +119,8 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 | fine_pitch_mae_hz | 3.352 |
 | fine_pitch_rmse_hz | 5.141 |
 
+**Run** — `benchmarks.ptdb_expansion` (PTDB-TUG) on 2026-11-08 at recorded revision `0cc52a52c`. Published in `6a922c5e`.
+
 | REF F0 band (Hz) | frames | speakers | missing_rate | gross_pitch_error_rate | octave_error_rate | fine_pitch_mae_hz | fine_pitch_bias_hz |
 |---|---|---|---|---|---|---|---|
 | <180 | 43503 | 20 | 0.1844 | 0.03754 | 0.0294 | 2.814 | -0.5043 |
@@ -118,6 +128,8 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 | 220-250 | 4819 | 11 | 0.06288 | 0.004207 | 0.002436 | 4.773 | -1.001 |
 | 250-300 | 1549 | 9 | 0.08457 | 0.0141 | 0.009168 | 7.092 | -0.9487 |
 | >=300 | 228 | 6 | 0.09211 | 0.009662 | 0.009662 | 7.81 | -1.16 |
+
+**Run** — `benchmarks.ptdb_expansion` (PTDB-TUG) on 2026-11-08 at recorded revision `0cc52a52c`. Published in `6a922c5e`.
 
 | threshold | current | rows passing | derived | 95 % interval | held out odd to even | even to odd |
 |---|---|---|---|---|---|---|
@@ -131,6 +143,8 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 | false_voiced_rate (max) | 0.15 | 99.2% | 0.0942 | 0.0759 to 0.1145 | 91.5% | 96.5% |
 
 ### Screening by speaker
+
+**Run** — `benchmarks.ptdb_expansion` (PTDB-TUG) on 2026-11-08 at recorded revision `0cc52a52c`. Published in `6a922c5e`.
 
 | speaker | rows | REF voiced | EGG adjudicated | EGG unvoiced | masked | mask rate | of adjudicated |
 |---|---|---|---|---|---|---|---|
@@ -156,6 +170,8 @@ the 24-row `gold-standard` anchor and its thresholds are unchanged.
 | M10 | 20 | 3163 | 2914 | 16 | 1 | 0.0% | 0.0% |
 
 ### REF auxiliary columns
+
+**Run** — `benchmarks.ptdb_expansion` (PTDB-TUG) on 2026-11-08 at recorded revision `0cc52a52c`. Published in `6a922c5e`.
 
 | REF-voiced frames | count | voicing probability | peak correlation |
 |---|---|---|---|

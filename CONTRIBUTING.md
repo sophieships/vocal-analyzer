@@ -102,7 +102,7 @@ dispatches on `dependabot/` branches use the Linux runners, never `CI_RUNNER_MAC
 | Web API or DTOs | Matching `tests/test_web/*`; `make openapi` and commit `docs/api/openapi.json` |
 | Web UI (`web/app/`, `index.html`) | Follow `.claude/skills/web-dom-tests/SKILL.md`; look at it in `make dev-serve` |
 | CSS (`web/ui-src/`) | `make web-build`, or `make web-dev` for live updates |
-| User guide | `make docs` and `uv run pytest tests/test_web/test_docs_content.py` |
+| User guide | `make docs` and `uv run pytest tests/test_docs_content.py` |
 | Benchmarks, tolerances or baselines | Targeted `tests/test_benchmarks/*` and [BENCHMARKS.md](BENCHMARKS.md); a full suite takes minutes, so run it in the background |
 | Makefile, hooks or scripts | `make help`, `bash -n .githooks/pre-commit`, `shellcheck scripts/*.sh` |
 

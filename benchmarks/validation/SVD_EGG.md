@@ -18,12 +18,16 @@ CSL header and the member size, or when the EGG reference below marks every fram
 so no frame is left to score. Of the 1608 candidate rows, 680 are shorter than 1.0 s and 9
 have no usable reference frame. 35 sessions keep none of their tasks and contribute no rows.
 
+**Run unknown** — `benchmarks.manifest_svd_egg` (Saarbrücken Voice Database task selection). Numbers last changed on 2026-11-08 in `d3123da9`.
+
 | Class | Sex | Rows | Dropped |
 | --- | --- | ---: | ---: |
 | high | female | 240 | 153 of 393 |
 | high | male | 262 | 149 of 411 |
 | glide | female | 206 | 187 of 393 |
 | glide | male | 211 | 200 of 411 |
+
+**Run unknown** — `benchmarks.manifest_svd_egg` (Saarbrücken Voice Database session selection). Numbers last changed on 2026-11-08 in `f09e44d0`.
 
 | Sex | under-18 | 18-29 | 30-44 | 45-59 | 60-plus | Sessions |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -81,6 +85,8 @@ produce an error none of them had. Such an interval does not bound the cell's ra
 
 ### High vowels by sex and age band
 
+**Run** — `benchmarks.run` and `benchmarks.validation.svd_report` (Saarbrücken Voice Database) on 2026-11-08 at `dd5b301cd`.
+
 | Group | Rows | Sessions | Frames | octave_error_rate | 95% CI | gross_pitch_error_rate | 95% CI |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | all | 502 | 209 | 64052 | 0.31% | 0.04 to 0.67% | 0.33% | 0.06 to 0.70% |
@@ -99,6 +105,8 @@ produce an error none of them had. Such an interval does not bound the cell's ra
 
 ### High vowels by vowel
 
+**Run** — `benchmarks.run` and `benchmarks.validation.svd_report` (Saarbrücken Voice Database) on 2026-11-08 at `dd5b301cd`.
+
 | Group | Rows | Sessions | Frames | octave_error_rate | 95% CI | gross_pitch_error_rate | 95% CI |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | a_h | 152 | 152 | 19270 | 0.22% | 0.00 to 0.67% | 0.22% | 0.00 to 0.67% |
@@ -106,6 +114,8 @@ produce an error none of them had. Such an interval does not bound the cell's ra
 | u_h | 159 | 159 | 19976 | 0.36% | 0.00 to 1.08% | 0.36% | 0.00 to 1.08% |
 
 ### Glides
+
+**Run** — `benchmarks.run` and `benchmarks.validation.svd_report` (Saarbrücken Voice Database) on 2026-11-08 at `dd5b301cd`.
 
 | Group | Rows | Sessions | Frames | octave_error_rate | 95% CI | gross_pitch_error_rate | 95% CI |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -117,6 +127,8 @@ produce an error none of them had. Such an interval does not bound the cell's ra
 | u_lhl | 138 | 138 | 19728 | 0.05% | 0.00 to 0.13% | 0.05% | 0.00 to 0.13% |
 
 ### V/UV agreement on unmasked frames
+
+**Run** — `benchmarks.run` and `benchmarks.validation.svd_report` (Saarbrücken Voice Database) on 2026-11-08 at `dd5b301cd`.
 
 | Group | Rows | Sessions | Frames | vuv_agreement | 95% CI | missing_rate | 95% CI | masked_share | 95% CI |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

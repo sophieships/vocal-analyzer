@@ -7,6 +7,8 @@ Burg track is evaluated at the 20%, 50% and 80% points of the labeled vowel.
 
 ### 20% point
 
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-20 (run commit unknown). Numbers last changed in `364a74df` on 2026-11-20.
+
 | Split | Stratum | Tokens | F1 | F2 | F3 | F4 |
 | --- | --- | ---: | --- | --- | --- | --- |
 | Overall | All tokens | 1668 | +4.5 / 18.0 / 33.1 / 0.0% / 0.0% / 96.7% | -11.4 / 45.5 / 98.2 / 0.6% / 0.0% / 93.2% | +0.1 / 80.3 / 198.6 / 2.3% / 0.0% / 89.0% | — |
@@ -42,6 +44,8 @@ Burg track is evaluated at the 20%, 50% and 80% points of the labeled vowel.
 
 ### 50% point
 
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-20 (run commit unknown). Numbers last changed in `364a74df` on 2026-11-20.
+
 | Split | Stratum | Tokens | F1 | F2 | F3 | F4 |
 | --- | --- | ---: | --- | --- | --- | --- |
 | Overall | All tokens | 1668 | +3.9 / 16.3 / 28.7 / 0.0% / 0.0% / 97.6% | -13.6 / 43.1 / 95.1 / 0.8% / 0.0% / 94.6% | +4.3 / 77.5 / 193.6 / 2.8% / 0.0% / 89.8% | — |
@@ -76,6 +80,8 @@ Burg track is evaluated at the 20%, 50% and 80% points of the labeled vowel.
 | Cohort and F0 | children, >260 Hz | 94 | +4.7 / 14.8 / 25.8 / 0.0% / 0.0% / 96.8% | -40.6 / 66.6 / 147.2 / 3.2% / 0.0% / 89.0% | -27.2 / 97.1 / 233.9 / 0.0% / 0.0% / 88.3% | — |
 
 ### 80% point
+
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-20 (run commit unknown). Numbers last changed in `364a74df` on 2026-11-20.
 
 | Split | Stratum | Tokens | F1 | F2 | F3 | F4 |
 | --- | --- | ---: | --- | --- | --- | --- |

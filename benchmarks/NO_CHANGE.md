@@ -56,6 +56,8 @@ One run at a157e5400 (macOS arm64, parselmouth 0.4.7, 848 source recordings, non
 Each cell is SEM / MDC95 in the metric's unit. The 48 s column is `duration_k8`: eight sentences
 end to end, 14 s voiced on average, 60 recordings from 25 speakers.
 
+**Run** — `make bench-no-change` (RAVDESS, PTDB-TUG and CMU ARCTIC) at `a157e5400` (run date unknown). Numbers last changed on 2026-11-15 in `48eb1cf3`.
+
 | Metric | Same text, 3.7 s (RAVDESS) | Different text, 6.2 s | Different text, 48 s |
 |---|---|---|---|
 | Median F0 (Hz) | 9.58 / 26.6 | 9.27 / 25.7 | 2.73 / 7.56 |

@@ -10,6 +10,7 @@ import {
   SPEAKER_MODULE_FILE,
   SPEAKER_PACKAGE_ID,
   SPEAKER_RUNTIME_HASHES,
+  SPEAKER_RUNTIME_VERSION,
   SPEAKER_WASM_FILE,
 } from './speaker-identity';
 import type { SpeakerEmbedding } from './speaker-identity';
@@ -224,7 +225,7 @@ export class BrowserSpeakerInference {
       !manifest ||
       `${manifest.package_id}@${manifest.version}` !== SPEAKER_PACKAGE_ID ||
       manifest.versions?.preprocessing !== SPEAKER_IDENTITY.preprocessing_id ||
-      manifest.versions?.['onnxruntime-web'] !== '1.24.3' ||
+      manifest.versions?.['onnxruntime-web'] !== SPEAKER_RUNTIME_VERSION ||
       ![...(manifest.assets ?? []), ...(manifest.files ?? [])].some(
         (asset) =>
           asset.path === SPEAKER_MODEL_FILE && asset.sha256 === SPEAKER_IDENTITY.artifact_sha256

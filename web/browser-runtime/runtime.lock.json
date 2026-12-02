@@ -147,6 +147,10 @@
       {
         "path": "patches/0001-single-threaded-emscripten.patch",
         "sha256": "0f24a015eafc464204eb0704179282f170c13896712f398c14727b6930ebd43d"
+      },
+      {
+        "path": "patches/0002-longdouble-double.patch",
+        "sha256": "f862a476411d0d16d71a311a1f1388583f3f54d4c7c2d7926757c9c6493e699f"
       }
     ]
   }

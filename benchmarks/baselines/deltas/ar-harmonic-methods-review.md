@@ -34,6 +34,8 @@ here, including the 44.1 kHz PVQD and 22.05 kHz Thorsten rows, was produced with
 the correction evaluated at each recording's native sample rate, before it was
 fixed to the 16 kHz canonical rate.
 
+**Runs** — `benchmarks.run` (sustained-vowel and gold-standard, dirty `7ef0a179`; public-seed, `be46a117`) on 2026-09-19, compared with the clean-provenance baselines.
+
 | Suite | Successful rows | Corrected H1–H2 delta | H1–A3 delta | Retired residual |
 | --- | ---: | --- | --- | --- |
 | sustained-vowel / v15-clean-provenance | 10/10 | −8.20 / +3.42 / +5.61 | −44.81 / −13.49 / −4.71 | null in all 10 |
@@ -98,6 +100,8 @@ validation. Raw baseline-to-fresh differences also include +0.1 Hz formant
 dispersion on 36 rows and −0.01 cm VTL on five rows; these are held fixed
 between the counterfactual and new-input matrices, so they cannot explain the
 paired model difference. They are not fixed or reblessed by this change.
+
+**Run** — harmonic feature evaluation (PVQD; input from `benchmarks.run` on 2026-09-19 at dirty `ab8209c7`). Evaluation command and revision unrecorded. Numbers last changed on 2026-09-19 in `45799000`.
 
 | Same held-out 60 files | Macro MAE | Macro R² |
 | --- | ---: | ---: |

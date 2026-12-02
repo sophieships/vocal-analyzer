@@ -24,7 +24,7 @@ The screens of Practice as the 29 Oct 2026 frames draw them, moved out of Practi
 ## Waiting for your voice
 
 - Start arms the take (Practice decision 6). The page is the running layout with nothing measured: the placeholders in text.3, "Your band 165–255 Hz" without Edit and without the caption, the plots drawn empty with their edge numbers, no pill. Nothing moves when the voice arrives: the placeholder becomes the number, the pill appears, the trace starts.
-- The transport reads "Ready when you are" / "The clock starts when you speak.", the circle is Stop, the right slot "Listening" with the level (a phone: "0:00" / "Ready when you are", Stop, "Listening").
+- The transport reads "Ready when you are" / "The clock starts when you speak.", the circle is Stop, the right slot "Listening" with the level (a phone: "0:00" / "Ready when you are", Stop, "Listening"). On an upright phone the waiting caption wraps, and the transport and the clearance below the page grow with enlarged text.
 - Before the server acknowledges Start the title is "Starting" and the caption the step in progress ("Requesting microphone…").
 
 ## Running

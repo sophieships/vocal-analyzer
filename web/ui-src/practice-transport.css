@@ -228,3 +228,22 @@
     background: var(--text-2);
   }
 }
+
+@layer utilities {
+  @media (max-width: 639px) and (orientation: portrait) {
+    /* Leave room for the clock and a wrapped listening caption at large text sizes. */
+    html:has(#practice-view:not(.hidden) .va-transport[data-running]:not([data-clock])) {
+      --practice-listening-h: calc(max(var(--tabbar-h), 5rem) + env(safe-area-inset-bottom));
+      scroll-padding-bottom: var(--practice-listening-h);
+    }
+    html:has(#practice-view:not(.hidden) .va-transport[data-running]:not([data-clock])) body {
+      padding-bottom: var(--practice-listening-h);
+    }
+    .va-transport[data-running]:not([data-clock]) {
+      height: var(--practice-listening-h);
+    }
+    .va-transport[data-running]:not([data-clock]) .va-transport__caption {
+      white-space: normal;
+    }
+  }
+}

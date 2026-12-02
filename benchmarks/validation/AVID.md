@@ -73,6 +73,8 @@ One run of the 20 speakers from the verified local ZIP on November 20, 2026 reta
 waveform, under the 0.15 s minimum. The run scored 46,779 of 92,346 candidate
 sentence frames (50.66%) after waveform and EGG agreement checks.
 
+**Run** — `make bench-avid` (AVID sentences) on 2026-11-20 (run commit unknown). Numbers last changed in `5fb2bd15` on 2026-11-20.
+
 | Group | Speakers (n) | Sentences (n) | Frames (n) | Scored frames (n) | Mutually voiced frames (n) | Octave errors (%) | Fine MAE (Hz) | V/UV agreement (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | female soft | 10 | 99 | 12525 | 5260 | 3377 | 2.55 | 2.24 | 89.39 |
@@ -91,6 +93,8 @@ sentence frames (50.66%) after waveform and EGG agreement checks.
 Octave error uses mutually voiced frames. Fine MAE excludes gross errors above 20% relative F0 error. V/UV agreement uses verified, finite EGG reference frames. The >250 Hz rows follow women whose mean voiced EGG F0 in loud speech exceeds 250 Hz.
 
 Paired paragraph differences from normal effort in the same run:
+
+**Run** — `make bench-avid` (AVID paragraphs) on 2026-11-20 (run commit unknown). Numbers last changed in `aec2d7dd` on 2026-11-20.
 
 | Group | Effort minus normal | Metric | Speaker pairs (n) | Mean delta | 95% interval |
 | --- | --- | --- | ---: | ---: | ---: |

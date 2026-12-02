@@ -34,7 +34,7 @@ In **Recordings**, press **Select**, choose two recordings and press **Compare**
 
 - **Hear Oct 9** and **Hear Oct 15** switch the player between the recordings at the same fraction of each one's length, so for two readings of the same passage you hear about the same moment twice.
 - **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.
-- **What moved** shows pitch, resonance and expressiveness on a scale with your band: the solid dot is the newer recording, the pale dot the older one, and a line such as **20 Hz toward your band since Oct 9** says how far the newer recording moved.
+- **What moved** shows pitch, resonance and expressiveness on a scale with your band. The solid dot marks the newer recording and the pale dot marks the older one. Pitch and resonance read **steady** when their difference is below the measurement noise threshold. The threshold is lower when both recordings are longer, up to 48 seconds. For a larger change, a line such as **30 Hz toward your band since Oct 9** can show how far the reading moved relative to your band. Expressiveness shows its measured value without a direction label.
 
 **Method changed** appears when the readings use different versions of a measurement. It also appears for resonance when the readings record different formant settings, such as different fixed formant ceilings. **Re-analyze Oct 9 the same way** measures the older recording again with the current version and settings, and Compare opens again with the new reading.
 
