@@ -32,7 +32,7 @@ const transport = (page) => page.locator('#practice-view .va-transport');
 const pitch = (page) => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
 const fontSize = (locator) => locator.evaluate((node) => getComputedStyle(node).fontSize);
 
-test('keyboard Start keeps focus and keyboard Stop hands it to the recap', async ({
+test('keyboard Start keeps focus, Space on Stop does not stop the take, and Enter hands focus to the recap', async ({
   page,
   browserName,
 }) => {
@@ -51,6 +51,8 @@ test('keyboard Start keeps focus and keyboard Stop hands it to the recap', async
 
   await takeLogged(page);
   await page.keyboard.press('Space');
+  await expect(stop).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   await expect(transport(page).getByRole('button', { name: 'Save and analyze' })).toBeFocused();
 });

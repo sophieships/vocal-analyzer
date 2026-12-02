@@ -162,7 +162,9 @@ test('while a take runs, Space held is the peek key and never starts or stops th
   const stop = doc.createElement('button');
   const peekButton = doc.createElement('button');
   peekButton.className = 'va-practice__peek';
-  doc.body.append(page, stop, peekButton);
+  const circle = doc.createElement('button');
+  circle.className = 'va-transport__circle';
+  doc.body.append(page, stop, peekButton, circle);
   takeKeys({
     active: () => true,
     taking: () => true,
@@ -186,6 +188,14 @@ test('while a take runs, Space held is the peek key and never starts or stops th
   assert.equal(key(peekButton, 'keydown', ' '), true, 'Space on the peek button peeks');
   key(peekButton, 'keyup', ' ');
   assert.deepEqual(calls, ['peek', 'peek', 'unpeek', 'peek', 'unpeek']);
+  calls.length = 0;
+  assert.equal(key(circle, 'keydown', ' '), true, 'Space on the focused circle peeks');
+  assert.equal(
+    key(circle, 'keyup', ' '),
+    true,
+    'releasing Space on the circle does not press Stop'
+  );
+  assert.deepEqual(calls, ['peek', 'unpeek']);
   calls.length = 0;
   assert.equal(key(stop, 'keydown', ' '), false, 'Space keeps pressing another focused button');
   key(page, 'keydown', 'Escape');
