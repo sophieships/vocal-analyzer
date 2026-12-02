@@ -16,6 +16,8 @@ needs fixing.
   your change with `make test TEST_PATHS=...`. `make ci` runs what CI's `lint-and-test`
   runs; use it to diagnose a CI failure, never as a step before each push. The
   `pre-push` hook runs `make static`.
+- `make check-exercise-migration` checks the remaining callers of the Practice rules
+  moving to Rust. Both `make fitness` and `make metrics-ratchet` run it.
 - When every path changed since `BASE_REF` is in `SCIENCE_PATHS` in
   `scripts/ci_changes.py`, the PR's CI leaves out `web-test` and the tests marked
   `frontend`, and `make static` leaves out `web-typecheck`.
@@ -99,6 +101,8 @@ needs fixing.
   and the CI time audit reports a workflow over it the same way.
 - Code-health metrics in `.repo-gates.toml` carry no dates. The ratchet checks
   measured values against their recorded limits, and targets record the desired values.
+  Remove the matching allowlist rows and lower `practice.python_migration_sites` when
+  callers move. Use `uv run python scripts/migrate_exercise_callers.py FILE ...` for installed callers.
 - To check a change to a workflow that PR CI does not run, an agent starts that workflow
   by hand on its own PR branch, at most twice per change. Never on `main`, never a
   workflow that publishes, deploys or writes stored data, and never with an input that
