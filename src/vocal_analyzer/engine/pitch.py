@@ -144,7 +144,7 @@ def extract_pitch(
 def summarize_pitch_frame_track(
     track: PitchFrameTrack,
 ) -> tuple[PitchResult, VoicedFrameInfo]:
-    """Summarize F0 and voicing; pitch range is P95 minus P5 of the voiced frames.
+    """Summarize F0 and voicing with pitch range from P5 to P95 of the voiced frames.
 
     Compute percentiles with NumPy's linear interpolation and round the span
     after subtracting the two endpoints.
