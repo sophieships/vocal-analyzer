@@ -244,6 +244,14 @@ full aggregate analysis payload; benchmark classifications track only `pitch` an
 one JSON line per run: timestamp, git revision, branch, dirty state, environment, pass/warn/fail
 counts and artifact directory.
 
+When publishing a rerun, label each table with the script, corpus, run date and source commit,
+and link to a small JSON run manifest committed beside it. Reuse the script's run metadata
+format when available, remove private paths and host identifiers, and fill in any missing
+fields in the same file so it records the exact command, source commit, UTC timestamp, version
+and SHA-256 of each corpus, and machine class (OS and CPU architecture). For scripts without
+a metadata format, use `<report>-<run>.metadata.json` with `command`, `git.sha`, `timestamp`,
+`corpora` (`name`, `version`, `sha256`) and `environment.platform`.
+
 - Raw downloads, normalized audio, derived controls, local history, private manifests and private
   audio are never committed.
 - Review comparison output before changing tolerances or baselines, and rebless in a dedicated

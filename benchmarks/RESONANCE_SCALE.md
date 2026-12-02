@@ -64,6 +64,8 @@ frames and the rule withholds 5), so 454 enter the scale's row; at 4 utterances 
 withholds 2 of 240, and at 8 none of 120. The intervals are the harness's 95 % speaker
 bootstrap.
 
+**Run** — `make bench-resonance-scale-heldout` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
+
 | Utterances | Median usable voiced | Scale SEM | Scale MDC95 | Dispersion SEM | Dispersion MDC95 |
 |---|---|---|---|---|---|
 | 2 | 7.6 s | 2.22 % (1.74 to 2.73) | 6.2 % | 6.27 % | 17.4 % |
@@ -90,6 +92,8 @@ One run each with one-off scripts on the templates of 1c1231049. Changes are in 
 log.
 
 **Sound variety.** `template_variety` is the effective number of templates the frames use.
+
+**Run** — One-off sound-variety scripts (LibriSpeech test-clean and synthetic tube speech) on 2026-11-15 (run commit unknown). Numbers last changed in `a5891cea` on 2026-11-15.
 
 | Material | Variety | What the scale does |
 |---|---|---|

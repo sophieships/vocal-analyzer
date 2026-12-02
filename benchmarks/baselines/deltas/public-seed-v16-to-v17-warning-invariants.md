@@ -11,6 +11,8 @@ drift while the warning-invariant contract is enforced through
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`public-seed`), 2026-04-24 at `c78833b6d` → 2026-05-07 at `ee2f1daf1` (dirty tree).
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 67 | +0.44 | +0.00 | 16.60 |
