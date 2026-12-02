@@ -149,7 +149,9 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - In the aside's target block, Use my recordings and Retry are Quiet buttons.
 - Shipped with the guided session header:
   - The session header sits above the exercise picker: the Stepper, then a title and a caption. Between takes they read "Today's session" and "1 of 3 done", and "All 3 stages done" with no stage current once every stage is done. While a take runs they read "1 of 3: Warmup, straw hum" and "Warmup, 0:48 of 2:00", the take's clock from its first voiced frame against the stage's length.
-  - Since 14 Nov 2026 the plan is warmup, drill and carryover. "Phrase, read a line" is left out of the plan and the exercise picker until it supplies lines to read; saved takes keep its name.
+  - The plan is warmup, drill and carryover. The exercise picker offers "Phrase, read a line" in free practice.
+  - "Phrase, read a line" shows one sentence from the standard passage above the gauges or in place of the Blind card. Previous and Next wrap through the passage before and during a take. A saved take stores the sentences in the order they first appeared during capture.
+  - Pitch stair shows its syllables above the contour in time order, staggered by pitch level. Each syllable includes its level in the accessible text. The phrase changes with each contour loop.
   - On a phone the header moves into the Running header while a take runs, in place of the exercise label and the Feedback chip. On a desktop it stays in the page; the canvas's desktop Running header waits for a header slot on desktop.
   - The whole header is one button that opens the session sheet: the plan's title, "Today's session, 3 stages, about 7 minutes", the stages (each with its kind and length; a done stage has a neutral check and reads "Saved", the current one reads "Now"), Feedback and "Switch to free practice". Choosing a stage makes it the active one; the sheet's stages replace the old previous and next arrows.
   - The sheet's Feedback is the one mode Practice remembers for every exercise; a carryover stage shows the locked "Blind for this stage" chip in its place and under the header.

@@ -23,11 +23,17 @@ def test_exercises_endpoint_returns_default_adaptive_library(client):
         "chant",
         "intonation-arc",
         "resonance-target",
+        "phrase-read",
         "carryover-prompt",
     ]
     # Every item now carries an external-focus cue and a ladder stage_kind.
     assert all(item["cue"] for item in payload["items"])
-    assert {item["stage_kind"] for item in payload["items"]} == {"warmup", "drill", "carryover"}
+    assert {item["stage_kind"] for item in payload["items"]} == {
+        "warmup",
+        "drill",
+        "phrase",
+        "carryover",
+    }
     # A deterministic guided session plan (warmup → drill → carryover).
     plan = payload["session_plan"]
     assert plan["schema_version"] == "session-plan-v1"
@@ -36,6 +42,20 @@ def test_exercises_endpoint_returns_default_adaptive_library(client):
     assert sum(stage["duration_s"] for stage in plan["stages"]) == 420.0
     item_ids = {item["id"] for item in payload["items"]}
     assert all(stage["exercise_id"] in item_ids for stage in plan["stages"])
+
+
+def test_reading_exercise_supplies_the_recording_guide_passage(client):
+    library = client.get("/api/v1/exercises").json()
+    reading = next(item for item in library["items"] if item["id"] == "phrase-read")
+    (passage,) = reading["sequences"]
+    assert [segment["text"] for segment in passage["segments"]] == [
+        "On Saturday morning I walked to the market by the river.",
+        "The air was cool and fresh, and boats were tied up near the shore.",
+        "I bought some bread, a bag of green apples and a small pot of honey.",
+        "Then I sat down on a bench in the sunshine and watched the shoppers pass.",
+        "Should we go back next week?",
+        "I think so; it was an easy, pleasant start to the day.",
+    ]
 
 
 def test_exercises_endpoint_follows_the_saved_goal_profile(client):

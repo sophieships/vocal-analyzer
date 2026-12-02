@@ -13,7 +13,6 @@ from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
 from vocal_analyzer.exercises.library import (
     build_exercise_library,
     build_session_plan,
-    offered_exercises,
 )
 from vocal_analyzer.exercises.targets import (
     MAX_PITCH_TARGET_HZ,
@@ -35,7 +34,7 @@ from vocal_analyzer.web.ui_catalog import build_ui_catalog
 
 
 def _exercises(profile: ExerciseTargetProfile, goal: VoiceGoalProfile) -> ExerciseLibraryView:
-    exercises = offered_exercises(build_exercise_library(profile, goal))
+    exercises = build_exercise_library(profile, goal)
     return ExerciseLibraryView.from_domain(
         profile=profile,
         exercises=exercises,
