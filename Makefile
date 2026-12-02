@@ -243,8 +243,12 @@ METRICS_BASELINE := $(shell sed -n 's/^baseline *= *"\(.*\)".*/\1/p' .repo-gates
 METRICS_SOURCES := $(foreach dir,src/vocal_analyzer benchmarks,'$(dir)/*.py' '$(dir)/*.pyi') \
 	$(foreach ext,ts tsx mts cts js jsx mjs cjs,'web/app/*.$(ext)')
 
+.PHONY: check-exercise-migration
+check-exercise-migration: ## Reject new callers of the Python rules moving to Rust
+	python3 scripts/check_exercise_migration.py
+
 .PHONY: metrics-ratchet
-metrics-ratchet: ## Fail when an architecture metric is worse than the committed baseline
+metrics-ratchet: check-exercise-migration ## Fail when an architecture metric is worse than the committed baseline
 	$(REPO_GATES) metrics check
 
 # tighten keeps the recorded mutation scores and stamps the baseline with HEAD. The
@@ -276,7 +280,7 @@ metrics-baseline: ## Move the metrics baseline to every metric that improved at 
 # (import-linter fails on an entry that no longer matches), which can only shrink. The
 # web/app contracts have none: any dependency-cruiser violation fails.
 .PHONY: fitness
-fitness: $(NODE_DEPS) ## Check the Python import contracts against their known violations and the TypeScript ones strictly
+fitness: check-exercise-migration $(NODE_DEPS) ## Check the migration and import contracts
 	PYTHONPATH=src:. uv run lint-imports
 	node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json \
 		--output-type err-long web/app

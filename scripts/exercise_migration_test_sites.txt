@@ -1,0 +1,132 @@
+tests/e2e/release-fixture.mjs	${exercises ? `if (code.includes('exercises_json(')) return JSON.stringify(${JSON.stringify(exercises)}[JSON.parse(globals.get('_browser_input')).config.goal_profile]);` : ''}
+tests/e2e/release-fixture.mjs	exercises && (await readJson(resolve(ROOT, 'web/app/application/catalog.json'))).exercises;
+tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: build_exercise_library(derive_exercise_target_profile([]), FEMININE_REFERENCE)
+tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: derive_exercise_target_profile([])
+tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: from vocal_analyzer.exercises.library import build_exercise_library
+tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+tests/test_cli/test_display.py	from vocal_analyzer.models.profiles import get_profile
+tests/test_cli/test_display.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+tests/test_cli/test_display.py	test_masculine_comparison_progress_is_green: get_profile('masculine_reference')
+tests/test_cli/test_display.py	test_presentation_matrix_across_cli_and_json: get_profile(key)
+tests/test_cli/test_display.py	test_presentation_matrix_across_cli_and_json: profile.target_state('pitch', value)
+tests/test_cli/test_display.py	test_presentation_matrix_across_cli_and_json: resolve_effective_profile(get_profile(key), {'pitch': BandOverride(150, 220)} if custom else {}, show_classification=coding)
+tests/test_cli/test_display.py	test_render_analysis_hides_band_language_when_classification_off: from vocal_analyzer.models.profiles import get_profile
+tests/test_cli/test_display.py	test_render_analysis_hides_band_language_when_classification_off: from vocal_analyzer.models.profiles import resolve_effective_profile
+tests/test_cli/test_display.py	test_render_analysis_hides_band_language_when_classification_off: get_profile(result.goal_profile)
+tests/test_cli/test_display.py	test_render_analysis_hides_band_language_when_classification_off: resolve_effective_profile(get_profile(result.goal_profile), show_classification=False)
+tests/test_cli/test_display_band_label.py	_pitch_row: get_profile(result.goal_profile)
+tests/test_cli/test_display_band_label.py	_pitch_row: resolve_effective_profile(get_profile(result.goal_profile), {}, show_classification=True)
+tests/test_cli/test_display_band_label.py	from vocal_analyzer.models.profiles import get_profile
+tests/test_cli/test_display_band_label.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+tests/test_cli/test_html_report.py	test_html_hides_band_labels_when_classification_off: from vocal_analyzer.models.profiles import get_profile
+tests/test_cli/test_html_report.py	test_html_hides_band_labels_when_classification_off: from vocal_analyzer.models.profiles import resolve_effective_profile
+tests/test_cli/test_html_report.py	test_html_hides_band_labels_when_classification_off: get_profile(result.goal_profile)
+tests/test_cli/test_html_report.py	test_html_hides_band_labels_when_classification_off: resolve_effective_profile(get_profile(result.goal_profile), show_classification=False)
+tests/test_exercises/test_exercises.py	_by_id: build_exercise_library(_profile(), FEMININE_REFERENCE)
+tests/test_exercises/test_exercises.py	_plan_text: build_exercise_library(profile, goal)
+tests/test_exercises/test_exercises.py	_plan_text: build_session_plan(profile, library, goal)
+tests/test_exercises/test_exercises.py	from vocal_analyzer.exercises.library import build_exercise_library
+tests/test_exercises/test_exercises.py	from vocal_analyzer.exercises.library import build_session_plan
+tests/test_exercises/test_exercises.py	from vocal_analyzer.exercises.library import present_exercise_library
+tests/test_exercises/test_exercises.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+tests/test_exercises/test_exercises.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+tests/test_exercises/test_exercises.py	test_built_in_library_contains_adaptive_exercises_and_ladder_kinds: build_exercise_library(_profile(), FEMININE_REFERENCE)
+tests/test_exercises/test_exercises.py	test_masculine_plan_features_the_pitch_glide_and_only_lowers: build_exercise_library(profile, MASCULINE_REFERENCE)
+tests/test_exercises/test_exercises.py	test_plan_without_history_features_a_scored_pitch_drill: BUILTIN_PROFILES
+tests/test_exercises/test_exercises.py	test_plan_without_history_features_a_scored_pitch_drill: BUILTIN_PROFILES
+tests/test_exercises/test_exercises.py	test_plan_without_history_features_a_scored_pitch_drill: present_exercise_library([], goal)
+tests/test_exercises/test_exercises.py	test_target_profile_derives_user_anchors_from_history: derive_exercise_target_profile(results)
+tests/test_exercises/test_exercises.py	test_target_profile_uses_defaults_without_history: derive_exercise_target_profile([])
+tests/test_exercises/test_exercises.py	test_target_profile_widens_single_sample_history_after_clamping: derive_exercise_target_profile(results)
+tests/test_exercises/test_separation_policy.py	_library: build_exercise_library(profile, FEMININE_REFERENCE)
+tests/test_exercises/test_separation_policy.py	_phrase_on_default_profile: build_exercise_library(profile, FEMININE_REFERENCE)
+tests/test_exercises/test_separation_policy.py	_phrase_on_default_profile: derive_exercise_target_profile([])
+tests/test_exercises/test_separation_policy.py	from vocal_analyzer.exercises.library import build_exercise_library
+tests/test_exercises/test_separation_policy.py	from vocal_analyzer.exercises.library import build_session_plan
+tests/test_exercises/test_separation_policy.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+tests/test_exercises/test_separation_policy.py	test_exercise_library_serves_each_policy_name: build_exercise_library(profile, FEMININE_REFERENCE)
+tests/test_exercises/test_separation_policy.py	test_exercise_library_serves_each_policy_name: build_session_plan(profile, exercises, FEMININE_REFERENCE)
+tests/test_exercises/test_session_plan.py	_library: present_exercise_library(results, goal)
+tests/test_exercises/test_session_plan.py	from vocal_analyzer.exercises.library import present_exercise_library
+tests/test_exercises/test_session_plan.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+tests/test_exercises/test_session_plan.py	test_resonance_target_stays_in_the_library_without_targets_for_every_goal: BUILTIN_PROFILES
+tests/test_exercises/test_vowel_chains.py	_resonance_target: BUILTIN_PROFILES
+tests/test_exercises/test_vowel_chains.py	_resonance_target: build_exercise_library(derive_exercise_target_profile([]), BUILTIN_PROFILES['feminine_reference'])
+tests/test_exercises/test_vowel_chains.py	_resonance_target: derive_exercise_target_profile([])
+tests/test_exercises/test_vowel_chains.py	from vocal_analyzer.exercises.library import build_exercise_library
+tests/test_exercises/test_vowel_chains.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+tests/test_exercises/test_vowel_chains.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+tests/test_models/test_profiles.py	from vocal_analyzer.models.profiles import get_profile
+tests/test_models/test_profiles.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+tests/test_models/test_profiles.py	test_androgynous_target_matches_its_reference_range: ANDROGYNOUS_REFERENCE.target_state(PITCH_METRIC, 150.0)
+tests/test_models/test_profiles.py	test_androgynous_target_matches_its_reference_range: ANDROGYNOUS_REFERENCE.target_state(PITCH_METRIC, 170.0)
+tests/test_models/test_profiles.py	test_custom_profile_without_target_bands_has_no_targets: profile.target_state(PITCH_METRIC, 200.0)
+tests/test_models/test_profiles.py	test_presentation_policy_matrix: get_profile(key)
+tests/test_models/test_profiles.py	test_presentation_policy_matrix: profile.target_state(PITCH_METRIC, 152)
+tests/test_models/test_profiles.py	test_presentation_policy_matrix: profile.target_state(PITCH_METRIC, 152)
+tests/test_models/test_profiles.py	test_presentation_policy_matrix: profile.target_state(PITCH_METRIC, None)
+tests/test_models/test_profiles.py	test_presentation_policy_matrix: profile.target_state(PITCH_METRIC, value)
+tests/test_models/test_profiles.py	test_presentation_policy_matrix: resolve_effective_profile(base, {PITCH_METRIC: BandOverride(150, 220)} if custom else {}, show_classification=coding)
+tests/test_models/test_profiles.py	test_resolve_high_only_override_keeps_base_low_edge: resolve_effective_profile(FEMININE_REFERENCE, {RESONANCE_METRIC: BandOverride(high=1400.0)})
+tests/test_models/test_profiles.py	test_resolve_ignores_inverted_override: resolve_effective_profile(FEMININE_REFERENCE, {PITCH_METRIC: BandOverride(low=300.0, high=100.0)})
+tests/test_models/test_profiles.py	test_resolve_ignores_unknown_metric_override: resolve_effective_profile(FEMININE_REFERENCE, {'not_a_metric': BandOverride(low=1.0, high=2.0)})
+tests/test_models/test_profiles.py	test_resolve_override_on_untargeted_profile_is_noop: resolve_effective_profile(CUSTOM_TRACKING_ONLY, {RESONANCE_METRIC: BandOverride(low=1200.0, high=1400.0)})
+tests/test_models/test_profiles.py	test_resolve_partial_override_keeps_base_edge: resolve_effective_profile(FEMININE_REFERENCE, {PITCH_METRIC: BandOverride(low=150.0)})
+tests/test_models/test_profiles.py	test_resolve_show_classification_off_empties_classify_metrics: resolve_effective_profile(FEMININE_REFERENCE, {}, show_classification=False)
+tests/test_models/test_profiles.py	test_resolve_targets_the_profiles_named_band: resolve_effective_profile(MASCULINE_REFERENCE, {PITCH_METRIC: BandOverride(low=80.0, high=140.0)})
+tests/test_perception/test_pvqd_voice_quality_runtime.py	test_shipped_artifact_predicts_for_current_pipeline_result: from vocal_analyzer.models.profiles import get_profile
+tests/test_perception/test_pvqd_voice_quality_runtime.py	test_shipped_artifact_predicts_for_current_pipeline_result: get_profile(result.goal_profile)
+tests/test_pipeline.py	_inputs: get_profile(config.goal_profile)
+tests/test_pipeline.py	_inputs: resolve_effective_profile(get_profile(config.goal_profile), {'pitch': BandOverride(low=160, high=250)}, show_classification=True)
+tests/test_pipeline.py	from vocal_analyzer.models.profiles import get_profile
+tests/test_pipeline.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+tests/test_pipeline.py	test_pipeline_import_and_execution_without_native_dependencies: from vocal_analyzer.models.profiles import get_profile
+tests/test_pipeline.py	test_pipeline_import_and_execution_without_native_dependencies: get_profile('feminine_reference')
+tests/test_pipeline.py	test_presentation_resolves_leaf_and_dotted_method_versions: get_profile(sample_result.goal_profile)
+tests/test_provenance.py	_report: get_profile('feminine_reference')
+tests/test_provenance.py	_report: resolve_effective_profile(get_profile('feminine_reference'), {'pitch': BandOverride(low=160, high=None)}, show_classification=True)
+tests/test_provenance.py	from vocal_analyzer.models.profiles import get_profile
+tests/test_provenance.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+tests/test_realtime/test_analyzer.py	_exercise: build_exercise_library(ExerciseTargetProfile(pitch_anchor_hz=180.0, pitch_low_hz=150.0, pitch_high_hz=220.0, history_count=2), FEMININE_REFERENCE)
+tests/test_realtime/test_analyzer.py	from vocal_analyzer.exercises.library import build_exercise_library
+tests/test_realtime/test_models.py	_exercise: build_exercise_library(profile, FEMININE_REFERENCE)
+tests/test_realtime/test_models.py	_resonance_exercise: build_exercise_library(profile, FEMININE_REFERENCE)
+tests/test_realtime/test_models.py	from vocal_analyzer.exercises.library import build_exercise_library
+tests/test_rust_core/analyzer_config.py	exercise_library: build_exercise_library(profile, FEMININE_REFERENCE)
+tests/test_rust_core/analyzer_config.py	from vocal_analyzer.exercises.library import build_exercise_library
+tests/test_summaries/test_interpreter.py	test_summary_profile_override_drives_classification_language: from vocal_analyzer.models.profiles import get_profile
+tests/test_summaries/test_interpreter.py	test_summary_profile_override_drives_classification_language: get_profile('custom_tracking_only')
+tests/test_summaries/test_interpreter.py	test_summary_profile_override_drives_classification_language: get_profile('feminine_reference')
+tests/test_web/application-contracts.test.ts	const exercise = defaults.exercises.feminine_reference.items[0];
+tests/test_web/application-contracts.test.ts	const library = structuredClone(defaults.exercises.feminine_reference);
+tests/test_web/browser-application-exercises.test.ts	...catalog.exercises.feminine_reference,
+tests/test_web/browser-application-exercises.test.ts	assert.deepEqual(await app.getExercises(agree), catalog.exercises.masculine_reference);
+tests/test_web/browser-application-exercises.test.ts	items: catalog.exercises.feminine_reference.items.slice(0, 1),
+tests/test_web/browser-application-exercises.test.ts	return validate('ExerciseLibrary', catalog.exercises.feminine_reference);
+tests/test_web/browser-application-fixture.ts	validate('ExerciseLibrary', catalog.exercises.feminine_reference);
+tests/test_web/browser-application-preferences.test.ts	const library = validate('ExerciseLibrary', catalogs.exercises.feminine_reference);
+tests/test_web/browser-application-targets.test.ts	...catalog.exercises.feminine_reference,
+tests/test_web/browser-application-targets.test.ts	assert.deepEqual(await app.getExercises(answer(false)), catalog.exercises.feminine_reference);
+tests/test_web/browser-application-targets.test.ts	items: catalog.exercises.feminine_reference.items.slice(0, 1),
+tests/test_web/browser-worker.test.ts	const library = catalog.exercises.masculine_reference;
+tests/test_web/practice-experimental-label.test.mjs	const shipped = catalog.exercises.feminine_reference;
+tests/test_web/practice-pitch-target-fixture.mjs	const lib = structuredClone(catalog.exercises.feminine_reference);
+tests/test_web/practice-vowel-chains.test.mjs	const chains = catalog.exercises.feminine_reference.items.find(
+tests/test_web/take-context.test.ts	...catalog.exercises.feminine_reference,
+tests/test_web/test_application_contracts.py	test_the_sample_reading_is_presented_as_the_engine_presents_it_today: from vocal_analyzer.models.profiles import get_profile
+tests/test_web/test_application_contracts.py	test_the_sample_reading_is_presented_as_the_engine_presents_it_today: from vocal_analyzer.models.profiles import resolve_effective_profile
+tests/test_web/test_application_contracts.py	test_the_sample_reading_is_presented_as_the_engine_presents_it_today: get_profile('feminine_reference')
+tests/test_web/test_application_contracts.py	test_the_sample_reading_is_presented_as_the_engine_presents_it_today: resolve_effective_profile(get_profile('feminine_reference'), {}, show_classification=True)
+tests/test_web/test_pitch_anchor.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+tests/test_web/test_pitch_anchor.py	test_a_stored_anchor_outside_the_range_keeps_its_bounded_read: derive_exercise_target_profile([], saved_pitch_anchor_hz=stored)
+tests/test_web/test_pitch_anchor.py	test_saved_anchor_replaces_the_default_and_carries_its_source: derive_exercise_target_profile([], saved_pitch_anchor_hz=185.3)
+tests/test_web/test_pitch_anchor.py	test_the_browser_runtime_materializes_the_saved_anchor: entry.exercises_json(json.dumps(request))
+tests/test_web/test_practice_targets_js.py	test_practice_and_home_paint_the_profile_targets_without_the_runtime: catalog['exercises']
+tests/test_web/test_target_resolver.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+tests/test_web/test_target_resolver.py	test_browser_target_resolver_matches_python: BUILTIN_PROFILES
+tests/test_web/test_target_resolver.py	test_catalog_exercises_are_the_runtime_library_without_recordings: BUILTIN_PROFILES
+tests/test_web/test_target_resolver.py	test_catalog_exercises_are_the_runtime_library_without_recordings: catalog['exercises']
+tests/test_web/test_target_resolver.py	test_catalog_exercises_are_the_runtime_library_without_recordings: entry.exercises_json(_exercises_request([], goal_profile))
+tests/test_web/test_target_resolver.py	test_exercises_from_analysis_sections_match_full_reports: entry.exercises_json(_exercises_request([]))
+tests/test_web/test_target_resolver.py	test_exercises_from_analysis_sections_match_full_reports: entry.exercises_json(_exercises_request(projected))
+tests/test_web/test_target_resolver.py	test_exercises_from_analysis_sections_match_full_reports: entry.exercises_json(_exercises_request(reports))

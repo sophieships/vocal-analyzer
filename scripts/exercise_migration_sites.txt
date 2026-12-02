@@ -1,0 +1,90 @@
+benchmarks/perf/realtime.py	from vocal_analyzer.exercises.library import build_exercise_library
+benchmarks/perf/realtime.py	measure_exercise_scoring_latency: build_exercise_library(profile, FEMININE_REFERENCE)
+scripts/dump_application_contracts.py	build_schema: BUILTIN_PROFILES
+scripts/dump_application_contracts.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+scripts/dump_browser_catalog.py	_exercises: build_exercise_library(profile, goal)
+scripts/dump_browser_catalog.py	_exercises: build_session_plan(profile, exercises, goal)
+scripts/dump_browser_catalog.py	browser_catalog: BUILTIN_PROFILES
+scripts/dump_browser_catalog.py	browser_catalog: _exercises(profile, goal)
+scripts/dump_browser_catalog.py	browser_catalog: derive_exercise_target_profile([])
+scripts/dump_browser_catalog.py	from vocal_analyzer.exercises.library import build_exercise_library
+scripts/dump_browser_catalog.py	from vocal_analyzer.exercises.library import build_session_plan
+scripts/dump_browser_catalog.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+scripts/dump_browser_catalog.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+scripts/make_sample_recording.py	from vocal_analyzer.models.profiles import get_profile
+scripts/make_sample_recording.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+scripts/make_sample_recording.py	reading: get_profile(PROFILE)
+scripts/make_sample_recording.py	reading: resolve_effective_profile(get_profile(PROFILE), {}, show_classification=True)
+src/vocal_analyzer/cli/analyze_cmd.py	analyze: BUILTIN_PROFILES
+src/vocal_analyzer/cli/analyze_cmd.py	analyze: get_profile(resolved_profile)
+src/vocal_analyzer/cli/analyze_cmd.py	analyze: resolve_effective_profile(get_profile(resolved_profile), overrides)
+src/vocal_analyzer/cli/analyze_cmd.py	analyze: validate_profile_key(resolved_profile)
+src/vocal_analyzer/cli/analyze_cmd.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+src/vocal_analyzer/cli/analyze_cmd.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/cli/analyze_cmd.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+src/vocal_analyzer/cli/analyze_cmd.py	from vocal_analyzer.models.profiles import validate_profile_key
+src/vocal_analyzer/cli/config_cmd.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+src/vocal_analyzer/cli/config_cmd.py	from vocal_analyzer.models.profiles import validate_profile_key
+src/vocal_analyzer/cli/config_cmd.py	set_goal_profile: BUILTIN_PROFILES
+src/vocal_analyzer/cli/config_cmd.py	set_goal_profile: validate_profile_key(value)
+src/vocal_analyzer/cli/display.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/cli/display.py	render_analysis: get_profile(result.goal_profile)
+src/vocal_analyzer/cli/display.py	render_comparison: get_profile(result_b.goal_profile)
+src/vocal_analyzer/cli/display.py	render_history: get_profile('feminine_reference')
+src/vocal_analyzer/cli/display.py	render_markdown: get_profile(result.goal_profile)
+src/vocal_analyzer/cli/html_report.py	_html_header: get_profile(result.goal_profile)
+src/vocal_analyzer/cli/html_report.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/cli/presentation.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/cli/presentation.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+src/vocal_analyzer/cli/presentation.py	load_presentation_profile: get_profile(key or config.goal_profile)
+src/vocal_analyzer/cli/presentation.py	load_presentation_profile: resolve_effective_profile(get_profile(key or config.goal_profile), overrides if overrides is not None else load_preference_overrides(), show_classification=config.show_classification)
+src/vocal_analyzer/config.py	UserConfig.__post_init__: validate_profile_key(self.goal_profile)
+src/vocal_analyzer/config.py	from vocal_analyzer.models.profiles import validate_profile_key
+src/vocal_analyzer/engine/analyzer.py	AnalysisConfig.__post_init__: validate_profile_key(self.goal_profile)
+src/vocal_analyzer/engine/analyzer.py	analyze_workspace: get_profile(config.goal_profile)
+src/vocal_analyzer/engine/analyzer.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/engine/analyzer.py	from vocal_analyzer.models.profiles import validate_profile_key
+src/vocal_analyzer/exercises/__init__.py	export build_exercise_library
+src/vocal_analyzer/exercises/__init__.py	export build_session_plan
+src/vocal_analyzer/exercises/__init__.py	export derive_exercise_target_profile
+src/vocal_analyzer/exercises/__init__.py	from vocal_analyzer.exercises.library import build_exercise_library
+src/vocal_analyzer/exercises/__init__.py	from vocal_analyzer.exercises.library import build_session_plan
+src/vocal_analyzer/exercises/__init__.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+src/vocal_analyzer/exercises/library.py	_pitch_direction: goal.target_state(PITCH_METRIC, anchor_hz)
+src/vocal_analyzer/exercises/library.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+src/vocal_analyzer/exercises/library.py	present_exercise_library: derive_exercise_target_profile(results, saved_pitch_anchor_hz=pitch_anchor_hz)
+src/vocal_analyzer/models/results.py	AnalysisResult.from_dict: BUILTIN_PROFILES
+src/vocal_analyzer/models/results.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+src/vocal_analyzer/summaries/interpreter.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/summaries/interpreter.py	generate_summary: get_profile(result.goal_profile)
+src/vocal_analyzer/summaries/metric_registry.py	build_metric_displays: get_profile(result.goal_profile)
+src/vocal_analyzer/summaries/metric_registry.py	build_metric_displays: profile.target_state(PITCH_METRIC, result.pitch.median)
+src/vocal_analyzer/summaries/metric_registry.py	build_metric_displays: profile.target_state(RESONANCE_METRIC, whole.formant_dispersion_hz)
+src/vocal_analyzer/summaries/metric_registry.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/web/api.py	_get_exercises_sync: present_exercise_library(results, profile, pitch_anchor_hz=pitch.anchor if pitch is not None else None)
+src/vocal_analyzer/web/api.py	from vocal_analyzer.exercises.library import present_exercise_library
+src/vocal_analyzer/web/api.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+src/vocal_analyzer/web/api.py	get_profiles: BUILTIN_PROFILES
+src/vocal_analyzer/web/backup_api.py	_job_row: get_profile(settings.get('goal_profile') or config['goal_profile'])
+src/vocal_analyzer/web/backup_api.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/web/backup_config.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+src/vocal_analyzer/web/backup_config.py	restored_config: BUILTIN_PROFILES
+src/vocal_analyzer/web/dto/analysis_settings.py	AnalysisSettings._validate_goal_profile: validate_profile_key(value)
+src/vocal_analyzer/web/dto/analysis_settings.py	from vocal_analyzer.models.profiles import validate_profile_key
+src/vocal_analyzer/web/report_stage.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/web/report_stage.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+src/vocal_analyzer/web/report_stage.py	run_report_stage: get_profile(config.goal_profile)
+src/vocal_analyzer/web/report_stage.py	run_report_stage: resolve_effective_profile(get_profile(config.goal_profile), overrides, show_classification=True)
+src/vocal_analyzer/web/results_view.py	_current_effective_profile: get_profile(config.goal_profile)
+src/vocal_analyzer/web/results_view.py	_current_effective_profile: resolve_effective_profile(get_profile(config.goal_profile), _preference_overrides(), show_classification=config.show_classification if show_classification is None else show_classification)
+src/vocal_analyzer/web/results_view.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/web/results_view.py	from vocal_analyzer.models.profiles import resolve_effective_profile
+web/app/application/browser.ts	return defaults.exercises[config.goal_profile];
+web/app/application/catalog-defaults.ts	Object.entries(catalogData.exercises).map(([key, library]) => [
+web/app/worker/acoustic.worker.ts	exercises: 'exercises_json',
+web/browser-runtime/browser_entry.py	_profile: get_profile(key)
+web/browser-runtime/browser_entry.py	_profile: resolve_effective_profile(get_profile(key), _overrides(preferences), show_classification=True)
+web/browser-runtime/browser_entry.py	exercises_json: present_exercise_library(results, profile, pitch_anchor_hz=pitch.get('anchor'))
+web/browser-runtime/browser_entry.py	from vocal_analyzer.exercises.library import present_exercise_library
+web/browser-runtime/browser_entry.py	from vocal_analyzer.models.profiles import get_profile
+web/browser-runtime/browser_entry.py	from vocal_analyzer.models.profiles import resolve_effective_profile
