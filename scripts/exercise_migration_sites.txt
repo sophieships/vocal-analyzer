@@ -23,13 +23,14 @@ src/vocal_analyzer/cli/analyze_cmd.py	from vocal_analyzer.models.profiles import
 src/vocal_analyzer/cli/analyze_cmd.py	from vocal_analyzer.models.profiles import get_profile
 src/vocal_analyzer/cli/analyze_cmd.py	from vocal_analyzer.models.profiles import resolve_effective_profile
 src/vocal_analyzer/cli/analyze_cmd.py	from vocal_analyzer.models.profiles import validate_profile_key
+src/vocal_analyzer/cli/comparison.py	from vocal_analyzer.models.profiles import get_profile
+src/vocal_analyzer/cli/comparison.py	render_comparison: get_profile(result_b.goal_profile)
 src/vocal_analyzer/cli/config_cmd.py	from vocal_analyzer.models.profiles import BUILTIN_PROFILES
 src/vocal_analyzer/cli/config_cmd.py	from vocal_analyzer.models.profiles import validate_profile_key
 src/vocal_analyzer/cli/config_cmd.py	set_goal_profile: BUILTIN_PROFILES
 src/vocal_analyzer/cli/config_cmd.py	set_goal_profile: validate_profile_key(value)
 src/vocal_analyzer/cli/display.py	from vocal_analyzer.models.profiles import get_profile
 src/vocal_analyzer/cli/display.py	render_analysis: get_profile(result.goal_profile)
-src/vocal_analyzer/cli/display.py	render_comparison: get_profile(result_b.goal_profile)
 src/vocal_analyzer/cli/display.py	render_history: get_profile('feminine_reference')
 src/vocal_analyzer/cli/display.py	render_markdown: get_profile(result.goal_profile)
 src/vocal_analyzer/cli/html_report.py	_html_header: get_profile(result.goal_profile)
