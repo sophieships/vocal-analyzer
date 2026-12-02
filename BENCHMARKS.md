@@ -229,6 +229,11 @@ for `pvqd-pt085-enss`, which differed between macOS and Linux before production 
 (`BASELINE_METRIC_EXEMPTIONS` in `src/vocal_analyzer/benchmark_reader/tolerances.py`). Run the
 affected full suites locally when reviewing a benchmark change; the merge gate is `CI success`.
 
+Keep hosted weekly corpus caches below 9 GB in total and each corpus at or below 3 GB.
+The weekly jobs save caches on `main`, share a cache key between corridor modes, and regenerate
+normalized audio on hosted runners. Run additional corpus studies on a maintainer machine.
+In a new worktree, run `make bench-cache-link` before the study command to reuse downloaded sources.
+
 ## Artifacts and baseline policy
 
 Every run writes `metadata.json`, `results.json`, `failures.json`, `comparison.json`
