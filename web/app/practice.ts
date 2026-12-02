@@ -264,6 +264,7 @@ function build() {
     syncTransport: () => syncTransport(surface),
     reloadExercises: reloadExercisesAfterTake,
     applyFeedbackMode,
+    moveSegment: (action) => segmentAction(surface, action),
   });
   placeForLayout();
   if (phoneLayout) phoneLayout.addEventListener('change', placeForLayout);

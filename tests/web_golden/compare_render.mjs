@@ -111,6 +111,7 @@ Object.assign(globalThis, {
   getComputedStyle: window.getComputedStyle.bind(window),
 });
 const { compare: Compare } = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
+const { sessionModel } = require(resolve(REPO_ROOT, 'web/app/studio/session-model.ts'));
 const { prefs } = require(resolve(REPO_ROOT, 'web/app/prefs.ts'));
 const originalPrefsGet = prefs.get;
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -411,6 +412,26 @@ assert.strictEqual(
   'a short recording paired with a longer one uses the short recording floor'
 );
 prefs.get = originalPrefsGet;
+
+// Open a newer analysis beside a saved result whose pitch range predates the new method.
+const older = sessionModel(
+  'older-range',
+  { label: 'Older range', result: { analysis: {}, metrics: [] } },
+  null
+);
+const newer = sessionModel(
+  'newer-range',
+  {
+    label: 'Newer range',
+    result: { analysis: { analysis_method_version: { 'pitch.range': '2' } }, metrics: [] },
+  },
+  null
+);
+Compare.render({ ...model, a: older, b: newer });
+const rangeNote = doc.querySelector('#studio-compare .va-compare__method');
+assert.match(rangeNote.textContent, /5th and 95th percentiles of voiced pitch/);
+rangeNote.querySelector('button').click();
+assert.strictEqual(model._reanalyzed, 'older-range');
 Compare.clear();
 
 assert.strictEqual(sawError, false, 'no console/jsdom error across the whole run');

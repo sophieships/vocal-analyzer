@@ -16,8 +16,8 @@ import { registry } from './registry';
 import { savedAnalysisPending } from './saved-analysis';
 import { renderSessionHeader, renderSessionPlan } from './session-ladder';
 import type { PracticeSurface } from './surface';
-import { copyExposure } from './take-context';
-import { recapPending, takeKind, takeLive } from './take-machine';
+import { copyExposure, segmentMachine } from './take-context';
+import { recapPending, takeBusy, takeKind, takeLive } from './take-machine';
 import { syncTransportStatus } from './transport-status';
 import { syncTakeSettings } from './take-settings';
 import type { PracticeUI } from './types';
@@ -162,9 +162,16 @@ export function persistExposure(surface: PracticeSurface) {
 
 export function segmentAction(surface: PracticeSurface, action: 'next' | 'previous' | 'finish') {
   const { state, run } = surface;
-  if (!run.takeSegmentMachine || !state.liveTake || !takeLive(state)) return;
-  run.takeSegmentMachine[action](state.liveTake.client.captureClock.now());
-  persistExposure(surface);
+  if (takeKind(state) === 'running' && run.takeSegmentMachine && state.liveTake) {
+    run.takeSegmentMachine[action](state.liveTake.client.captureClock.now());
+    persistExposure(surface);
+  } else if (!takeBusy(state) && !recapPending(state) && action !== 'finish') {
+    const exercise = state.exercisesById[state.exercise];
+    segmentMachine(exercise, { cursors: state.segmentCursors }, state.sequenceId).machine?.[action](
+      0
+    );
+  } else return;
+  registry.call('onSegmentChange', state);
 }
 
 // Stop is single-shot: only a running take stops (take-machine.ts), and the session length freezes

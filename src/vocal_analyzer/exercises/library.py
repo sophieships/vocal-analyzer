@@ -10,6 +10,7 @@ from typing import Final, Literal, TypeAlias
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint, StageKind
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
+from vocal_analyzer.exercises.texts import STAIR_PHRASES, STANDARD_PASSAGE
 from vocal_analyzer.exercises.vowel_chains import VOWEL_CHAINS
 from vocal_analyzer.models.profiles import PITCH_METRIC, RESONANCE_METRIC, VoiceGoalProfile
 from vocal_analyzer.models.results import AnalysisResult
@@ -35,11 +36,6 @@ Direction: TypeAlias = Literal["raise", "lower", "neutral"]
 _WARMUP_STAGE_S: Final[float] = 120.0
 _DRILL_STAGE_S: Final[float] = 180.0
 _CARRYOVER_STAGE_S: Final[float] = 120.0
-
-# Exercises defined below that the picker and the guided ladder leave out until they can do
-# what they say: "phrase-read" asks for a line to read and supplies none.
-_NOT_OFFERED: Final[frozenset[str]] = frozenset({"phrase-read"})
-
 
 _PITCH_GLIDE_CUES: Final[dict[Direction, str]] = {
     "raise": "Glide up lightly, as if calling to a friend across a small room. If it takes "
@@ -105,6 +101,17 @@ def build_exercise_library(
     low = profile.pitch_low_hz
     high = profile.pitch_high_hz
     mid_high = anchor + ((high - anchor) * 0.6)
+    # Each two-second step holds its note for 1.7 seconds, then moves to the next one.
+    # The syllable sits in the middle of the hold.
+    stair_targets: list[ExerciseTargetPoint] = []
+    stair_syllables: list[ExerciseTargetPoint] = []
+    for step, value in enumerate((low, anchor, high, anchor, low)):
+        start = step * 2.0
+        stair_targets.extend(
+            (ExerciseTargetPoint(start, value), ExerciseTargetPoint(start + 1.7, value))
+        )
+        stair_syllables.append(ExerciseTargetPoint(start + 0.85, value))
+    stair_targets.append(ExerciseTargetPoint(10.0, low))
     # Every pitch exercise is scored in cents, the same musical distance at any pitch.
     pitch_exercise = partial(ExerciseDefinition, metric="pitch_hz", tolerance_unit="cents")
     return (
@@ -149,13 +156,9 @@ def build_exercise_library(
             kind="pitch_stair",
             duration_s=10.0,
             tolerance=155.0,
-            targets=(
-                ExerciseTargetPoint(0.0, low),
-                ExerciseTargetPoint(2.5, anchor),
-                ExerciseTargetPoint(5.0, high),
-                ExerciseTargetPoint(7.5, anchor),
-                ExerciseTargetPoint(10.0, low),
-            ),
+            targets=tuple(stair_targets),
+            sequences=(STAIR_PHRASES,),
+            syllable_points=tuple(stair_syllables),
             summary="Step between low, middle and high targets.",
             cue="Step up and down as on stairs. Settle on each note before the next.",
         ),
@@ -211,8 +214,9 @@ def build_exercise_library(
                 ExerciseTargetPoint(6.0, anchor),
                 ExerciseTargetPoint(9.0, high),
             ),
-            summary="Read a short line aloud in the voice from the drill.",
+            summary="Read the standard passage aloud at your own pace.",
             cue=_PHRASE_READ_CUES[resonance_direction],
+            sequences=(STANDARD_PASSAGE,),
         ),
         pitch_exercise(
             id="carryover-prompt",
@@ -343,13 +347,6 @@ def _plan_story(direction: Direction, *, has_history: bool) -> tuple[str, str, s
     )
 
 
-def offered_exercises(
-    exercises: tuple[ExerciseDefinition, ...],
-) -> tuple[ExerciseDefinition, ...]:
-    """Return the exercises the picker and the guided ladder offer, in library order."""
-    return tuple(exercise for exercise in exercises if exercise.id not in _NOT_OFFERED)
-
-
 def present_exercise_library(
     results: Iterable[AnalysisResult],
     goal: VoiceGoalProfile,
@@ -359,7 +356,7 @@ def present_exercise_library(
     """Materialize the public exercise library from saved history, the goal profile and the
     saved practice anchor (``target_overrides.pitch.anchor``)."""
     profile = derive_exercise_target_profile(results, saved_pitch_anchor_hz=pitch_anchor_hz)
-    exercises = offered_exercises(build_exercise_library(profile, goal))
+    exercises = build_exercise_library(profile, goal)
     return {
         "schema_version": EXERCISE_LIBRARY_SCHEMA_VERSION,
         "profile": profile.to_dict(),

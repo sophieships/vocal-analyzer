@@ -74,7 +74,8 @@ export async function freezeTake(surface: PracticeSurface) {
   run.takeSegmentMachine = selected.machine;
   run.takeExposure = selected.exposure;
   selected.exposure.startTake();
-  if (run.sequenceControls) run.sequenceControls.hidden = !selected.machine;
+  if (run.sequenceControls)
+    run.sequenceControls.hidden = !selected.machine || registry.hidesSequenceControls(state);
   const context = await createTakeContext(
     exercise,
     structuredClone(state.libraryProfile),

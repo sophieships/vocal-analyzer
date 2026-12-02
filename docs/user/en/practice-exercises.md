@@ -13,15 +13,16 @@ Pick an exercise from the card at the top of [Practice](/docs/practice). [How ex
 | **Warmup, straw hum** | Hum easily through a straw, or on "mmm". | Yes, against a wide band; no target line is drawn |
 | **Constant pitch** | Hold a steady pitch near your recent median. | Yes |
 | **Pitch glide** | Glide across your recent comfortable pitch range. | Yes |
-| **Pitch stair** | Step between low, middle and high targets. | Yes |
+| **Pitch stair** | Speak one syllable on each low, middle or high step. | Yes |
 | **Chant** | Chant on one note, close to your recent pitch. | Yes |
 | **Intonation arc** | Follow a small rise and fall, as in a question. | Yes |
 | **Resonance target** | Watch your live resonance move. | No |
+| **Phrase, read a line** | Read the standard passage one sentence at a time. | Yes, against the exercise's pitch band |
 | **Carryover, say it like you'd say it** | Speak freely, as in conversation, with the gauges hidden. | Yes, reviewed in the recap |
 
-**Phrase, read a line** is not in the list until the app can give you lines to read. Takes you saved with it keep its name in Recordings and Progress.
+Choose **Phrase, read a line** to read the [standard passage](/docs/recording#a-standard-passage) at your own pace. Use **Previous** and **Next** before or during a take, including in **Blind**. Each sentence stays until you move, and the saved take keeps the sentences in the order they first appeared during the take.
 
-The pitch targets come from your own recent analyzed recordings: their median pitch and their pitch range. A practice anchor you saved takes the place of that median, and the range moves with it ([How the target steps](/docs/exercises#how-the-target-steps)). Until you have analyzed recordings, the exercises start from fixed values. After a **Constant pitch** or **Chant** take, the target can step toward your band for the next take ([How the target steps](/docs/exercises#how-the-target-steps)). Each pitch exercise's target line lasts 8–10 seconds and repeats while you keep going.
+The pitch targets come from your own recent analyzed recordings: their median pitch and their pitch range. A practice anchor you saved takes the place of that median, and the range moves with it ([How the target steps](/docs/exercises#how-the-target-steps)). Until you have analyzed recordings, the exercises start from fixed values. After a **Constant pitch** or **Chant** take, the target can step toward your band for the next take ([How the target steps](/docs/exercises#how-the-target-steps)). The scored drills' target contours last 8–10 seconds and repeat while you keep going.
 
 The **Focus** card under the exercise gives a cue for how to do it. For **Pitch glide** and **Resonance target**, the cue follows your profile in [Set your goal](/docs/goal): it asks for a higher pitch or a brighter sound for the feminine profile, a lower pitch or a warmer, darker sound for the masculine profile, and is neutral for tracking only. For the androgynous profile, **Pitch glide**'s cue points toward the pitch band from whichever side your recent recordings are on, and is neutral when they are inside the band or you have none yet; the cue of **Resonance target** stays neutral. With the masculine profile, or the androgynous profile when your recent pitch is above the band, **Pitch glide** runs from high to low.
 

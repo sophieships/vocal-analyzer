@@ -90,7 +90,7 @@ export async function createTakeContext(
     supplied: {
       sequence_id: sequenceId,
       start_segment_id: machine?.current().id ?? null,
-      text_ids: machine?.current().shows_supplied_text ? [machine.current().id] : null,
+      text_ids: machine?.textIds() ?? null,
       ...chainFields(exercise, sequenceId, machine?.current().id ?? null),
     },
     feedback: { saved_mode: savedMode, intervals: machine?.intervals() ?? [], excluded_frames: 0 },
@@ -119,7 +119,11 @@ export function segmentMachine(
   const sequence =
     exercise?.sequences?.find((item) => item.id === sequenceId) ?? exercise?.sequences?.[0];
   const machine = sequence
-    ? createSegmentMachine(sequence, { ...options, duration_s: exercise!.duration_s })
+    ? createSegmentMachine(sequence, {
+        ...options,
+        duration_s: exercise!.duration_s,
+        trackInlineText: exercise!.kind === 'phrase_read',
+      })
     : null;
   return {
     sequence,
@@ -132,13 +136,7 @@ export function copyExposure(context: TakeContext, machine: SegmentMachine) {
   context.feedback.intervals = machine.intervals();
   context.feedback.excluded_frames = machine.excludedFrames();
   context.sequence_outcome = machine.outcome();
-  const segment = machine.current();
-  if (
-    segment.id === context.feedback.intervals.at(-1)?.segment_id &&
-    segment.shows_supplied_text &&
-    context.supplied.text_ids?.at(-1) !== segment.id
-  )
-    (context.supplied.text_ids ??= []).push(segment.id);
+  context.supplied.text_ids = machine.textIds();
 }
 
 export function comparableContexts(

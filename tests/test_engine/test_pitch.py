@@ -5,9 +5,11 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine.pitch import (
+    PitchFrameTrack,
     _std_dev_semitones,
     extract_pitch,
     extract_pitch_frame_track,
+    summarize_pitch_frame_track,
 )
 
 
@@ -28,6 +30,7 @@ def test_pitch_120hz_sine(sine_120hz: parselmouth.Sound):
 def test_pitch_silence(silence: parselmouth.Sound):
     result, voiced_info = extract_pitch(silence)
     assert result.median == 0.0
+    assert result.range == 0.0
     assert result.percentage_voiced == 0.0
     assert result.std_dev_semitones is None
     assert result.p5_hz is None
@@ -37,6 +40,28 @@ def test_pitch_silence(silence: parselmouth.Sound):
     assert result.iqr_hz is None
     assert result.pitch_dynamism_quotient is None
     assert len(voiced_info.voiced_times) == 0
+
+
+@pytest.mark.parametrize(
+    ("frames", "expected_range"),
+    [
+        # P5 is 100.3 Hz and P95 is 109.3 Hz after interpolating the three voiced frames.
+        ([0, 110, 100, 0, 103], 9.0),
+        ([0, 125, 0], 0.0),
+    ],
+)
+def test_pitch_range_interpolates_only_voiced_frames(frames, expected_range):
+    track = PitchFrameTrack(np.array(frames), np.arange(len(frames)) * 0.01, 75.0, 600.0)
+    result, _ = summarize_pitch_frame_track(track)
+    assert result.range == expected_range
+
+
+def test_pitch_range_excludes_a_single_octave_jump():
+    frames = np.array([180.0] * 10 + [400.0] + [200.0] * 10)
+    track = PitchFrameTrack(frames, np.arange(len(frames)) * 0.01, 75.0, 600.0)
+    result, _ = summarize_pitch_frame_track(track)
+
+    assert (result.min, result.max, result.range) == (180.0, 400.0, 20.0)
 
 
 def test_pitch_distribution_stats_preserve_percentile_ordering(

@@ -16,6 +16,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | [Practice screens](PRACTICE-SCREENS.md) | Practice's screens on the 29 Oct 2026 frames: Idle, Take settings, Waiting, Running, Recap, Blocked |
 | [Practice components](PRACTICE-COMPONENTS.md) | Practice's components, their states and their controls |
 | [Practice resonance](PRACTICE-RESONANCE.md) | Practice without the saved resonance: today's session always drills Pitch glide, the resonance cues, Resonance target's targets, the Experimental labels, the saved take's card |
+| [Practice implementation](PRACTICE-IMPLEMENTATION.md) | What shipped with each Practice slice, and what is still open for implementation |
 | [Settings and first run](SETTINGS.md) | Settings and first run (Session 4) |
 | [System states](SYSTEM-STATES.md) | Notices, undo, sheets, empty states and the shell (Session 5) |
 | [Figma](FIGMA.md) | How the Figma files are organized and how they map to these files |
