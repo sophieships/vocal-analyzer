@@ -4,12 +4,12 @@ import dataclasses
 
 import pytest
 
+from vocal_analyzer.cli.comparison import render_comparison
 from vocal_analyzer.cli.display import (
     BAR_WIDTH,
     _render_range_bar,
     console,
     render_analysis,
-    render_comparison,
     render_history,
     render_markdown,
 )
@@ -927,18 +927,6 @@ def test_masculine_comparison_progress_is_green(monkeypatch):
     )
     table = next(item for item in printed if hasattr(item, "columns"))
     assert "[green]▼" in next(iter(table.columns[3]._cells))
-
-
-def test_pitch_range_matches_registry_in_all_reports():
-    from vocal_analyzer.cli.html_report import render_html
-
-    result = _make_result()
-    result.pitch.min = 123.45
-    result.pitch.max = 234.56
-    value = next(m.formatted_value for m in build_metric_displays(result) if m.key == "pitch_range")
-    assert value == "123-235 Hz"
-    assert f"**Range:** {value}" in render_markdown(result, "summary")
-    assert f"<dt>Range</dt><dd>{value}</dd>" in render_html(result, "summary")
 
 
 def _comparison_rows(left: AnalysisResult, right: AnalysisResult) -> dict[str, str]:

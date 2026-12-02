@@ -427,22 +427,13 @@ class PitchResult:
     min: float
     max: float
     std_dev: float
-    range: float
+    range: float  # Voiced P95 minus P5 in Hz. Method 1 used max minus min.
     percentage_voiced: float  # 0.0 to 1.0
     std_dev_semitones: float | None = None
     effective_floor_hz: float | None = None
     effective_ceiling_hz: float | None = None
-    # 5th-percentile voiced F0 — the "habitual lower limit" stat from
-    # Leyns et al. 2024. The raw `min` field is dominated by single
-    # Distribution-first F0 summary stats (2026 audit §1 / §9
-    # medium-priority #5). The audit and the remediation plan both
-    # prefer distributional summaries over raw min/max; adding these
-    # lets the UI demote the min/max range to a secondary cue.
-    #   - p5_hz/p25_hz/p75_hz/p95_hz: percentiles of voiced F0 in Hz
-    #   - iqr_hz:                     p75 - p25
-    #   - pitch_dynamism_quotient:    std_dev / mean (Leyns 2024 PDQ)
-    # All are optional for compatibility with stored payloads from
-    # before these fields existed.
+    # P5 is the habitual lower limit (Leyns et al. 2024). The percentiles
+    # and interquartile range describe voiced F0 in Hz.
     p5_hz: float | None = None
     p25_hz: float | None = None
     p75_hz: float | None = None

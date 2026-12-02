@@ -30,7 +30,9 @@ Three values: the 5th percentile, the median and the 95th percentile of your pit
 
 ### Pitch range
 
-The lowest and highest pitch found in the recording. A single creaky or squeaky moment can set either end, so **Distribution** is the steadier view.
+The gap in Hz between the 5th and 95th percentiles of voiced pitch. The app uses NumPy's linear interpolation between sorted voiced frames, then subtracts the two percentiles before rounding. **Distribution** shows those endpoints and the median. The minimum and maximum pitch are the lowest and highest individual voiced frames.
+
+Older saved readings used the gap between the lowest and highest voiced frames. Compare flags readings made with different range methods.
 
 ### Relative pitch variation
 
@@ -66,6 +68,6 @@ Source: clinical guidance and listener studies of mostly cisgender and trans-fem
 
 ## When it's unreliable
 
-- **Creak or falsetto.** Stretches far below or above your usual pitch can fall outside the fitted range and be missed, or be counted at the wrong octave. They also inflate **Pitch range**, **Expressiveness** and **Relative pitch variation**.
+- **Creak or falsetto.** Stretches far below or above your usual pitch can fall outside the fitted range and be missed, or be counted at the wrong octave. They can widen **Pitch range** when they contribute enough voiced frames to shift a percentile. They can also raise **Expressiveness** and **Relative pitch variation**.
 - **A custom pitch range.** Setting **Pitch range** turns off the fitted second pass; pitch outside your range is not found.
 - **Little voicing.** The app analyzes any recording over one second with some voiced sound, but a median from a few seconds of voicing is less stable. Compare recordings of similar length and content; see [Track progress](/docs/progress#compare-like-with-like).

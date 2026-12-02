@@ -144,7 +144,11 @@ def extract_pitch(
 def summarize_pitch_frame_track(
     track: PitchFrameTrack,
 ) -> tuple[PitchResult, VoicedFrameInfo]:
-    """Convert a frame-level F0 track into public pitch and voicing summaries."""
+    """Summarize F0 and voicing; pitch range is P95 minus P5 of the voiced frames.
+
+    Compute percentiles with NumPy's linear interpolation and round the span
+    after subtracting the two endpoints.
+    """
     pitch_values = track.frequencies_hz
     voiced_mask = pitch_values > 0
     voiced_values = pitch_values[voiced_mask]
@@ -180,7 +184,9 @@ def summarize_pitch_frame_track(
     # "habitual lower limit" (Leyns et al. 2024), p95 the habitual
     # upper, and IQR summarizes the speaker's typical range without
     # being dominated by the occasional creak or falsetto frame.
-    p5, p25, p75, p95 = (float(v) for v in np.percentile(voiced_values, [5, 25, 75, 95]))
+    p5, p25, p75, p95 = (
+        float(v) for v in np.percentile(voiced_values, [5, 25, 75, 95], method="linear")
+    )
     iqr_hz = p75 - p25
     pitch_mean = float(np.mean(voiced_values))
     pitch_std = float(np.std(voiced_values))
@@ -194,7 +200,7 @@ def summarize_pitch_frame_track(
         min=round(float(np.min(voiced_values)), 1),
         max=round(float(np.max(voiced_values)), 1),
         std_dev=round(pitch_std, 1),
-        range=round(float(np.max(voiced_values) - np.min(voiced_values)), 1),
+        range=round(p95 - p5, 1),
         percentage_voiced=round(percentage_voiced, 3),
         std_dev_semitones=round(std_dev_semitones, 2),
         effective_floor_hz=track.effective_floor_hz,

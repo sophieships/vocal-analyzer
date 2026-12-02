@@ -3,6 +3,7 @@
 import re
 from html import escape
 
+from vocal_analyzer.cli.display import render_markdown
 from vocal_analyzer.cli.html_report import render_html
 from vocal_analyzer.models.results import (
     AnalysisResult,
@@ -537,3 +538,15 @@ def test_html_shows_band_labels_when_classification_on() -> None:
     assert "Masculine" in html
     assert 'class="gauge-card"' in html
     assert 'aria-label="Voice profile radar chart"' in html
+
+
+def test_reports_render_saved_pitch_range():
+    result = _make_result()
+    result.analysis_method_version = {"pitch.range": "2"}
+    result.pitch.min = 120.0
+    result.pitch.max = 240.0
+    result.pitch.range = 50.5
+    value = next(m.formatted_value for m in build_metric_displays(result) if m.key == "pitch_range")
+    assert value == "50.5 Hz"
+    assert "**Pitch Range (P5-P95):** 50.5 Hz" in render_markdown(result, "summary")
+    assert "<dt>Pitch Range (P5-P95)</dt><dd>50.5 Hz</dd>" in render_html(result, "summary")

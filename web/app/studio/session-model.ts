@@ -18,11 +18,18 @@ export function sessionModel(
   artifact: AudioArtifact | null
 ): CompareSide {
   const result = payload.result;
+  const versions = result.analysis.analysis_method_version;
   return {
     id,
     title: recFormat.displayName(payload) || 'Recording',
     dateLabel: recFormat.dateLabel(payload && payload.timestamp),
-    method_versions: result.method_versions,
+    method_versions: {
+      ...result.method_versions,
+      pitch_range:
+        typeof versions === 'string'
+          ? versions
+          : (versions?.['pitch.range'] ?? versions?.range ?? '1'),
+    },
     analysisSettings: result.provenance?.analysis_settings ?? result.analysis_settings,
     durationSeconds: metricValue(result, 'duration_seconds'),
     headlines: sessionHeadlines(result),

@@ -5,8 +5,8 @@ import type { MetricDetail } from './benchmark-data';
 const METRIC_LABELS: Record<string, string> = {
   'pitch.mean': 'Pitch Mean (Hz)',
   'pitch.median': 'Pitch Median (Hz)',
-  'pitch.min': 'Pitch Min (Hz)',
-  'pitch.max': 'Pitch Max (Hz)',
+  'pitch.min': 'Lowest voiced pitch (Hz)',
+  'pitch.max': 'Highest voiced pitch (Hz)',
   'pitch.std_dev': 'Pitch Std Dev (Hz)',
   'pitch.std_dev_semitones': 'Pitch Std Dev (semitones)',
   'pitch.range': 'Pitch Range (Hz)',
