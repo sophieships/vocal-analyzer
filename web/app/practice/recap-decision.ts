@@ -11,6 +11,7 @@ import { authErrorMessage } from '../shared/auth-fetch';
 import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
 import { setControlLocked } from '../shared/control-lock';
+import { analyzerCheckError } from '../runtime-consent';
 import { errorMessage } from '../shared/dom-helpers';
 import { exerciseName } from '../recordings-format';
 import type { TakeWriter } from '../application/take-log';
@@ -205,10 +206,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         lockRecapDecision(false);
         if (signal.aborted) return;
         ui.saveBtn.focus();
-        ui.saveError = showAlert(
-          ui.saveError,
-          "Couldn't check the analyzer: " + errorMessage(error)
-        );
+        ui.saveError = showAlert(ui.saveError, analyzerCheckError(error));
       }
     );
   }

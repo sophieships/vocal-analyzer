@@ -8,7 +8,7 @@ import { focusBeforeNoticeRemoval, openSheet } from './components/sheet';
 import type { InstallProgress } from './packages/installer';
 import { formatByteRange, formatBytes } from './packages/device-logic';
 import { isPackageQuotaExceeded } from './packages/errors';
-import { el } from './shared/dom-helpers';
+import { el, errorMessage } from './shared/dom-helpers';
 
 // The runtime size, read once for the questions on screen.
 let size: Promise<number> | null = null;
@@ -20,6 +20,18 @@ interface Pending {
   place: (notice: HTMLElement) => void;
 }
 let pending: Pending | null = null;
+
+export class RuntimeDownloadSizeError extends Error {
+  constructor(cause: unknown) {
+    super("Couldn't get the analyzer's download size. Try again.", { cause });
+  }
+}
+
+export function analyzerCheckError(error: unknown): string {
+  return error instanceof RuntimeDownloadSizeError
+    ? error.message
+    : "Couldn't check the analyzer: " + errorMessage(error);
+}
 
 /**
  * True when an action may use the analysis runtime without asking and without a download: the
@@ -51,9 +63,14 @@ export async function confirmRuntimeDownload(
   if (pending) return joined(pending, place);
   const operations = await device();
   if (signal?.aborted) return false;
-  size ??= operations.runtimeDownloadSize().finally(() => {
-    size = null;
-  });
+  size ??= operations
+    .runtimeDownloadSize()
+    .catch((error: unknown) => {
+      throw new RuntimeDownloadSizeError(error);
+    })
+    .finally(() => {
+      size = null;
+    });
   const bytes = await size;
   if (signal?.aborted) return false;
   if (bytes === 0) return true;
@@ -194,7 +211,7 @@ function download(
             title:
               'The download stopped at ' + formatByteRange(last.receivedBytes, last.totalBytes),
             caption: isPackageQuotaExceeded(error)
-              ? 'This browser has no room for the download. Free some space, then press Retry.'
+              ? 'This browser has no room for the analyzer. Free some space, then try again.'
               : 'Check the connection, then try again.',
             actions: [
               { label: 'Try again', onPress: attempt },

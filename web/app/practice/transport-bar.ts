@@ -8,7 +8,8 @@ import { icon } from '../components/icons';
 import { transport } from '../components/transport';
 import { phoneLayout } from '../phone-layout';
 import { clock } from '../recordings-format';
-import { el, errorMessage } from '../shared/dom-helpers';
+import { el } from '../shared/dom-helpers';
+import { analyzerCheckError } from '../runtime-consent';
 import { setControlLocked } from '../shared/control-lock';
 import { blindForStageChip, FEEDBACK_CHOICES } from './feedback-fading';
 import { liveResonanceTierChip } from './gauge-defs';
@@ -205,8 +206,7 @@ async function downloadForExercises(surface: PracticeSurface) {
     const agreed = await confirmPracticeDownload(ui, signal);
     if (agreed) await surface.library.reloadExercisesAfterTake();
   } catch (error) {
-    if (!signal.aborted)
-      ui.analyzerCaption.textContent = "Couldn't check the analyzer: " + errorMessage(error);
+    if (!signal.aborted) ui.analyzerCaption.textContent = analyzerCheckError(error);
   } finally {
     setControlLocked(ui.analyzerBtn, false);
   }

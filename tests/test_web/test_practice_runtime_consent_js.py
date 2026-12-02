@@ -38,7 +38,7 @@ def test_a_full_browser_gets_storage_advice_without_saving_the_take(flow) -> Non
     [(kind, title, caption, actions)] = case["notices"]
     assert kind == "error"
     assert title == "The download stopped at 0 of 22 MB"
-    assert "Free some space" in caption
+    assert caption == "This browser has no room for the analyzer. Free some space, then try again."
     assert actions == ["Try again", "Not now"]
 
 
@@ -66,7 +66,7 @@ def test_finishing_the_picker_download_keeps_focus_on_start(flow) -> None:
 def test_the_picker_announces_a_failed_download_size_read(flow) -> None:
     assert (
         flow["picker_offers_the_analyzer_download"]["announcement"]
-        == "Couldn't check the analyzer: Download size unavailable"
+        == "Couldn't get the analyzer's download size. Try again."
     )
 
 
@@ -148,7 +148,7 @@ def test_a_download_that_succeeds_on_try_again_still_saves_the_take(flow) -> Non
 def test_a_failed_download_size_read_is_reported_under_save_and_save_can_retry(flow) -> None:
     assert flow["runtime_size_read_rejects_then_save_can_retry"] == {
         "failed": {
-            "saveError": "Couldn't check the analyzer: Download size unavailable",
+            "saveError": "Couldn't get the analyzer's download size. Try again.",
             "saveFocused": True,
             "records": 0,
             "analyses": 0,
@@ -290,7 +290,7 @@ def test_saved_recordings_without_the_runtime_wait_for_the_download_save_asks_fo
 
 def test_the_picker_offers_the_download_the_exercise_list_waits_for(flow) -> None:
     """The picker's Download the analyzer asks with the consent sheet. A failed
-    size read puts the reason in the offer's caption and keeps the button
+    size read puts the error in the offer's caption and keeps the button
     focused; Not now keeps the offer with its button focused and builds
     nothing. After the download the list loads from the saved recording, the
     offer goes, and today's session entry takes its place and the focus."""
@@ -299,7 +299,7 @@ def test_the_picker_offers_the_download_the_exercise_list_waits_for(flow) -> Non
     assert case["failed"] == {
         "sheet": False,
         "offer": [
-            "Couldn't check the analyzer: Download size unavailable",
+            "Couldn't get the analyzer's download size. Try again.",
             "Download the analyzer",
         ],
         "focused": True,

@@ -193,7 +193,7 @@ export const EXERCISE_CONSENT_CASES = {
   },
 
   // The same device without a take: the picker's button asks for the download. A failed size read
-  // says why in the caption; Not now keeps the offer with its button focused; after the download
+  // is announced in the caption; Not now keeps the offer with its button focused; after the download
   // the list loads and today's session entry takes the button's place and focus.
   async picker_offers_the_analyzer_download() {
     const libraries = [];
@@ -222,7 +222,7 @@ export const EXERCISE_CONSENT_CASES = {
     const announcement =
       [...ctx.ui.exercisePicker.querySelectorAll('[role="status"]')]
         .map(text)
-        .find((message) => message.includes('Download size unavailable')) ?? null;
+        .find((message) => message.includes('download size')) ?? null;
     await ctx.click(ctx.ui.analyzerBtn);
     await drain();
     const asked = { title: readConsent(doc)?.title ?? null, offer: offer(ctx) };
