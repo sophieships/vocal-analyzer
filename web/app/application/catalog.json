@@ -630,26 +630,163 @@
           "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
           "separation_policy": "scored",
-          "sequences": [],
+          "sequences": [
+            {
+              "description": "",
+              "end": "wrap",
+              "group": null,
+              "id": "stair-phrases",
+              "segments": [
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "call",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Call",
+                    "me",
+                    "when",
+                    "you're",
+                    "home"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "noon",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "I'll",
+                    "see",
+                    "you",
+                    "at",
+                    "noon"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "lemon",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Ma",
+                    "ny",
+                    "lem",
+                    "on",
+                    "trees"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "walk",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "We",
+                    "can",
+                    "walk",
+                    "a",
+                    "while"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "rain",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Rain",
+                    "on",
+                    "the",
+                    "win",
+                    "dow"
+                  ],
+                  "text": null,
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Five-syllable phrases"
+            }
+          ],
           "stage_kind": "drill",
           "summary": "Step between low, middle and high targets.",
-          "syllable_points": [],
+          "syllable_points": [
+            {
+              "time_s": 0.85,
+              "value": 160.0
+            },
+            {
+              "time_s": 2.85,
+              "value": 180.0
+            },
+            {
+              "time_s": 4.85,
+              "value": 200.0
+            },
+            {
+              "time_s": 6.85,
+              "value": 180.0
+            },
+            {
+              "time_s": 8.85,
+              "value": 160.0
+            }
+          ],
           "targets": [
             {
               "time_s": 0.0,
               "value": 160.0
             },
             {
-              "time_s": 2.5,
+              "time_s": 1.7,
+              "value": 160.0
+            },
+            {
+              "time_s": 2.0,
               "value": 180.0
             },
             {
-              "time_s": 5.0,
+              "time_s": 3.7,
+              "value": 180.0
+            },
+            {
+              "time_s": 4.0,
               "value": 200.0
             },
             {
-              "time_s": 7.5,
+              "time_s": 5.7,
+              "value": 200.0
+            },
+            {
+              "time_s": 6.0,
               "value": 180.0
+            },
+            {
+              "time_s": 7.7,
+              "value": 180.0
+            },
+            {
+              "time_s": 8.0,
+              "value": 160.0
+            },
+            {
+              "time_s": 9.7,
+              "value": 160.0
             },
             {
               "time_s": 10.0,
@@ -1472,6 +1609,113 @@
           "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
+        },
+        {
+          "cue": "Read it as you would tell a friend good news.",
+          "duration_s": 9.0,
+          "id": "phrase-read",
+          "kind": "phrase_read",
+          "metric": "pitch_hz",
+          "schema_version": "exercise-definition-v2",
+          "scoring_enabled": true,
+          "separation_policy": "band-only",
+          "sequences": [
+            {
+              "description": "",
+              "end": "wrap",
+              "group": null,
+              "id": "standard-passage",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "market",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "On Saturday morning I walked to the market by the river.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "shore",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "The air was cool and fresh, and boats were tied up near the shore.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "honey",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "I bought some bread, a bag of green apples and a small pot of honey.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "bench",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Then I sat down on a bench in the sunshine and watched the shoppers pass.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "next-week",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Should we go back next week?",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "easy-start",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "I think so; it was an easy, pleasant start to the day.",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Standard passage"
+            }
+          ],
+          "stage_kind": "phrase",
+          "summary": "Read the standard passage aloud at your own pace.",
+          "syllable_points": [],
+          "targets": [
+            {
+              "time_s": 0.0,
+              "value": 180.0
+            },
+            {
+              "time_s": 3.0,
+              "value": 192.0
+            },
+            {
+              "time_s": 6.0,
+              "value": 180.0
+            },
+            {
+              "time_s": 9.0,
+              "value": 200.0
+            }
+          ],
+          "title": "Phrase, read a line",
+          "tolerance": 175.0,
+          "tolerance_unit": "cents"
         },
         {
           "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
@@ -1628,26 +1872,163 @@
           "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
           "separation_policy": "scored",
-          "sequences": [],
+          "sequences": [
+            {
+              "description": "",
+              "end": "wrap",
+              "group": null,
+              "id": "stair-phrases",
+              "segments": [
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "call",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Call",
+                    "me",
+                    "when",
+                    "you're",
+                    "home"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "noon",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "I'll",
+                    "see",
+                    "you",
+                    "at",
+                    "noon"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "lemon",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Ma",
+                    "ny",
+                    "lem",
+                    "on",
+                    "trees"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "walk",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "We",
+                    "can",
+                    "walk",
+                    "a",
+                    "while"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "rain",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Rain",
+                    "on",
+                    "the",
+                    "win",
+                    "dow"
+                  ],
+                  "text": null,
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Five-syllable phrases"
+            }
+          ],
           "stage_kind": "drill",
           "summary": "Step between low, middle and high targets.",
-          "syllable_points": [],
+          "syllable_points": [
+            {
+              "time_s": 0.85,
+              "value": 160.0
+            },
+            {
+              "time_s": 2.85,
+              "value": 180.0
+            },
+            {
+              "time_s": 4.85,
+              "value": 200.0
+            },
+            {
+              "time_s": 6.85,
+              "value": 180.0
+            },
+            {
+              "time_s": 8.85,
+              "value": 160.0
+            }
+          ],
           "targets": [
             {
               "time_s": 0.0,
               "value": 160.0
             },
             {
-              "time_s": 2.5,
+              "time_s": 1.7,
+              "value": 160.0
+            },
+            {
+              "time_s": 2.0,
               "value": 180.0
             },
             {
-              "time_s": 5.0,
+              "time_s": 3.7,
+              "value": 180.0
+            },
+            {
+              "time_s": 4.0,
               "value": 200.0
             },
             {
-              "time_s": 7.5,
+              "time_s": 5.7,
+              "value": 200.0
+            },
+            {
+              "time_s": 6.0,
               "value": 180.0
+            },
+            {
+              "time_s": 7.7,
+              "value": 180.0
+            },
+            {
+              "time_s": 8.0,
+              "value": 160.0
+            },
+            {
+              "time_s": 9.7,
+              "value": 160.0
             },
             {
               "time_s": 10.0,
@@ -2472,6 +2853,113 @@
           "tolerance_unit": "hz"
         },
         {
+          "cue": "Read it as you would tell a friend good news.",
+          "duration_s": 9.0,
+          "id": "phrase-read",
+          "kind": "phrase_read",
+          "metric": "pitch_hz",
+          "schema_version": "exercise-definition-v2",
+          "scoring_enabled": true,
+          "separation_policy": "band-only",
+          "sequences": [
+            {
+              "description": "",
+              "end": "wrap",
+              "group": null,
+              "id": "standard-passage",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "market",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "On Saturday morning I walked to the market by the river.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "shore",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "The air was cool and fresh, and boats were tied up near the shore.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "honey",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "I bought some bread, a bag of green apples and a small pot of honey.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "bench",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Then I sat down on a bench in the sunshine and watched the shoppers pass.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "next-week",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Should we go back next week?",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "easy-start",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "I think so; it was an easy, pleasant start to the day.",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Standard passage"
+            }
+          ],
+          "stage_kind": "phrase",
+          "summary": "Read the standard passage aloud at your own pace.",
+          "syllable_points": [],
+          "targets": [
+            {
+              "time_s": 0.0,
+              "value": 180.0
+            },
+            {
+              "time_s": 3.0,
+              "value": 192.0
+            },
+            {
+              "time_s": 6.0,
+              "value": 180.0
+            },
+            {
+              "time_s": 9.0,
+              "value": 200.0
+            }
+          ],
+          "title": "Phrase, read a line",
+          "tolerance": 175.0,
+          "tolerance_unit": "cents"
+        },
+        {
           "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
@@ -2626,26 +3114,163 @@
           "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
           "separation_policy": "scored",
-          "sequences": [],
+          "sequences": [
+            {
+              "description": "",
+              "end": "wrap",
+              "group": null,
+              "id": "stair-phrases",
+              "segments": [
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "call",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Call",
+                    "me",
+                    "when",
+                    "you're",
+                    "home"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "noon",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "I'll",
+                    "see",
+                    "you",
+                    "at",
+                    "noon"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "lemon",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Ma",
+                    "ny",
+                    "lem",
+                    "on",
+                    "trees"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "walk",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "We",
+                    "can",
+                    "walk",
+                    "a",
+                    "while"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "rain",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Rain",
+                    "on",
+                    "the",
+                    "win",
+                    "dow"
+                  ],
+                  "text": null,
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Five-syllable phrases"
+            }
+          ],
           "stage_kind": "drill",
           "summary": "Step between low, middle and high targets.",
-          "syllable_points": [],
+          "syllable_points": [
+            {
+              "time_s": 0.85,
+              "value": 160.0
+            },
+            {
+              "time_s": 2.85,
+              "value": 180.0
+            },
+            {
+              "time_s": 4.85,
+              "value": 200.0
+            },
+            {
+              "time_s": 6.85,
+              "value": 180.0
+            },
+            {
+              "time_s": 8.85,
+              "value": 160.0
+            }
+          ],
           "targets": [
             {
               "time_s": 0.0,
               "value": 160.0
             },
             {
-              "time_s": 2.5,
+              "time_s": 1.7,
+              "value": 160.0
+            },
+            {
+              "time_s": 2.0,
               "value": 180.0
             },
             {
-              "time_s": 5.0,
+              "time_s": 3.7,
+              "value": 180.0
+            },
+            {
+              "time_s": 4.0,
               "value": 200.0
             },
             {
-              "time_s": 7.5,
+              "time_s": 5.7,
+              "value": 200.0
+            },
+            {
+              "time_s": 6.0,
               "value": 180.0
+            },
+            {
+              "time_s": 7.7,
+              "value": 180.0
+            },
+            {
+              "time_s": 8.0,
+              "value": 160.0
+            },
+            {
+              "time_s": 9.7,
+              "value": 160.0
             },
             {
               "time_s": 10.0,
@@ -3470,6 +4095,113 @@
           "tolerance_unit": "hz"
         },
         {
+          "cue": "Read it as you would tell a friend good news, keeping the sound bright.",
+          "duration_s": 9.0,
+          "id": "phrase-read",
+          "kind": "phrase_read",
+          "metric": "pitch_hz",
+          "schema_version": "exercise-definition-v2",
+          "scoring_enabled": true,
+          "separation_policy": "band-only",
+          "sequences": [
+            {
+              "description": "",
+              "end": "wrap",
+              "group": null,
+              "id": "standard-passage",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "market",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "On Saturday morning I walked to the market by the river.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "shore",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "The air was cool and fresh, and boats were tied up near the shore.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "honey",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "I bought some bread, a bag of green apples and a small pot of honey.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "bench",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Then I sat down on a bench in the sunshine and watched the shoppers pass.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "next-week",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Should we go back next week?",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "easy-start",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "I think so; it was an easy, pleasant start to the day.",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Standard passage"
+            }
+          ],
+          "stage_kind": "phrase",
+          "summary": "Read the standard passage aloud at your own pace.",
+          "syllable_points": [],
+          "targets": [
+            {
+              "time_s": 0.0,
+              "value": 180.0
+            },
+            {
+              "time_s": 3.0,
+              "value": 192.0
+            },
+            {
+              "time_s": 6.0,
+              "value": 180.0
+            },
+            {
+              "time_s": 9.0,
+              "value": 200.0
+            }
+          ],
+          "title": "Phrase, read a line",
+          "tolerance": 175.0,
+          "tolerance_unit": "cents"
+        },
+        {
           "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
           "id": "carryover-prompt",
@@ -3624,26 +4356,163 @@
           "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
           "separation_policy": "scored",
-          "sequences": [],
+          "sequences": [
+            {
+              "description": "",
+              "end": "wrap",
+              "group": null,
+              "id": "stair-phrases",
+              "segments": [
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "call",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Call",
+                    "me",
+                    "when",
+                    "you're",
+                    "home"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "noon",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "I'll",
+                    "see",
+                    "you",
+                    "at",
+                    "noon"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "lemon",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Ma",
+                    "ny",
+                    "lem",
+                    "on",
+                    "trees"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "walk",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "We",
+                    "can",
+                    "walk",
+                    "a",
+                    "while"
+                  ],
+                  "text": null,
+                  "title": null
+                },
+                {
+                  "advance": "loop",
+                  "feedback": "default",
+                  "id": "rain",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [
+                    "Rain",
+                    "on",
+                    "the",
+                    "win",
+                    "dow"
+                  ],
+                  "text": null,
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Five-syllable phrases"
+            }
+          ],
           "stage_kind": "drill",
           "summary": "Step between low, middle and high targets.",
-          "syllable_points": [],
+          "syllable_points": [
+            {
+              "time_s": 0.85,
+              "value": 160.0
+            },
+            {
+              "time_s": 2.85,
+              "value": 180.0
+            },
+            {
+              "time_s": 4.85,
+              "value": 200.0
+            },
+            {
+              "time_s": 6.85,
+              "value": 180.0
+            },
+            {
+              "time_s": 8.85,
+              "value": 160.0
+            }
+          ],
           "targets": [
             {
               "time_s": 0.0,
               "value": 160.0
             },
             {
-              "time_s": 2.5,
+              "time_s": 1.7,
+              "value": 160.0
+            },
+            {
+              "time_s": 2.0,
               "value": 180.0
             },
             {
-              "time_s": 5.0,
+              "time_s": 3.7,
+              "value": 180.0
+            },
+            {
+              "time_s": 4.0,
               "value": 200.0
             },
             {
-              "time_s": 7.5,
+              "time_s": 5.7,
+              "value": 200.0
+            },
+            {
+              "time_s": 6.0,
               "value": 180.0
+            },
+            {
+              "time_s": 7.7,
+              "value": 180.0
+            },
+            {
+              "time_s": 8.0,
+              "value": 160.0
+            },
+            {
+              "time_s": 9.7,
+              "value": 160.0
             },
             {
               "time_s": 10.0,
@@ -4466,6 +5335,113 @@
           "title": "Resonance target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
+        },
+        {
+          "cue": "Read it as you would tell a friend good news, keeping the sound warm.",
+          "duration_s": 9.0,
+          "id": "phrase-read",
+          "kind": "phrase_read",
+          "metric": "pitch_hz",
+          "schema_version": "exercise-definition-v2",
+          "scoring_enabled": true,
+          "separation_policy": "band-only",
+          "sequences": [
+            {
+              "description": "",
+              "end": "wrap",
+              "group": null,
+              "id": "standard-passage",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "market",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "On Saturday morning I walked to the market by the river.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "shore",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "The air was cool and fresh, and boats were tied up near the shore.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "honey",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "I bought some bread, a bag of green apples and a small pot of honey.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "bench",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Then I sat down on a bench in the sunshine and watched the shoppers pass.",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "next-week",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Should we go back next week?",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "easy-start",
+                  "instruction": null,
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "I think so; it was an easy, pleasant start to the day.",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Standard passage"
+            }
+          ],
+          "stage_kind": "phrase",
+          "summary": "Read the standard passage aloud at your own pace.",
+          "syllable_points": [],
+          "targets": [
+            {
+              "time_s": 0.0,
+              "value": 180.0
+            },
+            {
+              "time_s": 3.0,
+              "value": 192.0
+            },
+            {
+              "time_s": 6.0,
+              "value": 180.0
+            },
+            {
+              "time_s": 9.0,
+              "value": 200.0
+            }
+          ],
+          "title": "Phrase, read a line",
+          "tolerance": 175.0,
+          "tolerance_unit": "cents"
         },
         {
           "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
