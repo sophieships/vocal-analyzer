@@ -139,8 +139,10 @@ export async function finishSession(
   fillRecap(surface, recap, takeExercise || null, durationS);
   if (end.interruption) showInterruption(surface, end.interruption);
   else {
+    const transportFocused = document.activeElement === ui.transportBtn;
     showRecap(surface);
     if (end.switchToFreePractice) ui.recapPanel.focus();
+    else if (transportFocused) ui.saveBtn.focus();
   }
 }
 

@@ -30,7 +30,7 @@ export const RUNTIME_CONSENT_CASES = {
     const declined = {
       sheet: readConsent(doc) !== null,
       clients: ctx.clients.length,
-      startDisabled: ctx.ui.transportBtn.disabled,
+      startDisabled: ctx.ui.transportBtn.getAttribute('aria-disabled') === 'true',
     };
     await ctx.click(ctx.ui.transportBtn);
     await ctx.click(consentButton(doc, 'Download and continue'));

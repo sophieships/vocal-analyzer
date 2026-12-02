@@ -28,6 +28,7 @@ import { copyExposure, createTakeContext, segmentMachine } from './take-context'
 import { finishSession, giveHeldJob } from './take-finish';
 import {
   createTakeMachine,
+  recapPending,
   TAKE_CANCELLED,
   takeBusy,
   type LiveTake,
@@ -113,6 +114,7 @@ export function start(surface: PracticeSurface) {
   if (
     waitingForDownload ||
     takeBusy(state) ||
+    recapPending(state) ||
     savedAnalysisPending() ||
     !realtimeClient ||
     registry.transportLocked(state)

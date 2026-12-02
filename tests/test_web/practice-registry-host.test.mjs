@@ -39,10 +39,10 @@ test('the host handle lets a module reload the library and re-sync Start when it
   assert.equal(typeof host.applyFeedbackMode, 'function');
   locked = true;
   host.syncTransport();
-  assert.equal(c.hooks.ui.transportBtn.disabled, true);
+  assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
   await host.reloadExercises(true);
   assert.equal(locked, false);
-  assert.equal(c.hooks.ui.transportBtn.disabled, false);
+  assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'false');
   await c.click(c.hooks.ui.transportBtn);
   assert.equal(c.clients.length, 1);
 });
