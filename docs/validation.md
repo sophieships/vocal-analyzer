@@ -131,6 +131,8 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
   derived controls are compared against blessed benchmark baselines.
+- In L2-ARCTIC, the mean native-minus-16 kHz /s/ center of gravity was −186 Hz.
+  The report gives /ʃ/ separately. [Sibilant diagnostic](../benchmarks/validation/L2_ARCTIC.md)
 - Recording-stressor controls carry expected warning reason contracts, so
   validation reports flag missing or unexpected low-SNR, clipping,
   low-sample-rate, and high-F0 risk cues.
@@ -347,9 +349,8 @@ clipping run (`engine/quality.py`: `CLIPPING_WARNING_FRACTION`, `_MIN_CLIP_RUN_U
 ### Deferred
 
 - Rated listener-study or partner-corpus work for perceived-gender perception.
-- Second-language and wider speaker-diversity sweeps such as L2-ARCTIC.
+- Wider speaker-diversity sweeps across metric families.
 - Real-device, real-room, microphone and codec corpora with license-clean
   redistribution.
-- External anchors for sibilant metrics.
 - More natural-speech pitch and formant anchors, and voice-quality anchors beyond PVQD.
 - Phone and vowel alignment beyond English.
