@@ -10,6 +10,8 @@
 
 The ratings come from the PVQD model retrained on those versions. The same 275 files are rated (271 externally validated, 4 experimental through the retry) and the same 21 are not. Δ is v2 − v1:
 
+**Runs** — Baseline comparison from `benchmarks.run` (`pvqd-pilot`, corridor on), 2026-11-05 at `b170731d7` → 2026-11-23 at `b5d31cc23`.
+
 | Rating | Count | Mean Δ | Median Δ | Max \|Δ\| | \|Δ\| > 5 |
 |---|---|---|---|---|---|
 | `severity` | 275 | +0.00 | +0.00 | 0.04 | 0 |
@@ -18,6 +20,8 @@ The ratings come from the PVQD model retrained on those versions. The same 275 f
 | `strain` | 275 | +0.00 | +0.00 | 0.02 | 0 |
 
 ## Metric shifts
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`, corridor on), 2026-11-05 at `b170731d7` → 2026-11-23 at `b5d31cc23`.
 
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|

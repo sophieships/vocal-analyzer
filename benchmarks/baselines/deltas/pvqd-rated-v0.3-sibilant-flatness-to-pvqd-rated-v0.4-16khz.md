@@ -10,6 +10,8 @@
 
 Entries in common: 296. Values compared per family (one value per entry and metric), the largest absolute shift, and the values outside the comparison tolerance:
 
+**Runs** — Baseline comparison from `benchmarks.run` (`pvqd-pilot`), 2026-10-14 at `aafb4ef04` → 2026-10-24 at `69821b198`.
+
 | Family | Values | Max \|Δ\| | At | Outside tolerance |
 |---|---|---|---|---|
 | Pitch | 2368 | 43.30 | `pvqd-pt097-enss` `pitch.max` | 44 |
@@ -27,6 +29,8 @@ Entries in common: 296. Values compared per family (one value per entry and metr
 Harmonic metrics (raw and corrected H1-H2, H1*-A3*): 808 of 888 values (91.0%) move by less than 1.0 dB. Mean shift: `raw_h1_h2_db` -0.04 dB (median -0.03), `corrected_h1_h2_db` -0.04 dB (median -0.00), `h1_a3_db` -0.04 dB (median +0.03); local jitter -0.002 points.
 
 ### Values outside tolerance
+
+**Runs** — Baseline comparison from `benchmarks.run` (`pvqd-pilot`), 2026-10-14 at `aafb4ef04` → 2026-10-24 at `69821b198`.
 
 | Entry | Metric | Before | After | Δ | Allowed | Cause |
 |---|---|---|---|---|---|---|
@@ -179,6 +183,8 @@ runtime artifact.
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), 2026-10-14 at `aafb4ef04` → 2026-10-24 at `69821b198`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 296 | +0.14 | +0.00 | 11.60 |
@@ -213,6 +219,8 @@ runtime artifact.
 | `voice_quality.shimmer_local_percent` | 296 | -0.00 | -0.00 | 1.61 |
 
 ## Classification flips
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), 2026-10-14 at `aafb4ef04` → 2026-10-24 at `69821b198`.
 
 | entry_id | metric | from | to |
 |---|---|---|---|

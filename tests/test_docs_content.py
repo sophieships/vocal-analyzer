@@ -20,7 +20,7 @@ pytest.importorskip("yaml")
 from scripts import build_docs
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
 EN_ROOT = REPO_ROOT / "docs" / "user" / "en"
 CATALOG_PATH = REPO_ROOT / "web" / "app" / "application" / "catalog.json"
 

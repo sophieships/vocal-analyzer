@@ -17,8 +17,9 @@ const op: fc.Arbitrary<Op> = fc.oneof(
     { type: 'retry' },
     { type: 'dismiss' },
     { type: 'replaced' },
-    { type: 'waits', waits: true },
-    { type: 'waits', waits: false },
+    { type: 'ended', failure: { outcome: 'failed' } },
+    { type: 'ended', failure: { outcome: 'unchecked' } },
+    { type: 'ended', failure: { outcome: 'gone' } },
     { type: 'away', away: true },
     { type: 'away', away: false }
   ),
@@ -26,10 +27,6 @@ const op: fc.Arbitrary<Op> = fc.oneof(
     type: fc.constant('progress' as const),
     phase: fc.constantFrom('queued', 'transcribing', 'analyzing'),
     fraction: fc.double({ min: 0, max: 1, noNaN: true }),
-  }),
-  fc.record({
-    type: fc.constant('ended' as const),
-    outcome: fc.constantFrom('failed' as const, 'unchecked' as const, 'gone' as const),
   }),
   fc.record({
     type: fc.constant('answer' as const),
@@ -145,14 +142,7 @@ test('a Save reads its take once, and Retry after a failed read fills the card',
     if (scope === 'read') reads.push(dispatch);
   });
   machine.dispatch({ type: 'progress', phase: 'transcribing', fraction: 0.35 });
-  assert.deepEqual(machine.get(), {
-    kind: 'analyzing',
-    shown: true,
-    waits: false,
-    phase: 'transcribing',
-    fraction: 0.35,
-    checking: false,
-  });
+  assert.equal(reads.length, 0);
   machine.dispatch({ type: 'done' });
   machine.dispatch({ type: 'done' });
   assert.equal(reads.length, 1);
@@ -168,17 +158,14 @@ test('a Save reads its take once, and Retry after a failed read fills the card',
 
 test('an analysis dismissed while it runs is followed to its end without a notice', async () => {
   const { createSavedTakeMachine } = await import('../../web/app/practice/saved-take-machine');
-  const machine = createSavedTakeMachine(() => {});
-  machine.dispatch({ type: 'waits', waits: true });
-  machine.dispatch({ type: 'dismiss' });
-  assert.deepEqual(machine.get(), {
-    kind: 'analyzing',
-    shown: false,
-    waits: true,
-    phase: 'queued',
-    fraction: 0,
-    checking: false,
+  const follows: AbortSignal[] = [];
+  const machine = createSavedTakeMachine((_state, scope, { signal }) => {
+    if (scope === 'follow') follows.push(signal);
   });
+  machine.dispatch({ type: 'dismiss' });
+  assert.equal(onPage(machine.get()), false);
+  assert.equal(follows[0]?.aborted, false);
   machine.dispatch({ type: 'done' });
-  assert.deepEqual(machine.get(), { kind: 'hidden' });
+  assert.equal(follows[0].aborted, true);
+  assert.equal(onPage(machine.get()), false);
 });

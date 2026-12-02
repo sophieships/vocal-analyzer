@@ -70,6 +70,8 @@ invariants that changes must keep.
 Results of four of these checks, one run each; each source gives the method, the
 breakdowns and the intervals:
 
+**Runs** — `benchmarks.ptdb_expansion` (PTDB-TUG, 2026-11-08, `0cc52a52c`), `benchmarks.validation.svd_report` (Saarbrücken Voice Database, 2026-11-08, `dd5b301cd`), `benchmarks.perception.pvqd_voice_quality` (PVQD input run 2026-11-23 UTC at `cbba2dcfe`) and `make bench-no-change` (RAVDESS, PTDB-TUG and CMU ARCTIC, run date unknown, `a157e5400`). Summary numbers last changed on 2026-12-01 in `ee22905e`.
+
 | Check | Data | Result | Source |
 | --- | --- | --- | --- |
 | Pitch against laryngograph-derived reference tracks | PTDB-TUG: 400 read sentences from 10 women and 10 men | 2.6 % of the frames both tracks call voiced are more than 20 % off; on the other frames the mean absolute error is 3.4 Hz. 14 % of the reference's voiced frames are unvoiced in the analyzer's track. | [benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md) |

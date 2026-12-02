@@ -52,6 +52,8 @@ absolute error in percent (95th percentile); dispersion is median signed error i
 (95th percentile of absolute error), against the shipped dispersion formula applied to the
 true resonances.
 
+**Run** — `make bench-tube-truth` (synthetic acoustic tube corpus) at `fa5f8bca6` (run date unknown). Numbers last changed on 2026-11-14 in `8d8133ed`.
+
 | Quality | F0 band (Hz) | Renders | F1 | F2 | F3 | F4 | Dispersion |
 |---|---|---|---|---|---|---|---|
 | modal | 90-160 | 90 | 1.9 (6.7) | 0.4 (4.3) | 0.4 (2.3) | 0.4 (2.4) | +0.2 (4.4) |
@@ -63,6 +65,8 @@ true resonances.
 
 Sentences. Scale slope is the regression of log dispersion on log(17.5 cm / tract length)
 across the five speakers of a row; 1.00 means a 10 % shorter tract reads 10 % higher.
+
+**Run** — `make bench-tube-truth` (synthetic acoustic tube corpus) at `fa5f8bca6` (run date unknown). Numbers last changed on 2026-11-14 in `8d8133ed`.
 
 | Quality | F0 (Hz) | Scale slope | Within-speaker SD (%) | VTL minus true length (cm) |
 |---|---|---|---|---|

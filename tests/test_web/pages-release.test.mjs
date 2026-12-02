@@ -428,7 +428,7 @@ test('a release publishes the speaker package under its manifest hash and names 
     const release = JSON.parse(await readFile(resolve(paths.output, 'release.json')));
     // 13 bytes of model, an 8-byte WebAssembly module, an 11-byte runtime module and a 21-byte license.
     assert.deepEqual(release.speakerPackage, {
-      packageId: 'wespeaker_voxceleb_resnet34@LM-7bb2f06e9df1-114537c08f23-ort1.24.3',
+      packageId: 'wespeaker_voxceleb_resnet34@LM-7bb2f06e9df1-114537c08f23-ort1.31.1',
       manifestUrl: `/models/${manifestSha256}/manifest.json`,
       manifestSha256,
       downloadBytes: 53,

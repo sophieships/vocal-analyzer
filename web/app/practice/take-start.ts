@@ -21,7 +21,7 @@ import { handlePacket } from './live-feed';
 import { updateBands } from './live-gauges';
 import { closeInterruption } from './interruptions';
 import { registry } from './registry';
-import { dismissSavedNotice, startupStatus } from './saved-analysis';
+import { dismissSavedNotice, savedAnalysisPending } from './saved-analysis';
 import { effectiveStageKind, setupExerciseContour } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure, createTakeContext, segmentMachine } from './take-context';
@@ -110,7 +110,13 @@ let waitingForDownload = false;
 let presses = 0;
 export function start(surface: PracticeSurface) {
   const { state, ui } = surface;
-  if (waitingForDownload || takeBusy(state) || !realtimeClient || registry.transportLocked(state))
+  if (
+    waitingForDownload ||
+    takeBusy(state) ||
+    savedAnalysisPending() ||
+    !realtimeClient ||
+    registry.transportLocked(state)
+  )
     return;
   const press = ++presses;
   dismissSavedNotice();
@@ -303,7 +309,7 @@ function takeCallbacks(surface: PracticeSurface, take: Take): RealtimeCallbacks 
     // The client's status hints describe the Studio preview panel; once the take runs Practice
     // owns its label, so only startup hints pass through.
     onStatus: function (msg) {
-      if (take.machine.get().kind === 'starting') surface.setStatus(startupStatus(msg));
+      if (take.machine.get().kind === 'starting') surface.setStatus(msg);
     },
   };
 }
@@ -376,7 +382,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
     // Hold the finalized WAV for the Save decision instead of auto-running analysis; the label
     // pre-names the eventual session after the exercise.
     const finalize = { mode: 'hold' as const, label: exerciseName(exercise?.title) };
-    surface.setStatus(startupStatus('Requesting microphone…'));
+    surface.setStatus('Requesting microphone…');
     await take.client.start({
       config: config,
       finalize: finalize,

@@ -10,6 +10,7 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- **Compare** calls pitch and resonance changes below the measurement noise threshold **steady**. Expressiveness shows its measured value without a direction label ([Track progress](/docs/progress#compare)).
 - During a guided take, **Switch to free practice** stops the take and opens its recap. Save or discard the take to return to free practice ([Today's session](/docs/practice#todays-session)).
 
 ## November 2026
