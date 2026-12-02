@@ -9,7 +9,7 @@ const METRIC_LABELS: Record<string, string> = {
   'pitch.max': 'Highest voiced pitch (Hz)',
   'pitch.std_dev': 'Pitch Std Dev (Hz)',
   'pitch.std_dev_semitones': 'Pitch Std Dev (semitones)',
-  'pitch.range': 'Pitch Range (Hz)',
+  'pitch.range': 'Pitch range (Hz, P5–P95 since method 2)',
   'pitch.percentage_voiced': 'Voiced %',
   'formants.f1_median': 'F1 Median (Hz)',
   'formants.f2_median': 'F2 Median (Hz)',
