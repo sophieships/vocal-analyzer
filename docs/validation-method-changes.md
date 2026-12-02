@@ -11,7 +11,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   F4; F1-F3,
   per-vowel formants, voice quality and the timeline stay on the five-formant
   fit. The refit changes the search estimator, so every analysis with the search
-  stamps F4 version 4 and dispersion and VTL version 5 (ADR 0013); whether a
+  stamps F4 version 4 and dispersion and apparent tract length version 5 (ADR 0013); whether a
   recording's F4 came from the refit is recorded as `formants.f4_refit_adopted`.
   On the Hillenbrand /hVd/ vowels (one full run of `make bench-hillenbrand`) the
   refit was adopted on 52 of 1,668 tokens, including 27 of the 29 tokens the
@@ -36,11 +36,11 @@ The evidence tiers themselves are in [validation.md](validation.md).
   outside Hillenbrand has F4 labels, so the result on recorded voices is in-sample only.
   On the 296 rated PVQD recordings the refit was adopted on none and every measurement
   equals the run without it, so the PVQD model's coefficients are unchanged and only its
-  pinned dispersion and VTL versions move. A prediction for a recording whose F4 came from
+  pinned dispersion and apparent tract length versions move. A prediction for a recording whose F4 came from
   the refit gets the experimental tier, because no rated recording was measured that way.
 - On the SpAA-LAB sustained female /e/, the adopted four-formant refit changed
   the saved F4 from 3,382 Hz to 3,947 Hz, dispersion from 890.6 Hz to 1,060.1 Hz
-  and VTL from 19.65 cm to 16.51 cm; F3 stays at 2,868 Hz. An
+  and apparent tract length from 19.65 cm to 16.51 cm; F3 stays at 2,868 Hz. An
   independent cepstral envelope placed F4 at 3,866 Hz and autocorrelation LPC
   placed it at 3,912 Hz, so the earlier estimate fell in the trough between F3
   and F4. The corridor-on sustained-vowel baseline is re-blessed for this row;
@@ -56,7 +56,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   the `pvqd-pilot` suite with the formant ceiling search on, as analyses run by
   default; v1 was trained with it off. The artifact's `method_versions` lists
   the method version of the 10 measurements behind the features, including
-  formant dispersion and VTL, whose versions record whether the ceiling search
+  formant dispersion and apparent tract length, whose versions record whether the ceiling search
   ran. The runtime refuses results measured with other versions
   (`incompatible_model`), so analyses run with the ceiling search off get no
   rating. On the same grouped held-out split as v1 (296 files, 60 test files,
@@ -65,7 +65,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   8.711, breathiness 12.074 to 11.941, strain 11.194 to 10.401. The 30 dB SNR
   refusal threshold is unchanged.
 - The reduced-order formant retry stamps other method versions on
-  all 10 pinned measurements: 3 for corrected H1-H2, H1-A3, dispersion and VTL,
+  all 10 pinned measurements: 3 for corrected H1-H2, H1-A3, dispersion and apparent tract length,
   6 for per-vowel aggregate F1-F3 and 4 for the per-vowel evidence counts and
   stability. The `pvqd-perception-v2` artifact (schema
   `pvqd-voice-quality-artifact-v2`) lists those versions in

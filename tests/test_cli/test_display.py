@@ -205,7 +205,7 @@ def test_render_markdown_detailed_results():
     assert "### Per-Vowel Formants" in md
     assert "**F2 median:** 1600.0 Hz" in md
     assert "**Formant dispersion:** 1133.3 Hz" in md
-    assert "**Estimated VTL:** 15.44 cm" in md
+    assert "**Apparent tract length:** 15.44 cm" in md
     assert "### Voice Quality" in md
     assert "**H1*-A3*:** 2.7 dB" in md
     assert "**HNR:** 22.0 dB" in md
@@ -715,34 +715,23 @@ def test_render_comparison_marks_missing_per_vowel_f3_unavailable():
     assert "+2825.0 Hz" not in output
 
 
-def test_render_comparison_shows_descriptive_vtl_change():
+def test_render_comparison_shows_apparent_tract_length_change(monkeypatch):
     left = _make_result()
     right = _make_result()
-    left.formants.whole_recording = WholeRecordingFormantAnalysis(
-        f1_median=500.0,
-        f2_median=1600.0,
-        f3_median=2800.0,
-        num_voiced_frames=100,
-        f4_median=3900.0,
-        formant_dispersion_hz=1029.4,
-        vtl_cm=17.0,
+    left.formants.whole_recording = dataclasses.replace(
+        left.formants.whole_recording, formant_dispersion_hz=1029.4, vtl_cm=17.0
     )
-    right.formants.whole_recording = WholeRecordingFormantAnalysis(
-        f1_median=500.0,
-        f2_median=1600.0,
-        f3_median=2800.0,
-        num_voiced_frames=100,
-        f4_median=3900.0,
-        formant_dispersion_hz=1166.7,
-        vtl_cm=15.0,
+    right.formants.whole_recording = dataclasses.replace(
+        right.formants.whole_recording, formant_dispersion_hz=1166.7, vtl_cm=15.0
     )
 
+    monkeypatch.setattr(console, "_width", 120)
     with console.capture() as capture:
         render_comparison("before", left, "after", right)
 
     output = capture.get()
 
-    assert "Estimated VTL" in output
+    assert "Apparent tract length" in output
     assert "▼ -2.0 cm" in output
 
 

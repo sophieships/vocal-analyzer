@@ -37,7 +37,7 @@ Changing your goal or your bands never re-measures a recording. An older reading
 
 ## Resonance in Hz or cm
 
-**Resonance unit**, under **Display**, shows resonance in **Hz** (formant dispersion) or **cm** (vocal tract length). Both are the same measurement. The unit changes the reading's **Resonance** scale and **Timeline**, the **Progress** trend's resonance axis and Practice's resonance readout; the band settings follow it too. Other charts and the **Formant dispersion** cell stay in Hz.
+**Resonance unit**, under **Display**, shows resonance in **Hz** (formant dispersion) or **cm** ([apparent tract length](/docs/resonance#apparent-tract-length)). The unit changes the reading's **Resonance** scale and **Timeline**, the **Progress** trend's resonance axis and Practice's resonance readout. The band settings follow it too. Other charts and the **Formant dispersion** cell stay in Hz.
 
 ## Timeline and appearance
 

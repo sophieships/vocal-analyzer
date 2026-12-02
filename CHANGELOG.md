@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CLI and report labels call the resonance value in centimeters **Apparent tract length**.
+
 ## v0.3.0 (2026-12-01)
 
 Everything since the `v0.2.0` release. The headline is a
@@ -54,7 +58,7 @@ device. Grouped by theme rather than one line per PR.
 - With the ceiling search on, a broad pole in the F4 slot of the five-formant
   fit is replaced by F4 from a four-formant fit at the same ceiling when that
   fit keeps F1–F3 and gives a narrower F4 above F3, which changes F4, formant
-  dispersion and vocal-tract length on those recordings. A result
+  dispersion and apparent tract length on those recordings. A result
   without whole-recording formants records `f4_refit_adopted` as false.
 - `vocal-analyzer migrate --rebuild-index` refuses to run while a server uses
   the same data folder, and a server does not start during a rebuild. A

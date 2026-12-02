@@ -19,7 +19,7 @@ import * as HL from '../metric-words';
 import * as SL from '../settings-logic';
 import { METRICS } from '../settings-metrics';
 import { el } from '../shared/dom-helpers';
-import { evidence } from '../application/catalog.json';
+import { evidence, tooltips } from '../application/catalog.json';
 import { isSample } from '../adapters/sample-recording';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
@@ -101,18 +101,19 @@ export function metricExplain(
   conditions: string[] = []
 ) {
   if (!metric.tooltip) return null;
-  // A banded metric is named and colored as its row is ("Expressiveness", in its own hue) and
-  // explained in this version's words, as Settings explains it; a saved report keeps the words
-  // of the version that analyzed it.
+  const apparentLength = metric.key === 'vtl_cm';
   const banded = METRICS.find((entry) => entry.catalogKey === metric.key);
+  const name = banded?.name ?? (apparentLength ? L.shortLabelOf(metric) : metric.label);
+  const explanation =
+    banded?.explanation ?? (apparentLength ? tooltips.vtl_cm : L.explanationOf(metric));
   return explainControl({
-    metric: banded?.key ?? metric.label,
+    metric: banded?.key ?? name,
     onPress: (opener) =>
       openExplainSheet(
         {
           key: metric.key,
-          name: banded?.name ?? metric.label,
-          explanation: banded?.explanation ?? L.explanationOf(metric),
+          name,
+          explanation,
           evidence,
           conditions,
           hue: banded?.key ?? HUES[L.familyOf(metric)],

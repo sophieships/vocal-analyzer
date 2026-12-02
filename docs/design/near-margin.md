@@ -93,7 +93,7 @@ Sides are "under" and "over" on every surface. A distance that rounds to zero re
 A metric whose evidence is low confidence puts "about" before the distance ("about
 46 Hz under your band"). Confidence does not move the thresholds.
 
-Home's resonance tile can show vocal-tract length in cm. The state comes from the Hz
+Home's resonance tile can show apparent tract length in cm. The state comes from the Hz
 reading and band, and the caption states the side and distance in cm. Length runs
 opposite to dispersion (cm = 17500 / Hz), so a reading over the Hz band is under the cm
 band.

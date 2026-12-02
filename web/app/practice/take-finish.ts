@@ -26,7 +26,7 @@ export async function finishSession(
   surface: PracticeSurface,
   end: Extract<TakeState, { kind: 'recap' }>
 ) {
-  const { state, run, ui } = surface;
+  const { state, ui, run } = surface;
   run.endingFeedback =
     SP.resolveFeedbackMode(
       state.feedbackMode,
@@ -132,12 +132,17 @@ export async function finishSession(
 
   const recap = state.lastSummary;
   armRecapPlayer(surface, recap, end.heldJobId);
-  fillRecap(surface, recap, takeExercise || null, durationS, stageKind);
+  ui.saveHint.textContent = end.switchToFreePractice
+    ? 'Save or discard this take to return to free practice.'
+    : 'Saving moves you to the next stage.';
+  ui.saveHint.style.display = stageKind ? '' : 'none';
+  fillRecap(surface, recap, takeExercise || null, durationS);
   if (end.interruption) showInterruption(surface, end.interruption);
   else {
     const transportFocused = document.activeElement === ui.transportBtn;
     showRecap(surface);
-    if (transportFocused) ui.saveBtn.focus();
+    if (end.switchToFreePractice) ui.recapPanel.focus();
+    else if (transportFocused) ui.saveBtn.focus();
   }
 }
 
@@ -196,8 +201,7 @@ function fillRecap(
   surface: PracticeSurface,
   recap: Recap,
   takeExercise: Exercise | null,
-  durationS: number,
-  stageKind: ReturnType<typeof activeStageKind>
+  durationS: number
 ) {
   const { state, ui } = surface;
   ui.summaryHeadline.textContent = takeLine(recap);
@@ -221,8 +225,6 @@ function fillRecap(
   ui.takeQualityNote.hidden = !quality.reason;
   ui.saveBtn.disabled = false;
   ui.discardBtn.disabled = false;
-  // The "moves you to the next stage" hint only applies inside a guided ladder.
-  ui.saveHint.style.display = stageKind ? '' : 'none';
   ui.saveError.style.display = 'none';
   for (const nodes of registry.collect('recapNodes', recap, state.take)) {
     surface.slots.recapHeadline.append(...(nodes?.headline || []));

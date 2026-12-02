@@ -131,6 +131,9 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
   derived controls are compared against blessed benchmark baselines.
+- Apparent tract length represents an idealized tube with the measured formant
+  spacing. Whole-recording comparisons use the same dispersion-to-centimeter
+  conversion on both sides. The continuity checks cover that acoustic estimate.
 - In L2-ARCTIC, the mean native-minus-16 kHz /s/ center of gravity was −186 Hz.
   The report gives /ʃ/ separately. [Sibilant diagnostic](../benchmarks/validation/L2_ARCTIC.md)
 - Recording-stressor controls carry expected warning reason contracts, so
@@ -275,23 +278,8 @@ diagnostic, clinical, or outcome validation.
 
 ## Perceptual model methodology
 
-A perceptual model is a supervised regression from acoustic measurements to human
-listener ratings, validated only for the construct, population, rater group, corpus
-and held-out thresholds recorded with its baseline. The feature vector
-(`perception/`) exports measurements the analyzer already produces: F0 summaries,
-HNR, H1-H2 and corrected voice-quality measures, CPPS, jitter, shimmer, LTAS
-measures and whole-recording plus per-vowel formant summaries. Per-vowel features
-never replace whole-recording fields. Missing acoustic fields are `NaN` and imputed
-from training-set means; a feature column missing from the whole training split is
-rejected, and so is a training table with any row missing its human ratings.
-
-Every split that estimates generalization is grouped by speaker (or the closest
-identifier), so no speaker is in both training and held-out rows. Reports give the
-target names, the corpus and held-out file counts, the cross-validation groups, R2 and
-MAE with bootstrap confidence intervals, and the bless thresholds; the PVQD training
-code groups by PVQD file ID and uses random seed 0 by default. A model reaches the externally validated perception tier only when it is
-pinned to a registry baseline trained and scored on an external human-rated corpus,
-with clean provenance and a fresh-run compare gate.
+How perceptual models are trained, split by speaker and reported is described in
+[validation-perceptual-models.md](validation-perceptual-models.md).
 
 ## Method changes that affect evidence
 

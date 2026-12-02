@@ -211,7 +211,7 @@ def _distribution_table(groups: dict[tuple[str, str], list[Row]]) -> list[str]:
     ]
     for key, label, unit in (
         ("formant_dispersion", "Formant dispersion", "Hz"),
-        ("vtl_cm", "Vocal tract length", "cm"),
+        ("vtl_cm", "Apparent tract length", "cm"),
     ):
         for (sex, task), cell in sorted(groups.items()):
             observed = [row for row in cell if row.metrics[key] is not None]
@@ -267,7 +267,7 @@ def render(rows: list[Row]) -> str:
             "",
             *_ceilings_table(groups),
             "",
-            "## Whole-recording formant dispersion and vocal tract length",
+            "## Whole-recording formant dispersion and apparent tract length",
             "",
             "Recording-level quantiles describe this sample. Within each pooled group, each",
             "sentence and assembled Rainbow reading receive the same weight.",

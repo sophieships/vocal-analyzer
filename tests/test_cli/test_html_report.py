@@ -263,11 +263,13 @@ def test_html_shows_whole_recording_formant_dispersion_in_hz():
     # 35000 cm/s / (2 * 1100 Hz) = 15.91 cm, the VTL the model requires alongside it.
     html = _render(formant_dispersion_hz=1100.0, vtl_cm=15.91)
     assert "<dt>Formant dispersion</dt><dd>1100.0 Hz</dd>" in html
+    assert "<dt>Apparent tract length</dt><dd>15.91 cm</dd>" in html
 
 
 def test_html_shows_missing_formant_dispersion_as_unavailable():
     html = _render(formant_dispersion_hz=None, vtl_cm=None)
     assert "<dt>Formant dispersion</dt><dd>unavailable</dd>" in html
+    assert "<dt>Apparent tract length</dt><dd>unavailable</dd>" in html
 
 
 def test_html_contains_summary_panel():

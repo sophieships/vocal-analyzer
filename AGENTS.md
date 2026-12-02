@@ -124,7 +124,7 @@ needs fixing.
   never replace them.
 - Each metric family has one canonical default field (`docs/design/presentation-policy.md`).
   Resonance's is whole-recording formant dispersion in Hz (D4), shown by the headline,
-  history, benchmarks and Compare's headline row; vocal-tract length in cm is a display
+  history, benchmarks and Compare's headline row; apparent tract length in cm is a display
   unit, never a 0–100 score. F1–F3 spacing, (F3 − F1) / 2, is a second user-facing number
   named "Resonance (F1–F3)" on every surface that shows it (the live gauge, the timeline,
   Compare's lane and the saved-take card), follows the resonance unit setting and is never
