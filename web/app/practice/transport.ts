@@ -5,6 +5,7 @@
 import { application } from '../application/bootstrap';
 import { placeSheetNotice } from '../components/sheet';
 import { prefs as P } from '../prefs';
+import { selectedExercise } from './reading-passage';
 import { confirmRuntimeDownload } from '../runtime-consent';
 import { setControlLocked } from '../shared/control-lock';
 import { errorMessage } from '../shared/dom-helpers';
@@ -167,7 +168,7 @@ export function segmentAction(surface: PracticeSurface, action: 'next' | 'previo
     run.takeSegmentMachine[action](state.liveTake.client.captureClock.now());
     persistExposure(surface);
   } else if (!takeBusy(state) && !recapPending(state) && action !== 'finish') {
-    const exercise = state.exercisesById[state.exercise];
+    const exercise = selectedExercise(state, P.get()?.reading_passage);
     segmentMachine(exercise, { cursors: state.segmentCursors }, state.sequenceId).machine?.[action](
       0
     );

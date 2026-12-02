@@ -24,8 +24,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal, get_args
+from typing import Annotated, ClassVar, Literal, get_args
 
+from annotated_types import MaxLen
 from platformdirs import user_config_dir
 
 from vocal_analyzer.storage.atomic import (
@@ -61,6 +62,25 @@ FeedbackMode = Literal["guide", "glance", "blind"]
 FEEDBACK_MODES: tuple[FeedbackMode, ...] = get_args(FeedbackMode)
 DEFAULT_FEEDBACK_MODE: FeedbackMode = "guide"
 CHANT_LEVEL_MIN, CHANT_LEVEL_MAX = 1, 4
+READING_PASSAGE_MAX_LENGTH = 500
+
+
+@dataclass(frozen=True)
+class ReadingPassage:
+    __pydantic_config__: ClassVar[dict[str, str]] = {"extra": "forbid"}
+    mode: Literal["standard", "custom"]
+    text: Annotated[str, MaxLen(READING_PASSAGE_MAX_LENGTH)]
+
+    def __post_init__(self) -> None:
+        if self.mode not in ("standard", "custom"):
+            raise ValueError("Reading passage mode must be standard or custom")
+        if not isinstance(self.text, str) or len(self.text) > READING_PASSAGE_MAX_LENGTH:
+            raise ValueError(
+                f"Reading passage must be at most {READING_PASSAGE_MAX_LENGTH} characters"
+            )
+
+
+DEFAULT_READING_PASSAGE = ReadingPassage("standard", "")
 
 
 @dataclass(frozen=True)
@@ -181,6 +201,7 @@ class Preferences:
     surface_display: Mapping[str, SurfaceDisplayPrefs] = field(
         default_factory=lambda: MappingProxyType({})
     )
+    reading_passage: ReadingPassage = DEFAULT_READING_PASSAGE
 
     def __post_init__(self) -> None:
         if not isinstance(self.target_overrides, MappingProxyType):
@@ -211,6 +232,10 @@ class Preferences:
                 for surface, blocks in self.layout.items()
             },
             "display": self.display.to_dict(),
+            "reading_passage": {
+                "mode": self.reading_passage.mode,
+                "text": self.reading_passage.text,
+            },
             "surface_display": {
                 surface: sd.to_dict() for surface, sd in self.surface_display.items()
             },
@@ -322,6 +347,15 @@ def _parse_display(raw: object) -> DisplayPrefs:
         return DisplayPrefs()
 
 
+def _parse_reading_passage(raw: object) -> ReadingPassage:
+    if isinstance(raw, dict):
+        try:
+            return ReadingPassage(**raw)
+        except (TypeError, ValueError) as exc:
+            logger.warning("Ignoring invalid reading passage preferences (%s).", exc)
+    return DEFAULT_READING_PASSAGE
+
+
 def _migrate(data: dict[str, object]) -> dict[str, object]:
     """Bring an on-disk document up to the current schema version.
 
@@ -367,6 +401,7 @@ def preferences_from_dict(data: dict[str, object]) -> Preferences:
         layout=_sanitize_saved_layout(parsed_layout),
         display=_parse_display(migrated.get("display")),
         surface_display=_parse_surface_display(migrated.get("surface_display")),
+        reading_passage=_parse_reading_passage(migrated.get("reading_passage")),
     )
 
 

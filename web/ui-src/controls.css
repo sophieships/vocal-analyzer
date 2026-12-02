@@ -123,6 +123,9 @@
     color: var(--text-2);
     font: var(--text-label);
   }
+  .va-reading-passage-input {
+    padding-block: var(--space-2);
+  }
   .va-field__box:has(.va-field__input[aria-invalid="true"]) {
     border-color: var(--error-ink);
   }

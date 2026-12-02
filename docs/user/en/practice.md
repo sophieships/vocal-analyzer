@@ -16,6 +16,12 @@ Choose **Free practice** or an exercise ([The exercises](/docs/practice-exercise
 
 Free practice shows your band from [Set your goal](/docs/goal); with **Tracking only** it shows no band. A scored exercise measures against its own target line, with any profile. In the browser version, **Start** first asks to download the analyzer once and shows its size. [Where your voice goes](/docs/privacy) says where each version keeps your voice.
 
+## Read a passage
+
+Choose **Phrase, read a line** and use **Previous** and **Next** to move one sentence at a time. For your own text, open **Settings**, then **Analysis defaults**, and set **Reading passage** to **Custom**. Enter up to 500 characters. A blank entry uses the [standard passage](/docs/recording#a-standard-passage). Switching to **Standard** keeps your custom text for next time. Each saved take keeps the passage it used.
+
+Your passage may have fewer examples of some vowels or sibilants such as s and sh. The saved analysis may show measurements for fewer sounds when there are too few examples.
+
 ## Today's session
 
 Practice opens in free practice; **Today's session** starts a session of three stages: a warmup (2 minutes), a drill (3 minutes) and **Carryover, say it like you'd say it** (2 minutes). The drill is always **Pitch glide**. The line under the plan says which way it works on your pitch, and never pushes away from your profile. **Resonance target** stays in the exercise list when you want it.

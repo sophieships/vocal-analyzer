@@ -2,6 +2,8 @@ import type { SegmentView } from '../application/generated';
 import { button } from '../components/button';
 import { setControlLocked } from '../shared/control-lock';
 import { el, setText } from '../shared/dom-helpers';
+import { prefs } from '../prefs';
+import { selectedExercise } from './reading-passage';
 import { registerPracticeModule, type PracticeHost } from './registry';
 import { takeBusy, takeKind } from './take-machine';
 import type { PracticeState } from './types';
@@ -44,7 +46,9 @@ const stair = el('ol', {
 });
 
 function render() {
-  const exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise];
+  const exercise = state.take
+    ? state.takeDefinition
+    : selectedExercise(state, prefs.get()?.reading_passage);
   const sequence = exercise?.sequences?.[0];
   const index = sequence ? (state.segmentCursors.get(sequence.id) ?? 0) : 0;
   const segment = sequence?.segments[index];
@@ -94,6 +98,7 @@ registerPracticeModule({
     slots.gaugeZone.querySelector('.va-contour-strip__plot')!.before(stair);
   },
   onExerciseChange: render,
+  onActivate: render,
   onSegmentChange: render,
   onRenderLive: render,
   onReset: render,

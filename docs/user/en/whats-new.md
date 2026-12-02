@@ -10,6 +10,7 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- Choose your own **Reading passage** under **Settings → Analysis defaults**. **Phrase, read a line** shows it one sentence at a time, and Compare pairs reading takes that used the same passage. [Read a passage](/docs/practice#read-a-passage).
 - **Phrase, read a line** in Practice now gives you the standard passage one sentence at a time. **Pitch stair** shows a syllable to say on each step ([The exercises](/docs/practice-exercises)).
 - **Compare** calls pitch and resonance changes below the measurement noise threshold **steady**. Expressiveness shows its measured value without a direction label ([Track progress](/docs/progress#compare)).
 - During a guided take, **Switch to free practice** stops the take and opens its recap. Save or discard the take to return to free practice ([Today's session](/docs/practice#todays-session)).

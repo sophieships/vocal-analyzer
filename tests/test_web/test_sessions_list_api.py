@@ -18,6 +18,7 @@ def test_sessions_endpoint(client):
         result={"analysis": {"pitch": {}}},
         last_heartbeat=datetime(2026, 4, 2, 10, tzinfo=UTC).timestamp(),
     )
+    analysis_runtime._get_job_store().link_record("session-1", "take-1")
     resp = client.get("/api/v1/sessions")
 
     assert resp.status_code == 200
@@ -32,11 +33,13 @@ def test_sessions_endpoint(client):
             "headlines": {},
             "has_audio": True,
             "has_analysis": True,
+            "record_id": "take-1",
             "method_versions": {"f0": "1", "formant_dispersion": "1", "pitch_expressiveness": "1"},
         }
     ]
     # The current target bands accompany the list for the Progress trend.
     assert set(payload["targets"]) == {"pitch", "resonance", "expressiveness"}
+    assert client.get("/api/v1/sessions/session-1").json()["record_id"] == "take-1"
 
 
 def test_sessions_report_missing_audio_sidecar(client):
@@ -98,18 +101,8 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
 
     assert len(data) == 1
     item = data[0]
-    assert set(item) == {
-        "id",
-        "label",
-        "timestamp",
-        "filename",
-        "duration_seconds",
-        "headlines",
-        "has_audio",
-        "has_analysis",
-        "method_versions",
-    }
     assert item["id"] == "session-1"
+    assert item["record_id"] is None
     assert item["label"] == "voice.wav"
     assert item["filename"] == "voice.wav"
     assert item["duration_seconds"] == 12.5

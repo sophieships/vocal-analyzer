@@ -31,6 +31,7 @@ CASES = [
     "select-and-close",
     # A/B compare routing
     "compare-from-library-then-delete-half",
+    "compare-reading-passages",
     "compare-route-away",
     "load-generations",
     # Shell wiring in app.ts

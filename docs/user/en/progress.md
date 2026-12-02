@@ -10,7 +10,7 @@ A change between two recordings means something only when the recordings were ma
 
 ## Compare like with like
 
-- **Same passage.** Read the [standard passage](/docs/recording#a-standard-passage) each time.
+- **Same passage.** Use the same text each time. [Choose a reading passage](/docs/practice#read-a-passage).
 - **Same setup.** Same microphone, distance and room; see [Record a good sample](/docs/recording).
 - **Same kind of speech.** Reading and conversation give different numbers. In a review of speech therapy studies, the average pitch gain was 39 Hz in reading but 25 Hz in spontaneous speech ([Schwarz 2023](/docs/sources#schwarz-2023)). Compare readings with readings. To see how your voice carries into everyday speech, record conversation as well and compare it only with other conversation.
 
@@ -30,7 +30,7 @@ When an app update changes how a number is measured, the line is not joined acro
 
 ## Compare
 
-In **Recordings**, press **Select**, choose two recordings and press **Compare**. Pick two readings of the same passage for a fair comparison. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
+In **Recordings**, press **Select**, choose two recordings and press **Compare**. Two **Phrase, read a line** takes must have used the same passage. If their passages differ, **Reading passages differ** appears and returns you to the list. Earlier reading takes count as standard. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
 
 - **Hear Oct 9** and **Hear Oct 15** switch the player between the recordings at the same fraction of each one's length, so for two readings of the same passage you hear about the same moment twice.
 - **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.
@@ -40,6 +40,6 @@ In **Recordings**, press **Select**, choose two recordings and press **Compare**
 
 ## Hear the difference
 
-When the trend's range holds two analyzed recordings at least 14 days apart, **Progress** shows a link such as **Hear Sep 1 against Oct 14**, with the dates of the first and the latest of them. It opens **Compare** with those two recordings. Check that both are the same kind of speech before reading the difference.
+When the trend's range holds an eligible pair at least 14 days apart, **Progress** shows a link such as **Hear Sep 1 against Oct 14** for the pair farthest apart. Two reading takes are eligible when they used the same passage. The link is hidden when there is no eligible pair. Check that both recordings are the same kind of speech before reading the difference.
 
 Listen as well as read: the numbers measure sound, not how people hear you. The [Practice recap](/docs/practice#the-recap) asks you to rate each take by ear before it shows the numbers.

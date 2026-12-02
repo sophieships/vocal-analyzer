@@ -9,6 +9,9 @@ from typing import Any
 from vocal_analyzer.exercises.models import ErrorUnit
 from vocal_analyzer.exercises.take_context import TakeContext
 
+# Sentence separators can add one character per line to a custom passage.
+PHRASE_TEXT_MAX_LENGTH = 1000
+
 
 @dataclass(frozen=True)
 class PracticeRecord:
@@ -116,9 +119,10 @@ def check_practice_details(data: dict[str, Any]) -> None:
                 raise ValueError("segment_scores reason must be a string or null")
             check_practice_details(row)
     if data.get("phrase_text") is not None and (
-        not isinstance(data["phrase_text"], str) or len(data["phrase_text"]) > 500
+        not isinstance(data["phrase_text"], str)
+        or len(data["phrase_text"]) > PHRASE_TEXT_MAX_LENGTH
     ):
-        raise ValueError("phrase_text must be at most 500 characters")
+        raise ValueError(f"phrase_text must be at most {PHRASE_TEXT_MAX_LENGTH} characters")
     chain = [data.get(key) for key in ("chain_vowel", "chain_index", "chain_step")]
     if any(value is not None for value in chain):
         if any(value is None for value in chain):

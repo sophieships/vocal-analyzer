@@ -369,6 +369,7 @@ export type StartedAt = string;
 export type ChainIndex1 = number | null;
 export type ChainStep1 = number | null;
 export type ChainVowel1 = string | null;
+export type PassageId = string | null;
 export type SequenceId1 = string | null;
 export type StartSegmentId = string | null;
 export type TextIds = string[] | null;
@@ -511,6 +512,8 @@ export type ResonanceUnit = "dispersion_hz" | "vtl_cm";
 export type Fields = string[];
 export type Id7 = string;
 export type Type1 = string;
+export type Mode1 = "standard" | "custom";
+export type Text3 = string;
 export type ChantLevel = number;
 export type FeedbackMode3 = "guide" | "glance" | "blind";
 export type TourSeen = boolean;
@@ -579,7 +582,7 @@ export type Id11 = string;
 export type Instruction1 = string | null;
 export type ShowsSuppliedText1 = boolean;
 export type Syllables1 = string[];
-export type Text3 = string | null;
+export type Text4 = string | null;
 export type Title5 = string | null;
 export type Start6 = "first" | "daily";
 export type SuppliedGroup1 = string | null;
@@ -1478,7 +1481,7 @@ export type WorkerRequest =
     };
 export type End7 = number | null;
 export type Start7 = number | null;
-export type Text4 = string;
+export type Text5 = string;
 export type Words = TypedWord[];
 
 export interface ApplicationContracts {
@@ -2452,6 +2455,7 @@ export interface TakeSupplied {
   chain_index: ChainIndex1;
   chain_step: ChainStep1;
   chain_vowel: ChainVowel1;
+  passage_id?: PassageId;
   sequence_id: SequenceId1;
   start_segment_id: StartSegmentId;
   text_ids: TextIds;
@@ -2541,6 +2545,7 @@ export interface PracticeRecordView2 {
 export interface Preferences {
   display?: DisplayPrefs;
   layout?: Layout;
+  reading_passage?: ReadingPassage;
   schema_version: 2;
   surface_display?: SurfaceDisplay;
   target_overrides?: TargetOverrides;
@@ -2566,6 +2571,10 @@ export interface LayoutBlock {
   fields?: Fields;
   id: Id7;
   type: Type1;
+}
+export interface ReadingPassage {
+  mode: Mode1;
+  text: Text3;
 }
 export interface SurfaceDisplay {
   [k: string]: SurfaceDisplayPrefs;
@@ -2605,6 +2614,7 @@ export interface TargetOverride {
 export interface PreferencesPatch {
   display?: DisplayPrefsDTO | null;
   layout?: Layout1;
+  reading_passage?: ReadingPassage1 | null;
   surface_display?: SurfaceDisplay1;
   target_overrides?: TargetOverrides1;
 }
@@ -2616,6 +2626,10 @@ export interface LayoutBlockDTO {
   fields?: Fields1;
   id: Id8;
   type: Type2;
+}
+export interface ReadingPassage1 {
+  mode: Mode1;
+  text: Text3;
 }
 export interface SurfaceDisplayDTO {
   chant_level?: ChantLevel1;
@@ -2712,7 +2726,7 @@ export interface Segment {
   instruction?: Instruction1;
   shows_supplied_text?: ShowsSuppliedText1;
   syllables?: Syllables1;
-  text?: Text3;
+  text?: Text4;
   title?: Title5;
 }
 /**
@@ -2897,6 +2911,7 @@ export interface Session {
   has_audio: boolean;
   id: string;
   label: string | null;
+  record_id?: string | null;
   result: AnalysisReport | null;
   timestamp: string;
 }
@@ -2941,6 +2956,7 @@ export interface SessionSummary {
   id: string;
   label?: string | null;
   method_versions?: HeadlineMethodVersions;
+  record_id?: string | null;
   timestamp: string;
 }
 export interface SimilarityTrajectoryView {
@@ -2996,5 +3012,5 @@ export interface Targets2 {
 export interface TypedWord {
   end?: End7;
   start?: Start7;
-  text: Text4;
+  text: Text5;
 }

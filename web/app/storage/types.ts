@@ -47,7 +47,10 @@ export interface StoredSessionSummary {
   analysis: Contracts['AnalysisReport']['analysis'] | null;
   headlineKeys: string[];
 }
-export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
+export function summaryOf(
+  session: Contracts['Session'],
+  recordId: string | null = null
+): StoredSessionSummary {
   const { result } = session;
   const identity = {
     id: session.id,
@@ -55,6 +58,7 @@ export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
     label: session.label,
     timestamp: session.timestamp,
     has_audio: session.has_audio,
+    record_id: recordId,
   };
   if (result === null)
     return {
@@ -77,7 +81,8 @@ export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
 /** The summary of a stored session row, or null when the row is too malformed to summarize. */
 export function readableSummaryOf(row: unknown): StoredSessionSummary | null {
   try {
-    const stored = summaryOf((row as StoredSession).session);
+    const { session, recordId } = row as StoredSession;
+    const stored = summaryOf(session, recordId);
     validate('SessionList', { items: [stored.summary], next_cursor: null });
     if (stored.analysis) validate('AnalysisReport', { analysis: stored.analysis });
     return stored;
@@ -98,6 +103,7 @@ export function unreadableSummaryOf(id: string, row: unknown): StoredSessionSumm
       filename: text(session.filename),
       label: text(session.label),
       timestamp: text(session.timestamp) ?? '',
+      record_id: text((row as Partial<StoredSession> | undefined)?.recordId),
     },
     analysis: null,
     headlineKeys: [...session_headline_keys],
@@ -105,6 +111,7 @@ export function unreadableSummaryOf(id: string, row: unknown): StoredSessionSumm
 }
 export function isCurrentSummary(stored: StoredSessionSummary): boolean {
   return (
+    'record_id' in stored.summary &&
     Array.isArray(stored.headlineKeys) &&
     stored.headlineKeys.length === session_headline_keys.length &&
     stored.headlineKeys.every((key, index) => key === session_headline_keys[index])

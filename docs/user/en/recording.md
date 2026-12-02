@@ -34,13 +34,15 @@ Read the same text each time you record for comparison. This passage takes 20–
 
 It was written for Vocal Analyzer and is published under the project's MIT license, so you can copy and share it. Compare readings with readings and conversation with conversation; [Track progress](/docs/progress#compare-like-with-like) explains why.
 
+To use your own text in **Phrase, read a line**, open **Settings**, then **Analysis defaults**, and set **Reading passage** to **Custom**. Your passage may contain fewer examples of individual vowels or sibilants such as s and sh. Per-vowel and sibilant measurements may cover fewer sounds or have too few examples to show a result. Use the same passage each time you want to compare readings.
+
 ## Checklist
 
 1. Same microphone, same position, same distance as last time.
 2. Quiet room: nothing running, no echo.
 3. No clipping: the loudest moments stay below the top of the meter.
 4. Your own recording, not a video call; WAV if your recorder offers it.
-5. The standard passage, read at your usual speed.
+5. The same passage each time, read at your usual speed.
 
 ## Accepted files
 

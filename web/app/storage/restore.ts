@@ -98,7 +98,9 @@ async function apply(
         row.session.id
       )
     );
-    await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
+    await request(
+      tx.objectStore('session_summaries').put(summaryOf(row.session, row.recordId), row.session.id)
+    );
   }
   // No analysis runs for a restored job. One that was queued, running or held comes back as an
   // error, which Studio's library shows as a Couldn't finish row with Try again; take recovery looks for held

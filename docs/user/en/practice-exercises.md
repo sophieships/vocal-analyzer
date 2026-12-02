@@ -17,10 +17,10 @@ Pick an exercise from the card at the top of [Practice](/docs/practice). [How ex
 | **Chant** | Chant on one note, close to your recent pitch. | Yes |
 | **Intonation arc** | Follow a small rise and fall, as in a question. | Yes |
 | **Resonance target** | Watch your live resonance move. | No |
-| **Phrase, read a line** | Read the standard passage one sentence at a time. | Yes, against the exercise's pitch band |
+| **Phrase, read a line** | Read your chosen passage one sentence at a time. | Yes, against the exercise's pitch band |
 | **Carryover, say it like you'd say it** | Speak freely, as in conversation, with the gauges hidden. | Yes, reviewed in the recap |
 
-Choose **Phrase, read a line** to read the [standard passage](/docs/recording#a-standard-passage) at your own pace. Use **Previous** and **Next** before or during a take, including in **Blind**. Each sentence stays until you move, and the saved take keeps the sentences in the order they first appeared during the take.
+Choose **Phrase, read a line** to read the standard passage or a custom passage at your own pace. Use **Previous** and **Next** before or during a take, including in **Blind**. Each sentence stays until you move, and the saved take keeps the sentences in the order they first appeared during the take. [Choose a reading passage](/docs/practice#read-a-passage).
 
 The pitch targets come from your own recent analyzed recordings: their median pitch and their pitch range. A practice anchor you saved takes the place of that median, and the range moves with it ([How the target steps](/docs/exercises#how-the-target-steps)). Until you have analyzed recordings, the exercises start from fixed values. After a **Constant pitch** or **Chant** take, the target can step toward your band for the next take ([How the target steps](/docs/exercises#how-the-target-steps)). The scored drills' target contours last 8–10 seconds and repeat while you keep going.
 

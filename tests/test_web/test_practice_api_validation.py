@@ -59,7 +59,7 @@ def _segment_row(**overrides):
         ({"chain_vowel": "oo"}, "chain_vowel, chain_index and chain_step must be set together"),
         ({"median_offset": 10}, "median_offset requires error_unit"),
         ({"scored_seconds": float("inf")}, "scored_seconds: Input should be"),
-        ({"phrase_text": "x" * 501}, "phrase_text: String should have at most 500 characters"),
+        ({"phrase_text": "x" * 1001}, "phrase_text: String should have at most 1000 characters"),
     ],
 )
 def test_practice_details_rejected_before_write(client, tmp_path, monkeypatch, bad, refusal):

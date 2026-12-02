@@ -15,6 +15,7 @@ from vocal_analyzer.web.preferences import (
     DisplayPrefs,
     Preferences,
     PreferencesConflictError,
+    ReadingPassage,
     SurfaceDisplayPrefs,
     TargetOverride,
     preferences_etag,
@@ -35,6 +36,7 @@ def apply_patch(
     *,
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
+    reading_passage: ReadingPassage | None = None,
     display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: SurfaceDisplayPatch | None = None,
 ) -> Preferences:
@@ -103,6 +105,7 @@ def apply_patch(
         layout=new_layout,
         display=new_display,
         surface_display=new_surface_display,
+        reading_passage=reading_passage or current.reading_passage,
     )
 
 
@@ -112,6 +115,7 @@ def persist_preferences_patch(
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
     display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: SurfaceDisplayPatch | None = None,
+    reading_passage: ReadingPassage | None = None,
     if_match: str | None = None,
     path: Path | None = None,
 ) -> Preferences:
@@ -137,6 +141,7 @@ def persist_preferences_patch(
             layout=layout,
             display=display,
             surface_display=surface_display,
+            reading_passage=reading_passage,
         )
         if unparseable:
             move_aside_unparseable(prefs_path)

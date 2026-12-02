@@ -56,6 +56,25 @@ def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypat
     assert "pitch" not in resp.json()["target_overrides"]
 
 
+def test_reading_passage_keeps_custom_text_and_refuses_oversized_input(
+    client, tmp_path, monkeypatch
+):
+    path = tmp_path / "preferences.json"
+    path.write_text('{"schema_version": 2}', encoding="utf-8")
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    route = "/api/v1/preferences"
+    assert client.get(route).json()["reading_passage"] == {"mode": "standard", "text": ""}
+    for mode in ("custom", "standard"):
+        response = client.patch(
+            route, json={"reading_passage": {"mode": mode, "text": "Buses stop here."}}
+        )
+        assert response.status_code == 200
+    response = client.patch(route, json={"reading_passage": {"mode": "custom", "text": "a" * 501}})
+    assert response.status_code == 422
+    stored = client.get(route).json()["reading_passage"]
+    assert stored == {"mode": "standard", "text": "Buses stop here."}
+
+
 def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, monkeypatch):
     """A PATCH that names one surface_display field must not reset the others:
     chant-level writes and feedback-mode writes are independent controls that
