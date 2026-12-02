@@ -11,6 +11,7 @@ REPO = Path(__file__).resolve().parents[1]
 FIXTURE = REPO / "spikes/fixtures/cmu-slt-a0001.wav"
 
 METHOD_VERSIONS_WITHOUT_CEILING_SEARCH = {
+    "pitch.range": "2",
     "center_of_gravity_hz": "4",
     "spread_hz": "4",
     "skewness": "4",
