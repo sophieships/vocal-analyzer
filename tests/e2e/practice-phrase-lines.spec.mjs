@@ -65,7 +65,6 @@ for (const build of ['browser', 'installed']) {
       await expect(passage.getByText('The bus is here.')).toBeVisible();
       const stop = page.getByRole('button', { name: 'Stop', exact: true });
       await page.getByRole('button', { name: 'Start', exact: true }).click();
-      await agreeToRuntimeDownload(page, stop);
       await takeLogged(page);
       await expect(passage.getByText('Line 1 of 3')).toBeVisible();
       await next.click();
@@ -76,6 +75,13 @@ for (const build of ['browser', 'installed']) {
       await expect(passage.getByText('Let’s go!')).toBeVisible();
       await stop.click();
       await page.getByRole('button', { name: 'Save and analyze', exact: true }).click();
+      // Saving analyzes the take, so the browser build without the analyzer asks first.
+      await agreeToRuntimeDownload(
+        page,
+        page
+          .locator('#practice-view')
+          .getByRole('button', { name: 'Open in Recordings', exact: true })
+      );
 
       await expect
         .poll(async () => {
