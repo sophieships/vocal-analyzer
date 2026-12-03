@@ -2,6 +2,7 @@ import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, site, takeLogged } from './releases.mjs';
 import { startInstalledApp } from './installed-app.mjs';
+import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -184,7 +185,7 @@ for (const size of [125, 200]) {
     test(`Pitch stair labels stay on their steps at ${size}% text in ${theme}`, async ({
       page,
     }) => {
-      await page.goto(`${server.url}#practice`);
+      await skipWithoutFileSystem(page, `${server.url}#practice`);
       await page
         .getByRole('combobox', { name: 'Exercise', exact: true })
         .selectOption('pitch-stair');
