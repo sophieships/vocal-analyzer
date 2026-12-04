@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ._harness import PinnedDefectError, cases, check_case, operations, profile
+from ._harness import cases, check_case, operations, profile
 
 OWNS = [
     ("GET", "/api/v1/config"),
@@ -17,29 +17,6 @@ OWNS = [
 ]
 OPS = [op for op in operations() if (op.method.upper(), op.path) in OWNS]
 BODY_OPS = [op for op in OPS if op.body]
-
-
-def scalar_coercion(case, response):
-    return response.status_code == 200 and (
-        (
-            case.operation.method == "put"
-            and case.body
-            in [
-                {"pitch_floor": "75"},
-                {"show_classification": "false"},
-            ]
-        )
-        or (
-            case.operation.method == "patch"
-            and case.body
-            == {
-                "target_overrides": {"pitch": {"anchor": "180"}},
-            }
-        )
-    )
-
-
-KNOWN = [("accepts-invalid", scalar_coercion)]
 
 
 @pytest.mark.parametrize(
@@ -61,14 +38,14 @@ KNOWN = [("accepts-invalid", scalar_coercion)]
 @profile
 @given(data=st.data())
 def test_inside_schema(client, operation, data):
-    check_case(data.draw(cases(operation)), client, known=KNOWN)
+    check_case(data.draw(cases(operation)), client)
 
 
 @pytest.mark.parametrize("operation", BODY_OPS, ids=lambda op: f"{op.method.upper()} {op.path}")
 @profile
 @given(data=st.data())
 def test_outside_body_schema(client, operation, data):
-    check_case(data.draw(cases(operation, invalid_body=True)), client, known=KNOWN)
+    check_case(data.draw(cases(operation, invalid_body=True)), client)
 
 
 @pytest.mark.parametrize("with_etag", [False, True])
@@ -106,6 +83,9 @@ def test_preferences_conditional_write(client, with_etag):
         {"sibilant_method": "unknown"},
         {"whisper_model": "x" * 4096},
         {"goal_profile": "invalid\x00profile"},
+        {"pitch_floor": "75"},
+        {"show_classification": "false"},
+        {"show_classification": 0.0},
     ],
 )
 def test_config_boundaries(client, body):
@@ -120,6 +100,7 @@ def test_config_boundaries(client, body):
         {"layout": {"practice": [{"id": "", "type": "summary"}]}},
         {"layout": {"practice": [{"id": "x" * 4096, "type": "summary"}]}},
         {"target_overrides": {"pitch": {"anchor": 60}}},
+        {"target_overrides": {"pitch": {"anchor": "180"}}},
         {"surface_display": {"practice": {"chant_level": 0}}},
         {"surface_display": {"practice": {"chant_level": 5}}},
         {"display": {"resonance_unit": "unknown"}},
@@ -128,25 +109,3 @@ def test_config_boundaries(client, body):
 def test_preferences_boundaries(client, body):
     operation = next(op for op in OPS if op.method == "patch")
     check_case(operation.Case(body=body, media_type="application/json"), client)
-
-
-@pytest.mark.parametrize(
-    "method,body",
-    [
-        ("put", {"pitch_floor": "75"}),
-        ("put", {"show_classification": "false"}),
-        ("patch", {"target_overrides": {"pitch": {"anchor": "180"}}}),
-    ],
-)
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance accepts-invalid: DTO scalar coercion",
-)
-def test_pin_scalar_coercion(client, method, body):
-    operation = next(op for op in OPS if op.method == method)
-    check_case(
-        operation.Case(body=body, media_type="application/json"),
-        client,
-        pin=[("accepts-invalid", scalar_coercion)],
-    )

@@ -19,9 +19,10 @@ from vocal_analyzer.web.preferences import (
 
 
 class TargetOverrideDTO(BaseDTO):
-    low: float | None = None
-    high: float | None = None
-    anchor: float | None = None
+    # Strict numbers, so a string such as "180" is refused rather than saved as a band.
+    low: float | None = Field(default=None, strict=True)
+    high: float | None = Field(default=None, strict=True)
+    anchor: float | None = Field(default=None, strict=True)
     step_context: str | None = None
 
 

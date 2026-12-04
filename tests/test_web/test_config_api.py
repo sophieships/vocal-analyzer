@@ -108,6 +108,29 @@ def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch
     assert load_config(config_path).show_classification is False
 
 
+def test_update_config_refuses_values_of_the_wrong_type_and_keeps_the_saved_ones(
+    client, tmp_path, monkeypatch
+):
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.config.get_config_path",
+        lambda: config_path,
+    )
+    client.put("/api/v1/config", json={"show_classification": True, "pitch_floor": 90})
+
+    wrong_types = (
+        {"show_classification": 0.0},
+        {"show_classification": "false"},
+        {"pitch_floor": "75"},
+    )
+    for body in wrong_types:
+        assert client.put("/api/v1/config", json=body).status_code == 422
+
+    saved = client.get("/api/v1/config").json()
+    assert saved["show_classification"] is True
+    assert saved["analysis_settings"]["pitch_floor"] == 90
+
+
 def test_saved_analysis_defaults_reach_the_config_analysis_settings(client, tmp_path, monkeypatch):
     """Analysis defaults saved through PUT /config are what uploads submit."""
     config_path = tmp_path / "config.toml"
