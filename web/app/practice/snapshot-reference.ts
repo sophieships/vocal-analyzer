@@ -82,34 +82,33 @@ function spread(lo: number, hi: number, format: ValueFormat) {
 
 export function caption(reference: Reference, format: ValueFormat): string {
   if (reference.source === 'none') return '';
-  const parts =
-    reference.source === 'exploration'
-      ? ['Exploration, not your current task', 'saved take']
-      : [
-          'Live snapshot reference',
-          reference.source === 'live'
-            ? null
-            : 'saved take' + (reference.takenAt ? ' from ' + reference.takenAt : ''),
-        ];
-  parts.push(taskText(reference.task));
-  if (reference.source === 'live' && reference.pitchHz !== null)
-    parts.push('pitch near ' + Math.round(reference.pitchHz) + ' Hz');
-  return [...parts, value(reference.median, format)].filter(Boolean).join(' · ');
+  const reading = value(reference.median, format);
+  const task = taskText(reference.task);
+  if (reference.source === 'live') {
+    const pitch =
+      reference.pitchHz === null ? '' : ` at a pitch near ${Math.round(reference.pitchHz)} Hz`;
+    return `The live snapshot reference (${task}) is ${reading}${pitch}.`;
+  }
+  if (reference.source === 'exploration')
+    return `This exploration uses ${reading} from a saved take for another task (${task}).`;
+  const date = reference.takenAt ? ` on ${reference.takenAt}` : '';
+  return `The live snapshot reference is ${reading} from a saved take${date} (${task}).`;
 }
 
 export function announcement(reference: Reference, format: ValueFormat): string {
   if (reference.source === 'none') return 'Snapshot reference cleared';
+  const action = reference.source === 'live' ? 'Snapshot set.' : 'Take pinned.';
   const varied =
     reference.source === 'live' && reference.lo !== null && reference.hi !== null
-      ? '; the reading varied over ' + spread(reference.lo, reference.hi, format)
+      ? ` The reading varied over ${spread(reference.lo, reference.hi, format)}.`
       : '';
-  return (reference.source === 'live' ? 'Set ' : 'Pinned ') + caption(reference, format) + varied;
+  return `${action} ${caption(reference, format)}${varied}`;
 }
 
 /** The reference as the live gauge draws it on its value axis, naming its source, task and `estimator`. */
 export function mark(reference: Reference, estimator: string): ReferenceMark {
   if (reference.source === 'none') return { variant: 'none' };
-  const labels = { task: taskText(reference.task), estimator: 'read by ' + estimator };
+  const labels = { task: taskText(reference.task), estimator };
   if (reference.source === 'live') {
     const spread =
       reference.lo !== null && reference.hi !== null
@@ -117,14 +116,11 @@ export function mark(reference: Reference, estimator: string): ReferenceMark {
         : null;
     return { variant: 'live', value: reference.median, spread, source: 'snapshot', ...labels };
   }
-  const source = reference.source === 'exploration' ? 'exploration' : 'saved take';
-  return reference.audio
-    ? { variant: 'saved', value: reference.median, spread: null, source, ...labels }
-    : {
-        variant: 'unavailable',
-        value: reference.median,
-        spread: null,
-        source: source + ', audio unavailable',
-        ...labels,
-      };
+  return {
+    variant: reference.audio ? 'saved' : 'unavailable',
+    value: reference.median,
+    spread: null,
+    source: reference.source === 'exploration' ? 'exploration' : 'saved take',
+    ...labels,
+  };
 }
