@@ -88,8 +88,8 @@ comparisons and saved reports.
 Practice can freeze one live resonance value as a reference on the resonance gauge: a gray tick at
 the value and, for a value taken from the gauge, a gray arc over how much the reading varied in its
 3-second window. It is neutral: no in-band color, no goal band, no score. The reference holds for
-the page load and is never stored. Its caption starts "Live snapshot reference" and names the vowel
-chain step and, for a value taken from the gauge, the pitch it was read at.
+the page load and is never stored. Its caption names the live snapshot reference, the vowel chain
+step and, for a value taken from the gauge, the pitch at the time.
 
 Two readings from the same live estimator do not share one bias. The live estimate is
 (F3 - F1) / 2 from a short LPC window, and its error depends on pitch. With the formants held fixed, the reading falls from about
@@ -105,8 +105,8 @@ it matches the current task:
   canonical Hz; the display unit (Hz or cm) does not change it.
 - **Pin matching take** uses the newest eligible take whose `chain_vowel` and `chain_step` equal the
   current ones (both null outside a chain). Without one, Pin is disabled and says what it needs.
-- **Pin another take (exploration)** uses the newest eligible take of another task and labels it
-  "Exploration, not your current task". Only a matching pin is written to the take context as
+- **Pin another take (exploration)** uses the newest eligible take of another task and describes the
+  reading as an exploration. Only a matching pin is written to the take context as
   `snapshot_source_record_id`.
 
 Studio, history and assessment keep whole-recording formant dispersion; the snapshot never feeds

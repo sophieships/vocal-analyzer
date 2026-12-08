@@ -169,7 +169,7 @@ test('a live reference at 1100 Hz stays put while a 1200 Hz observation moves', 
     spread: { low: 1050, high: 1150 },
     source: 'snapshot',
     task: 'ee, step 1',
-    estimator: 'read by lpc',
+    estimator: 'lpc',
   });
   const reading = bandReading('resonance', 1200, null, 'Hz', {
     noBand: 'Live resonance is a rougher estimate, so it has no band.',
@@ -190,7 +190,7 @@ test('a live reference at 1100 Hz stays put while a 1200 Hz observation moves', 
   );
   assert.equal(
     q(gauge, '.lg-ref-label').textContent,
-    '1100 Hz · snapshot · ee, step 1 · read by lpc'
+    'The snapshot (ee, step 1) reads 1100 Hz with lpc.'
   );
 });
 
@@ -204,18 +204,18 @@ test('no reference draws nothing, and a saved take without audio draws apart fro
     spread: null,
     source: 'saved take',
     task: 'ee, step 1',
-    estimator: 'read by lpc',
+    estimator: 'lpc',
   };
   gauge.setReference({ variant: 'saved', ...saved });
   assert.deepEqual(
     [line.hidden, line.getAttribute('data-variant'), q(gauge, '.lg-ref-spread').hidden],
     [false, 'saved', true]
   );
-  gauge.setReference({ variant: 'unavailable', ...saved, source: 'saved take, audio unavailable' });
+  gauge.setReference({ variant: 'unavailable', ...saved });
   assert.deepEqual([line.hidden, line.getAttribute('data-variant')], [false, 'unavailable']);
   assert.equal(
     q(gauge, '.lg-ref-label').textContent,
-    '1000 Hz · saved take, audio unavailable · ee, step 1 · read by lpc'
+    'The saved take (ee, step 1) reads 1000 Hz with lpc and its audio is unavailable.'
   );
   gauge.setReference({ variant: 'none' });
   assert.equal(line.hidden, true);

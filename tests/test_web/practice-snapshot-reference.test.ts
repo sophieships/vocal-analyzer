@@ -82,11 +82,15 @@ test('the shown unit leaves eligibility alone: Hz is checked before it is conver
   };
   assert.equal(
     caption(saved, hz),
-    'Live snapshot reference · saved take from Oct 1 · no vowel chain · 1100 Hz'
+    'The live snapshot reference is 1100 Hz from a saved take on Oct 1 (no vowel chain).'
   );
   assert.equal(
     caption(saved, cm),
-    'Live snapshot reference · saved take from Oct 1 · no vowel chain · 15.9 cm'
+    'The live snapshot reference is 15.9 cm from a saved take on Oct 1 (no vowel chain).'
+  );
+  assert.equal(
+    caption({ ...saved, takenAt: null }, hz),
+    'The live snapshot reference is 1100 Hz from a saved take (no vowel chain).'
   );
 });
 
@@ -101,15 +105,19 @@ test('a live snapshot names the vowel, step and pitch it was taken at, whatever 
   };
   assert.equal(
     caption(ref, hz),
-    'Live snapshot reference · ee, step 2 · pitch near 181 Hz · 1180 Hz'
+    'The live snapshot reference (ee, step 2) is 1180 Hz at a pitch near 181 Hz.'
+  );
+  assert.equal(
+    caption({ ...ref, task: none, pitchHz: null }, hz),
+    'The live snapshot reference (no vowel chain) is 1180 Hz.'
   );
   assert.equal(
     announcement(ref, hz),
-    'Set Live snapshot reference · ee, step 2 · pitch near 181 Hz · 1180 Hz; the reading varied over 1120–1240 Hz'
+    'Snapshot set. The live snapshot reference (ee, step 2) is 1180 Hz at a pitch near 181 Hz. The reading varied over 1120–1240 Hz.'
   );
   assert.equal(
     announcement(ref, cm),
-    'Set Live snapshot reference · ee, step 2 · pitch near 181 Hz · 14.8 cm; the reading varied over 14.1–15.6 cm'
+    'Snapshot set. The live snapshot reference (ee, step 2) is 14.8 cm at a pitch near 181 Hz. The reading varied over 14.1–15.6 cm.'
   );
 });
 
@@ -124,7 +132,7 @@ test('an exploration pin says it is not the current task', () => {
   };
   assert.equal(
     caption(ref, hz),
-    'Exploration, not your current task · saved take · oo, step 2 · 900 Hz'
+    'This exploration uses 900 Hz from a saved take for another task (oo, step 2).'
   );
   assert.equal(announcement({ source: 'none' }, hz), 'Snapshot reference cleared');
 });
@@ -132,7 +140,7 @@ test('an exploration pin says it is not the current task', () => {
 test('each reference becomes a mark naming its source, task and estimator', () => {
   const ee = { vowel: 'ee', step: 2 };
   const saved = { source: 'saved', median: 900, recordId: 'a', takenAt: null, task: ee } as const;
-  const labels = { task: 'ee, step 2', estimator: 'read by ' + LIVE };
+  const labels = { task: 'ee, step 2', estimator: 'live_lpc_f1_f3_v1' };
   assert.deepEqual(mark({ ...saved, audio: true }, LIVE), {
     variant: 'saved',
     value: 900,
@@ -145,14 +153,14 @@ test('each reference becomes a mark naming its source, task and estimator', () =
     variant: 'unavailable',
     value: 900,
     spread: null,
-    source: 'saved take, audio unavailable',
+    source: 'saved take',
     ...labels,
   });
   assert.deepEqual(mark({ ...saved, source: 'exploration', audio: false }, LIVE), {
     variant: 'unavailable',
     value: 900,
     spread: null,
-    source: 'exploration, audio unavailable',
+    source: 'exploration',
     ...labels,
   });
   // A live snapshot keeps the spread its reading had.
