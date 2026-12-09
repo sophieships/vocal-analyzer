@@ -197,6 +197,7 @@ User-facing wording rules are in `docs/user/STYLE.md`.
 | Terms and recorded decisions | [GLOSSARY.md](GLOSSARY.md) and [docs/adr/](docs/adr/) |
 | HTTP API contract | [docs/api/README.md](docs/api/README.md) and the committed `docs/api/openapi.json` |
 | Evidence for each metric | [docs/validation.md](docs/validation.md) |
+| Full references for sources the code cites | [docs/user/en/sources.md](docs/user/en/sources.md), then [docs/science/references.md](docs/science/references.md) |
 | Benchmark harness and baselines | [BENCHMARKS.md](BENCHMARKS.md) |
 | Design decisions | `docs/design/` |
 | CLI commands and renderers | `src/vocal_analyzer/cli/` |

@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: vocal-analyzer
+abstract: "Descriptive acoustic voice-analysis CLI for pitch, resonance, and voice-quality tracking."
+authors:
+  - family-names: Oksen
+    given-names: Sophie
+repository-code: "https://github.com/sophieships/vocal-analyzer"
+license: MIT
