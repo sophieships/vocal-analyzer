@@ -140,6 +140,12 @@
     justify-content: center;
     gap: var(--space-2);
   }
+  .va-snapshot__live {
+    min-height: 20px;
+    color: var(--text-1);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
+  }
   .va-snapshot__caption {
     min-height: 20px;
     color: var(--text-2);

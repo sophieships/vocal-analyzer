@@ -108,6 +108,7 @@ export interface PracticeState {
     pitchView: L.FeedbackView;
     centerView: L.RollingView;
     dispView: L.RollingView;
+    resonanceScale: Contracts['RealtimePacket']['resonance_scale'] | null;
     level: number;
   } | null;
   startMs: number;

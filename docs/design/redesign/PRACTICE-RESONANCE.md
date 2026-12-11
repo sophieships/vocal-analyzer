@@ -7,6 +7,18 @@ The maintainer's decisions A5 and A6 of 5 Nov 2026 (the resonance plan after the
 - Resonance target prescribes no resonance value: its definition has no target points, so no value derived from the saved resonance reaches the exercise, its live frames or a take's record, and it draws no target line or band. Its reference is the person's own live snapshot (Your mark in Take settings). Records of older Resonance target takes load as they were saved.
 - Pitch stays the default gauge. The live resonance gauge and Resonance target stay reachable by choice and carry a neutral "Experimental" Chip (Core components, Chips): the gauge's after its name in the name row, Resonance target's after its title in the exercise picker. The chip is its own element, never part of the name or title.
 
+## Connected-speech live resonance scale
+
+Practice requests `resonance_scale` alongside `resonance` in its live session config. While the resonance gauge is shown and no personal vowel envelope snapshot is active, the **Your mark** panel displays the live connected-speech scale readout as a neutral relative percentage (`0%` = population reference, `+` = brighter, `−` = darker) with its jackknife uncertainty, without a band or score. When the estimate is unavailable it explains why in plain words: warming up (`warming_up`), too little vowel variety (`too_little_sound_variety` — suggesting varied words or a personal vowel snapshot), competing minimum (`competing_scale_minimum`), or sample rate below 16 kHz (`sample_rate_below_16khz`).
+
+## Personal vowel envelope snapshot (Your mark)
+
+For sustained vowels and vowel chains (where connected-speech templates withhold on single vowels), **Your mark** in **Take settings** adds a page-load-only personal vowel calibration flow backed by the local WebAssembly `SnapshotSession`:
+
+- **Calibrate vowel** starts collecting voiced frames from the running take while the learner holds their vowel with a gentle pitch glide (~1 s); **Lock vowel baseline** finishes calibration and activates real-time brightness-shift tracking (`shift_pct` relative to the learner's own baseline, `0%` = baseline, `+` = brighter, `−` = darker, neutral color, no band or score); **Clear vowel** drops the baseline.
+- Switching vowels or chain steps flags the active vowel baseline as belonging to the previous task and prompts for a fresh calibration.
+- The vowel envelope is kept only for the current page load (never persisted in v1) and stays separate from scalar saved-take pins.
+
 ## The saved take's card
 
 The maintainer's decision A4 of 5 Nov 2026. Save clears the recap, so a saved take's measured resonance needs its own place: when the take's analysis finishes, the saved take's notice (System states §2) becomes this card, at the top of Practice's content column above the exercise picker.
