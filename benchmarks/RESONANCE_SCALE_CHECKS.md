@@ -96,7 +96,7 @@ first N files in name order.
 
 One run on 16 Nov 2026 with the engine withholding competing minima and the
 packaged resonance-scale templates, macOS arm64. Two runs before that rule (15 and 16 Nov 2026) gave the two
-competing-minima tables below unchanged, here and for the local recordings; in the other
+competing-minima tables below unchanged; in the other
 tables the rule's readings now count as withheld. The content check draws differ slightly
 from those runs because a withheld restricted fit draws no controls.
 
@@ -239,36 +239,6 @@ from those runs because a withheld restricted fit draws no controls.
 | 16 | 480 | 7 | 0 | 4 | 9 | 460 | 758 | 460 | 3.67 | 458 | 2.57 | 459 | 1.10 |
 | 32 | 480 | 0 | 0 | 0 | 1 | 479 | 1586 | 479 | 2.03 | 477 | 1.51 | 479 | 0.63 |
 
-**Local recordings of one speaker (`--recordings`, 23 files, not distributed)**
-
-Twenty-one of the 23 have a curve; 17 have a scale without the rule (0.75 to 0.96; median F0
-120 to 183 Hz) and 15 with it. With the rule:
-
-**Run** — `benchmarks.resonance_scale.checks --recordings` (one local speaker) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
-
-| Ratio | True | n | Median | SD | Largest |
-|---|---|---|---|---|---|
-| 0.80 | -22.31 | 7 | -17.76 | 13.18 | 24.64 |
-| 0.90 | -10.54 | 12 | -10.12 | 9.92 | 20.94 |
-| 0.95 | -5.13 | 11 | -4.76 | 1.26 | 5.49 |
-| 1.05 | 4.88 | 13 | 4.55 | 0.84 | 5.53 |
-| 1.10 | 9.53 | 14 | 8.93 | 1.47 | 12.01 |
-| 1.20 | 18.23 | 12 | 18.01 | 1.80 | 19.73 |
-
-**Runs** — `benchmarks.resonance_scale.checks --recordings` (one local speaker) on 2026-11-15 and 2026-11-16 (run commits unknown). Numbers last changed on 2026-11-15 in `08b509fc`.
-
-| Threshold | Withheld | Wrong removed | Good lost | Wrong left | Originals withheld | Slopes, n | Slope, median | Slope, min | Slopes under 0.80 |
-|---|---|---|---|---|---|---|---|---|---|
-| none | 0 | 0 | 0 | 14 | 0 | 17 | 0.79 | -0.06 | 9 |
-| 0.10 | 8 | 3 | 2 | 11 | 0 | 17 | 0.89 | 0.00 | 8 |
-| 0.20 | 15 | 6 | 4 | 8 | 1 | 16 | 0.97 | 0.00 | 6 |
-| 0.30 | 21 | 7 | 7 | 7 | 2 | 16 | 0.97 | 0.00 | 5 |
-| 0.40 | 28 | 7 | 11 | 7 | 2 | 16 | 0.97 | 0.00 | 5 |
-| 0.50 | 32 | 8 | 14 | 6 | 4 | 16 | 0.97 | -0.02 | 5 |
-
-A competitor with a margin under 0.5 is on 6 of the 21 unaltered curves, against 1 of 40 for
-the held-out speakers, and the median depth is 8.99 against 14.42.
-
 Reading:
 
 - A known formant change of real speech reads at a median 0.97 of its size. Nine of the 40
@@ -279,20 +249,15 @@ Reading:
   and a fit restricted to 4 kHz gives 0.85 and 1.14 (one run each).
   The two intervals hold the true ratio in all 80 readings at ±5 %, 72 of 80 at ±10 % and 60 of
   75 at ±20 %.
-- A second minimum decides few readings of the held-out speakers and many of the local
-  speaker's. For the 40 speakers a margin threshold from 0.1 to 0.4 withholds one reading of
-  236, a wrong one (+12.2), and no original. For the local speaker a threshold of 0.3 withholds
-  21 of 94 readings: 7 of the 14 wrong ones and 7 of the 61 good ones, and 2 of 17 originals.
-  The 7 wrong readings it leaves have margins of 0.43 to 1.00: a lowered envelope read 24 to
-  32 high in three readings of two recordings, and four readings are off by 5 to 11. A raised
-  envelope reads within 5 in 49 of the 50 local readings. No margin threshold separates the
-  wrong readings of this speaker; thresholds up to 0.4 lose no good reading of the 40. The 40
-  speakers do not tell 0.1, 0.2, 0.3 and 0.4 apart (the one reading they withhold has a margin
-  of 0.004, and competitor distances of 6, 8 and 12 bins give the same table), so a threshold
-  in that range is shown to cost nothing on them and is not calibrated by them. The statistic
-  sees strict minima only: it keeps a curve whose second-best region is a shoulder, and one
-  very high cost elsewhere on the curve lowers the margin of every curve that has a competing
-  minimum (a curve without one keeps a margin of 1.0).
+- A second minimum decides few readings of the held-out speakers. For the 40 speakers a margin
+  threshold from 0.1 to 0.4 withholds one reading of 236, a wrong one (+12.2), and no original,
+  and loses no good reading of the 40. The 40 speakers do not tell 0.1, 0.2, 0.3 and 0.4 apart
+  (the one reading they withhold has a margin of 0.004, and competitor distances of 6, 8 and 12
+  bins give the same table), so a threshold in that range is shown to cost nothing on them and
+  is not calibrated by them. The statistic sees strict minima only: it keeps a curve whose
+  second-best region is a shoulder, and one very high cost elsewhere on the curve lowers the
+  margin of every curve that has a competing minimum (a curve without one keeps a margin of
+  1.0).
 - With the envelope fixed, a pitch change moves the scale by at most 1.5 % when the imposed
   median F0 is 150 to 438 Hz, the highest tested, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
   source moves it by at most 1.5 %.
