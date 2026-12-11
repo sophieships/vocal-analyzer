@@ -361,6 +361,7 @@ function refresh() {
       const shown = (item: { id: string }) => !pendingDeletes.isPending('session:' + item.id);
       const next = {
         sessions: (data.items || []).filter(shown),
+        // eslint-disable-next-line no-restricted-syntax -- API payload narrows errored rows to ErroredSession
         errored: ((data.errored || []) as unknown as ErroredSession[]).filter(shown),
         practice: practice ?? state.practice,
         targets: data.targets || {},
