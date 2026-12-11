@@ -25,6 +25,7 @@ pub mod pitch;
 pub mod quality;
 pub mod resampling;
 pub mod resonance;
+pub mod resonance_scale;
 pub mod ring_buffer;
 pub mod rolling_stats;
 pub mod roots;
