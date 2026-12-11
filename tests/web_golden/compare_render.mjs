@@ -434,5 +434,36 @@ rangeNote.querySelector('button').click();
 assert.strictEqual(model._reanalyzed, 'older-range');
 Compare.clear();
 
+// Resonance scale: relative % delta when both takes have a scale, and explicit withheld note otherwise.
+Compare.render({
+  ...model,
+  a: { ...model.a, headlines: { ...model.a.headlines, resonance_scale: 1.0 } },
+  b: { ...model.b, headlines: { ...model.b.headlines, resonance_scale: 1.05 } },
+});
+const rsRow = doc.querySelector('#studio-compare .va-compare__row[data-metric="resonance_scale"]');
+assert.strictEqual(rsRow.querySelector('.bs-label').textContent, 'Resonance scale');
+assert.strictEqual(rsRow.querySelector('.bs-value').textContent, '1.05×');
+assert.match(rsRow.querySelector('.va-delta').textContent, /\+5\.0% brighter than Jun 24/);
+Compare.render({
+  ...model,
+  a: {
+    ...model.a,
+    metrics: [
+      ...model.a.metrics,
+      {
+        key: 'resonance_scale',
+        value: null,
+        extras: { unavailable_note: 'not enough speech variety (e.g. a sustained vowel)' },
+      },
+    ],
+  },
+  b: { ...model.b, headlines: { ...model.b.headlines, resonance_scale: 1.05 } },
+});
+const rsWithheld = doc.querySelector(
+  '#studio-compare .va-compare__row[data-metric="resonance_scale"]'
+);
+assert.match(rsWithheld.textContent, /Withheld — Jun 24: not enough speech variety/);
+Compare.clear();
+
 assert.strictEqual(sawError, false, 'no console/jsdom error across the whole run');
 process.stdout.write('OK\n');

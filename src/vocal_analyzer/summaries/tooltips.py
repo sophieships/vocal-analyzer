@@ -138,4 +138,11 @@ TOOLTIPS: Final[dict[str, str]] = {
         "and Compare resonance lanes and on saved-take cards; it omits F4 and can differ "
         "from a saved recording's whole-recording resonance."
     ),
+    "resonance_scale": (
+        "Overall vocal-tract brightness across varied connected speech, expressed as a "
+        "dimensionless ratio (1.00\u00d7 is the training mean; higher is brighter, lower is "
+        "darker). Withheld on sustained vowels, recordings under 3 seconds of voiced speech, "
+        "or audio below 16 kHz. It is never converted to formant dispersion (Hz) or tract "
+        "length (cm)."
+    ),
 }

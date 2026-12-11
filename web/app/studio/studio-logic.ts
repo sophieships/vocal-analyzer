@@ -25,6 +25,7 @@ export const FALLBACK_FAMILY: Record<string, string> = {
   pitch_dynamism_quotient: 'Pitch',
   percentage_voiced: 'Pitch',
   formant_dispersion: 'Resonance',
+  resonance_scale: 'Resonance',
   vtl_cm: 'Resonance',
   f1_median: 'Resonance',
   f2_median: 'Resonance',
@@ -65,6 +66,7 @@ export const FALLBACK_SHORT_LABEL: Record<string, string> = {
   pitch_dynamism_quotient: 'Relative pitch variation',
   percentage_voiced: '% Voiced',
   formant_dispersion: 'Formant dispersion',
+  resonance_scale: 'Resonance scale',
   vtl_cm: 'Apparent tract length',
   f1_median: 'F1 median',
   f2_median: 'F2 median',
@@ -213,6 +215,21 @@ export function compactCell(metric: Metric): { value: string; detail: string | n
     if (x.mean_stability != null)
       detail += '; stability ' + (Math.round(x.mean_stability * 100) / 100).toFixed(2);
     return { value: x.segment_count + ' / ' + x.vowel_class_count, detail: detail };
+  }
+  if (
+    metric.key === 'resonance_scale' &&
+    metric.value != null &&
+    x.interval_low != null &&
+    x.interval_high != null
+  ) {
+    const parts = [
+      '95% interval ' + x.interval_low.toFixed(2) + '×–' + x.interval_high.toFixed(2) + '×',
+    ];
+    if (x.voiced_s != null) parts.push(x.voiced_s.toFixed(1) + ' s voiced');
+    return {
+      value: metric.formatted_value || metric.value.toFixed(2) + '×',
+      detail: parts.join('; '),
+    };
   }
   if (metric.key === 'jitter_shimmer' && metric.parts) {
     return { value: metric.parts.jitter + ' / ' + metric.parts.shimmer, detail: null };

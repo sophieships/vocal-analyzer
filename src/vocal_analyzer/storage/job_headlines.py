@@ -20,6 +20,7 @@ HEADLINE_COLUMNS: Final = (
     "headline_f0",
     "headline_formant_dispersion",
     "headline_pitch_expressiveness",
+    "headline_resonance_scale",
     "duration_seconds",
 )
 
@@ -35,9 +36,18 @@ def extract_headline_values(result: dict[str, Any] | None) -> tuple[float | None
     raw_metrics = (result or {}).get("metrics")
     metrics = raw_metrics if isinstance(raw_metrics, list) else []
     by_key = {m.get("key"): m for m in metrics if isinstance(m, dict)}
+    analysis = (result or {}).get("analysis")
+    raw_rs = analysis.get("resonance_scale") if isinstance(analysis, dict) else None
+    fallback_rs = (
+        float(raw_rs["scale"])
+        if isinstance(raw_rs, dict) and isinstance(raw_rs.get("scale"), (int, float))
+        else None
+    )
     values: list[float | None] = []
     for key in _HEADLINE_METRIC_KEYS:
         entry = by_key.get(key)
         value = entry.get("value") if isinstance(entry, dict) else None
+        if value is None and key == "resonance_scale":
+            value = fallback_rs
         values.append(value)
     return tuple(values)

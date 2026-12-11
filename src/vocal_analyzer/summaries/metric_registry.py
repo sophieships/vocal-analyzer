@@ -14,7 +14,6 @@ tooltip. Higher-level interpretation — the prose summary in
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
@@ -30,6 +29,12 @@ from vocal_analyzer.models.profiles import (
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIER_DEFINITIONS
 from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIERS as _DISPLAY_METRIC_EVIDENCE_TIERS
+from vocal_analyzer.summaries.resonance_scale_display import (
+    build_resonance_scale_entry,
+)
+from vocal_analyzer.summaries.resonance_scale_display import (
+    render_reasons as render_reasons,
+)
 from vocal_analyzer.summaries.short_labels import metric_short_label
 from vocal_analyzer.summaries.tooltips import TOOLTIPS
 from vocal_analyzer.summaries.voice_quality_headline import (
@@ -95,6 +100,7 @@ _METRIC_FAMILIES: Final[dict[str, MetricFamily]] = {
     "percentage_voiced": MetricFamily.PITCH,
     # Resonance defaults to formant dispersion. Apparent tract length shows it in cm.
     "formant_dispersion": MetricFamily.RESONANCE,
+    "resonance_scale": MetricFamily.RESONANCE,
     "vtl_cm": MetricFamily.RESONANCE,
     "f1_median": MetricFamily.RESONANCE,
     "f2_median": MetricFamily.RESONANCE,
@@ -328,32 +334,6 @@ def _evidence_extras(
     }
 
 
-# Display strings for the token reason codes emitted by
-# ``build_metric_evidence``. These are the same short phrases used in
-# summary-suffix rendering and CLI badges so all surfaces agree on how a
-# reason reads. New reason codes default to a readable slug; only
-# override here when the default is awkward.
-_REASON_DISPLAY: dict[str, str] = {
-    "low_snr": "low SNR",
-    "high_f0_burg_instability": "high F0 above 200 Hz",
-    "source_filter_coupling": "F0 close to F1",
-    "sample_rate_below_16khz": "sample rate below 16 kHz",
-    "insufficient_usable_formants": "fewer than 3 usable formants",
-    "high_f0_suppression": "high F0 above the suppression threshold",
-    "correction_failed": "H1-H2 correction fell back",
-    "voice_quality_extraction_failed": "voice-quality extraction failed",
-    "harmonics_invalid_pitch": "no usable median pitch for H1-H2",
-    "harmonics_above_nyquist": "pitch too high for H1-H2 at this sample rate",
-    "model_not_installed": "speaker model not installed",
-    "incompatible_model": "model trained on other measurement methods",
-}
-
-
-def render_reasons(reasons: Sequence[str]) -> str:
-    """Render reason token codes as a comma-separated display string."""
-    return ", ".join(_REASON_DISPLAY.get(reason, reason.replace("_", " ")) for reason in reasons)
-
-
 # Speaker-similarity reasons that the report shows in place of a value. The
 # browser installs the speaker model from Settings; its reports say so without it.
 # Every other reason stays in ``metric_evidence`` only.
@@ -564,6 +544,23 @@ def build_metric_displays(
                 unit="cm",
                 formatted_value=f"{whole.vtl_cm:.2f} cm",
                 tooltip=TOOLTIPS["vtl_cm"],
+            )
+        )
+
+    if (
+        rs_entry := build_resonance_scale_entry(result, evidence_extras=_evidence_extras)
+    ) is not None:
+        rs_value, rs_formatted, rs_extras = rs_entry
+        displays.append(
+            MetricDisplay(
+                key="resonance_scale",
+                label="Resonance scale",
+                category=MetricCategory.SECONDARY,
+                value=rs_value,
+                unit="",
+                formatted_value=rs_formatted,
+                tooltip=TOOLTIPS["resonance_scale"],
+                extras=rs_extras,
             )
         )
 

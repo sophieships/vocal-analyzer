@@ -2,7 +2,9 @@
 
 `resonance_scale` is a second resonance estimate beside formant dispersion, which stays
 the canonical resonance field. Practice's Take settings panel shows the streaming live
-connected-speech scale; saved report, history, and Compare pages do not show it yet.
+connected-speech scale; saved Recordings (All measurements), Progress (when recordings
+carry a scale), and Compare also show saved `resonance_scale` as a dimensionless ratio
+and percent delta with explicit withholding notes and no target band or Hz/cm conversion.
 
 ## Estimator
 

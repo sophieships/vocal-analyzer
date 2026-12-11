@@ -95,6 +95,37 @@ function valuesFromGrid(grid: OverlayGrid | null | undefined) {
   return grid ? grid.values.filter((v): v is number => v != null && !isNaN(v)) : [];
 }
 
+export interface ResonanceScaleComparison {
+  older: number | null;
+  newer: number | null;
+  changed: boolean;
+  deltaPct: number | null;
+  olderNote: string | null;
+  newerNote: string | null;
+}
+
+function resonanceScaleNote(side: CompareSide | null | undefined): string | null {
+  const metric = side?.metrics?.find((m) => m.key === 'resonance_scale');
+  return metric?.extras?.unavailable_note ?? null;
+}
+
+// Compare saved resonance_scale between the older (a) and newer (b) takes.
+// Returns null only when neither recording has a reading or a withheld reason.
+export function compareResonanceScale(
+  a: CompareSide | null | undefined,
+  b: CompareSide | null | undefined
+): ResonanceScaleComparison | null {
+  const older = headlineValue(a, 'resonance_scale');
+  const newer = headlineValue(b, 'resonance_scale');
+  const olderNote = older == null ? resonanceScaleNote(a) : null;
+  const newerNote = newer == null ? resonanceScaleNote(b) : null;
+  if (older == null && newer == null && olderNote == null && newerNote == null) return null;
+  const changed = older != null && newer != null && methodChanged(a, b, 'resonance_scale');
+  const deltaPct =
+    !changed && older != null && newer != null && older > 0 ? (newer / older - 1) * 100 : null;
+  return { older, newer, changed, deltaPct, olderNote, newerNote };
+}
+
 // The value range one overlay lane spans: both takes' values, the band, and for pitch the
 // reference ranges. The ranges are a server-wide constant (results_view.FRONTEND_RANGES), so one
 // side's copy covers both takes.

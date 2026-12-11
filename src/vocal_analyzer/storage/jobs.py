@@ -375,12 +375,7 @@ class JobStore(JobStorage):
         # with a stat; it is still far cheaper than the old read + parse.
         if not self._job_path(row["id"]).exists():
             return None
-        headline_values: tuple[float | None, ...] = (
-            row["headline_f0"],
-            row["headline_formant_dispersion"],
-            row["headline_pitch_expressiveness"],
-            row["duration_seconds"],
-        )
+        headline_values: tuple[float | None, ...] = tuple(row[col] for col in HEADLINE_COLUMNS)
         has_analysis = True
         if all(value is None for value in headline_values):
             # Legacy / not-yet-backfilled row: the columns predate this row's
@@ -438,13 +433,13 @@ class JobStore(JobStorage):
         where, params = self._list_where(
             kind=kind, status=status, label_set=label_set, cursor=cursor
         )
+        headline_sql = ", ".join(HEADLINE_COLUMNS)
         rows = (
             self._connect()
             .execute(
                 f"""
             SELECT id, created_at, label, filename, audio_path, record_id,
-                   headline_f0, headline_formant_dispersion,
-                   headline_pitch_expressiveness, duration_seconds, analysis_method_version
+                   {headline_sql}, analysis_method_version
             FROM jobs
             {where}
             ORDER BY created_at DESC, id DESC

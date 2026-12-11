@@ -17,6 +17,7 @@ SHORT_LABELS: Final[dict[str, str]] = {
     "pitch_dynamism_quotient": "Relative pitch variation",
     "percentage_voiced": "% Voiced",
     "formant_dispersion": "Formant dispersion",
+    "resonance_scale": "Resonance scale",
     "vtl_cm": "Apparent tract length",
     "f1_median": "F1 median",
     "f2_median": "F2 median",

@@ -2196,7 +2196,8 @@
         "enum": [
           "f0",
           "formant_dispersion",
-          "pitch_expressiveness"
+          "pitch_expressiveness",
+          "resonance_scale"
         ]
       },
       "type": "object"
@@ -6700,7 +6701,8 @@
             "enum": [
               "f0",
               "formant_dispersion",
-              "pitch_expressiveness"
+              "pitch_expressiveness",
+              "resonance_scale"
             ]
           },
           "type": "object"
