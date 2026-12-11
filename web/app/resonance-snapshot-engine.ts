@@ -5,7 +5,6 @@
  */
 import type { SnapshotSession } from '../vocal-core/vocal-core';
 import { createMachine } from './shared/machine';
-import { liveCore } from './worker/live-core';
 
 export interface SnapshotCalibrationSummary {
   frame_count: number;
@@ -35,12 +34,14 @@ interface VowelSnapshotEngine {
   finishCalibration(): SnapshotCalibrationSummary;
   clear(): void;
   feedPcm(samples: Float32Array, sampleRateHz: number): SnapshotUpdate | null;
+  isUnavailable(): boolean;
 }
 
 type LoaderState =
   | { kind: 'idle'; armed: boolean }
   | { kind: 'loading'; rate: number; armed: boolean }
-  | { kind: 'ready'; rate: number; session: SnapshotSession; armed: boolean };
+  | { kind: 'ready'; rate: number; session: SnapshotSession; armed: boolean }
+  | { kind: 'failed' };
 
 type LoaderEvent =
   | { type: 'arm' }
@@ -49,10 +50,17 @@ type LoaderEvent =
   | { type: 'loaded'; rate: number; session: SnapshotSession }
   | { type: 'failed' };
 
-export function createVowelSnapshotEngine(): VowelSnapshotEngine {
+type CoreLoader = () => Promise<{ createSnapshotSession(rate: number): SnapshotSession }>;
+
+const defaultLoader: CoreLoader = () => import('./worker/live-core').then((m) => m.liveCore());
+
+export function createVowelSnapshotEngine(
+  loadCore: CoreLoader = defaultLoader
+): VowelSnapshotEngine {
   const machine = createMachine<LoaderState, LoaderEvent>({
     initial: { kind: 'idle', armed: false },
     step(current, event) {
+      if (current.kind === 'failed') return current;
       switch (event.type) {
         case 'arm':
           return { ...current, armed: true };
@@ -66,7 +74,7 @@ export function createVowelSnapshotEngine(): VowelSnapshotEngine {
         case 'loaded':
           return { kind: 'ready', rate: event.rate, session: event.session, armed: current.armed };
         case 'failed':
-          return { kind: 'idle', armed: current.armed };
+          return { kind: 'failed' };
         default: {
           const unhandled: never = event;
           return unhandled;
@@ -80,7 +88,7 @@ export function createVowelSnapshotEngine(): VowelSnapshotEngine {
     },
     enter(s, _scope, { signal, dispatch }) {
       if (s.kind === 'loading') {
-        void liveCore()
+        void loadCore()
           .then((core) => {
             if (signal.aborted) return;
             const session = core.createSnapshotSession(s.rate);
@@ -95,7 +103,7 @@ export function createVowelSnapshotEngine(): VowelSnapshotEngine {
       }
       if (s.kind === 'ready') {
         if (s.armed) s.session.startCalibration();
-        signal.addEventListener('abort', () => s.session.free(), { once: true, signal });
+        signal.onabort = () => s.session.free();
       }
     },
   });
@@ -109,6 +117,7 @@ export function createVowelSnapshotEngine(): VowelSnapshotEngine {
     finishCalibration() {
       machine.dispatch({ type: 'disarm' });
       const s = machine.get();
+      if (s.kind === 'failed') throw new Error('wasm_unavailable');
       if (s.kind !== 'ready') throw new Error('insufficient_voiced_frames');
       return JSON.parse(s.session.finishCalibration()) as SnapshotCalibrationSummary;
     },
@@ -119,11 +128,15 @@ export function createVowelSnapshotEngine(): VowelSnapshotEngine {
     },
     feedPcm(samples, sampleRateHz) {
       const s = machine.get();
+      if (s.kind === 'failed') return null;
       if (s.kind !== 'ready' || s.rate !== sampleRateHz) {
         machine.dispatch({ type: 'need_rate', rate: sampleRateHz });
         return null;
       }
       return JSON.parse(s.session.acceptSamples(samples)) as SnapshotUpdate;
+    },
+    isUnavailable() {
+      return machine.get().kind === 'failed';
     },
   };
 }

@@ -9,8 +9,9 @@ import {
   formatVowelShiftReadout,
   medianShift,
 } from '../../web/app/practice/vowel-snapshot-logic';
+import { createVowelSnapshotEngine } from '../../web/app/resonance-snapshot-engine';
 
-test('formatScaleReadout formats brighter, darker and near-reference connected speech', () => {
+test('formatScaleReadout formats brighter, darker and near-neutral connected speech', () => {
   assert.equal(
     formatScaleReadout({
       confidence: 'high',
@@ -22,7 +23,7 @@ test('formatScaleReadout formats brighter, darker and near-reference connected s
       margin: 0.61,
       fit_rms_db: 5.4,
     }),
-    'Connected speech: +11.3% brighter than reference (±0.7%)'
+    'Connected speech: +11.3% brighter (1.11×) (±0.7%)'
   );
   assert.equal(
     formatScaleReadout({
@@ -35,7 +36,7 @@ test('formatScaleReadout formats brighter, darker and near-reference connected s
       margin: 0.4,
       fit_rms_db: 6.0,
     }),
-    'Connected speech: −5.5% darker than reference'
+    'Connected speech: −5.5% darker (0.94×)'
   );
   assert.equal(
     formatScaleReadout({
@@ -48,7 +49,7 @@ test('formatScaleReadout formats brighter, darker and near-reference connected s
       margin: 0.5,
       fit_rms_db: 5.8,
     }),
-    'Connected speech: +0.2% near reference (±1.0%)'
+    'Connected speech: +0.2% near neutral (1.00×) (±1.0%)'
   );
 });
 
@@ -136,4 +137,49 @@ test('medianShift and formatVowelShiftReadout smooth jitter and handle withholdi
     formatVowelShiftReadout(null, null),
     'Hold your vowel to read live brightness shift.'
   );
+});
+
+test('createVowelSnapshotEngine frees sessions on rate change and halts retries on load failure', async () => {
+  let freed = 0;
+  let loadCount = 0;
+  const engine = createVowelSnapshotEngine(async () => {
+    loadCount += 1;
+    return {
+      createSnapshotSession() {
+        return {
+          startCalibration() {},
+          finishCalibration: () => '{}',
+          clear() {},
+          acceptSamples: () => JSON.stringify({ mode: 'idle', calibration_frames: 0, match: null }),
+          free() {
+            freed += 1;
+          },
+        };
+      },
+    };
+  });
+  const pcm = new Float32Array(160);
+  engine.feedPcm(pcm, 48_000);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(loadCount, 1);
+  assert.equal(freed, 0);
+  engine.feedPcm(pcm, 44_100);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(freed, 1);
+
+  let failLoads = 0;
+  const failing = createVowelSnapshotEngine(async () => {
+    failLoads += 1;
+    throw new Error('CSP blocked wasm');
+  });
+  failing.feedPcm(pcm, 48_000);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(failing.isUnavailable(), true);
+  failing.feedPcm(pcm, 48_000);
+  failing.feedPcm(pcm, 48_000);
+  assert.equal(failLoads, 1);
+  assert.throws(() => failing.finishCalibration(), /wasm_unavailable/);
 });

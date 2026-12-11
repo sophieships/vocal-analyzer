@@ -20,13 +20,9 @@ export function formatScaleReadout(estimate: LiveResonanceScale | null | undefin
     const pct = (estimate.scale - 1.0) * 100.0;
     const spread =
       estimate.uncertainty_pct != null ? ` (±${estimate.uncertainty_pct.toFixed(1)}%)` : '';
-    const direction =
-      Math.abs(pct) < 0.5
-        ? 'near reference'
-        : pct > 0
-          ? 'brighter than reference'
-          : 'darker than reference';
-    return `Connected speech: ${SIGNED(pct)} ${direction}${spread}`;
+    const ratio = `${estimate.scale.toFixed(2)}×`;
+    const direction = Math.abs(pct) < 0.5 ? 'near neutral' : pct > 0 ? 'brighter' : 'darker';
+    return `Connected speech: ${SIGNED(pct)} ${direction} (${ratio})${spread}`;
   }
   const reasons = estimate.reasons ?? [];
   if (reasons.includes('sample_rate_below_16khz')) {

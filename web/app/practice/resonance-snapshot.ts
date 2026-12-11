@@ -113,6 +113,7 @@ const vowelMachine = createMachine<VowelState, VowelEvent>({
 });
 
 let state: PracticeState;
+let mainEl: HTMLElement | null = null;
 let reference: Reference = { source: 'none' };
 let records: readonly SavedTake[] = [];
 let gauge: Gauge | null = null;
@@ -199,6 +200,13 @@ function pinned(source: 'saved' | 'exploration'): Reference | null {
 
 function toggleVowelCalibration() {
   if (!takeLive(state)) return;
+  if (vowelEngine.isUnavailable()) {
+    const message = 'Vowel snapshot is unavailable in this browser.';
+    vowelMachine.dispatch({ type: 'fail', message });
+    announcer.textContent = message;
+    sync();
+    return;
+  }
   const current = vowelMachine.get();
   if (current.kind !== 'calibrating') {
     vowelEngine.startCalibration();
@@ -212,9 +220,12 @@ function toggleVowelCalibration() {
     const calibratedTask = task();
     vowelMachine.dispatch({ type: 'lock', summary, task: calibratedTask });
     announcer.textContent = formatVowelBaselineCaption(summary, calibratedTask, task());
-  } catch {
+  } catch (err) {
     vowelEngine.clear();
-    const message = 'Not enough voiced frames to calibrate — hold the vowel for about 1 second.';
+    const message =
+      err instanceof Error && err.message === 'wasm_unavailable'
+        ? 'Vowel snapshot is unavailable in this browser.'
+        : 'Not enough voiced frames to calibrate — hold the vowel for about 1 second.';
     vowelMachine.dispatch({ type: 'fail', message });
     announcer.textContent = message;
   }
@@ -240,13 +251,29 @@ function sync() {
   const running = takeLive(state);
   const vowel = vowelMachine.get();
   const vowelActive = vowel.kind === 'calibrating' || vowel.kind === 'locked';
+  const nowTask = task();
+  const feedbackMode = mainEl?.getAttribute('data-fb');
+  const hideLiveNumbers = running && (feedbackMode === 'blind' || feedbackMode === 'glance');
+  const engineUnavailable = vowelEngine.isUnavailable();
   gauge.view.setReference(mark(reference, live_resonance_estimator));
   setText(calibrateBtn, vowel.kind === 'calibrating' ? 'Lock vowel baseline' : 'Calibrate vowel');
 
-  if (vowel.kind === 'calibrating') {
+  if (hideLiveNumbers) {
+    setText(
+      liveReadoutText,
+      feedbackMode === 'blind'
+        ? 'Live resonance hidden in Blind mode.'
+        : 'Live resonance hidden in Glance mode.'
+    );
+  } else if (vowel.kind === 'calibrating') {
     setText(liveReadoutText, formatCalibrationProgress(vowel.frames));
   } else if (vowel.kind === 'locked') {
-    setText(liveReadoutText, formatVowelShiftReadout(medianShift(vowel.recent), vowel.latest));
+    setText(
+      liveReadoutText,
+      sameTask(vowel.task, nowTask)
+        ? formatVowelShiftReadout(medianShift(vowel.recent), vowel.latest)
+        : 'Task changed — recalibrate for this vowel.'
+    );
   } else if (running) {
     setText(liveReadoutText, formatScaleReadout(state.live?.resonanceScale));
   } else {
@@ -254,7 +281,7 @@ function sync() {
   }
 
   if (vowel.kind === 'locked') {
-    setText(captionText, formatVowelBaselineCaption(vowel.summary, vowel.task, task()));
+    setText(captionText, formatVowelBaselineCaption(vowel.summary, vowel.task, nowTask));
   } else {
     setText(captionText, caption(reference, gauge.format));
   }
@@ -263,7 +290,7 @@ function sync() {
   // sync runs on every live repaint, so each property is written only when it changes.
   (
     [
-      [calibrateBtn, !running],
+      [calibrateBtn, !running || engineUnavailable],
       [clearVowelBtn, !vowelActive],
       [takeBtn, !live()],
       [pinBtn, !matched || vowelActive],
@@ -273,14 +300,24 @@ function sync() {
   ).forEach(([node, off]) => {
     setControlLocked(node, off);
   });
-  setText(reasonText, vowel.kind === 'error' ? vowel.message : vowelActive ? '' : reason);
+  setText(
+    reasonText,
+    engineUnavailable
+      ? 'Vowel snapshot is unavailable in this browser.'
+      : vowel.kind === 'error'
+        ? vowel.message
+        : vowelActive
+          ? ''
+          : reason
+  );
 }
 
 registerPracticeModule({
   id: 'resonance-snapshot',
   feature: 'The live snapshot reference',
-  build(_slots, practiceState) {
+  build(slots, practiceState) {
     state = practiceState;
+    mainEl = slots.main;
     P.subscribe(() => sync());
   },
   onGaugeBuilt(built, def) {
@@ -305,12 +342,28 @@ registerPracticeModule({
   onPcm(samples, sampleRateHz) {
     const vowel = vowelMachine.get();
     if (vowel.kind !== 'calibrating' && vowel.kind !== 'locked') return;
+    if (vowel.kind === 'locked' && !sameTask(vowel.task, task())) return;
     const update = vowelEngine.feedPcm(samples, sampleRateHz);
-    if (!update) return;
+    if (!update) {
+      if (vowelEngine.isUnavailable()) {
+        vowelMachine.dispatch({
+          type: 'fail',
+          message: 'Vowel snapshot is unavailable in this browser.',
+        });
+        sync();
+      }
+      return;
+    }
     if (update.mode === 'calibrating') {
       vowelMachine.dispatch({ type: 'calibration_progress', frames: update.calibration_frames });
     } else if (update.mode === 'tracking' && update.match) {
       vowelMachine.dispatch({ type: 'match', reading: update.match });
+    } else if (update.mode === 'idle' && vowel.kind === 'locked') {
+      vowelMachine.dispatch({
+        type: 'fail',
+        message: 'Microphone changed — recalibrate vowel baseline.',
+      });
+      sync();
     }
   },
   onRenderLive: () => sync(),

@@ -43,7 +43,10 @@ F1–F3 medians are dispersion's inputs and appear as detail. F1–F3 spacing, (
 is a separate descriptive quantity, "Resonance (F1–F3)", under that one name on the live gauge, the timeline, Compare's
 timeline rows and the saved-take card. It follows the resonance unit setting
 like D4, and it is never shown with a band or a score
-(`docs/science/resonance-estimators.md`). There is no 0–100 resonance score:
+(`docs/science/resonance-estimators.md`). Practice's Take settings panel also shows two
+neutral, relative live readouts from `vocal-core` — streaming connected-speech `resonance_scale`
+(`%` and ratio) and personal vowel snapshot shift (`%` vs the learner's calibrated baseline) —
+neither of which is converted to D4 Hz/cm or shown with a band or score. There is no 0–100 resonance score:
 resonance has a target range, and a score where 100 is best would reward overshoot.
 Dispersion bands are continuity-oriented, with weaker perceptual validation than
 speaking F0 (`docs/validation.md`).
