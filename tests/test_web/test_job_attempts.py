@@ -5,12 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock
 
+import numpy as np
 import pytest
 
 from vocal_analyzer.storage.job_rows import Job, JobStatus
 from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import analysis_runtime as runtime
-from vocal_analyzer.web import job_maintenance
+from vocal_analyzer.web import job_maintenance, session_embedding_sidecar
 from vocal_analyzer.web.analysis_workers import AnalysisResources
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
@@ -70,6 +72,37 @@ def test_expired_worker_cannot_replace_retry(tmp_path, late_error, restart):
     assert store.get("race").status == "done"
     assert store.get("race").result == {"winner": "B"}
     assert before == {p.name: p.read_bytes() for p in (tmp_path / "jobs/race").iterdir()}
+
+
+def test_superseded_worker_cannot_replace_retry_speaker_vector(tmp_path, monkeypatch):
+    store = JobStore(tmp_path)
+    retry_store = JobStore(tmp_path)
+    store.create(Job.new(id="race"))
+    first = _start(store, "race")
+    original_save = session_embedding_sidecar.save_speaker_vector
+
+    def save_after_retry(worker_store, *args, **kwargs):
+        if worker_store is store:
+            failed = retry_store.advance("race", expect=("analyzing", first.attempt), to="error")
+            assert failed is not None
+            second = _start(retry_store, "race", "error", failed.attempt)
+            assert session_embedding_sidecar.save_job_session_embedding(
+                retry_store,
+                "race",
+                attempt=second.attempt,
+                embedding=(np.array([0.0, 1.0]), "wespeaker", "LM"),
+            )
+            assert retry_store.advance("race", expect=("analyzing", second.attempt), to="done")
+        return original_save(worker_store, *args, **kwargs)
+
+    monkeypatch.setattr(session_embedding_sidecar, "save_speaker_vector", save_after_retry)
+
+    saved = session_embedding_sidecar.save_job_session_embedding(
+        store, "race", attempt=first.attempt, embedding=(np.array([1.0, 0.0]), "wespeaker", "LM")
+    )
+
+    assert load_session_embedding(store.session_embedding_path("race")).embedding == (0.0, 1.0)
+    assert not saved
 
 
 def test_deleted_worker_does_not_recreate_sidecars(tmp_path):

@@ -206,11 +206,6 @@ class JobStore(JobStorage):
         if job is not None and "record_id" not in job.input:
             self.update(job_id, input={**job.input, "record_id": record_id})
 
-    def attempt_is_current(self, job_id: str, attempt: int) -> bool:
-        """Report whether the job still exists and still carries ``attempt``."""
-        row = self._connect().execute("SELECT attempt FROM jobs WHERE id = ?", (job_id,)).fetchone()
-        return row is not None and row["attempt"] == attempt
-
     def _list_where(
         self,
         *,

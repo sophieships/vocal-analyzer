@@ -25,6 +25,7 @@ from vocal_analyzer.storage.delete_intent import (
 )
 from vocal_analyzer.storage.job_rows import (
     SCHEMA_VERSION,
+    ActiveJobRow,
     Job,
     JobReadError,
     JobStatus,
@@ -40,7 +41,11 @@ from vocal_analyzer.storage.job_trash import (
 from vocal_analyzer.storage.legacy_history import legacy_session_dir, settle_legacy_history
 from vocal_analyzer.storage.migrations import migrate_jobs_db
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
-from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
+from vocal_analyzer.storage.session_embeddings import (
+    SESSION_EMBEDDING_FILENAME,
+    SessionEmbedding,
+    save_session_embedding,
+)
 
 # Compatibility alias: callers may still import/patch DEFAULT_ROOT, while the
 # platform-specific value itself has one canonical definition.
@@ -151,6 +156,21 @@ class JobStorage:
         """Return the private WeSpeaker sidecar path owned by a job."""
         return self._job_dir(job_id) / SESSION_EMBEDDING_FILENAME
 
+    def attempt_is_current(self, job_id: str, attempt: int) -> bool:
+        """Report whether the job still exists and still carries ``attempt``."""
+        row = self._connect().execute("SELECT attempt FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        return row is not None and row["attempt"] == attempt
+
+    def save_session_embedding_if_current(
+        self, job_id: str, attempt: int, embedding: SessionEmbedding
+    ) -> bool:
+        """Hold the writer reservation through the attempt check and atomic sidecar write."""
+        with self._transaction():
+            if not self.attempt_is_current(job_id, attempt):
+                return False
+            save_session_embedding(self.session_embedding_path(job_id), embedding)
+        return True
+
     def _result_path(self, job: Job) -> Path:
         return self._job_dir(job.id) / (job.result_path or "result.json")
 
@@ -180,15 +200,20 @@ class JobStorage:
     def delete_if_status(self, job_id: str, status: JobStatus, *, remember: bool = False) -> bool:
         """Delete a job (row + on-disk artifacts) only if it still has ``status``.
 
-        Used by the sweeps (held-take watchdog/reconcile, errored retention)
-        and by the session delete route: a concurrent submit (Save/retry) may
-        have just transitioned the job out of ``status``, and deleting it then
-        would pull the audio out from under a queued analysis — hence the
-        status-guarded row DELETE. ``remember`` is as in :meth:`delete`. The
-        row commit happens before any filesystem work, so the directory is
-        only touched for a job this call actually deleted.
+        Used by the held-take sweeps and the session delete route to protect
+        audio for a job that a concurrent submit moved to ``queued``.
+        ``remember`` is as in :meth:`delete`. Directory removal follows a
+        successful row delete.
         """
         return self._delete_row_first(job_id, " AND status = ?", (status,), remember)
+
+    def delete_if_unchanged(self, row: ActiveJobRow) -> bool:
+        """Delete the scanned job and its artifacts if its index row still matches."""
+        return self._delete_row_first(
+            row.id,
+            " AND status = ? AND attempt = ? AND updated_at = ?",
+            (row.status, row.attempt, row.updated_at),
+        )
 
     def get(self, job_id: str) -> Job | None:
         # The index row is the source of truth for existence: a directory
@@ -246,28 +271,29 @@ class JobStorage:
         return self._delete_row_first(job_id, "", (), remember)
 
     def _delete_row_first(
-        self, job_id: str, condition: str, params: tuple[str, ...], remember: bool = False
+        self, job_id: str, condition: str, params: tuple[str | int, ...], remember: bool = False
     ) -> bool:
         job_dir = self._job_dir(job_id)
-        mark_delete_intent(job_dir)
+        marked_here = False
         try:
             with self._transaction() as conn:
                 deleted = conn.execute(
                     f"DELETE FROM jobs WHERE id = ?{condition}", (job_id, *params)
                 ).rowcount
                 if deleted:
+                    mark_delete_intent(job_dir)
+                    marked_here = True
                     if remember:
                         deleted_jobs.remember(conn, job_id)
                     receipt = self.deletion_receipt(job_id)
                     atomic_write_text(receipt, "deleted")
         except BaseException:
-            clear_delete_intent(job_dir)
+            if marked_here:
+                clear_delete_intent(job_dir)
             raise
         if deleted == 0:
-            # No row: nothing was deleted. A leftover orphan directory (crash
-            # residue) is the sweep's job — never destroy artifacts for a job
-            # this call did not delete.
-            clear_delete_intent(job_dir)
+            # No row: nothing was deleted. Leave any existing delete-intent
+            # marker untouched so another committed delete can finish cleanup.
             return False
         self._remove_job_dir(job_dir)
         if legacy_dir := legacy_session_dir(self.root, job_id):

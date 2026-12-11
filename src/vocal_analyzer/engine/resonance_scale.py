@@ -107,7 +107,9 @@ def templates_from_artifact(data: dict[str, Any]) -> np.ndarray:
 @lru_cache(maxsize=1)
 def packaged_templates() -> np.ndarray:
     text = files("vocal_analyzer.engine").joinpath(TEMPLATES_RESOURCE).read_text()
-    return templates_from_artifact(json.loads(text))
+    templates = templates_from_artifact(json.loads(text))
+    templates.setflags(write=False)
+    return templates
 
 
 @dataclass(frozen=True)

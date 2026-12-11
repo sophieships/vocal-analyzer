@@ -27,6 +27,11 @@ ORIGIN = np.log(80.0)
 STEP = np.log(2.0) / 48
 
 
+def test_packaged_templates_reject_writes() -> None:
+    with pytest.raises(ValueError, match="read-only"):
+        packaged_templates()[0, 0] = 0.0
+
+
 def _lattice_pitch(steps: int) -> float:
     """A pitch the estimator represents exactly: a whole number of quarter grid bins
     above 80 Hz."""

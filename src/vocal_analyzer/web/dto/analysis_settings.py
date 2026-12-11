@@ -98,6 +98,14 @@ class AnalysisSettings(BaseDTO):
         float | None,
         Field(default=None, gt=0, le=PREPROCESS_TARGET_HZ / 2, allow_inf_nan=False),
     ] = None
+
+    @field_validator("max_formant_hz", mode="before")
+    @classmethod
+    def _reject_bool_max_formant(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("max_formant_hz must be a number, not a boolean")
+        return value
+
     preprocess: bool | None = None
     formant_mode: Literal["whole", "per_vowel", "both"] | None = None
     adaptive_pitch: bool | None = None

@@ -286,9 +286,8 @@ def prune_errored_jobs(
     ``retention_days`` (from ``config.errored_job_retention_days``; 0 disables
     the sweep). It is wired on startup like :func:`reconcile_abandoned_jobs`.
 
-    Only ``error`` rows are ever touched — never held/queued/analyzing/done —
-    and each delete is status-guarded (:meth:`JobStore.delete_if_status`), so a
-    concurrent retry that just flipped a job back to ``queued`` keeps its audio.
+    A delete matches the scanned error row's status, attempt, and timestamp
+    so a concurrent retry keeps its audio even if it fails again quickly.
     Deleting user audio is destructive, so every reclaimed job is logged.
 
     ``retention_days``/``now`` are injectable for tests; production reads the
@@ -326,7 +325,7 @@ def prune_errored_jobs(
         if updated_at > cutoff:
             continue
         try:
-            if store.delete_if_status(row.id, "error"):
+            if store.delete_if_unchanged(row):
                 # This is a destructive delete of user audio at WARNING level:
                 # carry enough context (when it errored, which directory went)
                 # for a user hunting a vanished take to correlate it.
