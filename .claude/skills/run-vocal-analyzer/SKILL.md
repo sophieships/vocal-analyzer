@@ -16,7 +16,7 @@ REAL=$(uv run python -c 'from vocal_analyzer.storage.paths import platform_data_
 MARKER=$(mktemp); touch "$MARKER"
 ```
 
-Without both environment variables, servers and scripts write into real sessions at `$REAL`. Ensure `make sync` ran in this checkout: `uv run python -c 'import websockets'` verifies WebSocket support (without it, the server boots and `doctor` reports web available, but live capture returns 404).
+Without both environment variables, servers and scripts write into real sessions at `$REAL`; `MARKER` anchors the start timestamp checked during teardown (Section 5) to confirm `$REAL` stayed untouched. Ensure `make sync` ran in this checkout: `uv run python -c 'import websockets'` verifies WebSocket support (without it, the server boots and `doctor` reports web available, but live capture returns 404).
 
 ## 2. Serve
 
@@ -26,7 +26,7 @@ uv run vocal-analyzer serve --port $PORT --no-open    # run in background; pick 
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$PORT/   # expect 200
 ```
 
-A personal instance (`docs/deploy/personal-server.md`) holds real sessions; read from it only and never upload to it. Move a personal instance to a new commit only through `make service-deploy`.
+A personal instance (`docs/deploy/personal-server.md`) holds real sessions; read from it only and never upload to it (the one write is the backup restore in Section 6). Move a personal instance to a new commit only through `make service-deploy`.
 
 ## 3. CLI
 

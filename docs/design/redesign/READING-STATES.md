@@ -21,5 +21,5 @@ States for a single recording's reading. Notices render in one slot at the top o
 
 - **Delete behavior:** The reading itself has no Delete control (except the failed-job notice and Older-analysis empty state above, which use the 8 s Undo bar). Deleting the open recording from its rail row uses Confirm delete ([Recordings library](LIBRARY.md)), closes the reading, opens the next latest recording on desktop (≥ 1024 px), and discards any in-flight re-analysis of that recording.
 - **Post-load warnings:** Grouped into one warning Notice at the top (`"Part of this reading is missing"` / `"Two parts of this reading are missing"`, one line per missing part).
-- **No audio:** Player displays `"No audio"` in place of times; Play, Loop phrase, and `1×` are disabled; the rest of the reading remains complete.
+- **No audio:** Player displays `"No audio"` in place of times; Play, Loop phrase, `1×`, and Re-analyze are disabled; the rest of the reading remains complete.
 - **Low confidence:** Any metric whose `extras.confidence` is `low` renders a hollow dot (and shaded plausible span once the analyzer reports per-metric intervals), hedged status phrasing (`"near your band, about 15 Hz under"`, Design system §4), a `"Lower confidence"` chip, and matching warning reasons under `"In this recording"` in the explain sheet.
