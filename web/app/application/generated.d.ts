@@ -551,7 +551,9 @@ export type High2 = number;
 export type Low2 = number;
 export type Profiles = ProfileView[];
 export type ChannelCount = number;
-export type EnabledMetrics = ("levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance")[];
+export type EnabledMetrics = (
+  "levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance" | "resonance_scale"
+)[];
 export type Cue1 = string;
 export type DurationS2 = number;
 export type Id9 = string;
@@ -643,6 +645,10 @@ export type Reasons2 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
 export type RmsDbfs = number | null;
 export type TimestampS1 = number;
@@ -670,6 +676,10 @@ export type Reasons3 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
 export type SpectralSlopeDbPerOctave = number | null;
 export type Confidence5 = "high" | "moderate" | "low" | "unavailable";
@@ -690,16 +700,14 @@ export type Reasons4 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
 export type Confidence6 = "high" | "moderate" | "low" | "unavailable";
-export type IqrF0Hz = number | null;
-export type MedianF0Hz = number | null;
-export type P25F0Hz = number | null;
-export type P5F0Hz = number | null;
-export type P75F0Hz = number | null;
-export type P95F0Hz = number | null;
-export type PercentageVoiced1 = number | null;
-export type PitchDynamismQuotient1 = number | null;
+export type FitRmsDb1 = number | null;
+export type Margin = number | null;
 export type Reasons5 = (
   | "live_preview"
   | "pitch_ambiguous"
@@ -713,12 +721,24 @@ export type Reasons5 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
-export type StdDevSemitones1 = number | null;
-export type WindowDurationS = number;
-export type CenterOfGravityHz2 = number | null;
+export type Scale1 = number | null;
+export type TemplateVariety1 = number | null;
+export type UncertaintyPct = number | null;
+export type VoicedS1 = number;
 export type Confidence7 = "high" | "moderate" | "low" | "unavailable";
-export type Kurtosis2 = number | null;
+export type IqrF0Hz = number | null;
+export type MedianF0Hz = number | null;
+export type P25F0Hz = number | null;
+export type P5F0Hz = number | null;
+export type P75F0Hz = number | null;
+export type P95F0Hz = number | null;
+export type PercentageVoiced1 = number | null;
+export type PitchDynamismQuotient1 = number | null;
 export type Reasons6 = (
   | "live_preview"
   | "pitch_ambiguous"
@@ -732,15 +752,16 @@ export type Reasons6 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
-export type SegmentCount2 = number;
-export type Skewness2 = number | null;
-export type SpreadHz2 = number | null;
-export type TotalDurationS1 = number;
-export type AnalysisLatencyMs = number;
-export type DroppedPackets = number;
-export type DroppedSamples = number;
-export type QueueDepth = number;
+export type StdDevSemitones1 = number | null;
+export type WindowDurationS = number;
+export type CenterOfGravityHz2 = number | null;
+export type Confidence8 = "high" | "moderate" | "low" | "unavailable";
+export type Kurtosis2 = number | null;
 export type Reasons7 = (
   | "live_preview"
   | "pitch_ambiguous"
@@ -754,13 +775,45 @@ export type Reasons7 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
+)[];
+export type SegmentCount2 = number;
+export type Skewness2 = number | null;
+export type SpreadHz2 = number | null;
+export type TotalDurationS1 = number;
+export type AnalysisLatencyMs = number;
+export type DroppedPackets = number;
+export type DroppedSamples = number;
+export type QueueDepth = number;
+export type Reasons8 = (
+  | "live_preview"
+  | "pitch_ambiguous"
+  | "trailing_window"
+  | "warming_up"
+  | "insufficient_signal"
+  | "insufficient_voiced_frames"
+  | "clipping_detected"
+  | "low_snr"
+  | "queue_backpressure"
+  | "dropped_packets"
+  | "final_only"
+  | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
 export type TimestampS2 = number;
 export type AdaptivePitch1 = boolean | null;
 export type AlignmentBackend1 = ("transcript" | "mfa") | null;
 export type AlignmentLanguage1 = string | null;
 export type ChannelCount1 = number;
-export type EnabledMetrics1 = ("levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance")[];
+export type EnabledMetrics1 = (
+  "levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance" | "resonance_scale"
+)[];
 export type FormantMode2 = ("whole" | "per_vowel" | "both") | null;
 export type MaxFormantHz1 = number | null;
 export type MinLevelDbfs1 = number;
@@ -2746,6 +2799,7 @@ export interface RealtimePacket {
   packet_index: PacketIndex;
   quality?: RealtimeQualityEstimate | null;
   resonance?: RealtimeResonanceEstimate | null;
+  resonance_scale?: RealtimeResonanceScaleEstimate | null;
   rolling?: RealtimeRollingMetrics | null;
   schema_version?: "realtime-packet-v2";
   sibilants?: RealtimeSibilantEstimate | null;
@@ -2816,10 +2870,23 @@ export interface RealtimeResonanceEstimate {
   reasons?: Reasons4;
 }
 /**
+ * Streaming harmonic-envelope resonance scale estimate.
+ */
+export interface RealtimeResonanceScaleEstimate {
+  confidence: Confidence6;
+  fit_rms_db?: FitRmsDb1;
+  margin?: Margin;
+  reasons?: Reasons5;
+  scale?: Scale1;
+  template_variety?: TemplateVariety1;
+  uncertainty_pct?: UncertaintyPct;
+  voiced_s?: VoicedS1;
+}
+/**
  * Trailing-window pitch distribution and voicing statistics.
  */
 export interface RealtimeRollingMetrics {
-  confidence: Confidence6;
+  confidence: Confidence7;
   iqr_f0_hz?: IqrF0Hz;
   median_f0_hz?: MedianF0Hz;
   p25_f0_hz?: P25F0Hz;
@@ -2828,7 +2895,7 @@ export interface RealtimeRollingMetrics {
   p95_f0_hz?: P95F0Hz;
   percentage_voiced?: PercentageVoiced1;
   pitch_dynamism_quotient?: PitchDynamismQuotient1;
-  reasons?: Reasons5;
+  reasons?: Reasons6;
   std_dev_semitones?: StdDevSemitones1;
   window_duration_s: WindowDurationS;
 }
@@ -2837,9 +2904,9 @@ export interface RealtimeRollingMetrics {
  */
 export interface RealtimeSibilantEstimate {
   center_of_gravity_hz?: CenterOfGravityHz2;
-  confidence: Confidence7;
+  confidence: Confidence8;
   kurtosis?: Kurtosis2;
-  reasons?: Reasons6;
+  reasons?: Reasons7;
   segment_count?: SegmentCount2;
   skewness?: Skewness2;
   spread_hz?: SpreadHz2;
@@ -2853,7 +2920,7 @@ export interface RealtimeStatus {
   dropped_packets?: DroppedPackets;
   dropped_samples?: DroppedSamples;
   queue_depth?: QueueDepth;
-  reasons?: Reasons7;
+  reasons?: Reasons8;
 }
 /**
  * Client-selected realtime analysis settings.

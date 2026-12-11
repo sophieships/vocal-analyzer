@@ -17,9 +17,7 @@ use std::collections::VecDeque;
 use crate::InvalidArgument;
 use crate::config::AnalyzerConfig;
 use crate::exercise_scoring::{ExerciseFrame, ExerciseFrameScore, score_exercise_frame};
-use crate::levels::{
-    DEFAULT_CLIPPING_THRESHOLD, DEFAULT_SILENCE_RMS, LevelMetrics, compute_level_metrics,
-};
+use crate::levels::{DEFAULT_CLIPPING_THRESHOLD, DEFAULT_SILENCE_RMS, compute_level_metrics};
 use crate::memo::{Caches, with_caches};
 use crate::numeric::median;
 use crate::packet::{FrameMetrics, InputMetrics, Packet, Status};
@@ -32,6 +30,7 @@ use crate::quality::{
 };
 use crate::resampling::{DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ, StreamingDecimator};
 use crate::resonance::{RealtimeResonanceEstimate, ResonanceConfig, StreamingResonanceAccumulator};
+use crate::resonance_scale_stream::{RealtimeResonanceScaleEstimate, ResonanceScaleRunner};
 use crate::ring_buffer::{FrameScheduler, MonoRingBuffer};
 use crate::rolling_stats::{DEFAULT_MIN_VOICED_FRAMES, RealtimeRollingMetrics, RollingPitchStats};
 use crate::rounding::python_round;
@@ -60,18 +59,6 @@ fn within(ratio: Option<f64>, low: f64, high: f64) -> bool {
     ratio.is_some_and(|ratio| low <= ratio && ratio <= high)
 }
 
-fn confidence_label(confidence: f64, voiced: bool) -> &'static str {
-    if !voiced {
-        "unavailable"
-    } else if confidence >= 0.70 {
-        "high"
-    } else if confidence >= 0.40 {
-        "moderate"
-    } else {
-        "low"
-    }
-}
-
 /// `StreamingAnalyzer`: single-owner streaming state over mono PCM.
 #[derive(Debug)]
 pub struct StreamingAnalyzer {
@@ -88,6 +75,8 @@ pub struct StreamingAnalyzer {
     pitch_trusted_f0s: VecDeque<f64>,
     sibilants: StreamingSibilantAccumulator,
     resonance: Option<(StreamingDecimator, StreamingResonanceAccumulator)>,
+    resonance_scale: Option<ResonanceScaleRunner>,
+    resonance_scale_fed_samples: u64,
     caches: Caches,
 }
 
@@ -110,6 +99,11 @@ impl StreamingAnalyzer {
         } else {
             None
         };
+        let resonance_scale = if config.enabled("resonance_scale") {
+            Some(ResonanceScaleRunner::new(rate)?)
+        } else {
+            None
+        };
         Ok(Self {
             voicing_gate: VoicingGate::new(gate_config, PITCH_WINDOW_S)?,
             buffer: MonoRingBuffer::new(
@@ -129,6 +123,8 @@ impl StreamingAnalyzer {
             pitch_trusted_f0s: VecDeque::with_capacity(PITCH_CONTEXT_ANCHORS),
             sibilants: StreamingSibilantAccumulator::new(rate, config.rolling_window_s)?,
             resonance,
+            resonance_scale,
+            resonance_scale_fed_samples: 0,
             config,
             caches: Caches::default(),
         })
@@ -194,14 +190,31 @@ impl StreamingAnalyzer {
                 clipping_fraction: levels.clipping_fraction,
                 is_silence: levels.is_silence,
             };
-            let pitch = self.estimate_pitch_if_enabled(end_sample)?;
-            let frame = self.frame_metrics(position.timestamp_s, &levels, pitch.as_ref());
+            let pitch_for_output =
+                self.config.enabled("pitch") || self.config.enabled("rolling_pitch");
+            let pitch = if pitch_for_output || self.resonance_scale.is_some() {
+                Some(self.estimate_pitch_internal(end_sample)?)
+            } else {
+                None
+            };
+            let output_pitch = if pitch_for_output {
+                pitch.as_ref()
+            } else {
+                None
+            };
+            let frame = FrameMetrics::from_levels_and_pitch(
+                position.timestamp_s,
+                self.config.packet_duration_s,
+                &levels,
+                output_pitch,
+            );
             self.voicing_gate
                 .observe(levels.rms, frame.voiced, end_sample);
-            let rolling = self.rolling_metrics_if_enabled(position.timestamp_s, pitch.as_ref())?;
-            let sibilants = self.sibilants_if_enabled(end_sample, pitch.as_ref())?;
+            let rolling = self.rolling_metrics_if_enabled(position.timestamp_s, output_pitch)?;
+            let sibilants = self.sibilants_if_enabled(end_sample, output_pitch)?;
             let quality = self.quality_if_enabled(end_sample)?;
             let resonance = self.resonance_if_enabled(&frame_samples)?;
+            let resonance_scale = self.step_resonance_scale(end_sample, pitch.as_ref())?;
             let exercise = self.exercise_score(position.timestamp_s, &frame, resonance.as_ref());
             let analysis_latency_ms = python_round(clock() - frame_started, 3);
             if analysis_latency_ms < 0.0 {
@@ -216,6 +229,7 @@ impl StreamingAnalyzer {
                 sibilants,
                 quality,
                 resonance,
+                resonance_scale,
                 exercise,
                 status: Status {
                     analysis_latency_ms,
@@ -245,13 +259,10 @@ impl StreamingAnalyzer {
         estimate_f0(window, self.config.sample_rate_hz, &options)
     }
 
-    fn estimate_pitch_if_enabled(
+    fn estimate_pitch_internal(
         &mut self,
         end_sample: u64,
-    ) -> Result<Option<PitchEstimate>, InvalidArgument> {
-        if !self.config.enabled("pitch") && !self.config.enabled("rolling_pitch") {
-            return Ok(None);
-        }
+    ) -> Result<PitchEstimate, InvalidArgument> {
         let rate = self.config.sample_rate_hz;
         let packet_duration_s = self.config.packet_duration_s;
         let window = widen(&self.buffer.window_ending_at(end_sample, PITCH_WINDOW_S)?);
@@ -351,43 +362,7 @@ impl StreamingAnalyzer {
                 self.pitch_trusted_f0s.clear();
             }
         }
-        Ok(Some(estimate))
-    }
-
-    fn frame_metrics(
-        &self,
-        timestamp_s: f64,
-        levels: &LevelMetrics,
-        pitch: Option<&PitchEstimate>,
-    ) -> FrameMetrics {
-        let mut frame = FrameMetrics {
-            timestamp_s,
-            duration_s: self.config.packet_duration_s,
-            voiced: false,
-            confidence: "unavailable",
-            reasons: vec!["final_only"],
-            f0_hz: None,
-            rms_dbfs: levels.rms_dbfs,
-            peak_dbfs: levels.peak_dbfs,
-            clipping_fraction: levels.clipping_fraction,
-        };
-        let Some(pitch) = pitch else {
-            return frame;
-        };
-        frame.reasons = vec!["live_preview"];
-        if pitch.prior_override && pitch.voiced {
-            frame.reasons.push("pitch_ambiguous");
-        }
-        if levels.clipping_fraction > 0.0 {
-            frame.reasons.push("clipping_detected");
-        }
-        if !pitch.voiced {
-            frame.reasons.push("insufficient_signal");
-        }
-        frame.voiced = pitch.voiced;
-        frame.confidence = confidence_label(pitch.confidence, pitch.voiced);
-        frame.f0_hz = pitch.f0_hz;
-        frame
+        Ok(estimate)
     }
 
     fn rolling_metrics_if_enabled(
@@ -457,6 +432,28 @@ impl StreamingAnalyzer {
         };
         accumulator.add_samples(&decimator.process(&widen(hop_samples)), min_rms)?;
         Ok(Some(accumulator.metrics()))
+    }
+
+    fn step_resonance_scale(
+        &mut self,
+        end_sample: u64,
+        pitch: Option<&PitchEstimate>,
+    ) -> Result<Option<RealtimeResonanceScaleEstimate>, InvalidArgument> {
+        if self.resonance_scale.is_none() {
+            return Ok(None);
+        }
+        let f0 = pitch
+            .filter(|p| p.voiced && !p.prior_override)
+            .and_then(|p| p.f0_hz);
+        let fresh = self
+            .buffer
+            .samples_range(self.resonance_scale_fed_samples, end_sample);
+        self.resonance_scale_fed_samples = end_sample;
+        let dt = self.config.packet_duration_s;
+        self.resonance_scale
+            .as_mut()
+            .map(|r| r.step(&widen(&fresh), f0, dt))
+            .transpose()
     }
 
     fn exercise_score(
