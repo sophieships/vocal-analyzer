@@ -58,12 +58,13 @@ test("after any interleaving of key changes and reordered answers, the status sh
         ok: () => void;
         fail: (error: unknown) => void;
       }[] = [];
-      installApplication({
+      const operations = {
         checkAuth: () =>
           new Promise((ok, fail) => {
             calls.push({ key: getKey(window), answer: null, ok: () => ok({ ok: true }), fail });
           }),
-      } as unknown as ApplicationOperations);
+      } satisfies Pick<ApplicationOperations, 'checkAuth'>;
+      installApplication(operations as ApplicationOperations);
       const row = accessKeyRow(() => {});
       let newest: string | null = null;
       for (const step of ops) {

@@ -36,10 +36,7 @@ test('a take re-run two days later keeps its date in the list, the reading and t
   assert.equal((await app.getSession(second)).timestamp, '2026-10-28T20:14:00.000Z');
   let exported: Array<[string, string]> = [];
   await rewriteArchive(await context.store.exportArchive(), (manifest) => {
-    exported = manifest.sessions.map((row: { session: { id: string; timestamp: string } }) => [
-      row.session.id,
-      row.session.timestamp,
-    ]);
+    exported = manifest.sessions.map(({ session }) => [session.id, session.timestamp]);
   });
   assert.deepEqual(exported, [[second, '2026-10-28T20:14:00.000Z']]);
   app.dispose();

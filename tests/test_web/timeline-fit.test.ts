@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import '../web_golden/worker-url.mjs';
 import type { TranscriptRow } from '../../web/app/studio/transcript-rows-logic';
@@ -9,15 +11,16 @@ import { makeRowWord } from './transcript-fixture';
  * The timeline at Phrase fits the transcript row being played (STUDIO.md, Reading item 5): it
  * opens on the first row even when the take starts with silence, stands still while the row
  * plays, turns to the next row in the gap before it, and − or + leave fitting until Phrase is
- * pressed again. The renderer runs on canvas and window stubs.
+ * pressed again. The renderer runs in jsdom with a stub drawing context.
  */
 
-const noop = () => {};
-(globalThis as any).window ??= {
-  location: { origin: 'http://localhost' },
-  devicePixelRatio: 1,
-  addEventListener: noop,
-};
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
+  'jsdom'
+);
+const page: { window: Window & Pick<typeof globalThis, 'DOMRect'> } = new JSDOM('', {
+  url: 'http://localhost/',
+});
+if (typeof window === 'undefined') Object.assign(globalThis, { window: page.window });
 
 // A take silent for its first 28 s.
 const rows: TranscriptRow[] = [
@@ -47,15 +50,13 @@ async function renderer() {
     {},
     {
       get: (_t, name) =>
-        name === 'measureText' ? (text: string) => ({ width: String(text).length * 7 }) : noop,
+        name === 'measureText' ? (text: string) => ({ width: String(text).length * 7 }) : () => {},
     }
   );
-  const timeline = new TimelineRenderer({
-    getContext: () => ctx,
-    getBoundingClientRect: () => ({ width: 600, height: 0, left: 0, top: 0 }),
-    addEventListener: noop,
-    style: {},
-  } as unknown as HTMLCanvasElement);
+  const canvas = page.window.document.createElement('canvas');
+  Object.defineProperty(canvas, 'getContext', { value: () => ctx });
+  canvas.getBoundingClientRect = () => new page.window.DOMRect(0, 0, 600, 0);
+  const timeline = new TimelineRenderer(canvas);
   const states: Array<{ zoom: string | null; caption: string }> = [];
   timeline.onView((state) => states.push(state));
   timeline.setData(

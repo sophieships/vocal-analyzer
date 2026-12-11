@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
+import type { WorkerEvent, WorkerRequest } from '../../web/app/application/worker-protocol';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import type { AnalysisTask, WorkerPort } from '../../web/app/worker/scheduler';
 
@@ -6,15 +9,17 @@ export class FakeWorker implements WorkerPort {
   onerror: WorkerPort['onerror'] = null;
   onmessageerror: WorkerPort['onmessageerror'] = null;
   terminated = false;
-  messages: any[] = [];
+  messages: { request: WorkerRequest; bytes?: ArrayBuffer }[] = [];
   postMessage(message: unknown, transfer?: Transferable[]) {
-    this.messages.push(structuredClone(message, { transfer }));
+    this.messages.push(structuredClone(message, { transfer }) as (typeof this.messages)[number]);
   }
   terminate() {
     this.terminated = true;
   }
   event(event: Record<string, unknown>) {
-    const { request } = this.messages.at(-1);
+    const last = this.messages.at(-1);
+    assert.ok(last);
+    const { request } = last;
     this.onmessage?.({
       data: {
         version: 1,
@@ -94,7 +99,9 @@ export function setup() {
  * acoustic.worker.ts bundled with a runtime module that hands it `globalThis.testPython`. The
  * live core's module URL is left empty: these tests send no live request.
  */
-export async function bundledWorker(): Promise<string> {
+export async function runBundledWorker(
+  globals: { postMessage(event: WorkerEvent): void } & Record<string, unknown>
+) {
   const { build } = await import('esbuild');
   const bundled = await build({
     entryPoints: ['web/app/worker/acoustic.worker.ts'],
@@ -125,5 +132,11 @@ export async function bundledWorker(): Promise<string> {
       },
     ],
   });
-  return bundled.outputFiles[0].text;
+  const scope: typeof globals & { onmessage?: (event: { data: unknown }) => void } = {
+    ...globals,
+  };
+  runInNewContext(bundled.outputFiles[0].text, scope);
+  const { onmessage } = scope;
+  assert.ok(typeof onmessage === 'function');
+  return (data: unknown) => onmessage({ data });
 }

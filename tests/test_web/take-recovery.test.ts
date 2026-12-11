@@ -9,6 +9,7 @@ import { memoryLocks } from './web-locks-fixture';
 import reportFixture from '../fixtures/web/speech_report.json';
 import { context, failOnTakeError, storage } from './take-context-fixture';
 import { restoreArchive } from '../../web/app/storage/restore';
+import { practiceRecord as storedPracticeRecord } from './practice-record-fixture';
 
 for (const stopped of [false, true])
   test(`reload ${stopped ? 'after Stop' : 'mid-take'} saves the context identity and chain attribution`, async (t) => {
@@ -185,7 +186,7 @@ test('expired analysis reuploads with identity and label; failed upload keeps au
         return { items: [], deleted_ids: [] };
       },
       async createPracticeRecord(body) {
-        return { ...body, id: body.record_id, session_id: analysis } as any;
+        return { ...storedPracticeRecord(body.record_id), ...body, session_id: analysis };
       },
       async deleteSession() {},
     }

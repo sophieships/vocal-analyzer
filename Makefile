@@ -136,7 +136,7 @@ web-format-check: $(NODE_DEPS) ## Check the formatting of frontend code with Bio
 
 .PHONY: web-lint
 web-lint: $(NODE_DEPS) ## Lint frontend code and check TypeScript promise handling and exhaustiveness
-	node_modules/.bin/eslint --max-warnings=0 web vite.config.ts
+	node_modules/.bin/eslint --max-warnings=0 web vite.config.ts 'tests/test_web/**/*.ts'
 
 .PHONY: web-typecheck
 web-typecheck: $(NODE_DEPS) web-lint ## Lint the frontend, then type-check the application and the TypeScript tests

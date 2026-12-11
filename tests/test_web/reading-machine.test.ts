@@ -6,6 +6,7 @@ import fc from 'fast-check';
 import type { Contracts } from '../../web/app/application/contracts';
 import type { QueueEvent, UploadEntry } from '../../web/app/upload-queue';
 import type { ReadingHost } from '../../web/app/studio/reading-machine';
+import { session as savedSession } from './browser-store-fixture';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
   'jsdom'
@@ -100,13 +101,12 @@ function page({ editingMachine, settle }: EditingModule) {
     typed: null as string | null,
     edits: 0,
   };
-  const session = (sid: string) =>
-    ({ id: sid, filename: sid + '.wav', has_audio: true, result: {} }) as unknown as Session;
+  const session = (sid: string): Session => ({ ...savedSession(sid), filename: sid + '.wav' });
   const host: ReadingHost = {
     pending: () => request('pending', () => false),
     agreed: () => Promise.resolve(true),
     getSession: (sid) => request('session ' + sid, () => session(sid)),
-    sessionAudio: (sid) => request('audio ' + sid, () => ({ url: sid, release() {} }) as never),
+    sessionAudio: (sid) => request('audio ' + sid, () => ({ url: sid, release() {} })),
     view: {
       skeleton: () => {
         world.drawn = null;
@@ -129,8 +129,7 @@ function page({ editingMachine, settle }: EditingModule) {
           world.typed = null;
         });
       },
-      async attach(artifact, signal) {
-        const sid = (artifact as unknown as { url: string }).url;
+      async attach({ url: sid }, signal) {
         world.attached.add(sid);
         signal.addEventListener('abort', () => world.attached.delete(sid));
       },

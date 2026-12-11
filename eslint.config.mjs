@@ -15,6 +15,11 @@ const lifecycleBaseline = readFileSync(
 );
 const legacyLifecycles = [...lifecycleBaseline.matchAll(/^(web\/app\/[^:\s]+)(?::(\w+))? /gm)];
 const appFiles = ['web/app/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
+const noDoubleCast = {
+  selector: 'TSAsExpression > TSAsExpression[typeAnnotation.type="TSUnknownKeyword"]',
+  message:
+    'Avoid double-casting through unknown; narrow the value or document an interop boundary.',
+};
 const factorySelector =
   ':matches(FunctionDeclaration, VariableDeclarator[init.type=/FunctionExpression$/])[id.name=/^create.+Machine$/]';
 const sharedMachineModule = resolve(import.meta.dirname, 'web/app/shared/machine');
@@ -252,14 +257,16 @@ export default defineConfig(
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
       '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'TSAsExpression > TSAsExpression[typeAnnotation.type="TSUnknownKeyword"]',
-          message:
-            'Avoid double-casting through unknown; narrow the value or document an interop boundary.',
-        },
-      ],
+      'no-restricted-syntax': ['error', noDoubleCast],
+    },
+  },
+  {
+    files: ['tests/test_web/**/*.ts'],
+    languageOptions: { parser: tseslint.parser },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      'no-restricted-syntax': ['error', noDoubleCast],
     },
   }
 );

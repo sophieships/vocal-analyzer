@@ -58,32 +58,32 @@ test('unsupported manifest versions and invalid practice metadata fail before st
   await saved(source.store);
   const archive = await source.store.exportArchive();
   const target = await setup();
-  for (const change of [
-    (manifest: any) => {
+  const changes: Parameters<typeof rewriteArchive>[1][] = [
+    (manifest) => {
       manifest.version = 999;
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.preferences.target_overrides = { f0: { low: 300, high: 100 } };
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.preferences.layout = { practice: [{ id: 'bad', type: 'unknown' }] };
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.preferences.display = { resonance_unit: 'invalid' };
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.settings.push({ key: 'practice-record:invalid', value: { id: 'other' } });
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.sessions[0].audioId = 'missing';
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.sessions[0].session.result = report;
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.sessions[0].resultId = manifest.sessions[0].audioId;
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.jobs = [
         {
           job: { id: 'job', status: 'error' },
@@ -94,7 +94,7 @@ test('unsupported manifest versions and invalid practice metadata fail before st
         },
       ];
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.jobs = [
         {
           job: { id: 'job', status: 'done' },
@@ -105,7 +105,7 @@ test('unsupported manifest versions and invalid practice metadata fail before st
         },
       ];
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.jobs = [
         {
           job: { id: 'one', status: 'error' },
@@ -116,7 +116,7 @@ test('unsupported manifest versions and invalid practice metadata fail before st
         },
       ];
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.jobs = [
         {
           job: { id: 'job', status: 'error' },
@@ -127,7 +127,7 @@ test('unsupported manifest versions and invalid practice metadata fail before st
         },
       ];
     },
-    (manifest: any) => {
+    (manifest) => {
       manifest.jobs = [
         {
           job: { id: 'job', status: 'error' },
@@ -138,7 +138,8 @@ test('unsupported manifest versions and invalid practice metadata fail before st
         },
       ];
     },
-  ]) {
+  ];
+  for (const change of changes) {
     await assert.rejects(
       restoreArchive(target.store, await rewriteArchive(archive, change)),
       ApplicationError

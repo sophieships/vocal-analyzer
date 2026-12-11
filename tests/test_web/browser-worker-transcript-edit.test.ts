@@ -2,7 +2,8 @@
 // an analysis that carries the edited words, and the worker's call to the Python edit entry.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bundledWorker, flush, report, setup, task } from './browser-worker-fixture';
+import type { WorkerEvent } from '../../web/app/application/worker-protocol';
+import { flush, report, runBundledWorker, setup, task } from './browser-worker-fixture';
 
 /** WebAssembly memory after an operation. */
 const heapBytes = 286e6;
@@ -45,7 +46,9 @@ test("an analysis with the person's words carries their edited transcript to the
   const analysis = runtime.analyze({ ...task('rerun'), editedTranscript: edited as never });
   const plain = runtime.analyze(task('plain'));
   await flush();
-  assert.deepEqual(workers[0].messages[0].request.editedTranscript, edited);
+  const sent = workers[0].messages[0].request;
+  assert.equal(sent.type, 'analyze');
+  assert.deepEqual(sent.editedTranscript, edited);
   workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await analysis;
   await flush();
@@ -56,8 +59,7 @@ test("an analysis with the person's words carries their edited transcript to the
 });
 
 test('the worker saves words with the Python edit entry and answers a refused edit with its error', async () => {
-  const { runInNewContext } = await import('node:vm');
-  const events: any[] = [];
+  const events: WorkerEvent[] = [];
   const globals = new Map<string, unknown>();
   const calls: Array<{ code: string; input: unknown }> = [];
   const answers = [
@@ -66,7 +68,7 @@ test('the worker saves words with the Python edit entry and answers a refused ed
       error: { code: 'validation_failed', message: 'This recording has no transcript to edit.' },
     }),
   ];
-  const context: Record<string, any> = {
+  const dispatch = await runBundledWorker({
     ArrayBuffer,
     Uint8Array,
     URL,
@@ -83,25 +85,22 @@ test('the worker saves words with the Python edit entry and answers a refused ed
         return answers.shift();
       },
     },
-    postMessage: (event: unknown) => events.push(event),
-  };
-  runInNewContext(await bundledWorker(), context);
+    postMessage: (event) => events.push(event),
+  });
   const words = [{ text: 'hi', start: 0, end: 0.8 }];
   const send = (id: string) =>
-    context.onmessage({
-      data: {
-        request: {
-          version: 1,
-          requestId: id,
-          jobId: id,
-          generation: 0,
-          type: 'edit-transcript',
-          previous: null,
-          result: report,
-          words,
-        },
-        manifestUrl: 'https://example.test/runtime.json',
+    dispatch({
+      request: {
+        version: 1,
+        requestId: id,
+        jobId: id,
+        generation: 0,
+        type: 'edit-transcript',
+        previous: null,
+        result: report,
+        words,
       },
+      manifestUrl: 'https://example.test/runtime.json',
     });
   send('save');
   await flush();
@@ -118,8 +117,10 @@ test('the worker saves words with the Python edit entry and answers a refused ed
       ['refused', 'error'],
     ]
   );
+  const refused = terminals[1];
+  assert.equal(refused.type, 'error');
   assert.deepEqual(
-    { ...terminals[1].error },
+    { ...refused.error },
     { code: 'validation_failed', message: 'This recording has no transcript to edit.' }
   );
   assert.equal(globals.size, 0);

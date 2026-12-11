@@ -62,9 +62,10 @@ test('a backup carries the edited transcript and refuses a malformed one', async
   assert.deepEqual((await target.store.getSessionRecord('one')).editedTranscript, edited);
   assert.equal((await target.store.getSessionRecord('plain')).editedTranscript, undefined);
   const broken = await rewriteArchive(archive, (manifest) => {
-    manifest.sessions.find(
-      (row: { session: { id: string } }) => row.session.id === 'one'
-    ).editedTranscript.words[0].start = 'soon';
+    const word = manifest.sessions.find((row) => row.session.id === 'one')?.editedTranscript
+      ?.words[0];
+    assert.ok(word);
+    Object.assign(word, { start: 'soon' });
   });
   const empty = await setup();
   await assert.rejects(

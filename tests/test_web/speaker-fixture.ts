@@ -4,6 +4,7 @@ import { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import { speakerAnalysisHooks } from '../../web/app/inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
+import type { ModelManifest } from '../../web/app/packages/manifest';
 import {
   normalizeSpeakerEmbedding,
   SPEAKER_IDENTITY,
@@ -18,23 +19,30 @@ export const embedding = normalizeSpeakerEmbedding(
 );
 /** A speaker package manifest that passes BrowserSpeakerInference's pinned-identity check. */
 export const manifest = {
+  schema_version: 1,
+  kind: 'model',
   package_id: 'wespeaker_voxceleb_resnet34',
   version: SPEAKER_PACKAGE_ID.split('@')[1],
   versions: {
     preprocessing: SPEAKER_IDENTITY.preprocessing_id,
     'onnxruntime-web': SPEAKER_RUNTIME_VERSION,
   },
+  required_capabilities: [],
   assets: [
-    { path: SPEAKER_MODEL_FILE, sha256: SPEAKER_IDENTITY.artifact_sha256 },
-    ...Object.entries(SPEAKER_RUNTIME_HASHES).map(([path, sha256]) => ({ path, sha256 })),
+    { path: SPEAKER_MODEL_FILE, sha256: SPEAKER_IDENTITY.artifact_sha256, size_bytes: 1 },
+    ...Object.entries(SPEAKER_RUNTIME_HASHES).map(([path, sha256]) => ({
+      path,
+      sha256,
+      size_bytes: 1,
+    })),
   ],
-};
+} satisfies ModelManifest;
 export class FakeWorker {
   onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
   onerror = null;
   onmessageerror = null;
   terminated = false;
-  constructor(readonly act: (worker: FakeWorker, message: any) => void) {}
+  constructor(readonly act: (worker: FakeWorker, message: unknown) => void) {}
   postMessage(message: unknown) {
     this.act(this, message);
   }
@@ -87,7 +95,7 @@ export function withSpeaker(
       },
       async acquire() {
         return {
-          manifest: manifest as any,
+          manifest,
           readAsset: async () => new Uint8Array([1]),
           release() {},
         };
