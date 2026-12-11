@@ -34,7 +34,12 @@ def test_sessions_endpoint(client):
             "has_audio": True,
             "has_analysis": True,
             "record_id": "take-1",
-            "method_versions": {"f0": "1", "formant_dispersion": "1", "pitch_expressiveness": "1"},
+            "method_versions": {
+                "f0": "1",
+                "formant_dispersion": "1",
+                "resonance_scale": "1",
+                "pitch_expressiveness": "1",
+            },
         }
     ]
     # The current target bands accompany the list for the Progress trend.
@@ -115,6 +120,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
     assert item["method_versions"] == {
         "f0": "1",
         "formant_dispersion": "2",
+        "resonance_scale": "1",
         "pitch_expressiveness": "1",
     }
 

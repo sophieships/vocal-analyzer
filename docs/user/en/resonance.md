@@ -24,6 +24,10 @@ The spacing between neighboring formants, estimated by fitting a straight line t
 
 **Resonance (F1–F3)** is half the distance from F1 to F3, shown on the live gauge in **Practice**, on the resonance lane of the **Timeline** and **Compare** (where all three formants were found in order) and on saved-take cards. It omits F4, so it can differ from the whole-recording **Resonance** number above, which fits a line through F1 to F4. On the live gauge it uses a quicker streaming estimate; see [Live numbers are not the saved analysis](/docs/practice#live-numbers-are-not-the-saved-analysis). When **Resonance unit** is **cm**, it is shown in cm like the other resonance values.
 
+### Resonance scale
+
+**Resonance scale** is a dimensionless multiplier describing how high or low your vocal-tract frequency scale sits relative to a neutral speaker-average template (`1.00`, where higher values are brighter and lower values are darker). Unlike **Formant dispersion**, it matches harmonic peaks across voiced speech instead of tracking individual formant poles, so it stays useful at higher pitches. It is shown alongside **Formant dispersion** without a reference band; changes between sessions are shown as relative percentage differences (brighter or darker). The app withholds the value when a recording is too short, lacks enough harmonic variety, or has an ambiguous match.
+
 ### Apparent tract length
 
 The speed of sound divided by twice the formant spacing gives the length of an idealized tube with that spacing. Higher dispersion gives a shorter apparent tract length. When **Resonance unit** is **cm**, the app converts the whole-recording reading and its band edges by the same rule. See [Set your goal](/docs/goal#resonance-in-hz-or-cm). In a whole-recording reading, an apparent tract length above 25 cm signals unreliable tracking and the app omits both values.

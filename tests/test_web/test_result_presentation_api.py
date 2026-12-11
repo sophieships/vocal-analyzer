@@ -17,6 +17,7 @@ from tests.helpers.web_api import (
     PRESENTATION,
     WEB_EXTRACT_TIMELINE,
     _enter_analysis_patches,
+    _FakeAnalysisResult,
     _FakeTimeline,
     _session_items,
     _upload,
@@ -193,6 +194,27 @@ def test_get_session_survives_display_pipeline_surprises(
         rec.levelno == logging.ERROR and "would not rebuild through the live profile" in rec.message
         for rec in caplog.records
     ), "the stale fallback must log at ERROR severity"
+
+
+def test_stale_fallback_still_resolves_headline_method_versions(monkeypatch):
+    """A stored report from before method_versions existed, whose display no
+    longer rebuilds, still tells Compare which headline methods it used."""
+    result = _FakeAnalysisResult()._result
+    result.analysis_method_version = {"formants.formant_dispersion_hz": "2"}
+
+    def _boom(*_args, **_kwargs):
+        raise AttributeError("display pipeline surprise")
+
+    monkeypatch.setattr(presentation, "build_metric_displays", _boom)
+    payload = results_view._result_with_live_metrics({"analysis": result.to_dict()}, "test")
+
+    assert payload is not None
+    assert payload["method_versions"] == {
+        "f0": "1",
+        "formant_dispersion": "2",
+        "resonance_scale": "1",
+        "pitch_expressiveness": "1",
+    }
 
 
 @pytest.mark.parametrize("coding", [True, False])

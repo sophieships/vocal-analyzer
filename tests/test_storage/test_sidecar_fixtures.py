@@ -189,7 +189,12 @@ def test_a_stored_report_keeps_the_method_versions_it_was_analyzed_with(tmp_path
     assert job is not None and job.result is not None
     analysis = AnalysisResult.from_dict(job.result["analysis"])
     assert [headline_method_versions(item.analysis_method_version) for item in headlines] == [
-        {"f0": "1", "formant_dispersion": "2", "pitch_expressiveness": "1"}
+        {
+            "f0": "1",
+            "formant_dispersion": "2",
+            "resonance_scale": "1",
+            "pitch_expressiveness": "1",
+        }
     ]
     assert method_version(analysis.analysis_method_version, "formants.f1_median") == "3"
     assert (analysis.formants.ceiling_search_ran, analysis.formants.reduced_order_search_ran) == (
