@@ -42,7 +42,7 @@ Rules for the user guide in `docs/user/en/*.md`. Developer material belongs in
 - Dates as the app prints them, month first: "Oct 9".
 - No serial comma: "pitch, resonance and expressiveness".
 - State a reassurance or a limit once per page.
-- Stay within the page's length budget; shorter is better.
+- Keep paragraphs short and scannable; shorter is better.
 
 ## Mechanics
 
@@ -60,6 +60,6 @@ Rules for the user guide in `docs/user/en/*.md`. Developer material belongs in
 - Band values are template variables (`{{ pitch_feminine_low }}` and so on) filled from
   `models/ranges.py` by `scripts/build_docs.py`. Never type a band number.
 - The glossary's metric entries are template variables (`{{ tooltip_f0 }}` and so on) filled
-  from `summaries/tooltips.py`, the same text as the app's ⓘ. Correct a metric explanation
-  there, not in the page.
+  from `summaries/tooltips.py`, the same text as the app's **?** button. Correct a metric
+  explanation there, not in the page.
 - Edit the Markdown and run `make docs`; `src/vocal_analyzer/web/docs/` is generated.

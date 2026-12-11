@@ -32,7 +32,15 @@ Jitter is how much the length of each vibration differs from the next; shimmer i
 
 ### Voice quality, estimated
 
-This predicts how expert listeners rate the overall quality of a voice on a 0–100 scale, from a model trained on a published set of rated recordings (PVQD). Its predictions cover voice-quality ratings within that set's recording method only, not gender, and not diagnosis. It is listed under **Not measured** when the recording is too noisy, clipped, shorter than a second or less than a fifth voiced (**low signal quality**), when too many of the measurements it uses are missing (**insufficient features**), or when the recording was analyzed with measurement methods the model was not trained on (**model trained on other measurement methods**). When a recording that gets a rating used the reduced-order formant retry, the rating is marked **Experimental**: only 5 recordings measured that way have a listener rating. So is the rating of a recording whose fourth formant (F4) the analyzer took from a four-formant fit, because none of the rated recordings was measured that way. The model reads counts such as voiced frames as rates per second, so the length of a recording does not by itself move the rating; the rated recordings last 4–71 seconds.
+Predicts how expert listeners rate overall voice quality on a 0–100 scale, using a model trained on a published set of rated recordings (PVQD, lasting 4–71 seconds). Predictions cover voice-quality ratings within that recording protocol only—not gender and not clinical diagnosis. The model enters counts such as voiced frames as rates per second, so recording length alone doesn't shift the rating.
+
+It appears under **Not measured** when:
+
+- **low signal quality**: the recording is too noisy, clipped, shorter than one second or less than one-fifth voiced;
+- **insufficient features**: too many underlying measurements are missing;
+- **model trained on other measurement methods**: the recording used measurement methods the model wasn't trained on.
+
+Ratings are marked **Experimental** when the analyzer used the reduced-order formant retry (only 5 rated recordings took that path) or took F4 from a four-formant fit (no rated recordings took that path).
 
 ## When it's unreliable
 

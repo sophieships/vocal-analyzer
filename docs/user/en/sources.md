@@ -80,4 +80,4 @@ Every source on this page was checked against its full text or its abstract, and
 ## Speaker similarity
 
 - <span id="wang-2023"></span>Wang H, Liang C, Wang S, Chen Z, Zhang B, Xiang X, Deng Y, Qian Y (2023). WeSpeaker: a research and production oriented speaker embedding learning toolkit. *Proceedings of IEEE ICASSP 2023*, 1–5. [doi:10.1109/ICASSP49357.2023.10096626](https://doi.org/10.1109/ICASSP49357.2023.10096626)
-  Describes the toolkit that provides the speaker model the installed app uses, a ResNet34 network trained on the VoxCeleb corpus.
+  Describes the toolkit that provides the speaker model used for speaker similarity in both the installed app and browser version, a ResNet34 network trained on the VoxCeleb corpus.

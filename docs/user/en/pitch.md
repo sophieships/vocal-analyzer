@@ -30,7 +30,7 @@ Three values: the 5th percentile, the median and the 95th percentile of your pit
 
 ### Pitch range
 
-The gap in Hz between the 5th and 95th percentiles of voiced pitch. The app uses NumPy's linear interpolation between sorted voiced frames, then subtracts the two percentiles before rounding. **Distribution** shows those endpoints and the median. The minimum and maximum pitch are the lowest and highest individual voiced frames.
+The span in Hz between the 5th and 95th percentiles of your voiced pitch frames (ignoring the extreme top and bottom 5% so a single stray frame doesn't skew the span). **Distribution** shows those endpoints and the median. The minimum and maximum pitch are the lowest and highest individual voiced frames.
 
 Older saved readings used the gap between the lowest and highest voiced frames. Compare flags readings made with different range methods.
 
