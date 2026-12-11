@@ -1,25 +1,16 @@
-"""Coverage for the Server-Sent Events job stream (``/jobs/{id}/events``).
-
-The streamed ``_iter_events`` generator inside ``web.api.job_events`` was
-the largest single untested branch in the web layer. These
-tests drive every exit of that generator through ``TestClient`` without
-waiting on the real 15 s keepalive timeout: snapshot fast-paths (done /
-error), the live-event loop (progress → done, live error), the
-``queue.Empty`` keepalive branch, and the job-vanished-mid-stream guard.
-Each test uses an app-owned event bus so a pre-filled or fake subscriber
-queue makes the stream deterministic. A second group pins the
-producer→consumer contract end-to-end: the real ``_publish_job_update``
-emits onto the real bus and the stream forwards exactly those frames.
-"""
+"""Job event stream snapshots, keepalives, and connection lifecycle."""
 
 from __future__ import annotations
 
+import asyncio
 import json
-import queue
 
 import pytest
+from anyio.to_thread import current_default_thread_limiter
+from httpx import ASGITransport, AsyncClient
 
 from tests.helpers.jobs import create_in_status
+from tests.helpers.web_api import _seed_job
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import analysis_runtime, job_maintenance
 from vocal_analyzer.web.events import JobEvent
@@ -105,10 +96,10 @@ def test_keepalive_emitted_then_done(client, monkeypatch):
         def __init__(self) -> None:
             self.calls = 0
 
-        def get(self, timeout: float | None = None) -> JobEvent:
+        async def get(self) -> JobEvent:
             self.calls += 1
             if self.calls == 1:
-                raise queue.Empty
+                raise TimeoutError
             return JobEvent("done", {"job_id": "run-job"})
 
     monkeypatch.setattr(
@@ -124,24 +115,22 @@ def test_keepalive_emitted_then_done(client, monkeypatch):
 # Drive `_publish_job_update` onto the real bus and read the HTTP stream.
 
 
-def _publish_through_real_bus(job_id: str, *statuses, error: str | None = None) -> queue.Queue:
-    """Subscribe to the real bus, then publish each status via the real
-    producer. Returns the subscriber so the stream can consume it."""
-    subscriber = analysis_runtime.job_event_bus().subscribe(job_id)
-    for status in statuses:
-        job = Job.new(id=job_id, input={}, filename="voice.wav").with_updates(
-            status=status,
-            phase=status,
-            error=({"code": "job_not_complete", "message": error} if error else None),
-        )
-        analysis_runtime._publish_job_update(job_id, job)
-    return subscriber
+def _publish_through_real_bus(monkeypatch, *statuses, error: str | None = None) -> None:
+    bus = analysis_runtime.job_event_bus()
+    subscribe = bus.subscribe
+
+    def subscribe_and_publish(job_id):
+        subscriber = subscribe(job_id)
+        for status in statuses:
+            analysis_runtime._publish_job_update(job_id, _finished(job_id, status, error))
+        return subscriber
+
+    monkeypatch.setattr(bus, "subscribe", subscribe_and_publish)
 
 
 def test_producer_to_consumer_forwards_done(client, monkeypatch):
     _seed("e2e", status="analyzing")
-    subscriber = _publish_through_real_bus("e2e", "done")
-    monkeypatch.setattr(analysis_runtime.job_event_bus(), "subscribe", lambda job_id: subscriber)
+    _publish_through_real_bus(monkeypatch, "done")
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
 
@@ -151,8 +140,7 @@ def test_producer_to_consumer_forwards_done(client, monkeypatch):
 
 def test_producer_to_consumer_forwards_error_message(client, monkeypatch):
     _seed("e2e", status="analyzing")
-    subscriber = _publish_through_real_bus("e2e", "error", error="kaboom")
-    monkeypatch.setattr(analysis_runtime.job_event_bus(), "subscribe", lambda job_id: subscriber)
+    _publish_through_real_bus(monkeypatch, "error", error="kaboom")
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
 
@@ -162,8 +150,7 @@ def test_producer_to_consumer_forwards_error_message(client, monkeypatch):
 
 def test_producer_to_consumer_forwards_progress_then_done(client, monkeypatch):
     _seed("e2e", status="analyzing")
-    subscriber = _publish_through_real_bus("e2e", "analyzing", "done")
-    monkeypatch.setattr(analysis_runtime.job_event_bus(), "subscribe", lambda job_id: subscriber)
+    _publish_through_real_bus(monkeypatch, "analyzing", "done")
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
 
@@ -190,14 +177,14 @@ class _SequencedStore:
 
 
 class _EmptyOnceSubscriber:
-    """Raises ``queue.Empty`` on the first ``get`` to force a re-poll."""
+    """Raises ``TimeoutError`` on the first ``get`` to force a re-poll."""
 
     def __init__(self) -> None:
         self.calls = 0
 
-    def get(self, timeout: float | None = None) -> JobEvent:
+    async def get(self) -> JobEvent:
         self.calls += 1
-        raise queue.Empty
+        raise TimeoutError
 
 
 def _running(job_id: str) -> Job:
@@ -251,7 +238,7 @@ def test_unexpected_error_in_stream_emits_error_frame(client, monkeypatch):
     _seed("run-job", status="analyzing")
 
     class _BoomSubscriber:
-        def get(self, timeout: float | None = None) -> JobEvent:
+        async def get(self) -> JobEvent:
             raise RuntimeError("subscriber exploded")
 
     monkeypatch.setattr(
@@ -287,3 +274,92 @@ def test_job_vanishes_after_snapshot_lookup(client, analysis_store, monkeypatch)
 
     assert [name for name, _ in events] == ["error"]
     assert events[0][1]["code"] == "job_not_found"
+
+
+async def _idle_stream(app, snapshot, disconnect, *, fail_send=False):
+    path = EVENTS_URL.format(job_id="idle")
+    requested = False
+
+    async def receive():
+        nonlocal requested
+        if not requested:
+            requested = True
+            return {"type": "http.request", "body": b""}
+        await disconnect.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        if message.get("body", b"").startswith(b"event: snapshot\n"):
+            snapshot.set()
+            if fail_send:
+                raise OSError("peer closed")
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.4"},
+        "method": "GET",
+        "scheme": "http",
+        "path": path,
+        "query_string": b"",
+        "headers": [(b"host", b"testserver")],
+    }
+    await app(scope, receive, send)
+
+
+def test_idle_event_streams_leave_workers_available_for_audio(client):
+    _seed_job("idle", status="analyzing")
+
+    async def exercise():
+        disconnect = asyncio.Event()
+        snapshots = [
+            asyncio.Event() for _ in range(current_default_thread_limiter().total_tokens + 2)
+        ]
+        streams = [
+            asyncio.create_task(_idle_stream(client.app, snapshot, disconnect))
+            for snapshot in snapshots
+        ]
+        try:
+            await asyncio.wait_for(
+                asyncio.gather(*(event.wait() for event in snapshots)), timeout=2
+            )
+            async with AsyncClient(
+                transport=ASGITransport(app=client.app), base_url=client.base_url
+            ) as http:
+                audio = await asyncio.wait_for(http.get("/api/v1/jobs/idle/audio"), timeout=0.75)
+            assert audio.status_code == 200
+            assert audio.content == b"RIFF"
+        finally:
+            disconnect.set()
+            await asyncio.wait_for(asyncio.gather(*streams), timeout=0.75)
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("fail_send", [False, True])
+def test_events_unsubscribe_promptly_when_transport_closes(client, monkeypatch, fail_send):
+    _seed_job("idle", status="analyzing")
+    bus = analysis_runtime.job_event_bus()
+    unsubscribe = bus.unsubscribe
+    removed = []
+
+    def track_unsubscribe(job_id, subscriber):
+        unsubscribe(job_id, subscriber)
+        removed.append(job_id)
+
+    monkeypatch.setattr(bus, "unsubscribe", track_unsubscribe)
+
+    async def exercise():
+        snapshot, disconnect = asyncio.Event(), asyncio.Event()
+        stream = asyncio.create_task(
+            _idle_stream(client.app, snapshot, disconnect, fail_send=fail_send)
+        )
+        await asyncio.wait_for(snapshot.wait(), timeout=1)
+        if not fail_send:
+            disconnect.set()
+        try:
+            await asyncio.wait_for(stream, timeout=0.75)
+        except OSError:
+            assert fail_send
+        assert removed == ["idle"]
+
+    asyncio.run(exercise())

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import shutil
@@ -58,13 +57,13 @@ _HEADLINE_METRIC_KEYS: Final = SESSION_HEADLINE_KEYS
 
 
 @sessions_router.get("/targets")
-async def get_targets() -> JSONResponse:
+def get_targets() -> JSONResponse:
     profile = results_view._current_effective_profile()
     return JSONResponse(presentation.present_targets(profile))
 
 
 @sessions_router.get("/sessions")
-async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONResponse:
+def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONResponse:
     """List saved analysis sessions as a view over completed analyze jobs.
 
     The listing reads up to 200 session headlines from the job index, opening a
@@ -72,11 +71,6 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
     work runs in a worker thread to keep the event loop free for concurrent
     realtime WebSocket/SSE traffic.
     """
-    return await asyncio.to_thread(_list_sessions_sync, limit, cursor)
-
-
-def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
-    """Synchronous body of ``list_sessions`` (runs off the event loop)."""
     job_maintenance.expire_jobs()
     limit = max(1, min(limit, 200))
     store = analysis_runtime._get_job_store()
@@ -192,7 +186,7 @@ def _errored_items(cursor: str | None, limit: int) -> list[dict[str, object]]:
     response_model=SimilarityTrajectoryView,
     responses={404: {"model": ApiErrorEnvelope}},
 )
-async def get_similarity_trajectory(
+def get_similarity_trajectory(
     reference: str = "earliest",
 ) -> SimilarityTrajectoryView:
     """Compare saved-session embeddings with a self-selected reference.
@@ -203,20 +197,13 @@ async def get_similarity_trajectory(
     the same identity. Only cosine scores and descriptive metadata leave the
     server; raw embeddings remain in their private storage sidecars.
     """
-    return await asyncio.to_thread(similarity_trajectory.build_similarity_trajectory, reference)
+    return similarity_trajectory.build_similarity_trajectory(reference)
 
 
 @sessions_router.get("/sessions/{session_id}", responses={404: {"model": ApiErrorEnvelope}})
-async def get_session(session_id: str) -> JSONResponse:
+def get_session(session_id: str) -> JSONResponse:
     # Intentionally untyped: result is the dynamic analysis blob.
     """Return one completed analyze job through the session view."""
-    # Reads and JSON-parses the full result blob and re-derives live metrics, so
-    # the blocking work runs off the event loop (same rationale as list_sessions).
-    return await asyncio.to_thread(_get_session_sync, session_id)
-
-
-def _get_session_sync(session_id: str) -> JSONResponse:
-    """Synchronous body of ``get_session`` (runs off the event loop)."""
     job = job_records.load_saved_session(session_id)
     edited = transcript_api.stored_edited_transcript(analysis_runtime._get_job_store(), job.id)
 
@@ -259,7 +246,7 @@ def _session_audio_response(session_id: str) -> Response:
     },
     response_class=FileResponse,
 )
-async def get_session_audio(session_id: str) -> Response:
+def get_session_audio(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
     return _session_audio_response(session_id)
 
@@ -272,7 +259,7 @@ async def get_session_audio(session_id: str) -> Response:
     },
     response_class=FileResponse,
 )
-async def head_session_audio(session_id: str) -> Response:
+def head_session_audio(session_id: str) -> Response:
     """Check whether persisted session audio is available for download."""
     return _session_audio_response(session_id)
 
@@ -284,7 +271,7 @@ async def head_session_audio(session_id: str) -> Response:
         404: {"model": ApiErrorEnvelope},
     },
 )
-async def rerun_session(
+def rerun_session(
     session_id: str,
     settings: Annotated[AnalysisSettings, Depends(jobs_api._analysis_settings_form)],
     transcript_source: Annotated[Literal["whisper", "edited"], Form()] = "whisper",
@@ -378,7 +365,7 @@ async def rerun_session(
         409: {"model": ApiErrorEnvelope},
     },
 )
-async def delete_session(session_id: str) -> Response:
+def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
     session = job_records.load_job_record(session_id, resource="session")
     # Deletable: a saved session (done + labeled), a held realtime take the

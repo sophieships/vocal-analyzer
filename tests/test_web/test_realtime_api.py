@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
+import json
+import wave
 from types import SimpleNamespace
 
 import pytest
@@ -20,7 +21,7 @@ from vocal_analyzer.realtime.models import (
 )
 from vocal_analyzer.web import realtime_api, realtime_connection, realtime_streaming
 from vocal_analyzer.web.app import create_app
-from vocal_analyzer.web.realtime_sessions import RealtimeSessionManager
+from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
 
 
 def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
@@ -244,67 +245,154 @@ def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
     assert sent[0]["packets"] == [{"index": 0}, {"index": 1}, {"index": 2}]
 
 
-def test_disconnect_during_started_ack_releases_the_session_slot(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """A client that vanishes during the ``started`` acknowledgment must not
-    leak the manager slot, worker thread, or recorder tempfile (H4).
+async def _run_websocket(app, messages, send):
+    incoming = asyncio.Queue()
+    incoming.put_nowait({"type": "websocket.connect"})
+    for message in messages:
+        incoming.put_nowait({"type": "websocket.receive", **message})
+    await app(
+        {
+            "type": "websocket",
+            "path": "/api/v1/realtime/ws",
+            "scheme": "ws",
+            "subprotocols": [],
+            "headers": [(b"host", b"testserver")],
+            "query_string": b"",
+        },
+        incoming.get,
+        send,
+    )
 
-    The send in ``_handle_text_message`` that acknowledges a freshly created
-    session used to be the one unguarded send in the module: if it raised
-    because the client had already disconnected, the exception propagated before
-    the connection was handed back to the caller, so its ``finally`` cleaned up
-    ``None`` and the just-created session leaked forever. Two of those and no new
-    realtime session can start until the server restarts.
-    """
-    from vocal_analyzer.realtime.recorder import PcmRecorder
 
-    manager = RealtimeSessionManager(max_active_sessions=1)
+_START = {
+    "text": json.dumps(
+        {
+            "type": "start",
+            "config": {"sample_rate_hz": 16_000, "enabled_metrics": ["levels"]},
+            "finalize": {"mode": "hold"},
+        }
+    )
+}
+
+
+@pytest.mark.parametrize("interruption", ["disconnect", "cancel", "deadline"])
+def test_interrupted_start_ack_releases_both_capture_slots(tmp_path, monkeypatch, interruption):
+    manager = RealtimeSessionManager(max_active_sessions=2)
+    recorder_type = realtime_api.PcmRecorder
     monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
+    monkeypatch.setattr(
+        realtime_api, "PcmRecorder", lambda **kwargs: recorder_type(temp_dir=tmp_path, **kwargs)
+    )
+    if interruption == "deadline":
+        monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 0.15)
 
-    created_recorders: list[PcmRecorder] = []
-    original_recorder = realtime_api.PcmRecorder
+    async def exercise():
+        app = create_app()
+        started = [asyncio.Event(), asyncio.Event()]
 
-    def _tracking_recorder(**kwargs: object) -> PcmRecorder:
-        recorder = original_recorder(**kwargs, temp_dir=tmp_path)
-        created_recorders.append(recorder)
-        return recorder
+        async def pause_ack(message, ready):
+            if message["type"] != "websocket.send":
+                return
+            assert json.loads(message["text"])["type"] == "started"
+            ready.set()
+            if interruption == "disconnect":
+                raise OSError("peer closed")
+            await asyncio.Future()
 
-    class _AckFailsWebSocket:
-        application_state = WebSocketState.CONNECTED
+        tasks = [
+            asyncio.create_task(
+                _run_websocket(
+                    app, [_START], lambda message, ready=ready: pause_ack(message, ready)
+                )
+            )
+            for ready in started
+        ]
+        try:
+            await asyncio.wait_for(
+                asyncio.gather(*(ready.wait() for ready in started)), timeout=0.5
+            )
+            if interruption == "cancel":
+                assert len(list(tmp_path.glob("*.pcm"))) == 2
+                for task in tasks:
+                    task.cancel()
+            results = await asyncio.wait_for(
+                asyncio.gather(*tasks, return_exceptions=True), timeout=0.5
+            )
+            if interruption == "cancel":
+                assert all(isinstance(result, asyncio.CancelledError) for result in results)
+            else:
+                assert results == [None, None]
+            assert list(tmp_path.iterdir()) == []
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
-        async def send_json(self, payload: dict) -> None:
-            if payload.get("type") == "started":
-                raise WebSocketDisconnect(code=1006)
+        sent = []
 
-        async def close(self, code: int = 1000) -> None:  # pragma: no cover - unused
-            pass
+        async def capture(message):
+            if message["type"] == "websocket.send":
+                sent.append(json.loads(message["text"])["type"])
 
-    async def run() -> tuple[bool, object]:
-        return await realtime_api._handle_text_message(
-            _AckFailsWebSocket(),
-            (
-                '{"type": "start", "config": '
-                '{"sample_rate_hz": 16000, "enabled_metrics": ["levels"]}}'
+        await asyncio.wait_for(
+            asyncio.gather(
+                *(
+                    _run_websocket(app, [_START, {"text": '{"type": "discard"}'}], capture)
+                    for _ in range(2)
+                )
             ),
-            None,
-            None,
-            asyncio.Event(),
+            timeout=0.75,
+        )
+        assert sorted(sent) == ["discarded", "discarded", "started", "started"]
+        assert list(tmp_path.iterdir()) == []
+
+    asyncio.run(exercise())
+
+
+def test_stalled_interrupted_and_close_sends_preserve_held_audio(analysis_store, monkeypatch):
+    class FailingAnalyzer:
+        def accept_samples(self, *args, **kwargs):
+            raise RuntimeError("preview failed")
+
+    def session_factory(config, **kwargs):
+        return RealtimeSession(config, analyzer_factory=lambda _: FailingAnalyzer(), **kwargs)
+
+    monkeypatch.setattr(
+        realtime_api,
+        "realtime_session_manager",
+        RealtimeSessionManager(max_active_sessions=1, session_factory=session_factory),
+    )
+    monkeypatch.setattr(realtime_streaming, "REALTIME_WRITE_TIMEOUT_S", 0.05)
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.25)
+    sent = []
+
+    async def send(message):
+        if message["type"] == "websocket.close":
+            sent.append({"type": "close"})
+            await asyncio.Future()
+        if message["type"] == "websocket.send":
+            payload = json.loads(message["text"])
+            sent.append(payload)
+            if payload["type"] == "interrupted":
+                await asyncio.Future()
+
+    async def exercise():
+        await asyncio.wait_for(
+            _run_websocket(
+                create_app(job_store=analysis_store),
+                [_START, {"bytes": fixture.samples.astype("<f4").tobytes()}],
+                send,
+            ),
+            timeout=0.75,
         )
 
-    realtime_api.PcmRecorder = _tracking_recorder  # type: ignore[misc]
-    try:
-        should_close, connection = asyncio.run(run())
-    finally:
-        realtime_api.PcmRecorder = original_recorder  # type: ignore[misc]
-
-    # Caller is told to close, and is handed no connection to tear down again.
-    assert should_close is True
-    assert connection is None
-    manager.create_session(RealtimeConfig(sample_rate_hz=16_000)).close()
-    # The recorder's temp .pcm file was discarded, not leaked.
-    assert created_recorders
-    assert not list(tmp_path.iterdir())
+    asyncio.run(exercise())
+    assert [message["type"] for message in sent] == ["started", "interrupted", "stopped", "close"]
+    job = analysis_store.get(sent[2]["job_id"])
+    assert job.status == "held"
+    with wave.open(str(analysis_store.resolve_audio_path(job.id, job.audio_path))) as audio:
+        assert audio.getnframes() == 20_000
 
 
 def test_recorder_writer_flushes_every_frame_in_submission_order() -> None:
