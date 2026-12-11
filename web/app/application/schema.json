@@ -4449,7 +4449,8 @@
               "rolling_pitch",
               "sibilants",
               "quality",
-              "resonance"
+              "resonance",
+              "resonance_scale"
             ],
             "type": "string"
           },
@@ -4564,7 +4565,11 @@
               "queue_backpressure",
               "dropped_packets",
               "final_only",
-              "experimental"
+              "experimental",
+              "sample_rate_below_16khz",
+              "scale_out_of_range",
+              "too_little_sound_variety",
+              "competing_scale_minimum"
             ],
             "type": "string"
           },
@@ -4686,6 +4691,17 @@
           ],
           "default": null
         },
+        "resonance_scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RealtimeResonanceScaleEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "rolling": {
           "anyOf": [
             {
@@ -4779,7 +4795,11 @@
               "queue_backpressure",
               "dropped_packets",
               "final_only",
-              "experimental"
+              "experimental",
+              "sample_rate_below_16khz",
+              "scale_out_of_range",
+              "too_little_sound_variety",
+              "competing_scale_minimum"
             ],
             "type": "string"
           },
@@ -4880,7 +4900,11 @@
               "queue_backpressure",
               "dropped_packets",
               "final_only",
-              "experimental"
+              "experimental",
+              "sample_rate_below_16khz",
+              "scale_out_of_range",
+              "too_little_sound_variety",
+              "competing_scale_minimum"
             ],
             "type": "string"
           },
@@ -4892,6 +4916,116 @@
         "confidence"
       ],
       "title": "RealtimeResonanceEstimate",
+      "type": "object"
+    },
+    "RealtimeResonanceScaleEstimate": {
+      "description": "Streaming harmonic-envelope resonance scale estimate.",
+      "properties": {
+        "confidence": {
+          "enum": [
+            "high",
+            "moderate",
+            "low",
+            "unavailable"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "fit_rms_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fit Rms Db"
+        },
+        "margin": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Margin"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "live_preview",
+              "pitch_ambiguous",
+              "trailing_window",
+              "warming_up",
+              "insufficient_signal",
+              "insufficient_voiced_frames",
+              "clipping_detected",
+              "low_snr",
+              "queue_backpressure",
+              "dropped_packets",
+              "final_only",
+              "experimental",
+              "sample_rate_below_16khz",
+              "scale_out_of_range",
+              "too_little_sound_variety",
+              "competing_scale_minimum"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scale"
+        },
+        "template_variety": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template Variety"
+        },
+        "uncertainty_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty Pct"
+        },
+        "voiced_s": {
+          "default": 0.0,
+          "title": "Voiced S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "confidence"
+      ],
+      "title": "RealtimeResonanceScaleEstimate",
       "type": "object"
     },
     "RealtimeRollingMetrics": {
@@ -5017,7 +5151,11 @@
               "queue_backpressure",
               "dropped_packets",
               "final_only",
-              "experimental"
+              "experimental",
+              "sample_rate_below_16khz",
+              "scale_out_of_range",
+              "too_little_sound_variety",
+              "competing_scale_minimum"
             ],
             "type": "string"
           },
@@ -5099,7 +5237,11 @@
               "queue_backpressure",
               "dropped_packets",
               "final_only",
-              "experimental"
+              "experimental",
+              "sample_rate_below_16khz",
+              "scale_out_of_range",
+              "too_little_sound_variety",
+              "competing_scale_minimum"
             ],
             "type": "string"
           },
@@ -5225,7 +5367,8 @@
               "rolling_pitch",
               "sibilants",
               "quality",
-              "resonance"
+              "resonance",
+              "resonance_scale"
             ],
             "type": "string"
           },
@@ -5472,7 +5615,11 @@
               "queue_backpressure",
               "dropped_packets",
               "final_only",
-              "experimental"
+              "experimental",
+              "sample_rate_below_16khz",
+              "scale_out_of_range",
+              "too_little_sound_variety",
+              "competing_scale_minimum"
             ],
             "type": "string"
           },

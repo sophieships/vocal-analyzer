@@ -9,8 +9,11 @@
 
 use crate::exercise_scoring::ExerciseFrameScore;
 use crate::json::{Json, WireError, object};
+use crate::levels::LevelMetrics;
+use crate::pitch::PitchEstimate;
 use crate::quality::RealtimeQualityEstimate;
 use crate::resonance::RealtimeResonanceEstimate;
+use crate::resonance_scale_stream::RealtimeResonanceScaleEstimate;
 use crate::rolling_stats::RealtimeRollingMetrics;
 use crate::sibilants::RealtimeSibilantEstimate;
 
@@ -62,6 +65,7 @@ pub struct Packet {
     pub sibilants: Option<RealtimeSibilantEstimate>,
     pub quality: Option<RealtimeQualityEstimate>,
     pub resonance: Option<RealtimeResonanceEstimate>,
+    pub resonance_scale: Option<RealtimeResonanceScaleEstimate>,
     pub exercise: Option<ExerciseFrameScore>,
     pub status: Status,
 }
@@ -101,6 +105,50 @@ impl InputMetrics {
 }
 
 impl FrameMetrics {
+    pub fn from_levels_and_pitch(
+        timestamp_s: f64,
+        duration_s: f64,
+        levels: &LevelMetrics,
+        pitch: Option<&PitchEstimate>,
+    ) -> Self {
+        let mut frame = Self {
+            timestamp_s,
+            duration_s,
+            voiced: false,
+            confidence: "unavailable",
+            reasons: vec!["final_only"],
+            f0_hz: None,
+            rms_dbfs: levels.rms_dbfs,
+            peak_dbfs: levels.peak_dbfs,
+            clipping_fraction: levels.clipping_fraction,
+        };
+        let Some(pitch) = pitch else {
+            return frame;
+        };
+        frame.reasons = vec!["live_preview"];
+        if pitch.prior_override && pitch.voiced {
+            frame.reasons.push("pitch_ambiguous");
+        }
+        if levels.clipping_fraction > 0.0 {
+            frame.reasons.push("clipping_detected");
+        }
+        if !pitch.voiced {
+            frame.reasons.push("insufficient_signal");
+        }
+        frame.voiced = pitch.voiced;
+        frame.confidence = if !pitch.voiced {
+            "unavailable"
+        } else if pitch.confidence >= 0.70 {
+            "high"
+        } else if pitch.confidence >= 0.40 {
+            "moderate"
+        } else {
+            "low"
+        };
+        frame.f0_hz = pitch.f0_hz;
+        frame
+    }
+
     pub fn to_wire(&self) -> Json {
         object([
             ("timestamp_s", real(self.timestamp_s)),
@@ -197,6 +245,19 @@ fn resonance_wire(resonance: &RealtimeResonanceEstimate) -> Json {
     ])
 }
 
+fn resonance_scale_wire(estimate: &RealtimeResonanceScaleEstimate) -> Json {
+    object([
+        ("confidence", text(estimate.confidence)),
+        ("reasons", reasons(&estimate.reasons)),
+        ("scale", optional_real(estimate.scale)),
+        ("uncertainty_pct", optional_real(estimate.uncertainty_pct)),
+        ("voiced_s", real(estimate.voiced_s)),
+        ("template_variety", optional_real(estimate.template_variety)),
+        ("margin", optional_real(estimate.margin)),
+        ("fit_rms_db", optional_real(estimate.fit_rms_db)),
+    ])
+}
+
 /// `ExerciseFrameScore.to_dict()`: its floats are written as computed.
 fn exercise_wire(score: &ExerciseFrameScore) -> Json {
     let optional = |value: Option<f64>| value.map_or(Json::Null, Json::Float);
@@ -219,7 +280,7 @@ fn exercise_wire(score: &ExerciseFrameScore) -> Json {
 impl Packet {
     /// `RealtimePacket.to_dict()`.
     pub fn to_wire(&self) -> Json {
-        object([
+        let mut fields = vec![
             ("schema_version", text(REALTIME_PACKET_SCHEMA)),
             (
                 "packet_index",
@@ -249,7 +310,16 @@ impl Packet {
                 self.exercise.as_ref().map_or(Json::Null, exercise_wire),
             ),
             ("status", self.status.to_wire()),
-        ])
+        ];
+        if let Some(resonance_scale) = self.resonance_scale.as_ref() {
+            fields.push(("resonance_scale", resonance_scale_wire(resonance_scale)));
+        }
+        Json::Object(
+            fields
+                .into_iter()
+                .map(|(key, value)| (key.to_owned(), value))
+                .collect(),
+        )
     }
 }
 

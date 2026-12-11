@@ -22,13 +22,14 @@ fn fail<T>(message: impl Into<String>) -> Result<T> {
 pub const REALTIME_CONFIG_SCHEMA: &str = "realtime-config-v1";
 pub const DEFAULT_MIN_LEVEL_DBFS: f64 = -50.0;
 /// `VALID_REALTIME_METRICS`, in the reference's order.
-pub const VALID_REALTIME_METRICS: [&str; 6] = [
+pub const VALID_REALTIME_METRICS: [&str; 7] = [
     "levels",
     "pitch",
     "rolling_pitch",
     "sibilants",
     "quality",
     "resonance",
+    "resonance_scale",
 ];
 const DEFAULT_ENABLED_METRICS: [&str; 5] =
     ["levels", "pitch", "rolling_pitch", "sibilants", "quality"];
