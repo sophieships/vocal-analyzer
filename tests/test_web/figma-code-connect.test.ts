@@ -54,6 +54,7 @@ function member(node: ts.Expression) {
   if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
     return { name: node.argumentExpression.text, receiver: node.expression };
   }
+  return undefined;
 }
 
 function collectBuilderClasses(snippet: string, add: (names: string) => void) {

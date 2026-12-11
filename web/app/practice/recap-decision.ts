@@ -311,6 +311,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         // A missing row was saved or discarded: there is nothing left to rewrite.
         if (writer && state.lastSummary)
           return writer.update({ practice: { ...practice(), self_rating: state.selfRating } });
+        return undefined;
       })
       .catch((error) => {
         if (!(error instanceof ApplicationError && error.code === 'NOT_FOUND'))
