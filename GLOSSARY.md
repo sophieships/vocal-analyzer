@@ -1,135 +1,186 @@
-# Vocal Analyzer practice
+# Vocal Analyzer glossary
 
-How the app names the things a learner practices against and the records a take leaves behind. Use these terms in code, interface copy and documentation.
+Standard domain, acoustic, and application vocabulary for Vocal Analyzer. Use one term per concept across code, UI text, and documentation. Avoid the synonyms listed after _Avoid_.
 
-## Language
+## Acoustic and validation terms
+
+**Fundamental frequency (F0)**:
+The repetition rate of vocal-fold vibration during voiced speech, measured in Hz. Reported in headlines as the voiced-frame median (`f0`).
+_Avoid_: base frequency, tone
+
+**Pitch expressiveness**:
+Pitch variability across voiced speech, measured as the standard deviation of voiced F0 in semitones relative to the recording's median F0 (`pitch_expressiveness`).
+
+**Pitch range**:
+The span between the 5th and 95th percentiles of voiced F0 in Hz (`pitch_range`, method version 2). `pitch.min` and `pitch.max` record the lowest and highest voiced frames.
+
+**Formants (F1–F4)**:
+Resonant frequencies of the vocal tract, ordered from lowest to highest frequency in Hz. Extracted by Burg LPC via Parselmouth (Praat).
+
+**Formant dispersion (D4)**:
+The mean spacing between adjacent formants F1 through F4: `((F2 − F1) + (F3 − F2) + (F4 − F3)) / 3 = (F4 − F1) / 3`, in Hz (`formant_dispersion`). Canonical default metric for resonance across headlines, history, benchmarks, and Compare.
+
+**Apparent tract length (VTL)**:
+The resonance display in centimeters derived from formant spacing via an idealized uniform-tube model (`35000 / (2 × D4)` cm, `vtl_cm`). A display unit for resonance, never a 0–100 score. Bands shown in centimeters apply the same conversion.
+
+**Resonance (F1–F3)**:
+Mean spacing across the first three formants, `(F3 − F1) / 2` in Hz (`resonance_f1_f3`), displayed on the live gauge, timeline, Compare lane, and saved-take card. Follows the resonance unit setting and is never shown with a band or score.
+
+**Whole-recording formants**:
+Medians of F1–F4 and D4 across all voiced frames of a recording. The continuity baseline for history, benchmarks, and comparisons.
+
+**Per-vowel formants**:
+Formant medians grouped by detected or aligned vowel nuclei and weighted by track stability. Additive to whole-recording formants and never a replacement for them.
+
+**Formant-ceiling corridor**:
+The search range of Praat maximum-formant ceilings evaluated to select the most stable formant tracks for a recording (`--corridor on` in benchmarks; enabled by default in the app).
+
+**CPPS (smoothed cepstral peak prominence)**:
+Prominence of the fundamental cepstral peak above a regression trend line, in dB (`cpps_db`), using Praat's `Get CPPS`. Higher values indicate stronger periodicity and clearer voicing.
+
+**HNR (harmonics-to-noise ratio)**:
+Ratio of periodic harmonic energy to aperiodic noise energy in voiced speech, in dB (`hnr_db`).
+
+**H1\*−H2\* and H1\*−A3\***:
+Amplitude differences between the first harmonic and either the second harmonic (`H1*−H2*`) or the third-formant peak (`H1*−A3*`), corrected for vocal-tract formant boost (Iseli et al. 2007), in dB. Acoustic correlates of glottal open quotient and spectral slope.
+
+**Spectral tilt / LTAS**:
+Slope and band-energy balance of the long-term average spectrum (alpha ratio, Hammarberg index, spectral slope). Descriptive timbre cues sensitive to recording microphone and room acoustics.
+
+**Sibilant spectral moments**:
+First four moments of the voiceless sibilant spectrum (/s/, /ʃ/): center of gravity (`sibilant_cog`, Hz), spread, skewness, and kurtosis.
+
+**Jitter and shimmer**:
+Cycle-to-cycle perturbation of fundamental period (local jitter, %) and glottal pulse amplitude (local shimmer, %).
+
+**Evidence tier**:
+Classification of a metric's validation support in `summaries/evidence_tiers.py` (`externally anchored`, `externally validated perception`, `continuity-tested`, `descriptive only`, or `experimental`). Distinct from per-recording `metric_evidence` confidence.
+
+**MDC95 (minimal detectable change, 95%)**:
+The difference `1.96 × √2 × SEM` exceeded by two recordings of an unchanged voice 5% of the time (`benchmarks/NO_CHANGE.md`). Compare uses the 3.7 s and 48 s MDC95 values as interim floors below which pitch and resonance differences are labeled **steady**.
+
+## Practice and application terms
 
 **Your band**:
-The learner's effective pitch or resonance band from the profile and overrides, e.g. 165–255 Hz.
+The learner's effective pitch or resonance range derived from the active profile and band overrides (for example, 165–255 Hz).
 _Avoid_: goal band, target band, pitch target, target, reference profile
 
 **Profile**:
-The setting that picks the bands: one of the three reference profiles, or Tracking only, which has no bands.
+The setting that selects reference bands: one of the three reference profiles (`Feminine reference`, `Masculine reference`, `Androgynous reference`) or `Tracking only` (no bands).
 _Avoid_: base profile, Tracking only (no target)
 
 **Exercise target**:
-The instantaneous value a drill scores against, e.g. 180 Hz, or a contour of targets over time.
+The instantaneous value a drill scores against (for example, 180 Hz) or a time-varying target contour.
 _Avoid_: goal
 
 **Tolerance**:
-The exercise's accepted deviation from its target, in cents (`tolerance_unit`), e.g. ±95 cents.
+The accepted deviation from an exercise target, stored in cents (`tolerance_unit`, for example ±95 cents).
 _Avoid_: near margin
 
 **Exercise window**:
-Target ± tolerance, e.g. about 170–190 Hz.
+The accepted scoring range around an exercise target: `target ± tolerance` (for example, ~170–190 Hz).
 _Avoid_: band
 
 **Near margin**:
-The display-only extension of a band's edge (R2: 1 ST pitch, 0.5 ST resonance, 2× tolerance floor).
+The display-only buffer outside a band edge (`1 ST` for pitch, `0.5 ST` for resonance, floored at `2×` repeatability tolerance).
 _Avoid_: tolerance
 
 **Anchor**:
-The pitch an exercise target derives from, with a source: default (180 Hz), recording-derived (history median), saved (practice override), assessment.
+The reference pitch from which an exercise target is derived, tagged with its source: `default` (180 Hz), `recording-derived` (history median), `saved` (practice override), or `assessment`.
 _Avoid_: recent median
 
 **Live snapshot reference**:
-A pinned resonance value from the current live estimator with its vowel, chain step and pitch context; neutral, unscored.
+A pinned resonance value captured from the live estimator along with its vowel, chain step, and pitch context; neutral and unscored.
 _Avoid_: goal, target
 
-**Apparent tract length**:
-The resonance display in centimeters, calculated as the speed of sound divided by twice the formant spacing. It describes an idealized tube with that spacing. A band shown in centimeters uses the same conversion as the reading.
-
 **Supplied text**:
-The sentence, line, passage or chain step shown to the learner, with a content ID from its corpus (practice corpus or assessment stimulus).
-_Avoid_: prompt, phrase (except `phrase_text`, kept for compatibility)
+The sentence, line, passage, or chain step shown to the learner, keyed by a content ID from its corpus (practice corpus or assessment stimulus).
+_Avoid_: prompt, phrase (except `phrase_text`, retained for serialization compatibility)
 
 **Segment**:
 One unit of supplied text with its own feedback visibility and advance rule.
 _Avoid_: step, line, stage, sentence (in code)
 
 **Sequence**:
-An ordered list of segments with an end rule and a start rule.
+An ordered list of segments with explicit start and end rules.
 _Avoid_: set, chain, passage, level (in code)
 
 **Feedback exposure**:
-Which of Guide, Glance or Blind the learner saw, per capture-clock interval.
+Record of which feedback visibility mode (`Guide`, `Glance`, or `Blind`) the learner saw across each capture-clock interval.
 _Avoid_: mode (when recorded)
 
 **Take context**:
-Everything frozen at Start that identifies what a score means.
+All parameters frozen at Start that define what a take's score means.
 _Avoid_: metadata
 
 **Score method**:
-`score_version`, `error_unit`, tolerance and unit, contour version and the F20 separation policy.
+The scoring specification for a take: `score_version`, `error_unit`, tolerance and unit, contour version, and F20 separation policy.
 _Avoid_: scoring
 
 **Median offset**:
-The signed median of a cents-scored take's offsets from its exercise target, e.g. −40 cents (below the target); saved as `median_offset`.
+Signed median offset of a cents-scored take from its exercise target (for example, −40 cents below target), saved as `median_offset`.
 _Avoid_: error, accuracy
 
 **Offset spread**:
-The interquartile range of those offsets, shown as "Middle half of offsets spans N cents"; saved as `offset_iqr`.
+Interquartile range of a take's offsets from its exercise target, displayed as `"Middle half of offsets spans N cents"` and saved as `offset_iqr`.
 _Avoid_: variance, consistency
 
 **Adaptive target**:
-The saved anchor that Constant pitch and Chant move 50 cents toward the learner's band after a qualifying saved take, or 50 cents back after a stable miss away from it, within 60–700 Hz.
+A saved pitch anchor that Constant pitch and Chant step 50 cents toward the learner's band after a qualifying saved take, or 50 cents back after a stable miss away from the band, clamped to 60–700 Hz.
 _Avoid_: auto target, difficulty
 
 **Proposal**:
-The next take's anchor the recap offers, e.g. "target steps up to 185.3 Hz when you save"; written only on Save, and cancelled by "Keep today's target", Discard, a band edit or "Use my recordings".
-_Avoid_: suggestion, step (for a value not yet saved)
+An offered update to the next take's anchor shown on the recap (for example, `"target steps up to 185.3 Hz when you save"`). Written only on Save; canceled by `"Keep today's target"`, Discard, a band edit, or `"Use my recordings"`.
+_Avoid_: suggestion, step (for an unsaved value)
 
 **Starting target**:
-The pitch a first usable Constant pitch or Chant take offers as the saved anchor while the anchor is the 180 Hz default, from the take's median, e.g. "Use 120 Hz as my starting target"; shown only after the rating or Skip, saved at once on accept, and the initial anchor of later steps.
+The saved anchor offered from a first usable Constant pitch or Chant take's median while the active anchor is the 180 Hz default (for example, `"Use 120 Hz as my starting target"`). Shown after the rating or Skip, saved immediately on accept, and recorded as the initial anchor for subsequent steps.
 _Avoid_: first-use anchor, measured anchor
 
 **Step context**:
-What a saved anchor was stepped for, stored beside it in `target_overrides.pitch.step_context`: the initial anchor, goal fingerprint, goal edges and direction. A retreat stops at its initial anchor.
+Metadata stored alongside a stepped anchor in `target_overrides.pitch.step_context`: initial anchor, goal fingerprint, goal edges, and step direction. Retreats stop at the initial anchor.
 _Avoid_: history
 
 **Session**:
-Practice's plan for today, made of stages (warmup, drill, carryover), e.g. "Higher pitch".
+Practice's guided plan for a day, composed of stages (`warmup`, `drill`, `carryover`), such as `"Higher pitch"`.
 _Avoid_: ladder, plan (in copy)
 
 **Stage**:
-One part of a session: an exercise with a suggested length.
+One exercise and suggested duration within a guided session.
 _Avoid_: rung, step
 
 **Take**:
-Something recorded in Practice, before or after it is saved.
-_Avoid_: recording, for something that can be an added file
+Audio captured in Practice, before or after saving.
+_Avoid_: recording (for something that could be an uploaded file)
 
 **Recording**:
-Anything listed in Recordings: an added file or a saved take.
+Any entry listed in Recordings: an added audio file or a saved Practice take.
 _Avoid_: take, session, entry (in copy)
 
 **Reading**:
-What Recordings shows for one recording.
+The analyzed metric view displayed on Recordings for a single recording.
 _Avoid_: report
 
 **Recordings**:
-The page that lists recordings.
+The application page that lists saved recordings and opens individual readings or comparisons.
 _Avoid_: Studio (in copy)
 
 **The analyzer**:
-The download that runs analysis in the browser version, and the Settings section that holds it.
+The downloadable browser analysis runtime package and the Settings section that manages it.
 _Avoid_: analysis runtime, analysis engine, acoustic runtime, package (in copy)
 
 **Persistent storage**:
-Browser storage the browser will not clear to free space.
+Browser storage protected from automatic eviction when disk space is low.
 _Avoid_: protected from clean-up
 
 **Edited transcript**:
-A recording's words as the person corrected them, kept beside the words Whisper gave, with each word timed against Whisper's and marked when Whisper did not write it there; a re-analysis can run with it in place of Whisper's words.
+User-corrected words stored beside Whisper's transcript, with each word timed against Whisper's output and flagged where changed; re-analysis can use it in place of Whisper's words.
 _Avoid_: corrected transcript, custom words
 
 ## Interface copy
 
-"Your band", "This exercise's target", "Saved practice anchor", "Default anchor (180 Hz)", "Live snapshot reference", "Middle half of offsets spans N cents". Docs and tour use the same strings.
+Canonical UI strings shared across the app, user guide, and tour: `"Your band"`, `"This exercise's target"`, `"Saved practice anchor"`, `"Default anchor (180 Hz)"`, `"Live snapshot reference"`, `"Middle half of offsets spans N cents"`.
 
 ## Comparison identity
 
-Comparison identity uses the effective bands and directions, independent of
-units, theme and chant level. Its fingerprint rounds Hz half away from zero to
-one decimal place. Definition digests use sorted JSON keys and the same precision
-for all numbers (including integer-valued numbers), with no whitespace.
+Comparison identity depends on effective bands and target directions, independent of display units, theme, and chant level. Its fingerprint rounds Hz values half away from zero to one decimal place. Definition digests serialize sorted JSON keys with uniform numeric precision (including integer-valued floats) and no whitespace.

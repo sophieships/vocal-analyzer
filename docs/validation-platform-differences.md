@@ -23,6 +23,6 @@ can show numbers that differ from Linux, Docker and the browser by up to:
 | `voice_quality.h1_a3_db` | 0.01 dB (48 kHz without preprocessing) |
 | `intensity_contour` | 0.1 dB at one point (speech with fixed pitch) |
 
-The median, CPPS and H1-A3 differences are within their tolerances in
-`benchmarks/tolerances.py`; serialized tracks and individual `intensity_contour`
-points have no tolerance there.
+The median, CPPS, and H1-A3 differences are within their tolerances in
+`src/vocal_analyzer/benchmark_reader/tolerances.py`; serialized tracks and
+individual `intensity_contour` points have no tolerance there.

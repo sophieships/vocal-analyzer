@@ -16,7 +16,7 @@ Swagger UI: `/api/docs`; ReDoc: `/api/redoc`; schema: `/api/openapi.json`.
 | `web/transcript_api.py:transcript_router` | `/api/v1` | Edit saved-session transcript words |
 | `web/backup_api.py:backup_router` | `/api/v1` | Backup export, restore and undo |
 | `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | Read-only benchmark dashboard data; guards run ids against path traversal |
-| `web/realtime_api.py:realtime_router` | `/api/v1` | Live-preview WebSocket ([architecture §9](../ARCHITECTURE.md#9-realtime-live-preview)) |
+| `web/realtime_api.py:realtime_router` | `/api/v1` | Live-preview WebSocket ([architecture §5](../ARCHITECTURE.md#5-api-storage-and-realtime-boundaries)) |
 | `web/docs_router.py:docs_router` | none | Pre-rendered user guide from `src/vocal_analyzer/web/docs/en` |
 
 `RevalidatingStaticFiles` serves `/`: hashed assets immutable for a year, other files `no-cache`.

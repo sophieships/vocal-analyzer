@@ -37,9 +37,10 @@ Corridor-off per-vowel aggregates `formants.per_vowel.aggregate.f1_median`–`f3
 are version `"4"`. Merging a vowel segment nested inside another one subtracted
 more than the nested segment's length from the merged duration, which could go negative,
 and the stability-times-duration weighted mean then left the range of the segment values.
-Merged durations are now the length of the union of the merged intervals, and the
-weighted mean leaves out segments with a non-positive weight. Older results whose flat
-F1–F3 are stamped `"2"` hold the pre-#709 per-vowel medians.
+Merged durations are the length of the union of merged intervals, and the
+weighted mean excludes segments with non-positive weight. Older results whose
+flat F1–F3 carry version `"2"` hold earlier per-vowel medians substituted
+before that fix.
 
 Corridor-off, the per-vowel evidence fields `formants.per_vowel.evidence.segment_count`,
 `vowel_class_count` and `mean_stability` are version `"3"`: they are computed through
@@ -52,22 +53,18 @@ canonical 16 kHz resampling. Corridor-off, the harmonic voice-quality fields
 `corrected_h1_h2_db` and `h1_a3_db` are version `"2"`: the resonator response correction
 changed.
 
-From 14 Nov 2026 a sibilant result also carries `sibilants.wide_band`: the same
-four moments of the same accepted frames, measured again from the recording at its own
-sample rate over 1–11 kHz (`band_low_hz`, `band_high_hz`) and aggregated as the 1–8 kHz
-moments are. Detection still runs on the 16 kHz sound, so the frames and every 1–8 kHz
-field are unchanged, and the 1–8 kHz moments stay the canonical sibilant fields. The block
-is present only when the source rate is at least 22,050 Hz. Its four moments are version
-`"1"` under exact paths (`sibilants.wide_band.center_of_gravity_hz` and so on), so the leaf
-keys above do not apply to them. The field is additive: older results have no block and
-read as before, so the job storage `schema_version` is unchanged.
+### Additive fields (`sibilants.wide_band` and `resonance_scale`)
 
-From 15 Nov 2026 an analysis also carries `resonance_scale`, a second resonance
-estimate beside formant dispersion, which stays the canonical resonance field. Its six fields
-are version `"2"` under exact paths (`resonance_scale.scale` and so on);
-[resonance-scale.md](resonance-scale.md) describes the estimator, the reasons it is withheld
-and what each version means. The field is additive, so the job storage `schema_version` is
-unchanged.
+- **`sibilants.wide_band`:** Measures the same four spectral moments over 1–11 kHz
+  (`band_low_hz`, `band_high_hz`) on the same accepted frames at the recording's native sample
+  rate when the source rate is at least 22,050 Hz (detection and canonical 1–8 kHz moments
+  still run on the 16 kHz sound). Stamped `"1"` under exact paths
+  (`sibilants.wide_band.center_of_gravity_hz`, etc.) so leaf keys do not match them. Additive;
+  `schema_version` stays `"2"`.
+- **`resonance_scale`:** Secondary harmonic-envelope template estimate alongside canonical
+  formant dispersion. Its six fields are stamped `"2"` under exact paths
+  (`resonance_scale.scale`, etc.); see [`resonance-scale.md`](resonance-scale.md). Additive;
+  `schema_version` stays `"2"`.
 
 ## Corridor ceiling search
 
@@ -97,7 +94,7 @@ they never change a stamp (ADR 0013). The formant result records them as
 `formants.reduced_order_search_ran`, `formants.ceiling_search_ran` and
 `formants.f4_refit_adopted`; results stored before 22 Nov 2026 have none of them.
 
-| Stored measurement with the search on | Method from 22 Nov 2026 | Earlier stamps |
+| Stored measurement with corridor search on | Current method version | Earlier stamps |
 |---|---:|---|
 | Flat `formants.f1_median`–`f3_median` aliases of the whole-recording F1–F3 | 7 | 3; 5 when the retry ran |
 | Whole-recording F1–F3 under `formants.whole_recording` | 7 | 1; 5 when the retry ran |
@@ -141,50 +138,30 @@ recordings in `reduced_order_retry_file_ids`. A recording whose F4 came from the
 four-formant refit gets experimental predictions too: none of the 296 rated
 recordings adopted it, and training lists any that do in `f4_refit_file_ids`.
 
-The phase-1 C measurements found the retry on 5 of 296
-PVQD recordings and a method-identity change on 1 of 505 speech analyses.
-Anchor stamps increased from 44 to 55 of 96; prior holdout-render stamps
-remained 44 of 81. Raw evidence, in the local evidence folder
-`2026-10-27-codex-pilot-anchors/` (not in the repository):
+In benchmark evaluation of the 600 Hz coarse-winner retry trigger, the retry
+ran on 5 of 296 PVQD recordings and changed 1 of 505 speech/control analyses;
+on synthetic klattwerk anchors, retry triggers rose from 44 to 55 of 96 while
+holdout-render triggers stayed at 44 of 81.
 
-- PVQD: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R7/20261028T064703Z-6675fa5d/results.json`.
-- Speech S1 and controls: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/full/raw.json`.
-- Speech S4: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-corridor/20261028T063513Z-6675fa5d/results.json`, `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-gold/20261028T063524Z-6675fa5d/results.json`, and `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-public/20261028T063550Z-6675fa5d/results.json`.
-- Anchors: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R1/20261028T063347Z-6675fa5d/results.json` and `2026-10-27-codex-pilot-anchors/phase-0/R1/20261028T045422Z-d66b3b3c/results.json`.
-- Holdout renders: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R4/raw.json` and `2026-10-27-codex-pilot-anchors/phase-0/R4/renders.json`.
+## Transcription and alignment metadata
 
-Transcript words carry Whisper's `probability` (0..1, to the thousandth) from 2 Nov 2026.
-It is a stored field and has no method version: no measurement reads it, and timings
-and the words kept are unchanged. Transcripts stored earlier have no `probability`, and
-a word an aligner or the person gave has none.
-
-From 4 Nov 2026 a transcript word Whisper wrote without a leading space carries
-`joins_previous`: it continues the word before it, and the transcript's text joins the two
-with no space. It has no method version for the same reason: timings and the words kept are
-unchanged. In a language Whisper writes without spaces (Chinese, Japanese, Thai, Lao,
-Burmese, Cantonese) no word carries it. Transcripts stored earlier have no `joins_previous`.
-
-From 4 Nov 2026 a transcript also names how its words were made: `model_name`,
-`backend_name`, `method_version` (the backend's entry in
-`TRANSCRIPTION_METHOD_VERSIONS`, `engine/method_versions.py`) and `language`, the
-Whisper language code it was decoded in. Every backend writes this one shape
-(`models/transcription.TranscriptResult`): faster-whisper and mlx in the installed app,
-and the browser's whisper.cpp candidate, which no build enables until its word timing and resources are qualified
-(`web/app/inference/transcription-contract.ts` reads its method version from the
-generated catalog). A backend's words must be recording-relative intervals, finite,
-`0 <= start <= end` and in start order (`check_word_intervals`); a backend that returns
-others fails the transcription step and the report says so. The candidate's own timing
-gate is stricter (positive length, no overlap, within the recording). Transcripts stored
-earlier, and the person's edited words, have no `method_version` or `language`.
-
-A phone alignment records its backend's entry in `ALIGNMENT_METHOD_VERSIONS`
-(`engine/method_versions.py`) as `AlignmentResult.metadata["method_version"]`. The CTC
-backend (`ctc_wav2vec2`) is at 2 from 15 Nov 2026: a take over 30 s, which version 1 read
-in one model call, is read in overlapping model calls of at most 30 s whose frames are joined
-into one emission matrix for the take, and one trellis aligns the whole transcript over it
-(`engine/ctc_alignment.py`), so its phone times differ. The transcript's word times are not
-read. A take of 30 s or less gets version 1's numbers. No saved analysis ran this backend
-before version 2.
+- **Word confidence (`probability`):** Whisper word entries carry `probability` (`0..1`,
+  rounded to three decimal places) when available. No acoustic measurement reads it, so it
+  carries no method version; older transcripts, aligner outputs, and user edits omit it.
+- **Word joining (`joins_previous`):** Words Whisper emits without a leading space carry
+  `joins_previous: true` so rendered text joins them without a space (omitted in
+  non-space-delimited scripts such as Chinese, Japanese, Thai, Lao, Burmese, and Cantonese).
+  Carries no method version.
+- **Transcription provenance (`TRANSCRIPTION_METHOD_VERSIONS`):** `TranscriptResult` records
+  `model_name`, `backend_name`, `method_version` (`engine/method_versions.py`), and `language`
+  across `faster-whisper`, `mlx`, and the gated browser `whisper.cpp` candidate
+  (`web/app/inference/transcription-contract.ts`). `check_word_intervals` requires finite,
+  ordered recording-relative intervals (`0 <= start <= end`); failing backends fail the
+  transcription step. Older transcripts and user edits omit `method_version` and `language`.
+- **Phone alignment (`ALIGNMENT_METHOD_VERSIONS`):** `AlignmentResult.metadata["method_version"]`
+  records the backend's version. `ctc_wav2vec2` is version `2`: recordings over 30 s are
+  decoded in overlapping ≤ 30 s windows stitched into one emission matrix before a single
+  trellis alignment (`engine/ctc_alignment.py`), whereas recordings ≤ 30 s match version `1`.
 
 ## Four-formant F4 refit
 
@@ -227,10 +204,10 @@ values. Python resolves it once per headline metric
 (`summaries/presentation.py:headline_method_versions`): reports and session listings
 carry `method_versions`, a map from each headline key to its version, and the browser
 runtime reads the map its report stored at analysis time. Clients compare those
-strings and never resolve field paths themselves. Compare marks only the affected
-headline deltas unavailable. Studio history names the headline metrics that changed.
-Home's trend breaks only the affected metric's line at a version boundary and labels
-it ("Resonance measurement corrected"). CLI history and comparison also identify
+strings and never resolve field paths themselves. Compare marks only the affected headline deltas unavailable. Recordings history
+names the headline metrics that changed. Progress's trend breaks only the
+affected metric's line at a version boundary and labels it
+("Resonance measurement corrected"). CLI history and comparison also identify
 changed measurements. Same-version values remain continuous. Provenance comes only
 from these stamped versions, never from dates, so imported recordings, delayed
 updates and offline clients stay correct. A version mismatch is not evidence of

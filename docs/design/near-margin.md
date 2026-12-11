@@ -1,8 +1,8 @@
 # Near margin
 
-Studio, Home and Practice say where a value sits against its target band in one of four
+Recordings, Progress, and Practice report where a value sits against its band in one of four
 states: inside the band, at the edge of it, near it, or outside it. This page states the
-rule for "near", the margin per metric and where the numbers come from.
+rule for "near", the margin per metric, and where the numbers come from.
 
 ## The rule
 
@@ -93,9 +93,9 @@ Sides are "under" and "over" on every surface. A distance that rounds to zero re
 A metric whose evidence is low confidence puts "about" before the distance ("about
 46 Hz under your band"). Confidence does not move the thresholds.
 
-Home's resonance tile can show apparent tract length in cm. The state comes from the Hz
-reading and band, and the caption states the side and distance in cm. Length runs
-opposite to dispersion (cm = 17500 / Hz), so a reading over the Hz band is under the cm
+Surfaces that display resonance as apparent tract length in cm derive the state from the Hz
+reading and band, then state the side and distance in cm. Length runs
+opposite to dispersion (`cm = 17500 / Hz`), so a reading over the Hz band is under the cm
 band.
 
 ## Resonance before a published tolerance

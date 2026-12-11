@@ -27,7 +27,7 @@ The container runs as an unprivileged user on a read-only file system, and its p
 
 ## Without Docker
 
-You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 24, npm and a C compiler, and [rustup](https://rustup.rs/) for the Rust toolchain the live analysis is built with. Below, the `curl` line installs rustup and the `rustup toolchain install` line installs the toolchain version the app pins. You also need [ffmpeg](https://ffmpeg.org) on your `PATH` to read `.m4a` files and to transcribe with MLX, the backend Apple Silicon Macs use; install it with your package manager (`brew install ffmpeg` on macOS). The image `make up` builds includes ffmpeg.
+You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 24, npm, a C compiler and [rustup](https://rustup.rs/) for the Rust toolchain that builds live analysis. Below, the `curl` line installs rustup and the `rustup toolchain install` line installs the toolchain version the app pins. You also need [ffmpeg](https://ffmpeg.org) on your `PATH` to read `.m4a` files and to transcribe with MLX, the backend Apple Silicon Macs use; install it with your package manager (`brew install ffmpeg` on macOS). The image `make up` builds includes ffmpeg.
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none

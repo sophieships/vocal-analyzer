@@ -48,8 +48,8 @@ data means downloading it again.
   frame for Practice's metrics, where the Rust core took 0.38–0.39 ms, and its runtime held
   189–194 MB ([measurements](docs/deploy/live-worker-measurement.md#results)).
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the packages, the data flow and the
-invariants that changes must keep.
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) describes the packages, data flow, and
+invariants; [`docs/README.md`](docs/README.md) indexes the full documentation set.
 
 ## How the measurements are checked
 
@@ -123,23 +123,24 @@ The supported Python versions are 3.11, 3.12, 3.13, and 3.14. You also need
 The Rust toolchain version is pinned in `rust/rust-toolchain.toml`. The web UI
 also needs Node.js 24 and npm.
 
-Install the engine and analyze the committed sample clip (a CMU ARCTIC utterance,
+Install the core engine and analyze the committed sample clip (a CMU ARCTIC utterance
 described in [spikes/fixtures/README.md](spikes/fixtures/README.md)):
 
 ```bash
 git clone https://github.com/sophieships/vocal-analyzer.git
 cd vocal-analyzer
 (cd rust && ~/.cargo/bin/rustup toolchain install)
-uv sync
+make sync
 uv run vocal-analyzer analyze spikes/fixtures/cmu-slt-a0001.wav
 ```
 
-`uv sync` builds the Rust binding. Each analysis is saved to the history in your user
-data folder; `--no-save` skips that, and `VOCAL_ANALYZER_DATA_DIR` and
-`VOCAL_ANALYZER_CONFIG_DIR` point the app at other folders. `--format json` prints the
-full result, `uv run vocal-analyzer history` lists saved analyses, and
-`uv run vocal-analyzer doctor` reports which optional parts (transcription, speaker
-similarity) are installed.
+`make sync` installs the `web`, `transcribe`, and `neural` extras plus the `docs` group
+and builds the Rust binding (use `uv sync` for the minimal CLI-only engine without extras).
+Each analysis saves to your user data folder (`--no-save` skips saving;
+`VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` override the folders).
+`--format json` prints the full result, `uv run vocal-analyzer history` lists saved
+analyses, and `uv run vocal-analyzer doctor` reports which optional capabilities are
+installed.
 
 Start the web UI at <http://localhost:8642>:
 
@@ -148,13 +149,12 @@ make web-install   # front-end build tools
 make dev-serve     # builds the UI and starts the server
 ```
 
-`make sync` installs the web, transcription and speaker-similarity extras and the docs
-build in place of `uv sync`; the synthetic-anchor group and the other benchmark extras are
-installed separately when needed. With Docker and Compose,
-`make up` builds and starts the app at <http://localhost:8642>, `make logs` follows its
-output and `make down` stops it. [The install guide](docs/user/en/install.md) covers both
-paths, and [the remote-access guide](docs/user/en/remote-access.md) covers running it as
-a service and opening it from a phone.
+Synthetic-anchor (`anchors`) and other benchmark extras are installed separately when
+needed. With Docker and Compose, `make up` builds and starts the app at
+<http://localhost:8642>, `make logs` follows its output, and `make down` stops it.
+[The install guide](docs/user/en/install.md) covers both paths, and
+[the remote-access guide](docs/user/en/remote-access.md) covers running it as a service
+and opening it from a phone.
 
 ## User guide
 

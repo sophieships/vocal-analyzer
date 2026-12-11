@@ -1,28 +1,29 @@
 # Vocal Analyzer — Progress
 
-Progress is the trend page of the 29 Oct 2026 UI overhaul. It took Home's trend when Home was removed (the maintainer, 29 Oct 2026); everything else Home drew is gone: the headline and standings (the reading in Recordings has them), the Next card, the eight-row list (the Recordings library is the list) and the first-visit block (first run and Practice cover it). The desktop frames are the 4 Nov desktop-width section (166:45584) of the App file's Explorations page at 1280 and 1920; the earlier wireframes are the "29 Oct — Progress (wireframe)" section of the App file's Explorations page at 390, 1280 and 1920 (Figma); Progress gets its own design pass after the Phase 1 surfaces, and until then this file is the spec.
+Specification for the Progress trend page (`#progress`).
 
-## Page
+## Page states
 
-- Route `#progress`; the sidebar item and the phone tab read "Progress". The page's `h1` is "Progress", followed by the trend section, whose own title names the metric ("How your pitch has moved").
-- Loading: a chart Skeleton, "Loading your progress" for screen readers only.
-- Nothing analyzed and no practice: the Empty state "Your trend starts with your first recording", "Every analyzed recording and practice day is plotted here, so you can see how your voice moves over weeks.", with Open Practice.
-- The session list failed to load: an error notice at the top, "Your progress didn't load / Your recordings are still saved." with Try again, over whatever the trend can still draw (the practice line on its own).
-- A changed resonance unit or band repaints the chart; a recording that finishes analyzing while the page is open is added.
+- **Route and heading:** `#progress` (sidebar item and phone tab read `"Progress"`). Page `h1` is `"Progress"`, followed by the trend section whose title follows the active metric (for example, `"How your pitch has moved"`).
+- **Loading:** Static chart Skeleton announced as `"Loading your progress"` for screen readers only.
+- **Empty (no analyzed recordings and no practice):** Empty state `"Your trend starts with your first recording"` — `"Every analyzed recording and practice day is plotted here, so you can see how your voice moves over weeks."` with action **Open Practice**.
+- **Load failure:** Error notice `"Your progress didn't load"` / `"Your recordings are still saved."` with **Try again**, displayed above whatever series can still render (such as the practice line alone).
+- **Live updates:** Changing the resonance unit or band repaints the chart; a recording that finishes analyzing while Progress is open is added immediately.
 
-## The trend
+## Trend chart
 
-The Chart/Trend behavior carried over from Home.
-
-- Title "How your pitch has moved" (follows the metric). A Section header with two segmented controls on a row under the title: Metric Pitch | Resonance | Expressiveness, and Range 30 days | 90 days | All (real time axis; 30 and 90 days draw the whole window up to today, All runs from the first to the latest point). The trend opens on Pitch and All.
-- Band as one `band.lane` with 1 px `--text-3` edges at its low and high value and its edge numbers at the right; the y range follows the band-scale's scale rule (Design system §4), band ± one band width, and a recording beyond it clamps to the edge (its dot carries `data-overflow`). Values are the whole-recording headlines; resonance is formant dispersion in Hz, with the axis numbers in cm when the resonance unit is cm.
-- Recordings solid with dots (the latest larger), practice days dashed 5/5 with hollow dots; practice plotted on pitch only, and the resonance and expressiveness views say "Practice takes show on the pitch view only." when there is practice. Legend under the chart, only when both lines are drawn: line samples "Recordings", "Practice" and a lane swatch "Your band" (when there is a band).
-- Beside the legend a Quiet "Hear Sep 1 against Oct 14" opens Compare (`#recordings/<a>/vs/<b>`) for the eligible pair farthest apart in range. The link is hidden when there is no eligible pair at least 14 days apart. Two reading takes are eligible when their saved passages match. Dates are day first, with the year when it is not this year.
-- One recording: a single dot on the lane and "Your trend starts with your next recording." Tracking only: lines, no lane, and the right edge names the lowest and highest value drawn; the axis spans them plus a tenth of their spread.
-- When a metric's measurement method changes, the line breaks there and the trend says "Pitch measurement corrected: …".
-- With two or more speaker-similarity points the Metric control gains a fourth option, Similarity (no band, with its reference named under the chart), so the one place that plots similarity stays. On a phone the segments' side padding narrows to 6 px so the four keep one row at 100 % text.
-- On desktop (from 640 px) the page spans the width between the sidebar and its margin (48 px from 1280 px, 64 px from 1600 px) and is one window tall: the chart takes the height the window leaves under the title, the controls and the legend, at least 320 px (the maintainer, 4 Nov 2026; Figma section 166:45584). On phones the chart is 208 px tall, one column at the gutters.
+- **Controls:** Section header with two segmented controls on one row below the title:
+  - **Metric:** `Pitch` | `Resonance` | `Expressiveness` (adds `Similarity` when two or more speaker-similarity points exist, naming its reference below the chart with no band; on phones, segment side padding narrows to 6 px so all four fit on one row at 100% text).
+  - **Range:** `30 days` | `90 days` | `All` (real time axis; 30 and 90 days span the full window through today, `All` spans first to latest point). Opens on `Pitch` and `All`.
+- **Band and y-axis:** Draws the active band as one `band.lane` strip with 1 px `--text-3` edges and right-aligned edge labels. Domain follows the band-scale rule (Design system §4: band ± one band width); values beyond the domain clamp to the edge (`data-overflow`). Values are whole-recording headlines (formant dispersion in Hz for resonance, formatted in cm when the resonance unit is cm). Under `Tracking only`, lines draw without a lane and the axis spans the plotted values ± 10% of their spread, labeling lowest and highest values on the right.
+- **Series and legend:**
+  - Recordings draw as a solid line with dots (latest dot larger); practice days draw as a 5/5 dashed line with hollow dots on the `Pitch` view only (`Resonance` and `Expressiveness` note `"Practice takes show on the pitch view only."` when practice data exists).
+  - Legend appears beneath the chart only when both lines are drawn: `"Recordings"`, `"Practice"`, and `"Your band"` (when a band exists).
+- **Compare shortcut:** Beside the legend, a Quiet link `"Hear Sep 1 against Oct 14"` opens Compare (`#recordings/<a>/vs/<b>`) for the farthest-apart eligible pair at least 14 days apart (two reading takes are eligible when their saved passages match). Dates are **month first** (`"Sep 1"`, adding the year when outside the current year, per Design system §7).
+- **Single point:** One recording renders a single dot on the lane with `"Your trend starts with your next recording."`
+- **Method-version boundaries:** When a metric's measurement method version changes between adjacent recordings, the line breaks at the boundary and labels it (`"Pitch measurement corrected: …"`).
+- **Layout:** On desktop (≥ 640 px), Progress fills the content width between the sidebar and its outer margin (48 px at ≥ 1280 px, 64 px at ≥ 1600 px) and one viewport height, with the chart taking the remaining vertical space (minimum 320 px). On phones, the chart is 208 px tall in one column.
 
 ## Open
 
-- Progress's own design pass (what else the page shows: the month's counts, the standings over time, a practice summary) comes after the Phase 1 surfaces. Nothing here presumes it.
+- Future additions (monthly counts, standings over time, practice summary) wait on a dedicated Progress design pass; nothing here assumes them.

@@ -3,9 +3,11 @@
 `make bench-no-change` measures how far the metrics listed in `METRICS` in
 `benchmarks/no_change.py` move between recordings of a voice that did not change. Each estimator change can report the minimal detectable change
 (MDC95) it leaves beside its accuracy. The harness reports; it gates nothing. The project's
-change rule: a metric changed when the difference is larger than the same passage varies between
-days for the same voice on the same setup. Trends and Compare do not apply the rule yet; that work
-waits on recordings of one passage on five days.
+change rule: a metric changed when the difference exceeds how far the same passage varies
+between days for the same voice on the same setup. Compare applies the 3.7 s and 48 s
+same-session MDC95 values as interim floors for pitch and formant dispersion
+([`docs/validation.md`](../docs/validation.md#no-change-repeatability)); multi-day strata remain
+unmeasured.
 
 - **Strata** (`benchmarks/no_change_strata.py`). A stratum is a list of groups; a group is one
   speaker's recordings that should measure the same.
@@ -32,8 +34,8 @@ waits on recordings of one passage on five days.
   reference.
 - **Cache**: `benchmarks/.cache/no_change/analysis/<audio sha256>-<method key>.json` holds each
   file's numeric fields; the method key hashes the default `AnalysisConfig`, the method
-  versions the analysis can stamp and the contents of the packaged model artifacts. A rerun or a run resumed after a crash analyses only new
-  files. An engine change that leaves the configuration, method versions and packaged artifacts
+  versions the analysis can stamp, and the contents of the packaged model artifacts. A rerun or a run resumed after a crash analyzes only new
+  files. An engine change that leaves the configuration, method versions, and packaged artifacts
   alone needs the cache removed.
   Concatenations live in `benchmarks/.cache/no_change/concat/`.
 - **Statistics** (`benchmarks/no_change_stats.py`, per metric and stratum): groups, speakers and
