@@ -56,6 +56,8 @@ Each measurement below shows the same text as its **?** button on the reading's 
 
 ### Formant dispersion
 {{ tooltip_formant_dispersion }} See [Resonance](/docs/resonance#formant-dispersion).
+### Resonance (F1–F3)
+{{ tooltip_resonance_f1_f3 }} See [Resonance](/docs/resonance#resonance-f1f3).
 ### Apparent tract length
 {{ tooltip_vtl_cm }} See [Resonance](/docs/resonance#apparent-tract-length).
 ### F1–F4 median
@@ -94,3 +96,8 @@ Each measurement below shows the same text as its **?** button on the reading's 
 {{ tooltip_sibilant_skewness }} See [Spectral & sibilants](/docs/spectral#sibilant-skewness).
 ### Sibilant kurtosis
 {{ tooltip_sibilant_kurtosis }} See [Spectral & sibilants](/docs/spectral#sibilant-kurtosis).
+
+## Speaker similarity
+
+### Speaker similarity
+{{ tooltip_speaker_similarity }} See [Speaker similarity](/docs/speaker-similarity).
