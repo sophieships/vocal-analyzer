@@ -182,12 +182,11 @@ and its advice keeps the in, above and below wording. When it does, re-run
 
 ## Limits
 
-- Practice does not use these tolerances yet. Its live resonance gauge no longer compares
-  against the offline band; Practice takes the same figures once it shows a band
-  comparable to the offline one again.
-- Home's suggested focus still compares the latest median F0 with the band edges
-  directly, and session listings do not carry the tolerances, so for a median within
-  2 Hz of an edge Home can say "below target" where Studio says "at the edge".
+- Practice does not use these tolerances yet. Its live resonance gauge does not compare
+  against the offline band; Practice will adopt the same figures only if it later displays
+  a band comparable to the offline one.
+- Session listings do not carry band-edge tolerances, so list rows compare median F0
+  directly against band edges while a full reading applies the 2 Hz edge zone.
 - The MP3 variants are decoded by the Python loader through ffmpeg. The browser build
   decodes with the browser's own decoder, which was not measured.
 - The corpus is read and acted speech from 11 speakers. It contains no voice-training

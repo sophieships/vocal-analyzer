@@ -19,9 +19,9 @@ export VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-wasm-config
 python web/browser-runtime/build.py /tmp/vocal-wasm-build
 ```
 
-In agent sessions, run this command through
-`notify-when-done` and continue other work until the completion notification.
-Linux CI performs the same build in `.github/workflows/browser-runtime.yml`.
+Because a full WASM build takes several minutes, run it in the background during agent
+sessions and resume on completion. Linux CI runs the same build in
+`.github/workflows/browser-runtime.yml`.
 
 `--compiled-cache DIR` reuses the compiled runtime (the Parselmouth wheel,
 `build-record.json` and the Emscripten license files) from `DIR` when the key recorded

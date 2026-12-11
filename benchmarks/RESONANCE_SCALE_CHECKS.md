@@ -94,8 +94,8 @@ first N files in name order.
 
 ## Result
 
-One run on 16 Nov 2026 with the engine withholding competing minima, packaged templates of
-this branch, macOS arm64. Two runs before that rule (15 and 16 Nov 2026) gave the two
+One run on 16 Nov 2026 with the engine withholding competing minima and the
+packaged resonance-scale templates, macOS arm64. Two runs before that rule (15 and 16 Nov 2026) gave the two
 competing-minima tables below unchanged, here and for the local recordings; in the other
 tables the rule's readings now count as withheld. The content check draws differ slightly
 from those runs because a withheld restricted fit draws no controls.

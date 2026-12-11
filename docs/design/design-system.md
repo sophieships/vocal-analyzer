@@ -86,53 +86,21 @@ installs the front-end tools and fonts.
 A server started from a source checkout refuses a build made before a change to
 any file in `web/ui-src/`. The error names `make web-build`.
 
-## Where the UI differs from the prototypes
+## Timeline smoothing and canvas theming
 
-The HTML prototypes in `prototypes/` are the design reference, not a spec to
-copy verbatim. Changes in June 2026 matched the shipped surfaces to
-them, except for these deliberate differences:
+`web/app/studio/timeline.ts` smooths contours in the time domain once at load
+(`web/app/studio/timeline-math.ts`), then downsamples per frame:
 
-- **Studio master–detail library** stays (user decision): the prototype's
-  single-recording console scales poorly past a handful of takes. Only the
-  analysis pane inside the detail view tracks `studio-console.html`.
-- **ⓘ inline explainers and the footnote under the spectrum** stay; the
-  prototype has neither.
-- **Transcript word highlighting during playback, and click-to-seek** stay;
-  those PRs only restyled the transcript (left-aligned, 75ch line length,
-  legend moved into a ⓘ).
-- **Practice ring Pitch/Resonance/Both toggle** stays as per-surface
-  customization; the default remains the single pitch ring.
-- **No "Welcome back, <name>"** — the app has no identity concept.
-- **No per-row play buttons on Home** — "Open in Studio" covers playback
-  without loading per-row audio.
-- **Substitutions for prototype content the app cannot back:** the practice
-  target-band provenance reads "your custom band" / "from your <profile>
-  profile" (bands never derive from a
-  single reading, so the prototype's "from your 2026.05.28 reading" would be
-  a false claim); "clean reps" is omitted (rep detection would invent a
-  metric the engine doesn't measure) in favor of time-in-target + in-band
-  share; the timeline shades the **resolved target band** (`result.targets`,
-  overrides applied) rather than the static feminine reference range the
-  prototype hard-coded.
+- **Pitch:** moving median over a **180 ms** window (preserves intonation).
+- **Resonance (F1–F3):** moving median over a **450 ms** window (reduces per-frame formant noise).
+- **Unvoiced gap bridging:** gaps **≤ 250 ms** bridge by linear interpolation; longer pauses break the stroke.
+- **Render downsampling:** median per **~3.5 px** bucket.
 
-### Timeline smoothing parameters
+Timeline and Compare call `refreshPalette()` to resolve canvas colors via
+`getComputedStyle`, repainting on `va-theme-change` (`web/app/theme.ts`). Vowel panels and
+the Progress trend chart use SVG and read CSS custom properties directly.
 
-`studio/timeline.ts` smooths contours in the time domain once at load
-(`studio/timeline-math.ts`), then downsamples per frame:
-
-- Pitch: moving median over a **180 ms** window (keeps intonation visible).
-- Client-derived dispersion: **450 ms** window (the per-frame series is far
-  noisier).
-- Unvoiced gaps **≤ 250 ms** bridge by linear interpolation so phrases read
-  as one stroke; longer pauses still break the contour.
-- Render downsampling: ~one point per **3.5 px** bucket (median per bucket).
-
-### Canvas theming
-
-Timeline and Compare call `refreshPalette()` to resolve canvas colors through
-`getComputedStyle`, then repaint on the `va-theme-change` event from
-`web/app/theme.ts`. The vowel panels and trend chart use SVG, which can read
-`var()` directly.
+*(Historical note: `prototypes/` holds pre-redesign June 2026 static HTML mock-ups kept for reference only; current UI behavior is governed by [`docs/design/redesign/`](redesign/README.md).)*
 
 ## Module build
 

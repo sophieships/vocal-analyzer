@@ -63,43 +63,29 @@ The evidence tiers themselves are in [validation.md](validation.md).
   rate. Tests check it against an independent polynomial transfer function
   at 16, 22.05, 44.1 and 48 kHz; that validates the correction arithmetic, not the
   formant estimates it uses.
-- The PVQD perception model was retrained on method-2 features as
-  `pvqd-perception-v2`. The feature vector (`perception-feature-vector-v2`)
-  drops residual H1*, which is no longer measured. Training features come from
-  the `pvqd-pilot` suite with the formant ceiling search on, as analyses run by
-  default; v1 was trained with it off. The artifact's `method_versions` lists
-  the method version of the 10 measurements behind the features, including
-  formant dispersion and apparent tract length, whose versions record whether the ceiling search
-  ran. The runtime refuses results measured with other versions
-  (`incompatible_model`), so analyses run with the ceiling search off get no
-  rating. On the same grouped held-out split as v1 (296 files, 60 test files,
-  seed 0), macro MAE fell from 11.515 to 11.181 and macro R² rose from 0.483
-  to 0.521. Per-target MAE: severity 13.634 to 13.673, roughness 9.157 to
-  8.711, breathiness 12.074 to 11.941, strain 11.194 to 10.401. The 30 dB SNR
-  refusal threshold is unchanged.
-- The reduced-order formant retry stamps other method versions on
-  all 10 pinned measurements: 3 for corrected H1-H2, H1-A3, dispersion and apparent tract length,
-  6 for per-vowel aggregate F1-F3 and 4 for the per-vowel evidence counts and
-  stability. The `pvqd-perception-v2` artifact (schema
-  `pvqd-voice-quality-artifact-v2`) lists those versions in
-  `experimental_method_versions`. A result whose stamps differ from
-  `method_versions` only by those versions gets a prediction with evidence
-  status `experimental`; any other difference is refused with
-  `incompatible_model`. Coefficients and `model_version` are unchanged.
-  The model's features are identical in value on every real recording
-  measured, because the retry ran on none of them: 0 of the 505 analyses
-  of the first ceiling pilot (350 S1 analyses, 132 S4 fixtures, 23 degraded speech controls)
-  and 0 of the 296 rated PVQD files in phase 0 of the second pilot (275 predictions, 21
-  `low_signal_quality` refusals). The parked per-fit trigger runs the
-  retry on 1 of the 23 controls and changes none of its acoustic values. Those
-  measurements used the earlier retry rule, which ran only when every plausible
-  original-order coarse fit had an F2 or F3 median bandwidth above 600 Hz, the
-  sign of a broad surplus pole in that slot; it ran on 44 of 96 synthetic
-  klattwerk anchors. The current rule runs the retry when the original order's
-  coarse winner has an F1, F2 or F3 median bandwidth above 600 Hz. Either way a
-  value changes only when the fit with one fewer pole pair wins the ranking,
-  which removes that pole. The label is experimental because no recording measured with the
-  retry has a human rating.
+- **PVQD `pvqd-perception-v2` (historical, superseded by `v3`):** Retrained on
+  method-2 features (`perception-feature-vector-v2`, dropping residual H1\*)
+  from `pvqd-pilot` with the formant-ceiling search enabled (the default; `v1`
+  had it off). The artifact pinned 10 measurement method versions and refused
+  mismatched versions (`incompatible_model`), so corridor-off analyses received
+  no rating. On the grouped held-out split (296 files, 60 test, seed 0), macro
+  MAE fell from 11.515 to 11.181 and macro R² rose from 0.483 to 0.521
+  (severity 13.634 → 13.673, roughness 9.157 → 8.711, breathiness
+  12.074 → 11.941, strain 11.194 → 10.401). The 30 dB SNR refusal threshold was
+  unchanged.
+- **Reduced-order formant retry (pre-ADR-0013 behavior vs. current rule):**
+  Under `pvqd-perception-v2`, the reduced-order formant retry stamped separate
+  method versions (`3` for corrected H1-H2, H1-A3, dispersion, and VTL; `6` for
+  per-vowel aggregate F1-F3; `4` for per-vowel evidence), listed in
+  `experimental_method_versions` so matching results received `experimental`
+  status. Those earlier measurements (0 of 505 speech/control analyses and 0 of
+  296 PVQD files; 44 of 96 synthetic klattwerk anchors) used an earlier trigger
+  requiring every plausible coarse fit to have F2 or F3 median bandwidth > 600 Hz.
+  The current trigger runs the retry whenever the original order's coarse winner
+  has any F1–F3 median bandwidth > 600 Hz, and since [ADR 0013](adr/0013-one-method-version-per-estimator.md)
+  the retry no longer alters method versions—it records
+  `formants.reduced_order_search_ran` as a diagnostic instead, while still
+  tagging affected PVQD predictions as `experimental`.
 - `pvqd-perception-v3` is trained on the 16 kHz features production
   computes; v2 was trained on 44.1 kHz features. The feature vector
   (`perception-feature-vector-v3`) enters two counts as rates per second of

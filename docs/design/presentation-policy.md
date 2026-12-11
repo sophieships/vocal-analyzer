@@ -26,11 +26,8 @@ A saved report is presented under the current goal profile and band overrides, l
 every other surface, in both runtimes; the profile snapshot stored with it
 (`provenance.profile`, ADR 0004) stays in the record (ADR 0010).
 
-At 152 Hz with a feminine-reference personal target of 150–220 Hz, target_state
+At 152 Hz with a feminine-reference personal target of 150–220 Hz, `target_state`
 is `in` while reference classification remains `masculine`.
-The original proposal's example contradicted its own requirement that target overrides never change
-reference classification; this design follows the requirement, and was agreed in
-the proposal before it was implemented.
 
 ## Canonical default metric per family
 
@@ -54,7 +51,7 @@ speaking F0 (`docs/validation.md`).
 ## Recording names
 
 Every web surface that names a recording uses one rule, `displayName` in
-`web/app/recordings-format.ts` (Phase 0 of the 29 Oct 2026 UI overhaul): the Recordings library
+`web/app/recordings-format.ts`: the Recordings library
 rows, the reading title, the phone header, the Player, Compare, the row menus, the
 "Latest:" link and the failure notices. A practice take is named after its exercise, "Free practice"
 or "Warmup, straw hum", with a comma between an exercise and its variant; labels stored as

@@ -1,11 +1,14 @@
-# Validation Boundary
+# Validation boundary
 
-Vocal Analyzer is a descriptive acoustic analysis tool. Its metrics are useful
-for tracking pitch, resonance proxies, voice quality, and recording conditions
-over time. The one runtime perceptual model today is the PVQD CAPE-V
-voice-quality readout, validated only against published PVQD
-severity/roughness/breathiness/strain ratings with held-out MAE uncertainty. It
-is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
+Vocal Analyzer is a descriptive acoustic analysis tool for tracking pitch, resonance proxies,
+voice quality, and recording conditions over time.
+
+**Scope boundary:** All evidence tiers below are acoustic-only except the
+`externally validated perception` tier for the PVQD CAPE-V voice-quality model (validated only
+against published PVQD severity, roughness, breathiness, and strain ratings with held-out MAE
+uncertainty). No metric or tier claims perceived-gender correlation, listener-outcome
+prediction, speaker verification, clinical diagnosis, or voice-pathology screening. See
+[Known limits](#known-limits).
 
 ## Evidence tiers
 
@@ -29,9 +32,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   microphone recordings across female and male speaker partitions are compared
   with paired laryngograph-derived REF F0 tracks. The checks include
   REF-derived summary F0 values and frame-level voiced/unvoiced, gross-error,
-  fine-error, octave-error, and missing-rate metrics. This checks pitch
-  extraction against an external acoustic reference; it is not perceptual
-  validation.
+  fine-error, octave-error, and missing-rate metrics.
 - The PTDB-TUG expansion study scores 400 rows from all 20 speakers and
   screens the REF track against a second F0 estimate from the raw EGG
   (`benchmarks/PTDB_EXPANSION.md`). Screening masks 0.26 % of REF-voiced
@@ -73,18 +74,15 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   alongside the sustained-vowel baseline.
 - Project-generated Praat KlattGrid vowels add v0.5 synthetic formant
   expected-value checks across low/mid/high F0 bands and male-like/female-like
-  formant-interval stressors. These check the acoustic extraction pipeline
-  against known resonances; they are not natural-speech or perceptual
-  validation.
+  formant-interval stressors, testing acoustic extraction against known
+  synthetic resonances.
 - Local jitter and local shimmer have an external acoustic agreement anchor
   for the gold-standard synthetic voice-quality rows via a frozen openSMILE
-  eGeMAPSv02 offline export. The comparator records openSMILE jitterLocal
-  and shimmerLocaldB values converted into Vocal Analyzer percent units and
-  reports analyzer-minus-comparator deltas. This is a reproducible cross-tool
-  perturbation check, not perceptual, pathology, diagnostic, or clinical
-  validation.
-- The sustained-vowel suite is an acoustic continuity anchor for formant
-  behavior, not a listener-outcome claim.
+  eGeMAPSv02 offline export. The comparator records openSMILE `jitterLocal`
+  and `shimmerLocaldB` values converted into Vocal Analyzer percent units and
+  reports analyzer-minus-comparator deltas.
+- The sustained-vowel suite serves as an acoustic continuity anchor for formant
+  behavior.
 
 ### Externally validated perception
 
@@ -99,13 +97,11 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v3` model
   predicts CAPE-V severity, roughness, breathiness, and strain from the
   analyzer's deterministic acoustic feature vector, with grouped held-out
-  validation and runtime uncertainty. The evidence tier means external
-  published human ratings with PVQD-internal speaker-grouped held-out/CV
-  scoring, not cross-corpus validation on a second voice-quality dataset. This
-  is voice-quality perception only: not perceived gender, diagnosis, pathology
-  screening, clinical, or outcome validation. Predictions for recordings
-  measured with the reduced-order formant retry or with F4 from the
-  four-formant refit carry the experimental tier
+  validation and runtime uncertainty. This tier reflects PVQD-internal
+  speaker-grouped held-out and cross-validated scoring against published human
+  voice-quality ratings, not cross-corpus validation on a second dataset.
+  Predictions for recordings measured with the reduced-order formant retry or
+  with F4 from the four-formant refit carry the `experimental` tier
   (see [Method changes that affect evidence](validation-method-changes.md)).
 
 ### Continuity-tested
@@ -144,25 +140,19 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   duration/short-clip, room-response, channel-layout, and high-F0/source-filter
   risk. Validation reports aggregate warning recall/precision, metric missing
   rates, confidence downgrades, and control-minus-clean bias/drift by stressor
-  family and severity. This is evidence about constructed transforms in the
-  checked rows, not universal device, microphone, room, codec, accent, or
-  population robustness.
-- Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
+  family and severity. These checks cover the constructed transforms only.
+- Project-generated seeded-noise KlattGrid voice-quality rows verify that CPPS
   and HNR move in the expected direction from clean to breathy/rough acoustic
-  variants. Validation reports aggregate CPPS, HNR, corrected/raw
-  H1-H2, H1-A3, alpha ratio, Hammarberg index, spectral slope, local
-  jitter/shimmer, evidence tiers, confidence counts, warning counts, and
-  missing rates for those rows. These are seeded-noise smoke checks, not
-  perceptual, pathology, diagnostic, or clinical validation.
-- A lightweight offline comparator harness can read frozen CSV exports for
-  selected voice-quality metrics. The current committed fixtures layer a real
-  openSMILE eGeMAPSv02 export for local jitter/shimmer over the older
-  analyzer-captured CPPS continuity row. Reports include analyzer-minus-
-  comparator agreement with bias, MAE, RMSE, max absolute error, pass/fail
+  variants, reporting aggregate CPPS, HNR, corrected/raw H1-H2, H1-A3, alpha
+  ratio, Hammarberg index, spectral slope, local jitter/shimmer, evidence
+  tiers, confidence counts, warning counts, and missing rates.
+- A lightweight offline comparator harness reads frozen CSV exports for
+  selected voice-quality metrics. The committed fixtures layer an openSMILE
+  eGeMAPSv02 export for local jitter/shimmer over the analyzer-captured CPPS
+  continuity row, reporting bias, MAE, RMSE, max absolute error, pass/fail
   counts, unchecked counts, and missing rates. The default benchmark harness
-  still has no MATLAB/openSMILE runtime dependency, CPPS has no external
-  anchor (see the CPPS reference paragraph below), and these rows do not
-  constitute natural-speech or perceptual validation.
+  requires no MATLAB or openSMILE runtime, and CPPS has no external anchor
+  (see the CPPS reference paragraph below).
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
@@ -229,17 +219,14 @@ differentiated glottal flow.
 
 The API and dashboard surface these tiers per metric in completed analysis
 payloads as `evidence_status`. This is separate from per-recording
-`metric_evidence` confidence: confidence describes whether a measurement in
-this recording is degraded, while evidence status describes what kind of
-benchmark or documentation support the metric has. All tiers remain
-acoustic-only except the explicit `externally validated perception` PVQD
-voice-quality tier. No tier claims perceived-gender, listener-outcome,
-speaker-identity, diagnostic, clinical, or treatment-outcome validation.
+`metric_evidence` confidence: confidence describes whether a measurement in a
+specific recording is degraded, while `evidence_status` describes the
+benchmark or documentation support behind the metric family.
 
 ## Tolerance policy
 
-Continuity suites use the module-global tolerances in
-`benchmarks/tolerances.py`. Gold-standard rows can also carry
+Continuity suites use the shared tolerances in
+`src/vocal_analyzer/benchmark_reader/tolerances.py`. Gold-standard rows can also carry
 `metadata.expected_values`; comparison emits `gold_standard_deviation` findings
 when a measured value exceeds the applicable tolerance around that external
 reference. Gold-standard suites may override tolerance values in their
@@ -266,15 +253,12 @@ are listed in [validation-platform-differences.md](validation-platform-differenc
 
 ## Validation reports
 
-Benchmark validation reports repeat the acoustic-only boundary in both JSON and
-Markdown. They include machine-readable non-claims, evidence-scope text, and
-expected-value aggregate statistics such as bias, MAE, median absolute error,
-RMSE, max absolute error, missing counts, and pass/fail counts. These
-aggregates describe the current benchmark rows only. Stressor sections use
+Benchmark validation reports include machine-readable non-claims,
+evidence-scope text, and expected-value aggregate statistics (bias, MAE,
+median absolute error, RMSE, max absolute error, missing counts, and pass/fail
+counts) describing the checked benchmark rows. Stressor sections evaluate
 agreement, bias/drift, missing-rate, warning-behavior, confidence-downgrade,
-and stability signals rather than correlation alone; they are not population
-accuracy, perceptual, listener-outcome, device-fairness, pathology,
-diagnostic, clinical, or outcome validation.
+and stability signals rather than correlation alone.
 
 ## Perceptual model methodology
 

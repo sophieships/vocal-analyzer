@@ -100,7 +100,7 @@ names only the error class; the full error goes to the log. The next similarity-
 vector from its stored audio, saves it and clears the field; until then, or if
 recomputing fails, the session counts toward `unavailable_session_count`.
 
-Home plots the optional **Similarity** series against the earliest usable
+Progress plots the optional **Similarity** series against the earliest usable
 session in the newest usable model cohort, so an embedding from an older
 pinned model does not hide a compatible run of newer sessions.
 `GET /api/v1/sessions/similarity-trajectory?reference=earliest` returns the

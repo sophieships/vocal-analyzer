@@ -1,6 +1,6 @@
-# Settings and first run — Session 4 decisions
+# Settings and first run
 
-Canvas: "Vocal Analyzer — Settings and first run" (Claude Design canvas). Settings and first run use the Session 0 design system and its tokens. Revision 1 (same day) applied the self-critique below.
+Specification for Settings (`#settings`) and first-run onboarding. Uses Design system tokens and components.
 
 ## Save model: auto-save, confirmed beside the control
 - Every control saves on commit: a switch, segment or radio on change, a band edge on drag end, key-up (400 ms settle) or field blur, an access key on paste. No Save button, no save bar, no "Check" buttons.
@@ -11,7 +11,7 @@ Canvas: "Vocal Analyzer — Settings and first run" (Claude Design canvas). Sett
 ## Destructive actions: undo first, confirm only when undo can't exist
 - Act at once with the 8 s undo bar: reset to profile (the link becomes "Undo reset"; the reset is saved when the bar ends, or when you leave Settings or the page), Restore defaults in Analysis (names what you had), delete a speaker reference, delete stray files, remove an earlier analyzer, **Reset to the standard gauges** (Practice layout).
 - Confirm sheet, then undo: restoring a backup (the sheet says what is added and what is replaced; the undo bar after it removes what was added and puts your settings back).
-- Confirm sheet only: removing the current analyzer (re-downloadable, 42 MB).
+- Confirm sheet only: removing the current analyzer (re-downloadable; size shown from the installed package manifest).
 - No global "Reset to defaults".
 
 ## First run (4 screens, skippable, re-enterable)
@@ -68,9 +68,13 @@ On a phone, Settings is the right-hand tab of the tab bar (Practice · Recording
 ## Copy rules applied
 Every help line is one sentence a non-specialist understands; system words ("surface", "formant dispersion", "population ranges", "Spectral and sibilants", "/s/") were replaced. Citations, environment variables, CLI flags and raw model names stay in the docs. Whisper models get friendly names with their size (Fastest 75 MB, Quick 142 MB, Balanced 466 MB, Most accurate 1.5 GB).
 
-## Open questions for implementation
-- Restore undo (answered for the installed build; the browser version keeps the same journal as the `last-restore` row in its preferences store described by the backup format, and its Settings flow is under Storage and backup above): the restore records the ids of the sessions, analyses and practice records it added, the name and creation time of each speaker reference it added, and the `replaced` names with the preferences and settings before the restore and as the restore writes them, in the installed app’s restore journal in the data folder. The journal is written whole before the first change. When the server starts, before it answers a request, it rolls back a restore the process stopped part way (a crash, a kill or power loss) by the same rule as Undo: it removes what the restore added, puts back each preference section and setting that still has the value the restore wrote, keeps and logs one changed since (for example by the CLI while the server was down), and removes the journal; the next restore does the same first. At the same start it removes an applied journal past the undo window and keeps what that restore added. A journal this version cannot read, written by a newer version, is logged and left in place. `POST /api/v1/backup/restore/undo` removes those items and compares each replaced preference section and setting with the value the restore wrote: one that still has it is put back, one changed since is kept and its name is listed in `kept`, and the installed app’s settings file is removed when there was none before and the result equals the defaults. A journal from a build before this rule, which held each file's text, is removed: an applied one counts as expired, and one from a restore that stopped part way has the two files written back whole. Both builds record when the restore was written (`applied_at`) and refuse an undo more than 60 s later with `restore_undo_unavailable` (409 on the installed app), "This restore is kept and can no longer be undone.", and remove the journal; a journal without `applied_at` was written before this rule and is refused the same way. `?dry_run=true` returns what the Confirm sheet lists: counts `added` and `skipped`, and the `replaced` preference sections and settings. The restore never replaces a recording, and only preferences and settings are replaced.
-- The supported limits for the pitch search range aren't in the docs; only an empty field and a ceiling at or below the floor are flagged for now.
+## Restore journal and undo implementation
 
-## Icons added beyond the Session 0 fourteen (all Lucide; the full set is in Design system §5)
+Installed and browser backup archive validation, `last-restore` journaling, startup rollback of interrupted restores, `?dry_run=true`, and the 60-second undo contract are specified in [`web/app/storage/BACKUP.md`](../../../web/app/storage/BACKUP.md).
+
+## Remaining open items
+
+- Supported min/max pitch search range bounds are not yet surfaced in inline field help; empty fields and ceilings at or below the floor are validated inline.
+
+## Icons added beyond the initial 14 (Lucide; full set in Design system §5)
 check, x, loader-circle, chevron-down, lock, laptop, folder, database, smartphone, info.

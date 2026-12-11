@@ -99,15 +99,13 @@ the floor drops it, and the next accepted pole takes its slot. On the within-tak
 grid's pattern (350, 900, 2200, 3200) Hz at 180 Hz the pole at 2189 Hz is 58 Hz
 wide and rejected, so F3 reads 3106 Hz (`test_shipped_filter_rejects_the_narrow_pole_at_the_configured_third_peak`).
 
-`NARROW_PEAK_FILTER` (0..800 Hz in `B`, the 0..400 candidate of the 5 November
-2026 review) is an experimental option on `StreamingResonanceAccumulator` and
-`estimate_live_resonance`. It is not the live path, has no estimator ID and is
-never stamped on a record. Its cap was chosen on one klattwerk sweep, so that
-sweep is tuning data; the checks below are separate inputs, through the public
-API, at commit `4367f9290` plus this change
-(`compare_filters.json` in the maintainer's local 2026-11-05 resonance handoff folder):
+`NARROW_PEAK_FILTER` (0–800 Hz in `B`) is an experimental option on
+`StreamingResonanceAccumulator` and `estimate_live_resonance`. It is not the
+shipped live path, has no estimator ID, and is never stamped on a record. Its
+800 Hz cap was selected on one klattwerk sweep (tuning data); the checks below
+evaluate separate synthetic inputs through the public API at `4367f9290`:
 
-**Run** — `compare_filters.py` (synthetic harmonic and klattwerk vowels) on 2026-11-05 at `4367f9290` with uncommitted filter changes.
+**Run** — synthetic harmonic and klattwerk vowel comparison on 2026-11-05 at `4367f9290` with the narrow filter enabled.
 
 | Check | Shipped | Narrow |
 |---|---:|---:|

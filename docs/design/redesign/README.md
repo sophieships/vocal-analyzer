@@ -4,22 +4,23 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 
 | File | What it specifies |
 |---|---|
-| [Design system](DESIGN.md) | The design system (Session 0): an index to Design foundations (rationale, color, type), Core components (band-scale, components), App shell (app shell) and Voice and copy (copy, critique, handoff) |
-| [Progress](PROGRESS.md) | Progress, the trend page (29 Oct 2026; it took Home's trend when Home was removed) |
-| [Recordings library](LIBRARY.md) | The Recordings library: the list, Select mode and the delete prompts (the 29 Oct 2026 frames) |
-| [Recordings components](RECORDINGS-COMPONENTS.md) | The Recordings components: Recording row, Select bar, Confirm delete, Transcript row, Timeline, Cursor readout (split from Core components §5) |
-| [Recordings reading](STUDIO.md) | The reading (Session 2, as Studio; the page is Recordings since 29 Oct 2026) |
-| [Compare](COMPARE.md) | Compare, two takes side by side (split from Recordings reading) |
-| [Reading states](READING-STATES.md) | The reading's states: loading, analyzing, failed, older analysis, missing id, warnings, no audio, low confidence (split from Recordings reading) |
-| [Transcript editing](TRANSCRIPT-EDITING.md) | Correcting the reading's words in place: click to type, Edit on touch, the changed-word underline and Whisper heard, Re-analyze with your words |
-| [Practice](PRACTICE.md) | Practice (Session 3): the live gauge's rules, contour exercises, the primary action per screen |
-| [Practice screens](PRACTICE-SCREENS.md) | Practice's screens on the 29 Oct 2026 frames: Idle, Take settings, Waiting, Running, Recap, Blocked |
-| [Practice components](PRACTICE-COMPONENTS.md) | Practice's components, their states and their controls |
-| [Practice resonance](PRACTICE-RESONANCE.md) | Practice without the saved resonance: today's session always drills Pitch glide, the resonance cues, Resonance target's targets, the Experimental labels, the saved take's card |
-| [Practice implementation](PRACTICE-IMPLEMENTATION.md) | What shipped with each Practice slice, and what is still open for implementation |
-| [Settings and first run](SETTINGS.md) | Settings and first run (Session 4) |
-| [System states](SYSTEM-STATES.md) | Notices, undo, sheets, empty states and the shell (Session 5) |
-| [Figma](FIGMA.md) | How the Figma files are organized and how they map to these files |
+| [Design system](DESIGN.md) | The design system: index to Design foundations (rationale, color, type), Core components (band-scale, components), App shell, and Voice and copy |
+| [Progress](PROGRESS.md) | Progress: trend page over pitch, resonance, expressiveness, and similarity |
+| [Recordings library](LIBRARY.md) | Recordings library: list, grouping, search, filter, Select mode, and delete confirmation |
+| [Recordings components](RECORDINGS-COMPONENTS.md) | Recordings components: Recording row, Transcript row, Timeline, Cursor readout, Play bar, Select bar, Confirm delete |
+| [Recordings reading](STUDIO.md) | Recordings reading: desktop and phone readings, transcript, timeline, and All measurements |
+| [Compare](COMPARE.md) | Compare: two recordings side by side |
+| [Reading states](READING-STATES.md) | Reading states: loading, analyzing, failed, older analysis, missing ID, warnings, no audio, low confidence |
+| [Pending reading](PENDING-READING.md) | Pending reading panel for a Practice take still analyzing or failed |
+| [Transcript editing](TRANSCRIPT-EDITING.md) | In-place transcript editing, confidence underlines, "Whisper heard" restore, and re-analysis with edited words |
+| [Practice](PRACTICE.md) | Practice rules: live gauge, contour exercises, guided sessions, and primary actions |
+| [Practice screens](PRACTICE-SCREENS.md) | Practice screens: Idle, Take settings, Waiting, Running, Recap, Blocked |
+| [Practice components](PRACTICE-COMPONENTS.md) | Practice components, states, and controls |
+| [Practice resonance](PRACTICE-RESONANCE.md) | Practice resonance cues, Experimental labels, and the saved-take card |
+| [Practice implementation](PRACTICE-IMPLEMENTATION.md) | Practice slice rollout status and remaining implementation items |
+| [Settings and first run](SETTINGS.md) | Settings, auto-save, target band editors, storage/backup, analyzer install, and first run |
+| [System states](SYSTEM-STATES.md) | Notices, undo bar, confirm sheets, analyzer consent, microphone states, offline/server errors, and shell rules |
+| [Figma](FIGMA.md) | Private Figma file map to these specifications |
 
 ## Rollout
 

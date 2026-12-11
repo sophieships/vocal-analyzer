@@ -1,6 +1,6 @@
-# Vocal Analyzer — design system: voice, critique and handoff (Session 0, §7–9)
+# Vocal Analyzer — design system: voice and copy (§7)
 
-Part of the Session 0 design system; [Design system](DESIGN.md) is the index.
+Part of the design system specification; [Design system](DESIGN.md) is the index.
 
 ## 7. Voice and copy
 
@@ -43,49 +43,17 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 **Five rewrites.**
 
 1. *Studio verdict.* Before: "Feminine-leaning pitch, feminine-leaning resonance. Median 200 Hz sits inside your 165–255 Hz target band ✎. Resonance is tracking well too — both leads are in their target bands." After — headline: **Your pitch and resonance both sat inside your bands.** Subline: "Median pitch 200 Hz, resonance 1227 Hz. Bands from your reference profile — change them."
-2. *Runtime download consent.* Before: three paragraphs. After — title: **Download the analyzer to this browser?** No body line; the facts carry it. Facts: Size "42 MB; updates download only the parts that change" (the release's real size), Kept "In this browser, for later visits and offline use, until this site's data is cleared", Privacy "Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.", For "Analyzing the takes you save and the files you add". Buttons: Download and continue · Not now (the same on every surface, System states §4).
+2. *Analyzer download consent.* Title: **Download the analyzer to this browser?** No body line; four facts carry it: **Size** (`"<N> MB; updates download only the parts that change"`, filled from the release manifest's compressed transfer size), **Kept** (`"In this browser, for later visits and offline use, until this site's data is cleared"`), **Privacy** (`"Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing."`), **For** (`"Analyzing the takes you save and the files you add"`). Buttons: **Download and continue** · **Not now** (shared across every surface, [System states §4](SYSTEM-STATES.md#4-specific-flows)).
 3. *Practice gauge tooltip* (~70 words, hover only). After — the explain sheet for "Live pitch": "Your pitch right now, with the last eight seconds behind it. Gaps are moments the analyzer wasn't sure. This is a preview; the saved take gets a full reading afterward." Evidence: live preview — not kept as a measurement.
 4. *PVQD caption.* Before: "PVQD perception · severity 23 / 100 · CAPE-V VAS (predicted) · not a gender score · typical held-out error (MAE) on PVQD: 9.1". After — label "Voice quality, estimated", value **severity 23 / 100**, and no caption (Recordings reading revision 2). Its explain sheet says: "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. It is not about gender, and it is not a diagnosis. Typically off by about 9 points.", the last sentence from this take's typical error. Evidence: externally validated perception.
 5. *Settings resonance help.* **Resonance** reads “How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. In Display, choose cm to show it as apparent tract length.”
 
-**Where audio goes** (4 Nov 2026). One sentence per build and page host, for the voice (Practice's "Waiting for your browser" notice, first run's Privacy fact, the runtime download consent's Privacy fact) and for added files (the Recordings empty state's note). Loopback includes the standard local host name and its subdomains, the IPv4 loopback range and the IPv6 loopback address. A page reached through port forwarding reads as loopback; the page cannot tell.
+### Where audio goes
+
+One sentence per build and page host, shared by Practice's `"Waiting for your browser"` notice, first run's Privacy fact, analyzer download consent's Privacy fact, and the Recordings empty state note. Loopback includes `localhost`, IPv4 loopback, and IPv6 loopback (port-forwarded pages read as loopback).
 
 | Case | Voice | Files |
-|---|---|---|
+| --- | --- | --- |
 | Installed, loopback host | Vocal Analyzer runs on this computer. It measures and saves your voice here and sends it nowhere else. | Vocal Analyzer runs on this computer. It measures and saves the files you add here and sends them nowhere else. |
 | Installed, other host | Vocal Analyzer runs on `<host>`. This browser sends your voice to that computer, which measures and saves it. Until you save or discard a take, this browser also keeps a copy. | Vocal Analyzer runs on `<host>`. This browser sends the files you add to that computer, which measures and saves them. |
 | Browser version | Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing. | Vocal Analyzer runs in this browser. It measures and saves the files you add on this device and uploads none of them. |
-
----
-
-## 8. Critique of the draft, and what changed
-
-*Does any element come from the default list in section 5 of the context file?* The first draft had three leaks and one near miss. Middle dots had crept back into list captions, legends and axis labels ("15 Oct · 0:03", "Pitch · Hz") while the copy rules forbade them — all UI strings now use commas and parentheses. Arrows were doing double duty: "↑ 24 Hz toward your band" used the up-arrow for "toward", and the desktop delta used "→"; both now use the delta glyph (arrow into a lozenge) plus words, so direction on a scale is never confused with direction toward the band. The desktop header had a primary "Practice" button beside the "Practice" nav link — one of the duplicate calls to action the diagnosis complained about — and it is gone. The near miss is resonance's straw: it is the yellowest, palest warm hue I could give the metric without losing contrast, it never appears on a control or a status, and the old amber was an action color; but it is the one place a reader could feel an echo, and it is flagged here deliberately. The dark page is still dark because a dark theme must be; what is gone is the amber, the glow, the rules, the mono and the grain.
-
-*Is there exactly one meaning per color?* Not in the first draft: the destructive button used error red, which gave red a second meaning ("this will remove something"). Destructive actions are now secondary buttons with explicit labels; red appears only on error notices and invalid fields. Progress bars use the accent, which I am counting as "control feedback" — a progress bar is the in-flight state of something the person pressed. Sage, stone and dusk share one axis (relation to the band) across the band-scale, the status word, the delta and chips; that is one meaning stated three ways, and it is written down as such.
-
-*Could a person tell pitch from resonance by hue alone across Home, Studio and Practice?* Yes: sky and straw are on opposite sides of the wheel in both themes, and both carry the label, the number, the dot, the line and the live gauge. The weaker pair is pitch sky against status dusk in dark (both cool); they differ in chroma (dusk is a gray) and they never do the same job — dusk is only ever a connector or a word, sky only ever a dot or a line.
-
-*Does the band-scale read at 24 px tall in a list row and at 300 px in Practice?* At 24 px the parts are a 4 px rail, a 10 px lozenge and a 12 px dot with a 2 px ring; the inside state in light was too faint (status.in.fill at 1.23 : 1 on white), so the fill was deepened to #C4E2D2 (1.4 : 1, still 4.7 : 1 under its ink). At 300 px and more the live zone is a full-width shape; in light it draws on surface.1 with a sage edge so it reads on a bright screen (now 1.5 px in full status.in.ink, §4). The inline size drops edge numbers on purpose.
-
-*Does the light theme stand on its own?* It has its own values, a cool page tint rather than cream, split ink/line metric tokens, and it is demonstrated on half of every component board and on the phone Home. One thing to watch in Session 1: light cards on a light page rely on the 1.12 : 1 step between surface.0 and surface.1 plus radius — no borders — and that is deliberate, but dense lists may want the 16 px radius dropped to 12.
-
-*Would a nervous first-time user feel judged by anything on the specimen?* The live screen showed "72 % inside so far" while the person was still speaking — a running score, which the whole system otherwise avoids; it now shows the exercise cue, and the percentage waits for the recap, after listening back and rating by ear. "211 Hz under your band" and "4 Hz further from your band" stay: they are measurements with a direction, and the person asked for real numbers.
-
----
-
-### Revision 1 — what the five requests changed
-
-*Accent.* accent.ink #AFA4FF sat 23° from status.out #A7ABDD on dark (and #4A3BCF beside #4F58A6 on light), with plum a short way further round, so an "outside your band" chip read as a selected control. Every chromatic replacement collided with something already on the wheel, so the accent became ink. Test on the "In context" cards: sage chip, dusk chip, red chip and an ink button are four things nobody could confuse. Every listed ratio is unchanged; the accent's own ratios went up (16.2 / 17.3 on-fill).
-
-*Cards.* The desktop Home had been a grid of identical rounded tiles. The card-or-page rule above now decides: readings on the page, actionable units in cards. The three standings are drawn as one instrument; the phone stacks the same three without boxes.
-
-*Near.* The 10 %-of-band-width rule was the UI inventing a number the analyzer already owns; the near state now reads the per-metric margin from the result. The three drawn states are unchanged.
-
-*Icons.* Lucide, the first fourteen glyphs, shown on both themes on board 8 (the full set is in §5).
-
-*Tokens.* Board 9 prints the 17 Oct export of the shipped design tokens, with dark and light theme blocks and the type scale as variables.
-
-## 9. Status
-
-The design sessions are finished. Each surface's file in this folder is its spec, and the build runs surface by surface: Home, Studio, Settings and first run, Practice, and the phone folds. Where a session note in §8 or in a surface file's critique section disagrees with a decision above it, the decision wins. The 29 Oct 2026 UI overhaul (the maintainer's decisions, recorded per surface) removed Home, renamed Studio to Recordings, added Progress, and replaced the header and the tab bar's center circle with a sidebar and four plain tabs (App shell §6); it ships surface by surface in the same way.
