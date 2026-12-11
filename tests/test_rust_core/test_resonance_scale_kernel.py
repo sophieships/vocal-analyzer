@@ -72,3 +72,12 @@ def test_frame_costs_and_shift_match_python_on_sample() -> None:
     rs_shift = py_rs.estimate_shift(rs_costs.sum(0))
     assert abs(rs_shift - py_shift) < 0.01
     assert abs(py_rs.scale_of(rs_shift) - py_rs.scale_of(py_shift)) < 0.0005
+
+
+def test_frame_costs_rejects_non_finite_timestamps_without_panicking() -> None:
+    samples = np.zeros(800, dtype=np.float64)
+    costs, best = vocal_analyzer_core.resonance_scale_frame_costs(
+        samples, 16_000.0, [160.0, 160.0, 160.0], [float("inf"), float("-inf"), float("nan")]
+    )
+    assert costs.shape == (0, len(py_rs.SHIFTS))
+    assert best.shape == (0, len(py_rs.SHIFTS))

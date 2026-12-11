@@ -40,8 +40,11 @@ fn resonance_scale_frame_costs<'py>(
     let mut best = Vec::with_capacity(f0_vec.len() * NUM_SHIFTS);
     let mut count = 0usize;
     for (&f0, &t) in f0_vec.iter().zip(times_vec.iter()) {
+        if !t.is_finite() || !rate.is_finite() {
+            continue;
+        }
         let center = (t * rate).round_ties_even();
-        if center < 0.0 {
+        if !center.is_finite() || center < 0.0 || center >= samples.len() as f64 {
             continue;
         }
         let Some(frame) = extract_harmonic_frame(&samples, rate, center as usize, f0) else {

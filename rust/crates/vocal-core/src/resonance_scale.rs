@@ -149,7 +149,12 @@ pub fn extract_harmonic_frame(
     }
     let half_s = (2.0 / f0_hz).clamp(0.0125, 0.025);
     let half = (half_s * rate).round_ties_even() as usize;
-    if half == 0 || center < half || center + half > samples_16k.len() {
+    if half == 0
+        || center < half
+        || center
+            .checked_add(half)
+            .is_none_or(|end| end > samples_16k.len())
+    {
         return None;
     }
     let f_max = F_HI_HZ.min(rate * 0.5 - f0_hz);
