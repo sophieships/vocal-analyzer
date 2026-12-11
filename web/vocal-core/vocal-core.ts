@@ -132,6 +132,7 @@ export async function loadVocalCore(
   if (!(exports.memory instanceof WebAssembly.Memory)) {
     throw new TypeError('The vocal-core module does not export its memory.');
   }
+  // eslint-disable-next-line no-restricted-syntax -- WebAssembly exports validated above
   const core = exports as unknown as CoreExports;
   return {
     createDecimator(sourceRateHz, targetRateHz, numTaps) {

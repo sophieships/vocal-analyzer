@@ -209,8 +209,10 @@ const surface: PracticeSurface = {
   state,
   ui,
   run,
+  // eslint-disable-next-line no-restricted-syntax -- initialized immediately after surface creation
   slots: undefined as unknown as PracticeSlots,
   readouts,
+  // eslint-disable-next-line no-restricted-syntax -- initialized immediately after surface creation
   microphone: undefined as unknown as ReturnType<typeof createMicrophone>,
   gaugeDefs: GAUGE_DEFS,
   figures,

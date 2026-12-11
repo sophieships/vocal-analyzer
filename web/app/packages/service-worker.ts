@@ -3,6 +3,7 @@ import { applicationMode } from '../application/mode';
 import { packageCache, packageRequest } from './cache';
 import { fetchVerifiedAsset, parseShellManifest } from './manifest';
 
+// eslint-disable-next-line no-restricted-syntax -- ServiceWorker global scope boundary
 const scope = globalThis as unknown as ServiceWorkerGlobalScope;
 const version = new URL(scope.location.href).searchParams.get('version');
 const SHELL_PREFIX = 'vocal-shell-v2:';

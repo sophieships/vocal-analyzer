@@ -13,6 +13,7 @@ interface WhisperModule {
   transcribe(samples: Float32Array): unknown;
 }
 let runtime: WhisperModule | undefined;
+// eslint-disable-next-line no-restricted-syntax -- dedicated worker global scope boundary
 const worker = self as unknown as {
   onmessage: ((event: MessageEvent<TranscriptionRequest>) => Promise<void>) | null;
   postMessage(message: TranscriptionResponse): void;

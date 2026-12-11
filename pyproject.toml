@@ -95,7 +95,7 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF", "BLE", "PT011", "PT012"]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF", "BLE", "PT011", "PT012", "PGH003", "PGH004"]
 # Vulture codes (V1xx) in `# noqa` comments mark research API the metrics ratchet counts.
 external = ["V"]
 

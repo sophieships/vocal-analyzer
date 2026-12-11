@@ -11,6 +11,7 @@ export interface SpeakerFeatureRequest {
   embeddings?: number[][];
 }
 export async function handleSpeakerFeatures(data: SpeakerFeatureRequest): Promise<void> {
+  // eslint-disable-next-line no-restricted-syntax -- dedicated worker global scope boundary
   const scope = self as unknown as {
     postMessage(message: unknown, transfer?: Transferable[]): void;
   };

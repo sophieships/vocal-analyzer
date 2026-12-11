@@ -7,6 +7,7 @@ import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
 import type { SpeakerFeatureRequest } from './speaker-feature-worker';
 
+// eslint-disable-next-line no-restricted-syntax -- dedicated worker global scope boundary
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<unknown>) => void;
   postMessage(message: unknown): void;

@@ -296,10 +296,14 @@ check-ci-imports: ## Collect the test suite with PR CI's dependency set (no extr
 		> $(CI_ENV)/collect.log 2>&1 || { cat $(CI_ENV)/collect.log; exit 1; }
 	@echo "check-ci-imports: the suite collects with PR CI's dependency set"
 
+.PHONY: doc-style
+doc-style: ## Check Markdown links, anchors, banned boilerplate, and ADR structure
+	python3 scripts/check_doc_style.py
+
 # scripts/ci_changes.py prints ui=false when every path changed since BASE_REF, uncommitted
 # and untracked files included, is science-only; such a diff cannot change web/app.
 .PHONY: static
-static: gates lint typecheck fitness check-contracts ## Run the static checks (the pre-push hook runs these)
+static: gates doc-style lint typecheck fitness check-contracts ## Run the static checks (the pre-push hook runs these)
 	@if [ "$$(EVENT_NAME=pull_request BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py | sed -n 's/^ui=//p')" != false ]; then \
 		$(MAKE) web-typecheck; \
 	fi
