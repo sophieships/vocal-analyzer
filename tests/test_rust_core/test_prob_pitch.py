@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,7 +15,12 @@ import vocal_analyzer_core as vc
 
 REPO = Path(__file__).resolve().parents[2]
 SAMPLE_WAV = REPO / "web/app/sample/sample.wav"
-WASM_PATH = REPO / "web/vocal-core/vocal_core_wasm.wasm"
+WASM_PATH = Path(
+    os.environ.get(
+        "VOCAL_CORE_WASM",
+        REPO / "web/vocal-core/vocal_core_wasm.wasm",
+    )
+)
 
 
 def _harmonic_tone(
@@ -77,6 +84,13 @@ def test_fixed_lag_smoother_matches_offline_viterbi_on_real_speech() -> None:
 
 @pytest.mark.requires_node
 def test_fixed_lag_smoother_is_bit_identical_in_wasm_and_frees_cleanly(tmp_path: Path) -> None:
+    node = shutil.which("node")
+    if node is None or not WASM_PATH.is_file():
+        missing = "node" if node is None else f"{WASM_PATH} (make rust-wasm)"
+        if os.environ.get("VOCAL_REQUIRE_RUST_CORE") == "1":
+            pytest.fail(f"VOCAL_REQUIRE_RUST_CORE=1, but {missing} is missing.", pytrace=False)
+        pytest.skip(f"{missing} is missing")
+
     sound = parselmouth.Sound(str(SAMPLE_WAV)).convert_to_mono().resample(16000.0)
     samples = np.asarray(sound.values[0][:32000], dtype=np.float64)
 
@@ -112,7 +126,7 @@ process.stdout.write(JSON.stringify({{ frames, leaks }}));
         encoding="utf-8",
     )
     proc = subprocess.run(
-        ["node", "--import", "tsx", str(script)],
+        [node, str(script)],
         check=True,
         capture_output=True,
         text=True,
