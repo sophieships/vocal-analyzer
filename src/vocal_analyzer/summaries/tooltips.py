@@ -135,7 +135,7 @@ TOOLTIPS: Final[dict[str, str]] = {
     "resonance_f1_f3": (
         "How bright or dark your voice sounds from half the spacing between your first "
         "three formants (F1 to F3). Shown on the live gauge in Practice, on the Timeline "
-        "and Compare resonance lanes and on saved-take cards; it omits F4 and can read "
-        "higher than a saved recording's whole-recording resonance."
+        "and Compare resonance lanes and on saved-take cards; it omits F4 and can differ "
+        "from a saved recording's whole-recording resonance."
     ),
 }

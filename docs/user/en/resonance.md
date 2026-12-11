@@ -62,4 +62,4 @@ These bands come from the project's own review of published adult ranges, not fr
 - **Sample rate below 16 kHz.** No resonance numbers are measured.
 - **Noise, clipping and compression.** Noise and clipping make resonance less certain. Video-call audio shifts the formants even when pitch is unaffected; see [Record a good sample](/docs/recording#no-video-call-audio).
 - **Few vowels.** A recording of a single vowel or a few words measures those vowels, not your resonance in general. Read the same passage each time.
-- **Live resonance in Practice** uses a different, quicker method and reads higher; see [Practice](/docs/practice#live-numbers-are-not-the-saved-analysis).
+- **Live resonance in Practice** uses an experimental streaming method that can differ sharply from the saved reading; see [Practice](/docs/practice#live-numbers-are-not-the-saved-analysis).

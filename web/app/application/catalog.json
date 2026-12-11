@@ -5659,7 +5659,7 @@
     "f0": "How high or low your voice sits, as the middle of your speaking pitch across a recording.",
     "formant_dispersion": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. In Display, choose cm to show it as apparent tract length.",
     "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. Every reference profile starts with the same band, because expressiveness has no masculine or feminine range; you can change it in Settings.",
-    "resonance_f1_f3": "How bright or dark your voice sounds from half the spacing between your first three formants (F1 to F3). Shown on the live gauge in Practice, on the Timeline and Compare resonance lanes and on saved-take cards; it omits F4 and can read higher than a saved recording's whole-recording resonance.",
+    "resonance_f1_f3": "How bright or dark your voice sounds from half the spacing between your first three formants (F1 to F3). Shown on the live gauge in Practice, on the Timeline and Compare resonance lanes and on saved-take cards; it omits F4 and can differ from a saved recording's whole-recording resonance.",
     "vtl_cm": "The length in centimeters of an idealized tube with the same formant spacing. It is the speed of sound divided by twice the dispersion. Shorter is brighter."
   },
   "transcription_method_versions": {

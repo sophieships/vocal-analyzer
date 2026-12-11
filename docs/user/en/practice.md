@@ -52,7 +52,7 @@ The recap is the same in every mode. **Carryover, say it like you'd say it** alw
 
 The live numbers come from short stretches of sound, so they can update as you speak. The saved analysis looks at the whole recording at once, and can adapt its pitch range and formant settings to your voice. The two can differ, and the saved analysis is what the reading in **Recordings** shows.
 
-Live resonance uses a quicker, different method from the saved analysis and reads higher: in the project's own comparison, by about 460 Hz at the median. That is why Practice draws no resonance band. Use the live resonance gauge to see which way your resonance moves within a take, not to compare it with the reading in **Recordings**.
+Live resonance uses a quicker, experimental method that differs from the saved analysis and can read well above or below it, especially on narrow formants or higher pitch. That is why Practice marks it **Experimental** and draws no resonance band. Rely on the saved reading in **Recordings** when you want to track resonance changes.
 
 In the browser version, the live numbers are computed in the browser tab. In the installed app, the browser sends the audio to the app's server, which computes them.
 
