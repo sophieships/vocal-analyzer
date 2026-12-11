@@ -27,6 +27,8 @@ pub mod resampling;
 pub mod resonance;
 pub mod resonance_scale;
 pub mod resonance_scale_stream;
+pub mod resonance_snapshot;
+pub mod resonance_snapshot_stream;
 pub mod ring_buffer;
 pub mod rolling_stats;
 pub mod roots;

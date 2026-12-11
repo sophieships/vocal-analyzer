@@ -17,6 +17,7 @@ mod pitch;
 mod quality;
 mod resonance;
 mod resonance_scale;
+mod resonance_snapshot;
 mod ring_buffer;
 mod rolling_stats;
 mod sibilant_frames;
@@ -100,6 +101,7 @@ fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     formant_peaks::register(module)?;
     resonance::register(module)?;
     resonance_scale::register(module)?;
+    resonance_snapshot::register(module)?;
     quality::register(module)?;
     sibilant_frames::register(module)?;
     sibilants::register(module)?;

@@ -39,6 +39,15 @@ interface CoreExports {
   analyzer_accept_pcm_json(handle: number): number;
   analyzer_output_ptr(handle: number): number;
   analyzer_output_len(handle: number): number;
+  snapshot_new(sourceRateHz: number): number;
+  snapshot_free(handle: number): void;
+  snapshot_start_calibration(handle: number): void;
+  snapshot_finish_calibration(handle: number): number;
+  snapshot_clear(handle: number): void;
+  snapshot_pcm_input(handle: number, length: number): number;
+  snapshot_accept_samples(handle: number): number;
+  snapshot_output_ptr(handle: number): number;
+  snapshot_output_len(handle: number): number;
 }
 
 const EXPORTED_FUNCTIONS = [
@@ -62,6 +71,15 @@ const EXPORTED_FUNCTIONS = [
   'analyzer_accept_pcm_json',
   'analyzer_output_ptr',
   'analyzer_output_len',
+  'snapshot_new',
+  'snapshot_free',
+  'snapshot_start_calibration',
+  'snapshot_finish_calibration',
+  'snapshot_clear',
+  'snapshot_pcm_input',
+  'snapshot_accept_samples',
+  'snapshot_output_ptr',
+  'snapshot_output_len',
 ] as const;
 
 /** Streaming anti-alias decimator; see `rust/crates/vocal-core/src/resampling.rs`. */
@@ -86,11 +104,22 @@ export interface LiveSession {
   free(): void;
 }
 
+/** A personal vowel snapshot session; see `rust/crates/vocal-core/src/resonance_snapshot.rs`. */
+export interface SnapshotSession {
+  startCalibration(): void;
+  finishCalibration(): string;
+  clear(): void;
+  acceptSamples(samples: Float32Array): string;
+  free(): void;
+}
+
 export interface VocalCore {
   /** Throws a `RangeError` with the core's message for an invalid configuration. */
   createDecimator(sourceRateHz: number, targetRateHz: number, numTaps: number): Decimator;
   /** Throws an `Error` with the core's message for an invalid configuration. */
   createLiveSession(configJson: string): LiveSession;
+  /** Throws a `RangeError` with the core's message when sample rate is below 16 kHz. */
+  createSnapshotSession(sourceRateHz: number): SnapshotSession;
   /** The module's linear memory in bytes, which only grows. */
   memoryBytes(): number;
   /** The heap allocations not yet freed: their number and their bytes. */
@@ -149,6 +178,13 @@ export async function loadVocalCore(
         throw new Error(lastError(core));
       }
       return new WasmLiveSession(core, handle, clock);
+    },
+    createSnapshotSession(sourceRateHz) {
+      const handle = core.snapshot_new(sourceRateHz) >>> 0;
+      if (handle === 0) {
+        throw new RangeError(lastError(core));
+      }
+      return new WasmSnapshotSession(core, handle);
     },
     memoryBytes() {
       return core.memory.buffer.byteLength;
@@ -267,6 +303,66 @@ class WasmLiveSession implements LiveSession {
       throw new Error(
         `This live session is inside acceptPcmJson; ${what} after that call returns.`
       );
+    }
+    return this.#handle;
+  }
+}
+
+class WasmSnapshotSession implements SnapshotSession {
+  readonly #core: CoreExports;
+  #handle: number;
+
+  constructor(core: CoreExports, handle: number) {
+    this.#core = core;
+    this.#handle = handle;
+  }
+
+  startCalibration(): void {
+    this.#core.snapshot_start_calibration(this.#live());
+  }
+
+  finishCalibration(): string {
+    const handle = this.#live();
+    const failed = this.#core.snapshot_finish_calibration(handle) !== 0;
+    const output = read(
+      this.#core,
+      this.#core.snapshot_output_ptr(handle),
+      this.#core.snapshot_output_len(handle)
+    );
+    if (failed) {
+      throw new Error(output);
+    }
+    return output;
+  }
+
+  clear(): void {
+    this.#core.snapshot_clear(this.#live());
+  }
+
+  acceptSamples(samples: Float32Array): string {
+    const handle = this.#live();
+    const input = this.#core.snapshot_pcm_input(handle, samples.length) >>> 0;
+    new Float32Array(this.#core.memory.buffer, input, samples.length).set(samples);
+    const failed = this.#core.snapshot_accept_samples(handle) !== 0;
+    const output = read(
+      this.#core,
+      this.#core.snapshot_output_ptr(handle),
+      this.#core.snapshot_output_len(handle)
+    );
+    if (failed) {
+      throw new Error(output);
+    }
+    return output;
+  }
+
+  free(): void {
+    this.#core.snapshot_free(this.#live());
+    this.#handle = 0;
+  }
+
+  #live(): number {
+    if (this.#handle === 0) {
+      throw new Error('This snapshot session was freed.');
     }
     return this.#handle;
   }
