@@ -22,7 +22,7 @@ The spacing between neighboring formants, estimated by fitting a straight line t
 
 ### Resonance (F1–F3)
 
-The resonance lane of the **Timeline** and of **Compare** shows **Resonance (F1–F3)**: half the distance from F1 to F3 at each moment, drawn where all three formants were found in order. It leaves out F4, so it can differ from the **Resonance** number above, which fits a line through F1 to F4 over the whole recording. When **Resonance unit** is **cm**, it is shown in cm like the other resonance values.
+**Resonance (F1–F3)** is half the distance from F1 to F3, shown on the live gauge in **Practice**, on the resonance lane of the **Timeline** and **Compare** (where all three formants were found in order) and on saved-take cards. It omits F4, so it can differ from the whole-recording **Resonance** number above, which fits a line through F1 to F4. On the live gauge it uses a quicker streaming estimate; see [Live numbers are not the saved analysis](/docs/practice#live-numbers-are-not-the-saved-analysis). When **Resonance unit** is **cm**, it is shown in cm like the other resonance values.
 
 ### Apparent tract length
 

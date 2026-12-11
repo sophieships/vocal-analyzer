@@ -50,11 +50,11 @@ test("the resonance gauge's Explain names the same tier as its chip and describe
   assert.equal(sheet.querySelector('.va-evidence__label').textContent, 'Evidence: Experimental');
   assert.match(
     sheet.querySelector('.va-sheet__body').textContent,
-    /^How bright or dark your voice sounds as you speak, from the spacing of your first three formants/
+    /^How bright or dark your voice sounds from half the spacing between your first three formants/
   );
   assert.equal(
     sheet.querySelector('.va-explain-sheet__links a').getAttribute('href'),
-    '/docs/practice#live-numbers-are-not-the-saved-analysis'
+    '/docs/resonance#resonance-f1f3'
   );
 });
 
