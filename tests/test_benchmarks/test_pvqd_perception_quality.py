@@ -119,6 +119,19 @@ def test_committed_runtime_artifact_matches_report_held_out_mae() -> None:
         assert mae == pytest.approx(report_target_mae[target_name], abs=REGRESSION_TOLERANCE)
 
 
+def test_committed_artifact_pins_every_feature_method_field() -> None:
+    from vocal_analyzer.perception.features import FEATURE_METHOD_FIELDS, FEATURE_TO_METHOD_FIELDS
+
+    artifact = _artifact_payload()
+    report = _report()
+    assert set(artifact["method_versions"]) == set(FEATURE_METHOD_FIELDS)
+    assert report["method_versions"] == artifact["method_versions"]
+    assert report["artifact"]["method_versions"] == artifact["method_versions"]
+    for fields in FEATURE_TO_METHOD_FIELDS.values():
+        assert fields
+        assert all(field in artifact["method_versions"] for field in fields)
+
+
 # --- Negative-branch tests: manifest provenance -----------------------------
 
 

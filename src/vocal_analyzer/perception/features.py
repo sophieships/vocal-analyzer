@@ -57,24 +57,63 @@ FEATURE_NAMES: Final[tuple[str, ...]] = (
     "ltas_alpha_minus_hammarberg_db",
 )
 
-# Measurements behind FEATURE_NAMES whose method version an analysis records
-# (``engine/method_versions.py``). A model trained on these features declares
-# the versions it saw, and runtime prediction refuses results measured differently.
+# Every feature in FEATURE_NAMES maps to the upstream measurement method path(s)
+# checked against ``engine/method_versions.py``. A model trained on these
+# features declares the exact versions it saw, and runtime prediction refuses
+# results measured differently — including pitch, HNR, CPPS, jitter, shimmer,
+# raw H1-H2, and LTAS, whose unrecorded baseline version is ``"1"``.
 # Dispersion and VTL versions also record whether the formant ceiling search ran,
-# which shifts every formant and harmonic feature. The whole-recording F1-F3
-# medians are left out: their version changes to 4 when only per-vowel formants
-# exist, and then those features are missing and imputed.
-FEATURE_METHOD_FIELDS: Final[tuple[str, ...]] = (
-    "corrected_h1_h2_db",
-    "h1_a3_db",
-    "formants.formant_dispersion_hz",
-    "formants.vtl_cm",
-    "formants.per_vowel.aggregate.f1_median",
-    "formants.per_vowel.aggregate.f2_median",
-    "formants.per_vowel.aggregate.f3_median",
-    "formants.per_vowel.evidence.segment_count",
-    "formants.per_vowel.evidence.vowel_class_count",
-    "formants.per_vowel.evidence.mean_stability",
+# which shifts every formant and harmonic feature. The flat whole-recording F1-F3
+# medians are left out: their version changes when only per-vowel formants exist,
+# and then those features are missing and imputed.
+FEATURE_TO_METHOD_FIELDS: Final[dict[str, tuple[str, ...]]] = {
+    "pitch_mean_hz": ("pitch.mean",),
+    "pitch_median_hz": ("pitch.median",),
+    "pitch_min_hz": ("pitch.min",),
+    "pitch_max_hz": ("pitch.max",),
+    "pitch_std_hz": ("pitch.std_dev",),
+    "pitch_range_hz": ("pitch.min", "pitch.max"),
+    "pitch_percent_voiced": ("pitch.percentage_voiced",),
+    "pitch_std_semitones": ("pitch.std_dev_semitones",),
+    "pitch_p5_hz": ("pitch.p5_hz",),
+    "pitch_p25_hz": ("pitch.p25_hz",),
+    "pitch_p75_hz": ("pitch.p75_hz",),
+    "pitch_p95_hz": ("pitch.p95_hz",),
+    "pitch_iqr_hz": ("pitch.iqr_hz",),
+    "pitch_dynamism_quotient": ("pitch.pitch_dynamism_quotient",),
+    "hnr_mean_db": ("harmonicity.mean_hnr_db",),
+    "voice_raw_h1_h2_db": ("voice_quality.raw_h1_h2_db",),
+    "voice_corrected_h1_h2_db": ("corrected_h1_h2_db",),
+    "voice_h1_a3_db": ("h1_a3_db",),
+    "voice_cpps_db": ("voice_quality.cpps_db",),
+    "voice_jitter_local_percent": ("voice_quality.jitter_local_percent",),
+    "voice_shimmer_local_percent": ("voice_quality.shimmer_local_percent",),
+    "voice_alpha_ratio_db": ("voice_quality.alpha_ratio_db",),
+    "voice_hammarberg_index_db": ("voice_quality.hammarberg_index_db",),
+    "voice_spectral_slope_db_per_oct": ("voice_quality.spectral_slope_db_per_oct",),
+    "whole_f1_median_hz": ("formants.formant_dispersion_hz",),
+    "whole_f2_median_hz": ("formants.formant_dispersion_hz",),
+    "whole_f3_median_hz": ("formants.formant_dispersion_hz",),
+    "whole_f4_median_hz": ("formants.formant_dispersion_hz",),
+    "whole_formant_dispersion_hz": ("formants.formant_dispersion_hz",),
+    "whole_vtl_cm": ("formants.vtl_cm",),
+    "whole_voiced_frames_per_second": ("formants.formant_dispersion_hz",),
+    "per_vowel_f1_median_hz": ("formants.per_vowel.aggregate.f1_median",),
+    "per_vowel_f2_median_hz": ("formants.per_vowel.aggregate.f2_median",),
+    "per_vowel_f3_median_hz": ("formants.per_vowel.aggregate.f3_median",),
+    "per_vowel_segments_per_second": ("formants.per_vowel.evidence.segment_count",),
+    "per_vowel_class_count": ("formants.per_vowel.evidence.vowel_class_count",),
+    "per_vowel_mean_stability": ("formants.per_vowel.evidence.mean_stability",),
+    "ltas_alpha_minus_hammarberg_db": (
+        "voice_quality.alpha_ratio_db",
+        "voice_quality.hammarberg_index_db",
+    ),
+}
+assert tuple(FEATURE_TO_METHOD_FIELDS) == FEATURE_NAMES, (
+    "Every perception feature in FEATURE_NAMES must declare its upstream method version field(s)."
+)
+FEATURE_METHOD_FIELDS: Final[tuple[str, ...]] = tuple(
+    dict.fromkeys(field for fields in FEATURE_TO_METHOD_FIELDS.values() for field in fields)
 )
 
 
