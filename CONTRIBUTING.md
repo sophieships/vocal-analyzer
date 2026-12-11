@@ -1,7 +1,8 @@
 # Contributing
 
-This file is the one setup and verification path for people and agents. Rules for coding
-agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENTS.md`).
+This file is the setup and verification guide for human contributors and coding agents.
+Agent operating rules live in [`AGENTS.md`](AGENTS.md) (`CLAUDE.md` imports it);
+documentation layout and writing standards live in [`docs/README.md`](docs/README.md);
 `make help` lists every Makefile target.
 
 `old PR 123` and `old issue 123` in commit messages refer to the private tracker that
@@ -172,10 +173,10 @@ stylesheets from `web/ui-src/input.css` into the build directory.
 - Wheels include the built front end. Building a wheel or installing from an sdist runs
   Vite, so it needs Node.js 24, npm and access to the npm registry.
 
-`prototypes/` holds the static HTML mock-ups of the four surfaces (Home, Studio, Practice,
-Settings) that the redesign was built from. Nothing builds, serves or tests them, and
-[docs/design/design-system.md](docs/design/design-system.md) records where the shipped UI
-differs.
+`prototypes/` holds pre-redesign (June 2026) static HTML mock-ups kept for reference only;
+nothing builds, serves, or tests them. Current UI specifications live in
+[`docs/design/redesign/`](docs/design/redesign/README.md) and
+[`docs/design/design-system.md`](docs/design/design-system.md).
 
 ## Add a user-guide page
 
@@ -193,6 +194,7 @@ User-facing wording rules are in `docs/user/STYLE.md`.
 
 | Need | Start here |
 | --- | --- |
+| Documentation index and writing standard | [docs/README.md](docs/README.md) |
 | System design, invariants, change impact | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Terms and recorded decisions | [GLOSSARY.md](GLOSSARY.md) and [docs/adr/](docs/adr/) |
 | HTTP API contract | [docs/api/README.md](docs/api/README.md) and the committed `docs/api/openapi.json` |

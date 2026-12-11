@@ -1,32 +1,32 @@
 ---
 name: run-vocal-analyzer
-description: Launch and drive Vocal Analyzer to see a change working in the real app, with screenshots as evidence. Use when asked to run, start or screenshot the app, or to confirm a change works beyond its tests. Covers the web UI on a private port, a personal instance, and the CLI on a recording.
+description: Launch and drive Vocal Analyzer to verify a change in the real app with screenshots as evidence. Covers the web UI on a private port, a personal instance, and the CLI on a recording.
 ---
 
 # Run Vocal Analyzer
 
-The web UI, the CLI and the benchmark harness share one Python engine and one data directory. Every run below is isolated, muted and leaves its evidence in a directory outside the checkout.
+The web UI, CLI, and benchmark harness share one Python engine and data directory. Keep every test run isolated, muted, and outside the repository checkout.
 
 ## 1. Isolate
 
 ```sh
 export VOCAL_ANALYZER_DATA_DIR=$(mktemp -d) VOCAL_ANALYZER_CONFIG_DIR=$(mktemp -d)
-EVIDENCE=$(mktemp -d)   # or any directory outside the checkout
+EVIDENCE=$(mktemp -d)   # any directory outside the checkout
 REAL=$(uv run python -c 'from vocal_analyzer.storage.paths import platform_data_root; print(platform_data_root())')
 MARKER=$(mktemp); touch "$MARKER"
 ```
 
-Without the two variables any server, script or agent writes into your real sessions at `$REAL`; the marker lets the teardown prove nothing there changed. `make sync` must have run in the checkout you serve from: `uv run python -c 'import websockets'` is the check, because without that package the server starts, `doctor` still calls the web UI available, and live capture answers 404.
+Without both environment variables, servers and scripts write into real sessions at `$REAL`. Ensure `make sync` ran in this checkout: `uv run python -c 'import websockets'` verifies WebSocket support (without it, the server boots and `doctor` reports web available, but live capture returns 404).
 
 ## 2. Serve
 
 ```sh
 make web-build
-uv run vocal-analyzer serve --port $PORT --no-open    # run_in_background; pick a free port, not 8642
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$PORT/   # 200 when up
+uv run vocal-analyzer serve --port $PORT --no-open    # run in background; pick a free port, not 8642
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$PORT/   # expect 200
 ```
 
-A personal instance (`docs/deploy/personal-server.md`) holds someone's real sessions; its address and host come from its owner. Read from it, never upload to it. The one write to it is the restore in section 6. It moves to a new commit only through `make service-deploy`.
+A personal instance (`docs/deploy/personal-server.md`) holds real sessions; read from it only and never upload to it. Move a personal instance to a new commit only through `make service-deploy`.
 
 ## 3. CLI
 
@@ -35,40 +35,42 @@ uv run vocal-analyzer analyze spikes/fixtures/cmu-slt-a0001.wav --format json --
 uv run vocal-analyzer history
 ```
 
-The fixture is a 3.35 s female speech sample with a median pitch between 170 and 210 Hz; its two `.mp3` siblings test decoding. For a corpus, `uv run python -m benchmarks.download --suite public-seed --subset smoke` materializes files under `benchmarks/.cache/corpus/`. A session saved by the CLI into the same data directory appears on the served Home.
+`cmu-slt-a0001.wav` is a 3.35 s female speech sample (median F0 170–210 Hz); its `.mp3` siblings test decoding. For corpus files, run `uv run python -m benchmarks.download --suite public-seed --subset smoke` (writes under `benchmarks/.cache/corpus/`). Recordings saved by the CLI into the same `VOCAL_ANALYZER_DATA_DIR` appear in the served Recordings library (`#recordings`).
 
 ## 4. Drive the UI
 
-Use the repo's Playwright (`node_modules/.bin/playwright`, installed by `make web-install` and `make web-e2e-install`) from a Node script. Launch Chromium with `--mute-audio`; for a microphone add `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-file-for-fake-audio-capture=<abs path>.wav` so live capture hears the fixture (`tests/e2e/browsers.mjs` has the exact options). Routes are hashes: `#home`, `#practice`, `#analyze` (Studio), `#settings`, `#benchmarks`.
+Use the repo's Playwright (`node_modules/.bin/playwright`, installed by `make web-install` and `make web-e2e-install`). Launch Chromium with `--mute-audio`; for a fake microphone, add `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-file-for-fake-audio-capture=<abs path>.wav` (`tests/e2e/browsers.mjs` lists the exact flags).
 
-| Path | Do | Observe |
-|---|---|---|
-| Practice live pitch | `#practice` (first visit: the `Feminine reference` button), `Start` | the LIVE PITCH gauge in `#practice-view` reads `<n> Hz` and `Listening…` |
-| Practice take | the `Exercise` combobox (defaults to Free practice), `Start`, a few seconds, `Stop`, `Save and analyze` | `[data-block="summary"]` shows `Take recap` with % in band and median pitch, then the notice `The full reading is ready` |
-| Studio upload and timeline | `#analyze`, `page.locator('#file-input').setInputFiles(wav)` | `#studio-top` reads `Median pitch <n> Hz` within 240 s; the timeline draws under it; the `Recording library` complementary region gains a row |
-| Settings profile | `#settings`, change the `Base profile` combobox, `Save changes`, reload | the choice persists and Home's target band moves with it (feminine 165–255 Hz, masculine 90–155 Hz) |
+Current hash routes: `#practice` (default; `#home` redirects here), `#recordings` (`#analyze` and `#studio` redirect here), `#recordings/<id>`, `#recordings/<a>/vs/<b>`, `#progress`, `#settings`, and `#benchmarks`.
 
-Home has no live gauge; its hero links to Practice. Use `getByRole` with these names and `exact: true`. The fake microphone loops the file, so capture never runs dry. `tests/e2e/` drives the browser release (Pyodide in the page), so its helpers add runtime-download steps the served app has no need of; borrow selectors from them, not flows.
+| Flow | Steps | Expected observation |
+| --- | --- | --- |
+| Practice live pitch | Open `#practice` (on first visit, complete or skip onboarding, e.g., pick `Feminine reference`), press `Start` | Transport status reads `Listening` then `Recording`; the live gauge in `#practice-view` displays `<n> Hz` |
+| Practice take | Choose an exercise, press `Start`, speak/feed audio for a few seconds, press `Stop`, then `Save and analyze` | `[data-block="summary"]` (`Take recap`) shows take metrics, followed by the notice `The full reading is ready` |
+| Recordings upload and reading | Open `#recordings`, attach a WAV to `page.locator('#file-input').setInputFiles(wav)` | Analysis finishes; `#studio-top` shows headline metrics, the timeline renders below it, and the Recordings list includes the new entry |
+| Settings profile | Open `#settings`, select a different goal profile radio option (auto-saves), reload | Selected profile persists across reload and updates effective bands across Practice, Recordings, and Progress |
 
-For every page and its main states at 390, 1280 and 1920 px, dark and light, run `make ui-gallery DATA=<data dir> OUT=<dir> [MIC=<wav>]`: it does steps 1, 2 and 5 itself on a temporary copy of `DATA` and writes the PNGs and an `index.html` contact sheet to `OUT`. Add a state as one entry in `STATES` in `scripts/ui-gallery-states.mjs`.
+The fake microphone loops the input WAV continuously. `tests/e2e/` targets the browser release (Pyodide), so borrow selectors from it rather than its analyzer-download flows.
+
+To capture every page and state at 390, 1280, and 1920 px in dark and light themes, run `make ui-gallery DATA=<data dir> OUT=<dir> [MIC=<wav>]` (creates its own isolated copy of `DATA` and writes PNGs plus `index.html`). Add new states in `STATES` (`scripts/ui-gallery-states.mjs`).
 
 ## 5. Evidence and teardown
 
-Save `page.screenshot({ path: `${EVIDENCE}/<surface>-<state>.png` })` for each path, plus `notes.md` beside them with the port, commit (`git rev-parse --short HEAD`), the data directory and what each screenshot shows. Then stop the server you started (on a copy of a personal instance's data, do section 6 first), delete the two temp directories and run `find "$REAL" -newer "$MARKER"`. Done means: every path in the table has a screenshot showing its Observe column, the server is down, and that `find` prints nothing.
+Save `page.screenshot({ path: `${EVIDENCE}/<surface>-<state>.png` })` for each flow alongside `notes.md` recording the port, commit (`git rev-parse --short HEAD`), data directory, and observations. Stop the server (run Section 6 first if working on a copy of a personal instance's data), remove both temporary directories, and verify `find "$REAL" -newer "$MARKER"` prints nothing.
 
-## 6. Keep takes recorded on a test app
+## 6. Preserve takes recorded on a test copy
 
-A test app on a copy of a personal instance's data holds the takes its owner records there and nowhere else. Run each step that touches the instance on the instance's host. Before stopping it:
+If a test app ran against a copy of a personal instance's data and recorded new takes, run every command targeting the personal instance on the instance's host before stopping the test app:
 
-1. List the recordings on both apps with `GET /api/v1/sessions` (follow `next_cursor` to the end) and the practice records with `GET /api/v1/practice-records`. Compare their `id`s with the same lists from the instance. If the copy has none that the instance lacks, stop it.
-2. Export a backup of the instance first (`GET /api/v1/backup`), on its host, into a new folder `~/.local/share/vocal-analyzer-backups/<date>-<topic>/`.
-3. Export the test app's backup the same way: `GET http://127.0.0.1:$PORT/api/v1/backup`, then copy it into that folder on the instance's host.
-4. Dry-run its restore into the instance, on its host. `dry_run` is a query parameter; sent as a form field it is ignored and the restore runs for real. A write needs a same-origin `Origin` header, plus `X-Vocal-Auth` with `VOCAL_WEB_SECRET` if the instance sets a non-empty one (`$INSTANCE` is its origin):
+1. Compare `GET /api/v1/sessions` (following `next_cursor`) and `GET /api/v1/practice-records` IDs between the test copy and the personal instance; if the copy adds nothing new, stop here.
+2. Export a backup of the personal instance (`GET /api/v1/backup`) into `~/.local/share/vocal-analyzer-backups/<date>-<topic>/`.
+3. Export a backup of the test app (`GET http://127.0.0.1:$PORT/api/v1/backup`) and copy it into the same folder on the instance's host.
+4. Dry-run the restore into the personal instance (`dry_run` must be a query parameter; pass same-origin `Origin` and `X-Vocal-Auth` when `VOCAL_WEB_SECRET` is set):
    ```sh
    curl -X POST -H "Origin: $INSTANCE" -H "X-Vocal-Auth: $VOCAL_WEB_SECRET" \
      -F file=@test.vab "$INSTANCE/api/v1/backup/restore?dry_run=true"
    ```
-   The answer reads `"dry_run": true`; `false` means it restored.
-5. Restore for real (the same call without `?dry_run=true`) only if the dry run's `replaced` list is empty. Otherwise ask the owner, because a restore replaces their preferences and scalar settings with the backup's.
-6. A re-analysis done in the copy comes across as a second recording of the same audio.
-7. Report what came across: the `added` counts, and each new recording's label and time.
+   Confirm the response includes `"dry_run": true`.
+5. Run the real restore (omit `?dry_run=true`) only if the dry run's `replaced` list is empty; otherwise ask the owner, because restoring replaces settings and preferences.
+6. Note that a re-analysis in the copy imports as a second recording of the same audio.
+7. Report the `added` counts and each imported recording's label and timestamp.
