@@ -19,10 +19,13 @@ const ANALYSIS_WINDOW_S: f64 = 0.050;
 const HALF_WINDOW_SAMPLES: usize = 400;
 const FULL_WINDOW_SAMPLES: usize = 2 * HALF_WINDOW_SAMPLES;
 const BUFFER_DURATION_S: f64 = 0.250;
+/// Chunk cap per ring append so oversized packets drain every 10 ms frame before eviction.
+const MAX_CHUNK_SAMPLES: usize = 1_600;
 
-/// Jackknife block configuration: up to 16 blocks of 25 voiced frames (0.25 s each = 4.0 s).
-const MAX_JACKKNIFE_BLOCKS: usize = 16;
-const BLOCK_FRAMES: usize = 25;
+/// Jackknife block configuration: up to 16 completed 50-frame blocks (0.5 s each = 8.0 s,
+/// covering ~89% of the 2.5 s half-life tail) plus 1 active block.
+const MAX_JACKKNIFE_BLOCKS: usize = 17;
+const BLOCK_FRAMES: usize = 50;
 const MIN_JACKKNIFE_BLOCKS: usize = 3;
 
 /// Settings for [`StreamingResonanceScaleAccumulator`].
@@ -177,10 +180,6 @@ impl StreamingResonanceScaleAccumulator {
             self.record_silence(packet_duration_s);
             return Ok(());
         }
-        let timestamp_s = self.samples_seen as f64 / f64::from(self.sample_rate_hz);
-        self.samples_seen += samples_16k.len() as u64;
-        self.buffer.append(samples_16k, timestamp_s)?;
-
         let valid_f0 = f0_hz.filter(|f| f.is_finite() && *f > 0.0);
         if valid_f0.is_none() {
             self.record_silence(packet_duration_s);
@@ -189,29 +188,32 @@ impl StreamingResonanceScaleAccumulator {
         }
 
         let hop = self.scheduler.hop_samples();
-        let positions = self
-            .scheduler
-            .accept(samples_16k.len() as u64, timestamp_s)?;
-        let Some(f0) = valid_f0 else {
-            return Ok(());
-        };
-
         let rate = f64::from(self.sample_rate_hz);
-        for position in positions {
-            let end_sample = (position.sample_index + hop).min(self.buffer.total_samples_written());
-            let raw = self
-                .buffer
-                .window_ending_at(end_sample, ANALYSIS_WINDOW_S)?;
-            if raw.len() < FULL_WINDOW_SAMPLES {
-                continue;
-            }
-            let widened: Vec<f64> = raw.into_iter().map(f64::from).collect();
-            let center = widened.len() / 2;
-            let Some(frame) = extract_harmonic_frame(&widened, rate, center, f0) else {
+        for chunk in samples_16k.chunks(MAX_CHUNK_SAMPLES) {
+            let timestamp_s = self.samples_seen as f64 / rate;
+            self.samples_seen += chunk.len() as u64;
+            self.buffer.append(chunk, timestamp_s)?;
+            let positions = self.scheduler.accept(chunk.len() as u64, timestamp_s)?;
+            let Some(f0) = valid_f0 else {
                 continue;
             };
-            let (costs, best) = single_frame_costs(&frame, &self.templates);
-            self.fold_frame(&costs, &best);
+            for position in positions {
+                let end_sample =
+                    (position.sample_index + hop).min(self.buffer.total_samples_written());
+                let raw = self
+                    .buffer
+                    .window_ending_at(end_sample, ANALYSIS_WINDOW_S)?;
+                if raw.len() < FULL_WINDOW_SAMPLES {
+                    continue;
+                }
+                let widened: Vec<f64> = raw.into_iter().map(f64::from).collect();
+                let center = widened.len() / 2;
+                let Some(frame) = extract_harmonic_frame(&widened, rate, center, f0) else {
+                    continue;
+                };
+                let (costs, best) = single_frame_costs(&frame, &self.templates);
+                self.fold_frame(&costs, &best);
+            }
         }
         Ok(())
     }
@@ -273,7 +275,6 @@ impl StreamingResonanceScaleAccumulator {
         if completed < MIN_JACKKNIFE_BLOCKS {
             return None;
         }
-        let mut sum = [0.0f64; NUM_SHIFTS];
         let mut indices = [0usize; MAX_JACKKNIFE_BLOCKS];
         let mut count = 0usize;
         for b in 0..self.block_count {
@@ -282,9 +283,6 @@ impl StreamingResonanceScaleAccumulator {
             }
             indices[count] = b;
             count += 1;
-            for (dst, &val) in sum.iter_mut().zip(self.blocks[b].iter()) {
-                *dst += val;
-            }
         }
         if count < MIN_JACKKNIFE_BLOCKS {
             return None;
@@ -294,8 +292,8 @@ impl StreamingResonanceScaleAccumulator {
         for i in 0..count {
             let b = indices[i];
             let mut leave_out = [0.0f64; NUM_SHIFTS];
-            for s in 0..NUM_SHIFTS {
-                leave_out[s] = sum[s] - self.blocks[b][s];
+            for (s, dst) in leave_out.iter_mut().enumerate() {
+                *dst = (self.weighted_costs[s] - self.blocks[b][s]).max(0.0);
             }
             let th = estimate_shift(&leave_out);
             thetas[i] = th;

@@ -76,6 +76,7 @@ pub struct StreamingAnalyzer {
     sibilants: StreamingSibilantAccumulator,
     resonance: Option<(StreamingDecimator, StreamingResonanceAccumulator)>,
     resonance_scale: Option<ResonanceScaleRunner>,
+    resonance_scale_fed_samples: u64,
     caches: Caches,
 }
 
@@ -123,6 +124,7 @@ impl StreamingAnalyzer {
             sibilants: StreamingSibilantAccumulator::new(rate, config.rolling_window_s)?,
             resonance,
             resonance_scale,
+            resonance_scale_fed_samples: 0,
             config,
             caches: Caches::default(),
         })
@@ -188,20 +190,31 @@ impl StreamingAnalyzer {
                 clipping_fraction: levels.clipping_fraction,
                 is_silence: levels.is_silence,
             };
-            let pitch = self.estimate_pitch_if_enabled(end_sample)?;
+            let pitch_for_output =
+                self.config.enabled("pitch") || self.config.enabled("rolling_pitch");
+            let pitch = if pitch_for_output || self.resonance_scale.is_some() {
+                Some(self.estimate_pitch_internal(end_sample)?)
+            } else {
+                None
+            };
+            let output_pitch = if pitch_for_output {
+                pitch.as_ref()
+            } else {
+                None
+            };
             let frame = FrameMetrics::from_levels_and_pitch(
                 position.timestamp_s,
                 self.config.packet_duration_s,
                 &levels,
-                pitch.as_ref(),
+                output_pitch,
             );
             self.voicing_gate
                 .observe(levels.rms, frame.voiced, end_sample);
-            let rolling = self.rolling_metrics_if_enabled(position.timestamp_s, pitch.as_ref())?;
-            let sibilants = self.sibilants_if_enabled(end_sample, pitch.as_ref())?;
+            let rolling = self.rolling_metrics_if_enabled(position.timestamp_s, output_pitch)?;
+            let sibilants = self.sibilants_if_enabled(end_sample, output_pitch)?;
             let quality = self.quality_if_enabled(end_sample)?;
             let resonance = self.resonance_if_enabled(&frame_samples)?;
-            let resonance_scale = self.step_resonance_scale(end_sample, &frame_samples, &frame)?;
+            let resonance_scale = self.step_resonance_scale(end_sample, pitch.as_ref())?;
             let exercise = self.exercise_score(position.timestamp_s, &frame, resonance.as_ref());
             let analysis_latency_ms = python_round(clock() - frame_started, 3);
             if analysis_latency_ms < 0.0 {
@@ -246,13 +259,10 @@ impl StreamingAnalyzer {
         estimate_f0(window, self.config.sample_rate_hz, &options)
     }
 
-    fn estimate_pitch_if_enabled(
+    fn estimate_pitch_internal(
         &mut self,
         end_sample: u64,
-    ) -> Result<Option<PitchEstimate>, InvalidArgument> {
-        if !self.config.enabled("pitch") && !self.config.enabled("rolling_pitch") {
-            return Ok(None);
-        }
+    ) -> Result<PitchEstimate, InvalidArgument> {
         let rate = self.config.sample_rate_hz;
         let packet_duration_s = self.config.packet_duration_s;
         let window = widen(&self.buffer.window_ending_at(end_sample, PITCH_WINDOW_S)?);
@@ -352,7 +362,7 @@ impl StreamingAnalyzer {
                 self.pitch_trusted_f0s.clear();
             }
         }
-        Ok(Some(estimate))
+        Ok(estimate)
     }
 
     fn rolling_metrics_if_enabled(
@@ -427,24 +437,22 @@ impl StreamingAnalyzer {
     fn step_resonance_scale(
         &mut self,
         end_sample: u64,
-        hop: &[f32],
-        frame: &FrameMetrics,
+        pitch: Option<&PitchEstimate>,
     ) -> Result<Option<RealtimeResonanceScaleEstimate>, InvalidArgument> {
-        let f0 = if self.resonance_scale.is_none() {
+        if self.resonance_scale.is_none() {
             return Ok(None);
-        } else if self.config.enabled("pitch") || self.config.enabled("rolling_pitch") {
-            (frame.voiced && !frame.reasons.contains(&"pitch_ambiguous"))
-                .then_some(frame.f0_hz)
-                .flatten()
-        } else {
-            let win = widen(&self.buffer.window_ending_at(end_sample, PITCH_WINDOW_S)?);
-            let est = self.free_estimate(&win, self.voicing_gate.min_voiced_rms(), None)?;
-            est.voiced.then_some(est.f0_hz).flatten()
-        };
+        }
+        let f0 = pitch
+            .filter(|p| p.voiced && !p.prior_override)
+            .and_then(|p| p.f0_hz);
+        let fresh = self
+            .buffer
+            .samples_range(self.resonance_scale_fed_samples, end_sample);
+        self.resonance_scale_fed_samples = end_sample;
         let dt = self.config.packet_duration_s;
         self.resonance_scale
             .as_mut()
-            .map(|r| r.step(&widen(hop), f0, dt))
+            .map(|r| r.step(&widen(&fresh), f0, dt))
             .transpose()
     }
 

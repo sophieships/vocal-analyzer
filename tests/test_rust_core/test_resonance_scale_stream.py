@@ -134,3 +134,56 @@ def test_streaming_resonance_scale_is_bit_identical_in_wasm_and_frees_cleanly(
     none = {"allocations": 0, "allocated_bytes": 0}
     for key in ("before", "after_1", "after_100"):
         assert {name: report[key][name] for name in none} == none, key
+
+
+def test_streaming_resonance_scale_handles_128_sample_chunks_and_pitch_disabled() -> None:
+    sound = parselmouth.Sound(str(SAMPLE_WAV))
+    rate = round(sound.sampling_frequency)
+    samples = np.asarray(sound.values, dtype=np.float32).mean(axis=0)[: rate * 4]
+    cfg_pitch = RealtimeConfig(
+        sample_rate_hz=rate,
+        enabled_metrics=("levels", "pitch", "resonance_scale"),
+    )
+    cfg_no_pitch = RealtimeConfig(
+        sample_rate_hz=rate,
+        enabled_metrics=("levels", "resonance_scale"),
+    )
+    a_hop = vocal_analyzer_core.StreamingAnalyzer(
+        json.dumps(cfg_pitch.to_dict()), clock=lambda: 0.0
+    )
+    a_128 = vocal_analyzer_core.StreamingAnalyzer(
+        json.dumps(cfg_pitch.to_dict()), clock=lambda: 0.0
+    )
+    a_nopitch = vocal_analyzer_core.StreamingAnalyzer(
+        json.dumps(cfg_no_pitch.to_dict()), clock=lambda: 0.0
+    )
+
+    hop = round(rate * 0.020)
+    scales_hop: list[float] = []
+    scales_nopitch: list[float] = []
+    for i in range(0, len(samples) - hop + 1, hop):
+        chunk = samples[i : i + hop]
+        for item in json.loads(
+            a_hop.accept_samples(chunk, sample_rate_hz=rate, timestamp_s=i / rate)
+        ):
+            if item["resonance_scale"]["scale"] is not None:
+                scales_hop.append(item["resonance_scale"]["scale"])
+        for item in json.loads(
+            a_nopitch.accept_samples(chunk, sample_rate_hz=rate, timestamp_s=i / rate)
+        ):
+            assert item["frame"]["f0_hz"] is None
+            if item["resonance_scale"]["scale"] is not None:
+                scales_nopitch.append(item["resonance_scale"]["scale"])
+
+    scales_128: list[float] = []
+    for i in range(0, len(samples) - 128 + 1, 128):
+        chunk = samples[i : i + 128]
+        for item in json.loads(
+            a_128.accept_samples(chunk, sample_rate_hz=rate, timestamp_s=i / rate)
+        ):
+            if item["resonance_scale"]["scale"] is not None:
+                scales_128.append(item["resonance_scale"]["scale"])
+
+    assert scales_hop and scales_128 and scales_nopitch
+    assert scales_nopitch == scales_hop
+    assert abs(scales_128[-1] - scales_hop[-1]) < 0.01
