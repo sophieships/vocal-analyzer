@@ -146,6 +146,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
     pitchView: pitchView,
     centerView: centerView,
     dispView: dispShown,
+    resonanceScale: packet.resonance_scale ?? null,
     level: L.levelFraction(frame.rms_dbfs ?? null),
   };
   state.levels.push(state.live.level);

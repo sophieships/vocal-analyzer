@@ -47,6 +47,7 @@ const PRACTICE_METRICS: NonNullable<Contracts['RealtimeConfig']['enabled_metrics
   'levels',
   'pitch',
   'resonance',
+  'resonance_scale',
 ];
 
 // One take: its machine and client, the take writer its startup opens, and its recap once shown.
@@ -256,6 +257,9 @@ function takeCallbacks(surface: PracticeSurface, take: Take): RealtimeCallbacks 
     onPacket: (packet) => {
       dispatch({ type: 'packet' });
       handlePacket(surface, packet);
+    },
+    onPcm: (samples, sampleRateHz) => {
+      registry.call('onPcm', samples, sampleRateHz, surface.state);
     },
     onStarted: () => dispatch({ type: 'started', heard: take.client.captureClock.now() > 0 }),
     onInterrupted: (interruption) => dispatch({ type: 'interrupted', interruption }),

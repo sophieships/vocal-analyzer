@@ -53,6 +53,7 @@ export interface PracticeModule {
   /** Before the take context is made, so its fields are frozen with it and the take log stores them. */
   takeContext?(state: PracticeState): ModuleTakeFields;
   onTakeStart?(ctx: Take, state: PracticeState): void;
+  onPcm?(samples: Float32Array, sampleRateHz: number, state: PracticeState): void;
   onPacket?(
     score: Contracts['RealtimePacket']['exercise'],
     gated: boolean,

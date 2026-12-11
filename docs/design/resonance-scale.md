@@ -1,7 +1,8 @@
 # Resonance scale
 
 `resonance_scale` is a second resonance estimate beside formant dispersion, which stays
-the canonical resonance field. No page shows it.
+the canonical resonance field. Practice's Take settings panel shows the streaming live
+connected-speech scale; saved report, history, and Compare pages do not show it yet.
 
 ## Estimator
 

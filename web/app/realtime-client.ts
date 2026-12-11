@@ -26,6 +26,7 @@ export interface Interruption {
 }
 export interface RealtimeCallbacks {
   onPacket?(packet: Contracts['RealtimePacket']): void;
+  onPcm?(samples: Float32Array, sampleRateHz: number): void;
   onStarted?(config: Contracts['RealtimeConfig']): void;
   // `interruption` says why capture ended early when the take was saved after an
   // interruption rather than a Stop.
@@ -296,7 +297,9 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       const frames = Math.min(data.buffer.byteLength / 4, maxFrames - receivedFrames);
       const kept =
         frames * 4 === data.buffer.byteLength ? data.buffer : data.buffer.slice(0, frames * 4);
-      take?.append(pcm16(new Float32Array(kept)).buffer);
+      const floatSamples = new Float32Array(kept);
+      take?.append(pcm16(floatSamples).buffer);
+      callbacks.onPcm?.(floatSamples, sampleRate);
       capture.sendAudio(kept);
       receivedFrames += frames;
       expectedSequence++;

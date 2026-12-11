@@ -46,6 +46,7 @@ import hmac
 import ipaddress
 import logging
 import os
+import re
 from collections.abc import Awaitable, Callable, Iterable
 from typing import TYPE_CHECKING, Final
 from urllib.parse import urlsplit
@@ -73,6 +74,30 @@ AUTH_HEADER: Final[str] = "X-Vocal-Auth"
 API_PATH_PREFIX: Final[str] = "/api/"
 MUTATING_METHODS: Final[frozenset[str]] = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 ALLOWED_HOSTS_ENV_VAR: Final[str] = "VOCAL_ALLOWED_HOSTS"
+_CSP_AUTHORITY = re.compile(r"[a-zA-Z0-9.-]+(?::[0-9]+)?")
+_SERVED_CSP = (
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+    "media-src 'self' blob:; font-src 'self'; object-src 'none'; "
+    "base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
+)
+
+
+def set_security_headers(request: Request, response: Response, realtime_ws_path: str) -> None:
+    """Attach the installed app's CSP, Referrer-Policy, and Permissions-Policy headers."""
+    if "Content-Security-Policy" not in response.headers:
+        # Only insert an authority valid in a CSP host source.
+        # IPv6 literals use 'self' because CSP host sources cannot express them.
+        authority = request.headers.get("host", "")
+        connect = "connect-src 'self'"
+        if _CSP_AUTHORITY.fullmatch(authority):
+            scheme = "wss" if request.scope.get("scheme") == "https" else "ws"
+            connect += f" {scheme}://{authority}/api/v1{realtime_ws_path}"
+        response.headers["Content-Security-Policy"] = f"{_SERVED_CSP}; {connect}"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+
+
 PUBLISHED_HOST_ENV_VAR: Final[str] = "VOCAL_PUBLISHED_HOST"
 LOOPBACK_HOST_NAMES: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
 WILDCARD_BIND_ADDRESSES: Final[frozenset[str]] = frozenset({"", "0.0.0.0", "::"})

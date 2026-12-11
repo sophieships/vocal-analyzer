@@ -43,12 +43,12 @@ def test_start_sends_the_full_exercise_definition_and_holds_the_take(flow) -> No
     assert picked["exercise"]["id"] == "phrase-read"
     assert picked["exercise"]["targets"], "the definition's target contour must travel"
     assert picked["finalize"] == {"mode": "hold", "label": "Phrase, read a line"}
-    assert picked["metrics"] == ["levels", "pitch", "resonance"]
+    assert picked["metrics"] == ["levels", "pitch", "resonance", "resonance_scale"]
 
     free = flow["start_request_for_free_practice"]
     assert free["hasExercise"] is False
     assert free["finalize"] == {"mode": "hold", "label": "Free practice"}
-    assert free["metrics"] == ["levels", "pitch", "resonance"]
+    assert free["metrics"] == ["levels", "pitch", "resonance", "resonance_scale"]
 
 
 def test_start_is_single_shot_and_locks_the_controls_through_startup(flow) -> None:
