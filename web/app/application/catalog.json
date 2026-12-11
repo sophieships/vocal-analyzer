@@ -292,6 +292,7 @@
     "pitch_expressiveness": "/docs/pitch#expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
     "resonance_f1_f3": "/docs/resonance#resonance-f1f3",
+    "resonance_scale": "/docs/resonance#resonance-scale",
     "sample_rate": "/docs/recording#accepted-files",
     "shimmer_local": "/docs/quality#jitter-shimmer",
     "sibilant_cog": "/docs/spectral#sibilant-cog",
