@@ -48,6 +48,14 @@ interface CoreExports {
   snapshot_accept_samples(handle: number): number;
   snapshot_output_ptr(handle: number): number;
   snapshot_output_len(handle: number): number;
+  prob_pitch_new(sampleRateHz: number, lagFrames: number): number;
+  prob_pitch_free(handle: number): void;
+  prob_pitch_pcm_input(handle: number, length: number): number;
+  prob_pitch_push(handle: number): number;
+  prob_pitch_flush(handle: number): number;
+  prob_pitch_reset(handle: number): void;
+  prob_pitch_output_ptr(handle: number): number;
+  prob_pitch_output_len(handle: number): number;
 }
 
 const EXPORTED_FUNCTIONS = [
@@ -80,6 +88,14 @@ const EXPORTED_FUNCTIONS = [
   'snapshot_accept_samples',
   'snapshot_output_ptr',
   'snapshot_output_len',
+  'prob_pitch_new',
+  'prob_pitch_free',
+  'prob_pitch_pcm_input',
+  'prob_pitch_push',
+  'prob_pitch_flush',
+  'prob_pitch_reset',
+  'prob_pitch_output_ptr',
+  'prob_pitch_output_len',
 ] as const;
 
 /** Streaming anti-alias decimator; see `rust/crates/vocal-core/src/resampling.rs`. */
@@ -113,6 +129,14 @@ export interface SnapshotSession {
   free(): void;
 }
 
+/** Streaming fixed-lag probabilistic pitch smoother; see `rust/crates/vocal-core/src/prob_pitch_stream.rs`. */
+interface ProbPitchSmoother {
+  pushSamples(samples: Float64Array | Float32Array): string;
+  flush(): string;
+  reset(): void;
+  free(): void;
+}
+
 export interface VocalCore {
   /** Throws a `RangeError` with the core's message for an invalid configuration. */
   createDecimator(sourceRateHz: number, targetRateHz: number, numTaps: number): Decimator;
@@ -120,6 +144,8 @@ export interface VocalCore {
   createLiveSession(configJson: string): LiveSession;
   /** Throws a `RangeError` with the core's message when sample rate is below 16 kHz. */
   createSnapshotSession(sourceRateHz: number): SnapshotSession;
+  /** Throws a `RangeError` with the core's message for invalid rate/lag parameters. */
+  createProbPitchSmoother(sampleRateHz: number, lagFrames?: number): ProbPitchSmoother;
   /** The module's linear memory in bytes, which only grows. */
   memoryBytes(): number;
   /** The heap allocations not yet freed: their number and their bytes. */
@@ -185,6 +211,13 @@ export async function loadVocalCore(
         throw new RangeError(lastError(core));
       }
       return new WasmSnapshotSession(core, handle);
+    },
+    createProbPitchSmoother(sampleRateHz, lagFrames = 10) {
+      const handle = core.prob_pitch_new(sampleRateHz, lagFrames) >>> 0;
+      if (handle === 0) {
+        throw new RangeError(lastError(core));
+      }
+      return new WasmProbPitchSmoother(core, handle);
     },
     memoryBytes() {
       return core.memory.buffer.byteLength;
@@ -363,6 +396,62 @@ class WasmSnapshotSession implements SnapshotSession {
   #live(): number {
     if (this.#handle === 0) {
       throw new Error('This snapshot session was freed.');
+    }
+    return this.#handle;
+  }
+}
+
+class WasmProbPitchSmoother implements ProbPitchSmoother {
+  readonly #core: CoreExports;
+  #handle: number;
+
+  constructor(core: CoreExports, handle: number) {
+    this.#core = core;
+    this.#handle = handle;
+  }
+
+  pushSamples(samples: Float64Array | Float32Array): string {
+    const handle = this.#live();
+    const input = this.#core.prob_pitch_pcm_input(handle, samples.length) >>> 0;
+    new Float64Array(this.#core.memory.buffer, input, samples.length).set(samples);
+    const failed = this.#core.prob_pitch_push(handle) !== 0;
+    const output = read(
+      this.#core,
+      this.#core.prob_pitch_output_ptr(handle),
+      this.#core.prob_pitch_output_len(handle)
+    );
+    if (failed) {
+      throw new Error(output);
+    }
+    return output;
+  }
+
+  flush(): string {
+    const handle = this.#live();
+    const failed = this.#core.prob_pitch_flush(handle) !== 0;
+    const output = read(
+      this.#core,
+      this.#core.prob_pitch_output_ptr(handle),
+      this.#core.prob_pitch_output_len(handle)
+    );
+    if (failed) {
+      throw new Error(output);
+    }
+    return output;
+  }
+
+  reset(): void {
+    this.#core.prob_pitch_reset(this.#live());
+  }
+
+  free(): void {
+    this.#core.prob_pitch_free(this.#live());
+    this.#handle = 0;
+  }
+
+  #live(): number {
+    if (this.#handle === 0) {
+      throw new Error('This probabilistic pitch smoother was freed.');
     }
     return this.#handle;
   }

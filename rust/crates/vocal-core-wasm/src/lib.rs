@@ -16,6 +16,7 @@
 mod allocations;
 #[cfg(target_family = "wasm")]
 mod analyzer;
+mod prob_pitch;
 mod snapshot;
 
 use std::sync::{Mutex, PoisonError};
