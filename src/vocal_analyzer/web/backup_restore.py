@@ -262,12 +262,24 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
         for row in _speaker_rows(settings, "speaker-embeddings")
     }
     deleted = {job_id for job_id, _at in deleted_jobs.read_rows(store.db_path)}
+    available: set[str] = set()
     for item in recordings:
-        if store.get(item.job.id) is not None or item.job.id in deleted:
-            plan.skipped["sessions" if item.job.status == "done" else "unfinished_analyses"] += 1
+        job = item.job
+        local = store.get(job.id)
+        if (
+            job.status == "done"
+            and job.id not in deleted
+            and (
+                local is None
+                or (local.created_at == job.created_at and store.has_saved_session(job.id))
+            )
+        ):
+            available.add(job.id)
+        if local is not None or job.id in deleted:
+            plan.skipped["sessions" if job.status == "done" else "unfinished_analyses"] += 1
             continue
-        if item.job.status == "done" and item.job.id in speakers:
-            item.speaker = _speaker(speakers[item.job.id], f"session {item.job.id}")
+        if job.status == "done" and job.id in speakers:
+            item.speaker = _speaker(speakers[job.id], f"session {job.id}")
         plan.recordings.append(item)
     records = []
     for key, value in settings.items():
@@ -304,8 +316,10 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
         )
     old = load_preferences().to_dict()
     # Only the sections the backup carries replace this app's.
-    incoming = {item.job.id for item in plan.recordings if item.job.status == "done"}
-    backup_prefs = restored_preferences({**old, **manifest["preferences"]}, store, incoming)
+    offered = manifest["preferences"]
+    backup_prefs = restored_preferences(
+        {**old, **offered}, store, available if "reference_recordings" in offered else None
+    )
     new = backup_prefs.to_dict()
     plan.replaced = [
         f"preferences.{key}" for key in new if key != "schema_version" and new[key] != old[key]

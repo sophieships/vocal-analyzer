@@ -25,16 +25,20 @@ export interface RestoreSummary {
   skipped: Counts;
   replaced: string[];
 }
-/** Never restore a link to a skipped or since-deleted recording. */
+/** Backup links must identify the same take. Undo checks the surviving local sessions. */
 export async function restoredPreferences(
   tx: StoreTransaction,
   value: Preferences,
-  incoming = new Set<string>()
+  incoming = new Set<string>(),
+  archived?: LegacySessionRow[]
 ): Promise<Preferences> {
   if (!value.reference_recordings) return value;
   const references = { ...value.reference_recordings };
   for (const [goal, id] of Object.entries(references)) {
-    if (!incoming.has(id) && !(await request(tx.objectStore('sessions').get(id))))
+    if (incoming.has(id)) continue;
+    const local = await request(tx.objectStore('sessions').get(id));
+    const saved = archived?.find((row) => row.session.id === id);
+    if (!local || (archived && (!saved || saved.session.timestamp !== local.session.timestamp)))
       delete references[goal];
   }
   return { ...value, reference_recordings: references };
@@ -138,7 +142,8 @@ export async function plan(tx: StoreTransaction, manifest: Manifest, duplicates:
   const incoming = await restoredPreferences(
     tx,
     manifest.preferences,
-    new Set(accepted.map((row) => row.session.id))
+    new Set(accepted.map((row) => row.session.id)),
+    manifest.sessions
   );
   const sections = Object.keys(incoming).filter(
     (section) =>
