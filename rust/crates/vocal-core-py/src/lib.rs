@@ -131,6 +131,9 @@ fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(decode_mp3, module)?)?;
     module.add_function(wrap_pyfunction!(extract_cpps, module)?)?;
     module.add_class::<StreamingDecimator>()?;
+    module.add_function(wrap_pyfunction!(saved::preprocess, module)?)?;
+    module.add_function(wrap_pyfunction!(saved::score_ceiling, module)?)?;
+    module.add_function(wrap_pyfunction!(saved::saved_measure, module)?)?;
     module.add_function(wrap_pyfunction!(saved::burg_formants, module)?)?;
     module.add_function(wrap_pyfunction!(saved::resonance_scale_batch, module)?)?;
     acoustics::register(module)?;

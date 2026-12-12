@@ -11,7 +11,7 @@
  */
 
 import { EXPORTED_FUNCTIONS, encoder, lastError, optional, read, write } from './abi.ts';
-import type { CoreExports } from './abi.ts';
+import type { CoreExports, Measurement } from './abi.ts';
 import {
   WasmDecimator,
   WasmLiveSession,
@@ -82,6 +82,16 @@ interface SibilantBand {
 }
 
 export interface VocalCore {
+  /** Empty output means the validated source can be reused at its original rate. */
+  preprocessSavedAudio(pcm: Mono, rate: number, enabled: boolean, min?: number): Float64Array;
+  scoreCeiling(
+    samples: Mono,
+    rate: number,
+    ceiling: number,
+    count: number,
+    times: Float64Array
+  ): Float64Array;
+  savedMeasure(name: Measurement, x: Mono, y: Mono, args: Mono): Float64Array;
   /** Packed rows of time_s, F1–F5 and BW1–BW5 in Hz. Missing pairs are zero. */
   burgFormants(
     samples: Mono,
@@ -218,15 +228,29 @@ export async function loadVocalCore(
       core.profile_free();
     }
   }
+  function saved(samples: Mono, begin: (h: number) => number) {
+    const h = core.saved_new();
+    try {
+      return runSaved(core, h, samples, begin(h));
+    } finally {
+      core.saved_free(h);
+    }
+  }
   return {
-    burgFormants(samples, sampleRate, maxFormantHz = 5500, maxNumFormants = 5) {
-      const h = core.saved_new();
-      try {
-        const ok = core.burg_begin(h, samples.length, sampleRate, maxFormantHz, maxNumFormants);
-        return runSaved(core, h, samples, ok);
-      } finally {
-        core.saved_free(h);
-      }
+    savedMeasure(name, x, y, args) {
+      return batch(core, [x, y, args], core.batch_pitch_len, core[`saved_${name}`]);
+    },
+    preprocessSavedAudio(pcm, rate, enabled, min = 1) {
+      return saved(pcm, (h) => core.audio_begin(h, pcm.length, rate, enabled, min));
+    },
+    scoreCeiling(pcm, rate, ceiling, count, times) {
+      return saved(pcm, (h) => {
+        savedInput(core, h, times.length).set(times);
+        return core.score_begin(h, pcm.length, rate, ceiling, count);
+      });
+    },
+    burgFormants(pcm, rate, ceiling = 5500, count = 5) {
+      return saved(pcm, (h) => core.burg_begin(h, pcm.length, rate, ceiling, count));
     },
     resonanceScaleBatch(samples, sampleRate, pitchTimesS, pitchF0Hz) {
       const n = pitchTimesS.length;
@@ -403,7 +427,7 @@ function output(core: CoreExports, handle: number, length: number): Float64Array
 
 function batch(
   core: CoreExports,
-  inputs: Float64Array[],
+  inputs: Mono[],
   size: number | ((handle: number) => number),
   run: (handle: number) => number
 ): Float64Array {

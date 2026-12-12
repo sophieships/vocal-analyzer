@@ -357,10 +357,11 @@ def test_preprocess_audio_downsamples_high_sample_rate() -> None:
     assert int(result.sampling_frequency) == PREPROCESS_TARGET_HZ
 
 
-def test_preprocess_audio_skips_when_at_target() -> None:
+@pytest.mark.parametrize("rate", [16_000, 16_000.25])
+def test_preprocess_audio_skips_when_rounded_rate_is_at_target(rate: float) -> None:
     sound = parselmouth.Sound(
         np.sin(np.linspace(0, 2 * np.pi * 200, 16_000)),
-        sampling_frequency=16_000,
+        sampling_frequency=rate,
     )
 
     result = preprocess_audio(sound)

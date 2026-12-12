@@ -6,13 +6,12 @@ import pytest
 from tests.test_engine.formant_helpers import (
     _COARSE_CANDIDATE_COUNT,
     _NarrowBandFormant,
+    _score_formant_track,
 )
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
-    CORRIDOR_COARSE_STRIDE,
     _select_formant_analysis_corridor,
 )
-from vocal_analyzer.engine.formant_scoring import _score_formant_track
 
 
 class _UnimodalCeilingSound:
@@ -209,10 +208,7 @@ def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
     """If every coarse (even-index) ceiling fails, the rescue pass still finds
     a valid un-sampled ceiling instead of giving up — preserving the exhaustive
     sweep's contract — and no ceiling is Burg-analyzed twice."""
-    coarse_ceilings = {
-        float(CORRIDOR_CEILINGS_HZ[i])
-        for i in range(0, len(CORRIDOR_CEILINGS_HZ), CORRIDOR_COARSE_STRIDE)
-    }
+    coarse_ceilings = set(CORRIDOR_CEILINGS_HZ[::2])
 
     class _CoarseFailingSound:
         def __init__(self) -> None:

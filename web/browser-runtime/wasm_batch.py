@@ -9,12 +9,17 @@ import numpy as np
 
 
 def _call(method: str, *args: Any) -> Any:
-    from pyodide.ffi import JsProxy, jsnull, to_js
+    from pyodide.ffi import JsException, JsProxy, jsnull, to_js
 
     # Resolve on each call so the module cache never retains a finished job.
     from __main__ import _saved_core
 
-    result = getattr(_saved_core, method)(*(to_js(arg) for arg in args))
+    try:
+        result = getattr(_saved_core, method)(*(to_js(arg) for arg in args))
+    except JsException as error:
+        if error.name != "RangeError":
+            raise
+        raise ValueError(error.message) from error
 
     def native(value: Any) -> Any:
         if isinstance(value, dict):
@@ -69,3 +74,15 @@ def sibilant_batch(*args):
 
 def resonance_scale_batch(*args):
     return _call("resonanceScaleBatch", *args)
+
+
+def preprocess_saved_audio(*args):
+    return np.asarray(_call("preprocessSavedAudio", *args))
+
+
+def saved_measure(*args):
+    return np.asarray(_call("savedMeasure", *args))
+
+
+def score_ceiling(*args):
+    return np.asarray(_call("scoreCeiling", *args))

@@ -21,11 +21,15 @@ def test_browser_speaker_features_match_installed(rate):
             "-e",
             """
             import {speakerFeatures} from './web/app/worker/speaker-features';
+            import {loadVocalCore} from './web/vocal-core/vocal-core';
             import {readFileSync} from 'node:fs';
             const bytes = readFileSync(0);
             const pcm = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
-            const {features} = speakerFeatures(pcm, Number(process.argv[1]));
-            process.stdout.write(Buffer.from(features.buffer));
+            const wasm = readFileSync('web/vocal-core/vocal_core_wasm.wasm');
+            loadVocalCore(new WebAssembly.Module(wasm)).then(core => {
+              const {features} = speakerFeatures(core, pcm, Number(process.argv[1]));
+              process.stdout.write(Buffer.from(features.buffer));
+            });
             """,
             str(rate),
         ],

@@ -17,6 +17,7 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine import mp3_probe
+from vocal_analyzer.engine.saved import core
 from vocal_analyzer.models.results import AudioInfo
 
 logger = logging.getLogger(__name__)
@@ -273,8 +274,12 @@ def preprocess_audio(sound: parselmouth.Sound) -> parselmouth.Sound:
 
     Audio already at or below 16 kHz passes through unchanged — no upsampling.
     """
-    if sound.sampling_frequency > PREPROCESS_TARGET_HZ:
-        return sound.resample(PREPROCESS_TARGET_HZ, 50)
+    rate = round(sound.sampling_frequency)
+    if rate > PREPROCESS_TARGET_HZ:
+        # Subsecond clips also use this resampler outside recording validation.
+        channels = [core.preprocess_saved_audio(x, rate, True, 0.0) for x in sound.values]
+        samples = channels[0] if len(channels) == 1 else np.stack(channels)
+        return parselmouth.Sound(samples, PREPROCESS_TARGET_HZ, sound.xmin)
     return sound
 
 
@@ -292,17 +297,15 @@ def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
     duration = sound.get_total_duration()
     sample_rate = int(sound.sampling_frequency)
     num_channels = sound.n_channels
-    values = np.asarray(sound.values)
-
-    if values.size == 0:
-        raise UnusableAudioError("Recording is empty and cannot be analyzed.")
-    if not np.isfinite(values).all():
-        raise UnusableAudioError(
-            "Recording contains non-finite sample values and cannot be analyzed."
-        )
-
-    if duration < MIN_DURATION_SECONDS:
-        raise AudioTooShortError(too_short_message(duration, MIN_DURATION_SECONDS))
+    try:
+        for channel in sound.values:
+            core.preprocess_saved_audio(
+                channel, round(sound.sampling_frequency), False, MIN_DURATION_SECONDS
+            )
+    except ValueError as error:
+        if str(error) == "Recording is too short":
+            raise AudioTooShortError(too_short_message(duration, MIN_DURATION_SECONDS)) from error
+        raise UnusableAudioError(str(error)) from error
 
     try:
         mtime = os.path.getmtime(file_path)

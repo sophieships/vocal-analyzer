@@ -1,6 +1,7 @@
 use crate::value_error;
 use numpy::{AllowTypeChange, IntoPyArray, PyArray2, PyArrayLike1, PyArrayMethods};
 use pyo3::prelude::*;
+use vocal_core::saved::{formants::Score, measure, preprocess_saved_audio};
 
 type Input<'py> = PyArrayLike1<'py, f64, AllowTypeChange>;
 
@@ -22,13 +23,16 @@ pub fn burg_formants<'py>(
     max_formant_hz: u32,
     max_num_formants: usize,
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
-    let pcm = owned(&samples);
-    drop(samples);
-    let frames = py
-        .detach(move || {
-            vocal_core::burg::track(&pcm, sample_rate, max_formant_hz, max_num_formants)
-        })
-        .map_err(value_error)?;
+    let x = samples.as_array();
+    let mut plan =
+        vocal_core::burg::Plan::new(x.len(), sample_rate, max_formant_hz, max_num_formants)
+            .map_err(value_error)?;
+    let mut frames = Vec::new();
+    while let Some(range) = plan.input() {
+        let block = x.slice_axis(numpy::ndarray::Axis(0), range.into()).to_vec();
+        py.detach(|| plan.append(&block, &mut frames))
+            .map_err(value_error)?;
+    }
     let n = frames.len();
     frames.into_flattened().into_pyarray(py).reshape([n, 11])
 }
@@ -54,4 +58,51 @@ pub fn resonance_scale_batch<'py>(
         Estimate::Measured(fields) => Ok(fields.into_py_dict(py)?.into_any()),
         Estimate::Withheld(reason) => Ok(reason.into_pyobject(py)?.into_any()),
     }
+}
+
+#[pyfunction]
+pub fn saved_measure<'py>(
+    py: Python<'py>,
+    name: &str,
+    x: Input<'py>,
+    y: Input<'py>,
+    args: Input<'py>,
+) -> PyResult<Bound<'py, numpy::PyArray1<f64>>> {
+    let out = measure(name, x.as_slice()?, y.as_slice()?, args.as_slice()?);
+    Ok(out.map_err(value_error)?.into_pyarray(py))
+}
+
+#[pyfunction(name = "preprocess_saved_audio",signature=(samples,rate,enabled,minimum_s=1.0))]
+pub fn preprocess<'py>(
+    py: Python<'py>,
+    samples: Input<'py>,
+    rate: u32,
+    enabled: bool,
+    minimum_s: f64,
+) -> PyResult<Bound<'py, numpy::PyArray1<f64>>> {
+    let x = samples.as_slice()?;
+    let mut plan =
+        preprocess_saved_audio(x.len(), rate, enabled, minimum_s).map_err(value_error)?;
+    while let Some(range) = plan.input() {
+        plan.append(&x[range]).map_err(value_error)?;
+    }
+    Ok(plan.finish().map_err(value_error)?.into_pyarray(py))
+}
+
+#[pyfunction]
+pub fn score_ceiling<'py>(
+    py: Python<'py>,
+    samples: Input<'py>,
+    rate: u32,
+    ceiling: u32,
+    count: usize,
+    times: Input<'py>,
+) -> PyResult<Bound<'py, numpy::PyArray1<f64>>> {
+    let x = samples.as_slice()?;
+    let mut plan = Score::new(x.len(), rate, ceiling, count, owned(&times)).map_err(value_error)?;
+    while let Some(range) = plan.input() {
+        let block = x[range].to_vec();
+        py.detach(|| plan.append(&block)).map_err(value_error)?;
+    }
+    Ok(plan.finish().into_pyarray(py))
 }

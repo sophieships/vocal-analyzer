@@ -4,7 +4,27 @@
  * allocating and copy results before the next allocation.
  */
 
-export interface CoreExports {
+const measurements = [
+  'pitch_summary',
+  'clipping',
+  'levels',
+  'ceilings',
+  'corridor',
+  'medians',
+  'dispersion',
+  'vtl',
+  'nuclei',
+  'stable',
+  'merge',
+  'classify',
+  'aggregate',
+  'score',
+] as const;
+export type Measurement = (typeof measurements)[number];
+type Measurements = Record<`saved_${Measurement}`, (handle: number) => number>;
+export interface CoreExports extends Measurements {
+  audio_begin(h: number, total: number, rate: number, enabled: boolean, min: number): number;
+  score_begin(handle: number, total: number, rate: number, ceiling: number, count: number): number;
   readonly memory: WebAssembly.Memory;
   saved_new(): number;
   saved_input(handle: number, len: number): number;
@@ -95,6 +115,9 @@ export interface CoreExports {
 }
 
 export const EXPORTED_FUNCTIONS = [
+  ...measurements.map((name) => `saved_${name}` as const),
+  'audio_begin',
+  'score_begin',
   'saved_new',
   'saved_input',
   'saved_output',

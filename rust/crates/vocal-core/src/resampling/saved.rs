@@ -4,6 +4,7 @@ use crate::InvalidArgument;
 use crate::numeric::sinc;
 use std::ops::Range;
 
+const FFT_PADDING: usize = 4096;
 const BETA: f64 = 11.5;
 const CROSSINGS: f64 = 256.0;
 
@@ -64,6 +65,16 @@ impl SavedSignal {
         }
     }
 
+    pub fn plan_downsampling(&mut self) {
+        // Keep the full spectrum when it fits. For longer takes, budget smaller
+        // transforms to leave room for the growing output and one-second overlaps.
+        self.seconds = if self.total <= (1 << 22) - FFT_PADDING {
+            self.total.div_ceil(self.source)
+        } else {
+            (2_000_000 / self.source).saturating_sub(2).clamp(1, 32)
+        };
+    }
+
     // A second of overlap covers the longest window, pre-emphasis and FIR support.
     pub fn input(&self) -> Option<Range<usize>> {
         let start = self.next * self.source;
@@ -103,7 +114,59 @@ pub(crate) struct Block<'a> {
 }
 
 impl Block<'_> {
+    // Limit the anti-alias transition to the last frequency bin. Broader
+    // transitions change voicing in quiet passages with energy near 8 kHz.
+    pub fn downsample(
+        self,
+        output: &mut Vec<f64>,
+        signal: &SavedSignal,
+    ) -> Result<(), InvalidArgument> {
+        use crate::fft::{irfft, rfft};
+        let n = (self.pcm.len() + FFT_PADDING).next_power_of_two();
+        let whole = (signal.total + FFT_PADDING).next_power_of_two();
+        let edge = whole as f64 * self.target as f64 / (2. * self.source as f64);
+        let mut spectrum = rfft(self.pcm, n)?;
+        // A real-only last bin contributes half the bandwidth of a conjugate pair.
+        // Project the whole recording's passband onto each block, including the
+        // half bin at DC, so a shorter final block has the same cutoff.
+        let real_only = edge.fract() < 0.5;
+        if n == whole {
+            let count = edge as usize;
+            spectrum.truncate(count);
+            if real_only {
+                spectrum[count - 1].im = 0.;
+            }
+        } else {
+            let width = edge.floor() - if real_only { 1. } else { 0.5 };
+            let bins = width * n as f64 / whole as f64 + 0.5;
+            let index = bins as usize;
+            spectrum.truncate(index + 1);
+            let last = &mut spectrum[index];
+            last.re *= bins.fract();
+            last.im *= bins.fract();
+        }
+        let filtered = irfft(&spectrum, n)?;
+        let mut block = Block {
+            pcm: &filtered[..self.pcm.len()],
+            ..self
+        };
+        output.extend_from_slice(block.interpolate(
+            output.len()..block.end.min(signal.len),
+            1.,
+            48.,
+        ));
+        Ok(())
+    }
+
     pub fn window(&mut self, range: Range<usize>) -> &[f64] {
+        self.interpolate(
+            range,
+            (self.target as f64 / self.source as f64).min(1.),
+            CROSSINGS,
+        )
+    }
+
+    fn interpolate(&mut self, range: Range<usize>, cutoff: f64, crossings: f64) -> &[f64] {
         if self.source == self.target {
             let offset = (-self.origin / (2 * self.target)) as usize;
             return &self.pcm[range.start - offset..range.end - offset];
@@ -119,8 +182,7 @@ impl Block<'_> {
             let phase = pos.rem_euclid(2 * self.target);
             let taps = &mut self.phases[phase as usize / 2];
             if taps.is_empty() {
-                let cutoff = (self.target as f64 / self.source as f64).min(1.0);
-                *taps = kaiser_sinc(cutoff, phase as f64 / (2 * self.target) as f64, CROSSINGS);
+                *taps = kaiser_sinc(cutoff, phase as f64 / (2 * self.target) as f64, crossings);
             }
             let start = base + 1 - taps.len() as i64 / 2;
             let center = self.pcm[base.max(0) as usize];
