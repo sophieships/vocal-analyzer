@@ -14,7 +14,7 @@ import {
   openSettings,
   recordPlayback,
 } from './runtime/studio.mjs';
-import { restoreBackup, skipWithoutFileSystem } from './seed.mjs';
+import { restoreBackup, skipWithoutFileSystem, storedAudio } from './seed.mjs';
 
 // A stereo FLAC at 16 kHz exercises the browser decoder, downmix and conversion to
 // a mono float WAV. At 30 minutes that WAV still fits the 128 MiB backup limit.
@@ -39,27 +39,6 @@ function longSpeech() {
     file,
   ]);
   return file;
-}
-
-async function recording(page) {
-  const files = await page.evaluate(async () => {
-    const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(
-      'vocal-analyzer'
-    );
-    const audio = [];
-    for await (const handle of directory.values()) {
-      if (handle.kind !== 'file') continue;
-      const file = await handle.getFile();
-      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-      const sha256 = Array.from(new Uint8Array(digest), (b) =>
-        b.toString(16).padStart(2, '0')
-      ).join('');
-      audio.push({ bytes: file.size, sha256 });
-    }
-    return audio;
-  });
-  expect(files).toHaveLength(1);
-  return files[0];
 }
 
 for (const long of process.env.VOCAL_ANALYZER_RUN_LONG_SAVE === '1' ? [false, true] : [false]) {
@@ -97,7 +76,7 @@ for (const long of process.env.VOCAL_ANALYZER_RUN_LONG_SAVE === '1' ? [false, tr
       await page.reload();
       const hz = await analyze(page, source, long ? 600_000 : undefined);
       expectSpeechMedian(hz);
-      const saved = await recording(page);
+      const saved = await storedAudio(page);
       if (long) expect(saved.bytes).toBe(115_200_044);
       else
         expect(saved.sha256).toBe(createHash('sha256').update(readFileSync(source)).digest('hex'));
@@ -114,7 +93,7 @@ for (const long of process.env.VOCAL_ANALYZER_RUN_LONG_SAVE === '1' ? [false, tr
       });
       await expect(libraryRows(other)).toHaveCount(1);
       expect(await medianPitch(other)).toBe(hz);
-      expect(await recording(other)).toEqual(saved);
+      expect(await storedAudio(other)).toEqual(saved);
       await expectPlayback(other, long ? '30:00' : '0:03');
     } finally {
       await original.close();
