@@ -267,6 +267,7 @@ export async function openBrowserContext(
   return {
     store,
     identity: { id: release.runtimeId, version: release.runtimeManifestSha256 },
+    core: () => import('../worker/live-core').then((module) => module.liveCore()),
     runtime: {
       analyze: (task, progress, signal) =>
         withRuntime((runtime) => runtime.analyze(task, progress, signal)),

@@ -22,6 +22,7 @@ from typing import Final
 # constant to keep its "skipped" placeholder copy in sync with what the
 # analyzer actually did.
 LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
+NARROWBAND_MAX_HZ: Final[int] = 4_000
 
 # Default F0 search bounds for a new analysis, and the range a caller may set.
 DEFAULT_PITCH_FLOOR_HZ: Final[float] = 75.0
@@ -38,6 +39,7 @@ PITCH_CEILING_MAX: Final[float] = 1200.0
 # and Studio shows the tagged warnings as its recording-quality note.
 RECORDING_QUALITY_WARNING_OPENINGS: Final[Mapping[str, str]] = MappingProxyType(
     {
+        "low_effective_bandwidth": "Recording lacks high frequencies",
         "low_snr": "Recording appears noisy",
         "sample_rate_below_16khz": "Sample rate is below 16 kHz",
         "clipping_detected": "Recording appears clipped",

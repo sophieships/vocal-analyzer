@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, TypeAlias, TypedDict, Unpack
 
@@ -33,6 +33,7 @@ from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.engine.constants import (
     DEFAULT_PITCH_CEILING_HZ,
     DEFAULT_PITCH_FLOOR_HZ,
+    RECORDING_QUALITY_WARNING_OPENINGS,
     validate_pitch_bounds,
 )
 from vocal_analyzer.engine.constants import (
@@ -50,7 +51,7 @@ from vocal_analyzer.engine.measurement_warnings import (
     extraction_failure_warnings,
 )
 from vocal_analyzer.engine.method_versions import analysis_method_versions
-from vocal_analyzer.engine.metric_evidence import build_metric_evidence
+from vocal_analyzer.engine.metric_evidence import build_metric_evidence, flag_low_bandwidth
 from vocal_analyzer.engine.neural.speaker_similarity import (
     SpeakerOutcome,
     resolve_without_native_inference,
@@ -76,8 +77,8 @@ from vocal_analyzer.engine.voice_quality_correction import (
 )
 from vocal_analyzer.models.profiles import (
     LEGACY_RESULT_PROFILE_KEY,
-    get_profile,
-    validate_profile_key,
+    profile_for,
+    validate_goal_profile_key,
 )
 from vocal_analyzer.models.results import (
     AnalysisResult,
@@ -131,10 +132,11 @@ class AnalysisConfig:
     speaker_similarity_method: SpeakerSimilarityMethod = "off"
     speaker_reference_name: str | None = None
     enable_voice_quality_perception: bool = True
+    setup_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         validate_pitch_bounds(self.pitch_floor, self.pitch_ceiling)
-        validate_profile_key(self.goal_profile)
+        validate_goal_profile_key(self.goal_profile)
         if self.sibilant_method not in VALID_SIBILANT_ANALYSIS_METHODS:
             raise ValueError(
                 "sibilant_method must be one of "
@@ -214,12 +216,11 @@ def prepare_analysis_workspace(
         raise UnusableAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
-    # SNR estimation depends on the pitch tracker's voiced/unvoiced
-    # decision (see quality.py docstring), so it must run after the
-    # pitch frame track is summarized — and after the no-voiced-audio
-    # guard above, since the estimator needs at least some voiced
-    # frames to anchor against.
-    audio_info.estimated_snr_db = estimate_snr_db(sound, voiced_info.voiced_times)
+    if config.setup_fingerprint is not None:
+        audio_info = replace(audio_info, setup_fingerprint=config.setup_fingerprint)
+    audio_info.estimated_snr_db = estimate_snr_db(
+        sound, voiced_info.voiced_times, audio_info=audio_info
+    )
     formant_analysis = None
     selected_formant_ceiling = None
     if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
@@ -311,6 +312,7 @@ def analyze_workspace(
     voice_quality = add_complement_measures(
         sound,
         voice_quality,
+        audio_info=audio_info,
         pitch_floor_hz=workspace.effective_pitch_floor_hz,
         pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
     )
@@ -341,7 +343,7 @@ def analyze_workspace(
         clipping_fraction=clipping_fraction,
     )
     f0_tilt_coherence = compute_f0_tilt_coherence(
-        pitch_result, voice_quality, get_profile(config.goal_profile)
+        pitch_result, voice_quality, profile_for(config.goal_profile)
     )
     metric_evidence = build_metric_evidence(
         pitch_median_hz=pitch_result.median,
@@ -412,6 +414,11 @@ def analyze_workspace(
         reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
     )
     attach_resonance_scale(result, sound, workspace.pitch_frame_track)
+    if flag_low_bandwidth(result):
+        opening = RECORDING_QUALITY_WARNING_OPENINGS["low_effective_bandwidth"]
+        result.measurement_warnings.append(
+            f"{opening}, which can make resonance measurements less reliable."
+        )
     attach_voice_quality_perception(
         result, enabled=config.enable_voice_quality_perception, file_path=audio_info.file_path
     )

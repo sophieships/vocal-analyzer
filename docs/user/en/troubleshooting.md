@@ -116,6 +116,7 @@ Tell the person who shared the app with you, and include:
 |---|---|
 | **Recording appears noisy** | `low_snr` |
 | **Sample rate is below 16 kHz** | `sample_rate_below_16khz` |
+| **Recording lacks high frequencies** | `low_effective_bandwidth` |
 | **Recording appears clipped** | `clipping_detected` |
 | **High pitch makes formant tracking less accurate** | `high_f0_burg_instability` |
 | **Voice quality, estimated** with "model trained on other measurement methods" | `incompatible_model` |

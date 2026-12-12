@@ -4,7 +4,10 @@ import pytest
 
 from tests.test_cli.test_display import _make_result
 from vocal_analyzer.cli.display import console, render_analysis
-from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+from vocal_analyzer.models.profiles import (
+    profile_for,
+    resolve_goal_profile,
+)
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
@@ -13,9 +16,7 @@ def _pitch_row(pitch_hz: float, monkeypatch) -> str:
     # At the default 80 columns Rich truncates the value and band cells.
     monkeypatch.setattr(console, "width", 160)
     result = _make_result(pitch_median=pitch_hz)
-    profile = resolve_effective_profile(
-        get_profile(result.goal_profile), {}, show_classification=True
-    )
+    profile = resolve_goal_profile(profile_for(result.goal_profile), {}, show_classification=True)
     metrics = build_metric_displays(result, goal_profile=profile)
     with console.capture() as capture:
         render_analysis(result, generate_summary(result, profile=profile), metrics=metrics)

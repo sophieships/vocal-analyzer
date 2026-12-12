@@ -18,17 +18,14 @@ from vocal_analyzer.exercises.scoring import (
     score_exercise_frame,
     target_value_at,
 )
-from vocal_analyzer.exercises.targets import (
-    ExerciseTargetProfile,
-    derive_exercise_target_profile,
-)
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, exercise_target_profile
 from vocal_analyzer.models.profiles import (
     ANDROGYNOUS_REFERENCE,
-    BUILTIN_PROFILES,
     CUSTOM_TRACKING_ONLY,
     FEMININE_REFERENCE,
     MASCULINE_REFERENCE,
     VoiceGoalProfile,
+    builtin_goal_profiles,
 )
 
 
@@ -158,7 +155,9 @@ def test_tracking_only_plan_names_no_direction() -> None:
     assert "band" not in story
 
 
-@pytest.mark.parametrize("goal", BUILTIN_PROFILES.values(), ids=BUILTIN_PROFILES.keys())
+@pytest.mark.parametrize(
+    "goal", builtin_goal_profiles().values(), ids=builtin_goal_profiles().keys()
+)
 def test_plan_without_history_features_a_scored_pitch_drill(goal: VoiceGoalProfile) -> None:
     payload = present_exercise_library([], goal)
     items = {item["id"]: item for item in payload["items"]}
@@ -282,7 +281,7 @@ def test_exercise_summary_rejects_bool_frame_counts() -> None:
 
 
 def test_target_profile_uses_defaults_without_history() -> None:
-    profile = derive_exercise_target_profile([])
+    profile = exercise_target_profile([])
 
     assert profile.pitch_anchor_hz == 180.0
     assert profile.pitch_low_hz == 160.0
@@ -306,7 +305,7 @@ def test_target_profile_derives_user_anchors_from_history() -> None:
         ),
     ]
 
-    profile = derive_exercise_target_profile(results)
+    profile = exercise_target_profile(results)
 
     assert profile.pitch_anchor_hz == 200.0
     assert profile.pitch_low_hz == 165.0
@@ -322,7 +321,7 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
         )
     ]
 
-    profile = derive_exercise_target_profile(results)
+    profile = exercise_target_profile(results)
 
     assert profile.pitch_anchor_hz == 700.0
     assert profile.pitch_low_hz == 676.0

@@ -756,6 +756,19 @@
           "default": null,
           "title": "Preprocess"
         },
+        "setup_fingerprint": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Setup Fingerprint"
+        },
         "sibilant_method": {
           "anyOf": [
             {
@@ -887,6 +900,18 @@
           "title": "Duration Seconds",
           "type": "number"
         },
+        "effective_bandwidth_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective Bandwidth Hz"
+        },
         "estimated_snr_db": {
           "anyOf": [
             {
@@ -902,6 +927,18 @@
         "file_path": {
           "title": "File Path",
           "type": "string"
+        },
+        "noise_floor_dbfs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Noise Floor Dbfs"
         },
         "num_channels": {
           "title": "Num Channels",
@@ -922,6 +959,30 @@
         "sample_rate": {
           "title": "Sample Rate",
           "type": "integer"
+        },
+        "setup_fingerprint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Setup Fingerprint"
+        },
+        "spl_stability_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spl Stability Db"
         }
       },
       "required": [
@@ -5535,6 +5596,19 @@
         },
         "schema_version": {
           "const": "realtime-config-v1"
+        },
+        "setup_fingerprint": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Setup Fingerprint"
         },
         "sibilant_method": {
           "anyOf": [

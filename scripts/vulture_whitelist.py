@@ -3,6 +3,7 @@ from sqlite3 import Connection
 from onnxruntime import SessionOptions
 from pydantic import BaseModel
 
+from vocal_analyzer.engine.capture_conditions import CaptureComparison, compare_capture_conditions
 from vocal_analyzer.engine.ctc_alignment import CtcWav2Vec2AlignmentBackend
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.engine.resonance_scale_curve import CurveShape
@@ -12,6 +13,8 @@ from vocal_analyzer.summaries.presentation import present_report
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionStats
 
 BaseModel.model_config  # Pydantic reads model configuration when building subclasses.
+compare_capture_conditions  # Public API for comparing two stored recordings.
+CaptureComparison.comparable  # Callers can check compatibility without parsing reason codes.
 Connection.row_factory  # sqlite3 reads this setting when creating cursors.
 CtcWav2Vec2AlignmentBackend  # benchmarks/phone_aligner/ctc.py constructs this backend.
 CtcWav2Vec2AlignmentBackend.model_bytes  # benchmarks/phone_aligner/ctc.py reports the model size.

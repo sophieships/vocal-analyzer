@@ -26,10 +26,10 @@ from vocal_analyzer.engine.analysis_types import (
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
 from vocal_analyzer.models.profiles import (
-    BUILTIN_PROFILES,
-    get_profile,
-    resolve_effective_profile,
-    validate_profile_key,
+    builtin_goal_profiles,
+    profile_for,
+    resolve_goal_profile,
+    validate_goal_profile_key,
 )
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
@@ -123,7 +123,7 @@ def analyze(
             "--goal-profile",
             help=(
                 "Voice goal profile to overlay. One of: "
-                f"{', '.join(sorted(BUILTIN_PROFILES))}. "
+                f"{', '.join(sorted(builtin_goal_profiles()))}. "
                 "Defaults to the persisted UserConfig value, or "
                 "custom_tracking_only (no reference bands) if no goal is chosen."
             ),
@@ -202,7 +202,7 @@ def analyze(
         sibilant_source = "The saved sibilant_method default (word_gated)"
     resolved_profile = goal_profile if goal_profile is not None else user_config.goal_profile
     try:
-        validate_profile_key(resolved_profile)
+        validate_goal_profile_key(resolved_profile)
     except ValueError as exc:
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc
@@ -275,11 +275,8 @@ def analyze(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1) from None
 
-    # Mirror the web path (web/results_view): render every metric value,
-    # but drop the reference-band (gender-coding) classification when the
-    # shared show_classification toggle is off. resolve_effective_profile
-    # with show_classification=False empties classify_metrics, so the
-    # display builders below render value-only rows and neutral bands.
+    # The CLI applies the classification preference when rendering. The stored
+    # report retains classification so a later preference change can show it.
     overrides = load_preference_overrides()
     display_profile = load_presentation_profile(
         resolved_profile, config=user_config, overrides=overrides
@@ -294,7 +291,7 @@ def analyze(
             ),
             # As on the web, the stamp keeps the classification; the toggle
             # applies only to what the command renders.
-            profile=resolve_effective_profile(get_profile(resolved_profile), overrides),
+            profile=resolve_goal_profile(profile_for(resolved_profile), overrides),
             provenance=ProvenanceInput(
                 runtime=runtime_descriptor(),
                 input_sha256=compute_sha256(audio_file),

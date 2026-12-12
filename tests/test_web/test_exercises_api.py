@@ -74,11 +74,10 @@ def test_exercises_endpoint_follows_the_saved_goal_profile(client):
 
 
 def test_exercises_endpoint_derives_targets_from_completed_analysis_history(client, caplog):
-    _seed_job(
-        "done-analysis",
-        status="done",
-        result={"analysis": _FakeAnalysisResult().to_dict()},
-    )
+    older = _FakeAnalysisResult().to_dict()
+    older["pitch"].pop("std_dev_semitones")
+    _seed_job("done-analysis", status="done", result={"analysis": older})
+    _seed_job("missing-analysis", status="done", result={})
     _seed_job(
         "broken-analysis",
         status="done",

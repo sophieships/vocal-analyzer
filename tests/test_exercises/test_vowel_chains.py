@@ -4,15 +4,13 @@ import pytest
 
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.models import ExerciseDefinition
-from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+from vocal_analyzer.exercises.targets import exercise_target_profile
 from vocal_analyzer.exercises.vowel_chains import vowel_chain
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 
 
 def _resonance_target() -> ExerciseDefinition:
-    library = build_exercise_library(
-        derive_exercise_target_profile([]), BUILTIN_PROFILES["feminine_reference"]
-    )
+    library = build_exercise_library(exercise_target_profile([]), FEMININE_REFERENCE)
     return next(exercise for exercise in library if exercise.id == "resonance-target")
 
 

@@ -1,3 +1,6 @@
+import { sha256Hex } from './application/sha256';
+import { readViewState, writeViewState } from './shared/view-storage';
+
 // Opening the microphone and asking about it: support, permission, the browser's refusals and
 // a level meter. The live capture in realtime-client.ts and Practice's microphone panel use it.
 /** The browser refused the microphone (`denied`) or has none to give (`missing`). */
@@ -55,6 +58,32 @@ export function openMicrophone(deviceId?: string): Promise<MediaStream> {
     },
   });
 }
+const SALT_KEY = 'captureSetupSalt';
+
+/** Only the salted digest leaves this browser. Group IDs can rotate between page loads. */
+export async function setupFingerprint(track: MediaStreamTrack): Promise<string | undefined> {
+  const { deviceId, groupId } = track.getSettings();
+  if (!deviceId || !globalThis.crypto?.subtle) return;
+  let id = deviceId;
+  if (id === 'default' || id === 'communications') {
+    if (!groupId) return;
+    const device = (await navigator.mediaDevices.enumerateDevices()).find(
+      (d) =>
+        d.kind === 'audioinput' &&
+        d.groupId === groupId &&
+        d.deviceId !== 'default' &&
+        d.deviceId !== 'communications'
+    );
+    if (!device?.deviceId) return;
+    id = device.deviceId;
+  }
+  if (!readViewState(SALT_KEY)) writeViewState(SALT_KEY, crypto.randomUUID());
+  const salt = readViewState(SALT_KEY);
+  if (!salt) return;
+  const bytes = new TextEncoder().encode(JSON.stringify([salt, id]));
+  return (await sha256Hex(bytes)).slice(0, 32);
+}
+
 /** The site's microphone permission, or `prompt` where the browser cannot say without asking. */
 export async function microphonePermission(): Promise<PermissionState> {
   const status = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null);

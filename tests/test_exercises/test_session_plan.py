@@ -14,10 +14,10 @@ import pytest
 from vocal_analyzer.exercises.library import present_exercise_library
 from vocal_analyzer.models.profiles import (
     ANDROGYNOUS_REFERENCE,
-    BUILTIN_PROFILES,
     FEMININE_REFERENCE,
     MASCULINE_REFERENCE,
     VoiceGoalProfile,
+    builtin_goal_profiles,
 )
 
 
@@ -94,7 +94,7 @@ def test_a_fixed_direction_goal_keeps_its_resonance_cues(
 
 
 def test_resonance_target_stays_in_the_library_without_targets_for_every_goal() -> None:
-    for goal in BUILTIN_PROFILES.values():
+    for goal in builtin_goal_profiles().values():
         item = _library([_saved(150.0, 800.0)], goal)["items"]["resonance-target"]
 
         assert item["metric"] == "formant_dispersion_hz"

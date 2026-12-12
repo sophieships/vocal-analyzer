@@ -29,6 +29,7 @@ _FINAL_ANALYSIS_KEYS: Final[frozenset[str]] = frozenset(
         "alignment_language",
         "speaker_similarity_method",
         "speaker_reference",
+        "setup_fingerprint",
     }
 )
 
@@ -109,6 +110,7 @@ def settings_from_start_message(payload: Mapping[str, Any]) -> AnalysisSettings:
             "alignment_language",
             "speaker_similarity_method",
             "speaker_reference",
+            "setup_fingerprint",
         ):
             _copy_if_present(source, settings_payload, key, key)
     return AnalysisSettings(**settings_payload)

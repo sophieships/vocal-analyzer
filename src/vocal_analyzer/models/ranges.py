@@ -120,7 +120,7 @@ class MetricRanges:
 # is the 145-175 Hz gender-neutral range clinical guidance most often gives
 # (Davies, Papp & Antoni 2015), a convention without a listener test behind
 # it; it overlaps both production ranges. Profile target bands are set
-# separately in ``profiles.py``.
+# separately in ``vocal-core``.
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",

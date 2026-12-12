@@ -38,11 +38,15 @@ export type AnalysisMethodVersion =
       [k: string]: string;
     };
 export type DurationSeconds = number;
+export type EffectiveBandwidthHz = number | null;
 export type EstimatedSnrDb = number | null;
 export type FilePath = string;
+export type NoiseFloorDbfs = number | null;
 export type NumChannels = number;
 export type RecordingDate = string | null;
 export type SampleRate = number;
+export type SetupFingerprint = string | null;
+export type SplStabilityDb = number | null;
 export type Classification = "matched" | "neutral" | "divergent";
 export type Score = number;
 export type CeilingSearchRan = boolean | null;
@@ -160,6 +164,7 @@ export type OptimizeFormantCeiling = boolean | null;
 export type PitchCeiling = number | null;
 export type PitchFloor = number | null;
 export type Preprocess = boolean | null;
+export type SetupFingerprint1 = string | null;
 export type SpeakerReference = string | null;
 /**
  * Where a metric should appear in a typical dashboard layout.
@@ -826,6 +831,7 @@ export type PitchFloorHz1 = number;
 export type Preprocess1 = boolean | null;
 export type RollingWindowS1 = number;
 export type SampleRateHz1 = number;
+export type SetupFingerprint2 = string | null;
 export type SpeakerReference1 = string | null;
 export type RecordId2 = string;
 export type CreatedAt = string;
@@ -1754,11 +1760,15 @@ export interface AnalysisResultWire {
  */
 export interface AudioInfo {
   duration_seconds: DurationSeconds;
+  effective_bandwidth_hz?: EffectiveBandwidthHz;
   estimated_snr_db?: EstimatedSnrDb;
   file_path: FilePath;
+  noise_floor_dbfs?: NoiseFloorDbfs;
   num_channels: NumChannels;
   recording_date?: RecordingDate;
   sample_rate: SampleRate;
+  setup_fingerprint?: SetupFingerprint;
+  spl_stability_db?: SplStabilityDb;
 }
 /**
  * F0/spectral-tilt position coherence.
@@ -2065,6 +2075,7 @@ export interface AnalysisSettings {
   pitch_ceiling?: PitchCeiling;
   pitch_floor?: PitchFloor;
   preprocess?: Preprocess;
+  setup_fingerprint?: SetupFingerprint1;
   sibilant_method?: ("off" | "energy" | "word_gated") | null;
   speaker_reference?: SpeakerReference;
   speaker_similarity_method?: ("off" | "cosine") | null;
@@ -2953,6 +2964,7 @@ export interface RealtimeConfig1 {
   rolling_window_s?: RollingWindowS1;
   sample_rate_hz?: SampleRateHz1;
   schema_version?: "realtime-config-v1";
+  setup_fingerprint?: SetupFingerprint2;
   sibilant_method?: ("off" | "energy" | "word_gated") | null;
   speaker_reference?: SpeakerReference1;
   speaker_similarity_method?: ("off" | "cosine") | null;

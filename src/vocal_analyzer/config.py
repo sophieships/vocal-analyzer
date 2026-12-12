@@ -39,7 +39,7 @@ from vocal_analyzer.engine.transcription import (
     WhisperBackendName,
     WhisperModelName,
 )
-from vocal_analyzer.models.profiles import UNCHOSEN_PROFILE_KEY, validate_profile_key
+from vocal_analyzer.models.profiles import UNCHOSEN_PROFILE_KEY, validate_goal_profile_key
 from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
 from vocal_analyzer.storage.paths import config_dir_override
 
@@ -110,7 +110,7 @@ class UserConfig:
                 f"Unsupported whisper_backend {self.whisper_backend!r}. "
                 f"Choose from: {', '.join(SUPPORTED_BACKENDS)}"
             )
-        validate_profile_key(self.goal_profile)
+        validate_goal_profile_key(self.goal_profile)
         if self.goal_profile_origin is not None and self.goal_profile_origin not in get_args(
             GoalProfileOrigin
         ):
@@ -311,7 +311,7 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
     # pulling in a writer dependency (tomli_w) would be disproportionate.
     # Safe because every string field is constrained to identifier-safe ASCII
     # values (Whisper model and analysis-mode literals; profile keys validated
-    # against BUILTIN_PROFILES). If a future field accepts a free-form user string,
+    # against the built-in profiles). If a future field accepts a free-form user string,
     # switch to tomli_w instead of expanding the hand-written escaping.
     body = (
         f'whisper_model = "{config.whisper_model}"\n'

@@ -68,10 +68,10 @@ def classify(key, value):
         "pitch", value
     )
 """
-    expected = """from vocal_analyzer_core import goal_profile_target_state
-from vocal_analyzer_core import (
+    expected = """from vocal_analyzer.models.profiles import goal_profile_target_state
+from vocal_analyzer.models.profiles import (
     builtin_goal_profiles,
-    goal_profile as load_profile,
+    profile_for as load_profile,
     resolve_goal_profile,
     validate_goal_profile_key,
 )
@@ -87,4 +87,14 @@ def classify(key, value):
     )
 """
 
+    assert rewrite(source) == expected
+
+
+def test_codemod_rewrites_exercise_target_calls() -> None:
+    source = """from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+profile = derive_exercise_target_profile(results, saved_pitch_anchor_hz=185)
+"""
+    expected = """from vocal_analyzer.exercises.targets import exercise_target_profile
+profile = exercise_target_profile(results, saved_pitch_anchor_hz=185)
+"""
     assert rewrite(source) == expected

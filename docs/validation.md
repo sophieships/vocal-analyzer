@@ -215,6 +215,36 @@ differentiated glottal flow.
   embedding model and a user-provided reference, not on the acoustic benchmark
   lanes that anchor pitch and formants.
 
+## Capture conditions
+
+Stored `audio_info` includes the source sample rate and estimated SNR. The noise floor
+is the 10th percentile of nonzero unvoiced frame power in dBFS. `spl_stability_db`
+is the interquartile range of nonzero voiced frame levels in dB. Both use the SNR
+estimator's 25 ms frames. The spread includes changes in speaking volume.
+
+Effective bandwidth uses Nyquist directly at sample rates up to 8 kHz. At higher
+rates it requires a 6 dB drop into 4–4.6 kHz from the stronger of the 2–3.2 kHz
+reference and 3.2–4 kHz band. A deep cutoff puts the 5.6–7 kHz floor at least
+40 and 20 dB below these bands, respectively. Noise added after filtering can
+mask that drop. The detector also accepts a smooth floor at least 8 dB below
+the reference if most of the drop has already occurred by 4.6–5.4 kHz.
+For a detected cutoff it reports the highest 200 Hz band center up to 4 kHz
+within 6 dB of the reference. Otherwise it reports the analysis ceiling (up to
+8 kHz). Insufficient spectrum gives no estimate. At or below 4 kHz,
+`low_effective_bandwidth` flags formant and resonance scale evidence.
+
+Microphone capture can supply a 128-bit SHA-256 prefix over a local random salt
+and the browser's device ID. The audio context's sample rate can change with
+the output device and is stored separately. Clearing site data changes the salt.
+Uploads without a setup token have no device identity. Re-analysis keeps the
+original token.
+
+`compare_capture_conditions` reports different known setup tokens, sample rates
+on opposite sides of the 16 kHz analysis threshold or at least a factor of two
+apart, bandwidths on opposite sides of the 4 kHz cutoff, and noise floor or
+SNR differences of at least 15 dB. These thresholds are heuristics. Missing
+fields supply no evidence of a mismatch.
+
 ## Runtime evidence status
 
 The API and dashboard surface these tiers per metric in completed analysis

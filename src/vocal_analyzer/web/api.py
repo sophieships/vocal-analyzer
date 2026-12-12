@@ -15,9 +15,9 @@ from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MO
 from vocal_analyzer.exercises.library import present_exercise_library
 from vocal_analyzer.exercises.targets import MAX_PITCH_TARGET_HZ, MIN_PITCH_TARGET_HZ
 from vocal_analyzer.models.profiles import (
-    BUILTIN_PROFILES,
     UNCHOSEN_PROFILE_KEY,
     VoiceGoalProfile,
+    builtin_goal_profiles,
 )
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import analysis_settings_payload
@@ -424,7 +424,7 @@ async def get_profiles() -> ProfilesView:
     payload) — what differs is which band each profile targets.
     """
     return ProfilesView(
-        profiles=tuple(profile_view(profile) for profile in BUILTIN_PROFILES.values()),
+        profiles=tuple(profile_view(profile) for profile in builtin_goal_profiles().values()),
         default_profile=UNCHOSEN_PROFILE_KEY,
     )
 

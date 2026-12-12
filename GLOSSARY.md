@@ -47,6 +47,9 @@ Amplitude differences between the first harmonic and either the second harmonic 
 **Spectral tilt / LTAS**:
 Slope and band-energy balance of the long-term average spectrum (alpha ratio, Hammarberg index, spectral slope). Descriptive timbre cues sensitive to recording microphone and room acoustics.
 
+**Capture conditions**:
+The recording setup and channel characteristics that can influence a reading. Effective bandwidth estimates the upper limit of the recorded speech spectrum. Level stability describes the spread of voiced frame levels in dB.
+
 **Sibilant spectral moments**:
 First four moments of the voiceless sibilant spectrum (/s/, /ʃ/): center of gravity (`sibilant_cog`, Hz), spread, skewness, and kurtosis.
 

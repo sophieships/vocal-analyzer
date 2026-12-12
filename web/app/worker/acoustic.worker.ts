@@ -3,6 +3,7 @@ import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
 import { getRuntime, loadedApplicationSha256 } from './runtime';
 import { mappedError } from './errors';
+import { liveCore } from './live-core';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
 import type { SpeakerFeatureRequest } from './speaker-feature-worker';
@@ -88,6 +89,12 @@ async function handle(data: unknown): Promise<void> {
       envelope.expectedApplicationSha256 as string | undefined,
       (message) => notifyProgress(message, 'loading', 0)
     );
+    if (request.type !== 'edit-transcript') {
+      const core = await liveCore();
+      py.globals.set('_goal_profile_json', core.goalProfileJson);
+      if (request.type === 'exercises')
+        py.globals.set('_exercise_target_profile_json', core.exerciseTargetProfileJson);
+    }
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
     if (
       request.type === 'present' ||
@@ -145,6 +152,8 @@ async function handle(data: unknown): Promise<void> {
           };
       } finally {
         py.globals.delete('_browser_input');
+        if (request.type !== 'edit-transcript') py.globals.delete('_goal_profile_json');
+        if (request.type === 'exercises') py.globals.delete('_exercise_target_profile_json');
         await py.runPythonAsync('import gc; gc.collect(); None');
       }
       return;
@@ -203,6 +212,7 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
       };
     } finally {
       py.globals.delete('_browser_input');
+      py.globals.delete('_goal_profile_json');
       py.globals.delete('_browser_progress');
       py.globals.delete('_browser_cancelled');
       if (written) py.FS.unlink(path);

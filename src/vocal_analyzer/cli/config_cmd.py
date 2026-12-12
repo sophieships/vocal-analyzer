@@ -15,7 +15,10 @@ from vocal_analyzer.config import (
     update_whisper_model,
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
+from vocal_analyzer.models.profiles import (
+    builtin_goal_profiles,
+    validate_goal_profile_key,
+)
 
 config_app = typer.Typer(
     name="config",
@@ -95,12 +98,12 @@ def set_whisper_backend(
 def set_goal_profile(
     value: str = typer.Argument(
         ...,
-        help=f"Voice goal profile. One of: {', '.join(sorted(BUILTIN_PROFILES))}.",
+        help=f"Voice goal profile. One of: {', '.join(sorted(builtin_goal_profiles()))}.",
     ),
 ) -> None:
     """Persist a new default voice goal profile to the user config file."""
     try:
-        validate_profile_key(value)
+        validate_goal_profile_key(value)
     except ValueError as exc:
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc

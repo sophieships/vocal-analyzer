@@ -51,6 +51,7 @@ export const listeners = () => {
 // `liveMaxSeconds` defaults to the installed app's 600 s.
 export async function microphone({
   autoStart = true,
+  sampleRate = 48000,
   resume = async () => {},
   isOpen = () => true,
   liveMaxSeconds = 600,
@@ -75,7 +76,7 @@ export async function microphone({
   class Context {
     constructor() {
       context = this;
-      this.sampleRate = 48000;
+      this.sampleRate = sampleRate;
       this.state = 'suspended';
       this.destination = {};
       this.audioWorklet = { addModule: async () => {} };
@@ -182,7 +183,7 @@ export async function microphone({
         sequence,
         startFrame,
         frameCount,
-        sampleRate: 48000,
+        sampleRate,
       },
     });
   return {

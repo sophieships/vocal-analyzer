@@ -6,7 +6,13 @@ import asyncio
 import json
 from pathlib import Path
 
-from vocal_analyzer_core import LIVE_RESONANCE_ESTIMATOR
+from vocal_analyzer_core import LIVE_RESONANCE_ESTIMATOR, goal_profile_json
+
+# The model and the documentation builder both load this data at import time.
+if __name__ == "__main__":
+    Path("src/vocal_analyzer/models/goal_profiles.json").write_text(
+        goal_profile_json('{"action":"catalog"}') + "\n"
+    )
 
 from vocal_analyzer.config import UserConfig
 from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
@@ -18,9 +24,9 @@ from vocal_analyzer.exercises.targets import (
     MAX_PITCH_TARGET_HZ,
     MIN_PITCH_TARGET_HZ,
     ExerciseTargetProfile,
-    derive_exercise_target_profile,
+    exercise_target_profile,
 )
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES, VoiceGoalProfile
+from vocal_analyzer.models.profiles import VoiceGoalProfile, builtin_goal_profiles
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
 from vocal_analyzer.summaries.presentation import NEAR_MARGINS_ST
@@ -48,7 +54,7 @@ def browser_catalog() -> dict:
         family: {capability: False for capability in members}
         for family, members in config["capabilities"].items()
     }
-    profile = derive_exercise_target_profile([])
+    profile = exercise_target_profile([])
     return {
         "schema_version": 1,
         "config": config,
@@ -74,7 +80,7 @@ def browser_catalog() -> dict:
         "evidence": build_evidence_status_catalog(),
         "exercises": {
             key: _exercises(profile, goal).model_dump(mode="json")
-            for key, goal in BUILTIN_PROFILES.items()
+            for key, goal in builtin_goal_profiles().items()
         },
     }
 

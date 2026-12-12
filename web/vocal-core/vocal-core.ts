@@ -19,6 +19,11 @@
 
 interface CoreExports {
   readonly memory: WebAssembly.Memory;
+  profile_input(length: number): number;
+  goal_profile_run(): number;
+  exercise_target_profile_run(): number;
+  profile_len(): number;
+  profile_free(): void;
   last_error_ptr(): number;
   last_error_len(): number;
   live_allocation_bytes(): number;
@@ -66,6 +71,11 @@ interface CoreExports {
 }
 
 const EXPORTED_FUNCTIONS = [
+  'profile_input',
+  'goal_profile_run',
+  'exercise_target_profile_run',
+  'profile_len',
+  'profile_free',
   'last_error_ptr',
   'last_error_len',
   'live_allocation_bytes',
@@ -154,6 +164,8 @@ interface ProbPitchSmoother {
 type Mono = Float32Array | Float64Array;
 
 export interface VocalCore {
+  exerciseTargetProfileJson(this: void, request: string): string;
+  goalProfileJson(this: void, request: string): string;
   hnrDb(samples: Mono, rate: number, minPitch?: number): number | null;
   intensity(
     samples: Mono,
@@ -226,7 +238,20 @@ export async function loadVocalCore(
   }
   // eslint-disable-next-line no-restricted-syntax -- WebAssembly exports validated above
   const core = exports as unknown as CoreExports;
+  function profileJson(request: string, run: () => number): string {
+    try {
+      write(core, (length) => core.profile_input(length), encoder.encode(request));
+      const pointer = run();
+      if (!pointer) throw new RangeError(lastError(core));
+      return read(core, pointer, core.profile_len());
+    } finally {
+      core.profile_free();
+    }
+  }
   return {
+    goalProfileJson: (request) => profileJson(request, () => core.goal_profile_run()),
+    exerciseTargetProfileJson: (request) =>
+      profileJson(request, () => core.exercise_target_profile_run()),
     hnrDb(samples, rate, minPitch = 75) {
       return recording(core, samples, rate, (h) => optional(core.recording_hnr(h, rate, minPitch)));
     },

@@ -356,7 +356,7 @@ def attach_resonance_scale(
     result: AnalysisResult, sound: parselmouth.Sound, track: PitchFrameTrack
 ) -> None:
     """Set ``result.resonance_scale``, or record why it is missing under
-    ``metric_evidence["resonance_scale"]``. An absent entry means available."""
+    ``metric_evidence["resonance_scale"]``. A measured value may later receive a channel caveat."""
     measured = measure_resonance_scale(sound, track)
     if isinstance(measured, str):
         result.metric_evidence["resonance_scale"] = MetricEvidence(

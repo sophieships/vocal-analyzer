@@ -15,8 +15,9 @@ from vocal_analyzer.cli.display import (
 )
 from vocal_analyzer.models.profiles import (
     BandOverride,
-    get_profile,
-    resolve_effective_profile,
+    goal_profile_target_state,
+    profile_for,
+    resolve_goal_profile,
 )
 from vocal_analyzer.models.ranges import PITCH_RANGES, MetricRanges, Range
 from vocal_analyzer.models.results import (
@@ -845,14 +846,12 @@ def test_render_range_bar_stays_bar_width_on_degenerate_split() -> None:
 
 def test_render_analysis_hides_band_language_when_classification_off(capsys, monkeypatch) -> None:
     """Hidden-classification metrics render values but no band legend/labels."""
-    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
-
     # Widen the shared console so the metrics table's value cell isn't
     # ellipsized at the 80-col non-TTY fallback width.
     monkeypatch.setattr(console, "_width", 200, raising=False)
     result = _make_result()
-    hidden_profile = resolve_effective_profile(
-        get_profile(result.goal_profile), show_classification=False
+    hidden_profile = resolve_goal_profile(
+        profile_for(result.goal_profile), show_classification=False
     )
     metrics = build_metric_displays(result, goal_profile=hidden_profile)
 
@@ -886,8 +885,8 @@ def test_render_analysis_shows_band_legend_when_classification_on(capsys) -> Non
     ],
 )
 def test_presentation_matrix_across_cli_and_json(key, coding, custom):
-    profile = resolve_effective_profile(
-        get_profile(key),
+    profile = resolve_goal_profile(
+        profile_for(key),
         {"pitch": BandOverride(150, 220)} if custom else {},
         show_classification=coding,
     )
@@ -902,7 +901,7 @@ def test_presentation_matrix_across_cli_and_json(key, coding, custom):
         assert payload["classification"] == (
             PITCH_RANGES.classify(value) if profile.classify_metrics else ""
         )
-        assert pitch.extras["target_state"] == profile.target_state("pitch", value)
+        assert pitch.extras["target_state"] == goal_profile_target_state(profile, "pitch", value)
         summary = generate_summary(result, profile=profile)
         with console.capture() as capture:
             render_analysis(result, summary, metrics=metrics)
@@ -923,7 +922,7 @@ def test_masculine_comparison_progress_is_green(monkeypatch):
         _make_result(200),
         "after",
         _make_result(120),
-        goal_profile=get_profile("masculine_reference"),
+        goal_profile=profile_for("masculine_reference"),
     )
     table = next(item for item in printed if hasattr(item, "columns"))
     assert "[green]▼" in next(iter(table.columns[3]._cells))

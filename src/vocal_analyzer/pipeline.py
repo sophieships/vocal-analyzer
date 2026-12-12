@@ -439,6 +439,7 @@ def resolve_analysis_config(
         "preprocess",
         "sibilant_method",
         "speaker_similarity_method",
+        "setup_fingerprint",
     )
     values = {key: settings[key] for key in fields if settings.get(key) is not None}
     if settings.get("max_formant_hz") is not None:

@@ -85,6 +85,10 @@ BROWSER_E2E_PATHS = (
 # The browser-runtime workflow builds the runtime and runs the parity matrix, and
 # nothing else, so the selection is what that build and matrix read.
 BROWSER_RUNTIME_PATHS = (
+    "rust/crates/vocal-core/src/goal_profiles.rs",
+    "rust/crates/vocal-core/src/exercise_targets.rs",
+    "rust/crates/*/src/profiles.rs",
+    "web/vocal-core/**",
     "web/browser-runtime/**",
     "spikes/praat_browser/**",
     # The parity fixtures: generated signals, the recorded CMU sample, and the request
