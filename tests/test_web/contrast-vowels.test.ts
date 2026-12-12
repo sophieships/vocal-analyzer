@@ -32,3 +32,34 @@ test('an apparent change gets a specific retry cue when evidence is missing', ()
     assert.ok(result.retry);
   }
 });
+
+function intervals(...shifts: number[]) {
+  return shifts.flatMap((shift) => held(180, shift, 5));
+}
+
+test('paired intervals recover a constant ratio through shared drift in both orders', () => {
+  const a = intervals(-12, -6, 0, 6);
+  const b = intervals(-7.6, -1.3, 5, 11.3);
+  assert.equal(compareVowels(a, b).reason, 'unstable');
+  assert.equal(compareVowels(a, b, 'paired').shiftPct?.toFixed(2), '5.00');
+  assert.equal(compareVowels(b, a, 'paired').shiftPct?.toFixed(2), '-4.76');
+  assert.equal(compareVowels(a, a, 'paired').shiftPct, 0);
+  assert.equal(compareVowels(a, held(202, 0), 'paired').reason, 'pitch');
+});
+
+test('paired support requires 300 ms at matching offsets and half of each voiced hold', () => {
+  const a = [...held(180, 0, 15), ...held(180, 0, 5, 'low')];
+  const b = [{ pitch: null, match: null }, ...held(180, 5, 19)];
+  assert.equal(compareVowels(a, b).shiftPct, 5);
+  assert.equal(compareVowels(a, b, 'paired').reason, 'support');
+  assert.equal(compareVowels(a, held(180, 5, 30), 'paired').shiftPct, 5);
+  assert.equal(compareVowels(a, held(180, 5, 31), 'paired').reason, 'support');
+});
+
+test('paired intervals reject opposing trends and changes of direction', () => {
+  const a = intervals(-9, -3, 3, 9);
+  const b = intervals(9, 3, -3, -9);
+  assert.equal(compareVowels(a, b, 'paired').reason, 'unstable');
+  assert.equal(compareVowels(b, a, 'paired').reason, 'unstable');
+  assert.equal(compareVowels(held(180, 0), intervals(-6, 6, -6, 6), 'paired').reason, 'unstable');
+});

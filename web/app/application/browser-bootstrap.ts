@@ -2,7 +2,7 @@ import { ApplicationError } from './contracts';
 import type { BrowserContext } from './browser';
 import type { AnalysisSettings } from './contracts';
 import { openBrowserStore } from '../storage/store';
-import { BrowserAnalysisRuntime } from '../worker/scheduler';
+import type { BrowserAnalysisRuntime } from '../worker/scheduler';
 import { createBrowserLiveRuntime } from '../worker/live-capture';
 import { openTakeLog } from '../storage/takes';
 import { PackageInstaller } from '../packages/installer';
@@ -94,6 +94,7 @@ function releaseDescriptor(value: unknown): BrowserRelease {
 }
 
 export async function openBrowserContext(
+  runtime: BrowserAnalysisRuntime,
   finalize: (
     file: File,
     settings: AnalysisSettings,
@@ -118,7 +119,6 @@ export async function openBrowserContext(
   void packages
     .removeUnusedRuntimes('')
     .catch((error) => console.warn('Runtime cleanup failed', error));
-  const runtime = new BrowserAnalysisRuntime();
   const speaker = new BrowserSpeakerInference({ packages, runtime });
   const history = new BrowserSpeakerHistory(store, speaker);
   return {

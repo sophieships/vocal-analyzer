@@ -306,6 +306,34 @@ test('Save retries after background preparation failed', async () => {
   runtime.dispose();
 });
 
+test('discarding a held take preserves a vowel baseline for the next take and Save', async (t) => {
+  const { runtime, workers } = setup();
+  const first = await runtime.reserveLive();
+  const session = new AbortController();
+  let lost = false;
+  const port = runtime.openVowelSnapshot(session.signal, () => {
+    lost = true;
+  });
+  t.after(() => {
+    session.abort();
+    port.close();
+    workers[0].messages[0].port.close();
+    runtime.dispose();
+  });
+  first.release(true);
+  runtime.prepare(task('discard'));
+  runtime.cancel('discard');
+  assert.equal(lost, false);
+  const second = await runtime.reserveLive();
+  second.release(true);
+  runtime.prepare(task('save'));
+  const saved = runtime.analyze(task('save'));
+  await flush();
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
+  assert.deepEqual(await saved, report);
+  assert.equal(lost, false);
+});
+
 test('Save subscribes to progress and cancels the running preparation', async () => {
   const { runtime, workers } = setup();
   const abort = new AbortController();

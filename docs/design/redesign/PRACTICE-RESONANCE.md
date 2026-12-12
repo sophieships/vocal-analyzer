@@ -29,6 +29,7 @@ For sustained vowels and vowel chains (where connected-speech templates withhold
 - **Calibrate vowel** starts collecting voiced frames from the running take while the learner holds their vowel with a gentle pitch glide (~1 s); **Lock vowel baseline** finishes calibration and activates real-time brightness-shift tracking (`shift_pct` relative to the learner's own baseline, `0%` = baseline, `+` = brighter, `−` = darker, neutral color, no band or score); **Clear vowel** drops the baseline.
 - Switching vowels or chain steps flags the active vowel baseline as belonging to the previous task and prompts for a fresh calibration.
 - The vowel envelope is kept only for the current page load (never persisted in v1) and stays separate from scalar saved-take pins.
+- The acoustic worker collects and matches the vowel in both versions of the app. While the worker finishes calibration, **Lock vowel baseline** is disabled and **Clear vowel** can still cancel it. Stop cancels unfinished calibration and clears the latest shift. A locked baseline remains available for the next take. A sample rate change or worker restart requires a new calibration.
 
 ## The saved take's card
 

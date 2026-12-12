@@ -4,10 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import type { Contracts } from '../web/app/application/contracts';
-import { createVoicingGate, pitchAmbiguous } from '../web/app/practice-logic';
-import type { SnapshotMatchReading } from '../web/app/resonance-snapshot-engine';
+import type { SnapshotMatchReading } from '../web/app/application/vowel-snapshot';
 import { loadVocalCore, type VocalCore } from '../web/vocal-core/vocal-core';
-import { compareVowels } from './contrast-vowels';
+import { alignFrames, compareVowels } from './contrast-vowels';
 
 type Frame = Contracts['RealtimePacket']['frame'];
 type Trial = {
@@ -34,9 +33,7 @@ function replay(core: VocalCore, { config, hop, blocks, native }: Trial) {
       return { reason: 'calibration', shiftPct: null };
     }
     assert.deepEqual(JSON.parse(snapshot.finishCalibration()), native.calibration);
-    const gate = createVoicingGate(2);
     const matches: (SnapshotMatchReading | null)[] = [];
-    const parts: Parameters<typeof compareVowels>[0][number][][] = [[], []];
     for (const samples of [a, b]) {
       for (let i = 0; i < samples.length; i += hop) {
         const chunk = samples.subarray(i, i + hop);
@@ -49,17 +46,16 @@ function replay(core: VocalCore, { config, hop, blocks, native }: Trial) {
         const match: SnapshotMatchReading | null = JSON.parse(snapshot.acceptSamples(chunk)).match;
         assert.deepEqual([frame, match], native.frames[matches.length]);
         matches.push(match);
-        const pitch =
-          gate.accept(frame.voiced) && !pitchAmbiguous(frame) ? (frame.f0_hz ?? null) : null;
-        // The pitch timestamp is the center of a delayed window. A snapshot window ends
-        // at the end of its current input block and lasts 50 ms.
-        const index = Math.round(((frame.timestamp_s + 0.025) * rate) / hop) - 1;
-        const part = frame.timestamp_s * rate < a.length ? 0 : 1;
-        parts[part].push({ pitch, match: matches[index] });
       }
     }
     assert.equal(matches.length, native.frames.length);
-    return compareVowels(parts[0], parts[1]);
+    const aligned = alignFrames(
+      native.frames.map(([frame]) => frame),
+      matches,
+      false,
+      hop / rate
+    );
+    return compareVowels(aligned.slice(0, a.length / hop), aligned.slice(a.length / hop));
   } finally {
     snapshot.free();
     live.free();
