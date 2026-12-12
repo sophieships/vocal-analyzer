@@ -3,6 +3,8 @@
 //!
 //! Pure scalar `f64` + `libm`, zero `unsafe`, bit-identical across native and WebAssembly.
 
+mod viterbi;
+
 use crate::InvalidArgument;
 use crate::fft::{self, Complex};
 use crate::numeric::{hanning, mean};
@@ -47,7 +49,7 @@ impl Default for ProbPitchConfig {
             hop_s: DEFAULT_PROB_PITCH_HOP_S,
             window_s: DEFAULT_PROB_PITCH_WINDOW_S,
             min_rms: 1e-4,
-            voicing_threshold: 0.50,
+            voicing_threshold: 0.51,
             voicing_switch_cost: 0.35,
             jump_weight_per_st2: 0.06,
             max_jump_semitones: 6.0,
@@ -263,6 +265,9 @@ impl PitchGrid {
             return (emissions, vec![0.0; self.win_len]);
         };
         let n_spec = mag.len();
+        // The positive lobe around zero lag is self-similarity within a cycle.
+        // On slow drift it can outscore every period and pin F0 to the ceiling.
+        let first_crossing = nacf.iter().position(|&v| v <= 0.0).unwrap_or(self.win_len);
 
         // Normalize spectral magnitudes by RMS spectral amplitude so salience is level-invariant.
         let spec_rms = (total_power / (n_spec as f64)).sqrt();
@@ -276,7 +281,7 @@ impl PitchGrid {
             let lag = self.lags[i];
             let lag_lo = libm::floor(lag) as usize;
             let frac = lag - (lag_lo as f64);
-            let nacf_val = if lag_lo + 1 < self.win_len {
+            let nacf_val = if lag_lo >= first_crossing && lag_lo + 1 < self.win_len {
                 let interp = nacf[lag_lo] * (1.0 - frac) + nacf[lag_lo + 1] * frac;
                 interp.clamp(0.0, 1.0)
             } else {
@@ -385,74 +390,6 @@ impl PitchGrid {
             confidence: at.clamp(0.0, 1.0),
         }
     }
-
-    /// One Viterbi DP step: returns `(next_scores, backpointers)`.
-    pub(crate) fn viterbi_step(&self, prev: &[f64], emissions: &[f64]) -> (Vec<f64>, Vec<u16>) {
-        let n_states = self.n_states();
-        let n_voiced = n_states - 1;
-        let mut next = vec![f64::NEG_INFINITY; n_states];
-        let mut back = vec![0u16; n_states];
-
-        // Find best previous voiced state once for unvoiced transition and far-jump fallback.
-        let mut best_v_idx = 1usize;
-        let mut best_v_score = prev[1];
-        for (s, &val) in prev.iter().enumerate().take(n_states).skip(2) {
-            if val > best_v_score {
-                best_v_score = val;
-                best_v_idx = s;
-            }
-        }
-
-        // State 0 (unvoiced): from U (0 cost) or best V (-switch_cost).
-        let u_from_u = prev[0];
-        let u_from_v = best_v_score - self.config.voicing_switch_cost;
-        if u_from_v > u_from_u {
-            next[0] = u_from_v + emissions[0];
-            back[0] = best_v_idx as u16;
-        } else {
-            next[0] = u_from_u + emissions[0];
-            back[0] = 0;
-        }
-
-        // Voiced states 1..=n_voiced.
-        let from_u_base = prev[0] - self.config.voicing_switch_cost;
-        let far_base = best_v_score - self.config.far_jump_penalty;
-        for j in 0..n_voiced {
-            let mut best_score = from_u_base;
-            let mut best_prev = 0u16;
-            if far_base > best_score {
-                best_score = far_base;
-                best_prev = best_v_idx as u16;
-            }
-            let lo = j.saturating_sub(self.max_step_bins);
-            let hi = (j + self.max_step_bins).min(n_voiced - 1);
-            for (i, &prev_val) in prev[1..].iter().enumerate().take(hi + 1).skip(lo) {
-                let d = i.abs_diff(j);
-                let cand = prev_val - self.jump_costs[d];
-                if cand > best_score {
-                    best_score = cand;
-                    best_prev = (i + 1) as u16;
-                }
-            }
-            next[j + 1] = best_score + emissions[j + 1];
-            back[j + 1] = best_prev;
-        }
-
-        // Subtract max score to keep running DP values bounded over hours-long streams.
-        let mut max_score = next[0];
-        for &v in &next[1..] {
-            if v > max_score {
-                max_score = v;
-            }
-        }
-        if max_score.is_finite() {
-            for v in &mut next {
-                *v -= max_score;
-            }
-        }
-
-        (next, back)
-    }
 }
 
 /// Offline exact Viterbi pitch tracking over a full mono recording.
@@ -535,6 +472,14 @@ mod tests {
                 0.5 * libm::sin(2.0 * core::f64::consts::PI * freq_hz * t)
             })
             .collect()
+    }
+
+    #[test]
+    fn sub_floor_drift_does_not_produce_a_voiced_pitch() {
+        let audio = sine_wave(20.0, 16000, 0.3);
+        let frames = track_pitch_viterbi(&audio, 16000, &ProbPitchConfig::default()).unwrap();
+        assert!(!frames.is_empty());
+        assert!(frames.iter().all(|frame| !frame.voiced));
     }
 
     #[test]
