@@ -294,6 +294,11 @@ async def rerun_session(
     ``transcript_source=edited`` analyses with the session's edited transcript instead of
     running Whisper; 422 when the session has none.
     """
+    session = job_records.load_saved_session(session_id)
+    audio_info = (session.result or {}).get("analysis", {}).get("audio_info", {})
+    settings = settings.model_copy(
+        update={"setup_fingerprint": audio_info.get("setup_fingerprint")}
+    )
     try:
         plan = analysis_runtime._plan_analysis(settings)
     except ValueError as exc:
@@ -305,7 +310,6 @@ async def rerun_session(
             ),
         ) from exc
 
-    session = job_records.load_saved_session(session_id)
     original = (session.result or {}).get("provenance") or {}
     plan = replace(plan, rerun_of=session_id, input_sha256=original.get("input_sha256"))
     # When the re-run took the edited words: the edit's ``consumed_by.at`` once it finishes.

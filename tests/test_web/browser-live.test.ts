@@ -30,12 +30,15 @@ test('droppable bounded previews retain complete original recording at source ra
   let saved: File | undefined;
   const runtime = createBrowserLiveRuntime({
     runtime: { reserveLive: async () => ({ worker, release() {} }) },
-    finalize: async (file) => {
+    finalize: async (file, settings) => {
+      assert.equal(settings.setup_fingerprint, 'a'.repeat(32));
       saved = file;
       return { job_id: 'saved' };
     },
   });
-  const capture = runtime.startLive(config, (event) => events.push(event));
+  const capture = runtime.startLive({ ...config, setup_fingerprint: 'a'.repeat(32) }, (event) =>
+    events.push(event)
+  );
   await flush();
   worker.reply({ type: 'started', config });
   for (let i = 0; i < 10; i++) capture.sendAudio(new Float32Array(1600).fill(i / 10).buffer);

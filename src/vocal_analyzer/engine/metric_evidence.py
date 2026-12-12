@@ -10,12 +10,17 @@ from __future__ import annotations
 from typing import Final
 
 from vocal_analyzer.engine.analysis_types import SibilantAnalysisMethod
-from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
+from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ, NARROWBAND_MAX_HZ
 from vocal_analyzer.engine.quality import CLIPPING_WARNING_FRACTION, SNR_WARNING_THRESHOLD_DB
 from vocal_analyzer.engine.sibilant_stage import WordGatedReason
 from vocal_analyzer.engine.voice_quality_correction import HarmonicSkipReason
 from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
-from vocal_analyzer.models.results import ConfidenceLevel, F0TiltCoherence, MetricEvidence
+from vocal_analyzer.models.results import (
+    AnalysisResult,
+    ConfidenceLevel,
+    F0TiltCoherence,
+    MetricEvidence,
+)
 
 _CONFIDENCE_ORDER: Final[tuple[ConfidenceLevel, ...]] = (
     "unavailable",
@@ -23,6 +28,22 @@ _CONFIDENCE_ORDER: Final[tuple[ConfidenceLevel, ...]] = (
     "moderate",
     "high",
 )
+
+
+def flag_low_bandwidth(result: AnalysisResult) -> bool:
+    """A low-pass channel can bias both formant spacing and spectral scale."""
+    if result.audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
+        return False
+    bandwidth = result.audio_info.effective_bandwidth_hz
+    if bandwidth is None or bandwidth > NARROWBAND_MAX_HZ:
+        return False
+    for key in ("resonance", "resonance_scale"):
+        evidence = result.metric_evidence.get(key, MetricEvidence(confidence="high"))
+        result.metric_evidence[key] = MetricEvidence(
+            confidence="unavailable" if evidence.confidence == "unavailable" else "low",
+            reasons=(*evidence.reasons, "low_effective_bandwidth"),
+        )
+    return True
 
 
 def _downgrade(confidence: ConfidenceLevel) -> ConfidenceLevel:

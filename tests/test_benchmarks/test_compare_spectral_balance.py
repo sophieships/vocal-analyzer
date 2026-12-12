@@ -1,4 +1,4 @@
-"""Baseline comparison of the spectral-balance voice-quality fields."""
+"""Comparisons of spectral balance and recording levels."""
 
 from __future__ import annotations
 
@@ -11,6 +11,15 @@ from tests.helpers.benchmark_rows import benchmark_row, write_json
 from vocal_analyzer.benchmark_reader import baselines
 from vocal_analyzer.benchmark_reader.baselines import baseline_dir
 from vocal_analyzer.benchmark_reader.compare import compare_to_baseline
+
+
+def test_exact_comparison_ignores_frame_level_capture_estimates() -> None:
+    first = benchmark_row("entry-1")
+    second = benchmark_row("entry-1")
+    second["result"]["audio_info"].update(
+        estimated_snr_db=32.0, noise_floor_dbfs=-54.0, spl_stability_db=6.5
+    )
+    assert compare.compare_exact_rows([first], [second]) == []
 
 
 @pytest.mark.parametrize(
